@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.PoSite
+public import ProverX64V3Clmul.Ntt.Transform.PoPass
 public import ProverX64V3Clmul.Ntt.Transform.GaCuts
 public import ProverAsm.Commit.X64.RunLayers.Kit
 public import ProverAsm.Runtime.Drain
@@ -387,7 +387,7 @@ theorem Call.InlAt.jobPre (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
   obtain ⟨σ, hat, hth, hlive, hown, hPR⟩ := hD.poolReady hp hSc hsh hk0
   have hsame : ∀ q, InRegions (c.inRs ev tb) q → e.data.dmem.get? q = c.m0.dmem.get? q := fun q hq => by
     obtain ⟨h1, h2, -, -, h5, h6, h7⟩ := hI q hq
-    exact hD.far_same hp hSc h1 h2 h5 h6 h7
+    exact hD.memAt.far_same hp hSc h1 h2 h5 h6 h7
   obtain ⟨hst, hal⟩ := hp.callee_ok hS hsp fun q hq => hk0 q (hp.pre.2.2.1.2.2.2.1 q hq) (hp.stk_some hq)
   refine ⟨hpc, hret, hPR.2.1, σ, ev, tb, stream, hth, hlive, ⟨hdi, by rw [hsi]; rfl, hdx, hst, hal, fun q hq hJ => ?_,
     hPR.1.2.2.1, hD.runInv hp hit harg hSc hk0 henv hs1 hntt htab hks hsame, trivial, hdf⟩, heapPre_nil, hat,

@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg1
 public import ProverX64V3Clmul.Ntt.Transform.PoInline
-public import ProverX64V3Clmul.Ntt.Transform.PoQuiet
 import ProverAsm.Heavy
 
 /-!
@@ -174,39 +173,32 @@ theorem greads_cases (hp : Pre c) {q : BitVec 64} (hq : InRegions (c.gjob ev tb 
   · exact .inr (.inl ⟨r, rest (List.mem_cons_of_mem _ hr), hq⟩)
 
 section
-variable {m0 m : MachineData} {o : MachineState}
+variable {X : PubSite} {m0 m : MachineData} {o : MachineState}
 
 /-- A byte off the call's stack, with the entry's facts, is free. -/
-theorem DrainEntry.free_of (E : DrainEntry c k S σ m0.dmem o m) (h : PoolSite c it σ m0) (hp : Pre c)
-    (hs : c.PubShared it) (hS : S + drainFrame + 624 ≤ c.S) {q : BitVec 64} (h1 : ¬ scratchRet c.m0 c.S q)
-    (h2 : ¬ c.σ.own q) (h3 : GotApart q 1) (h4 : ¬ InRegions (c.sc.regions c.T) q)
+theorem DrainEntry.free_of (E : DrainEntry X c it k S σ m0.dmem o m) (h : PoolSite X c it σ m0) (hX : X.Ok)
+    (hp : Pre c) (hs : c.PubShared it) (hS : S + drainFrame + 624 ≤ c.S) {q : BitVec 64}
+    (h1 : ¬ scratchRet c.m0 c.S q) (h2 : ¬ c.σ.own q) (h3 : GotApart q 1) (h4 : ¬ InRegions (c.sc.regions c.T) q)
     (h5 : ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) (h6 : (c.m0.dmem.get? q).isSome) :
     c.Free S σ m0.dmem m q := by
-  have F := since_facts h.two (hp.entryOk h.two hs) (E.mem.since h hp hs) fun b hb _ _ => by rw [h.live]; exact hb
+  have F := since_facts h.two (hp.entryOk h.two hs) (E.mem.since h hX hp hs) fun b hb _ _ => by rw [h.live]; exact hb
   obtain ⟨f1, f2, f3⟩ := F.off q h1 h2 h6 (by rwa [List.append_nil])
-  exact ⟨E.mem.far hp h1 fun hin => h5 (.inl (.inl ⟨h.two, .inl hin⟩)), f3,
+  exact ⟨E.mem.far hX hp h1 fun hin => h5 (.inl (.inl ⟨h.two, .inl hin⟩)), f3,
     fun hx => h1 (hp.callee_stk hS E.rsp (BarFix.toRet hx)).1, ⟨f1, h3, f2⟩, h5⟩
 
-/-- **A byte of the frame**, above the closure's return address, is free. -/
-theorem DrainEntry.free_frame (E : DrainEntry c k S σ m0.dmem o m) (h : PoolSite c it σ m0) (hp : Pre c)
+/-- **A byte of the frame**, above `drain`'s return address and off the site's words, is free. -/
+theorem DrainEntry.free_frame (E : DrainEntry X c it k S σ m0.dmem o m) (h : PoolSite X c it σ m0) (hp : Pre c)
     (hs : c.PubShared it) (hS : S + drainFrame + 624 ≤ c.S) {q : BitVec 64} (hq : InRange c.fbase 632 q)
-    (h88 : c.fbase.toNat + 88 ≤ q.toNat) : c.Free S σ m0.dmem m q := by
+    (h8 : c.fbase.toNat + 8 ≤ q.toNat) (hw : ¬ X.InWr c.fbase q) : c.Free S σ m0.dmem m q := by
   have hst := hp.fr_stk hq
   obtain ⟨o1, -, o3, o4, o5⟩ := h.stack_off hp hs hst
-  have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
-  refine ⟨E.mem.same q fun hw => ?_, E.mem.kept q (h.stk q hst), fun hx => ?_, ⟨o4, o3, o5⟩,
-    fun hx => ((hp.entryOk h.two hs).shared.2.2.2.1 q hx).1 hst⟩
-  · rcases hw with hw | hw | hw
-    · rw [po_in (a := c.fbase) (q := q) (o := 16) (n := 4) (by decide) (by omega)] at hw
-      omega
-    · rw [NativeRustcX64.Sym.inRange_iff (show c.fbase.toNat + 8 ≤ 2 ^ 64 by omega)] at hw
-      omega
-    · exact o1 ⟨h.two, .inl hw⟩
-  · have := (hp.callee_stk hS E.rsp (BarFix.toRet hx)).2
-    omega
+  refine ⟨E.mem.same q fun hx => hx.elim hw fun hx => o1 ⟨h.two, .inl hx⟩, E.mem.kept q (h.stk q hst), fun hx => ?_,
+    ⟨o4, o3, o5⟩, fun hx => ((hp.entryOk h.two hs).shared.2.2.2.1 q hx).1 hst⟩
+  have := (hp.callee_stk hS E.rsp (BarFix.toRet hx)).2
+  omega
 
 /-- **Each byte that a claim uses, but the GOT slots, is free.** -/
-theorem DrainEntry.free (E : DrainEntry c k S σ m0.dmem o m) (h : PoolSite c it σ m0) (hp : Pre c)
+theorem DrainEntry.free (E : DrainEntry passSite c it k S σ m0.dmem o m) (h : PoolSite passSite c it σ m0) (hp : Pre c)
     (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it) (hS : S + drainFrame + 624 ≤ c.S)
     (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N) {q : BitVec 64}
     (hq : InRegions (c.gjob ev tb stream).reads q ∨ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
@@ -215,12 +207,12 @@ theorem DrainEntry.free (E : DrainEntry c k S σ m0.dmem o m) (h : PoolSite c it
     obtain ⟨ev', tb', hN', -, -, hI⟩ := hp.inputs hin
     obtain ⟨rfl, rfl⟩ := ntt_unique hN hN'
     obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hI q hq
-    exact E.free_of h hp hs hS h1 h2 h3 h4 (hp.input_pool hN hq).1 h7
+    exact E.free_of h passSite_ok hp hs hS h1 h2 h3 h4 (hp.input_pool hN hq).1 h7
   rcases hq with hq | hq
   · rcases greads_cases hp hq with ⟨hq, h88⟩ | hq | hq
-    · exact E.free_frame h hp hs hS hq h88
+    · exact E.free_frame h hp hs hS hq (by omega) (pass_inWr hp.fr_nw h88)
     · exact inp hq
-    · exact E.free_of h hp hs hS (ht.stack q hq) (ht.own q hq) (ht.got q hq) (ht.scr q hq) (ht.pool q hq)
+    · exact E.free_of h passSite_ok hp hs hS (ht.stack q hq) (ht.own q hq) (ht.got q hq) (ht.scr q hq) (ht.pool q hq)
         (BarFix.mapped ht.index.1 hq)
   · exact inp ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
       List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
@@ -268,14 +260,14 @@ theorem Call.PoolAt.inv (hp : Pre c) (hit : c.ItOk it)
   obtain ⟨ev, tb, hntt, htab, hks, hI⟩ := hp.inputs hin
   have hD : c.DAt Sc it g s.data := hA.p.1.1
   refine ⟨ev, tb, stream, hntt, hD.runInv hp hit harg hSc (fun p h1 h2 => hA.kept.getRt h1 h2) henv (fun _ _ => rfl)
-    hntt htab hks fun q hq => ?_, hal, fun q hq => hD.far_same hp hSc (ht.stack q hq) (ht.own q hq) (ht.src q hq)
+    hntt htab hks fun q hq => ?_, hal, fun q hq => hD.memAt.far_same hp hSc (ht.stack q hq) (ht.own q hq) (ht.src q hq)
       (ht.inTask q hq) (BarFix.mapped ht.index.1 hq)⟩
   obtain ⟨h1, h2, -, -, h5, h6, h7⟩ := hI q hq
-  exact hD.far_same hp hSc h1 h2 h5 h6 h7
+  exact hD.memAt.far_same hp hSc h1 h2 h5 h6 h7
 
 /-- **The job is a site of `GatheredPass::run`** at `drain`'s entry, for a claim's stack of `S` bytes and each legal
 place of the claims' stacks. -/
-theorem DrainEntry.gsite (E : DrainEntry c k S σ m0.dmem o m) (h : PoolSite c it σ m0) (hp : Pre c)
+theorem DrainEntry.gsite (E : DrainEntry passSite c it k S σ m0.dmem o m) (h : PoolSite passSite c it σ m0) (hp : Pre c)
     (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (htl : ∀ q, TlsByte q → m0.dmem.get? q = c.m0.dmem.get? q) (hS : S + drainFrame + 624 ≤ c.S)
     (hroom : c.rt.budget + 568 ≤ S) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
@@ -286,7 +278,7 @@ theorem DrainEntry.gsite (E : DrainEntry c k S σ m0.dmem o m) (h : PoolSite c i
   have hF : ∀ q, InRegions (c.gjob ev tb stream).reads q ∨ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
       c.Free S σ m0.dmem m q := fun q hq => E.free h hp hs hin ht hS hN hq
   have EO := hp.entryOk h.two hs
-  have L := E.mem.since h hp hs
+  have L := E.mem.since h passSite_ok hp hs
   -- the bytes but the GOT slots, as `JobOk`
   have hJ : JobOk D (fun q => InRegions (c.gjob ev tb stream).reads q ∨
       InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) (fun _ _ => False) (fun _ _ => False) := by

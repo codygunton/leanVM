@@ -1,22 +1,34 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.PoLock
+public import ProverX64V3Clmul.Ntt.Transform.GaShare
 public import ProverX64V3Clmul.Mle.FillTab.Claims
+public import ProverX64V3Clmul.Runtime.Publish
+public import ProverX64V3Clmul.Runtime.DispKit.Walk
+public import ProverX64V3Clmul.Trace.Common
 public import ProverAsm.Runtime.BarFix
 public import ProverAsm.Runtime.ThereOf
+public import ProverAsm.Runtime.OpenView
+public import ProverAsm.Runtime.QuietKit
+public import Elf.X64.Sym.Walk
+public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Transform
 import ProverAsm.Heavy
 
 /-!
-# `transform`'s first dispatch: the pool and the memory around it, from the entry to `drain`'s call
+# A dispatch of `transform`: the pool and the memory around it, from the entry to `drain`'s call
 
-`PoolSite` is what directive 619 gives the dispatch: the registers, the runtime, the pool ready, and what has changed
-since `transform`'s entry (`CallSince`). `Call.PoolAt.site` proves it from the cut `c619`. `PubMem` is what the site
-itself writes from 619 to `drain`'s call: the lock guard's flag, the return slot, and the `Pool` at the publication's
-offsets.
+`transform` inlines the pool's dispatch once for each job. `PubSite` is one such site: its job, the words of the frame
+that it writes, and its code from before `POOL` is read to the end of the wait. `PubSite.Ok` is what the proofs ask of
+it: checks of the code, and facts on its numbers. The two sites with an instance are `passSite` (`PoPass.lean`, the
+first gathered pass) and `tileSite` (`PoTile.lean`, the transpose).
 
-**The premise** `Call.PubShared`: the workers' scratches, lines too, are off `transform`'s stack; `IN_TASK` is none of
-the words that a worker's start only reads; the `call` slot of the job's vtable is off all that the call and the pool's
-threads write. `TransformPre` states none of the three.
+`PoolSite` is what the site's first directive has: the registers, the runtime, the pool ready, and what has changed
+since `transform`'s entry (`CallSince`). `Call.MemAt.poolSite` proves it from the facts of a cut. `PubMem` is what the
+site itself writes up to `drain`'s call: its words of the frame, the return slot among them, and the `Pool` at the
+publication's offsets. The lock is in `PoLock.lean`, `drain`'s entry in `PoOpen.lean`, the wait in `PoQuiet.lean`.
+
+**The premises** `Call.PubShared` and `Call.VtOff`: the workers' scratches, lines too, are off `transform`'s stack;
+`IN_TASK` is none of the words that a worker's start only reads; the `call` slot of the job's vtable is off all that the
+call and the pool's threads write. `TransformPre` states none of the three.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -32,81 +44,220 @@ set_option Elab.async false
 section
 variable [Kraken.Labels]
 
-/-- **What the publication needs of the caller's memory** and `TransformPre` does not say; `it` is `IN_TASK`'s byte. -/
+/-- **The `call` slot of the vtable `vtl`** is off all that the call and the pool's threads write; `it` is `IN_TASK`'s
+byte. -/
+def Call.VtOff (c : Call) (it : BitVec 64) (vtl : Label) : Prop :=
+  2 ≤ c.T → ∀ q, InRange (addrOf vtl + BitVec.ofNat 64 vtableCall) 8 q →
+    ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ InRegions (c.sc.regions c.T) q ∧ ¬ InRange (reg c.m0 .r8) 32 q ∧
+      q ≠ it ∧ ¬ PoolMem c.pool c.wp c.T c.m0.dmem q ∧ ¬ LateMem c.σ c.T c.sc.tbs q
+
+/-- **What the publication needs of the caller's memory** and `TransformPre` does not say; `it` is `IN_TASK`'s byte. The
+vtable is the first gathered pass's. -/
 structure Call.PubShared (c : Call) (it : BitVec 64) : Prop where
   scr : ∀ q, InRegions (c.sc.regions c.T) q → ¬ scratchRet c.m0 c.S q
   itRo : 2 ≤ c.T → ¬ ThreadRo it
-  vt : 2 ≤ c.T → ∀ q, InRange (addrOf gatheredRunVtableLabel + BitVec.ofNat 64 vtableCall) 8 q →
-    ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q ∧ ¬ InRegions (c.sc.regions c.T) q ∧ ¬ InRange (reg c.m0 .r8) 32 q ∧
-      q ≠ it ∧ ¬ PoolMem c.pool c.wp c.T c.m0.dmem q ∧ ¬ LateMem c.σ c.T c.sc.tbs q
+  vt : c.VtOff it gatheredRunVtableLabel
 
 /-- The frame's base: `drain`'s return slot, `8` below RSP in the body. -/
 abbrev Call.fbase (c : Call) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 fsz
 
-/-- **The first gathered pass's job**: its environment in the frame, its vtable, `step / 8` tasks. -/
-def Call.passJob (c : Call) : Job :=
-  ⟨c.fr 216, addrOf gatheredRunVtableLabel, c.passStep / 8, vtEntry gatheredRunVtableLabel⟩
+/-- `IN_TASK`'s address `it` at a site's start, the frame's base at `B`: in a register, or at `(%rsp)`. -/
+def ItAt (iR : Option Reg64) (B it : BitVec 64) (m : MachineData) : Prop :=
+  match iR with
+  | some r => reg m r = it
+  | none => WordAt m.dmem (B + BitVec.ofNat 64 8) 8 it.toNat
 
-/-- **At directive 619**, the runtime at `σ`: the registers, the pool ready with two threads or more, `IN_TASK`'s
-address at `(%rsp)`, and memory since `transform`'s entry. -/
-structure PoolSite (c : Call) (it : BitVec 64) (σ : RtState) (m : MachineData) : Prop where
+/-- **A site of `transform` that dispatches a job.** The directives are `transform`'s. -/
+structure PubSite where
+  /-- The job's vtable. -/
+  vtl : Label
+  /-- The offset of the job's environment in the frame. -/
+  env : Nat
+  /-- The number of the job's tasks. -/
+  tasks : Call → Nat
+  /-- The words of the frame that the site writes up to `drain`'s call: the offset and the size. -/
+  wr : List (Nat × Nat)
+  /-- The first directive, before `POOL` is read. -/
+  start : Nat
+  /-- The store that opens the dispatch. -/
+  opens : Nat
+  /-- The cuts of the walk between the two: the opening and the slow paths. -/
+  cuts : List Nat
+  /-- The register of the task count at `start`. -/
+  nR : Reg64
+  /-- The register that holds `IN_TASK`'s address at `start`, if any; else the word at `(%rsp)` holds it. -/
+  iR : Option Reg64
+  /-- What the site's later code needs of the registers at `start`. -/
+  regs0 : Call → (Reg64 → BitVec 64) → Prop
+  /-- The values of registers at the opening, over the state at `start`. -/
+  rv : List (Reg64 × Sym)
+  /-- What the code after the opening needs of the callee-saved registers. -/
+  regs : Call → (Reg64 → BitVec 64) → Prop
+  /-- The callee-saved registers that the window keeps, beside the pool's. -/
+  saved : List Reg64
+  /-- The register that holds the pool from the opening on. -/
+  pR : Reg64
+  /-- The certificate of the window from the opening to `drain`'s call. -/
+  cert : Open.Cert
+  /-- The check's state at the wake loop's cut. -/
+  head : Open.St
+  /-- The callee-saved registers at `drain`'s call. -/
+  fin : Open.Vals
+  /-- The length of the wait, from `drain`'s return to its `out`. -/
+  out : Nat
+  /-- The registers of known value in the wait. -/
+  known : List (Reg64 × Nat)
+  /-- The registers that are at `out` as at the call. -/
+  after : List Reg64
+
+namespace PubSite
+
+/-- The directive to which `drain` returns. -/
+abbrev ret (X : PubSite) : Nat := X.cert.call + 1
+
+/-- The wait's directives. -/
+def waitCode (X : PubSite) : List Directive := (AdditiveNttF64Transform.code.drop X.ret).take (X.out + 1)
+
+/-- The checker's states of the wait. -/
+def waitTable (X : PubSite) : List (Nat × Quiet.AS) := Quiet.table X.pR [] X.waitCode X.out (Quiet.start X.known)
+
+/-- The site in the wait: its call entered at `m`, for the pool at `p`. -/
+abbrev waitCtx (X : PubSite) (p : BitVec 64) (m : MachineData) : Quiet.Ctx := ⟨p, m, X.pR, []⟩
+
+/-- The check at the wait's `out`: the wait is over, and RSP and `after` are as at the call. -/
+def afterOk (X : PubSite) : Bool :=
+  X.waitTable.all fun x => decide (x.1 ≤ X.out) && (decide (x.1 ≠ X.out) || (decide (x.2.ph = .waited) &&
+    decide (Quiet.getR x.2.regs .rsp = some (.ini .rsp 0)) &&
+      X.after.all fun r => decide (r ≠ .rsp) && decide (Quiet.getR x.2.regs r = some (.ini r 0))))
+
+/-- **The site's job.** -/
+def job (X : PubSite) (c : Call) : Job := ⟨c.fr X.env, addrOf X.vtl, X.tasks c, vtEntry X.vtl⟩
+
+end PubSite
+
+/-- **At the site's first directive**, the runtime at `σ`: the registers, the pool ready with two threads or more, and
+memory since `transform`'s entry. -/
+structure PoolSite (X : PubSite) (c : Call) (it : BitVec 64) (σ : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
   df : m.df = false
-  r12 : (reg m .r12).toNat = c.passG
-  r13 : (reg m .r13).toNat = c.passStep / 8
+  tasks : (reg m X.nR).toNat = X.tasks c
+  itAt : ItAt X.iR c.fbase it m
+  regs : X.regs0 c (reg m)
   two : 2 ≤ c.T
-  tasks : 2 ≤ c.passStep / 8
-  itw : WordAt m.dmem (c.fbase + BitVec.ofNat 64 8) 8 it.toNat
   rt : RtAt c.rt σ m.dmem
   live : σ.live = c.σ.live
   ready : PoolReady σ c.T c.pool c.wp c.cell c.sc m.dmem
   since : CallSince c.T c.pool c.wp [] c.σ c.sc.lines c.m0.dmem σ c.sc.lines m.dmem
   ro : ∀ q, ThreadRo q → m.dmem.get? q = c.m0.dmem.get? q
-  vt : ∀ q, InRange (addrOf gatheredRunVtableLabel + BitVec.ofNat 64 vtableCall) 8 q →
-    m.dmem.get? q = c.m0.dmem.get? q
+  vt : ∀ q, InRange (addrOf X.vtl + BitVec.ofNat 64 vtableCall) 8 q → m.dmem.get? q = c.m0.dmem.get? q
   stk : ∀ q, scratchRet c.m0 c.S q → (m.dmem.get? q).isSome
 
-/-- The bytes that the site writes from 619 to `drain`'s call: the lock guard's flag, the return slot, the `Pool`. -/
-def Call.PubW (c : Call) (q : BitVec 64) : Prop :=
-  InRange (c.fbase + BitVec.ofNat 64 16) 4 q ∨ InRange c.fbase 8 q ∨ InRange c.pool poolBytes q
+/-- The words of the frame that the site writes. -/
+def PubSite.InWr (X : PubSite) (B q : BitVec 64) : Prop := ∃ w ∈ X.wr, InRange (B + BitVec.ofNat 64 w.1) w.2 q
 
-/-- **What the site keeps of memory** `d`, from `d0` at 619 to `drain`'s call: changed only in `Call.PubW`, the `Pool`
-only at the publication's offsets; the job's words, the counter and `exited` `0`, the dispatch lock taken. -/
-structure PubMem (c : Call) (d0 d : DataMem) : Prop where
+/-- The bytes that the site writes up to `drain`'s call: its words of the frame, and the `Pool`. -/
+def Call.PubW (c : Call) (X : PubSite) (q : BitVec 64) : Prop := X.InWr c.fbase q ∨ InRange c.pool poolBytes q
+
+/-- **What the site keeps of memory** `d`, from `d0` at its first directive to `drain`'s call: changed only in
+`Call.PubW`, the `Pool` only at the publication's offsets; the job's words, the counter and `exited` `0`, the dispatch
+lock taken; in the frame `IN_TASK`'s address and the lock guard's flag. -/
+structure PubMem (X : PubSite) (c : Call) (it : BitVec 64) (d0 d : DataMem) : Prop where
   kept : Kept d0 d
-  same : SameOutside d0 d c.PubW
+  same : SameOutside d0 d (c.PubW X)
   pool : ∀ i < poolBytes, ¬ ProverX64V3Clmul.Runtime.PubOff i →
     d.get? (c.pool + BitVec.ofNat 64 i) = d0.get? (c.pool + BitVec.ofNat 64 i)
-  data : WordAt d (c.pool + BitVec.ofNat 64 poolJob) 8 (c.fr 216).toNat
-  vt : WordAt d (c.pool + BitVec.ofNat 64 (poolJob + 8)) 8 (addrOf gatheredRunVtableLabel).toNat
-  tasks : WordAt d (c.pool + BitVec.ofNat 64 (poolJob + 16)) 8 (c.passStep / 8)
+  data : WordAt d (c.pool + BitVec.ofNat 64 poolJob) 8 (c.fr X.env).toNat
+  vt : WordAt d (c.pool + BitVec.ofNat 64 (poolJob + 8)) 8 (addrOf X.vtl).toNat
+  tasks : WordAt d (c.pool + BitVec.ofNat 64 (poolJob + 16)) 8 (X.tasks c)
   counter : WordAt d (c.pool + BitVec.ofNat 64 poolCounter) 8 0
   exited : WordAt d (c.pool + BitVec.ofNat 64 poolExited) 8 0
   lock : WordAt d (c.pool + BitVec.ofNat 64 poolDispatchLock) 4 1
+  itw : WordAt d (c.fbase + BitVec.ofNat 64 8) 8 it.toNat
   flag : WordAt d (c.fbase + BitVec.ofNat 64 16) 4 0
+
+/-! ## The lock's walk and its check -/
+
+/-- At the site's first directive: region `0` the frame (RSP its offset `8`), `1` `POOL`'s 12 bytes, `2`
+`GLOBAL_PANIC_COUNT` (both read-only), `3` the `Pool` (`POOL`'s word). -/
+def poS : SState :=
+  initRo [1, 2] [632, 12, 8, 640] [(.rsp, .ptr 0 8)] [(poolLabel, 1), (globalPanicCountLabel, 2)] []
+    [(.load 1 0 8, 3, 0)]
+
+/-- `IN_TASK`'s address is at `(%rsp)` at the opening: stored from its register, or not written. -/
+def itGood (iR : Option Reg64) (mem : List Write) : Bool :=
+  match iR with
+  | some r => ProverX64V3Clmul.Runtime.wroteAt 0 8 8 (.reg r) mem
+  | none => (List.range 8).all fun i => (findWrite 0 (8 + i) mem).isNone
+
+/-- **The walk's good leaf**, at the opening: the registers, the site's writes in the frame and in the `Pool`, the
+job's words, the counter, `exited`, the lock and the guard's flag. -/
+def pubGood (X : PubSite) (lf : Leaf) : Bool :=
+  decide (lf.stop = .at X.opens) && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
+    decide (lf.S.reg X.pR = some (.load 1 0 8)) && X.rv.all (fun y => decide (lf.S.reg y.1 = some y.2)) &&
+    ProverX64V3Clmul.Trace.writesIn [0, 3] lf.S &&
+    ProverX64V3Clmul.Runtime.keepsOff 0 632 (X.wr.map fun w => (w.1, w.1 + w.2)) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.keepsOff 3 640 [(128, 136), (384, 392), (512, 540)] lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 3 512 8 (.ptr 0 X.env) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 3 520 8 (.label X.vtl) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 3 528 8 (.reg X.nR) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 3 128 8 (.lit 0) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 3 384 8 (.lit 0) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 3 536 4 (.lit 1) lf.S.mem &&
+    ProverX64V3Clmul.Runtime.wroteAt 0 16 4 (.lit 0) lf.S.mem && itGood X.iR lf.S.mem
+
+/-- The conditions of the slow paths: `POOL` not set up, a panic in progress, the lock poisoned, the lock taken. -/
+def pubBad : List (SBool × Bool) :=
+  [(ProverX64V3Clmul.DispKit.cOnce, true), (ProverX64V3Clmul.DispKit.cGpc 2, true),
+    (ProverX64V3Clmul.DispKit.cPoison 3 540, true), (ProverX64V3Clmul.DispKit.cLock, false)]
+
+/-- **What the proofs ask of a site**: the checks of its code, and facts on its numbers. -/
+structure PubSite.Ok (X : PubSite) : Prop where
+  env : 0 < X.env ∧ X.env < 632
+  vt : (X.vtl, (transformVtables.lookup X.vtl).getD "") ∈ transformVtables
+  tasks : ∀ c : Call, Pre c → X.tasks c ≤ 2 ^ 62
+  wr : ∀ w ∈ X.wr, 0 < w.2 ∧ w.1 + w.2 ≤ 632
+  /-- `drain`'s return slot is one of the site's words. -/
+  slot : ∃ w ∈ X.wr, w.1 = 0 ∧ 8 ≤ w.2
+  lock : ∃ lv, run AdditiveNttF64Transform.code jt X.cuts X.start poS = some lv ∧
+    ProverX64V3Clmul.DispKit.leavesOk (pubGood X) pubBad lv = true
+  opened : ∀ (c : Call) (E : Env) (R : Reg64 → BitVec 64), X.regs0 c E.regs → (∀ y ∈ X.rv, R y.1 = y.2.eval E) →
+    X.regs c R
+  /-- The window reads and writes no slot of the frame. -/
+  noRd : X.cert.rd = []
+  noWr : X.cert.wr = []
+  check : Open.check X.cert X.fin AdditiveNttF64Transform.code X.head 60 X.opens (Open.openSt X.pR [] X.cert) = true
+  fixed : X.fin.fixed X.cert = true
+  pool : X.pR ∈ Open.callee ∧ X.fin.regs.lookup X.pR = some (.var 1)
+  saved : ∀ r ∈ X.saved, r ∈ Open.callee ∧
+    ∃ i < 16, allRegs[i]? = some r ∧ X.fin.regs.lookup r = some (.var (20 + i))
+  regs : ∀ (c : Call) (R R' : Reg64 → BitVec 64), (∀ r ∈ X.saved, R' r = R r) → X.regs c R → X.regs c R'
+  known : ∀ (c : Call) (R : Reg64 → BitVec 64), X.regs c R → ∀ r n, X.known.lookup r = some n →
+    R r = BitVec.ofNat 64 n
+  wait : Quiet.check X.pR [] X.waitCode X.out (Quiet.start X.known) = true
+  after : X.afterOk = true
+  last : Quiet.isInstr X.waitCode[X.out - 1]? = true
 
 end
 
-/-- The cut's registers at 619: RSP the frame, R12 the pass's layers, R13 the task count. -/
-theorem c619_regs : c619.S.reg .rsp = some (.ptr 0 8) ∧ c619.S.reg .r12 = some (.var 83) ∧
-    c619.S.reg .r13 = some (.var 87) := by
-  decide +kernel
+/-! ## Addresses -/
 
-theorem c619_it : (⟨0, 8, 8, .var 81⟩ : Write) ∈ c619.words := by
-  decide +kernel
+theorem po_add {a : BitVec 64} {o : Nat} (h : a.toNat + o < 2 ^ 64) : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := by
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.le_add_left o _) h),
+    Nat.mod_eq_of_lt h]
+
+theorem po_in {a q : BitVec 64} {o n : Nat} (hn : 0 < n) (h : a.toNat + o + n ≤ 2 ^ 64) :
+    InRange (a + BitVec.ofNat 64 o) n q ↔ a.toNat + o ≤ q.toNat ∧ q.toNat < a.toNat + o + n := by
+  have e := po_add (a := a) (o := o) (by omega)
+  rw [NativeRustcX64.Sym.inRange_iff (by rw [e]; exact h), e]
+
+theorem po_off (a : BitVec 64) (o i : Nat) :
+    a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- The vtable of the pass's job is one of `transform`'s. -/
 theorem run_mem : (gatheredRunVtableLabel, (transformVtables.lookup gatheredRunVtableLabel).getD "") ∈
     transformVtables := by
   decide +kernel
-
-/-- The `call` slot of the job's vtable, from `transform`'s vtables in the memory `d`. -/
-theorem slot_entry [Kraken.Labels] {d : DataMem} (h : VtablesAt d transformVtables) :
-    VtableSlotAt d (addrOf gatheredRunVtableLabel) vtableCall (vtEntry gatheredRunVtableLabel) := by
-  have h1 := h (gatheredRunVtableLabel, (transformVtables.lookup gatheredRunVtableLabel).getD "") run_mem
-  unfold vtEntry
-  generalize (transformVtables.lookup gatheredRunVtableLabel).getD "" = f at h1 ⊢
-  exact h1
 
 /-- A `usize` in memory as a word. -/
 theorem po_word {d : DataMem} {a x : BitVec 64} (h : UsizeAt d a x.toNat) : WordAt d a 8 x.toNat := by
@@ -116,6 +267,40 @@ theorem po_word {d : DataMem} {a x : BitVec 64} (h : UsizeAt d a x.toNat) : Word
 
 section
 variable [Host] {k : Nat} {c : Call} {Sc : Nat} {it : BitVec 64} {σ : RtState}
+
+/-! ## The site's words -/
+
+namespace PubSite.Ok
+
+variable {X : PubSite}
+
+/-- The window reads no slot. -/
+theorem rd_off (h : X.Ok) (o : Nat) : o ∉ X.cert.rd := by
+  rw [h.noRd]
+  exact List.not_mem_nil
+
+/-- The window writes no slot. -/
+theorem wr_off (h : X.Ok) (o : Nat) : o ∉ X.cert.wr := by
+  rw [h.noWr]
+  exact List.not_mem_nil
+
+/-- The site has no slot of its own in the window. -/
+theorem own_off (h : X.Ok) (o : Nat) : o ∉ X.cert.own := fun ho =>
+  (List.mem_append.mp ho).elim (h.rd_off o) (h.wr_off o)
+
+/-- The site's words are in the frame. -/
+theorem inWr (h : X.Ok) {B q : BitVec 64} (hq : X.InWr B q) : InRange B 632 q := by
+  obtain ⟨w, hw, hq⟩ := hq
+  exact BarFix.sub hq (h.wr w hw).2 (by decide)
+
+/-- `drain`'s return slot is one of them. -/
+theorem slotWr (h : X.Ok) {B q : BitVec 64} (hq : InRange B 8 q) : X.InWr B q := by
+  obtain ⟨w, hw, h0, h8⟩ := h.slot
+  refine ⟨w, hw, ?_⟩
+  rw [h0, BitVec.add_zero]
+  exact Nat.lt_of_lt_of_le hq h8
+
+end PubSite.Ok
 
 /-! ## The precondition's parts -/
 
@@ -189,27 +374,37 @@ theorem Pre.sharedApart (h : Pre c) : NoWrap (addrOf globalPanicCountLabel) 8 �
     -, -, -, -, -, hPF, -, hSA, -⟩ := h.pre
   exact ⟨hPF.1.1, _, List.mem_append_left _ (by simp [TransformArgs.regions, hr8]), hSA⟩
 
-/-- The `call` slot of the job's vtable holds its trampoline. -/
-theorem Pre.vtSlot (h : Pre c) :
-    VtableSlotAt c.m0.dmem (addrOf gatheredRunVtableLabel) vtableCall (vtEntry gatheredRunVtableLabel) := by
+/-- The `call` slot of a vtable of `transform` holds its trampoline. -/
+theorem Pre.slotAt (h : Pre c) {vtl : Label} (hm : (vtl, (transformVtables.lookup vtl).getD "") ∈ transformVtables) :
+    VtableSlotAt c.m0.dmem (addrOf vtl) vtableCall (vtEntry vtl) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hV, -⟩ := h.pre
   have hv : VtablesAt c.m0.dmem transformVtables := hV
-  exact slot_entry hv
+  have h1 := hv _ hm
+  unfold vtEntry
+  generalize (transformVtables.lookup vtl).getD "" = f at h1 ⊢
+  exact h1
 
-/-- **The pool's bytes at `transform`'s entry**, as the pool's contract asks them of a function that dispatches. -/
-theorem Pre.entryOk (h : Pre c) (hT : 2 ≤ c.T) (hs : c.PubShared it) :
-    ProverAsm.Runtime.EntryOk c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc [] (addrOf gatheredRunVtableLabel) c.m0 := by
+/-- **The pool's bytes at `transform`'s entry**, for the vtable `vtl`, as the pool's contract asks them of a function
+that dispatches. -/
+theorem Pre.entryAt (h : Pre c) {vtl : Label} (hm : (vtl, (transformVtables.lookup vtl).getD "") ∈ transformVtables)
+    (hT : 2 ≤ c.T) (hs : c.PubShared it) (hv : c.VtOff it vtl) :
+    ProverAsm.Runtime.EntryOk c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc [] (addrOf vtl) c.m0 := by
   obtain ⟨-, rs, -, hSA⟩ := h.sharedApart
   refine ⟨h.pre.2.2.1, h.pre.2.2.2.1, SharedApart.of_sub hSA (fun _ hr => absurd hr List.not_mem_nil)
     fun _ hr => absurd hr List.not_mem_nil, hs.scr, fun _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil,
     fun _ _ _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil, fun q hq => ?_⟩
-  obtain ⟨h1, h2, h3, -⟩ := hs.vt hT q hq
-  exact ⟨BarFix.mapped h.vtSlot.1.1 hq, h1, h2, by rwa [List.append_nil]⟩
+  obtain ⟨h1, h2, h3, -⟩ := hv hT q hq
+  exact ⟨BarFix.mapped (h.slotAt hm).1.1 hq, h1, h2, by rwa [List.append_nil]⟩
 
-/-! ## From the entry to 619 -/
+/-- `Pre.entryAt` for the first gathered pass's vtable: for facts that do not depend on the vtable. -/
+theorem Pre.entryOk (h : Pre c) (hT : 2 ≤ c.T) (hs : c.PubShared it) :
+    ProverAsm.Runtime.EntryOk c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc [] (addrOf gatheredRunVtableLabel) c.m0 :=
+  h.entryAt run_mem hT hs hs.vt
+
+/-! ## From the entry to the site -/
 
 /-- **A byte off all that the call writes** is the entry's. -/
-theorem Call.DAt.far_same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)
+theorem Call.MemAt.far_same {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
     (hSc : Sc + 624 ≤ c.S) {q : BitVec 64} (h1 : ¬ scratchRet c.m0 c.S q) (h2 : ¬ c.σ.own q)
     (h3 : ¬ InRange (reg c.m0 .r8) 32 q) (h4 : q ≠ it) (hm : (c.m0.dmem.get? q).isSome) :
     d.dmem.get? q = c.m0.dmem.get? q := h.mem q fun hw => by
@@ -224,7 +419,7 @@ theorem Call.DAt.far_same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt S
     cases hm
 
 /-- The workers' array and its pointer are the entry's. -/
-theorem Call.DAt.arr_same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)
+theorem Call.MemAt.arr_same {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
     (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hT : 2 ≤ c.T) {q : BitVec 64}
     (hq : InRange (c.pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange c.wp (workerBytes * c.T) q) :
     d.dmem.get? q = c.m0.dmem.get? q := by
@@ -237,7 +432,7 @@ theorem Call.DAt.arr_same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt S
   exact h.far_same hp hSc h1 h2 h3 (hsh.1 q hr) hm
 
 /-- **Since the entry** the call gave the runtime nothing and started no worker. -/
-theorem Call.DAt.callSince {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)
+theorem Call.MemAt.callSince {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
     (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hT : 2 ≤ c.T) (hk : KeptOff c.σ.own c.m0.dmem d.dmem)
     (hth : SameThreads c.σ σ) (hown : ∀ p, σ.own p → c.σ.own p ∨ Unm c.m0 p) :
     CallSince c.T c.pool c.wp [] c.σ c.sc.lines c.m0.dmem σ c.sc.lines d.dmem := by
@@ -248,7 +443,7 @@ theorem Call.DAt.callSince {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt 
     (ProverX64V3Clmul.Runtime.PoolAt.array (hPR.1.2.1 hT).pool).2 fun q hq => h.arr_same hp hSc hsh hT hq
 
 /-- The words that a worker's start only reads are the entry's. -/
-theorem Call.DAt.ro_same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c)
+theorem Call.MemAt.ro_same {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
     (hSc : Sc + 624 ≤ c.S) (hs : c.PubShared it) (hT : 2 ≤ c.T) {q : BitVec 64} (hq : ThreadRo q) :
     d.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨-, rs, hsrc, hSA⟩ := hp.sharedApart
@@ -256,49 +451,36 @@ theorem Call.DAt.ro_same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc
   exact h.far_same hp hSc h1 h2 (fun hin => absurd (h5 _ hsrc hin) List.not_mem_nil)
     (fun e => hs.itRo hT (by rw [← e]; exact hq)) ((hSA.2.2.2.2.2 hT).1 q (.inr hq))
 
-/-- **Directive 619 is a site of the pool's dispatch.** -/
-theorem Call.PoolAt.site (hp : Pre c) (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hs : c.PubShared it)
-    {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    ∃ σ, PoolSite c it σ s.data := by
-  obtain ⟨hN, htk, hT⟩ := hA.p
-  have hD : c.DAt Sc it g s.data := hN.1
-  have hk : KeptOff c.σ.own c.m0.dmem s.data.dmem := fun p h1 h2 => hA.kept.getRt h1 h2
+/-- **A cut's facts give a site of the pool's dispatch**, its registers and `IN_TASK`'s address given. -/
+theorem Call.MemAt.poolSite {X : PubSite} {g : Nat → BitVec 64} {d : MachineData} (hD : c.MemAt Sc it g d)
+    (hX : X.Ok) (hp : Pre c) (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hs : c.PubShared it)
+    (hv : c.VtOff it X.vtl) (hT : 2 ≤ c.T) (hk : KeptOff c.σ.own c.m0.dmem d.dmem) (hsp : rspOf d = c.fbase + 8#64)
+    (hn : (reg d X.nR).toNat = X.tasks c) (hi : ItAt X.iR c.fbase it d) (hr : X.regs0 c (reg d)) :
+    ∃ σ, PoolSite X c it σ d := by
   obtain ⟨σ', hat, hth, hlive, hown, hPR⟩ := hD.poolReady hp hSc hsh hk
-  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
-  have b0 : (c619.envAt k g s.data).base 0 = rspOf c.m0 - BitVec.ofNat 64 fsz :=
-    (Env.base_eq (regions_at (A := c619) (r := 0) (j := 17) (n := fsz + 8) rfl)).trans h17
-  obtain ⟨r1, r2, r3⟩ := c619_regs
-  have hsp : reg s.data .rsp = (c619.envAt k g s.data).base 0 + BitVec.ofInt 64 8 := hA.m.regs .rsp _ r1
-  have h12 : reg s.data .r12 = g 83 := hA.m.regs .r12 _ r2
-  have h13 : reg s.data .r13 = g 87 := hA.m.regs .r13 _ r3
-  refine ⟨σ', ?_, hD.df, by rw [h12]; exact hN.2.1, by rw [h13]; exact hN.2.2.2.2.1, hT, htk,
-    po_word (frame_word (B := c619) rfl hA c619_it (x := it) hD.addr), hat, hlive, hPR,
-    hD.callSince hp hSc hsh hT hk hth hown, fun q hq => hD.ro_same hp hSc hs hT hq, fun q hq => ?_,
+  refine ⟨σ', hsp, hD.df, hn, hi, hr, hT, hat, hlive, hPR, hD.callSince hp hSc hsh hT hk hth hown,
+    fun q hq => hD.ro_same hp hSc hs hT hq, fun q hq => ?_,
     fun q hq => hk q (hp.pre.2.2.1.2.2.2.1 q hq) (hp.stk_some hq)⟩
-  · show reg s.data .rsp = _
-    rw [hsp, b0]
-    rfl
-  · obtain ⟨h1, h2, -, h4, h5, -⟩ := hs.vt hT q hq
-    exact hD.far_same hp hSc h2 h1 h4 h5 (BarFix.mapped hp.vtSlot.1.1 hq)
+  obtain ⟨h1, h2, -, h4, h5, -⟩ := hv hT q hq
+  exact hD.far_same hp hSc h2 h1 h4 h5 (BarFix.mapped (hp.slotAt hX.vt).1.1 hq)
 
 /-! ## The bytes around the dispatch -/
 
 namespace PoolSite
 
-variable {m : MachineData} {d : DataMem}
+variable {X : PubSite} {m : MachineData} {d : DataMem}
 
-/-- The pool as between two dispatches, at 619. -/
-theorem pool (h : PoolSite c it σ m) :
+/-- The pool as between two dispatches, at the site. -/
+theorem pool (h : PoolSite X c it σ m) :
     PoolPre c.pool c.wp c.T (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) c.cell σ m.dmem := h.ready.1.2.1 h.two
 
-theorem facts (h : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
+theorem facts (h : PoolSite X c it σ m) (hp : Pre c) (hs : c.PubShared it) :
     SinceFacts c.S c.σ σ c.T c.pool c.wp c.cell c.sc [] c.m0 c.sc.lines m.dmem :=
   since_facts h.two (hp.entryOk h.two hs) h.since fun b hb _ _ => by rw [h.live]; exact hb
 
 /-- **A byte of the call's stack** is none of the pool's memory, no static, in no GOT slot, none of the runtime's and in
 no worker's scratch. -/
-theorem stack_off (h : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64}
+theorem stack_off (h : PoolSite X c it σ m) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64}
     (hq : scratchRet c.m0 c.S q) : ¬ PoolMem c.pool c.wp c.T m.dmem q ∧ ¬ ProverX64V3Clmul.Runtime.Statics q ∧
       GotApart q 1 ∧ ¬ σ.own q ∧ ∀ i < c.T, ¬ InScratch (scratchCell (c.sc.tbs i) c.sc.off) (c.sc.lines i) q := by
   have E := hp.entryOk h.two hs
@@ -327,14 +509,11 @@ theorem stack_off (h : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) {q
     · exact line i hi hc
 
 /-- What the site writes is none of the runtime's and in no GOT slot. -/
-theorem pubW_off (h : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64} (hq : c.PubW q) :
-    ¬ σ.own q ∧ GotApart q 1 := by
-  have fr : InRange c.fbase 632 q → ¬ σ.own q ∧ GotApart q 1 := fun hin =>
-    have ho := h.stack_off hp hs (hp.fr_stk hin)
-    ⟨ho.2.2.2.1, ho.2.2.1⟩
-  rcases hq with hq | hq | hq
-  · exact fr (BarFix.sub hq (by decide) (by decide))
-  · exact fr (Nat.lt_of_lt_of_le hq (by decide))
+theorem pubW_off (h : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64}
+    (hq : c.PubW X q) : ¬ σ.own q ∧ GotApart q 1 := by
+  rcases hq with hq | hq
+  · have ho := h.stack_off hp hs (hp.fr_stk (hX.inWr hq))
+    exact ⟨ho.2.2.2.1, ho.2.2.1⟩
   · have hP : PoolMem c.pool c.wp c.T m.dmem q := ⟨h.two, .inl hq⟩
     refine ⟨h.pool.own q hP, fun l hl i hi hin => h.pool.got l hl i hi ?_⟩
     rw [BarFix.one hin]
@@ -346,32 +525,19 @@ end PoolSite
 
 namespace PubMem
 
-variable {m : MachineData} {d0 d d' : DataMem}
+variable {X : PubSite} {m : MachineData} {d0 d d' : DataMem}
 
-/-- **At the opening**, after the lock. -/
-theorem of_out {v : Nat} {R : Reg64 → BitVec 64} (h : PubOut c.fbase c.pool v R d0 m)
-    (hR : (R .r13).toNat = c.passStep / 8) : PubMem c d0 m.dmem := by
-  refine ⟨h.kept, fun q hq => h.same q fun hw => hq (hw.elim (fun hw => .inl hw) fun hw => .inr (.inr hw)),
-    fun i hi hn => h.poolKeep i hi fun ho => hn ?_,
-    h.data, h.vt, by rw [← hR]; exact h.tasks, h.counter, h.exited, h.lock, h.flag⟩
-  unfold PoOff at ho
-  unfold ProverX64V3Clmul.Runtime.PubOff
-  omega
-
-/-- A byte off the call's stack and the `Pool` is as at 619. -/
-theorem far (h : PubMem c d0 d) (hp : Pre c) {q : BitVec 64} (h1 : ¬ scratchRet c.m0 c.S q)
-    (h2 : ¬ InRange c.pool poolBytes q) : d.get? q = d0.get? q := h.same q fun hw => by
-  rcases hw with hw | hw | hw
-  · exact h1 (hp.fr_stk (BarFix.sub hw (by decide) (by decide)))
-  · exact h1 (hp.fr_stk (Nat.lt_of_lt_of_le hw (by decide)))
-  · exact h2 hw
+/-- A byte off the call's stack and the `Pool` is as at the site's start. -/
+theorem far (h : PubMem X c it d0 d) (hX : X.Ok) (hp : Pre c) {q : BitVec 64} (h1 : ¬ scratchRet c.m0 c.S q)
+    (h2 : ¬ InRange c.pool poolBytes q) : d.get? q = d0.get? q :=
+  h.same q fun hw => hw.elim (fun hw => h1 (hp.fr_stk (hX.inWr hw))) h2
 
 /-- **In the sequential view of `drain`'s call**: from the opening the window writes the generation and `Pool::entry`,
 and the view the call's return slot. -/
-theorem view (h : PubMem c d0 d) (hp : Pre c) (hnw : NoWrap c.pool poolBytes)
+theorem view (h : PubMem X c it d0 d) (hX : X.Ok) (hp : Pre c) (hnw : NoWrap c.pool poolBytes)
     (hfr : ∀ q, scratchRet c.m0 c.S q → ¬ InRange c.pool poolBytes q) (hk : Kept d d')
     (hs : SameOutside d d' fun q => InRange c.fbase 8 q ∨ InRange c.pool 8 q ∨
-      InRange (c.pool + BitVec.ofNat 64 256) 8 q) : PubMem c d0 d' := by
+      InRange (c.pool + BitVec.ofNat 64 256) 8 q) : PubMem X c it d0 d' := by
   obtain ⟨g1, g2, g3, g4⟩ := hp.geo
   have hb : poolBytes = 640 := rfl
   have hP : c.pool.toNat + 640 ≤ 2 ^ 64 := hnw
@@ -396,51 +562,53 @@ theorem view (h : PubMem c d0 d) (hp : Pre c) (hnw : NoWrap c.pool poolBytes)
     hw.of_agree fun i hi => by
       rw [po_off]
       exact pk _ (by omega) (by omega) (by omega)
+  have fw : ∀ {o n v : Nat}, 8 ≤ o ∧ o + n ≤ 632 →
+      WordAt d (c.fbase + BitVec.ofNat 64 o) n v → WordAt d' (c.fbase + BitVec.ofNat 64 o) n v := fun ho hw =>
+    hw.of_agree fun i hi => hs _ fun hw => by
+      rw [po_off] at hw
+      rcases hw with hw | hw
+      · rw [NativeRustcX64.Sym.inRange_iff (by omega), po_add (by omega)] at hw
+        omega
+      · exact hfr _ (hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))) (sub _ hw)
   refine ⟨fun q hq => hk q (h.kept q hq), fun q hq => (hs q fun hw => hq ?_).trans (h.same q hq), fun i hi hn => ?_,
     pw (by decide) h.data, pw (by decide) h.vt, pw (by decide) h.tasks, pw (by decide) h.counter,
-    pw (by decide) h.exited, pw (by decide) h.lock, h.flag.of_agree fun i hi => hs _ fun hw => ?_⟩
-  · exact hw.elim (fun hw => .inr (.inl hw)) fun hw => .inr (.inr (sub q hw))
+    pw (by decide) h.exited, pw (by decide) h.lock, fw (by decide) h.itw, fw (by decide) h.flag⟩
+  · exact hw.elim (fun hw => .inl (hX.slotWr hw)) fun hw => .inr (sub q hw)
   · unfold ProverX64V3Clmul.Runtime.PubOff at hn
     exact (pk i (by omega) (by omega) (by omega)).trans
       (h.pool i hi (by unfold ProverX64V3Clmul.Runtime.PubOff; exact hn))
-  · rw [po_off] at hw
-    rcases hw with hw | hw
-    · rw [NativeRustcX64.Sym.inRange_iff (by omega), po_add (by omega)] at hw
-      omega
-    · exact hfr _ (hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))) (sub _ hw)
 
 /-- The runtime's state after the site's writes. -/
-theorem rtAt (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
+theorem rtAt (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) :
     RtAt c.rt σ d :=
-  ProverX64V3Clmul.Runtime.RtAt.of_same hS.rt h.kept h.same (fun _ hq => (hS.pubW_off hp hs hq).1)
-    fun l hl i hi hq => (hS.pubW_off hp hs hq).2 l hl i hi (BarFix.self _)
+  ProverX64V3Clmul.Runtime.RtAt.of_same hS.rt h.kept h.same (fun _ hq => (hS.pubW_off hX hp hs hq).1)
+    fun l hl i hi hq => (hS.pubW_off hX hp hs hq).2 l hl i hi (BarFix.self _)
 
 /-- The workers' scratches after the site's writes. -/
-theorem tls (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
+theorem tls (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) :
     TlsScratch σ c.T c.sc.tbs c.sc.off c.sc.lines d := by
   refine ProverX64V3Clmul.Mle.FillTab.TlsScratch.of_sameOutside hS.ready.1.2.2.2.1 h.kept h.same fun i hi q hq hw => ?_
   have hc : InRegions (c.sc.regions c.T) q :=
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-  rcases hw with hw | hw | hw
-  · exact hs.scr q hc (hp.fr_stk (BarFix.sub hw (by decide) (by decide)))
-  · exact hs.scr q hc (hp.fr_stk (Nat.lt_of_lt_of_le hw (by decide)))
+  rcases hw with hw | hw
+  · exact hs.scr q hc (hp.fr_stk (hX.inWr hw))
   · refine ((hp.entryOk hS.two hs).shared.2.2.2.1 q (.inl (.inl ⟨hS.two, .inl hw⟩))).2.2.2 ?_
     rw [List.append_nil]
     exact hc
 
-/-- The workers' array is as at 619. -/
-theorem arr (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64}
-    (hq : InRange c.wp (workerBytes * c.T) q) : d.get? q = m.dmem.get? q := by
+/-- The workers' array is as at the site's start. -/
+theorem arr (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c)
+    (hs : c.PubShared it) {q : BitVec 64} (hq : InRange c.wp (workerBytes * c.T) q) : d.get? q = m.dmem.get? q := by
   have PP := hS.pool
-  refine h.far hp (fun hst => (hS.stack_off hp hs hst).1 ⟨hS.two, .inr (.inl hq)⟩) ?_
+  refine h.far hX hp (fun hst => (hS.stack_off hp hs hst).1 ⟨hS.two, .inr (.inl hq)⟩) ?_
   exact ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers (ProverX64V3Clmul.Runtime.PoolAt.bytes PP.pool).2
     (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hq
 
 /-- **From the entry to the published job** nothing was handed out and no worker started. -/
-theorem since (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
+theorem since (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) :
     CallSince c.T c.pool c.wp [] c.σ c.sc.lines c.m0.dmem σ c.sc.lines d := by
   refine hS.since.trans (.write h.kept (ProverX64V3Clmul.Runtime.PoolAt.array hS.pool.pool).2 fun q hq =>
-    hq.elim (fun hq => ?_) fun hq => h.arr hS hp hs hq)
+    hq.elim (fun hq => ?_) fun hq => h.arr hS hX hp hs hq)
   obtain ⟨j, hj, rfl⟩ : ∃ j < 8, q = c.pool + BitVec.ofNat 64 poolWorkers + BitVec.ofNat 64 j :=
     ⟨_, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' _ _).symm⟩
   rw [po_off]
@@ -448,44 +616,46 @@ theorem since (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs
     (by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkers; omega)
 
 /-- The words that a worker's start only reads are the entry's. -/
-theorem ro (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64}
-    (hq : ThreadRo q) : d.get? q = c.m0.dmem.get? q := by
-  refine (h.far hp ((hS.facts hp hs).ro q hq).2.1 fun hin => ?_).trans (hS.ro q hq)
+theorem ro (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c)
+    (hs : c.PubShared it) {q : BitVec 64} (hq : ThreadRo q) : d.get? q = c.m0.dmem.get? q := by
+  refine (h.far hX hp ((hS.facts hp hs).ro q hq).2.1 fun hin => ?_).trans (hS.ro q hq)
   exact ((hS.ready.2.2.2 hS.two).2.2 q hq).1 ⟨hS.two, .inl hin⟩
 
 /-- The `call` slot of the job's vtable is the entry's. -/
-theorem vtSame (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) {q : BitVec 64}
-    (hq : InRange (addrOf gatheredRunVtableLabel + BitVec.ofNat 64 vtableCall) 8 q) :
+theorem vtSame (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c)
+    (hv : c.VtOff it X.vtl) {q : BitVec 64} (hq : InRange (addrOf X.vtl + BitVec.ofNat 64 vtableCall) 8 q) :
     d.get? q = c.m0.dmem.get? q := by
-  obtain ⟨-, h2, -, -, -, h6, -⟩ := hs.vt hS.two q hq
-  exact (h.far hp h2 fun hin => h6 ⟨hS.two, .inl hin⟩).trans (hS.vt q hq)
+  obtain ⟨-, h2, -, -, -, h6, -⟩ := hv hS.two q hq
+  exact (h.far hX hp h2 fun hin => h6 ⟨hS.two, .inl hin⟩).trans (hS.vt q hq)
 
 /-- **The job is published**: its environment, vtable, task count, and the trampoline in the vtable's slot. -/
-theorem jobAt (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
-    JobAt c.pool c.passJob d := by
+theorem jobAt (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c)
+    (hv : c.VtOff it X.vtl) : JobAt c.pool (X.job c) d := by
   obtain ⟨g1, g2, g3, g4⟩ := hp.geo
-  refine ⟨fun h0 => ?_, h.data, h.vt, h.tasks, hp.vtSlot.1.of_agree fun i hi => h.vtSame hS hp hs ?_, hp.vtSlot.2⟩
-  · have e : (c.fr 216).toNat = c.fbase.toNat + 216 := po_add (a := c.fbase) (o := 216) (by omega)
-    have h1 : c.fr 216 = 0 := h0
+  have hs := hp.slotAt hX.vt
+  refine ⟨fun h0 => ?_, h.data, h.vt, h.tasks, hs.1.of_agree fun i hi => h.vtSame hS hX hp hv ?_, hs.2⟩
+  · obtain ⟨e0, e1⟩ := hX.env
+    have e : (c.fr X.env).toNat = c.fbase.toNat + X.env := po_add (a := c.fbase) (o := X.env) (by omega)
+    have h1 : c.fr X.env = 0 := h0
     rw [h1] at e
     have : (0 : BitVec 64).toNat = 0 := rfl
     omega
   · exact ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
 
 /-- The topology is as at the entry. -/
-theorem topo (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
+theorem topo (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) :
     TopologyAt c.T d := by
   refine ProverX64V3Clmul.Runtime.TopologyAt.of_agree hS.ready.1.1 fun i hi => ?_
   have hst : ProverX64V3Clmul.Runtime.Statics (addrOf topologyLabel + BitVec.ofNat 64 i) :=
     .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
-  exact h.far hp (fun hq => (hS.stack_off hp hs hq).2.1 hst) fun hin => hS.pool.not_statics ⟨hS.two, .inl hin⟩ hst
+  exact h.far hX hp (fun hq => (hS.stack_off hp hs hq).2.1 hst) fun hin => hS.pool.not_statics ⟨hS.two, .inl hin⟩ hst
 
 /-- The dispatcher's `WORKER_ID` is `0`. -/
-theorem cell (h : PubMem c m.dmem d) (hS : PoolSite c it σ m) (hp : Pre c) (hs : c.PubShared it) :
+theorem cell (h : PubMem X c it m.dmem d) (hS : PoolSite X c it σ m) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) :
     WordAt d c.cell 8 0 := by
   refine hS.ready.1.2.2.1.of_agree fun i hi => ?_
   have hin : InRange c.cell 8 (c.cell + BitVec.ofNat 64 i) := ProverX64V3Clmul.Runtime.inRange_add (by decide) hi
-  refine h.far hp (((hp.entryOk hS.two hs).shared.2.2.2.1 _ (.inl (.inr (.inr (.inr (.inl hin)))))).1) fun hq => ?_
+  refine h.far hX hp (((hp.entryOk hS.two hs).shared.2.2.2.1 _ (.inl (.inr (.inr (.inr (.inl hin)))))).1) fun hq => ?_
   exact hS.pool.cellApart i hi ⟨hS.two, .inl hq⟩
 
 end PubMem
@@ -494,7 +664,7 @@ end
 
 end
 
-#guard_axioms Call.PoolAt.site
+#guard_axioms Call.MemAt.poolSite
 #guard_axioms PubMem.jobAt
 
 end ProverX64V3Clmul.Ntt.Transform

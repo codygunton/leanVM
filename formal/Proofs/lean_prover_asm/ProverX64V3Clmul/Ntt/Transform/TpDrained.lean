@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.TpQuiet
+public import ProverX64V3Clmul.Ntt.Transform.TpSite
 public import ProverX64V3Clmul.Ntt.Transpose.Dispatch
 import ProverAsm.Heavy
 
@@ -28,9 +28,9 @@ sequential view of `drain`'s call: the job is over, and memory is as `TlmEnd` sa
 structure Call.Transposed [Host] (c : Call) (it : BitVec 64) (k S : Nat) (σ : RtState) (d0 : DataMem) (m : MachineData)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 366)
-  regs : Quiet.Inv (tcWaitCtx c.pool m) (k + 347) tcWaitTable st
+  regs : Quiet.Inv (tileSite.waitCtx c.pool m) (k + 347) tileSite.waitTable st
   waited : ∃ j, Waited (reg m .rdi) j st.data.dmem
-  entry : ∃ o, TcEntry c it k S σ d0 o m
+  entry : ∃ o, DrainEntry tileSite c it k S σ d0 o m
   post : ∃ σ' lines', ProverX64V3Clmul.Ntt.Transpose.TlmEnd c.rt S c.T c.sc.tbs c.sc.off c.wp σ c.sc.lines m c.tcap d0
     σ' lines' st.data.dmem
   woken : Woken c.T c.wp σ.thr m.dmem st.data.dmem
@@ -39,16 +39,7 @@ end
 
 public section
 
-variable [Host] {k kt kr ka kf : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64} {σ : RtState}
-
-/-- `drain`'s entry gives what the job's site needs of the run. -/
-theorem TcEntry.tpEntry {o : MachineState} {m0 m : MachineData} (E : TcEntry c it k S σ m0.dmem o m)
-    (h : TcSite c it σ m0) (hp : Pre c) (hs : c.PubShared it) : c.TpEntry σ m0.dmem m :=
-  ⟨h.two, E.rdi, E.rsp, h.live, E.mem.since h hp hs, E.rtAt, E.mem.same.mono fun q hq => by
-    rcases hq with hq | hq | hq
-    · exact .inr (.inl hq)
-    · exact .inl (Nat.lt_of_lt_of_le hq (by decide))
-    · exact .inr (.inr hq)⟩
+variable [Host] {k kt kr ka kf : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64}
 
 /-- **`transform`'s transpose on the pool**, from directive 305 to the end of the wait. -/
 theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
@@ -61,18 +52,21 @@ theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s := by
-  obtain ⟨σ, h⟩ := Call.PoolT.site hp hSc hsh hs hv hA
+  obtain ⟨σ, h⟩ := Call.PoolT.site hp hSc hsh hs hv.vt hA
   have hJ := Call.PoolT.job hp hA
   have hrl := hA.p.1.plan.noLanes
   -- the `tls_index` is the entry's
   have htl : ∀ q, TlsByte q → s.data.dmem.get? q = c.m0.dmem.get? q := fun q hq =>
     hA.p.1.mem.far_same hp hSc (ht.stack q hq) (ht.own q hq) (ht.src q hq) (ht.inTask q hq)
       (BarFix.mapped ht.index.1 hq)
-  refine (tc_to_drain hk hp hs hv hS (by omega) hA.pc h).bind fun o ⟨_, E⟩ => ?_
-  have hDA := E.dispatchAt hk hp hs hv hS h
+  refine (h.to_drain hk tileSite_ok hp hs hv.vt hS (by omega) hA.pc).bind fun o ⟨_, E⟩ => ?_
+  have hDA := E.dispatchAt hk tileSite_ok hp hs hv.vt hS h
+  have hout : Host.addrOf (k + tileSite.ret + tileSite.out) = Host.addrOf (k + 366) :=
+    congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 347 19)
   refine (ProverX64V3Clmul.Ntt.Transpose.tlm_dispatch hd hDA hkt hkr hka hkf (t := c.tcap) rfl hJ.geometry hJ.outWrap
-    fun stk mem P => ?_).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ => ⟨σ, _, h1, h2, h3, ⟨o, E⟩, h4, h5⟩
-  exact Call.tlm_site (E.tpEntry h hp hs) hJ hp hrl hs hv hin ht htl hS hroom
+    fun stk mem P => ?_).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>
+      ⟨σ, _, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5⟩
+  exact E.tlm_site h hJ hp hrl hs hv hin ht htl hS hroom
     (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil)
     (fun _ h => ProverAsm.Runtime.X64.Reserve.AtHandleError.atStop h) rfl (hDA.entry stk mem) (hDA.pool stk mem) P
 
