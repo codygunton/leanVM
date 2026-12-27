@@ -59,7 +59,7 @@ theorem commit_ood_budget (hP : CodePlaced commitCode)
       AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP
   have htr := transform_code hC hR hbudget hbc hSw
-  obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, hpma, hfree, -, htls, hplt, -⟩, hdr, honce⟩ := hR
+  obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, hpma, hfree, -, htls, hplt, -⟩, hdr, -⟩ := hR
   obtain ⟨hs, hj, -, he⟩ := commit_fits hb hSw hS
   obtain ⟨_, hpN⟩ := hC.builderNew
   obtain ⟨_, hpK⟩ := hC.sink.keccakF
@@ -85,7 +85,7 @@ theorem commit_ood_budget (hP : CodePlaced commitCode)
   exact commit_ood_placed hp hpN hpK hpS hpI hpG hpF hpD hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hb
     hmal hrea hpma hfree htls hplt (hdr _ hj.evalRuntime hj.evalWorkers) he.eval he.sample he.ood htb hoff h e hmsg hcal
     hmc hms he.standard he.transform htr
-    (Keep.keepOpen_image (hP.mono (List.subset_append_left _ _)) (honce _) hcal hms hmc hb hs.absorb h
+    (Keep.keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb h
       (Nat.le_trans (Nat.le_add_left _ _) he.runtime) hI)
 
 /-- **`commit_keeping` and `ood_sample`, from the caller's host and the runtime's contracts.** `k` is the place of

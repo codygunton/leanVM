@@ -28,12 +28,12 @@ variable [Host] {S0 : Nat} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat}
 
 /-- **What `commit_keeping`'s proof leaves open** (`KeepOpen`), from the same premises, with the sink's read-only memory
 from the loaded image (`ImageSource`). `CommitPre` does not give it. -/
-theorem keepOpen_image (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
+theorem keepOpen_image (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hI : ImageSource S σ0 T cell sc m0) :
     KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0 :=
-  ⟨hI, keepSink_placed hk hcall hcal hms hmc hb hSs h hS (hI.readImage h)⟩
+  ⟨hI, keepSink_placed hk hcal hms hmc hb hSs h hS (hI.readImage h)⟩
 
 end
 
@@ -46,7 +46,8 @@ The batch width is `4`. The premises that are left:
 - the placed code: `commit_keeping`'s, and the sink's with that of its callees (`CodePlaced absorbCode`);
 - the contracts of `commit_keeping`'s callees: `NewSpec`, `StandardSpec`, `MallocSpec`, `FreeSpec`, `MemcpySpec`,
   `FinishSpec`, and `TransformSpecOnce InHole` (`transform_code` proves it);
-- the contracts of the sink's callees in the C library: `OnceCallSpec`, `CallocSpec`, `MemsetSpec`, `MemcpySpec`;
+- the contracts of the sink's callees in the C library: `CallocSpec`, `MemsetSpec`, `MemcpySpec`. `Once::call`'s comes
+  from its placed code, for the run of one thread;
 - the bounds between the stacks;
 - at the start: `CommitPre`, and what it does not give: `IN_TASK`'s facts and the message's address (`KeepTls`), and the
   loaded image (`ImageSource`). -/
@@ -57,8 +58,8 @@ theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx 4)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off)
-    (hcall : OnceCallSpec rt (S0 + Once.closureFrame)) (hcal : CallocSpec rt S0) (hms : MemsetSpec S0)
-    (hmc0 : MemcpySpec S0) (hb : rt.budget ≤ S0) (hSs : Absorb.absorbStack S0 ≤ Ss) :
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc0 : MemcpySpec S0) (hb : rt.budget ≤ S0)
+    (hSs : Absorb.absorbStack S0 ≤ Ss) :
     ∀ σ0 T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673))
         (fun m0 => CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 ∧
@@ -66,7 +67,7 @@ theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
         (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
   keep_spec hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr (by decide) (by decide)
     fun _ _ _ _ _ _ _ h hI ↦
-      keepSink_placed hk hcall hcal hms hmc0 hb hSs h (Nat.le_trans (Nat.le_add_left _ _) hSn) (hI.readImage h)
+      keepSink_placed hk hcal hms hmc0 hb hSs h (Nat.le_trans (Nat.le_add_left _ _) hSn) (hI.readImage h)
 
 end
 

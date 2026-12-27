@@ -22,9 +22,12 @@ builder. `absorb`'s whole-call precondition does not hold there (`not_absorbPre_
   number of threads. The contracts of `LeafHasher::hash` and `hash_many_from_state_uninit` come from the placed code:
   `leaf_hash_specIn_placed` and `hash_many_specIn`, the forms of `leaf_hash_correct` and `hash_many_spec_placed` with
   confined accesses. `complete` runs from its placed code, cut at each `lock xadd`. A call of `memcpy`, `memset`,
-  `calloc` or `Once::call` is a step of the pool's machine here, so no contract of these four is a premise.
+  `calloc` or `Once::call` is a step of the pool's machine here, so no contract of these four is used.
 - `sinkSpec_callees`: the sink's contract (`SinkSpec`), which `transform`'s contract also takes. It is from
-  `leaf_hash_correct`, `hash_many_spec_placed` and `complete_spec`, and the contracts of these four functions.
+  `leaf_hash_correct`, `hash_many_spec_placed`, `complete_spec` and `Once::call`'s contract, all from the placed code,
+  and
+  the contracts of the other three. This is the run of one thread. `Once::call`'s contract is for that run only: a
+  thread that waits for another thread's initializer is not in it.
 
 Both facts for each pin, context and window are `KeepSink` (`keepSink_placed`).
 
@@ -102,9 +105,9 @@ theorem winRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
   obtain ⟨σp, dp, hps, -⟩ := h.flags
   exact ⟨sinkL m0 (ctrWords m0 pin), (· = lockWord m0), sinkL_ctr_aligned hps, sinkRealized_callees hk hb hSs h⟩
 
-/-- **The sink's contract, its callees placed**, from the contracts of `Once::call`, `calloc`, `memset` and `memcpy`. -/
-theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
-    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
+/-- **The sink's contract, its callees placed**, from the contracts of `calloc`, `memset` and `memcpy`. -/
+theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcal : CallocSpec rt S0) (hms : MemsetSpec S0)
+    (hmc : MemcpySpec S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
     (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
     SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) := by
   obtain ⟨h1, h2, h3⟩ := absorbStack_fits hSs
@@ -114,20 +117,21 @@ theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcall : OnceCallSpec rt (S0 +
   obtain ⟨_, hpi⟩ := hk.onceInit
   obtain ⟨_, hpf⟩ := hk.onceClosure
   have h4 : S0 ≤ leafHashStack S0 := by unfold leafHashStack; omega
-  exact sinkSpec_call hpc hpa hpi hpf hcall hcal (hk.complete_spec hmc (Nat.le_refl _)) (hk.leafHash_spec hms hmc)
-    (hk.hashMany_spec hmc) hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3 (by omega) (by omega) h2
+  exact sinkSpec_call hpc hpa hpi hpf (hk.onceCall_spec _) hcal (hk.complete_spec hmc (Nat.le_refl _))
+    (hk.leafHash_spec hms hmc) (hk.hashMany_spec hmc) hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3
+    (by omega) (by omega) h2
 
-/-- **The sink's code, its callees placed** (`KeepSink`), from the contracts of `Once::call`, `calloc`, `memset` and
-`memcpy`, for each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
+/-- **The sink's code, its callees placed** (`KeepSink`), from the contracts of `calloc`, `memset` and `memcpy`, for
+each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
 tables and slots in its memory (`ReadImage`). -/
-theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode) (hcall : OnceCallSpec rt (S0 + Once.closureFrame))
+theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hRI : ReadImage m0) : KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 :=
   fun _ σ d hps _ hcx _ hg hah ↦
     have hc := Absorb.AbsorbCode.of_placed hk
     have hs := ⟨h, hS, hRI, ⟨σ, d, hps, hg⟩, hcx, hah⟩
-    ⟨sinkSpec_callees hc hcall hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hb hSs hs⟩
+    ⟨sinkSpec_callees hc hcal hms hmc hSs hs, fun _ _ _ ↦ winRealized_callees hc hb hSs hs⟩
 
 end
 

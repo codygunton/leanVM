@@ -64,7 +64,7 @@ theorem commit_field_budget (hP : CodePlaced commitCode) {k : Nat}
         (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) := by
   have hC := CommitCode.of_placed hP
   have htr := transform_code hC hR hbudget hbc hSw
-  obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, -, hfree, -⟩, -, honce⟩ := hR
+  obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, -, hfree, -⟩, -, -⟩ := hR
   obtain ⟨hs, -, -, he⟩ := commit_fits hb hSw hS
   obtain ⟨_, hpN⟩ := hC.builderNew
   obtain ⟨_, hpK⟩ := hC.sink.keccakF
@@ -80,7 +80,7 @@ theorem commit_field_budget (hP : CodePlaced commitCode) {k : Nat}
     (by omega) (Standard.standard_spec hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega)))
     he.runtime hmal he.runtime hfree he.runtime hmc he.finish (finishSpec_placed hpF hpD hrea hfree) he.transform htr
-    (honce _) hcal hms hmc hb hs.absorb
+    hcal hms hmc hb hs.absorb
 
 /-- **`commit_keeping`'s field**, `prove_execution` placed at `k`, with the two clauses that `CommitPre` misses. -/
 theorem commit_field (hP : CodePlaced commitCode) {k : Nat}

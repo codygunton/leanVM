@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # A host that has `absorb`'s code
 
 `absorbCode_placed`: a host exists on which `CodePlaced absorbCode` holds, so that premise is not vacuous. The host is
-these nine functions one after the other. It is made up: nothing here speaks of a linked file.
+these ten functions one after the other. It is made up: nothing here speaks of a linked file.
 -/
 
 namespace ProverAsm.Witness.AbsorbCode
@@ -175,10 +175,28 @@ def fClosure0Closure0 : Fn :=
     pClosure0Closure0, 1, 76, _,
     okClosure0Closure0⟩
 
-/-- The nine functions, in the order of `absorbCode`. -/
+def sOnceCall : Label :=
+  "_RNvMs0_NtNtNtNtCs8ZKwes1zzDd_3std3sys4sync4once5futexNtB5_4Once4call"
+
+def pOnceCall : Label :=
+  ".LOnceCall"
+
+theorem okOnceCall :
+    fnOk sOnceCall
+      pOnceCall 65 404
+      ProverX64V3Clmul.Isa.OnceCall.code = true := by
+  decide +kernel
+
+def fOnceCall : Fn :=
+  ⟨sOnceCall,
+    pOnceCall, 65, 404, _,
+    okOnceCall⟩
+
+/-- The ten functions, in the order of `absorbCode`. -/
 def fns : List Fn :=
   [fMerkleBuilderAbsorb, fMerkleProgressClosure0, fMerkleProgressClosure02, fLeafHasherHash,
-    fLanesHashManyFromStateUninit, fKeccak256KeccakF, fMerkleBuilderComplete, fLanesFirstNonce, fClosure0Closure0]
+    fLanesHashManyFromStateUninit, fKeccak256KeccakF, fMerkleBuilderComplete, fLanesFirstNonce, fClosure0Closure0,
+    fOnceCall]
 
 theorem fns_size : (fns.map (·.size)).sum < 2 ^ 64 := by decide +kernel
 
