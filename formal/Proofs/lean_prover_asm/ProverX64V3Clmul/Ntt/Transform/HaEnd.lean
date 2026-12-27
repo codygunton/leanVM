@@ -396,6 +396,37 @@ theorem Call.EndAt.clear (hp : Pre c)
     rw [show ∀ x, off c.a.w x = c.a.w + BitVec.ofNat 64 x from fun _ => rfl, po_off]
     exact ProverAsm.Runtime.inRange_ofLt hlt
 
+/-- The memory of the clear of `IN_TASK` is well formed: the frame and `IN_TASK`'s byte. -/
+theorem Call.EndAt.clearEnv {s : MachineData} (h : c.EndAt it f bs ls σ s) (hp : Pre c) (hit : c.ItOk it)
+    (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) :
+    (Transform.clearEnv c.fbase it s).WFRo := by
+  have itGone : ¬ c.RtGone it := hp.regs_gone hit hin hs hc hit.2.1 (.inr rfl)
+  have itFr : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
+  have z : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := BitVec.add_zero
+  have a01 : Apart c.fbase 632 it 1 := ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide)
+    fun i hi hx => itFr (by
+      obtain rfl : i = 0 := by omega
+      rwa [z] at hx)
+  refine Env.wf_of_ro (env := Transform.clearEnv c.fbase it s) ⟨⟨fun i hi => ?_, hp.fr_nw⟩, ⟨fun i hi => ?_, ?_⟩,
+    trivial⟩ ?_
+  · have hq := hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (a := c.fbase) (n := 632) (by decide) hi)
+    exact h.late.kept _ (hp.stk_gone hs hq) (hp.stk_some hq)
+  · obtain rfl : i = 0 := by omega
+    rw [z]
+    exact h.late.kept _ itGone hit.2.2.1
+  · show it.toNat + 1 ≤ 2 ^ 64
+    have := it.isLt
+    omega
+  · intro r r' b b' n n' _ hne h1 h2
+    have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
+    have hr' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
+    rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl <;>
+      rcases (show r' = 0 ∨ r' = 1 by omega) with rfl | rfl <;> cases h1 <;> cases h2
+    · exact absurd rfl hne
+    · exact a01
+    · exact ProverX64V3Clmul.Trace.apart_symm a01
+    · exact absurd rfl hne
+
 /-- **From 1414 to the return**, after the sink's last call. -/
 theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
     (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
@@ -405,38 +436,12 @@ theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     (hpc : s.pc = Host.addrOf (k + 1414)) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data) s := by
-  have itGone : ¬ c.RtGone it := hp.regs_gone hit hin hs hc hit.2.1 (.inr rfl)
   have itFr : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
-  have z : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := BitVec.add_zero
-  have a01 : Apart c.fbase 632 it 1 := ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide)
-    fun i hi hx => itFr (by
-      obtain rfl : i = 0 := by omega
-      rwa [z] at hx)
-  have hwf : (clearEnv c.fbase it s.data).WFRo := by
-    refine Env.wf_of_ro (env := clearEnv c.fbase it s.data) ⟨⟨fun i hi => ?_, hp.fr_nw⟩, ⟨fun i hi => ?_, ?_⟩,
-      trivial⟩ ?_
-    · have hq := hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (a := c.fbase) (n := 632) (by decide) hi)
-      exact h.late.kept _ (hp.stk_gone hs hq) (hp.stk_some hq)
-    · obtain rfl : i = 0 := by omega
-      rw [z]
-      exact h.late.kept _ itGone hit.2.2.1
-    · show it.toNat + 1 ≤ 2 ^ 64
-      have := it.isLt
-      omega
-    · intro r r' b b' n n' _ hne h1 h2
-      have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
-      have hr' : r' < 2 := (List.getElem?_eq_some_iff.mp h2).1
-      rcases (show r = 0 ∨ r = 1 by omega) with rfl | rfl <;>
-        rcases (show r' = 0 ∨ r' = 1 by omega) with rfl | rfl <;> cases h1 <;> cases h2
-      · exact absurd rfl hne
-      · exact a01
-      · exact ProverX64V3Clmul.Trace.apart_symm a01
-      · exact absurd rfl hne
   obtain ⟨deep, _, -, g2, -, -, g4, -⟩ := id h.plan
   have hd64 : deep < 2 ^ 64 := by
     obtain ⟨_, _, -, -, -, -, -, h63, -⟩ := hp.args
     omega
-  refine (hand_clear hk hwf hpc h.rsp hitw (g4 (64, deep) (by simp))).bind
+  refine (hand_clear hk (h.clearEnv hp hit hs hin hc) hpc h.rsp hitw (g4 (64, deep) (by simp))).bind
     fun s1 ⟨p1, p2, p3, p4, p5, p6, p7, p8⟩ => ?_
   refine (h.clear hp hP hit hs hin hc hcp hso p2 p3 p4 p6 p7).toReturn hk hp hP hit hsh hs hin hc hso hC p8 ?_ p1
   rw [p5, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd64]

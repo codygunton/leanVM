@@ -144,7 +144,7 @@ theorem ltSh_eval (h : ltS.eval E = BitVec.ofNat 64 lt) (hl : lt ≤ 63) : ltShS
 
 /-- **A task's words** (ghost `90`). -/
 theorem chunk_eval (h : ltS.eval E = BitVec.ofNat 64 lt) (hl : lt ≤ 63) (v29 : E.vars 29 = BitVec.ofNat 64 n)
-    (hn : n * 2 ^ lt < 2 ^ 64) : chunkS.eval E = BitVec.ofNat 64 (n * 2 ^ lt) := by
+    (hn : n * 2 ^ lt < 2 ^ 64) : mdChunkS.eval E = BitVec.ofNat 64 (n * 2 ^ lt) := by
   show BinOp.apply .shl .W64 (E.vars 29) (ltShS.eval E) = _
   rw [ltSh_eval h hl, v29]
   exact shl_nat (by omega) hn

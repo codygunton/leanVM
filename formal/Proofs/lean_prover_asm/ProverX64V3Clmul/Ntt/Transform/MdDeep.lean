@@ -9,7 +9,8 @@ import ProverAsm.Heavy
 # `transform`: the deep pass's job at its dispatch (1021), and the runs from 820
 
 - `Call.deepEnv`: at a cut that knows `deepW`'s words, the environment of the deep pass's job (`ChunksEnvAt`), and its
-  closure's captures (`DeepCapsAt`) for the plan `Call.deepPlan`, the sink and the defer flag `1`.
+  closure's captures (`DeepCapsAt` by `Call.DeepEnv.caps`) for the plan `Call.deepPlan`, the sink and the defer flag
+  `1`.
 - `Call.MidEnd`: where this part ends, at 1160 with every layer done, or at 1021 with the job's environment.
 - `Call.s820_1021` and `Call.s820r_1021`: the runs from 820, after a transpose with no gathered pass (through
   `replicate`), and after the gathered passes.
@@ -38,7 +39,30 @@ word of the captures' address at `144(%rsp)`, the captures at `208(%rsp)`, the v
 structure Call.DeepEnv (c : Call) (d : DataMem) : Prop where
   env : ChunksEnvAt d (c.fr 128) (c.fr 176) (c.fr 152) (c.fr 216) (c.fr 40) c.a.w
     (c.a.numNtts * 2 ^ c.a.blockLog c.T) (c.a.windowRows * c.a.numNtts)
-  caps : DeepCapsAt d (c.fr 216) (reg c.m0 .rsi) c.deepPlan (c.a.blockLog c.T) c.a.firstRow (some c.a.sink) true
+  words : WordsAt d (c.fr 216) [(0, (c.fr 208).toNat), (8, (c.fr 328).toNat), (16, (c.fr 568).toNat),
+    (24, (reg c.m0 .rsi).toNat), (32, (c.fr 544).toNat), (40, (c.fr 552).toNat), (48, (c.fr 560).toNat),
+    (56, (c.fr 192).toNat), (64, (c.fr 296).toNat), (72, (c.fr 200).toNat)]
+  first : UsizeAt d (c.fr 208) (c.a.firstRow / 2 ^ c.a.blockLog c.T)
+  plan : WordsAt d (c.fr 328) [(0, c.a.N), (8, c.a.numNtts), (16, c.a.start), (24, c.ds),
+    (32, planFit (2 ^ 17) c.a.numNtts), (40, c.a.blockLog c.T), (48, c.a.numNtts * 2 ^ c.a.blockLog c.T),
+    (56, c.a.N - c.a.blockLog c.T), (64, c.a.sink.data.toNat)]
+  defer : BytesAt d (off (c.fr 328) 80) [1]
+  chunk : UsizeAt d (c.fr 568) (c.a.numNtts * 2 ^ c.a.blockLog c.T)
+  logD : UsizeAt d (c.fr 544) c.a.N
+  num : UsizeAt d (c.fr 552) c.a.numNtts
+  deepStart : UsizeAt d (c.fr 560) c.ds
+  outer : UsizeAt d (c.fr 192) (c.a.N - c.a.blockLog c.T)
+  data : UsizeAt d (c.fr 296) c.a.sink.data.toNat
+  logTask : UsizeAt d (c.fr 200) (c.a.blockLog c.T)
+  planVt : UsizeAt d (off (c.fr 328) 72) c.a.sink.vtable.toNat
+  dataVt : UsizeAt d (off (c.fr 296) 8) c.a.sink.vtable.toNat
+
+omit [Kraken.Labels] in
+/-- The captures, as the closure's contract states them. -/
+theorem Call.DeepEnv.caps {c : Call} {d : DataMem} (h : c.DeepEnv d) :
+    DeepCapsAt d (c.fr 216) (reg c.m0 .rsi) c.deepPlan (c.a.blockLog c.T) c.a.firstRow (some c.a.sink) true :=
+  ⟨_, _, _, _, _, _, _, _, _, h.words, h.first, h.plan, h.defer, h.chunk, h.logD, h.num, h.deepStart, h.outer,
+    h.data, h.logTask, fun _ hx => Option.some.inj hx ▸ ⟨h.planVt, h.dataVt⟩⟩
 
 /-- **The deep pass's dispatch, or none**: at 1160 with every layer done, or at 1021 with the job in the frame. -/
 def Call.MidEnd [Host] (c : Call) (k : Nat) (it : BitVec 64) (s : MachineState) : Prop :=
@@ -116,10 +140,9 @@ theorem Call.deepEnv {B : Cut2} (hBr : B.rs = gaRs) (hBw : ∀ w ∈ deepW, w �
     exact byte_flag (b := true) hD.flag
   refine ⟨⟨pt (by decide +kernel), pt (by decide +kernel), ?_, pt (by decide +kernel),
     num (by decide +kernel) (congrArg BitVec.toNat hD.window), ?_, ?_⟩,
-    c.fr 208, c.fr 328, c.fr 568, c.fr 544, c.fr 552, c.fr 560, c.fr 192, c.fr 296, c.fr 200, ?_,
-    num (by decide +kernel) hD.first, ?_, flag, num (by decide +kernel) hD.chunk, num (by decide +kernel) hT.logD,
+    ?_, num (by decide +kernel) hD.first, ?_, flag, num (by decide +kernel) hD.chunk, num (by decide +kernel) hT.logD,
     num (by decide +kernel) hT.num, num (by decide +kernel) hT.deepStart, num (by decide +kernel) hD.outer,
-    num (by decide +kernel) hdat, num (by decide +kernel) hD.logTask, ?_⟩
+    num (by decide +kernel) hdat, num (by decide +kernel) hD.logTask, ?_, ?_⟩
   · rw [c.fr_off]
     exact pt (by decide +kernel)
   · rw [c.fr_off]
@@ -151,10 +174,10 @@ theorem Call.deepEnv {B : Cut2} (hBr : B.rs = gaRs) (hBw : ∀ w ∈ deepW, w �
     · exact num (o := 376) (by decide +kernel) hD.chunk
     · exact num (o := 384) (by decide +kernel) hD.outer
     · exact num (o := 392) (by decide +kernel) hdat
-  · intro x hx
-    obtain rfl : c.a.sink = x := Option.some.inj hx
-    rw [c.fr_off, c.fr_off]
-    exact ⟨num (by decide +kernel) hvt, num (by decide +kernel) hvt⟩
+  · rw [c.fr_off]
+    exact num (by decide +kernel) hvt
+  · rw [c.fr_off]
+    exact num (by decide +kernel) hvt
 
 /-- **From 842 to the end of this part.** No stop is on the way. -/
 theorem Call.s842_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)

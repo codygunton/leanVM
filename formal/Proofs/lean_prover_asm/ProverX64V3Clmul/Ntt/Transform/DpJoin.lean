@@ -9,6 +9,7 @@ import ProverAsm.Heavy
 /-!
 # `transform`'s deep pass: the code around its job
 
+- `deep_call`: the call of `__tls_get_addr` for `IN_TASK` (1021), its return address in the frame.
 - `deep_flag`: from the return of `__tls_get_addr` (1022) to the dispatch (1036) with two tasks and two threads or more,
   else to the inline call (1149). `IN_TASK` is set, and its address is in RBX.
 - `deep_join`: from the end of the wait (1097) to the job's end (1156), the pool's locks released.
@@ -25,6 +26,21 @@ open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
 set_option Elab.async false
 
 @[expose] public section
+
+/-- At 1021: region `0` the frame (RSP its offset `8`), RDI the `tls_index`. -/
+def dcS : SState := initRo [] [632] [(.rsp, .ptr 0 8), (.rdi, .label inTaskTlsIndexLabel)] [] [] []
+
+sym_walk wCallD := run AdditiveNttF64Transform.code jt [] 1021 dcS
+
+/-- **The state at the call**: the registers kept, the return address alone written. -/
+def dcGood (S : SState) : Bool :=
+  decide (S.reg .rsp = some (.ptr 0 0)) && decide (S.reg .rdi = some (.label inTaskTlsIndexLabel)) &&
+    decide (S.reg .rbp = some (.reg .rbp)) && decide (S.reg .r14 = some (.reg .r14)) &&
+    ProverX64V3Clmul.Trace.writesIn [0] S && keepsOff 0 632 [(0, 8)] S.mem
+
+/-- The walk's memory at 1021. -/
+def dcEnv [Host] (k : Nat) (B : BitVec 64) (d : MachineData) : Env :=
+  { Env.ofMachine d [(B, 632)] (fun _ => 0) (Host.addrOf (k + 1022)).toBitVec with roRegions := [] }
 
 sym_walk wFlagD := run AdditiveNttF64Transform.code jt [1036, 1149, 1497, 1617] 1022 hfS
 
@@ -65,6 +81,40 @@ public section
 
 section
 variable [Host] {k : Nat} {B : BitVec 64}
+
+/-- **The call of `__tls_get_addr` at 1021**, `B` the frame's base. -/
+theorem deep_call (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState}
+    (hwf : (dcEnv k B st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1021)) (hsp : rspOf st.data = B + 8#64)
+    (hdi : reg st.data .rdi = addrOf inTaskTlsIndexLabel) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = Kraken.label! "__tls_get_addr@PLT" ∧
+      retOf st'.data = Host.addrOf (k + 1022) ∧ rspOf st'.data = B ∧
+      reg st'.data .rdi = addrOf inTaskTlsIndexLabel ∧ reg st'.data .rbp = reg st.data .rbp ∧
+      reg st'.data .r14 = reg st.data .r14 ∧ st'.data.df = st.data.df ∧ Kept st.data.dmem st'.data.dmem ∧
+      SameOutside st.data.dmem st'.data.dmem (InRange B 8)) st := by
+  have hm0 : Match (dcEnv k B st.data) dcS st.data := by
+    refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, hdi, trivial⟩ trivial trivial trivial
+    show reg st.data .rsp = B + BitVec.ofInt 64 8
+    exact hsp
+  have hg : dcGood wCallD.S0 = true := by decide +kernel
+  simp only [dcGood, Bool.and_eq_true, decide_eq_true_eq] at hg
+  obtain ⟨⟨⟨⟨⟨g1, g2⟩, g3⟩, g4⟩, hwi⟩, hkp⟩ := hg
+  refine walk_then hk wCallD hwf ⟨rfl, trivial⟩ hpc hm0 ⟨fun st' ⟨hm, _, hpc'⟩ => ?_, trivial⟩
+  have hb0 : (dcEnv k B st.data).regions[0]? = some (B, 632) := rfl
+  refine .done _ ⟨hpc'.1, hpc'.2, (hm.regs .rsp _ g1).trans ?_, hm.regs .rdi _ g2, hm.regs .rbp _ g3, hm.regs .r14 _ g4,
+    hm.df, fun q hq => hm.kept_ro hwf q hq, fun q hq => ?_⟩
+  · show B + BitVec.ofInt 64 0 = B
+    exact ProverX64V3Clmul.Trace.add_ofInt_zero _
+  · by_cases hin : InRange B 632 q
+    · obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hwf.noWrap 0 B 632 hb0) hin
+      have h := hm.mem 0 B 632 hb0 i hi
+      unfold memByte at h
+      rw [ProverX64V3Clmul.Runtime.keepsOff_none hkp hi fun ab hab => by
+        obtain rfl := List.mem_singleton.mp hab
+        exact fun hx => hq (ProverX64V3Clmul.Runtime.inRange_add (by decide) hx.2)] at h
+      exact h
+    · refine ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf hwi fun r hr b sz hb hin' => ?_
+      obtain rfl := List.mem_singleton.mp hr
+      rw [hb0] at hb; cases hb; exact hin hin'
 
 /-- **From the return of the call to the dispatch**, `it` `IN_TASK`'s byte, which is `0`: at 1036 with two tasks and two
 threads or more, else at the inline call (1149). -/
@@ -184,6 +234,7 @@ end
 
 end
 
+#guard_axioms deep_call
 #guard_axioms deep_flag
 #guard_axioms deep_join
 #guard_axioms deep_skip

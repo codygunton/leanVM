@@ -257,6 +257,37 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
     exact L.mem q (hp.far_lateS h2 (not_gone h1 (BarFix.mapped (hp.slotAt hX.vt).1.1 hq) h3) h3 (hvw q hq) h4 h5
       fun hT => hp.quiet_late hT h6 h7)
 
+/-- **The job's bytes are the entry's** in the record's memory. -/
+theorem Call.LateM.job_byte (h : c.LateM it σ ls d) (hp : Pre c)
+    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {q : BitVec 64} (hq : JobByte c.J c.H c.m0.dmem q) :
+    d.get? q = c.m0.dmem.get? q := by
+  have hjo := hP.2.2.2.2.2.2.1
+  have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
+      c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
+  obtain ⟨⟨o1, -, o3⟩, o4, o5⟩ := S0.job q hq
+  have hm : (c.m0.dmem.get? q).isSome := by
+    rcases hq with hq | ⟨b, hb, hq⟩
+    · exact hC.mapped _ _ S0.inv hq
+    · exact BarFix.mapped (hp.pre.2.2.1.2.2.1.2.2 b (S0.live b hb)).1 hq
+  have scr : ¬ InRegions (c.sc.regions c.T) q := fun ⟨r, hr, hx⟩ => by
+    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+    have hi := List.mem_range.mp hi
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact o3 i hi (.inl hx)
+    · rw [List.mem_singleton.mp hr] at hx
+      exact o3 i hi (.inr hx)
+  have win : ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := fun hx => by
+    obtain ⟨-, -, -, -, -, -, hJ, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      -, -, -, -, -, -, -, -, -, -, -, hH, -⟩ := hp.pre
+    have e := ProverAsm.Runtime.eq_add_of_inRange hx
+    rcases hq with hq | ⟨b, hb, hq⟩
+    · exact hJ _ hx (by rw [e] at hq; exact hq)
+    · exact hH _ hx b hb (by rw [e] at hq; exact hq)
+  refine h.core.mem q (hp.far_lateS (fun hx => (S0.stk q hx).2 hq) (not_gone o1 hm scr) scr win
+    (fun hx => (hjo.source q hx).1 hq) (fun e => hso.inTask.1 (e ▸ hq)) fun hT => hp.late_bytes hT fun hb => ?_)
+  exact (poolBytes_late hT hp.pre.2.2.2.1 hb).elim o4 fun hx => o5 ⟨hT, hx⟩
+
 /-! ## At the dispatch -/
 
 /-- **At 1246 with two threads or more** the setup is a site of the dispatch. -/
@@ -518,28 +549,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
       exact ProverAsm.Runtime.inRange_ofLt hlt
     obtain ⟨q1, q2⟩ := hp.window_quiet hin hq
     exact (far _ q2 q1 fun e => (hp.regs_free hit hin hs hc (.inr e)).1 hq).trans (h.rows r hr l hl j hj)
-  · obtain ⟨⟨o1, -, o3⟩, o4, o5⟩ := S0.job q hq
-    have hm : (c.m0.dmem.get? q).isSome := by
-      rcases hq with hq | ⟨b, hb, hq⟩
-      · exact hC.mapped _ _ S0.inv hq
-      · exact BarFix.mapped (hp.pre.2.2.1.2.2.1.2.2 b (S0.live b hb)).1 hq
-    have scr : ¬ InRegions (c.sc.regions c.T) q := fun ⟨r, hr, hx⟩ => by
-      obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-      have hi := List.mem_range.mp hi
-      rcases List.mem_cons.mp hr with rfl | hr
-      · exact o3 i hi (.inl hx)
-      · rw [List.mem_singleton.mp hr] at hx
-        exact o3 i hi (.inr hx)
-    have win : ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q := fun hx => by
-      obtain ⟨-, -, -, -, -, -, hJ, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-        -, -, -, -, -, -, -, -, -, -, -, hH, -⟩ := hp.pre
-      have e := ProverAsm.Runtime.eq_add_of_inRange hx
-      rcases hq with hq | ⟨b, hb, hq⟩
-      · exact hJ _ hx (by rw [e] at hq; exact hq)
-      · exact hH _ hx b hb (by rw [e] at hq; exact hq)
-    refine L3.core.mem q (hp.far_lateS (fun hx => (S0.stk q hx).2 hq) (not_gone o1 hm scr) scr win
-      (fun hx => (hjo.source q hx).1 hq) (fun e => hso.inTask.1 (e ▸ hq)) fun hT => hp.late_bytes hT fun hb => ?_)
-    exact (poolBytes_late hT hp.pre.2.2.2.1 hb).elim o4 fun hx => o5 ⟨hT, hx⟩
+  · exact L3.job_byte hp hP hso hC hq
   · -- the window is the whole domain
     obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, hr, -⟩ := hp.pre
     rcases hr with hr | ⟨-, hr⟩

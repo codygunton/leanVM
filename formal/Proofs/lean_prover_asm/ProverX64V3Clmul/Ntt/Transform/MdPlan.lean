@@ -240,7 +240,7 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
   have hlt63 : lt ≤ 63 := by omega
   have eL : ltS.eval E = BitVec.ofNat 64 lt := by
     rw [ltS_eval v21 v27 v85 v86 hN63 hle hgl, ← hlog]
-  have eC : chunkS.eval E = BitVec.ofNat 64 (c.a.numNtts * 2 ^ lt) := chunk_eval eL hlt63 v29 hW
+  have eC : mdChunkS.eval E = BitVec.ofNat 64 (c.a.numNtts * 2 ^ lt) := chunk_eval eL hlt63 v29 hW
   have l0 : E.load 1 0 8 = BitVec.ofNat 64 c.a.w.toNat :=
     mid_header hp hit hin hs hc rfl hA1 hL (by decide)
       (by rw [show off c.a.win 0 = c.a.win from BitVec.add_zero _]; exact hwin.1)
@@ -287,15 +287,15 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
   · -- 1559: a task has a word
     exfalso
     obtain ⟨h0, -⟩ := hc0
-    have h0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (chunkS.eval E) (chunkS.eval E)) (BitVec.ofNat 64 0) = true :=
-      h0
+    have h0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (mdChunkS.eval E) (mdChunkS.eval E))
+      (BitVec.ofNat 64 0) = true := h0
     rw [ProverAsm.Commit.X64.Absorb.and_self_apply, cmp_eq, decide_eq_true_eq, eC] at h0
     have := congrArg BitVec.toNat h0
     rw [toNat_lit hW, toNat_lit (by decide)] at this
     omega
   · -- `divl %ecx` (1009): both operands below `2^32`
     obtain ⟨h0, -⟩ := hc0
-    have h0 : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (E.load 1 8 8) (chunkS.eval E))
+    have h0 : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (E.load 1 8 8) (mdChunkS.eval E))
         (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true := h0
     rw [l8, eC, ProverAsm.Commit.X64.Absorb.shr_or_eq_zero hM hW, decide_eq_true_eq] at h0
     obtain ⟨d, pc⟩ := st

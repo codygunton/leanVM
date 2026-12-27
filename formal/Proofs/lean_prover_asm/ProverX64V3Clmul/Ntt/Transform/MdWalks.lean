@@ -133,7 +133,7 @@ def ltS : Sym := .ite (.or (.cmp .ult .W64 capS (.var 85)) (.cmp .eq .W64 capS (
 def ltShS : Sym := .bin .and .W32 (.un .trunc .W32 ltS) (.lit 63)
 
 /-- A task's words, `num_ntts << log_task`. -/
-def chunkS : Sym := .bin .shl .W64 (.var 29) ltShS
+def mdChunkS : Sym := .bin .shl .W64 (.var 29) ltShS
 
 /-- The division rounded up: the quotient `q`, and one more unless the remainder `r` is `0`. -/
 def ceilS (q r : Sym) : Sym :=
@@ -141,7 +141,7 @@ def ceilS (q r : Sym) : Sym :=
 
 /-- The edge into `c1021`, `n` the task count. -/
 def σ1021 (n : Sym) : List (Nat × Sym) :=
-  [(88, n), (89, ltS), (90, chunkS), (91, .bin .sub .W64 (.var 21) ltS), (92, .bin .shr .W64 (.load 1 24 8) ltShS),
+  [(88, n), (89, ltS), (90, mdChunkS), (91, .bin .sub .W64 (.var 21) ltS), (92, .bin .shr .W64 (.load 1 24 8) ltShS),
     (93, .load 1 0 8), (94, .load 1 8 8), (95, .un .trunc .W8 (.var 84))]
 
 theorem w1010_0 : edgeOk2 (σ1021 (ceilS (.un .trunc .W32 (.var 56)) (.var 57))) c892 c1021 8 w1010.S0 dirtyM = true ∧
@@ -160,7 +160,7 @@ theorem code_div892 : AdditiveNttF64Transform.code[974]? = some (divDir .W64 .rc
 
 /-- At the divisions: RAX the window's length, RDX `0`, RCX a task's words. -/
 theorem w892_div : w892.S1.reg .rax = some (.load 1 8 8) ∧ w892.S1.reg .rdx = some (.lit 0) ∧
-    w892.S1.reg .rcx = some chunkS := by
+    w892.S1.reg .rcx = some mdChunkS := by
   decide +kernel
 
 /-- `c892`'s state reads none of its divisions' ghosts, `56` to `59`. -/
