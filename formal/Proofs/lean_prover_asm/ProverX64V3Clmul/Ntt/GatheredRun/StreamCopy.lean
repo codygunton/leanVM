@@ -13,8 +13,8 @@ import ProverAsm.Heavy
 of 64 bytes, and `R` rows lie one after the other in the group. Line `k` of row `i` goes to the byte `8 (i I + k J)` of
 the window's part at RDX: `I` words from row to row, `J` words from line to line.
 
-- `Lines`: what a copy asks of its `n` lines. Each line of the window is on 32 bytes, for `vmovntdq`. The lines of the
-  window share no byte with each other, with the group, with the pass, or with `Off` (the frame).
+- `Lines`: what a copy asks of its `n` lines. The lines of the window share no byte with each other, with the group,
+  with the pass, or with `Off` (the frame). For `vmovntdq` each line of the window is also on 32 bytes (`hal`).
 - `Moved d0 d c`: the first `c` lines are copied, and no other byte changed since `d0`.
 - `line_run`: one line. `lines_run`: the lines of a row. `rowA`, `rowB`: one row.
 -/
@@ -30,7 +30,6 @@ set_option Elab.async false
 /-- **What a copy asks of its `n` lines**: line `c` goes from `s + 64 c` to `dst c`. -/
 structure Lines (d0 : DataMem) (dst : Nat → BitVec 64) (s pass : BitVec 64) (n J : Nat) (Off Rd Wr : BitVec 64 → Prop) :
     Prop where
-  align : ∀ c < n, (dst c).toNat % 32 = 0
   dnw : ∀ c < n, NoWrap (dst c) 64
   dmap : ∀ c < n, Mapped d0 (dst c) 64
   sep : ∀ c < n, ∀ c' < n, c' ≠ c → ∀ q, InRange (dst c') 64 q → ¬ InRange (dst c) 64 q
@@ -159,7 +158,8 @@ variable [Host] {k : Nat}
 theorem line_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {head out : Nat} {S' : SState}
     (hw : run ProverX64V3Clmul.Ntt.RunClosure0.code jtS cutsS head sLine =
       some [⟨[(cLine, true)], S', .at head⟩, ⟨[(cLine, false)], S', .at out⟩]) (hS : lineOk S' = true)
-    (L : Lines d0 dst s pass n J Off Rd Wr) {e c q : Nat} {rv : Reg64 → BitVec 64} {st : MachineState} (hc : c < e)
+    (L : Lines d0 dst s pass n J Off Rd Wr) (hal : ∀ c < n, (dst c).toNat % 32 = 0) {e c q : Nat}
+    {rv : Reg64 → BitVec 64} {st : MachineState} (hc : c < e)
     (he : e ≤ n) (hpc : st.pc = Host.addrOf (k + head)) (hps : rv .r15 = pass)
     (hd : dst c = rv .r10 + BitVec.ofNat 64 (8 * (q * J))) (A : LineAt d0 dst s e c q rv st.data) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s' => LineAt d0 dst s e (c + 1) (q + 1) rv s'.data ∧
@@ -218,7 +218,7 @@ theorem line_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
     rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, Nat.mul_comm (q * J) 8]
   have hm0 : Match (envL (dst c) (s + BitVec.ofNat 64 (64 * c)) pass st.data) sLine st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial
-      ⟨ProverAsm.Witness.X64.Lanes.align_bound (r := 0) (k := 5) (by decide) (L.align c hcn), trivial⟩ ⟨?_, ?_, trivial⟩
+      ⟨ProverAsm.Witness.X64.Lanes.align_bound (r := 0) (k := 5) (by decide) (hal c hcn), trivial⟩ ⟨?_, ?_, trivial⟩
     · show reg st.data .r9 = s + BitVec.ofNat 64 (64 * c) + BitVec.ofInt 64 0
       rw [A.r9, ProverX64V3Clmul.Trace.add_ofInt_zero]
     · show reg st.data .r15 = pass + BitVec.ofInt 64 0
@@ -303,17 +303,19 @@ theorem line_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
 theorem lines_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {head out : Nat} {S' : SState}
     (hw : run ProverX64V3Clmul.Ntt.RunClosure0.code jtS cutsS head sLine =
       some [⟨[(cLine, true)], S', .at head⟩, ⟨[(cLine, false)], S', .at out⟩]) (hS : lineOk S' = true)
-    (L : Lines d0 dst s pass n J Off Rd Wr) {a e : Nat} {rv : Reg64 → BitVec 64} (he : e ≤ n) (hps : rv .r15 = pass)
+    (L : Lines d0 dst s pass n J Off Rd Wr) (hal : ∀ c < n, (dst c).toNat % 32 = 0) {a e : Nat}
+    {rv : Reg64 → BitVec 64} (he : e ≤ n) (hps : rv .r15 = pass)
     (hd : ∀ q, a + q < e → dst (a + q) = rv .r10 + BitVec.ofNat 64 (8 * (q * J))) :
     ∀ (r q : Nat) (st : MachineState), a + q + (r + 1) = e → st.pc = Host.addrOf (k + head) →
       LineAt d0 dst s e (a + q) q rv st.data → Eventually (step1Acc Rd Wr Host.exe) (fun s' =>
         s'.pc = Host.addrOf (k + out) ∧ LineAt d0 dst s e e (e - a) rv s'.data) st
   | 0, q, st, hr, hpc, A => by
-    refine (line_run hk hw hS L (by omega) he hpc hps (hd q (by omega)) A).monoR fun s' ⟨A', _, h⟩ => ⟨h (by omega), ?_⟩
+    refine (line_run hk hw hS L hal (by omega) he hpc hps (hd q (by omega)) A).monoR fun s' ⟨A', _, h⟩ =>
+      ⟨h (by omega), ?_⟩
     rwa [show a + q + 1 = e by omega, show q + 1 = e - a by omega] at A'
   | r + 1, q, st, hr, hpc, A =>
-    (line_run hk hw hS L (by omega) he hpc hps (hd q (by omega)) A).bindR fun s' ⟨A', h, _⟩ =>
-      lines_run hk hw hS L he hps hd r (q + 1) s' (by omega) (h (by omega)) A'
+    (line_run hk hw hS L hal (by omega) he hpc hps (hd q (by omega)) A).bindR fun s' ⟨A', h, _⟩ =>
+      lines_run hk hw hS L hal he hps hd r (q + 1) s' (by omega) (h (by omega)) A'
 
 /-! ## The rows -/
 
@@ -419,7 +421,8 @@ theorem row_stop {m : MachineData} {i : Nat} (hsi : reg m .rsi = 512#64)
 
 /-- **A row of `A`**, the copy from the scratch: the stride in R11. -/
 theorem rowA (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {R I i : Nat}
-    (L : Lines d0 (lineDst base I J) s pass (8 * R) J Off Rd Wr) (hi : i < R) {st : MachineState}
+    (L : Lines d0 (lineDst base I J) s pass (8 * R) J Off Rd Wr)
+    (hal : ∀ c < 8 * R, (lineDst base I J c).toNat % 32 = 0) (hi : i < R) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 1319))
     (A : RowAt d0 (lineDst base I J) s pass base sp R i (fun m => reg m .r11 = BitVec.ofNat 64 I) st.data) :
     Eventually (step1Acc Rd Wr Host.exe) (fun s' =>
@@ -453,7 +456,7 @@ theorem rowA (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
       (hm.regs .rdi _ gdi).trans (row_stop A.rsi A.rdi), hm.df.trans A.df,
       A.mem.congr fun q => ProverX64V3Clmul.Trace.get?_of_unwritten hm (wfZ _) gw fun r hr =>
         absurd hr List.not_mem_nil⟩
-  refine (lines_run hk wAi_run wAi_ok L (a := 8 * i) (e := 8 * (i + 1)) (by omega) h15 (fun q hq => by
+  refine (lines_run hk wAi_run wAi_ok L hal (a := 8 * i) (e := 8 * (i + 1)) (by omega) h15 (fun q hq => by
     rw [h10]
     exact lineDst_row base I J i (by omega)) 7 0 s1 (by omega) hpc1 hL).bindR fun s2 ⟨hpc2, L2⟩ => ?_
   have k2 : ∀ r, [Reg64.rbx, .r9, .r11, .r14].contains r = false → reg s2.data r = reg s1.data r := L2.regs
@@ -473,7 +476,8 @@ theorem rowA (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
 
 /-- **A row of `B`**, the copy from the stage: the stride in the frame at 24. The frame starts at `b`. -/
 theorem rowB (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {R I i : Nat} {b : BitVec 64}
-    (L : Lines d0 (lineDst base I J) s pass (8 * R) J (InRange b 520) Rd Wr) (hbn : NoWrap b 520)
+    (L : Lines d0 (lineDst base I J) s pass (8 * R) J (InRange b 520) Rd Wr)
+    (hal : ∀ c < 8 * R, (lineDst base I J c).toNat % 32 = 0) (hbn : NoWrap b 520)
     (hbm : Mapped d0 b 520) (hI : WordAt d0 (b + BitVec.ofNat 64 24) 8 I) (hi : i < R) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 1365))
     (A : RowAt d0 (lineDst base I J) s pass base (b + 8#64) R i (fun _ => True) st.data) :
@@ -523,7 +527,7 @@ theorem rowB (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     ⟨fun _ _ => rfl, (hm.regs .r9 _ g9).trans A.rdi, hm.regs .r11 _ g11,
       (hm.regs .rdi _ gdi).trans (row_stop A.rsi A.rdi), hm.df.trans A.df,
       A.mem.congr fun q => ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf gw fun r hr => absurd hr List.not_mem_nil⟩
-  refine (lines_run hk wBi_run wBi_ok L (a := 8 * i) (e := 8 * (i + 1)) (by omega) h15 (fun q hq => by
+  refine (lines_run hk wBi_run wBi_ok L hal (a := 8 * i) (e := 8 * (i + 1)) (by omega) h15 (fun q hq => by
     rw [h10]
     exact lineDst_row base I J i (by omega)) 7 0 s1 (by omega) hpc1 hL).bindR fun s2 ⟨hpc2, L2⟩ => ?_
   have k2 : ∀ r, [Reg64.rbx, .r9, .r11, .r14].contains r = false → reg s2.data r = reg s1.data r := L2.regs
@@ -557,20 +561,22 @@ theorem rows_run {head R : Nat} {str : MachineData → Prop} (row : ∀ i < R, �
 /-- **The streamed copy from the scratch.** -/
 theorem streamA (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {R I : Nat} (hR : 0 < R)
     {st : MachineState} (L : Lines d0 (lineDst base I J) s pass (8 * R) J Off Rd Wr)
+    (hal : ∀ c < 8 * R, (lineDst base I J c).toNat % 32 = 0)
     (hpc : st.pc = Host.addrOf (k + 1319)) (A : RowAt d0 (lineDst base I J) s pass base sp R 0
       (fun m => reg m .r11 = BitVec.ofNat 64 I) st.data) :
     Eventually (step1Acc Rd Wr Host.exe) (Streamed k d0 (lineDst base I J) s pass sp R) st :=
-  rows_run (head := 1319) (fun _ hi _ h A => rowA hk L hi h A) (R - 1) 0 st (by omega) hpc A
+  rows_run (head := 1319) (fun _ hi _ h A => rowA hk L hal hi h A) (R - 1) 0 st (by omega) hpc A
 
 /-- **The streamed copy from the stage.** -/
 theorem streamB (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {R I : Nat} (hR : 0 < R)
     {b : BitVec 64} {st : MachineState}
-    (L : Lines d0 (lineDst base I J) s pass (8 * R) J (InRange b 520) Rd Wr) (hbn : NoWrap b 520)
+    (L : Lines d0 (lineDst base I J) s pass (8 * R) J (InRange b 520) Rd Wr)
+    (hal : ∀ c < 8 * R, (lineDst base I J c).toNat % 32 = 0) (hbn : NoWrap b 520)
     (hbm : Mapped d0 b 520) (hI : WordAt d0 (b + BitVec.ofNat 64 24) 8 I)
     (hpc : st.pc = Host.addrOf (k + 1365)) (A : RowAt d0 (lineDst base I J) s pass base (b + 8#64) R 0
       (fun _ => True) st.data) :
     Eventually (step1Acc Rd Wr Host.exe) (Streamed k d0 (lineDst base I J) s pass (b + 8#64) R) st :=
-  rows_run (head := 1365) (fun _ hi _ h A => rowB hk L hbn hbm hI hi h A) (R - 1) 0 st (by omega) hpc A
+  rows_run (head := 1365) (fun _ hi _ h A => rowB hk L hal hbn hbm hI hi h A) (R - 1) 0 st (by omega) hpc A
 
 end
 

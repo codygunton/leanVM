@@ -328,6 +328,7 @@ theorem entry_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.c
 theorem scratch_copy (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {w : BitVec 64} {I J : Nat}
     (P : StreamPre st.data.dmem b pass s 440 424 72 o R)
     (L : Lines st.data.dmem (lineDst (w + BitVec.ofNat 64 (8 * o)) I J) s pass (8 * R) J (InRange b 520) Rd Wr)
+    (hal : ∀ c < 8 * R, (lineDst (w + BitVec.ofNat 64 (8 * o)) I J c).toNat % 32 = 0)
     (hpc : st.pc = Host.addrOf (k + 1180)) (hsp : rspOf st.data = b + 8#64) (h15 : reg st.data .r15 = pass)
     (hdf : st.data.df = false) (h13 : reg st.data .r13 = w) (hbp : reg st.data .rbp = BitVec.ofNat 64 I) :
     Eventually (step1Acc Rd Wr Host.exe) (Streamed k st.data.dmem (lineDst (w + BitVec.ofNat 64 (8 * o)) I J) s pass
@@ -335,7 +336,7 @@ theorem scratch_copy (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure
   refine (entry_run (dst := lineDst (w + BitVec.ofNat 64 (8 * o)) I J) hk wA1_run wA2_run code_divs.1 wA1_ok wA2_ok.1 P
     h13 hpc hsp h15 hdf fun q hq => L.read q (hq.elim (fun h => .inr (.inr h)) fun h => .inr (.inl h))).bindR
     fun s' ⟨hpc', hm, A⟩ => ?_
-  exact streamA hk P.pos L hpc' ⟨A.rsp, A.r15, A.rcx, A.rsi, A.rdx, A.rdi, A.r8, A.rax, A.df,
+  exact streamA hk P.pos L hal hpc' ⟨A.rsp, A.r15, A.rcx, A.rsi, A.rdx, A.rdi, A.r8, A.rax, A.df,
     (hm.regs .r11 _ wA2_ok.2).trans hbp, A.mem⟩
 
 /-- **The streamed copy from the stage**, from 1207: the window's words at `w`, a word of the frame at 176, the stride
@@ -343,6 +344,7 @@ in the frame at 24. -/
 theorem stage_copy (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) {w : BitVec 64} {I J : Nat}
     (P : StreamPre st.data.dmem b pass s 432 416 56 o R)
     (L : Lines st.data.dmem (lineDst (w + BitVec.ofNat 64 (8 * o)) I J) s pass (8 * R) J (InRange b 520) Rd Wr)
+    (hal : ∀ c < 8 * R, (lineDst (w + BitVec.ofNat 64 (8 * o)) I J c).toNat % 32 = 0)
     (hpc : st.pc = Host.addrOf (k + 1207)) (hsp : rspOf st.data = b + 8#64) (h15 : reg st.data .r15 = pass)
     (hdf : st.data.df = false) (hw : WordAt st.data.dmem (b + BitVec.ofNat 64 176) 8 w.toNat)
     (hI : WordAt st.data.dmem (b + BitVec.ofNat 64 24) 8 I) :
@@ -351,7 +353,7 @@ theorem stage_copy (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.
   refine (entry_run (dst := lineDst (w + BitVec.ofNat 64 (8 * o)) I J) hk wB1_run wB2_run code_divs.2 wB1_ok wB2_ok P
     ((ProverX64V3Clmul.Trace.eval_load hw).trans (ProverX64V3Clmul.Trace.ofNat_toNat' _)) hpc hsp h15 hdf
     fun q hq => L.read q (hq.elim (fun h => .inr (.inr h)) fun h => .inr (.inl h))).bindR fun s' ⟨hpc', _, A⟩ => ?_
-  exact streamB hk P.pos L P.bnw P.bmap hI hpc' A
+  exact streamB hk P.pos L hal P.bnw P.bmap hI hpc' A
 
 end
 
