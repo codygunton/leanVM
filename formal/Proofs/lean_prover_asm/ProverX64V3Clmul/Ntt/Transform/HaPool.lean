@@ -63,10 +63,11 @@ def Call.blk (c : Call) : Nat → List K :=
   blockRows c.a.N c.a.start c.a.numNtts (c.a.blockLog c.T) c.a.lane
 
 /-- **What `TransformPreOnce` does not say of the sink's vtable and of `IN_TASK`**: the vtable's `call` slot is not one
-of
-the job's bytes `J` (`JobOff` has the rest), and `IN_TASK`'s byte `it` is `0`, not of the job and not of its `Fresh`. -/
+of the job's bytes `J` and does not hold `IN_TASK`'s byte `it` (`JobOff` has the rest), and `it` is `0`, not of the job
+and not of its `Fresh`. -/
 structure Call.SinkOff (c : Call) (it : BitVec 64) : Prop where
   slot : ∀ q, InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q → ¬ c.J q
+  slotIt : ∀ q, InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q → q ≠ it
   inTask : ¬ JobByte c.J c.H c.m0.dmem it ∧ ¬ c.j.Fresh it
   clear : c.m0.dmem.get? it = some 0
 

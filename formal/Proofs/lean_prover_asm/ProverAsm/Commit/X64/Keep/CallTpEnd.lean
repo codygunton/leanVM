@@ -102,8 +102,8 @@ theorem first_tpShared (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     · exact used (.inr (.inr ⟨hT, hx⟩))
     · exact used (.inr (.inl ⟨i, hi, .inr hx⟩))
 
-/-- **`IN_TASK`'s `tls_index` in `transform`'s first invocation**: in place at its entry, and none of the bytes that may
-differ after the transpose. It is one of `OodEntry`'s held regions. -/
+/-- **`IN_TASK`'s `tls_index` in `transform`'s first invocation**: in place at its entry, not in the source's record,
+and none of the bytes that may differ after the transpose. It is one of `OodEntry`'s held regions. -/
 theorem first_inTaskTls (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (ho : Ood.Entry.OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hSr : Sr + 8 ≤ S) (hfr : 624 ≤ Sr)
     {e : MachineState} (hs : FirstCall k rt S σ0 T pool wp cell sc msg m0 lanes cx pin e) {σ : RtState}
@@ -123,7 +123,11 @@ theorem first_inTaskTls (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     obtain ⟨σp, dp, hps⟩ := hs.1
     exact ⟨σp, dp, hps.2.2.2.2.2.2.1⟩
   obtain ⟨σp, dp, hbuf⟩ := hbuf
-  refine ⟨(first_inTask (d := e.data) h ho hSr hfr hs fun _ _ => rfl).1, fun q hq hx => ?_⟩
+  refine ⟨(first_inTask (d := e.data) h ho hSr hfr hs fun _ _ => rfl).1, fun q hq hx => ?_, fun q hq hx => ?_⟩
+  · have hx : InRange (reg e.data .r8) 32 q := hx
+    rw [(first_args hs).2.2.1] at hx
+    exact (Ood.Entry.reg_off h.2.2.2.1.1 hS ho hmem hq).2.2
+      (h.2.2.1.inFrag_slot (o := 240) (n := 32) (by decide) hx)
   obtain ⟨hsome, hoff⟩ := held_offStart h hS ho hmem hq
   have hP : Prot σ0 T sc m0 q := ⟨hoff.2.1, hsome, hoff.2.2.1⟩
   obtain ⟨hst, -, hfg⟩ := Ood.Entry.reg_off h.2.2.2.1.1 hS ho hmem hq

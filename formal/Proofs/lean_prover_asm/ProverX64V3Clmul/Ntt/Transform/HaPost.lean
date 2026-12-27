@@ -28,7 +28,7 @@ set_option Elab.async false
 /-- **The bytes that may differ from `transform`'s entry** after `hand_over`: those before it, the job's, and the
 result. -/
 def Call.HandW [Kraken.Labels] (c : Call) (it q : BitVec 64) : Prop :=
-  c.LateW it q ∨ JobByte c.J c.H c.m0.dmem q ∨ c.j.Fresh q ∨ InRange (reg c.m0 .rdi) 48 q
+  c.LateS it q ∨ JobByte c.J c.H c.m0.dmem q ∨ c.j.Fresh q ∨ InRange (reg c.m0 .rdi) 48 q
 
 end
 
@@ -91,7 +91,7 @@ theorem Call.Handed.record (H : c.Handed it k S ls σ s.dmem m σ' ls' bs st) (h
       NewLiveIn c.σ σ' c.T c.sc.lines ls' (c.H st.data.dmem) := by
   obtain ⟨_, E⟩ := id H.entry
   have two := h.site.two
-  have L := h.late
+  have L := h.late.core
   have PP := h.site.pool
   have hb := ProverX64V3Clmul.Runtime.PoolAt.bytes PP.pool
   obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := H.step
@@ -114,7 +114,7 @@ theorem Call.Handed.record (H : c.Handed it k S ls σ s.dmem m σ' ls' bs st) (h
       · rcases hx with hx | hx
         · exact ProverAsm.Runtime.not_none_of_some (hp.stk_some (hp.fr_stk (handSite_ok.inWr hx))) hu
         · exact ProverAsm.Runtime.not_none_of_some (hp.reads_some (.inl ⟨two, .inl hx⟩)) hu
-    · have n1 : ¬ c.LateW it q := fun hx => hq (.inl hx)
+    · have n1 : ¬ c.LateW it q := fun hx => hq (.inl (.inl hx))
       have ng : ¬ c.RtGone q := fun hx => n1 (.inr (.inr (.inr (.inl hx))))
       have nst : ¬ scratchRet c.m0 c.S q := fun hx => n1 (.inr (.inr (.inl hx)))
       have npl : ¬ InRange c.pool poolBytes q := fun hx => n1 (.inr (.inr (.inr (.inr (.inr ⟨two, .inl hx⟩)))))
@@ -125,7 +125,7 @@ theorem Call.Handed.record (H : c.Handed it k S ls σ s.dmem m σ' ls' bs st) (h
         (E.mem.kept q (L.kept q ng (some q ng))) (fun hx => nst (hp.callee_stk hS E.rsp (BarFix.toRet hx)).1)
         ⟨low (by decide), fun hx => hx.elim (low (by decide)) (low (by decide))⟩ (fun hx => n1 (.inr (.inr (.inr (.inr
           (.inr ⟨two, .inr (hx.imp_left fun hx => lateMem_same L.threads hx)⟩)))))) fun hx => hq (.inr
-            (hx.imp_right .inl))).trans ((E.mem.same q fun hx => ?_).trans (L.mem q n1))
+            (hx.imp_right .inl))).trans ((E.mem.same q fun hx => ?_).trans (L.mem q fun hx => hq (.inl hx)))
       exact hx.elim (fun hx => nst (hp.fr_stk (handSite_ok.inWr hx))) npl
     · have hw := H.woken
       rw [L.threads.2] at hw
@@ -138,9 +138,9 @@ theorem Call.Handed.record (H : c.Handed it k S ls σ s.dmem m σ' ls' bs st) (h
     exact ⟨not_gone a2 (hp.reads_some hr) a4, a3, a4, fun _ hx =>
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers hb.2
         (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2 hx hq,
-      .inl (.inr (.inr (.inr (.inr (.inr ⟨two, .inl hq⟩)))))⟩
+      .inl (.inl (.inr (.inr (.inr (.inr (.inr ⟨two, .inl hq⟩))))))⟩
   · by_cases hl : b ∈ σ.live
-    · exact H.new b hb (.inr ((h.born b hl hn).resolve_left List.not_mem_nil))
+    · exact H.new b hb (.inr ((h.late.new b hl hn).resolve_left List.not_mem_nil))
     · exact H.new b hb (.inl hl)
 
 /-! ## The frame's end -/
@@ -206,6 +206,16 @@ theorem endRegs_saved : ∀ r, calleeSaved r = true → ∃ y ∈ endRegs, y.1 =
   intro r
   cases r <;> decide
 
+/-- The same with the source's record. -/
+theorem Call.LateS.free (hp : Pre c) {q : BitVec 64} (h : c.LateS it q) (hn : ¬ InRange (rspOf c.m0) 8 q)
+    (hi : q ≠ it) : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨
+      InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ InRange c.a.src 32 q := by
+  rcases h with h | h
+  · exact h.free hp hn hi
+  · obtain ⟨-, -, -, -, -, -, -, -, hr8, -⟩ := hp.args
+    rw [hr8] at h
+    exact .inr (.inr h)
+
 /-- **`transform` from `hand_over`'s dispatch to the return.** -/
 theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     (hkh : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.TwiddlesAdditiveNttF64Closure0.code kh) (hp : Pre c)
@@ -223,7 +233,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   · exact .done _ (.inl h')
   obtain ⟨_, E⟩ := id H.entry
   have two := h.site.two
-  have hjo := hP.2.2.2.2.2.2.1 two
+  have hjo := hP.2.2.2.2.2.2.1
   have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
@@ -350,7 +360,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   have R2 : c.LateRt (c.HandW it) σ' ls' s2.data.dmem := R.write q5 q6 fun q hq => by
     rcases hq with hq | hq
     · obtain ⟨Q, -⟩ := hp.wd_quiet hit hin hs hc hcp (.inr (.inr hq))
-      exact ⟨Q.gone, Q.got, Q.scr, Q.array, .inl Q.late⟩
+      exact ⟨Q.gone, Q.got, Q.scr, Q.array, .inl (.inl Q.late)⟩
     · have hq := rSub hq
       obtain ⟨-, -, o3, o4⟩ := rOff hq
       exact ⟨rGone hq, o3, (hp.regs_free hit hin hs hc (.inl (rR hq))).2.1,
@@ -358,7 +368,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   have hfix : ∀ q, PoolFixed c.T c.wp c.cell q → ¬ c.HandW it q := fun q hq hx => by
     have hr : PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q := .inl (fixed_reads hq)
     rcases hx with hx | hx | hx | hx
-    · exact hp.fixed_off hsh hin hq hx
+    · exact hp.fixed_offS hsh hin hq hx
     · exact hWP q hr (.inl hx)
     · exact hWP q hr (.inr hx)
     · exact (rOff hx).2.2.2 hr
@@ -426,7 +436,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
       have hj : JobByte c.J c.H st.data.dmem q := .inr ⟨b, hbH, hbq⟩
       exact (jLate q hj).trans (e2 q fun hx => hx.2 hj)
     · have npl : ¬ InRange c.pool poolBytes q := fun hx => hD (.inr (.inr (.inr (.inl (.inl ⟨two, .inl hx⟩)))))
-      have nW : c.LateW it q → InRange (rspOf c.m0) 8 q := fun hx => Classical.byContradiction fun hn =>
+      have nW : c.LateS it q → InRange (rspOf c.m0) 8 q := fun hx => Classical.byContradiction fun hn =>
         (hx.free hp hn hi).elim hD fun hx => hq (.inr (.inr hx))
       have low : ∀ {o : Nat}, o + 8 ≤ 640 → ¬ InRange (c.pool + BitVec.ofNat 64 o) 8 q := fun ho hx =>
         npl (BarFix.sub hx ho (by decide))
@@ -447,17 +457,17 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
           have hr : InRange (c.fbase + BitVec.ofNat 64 624) 8 q := hr
           rw [po_in (by decide) (by omega)] at hr
           exact hand_inWr hB (by omega) (by omega) hw
-        · have n1 : ¬ c.LateW it q := fun hx => hr (nW hx)
-          refine (E.mem.same q fun hw => hw.elim (fun hw => ?_) npl).trans (h.late.mem q n1)
-          exact n1 (.inr (.inr (.inl (hp.fr_stk (handSite_ok.inWr hw)))))
+        · have n1 : ¬ c.LateS it q := fun hx => hr (nW hx)
+          refine (E.mem.same q fun hw => hw.elim (fun hw => ?_) npl).trans (h.late.core.mem q n1)
+          exact n1 (.inl (.inr (.inr (.inl (hp.fr_stk (handSite_ok.inWr hw))))))
       · obtain ⟨x1, x2⟩ := hp.callee_stk hS E.rsp (BarFix.toRet hx)
-        exact nRet (nW (.inr (.inr (.inl x1)))) x2
+        exact nRet (nW (.inl (.inr (.inr (.inl x1))))) x2
       · exact low (by decide) hx
       · exact hx.elim (low (by decide)) (low (by decide))
-      · rcases (lateFree_mem (c := c) hp two (hx.imp_left fun hx => lateMem_same h.late.threads hx)) with hx | hx
+      · rcases (lateFree_mem (c := c) hp two (hx.imp_left fun hx => lateMem_same h.late.core.threads hx)) with hx | hx
         · exact hD (.inr (.inr (.inr (.inl (.inl hx)))))
         · exact hD (.inr (.inr (.inr (.inl (.inr ⟨two, hx⟩)))))
-      · rcases h.late.gone_of E.mem.kept hx with hx | hx | ⟨i, hi, hx⟩
+      · rcases h.late.core.gone_of E.mem.kept hx with hx | hx | ⟨i, hi, hx⟩
         · exact hD (.inr (.inl hx))
         · exact hD (.inr (.inr (.inl hx)))
         · exact hD (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hx⟩)))))

@@ -22,7 +22,8 @@ after the call, at the runtime state that the call leaves.
 with the record.
 
 **The premise** `Call.InTaskTls` is what `TransformPre` does not say: `IN_TASK`'s `tls_index` is in place at the entry
-and is none of the bytes that may differ after the transpose. `Keep.first_inTaskTls` proves it for the first invocation.
+and is none of the bytes that may differ after the transpose, nor in the source's record. `Keep.first_inTaskTls` proves
+it for the first invocation.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -62,9 +63,11 @@ theorem gC_47 [Host] {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d d2 : Machin
   simp only [List.find?, e]
   rfl
 
-/-- **`IN_TASK`'s `tls_index` at the entry**: in place, and none of the bytes that may differ after the transpose. -/
+/-- **`IN_TASK`'s `tls_index` at the entry**: in place, not in the source's record, and none of the bytes that may
+differ after the transpose. -/
 structure Call.InTaskTls [Kraken.Labels] (c : Call) (it : BitVec 64) : Prop where
   index : TlsIndexAt c.m0.dmem (addrOf inTaskTlsIndexLabel)
+  source : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → ¬ InRange (reg c.m0 .r8) 32 q
   off : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → ¬ c.LateW it q
 
 section

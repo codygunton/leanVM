@@ -23,7 +23,7 @@ read-only bytes of a dispatch (`dispatchRo`). They are proved here for the publi
   cells.
 - `vtable_start`, `dispatch_off`: the `call` slots of `transform`'s vtables are off all that a call writes, and the
   scratches are off its stack (`DispatchOff`).
-- `job_place`: the scratches' cells, the sink's vtable and the result against the job (`JobOff`).
+- `job_place`: the scratches' cells, the sink's vtable, the result and the source's record against the job (`JobOff`).
 - `job_late`, `heap_off`, `arena_off`: the facts at `transform`'s call, for the job, its heap and its `Fresh`.
   `sinkWrites_read` (`Keep/RunSink.lean`) is the fact of what the sink writes.
 -/
@@ -210,11 +210,10 @@ theorem dispatch_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       · exact used (.inr (.inr ⟨hT, hx⟩))
       · exact used (.inr (.inl ⟨i, hi, .inr hx⟩))
 
-/-- **The read-only bytes of the job in the frame** are the environment's word. -/
+/-- **The read-only bytes of the job in the frame**, off the start's regions, are the environment's word. -/
 theorem read_frame (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hR : ReadStart S σ0 T pool wp sc m0) (hT : 2 ≤ T) (hf : InRange (frameAt m0 480) 48 q) (hq : q ∈ readAddrs m0) :
-    InRange (frameAt m0 296) 8 q := by
-  have hfr := h.2.2.1.inFrag_slot (o := 480) (n := 48) (by decide) hf
+    (hR : ReadStart S σ0 T pool wp sc m0) (hfr : Fragment.InFrag m0 2888 q) (hrs : ¬ InRegions (rsK m0 msg) q)
+    (hq : q ∈ readAddrs m0) : InRange (frameAt m0 296) 8 q := by
   obtain ⟨r, hr, hq⟩ := List.mem_flatMap.mp hq
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
   have hi := List.mem_range.mp hi
@@ -226,64 +225,83 @@ theorem read_frame (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
           t = (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) := by decide +kernel
       obtain rfl := hall t ht hl'
       have hi8 : i < 192 := rcBytes_length ▸ hi
-      have hrs : (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∈ rsK m0 msg :=
+      have hrc : (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∈ rsK m0 msg :=
         List.mem_append_right _ List.mem_cons_self
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
-      exact absurd ⟨_, hrs, ProverAsm.Runtime.inRange_add hi8⟩ (hap _ (slot_loc h (o := 480) (n := 48) (o' := 480)
-        (n' := 328) (by decide) le_rfl (by decide) (by decide) (by decide) hf))
+      exact absurd ⟨_, hrc, ProverAsm.Runtime.inRange_add hi8⟩ hrs
     · exact absurd hfr (hR.tab t ht hl' _ hin).2.2.2.2.2
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
     · exact absurd hfr (hR.slot _ hin).2.2.2.2
     · exact hin
-    · obtain ⟨-, -, -, -, h5, -⟩ := threadRo_facts h hT (.inl (.inl ⟨"__errno_location", by decide, hin⟩))
-      exact absurd hfr h5
+    · rcases Nat.lt_or_ge T 2 with hT | hT
+      · exact absurd hfr (hR.errno hT _ hin).2.2.2.2.2
+      · obtain ⟨-, -, -, -, h5, -⟩ := threadRo_facts h hT (.inl (.inl ⟨"__errno_location", by decide, hin⟩))
+        exact absurd hfr h5
 
 /-- **What a dispatch of the sink's claims needs of `transform`'s entry** (`JobOff`), at a call of `commit_keeping`:
-the published job's `Fresh` is memory that the runtime could change at the start, and the sink's vtable and the frame
-are not. -/
+the published job's `Fresh` and the window are memory that the runtime could change at the start, and the sink's vtable
+and the frame are not. -/
 theorem job_place (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {Sr : Nat}
-    (hSr : Sr + 8 ≤ S) (hR : ReadStart S σ0 T pool wp sc m0) (hT : 2 ≤ T) {σp : RtState} {dp : MachineData}
+    (hSr : Sr + 8 ≤ S) (hR : ReadStart S σ0 T pool wp sc m0) {σp : RtState} {dp : MachineData}
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {os : List (BitVec 64 × Nat)} {i : Nat} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : rspOf d = Fragment.fragBase m0)
-    (hdi : reg d .rdi = frameAt m0 480) (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
-    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d) {a : TransformArgs}
-    (ha : a.sink = keepSink m0) {j : SinkJob} (hj : ∀ q, j.Fresh q → keepArena σ0 T sc lanes m0 pin q) :
-    JobOff Sr σ T pool wp cell { sc with lines := lines } a j (readJ m0 lanes pin) (readHeap lanes m0 pin) d where
-  cells _ hi _ hq hf := cell_not_rtMem h hi hq (hj _ hf).1
-  slot q hq := by
-    rw [ha] at hq
-    have hv : (commitSinkVtableLabel, "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_") ∈
-        commitVtables ++ transformVtables := List.mem_append_left _ List.mem_cons_self
-    obtain ⟨h1, h2, h3, -⟩ := vtable_start h hv hq
-    obtain ⟨-, r, hr, hin⟩ := vtable_prot h hv hq
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -⟩ := id h
-    refine ⟨fun hx ↦ h1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hx), h2.not_own hrt, ?_, h2.not_scratch hrt,
-      fun hx ↦ h3 (used_start hrt hx), fun hx ↦ rtMem_not_prot (keep_heap_src hps hJ hx) h2,
-      fun hx ↦ rtMem_not_prot (hj _ hx).1 h2⟩
-    exact fun l hl k hk hx ↦ (hreg _ hr).2.2 l hl k hk (by rw [BarFix.one hx]; exact hin)
-  result q hq := by
-    rw [hdi] at hq
-    have hF := h.2.2.1
-    have hfr := hF.inFrag_slot (o := 480) (n := 48) (by decide) hq
+    (hdi : reg d .rdi = frameAt m0 480) (h8 : reg d .r8 = frameAt m0 240)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hJ : JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin os i σ lines d) {w : Nat} {j : SinkJob}
+    (hj : ∀ q, j.Fresh q → keepArena σ0 T sc lanes m0 pin q) :
+    JobOff Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg pin.b w pin.buf) j (readJ m0 lanes pin)
+      (readHeap lanes m0 pin) d := by
+  have hF := h.2.2.1
+  have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  have hv : (commitSinkVtableLabel, "_RNCNCNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir14commit_keeping00B7_") ∈
+      commitVtables ++ transformVtables := List.mem_append_left _ List.mem_cons_self
+  -- the window is new memory
+  have win : ∀ {v : Label × Label}, v ∈ commitVtables ++ transformVtables → ∀ {q},
+      InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q → ¬ InRange pin.buf (8 * winWords m0 pin.b) q :=
+    fun {v} hv {q} hq hx ↦ by
+      obtain ⟨-, -, -, -, -, -, hfr, -⟩ := id hps
+      obtain ⟨h1, h2, -⟩ := (vtable_prot h hv hq).1
+      exact (hfr.byte hx).elim h1 (ProverAsm.Runtime.not_none_of_some h2)
+  -- two slots of the frame
+  have apart : ∀ {o n o' n' : Nat} {q : BitVec 64}, InRange (frameAt m0 o) n q → o + n ≤ 2888 → 0 < n →
+      o' + n' ≤ o ∨ o + n ≤ o' → o' + n' ≤ 2888 → 0 < n' → ¬ InRange (frameAt m0 o') n' q :=
+    fun {o n o' n' q} hq h1 h0 ho h2 h0' hx ↦ by
+      have e1 : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
+      have e2 : (frameAt m0 o').toNat = (rspOf m0).toNat + o' := toNat_add_ofNat _ _ (by omega)
+      rw [inRange_iff (by rw [e1]; omega), e1] at hq
+      rw [inRange_iff (by rw [e2]; omega), e2] at hx
+      omega
+  -- a slot of the frame below the builder's and apart from the environment's word is not of the job
+  have slot : ∀ {o n : Nat} {q : BitVec 64}, InRange (frameAt m0 o) n q → o + n ≤ 1344 → 0 < n →
+      o + n ≤ 296 ∨ 304 ≤ o → ¬ InRegions (rsK m0 msg) q →
+      ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q := fun {o n q} hq hn h0 ho hrs ↦ by
+    have hfr := hF.inFrag_slot (o := o) (n := n) (show o + n ≤ 2888 by omega) hq
     have hP := prot_frame h hS hfr
-    have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
-    have off : ∀ {o n : Nat}, o + n ≤ 480 ∨ 528 ≤ o → o + n ≤ 2888 → 0 < n → ¬ InRange (frameAt m0 o) n q :=
-      fun {o n} ho hn h0 hx ↦ by
-        have e1 : (frameAt m0 480).toNat = (rspOf m0).toNat + 480 := toNat_add_ofNat _ _ (by omega)
-        have e2 : (frameAt m0 o).toNat = (rspOf m0).toNat + o := toNat_add_ofNat _ _ (by omega)
-        have hq := hq
-        rw [inRange_iff (by rw [e1]; omega), e1] at hq
-        rw [inRange_iff (by rw [e2]; omega), e2] at hx
-        omega
     have src : ¬ (InRange (frameAt m0 1344) 328 q ∨ RtMem σ0 T sc.lines m0.dmem q) := fun hx ↦
-      hx.elim (off (.inr (by decide)) (by decide) (by decide)) fun hx ↦ rtMem_not_prot hx hP
+      hx.elim (apart hq (by omega) h0 (.inr hn) (by decide) (by decide)) fun hx ↦ rtMem_not_prot hx hP
     refine ⟨fun hx ↦ ?_, fun hx ↦ rtMem_not_prot (hj _ hx).1 hP⟩
     rcases hx with hx | hx
     · rcases readJ_cases hx with hx | hx
       · exact src (keepJ_src h hS hps hx)
-      · exact off (.inl (by decide)) (by decide) (by decide) (read_frame h hR hT hq hx)
+      · exact apart hq (by omega) h0 (by omega) (by decide) (by decide) (read_frame h hR hfr hrs hx)
     · exact src (.inr (keep_heap_src hps hJ hx))
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
+  refine ⟨fun _ hi _ hq hf ↦ cell_not_rtMem h hi hq (hj _ hf).1, fun q hq ↦ ?_, fun q hq ↦ ⟨win hv hq, fun hx ↦ ?_⟩,
+    fun v hv q hq ↦ win (List.mem_append_right _ hv) hq, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+  · obtain ⟨h1, h2, h3, -⟩ := vtable_start h hv hq
+    obtain ⟨-, r, hr, hin⟩ := vtable_prot h hv hq
+    refine ⟨fun hx ↦ h1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hx), h2.not_own hrt, ?_, h2.not_scratch hrt,
+      fun hx ↦ h3 (used_start hrt hx), fun hx ↦ rtMem_not_prot (keep_heap_src hps hJ hx) h2,
+      fun hx ↦ rtMem_not_prot (hj _ hx).1 h2⟩
+    exact fun l hl k hk hx ↦ (hreg _ hr).2.2 l hl k hk (by rw [BarFix.one hx]; exact hin)
+  · rw [h8] at hx
+    exact (vtable_start h hv hq).2.2.2 (Nat.lt_of_lt_of_le hx (by decide))
+  · rw [hdi] at hq
+    exact slot hq (by decide) (by decide) (by decide) (hap _ (slot_loc h (o := 480) (n := 48) (o' := 480)
+      (n' := 328) (by decide) le_rfl (by decide) (by decide) (by decide) hq))
+  · rw [h8] at hq
+    exact slot hq (by decide) (by decide) (by decide) (hap _ (slot_loc h (o := 240) (n := 32) (o' := 240)
+      (n' := 40) (by decide) le_rfl (by decide) (by decide) (by decide) hq))
 
 /-- **No byte of the published job, its heap with it, is one that a worker's start writes**, at a call of `transform`:
 the threads are those of the start. -/

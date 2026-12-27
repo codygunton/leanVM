@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.HaPool
+public import ProverX64V3Clmul.Ntt.Transform.MdRecord
 public import ProverX64V3Clmul.Ntt.Transform.PoWait
 public import ProverX64V3Clmul.Ntt.Transform.TpLate
 public import ProverAsm.Contract.Commit.SinkDispatch
@@ -10,8 +11,8 @@ import ProverAsm.Heavy
 /-!
 # `transform`'s `hand_over`, the pool's path: from directive 1246 to the end of the wait
 
-- `Call.HandAt`: what the code before 1246 leaves: the site, the closure's words, the finished rows, the record of the
-  runtime and memory (`Call.LateRt`), and the words of the frame that the return reads.
+- `Call.HandSet`: what the code before 1246 leaves: the closure's words, the finished rows, the record of the runtime
+  and memory (`Call.LateM`), and the words of the frame that the return reads. `Call.HandAt`: with the site.
 - `Call.HandAt.handed`: from there the site opens the dispatch, `drain`'s contract runs the sink's claims, and at 1306
   the wait is over with `Call.Handed`: the runtime's step, the job's heap, and memory as the sink's effects on
   `transform`'s entry (`rel`), one call for each block of the window (`order`).
@@ -27,14 +28,18 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **At directive 1246**, the runtime at `σ`, the workers' lines `ls`: the frame's words for the return, too. No deep
-pass was deferred, so the window is the whole domain. -/
-structure Call.HandAt [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
-    (m : MachineData) : Prop where
-  site : PoolSite handSite c it ls σ m
+/-- **`hand_over`'s setup is over**, the runtime at `σ`, the workers' lines `ls`: the task count in R14, `IN_TASK`'s
+address at `(%rsp)`, and the frame's words for the return, too. No deep pass was deferred, so the window is the whole
+domain. -/
+structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
+    (σ : RtState) (m : MachineData) : Prop where
+  rsp : rspOf m = c.fbase + 8#64
+  df : m.df = false
+  tasks : (reg m .r14).toNat = c.a.windowRows / 2 ^ c.a.blockLog c.T
+  itw : WordAt m.dmem (c.fbase + BitVec.ofNat 64 8) 8 it.toNat
+  flag : (reg m .rbp).toNat % 256 = 0
   win : c.HandWin Ss m.dmem
-  late : c.LateRt (c.LateW it) σ ls m.dmem
-  born : NewLiveIn c.σ σ c.T c.sc.lines ls []
+  late : c.LateM it σ ls m.dmem
   whole : c.a.windowRows = 2 ^ c.a.N
   ret : ∀ q, InRange (rspOf c.m0) 8 q → m.dmem.get? q = c.m0.dmem.get? q
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
@@ -42,6 +47,11 @@ structure Call.HandAt [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls
   res : WordAt m.dmem (c.fr 528) 8 (reg c.m0 .rdi).toNat
   plan : ∃ deep maxG, c.a.start ≤ deep ∧ deep ≤ c.a.N ∧ maxG < 2 ^ 64 ∧
     ∀ y ∈ [(32, c.a.N), (72, c.a.numNtts), (136, c.a.start), (64, deep), (168, maxG)], WordAt m.dmem (c.fr y.1) 8 y.2
+
+/-- **At directive 1246**: the setup is over, and the pool is ready for the dispatch. -/
+structure Call.HandAt [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
+    (m : MachineData) : Prop extends c.HandSet Ss it ls σ m where
+  site : PoolSite handSite c it ls σ m
 
 /-- **The bytes that the dispatch of the sink's claims may change** beside the job's, in the terms of `drain`'s entry
 `m`. -/
@@ -176,7 +186,7 @@ theorem Call.HandAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
       (blk := c.blk) hreal ready g1 g3 (fun w hw => ⟨ls w, ((En.ok Pl).tls w hw).1, rfl⟩) ?_
     intro bsteps Op Rep Bl Rd Wr Priv segs At hlen hc Q
     refine ⟨_, ProverX64V3Clmul.Ntt.HandOver.hoTrampOk ((JE rfl rfl rfl rfl stk mem).place En Pl)
-      (E.hoAt h.site hp hs hv hin hso (hP.2.2.2.2.2.2.1 two) hS h.win hkh hfr hSs hC hBad
+      (E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr hSs hC hBad
         (fun q hq => (hP.1 q hq).1) (SO rfl rfl rfl) rfl rfl rfl rfl rfl rfl rfl rfl En (hDA.pool stk mem) Pl)
       (ProverX64V3Clmul.Ntt.HandOver.HoSinkRep.of_code hc S0.reads) hlen hwords⟩
   refine (sink_dispatch (P := siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T)
