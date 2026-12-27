@@ -128,8 +128,10 @@ theorem xor_dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
   have hvr := Open.viewRegs_get (K := xctx C Sd o.data) (fin := xfin) o.data.regs
   have hal : (reg (xview K0 C Sd o.data) .rdi).toNat % 128 = 0 := by
     rw [hrdi]; exact (h.pool hT).align
-  have hwait := xor_quiet hcode (fun st₀ hj hpc h1 h2 ↦
-    Open.saved_of (K := (xctx C Sd o.data).seen xfin (Host.addrOf (K0 + xcert.call + 1)) o.data) hal hvr.1 hvr.2.1 st₀ hj hpc
+  have hwait := xor_quiet (J := fun st ↦ ∃ r, Open.Pos ((xctx C Sd o.data).seen xfin (Host.addrOf (K0 + xcert.call + 1)) o.data)
+      xfin code K0 xhead 60 r st) hcode (fun st₀ hj hpc h1 h2 ↦
+    Open.saved_of (K := (xctx C Sd o.data).seen xfin (Host.addrOf (K0 + xcert.call + 1)) o.data) (fin := xfin) (f := code)
+      (k := K0) (hd := xhead) (M := 60) hal hvr.1 hvr.2.1 st₀ hj hpc
       h1 (h2.trans (xopenCtx_p (C := C) (Sd := Sd) (cert := xcert) (thr := C.σ.thr) (o := o.data)).symm)) hK hret
   -- The counter's room: at most `2 ^ 58` tasks (the tasks' `Vec`), fewer than `2 ^ 61` workers.
   have hroom : CounterRoom C.T ((C.Q .xor).idx (C.Q .xor).P 0) 0 := by
