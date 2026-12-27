@@ -16,8 +16,8 @@ public meta import Elf.X64.Sym.WalkCmd
 that hold a few values, and in the blocks' order.
 
 `LoopCode t seg` says what the walks of a table's copy do: from each cut, which cuts they reach and what they leave. The
-loop's proof (`Tasks`) takes only this. `xor_loopCode` proves it of the `XOR` table's segment by its walks. The other five
-tables need such a proof each, by their own walks; NONE IS HERE.
+loop's proof (`Tasks`) takes only this. `xor_loopCode` proves it of the `XOR` table's segment by its walks; `mul_loopCode`
+(`MulLoop.lean`) and `set_loopCode` (`SetLoop.lean`) of the `MUL` and `SET` tables' segments, by their own walks.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append
