@@ -50,6 +50,9 @@ def tgW (o : Nat) (e : Nat × Nat × Nat) : List Write :=
 /-- `c + 4`. -/
 def a4 : Sym := .bin .add .W64 (.var 76) (.lit 4)
 
+/-- Row `b`'s chunk at lane `c + 4`. -/
+def a84 (b : Nat) : Sym := .bin .add .W64 (.var b) (.bin .mul .W64 a4 (.lit 8))
+
 /-- The tail's frame words that stay to the group's end. -/
 def tailG : List Write :=
   [⟨4, 328, 8, .var 110⟩, ⟨4, 232, 8, .var 112⟩, ⟨4, 360, 8, .var 113⟩, ⟨4, 264, 8, .var 114⟩, ⟨4, 672, 8, a4⟩]
