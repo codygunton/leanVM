@@ -8,14 +8,16 @@ public import ProverAsm.Commit.X64.RunLayers.Layout
 public import ProverAsm.Commit.X64.Twiddle
 
 /-!
-# `rows` of a codeword kept whole: the entry and the regions of the cuts
+# `rows` of a codeword that holds words: the entry and the regions of the cuts
 
-`Whole` is what the arm reads of `RowsPre` and `RowsMore`, for a codeword with tag 0 (`Whole.of_pre`): the table's
-dimension, the codeword's words, the positions, and five regions (`objs`) that the function only reads (`Whole.mine`),
-with the result.
+`ArmPre` is what the two arms for a codeword that holds words read of `RowsPre` and `RowsMore` (`ArmPre.of_pre`): the
+table's dimension, the codeword's words, the positions, and five regions (`objs`) that the function only reads
+(`ArmPre.mine`), with the result. `Whole` is the arm for tag 0 (`Whole.of_pre`), and `Before` the arm for tag 1
+(`Before.of_pre`).
 
-Every cut has the six regions `rs0`, and `arg` and `lp` have the seventh (`Std`). Each is a standard cut with `N = 7`
-and `W = [1]` (`std_cut`), if its seventh region, if it has one, is memory that the function only reads. `arg_at` is the
+Every cut of the arm for tag 0 has the six regions `rs0`, and `arg` and `lp` have the seventh (`Std`). Each is a
+standard cut with `N = 7` and `W = [1]` (`std_cut`), if its seventh region, if it has one, is memory that the function
+only reads. `arg_at` is the
 entry with the stack argument.
 -/
 
@@ -38,19 +40,17 @@ codeword's words. -/
 def objs (ps : List Nat) (len : Nat) (w : BitVec 64) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m .rdi, 24), (reg m .rsi, 48), (reg m .rdx, 72), (reg m .r9, 8 * ps.length), (w, 8 * len)]
 
-/-- **What the arm reads of its precondition.** -/
-structure Whole [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
+/-- **What the two arms read of their precondition.** -/
+structure ArmPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
     (w : BitVec 64) (m0 : MachineData) : Prop where
   rtPre : RtPre rt S σ0 m0
   df : m0.df = false
   dim : UsizeAt m0.dmem (off (reg m0 .rsi) 40) N
-  tag : UsizeAt m0.dmem (reg m0 .rdx) 0
   cwN : UsizeAt m0.dmem (off (reg m0 .rdx) 8) N
   cwn : UsizeAt m0.dmem (off (reg m0 .rdx) 16) n
   cwPtr : UsizeAt m0.dmem (off (reg m0 .rdx) 56) w.toNat
   cwLen : UsizeAt m0.dmem (off (reg m0 .rdx) 64) xs.length
   words : KsAt m0.dmem w xs
-  len : xs.length = 2 ^ N * n
   cnt : WordAt m0.dmem (off (rspOf m0) 8) 8 ps.length
   pos : ∀ i (h : i < ps.length), UsizeAt m0.dmem (off (reg m0 .r9) (8 * i)) ps[i]
   lt : ∀ q ∈ ps, q < 2 ^ N
@@ -62,6 +62,26 @@ structure Whole [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps 
   arg : OffStack m0 S (off (rspOf m0) 8) 8 ∧ (∀ i < 8, ¬ σ0.own (off (off (rspOf m0) 8) i)) ∧
     Apart (off (rspOf m0) 8) 8 (reg m0 .rdi) 24
   size : 8 * (n * ps.length) < 2 ^ 63
+
+/-- **The codeword is kept whole**: tag 0, and the words are its rows. -/
+structure Whole [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
+    (w : BitVec 64) (m0 : MachineData) : Prop extends ArmPre rt S σ0 N n ps xs w m0 where
+  tag : UsizeAt m0.dmem (reg m0 .rdx) 0
+  len : xs.length = 2 ^ N * n
+
+/-- **The codeword is kept before its deep layers**: tag 1, and the words, repeated, are its rows before the layers
+from `deep` on. They are whole sub-blocks. -/
+structure Before [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep n : Nat) (lane : Nat → Array K)
+    (ps : List Nat) (xs : List K) (w : BitVec 64) (m0 : MachineData) : Prop
+    extends ArmPre rt S σ0 N n ps xs w m0 where
+  tag : UsizeAt m0.dmem (reg m0 .rdx) 1
+  deepAt : UsizeAt m0.dmem (off (reg m0 .rdx) 32) deep
+  start_le : start ≤ deep
+  deep_le : deep ≤ N
+  N_le : N ≤ 63
+  xs0 : 0 < xs.length
+  rows : ∀ r < 2 ^ N, ∀ l < n, xs.getD ((r * n + l) % xs.length) 0 = beforeDeepAt N start deep lane r l
+  sub : 2 ^ (N - deep) * n ∣ xs.length
 
 /-- Words back to back, from the first. -/
 theorem mapped_words {d : DataMem} {a : BitVec 64} : ∀ c : Nat,
@@ -108,27 +128,21 @@ theorem cw_mapped {d : DataMem} {p : BitVec 64} {c0 c1 c2 c3 c4 c5 c6 c7 c8 : Na
     | 7, _ => exact ⟨c7, h7⟩
     | 8, _ => exact ⟨c8, h8⟩
 
-/-- **The arm's facts, from the preconditions**, for a codeword with tag 0. -/
-theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
-    (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hm : RowsMore S σ0 T pool wp sc N n ps m0)
-    (h0 : UsizeAt m0.dmem (reg m0 .rdx) 0) : ∃ w, Whole rt S σ0 N n ps (codeWords N start n lane) w m0 := by
-  obtain ⟨hdf, -, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, -, -, harm⟩, -, -, hcnt, hps0, hpos, -,
+/-- **The facts of both arms, from the preconditions**, for a codeword that holds the words `xs`. -/
+theorem ArmPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
+    {v : Nat} (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
+    (hm : RowsMore S σ0 T pool wp sc N n ps m0) (h0 : UsizeAt m0.dmem (reg m0 .rdx) v) (hv2 : v ≠ 2)
+    (hv : VecKAt m0.dmem (off (reg m0 .rdx) 48) w xs) : ArmPre rt S σ0 N n ps xs w m0 := by
+  obtain ⟨hdf, -, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, -, -, -⟩, -, -, hcnt, hps0, hpos, -,
     hlt, hn0, -, hres, harg, -, -, -, hreg, -⟩ := h
   have hw0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2
-  obtain ⟨-, w, hv, hks⟩ : UsizeAt m0.dmem (reg m0 .rdx) 0 ∧ ∃ w, VecKAt m0.dmem (off (reg m0 .rdx) 48) w
-      (codeWords N start n lane) := by
-    rcases harm with h | ⟨h, -⟩ | ⟨h, -⟩
-    · exact h
-    · exact absurd (hw0.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2) (by decide)
-    · exact absurd (hw0.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2) (by decide)
-  obtain ⟨cap, h48, h56, h64, -⟩ := hv
+  obtain ⟨⟨cap, h48, h56, h64, -⟩, hks⟩ := hv
   have h56 : UsizeAt m0.dmem (off (reg m0 .rdx) 56) w.toNat := by simpa only [off, addr_add] using h56
-  have h64 : UsizeAt m0.dmem (off (reg m0 .rdx) 64) (codeWords N start n lane).length := by
-    simpa only [off, addr_add] using h64
-  have hbuf : CodewordBuf m0.dmem (reg m0 .rdx) = some (w, 8 * (codeWords N start n lane).length) := by
+  have h64 : UsizeAt m0.dmem (off (reg m0 .rdx) 64) xs.length := by simpa only [off, addr_add] using h64
+  have hbuf : CodewordBuf m0.dmem (reg m0 .rdx) = some (w, 8 * xs.length) := by
     unfold CodewordBuf
     rw [hw0, (ProverAsm.Bus.X64.wordAt_of_usizeAt h56).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt h64).2]
-    simp
+    simp [hv2]
   have hdim : UsizeAt m0.dmem (off (reg m0 .rsi) 40) N := by
     obtain ⟨-, ⟨_, -, -, h40, -⟩, -⟩ := hntt
     simpa only [off, addr_add] using h40
@@ -136,16 +150,16 @@ theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane
   rw [hrs, List.cons_append] at hreg
   obtain ⟨hreg1, hreg2⟩ := hreg
   have hres1 := (List.pairwise_cons.mp hreg2).1
-  have hapart : ∀ r ∈ objs ps (codeWords N start n lane).length w m0,
+  have hapart : ∀ r ∈ objs ps xs.length w m0,
       OffStack m0 S r.1 r.2 ∧ (∀ i < r.2, ¬ σ0.own (off r.1 i)) ∧ GotApart r.1 r.2 := fun r hr => by
     refine hreg1 r ?_
     rcases List.mem_cons.mp hr with rfl | hr
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (List.mem_append_left _ (hsub r hr))
-  have hwords : Mapped m0.dmem w (8 * (codeWords N start n lane).length) := fun i hi => by
+  have hwords : Mapped m0.dmem w (8 * xs.length) := fun i hi => by
     rw [hks.2 i (by rw [Twiddle.length_flatMap_toBytes]; exact hi)]
     rfl
-  have hmapped : ∀ r ∈ objs ps (codeWords N start n lane).length w m0, Mapped m0.dmem r.1 r.2 := fun r hr => by
+  have hmapped : ∀ r ∈ objs ps xs.length w m0, Mapped m0.dmem r.1 r.2 := fun r hr => by
     simp only [objs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl
     · exact hres
@@ -153,15 +167,42 @@ theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane
     · exact cw_mapped h0 hN hn hst hdeep hmax h48 h56 h64
     · exact mapped_words _ fun i hi => ⟨_, hpos i hi⟩
     · exact hwords
-  have hlen : (codeWords N start n lane).length = 2 ^ N * n := by rw [codeWords, List.length_ofFn]
   have hsize : 8 * (n * ps.length) < 2 ^ 63 := by rw [Nat.mul_comm n]; exact hm.size
-  exact ⟨w, {
-    rtPre := hrt, df := hdf, dim := hdim, tag := h0, cwN := hN, cwn := hn, cwPtr := h56, cwLen := h64, words := hks
-    len := hlen, cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt, n0 := hn0, ps0 := hps0, mapped := hmapped
-    apart := hapart, res := fun r hr => hres1 r (List.mem_append_left _ (hsub r hr)), arg := hm.arg, size := hsize }⟩
+  exact {
+    rtPre := hrt, df := hdf, dim := hdim, cwN := hN, cwn := hn, cwPtr := h56, cwLen := h64, words := hks
+    cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt, n0 := hn0, ps0 := hps0, mapped := hmapped
+    apart := hapart, res := fun r hr => hres1 r (List.mem_append_left _ (hsub r hr)), arg := hm.arg, size := hsize }
 
-namespace Whole
-variable (hW : Whole rt S σ0 N n ps xs w m0)
+/-- **The facts of the arm for a codeword kept whole.** -/
+theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
+    (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hm : RowsMore S σ0 T pool wp sc N n ps m0)
+    (h0 : UsizeAt m0.dmem (reg m0 .rdx) 0) : ∃ w, Whole rt S σ0 N n ps (codeWords N start n lane) w m0 := by
+  have hcw := h.2.2.2.2
+  obtain ⟨ev, tb, -, ⟨-, -, -, deep, maxG, -, -, -, -, harm⟩, -⟩ := hcw
+  have hw0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2
+  rcases harm with ⟨-, w, hv⟩ | ⟨h1, -⟩ | ⟨h1, -⟩
+  · exact ⟨w, ArmPre.of_pre h hm h0 (by decide) hv, h0, by rw [codeWords, List.length_ofFn]⟩
+  · exact absurd (hw0.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2) (by decide)
+  · exact absurd (hw0.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2) (by decide)
+
+/-- **The facts of the arm for a codeword kept before its deep layers.** -/
+theorem Before.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
+    (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hm : RowsMore S σ0 T pool wp sc N n ps m0)
+    (h1 : UsizeAt m0.dmem (reg m0 .rdx) 1) :
+    ∃ deep xs w, Before rt S σ0 N start deep n lane ps xs w m0 := by
+  have hcw := h.2.2.2.2
+  obtain ⟨ev, tb, -, ⟨-, -, -, deep, maxG, hdeep, -, hsd, hdN, harm⟩, -, -, -, -, -, -, -, -, hN63, -⟩ := hcw
+  have hw1 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2
+  rcases harm with ⟨h0, -⟩ | ⟨-, w, xs, hv, hxs0, hrows⟩ | ⟨h0, -⟩
+  · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
+  · have hA := ArmPre.of_pre h hm h1 (by decide) hv
+    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, ?_⟩
+    have := hm.subBlocks h1 deep hdeep
+    rwa [(ProverAsm.Bus.X64.wordAt_of_usizeAt hA.cwLen).2] at this
+  · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
+
+namespace ArmPre
+variable (hW : ArmPre rt S σ0 N n ps xs w m0)
 include hW
 
 /-- The frame's context. -/
@@ -197,7 +238,7 @@ theorem usize_at (hS : 608 ≤ S) {c : Cut2} {P : (Nat → BitVec 64) → Machin
     rw [off, addr_add]
     exact mine_kept (hW.ctx hS) hA hc (hW.mine hS hx (by omega))
 
-end Whole
+end ArmPre
 
 end
 
@@ -273,7 +314,7 @@ theorem got_mine (hrt : RtPre rt S σ0 m0) {l : Label} (hl : l ∈ runtimeSyms) 
 
 /-- **A cut of the arm is a standard cut**: `N = 7`, and the result apart from the GOT slots. The seventh region, if
 the cut has one, must be memory that the function only reads. -/
-theorem std_cut (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
+theorem std_cut (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std c = true)
     (h6 : 6 < c.rs.length → NoWrap (g 20) 8 ∧ ∀ i < 8, Mine [] σ0 S m0 (g 20 + BitVec.ofNat 64 i)) :
     StdCut 608 7 [1] [] σ0 S m0 c g := by
@@ -304,7 +345,7 @@ theorem std_cut (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
 
 omit [Host] in
 /-- A word of 8 bytes that the function only reads, as a cut's new seventh region. -/
-theorem fresh_word [Host] (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
+theorem fresh_word [Host] (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
     {d : MachineData} (hB : Std B = true) (hro : B.ro = [2, 3, 4, 5, 6]) (hbn : B.born = [])
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 608) (h5 : g' 5 = reg m0 .rdi) (hnw : NoWrap (g' 20) 8)
     (hm : ∀ i < 8, Mine [] σ0 S m0 (g' 20 + BitVec.ofNat 64 i)) (hres : Apart (g' 20) 8 (reg m0 .rdi) 24)
@@ -353,7 +394,7 @@ theorem entry_regions {d : MachineData} : (entry.envAt k (g0 m0) d).regions =
   rw [h17, h5, h4, h3, h18, h19]
 
 /-- **The entry's environment is well formed**: only the frame and the result are written. -/
-theorem entry_wf (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
+theorem entry_wf (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) : (entry.envAt k (g0 m0) m0).WFRo := by
   have hC := hW.ctx hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hgs := hW.rtPre.2.2.2.2.1
@@ -411,7 +452,7 @@ theorem entry_wf (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) : (entry.
     | 2, _, _, _ | 3, _, _, _ | 4, _, _, _ | 5, _, _, _ => simp at hro'
 
 /-- **At the entry**, no block allocated. -/
-theorem entry_at (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
+theorem entry_at (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
     At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) entry (Allocd rt σ0 m0 [] [] []) (g0 m0) ⟨m0, Host.addrOf k⟩ := by
   have hC := hW.ctx hS
   have hrt0 := hW.rtPre
@@ -446,7 +487,7 @@ theorem entry_at (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
 /-- The entry's ghosts, with the stack argument's address. -/
 abbrev gA (k : Nat) (m0 : MachineData) : Nat → BitVec 64 := gOf [(20, .ptr 0 616)] (entry.envAt k (g0 m0) m0)
 
-theorem gA_arg (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) : gA k m0 20 = off (rspOf m0) 8 := by
+theorem gA_arg (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) : gA k m0 20 = off (rspOf m0) 8 := by
   have hb : (entry.envAt k (g0 m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 608 :=
     Env.base_eq (n := 616) (by rw [entry_regions]; rfl)
   show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 616 = _
@@ -455,7 +496,7 @@ theorem gA_arg (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) : gA k m0 2
     BitVec.sub_add_cancel]
 
 /-- **At the entry, with the stack argument** as the seventh region. -/
-theorem arg_at (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
+theorem arg_at (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
     At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) arg (Allocd rt σ0 m0 [] [] []) (gA k m0) ⟨m0, Host.addrOf k⟩
       (rtRel σ0.own) := by
   have hE := entry_at (k := k) hW hS

@@ -79,7 +79,7 @@ theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ 
   have hmine : ∀ u < 8, Mine [] σ0 S m0 (g 20 + BitVec.ofNat 64 u) := fun u hu => by
     rw [h20, off, addr_add]
     exact hW.mine hS hx9 (by show 8 * i + u < 8 * ps.length; omega)
-  have hstd := std_cut hW hS hA hc fun _ => ⟨hA.wf.noWrap 6 _ 8 rfl, hmine⟩
+  have hstd := std_cut hW.toArmPre hS hA hc fun _ => ⟨hA.wf.noWrap 6 _ 8 rfl, hmine⟩
   obtain ⟨hz1, hz2, hz3⟩ := sizes hW hi
   have hn0 := hW.n0
   have hsz := hW.size
@@ -262,7 +262,7 @@ theorem aft_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Whole rt S σ0 N n 
         (AtHead rt σ0 m0 n ps xs.length w (i + 1)) g' st' (rtRel σ0.own))) st := by
   have hC := hW.ctx hS
   have hc : Std aft = true := by decide +kernel
-  have hstd := std_cut hW hS hA hc fun h => absurd h (by decide)
+  have hstd := std_cut hW.toArmPre hS hA hc fun h => absurd h (by decide)
   obtain ⟨hdf, f, h27, h28, h29, hbuf, hfill⟩ := hA.p
   have h22 : g 22 = BitVec.ofNat 64 n := f (22, BitVec.ofNat 64 n) (by simp [fixL])
   have h23 : g 23 = BitVec.ofNat 64 (n * ps.length) := f (23, BitVec.ofNat 64 (n * ps.length)) (by simp [fixL])
@@ -286,8 +286,8 @@ theorem aft_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Whole rt S σ0 N n 
         (28, .bin .add .W64 (.lit 8) (.var 28)), (29, .bin .add .W64 (.var 22) (.var 29))] aft lp 6 wAft.S0
         [(0, 0, 608)] = true := by decide +kernel
     obtain ⟨hb, hsame⟩ := buf_leaf hC hA hstd hc hm (edgeOk2_within hok) (by decide +kernel) hbuf
-    refine .done _ (.inr ⟨by omega, _, to_head hW hS hA hc hm hpc hok (by decide +kernel) (by decide +kernel) (by omega)
-      rfl rfl rfl ?_ ⟨(df_leaf hm).trans hdf, fun p hp => ?_, h27, e28, e29, hb, fun j hj => ?_⟩⟩)
+    refine .done _ (.inr ⟨by omega, _, to_head hW.toArmPre hS hA hc hm hpc hok (by decide +kernel) (by decide +kernel)
+      (by omega) rfl rfl rfl ?_ ⟨(df_leaf hm).trans hdf, fun p hp => ?_, h27, e28, e29, hb, fun j hj => ?_⟩⟩)
     · show BinOp.apply .add .W64 (g 9) ((Sym.bin .add .W64 (.lit 8) (.var 28)).eval (aft.envAt k g st.data)) = _
       rw [e28, ProverX64V3Clmul.Trace.add_apply, show g 9 = reg m0 .r9 from hA.fixed.regs .r9]
     · have := f p hp

@@ -112,10 +112,10 @@ theorem arg_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) siz
       (Allocd rt σ0 m0 [] [] (fixS n ps.length)) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hC := hW.ctx hS
-  have hA := arg_at (k := k) hW hS
+  have hA := arg_at (k := k) hW.toArmPre hS
   have hc : Std arg = true := by decide +kernel
-  have h20 := gA_arg (k := k) hW hS
-  have hstd := std_cut hW hS hA hc fun _ => by
+  have h20 := gA_arg (k := k) hW.toArmPre hS
+  have hstd := std_cut hW.toArmPre hS hA hc fun _ => by
     rw [h20]; exact ⟨hW.arg.1.1, fun i hi => hW.arg_mine hS hi⟩
   have b2 : (arg.envAt k (gA k m0) m0).base 2 = reg m0 .rsi := Env.base_eq (n := 48) (region_eq hA hc (by decide))
   have b3 : (arg.envAt k (gA k m0) m0).base 3 = reg m0 .rdx := Env.base_eq (n := 72) (region_eq hA hc (by decide))
@@ -162,7 +162,7 @@ theorem siz_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS
   have hc : Std siz = true := by decide +kernel
-  have hstd := std_cut hW hS hA hc fun h => absurd h (by decide)
+  have hstd := std_cut hW.toArmPre hS hA hc fun h => absurd h (by decide)
   have f := hA.p.2.2.1
   have h21 : g 21 = BitVec.ofNat 64 ps.length := f (21, BitVec.ofNat 64 ps.length) (by simp [fixS])
   have h22 : g 22 = BitVec.ofNat 64 n := f (22, BitVec.ofNat 64 n) (by simp [fixS])
@@ -246,7 +246,7 @@ theorem buf_leaf (hC : Ctx 608 S [] σ0 m0)
     fun j hj => hm.sameOutside_within hA.wf hw _ fun h => lim_fixed hC hstd hc hl h (hnb.2.2 j hj).1⟩
 
 /-- **To the head of the loop** from a cut with six regions, for a position `i` that is left. -/
-theorem to_head (hW : Whole rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
+theorem to_head (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std c = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     (hpc : st1.pc = Host.addrOf (k + lp.i)) {σs : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
@@ -302,7 +302,7 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
       (AtHead rt σ0 m0 n ps xs.length w 0) g' st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std post = true := by decide +kernel
-  have hstd := std_cut hW hS hA hc fun h => absurd h (by decide)
+  have hstd := std_cut hW.toArmPre hS hA hc fun h => absurd h (by decide)
   obtain ⟨hdf, -, f, σ, hrt, -, hcase⟩ := hA.p
   have h21 : g 21 = BitVec.ofNat 64 ps.length := f (21, BitVec.ofNat 64 ps.length) (by simp)
   have h22 : g 22 = BitVec.ofNat 64 n := f (22, BitVec.ofNat 64 n) (by simp [fixL])
@@ -329,8 +329,9 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
     have hok : edgeOk2 [(20, .var 9), (27, .bin .shl .W64 (.var 21) (.lit 3)), (28, .lit 0), (29, .lit 0)] post lp 6
         wPost.S2 [(0, 0, 608)] = true := by decide +kernel
     have hb := (buf_leaf hC hA hstd hc hm (edgeOk2_within hok) (by decide +kernel) ⟨h0, h8, σ, hrt, hl, hnb⟩).1
-    refine .done _ (.inr ⟨_, to_head hW hS hA hc hm hpc hok (by decide +kernel) (by decide +kernel) hp0 rfl rfl rfl
-      ((hA.fixed.regs .r9).trans (BitVec.add_zero _).symm) ⟨(df_leaf hm).trans hdf, fun p hp => ?_, ?_, rfl, ?_, hb,
+    refine .done _ (.inr ⟨_, to_head hW.toArmPre hS hA hc hm hpc hok (by decide +kernel) (by decide +kernel) hp0
+      rfl rfl rfl ((hA.fixed.regs .r9).trans (BitVec.add_zero _).symm)
+      ⟨(df_leaf hm).trans hdf, fun p hp => ?_, ?_, rfl, ?_, hb,
         fun j hj => absurd hj (by rw [Nat.zero_mul]; exact Nat.not_lt_zero _)⟩⟩)
     · have := f p (List.mem_cons_of_mem _ hp)
       simp only [fixL, List.mem_cons, List.not_mem_nil, or_false] at hp
