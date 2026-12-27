@@ -8,13 +8,13 @@ import ProverAsm.Heavy
 
 `SinkCodeSteps.start` admits a call of the sink whose stack holds bytes where the job's model keeps its heap. Two such
 calls can make `excl` false (`sinkCodeSteps_stack_conflict`, `Keep/SinkConflict.lean`). Here is a contract of
-`transform`
-that asks less of the sink: its calls have stacks off the set `Bad`. For the Merkle sink `Bad` is the hole (`InHole`),
-where the model's flags are.
+`transform` that asks less of the sink: its calls have stacks off the set `Bad`. For the Merkle sink `Bad` is
+the hole (`InHole`), where the model's flags are.
 
 - `SinkCodeStepsOff Bad`: `SinkCodeSteps`, but `start` has one more premise, the call's stack is off `Bad`. The other
   fields are the trusted ones: they read of the job only `Fresh`, so `SinkCodeSteps` at a job with no `Pre`
   (`SinkJob.noStart`) is these fields and an empty `start`.
+- `SinkAdmissibleOff Bad`: the part of `SinkAdmissible` that speaks of the claims' steps, with `SinkCodeStepsOff Bad`.
 - `TransformPreOff Bad`: `transform`'s own stack is off `Bad`, and `TransformPre`, or `TransformPre` with the sink's
   code realized by `SinkCodeStepsOff Bad`.
 - `TransformSpecOff Bad`: `TransformSpec` with this precondition.
@@ -113,24 +113,40 @@ end
 
 /-! ## `transform`'s contract -/
 
-/-- **`TransformPre` with `transform`'s stack off `Bad`**, the sink's code realized as `TransformPre` asks, or only for
-calls whose stacks are off `Bad`. In the second case the clauses that do not speak of the sink's code are those of
-`TransformPre` at some `Ss'`, and the claims' steps are linearizable as `SinkAdmissible` asks. -/
-def TransformPreOff [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
-    (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob)
-    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+/-- **The window's claims are linearizable, and the sink's code realizes their steps for the calls whose stacks are off
+`Bad`**: the second branch of `SinkAdmissible` at `transform`'s arguments `a` (the block log of `a` and `T`, the rows of
+the lane), with `SinkStepsRealizedOff Bad` in place of `SinkStepsRealized`. -/
+def SinkAdmissibleOff [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
+    (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   let k := a.blockLog T
   let blk := blockRows a.N a.start a.numNtts k a.lane
   let Pre := j.Ready a.firstRow a.windowRows k blk
   let n := a.windowRows / 2 ^ k
+  ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
+    (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)),
+    Linearizable Pre j.Same steps l0 (claimEff (a.blockEff j k)) T ∧
+    ReadySteps Pre j.Inv l0 (a.claimReady j k) steps n ∧ (∀ d, AlignedWords (L d)) ∧ AlignedWords O ∧
+    SinkStepsRealizedOff Bad exe rt Ss a.sink j J H T n a.firstRow k blk L O steps l0 Pre j.Same
+
+/-- **`TransformPre` with `transform`'s stack off `Bad`**, the sink's code realized as `TransformPre` asks, or only for
+calls whose stacks are off `Bad` (`SinkAdmissibleOff`).
+
+In the second case `TransformPre` holds at some `Ss'` that the caller chooses. `TransformPre` reads that number only in
+`SinkAdmissible`, so a proof of `TransformSpecOff` gets from it the clauses that do not speak of the sink's stack, and
+nothing about the real `Ss`. In particular `Ss'` can be so large that its steps say nothing of the sink's code. About
+the real `Ss` the proof gets three things:
+
+- `transform`'s own stack is there: `RtPre` with its `S` bytes (`StackOk`), as in `TransformPre`;
+- the sink's contract for a call alone, `SinkSpec rt Ss`, a premise of `TransformSpecOff`;
+- the sink's code between the threads, `SinkAdmissibleOff` at `Ss`.
+
+No clause bounds `Ss` against `S`, here or in `TransformPre`. That bound is a premise of the proof of the contract. -/
+def TransformPreOff [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
+    (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob)
+    (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   (∀ q, scratchRet m S q → ¬ Bad q) ∧
     (TransformPre exe rt S Ss σ T pool wp cell sc a j J H m ∨
-      (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧
-        ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
-          (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)),
-          Linearizable Pre j.Same steps l0 (claimEff (a.blockEff j k)) T ∧
-          ReadySteps Pre j.Inv l0 (a.claimReady j k) steps n ∧ (∀ d, AlignedWords (L d)) ∧ AlignedWords O ∧
-          SinkStepsRealizedOff Bad exe rt Ss a.sink j J H T n a.firstRow k blk L O steps l0 Pre j.Same)
+      (∃ Ss', TransformPre exe rt S Ss' σ T pool wp cell sc a j J H m) ∧ SinkAdmissibleOff Bad exe rt Ss T a j J H)
 
 /-- **`transform`'s contract for sink calls whose stacks are off `Bad`**: `TransformSpec` from `TransformPreOff Bad`. -/
 def TransformSpecOff [Host] (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) :

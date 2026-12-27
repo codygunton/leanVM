@@ -14,7 +14,8 @@ import ProverAsm.Heavy
 `commit_ood` takes the contracts of `MerkleBuilder::new` and `AdditiveNttF64::standard` as premises.
 `commit_ood_placed` proves both: `new` (`Merkle.new_spec`) from its pinned code and `keccak_f`'s, `standard`
 (`Standard.standard_spec`) from its own, `F64::inv`'s and `frobenius`'s, placed in the program, and the C
-library's contracts. Of the commitment's callees only `transform` (`TransformSpec`) stays a premise by contract, with what its sink
+library's contracts. Of the commitment's callees only `transform` (`TransformSpecOff InHole`) stays a premise by
+contract, with what its sink
 leaves open (`KeepOpen`).
 -/
 
@@ -22,6 +23,7 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Field.Inv (invStack)
+open ProverAsm.Contract.Commit (TransformSpecOff)
 open ProverAsm.Commit.X64.Ood
 open ProverAsm.Statement.TranscriptTier (VecHdr rootObserved duplexStack)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
@@ -69,7 +71,7 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hcal : CallocSpec rt S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hSD : max S0 invStack + 6656 ≤ S)
-    (hSt : St + 8 ≤ S) (htr : TransformSpec rt St Ss cell tb off)
+    (hSt : St + 8 ≤ S) (htr : TransformSpecOff InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt Ss 4 σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
