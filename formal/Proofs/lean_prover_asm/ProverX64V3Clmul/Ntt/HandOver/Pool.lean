@@ -113,6 +113,7 @@ def hoTramp {Loc : Type} (D : Disp) (x : HoArgs) [Host] (k : Nat) (P : SinkParts
   WrO _ m0 _ _ _ q := scratchRet m0 D.S q
   PrO _ _ _ _ _ _ := False
   PrF _ _ _ _ _ := False
+  PrE _ _ _ := False
   Ent _ m0 i _ := { m0 with regs := (m0.regs.set64 .rsp (hoF m0)).set64 .rdx (x.rowAddr i) }
   Glob M γ _ := HoGlob D x P M γ
   Keep _ _ _ := False
@@ -639,7 +640,7 @@ theorem hoTrampOk {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {
       need := fun c c' M γ s q hcl _ hR _ hn ↦ by
         rcases hn with ⟨-, m0, e, p, on, st, hp, hat, -, hq⟩ | hq
         swap
-        · exact absurd hq fun h ↦ h
+        · exact absurd hq fun h ↦ h.elim id fun h ↦ h.2.2
         have hcl' := hat.1
         cases p with
         | own i k => exact absurd hq fun h ↦ h

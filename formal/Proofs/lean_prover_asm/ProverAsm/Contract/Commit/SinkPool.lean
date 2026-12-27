@@ -62,6 +62,7 @@ structure SinkParts (Loc : Type) where
 - `Fin c m0`: the claim has returned; `Left c`: what it leaves for the end, on the bytes `Keep c`;
 - `RdO`, `WrO`: the own segments' sets. They read the ghost state only by the worker's own blocks;
 - `PrO`, `PrF`: the shared bytes that the claim needs unchanged while it waits, in its own code and in a call;
+- `PrE`: the same for a claim that has returned, while its worker takes no other claim;
 - `Ent c m0 i`: RSP and RDX at the entry of the call for block `i`;
 - `Glob`: what holds of memory and the ghost state between any two moves. -/
 structure SinkTramp (Loc : Type) where
@@ -74,6 +75,7 @@ structure SinkTramp (Loc : Type) where
   WrO : Claim → MachineData → Nat → Nat → List (BitVec 64 × Nat) → BitVec 64 → Prop
   PrO : Claim → MachineData → Nat → Nat → Ghost → BitVec 64 → Prop
   PrF : Claim → MachineData → Nat → Ghost → BitVec 64 → Prop
+  PrE : Claim → Ghost → BitVec 64 → Prop
   Ent : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineData
   Glob : DataMem → Ghost → DataMem × (Claim → Loc) → Prop
   Keep : Claim → Ghost → BitVec 64 → Prop
@@ -144,10 +146,11 @@ def poolRd (c : Claim) (m0 : MachineData) (e : Nat) (γ : Ghost) (s : DataMem ×
 def poolWr (c : Claim) (m0 : MachineData) (e : Nat) (γ : Ghost) (s : DataMem × (Claim → Loc)) (q : BitVec 64) : Prop :=
   ∃ p, (poss P X c)[e]? = some p ∧ posWr P X c m0 γ s p q
 
-/-- What it needs unchanged there. A claim that has returned needs the bytes of its result. -/
+/-- What it needs unchanged there. A claim that has returned needs the bytes of its result, and `PrE`. -/
 def poolPriv (c : Claim) (m0 : MachineData) (e : Nat) (γ : Ghost) (on : Option OnceRun) (st : MachineState)
     (q : BitVec 64) : Prop :=
-  (∃ p, (poss P X c)[e]? = some p ∧ posPriv P X c m0 γ on st p q) ∨ (poss P X c)[e]? = none ∧ X.Keep c γ q
+  (∃ p, (poss P X c)[e]? = some p ∧ posPriv P X c m0 γ on st p q) ∨ (poss P X c)[e]? = none ∧
+    (X.Keep c γ q ∨ X.PrE c γ q)
 
 /-- **A returned claim** has no call open, and leaves its part of the result. -/
 def poolFin (c : Claim) (γ : Ghost) (M : DataMem) (s : DataMem × (Claim → Loc)) : Prop :=
@@ -156,7 +159,8 @@ def poolFin (c : Claim) (γ : Ghost) (M : DataMem) (s : DataMem × (Claim → Lo
 /-- A byte that a waiting or a returned claim `c'` needs unchanged, while claim `c` moves. -/
 def Needed (c c' : Claim) (γ : Ghost) (M : DataMem) (s : DataMem × (Claim → Loc)) (q : BitVec 64) : Prop :=
   (c.worker ≠ c'.worker ∧ ∃ m0 e p on st, (poss P X c')[e]? = some p ∧ poolAt D P X Q c' m0 e γ on st s ∧
-    (∀ q, ¬ D.Local q → st.data.dmem.get? q = M.get? q) ∧ posNeed P X c' m0 γ p q) ∨ X.Keep c' γ q
+    (∀ q, ¬ D.Local q → st.data.dmem.get? q = M.get? q) ∧ posNeed P X c' m0 γ p q) ∨ X.Keep c' γ q ∨
+    c.worker ≠ c'.worker ∧ ClaimOf D.T D.job.tasks c' ∧ X.PrE c' γ q
 
 /-- Data memory that all claims may share: none of the runtime's, freed, the pool's or a worker's own bytes. -/
 def Plain [Kraken.Labels] (M : DataMem) (γ : Ghost) (q : BitVec 64) : Prop :=
@@ -274,7 +278,7 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
   stableE : ∀ c c' m0 γ γ' st s s' M', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' →
     Concurrent c c' → poolRep D P X Q st.data.dmem γ s → X.Fin c m0 γ st s → poolRep D P X Q M' γ' s' →
     GhostStep c'.worker γ γ' st.data.dmem M' →
-    (∀ q, D.Local q ∨ X.Keep c γ q → M'.get? q = st.data.dmem.get? q) →
+    (∀ q, D.Local q ∨ X.Keep c γ q ∨ X.PrE c γ q → M'.get? q = st.data.dmem.get? q) →
     X.Fin c m0 γ' ⟨{ st.data with dmem := M' }, st.pc⟩ s'
   leftView : ∀ c M M' γ s, poolRep D P X Q M γ s → X.Left c γ M s → D.View M M' → X.Left c γ M' s
   leftStable : ∀ c c' γ γ' M M' s s', X.Left c γ M s → poolRep D P X Q M γ s → ClaimOf D.T D.job.tasks c' →
@@ -512,8 +516,8 @@ theorem spared (hcl : ClaimOf D.T D.job.tasks c) (hR : poolRep D P X Q st.data.d
     exact ⟨h1, h2, h3, h4, fun m0 i e ↦ h5 m0 i e st rfl⟩
   rcases hn with ⟨hne, m0', e', on₂, st₂, hat, hv, ⟨p, hp, hpr⟩ | ⟨-, hk⟩⟩ | hk
   rotate_left
-  · exact fin (.inr hk)
-  · exact fin (.inr hk)
+  · exact hk.elim (fun hk ↦ fin (.inr (.inl hk))) fun hk ↦ fin (.inr (.inr ⟨hne, hat.1, hk⟩))
+  · exact fin (.inr (.inl hk))
   rcases hpr with hpr | ⟨i, b, rfl, hpr⟩
   · exact fin (.inl ⟨hne, m0', e', p, on₂, st₂, hp, hat, hv, hpr⟩)
   obtain ⟨m1, hA, -⟩ := hat.pos hp
