@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.Keep.PubHeap
 public import ProverAsm.Commit.X64.Keep.PubRun
 public import ProverAsm.Commit.X64.Keep.PubSegs
 public import ProverAsm.Commit.X64.Keep.SameRep
@@ -8,8 +9,9 @@ import ProverAsm.Heavy
 /-!
 # The first two boundaries of a sink call, the flags' publication apart
 
-`SinkCodeSteps` cuts a call of the sink at boundaries `At`. This module gives boundaries `0` and `1` for the job
-`readJobP`, the representation `readPRep` and the segments `pSegs`, whose segment `0` is the flags' allocation.
+`SinkCodeSteps` cuts a call of the sink at boundaries `At`. This module gives boundaries `0` and `1` and the segment
+between them, for the job `readJobP`, the heap `readHeap`, the representation `readPRep` and the segments `pSegs`, whose
+segment `0` is the flags' allocation.
 
 - `SinkAt0`: the machine is at the closure's entry. The facts are those of the field `start`. They speak of the memory
   now, which other calls can change after the entry, and of any runtime state that meets them.
@@ -18,12 +20,11 @@ import ProverAsm.Heavy
 - `sinkAt0_start`: the field `start`. `sinkAt0_rep`, `sinkAt1_rep`: the field `rep`.
 - `readCallPre_of_prep`, `SinkAt0.callPre`: the field `start` gives the job's clauses at the model's memory. They hold
   at the machine's memory too, so the call meets `SinkCallPre`.
-- `seg0_sinkAt`: the field `seg` at boundary `0` for a warm call.
-- `sinkAt1_of_cut`: the end state of a cold call's segment `0` in `claim_swap_readP` is at boundary `1`.
+- `seg0_sinkAt`: the field `seg` at boundary `0` for a warm call, which takes no step.
+- `sinkAt1_of_cut`: the state at the return of a cold call's `Once::call` in `claim_swap_readH` is at boundary `1`.
+- `sinkAt0_seg`: the field `seg` at boundary `0` for every call.
 
-Not here: the cold call's run. `claim_swap_readP` gives it from `SinkAt0` and `SinkSees`, but it also asks that the
-builder's blocks (`(pinRegions lanes m0 pin).tail`) are live in the runtime state `σ₀` of the segment. Neither `start`
-nor `SinkSees` says this: `SinkSees` speaks only of the job's heap, which is the flags' block.
+Not here: boundary `2` and those after it, and the final access sets.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -69,7 +70,7 @@ structure SinkAt0 [Host] (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc
   claim : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c
   lo : c.start ≤ i
   hi : i < c.stop
-  call : ∃ σ, SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) σ
+  call : ∃ σ, SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ
       (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) st.data ∧
     RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ st.data.dmem
   rep : readPRep cx σ0 T sc lanes m0 pin w st.data.dmem s
@@ -83,7 +84,7 @@ structure SinkAt0 [Host] (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc
 
 - `cut`: the call left boundary `0` at some state `e`, from the runtime state `σ₀` of the segment (`SinkSees`). It is at
   `ClaimCut` with `KeptCut`, for the builder of the configuration `x` that `e`'s memory represents. This is what
-  `claim_swap_readP` gives at its cut.
+  `claim_swap_readH` gives at its cut.
 - `rep`, `bl`: memory represents `s`, in which the claim is still at the start of block `i`.
 - `task`: in the model the block's task is at its first step. -/
 structure SinkCut [Host] (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
@@ -91,7 +92,7 @@ structure SinkCut [Host] (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) 
     (m : MachineData) (st : MachineState) (s : DataMem × (Claim → MLoc)) : Prop where
   cut : ∃ (e : MachineState) (s0 : DataMem × (Claim → MLoc)) (σ₀ : RtState) (d0 : DataMem) (x : MerkleConf),
     SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m e s0 ∧
-    SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344))
+    SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
       (callRows cx m0 msg pin w i) σ₀ e.data e.data.dmem ∧
     RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
       (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (e.data.dmem, canonLs x.2) x ∧
@@ -136,7 +137,7 @@ theorem callRow_task (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
 /-- **The field `start` of `SinkCodeSteps`** for boundary `0`, at the window `w`. -/
 theorem sinkAt0_start : ∀ (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) (s : DataMem × (Claim → MLoc)),
     ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c → c.start ≤ i → i < c.stop →
-    SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) σ
+    SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ
       ((keepArgs m0 msg pin.b w pin.buf).firstRow + i * 2 ^ cx.sh.b)
       (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane
         ((keepArgs m0 msg pin.b w pin.buf).firstRow + i * 2 ^ cx.sh.b)) m →
@@ -191,14 +192,14 @@ theorem readCallPre_of_prep (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
     {σ : RtState} {k first : Nat} {xs : List K} {m : MachineData} {s : DataMem × (Claim → MLoc)}
-    (hc : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) σ first xs m)
+    (hc : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ first xs m)
     (hf : RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ m.dmem)
     (hM : readPRep cx σ0 T sc lanes m0 pin w m.dmem s)
     (hP : (readJobP cx σ0 T sc lanes m0 msg pin a).Pre first xs s.1)
     (hD : ¬ (readJobP cx σ0 T sc lanes m0 msg pin a).Done s.1 first)
     (hF : (readJobP cx σ0 T sc lanes m0 msg pin a).Fits k first xs.length s.1) :
     Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m := by
+      (readHeap lanes m0 pin) σ k first xs m := by
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩ := hc
   have hC : (readJobP cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) :=
     merkleP_composes (layout_of_pin h hS hps)
@@ -226,7 +227,7 @@ theorem SinkAt0.callPre {c : Claim} {i : Nat} {m : MachineData} {st : MachineSta
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) :
     ∃ σ, Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ cx.sh.b (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) st.data := by
+      (readHeap lanes m0 pin) σ cx.sh.b (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) st.data := by
   obtain ⟨σ, hc, hf⟩ := h0.call
   exact ⟨σ, readCallPre_of_prep h hS hps hfa hc hf h0.rep h0.pre h0.notDone h0.fits⟩
 
@@ -261,7 +262,7 @@ theorem seg0_sinkAt {Sc ka ki : Nat} {σ₀ : RtState} {Rd Wr : BitVec 64 → Pr
     (At := fun _ st s ↦ SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m st s)
     readJ_header h0.rep ho (Or.inl ⟨h0, ho⟩) (fun _ ↦ a) (winTask cx pin w) c i
 
-/-- **A cold call's segment `0` ends at boundary `1`.** `claim_swap_readP`, from the call's state `st0` at boundary `0`,
+/-- **A cold call's segment `0` ends at boundary `1`.** `claim_swap_readH`, from the call's state `st0` at boundary `0`,
 gives the configuration `x` (`hR`, `hst`) and, at the return of `Once::call`, its `Cut` (`hcut`). That state is at
 boundary `1`, the model's state after segment `0`. `hsees` is the premise of the field `seg`. -/
 theorem sinkAt1_of_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
@@ -271,7 +272,7 @@ theorem sinkAt1_of_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     {Sc ka ki : Nat} {c : Claim} {i : Nat} {m : MachineData} {st0 st : MachineState}
     {s0 : DataMem × (Claim → MLoc)} (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st0 s0) {σ₀ : RtState}
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) (callRows cx m0 msg pin w i) σ₀ m st0.data.dmem)
+      (readHeap lanes m0 pin) (callRows cx m0 msg pin w i) σ₀ m st0.data.dmem)
     {d0 : DataMem} {x : MerkleConf}
     (hR : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
       (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st0.data.dmem, canonLs x.2) x)
@@ -298,6 +299,54 @@ theorem sinkAt1_of_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       bl := by rw [pstep_snd]; exact h0.bl
       task := ⟨d1, y, hRy, hy⟩ }
 
+/-- **The field `seg` of `SinkCodeSteps` at boundary `0`**, for every call: from `SinkAt0` and `SinkSees`, the machine
+gets to a stop or to `SinkAt1`, the model's state after segment `0`. A warm call takes no step (`seg0_sinkAt`). A cold
+call runs the program's own instructions up to its `Once::call`, and that call is the segment's last step: the run is
+that of `claim_swap_readH`, cut at the call's return (`sinkAt1_of_cut`). `Rd` and `Wr` hold `callRd` and `callWr` at the
+state `st`. -/
+theorem sinkAt0_seg {kc ka ki kf Sc : Nat}
+    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0)
+    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
+    (hcx : KeepCtx cx T lanes m0 msg)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
+    (hb : rt.budget ≤ Sc) (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) {σ₀ : RtState} {Rd Wr : BitVec 64 → Prop}
+    {L : DataMem → List (BitVec 64 × Nat)} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
+    {s : DataMem × (Claim → MLoc)} (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s)
+    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
+      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem)
+    (hRd : ∀ q, callRd Ss st.data q → Rd q) (hWr : ∀ q, callWr Ss st.data q → Wr q) :
+    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
+      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
+    let s' := runSteps ((segs.getD 0 []).map (liftStep c)) s
+    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
+      (fun st₁ ↦ AtStop st₁ ∨
+        (0 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
+          step1 Host.exe st₁ (SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m · s')) ∨
+        SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m st₁ s') st := by
+  by_cases ho : OnceDone (frameAt m0 1344) st.data.dmem
+  · exact seg0_sinkAt h0 ho
+  intro _ _
+  obtain ⟨sd, pc⟩ := st
+  obtain rfl : pc = (keepSink m0).entry := h0.pc
+  obtain ⟨σ, hpre⟩ := h0.callPre h hS hps hfa
+  obtain ⟨d0, x, hR, hst, -, hrun⟩ := claim_swap_readH hpc hpa hpi hpf h hS hRI hps hcx hfa hb hSs hpre
+    (sinkSees_data h0.data hsees) h0.rep c hRd hWr
+  -- each step up to the call is one instruction
+  have hrun' : Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) _ _ := hrun.of_imp fun _ _ h ↦ Or.inl (Or.inl h)
+  refine hrun'.bindR fun s1 hs1 ↦ ?_
+  rcases hs1 with hs1 | ⟨hw, -⟩ | ⟨-, hcall⟩
+  · exact .done _ (Or.inl hs1)
+  · exact absurd hw ho
+  -- the `Once::call` is the last step
+  refine .step _ _ (Or.inr hcall) fun s2 hs2 ↦ ?_
+  rcases hs2 with hs2 | ⟨hcut, -⟩
+  · exact .done _ (Or.inl hs2)
+  · exact .done _ (Or.inr (Or.inr (sinkAt1_of_cut h hS hps hcx hfa h0 hsees hR hst hcut)))
+
 end
 
 end
@@ -310,5 +359,6 @@ end
 #guard_axioms SinkAt0.callPre
 #guard_axioms seg0_sinkAt
 #guard_axioms sinkAt1_of_cut
+#guard_axioms sinkAt0_seg
 
 end ProverAsm.Commit.X64.Keep
