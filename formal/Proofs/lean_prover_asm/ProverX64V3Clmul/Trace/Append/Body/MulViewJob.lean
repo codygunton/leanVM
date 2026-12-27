@@ -316,31 +316,7 @@ theorem mul_viewJob [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : Machi
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
-  have hii : InRange C.it 1 C.it := by
-    show (C.it - C.it).toNat < 1
-    rw [BitVec.sub_self]
-    decide
-  have itLow : ¬ low C.F S C.it := fun hl' ↦
-    (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
-  -- `IN_TASK` and R15 at `POOL`'s test, from `MPubAt` (R15 through its own job's state).
-  obtain ⟨-, -, -, s', hj', -, -, -, -, -, hr15, -, -, hit1⟩ := hs
-  obtain ⟨-, σ', hc', cp', dp', dJ', a', -, -, -, -, -, -, -, -, hr15J⟩ := hj'
-  have hwn := hE.2.2.2.1
-  -- The job's words: `IN_TASK`'s set does not write them.
-  have ws : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt s.data.dmem (slot C.F o) 8 v → WordAt st.data.dmem (slot C.F o) 8 v :=
-    fun {o _} ho hw' ↦ hw'.of_agree fun i hi ↦ hSs _ fun hin ↦ by
-      have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
-      exact itLow (e ▸ slot_range_low hF ho (inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)))
-  have r : MRaw rt S C m σT d0 σ hc cp dp dJ st.data :=
-    { a := hA
-      dst := hD
-      kept := fun p hp ↦ hKs p (hKJ p hp)
-      same := fun q hq ↦ (hSs q fun hin ↦ hq (.inr (.inr hin))).trans
-        (hSJ q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (.inl h')))
-      words := ⟨ws (by omega) hXW.data, ws (by omega) hXW.dcap, ws (by omega) hXW.dptr, ws (by omega) hXW.dlen,
-        ws (by omega) hXW.tasks, ws (by omega) hXW.dst⟩
-      it1 := hit1
-      r15 := hr15.trans (hr15J _ (a'.word hF (by omega) hwn)) }
+  have r := MPool.raw hP hE hs hA hD hKJ hSJ hXW hKs hSs
   obtain ⟨J, -, -, -, -, -⟩ := r.jobSt hP hE
   have X := tabCtx rfl hP J
   have hw := fun {q} (hq : (tLayout .mul C hv dp cp).J .drow q) ↦ mul_jWhere hP hE hA hD J hq

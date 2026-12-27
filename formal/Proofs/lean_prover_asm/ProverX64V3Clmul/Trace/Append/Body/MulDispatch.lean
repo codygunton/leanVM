@@ -6,12 +6,12 @@ public import ProverX64V3Clmul.Trace.Drow
 /-!
 # The `MUL` table's dispatch under the pool's contract, from its opening (x86-64)
 
-`xor_dispatch` for the `MUL` table. From `AtMOpen` with `MPubAt`'s own job witnesses destructured once: the job at `POOL`'s test
-(`MPool.raw`, `MRaw`; `JobSt` by `MRaw.jobSt`); its rows apart from each other and from the dispatcher's `WORKER_ID`
+`xor_dispatch` for the `MUL` table. From `AtMOpen.openJob`'s one opening and job (`MPubAt`'s own job witnesses, `MRaw` at
+`POOL`'s test; `JobSt` by `MRaw.jobSt`); its rows apart from each other and from the dispatcher's `WORKER_ID`
 (`mul_rowsApart`: distinct chunks apart by the resize's `sep`; a row's byte `MSrc`, so `Loose` at the entry, so no byte of the
 dispatch's); the trampoline's reads off the rows and the cell (`mul_readsOff`); the claims `Confined` to their rows and the reads
 (`mul_confinedR`) and apart (`mul_hap`). `AtMOpen.dispatch` applies the generic trampoline (`Drow.trampoline_in` for
-`tLayout .mul`) and `ClaimRunIn.dispatch` once, on `mul_opening`'s `Opening` and `mul_viewJob`'s `JobOk` and invariant.
+`tLayout .mul`) and `ClaimRunIn.dispatch` once, on `AtMOpen.openJob`'s `Opening`, `JobOk` and invariant.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -25,41 +25,6 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
   {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
   {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem}
-
-/-- **The `MUL` job at `POOL`'s test** (`MRaw`), from `MPubAt`'s own job witnesses (`hA` to `hSs`); R15 through the job's state
-of `MPubAt`'s `MJobW`. -/
-theorem MPool.raw (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) {st s : MachineState}
-    (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st)
-    (hA : AState rt S m (mulKr C m) (mulCtx C σT d0) σ hc cp (chunksOf (mulCtx C σT d0).E) (chunksOf (mulCtx C σT d0).E) dJ)
-    (hD : DstOk (mulCtx C σT d0) σ hc cp dp dJ)
-    (hKJ : Kept dJ s.data.dmem) (hSJ : SameOutside dJ s.data.dmem (fun q ↦ jobW C.F q ∨ callSt C.F S q))
-    (hXW : XWords C.F (chunksOf (mulCtx C σT d0).E) dp s.data.dmem)
-    (hKs : Kept s.data.dmem st.data.dmem) (hSs : SameOutside s.data.dmem st.data.dmem (InRange C.it 1)) :
-    MRaw rt S C m σT d0 σ hc cp dp dJ st.data := by
-  have hF : FrameFit S C.F := h.frameFit
-  have hii : InRange C.it 1 C.it := by
-    show (C.it - C.it).toNat < 1
-    rw [BitVec.sub_self]
-    decide
-  have itLow : ¬ low C.F S C.it := fun hl' ↦
-    (h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (h.low_scr hl')
-  obtain ⟨-, -, -, s', hj', -, -, -, -, -, hr15, -, -, hit1⟩ := hs
-  obtain ⟨-, σ', hc', cp', dp', dJ', a', -, -, -, -, -, -, -, -, hr15J⟩ := hj'
-  have hwn := hE.2.2.2.1
-  have ws : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt s.data.dmem (slot C.F o) 8 v → WordAt st.data.dmem (slot C.F o) 8 v :=
-    fun {o _} ho hw' ↦ hw'.of_agree fun i hi ↦ hSs _ fun hin ↦ by
-      have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
-      exact itLow (e ▸ slot_range_low hF ho (inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)))
-  exact
-    { a := hA
-      dst := hD
-      kept := fun p hp ↦ hKs p (hKJ p hp)
-      same := fun q hq ↦ (hSs q fun hin ↦ hq (.inr (.inr hin))).trans
-        (hSJ q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (.inl h')))
-      words := ⟨ws (by omega) hXW.data, ws (by omega) hXW.dcap, ws (by omega) hXW.dptr, ws (by omega) hXW.dlen,
-        ws (by omega) hXW.tasks, ws (by omega) hXW.dst⟩
-      it1 := hit1
-      r15 := hr15.trans (hr15J _ (a'.word hF (by omega) hwn)) }
 
 /-- **The dispatcher's `WORKER_ID` is no `MSrc` byte**: such a byte is `Loose` at the entry, so none of the dispatch's reads. -/
 theorem msrc_cell (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l)
@@ -178,23 +143,15 @@ theorem AtMOpen.dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off
           (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l (mview K0 C Sd o.data)
           { mview K0 C Sd o.data with dmem := s.data.dmem } σ'' lines') ∧
         ProverAsm.Runtime.Woken C.T C.wp σ.thr (mview K0 C Sd o.data).dmem s.data.dmem) o := by
-  obtain ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hdm, hrspL, hdfL, hpc, h2, x⟩ := ho
+  obtain ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, O, J1, J2⟩ := AtMOpen.openJob (Sw := Sw) h hcode hbud ho
   have hT : 2 ≤ C.T := hs.2.2.1
   have hP := h.toAppendCallPre
-  -- `MPubAt`'s own job witnesses, once.
-  obtain ⟨s, hj, -, -, -, -, -, -, hKs, hSs, -⟩ := hs.2.2.2
-  obtain ⟨-, σ, hc, cp, dp, dJ, hA, hD, hKJ, hSJ, hXW, -⟩ := hj
-  have r := MPool.raw hP hE hs hA hD hKJ hSJ hXW hKs hSs
-  obtain ⟨J, -⟩ := r.jobSt hP hE
-  have O := mul_opening (Sw := Sw) h hcode hbud hE hs hdm hrspL hdfL hpc h2 x hA hKJ hSJ hKs hSs
-  obtain ⟨J1, J2⟩ := mul_viewJob (dp := dp) h hT hE ((hE.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT).2) hs hA hD hKJ hSJ hXW hKs hSs
-    (mview_mem_facts (Sw := Sw) (Sd := Sd) h hT K0 hs hdm hrspL hdfL x).1
-    (mview_agree (Sw := Sw) h hT K0 hs hdm hrspL hdfL x) (mview_regs (C := C) (Sd := Sd) K0 x hdfL).1 O
+  have J := (r.jobSt hP hE).1
   refine ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, ?_⟩
   refine (ClaimRunIn.dispatch hd (O.dispatchAt h hT)
     (Drow.trampoline_in hpT rt h56 (tLayout .mul C hv dp cp) (Parts.tpos_consecutive (C.Q .mul) (C.start .mul)) (Tbl.vt .mul)
       C.cell)
-    (mul_confinedR h hT hE hA hD J) (mul_hap h hT hE hA hD J) J1 J2).mono fun st hst ↦ ?_
+    (mul_confinedR h hT hE r.a r.dst J) (mul_hap h hT hE r.a r.dst J) J1 J2).mono fun st hst ↦ ?_
   rcases hst with hst | hst
   · exact hst.elim
   · exact hst
@@ -205,7 +162,6 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.MPool.raw
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.msrc_cell
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rowsApart
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_readsOff

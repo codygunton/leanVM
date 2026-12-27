@@ -48,13 +48,14 @@ theorem mview_agree (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (K0 : N
   · exact hjob q hq
 
 /-- **The `MUL` table's opening with its job** (`xor_opening`'s for the `MUL` table): from `AtMOpen`, for `MPubAt`'s own job
-witnesses (`σ`, `hv`, `cp`, `dp`) and the loop's lines `l`, the `Opening` at the view `mview K0 C Sd o`, the job's `JobOk` and its
-claims' invariant there. -/
+witnesses (`σ`, `hv`, `cp`, `dp`; `MRaw` at `POOL`'s test) and the loop's lines `l`, the `Opening` at the view
+`mview K0 C Sd o`, the job's `JobOk` and its claims' invariant there. -/
 theorem AtMOpen.openJob {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtMOpen K0 rt S C m o) :
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
-      (st : MachineState) (σ : RtState) (cp : Nat → BitVec 64) (dp : BitVec 64),
+      (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       MLoopEndAt rt S C m σT d0 m0 σL hv l ∧ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st ∧
+      MRaw rt S C m σT d0 σ hc cp dp dJ st.data ∧
       Opening rt S Sd C .mul (slot C.F 96) (tLayout .mul C hv dp cp).n m σ l o (mview K0 C Sd o.data)
         (xwaitCtx C.p (mview K0 C Sd o.data)).Slot (fun _ ↦ False) (Host.addrOf (K0 + mwaitOffset + 18))
         (fun st ↦ ∃ r, Open.Pos ((mctx C Sd o.data).seen mfin (Host.addrOf (K0 + mcert.call + 1)) o.data) mfin code K0 mhead
@@ -74,12 +75,13 @@ theorem AtMOpen.openJob {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : 
   -- `MPubAt`'s own job witnesses, once.
   obtain ⟨s, hj, -, -, -, -, -, -, hKs, hSs, -⟩ := hs.2.2.2
   obtain ⟨-, σ, hc, cp, dp, dJ, hA, hD, hKJ, hSJ, hXW, -⟩ := hj
+  have r := MPool.raw h.toAppendCallPre hE hs hA hD hKJ hSJ hXW hKs hSs
   have O := mul_opening (Sw := Sw) h hcode hbud hE hs hd hrspL hdfL hpc h2 x hA hKJ hSJ hKs hSs
   have hK := (mview_mem_facts (Sw := Sw) (Sd := Sd) h hT K0 hs hd hrspL hdfL x).1
   have hrsp := (mview_regs (C := C) (Sd := Sd) K0 x hdfL).1
   have J := mul_viewJob (dp := dp) h hT hE ((hE.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT).2) hs hA hD hKJ hSJ hXW hKs hSs hK
     (mview_agree (Sw := Sw) h hT K0 hs hd hrspL hdfL x) hrsp O
-  exact ⟨σT, d0, m0, σL, hv, l, st, σ, cp, dp, hE, hs, O, J⟩
+  exact ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, O, J⟩
 
 end
 

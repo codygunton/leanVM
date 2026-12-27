@@ -561,6 +561,43 @@ theorem mul_xdropped_inline (hcode : Placed code K0) (hgrow : GrowOneSpecFor eve
   · exact .done _ (.inr (.inl ⟨σT, d0, h1⟩))
   · exact .done _ (.inr (.inr h1))
 
+/-- **The `MUL` job at `POOL`'s test** (`MRaw`), from `MPubAt`'s own job witnesses (`hA` to `hSs`); R15 through the job's state
+of `MPubAt`'s `MJobW`. -/
+theorem MPool.raw {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr}
+    {l : Nat → BitVec 64 × Nat} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem}
+    (h : AppendCallPre rt S Sw Sd C m) (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) {st s : MachineState}
+    (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st)
+    (hA : AState rt S m (mulKr C m) (mulCtx C σT d0) σ hc cp (chunksOf (mulCtx C σT d0).E) (chunksOf (mulCtx C σT d0).E) dJ)
+    (hD : DstOk (mulCtx C σT d0) σ hc cp dp dJ)
+    (hKJ : Kept dJ s.data.dmem) (hSJ : SameOutside dJ s.data.dmem (fun q ↦ jobW C.F q ∨ callSt C.F S q))
+    (hXW : XWords C.F (chunksOf (mulCtx C σT d0).E) dp s.data.dmem)
+    (hKs : Kept s.data.dmem st.data.dmem) (hSs : SameOutside s.data.dmem st.data.dmem (InRange C.it 1)) :
+    MRaw rt S C m σT d0 σ hc cp dp dJ st.data := by
+  have hF : FrameFit S C.F := h.frameFit
+  have hii : InRange C.it 1 C.it := by
+    show (C.it - C.it).toNat < 1
+    rw [BitVec.sub_self]
+    decide
+  have itLow : ¬ low C.F S C.it := fun hl' ↦
+    (h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (h.low_scr hl')
+  obtain ⟨-, -, -, s', hj', -, -, -, -, -, hr15, -, -, hit1⟩ := hs
+  obtain ⟨-, σ', hc', cp', dp', dJ', a', -, -, -, -, -, -, -, -, hr15J⟩ := hj'
+  have hwn := hE.2.2.2.1
+  have ws : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt s.data.dmem (slot C.F o) 8 v → WordAt st.data.dmem (slot C.F o) 8 v :=
+    fun {o _} ho hw' ↦ hw'.of_agree fun i hi ↦ hSs _ fun hin ↦ by
+      have e : slot C.F o + BitVec.ofNat 64 i = C.it := eq_of_inRange_one hin
+      exact itLow (e ▸ slot_range_low hF ho (inRange_off0 (a := slot C.F o) (n := 8) hi (by decide)))
+  exact
+    { a := hA
+      dst := hD
+      kept := fun p hp ↦ hKs p (hKJ p hp)
+      same := fun q hq ↦ (hSs q fun hin ↦ hq (.inr (.inr hin))).trans
+        (hSJ q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (.inl h')))
+      words := ⟨ws (by omega) hXW.data, ws (by omega) hXW.dcap, ws (by omega) hXW.dptr, ws (by omega) hXW.dlen,
+        ws (by omega) hXW.tasks, ws (by omega) hXW.dst⟩
+      it1 := hit1
+      r15 := hr15.trans (hr15J _ (a'.word hF (by omega) hwn)) }
+
 end
 
 end
@@ -574,4 +611,5 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MInline.raw
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MRaw.jobSt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.MInline.jobSt
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.MPool.raw
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_inline
