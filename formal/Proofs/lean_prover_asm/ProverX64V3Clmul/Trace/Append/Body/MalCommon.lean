@@ -506,7 +506,7 @@ theorem mal_step_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     (h : MLoopAt .id i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
     Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
       else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ AtStop st') st :=
-  mal_stepR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+  mal_stepR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw rfl hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx h hw
 
 /-- `mal_loopR`, no register renamed, from the walks. -/
@@ -521,7 +521,7 @@ theorem mal_loop_gen {T : Tab} {i0 i1 iL k k1 : Nat} {cuts : List Nat} {L : Leaf
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt .id i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
       Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ AtStop st') st :=
-  mal_loopR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
+  mal_loopR RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop hfw rfl hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx
 
 end

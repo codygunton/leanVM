@@ -94,12 +94,13 @@ structure CopyAs [Host] (ρ : RegRen) (T : Tab) (cc : CopyCuts) : Prop where
   rem : WalkAs ρ ρ T.seg cc.rem frS (remB.map (leafAt cc.map))
   s1 : WalkAs ρ ρ T.seg cc.s1 s1S (s1B.map (leafAt cc.map))
   s4 : WalkAs ρ ρ T.seg cc.s4 s4S (s4B.map (leafAt cc.map))
-  fail2 : run T.fail2 (jumpTable T.fail2) [] 0 frS = some fail2B
+  fail2 : ∃ L, run T.fail2 (jumpTable T.fail2) [] 0 frS = some [L] ∧
+    L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4
   lFail2 : T.fail2[0]? = some (.label T.lFail2)
 
 theorem CopyOk.as [Host] {T : Tab} {cc : CopyCuts} (h : CopyOk T cc) : CopyAs .id T cc :=
   ⟨RegRen.id_abi, WalkAs.of_run h.dst, WalkAs.of_run h.dstPost, WalkAs.of_run h.v16, WalkAs.of_run h.v4, WalkAs.of_run h.rem,
-    WalkAs.of_run h.s1, WalkAs.of_run h.s4, h.fail2, h.lFail2⟩
+    WalkAs.of_run h.s1, WalkAs.of_run h.s4, ⟨_, h.fail2, rfl⟩, h.lFail2⟩
 
 /-! ## The states -/
 
@@ -779,8 +780,11 @@ theorem fail_stop2 (hC : CopyAs ρ T cc) {k : Nat} (hp : Placed T.fail2 k) {F : 
     show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hC.lFail2)
-  refine walk_then hp hC.fail2 hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
-  rintro st' ⟨-, -, hpc', -⟩
+  obtain ⟨L, hw, hL⟩ := hC.fail2
+  refine walk_then hp hw hwf.toWFRo ⟨by show L.stop.RetOk env k; rw [hL]; rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
+  rintro st' ⟨-, -, hst⟩
+  rw [hL] at hst
+  obtain ⟨hpc', -⟩ := hst
   exact .done _ ⟨_, by simp [stopEntries], hpc'⟩
 
 /-- **`dst`'s allocation** (`.LBB507_230`): `malloc(8 C)`, then by `C` and the overlap of `dst` with
