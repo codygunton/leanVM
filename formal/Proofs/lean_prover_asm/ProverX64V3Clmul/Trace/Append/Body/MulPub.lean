@@ -84,6 +84,17 @@ def MPool (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 
   st.pc = Host.addrOf (K0 + b175Offset + 24) ∧ 2 ≤ (reg st.data .r15).toNat ∧ 2 ≤ T ∧
     MPubAt (K0 + b141Offset) rt S m0 K X st
 
+/-- **The `MUL` table's tasks' loop's end, for what follows the resize**, the runtime `σT` and memory `dT` there: the loop
+(`LoopRt`) from the machine `m0` at `.LBB507_105` and the runtime `σL` there; the tasks' `Vec` `hv`, its words at `F + 64`,
+`F + 72` and its entries (`TFrame`'s, `DoneAt`); `MulGap` at `m0`, `σL`; `IN_TASK` not the runtime's at `σL`, mapped at `m0`. -/
+def MLoopEnd (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σT : RtState) (dT : DataMem) : Prop :=
+  ∃ (m0 : MachineData) (σL : RtState) (hv : VecHdr),
+    LoopRt rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] σT hv dT ∧
+    (C.Q .mul).idx (C.Q .mul).P 0 ≤ hv.cap.toNat ∧ WordAt dT (slot C.F 64) 8 hv.ptr.toNat ∧
+    WordAt dT (slot C.F 72) 8 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
+    DoneAt dT hv.ptr (C.Q .mul) (C.start .mul) (C.Q .mul).P 0 ∧
+    MulGap S C m m0 σL (mulKr C m) ∧ ¬ σL.own C.it ∧ (m0.dmem.get? C.it).isSome
+
 /-- **At the `MUL` table's inline path** (`.LBB507_172`): fewer than two tasks (R15) or threads. -/
 def MInline (K0 : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (K : BitVec 64 → Prop) (X : RCtx) (T : Nat)
     (st : MachineState) : Prop :=
@@ -249,12 +260,12 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 `XOR` table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, under
 `grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts: the `MUL` table's tasks' loop, resize, copy and job's words,
 `IN_TASK` `0` at its test, to the `MUL` table's inline path (`MInline`) or `POOL`'s test (`MPool`), for the resize's context
-`mulCtx` at the tasks' end; or a stop. -/
+`mulCtx` at the tasks' end, the loop's end facts there (`MLoopEnd`); or a stop. -/
 theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0,
-      MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0, MLoopEnd rt S C m σT d0 ∧
+      (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
       AtStop st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
@@ -288,7 +299,11 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
   swap
   · exact .done _ (.inr h2)
   obtain ⟨-, hT, hhdr, g, -⟩ := h2
-  obtain ⟨σT, hst, hy, hx, hi, hownT, hsameT⟩ := mul_rstart hcode hP hT hhdr g
+  obtain ⟨σT, hv, hst, hy, hx, hi, hl, hfr, hdone⟩ := mul_rstart hcode hP hT hhdr g
+  have hownT := hl.ownL
+  have hsameT := hl.same
+  have hLE : MLoopEnd rt S C m σT st2.data.dmem := ⟨st.data, σL, hv, hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
+    by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this⟩
   -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
   have hit2 : WordAt st2.data.dmem C.it 1 0 := hit0.of_agree fun i hi' ↦ by
     obtain rfl : i = 0 := by omega
@@ -317,7 +332,7 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
   have htopo4 : TopologyAt C.T st4.data.dmem := TopologyAt.of_agree htopo0 fun i hi' ↦
     MJobW.keepK h4 hF (hy.keepLow _ (hK i hi')) (hK i hi')
   exact (mul_pub_head hcode hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ hy.keepLow _ (hK i hi'))
-    hitSt).mono fun _ h5 ↦ .inl ⟨σT, st2.data.dmem, h5.symm⟩
+    hitSt).mono fun _ h5 ↦ .inl ⟨σT, st2.data.dmem, hLE, h5.symm⟩
 
 end
 

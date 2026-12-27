@@ -43,7 +43,8 @@ def mulKr [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :
   (C.ghost m.dmem).Krd .mul q ∧ ¬ InRange C.it 1 q
 
 /-- **What the `MUL` table's resize needs at `.LBB507_105`** (the machine `m0`, the runtime `σL`) and `MulStart` does not
-carry, against the entry `m`, the bytes `K` that the resize keeps. -/
+carry, against the entry `m`, the bytes `K` that the resize keeps; and the parts' blocks, live at `σL`, their bytes as at the
+entry (what the `MUL` table's job reads of the parts). -/
 structure MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) :
     Prop where
   hdrOff : ∀ q, C.Hdr .mul q → ¬ σL.own q ∧ ¬ InLive σL q
@@ -53,6 +54,7 @@ structure MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL
   keep : ∀ q, K q → m0.dmem.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σL.own q ∧ ¬ InLive σL q
   keepLow : ∀ q, K q → ¬ low C.F S q
   keepHdr : ∀ q, K q → ¬ hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q
+  parts : ∀ b ∈ C.Bp, b ∈ σL.live ∧ ∀ q, InRange b.1 b.2 q → m0.dmem.get? q = m.dmem.get? q
 
 section
 variable [Host]
@@ -458,8 +460,25 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dX
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
+  have hla0 : LiveApart C.σ m.dmem := h.pre.2.2.1
+  -- A byte of a parts' block: safe.
+  have partSafe : ∀ {b : BitVec 64 × Nat} {q}, b ∈ C.Bp → InRange b.1 b.2 q → b ∈ C.σ.live ∧ XSafe S C m q :=
+    fun {b q} hb hq ↦ by
+      have hl0 := (h.live b (List.mem_append_right _ hb)).1
+      have hq0 : InLive C.σ q := ⟨b, hl0, hq⟩
+      have hsfX : ∀ b' ∈ C.sfBlk .xor, b' ∈ C.sfBlks := fun b' hb' ↦
+        List.mem_flatMap.mpr ⟨.xor, by simp [Tbl.all], hb'⟩
+      refine ⟨hl0, hq0.mapped hla0, hq0.not_own hla0, fun hs ↦ h.stackLive q hs hq0,
+        fun hh ↦ (h.fixed q (.inl (.inl ⟨.xor, .inl hh⟩))).2.2.1 hq0, fun ⟨b', hb', hq'⟩ ↦ ?_, fun c hc hq' ↦ ?_,
+        fun hi ↦ (h.fixed q (.inl (.inr (.inr (.inl hi))))).2.2.1 hq0⟩
+      · have hmem := hsfX b' (List.mem_append_left _ hb')
+        exact inRange_live_apart hla0 hl0 (h.live b' (List.mem_append_left _ hmem)).1
+          (fun e ↦ h.bpOther b hb (e ▸ hmem)) hq hq'
+      · have hmem := hsfX _ (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩))
+        exact inRange_live_apart hla0 hl0 (h.live _ (List.mem_append_left _ hmem)).1
+          (fun e ↦ h.bpOther b hb (e ▸ hmem)) hq hq'
   refine ⟨fun q hq ↦ ?_, fun q ⟨b, hb, hin⟩ ↦ ?_, fun b hb ↦ ?_, fun c hc ↦ ?_, fun q hq ↦ ?_, fun q hq hlo ↦ ?_,
-    fun q hq hh ↦ ?_⟩
+    fun q hq hh ↦ ?_, fun b hb ↦ ?_⟩
   · -- The header: safe, fixed.
     have hfx := h.fixed q (.inl (.inl ⟨.mul, .inl hq⟩))
     have hnw := hA.wrApart .mul .xor q (by decide) (.inl hq)
@@ -488,6 +507,10 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dX
     exact (h.fixed q (.inl hfx)).2.2.2.1 (h.low_scr hlo)
   · obtain ⟨⟨t, ht, -, hnh⟩, -⟩ := hq
     exact hnh .mul ht (hdr32 hh)
+  · -- The parts' blocks: live, their bytes as at the entry.
+    have hpos := (h.live b (List.mem_append_right _ hb)).2
+    obtain ⟨hbl, xs⟩ := partSafe hb (self hpos)
+    exact ⟨liveF hbl (self hpos) xs.mapped xs.notOwn xs.notBuf, fun q hq ↦ (hkeep q (partSafe hb hq).2).1⟩
 
 end
 
