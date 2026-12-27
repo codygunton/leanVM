@@ -541,7 +541,7 @@ theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
           ⟨(hc.ptr, 24 * hc.cap.toNat), by simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton], w⟩
     exact hE'.trans (hmd.trans (hJ.trans (hdT.trans (hbm q hq))))
   have hp := mulDropSeg_placed hcode
-  have e44 : b250Offset + 44 = b256Offset + 2 := by decide
+  have e44 : b250Offset + xFC.iEnd = b256Offset + 2 := by decide
   have hpc' : st.pc = Host.addrOf (K0 + b256Offset + 2) := by rw [hpc, Nat.add_assoc, e44, ← Nat.add_assoc]
   have stkLow : ∀ {q}, ¬ low C.F S q → ¬ InRange (C.F - BitVec.ofNat 64 (S + 8)) (S + 8) q :=
     fun hl' hs ↦ hl' (inRange_le hs (by omega))
