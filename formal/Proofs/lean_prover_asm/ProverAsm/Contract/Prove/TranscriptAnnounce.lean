@@ -98,6 +98,7 @@ structure AnnouncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   block : ∀ b ∈ pv.block 1, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
     (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone
   kept : KeptOff σ.own m.dmem m'.dmem
+  hole : HoleKept m m'
   same : SameOutside m.dmem m'.dmem fun p ↦ σ.own p ∨ (m.dmem.get? p).isNone ∨ scratch m S p ∨
     InRegions (slots.map fun s ↦ (frameAt m s.1, s.2)) p
 

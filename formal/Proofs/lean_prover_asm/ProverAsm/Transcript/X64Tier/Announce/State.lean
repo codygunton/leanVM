@@ -36,6 +36,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 /-- A byte the runtime owned at `m0`, or that was not data memory then. -/
 def Rt0 (σ0 : RtState) (m0 : MachineData) (p : BitVec 64) : Prop := σ0.own p ∨ (m0.dmem.get? p).isNone
 
+/-- A mapped byte is not unmapped. -/
+theorem not_none {d : DataMem} {p : BitVec 64} (h : (d.get? p).isSome) : ¬ (d.get? p).isNone := fun hn => by
+  rw [Option.isNone_iff_eq_none.mp hn] at h
+  cases h
+
+/-- **Writes to data memory leave the hole alone.** -/
+theorem hole_of {m m' : MachineData} {W : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → (m.dmem.get? p).isSome) : HoleKept m m' := fun p _ h => by
+  rw [hs p fun hp => not_none (hW p hp) h]
+  exact h
+
 /-- A byte of data memory at `m0` that the runtime did not own. -/
 def Held (σ0 : RtState) (m0 : MachineData) (p : BitVec 64) : Prop := ¬ σ0.own p ∧ (m0.dmem.get? p).isSome
 
@@ -100,6 +111,7 @@ structure St [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : Mach
   same : SameOutside m0.dmem d.dmem (Wr σ0 n m0)
   live : KeepsLive σ0 σ
   newLive : ∀ b ∈ σ.live, b ∈ σ0.live ∨ b ∈ pv.block 1
+  hole : HoleKept m0 d
 
 section
 variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData}
@@ -288,7 +300,8 @@ theorem St.rt0 (h : St rt n σ0 m0 σ sponge proof pv d) {p : BitVec 64}
 /-- **The state after a virtual call's return.** -/
 theorem St.grown (hb : Base rt n σ0 m0) {R0 : Reg64s} (hR : VRegs m0 R0)
     (h : St rt n σ0 m0 σ sponge proof pv d) {sponge' : Sponge} {proof' : List UInt8} {d' : MachineData}
-    (hg : ProofGrown rt n σ (reg (vm R0 d) .rdi) (heapOf pv) (fun _ ↦ False) sponge' proof' [] (vm R0 d) (vm R0 d')) :
+    (hg : ProofGrown rt n σ (reg (vm R0 d) .rdi) (heapOf pv) (fun _ ↦ False) sponge' proof' [] (vm R0 d) (vm R0 d'))
+    (hh : HoleKept d d') :
     ∃ σ' pv', St rt n σ0 m0 σ' sponge' proof' pv' d' := by
   have hrsp : rspOf (vm R0 d) = frameAt m0 8 := hR.1
   have hrdi : reg (vm R0 d) .rdi = frameAt m0 960 := hR.2
@@ -300,7 +313,8 @@ theorem St.grown (hb : Base rt n σ0 m0) {R0 : Reg64s} (hR : VRegs m0 R0)
   have hold : ∀ p, InRegions (pv.block 1) p → Rt0 σ0 m0 p := fun p hp => h.rt0 (.inr (.inr hp))
   refine ⟨σ', pv', hdf, hinv, hla, hgot, ⟨hth.1.trans h.threads.1, hth.2.trans h.threads.2⟩, fun p hp => ?_,
     fun b hb' i hi => ?_, hps, fun p hp hs => ?_, (h.same.trans hso).mono fun p hp => ?_, fun b hb' => ?_,
-    fun b hb' => ((hsw b).mp hb').imp_left fun ⟨h1, h2⟩ => (h.newLive b h1).resolve_right h2⟩
+    fun b hb' => ((hsw b).mp hb').imp_left fun ⟨h1, h2⟩ => (h.newLive b h1).resolve_right h2,
+    fun p h1 h2 => hh p h1 (h.hole p h1 h2)⟩
   · rcases hown p hp with h1 | h1 | h1 | h1 | h1
     · exact h.own p h1
     · exact hu p h1
@@ -343,7 +357,8 @@ theorem St.keep (h : St rt n σ0 m0 σ sponge proof pv d) (hb : Base rt n σ0 m0
   refine ⟨hdf, rt.inv_frame σ _ _ h.inv fun p hp => hs p fun hr => (h.held (hH p hr)).2.1 hp,
     LibcWitness.LiveApart.kept h.liveApart hk, LibcWitness.GotSlots.frame h.got fun l hl i hi => hs _ fun hr => ?_,
     h.threads, h.own, h.blk, ?_, fun p hp hs' => hk p (h.kept p hp hs'),
-    (h.same.trans hs).mono fun p hp => hp.elim id fun hp => (hR p hp).2.2.1, h.live, h.newLive⟩
+    (h.same.trans hs).mono fun p hp => hp.elim id fun hp => (hR p hp).2.2.1, h.live, h.newLive,
+    fun p h1 h2 => ?_⟩
   · exact hb.got l hl i hi (hb.stk_iff.mpr ⟨(hR _ hr).1, (hR _ hr).2.1⟩)
   · refine ProverStateAt.keep_fs_rt h.ps hfs hs (fun p hp => ⟨fun hin => ?_, ?_⟩) fun b hb' => ?_
     · have h1 : InRange (frameAt m0 1200) 48 p := by
@@ -355,6 +370,8 @@ theorem St.keep (h : St rt n σ0 m0 σ sponge proof pv d) (hb : Base rt n σ0 m0
       exact (h.held (hH p hp)).2.2 b hb' hin
     · rw [heapOf_blocks] at hb'
       exact (h.block b hb').1
+  · rw [hs p fun hr => not_none (hH p hr).2 h2]
+    exact h.hole p h1 h2
 
 end
 

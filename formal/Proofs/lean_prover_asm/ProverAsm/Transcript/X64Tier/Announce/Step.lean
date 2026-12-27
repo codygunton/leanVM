@@ -127,7 +127,7 @@ theorem append_step (hp : Placed code k) (hb : Base rt n σ0 m0) (hR : VRegs m0 
     (hw : WordsHold m0 v s.words m0) {σ1 : RtState} {pv1 : VecHdr} {st : MachineState}
     (hmid : PushMidRt (callOf rt n σ sponge proof pv R0 d0) n s' 24 σ1 pv1 st.data)
     (hpc : st.pc = Host.addrOf (k + s.iW)) (hdf : st.data.df = false) (hr : RegsHold m0 v (rspR :: s.regsW) st.data)
-    (hsi : reg st.data .rsi = BitVec.ofNat 64 proof.length) :
+    (hsi : reg st.data .rsi = BitVec.ofNat 64 proof.length) (hh : HoleKept d0 st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + s.iN) ∧
       After rt n σ0 m0 v s' (proof ++ (sizeE (v s.val)).toBytes) s.regsN st'.data) st := by
   obtain ⟨-, hval, -, -, hsW, hsN, hws⟩ := Site.wf_spec hwf
@@ -244,6 +244,7 @@ theorem append_step (hp : Placed code k) (hb : Base rt n σ0 m0) (hR : VRegs m0 
   refine St.grown hb hR hst (d' := st'.data) (PushMidRt.done (c := callOf rt n σ sponge proof pv R0 d0)
     (St.pre hb hR hst) (bs := (sizeE (v s.val)).toBytes) (d := st.data) (d' := vm R0 st'.data) (hbl24.symm ▸ hmid)
     (by omega) hk (hso.mono fun a ha => ?_) ?_ ?_ (fun _ _ => rfl) (hm.df.trans hdf))
+    fun p h2 h3 => hole_of hso (fun a ha => ?_) p h2 (hh p h2 h3)
   · -- the two writes
     rcases inLim_cons ha with ha | ha
     · refine .inr (.inl ?_)
@@ -287,6 +288,15 @@ theorem append_step (hp : Placed code k) (hb : Base rt n σ0 m0) (hR : VRegs m0 
     | 2, _ =>
       refine (hw1 16 (.lit 0) (by decide) fun i hi => ?_).trans rfl
       rw [show 16 + i = 8 + (8 + i) by omega, p5 (8 + i) (by omega), Nat.add_mod_left, Nat.mod_eq_of_lt hi]
+  · -- the two writes are to data memory
+    rcases inLim_cons ha with ha | ha
+    · obtain ⟨q, hq, e1, e2⟩ := Init.lim_addr h0 (by omega) (by decide) ha
+      rw [List.mem_singleton] at hq
+      subst hq
+      simp only at e1 e2
+      exact mid_some hst hmid (hb.held a (hb.stk_iff.mpr (by omega)))
+    · obtain ⟨i, hi, rfl⟩ := InRange.exists (inLim_single h1 (by unfold NoWrap; omega) ha)
+      exact hslMap i hi
 
 omit [Host] in
 /-- Fewer than 24 bytes are not free: the compare's two flags are clear. -/
@@ -375,6 +385,16 @@ theorem store_step (hp : Placed code k) (hRS : ReserveSpec rt Sr) (hSr : Sr + 16
         rw [hrdi]
         exact (Init.slot_inRange (o := 960) (n := 240) hnw (by decide) (by decide)).mpr
           (by simp only at e1 e2; omega)⟩
+  have hfineM : ∀ a, Fine (callOf rt n σ sponge proof pv R0 st.data) n a → (st.data.dmem.get? a).isSome :=
+      fun a ha => by
+    rcases ha with ha | ha
+    · replace ha : InRange (rspOf (vm R0 st.data) - BitVec.ofNat 64 n) n a := ha
+      rw [hrsp0, hb.low_iff] at ha
+      exact (hst.held (hb.held a (hb.stk_iff.mpr (by omega)))).1
+    · replace ha : InRange (callOf rt n σ sponge proof pv R0 st.data).ps 240 a := ha
+      rw [hrdi] at ha
+      have h2 := (Init.slot_inRange (o := 960) (n := 240) hnw (by decide) (by decide)).mp ha
+      exact (hst.held (hb.held a (hb.stk_iff.mpr (by omega)))).1
   have hfs : ∀ T d, Match (s.P.envAt k g st.data) T d → storedIn s T = true →
       FsAt d.dmem (frameAt m0 960) (observed sponge (sizeE (v s.val))) := fun T d hm hsd => by
     refine fs_stored h0 hm hsd ((ev_eval hv hb0 hval).trans rfl) hst.ps.1 hn h4 fun i hi => ?_
@@ -433,7 +453,8 @@ theorem store_step (hp : Placed code k) (hRS : ReserveSpec rt Sr) (hSr : Sr + 16
     refine call_leafS hpc1 (hRS σ pv) hpreR (fun st2 hpc2 hsp2 hq => ?_) fun st2 hs => .done _ (.inr hs)
     obtain ⟨σ1, pv1, hmid⟩ := push_grow_rt (c := callOf rt n σ sponge proof pv R0 st.data) (Sr := Sr) hpre hk1 hs1
       (hrdi.symm ▸ hfs1) hsc hrdi1 hrsi1 hrdx1 (by decide) hq
-    obtain ⟨_, _, hpost, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq
+    obtain ⟨_, _, hpost, -, -, -, -, -, -, -, -, -, -, hh2, hdf2⟩ := hq
+    have hh1 : HoleKept st.data st1.data := hole_of hs1 hfineM
     have hr2 : RegsHold m0 v (rspR :: s.regsR) st2.data := by
       intro q hq
       rcases List.mem_cons.mp hq with rfl | hq
@@ -460,7 +481,8 @@ theorem store_step (hp : Placed code k) (hRS : ReserveSpec rt Sr) (hSr : Sr + 16
     simp only [Site.retOk, Bool.and_eq_true, List.isEmpty_iff] at hret
     have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwf2 hret.1
     have hr3 := List.all_eq_true.mp hret.2
-    refine (append_step hp hb hR hst ok hwf hw (hmid.congr hd3) hpc3 (hm3.df.trans hdf2) ?_ ?_).mono fun _ h => .inl h
+    refine (append_step hp hb hR hst ok hwf hw (hmid.congr hd3) hpc3 (hm3.df.trans hdf2) ?_ ?_
+      fun p h2 h3 => by rw [hd3]; exact hh2 p h2 (hh1 p h2 h3)).mono fun _ h => .inl h
     · intro q hq
       refine (hm3.regs _ _ (by simpa using hr3 q (by
         rcases List.mem_cons.mp hq with rfl | hq
@@ -492,7 +514,8 @@ theorem store_step (hp : Placed code k) (hRS : ReserveSpec rt Sr) (hSr : Sr + 16
     have hmid := (push_room (c := callOf rt n σ sponge proof pv R0 st.data) (nb := 24) hpre hk1 hs1
       (hrdi.symm ▸ hfs _ _ hm a1) hroom).toRt
     have hr3 := List.all_eq_true.mp a3
-    refine (append_step hp hb hR hst ok hwf hw hmid hpc1 (hm.df.trans hst.df) ?_ ?_).mono fun _ h => .inl h
+    refine (append_step hp hb hR hst ok hwf hw hmid hpc1 (hm.df.trans hst.df) ?_ ?_
+      (hole_of hs1 hfineM)).mono fun _ h => .inl h
     · intro q hq
       refine (hm.regs _ _ (by simpa using hr3 q (by
         rcases List.mem_cons.mp hq with rfl | hq

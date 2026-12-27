@@ -229,7 +229,7 @@ theorem start_step (hp : Placed code k) (hS : 16 ≤ S) (h : AnnouncePre rt S σ
     | _ => rfl
   refine ⟨hb1, hrsp, hk, hs, ⟨hm.df.trans h.df, hinv, hla, hgot, ⟨rfl, rfl⟩, fun p hp => .inl hp,
     (fun b hb' => by rw [hblk] at hb'; cases hb'), hps1, fun _ _ hp => hp, fun _ _ => rfl, fun _ hb' => hb',
-    fun _ hb' => .inl hb'⟩,
+    fun _ hb' => .inl hb', fun _ _ hp => hp⟩,
     fun q hq => (hregs q hq).trans (hevE _).symm, fun w hw i hi => ?_⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
   rw [hfrE, hevE]
@@ -345,7 +345,7 @@ theorem end_step (hp : Placed code k) (hb : Base rt S σ m) {v : Nat → BitVec 
       rspOf st'.data = rspOf m ∧ reg st'.data .rbp = BitVec.ofNat 64 (2 ^ 61 - 1) ∧
       rt.Inv σ' st'.data.dmem ∧ LiveApart σ' st'.data.dmem ∧ GotSlots σ' st'.data.dmem ∧
       ProverStateAt σ' st'.data.dmem (frameAt m 960) sponge proof [] (heapOf pv) ∧
-      KeptOff σ.own m.dmem st'.data.dmem ∧
+      KeptOff σ.own m.dmem st'.data.dmem ∧ HoleKept m st'.data ∧
       SameOutside m.dmem st'.data.dmem fun p ↦ Wr σ S m p ∨ InRange (frameAt m 848) 8 p ∨ InRange (frameAt m 880) 8 p)
       st := by
   have hnw := hb.noWrap
@@ -389,7 +389,7 @@ theorem end_step (hp : Placed code k) (hb : Base rt S σ m) {v : Nat → BitVec 
     rwa [show frameAt m (a.toNat - (rspOf m).toNat) = a from BitVec.eq_of_toNat_eq (by
       rw [Init.slotN hnw (by omega)]; omega)] at h2
   refine ⟨hm.df.trans hst.df, ?_, hregs (.rbp, .lit 2305843009213693951) (List.mem_cons_of_mem _ List.mem_cons_self),
-    ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, fun p h1 h2 => hole_of hs (fun a ha => (hst.held (hHeld a ha)).1) p h1 (hst.hole p h1 h2), ?_⟩
   · refine (hregs rspR List.mem_cons_self).trans ?_
     show Fragment.fragBase m + BitVec.ofInt 64 8 = _
     exact BitVec.sub_add_cancel _ _
@@ -429,7 +429,7 @@ theorem announce_spec (hp : Placed code k) (rt : Runtime) (S Sr : Nat) :
   have hfrE : ∀ o, frameAt st1.data o = frameAt m o := fun o => by unfold frameAt; rw [hrsp]
   have hxs : [vS m 20, vS m 21, vS m 22, vS m 23, vS m 24, vS m 25, vS m 26, vS m 27] = sizesOf m := rfl
   rw [hxs] at h2
-  refine (end_step hp hb p2 h2 r2').mono fun st3 ⟨p3, e1, e2, e3, e4, e5, e6, e7, e8, e9⟩ => .inl ⟨p3, σ', pv, ?_⟩
+  refine (end_step hp hb p2 h2 r2').mono fun st3 ⟨p3, e1, e2, e3, e4, e5, e6, e7, e8, e10, e9⟩ => .inl ⟨p3, σ', pv, ?_⟩
   have hrt : ∀ p, Rt0 σ st1.data p → σ.own p ∨ (m.dmem.get? p).isNone := fun p hp => hp.imp_right fun hn => by
     cases hc : m.dmem.get? p with
     | none => rfl
@@ -444,7 +444,11 @@ theorem announce_spec (hp : Placed code k) (rt : Runtime) (S Sr : Nat) :
     | nil => exact fun _ h => h
     | cons x xs ih => exact fun s h => ih _ ((AddRoot.observed_ground s _).trans h)
   refine ⟨e1, e2.trans hrsp, e3, e4, e5, e6, h2.threads, h2.live, h2.newLive, fun p hp => hrt p (h2.own p hp), e7,
-    hground _ _ h.ground, fun b hb' i hi => hrt _ (h2.blk b hb' i hi), fun p h3 h4 => e8 p h3 (hk1 p h4), ?_⟩
+    hground _ _ h.ground, fun b hb' i hi => hrt _ (h2.blk b hb' i hi), fun p h3 h4 => e8 p h3 (hk1 p h4),
+    fun p h3 h4 => e10 p h3 (hole_of hs1 (fun a ha => ?_) p h3 h4), ?_⟩
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists ha
+    rw [Init.frame_add]
+    exact h.base.frame _ (by omega)
   have hin : ∀ s ∈ announceSlots, ∀ p, InRange (frameAt m s.1) s.2 p →
       InRegions (announceSlots.map fun s ↦ (frameAt m s.1, s.2)) p := fun s hs p hp =>
     ⟨(frameAt m s.1, s.2), List.mem_map.mpr ⟨s, hs, rfl⟩, hp⟩

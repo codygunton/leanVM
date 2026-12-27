@@ -173,11 +173,21 @@ theorem startPost_of (h : StartPre rt S σ iv pi m) (hp : InitPost S iv pi m m1)
     exact ⟨_, List.mem_map.mpr ⟨s, hs, rfl⟩, by rw [← hfrE]; exact hq⟩
   refine ⟨⟨ha.df, ha.rsp.trans hp.rsp, ha.rbp, ha.inv, ha.liveApart, ha.got, ha.threads, ha.live, ha.newLive,
     fun p hq => (ha.own p hq).imp_right (hnone p), ?_, ?_, fun b hb i hi => (ha.block b hb i hi).imp_right (hnone _),
-    fun p h2 h3 => ha.kept p h2 (hk p h3), ?_⟩, fun w hw => ?_⟩
+    fun p h2 h3 => ha.kept p h2 (hk p h3), fun p h2 h3 => ha.hole p h2 (hole_of hp.same (fun a ha' => ?_) p h2 h3), ?_⟩,
+    fun w hw => ?_⟩
   · have := ha.ps
     rwa [hfrE, sizes_of_init h hp] at this
   · have := ha.ground
     rwa [sizes_of_init h hp] at this
+  · rcases ha' with ha' | ⟨r, hr, hq⟩
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists ha'
+      exact h.base.rtPre.1.2.2 i (by omega)
+    · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
+      have h4 : ∀ s ∈ initSlots, s.1 + s.2 ≤ 2888 := by decide
+      have h5 := h4 s hs
+      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+      rw [Init.frame_add]
+      exact h.base.frame _ (by omega)
   · refine (hp.same.trans ha.same).mono fun p hq => ?_
     rcases hq with (hq | ⟨r, hr, hq⟩) | hq | hq | hq | hq
     · exact .inr (.inr (.inl hq))
