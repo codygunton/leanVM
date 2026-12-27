@@ -203,10 +203,10 @@ theorem EntrySince.tls (h : AppendCallPre rt S Sw Sd C m) (e : EntrySince rt S C
   have at0 : ∀ {q}, (m.dmem.get? q).isSome → ¬ C.σ.own q → ¬ InRegions ((C.hc0 tb).block 24) q →
       (d0.get? q).isSome ∧ ¬ σ.own q := fun {q} hm ho hb ↦
     ⟨e.kept q (fun hw ↦ hw.elim ho hb) hm, fun hq ↦ (e.own q hq).elim ho fun hw ↦ hw.elim (hnone hm) hb⟩
-  refine ⟨hrt, fun q hm ho hr hh hb ↦ ?_, fun q hn hm ↦ ?_, fun q hq ↦ ?_, fun b hb hn ↦ ?_, fun b hb hb0 q hq ↦ ?_,
+  refine ⟨hrt, fun q hm ho hr hh hb hi ↦ ?_, fun q hn hm ↦ ?_, fun q hq ↦ ?_, fun b hb hn ↦ ?_, fun b hb hb0 q hq ↦ ?_,
     ⟨hc.threads.1.trans e.threads.1, hc.threads.2.trans e.threads.2⟩⟩
   · obtain ⟨h0, ho0⟩ := at0 hm ho hb
-    refine (hc.same q fun hw ↦ ?_).trans (e.same q hm ho hr hh hb)
+    refine (hc.same q fun hw ↦ ?_).trans (e.same q hm ho hr hh hb hi)
     rcases hw with hw | hw | hw | hw
     · exact hr (h.low_scr (jobW_low hF hw))
     · exact hr (h.low_scr (callSt_low hF hw))

@@ -48,14 +48,14 @@ section
 variable [Kraken.Labels]
 
 /-- **What is left of the entry `m` once table `tb`'s resize may have given back its old chunks' buffer**, the runtime at `σ`,
-memory `d`: a byte is as at the entry unless it was the runtime's, unmapped, on the call's stack, in the table's header or in the
-old buffer; a byte is still mapped unless it was the runtime's or in the old buffer; the runtime owns only bytes that it owned,
+memory `d`: a byte is as at the entry unless it was the runtime's, unmapped, on the call's stack, in the table's header, in the
+old buffer or `IN_TASK` (which the `XOR` table's publication sets); a byte is still mapped unless it was the runtime's or in the old buffer; the runtime owns only bytes that it owned,
 that were unmapped or that were the old buffer's, and a new block is made of such bytes; every other live block is live; the
 threads are the same. -/
 structure EntrySince (rt : Runtime) (S : Nat) (C : CallG) (tb : Tbl) (m : MachineData) (σ : RtState) (d : DataMem) : Prop where
   rt : RtAt rt σ d
   same : ∀ q, (m.dmem.get? q).isSome → ¬ C.σ.own q → ¬ scratchRet m (S + 224) q → ¬ C.Hdr tb q →
-    ¬ InRegions ((C.hc0 tb).block 24) q → d.get? q = m.dmem.get? q
+    ¬ InRegions ((C.hc0 tb).block 24) q → ¬ InRange C.it 1 q → d.get? q = m.dmem.get? q
   kept : KeptOff (fun q ↦ C.σ.own q ∨ InRegions ((C.hc0 tb).block 24) q) m.dmem d
   own : ∀ q, σ.own q → C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 tb).block 24) q
   live : ∀ b ∈ C.σ.live, b ∉ (C.hc0 tb).block 24 → b ∈ σ.live
@@ -180,7 +180,7 @@ theorem EntrySince.of_resize (h : AppendCallPre rt S Sw Sd C m) {dS dT d : DataM
     (a : AState rt S m Kr (rszCtx C m σT dT) σ hc cp j len d) : EntrySince rt S C .xor m σ d := by
   have fresh := fun q ↦ l.fresh_entry (q := q)
   have hnone : ∀ {q}, (m.dmem.get? q).isSome → ¬ (m.dmem.get? q).isNone := isSome_not_isNone
-  refine ⟨a.rs.rt, fun q hm ho hr hh hb ↦ ?_, fun q hn hm ↦ ?_, fun q hq ↦ fresh q (a.ownR q hq),
+  refine ⟨a.rs.rt, fun q hm ho hr hh hb _ ↦ ?_, fun q hn hm ↦ ?_, fun q hq ↦ fresh q (a.ownR q hq),
     fun b hb hn ↦ a.blk b (l.liveL b hb) hn, fun b hb hb0 q hq ↦ ?_,
     ⟨a.threads.1.trans l.threads.1, a.threads.2.trans l.threads.2⟩⟩
   · refine (a.same q fun hw ↦ ?_).trans ((l.same q fun hw ↦ ?_).trans (hs q fun hw ↦ hr (h.frame_scr hw)))
@@ -212,13 +212,16 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
   have bufR : ∀ {q}, InRegions ((C.hc0 tb).block 24) q → InRegions C.regs q := fun ⟨b, hb, hin⟩ ↦ ⟨b, regB hb, hin⟩
   have hdrR : ∀ {q}, C.Hdr tb q → InRegions C.regs q := fun hq ↦
     ⟨(C.sf, 192), List.mem_cons_self, Tbl.hdr_rows h.sfNw tb hq⟩
+  have itR : ∀ {q}, InRange C.it 1 q → InRegions C.regs q := fun hq ↦
+    ⟨(C.it, 1), List.mem_cons_of_mem _ List.mem_cons_self, hq⟩
   -- The old buffer is live at the entry.
   have bufL : ∀ {q}, InRegions ((C.hc0 tb).block 24) q → InLive C.σ q := fun ⟨b, hb, hin⟩ ↦
     ⟨b, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
   have pool : ∀ q, PoolMem C.p C.wp C.T m.dmem q → d.get? q = m.dmem.get? q := fun q hq ↦ by
     have h' := E.shared.2.2.2.1 q (.inl (.inl hq))
     have hn : ¬ InRegions C.regs q := fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
-    exact e.same q ((h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq) h'.2.1 h'.1 (fun hq ↦ hn (hdrR hq)) fun hq ↦ hn (bufR hq)
+    exact e.same q ((h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq) h'.2.1 h'.1 (fun hq ↦ hn (hdrR hq)) (fun hq ↦ hn (bufR hq))
+      fun hq ↦ hn (itR hq)
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
   have notNone : ∀ {q}, (m.dmem.get? q).isSome → ¬ (m.dmem.get? q).isNone := isSome_not_isNone
@@ -246,11 +249,20 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
             InRange C.cell 8 q ∨ InRange (addrOf inTaskTlsld) 16 q :=
           hq.imp_right fun hq ↦ hq.imp_right fun hq ↦ .inr (.inl hq)
         obtain ⟨h1, h2, h3, h4, -⟩ := h.fixed q (.inl (CallG.fixed_of hF))
-        exact e.same q h1 h2 h4 (h.noHdr hF tb) fun hb ↦ h3 (bufL hb)
+        refine e.same q h1 h2 h4 (h.noHdr hF tb) (fun hb ↦ h3 (bufL hb)) fun hit ↦ ?_
+        obtain rfl := eq_of_inRange_one hit
+        have hii : InRange C.it 1 C.it := by simp [InRange]
+        rcases hq with ⟨t, ht⟩ | hs | hc
+        · have hv := h.vtIt t _ ht
+          rw [addr_of_sub'] at hv
+          exact hv hii
+        · exact h.pub.itStatics hs
+        · exact h.pub.itCell hc
       ro := fun q hq ↦ by
         have h' := E.shared.2.2.2.2.1 hT q hq
         have hn := E.ro hT q hq
-        exact e.same q ((E.shared.2.2.2.2.2 hT).1 q (.inr hq)) h'.2.1 h'.1 (fun hq ↦ hn (hdrR hq)) fun hq ↦ hn (bufR hq)
+        exact e.same q ((E.shared.2.2.2.2.2 hT).1 q (.inr hq)) h'.2.1 h'.1 (fun hq ↦ hn (hdrR hq)) (fun hq ↦ hn (bufR hq))
+          fun hq ↦ hn (itR hq)
       rt := e.rt
       tls := fun i hi ↦ by
         obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := h.scratch hT i hi
@@ -265,7 +277,8 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
           fun q hq ↦ ⟨notOwn (cell q hq).1 (cell q hq).2.1 (cell q hq).2.2.1, (t4 q hq).2⟩, by rw [e.threads.1]; exact t5,
           fun q hq ↦ ⟨?_, notOwn (t6 q hq).1 (t6 q hq).2.1 (noLive q hq), (t6 q hq).2.2⟩, fun q hq ↦ ?_⟩
         · obtain ⟨h1, h2, h3, h4⟩ := cell q hq
-          exact e.same q h1 h2 h4 (fun hh ↦ h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inl ⟨tb, .inl hh⟩)) fun hb ↦ h3 (bufL hb)
+          exact e.same q h1 h2 h4 (fun hh ↦ h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inl ⟨tb, .inl hh⟩)) (fun hb ↦ h3 (bufL hb))
+            fun hit ↦ h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inr (.inr (.inl hit)))
         · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by rw [h0] at hj; simp at hj
           exact (e.rt.2.1.2.2 _ (line hp)).1 j hj
         · exact e.kept q (fun hw ↦ hw.elim (t6 q hq).2.1 fun hb ↦ noLive q hq (bufL hb)) (t6 q hq).1
