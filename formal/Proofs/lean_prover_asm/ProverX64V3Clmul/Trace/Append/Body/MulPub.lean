@@ -270,28 +270,29 @@ end
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
-/-- **From the `XOR` table's inline path to the `MUL` table's `IN_TASK` test and beyond** (x86-64): from `.LBB507_105` after the
-`XOR` table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, under
-`grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts: the `MUL` table's tasks' loop, resize, copy and job's words,
-`IN_TASK` `0` at its test, to the `MUL` table's inline path (`MInline`) or `POOL`'s test (`MPool`), for the resize's context
-`mulCtx` at the tasks' end, the loop's end facts there (`MLoopEnd`); or a stop. -/
-theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
+/-- **From the `MUL` table's tasks' loop's start to its `IN_TASK` test and beyond** (x86-64): from `MulStartAt` at the machine
+`m0` of `.LBB507_105`, the runtime `σL` there (not owning `IN_TASK`) and the lines `l`, with `IN_TASK` `0` at `m0`, for a call
+with `AppendCallSite`, the pinned code, placed at `K0`, under `grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts:
+the `MUL` table's tasks' loop, resize, copy and job's words, `IN_TASK` `0` at its test, to the `MUL` table's inline path
+(`MInline`) or `POOL`'s test (`MPool`), for the resize's context `mulCtx` at the tasks' end, the loop's end facts there
+(`MLoopEndAt` from `m0`, `σL`, `l`); or a stop. -/
+theorem mul_start_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
-    {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0, MLoopEnd rt S C m σT d0 ∧
+    {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st1 : MachineState}
+    (h1 : MulStartAt K0 rt S C m m0 σL l st1) (hown : ¬ σL.own C.it) (hit0 : WordAt m0.dmem C.it 1 0) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, MLoopEndAt rt S C m σT d0 m0 σL hv l ∧
       (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
-      AtStop st') st := by
+      AtStop st') st1 := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
-  have hit0 := hs.inTask
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
     rw [BitVec.sub_self]
     decide
   have hfx := hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
   have hitLow : ¬ low C.F S C.it := fun hl ↦ hfx.2.2.2.1 (hP.low_scr hl)
-  have hmap0 : (st.data.dmem.get? C.it).isSome := by
+  have hmap0 : (m0.dmem.get? C.it).isSome := by
     have := hit0.1 0 (by decide)
     rwa [add_ofNat_zero] at this
   have hpe := hA.pub .mul
@@ -307,7 +308,6 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
     have hw : InRange _ 24 q := hq
     unfold InRange at hw ⊢
     exact Nat.lt_trans hw (by decide)
-  refine (append_mulStart_at hcode h hs).bind fun st1 ⟨σL, h1, hown⟩ ↦ ?_
   have hw0 := h1.2.2.2.2.2
   refine (append_mulTasks_at hcode hgrow h h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | h2
@@ -317,7 +317,7 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
   obtain ⟨σT, hv, hst, hy, hx, hi, hl, hfr, hdone⟩ := mul_rstart hcode hP hT hhdr g
   have hownT := hl.ownL
   have hsameT := hl.same
-  have hLE : MLoopEnd rt S C m σT st2.data.dmem := ⟨st.data, σL, hv, hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
+  have hLE : MLoopEndAt rt S C m σT st2.data.dmem m0 σL hv l := ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown,
     by have := hit0.1 0 (by decide); rwa [add_ofNat_zero] at this, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr,
     hfr.cap, hw0, hfr.last, hfr.wP⟩
   -- `IN_TASK` at the tasks' end: as at `.LBB507_105`.
@@ -348,7 +348,43 @@ theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
   have htopo4 : TopologyAt C.T st4.data.dmem := TopologyAt.of_agree htopo0 fun i hi' ↦
     MJobW.keepK h4 hF (hy.keepLow _ (hK i hi')) (hK i hi')
   exact (mul_pub_head hcode hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ hy.keepLow _ (hK i hi'))
-    hitSt).mono fun _ h5 ↦ .inl ⟨σT, st2.data.dmem, hLE, h5.symm⟩
+    hitSt).mono fun _ h5 ↦ .inl ⟨σT, st2.data.dmem, hv, hLE, h5.symm⟩
+
+/-- **From the `XOR` table's inline path to the `MUL` table's `IN_TASK` test and beyond** (x86-64): from `.LBB507_105` after the
+`XOR` table's inline dispatch and frees (`AtXDropped`): `append_mulStart_at`, then `mul_start_pub` with `IN_TASK` the `0` that
+the inline path wrote (`AtXDropped.inTask`), the loop's end facts for the entry's lines (`MLoopEnd`). -/
+theorem mul_xdropped_pub (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
+    {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0, MLoopEnd rt S C m σT d0 ∧
+      (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
+      AtStop st') st :=
+  (append_mulStart_at hcode h hs).bind fun _ ⟨σL, h1, hown⟩ ↦
+    (mul_start_pub hcode hgrow hmal hres h h1 hown hs.inTask).mono fun _ h2 ↦
+      h2.imp_left fun ⟨σT, d0, hv, hE, h5⟩ ↦ ⟨σT, d0, ⟨st.data, σL, hv, hE⟩, h5⟩
+
+/-- **A byte at the `MUL` table's publication** (`MPubAt`, its `POOL` test or inline path): mapped at the loop's start `m0`, not
+the runtime's there (`σL`), off `low`, the `MUL` table's header, its old chunks' buffer and `IN_TASK`, it is `m0`'s: the loop
+(`LoopRt.same`), the resize and the job's words (`MJobW.byte`) and `IN_TASK`'s set (`MPubAt`) keep it. -/
+theorem MPubAt.keep {k : Nat} {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr}
+    {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) (hF : FrameFit S C.F) {st : MachineState}
+    (hp : MPubAt k rt S m (mulKr C m) (mulCtx C σT d0) st) {q : BitVec 64} (hm : (m0.dmem.get? q).isSome)
+    (ho : ¬ σL.own q) (hlo : ¬ low C.F S q) (hh : ¬ hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q)
+    (hb : ¬ InRegions ((C.hc0 .mul).block 24) q) (hit : ¬ InRange C.it 1 q) : st.data.dmem.get? q = m0.dmem.get? q := by
+  obtain ⟨s, hj, -, -, -, -, -, -, -, hso, -⟩ := hp
+  have hl := hE.1
+  have hd0 : d0.get? q = m0.dmem.get? q := hl.same _ fun h' ↦ h'.elim hlo fun h' ↦ h'.elim ho (isSome_not_isNone hm)
+  have hfr : ¬ (mulCtx C σT d0).Fresh q := by
+    rintro (ho' | hn | hb')
+    · rcases hl.ownL _ ho' with h' | h'
+      · exact ho h'
+      · exact isSome_not_isNone hm h'
+    · have hn' : (d0.get? q).isNone := hn
+      rw [hd0] at hn'
+      exact isSome_not_isNone hm hn'
+    · exact hb hb'
+  rw [hso q hit, MJobW.byte hj hF hlo hh hfr]
+  exact hd0
 
 end
 
