@@ -1,12 +1,14 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.ALoop
+import all ProverAsm.Commit.X64.Absorb.Loop
 
 /-!
 # `MerkleBuilder::absorb`: a chunk's leaves
 
 From `cH` to `cL` (`cL_step`): `LeafHasher::hash` of chunk `k`'s rows into the scratch's first half, the
-model's leaves of the chunk (`leaf_chunk`).
+model's leaves of the chunk (`leaf_chunk`). `cL_stepR` is the same under any step relation that takes the steps that
+read `leadRd` and write the stack (`LiftL`), given the run of `LeafHasher::hash` in it.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -18,7 +20,7 @@ open ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf)
 open ProverAsm.Statement (BufAt stackOf TableAt tableRegions)
-open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack hashManyTables chunk
+open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack leafHashSym hashManyTables chunk
   spongeFrom leafImage)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
@@ -41,20 +43,32 @@ theorem chunk_rows {d : DataMem} {a : BitVec 64} {R rb c k i : Nat} (hR : (k + 1
   congr 1
   simp only [Nat.mul_add, Nat.mul_comm, Nat.mul_left_comm, Nat.add_comm]
 
+/-- The walk re-run with the builder and `memcpy`'s slot read-only has the same leaves: it stores to neither. -/
+theorem wHRo : runRo code (jumpTable code) cuts cH.i cH.S [1, 2] = run code (jumpTable code) cuts cH.i cH.S := by
+  rw [wH]; decide +kernel
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **Chunk `k`'s leaves**: from `cH`, `LeafHasher::hash` of its rows into the scratch's first half, to
-`cL`. -/
-theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {kc : Nat}
-    {g : Nat → BitVec 64} {s0 : MachineState}
+`cL`. Under any step relation that takes the walk's steps and in which `hash` meets its contract (`hspec`) from an
+entry state `Pc`. The call's arguments, with the chunk's rows among the block's and at most `256`, and the
+precondition of `hash` give `Pc` (`hargs`). -/
+theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
+    (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl)) {kc : Nat} {g : Nat → BitVec 64}
+    (hargs : ∀ m, HashArgs m0 (kc * (st.leaves.rowBytes * (g 23).toNat)) (st.leaves.rowBytes * (g 23).toNat)
+        (g 23).toNat (frameAt m0 96) m →
+      (kc + 1) * (st.leaves.rowBytes * (g 23).toNat) ≤ 8 * xs.length → (g 23).toNat ≤ 256 →
+      LeafHashPre Sl m → Pc m)
+    {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
         (rtRel σ0.own))
       s0 := by
@@ -65,7 +79,7 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   obtain ⟨h22, h21, h20, h23, hmul, -⟩ := id hsh
   have hrb : 0 < st.leaves.rowBytes := (apre_leaf h).1
   have hL := apre_lenB h
-  generalize hc : (g 23).toNat = c at h23 h31 h37 hkn hPB
+  generalize hc : (g 23).toNat = c at h23 h31 h37 hkn hPB hargs
   generalize hn : (g 20).toNat = n at h20 h23 hmul hkn hPB
   have hc0' : 0 < c := by
     rcases Nat.eq_zero_or_pos c with h0 | h0
@@ -86,7 +100,10 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hDB : DirtyB fsz 328 288 312 cH = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  -- the walk stores to the frame alone
+  have hsub : ∀ r ∈ cH.ro, r ∈ [1, 2] := by decide
+  refine At2.walkRo hlift hp hA hsub (lead_in (A := cH) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wHRo.trans wH) ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eL_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
   have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
@@ -138,7 +155,8 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rtIn_leaf hrt hS hX hA hregOk hm eL_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   have hfr0 : (rspOf m0 - BitVec.ofNat 64 fsz).toNat = (rspOf m0).toNat - fsz := toNat_sub_ofNat (by omega)
-  refine Eventually.mono (At2.call hA hm hpc hspec hPc rfl (B := cL) (σ := []) (res := []) (resM := []) (p := 3)
+  have hPc' : Pc s1.data := hargs s1.data ⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8⟩ hR hc256 hPc
+  refine Eventually.monoR (At2.callR hA hm hpc hspec hPc' rfl (B := cL) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := climS) (cp := []) (H' := fun _ _ => False)
     (P' := PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc)
     (Rc := fun a => scratch s1.data (leafHashStack Sl) a) eL_ok ?_)
@@ -193,6 +211,19 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   · rw [show first + kc * c + i - first = kc * c + i by omega]
   · rename_i hno
     exact absurd ⟨rfl, by omega, by omega⟩ hno
+
+/-- `cL_stepR` in the plain step. -/
+theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {kc : Nat}
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
+        (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
+      (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
+        (rtRel σ0.own))
+      s0 :=
+  cL_stepR liftL_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ _ hP => hP) hA
 
 end
 

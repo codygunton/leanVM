@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Absorb.AC
 public import ProverAsm.Commit.X64.Absorb.A28
 public import ProverAsm.Commit.X64.Absorb.C28
 public import ProverAsm.Commit.X64.Absorb.Loop
+import all ProverAsm.Commit.X64.Absorb.C28
 
 /-!
 # `MerkleBuilder::absorb`: the cut tree's chunks' loop, its facts and its head
@@ -20,7 +21,8 @@ the builder of `cutSt` is in memory at each chunk's head.
 - `ChunkG`: chunk `k`'s index, rows and bytes left;
 - `PH`: at the loop's head `cH`, chunk `k` next.
 
-`c28_step` goes from `c28` to the head of chunk `0`.
+`c28_step` goes from `c28` to the head of chunk `0`, `c28_stepR` under any step relation that takes the steps that read
+`leadRd` and write the stack (`LiftL`).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -335,12 +337,19 @@ theorem PB.of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
     rw [← onceLockAt_some_unique hol2 hol']
     exact builderAt_of_same h hN hc (hB fl hol) hol hs hk
 
+omit [Host] in
+/-- The walk re-run with the builder and `memcpy`'s slot read-only has the same leaves: it stores to neither. -/
+theorem w28Ro : runRo code (jumpTable code) cuts c28.i c28.S [1, 2] =
+    run code (jumpTable code) cuts c28.i c28.S := by
+  rw [w28]; decide +kernel
+
 /-- **From `c28` to the head of chunk `0`**: the block holds whole chunks, so the loop is entered. -/
-theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c28_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
       (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+    Eventually tr (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s
         (rtRel σ0.own))
       s0 := by
@@ -372,7 +381,10 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
   have v41 : g 41 = 0#64 := eq_ofNat_toNat h41'
   have hleft : (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length := by
     rw [v41]; simp only [BinOp.apply, low_W64, ext_W64, BitVec.sub_zero]; exact h21
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w28 ⟨rfl, trivial, trivial⟩
+  -- the walk stores to the frame alone
+  have hsub : ∀ r ∈ c28.ro, r ∈ [1, 2] := by decide
+  refine At2.walkRo hlift hp hA hsub (lead_in (A := c28) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (w28Ro.trans w28) ⟨rfl, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => absurd hc.1 ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no whole chunk: the block holds one at least
     simp only [SBool.eval, Sym.eval]
@@ -414,6 +426,17 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     · show (BinOp.apply .sub .W64 (g 21) (g 41)).toNat = 8 * xs.length - 0 * _
       rw [hleft, Nat.zero_mul, Nat.sub_zero]
   · rw [hg 20 (by omega), hg 23 (by omega), hq, Nat.mul_div_cancel _ hc0']; exact hq0
+
+/-- `c28_stepR` in the plain step. -/
+theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
+      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s
+        (rtRel σ0.own))
+      s0 :=
+  c28_stepR liftL_step1 hp h hS hA
 
 end
 

@@ -33,8 +33,8 @@ The runs:
 - `into_to_xaddIn`: from `complete`'s entry (`IntoAt`) to a stop, to the return of `complete`, or to the `lock xadd`,
   within `segRd` and `segWr`.
 
-**The run between the two parts is not confined yet**: from the return of `LeafHasher::hash` (uncut tree) or from the
-division (cut tree) to `complete`'s entry. So this file does not confine the whole run of `cS_to_xadd`.
+The run between the two parts, to `complete`'s entry, is not in this file. `Keep/SegLeavesInto.lean` confines it for an
+uncut tree. For a cut tree `Absorb`'s step lemmas take any step relation, but nothing joins its loop yet.
 
 Not here: the `lock xadd` itself and the model's state.
 -/
@@ -282,8 +282,8 @@ theorem leaf_call (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
   its contract's postcondition there;
 - in a cut tree, to the division (`AtDiv`), with only the stack written.
 
-`LeafHash.leaf_hash_specIn_placed` gives `hleaf`. The facts of the cut `cU` at the return are not here: the last part
-of `cU_leaf` proves them, in `step1` only. -/
+`LeafHash.leaf_hash_specIn_placed` gives `hleaf`. The facts of the cut `cU` at the return are not here: `cU_leafR`
+proves them. -/
 theorem cS_leavesIn {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat} (hb : rt'.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + fsz ≤ S) {Rd Wr : BitVec 64 → Prop}
