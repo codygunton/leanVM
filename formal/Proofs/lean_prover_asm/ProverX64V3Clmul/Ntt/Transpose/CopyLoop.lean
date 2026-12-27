@@ -9,12 +9,14 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 `c334_step`: a block copied, then the next block or the last `memcpy`. `block_loop`: the blocks by
 the bytes left. `c354_c30`: after the last `memcpy`, the tile's end. `copy_out`: the copy out, from
 `c306` to the tile's end (`c30`) with the tile in the output, by one `memcpy` or the stream copy.
+`copy_outIn` is the same run with each access confined, in a claim's steps.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+open ProverAsm.Runtime.X64 (Conf MemcpyR)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -24,11 +26,45 @@ public section
 section
 variable [Host] {k : Nat} {x : Ctx}
 
+/-- **The blocks' loop's cut is confined**: the block in the output is written, its bytes in the buffer are read. -/
+theorem c334_in (hx : Ok x) {C : Conf} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) :
+    Cut.In C.Rd C.Wr { c334.toCut with ro := cpRo ++ [15] } g := by
+  obtain ⟨-, -, -, -, -, -, q, hq, -, e67, e68, hPC⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, hsum, -⟩ := hPC.counts hx
+  have hHG := hPC.1.1
+  have e44 : g 44 = x.c.outAddr x.t 0 := by
+    rw [← hHG.2.2.2.2.2.2]
+    exact hPC.1.2.1.2.2.2.2.2.2.2.2
+  intro r a n ha i hi
+  have ha' : (c334.regions g)[r]? = some (a, n) := ha
+  rcases Nat.lt_or_ge r 14 with hr | hr
+  · have h := copy_reg_in (c := c334) hx rfl rfl hA hPC.1 hin hr ha' i hi
+    exact ⟨h.1, fun hro ↦ h.2 fun h' ↦ hro (List.mem_append_left _ h')⟩
+  have h16 : r < 16 := regions_lt ha'
+  have hb14 : (c334.regions g)[14]? = some (g 67, 64) := rfl
+  have hb15 : (c334.regions g)[15]? = some (g 68, 64) := rfl
+  rcases (show r = 14 ∨ r = 15 by omega) with rfl | rfl
+  · rw [hb14, Option.some.injEq, Prod.mk.injEq] at ha'
+    obtain ⟨rfl, rfl⟩ := ha'
+    have h : CopyWr x (g 67 + BitVec.ofNat 64 i) := .inr (by
+      rw [e67, e44, ProverAsm.Runtime.add_ofNat_add]
+      exact inRange_self (by omega))
+    exact ⟨hin.rd _ (.inr h), fun _ ↦ hin.wr _ h⟩
+  · rw [hb15, Option.some.injEq, Prod.mk.injEq] at ha'
+    obtain ⟨rfl, rfl⟩ := ha'
+    have h : LaneWr x (g 54) (g 68 + BitVec.ofNat 64 i) := by
+      rw [e68, ProverAsm.Runtime.add_ofNat_add]
+      exact inRange_self (by omega)
+    exact ⟨hin.rd _ (.inl (.inr (.inr (.inr (.inr (.inr h)))))), fun hro ↦ absurd (by decide) hro⟩
+
 /-- **A block of the loop** (`c334`): block `q` copied, then block `q + 1` or the last `memcpy`. -/
-theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel)) ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g' st' (rtRel x.Rel) ∧
+theorem c334_step (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel))
+    (hin : CopyIn C x (g 54)) :
+    Eventually C.tr (fun st' ↦
+      (∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) ∨
+      ∃ g', At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54 ∧
         blocksOf x g' - (g' 65).toNat < blocksOf x g - (g 65).toNat) st := by
   obtain ⟨h60, h61, h66, e62, e63, e64, q, hq, h65, e67, e68, hPC⟩ := hA.p
   obtain ⟨⟨hHG, hVG, hlo, hhi, -⟩, l, len, hIn, hcl, e54, -⟩ := id hPC
@@ -62,7 +98,8 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
   have tileB : ∀ i < 64, g 67 + BitVec.ofNat 64 i =
       x.c.outAddr (g 30).toNat 0 + BitVec.ofNat 64 (fstOf x g + 64 * q + i) := fun i _ ↦ by
     rw [e67, e44, ProverAsm.Runtime.add_ofNat_add]
-  refine At2.walk hp hA w334 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkRo C.lift hp hA (by decide) (c334_in hx hA hin) (w334Ro.trans w334)
+    ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- The next block.
     have hn := cond hc.1
@@ -96,7 +133,7 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
     have hal := c334_al (k := k) hx hP'
     refine .done _ (.inr ⟨gOf σ env, copy_edge hA hm hpc hok w334_0_cov rfl (fun a ha ↦ ?_)
       (fresh334 (g := gOf σ env) (o := fstOf x g + 64 * (q' + 1)) hx hHG hVG e17 e5 e18 e19 hk' hPC2 ho e67' e68')
-      hal.1 hal.2 hP', ?_⟩)
+      hal.1 hal.2 hP', rfl, ?_⟩)
     · obtain ⟨qq, hqq, b, sz, hb', h1, h2⟩ := ha
       rw [List.mem_singleton] at hqq
       subst hqq
@@ -126,8 +163,8 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
       hR.2.1 0 h0 _ (by
         rw [lines0_zero, e68, e54, ProverAsm.Runtime.add_ofNat_add]
         exact inRange_self (by unfold lineBlock lineBytes; dsimp only; have := hF.2.2.2.1.2; omega))
-    refine (last_call hx hcpy hA hm hpc hok (fun d a h ↦ ?_) w334_1_regs v66 h60 h61 hrsp
-      (by rw [← hq1, ← Nat.add_assoc]; exact hPC') fun r b m hb i hi ↦ ?_).mono fun _ h ↦ .inl h
+    refine (last_call hx hcpy hA hin hm hpc hok (fun d a h ↦ ?_) w334_1_regs v66 h60 h61 hrsp
+      (by rw [← hq1, ← Nat.add_assoc]; exact hPC') fun r b m hb i hi ↦ ?_).monoR fun _ h ↦ .inl h
     · have e : c334.dirty ++ [(0, 0, 8), (14, 0, 64)] ++ [] = (c334.dirty ++ [(0, 0, 8)]) ++ [(14, 0, 64)] := by
         simp
       rw [e] at h
@@ -173,19 +210,23 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
         exact (outByte_off hx (OutTile.out hx hlo hhi (e ▸ inRange_self hj))).2.1 (lineRt i hi)
 
 /-- **The blocks' loop**, by the bytes left, to `c354` with the whole tile in the output. -/
-theorem block_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) :
+theorem block_loop (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, blocksOf x g - (g 65).toNat < n →
-      At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel) →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel)) st
-  | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
-  | n + 1, _, _, hn, hA => Eventually.bind (c334_step hp hx hcpy hA) fun _ h ↦ h.elim (fun h ↦ .done _ h)
-      fun ⟨_, hA', hlt⟩ ↦ block_loop hp hx hcpy n (by omega) hA'
+      At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel) → CopyIn C x (g 54) →
+      Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel) ∧
+        g' 54 = g 54) st
+  | 0, _, _, hn, _, _ => absurd hn (Nat.not_lt_zero _)
+  | n + 1, _, _, hn, hA, hin => (c334_step hp hx hcpy hA hin).bindR fun _ h ↦ h.elim (fun h ↦ .done _ h)
+      fun ⟨_, hA', e, hlt⟩ ↦ (block_loop hp hx hcpy n (by omega) hA' (by rw [e]; exact hin)).monoR
+        fun _ ⟨g2, h2, e2⟩ ↦ ⟨g2, h2, e2.trans e⟩
 
 /-- **After the last `memcpy`** (`c354`), the tile's end (`c30`). -/
-theorem c354_c30 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st := by
-  refine At2.walk hp hA w354 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨gOf [] (c354.envAt k g st.data), ?_⟩, trivial⟩
+theorem c354_c30 (hp : Placed code k) (hx : Ok x) {C : Conf} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧
+      g' 54 = g 54) st := by
+  refine At2.walkRo C.lift hp hA (by decide) (copy_cut_in (c := c354) hx rfl rfl hA hA.p.1 hin) (w354Ro.trans w354)
+    ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ⟨gOf [] (c354.envAt k g st.data), ?_, rfl⟩, trivial⟩
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP
   have hwi : writesWithin w354.S0 [] = true := by
@@ -201,19 +242,40 @@ theorem c354_c30 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       (by rw [show c30.aliases = aliasesV from rfl] at hq; exact hq))
     (fun q hq ↦ by simp [c30, base] at hq) hP'
 
+/-- **The copy out** under any step relation with its bytes: from `c306` to the tile's end (`c30`) with the whole tile
+in the output. -/
+theorem copy_outR (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel))
+    (hin : CopyIn C x (g 54)) :
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧
+      g' 54 = g 54) st := by
+  have hA' := to_copy hA
+  refine At2.walkRo C.lift hp hA' (by decide) (copy_cut_in (c := c306) hx rfl rfl hA' hA'.p.1 hin) (w306Ro.trans w306)
+    ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ c23_step hp hx hcpy (c306_c23 hx hA' hm hpc) hin,
+      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine (c306_c322 hx hcpy hA' hin hm hpc).bindR fun _ ⟨_, h, e1⟩ ↦ ?_
+  refine (c322_step hp hx hcpy h (by rw [e1]; exact hin)).bindR fun _ h ↦ ?_
+  rcases h with ⟨_, h, e2⟩ | ⟨_, h, e2⟩
+  · exact (c354_c30 hp hx h (by rw [e2, e1]; exact hin)).monoR fun _ ⟨g', h', e⟩ ↦ ⟨g', h', e.trans (e2.trans e1)⟩
+  · refine (block_loop hp hx hcpy _ (Nat.lt_succ_self _) h (by rw [e2, e1]; exact hin)).bindR fun _ ⟨_, h, e3⟩ ↦ ?_
+    exact (c354_c30 hp hx h (by rw [e3, e2, e1]; exact hin)).monoR fun _ ⟨g', h', e⟩ ↦
+      ⟨g', h', e.trans (e3.trans (e2.trans e1))⟩
+
 /-- **The copy out**: from `c306` to the tile's end (`c30`) with the whole tile in the output. -/
 theorem copy_out (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st := by
-  have hA' := to_copy hA
-  refine At2.walk hp hA' w306 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ c23_step hp hx hcpy (c306_c23 hx hA' hm hpc),
-      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  refine Eventually.bind (c306_c322 hx hcpy hA' hm hpc) fun _ ⟨_, h⟩ ↦ ?_
-  refine Eventually.bind (c322_step hp hx hcpy h) fun _ h ↦ ?_
-  rcases h with ⟨_, h⟩ | ⟨_, h⟩
-  · exact c354_c30 hp hx h
-  · exact Eventually.bind (block_loop hp hx hcpy _ (Nat.lt_succ_self _) h) fun _ ⟨_, h⟩ ↦ c354_c30 hp hx h
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st :=
+  (copy_outR (C := Conf.all) hp hx hcpy.toR hA ⟨fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).monoR
+    fun _ ⟨g', h, _⟩ ↦ ⟨g', h⟩
+
+/-- **The copy out, confined**: a claim's steps, each `memcpy` one of them, read only `CopyRd` and write only `CopyWr`,
+the tile in the output and the call's stack. -/
+theorem copy_outIn (hp : Placed code k) (hx : Ok x) (hb : x.rt.budget ≤ x.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
+    Eventually (RunStepIn Host.exe x.rt (CopyRd x (g 54)) (CopyWr x))
+      (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) st :=
+  copy_outR (C := Conf.claim x.rt (CopyRd x (g 54)) (CopyWr x)) hp hx (ProverAsm.Runtime.X64.memcpyR_claim hb) hA
+    ⟨fun _ h ↦ h, fun _ h ↦ h⟩
 
 end
 

@@ -137,7 +137,7 @@ theorem regV_off (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → B
     0 < n ∧ ∀ i < n, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (b + BitVec.ofNat 64 i) := by
   have h0 := hx.tlsT
   have hmap := hx.capture
-  have ro : ∀ {q : BitVec 64 × Nat}, q ∈ tlmRegions x.c x.a → Mapped x.m0.dmem q.1 q.2 →
+  have ro : ∀ {q : BitVec 64 × Nat}, q ∈ bodyRegions x.c x.a → Mapped x.m0.dmem q.1 q.2 →
       0 < q.2 → 0 < q.2 ∧ ∀ i < q.2, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (q.1 + BitVec.ofNat 64 i) :=
     fun hq hm hn ↦ ⟨hn, fun i hi hp ↦ by
       have hc := hx.regions _ hq _ (inRange_self hi)

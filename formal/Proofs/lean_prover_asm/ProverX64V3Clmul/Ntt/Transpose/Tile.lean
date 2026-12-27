@@ -40,11 +40,11 @@ end
 public section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem pad_mem : (x.c.pPad, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem rows_mem : (x.c.pRows, 8) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
-theorem st_mem : (x.c.pStream, 1) ∈ roRegions x := by simp [roRegions, tlmRegions, TCapture.reads]
+theorem tr_mem : (x.c.pTileRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem rw_mem : (x.c.pRowWords, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem pad_mem : (x.c.pPad, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem rows_mem : (x.c.pRows, 8) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
+theorem st_mem : (x.c.pStream, 1) ∈ roRegions x := by simp [roRegions, bodyRegions, TCapture.reads]
 
 /-- The tile is a whole chunk of the output. -/
 theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
@@ -53,7 +53,8 @@ theorem Ok.tile_le (hx : Ok x) {t : Nat} (ht : t < (reg x.m0 .rdx).toNat)
   rw [hx.outLen_eq, ← Nat.mul_succ]
   exact Nat.mul_le_mul_left _ (by omega)
 
-theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+omit [Kraken.Labels] in
+theorem out_mem : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
 omit [Kraken.Labels] in
 theorem tileBytes_length {d : DataMem} {t i : Nat} : (x.c.tileBytes d t i).length = 8 := by
@@ -81,7 +82,7 @@ theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d
     (h : Done x t d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ a, W a → Foot x a) : Done x t d' := fun t' h1 h2 i hi j hj ↦ by
   have hin := hx.outByte h1 h2 ht hi (by rw [tileBytes_length] at hj; exact hj)
-  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
+  rw [hs _ fun hw ↦ hx.notFoot out_mem hin (mapped_of_inRange hx.2.2.2.2.2.2.2.1 hin) (hW _ hw)]
   exact h t' h1 h2 i hi j hj
 
 /-- The runtime at the head stays under writes on the call's stack. -/

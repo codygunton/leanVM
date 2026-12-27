@@ -15,6 +15,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+open ProverAsm.Runtime.X64 (Conf MemcpyR)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
@@ -26,9 +27,10 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The last `memcpy`**, from a cut `A` with the tile's bytes up to the rest's blocks in the output:
 the rest's last `restOf % 64` bytes, to `c354` with the whole tile there. -/
-theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
+theorem last_call (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) {S : SState} {st1 : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) (hin : CopyIn C x (g 54)) {S : SState}
+    {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" 354)) {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 [] [] [] A c354 14 S lim [] [] = true)
@@ -44,8 +46,8 @@ theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
       ¬ InRange (x.c.outAddr (g 30).toNat 0 + BitVec.ofNat 64 (fstOf x g + blocksOf x g))
         (restOf x g % 64) (b + BitVec.ofNat 64 i) ∧
         (r ∈ A.born → ¬ scratchRet x.m0 x.n (b + BitVec.ofNat 64 i))) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st2
-        (rtRel x.Rel)) st1 := by
+    Eventually C.tr (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st2 (rtRel x.Rel) ∧
+      g' 54 = g 54) st1 := by
   let env := A.envAt k g st.data
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP1
   obtain ⟨hB, -, -, hle, hlt, h8, hsum, hb64, -⟩ := hP1.counts hx
@@ -53,7 +55,7 @@ theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
   have hlast : ∀ base, (vLastS v base).eval env =
       (Sym.var base).eval env + BitVec.ofNat 64 (fstOf x g + blocksOf x g) := fun base ↦ by
     rw [vLast_eval (n1 := fstOf x g) hv h60 hb64 hlt (by omega), Nat.add_comm]
-  refine copy_call hx hcpy hA hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (o := fstOf x g + blocksOf x g)
+  refine copy_call hx hcpy hA hin hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (fun _ ↦ rfl) (o := fstOf x g + blocksOf x g)
     (n := restOf x g % 64) (by omega) hrsp ?_ ?_ ?_ hP1 hreg hcov
     (fun d hmo q hq ↦ aliasesV_eval (c := c354) hx rfl hHG hVG hmo q
       (by rw [show c354.aliases = aliasesV from rfl] at hq; exact hq))
@@ -66,10 +68,12 @@ theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
 
 /-- **After the first `memcpy`** (`c322`): the last `memcpy` to `c354` when the rest has no 64-byte
 block, else the blocks' loop with none copied. -/
-theorem c322_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel)) ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g' st' (rtRel x.Rel)) st := by
+theorem c322_step (hp : Placed code k) (hx : Ok x) {C : Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g st (rtRel x.Rel))
+    (hin : CopyIn C x (g 54)) :
+    Eventually C.tr (fun st' ↦
+      (∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) ∨
+        ∃ g', At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) st := by
   obtain ⟨hPC, h60, h61⟩ := hA.p
   obtain ⟨⟨hHG, hVG, hlo, hhi, -⟩, -⟩ := id hPC
   obtain ⟨hB, -, -, hle, hlt, h8, hsum, hb64, -⟩ := hPC.counts hx
@@ -85,7 +89,8 @@ theorem c322_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
       BitVec.ofNat 64 (blocksOf x g) := v66_eval (show g 61 = _ from h61) hr
   have cB : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 61) (.lit 18446744073709551552)) (.lit 0)).eval env =
       decide (blocksOf x g = 0) := eq_cond v66 lit_eval (by unfold blocksOf; omega) (by decide)
-  refine At2.walk hp hA w322 ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkRo C.lift hp hA (by decide) (copy_cut_in (c := c322) hx rfl rfl hA hPC.1 hin) (w322Ro.trans w322)
+    ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- No block: the last `memcpy`.
     have h0 := cond hc.1
     rw [cB] at h0
@@ -102,9 +107,9 @@ theorem c322_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
       rw [h0, Nat.add_zero]
       exact hPC.frame hx (c := c322) rfl hle (hm.kept_ro hA.wf) (by decide)
         (hm.sameOutside_within hA.wf hwi) hm.df e17
-    refine (last_call hx hcpy hA hm hpc hok (fun d a h ↦ (covered_cov (gC_gok _ [] [] env d) w322_0_cov
+    refine (last_call hx hcpy hA hin hm hpc hok (fun d a h ↦ (covered_cov (gC_gok _ [] [] env d) w322_0_cov
       (H' := Hd x (gC [] [] [] env d)) (fun a h ↦ h) a h).imp id .inl) w322_0_regs v66 h60 h61 hrsp hP1
-      fun r b m hb i hi ↦ ⟨fun h ↦ ?_, fun h ↦ absurd h List.not_mem_nil⟩).mono fun _ h ↦ .inl h
+      fun r b m hb i hi ↦ ⟨fun h ↦ ?_, fun h ↦ absurd h List.not_mem_nil⟩).monoR fun _ h ↦ .inl h
     rw [h0, Nat.add_zero] at h
     have h' := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange h
     obtain ⟨j, hj, e⟩ := h'
@@ -141,7 +146,7 @@ theorem c322_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
       (fun a ⟨q, hq, _⟩ ↦ absurd hq List.not_mem_nil)
       (fresh334 (g := gOf σ env) hx hHG hVG e17 e5 e18 e19 hk' (o := fstOf x g + 64 * 0)
         (by rw [Nat.mul_zero, Nat.add_zero]; exact hPC') (by unfold blocksOf restOf at *; omega) e67 e68)
-      hal.1 hal.2 hP'⟩)
+      hal.1 hal.2 hP', rfl⟩)
 
 end
 

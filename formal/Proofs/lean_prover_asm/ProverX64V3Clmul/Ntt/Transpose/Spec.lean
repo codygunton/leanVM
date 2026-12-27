@@ -38,7 +38,8 @@ variable [Host] {k : Nat} {x : Ctx}
 `x.t + 1`. -/
 theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
-    (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hreg : Runtime.Register.RegisterSpec x.rt x.S)
+    (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
@@ -54,7 +55,7 @@ theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
           (c30_step hp hx h).mono fun _ h ↦ h.imp .inl id)
       fun h ↦ .done _ (.inl (.inr h))
   exact head_step hp hx hA
-    (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx hreg hA hok hrsp hm hpc) fun _ ⟨_, h⟩ ↦
+    (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx hreg hcxa hA hok hrsp hm hpc) fun _ ⟨_, h⟩ ↦
       Eventually.bind (c365_c98 hp hx h) fun _ ⟨_, h⟩ ↦ from98 h)
     (fun hok hm hpc ↦ from98 (head_c98 hx hA hok hm hpc).choose_spec)
 
@@ -62,7 +63,8 @@ theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
 stop. -/
 theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
-    (hreg : Runtime.Register.RegisterSpec x.rt x.S) :
+    (hreg : Runtime.Register.RegisterSpec x.rt x.S)
+    (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
     ∀ n t {g : Nat → BitVec 64} {st : MachineState}, (reg x.m0 .rdx).toNat - t < n →
       At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st (rtRel x.Rel) →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧
@@ -72,11 +74,12 @@ theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
   | n + 1, t, g, _, hn, hA => by
     have ht : (g 30).toNat = t := hA.p.1.2.2.2.2.2.2
     have hhi : (g 30).toNat < (reg x.m0 .rdx).toNat := hA.p.2.2.1
-    exact Eventually.bind (tile_step (x := { x with t := t }) hp hx hcpy hset hres hreg hA) fun _ h ↦
-      h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦ tile_loop hp hx hcpy hset hres hreg n (t + 1) (by omega) h
+    exact Eventually.bind (tile_step (x := { x with t := t }) hp hx hcpy hset hres hreg hcxa hA) fun _ h ↦
+      h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦ tile_loop hp hx hcpy hset hres hreg hcxa n (t + 1) (by omega) h
 
 /-- **The closure from its entry**, its context's tile `lo`. -/
-theorem tlm_main (hp : Placed code k) (hx : Ok x) (ht : x.t = (reg x.m0 .rsi).toNat)
+theorem tlm_main (hp : Placed code k) (hx : Ok x) (hi : Idx x)
+    (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) (ht : x.t = (reg x.m0 .rsi).toNat)
     (hc : TlmCallees x.rt x.S (x.tbs 0)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st')
@@ -94,10 +97,10 @@ theorem tlm_main (hp : Placed code k) (hx : Ok x) (ht : x.t = (reg x.m0 .rsi).to
       show (entry.envAt k (g0 x) x.m0).vars 3 = reg x.m0 .rdx from e .rdx (by decide)] at this
     simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq] at this
     exact this
-  refine Eventually.bind (to_c15 hx htls hplt rfl hm hpc) fun _ h ↦
-    Eventually.bind (c15_c16 hp hx h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c16_c17 hp hx h) fun _ ⟨_, h⟩ ↦
+  refine Eventually.bind (to_c15 hx hi htls hplt rfl hm hpc) fun _ h ↦
+    Eventually.bind (c15_c16 hp hx hi h) fun _ ⟨_, h⟩ ↦ Eventually.bind (c16_c17 hp hx hi h) fun _ ⟨_, h⟩ ↦
       Eventually.bind (c17_head hp hx hlt ht h) fun _ ⟨_, h⟩ ↦ ?_
-  exact tile_loop hp hx hcpy hset hres hreg _ x.t (Nat.lt_succ_self _) h
+  exact tile_loop hp hx hcpy hset hres hreg hcxa _ x.t (Nat.lt_succ_self _) h
 
 end
 
@@ -110,7 +113,8 @@ theorem tlm_spec (hp : Placed code k) {rt : Runtime} {S : Nat} {tb : BitVec 64} 
   let x : Ctx := ⟨m, rt, S, σ, T, tbs, off, lines, c, (reg m .rsi).toNat⟩
   rw [show Kraken.label! tlmLabel = Host.addrOf (k + 0) from hp.label code_0]
   have hc' : TlmCallees rt S (tbs 0) := by rw [htb]; exact hc
-  exact tlm_main (x := x) hp hpre rfl hc'
+  exact tlm_main (x := x) hp (Ok.of_pre (x := x) hpre) (Idx.of_pre (x := x) hpre)
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 rfl hc'
 
 end
 

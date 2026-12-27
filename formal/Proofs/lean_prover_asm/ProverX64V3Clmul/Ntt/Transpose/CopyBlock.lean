@@ -80,7 +80,7 @@ theorem block_pc (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨_, _, hF, _, -⟩ := id hIn
   have hll : len ≤ l.2 := hF.2.2.2.1.2
   obtain ⟨hB, -, hnw, hle, -, -, hsum, -, -⟩ := hPC.counts hx
-  have hrw : 0 < x.c.rowWords := by have := hx.2.2.2.2.2.2.1.1; omega
+  have hrw : 0 < x.c.rowWords := by have := hx.2.2.2.2.2.1.1; omega
   let env := c334.envAt k g st.data
   have hb14 : env.regions[14]? = some (g 67, 64) := rfl
   have hb15 : env.regions[15]? = some (g 68, 64) := rfl

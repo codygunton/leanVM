@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.LaneEnd
+public import ProverX64V3Clmul.Ntt.Transpose.LeafRun
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!

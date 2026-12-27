@@ -145,10 +145,10 @@ theorem msgWord (hx : Ok x) {d : DataMem} (hkd : KeptRel (rtRel x.Rel) x.m0.dmem
         ¬ x.Out (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) ∧
         ¬ scratchRet x.m0 x.n (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) ∧
         ¬ InScratch x.cell (x.lines 0) (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) := by
-  have hmem : (x.c.msg, 8 * x.c.msgLen) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+  have hmem : (x.c.msg, 8 * x.c.msgLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
   have hnw := hx.noWrapR _ hmem
   unfold NoWrap at hnw
-  have hmap : Mapped x.m0.dmem x.c.msg (8 * x.c.msgLen) := hx.2.2.2.2.2.2.2.2.2.1
+  have hmap : Mapped x.m0.dmem x.c.msg (8 * x.c.msgLen) := hx.2.2.2.2.2.2.2.2.1
   have hin : ∀ k < 8, InRange x.c.msg (8 * x.c.msgLen) (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) :=
     fun k hk ↦ by rw [ProverAsm.Runtime.add_ofNat_add]; exact inRange_self (by omega)
   refine ⟨fun k hk ↦ ?_, ?_, fun k hk ↦ ?_⟩

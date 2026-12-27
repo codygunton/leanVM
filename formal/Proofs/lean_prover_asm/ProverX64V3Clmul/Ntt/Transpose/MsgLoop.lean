@@ -24,12 +24,12 @@ public section
 
 variable [Host] {k : Nat} {x : Ctx}
 
-/-- **A message lane's row `r`**: copied, to the next row (the words left fewer) or the lane's end. -/
-theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+/-- **The leaves of `c240_step`'s walk**: the next row or the lane's end, or no run's. -/
+theorem c240_leaves (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+    LeafTo k c240 g st.data (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 ∧
-        (g' 57).toNat < (g 57).toNat) st := by
+        (g' 57).toNat < (g 57).toNat) := by
   obtain ⟨hPL, hp', r, hr, e56, e58, e57, e59, hrows⟩ := hA.p
   have hPL0 := hPL
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, hfill⟩ := hPL0
@@ -113,8 +113,7 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     · have := Nat.mul_le_mul_right x.c.rowWords h
       rw [show (r + 1) * x.c.rowWords = r * x.c.rowWords + x.c.rowWords from Nat.succ_mul _ _] at this
       omega
-  refine At2.walk hp hA w240 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
+  refine ⟨_, w240, ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩, ⟨?_, ?_, ?_, ?_, ?_, trivial⟩⟩
   · intro st' ⟨hm, hc, hpc⟩
     have hok := w240_0
     have hwi : writesWithin w240.S0 [(14, 0, 8)] = true := by
@@ -126,7 +125,7 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     rw [not_eval, cRC] at hrc
     simp only [decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not] at hl1 hrc
     obtain ⟨hW, hR', hF'⟩ := wr hm hwi (cp _ (.inl rfl))
-    exact .done _ (.inl (.inl (end_lane hx hA hPL hm hpc hok cov.1.1.2 hW
+    exact (.inl (.inl (end_lane hx hA hPL hm hpc hok cov.1.1.2 hW
       (by rw [← hl1]; exact last hrc hR' hF'))))
   · intro st' ⟨hm, hc, hpc⟩
     have hok := w240_1
@@ -139,7 +138,7 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     rw [not_eval, cRC] at hrc
     simp only [decide_eq_false_iff_not, Bool.not_eq_true'] at hl1 hrc
     obtain ⟨hW, hR', hF'⟩ := wr hm hwi (cp _ (.inl rfl))
-    exact .done _ (.inl (.inr (next_lane hx hA e18 e19 hPL hm hpc hok cov.1.2 hW hl1
+    exact (.inl (.inr (next_lane hx hA e18 e19 hPL hm hpc hok cov.1.2 hW hl1
       (last hrc hR' hF'))))
   · intro st' ⟨hm, hc, hpc⟩
     have hrc := cond hc.2.1
@@ -150,7 +149,7 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       simp only [edgeOk2, Bool.and_eq_true] at hok
       exact hok.1.1.2
     obtain ⟨hW, hR', hF'⟩ := wr hm hwi (cp _ (.inr (.inl rfl)))
-    exact .done _ (.inr (msg_next hx hA hPL e18 e19 hm hpc hW hp' (more hrc) e56 e58 e57 e59 hR' hF'))
+    exact (.inr (msg_next hx hA hPL e18 e19 hm hpc hW hp' (more hrc) e56 e58 e57 e59 hR' hF'))
   · intro _ ⟨_, hc, _⟩
     have hz := cond hc.2.1
     have hrc := cond hc.2.2.1
@@ -167,6 +166,14 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     simp only [Bool.not_eq_false', decide_eq_true_eq] at hz hrc
     have := more hrc
     omega
+
+/-- **A message lane's row `r`**: copied, to the next row (the words left fewer) or the lane's end. -/
+theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+      ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 ∧
+        (g' 57).toNat < (g 57).toNat) st :=
+  (c240_leaves hx hA).steps hp hA
 
 /-- **A message lane's rows** to the lane's end, by the words left. -/
 theorem msg_loop (hp : Placed code k) (hx : Ok x) :

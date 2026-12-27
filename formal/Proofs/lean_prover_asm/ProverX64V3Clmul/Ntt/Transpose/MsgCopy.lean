@@ -22,7 +22,7 @@ public section
 section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem msg_mem : (x.c.msg, 8 * x.c.msgLen) ∈ roRegions x := by simp [roRegions, tlmRegions]
+theorem msg_mem : (x.c.msg, 8 * x.c.msgLen) ∈ roRegions x := by simp [roRegions, bodyRegions]
 
 /-- **The message's word, copied**: the bytes of a word read from the message where it is as at the
 entry. -/
@@ -31,10 +31,10 @@ theorem msg_bytes (hx : Ok x) {d d' : DataMem} (hmo : MemOk x d) {m : Nat} (hm :
     (h : BytesAt d' b ((List.range 8).map (Sym.byteOf (BitVec.ofNat 64
       (wordOf d (x.c.msg + BitVec.ofNat 64 (8 * m)) 8))))) :
     BytesAt d' b (bytesOf x.m0.dmem (x.c.msg + BitVec.ofNat 64 (8 * m)) 8) := by
-  have hnw := hx.noWrapR _ (show (x.c.msg, 8 * x.c.msgLen) ∈ tlmRegions x.c x.a by simp [tlmRegions])
+  have hnw := hx.noWrapR _ (show (x.c.msg, 8 * x.c.msgLen) ∈ bodyRegions x.c x.a by simp [bodyRegions])
   unfold NoWrap at hnw
   dsimp only at hnw
-  have hmap : Mapped x.m0.dmem x.c.msg (8 * x.c.msgLen) := hx.2.2.2.2.2.2.2.2.2.1
+  have hmap : Mapped x.m0.dmem x.c.msg (8 * x.c.msgLen) := hx.2.2.2.2.2.2.2.2.1
   have hin : ∀ j < 8, InRange x.c.msg (8 * x.c.msgLen) (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 j) :=
     fun j hj ↦ by rw [ProverAsm.Runtime.add_ofNat_add]; exact inRange_self (by omega)
   have hm0 : ∀ j < 8, (x.m0.dmem.get? (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 j)).isSome :=

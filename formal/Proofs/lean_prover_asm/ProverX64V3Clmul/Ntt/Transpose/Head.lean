@@ -67,10 +67,10 @@ public section
 
 variable [Kraken.Labels] {x : Ctx}
 
-theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.2.1
+theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.1
 
 theorem Ok.tiles (hx : Ok x) : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat →
-    (reg x.m0 .rdx).toNat ≤ x.c.tiles := hx.2.2.2.2.2.2.2.1
+    (reg x.m0 .rdx).toNat ≤ x.c.tiles := hx.2.2.2.2.2.2.1
 
 /-- The output is the job's tiles, each a chunk. -/
 theorem Ok.outLen_eq (hx : Ok x) : x.c.outLen = x.c.chunk * x.c.tiles := by

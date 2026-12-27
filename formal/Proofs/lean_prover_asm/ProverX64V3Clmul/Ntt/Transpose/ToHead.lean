@@ -25,7 +25,7 @@ open ProverAsm.Witness.X64.Tramp (Mapped.append)
 
 /-- The regions the closure only reads: the message, the `tls_index`, the closure's words and the
 captures. -/
-def roRegions [Kraken.Labels] (x : Ctx) : List (BitVec 64 × Nat) := (tlmRegions x.c x.a).tail
+def roRegions [Kraken.Labels] (x : Ctx) : List (BitVec 64 × Nat) := (bodyRegions x.c x.a).tail
 
 /-- The bytes the closure only reads hold in `d` what they held at the entry. -/
 def MemOk [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
@@ -122,25 +122,23 @@ theorem regions_some {c : Cut2} {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64
     exact ⟨q, rfl, hb.1.symm, hb.2.symm⟩
 
 theorem cl_mem {x : Ctx} [Kraken.Labels] : (x.c.cl, 16) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 theorem fp_mem {x : Ctx} [Kraken.Labels] : (x.c.fp, 8) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 theorem view_mem {x : Ctx} [Kraken.Labels] : (x.c.view, 24) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 theorem cap_mem {x : Ctx} [Kraken.Labels] : (x.c.cap, 56) ∈ roRegions x := by
-  simp [roRegions, tlmRegions, TCapture.reads]
+  simp [roRegions, bodyRegions, TCapture.reads]
 
 end
 
 public section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem Ok.noWrapR (hx : Ok x) : ∀ r ∈ tlmRegions x.c x.a, NoWrap r.1 r.2 :=
-  hx.2.2.2.2.2.2.2.2.2.2.1
+theorem Ok.noWrapR (hx : Ok x) : ∀ r ∈ bodyRegions x.c x.a, NoWrap r.1 r.2 :=
+  hx.2.2.2.2.2.2.2.2.2.1
 
 theorem Ok.tls (hx : Ok x) : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem := hx.2.2.2.1
-
-theorem Ok.tlsAt (hx : Ok x) : TlsAt x.m0.dmem x.off := hx.2.2.2.2.1
 
 /-- A byte of the call's stack is data memory at the entry. -/
 theorem Ok.stackMapped (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) :
@@ -162,7 +160,7 @@ theorem Ok.memOk (hx : Ok x) {d : DataMem} {R : BitVec 64 → Prop} (hs : SameOu
     cases hm
 
 /-- A byte of a region of `TlmPre` that was data memory at the entry is no step's (`Foot`). -/
-theorem Ok.notFoot (hx : Ok x) {r : BitVec 64 × Nat} (hr : r ∈ tlmRegions x.c x.a) {p : BitVec 64}
+theorem Ok.notFoot (hx : Ok x) {r : BitVec 64 × Nat} (hr : r ∈ bodyRegions x.c x.a) {p : BitVec 64}
     (hp : InRange r.1 r.2 p) (hm : (x.m0.dmem.get? p).isSome) : ¬ Foot x p := by
   have hc := hx.regions r hr p hp
   rintro (h | h | h | ⟨i, hi, h⟩)
@@ -317,13 +315,13 @@ theorem Ok.frameRet (hx : Ok x) : 0 < 184 ∧ ∀ j < 184, scratchRet x.m0 x.n (
   ⟨by decide, fun _ hj ↦ .inl (hx.frameByte hj).2.1⟩
 
 /-- `SCRATCH`'s cell: the dispatcher's block of thread-local storage plus `@DTPOFF`. -/
-theorem cell_eq (hx : Ok x) {tb : BitVec 64} (htb : tb = x.tbs 0) :
+theorem cell_eq (hi : Idx x) {tb : BitVec 64} (htb : tb = x.tbs 0) :
     tb + (Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec = x.cell := by
-  rw [htb, show scratchLbl = scratchSym from rfl, ← hx.tlsAt.2.2.2]
+  rw [htb, show scratchLbl = scratchSym from rfl, ← hi.1.2.2.2]
   rfl
 
 /-- **`c15` to `c16`**: the cell's address. -/
-theorem c15_c16 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem c15_c16 (hp : Placed code k) (hx : Ok x) (hi : Idx x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out NoH c15 (P15 x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c16 (P16 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g42, g20, hrt, hdf⟩ := hA.p
@@ -342,7 +340,7 @@ theorem c15_c16 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
   have e20 : gOf [(29, .bin .add .W64 (.var 42) dtpS)] env 20 = x.c.cl := g20
   have e29 : gOf [(29, .bin .add .W64 (.var 42) dtpS)] env 29 = x.cell := by
     show g 42 + (Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec = _
-    exact cell_eq hx g42
+    exact cell_eq hi g42
   have hmap := hx.capture
   refine hA.next (S := w15.S0) (B := c16) (σ := [(29, .bin .add .W64 (.var 42) dtpS)]) (p := 4)
     (lim := []) hm hpc hok ?_ ?_ (fun q hq ↦ by simp [c16, pro] at hq)
@@ -392,7 +390,7 @@ theorem base_at {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.region
   rw [Env.base_eq hb, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **`c16` to `c17`**: the closure's words, the cell's `Vec`. -/
-theorem c16_c17 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem c16_c17 (hp : Placed code k) (hx : Ok x) (hi : Idx x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out NoH c16 (P16 x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c17 (P17 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g42, g20, g29, hmo, hrt, hdf⟩ := hA.p
@@ -420,7 +418,7 @@ theorem c16_c17 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
       (hmo.word hx cl_mem (o := 8) (by simp) rfl hmap.2.2.1)
   have e41 : gOf σ env 41 = x.cell + 8#64 := by
     show g 42 + ((Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec + BitVec.ofInt 64 8) = _
-    rw [← BitVec.add_assoc, cell_eq hx g42]
+    rw [← BitVec.add_assoc, cell_eq hi g42]
     rfl
   have hk' := hA.kept.trans hk
   refine hA.next (S := w16.S0) (B := c17) (σ := σ) (p := 5) (lim := []) hm hpc hok ?_ ?_
