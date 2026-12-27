@@ -55,6 +55,7 @@ structure Left (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell 
   kept : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem m1.dmem
   same : SameOutside m0.dmem m1.dmem (fun q ↦ DispatchMem S σ0 pool wp T sc m0 q ∨
     InRegions (commitSlots.map fun s => (frameAt m0 s.1, s.2)) q)
+  hole : HoleKept m0 m1
 
 /-- **A byte outside `RtMem` that was data memory is so at 3673**, none of the runtime's and in no scratch line. -/
 theorem Left.byte (c : Left rt S σ0 T pool wp cell sc m0 σ1 lines m1) {q : BitVec 64}
@@ -210,9 +211,9 @@ theorem left_of_end (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) :
       DigestsAt m1.dmem (frameAt m0 2688) [treeRoot (proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0)
         (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)] ∧
       Keep.DataAt σ0 σ1 T sc lines m0 msg [] (frameAt m0 2720) m1.dmem := by
-  obtain ⟨σ1, lines, _, _, _, ⟨hrsp, hregs, hslots, -, hk, hs, hroot, -⟩, hD, hdat⟩ := hq.parts
-  refine ⟨σ1, lines, ⟨hrsp, hD, hk, hs.mono fun q hq => hq.imp_right fun hq => ?_⟩, ⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, hroot,
-    hdat⟩
+  obtain ⟨σ1, lines, _, _, _, ⟨hrsp, hregs, hslots, -, hk, hs, hroot, -⟩, hD, hdat, hhole⟩ := hq.parts
+  refine ⟨σ1, lines, ⟨hrsp, hD, hk, hs.mono fun q hq => hq.imp_right fun hq => ?_, hhole⟩, ⟨?_, ?_, ?_⟩,
+    ⟨?_, ?_⟩, hroot, hdat⟩
   · rw [← commitSlots_eq]
     rcases hq with ⟨r, hr, hin⟩ | ⟨r, hr, hin⟩
     · exact ⟨r, List.mem_append_left _ hr, hin⟩

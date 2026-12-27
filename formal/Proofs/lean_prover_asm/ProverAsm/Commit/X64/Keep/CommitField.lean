@@ -38,8 +38,9 @@ open ProverX64V3Clmul.Field.Inv (invStack)
 section
 variable [Host] {rt : Runtime} {S0 Sw : Nat} {cell tb : BitVec 64} {off : Nat}
 
-/-- **`transform`'s field**, with the clauses that the trusted precondition misses, for a runtime whose budget is the
-contracts' own: `TransformPre` speaks of the sink's code, whose calls of the library have the runtime's budget. -/
+/-- **`transform`'s field**, with the clauses that the trusted precondition misses. A run may also end at a stop entry
+(`SpecOrStop`). It is for a runtime whose budget is the contracts' own: `TransformPre` speaks of the sink's code,
+whose calls of the library have the runtime's budget. -/
 theorem transform_field (hP : CodePlaced commitCode) (hR : RuntimeContracts rt S0 Sw tb cell off)
     (hb : rt.budget = S0) (hbc : BcmpSpecDf S0) (hSw : jobStack S0 ≤ Sw) :
     ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
@@ -51,8 +52,8 @@ theorem transform_field (hP : CodePlaced commitCode) (hR : RuntimeContracts rt S
           SinkAdmissibleOnce InHole (dispatchRo T) Host.exe rt (sinkStack S0) T a j J H)
         (TransformPost rt (transformStack S0) σ T pool wp cell sc a j H) :=
   fun σ T pool wp sc a j J H htb hoff hsink hst hC hfr m ⟨h1, h2, h3⟩ =>
-    transform_code (.of_placed hP) hR hb hbc hSw σ T pool wp sc a j J H htb hoff hsink hst hC hfr m
-      (.of_more h1 h2 h3)
+    (transform_code (.of_placed hP) hR hb hbc hSw σ T pool wp sc a j J H htb hoff hsink hst hC hfr m
+      (.of_more h1 h2 h3)).mono fun _ => Or.imp_left fun ⟨e1, e2, e3⟩ => ⟨e1, e2, e3.1⟩
 
 /-- `commit_field` for a runtime whose budget is the contracts' own. -/
 theorem commit_field_budget (hP : CodePlaced commitCode) {k : Nat}
@@ -81,7 +82,7 @@ theorem commit_field_budget (hP : CodePlaced commitCode) {k : Nat}
     (Merkle.new_spec hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK))
     (by omega) (Standard.standard_specC hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega)))
-    he.runtime hmal he.runtime hfree he.runtime hmc he.finish (finishSpec_placed hpF hpD hrea hfree) he.transform htr
+    he.runtime hmal he.runtime hfree he.runtime hmc he.finish (finishSpecH_placed hpF hpD hrea hfree) he.transform htr
     hcal hms hmc hb hs.absorb
 
 /-- **`commit_keeping`'s field**, `prove_execution` placed at `k`, with the two clauses that `CommitPre` misses. -/

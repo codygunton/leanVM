@@ -241,7 +241,7 @@ theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame (frameAt m0 1344) pin.n
     (hslot : ∀ a, InRange (frameAt m0 1344) 328 a → Prot σ0 T sc m0 a) :
     JFree rt Sr σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
   intro os i σ σ' lines d d' bb G ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF, hO, hMd⟩ hbb hfb hG
-    hsc hpost hkeep
+    hsc hpost _ hkeep
   obtain ⟨hsv, -, hla', hs, hown', -⟩ := hpost
   -- a byte mapped at the start is mapped at `d`
   have hmap : ∀ a, (d.dmem.get? a).isNone → RtMem σ0 T sc.lines m0.dmem a := fun a h => rtMem_of_none hk0 h

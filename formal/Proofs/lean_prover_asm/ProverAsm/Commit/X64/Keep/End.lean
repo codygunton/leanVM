@@ -78,13 +78,13 @@ def CommitPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T 
     CutTreeAt m'.dmem (loc.tree m) np N (cutOf N) word ∧
     ∃ n, 32 * (cutNodes N (cutOf N) word).length ≤ n ∧ FreshD S σ σ' T sc.lines m m' np n
 
-/-- **`commit_keeping`'s end**: `CommitPost`, and the result's blocks `Made` and pairwise apart. -/
+/-- **`commit_keeping`'s end**: `CommitPost`, the result's blocks `Made` and pairwise apart, and the hole left alone. -/
 def CommitEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 d : MachineData) : Prop :=
   ∃ σ lines ev tb np, CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
     (∀ b ∈ dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720), 0 < b.2 → Made σ0 σ T sc lines m0 b) ∧
-    BlocksApart (dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720))
+    BlocksApart (dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720)) ∧ HoleKept m0 d
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -106,9 +106,9 @@ theorem made_of_freshK (hf : FreshK σ0 σ m0 b d) (hl : OffLines T lines b) : M
 theorem CommitEnd.parts (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) : ∃ σ lines ev tb np,
     CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
       DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
-      DataAt σ0 σ T sc lines m0 msg [] (frameAt m0 2720) d.dmem := by
-  obtain ⟨σ, lines, ev, tb, np, hq, hD, hm, hap⟩ := h
-  refine ⟨σ, lines, ev, tb, np, hq, hD, ⟨ev, tb, np⟩, ?_, fun r hr h0 => ⟨hm r hr h0, List.not_mem_nil⟩, hap⟩
+      DataAt σ0 σ T sc lines m0 msg [] (frameAt m0 2720) d.dmem ∧ HoleKept m0 d := by
+  obtain ⟨σ, lines, ev, tb, np, hq, hD, hm, hap, hhole⟩ := h
+  refine ⟨σ, lines, ev, tb, np, hq, hD, ⟨⟨ev, tb, np⟩, ?_, fun r hr h0 => ⟨hm r hr h0, List.not_mem_nil⟩, hap⟩, hhole⟩
   obtain ⟨-, -, -, -, -, -, -, hN, -, -, hc, -, hrw, ht, -⟩ := hq
   have fa : ∀ j, off (frameAt m0 2720) j = frameAt m0 (2720 + j) := fun j => addr_add _ 2720 j
   refine ⟨hc, ?_, ?_, ?_⟩

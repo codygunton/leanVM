@@ -140,13 +140,14 @@ def Quieted (S : Nat) (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × 
   Safe σ m q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q ∧ ¬ Fragment.InFrag m 2888 q
 
 /-- **What a piece says of the bytes that it leaves alone**: they are as before and still data memory, none of the
-runtime's; and a live block at the end that has one of them was live before. -/
+runtime's; and a live block at the end that has one of them was live before. It leaves the hole alone. -/
 structure Still (S : Nat) (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × Nat)) (σ' : RtState)
     (m' : MachineData) : Prop where
   get : ∀ q, Quieted S σ m bs q → m'.dmem.get? q = m.dmem.get? q
   safe : ∀ q, Quieted S σ m bs q → Safe σ' m' q
   live : ∀ q, Quieted S σ m bs q → ∀ b ∈ σ'.live, InRange b.1 b.2 q → b ∈ σ.live
   threads : SameThreads σ σ'
+  hole : HoleKept m m'
 
 theorem Quiet.still (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888)
     (hnw : NoWrap (rspOf m) 2888) (h8 : 8 ≤ (rspOf m).toNat) : Still S σ m [] σ' m' where
@@ -154,6 +155,7 @@ theorem Quiet.still (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots,
   safe _ h := (a.byte h.1).1
   live _ h b hb hq := (a.newLive b hb).resolve_right fun hx => (a.byte h.1).2 ⟨b, hx, hq⟩
   threads := a.threads
+  hole := a.hole
 
 omit [Kraken.Labels] in
 /-- A piece from the state in which the runtime already has the blocks `bs`. -/
@@ -161,7 +163,7 @@ theorem Still.lent (h : Still S (lend σ bs) m [] σ' m') : Still S σ m bs σ' 
   have hq : ∀ q, Quieted S σ m bs q → Quieted S (lend σ bs) m [] q := fun q h =>
     ⟨⟨h.1.1, fun ho => ho.elim h.1.2 h.2.1⟩, fun ⟨_, hr, _⟩ => (by cases hr), h.2.2⟩
   exact ⟨fun q hx => h.get q (hq q hx), fun q hx => h.safe q (hq q hx),
-    fun q hx b hb hin => (mem_lend.mp (h.live q (hq q hx) b hb hin)).1, h.threads⟩
+    fun q hx b hb hin => (mem_lend.mp (h.live q (hq q hx) b hb hin)).1, h.threads, h.hole⟩
 
 omit [Kraken.Labels] in
 theorem Still.trans (h1 : Still S σ m bs σ1 m1) (hr : rspOf m1 = rspOf m) (h2 : Still S σ1 m1 [] σ' m') :
@@ -175,7 +177,8 @@ theorem Still.trans (h1 : Still S σ m bs σ1 m1) (hr : rspOf m1 = rspOf m) (h2 
       rw [hr]
       exact h.2.2.2
   exact ⟨fun q hx => (h2.get q (hq q hx)).trans (h1.get q hx), fun q hx => h2.safe q (hq q hx),
-    fun q hx b hb hin => h1.live q hx b (h2.live q (hq q hx) b hb hin) hin, h1.threads.trans h2.threads⟩
+    fun q hx b hb hin => h1.live q hx b (h2.live q (hq q hx) b hb hin) hin, h1.threads.trans h2.threads,
+    h1.hole.trans h2.hole⟩
 
 end
 

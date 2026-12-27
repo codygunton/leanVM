@@ -196,7 +196,7 @@ theorem Call.EndAt.toReturn (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (h0 : s.data.dmem.get? it = some 0) (hdx : WordAt s.data.dmem (c.fr 64) 8 (reg s.data .rdx).toNat)
     (hpc : s.pc = Host.addrOf (k + 1418)) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data) s := by
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
   have hjo := hP.2.2.2.2.2.2.1
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
@@ -277,6 +277,7 @@ theorem Call.EndAt.toReturn (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
   have sv : ∀ y ∈ endRegs, reg s2.data y.1 = reg c.m0 y.1 := fun y hy => by
     have hw : WordAt s.data.dmem (c.fbase + BitVec.ofNat 64 y.2) 8 (reg c.m0 y.1).toNat := h.saved y hy
     rw [q4 y hy, load hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine ⟨?_, R2.hole⟩
   refine ⟨σ, ls, f, deep, maxG, bs, d, h.order, ?_, ⟨⟨R2.rt, fun b hb hns _ => R2.live b hb
     fun i hi e => hns (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩), ready, fun q hq => ?_,
     fun i hi p hx => .inl (R2.lines i hi p hx), fun b hb hnb p hx => .inl (R2.fresh b hb hnb p hx), fun p hx => ?_,
@@ -435,7 +436,7 @@ theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     (h : c.EndAt it f bs ls σ s.data) (hitw : WordAt s.data.dmem (c.fbase + BitVec.ofNat 64 8) 8 it.toNat)
     (hpc : s.pc = Host.addrOf (k + 1414)) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data) s := by
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
   have itFr : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
   obtain ⟨deep, _, -, g2, -, -, g4, -⟩ := id h.plan
   have hd64 : deep < 2 ^ 64 := by

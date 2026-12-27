@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 # `transform`: what the whole run takes and gives
 
 - `WholeParts`: the placed code, the contracts of the C library and of the pool, and the bounds between the stacks.
-- `Call.Returned`: the return, with `TransformPost`.
+- `Call.Returned`: the return, with `TransformPost` and the hole left alone.
 - `Call.DeepOpen`: the call of the deep pass's task closure on the caller's thread.
 
 `Whole.lean` joins the parts.
@@ -77,7 +77,7 @@ abbrev Call.Parts (c : Call) (Ss k Sc St Sg Sr : Nat) : Prop :=
 /-- **At `transform`'s return**, with its postcondition. -/
 def Call.Returned (c : Call) (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data
+    TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data
 
 /-- **The deep pass inline** (`Call.Parts.deepOpen` proves it): the call of the task closure on
 the caller's thread (1149) ends at 1156, after the sink's last call, or at a stop. -/

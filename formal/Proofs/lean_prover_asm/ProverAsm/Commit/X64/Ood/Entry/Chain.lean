@@ -115,7 +115,8 @@ variable [Host] {rt : Runtime} {S0 Sw Sd S : Nat} {σ : RtState} {T : Nat} {pool
 /-- **From 2656 to 3748**: the drop of the trace, the start of the transcript, `commit_keeping` and `ood_sample`, or a
 stop. The end is `OodStop`: `ood_sample`'s, and the commitment's `ProverData` at `2192(%rsp)` with its live blocks. `m3`
 is the state at 3267, where the commitment starts, with the runtime at `σ3`; the sizes that the transcript
-announces are the frame's words at 2656. -/
+announces are the frame's words at 2656. The hole is left alone from 2656 to 3267 (`Still`) and from there to 3748
+(`OodStop`). -/
 theorem commit_chain (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hdrop : DropTraceSpec rt Sd)

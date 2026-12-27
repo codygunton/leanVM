@@ -382,8 +382,8 @@ state `d` such that
 - `TransformPre` holds in `d`, with the stack `Sr` for `transform` and `Ss` for the sink, the runtime at `σ`, the
   scratches holding `lines`, and the arguments `keepArgs m0 msg b w buf`,
 
-`transform` runs from `d` to its return with `TransformPost`, or to a stop. These are all its premises. The caller
-proves each of them at its call (`cL_step`). -/
+`transform` runs from `d` to its return with `TransformPost` and the hole left alone, or to a stop. These are all its
+premises. The caller proves each of them at its call (`cL_step`). -/
 def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
@@ -396,7 +396,8 @@ def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool 
         J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
         (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
         TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
-      (TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H)
+      fun d d' ↦ TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d d' ∧
+        HoleKept d d'
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s run is
@@ -439,12 +440,14 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     hA.kept.off.trans_kept (hm.kept_ro hA.wf)
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
-      (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
+      (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data)
+    (Qc := fun d d' => TransformPost rt Sr σ T pool wp cell { sc with lines := lines }
+      (keepArgs m0 msg b (g 48).toNat (g 42)) j H d d' ∧ HoleKept d d') hA hm hpc
     (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrdi, reg_frame hA hrs hm rsi rfl,
       hrt1, fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩ rfl hok
       fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
-  obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
-    hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
+  obtain ⟨⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24,
+    u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩, hhole⟩ := hq
   have hk12 : KeptOff (RtMem σ T lines st1.data.dmem) st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
   -- what neither the result's slot, the builder's, nor `transform`'s footprint holds keeps its bytes
@@ -505,7 +508,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr') hf.1 hf.2.1 hf.2.2 ha
   · -- `J` one window on
     have hJ2 := hJS b (g 48).toNat (g 42) ev tb σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hrsp hrt1 hfb1
-      hlb hJ1 hbl hsame hD2 (fun p hp => hso p (by rwa [hrdi])) hk12 hheap
+      hlb hJ1 hbl hsame hD2 (fun p hp => hso p (by rwa [hrdi])) hk12 hheap hhole
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]

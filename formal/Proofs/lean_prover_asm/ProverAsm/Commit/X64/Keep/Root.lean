@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.Finish
 public import ProverAsm.Commit.X64.Finish.Nodes
+import ProverAsm.Commit.X64.HoleWalk
 
 /-!
 # `commit_keeping`'s root load (`cX`, `cX2` to `cY`, `cY2`)
@@ -177,12 +178,12 @@ theorem px_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     slotW_of_inLim hF.1 hF.2.1 h0 hsl ha
   have hprot : ∀ a, InLim (A.envAt k g st.data) lim a → Prot σ0 T sc m0 a := fun a ha =>
     prot_frame h hS (slotW_frag h (hWL a ha))
-  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN0, hft⟩, hT, hto, hx⟩ := hp
+  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨hN0, hft⟩, hT, hto, hho, hx⟩ := hp
   refine ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, dispatchRt_walk h hS hrt hk hs1 hWL,
     ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk, (hft r hr hn).2⟩⟩,
     hT.keep hk fun p hp => hs1 p fun hw => hp.elim (lim_frame h h0 (o := 240) (n := 40) (by decide) hl2 hw).2
       ((hprot p hw).not_rtMem),
-    hto, hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
+    hto, hole_walk hho hA.wf rfl hm, hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
   exact nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
     obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) hl1 hw
     rcases List.mem_cons.mp hr with rfl | hr
@@ -223,9 +224,9 @@ theorem PX.congr {X X' : Bool → Nat → RtState → (Nat → BitVec 64 × Nat)
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PX rt S σ0 T pool wp cell sc m0 msg X g d)
     (he : ∀ j < 59, g' j = g j) (hX : ∀ deferred deep σ lines, X deferred deep σ lines d → X' deferred deep σ lines d) :
     PX rt S σ0 T pool wp cell sc m0 msg X' g' d := by
-  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hT, hto, hx⟩ := h
+  obtain ⟨hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hT, hto, hho, hx⟩ := h
   refine ⟨hG.of_low fun j hj => he j (by omega), ?_, ?_, deferred, deep, maxG, ?_, σ, lines, ev, tb, hrt, ?_, ?_, ?_,
-    hX _ _ _ _ hx⟩
+    hho, hX _ _ _ _ hx⟩
   · unfold FlagOk at *
     rw [he 38 (by decide)]
     exact hfl

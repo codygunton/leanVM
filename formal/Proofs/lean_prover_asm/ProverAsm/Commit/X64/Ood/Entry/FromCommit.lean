@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `commit_ood`: the run of `commit_keeping` (3267 to 3673, `keep_start`) and then `entry_ood_placed` (3673 to 3748). What
 the second needs of the state at 3673, `CommitEnd` and the clear direction flag, is the first's end: `finish` returns
-with the flag clear (`finishSpecF_placed`) and nothing after it changes it. All premises on memory speak of 3267:
+with the flag clear (`finishSpecH_placed`) and nothing after it changes it. All premises on memory speak of 3267:
 `CommitPre`, `OodEntry`, a message not at the null address, and `KeepOpen`: the loaded image and the sink's code.
 
 Of the commitment's callees `finish` and its drop come from their placed code. `MerkleBuilder::new` (`NewSpec`),
@@ -71,7 +71,7 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   refine (Keep.keep_start hp hSn hnew hSD hstd (by omega) hmal (by omega) hfree hSm hmc (by omega)
-    (Keep.finishSpecF_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h
+    (Keep.finishSpecH_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h
     (.of_ood h (by omega) e hmsg) hopen).bind fun s hs => ?_
   rcases hs with ⟨hpc, hq, hdf⟩ | hs
   swap

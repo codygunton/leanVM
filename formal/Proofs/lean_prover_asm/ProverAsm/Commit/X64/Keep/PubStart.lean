@@ -35,7 +35,6 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverAsm.Contract.Commit (TransformSpecOnce)
-open ProverAsm.Commit.X64.Finish (FinishSpecF)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 @[expose] public section
@@ -76,7 +75,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
 /-- **`commit_keeping` from one start**, from 3267 to 3673 of `code` placed at `k`, `CommitEnd` and `E` of the
-direction flag at 3673, `finish`'s (`FinishSpecF`), or a stop: under the callees' contracts, each with `8` bytes of
+direction flag at 3673, `finish`'s (`FinishSpecH`), or a stop: under the callees' contracts, each with `8` bytes of
 stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what the proof leaves open at this start
 (`KeepOpen`). The sink's job is the published one, `readJobP`. `J` is `JInst` with the model's part `keepModel` at the
 Merkle sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`), reading only the builder
@@ -87,7 +86,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecF rt Sx lanes E)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -159,11 +158,11 @@ starts only (`KeepSink`).
 
 The premises are the placed `code`, the contracts of the callees with their stacks, and `KeepSink` (`hopen`).
 `keep_spec_placed` (`Keep/KeepPlaced.lean`) has no `hopen`, and lists what is left. -/
-theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat}
+theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
       ImageSource S σ0 T cell sc m0 → KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0) :
@@ -173,7 +172,7 @@ theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off
           KeepTls S σ0 T pool wp cell sc msg m0 ∧ ImageSource S σ0 T cell sc m0)
         (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
   fun σ0 T pool wp sc msg htb hoff m0 ⟨h, ho, hI⟩ =>
-    (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr hl0 hl htb hoff h ho
+    (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr hl0 hl htb hoff h ho
       ⟨hI, hopen σ0 T pool wp sc msg m0 h hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2.post⟩
 
 #guard_axioms keep_start

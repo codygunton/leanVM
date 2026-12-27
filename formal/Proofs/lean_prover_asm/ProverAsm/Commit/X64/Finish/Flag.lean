@@ -7,8 +7,7 @@ public import ProverAsm.Contract.Commit.Merkle
 
 `FinishSpec` says nothing of the direction flag at the return, though `finish` clears it (its last callee, the drop of
 `Progress`, returns so). `FinishSpecF rt S lanes E` is `FinishSpec` with `E` of the flag at the return: `finish_specF`
-proves it for the clear flag, and with nothing asked (`fun _ ↦ True`) it is `FinishSpec`. The run of `commit_keeping`
-(`Keep/`) carries `E` to its stop, so one proof serves both.
+proves it for the clear flag. The run of `commit_keeping` (`Keep/`) carries `E` to its stop.
 -/
 
 namespace ProverAsm.Commit.X64.Finish
@@ -26,11 +25,6 @@ def FinishSpecF [Host] (rt : Runtime) (S lanes : Nat) (E : Bool → Prop) : Prop
 theorem FinishSpecF.spec [Host] {rt : Runtime} {S lanes : Nat} {E : Bool → Prop} (h : FinishSpecF rt S lanes E) :
     FinishSpec rt S lanes := fun σ st np up ups fp m hm ↦
   (h σ st np up ups fp m hm).mono fun _ ↦ Or.imp_left fun ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h2, h3⟩
-
-/-- `FinishSpec` is `FinishSpecF` with nothing asked of the flag. -/
-theorem FinishSpecF.of_spec [Host] {rt : Runtime} {S lanes : Nat} (h : FinishSpec rt S lanes) :
-    FinishSpecF rt S lanes fun _ ↦ True := fun σ st np up ups fp m hm ↦
-  (h σ st np up ups fp m hm).mono fun _ ↦ Or.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3, trivial⟩
 
 end
 

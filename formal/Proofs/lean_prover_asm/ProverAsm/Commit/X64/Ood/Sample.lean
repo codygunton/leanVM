@@ -6,6 +6,7 @@ public import ProverAsm.Commit.X64.Ood.Walks
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Transcript.X64Tier.Common
 public import ProverAsm.Transcript.X64Tier.SampleVec.Contract
+public import ProverAsm.Commit.X64.HoleWalk
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
@@ -48,7 +49,7 @@ abbrev zOf (sponge : Sponge) (m0 : MachineData) : List E × Sponge := sampledN s
 as after a call that dispatches and frees nothing; the `ProverState` holding the sponge after the challenges, its
 proof and heap as at the start (`heap0`, the openings' pointer `p`); the challenges in the point's `Vec` at
 `320(%rsp)`, whose capacity `zcap` and pointer `zp` name the one block live since the start, each byte the
-runtime's at the start or not data memory then; the proof's block as at the start. -/
+runtime's at the start or not data memory then; the proof's block as at the start; the hole left alone. -/
 def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (sponge : Sponge)
     (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
@@ -60,7 +61,7 @@ def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     σ.live = (BitVec.ofNat 64 zp, 24 * zcap) :: σ0.live ∧
     (∀ i < 24 * zcap, σ0.own (BitVec.ofNat 64 zp + BitVec.ofNat 64 i) ∨
       Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i)) ∧
-    ∀ q, InRange buf cap0 q → d.dmem.get? q = m0.dmem.get? q
+    (∀ q, InRange buf cap0 q → d.dmem.get? q = m0.dmem.get? q) ∧ HoleKept m0 d
 
 omit [Kraken.Labels] in
 /-- A byte of the range `(0, 0, 8)` of the frame region is one of the callees' return slot. -/
@@ -371,7 +372,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (clim := [(0, 328, 352), (0, 968, 1256)]) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     (hA.toRel (rel := rl0 σ0 T sc)) hm ⟨hpc, hret⟩ (hsv σ0 sponge proof [] (heap0 buf cap0 p)) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩, -⟩ := hq
+  obtain ⟨⟨σ', hpost, hdf2, hown', hps', hvec, zcap, zp, hzc, hzp, hlv⟩, hhole⟩ := hq
   rw [hrdx, hrsi] at hps'
   rw [hrdx, hrdi] at hvec
   rw [hrdi] at hzc hzp
@@ -407,7 +408,8 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     fun q hq => by simp [cS] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
     hdf2, σ', p, zcap, zp, Fragment.RtF.post hrt1 hk1 hpost hown' hkl, ?_, hps', hvec, hzc, hzp, hlive',
-    fun i hi => (hbytes' _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).imp_right (Fragment.unm_of_kept hk1), hbufK⟩
+    fun i hi => (hbytes' _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)).imp_right (Fragment.unm_of_kept hk1), hbufK,
+    (hole_walk (.refl m0) hA.wf rfl hm).trans hhole⟩
   -- the walk and the call, one call that dispatches with no new lines
   have hD2 : DispatchRt rt σ0 σ' pool wp cell T sc [] sc.lines st1.data st2.data :=
     DispatchRt.of_rtPost (freed := []) hpost hD1.2.2.1

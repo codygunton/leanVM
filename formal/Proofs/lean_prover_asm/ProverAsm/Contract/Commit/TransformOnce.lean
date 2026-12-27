@@ -24,7 +24,8 @@ hole (`InHole`), where the model's flags are.
 - `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the job's bytes are off what
   the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code,
   `SinkAdmissibleOnce Bad`, and what the call needs of its caller's memory (`CallerMem`).
-- `TransformSpecOnce Bad`: `TransformSpec` with this precondition. `transform_once`
+- `TransformSpecOnce Bad`: `TransformSpec` with this precondition, and at the return the hole left alone
+  (`HoleKept`), which `TransformPost` does not say. `transform_once`
   (`ProverX64V3Clmul/Ntt/Transform/Whole.lean`) proves it from the placed code. `codeSteps_of_sink` (`SinkPool.lean`)
   is the step from the sink's code to the pool's machine for it.
 
@@ -193,16 +194,16 @@ def TransformPreOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executabl
     SinkAdmissibleOnce Bad (dispatchRo T) exe rt Ss T a j J H ∧
     CallerMem S σ T pool wp cell sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) m
 
-/-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`. `Bad`
-must be inside the hole for it, as the pool keeps the claims' stacks off the hole (`Placed.new`) or in the stack of
-`drain`. -/
+/-- **`transform`'s contract for a sink with a split initializer**: `TransformSpec` from `TransformPreOnce Bad`, and
+the hole left alone at the return. `Bad` must be inside the hole for it, as the pool keeps the claims' stacks off the
+hole (`Placed.new`) or in the stack of `drain`. -/
 def TransformSpecOnce [Host] (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) a (j : SinkJob) J H, sc.tbs 0 = tb → sc.off = off →
     SinkSpec rt Ss a.sink j J H →
     j.Steps → j.Composes J H → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
     SpecOrStop (Kraken.label! transformLabel) (TransformPreOnce Bad Host.exe rt S Ss σ T pool wp cell sc a j J H)
-      (TransformPost rt S σ T pool wp cell sc a j H)
+      fun m m' ↦ TransformPost rt S σ T pool wp cell sc a j H m m' ∧ HoleKept m m'
 
 end
 

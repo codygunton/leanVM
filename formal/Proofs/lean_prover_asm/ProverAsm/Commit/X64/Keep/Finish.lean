@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Tail
-public import ProverAsm.Commit.X64.Finish.Flag
+public import ProverAsm.Commit.X64.HoleHeld
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -20,7 +20,8 @@ memory the runtime could change at the start. After it the runtime is one call t
 `dispatchRt_drop`), and the tree's nodes are a block handed out after the dispatches (`FreshD`, from `finish`'s
 `Handed`).
 
-The steps carry a fact `E` of the direction flag at `finish`'s return (`FinishSpecF`): `cC_stepF`, `cC2_stepF`.
+The steps carry a fact `E` of the direction flag at `finish`'s return (`FinishSpecH`), and that the hole is left alone:
+`cC_stepF`, `cC2_stepF`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -28,7 +29,6 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
-open ProverAsm.Commit.X64.Finish (FinishSpecF)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false
@@ -92,7 +92,7 @@ def TreeOff (g : Nat → BitVec 64) (bs : List (BitVec 64 × Nat)) : Prop :=
   0 < (g 58).toNat → ∀ r ∈ bs, ¬ InRange r.1 r.2 (g 57)
 
 /-- **The facts after `finish`**: `PE`'s ghosts, plan, runtime and table, the tree at `240` (`TreeK`), its nodes in
-none of the table's blocks (`TreeOff`), and `X` for the plan's defer flag and deep layers. -/
+none of the table's blocks (`TreeOff`), the hole left alone, and `X` for the plan's defer flag and deep layers. -/
 def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K)
     (X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) (g : Nat → BitVec 64)
@@ -101,7 +101,8 @@ def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
     ∃ deferred deep maxG, PlanG m0 (g 38).toNat g deferred deep maxG ∧
       ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
         NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
-        TreeK S σ0 σ T sc lines m0 msg g d ∧ TreeOff g (tableBlocks m0 ev tb) ∧ X deferred deep σ lines d
+        TreeK S σ0 σ T sc lines m0 msg g d ∧ TreeOff g (tableBlocks m0 ev tb) ∧ HoleKept m0 d ∧
+        X deferred deep σ lines d
 
 /-- `PC`'s codeword: the plan in one window, the tag (ghost 50), all rows in the buffer, the buffer. -/
 def XC (σ0 : RtState) (T : Nat) (m0 : MachineData) (msg : List K) (g : Nat → BitVec 64) (deferred : Bool)
@@ -336,10 +337,11 @@ theorem rtMem_not_poolReads (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
 /-- **`finish`'s call** from a cut whose regions are `rsL` to `B`, `Sf + 8 ≤ S` bytes of stack for it, after the
 windows: `J (2^b)` holds the builder at `1344`, copied to `480` (`CopyAt`). `finish` frees the builder's blocks;
 after it the runtime is one call that dispatches from the start with no block freed, the table and the window's
-buffer `bb` keep their bytes, and the tree is at `240` (`TreeK`), its nodes in none of these blocks (`TreeOff`). -/
+buffer `bb` keep their bytes, and the tree is at `240` (`TreeK`), its nodes in none of these blocks (`TreeOff`). With
+the hole left alone up to the call (`hJH`), it is so after it. -/
 theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sf lanes : Nat}
-    {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecF rt Sf lanes E)
-    (hJX : JFinish σ0 T sc lanes m0 msg J) {A B : Cut2}
+    {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecH rt Sf lanes E)
+    (hJX : JFinish σ0 T sc lanes m0 msg J) (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st (relK σ0 T sc m0)) (hrs : A.rs = rsL)
     (hl : A.labels = labsL) (hBr : B.rs.length ≤ 4) (hBa : B.aliases = []) (hBb : B.bounds = [])
@@ -356,7 +358,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hP' : ∀ (st2 : MachineState) σ', DispatchRt rt σ0 σ' pool wp cell T sc [] lines m0 st2.data → NttL σ0 m0 σ' T
       lines bb ev tb st2.data →
       TreeK S σ0 σ' T sc lines m0 msg (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data →
-      TreeOff (gC [] [] resX (A.envAt k g st.data) st2.data) (tableBlocks m0 ev tb) →
+      TreeOff (gC [] [] resX (A.envAt k g st.data) st2.data) (tableBlocks m0 ev tb) → HoleKept m0 st2.data →
       (0 < bb.2 → FreshK σ0 σ m0 bb s1.data → FreshK σ0 σ' m0 bb st2.data ∧
         (∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) ∧
           TreeOff (gC [] [] resX (A.envAt k g st.data) st2.data) [bb]) → E st2.data.df →
@@ -396,9 +398,10 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (Fragment.callee_scratch hRt.1 hSf hrsp hq).1
   refine (At2.callS (Stp := AtStop) (σ := []) (res := []) (resM := resX) (p := 4) (lim := [(0, 0, 8)])
     (clim := climX) (cp := []) (Rc := FinW Sf σ s1.data (builderRegions (frameAt m0 1344) np up ups fp stB).tail)
-    (Qc := fun m m' => FinishPost rt Sf σ stB np up ups fp m m' ∧ E m'.df) hA hm hpc (hfin σ stB np up ups fp) hpre hi hok fun st2 hq => ?_).mono
+    (Qc := fun m m' => FinishPost rt Sf σ stB np up ups fp m m' ∧ E m'.df ∧ HoleKept m m')
+    hA hm hpc (hfin σ stB np up ups fp) hpre hi hok fun st2 hq => ?_).mono
     fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, cap, hcap, hnl', hnn, hhand, hkeep, hnew⟩, hE⟩ := hq
+  obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, cap, hcap, hnl', hnn, hhand, hkeep, hnew⟩, hE, hhole⟩ := hq
   obtain ⟨n, hn32⟩ : ∃ n, n = 32 * cap := ⟨_, rfl⟩
   rw [← hn32] at hnl' hnn hhand
   simp only [← hn32] at hnew
@@ -619,7 +622,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       (fun h0' r hr hq => by
         rw [g57] at hq
         exact npOff h0' r (List.mem_cons_of_mem _ hr)
-          (hftb r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) hq)).1.1 hq)
+          (hftb r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) hq)).1.1 hq) ((hJH _ _ _ _ _ hJ1).trans hhole)
       (fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
         fun p hp => osKeep bb List.mem_cons_self hfb p hp, fun h0' r hr hq => by
           obtain rfl := List.mem_singleton.mp hr
@@ -645,8 +648,9 @@ theorem gX_low {E : Env} {d : MachineData} {j : Nat} (h57 : j ≠ 57) (h58 : j �
 /-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC` and `E` of the direction
 flag, or a stop. -/
 theorem cC_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecF rt Sf lanes E)
+    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecH rt Sf lanes E)
     (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0)) :
@@ -667,9 +671,9 @@ theorem cC_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   obtain ⟨hk, hrt1, hnl1, hJ1, hkeep⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
   have hfb1 := hfb.keep hfb.1 hk
-  refine finish_call h hSf hfin hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
+  refine finish_call h hSf hfin hJX hJH hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
     (hm.df.trans hdf) (b := (g 38).toNat) (by omega) rfl hrt1 hnl1 hJ1 hcopy1
-    fun st2 σ' hD hnl2 hT hto hbb hE => ⟨?_, hE⟩
+    fun st2 σ' hD hnl2 hT hto hho hbb hE => ⟨?_, hE⟩
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
   obtain ⟨hfb2, hbuf, hbo⟩ := hbb hpos8 hfb1
@@ -678,7 +682,7 @@ theorem cC_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     look 50 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, hto, h38, h50, hrows.keep fun p hp => ?_, hfb2, hlb, hbo, hal⟩
+    hD, hnl2, hT, hto, hho, h38, h50, hrows.keep fun p hp => ?_, hfb2, hlb, hbo, hal⟩
   · unfold PlanG
     rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
       look 55 (by decide) (by decide), look 56 (by decide) (by decide)]
@@ -689,8 +693,9 @@ theorem cC_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
 /-- **From `cC2`: `finish`'s call**, the plan keeping nothing, to `cX2` with `PX2` and `E` of the direction flag, or a
 stop. -/
 theorem cC2_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecF rt Sf lanes E)
+    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecH rt Sf lanes E)
     (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    (hJH : ∀ os i σ lines d, J os i σ lines d → HoleKept m0 d)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
@@ -708,16 +713,16 @@ theorem cC2_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc
   replace hpc : Stop.Ok (cC2.envAt k g st.data) k s1 (.call finishLabel 3634) := hpc
   obtain ⟨-, hrt1, hnl1, hJ1, -⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
-  refine finish_call h hSf hfin hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
+  refine finish_call h hSf hfin hJX hJH hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
     (hm.df.trans hdf) hb rfl hrt1 hnl1 hJ1 hcopy1
-    fun st2 σ' hD hnl2 hT hto _ hE => ⟨?_, hE⟩
+    fun st2 σ' hD hnl2 hT hto hho _ hE => ⟨?_, hE⟩
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC2.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
   unfold PX2 PX
   rw [look 38 (by decide) (by decide), look 42 (by decide) (by decide), look 43 (by decide) (by decide)]
   refine ⟨hG.of_low fun j hj => look j (by omega) (by omega),
     by show _ ∨ _; rw [look 38 (by decide) (by decide)]; exact hfl, v43, deferred, deep, maxG, ?_, σ', lines, ev, tb,
-    hD, hnl2, hT, hto, trivial⟩
+    hD, hnl2, hT, hto, hho, trivial⟩
   unfold PlanG
   rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
     look 55 (by decide) (by decide), look 56 (by decide) (by decide)]

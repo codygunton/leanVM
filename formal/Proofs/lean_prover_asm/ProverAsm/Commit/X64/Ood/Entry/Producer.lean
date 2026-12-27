@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.Ood.Entry.Pre
 public import ProverAsm.Commit.X64.Ood.Entry.Root
 public import ProverAsm.Commit.X64.Ood.Entry.Walk
 public import ProverAsm.Commit.X64.Ood.Placed
+public import ProverAsm.Commit.X64.HoleHeld
 import ProverAsm.Transcript.X64Tier.AddRoot.Store
 import ProverAsm.Heavy
 
@@ -25,7 +26,7 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood
-open ProverAsm.Statement.TranscriptTier (VecHdr AddRootSpec addRootStack rootObserved duplexStack)
+open ProverAsm.Statement.TranscriptTier (VecHdr addRootStack rootObserved duplexStack)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
 open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
 open LeanVM.Protocol (Digest256)
@@ -57,7 +58,7 @@ variable [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp c
   {m0 m1 : MachineData} {k : Nat}
 
 /-- **The producer of `OodPre`**: from `commit_keeping`'s stop to `ood_sample`'s start. -/
-theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpec rt Sx)
+theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpecH rt Sx)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
@@ -79,8 +80,8 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
   have a : AtCall m0 m1 m2 := ⟨hrsp.trans hfb, hrdi.trans (hfa _), hrsi.trans (hfa _), hdf2.trans hdf, hk,
     by rwa [hfb] at hs⟩
   refine (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 (root_pre h hSx e c a hroot)).mono
-    fun s hs => hs.imp_left fun ⟨hpc, hrsp3, hpost⟩ => ⟨hpc.trans hret, ?_⟩
-  obtain ⟨σ2, pv', haft, hps, hdf3, hcs, hframe, hmade⟩ := root_after h hSx e c a hrsp3 hpost
+    fun s hs => hs.imp_left fun ⟨hpc, hrsp3, hpost, hhole⟩ => ⟨hpc.trans hret, ?_⟩
+  obtain ⟨σ2, pv', haft, hps, hdf3, hcs, hframe, hmade⟩ := root_after h hSx e c a hrsp3 hpost hhole
   -- a frame word that neither the commitment nor `add_root` writes, and one that the commitment leaves
   have hword : ∀ o v, o + 8 ≤ 2888 → (o + 8 ≤ 960 ∨ 1248 ≤ o) → WordAt m1.dmem (frameAt m0 o) 8 v →
       frameWord s.data o = v := fun o v h1 h2 hw => by
@@ -129,7 +130,7 @@ theorem entry_ood {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb) (hplt : PltJmp "__tls_get_addr")
     (hdr : DrainSpec rt (claimStack S0) cell off) (hS0 : closedStack S0 ≤ Sr)
     (hSd : duplexStack + frameSize ≤ Sr) (hSr : Sr + 8 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
-    (hAR : AddRootSpec rt Sx) (hSx : addRootStack Sx + 8 ≤ S)
+    (hAR : AddRootSpecH rt Sx) (hSx : addRootStack Sx + 8 ≤ S)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :

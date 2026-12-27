@@ -61,7 +61,8 @@ theorem entry_ood_placed {ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   exact entry_ood (Sx := S0 + 80) hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
     hplt hdr hS0 hSd hSr htb hoff
-    (ProverAsm.Transcript.X64Tier.AddRoot.add_root_spec_placed hpa hpx hpg hph hmal hrea le_rfl)
+    (addRootSpecH_of fun _ =>
+      ProverAsm.Transcript.X64Tier.AddRoot.add_root_spec_placed hpa hpx hpg hph hmal.hold hrea.hold le_rfl)
     (by simp only [ProverAsm.Statement.TranscriptTier.addRootStack, duplexStack]; omega) h e hq hdf
 
 end

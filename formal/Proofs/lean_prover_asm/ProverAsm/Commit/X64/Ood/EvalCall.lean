@@ -179,7 +179,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
         st2 (rl0 σ0 T sc) ∨ AtStop st2) st1 := by
-  obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb, hbufK⟩ := hA.p
+  obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb, hbufK, hhole0⟩ := hA.p
   have hreg := ood_regs h
   obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
     hslen, -, -, hL1, hL63, -, -, -, hapF, hsp, -, -⟩ := id h
@@ -358,7 +358,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
     hA hm ⟨hpc, hret⟩ (hmle σ T pool wp sc stack (zOf sponge m0).1 rfl rfl) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, -⟩ := hq
+  obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, hhole⟩ := hq
   rw [hrdi] at hso2 hval
   rw [mleValue_eq] at hval
   -- what the call may unmap is the runtime's along the fragment, or was no data memory at the start
@@ -528,7 +528,7 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       ⟨⟨(hD2.1.2.1.2.2 _ hzL2).1, (hD2.1.2.1.2.2 _ hzL2).2.1, fun i hi => ⟨(hzb i hi).elim .inl fun h' => .inr (.inl h'),
         hD2.1.2.1.1 _ hzL2 i hi, hscrZ _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)⟩⟩, hzL2, fun h0' =>
         hheapF _ (ProverAsm.Transcript.X64Tier.inRange_add _ hpos) ((hRt.2.2.1.2.2 _ h0').1 0 hpos)
-          (hRt.2.2.1.1 _ h0' 0 hpos)⟩⟩,
+          (hRt.2.2.1.1 _ h0' 0 hpos)⟩, (hole_walk hhole0 hA.wf rfl hm).trans hhole⟩,
     fun t ht => ⟨?_, ?_, ?_⟩, hdf2⟩
   · -- the call's footprint: its result, `IN_TASK` (clear again) and what code that dispatches may write
     by_cases hia : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 a

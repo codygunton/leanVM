@@ -12,8 +12,8 @@ The walk `wW` stores the value's limbs in the 24 bytes after the proof's (region
 runtime as after code that dispatches since the start, which may have freed the proof's old block; the sponge that
 observed the value; the proof's bytes and the value's in the block `pv`, grown from the old one (`Regrown`); the
 claim's point the challenges in their fresh block, its value the value's bytes. That is `OodPost`. `OodMore` has the
-copy of the commitment's `ProverData` at `2192`, `log_n` and the rate after it, the clear direction flag, and the live
-block of the proof.
+copy of the commitment's `ProverData` at `2192`, `log_n` and the rate after it, the clear direction flag, the hole left
+alone, and the live block of the proof.
 -/
 
 namespace ProverAsm.Commit.X64.Ood
@@ -78,6 +78,7 @@ the runtime there at `σ'`:
 - `data`, `logN`, `rate`: `pcs::Committed` at `2192(%rsp)`: the 168 bytes of the `ProverData` at `2720`, `log_n` and
   `log_inv_rate`. The opening reads them there;
 - `df`: the direction flag is clear;
+- `hole`: the hole is left alone;
 - `ps`: the `ProverState` with its heap: the proof's block is live, also if it did not move, and the openings' `Vec` is
   still empty. -/
 structure OodMore (σ' : RtState) (sponge : Sponge) (proof : List UInt8) (stack : List K) (m0 d : MachineData) :
@@ -87,6 +88,7 @@ structure OodMore (σ' : RtState) (sponge : Sponge) (proof : List UInt8) (stack 
   logN : WordAt d.dmem (frameAt m0 2416) 8 (frameWord m0 120)
   rate : WordAt d.dmem (frameAt m0 2424) 8 (frameWord m0 136)
   df : d.df = false
+  hole : HoleKept m0 d
   ps : ∃ pv p, ProverStateAt σ' d.dmem (proveOodLoc.ps m0)
     (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0))
     (proof ++ (valOf sponge stack m0).toBytes) [] ⟨pv, ⟨0, p⟩, []⟩
@@ -205,8 +207,8 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
       OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st'.data) st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wW ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨hpc, ?_⟩, trivial⟩
-  obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr⟩, h24, h27, h25,
-    h26, hlimbs, hdfW⟩ := hA.p
+  obtain ⟨σ, lines, p, zcap, zp, pv, ⟨hD, hps, hroom, hrg, hbo, hpr, ⟨dz, hv, hzc, hzp, hag⟩, hfr, hhole⟩, h24, h27,
+    h25, h26, hlimbs, hdfW⟩ := hA.p
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, -, -⟩ := id h
   obtain ⟨hrbp, hr13, hrsp, hwW⟩ := wW_ok
   obtain ⟨hwV, hwL, hwC⟩ := wW_writes
@@ -592,7 +594,7 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
       ProverAsm.Transcript.X64Tier.WordAt.keep hwv hs fun i hi => by
         rw [addr_add]
         exact hkF 960 (o + i) (by omega) (by omega)
-    refine ⟨hc1, hc2, hc3, hm.df.trans hdfW, pv, BitVec.ofNat 64 p, hFs,
+    refine ⟨hc1, hc2, hc3, hm.df.trans hdfW, hole_walk hhole hA.wf rfl hm, pv, BitVec.ofNat 64 p, hFs,
       ⟨⟨Bus.X64.wordAt_of_usizeAt hCap, ?_, ?_, hc ▸ hle⟩, hkeep hblk, hbs⟩,
       ⟨hw (by decide) (by decide) ho1, ?_, ?_, ho4⟩,
       hkeep hob, hos, fun i hi => absurd hi (Nat.not_lt_zero _), hdj⟩

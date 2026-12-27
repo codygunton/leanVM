@@ -336,7 +336,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   have hG := hA.p.1.1
   have hpx := px_walk h hS hX hA hrs hA.p.1 hm hwr (by decide) (by decide) (by decide)
   obtain ⟨-, -, -, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, ⟨⟨hN, hcev, hctb⟩, hft⟩,
-    ⟨t, hct, htN, htc, htn, h58, hex⟩, hto, hx⟩ := hpx
+    ⟨t, hct, htN, htc, htn, h58, hex⟩, hto, hho, hx⟩ := hpx
   obtain ⟨n, hle, hfd, hoff, cap, hncap, hcnp⟩ := hex
   have hlen : nLanesOf m0 = msg.length / 2 ^ (proveCommitLoc.logN m0 - 6) := by
     unfold nLanesOf; rw [h.2.2.2.2.2.2.2.2.2.2.2.1]
@@ -363,7 +363,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (C (src := 240) (n := 40) (dst := 2840) (j := 0) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by rw [off_zero]; exact hcnp))).2
   refine ⟨σ, lines, ev, tb, g 57, ⟨?rsp, ?regs, ?slots, ⟨lines, hrt⟩, hA.kept.off.trans_kept hk, ?same, ?root, ?ntt,
-    ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ⟨n, hle', hfd⟩⟩, hrt, ?made, ?apart⟩
+    ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ⟨n, hle', hfd⟩⟩, hrt, ?made, ?apart, hho⟩
   case made =>
     intro b hb hb0
     unfold dataBlocks at hb

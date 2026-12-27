@@ -283,7 +283,7 @@ that the commitment made, live with its bytes and none of the proof's block. -/
 theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSx : addRootStack Sx + 8 ≤ S)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (c : Left rt S σ0 T pool wp cell sc m0 σ1 lines m1) (a : AtCall m0 m1 m2) (hrsp : rspOf m3 = rspOf m2 + 8#64)
-    (hq : AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ root m2 m3) :
+    (hq : AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ root m2 m3) (hhole : HoleKept m2 m3) :
     ∃ σ2 pv', After rt S σ0 T pool wp cell sc pv m0 σ2 lines (pv'.ptr, pv'.cap.toNat) m3 ∧
       ProverAsm.Statement.TranscriptTier.ProverStateAt σ2 m3.dmem (frameAt m0 960) (rootObserved sponge root)
         (proof ++ digestBytes root) [] ⟨pv', ⟨0, p⟩, []⟩ ∧ m3.df = false ∧
@@ -376,7 +376,7 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     exact BitVec.sub_add_cancel _ _
   refine ⟨σ2, pv', ⟨hrsp0, hD.trans hD3 hkm ⟨hRt.2.1, hRt.2.2.1, hRt.2.2.2.2.1⟩ h.2.2.2.2.1
       fun _ hb => absurd hb List.not_mem_nil, fun q hq hm => ?_, fun q hq => ?_, ?_, fun q hq => ?_,
-      fun q hq i hi hl => ?_⟩,
+      fun q hq i hi hl => ?_, (hole_same c.hole a.same fun q hq => ?_).trans hhole⟩,
     hps, hdf, hpost.1.1, fun o n hon hap q hq => ?_, fun r h0 hr => ?_⟩
   · -- what stays data memory
     obtain ⟨h1, h2, -⟩ := clean q fun h => hq (.inl h)
@@ -423,6 +423,8 @@ theorem root_after (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     · obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hnw hl
       exact not_none_of_some (hmap j hj) h
     · exact (bclean q h).2.2 i hi hl
+  · -- the callees' return slot is data memory at the start
+    exact e.frame.isSome hRt.1 hS (ProverAsm.Transcript.X64Tier.InRange.mono hq (by decide))
   · -- the frame but the `ProverState`
     have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hq
     have hf : Fragment.InFrag m0 2888 q := e.frame.inFrag_slot hon hq

@@ -17,7 +17,8 @@ window copied). `keep_runF` chains the cuts: `c0` (`start_at`) to `new`'s call (
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitEnd`.
 
-The runs carry a fact of the direction flag from `finish`'s return to the stop.
+The runs carry a fact of the direction flag from `finish`'s return to the stop. They carry `HoleJ`: `J`, and the hole
+left alone since the start. The premises on `J` give those on `HoleJ`.
 
 `keepJob` and `keepJ` are the Merkle sink's job and its bytes without the read-only memory. The contract of the fragment
 at the job with it, `keep_start` and `keep_spec`, is in `Keep/PubStart.lean`.
@@ -28,12 +29,60 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
-open ProverAsm.Commit.X64.Finish (FinishSpecF)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false
 
 @[expose] public section
+
+/-! ## The hole beside `J` -/
+
+/-- `J`, and the hole left alone since `m0`. -/
+def HoleJ (m0 : MachineData) (J : JRel) : JRel := fun os i σ lines d => J os i σ lines d ∧ HoleKept m0 d
+
+section
+variable [Host] {rt : Runtime} {S Sr Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {msg : List K} {m0 : MachineData} {J : JRel} {j : SinkJob} {Jb : BitVec 64 → Prop}
+  {H : DataMem → List (BitVec 64 × Nat)}
+
+omit [Host] in
+theorem JFrame.hole (h : JFrame σ0 T sc m0 J) : JFrame σ0 T sc m0 (HoleJ m0 J) :=
+  fun _ _ _ _ _ _ ⟨hj, hh⟩ hk hs => ⟨h _ _ _ _ _ _ hj hk hs, fun p hp hn => by
+    rw [hs p fun hw => none_of_some hn (hw.1.mapped fun _ _ h => h)]
+    exact hh p hp hn⟩
+
+theorem JFree.hole (h : JFree rt Sr σ0 T sc m0 J) : JFree rt Sr σ0 T sc m0 (HoleJ m0 J) :=
+  fun _ _ _ _ _ _ _ _ _ ⟨hj, hh⟩ h1 h2 h3 h4 h5 hho h6 => ⟨h _ _ _ _ _ _ _ _ _ hj h1 h2 h3 h4 h5 hho h6, hh.trans hho⟩
+
+omit [Host] in
+theorem JFinish.hole {lanes : Nat} (h : JFinish σ0 T sc lanes m0 msg J) : JFinish σ0 T sc lanes m0 msg (HoleJ m0 J) :=
+  fun bb ev tb b σ lines d h1 h2 hj => h bb ev tb b σ lines d h1 h2 hj.1
+
+theorem JStart.hole {lanes : Nat} {J : JPins → JRel} (h : JStart rt σ0 T pool wp cell lanes sc m0 J) :
+    JStart rt σ0 T pool wp cell lanes sc m0 fun pin => HoleJ m0 (J pin) :=
+  fun pin σ d hps => ⟨h pin σ d hps, hps.2.2.2.2.2.2.2.2.2⟩
+
+theorem TransformRun.hole (h : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
+    TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (HoleJ m0 J) :=
+  fun b w buf ev tb σ lines d ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hj, h11⟩ =>
+    h b w buf ev tb σ lines d ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hj.1, h11⟩
+
+theorem SinkReadyAt.hole (h : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
+    SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (HoleJ m0 J) :=
+  fun b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 hj =>
+    h b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 hj.1
+
+theorem SinkFoot.hole (h : SinkFoot σ0 T sc m0 msg j J) : SinkFoot σ0 T sc m0 msg j (HoleJ m0 J) :=
+  fun b w buf ev tb σ lines d bs dd h1 h2 h3 hj => h b w buf ev tb σ lines d bs dd h1 h2 h3 hj.1
+
+theorem SinkStep.hole (h : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J) :
+    SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (HoleJ m0 J) :=
+  fun b w buf ev tb σ σ' lines lines' d d' bs dd h1 h2 h3 h4 h5 h6 h7 hj h8 h9 h10 h11 h12 h13 hho =>
+    ⟨h b w buf ev tb σ σ' lines lines' d d' bs dd h1 h2 h3 h4 h5 h6 h7 hj.1 h8 h9 h10 h11 h12 h13 hho, hj.2.trans hho⟩
+
+end
+
+/-! ## The run -/
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -71,7 +120,7 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
 
 /-- **`commit_keeping` from its start to its stop**: from `CommitPre` at directive 3267, under the callees'
 contracts (each with `8` bytes of stack less than the fragment's), `CommitEnd` at 3673 with
-`E` of the direction flag, `finish`'s (`FinishSpecF`), or a stop. `J` is the
+`E` of the direction flag, `finish`'s (`FinishSpecH`), or a stop. `J` is the
 builder's state through the windows, at the pins `cM` fixes (`JStart`; `JFrame`, `JFree`, `JFinish` at pins with
 an entry), with a sink job for each pin that `transform` runs with (`TransformRun`) and whose clauses `J` gives
 (`SinkReadyAt`, `SinkFoot`, `SinkStep`). -/
@@ -80,7 +129,7 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecF rt Sx lanes E)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
@@ -120,16 +169,17 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
           CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨
           AtStop s) st := fun g st hA => by
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
-    refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
+    refine (cM_step hp h hS hJ.hole hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
     obtain ⟨j, Jb, H, htr, hJR, hJT, hJS⟩ := hsk pin hps
-    refine (windows_run hp h hSr hSm hmc htr (hJF pin hps) hJR hJT hJS _ rfl hL).bind
+    have hJF' := (hJF pin hps).hole
+    refine (windows_run hp h hSr hSm hmc htr.hole hJF' hJR.hole hJT.hole hJS.hole _ rfl hL).bind
       fun s hs => ?_
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
-    · refine (cFr_step hp h hSf hfree (hJF pin hps) (hJE pin hps) hFr).bind fun s ⟨_, hF⟩ => ?_
-      refine (cF_step hp h hSm hmc (hJF pin hps) hF).bind fun s ⟨_, hC2⟩ => ?_
-      exact (cC2_stepF hp h hSx hfn (hJF pin hps) (hJX pin hps) hC2).bind fun s hs =>
+    · refine (cFr_step hp h hSf hfree hJF' (hJE pin hps).hole hFr).bind fun s ⟨_, hF⟩ => ?_
+      refine (cF_step hp h hSm hmc hJF' hF).bind fun s ⟨_, hC2⟩ => ?_
+      exact (cC2_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC2).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
-    · exact (cC_stepF hp h hSx hfn (hJF pin hps) (hJX pin hps) hC).bind fun s hs =>
+    · exact (cC_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
     · exact stop s hs
   -- `cS` to `cP`: the shape and the plan

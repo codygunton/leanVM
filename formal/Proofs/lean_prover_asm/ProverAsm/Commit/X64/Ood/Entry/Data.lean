@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 
 `OodStop`: what the code after 3748 has, from the state at 3267: `ood_sample`'s postcondition with what it does not say
 (`OodMore`), and the commitment's `ProverData` at `2192(%rsp)`, where the opening reads it, with its blocks live, off
-the workers' scratch lines, and none of the proof's block or of the claim's (`DataAt`).
+the workers' scratch lines, pairwise apart, and none of the proof's block or of the claim's (`DataAt`). The hole is left
+alone.
 
 `ood_stop` gives it from the state at 3677. `ood_sample` writes its stack, the frame, the proof's block and what a
 dispatch may write. A block that the commitment made holds only memory that the runtime could change at 3267, so it is
@@ -42,8 +43,8 @@ def endBlocks (m0 : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
     (BitVec.ofNat 64 (wordOf d (off (frameAt m0 2360) 8) 8), 24 * wordOf d (frameAt m0 2360) 8)]
 
 /-- **At 3748**, from the state `m0` at 3267: `ood_sample` ran from a state `m` with `OodPre` to `d` with `OodPostAt`
-and `OodMore`, the runtime there at `σe` and the scratches with `lines'`; and the `ProverData` of the commitment is at
-`2192(%rsp)`. -/
+and `OodMore`, the runtime there at `σe` and the scratches with `lines'`; the `ProverData` of the commitment is at
+`2192(%rsp)`; and the hole is left alone from `m0` to `d`. -/
 def OodStop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (m0 d : MachineData) : Prop :=
   ∃ σ' lines buf cap m, OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
@@ -54,7 +55,7 @@ def OodStop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m d ∧
       OodMore σe (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) msg m d ∧
       DispatchRt rt σ' σe pool wp cell T { sc with lines := lines } [(buf, cap)] lines' m d ∧
-      DataAt σ0 σe T sc lines' m0 msg (endBlocks m0 d.dmem) (frameAt m0 2192) d.dmem
+      DataAt σ0 σe T sc lines' m0 msg (endBlocks m0 d.dmem) (frameAt m0 2192) d.dmem ∧ HoleKept m0 d
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -99,7 +100,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
       (ProverAsm.Bus.X64.wordAt_of_usizeAt u8).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u0).2]
     simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine ⟨σ', lines, buf, cap, m, hpre, ha.rsp, hw, σe, lines', hpost', hmore, hD, hdat.step (fun i hi => ?_)
-    fun r h0 ⟨hlive, hoff, hby⟩ hne => ?_⟩
+    fun r h0 ⟨hlive, hoff, hby⟩ hne => ?_, ha.hole.trans hmore.hole⟩
   · have := hmore.data i hi
     rwa [fa, fa] at this
   have hne' : r ≠ (buf, cap) := fun he => hne (he ▸ List.mem_singleton_self _)

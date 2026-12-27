@@ -35,7 +35,7 @@ theorem Call.EndAt.deepReturns (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (hcp : c.CallerPool it) (hso : c.SinkOff it) (hC : c.j.Composes c.J c.H) {s : MachineState}
     (h : c.EndAt it true bs ls σ s.data) (hbx : reg s.data .rbx = it) (hpc : s.pc = Host.addrOf (k + 1156)) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data) s := by
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
   obtain ⟨deep, _, -, -, -, g5, g4, -⟩ := id h.plan
   obtain ⟨h0, hlt⟩ := g5 rfl
   have hN64 : c.a.N < 2 ^ 64 := by
@@ -70,7 +70,7 @@ theorem Call.DeepSet.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     {s : MachineState} (h : c.DeepSet it ls σ s.data) (ht : c.TrampAt deepSite it k S Ss ls σ s.data.dmem Bad)
     (hpc : s.pc = Host.addrOf (k + 1036)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data) s := by
+      TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
   have hA := h.sinkAt hp hP hsh hin hs hv hT
   refine (hA.handed hk deepSite_ok hp hP hs hv hS hbud hd hst hC ht hpc).bind fun st h' => ?_
   rcases h' with h' | ⟨m, σ', ls', bs, H⟩
