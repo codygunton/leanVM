@@ -34,20 +34,22 @@ def cpOff (tb : Nat) : Nat := [112, 120, 0, 128, 136, 104].getD tb 0
 def armIdx (tb : Nat) : Nat := [147, 231, 193, 208, 170, 256].getD tb 0
 
 /-- What a segment's fixups read, from a run from `m`, in memory `d`: the output `o` holds the
-segment's fixups and overlay (`SegFixupsAt`), those bytes below `2 ^ 63` and outside the frame;
-the jump table; the counts mapped, below `2 ^ 63`, outside the frame and apart from those reads; the frame's
+segment's fixups and overlay (`SegFixupsAt`), none of those bytes the last address and all outside
+the frame; the jump table, not wrapping and outside the frame; the counts mapped, not the last address, outside the frame and apart
+from those reads; the frame's
 words of the chunks' buffers and of the fixups' end. -/
 structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
     (fp ctrl : BitVec 64) (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat)
     (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)) : Prop where
   seg : SegFixupsAt d o s fp ctrl t cp nch addr l
   reads : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
-    p.toNat < 2 ^ 63 ∧ ¬ InFrame m p
+    p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p
   jt : ∀ i < 6, JTEntryAt d i
-  jtA : ∀ q < 24, (addrOf fixupsJT + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧
-    ¬ InFrame m (addrOf fixupsJT + BitVec.ofNat 64 q)
+  jtNw : NoWrap (addrOf fixupsJT) 24
+  jtA : ∀ q < 24, ¬ InFrame m (addrOf fixupsJT + BitVec.ofNat 64 q)
   counts : ∀ i < s.fixups.size, Mapped d (addr i) 4 ∧
-    ∀ q < 4, (addr i + BitVec.ofNat 64 q).toNat < 2 ^ 63 ∧ ¬ InFrame m (addr i + BitVec.ofNat 64 q)
+    ∀ q < 4, (addr i + BitVec.ofNat 64 q).toNat + 1 < 2 ^ 64 ∧
+      ¬ InFrame m (addr i + BitVec.ofNat 64 q)
   slots : ∀ tb < 6, tb ≠ 2 → WordAt d (fr m (cpOff tb + 8)) 8 (cp tb).toNat
   fend : WordAt d (fr m 152) 8 (fp + BitVec.ofNat 64 (12 * s.fixups.size)).toNat
   apart : ∀ p, (SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p ∨
@@ -79,9 +81,7 @@ theorem fixup_region [Kraken.Labels] {m : MachineData} {d : DataMem} {o : BitVec
       (fp + BitVec.ofNat 64 (12 * i) + BitVec.ofNat 64 q) := fun q hq ↦
     .inr (.inr (.inr (.inl ⟨i, hi, inRange_self_add hq (by decide)⟩)))
   have hf := h.seg.fixup i hi
-  refine ⟨fun q hq ↦ ?_, noWrap_of_low (by
-      have := (h.reads _ (hr 0 (by decide))).1
-      rwa [BitVec.add_zero] at this) (by decide),
+  refine ⟨fun q hq ↦ ?_, noWrap_of_low fun q hq ↦ (h.reads _ (hr q hq)).1,
     apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.reads _ (hr q hq)).2⟩
   -- The row, the cell, the place and the table are words of the fixup.
   rcases (by omega : q < 4 ∨ (4 ≤ q ∧ q < 8) ∨ q = 8 ∨ q = 9) with hq | ⟨hq1, hq2⟩ | rfl | rfl
@@ -151,13 +151,22 @@ theorem fix_head (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
   have hagR : ∀ q, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch q →
       st1.data.dmem.get? q = st.data.dmem.get? q := fun q _ ↦ hsame q
   have hseg1 := h.seg.of_agree hagR
+  -- the fixup's cell is in the overlay, so the overlay is allocated
+  have hm0 : 0 < t.mask := by
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h.seg.cell i hi)
+    obtain ⟨n, -, j, hj, hb, -⟩ := h.seg.rep.reach _ v hv
+    have hle := t.probeAt_le (foldHash s.fixups[i].cell) n
+    exact h.seg.table.mask_pos (j := t.probeAt (foldHash s.fixups[i].cell) n + j) (by omega)
+      (by rw [hb]; exact ProverAsm.Model.Segments.RawTable.h2_lt _)
   refine .done _ (.inr ⟨hpc1, ⟨fun q _ ↦ hsame q, fun j _ _ ↦ hsame _, hrsp1, hf1, hdf1⟩, hsame,
     ⟨hrsp1, hf1, hnf, (hkeep .rbp (by simp [fixKeep])).trans hrbp,
       (hkeep .r10 (by simp [fixKeep])).trans hr10, (hm1.regs .rdx _ hrdx).trans hcell,
       h2At_of_lanes hrbx hcell hcellLt (hm1.vregs .mm1 _ hmm1),
-      hseg1.table.ctrlBytes, fun j hj ↦ h.reads _ (.inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩))))),
-      hseg1.table.key, fun I hI q hq ↦ h.reads _ (.inr (.inr (.inr (.inr (.inr (.inl ⟨I, hI,
-        .inl (inRange_self_add hq (by decide))⟩)))))),
+      hseg1.table.ctrlBytes hm0,
+      fun j hj ↦ h.reads _ (.inr (.inr (.inr (.inr (.inl ⟨hm0, j, hj, rfl⟩))))),
+      hseg1.table.emptyCtrl, hseg1.table.key, fun j hj hf q hq ↦ h.reads _ (.inr (.inr (.inr (.inr
+        (.inr (.inl ⟨hseg1.table.mask_pos hj hf, _, Nat.and_le_right,
+          .inl (inRange_self_add hq (by decide))⟩)))))),
       by have := wordAt_lt h.seg.table.mask; omega, hcellLt⟩,
     (hm1.regs .rdi _ hrdi).trans (eval_hashS hrbx hcell hcellLt), hm1.regs .r14 _ hr14,
     (hm1.regs .r8 _ hr8').trans (by
@@ -201,7 +210,8 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
     {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)}
     (h : SegAt m st0.dmem o s fp ctrl t cp nch addr l) (hnf : NoWrap (stackBelow m 208) 216)
     (hfr : FrameIn Rd Wr m) (hSI : SegIn Rd Wr o fp ctrl s.fixups.size t.mask cp nch addr)
-    {i : Nat} (hi : i < s.fixups.size) {I : Nat} (hI : I ≤ t.mask) {st : MachineState}
+    {i : Nat} (hi : i < s.fixups.size) {I : Nat} (hI : I ≤ t.mask)
+    (hj : ∃ j < t.mask + 16, (t.ctrl j).toNat < 0x80 ∧ I = j &&& t.mask) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 133)) (hs : FSame m st0 st.data)
     (hmem : ∀ q, st.data.dmem.get? q = st0.dmem.get? q)
     (hregs : ∀ r ∈ dispKeep, reg st.data r = reg st0 r) (hr9 : reg st.data .r9 = reg st0 .r9)
@@ -218,11 +228,14 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
   obtain ⟨hpm, hpnw, hpap⟩ := fixup_region h hnf hi
   have hpm' : Mapped st.data.dmem p 10 := fun q hq ↦ by rw [hmem]; exact hpm q hq
   -- The delta's word.
-  have hdw : WordAt st.data.dmem (bucketAt ctrl I + 44#64) 4 ((t.val I).delta % 2 ^ 32) :=
-    hseg.table.delta I hI
+  obtain ⟨j, hjl, hjf, hIj⟩ := hj
+  have hmpos : 0 < t.mask := hseg.table.mask_pos hjl hjf
+  have hdw : WordAt st.data.dmem (bucketAt ctrl I + 44#64) 4 ((t.val I).delta % 2 ^ 32) := by
+    rw [hIj]; exact hseg.table.delta j hjl hjf
   have hdr : ∀ q < 4, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch
       (bucketAt ctrl I + 44#64 + BitVec.ofNat 64 q) := fun q hq ↦
-    .inr (.inr (.inr (.inr (.inr (.inl ⟨I, hI, .inr (inRange_self_add hq (by decide))⟩)))))
+    .inr (.inr (.inr (.inr (.inr (.inl ⟨hmpos, I, hI,
+      .inr (inRange_self_add hq (by decide))⟩)))))
   -- The jump table.
   have hjt : ∀ j < 6, JTEntryAt st.data.dmem j := fun j hj ↦ by
     obtain ⟨v, hv, he⟩ := h.jt j hj
@@ -235,14 +248,10 @@ theorem fix_disp (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s :
     [1, 2, 3]
   have hwf : env.WFRo := fenv_wf hs.frame hnf (by
       simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-      refine ⟨⟨hdw.1, noWrap_of_low ?_ (by decide),
+      exact ⟨⟨hdw.1, noWrap_of_low fun q hq ↦ (h.reads _ (hdr q hq)).1,
         apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.reads _ (hdr q hq)).2⟩,
-        ⟨hpm', hpnw, hpap⟩, ⟨hjm, noWrap_of_low ?_ (by decide),
-        apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (h.jtA q hq).2⟩⟩
-      · have := (h.reads _ (hdr 0 (by decide))).1
-        rwa [BitVec.add_zero] at this
-      · have := (h.jtA 0 (by decide)).1
-        rwa [BitVec.add_zero] at this)
+        ⟨hpm', hpnw, hpap⟩, ⟨hjm, h.jtNw,
+        apart_of_bytes hnf (by decide) (by decide) h.jtA⟩⟩)
     (.inr fun r h1 h2 ↦ by
       simp only [List.length_cons, List.length_nil] at h2
       simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -327,7 +336,7 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
   obtain ⟨hc, hfo, dp, len, hdp, hlen, -, haddr⟩ := h.seg.count i hi
   have htb := (h.seg.fixup i hi).tableLt
   have hrd : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p →
-      p.toNat < 2 ^ 63 ∧ ¬ InFrame m p := h.reads
+      p.toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m p := h.reads
   have hrd' : ∀ p, SegFixupsReads o fp ctrl s.fixups.size t.mask cp nch p → Rd p := fun p hp ↦ hSI.rd p (.inl hp)
   generalize s.fixups[i] = f at *
   -- The chunk's entry: read, so outside the frame and as at the head.
@@ -350,9 +359,7 @@ theorem fix_arm (hp : Placed code k) {m st0 : MachineData} {o : BitVec 64} {s : 
   have hreg : Mapped st.data.dmem (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 ∧
       NoWrap (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 ∧
       Apart (stackBelow m 208) 216 (entAddr (cp f.table) (f.row / 2 ^ 14)) 16 := by
-    refine ⟨fun q hq ↦ ?_, noWrap_of_low (by
-        have := (hrd _ (hent 0 (by decide))).1
-        rwa [BitVec.add_zero] at this) (by decide),
+    refine ⟨fun q hq ↦ ?_, noWrap_of_low fun q hq ↦ (hrd _ (hent q hq)).1,
       apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (hrd _ (hent q hq)).2⟩
     rcases Nat.lt_or_ge q 8 with hq8 | hq8
     · exact hdp'.1 q hq8
@@ -443,12 +450,14 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
     have := ProverAsm.Model.Segments.RawTable.probe_some t _ _ _ _ I Nat.and_le_right hfind
     obtain ⟨p, -, j, -, -, rfl⟩ := this
     exact Nat.and_le_right
+  have hm0 : 0 < t.mask := by
+    obtain ⟨j, hj, hf, -⟩ := find_full hfind
+    exact h.seg.table.mask_pos hj hf
   have hδ : (t.val I).delta % 2 ^ 32 = deltaOf s i hi := by
     simp [deltaOf, hv, hval]
   -- The count's word.
   obtain ⟨ham, haA⟩ := h.counts i hi
-  have haw : NoWrap (addr i) 4 := noWrap_of_low (by
-    have := (haA 0 (by decide)).1; rwa [BitVec.add_zero] at this) (by decide)
+  have haw : NoWrap (addr i) 4 := noWrap_of_low fun q hq ↦ (haA q hq).1
   have hap : Apart (stackBelow m 208) 216 (addr i) 4 :=
     apart_of_bytes hnf (by decide) (by decide) fun q hq ↦ (haA q hq).2
   refine Eventually.bindR (fix_head hp hpc hrsp hf hnf hfr h hSI hi hrbx hrbp hr10 hr8)
@@ -456,8 +465,8 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
   rcases h1 with h1 | ⟨hpc1, hs1, hmem1, hA1, hrdi1, hr141, hr81, hk1⟩
   · exact .done _ (.inl h1)
   refine Eventually.bindR (probe_spec hp hpc1 hA1 hfr
-    ⟨fun j hj ↦ hSI.rd _ (.inl (.inr (.inr (.inr (.inr (.inl ⟨j, hj, rfl⟩)))))),
-      fun I hI q hq ↦ hSI.rd _ (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨I, hI,
+    ⟨fun j hj ↦ hSI.rd _ (.inl (.inr (.inr (.inr (.inr (.inl ⟨hm0, j, hj, rfl⟩)))))),
+      fun I hI q hq ↦ hSI.rd _ (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨hm0, I, hI,
         .inl (inRange_self_add hq (by decide))⟩)))))))⟩ hrdi1 hr141 hfind) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hps, hr112⟩
   · exact .done _ (.inl h2)
@@ -472,7 +481,7 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [probeKept])).trans
       (hk1 r hr)
   have hr82 : reg st2.data .r8 = reg st.data .r8 := (hk2 .r8 (by simp [probeKept])).trans hr81
-  refine Eventually.bindR (fix_disp hp h hnf hfr hSI hi hI hpc2 hs2 hmem2
+  refine Eventually.bindR (fix_disp hp h hnf hfr hSI hi hI (find_full hfind) hpc2 hs2 hmem2
     (fun r hr ↦ hreg2 r (by
       simp only [dispKeep, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [fixKeep]))
@@ -515,13 +524,13 @@ theorem SegAt.after_fix [Kraken.Labels] {m st0 st : MachineData} {o : BitVec 64}
     hag p (by
       have := h.jtA (p - addrOf fixupsJT).toNat hp
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
-      exact this.2) (h.apart p (.inr hp) j hj)
+      exact this) (h.apart p (.inr hp) j hj)
   have hfr : ∀ o', 64 ≤ o' → ∀ n v, o' + n ≤ 216 → WordAt st0.dmem (fr m o') n v →
       WordAt st.dmem (fr m o') n v := fun o' ho n v hn hw ↦ hw.of_agree fun q hq ↦ by
     rw [ProverAsm.Runtime.add_ofNat_ofNat _ rfl]
     exact hP.hi _ (by omega) (by omega)
   refine ⟨h.seg.of_agree fun p hp ↦ hag p (h.reads p hp).2 (h.apart p (.inl hp) j hj), h.reads,
-    fun i hi ↦ ?_, h.jtA, fun i hi ↦ ⟨fun q hq ↦ ?_, (h.counts i hi).2⟩, fun tb htb h2 ↦ ?_,
+    fun i hi ↦ ?_, h.jtNw, h.jtA, fun i hi ↦ ⟨fun q hq ↦ ?_, (h.counts i hi).2⟩, fun tb htb h2 ↦ ?_,
     hfr 152 (by decide) 8 _ (by decide) h.fend, h.apart⟩
   · obtain ⟨v, hv, he⟩ := h.jt i hi
     exact ⟨v, hv.of_agree fun q hq ↦ hjt _ (by

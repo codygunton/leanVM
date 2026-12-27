@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Pool.Fixups.Claim
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The fixups trampoline (x86-64)
@@ -38,11 +39,10 @@ theorem task_loop (hp : Placed code k) {m : MachineData} {F : FixupsLayout}
   | n, t, st, hn, hcs, hpc, h, hrcx, hrsi => by
     have ht : t < nTasks F := by omega
     have hR : ∀ a, (a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) → ∀ i < 8,
-        (a + BitVec.ofNat 64 i).toNat < 2 ^ 63 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i) :=
+        (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64 ∧ ¬ InFrame m (a + BitVec.ofNat 64 i) :=
       fun a ha i hi ↦ by
-        have hr : F.Reads (a + BitVec.ofNat 64 i) :=
-          .inl ⟨a, .inr ha, inRange_self_add hi (by decide)⟩
-        exact ⟨h.inv.low _ (.inl hr), hC.apart _ (.inl hr)⟩
+        have hr := inRange_self_add (a := a) hi (by decide)
+        exact ⟨h.inv.low _ (.inl ⟨a, .inr ha, hr⟩), hC.apart _ (.inl (.inl ⟨a, .inr ha, hr⟩))⟩
     refine Eventually.bindR (task_head hp hpc h.rsp h.frame hC.nf hCI.frame
       (fun a ha i hi ↦ hCI.rd _ (.inl ⟨a, .inr ha, inRange_self_add hi (by decide)⟩)) h.inv.env hR h.inv.outLow h.r12
       hrsi ht) fun st1 h1 ↦ ?_
@@ -83,11 +83,10 @@ theorem trampoline_run (hp : Placed code k) {S : Nat} (hS : 208 ≤ S) {F : Fixu
     hp.label (j := 0) (by rfl)
   have hfo := frameOk_of hS hst hJ
   have hapart : ∀ p, F.J fx p → ¬ InFrame m p := fun p hj hf ↦ hfo.apart p hf hj
-  have hreg := region_of (d := m.dmem) hfo.noWrap (a := F.data) (n := 8) (by decide) (by decide)
+  have hreg := region_of (d := m.dmem) hfo.noWrap (a := F.data) (n := 8) (by decide)
     hinv.env.data.1 fun i hi ↦ by
-      have hr : F.Reads (F.data + BitVec.ofNat 64 i) :=
-        .inl ⟨F.data, .inl rfl, inRange_self_add hi (by decide)⟩
-      exact ⟨hinv.low _ (.inl hr), hapart _ (.inl hr)⟩
+      have hr := inRange_self_add (a := F.data) hi (by decide)
+      exact ⟨hinv.low _ (.inl ⟨F.data, .inl rfl, hr⟩), hapart _ (.inl (.inl ⟨F.data, .inl rfl, hr⟩))⟩
   let env := fenv m m [(F.data, 8)] [1]
   have hwf : env.WFRo := fenv_wf hfo.mapped hfo.noWrap (by simpa using hreg) (.inl (by simp))
   have hin : EnvIn Rd Wr env := fenv_in1 hCI.frame fun i hi ↦

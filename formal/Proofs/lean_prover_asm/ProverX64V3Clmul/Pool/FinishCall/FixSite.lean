@@ -53,6 +53,7 @@ public section
 section
 variable [Kraken.Labels] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop}
 
+omit [Kraken.Labels] in
 /-- The fixups write only their counts. -/
 theorem fixRun_off (d : DataMem) {q : BitVec 64} (hq : ¬ F.FixWrites q) : (F.fixRun d).get? q = d.get? q := by
   rw [fixRun, ← regionsEff_whole _ F.nT 0]

@@ -30,14 +30,14 @@ theorem fixupsInv_of_mapped [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat
       hw (.inr (.inr (.inr (.inl rfl)))) h.env.width, hw (.inr (.inr (.inr (.inr rfl)))) h.env.len⟩,
     fun k hk ↦ by
       obtain ⟨s, fp, ctrl, t, cp, nch, addr, hs, hr⟩ := h.segs k hk
-      exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (hr p hp), hr⟩,
+      exact ⟨s, fp, ctrl, t, cp, nch, addr, hs.of_agree fun p hp ↦ hag p (.inr (.inr (.inl (hr p hp)))), hr⟩,
     fun k hk x hx i hi ↦ hm _ (.inr ⟨k, hk, x, hx, inRange_add_ofNat _ hi (by decide)⟩), h.apart,
     fun i hi ↦ hm _ (.inl (.inr (.inl (inRange_add_ofNat _ hi (by have := h.outLow; omega))))), h.outLow,
     fun i hi ↦ by
       obtain ⟨v, hv, he⟩ := h.jt i hi
       refine ⟨v, hv.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr ?_))), he⟩
       rw [add_ofNat_ofNat _ rfl]
-      exact inRange_add_ofNat _ (by omega) (by decide), h.low⟩
+      exact inRange_add_ofNat _ (by omega) (by decide), h.jtNw, h.low⟩
 
 variable [Host] {k : Nat}
 

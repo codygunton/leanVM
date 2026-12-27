@@ -69,14 +69,17 @@ def nch (t : Nat) : Nat := if t = 0 then 1 else 0
 def sb (L : Nat) (q : BitVec 64) : Prop :=
   ∃ j < L, SegFixupsReads (0x30000#64 + BitVec.ofNat 64 (584 * j)) (fp j) (ctrl j) 1 1 (cp j) nch q
 
+/-- Only the first control byte is full. -/
+theorem full_zero {j i : Nat} (hf : ((table j).ctrl i).toNat < 0x80) : i = 0 := by
+  by_contra h0
+  revert hf
+  show ¬ ((if i = 0 then (0 : UInt8) else 0xFF).toNat < 0x80)
+  rw [ite_eq_right h0]; decide
+
 theorem table_rep (j : Nat) : (table j).Rep (segment j).overlay where
   full i hi hf := by
-    by_cases h0 : i = 0
-    · subst h0; rfl
-    · exfalso
-      revert hf
-      show ¬ ((if i = 0 then (0 : UInt8) else 0xFF).toNat < 0x80)
-      rw [ite_eq_right h0]; decide
+    obtain rfl := full_zero hf
+    rfl
   reach k v h := by
     by_cases hk : k = 0
     · subst hk
@@ -149,24 +152,22 @@ theorem segFixups (hL : 0 < L ∧ L ≤ 65) {j : Nat} (hj : j < L) : SegFixupsAt
       items := by
         have := out_toNat hL hj 432 (by decide)
         exact out8 (j := j) 432 (by omega) (by rw [← this, BitVec.add_assoc]; rfl) (by decide) (by show 1 < _; decide) rfl
-      ctrlBytes := fun i hi ↦ ctrl_bytes hL hj hi
-      key := fun i hi ↦ by
-        have hi' : i < 2 := Nat.lt_succ_of_le hi
-        have e := bucket_toNat (j := j) (by omega) hi'
-        show WordAt (mem L 0) _ 4 0
-        rcases two hi' with rfl | rfl
-        · exact itemN (j := j) 0x170 0 (by omega) e (by decide) (by decide) (by rw [show itemVal L 0 j 0x170 = 0 from rfl]; rfl)
-        · exact itemN (j := j) 0x140 0 (by omega) e (by decide) (by decide) (by rw [show itemVal L 0 j 0x140 = 0 from rfl]; rfl)
-      delta := fun i hi ↦ by
-        have hi' : i < 2 := Nat.lt_succ_of_le hi
-        have e := bucket_toNat (j := j) (by omega) hi'
-        have e' : (bucketAt (ctrl j) i + 44#64).toNat = 0x40000 + 1024 * j + (0x170 - 48 * i) + 44 := by bv_omega
-        show WordAt (mem L 0) _ 4 ((3 + j) % 2 ^ 32)
-        rcases two hi' with rfl | rfl
-        · exact itemN (j := j) 0x198 4 (by omega) (by omega) (by decide) (by decide)
-            (by rw [show itemVal L 0 j 0x198 = (3 + j) * 2 ^ 32 from rfl]; exact delta_val j)
-        · exact itemN (j := j) 0x168 4 (by omega) (by omega) (by decide) (by decide)
-            (by rw [show itemVal L 0 j 0x168 = (3 + j) * 2 ^ 32 from rfl]; exact delta_val j) }
+      ctrlBytes := fun _ i hi ↦ ctrl_bytes hL hj (by have : i < 17 := hi; omega)
+      emptyCtrl := fun h ↦ absurd (show (1 : Nat) = 0 from h) (by decide)
+      key := fun i _ hf ↦ by
+        obtain rfl := full_zero hf
+        have e := bucket_toNat (j := j) (i := 0) (by omega) (by decide)
+        rw [Nat.zero_and]
+        show WordAt (mem L 0) (bucketAt (ctrl j) 0) 4 0
+        exact itemN (j := j) 0x170 0 (by omega) e (by decide) (by decide) (by rw [show itemVal L 0 j 0x170 = 0 from rfl]; rfl)
+      delta := fun i _ hf ↦ by
+        obtain rfl := full_zero hf
+        have e := bucket_toNat (j := j) (i := 0) (by omega) (by decide)
+        have e' : (bucketAt (ctrl j) 0 + 44#64).toNat = 0x40000 + 1024 * j + 0x170 + 44 := by bv_omega
+        rw [Nat.zero_and]
+        show WordAt (mem L 0) (bucketAt (ctrl j) 0 + 44#64) 4 ((3 + j) % 2 ^ 32)
+        exact itemN (j := j) 0x198 4 (by omega) (by omega) (by decide) (by decide)
+          (by rw [show itemVal L 0 j 0x198 = (3 + j) * 2 ^ 32 from rfl]; exact delta_val j) }
   rep := table_rep j
   chunks t ht := by
     have hv := it_toNat hL hj 0x40 (by decide)
@@ -209,7 +210,7 @@ def SegAt (n : Nat) : Prop :=
 theorem sb_iff (hL : 0 < L ∧ L ≤ 65) {q : BitVec 64} (h : sb L q) : SegAt q.toNat := by
   obtain ⟨j, hj, h⟩ := h
   have eo : ∀ k ≤ 440, (0x30000#64 + BitVec.ofNat 64 (584 * j) + BitVec.ofNat 64 k).toNat = 0x30000 + 584 * j + k := fun k hk ↦ by bv_omega
-  rcases h with h | h | ⟨t, ht, h⟩ | ⟨i, hi, h⟩ | ⟨i, hi, rfl⟩ | ⟨i, hi, h | h⟩ | ⟨t, ht, c, hc, h⟩
+  rcases h with h | h | ⟨t, ht, h⟩ | ⟨i, hi, h⟩ | ⟨-, i, hi, rfl⟩ | ⟨-, i, hi, h | h⟩ | ⟨t, ht, c, hc, h⟩
   · have h : InRange (0x30000#64 + BitVec.ofNat 64 (584 * j) + BitVec.ofNat 64 320) 16 q := h
     have := rg h (by rw [eo _ (by decide)]; omega)
     rw [eo _ (by decide)] at this
@@ -276,9 +277,9 @@ theorem l_fixTr : Kraken.label! finishFixupsTrampoline = 0 := by rw [label!_eq];
 /-- **What the fixups' pass needs at `L567` besides `FinPre`** holds of the witness. -/
 theorem fixPre (hL : 0 < L ∧ L ≤ 65) : (F L).FixPre (sb L) where
   wIt := by rw [it_eq]; exact wordFrame (by decide) rfl (by decide)
-  rLow := by show (0x20000#64).toNat + 2448 ≤ _; decide
   outLow := by show (0x30000#64).toNat + 584 * L < _; simp only [BitVec.toNat_ofNat]; omega
-  segs k hk := ⟨segment k, fp k, ctrl k, table k, cp k, nch, _, segFixups hL hk, fun _ hq ↦ .inr (.inl ⟨k, hk, hq⟩)⟩
+  segs k hk := ⟨segment k, fp k, ctrl k, table k, cp k, nch, _, segFixups hL hk, fun _ hq ↦ .inr ⟨k, hk, hq⟩⟩
+  jtNw := by rw [a_jt]; unfold NoWrap; decide
   jt i hi := by
     unfold JTEntryAt
     rw [a_jt, a_arm i hi]
@@ -294,7 +295,7 @@ theorem fixPre (hL : 0 < L ∧ L ≤ 65) : (F L).FixPre (sb L) where
     obtain ⟨j, hj, hw⟩ := fixWrites_iff hL h'
     rcases fixReads_iff hL h with (h | ⟨j', hj', h | h⟩) | h <;> omega
   still q h := still (.inl (by have := job_iff hL h; unfold FirmAt; omega))
-  low q h := by have := job_iff hL h; omega
+  low q h := by have := job_iff hL (h.imp_left (·.imp_right .inl)); omega
   pool _ q h h' := by have := job_iff hL h; have := pool_bytes h'; omega
   vt := by rw [a_fixVt, l_fixTr]; show WordAt (mem L 0) _ 8 0; w_at
   vtNw := by rw [a_fixVt]; unfold NoWrap; decide
