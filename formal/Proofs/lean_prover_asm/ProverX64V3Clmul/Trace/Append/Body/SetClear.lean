@@ -276,6 +276,22 @@ theorem set_inline_clear (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd 
   exact (sf_run hp (set403Seg_placed hcode) c' (frameW (by omega) (by omega) hpp) (hpc.trans (hp.label rfl)) hrsp
     hdf).mono fun _ h' ↦ ⟨σT, dT, m0, σL, hv, σ, hc, cp, dp, dJ, md, st.data.dmem, hE, r, hk, hm, h'⟩
 
+/-- **`SLoopEndAt` from the `SET` table's tasks' end** (`SetEndAt`) and `set_end_pub`'s loop (`LoopRt`), frame (`TFrame`) and done
+words (`DoneAt`), for the same lines `l`. -/
+theorem SetEndAt.loopEnd {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
+    (hE : SetEndAt K0 rt S C m m0 σL l st) {σT : RtState} {hv : VecHdr}
+    (hl : LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem)
+    (hfr : TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
+      (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data)
+    (hdone : DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0) :
+    SLoopEndAt rt S C m σT st.data.dmem m0 σL hv l := by
+  obtain ⟨-, -, hhdr, hit0, hown, g, hw0, -⟩ := id hE
+  have hm0 : (m0.dmem.get? C.it).isSome := by
+    have := hit0.1 0 (by decide)
+    rwa [add_ofNat_zero] at this
+  exact ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown, hm0, hfr.wtls, hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr, hfr.cap,
+    hw0, hfr.last, hfr.wP⟩
+
 /-- **From the `SET` table's tasks' end to its dispatch's end on the inline path** (x86-64): from `SetEndAt` for the lines `l`,
 for a call with `AppendCallSite`, the pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the
 resize, the copy, the job's head, `IN_TASK`'s test and set, then with fewer than two tasks or threads every task's rows written,
@@ -295,13 +311,12 @@ theorem set_end_clear (hcode : Placed code K0) (hmal : MallocSpec rt S)
     decide
   have itLow : ¬ low C.F S C.it := fun hl' ↦
     (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
-  obtain ⟨-, -, hhdr, hit0, hown, g, hw0, -⟩ := id hE
+  obtain ⟨-, -, hhdr, hit0, hown, g, -⟩ := id hE
   have hm0 : (m0.dmem.get? C.it).isSome := by
     have := hit0.1 0 (by decide)
     rwa [add_ofNat_zero] at this
   obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub hcode hmal hres h hE
-  have hLE : SLoopEndAt rt S C m σT st.data.dmem m0 σL hv l := ⟨hl, hfr.le, hfr.ptr, hfr.wn, hdone, g, hown, hm0, hfr.wtls,
-    hfr.wsf, hfr.wend, hfr.wpp (by decide), hhdr, hfr.cap, hw0, hfr.last, hfr.wP⟩
+  have hLE : SLoopEndAt rt S C m σT st.data.dmem m0 σL hv l := hE.loopEnd hl hfr hdone
   refine hw.bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, h1 | h1, hway⟩ | h1
   · obtain ⟨hc, cp, dp, dJ, r⟩ := SInline.raw hP hfr.wn h1
@@ -320,4 +335,5 @@ end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.setClG
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_inline_clear
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.SetEndAt.loopEnd
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.set_end_clear
