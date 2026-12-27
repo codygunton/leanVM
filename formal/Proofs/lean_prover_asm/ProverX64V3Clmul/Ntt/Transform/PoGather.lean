@@ -269,6 +269,23 @@ theorem Call.PoolAt.inv (hp : Pre c) (hit : c.ItOk it)
   obtain ⟨h1, h2, -, -, h5, h6, h7⟩ := hI q hq
   exact hD.memAt.far_same hp hSc h1 h2 h5 h6 h7
 
+/-- **A byte of a GOT slot that a claim calls through** is what a claim may read: off what the claims write, data
+memory, none of the runtime's, and in no scratch. -/
+theorem got_byte {D : Disp} (EA : EntryAt D) (hB : BarFix D)
+    (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) (hG : GotSlots D.σ D.m.dmem) {l : Label}
+    (hl : l ∈ GJob.gotSyms) {q : BitVec 64} (hq : InRange (gotAddr l) 8 q) :
+    ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
+      ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q := by
+  have hsym : l ∈ runtimeSyms ∧ l ≠ "__tls_get_addr" := by
+    simp only [GJob.gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp [runtimeSyms], by decide⟩
+  have hng : ¬ GotApart q 1 := fun ha => ha l hsym.1 (q - gotAddr l).toNat hq (by
+    rw [BarFix.at_off]
+    exact BarFix.self q)
+  obtain ⟨-, h2, h3⟩ := EA.fix q (.inr (.inr (.inr (.inr (.inr (.inl hng))))))
+  exact ⟨fun hx => hng ((EA.ok P).loc q hx).1.2.1, P.mapped (BarFix.mapped (hG.1 l hsym.1).1.1 hq),
+    fun hr => h2 (P.rtMem hr), hB.got l hsym.1 hsym.2 q hq, h3⟩
+
 /-- **The job is a site of `GatheredPass::run`** at `drain`'s entry, for a claim's stack of `S` bytes and each legal
 place of the claims' stacks. -/
 theorem DrainEntry.gsite (E : DrainEntry passSite c it k S c.sc.lines σ m0.dmem o m)
@@ -322,18 +339,7 @@ theorem DrainEntry.gsite (E : DrainEntry passSite c it k S c.sc.lines σ m0.dmem
     rcases hq with (hq | ⟨l, hl, hq⟩) | hq
     · exact reg (.inl hq)
     · -- a GOT slot
-      have hsym : l ∈ runtimeSyms ∧ l ≠ "__tls_get_addr" := by
-        simp only [GJob.gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
-        rcases hl with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp [runtimeSyms], by decide⟩
-      have hng : ¬ GotApart q 1 := fun ha => ha l hsym.1 (q - gotAddr l).toNat hq (by
-        rw [BarFix.at_off]
-        exact BarFix.self q)
-      obtain ⟨h1, h2, h3⟩ := EA.fix q (.inr (.inr (.inr (.inr (.inr (.inl hng))))))
-      have hm : (D.m.dmem.get? q).isSome := by
-        rw [hD]
-        exact BarFix.mapped (E.rtAt.2.2.1 l hsym.1).1.1 hq
-      exact ⟨fun hx => hng ((EA.ok P).loc q hx).1.2.1, P.mapped hm, fun hr => h2 (P.rtMem hr),
-        hB.got l hsym.1 hsym.2 q hq, h3⟩
+      exact got_byte EA hB P (by rw [hD]; exact E.rtAt.2.2) hl hq
     · exact reg (.inr hq)
   · have hb : TlsByte (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_ofLt hi
     have hr : InRegions (c.gjob ev tb stream).reads (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 i) :=
@@ -364,6 +370,7 @@ end
 end
 
 #guard_axioms Call.PoolAt.inv
+#guard_axioms got_byte
 #guard_axioms DrainEntry.gsite
 
 end ProverX64V3Clmul.Ntt.Transform

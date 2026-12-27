@@ -53,18 +53,20 @@ section
 variable [Host] {k : Nat} {c : Call} {it : BitVec 64} {Bad : BitVec 64 → Prop} {Sc Ss : Nat}
 
 omit [Host] in
-/-- **The job stays in the frame** in memory that keeps the frame from offset `40` on. -/
+/-- **The job stays in the frame** in memory that keeps the frame from offset `40` on, but the four bytes at
+`104`, where the site keeps the lock's flag. -/
 theorem Call.DeepEnv.keep [Kraken.Labels] {d d' : DataMem} (h : c.DeepEnv d)
-    (hd : ∀ i, 40 ≤ i → i < 632 → d'.get? (c.fr i) = d.get? (c.fr i)) : c.DeepEnv d' := by
-  have ub : ∀ {a b v : Nat}, 40 ≤ a + b ∧ a + b + 8 ≤ 632 → UsizeAt d (off (c.fr a) b) v →
-      UsizeAt d' (off (c.fr a) b) v := fun {a b v} hab hw => ⟨hw.1, fun i hi => by
+    (hd : ∀ i, 40 ≤ i → i < 632 → (i < 104 ∨ 108 ≤ i) → d'.get? (c.fr i) = d.get? (c.fr i)) : c.DeepEnv d' := by
+  have ub : ∀ {a b v : Nat}, 40 ≤ a + b ∧ a + b + 8 ≤ 632 ∧ (a + b + 8 ≤ 104 ∨ 108 ≤ a + b) →
+      UsizeAt d (off (c.fr a) b) v → UsizeAt d' (off (c.fr a) b) v := fun {a b v} hab hw => ⟨hw.1, fun i hi => by
     have hi8 : i < 8 := hi
     have h := hw.2 i hi
     change d.get? (off (off (c.fr a) b) i) = _ at h
     show d'.get? (off (off (c.fr a) b) i) = _
     rw [c.fr_off, c.fr_off] at h ⊢
-    exact (hd _ (by omega) (by omega)).trans h⟩
-  have u : ∀ {a v : Nat}, 40 ≤ a ∧ a + 8 ≤ 632 → UsizeAt d (c.fr a) v → UsizeAt d' (c.fr a) v := fun {a v} ha hw => by
+    exact (hd _ (by omega) (by omega) (by omega)).trans h⟩
+  have u : ∀ {a v : Nat}, 40 ≤ a ∧ a + 8 ≤ 632 ∧ (a + 8 ≤ 104 ∨ 108 ≤ a) → UsizeAt d (c.fr a) v →
+      UsizeAt d' (c.fr a) v := fun {a v} ha hw => by
     have h := ub (a := a) (b := 0) ha (v := v)
     rw [show off (c.fr a) 0 = c.fr a from BitVec.add_zero _] at h
     exact h hw
@@ -83,7 +85,7 @@ theorem Call.DeepEnv.keep [Kraken.Labels] {d d' : DataMem} (h : c.DeepEnv d)
     change d.get? (off (off (c.fr 328) 80) i) = _ at hb
     show d'.get? (off (off (c.fr 328) 80) i) = _
     rw [c.fr_off, c.fr_off] at hb ⊢
-    exact (hd _ (by omega) (by omega)).trans hb
+    exact (hd _ (by omega) (by omega) (by omega)).trans hb
 
 /-- **What a cut from 820 on knows** for the return: the return address, the saved registers, the result's address, the
 plan's words; and `IN_TASK` is `0`. -/
@@ -258,7 +260,7 @@ theorem Call.AtM.deepSet (hk : NativeRustcX64.Placed AdditiveNttF64Transform.cod
     exact far _ a2 a1 fun e => (hp.regs_free hit hin hs hc (.inr e)).1 hq
   have hds := hp.ds_pos
   refine ⟨f1, f5.trans hdf2, (congrArg BitVec.toNat f3).trans ht14, ?_, f4, f8, L3,
-    hE.keep fun i h40 hi => fr i (by omega) hi, hD.lt, rows,
+    hE.keep fun i h40 hi _ => fr i (by omega) hi, hD.lt, rows,
     ⟨fun _ => rfl, fun q hq => ?_, fun y hy => word ?_ (w2 y hy), word (by decide) w3, c.ds, _, ?_, hds.2, ?_,
       fun _ => ⟨hds.1, hD.lt⟩, fun y hy => word ?_ (w4 y hy), rows⟩, fun q hq => L3.job_byte hp hP hso hC hq⟩
   · rw [f2, sv2 .rbp rfl]

@@ -132,18 +132,9 @@ theorem slot_free {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) (h
     exact BarFix.mapped hsl.1.1 hq
   exact ⟨E.free_of h hX hp hs hS h1 h2 h3 h4 h5 hm, fun hx => hx.elim (hv.slot q hq) h6, h7⟩
 
-/-- **The window's words** are free at `drain`'s entry, and none of their bytes is one of the job's or of its
-`Fresh`. -/
-theorem window_free {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0)
-    (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hin : c.InlShared it) (hS : S + drainFrame + 624 ≤ c.S)
-    (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {q : BitVec 64}
-    (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
-    c.Free S ls σ m0.dmem m q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧ ¬ c.j.Fresh q := by
-  obtain ⟨ev, tb, hN, -, -, hI⟩ := hp.inputs hin
-  have hr : InRegions (c.inRs ev tb) q := ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
-    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
-  obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hI q hr
-  refine ⟨E.free_of h hX hp hs hS h1 h2 h3 h4 (hp.input_pool hN hr).1 h7, ?_, hfr q hq⟩
+/-- No byte of the window is one of the job's. -/
+theorem Pre.window_job (hp : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
+    ¬ JobByte c.J c.H c.m0.dmem q := by
   obtain ⟨-, -, -, -, -, -, hwJ, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, -, hwH, -⟩ := hp.pre
   have e := ProverAsm.Runtime.eq_add_of_inRange hq
@@ -156,6 +147,19 @@ theorem window_free {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) 
     show InRange b.1 b.2 (c.a.w + BitVec.ofNat 64 _)
     rw [← e]
     exact hx
+
+/-- **The window's words** are free at `drain`'s entry, and none of their bytes is one of the job's or of its
+`Fresh`. -/
+theorem window_free {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0)
+    (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hin : c.InlShared it) (hS : S + drainFrame + 624 ≤ c.S)
+    (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {q : BitVec 64}
+    (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
+    c.Free S ls σ m0.dmem m q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧ ¬ c.j.Fresh q := by
+  obtain ⟨ev, tb, hN, -, -, hI⟩ := hp.inputs hin
+  have hr : InRegions (c.inRs ev tb) q := ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
+    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
+  obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hI q hr
+  refine ⟨E.free_of h hX hp hs hS h1 h2 h3 h4 (hp.input_pool hN hr).1 h7, hp.window_job hq, hfr q hq⟩
 
 /-- **The bytes that the closure only reads** are free at `drain`'s entry, and none of them is one of the job's or of
 its `Fresh`. -/
@@ -275,6 +279,78 @@ theorem Call.HandWin.block (hp : Pre c) {d : DataMem}
     rw [po_off, e2, Nat.add_assoc]
     exact h
 
+/-- **A free byte of `drain`'s entry for the dispatch** `D` of the site: off what the claims write, data memory, none of
+the runtime's, and as at the site's start. -/
+theorem Call.Free.disp {X : PubSite} {q : BitVec 64} (f : c.Free S ls σ m0.dmem m q)
+    (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0) (hX : X.Ok) (hp : Pre c)
+    (hs : c.PubShared it) (hv : c.VtOff it X.vtl) {slot : BitVec 64 → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
+    {D : Disp}
+    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem = D)
+    (En : EntryAt D) (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) :
+    (¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ LocalJob.S0 D q ∧ ¬ D.Barred q) ∧ D.mem.get? q = m0.dmem.get? q := by
+  obtain ⟨b1, b2⟩ := free_byte (S' := S) (job := X.job c) (lines := ls) (md := m) (c0 := 0) (stk := stk)
+    (mem := mem) (slot := slot) (priv := fun _ => False) (stop := AtStop) h.two (hp.entryAt hX.vt h.two hs hv)
+    (E.mem.since h hX hp hs) E.rdi f.pool f.off.2.1 not_false
+  rw [hD] at b1 b2
+  have hm : (D.m.dmem.get? q).isSome := by rw [← hD]; exact f.mapped
+  have hsc : ¬ scratch D.m (D.S + drainFrame) q := by rw [← hD]; exact f.stack
+  have hn := Pl.off hm hsc
+  have hrt : ¬ RtMem D.σ D.T D.lines D.m.dmem q := by
+    rw [← hD]
+    rintro (hx | hx | ⟨w, hw', hx⟩)
+    · exact f.off.1 hx
+    · exact ProverAsm.Runtime.not_none_of_some f.mapped hx
+    · exact f.off.2.2 w hw' (.inr hx)
+  refine ⟨⟨?_, Pl.mapped hm, fun hx => hrt (Pl.rtMem (src_iff.1 hx)), b1⟩, (Pl.eq hn).trans ?_⟩
+  · intro hl
+    exact (show D.Stacks q ∨ D.Id q ∨ D.Ctr q from hl).elim (fun hx =>
+      (show (∃ w < D.T, D.Stk w q) ∨ scratch D.m (D.S + drainFrame) q from hx).elim hn hsc) fun hx =>
+        hx.elim b2 (En.not_ctr b1)
+  · rw [← hD]
+    exact f.same
+
+/-- **The job's heap for the dispatch** `D` of a site is the entry's, when the job's bytes are as at the entry at the
+site's start. -/
+theorem DrainEntry.heap_disp {X : PubSite} {Loc : Type} {P : SinkParts Loc}
+    (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0) (hX : X.Ok) (hp : Pre c)
+    (hS : S + drainFrame + 624 ≤ c.S) (hC : P.j.Composes P.J P.H)
+    (SO : SinkStart P c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0)
+    (hj : ∀ q, JobByte P.J P.H c.m0.dmem q → m0.dmem.get? q = c.m0.dmem.get? q) {slot : BitVec 64 → Prop}
+    {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp}
+    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem = D)
+    (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) : P.H D.mem = P.H c.m0.dmem := by
+  refine (SO.reads c.m0.dmem D.mem fun q hq => ?_).symm
+  have hq : JobByte P.J P.H c.m0.dmem q := hq
+  obtain ⟨-, j2, -⟩ := SO.job q hq
+  have hns : ¬ scratchRet c.m0 c.S q := fun hx => (SO.stk q hx).2 hq
+  have hP : ¬ InRange c.pool poolBytes q := fun hx => j2 (.inl ⟨h.two, .inl hx⟩)
+  have a1 : m.dmem.get? q = m0.dmem.get? q := E.mem.far hX hp hns hP
+  have a2 : m0.dmem.get? q = c.m0.dmem.get? q := hj q hq
+  have hm : (m.dmem.get? q).isSome := by
+    rw [a1, a2]
+    rcases hq with hj | ⟨b, hb, hx⟩
+    · exact hC.mapped _ _ SO.inv hj
+    · exact live_mapped ⟨hp.pre.2.2.1.2.1, hp.pre.2.2.1.2.2.1, hp.pre.2.2.1.2.2.2.2.1⟩ (SO.live b hb) hx
+  have hn : ¬ ∃ w < D.T, D.Stk w q := Pl.off (by rw [← hD]; exact hm) (by
+    rw [← hD]
+    exact fun hx => hns (hp.callee_stk hS E.rsp (BarFix.toRet hx)).1)
+  rw [Pl.eq hn, ← hD]
+  exact (a1.trans a2).symm
+
+/-- **The claims' stacks are off `Bad`**, inside the hole, for a call whose stack is off it. -/
+theorem DrainEntry.stacks_off {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) (hp : Pre c)
+    (hS : S + drainFrame + 624 ≤ c.S) {Bad : BitVec 64 → Prop} (hbad : ∀ q, Bad q → InHole q)
+    (hstk : ∀ q, scratchRet c.m0 c.S q → ¬ Bad q) {slot : BitVec 64 → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
+    {D : Disp}
+    (hD : dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m slot (fun _ => False) AtStop stk mem = D)
+    (Pl : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) {q : BitVec 64} (hq : D.Stacks q) : ¬ Bad q :=
+  fun hx => by
+    have sc : scratch D.m (D.S + drainFrame) q → False := fun hx' => by
+      rw [← hD] at hx'
+      exact hstk q (hp.callee_stk hS E.rsp (BarFix.toRet hx')).1 hx
+    exact (show (∃ w < D.T, D.Stk w q) ∨ scratch D.m (D.S + drainFrame) q from hq).elim
+      (fun hx' => (Pl.stk hx').2.elim sc fun hx' => hx'.2.2 (hbad q hx)) sc
+
 /-- **The premises of `hoTrampOk`** at the site, for one place of the claims' stacks: `P` has the sink's part, `Bad` is
 inside the hole. -/
 theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
@@ -308,45 +384,11 @@ theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Pr
       ¬ D.Barred q ∧ GotApart q 1) ∧ D.mem.get? q = m0.dmem.get? q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧
         ¬ c.j.Fresh q := fun q hq => by
     obtain ⟨f, hj, hf⟩ := hand_rs E h hp hs hin hsv hjo hS hstkJ hfr hq
-    obtain ⟨b1, b2⟩ := free_byte (S' := S) (job := handSite.job c) (lines := ls) (md := m) (c0 := 0) (stk := stk)
-      (mem := mem) (slot := slot) (priv := fun _ => False) (stop := AtStop) h.two (hp.entryAt handVt_mem h.two hs hv)
-      (E.mem.since h handSite_ok hp hs) E.rdi f.pool f.off.2.1 not_false
-    rw [hD] at b1 b2
-    have hm : (D.m.dmem.get? q).isSome := by rw [← hD]; exact f.mapped
-    have hsc : ¬ scratch D.m (D.S + drainFrame) q := by rw [← hD]; exact f.stack
-    have hn := Pl.off hm hsc
-    have hrt : ¬ RtMem D.σ D.T D.lines D.m.dmem q := by
-      rw [← hD]
-      rintro (hx | hx | ⟨w, hw', hx⟩)
-      · exact f.off.1 hx
-      · exact ProverAsm.Runtime.not_none_of_some f.mapped hx
-      · exact f.off.2.2 w hw' (.inr hx)
-    refine ⟨⟨?_, Pl.mapped hm, fun hx => hrt (Pl.rtMem (src_iff.1 hx)), b1, f.off.2.1⟩, (Pl.eq hn).trans ?_, hj, hf⟩
-    · intro hl
-      exact (show D.Stacks q ∨ D.Id q ∨ D.Ctr q from hl).elim (fun hx =>
-        (show (∃ w < D.T, D.Stk w q) ∨ scratch D.m (D.S + drainFrame) q from hx).elim hn hsc) fun hx =>
-          hx.elim b2 (En.not_ctr b1)
-    · rw [← hD]
-      exact f.same
+    obtain ⟨⟨a1, a2, a3, a4⟩, a5⟩ := f.disp E h handSite_ok hp hs hv hD En Pl
+    exact ⟨⟨a1, a2, a3, a4, f.off.2.1⟩, a5, hj, hf⟩
   -- the job's heap is the entry's
-  have hheap : P.H D.mem = P.H c.m0.dmem := by
-    refine (SO.reads c.m0.dmem D.mem fun q hq => ?_).symm
-    have hq : JobByte P.J P.H c.m0.dmem q := hq
-    obtain ⟨j1, j2, -⟩ := SO.job q hq
-    have hns : ¬ scratchRet c.m0 c.S q := fun hx => (SO.stk q hx).2 hq
-    have hP : ¬ InRange c.pool poolBytes q := fun hx => j2 (.inl ⟨h.two, .inl hx⟩)
-    have a1 : m.dmem.get? q = m0.dmem.get? q := E.mem.far handSite_ok hp hns hP
-    have a2 : m0.dmem.get? q = c.m0.dmem.get? q := hw.job q (by rw [← e4, ← e5]; exact hq)
-    have hm : (m.dmem.get? q).isSome := by
-      rw [a1, a2]
-      rcases hq with hj | ⟨b, hb, hx⟩
-      · exact hC.mapped _ _ SO.inv hj
-      · exact live_mapped ⟨hp.pre.2.2.1.2.1, hp.pre.2.2.1.2.2.1, hp.pre.2.2.1.2.2.2.2.1⟩ (SO.live b hb) hx
-    have hn : ¬ ∃ w < D.T, D.Stk w q := Pl.off (by rw [← hD]; exact hm) (by
-      rw [← hD]
-      exact fun hx => hns (hp.callee_stk hS E.rsp (BarFix.toRet hx)).1)
-    rw [Pl.eq hn, ← hD]
-    exact (a1.trans a2).symm
+  have hheap : P.H D.mem = P.H c.m0.dmem :=
+    E.heap_disp h handSite_ok hp hS hC SO (fun q hq => hw.job q (by rw [← e4, ← e5]; exact hq)) hD Pl
   have hrow : ∀ r < c.a.windowRows, ∀ l < c.a.numNtts, BytesAt D.mem (off c.a.w (8 * (r * c.a.numNtts + l)))
       (codewordAt c.a.N c.a.start c.a.lane (c.a.firstRow + r) l).toBytes := fun r hr l hl j hj => by
     have hj8 : j < 8 := by rwa [ProverAsm.Commit.X64.Keep.length_toBytes] at hj
@@ -385,12 +427,7 @@ theorem DrainEntry.hoAt {Loc : Type} {P : SinkParts Loc} {Bad : BitVec 64 → Pr
       rw [e6, e7, e8]
       exact Call.HandWin.block hp hrow (by rw [← ht]; exact hi)
     room := fun w hw' => ⟨(Pl.room w hw').1, (Pl.room w hw').2.1⟩
-    bad := fun q hq hx => by
-      have sc : scratch D.m (D.S + drainFrame) q → False := fun hx' => by
-        rw [← hD] at hx'
-        exact hstk q (hp.callee_stk hS E.rsp (BarFix.toRet hx')).1 hx
-      exact (show (∃ w < D.T, D.Stk w q) ∨ scratch D.m (D.S + drainFrame) q from hq).elim
-        (fun hx' => (Pl.stk hx').2.elim sc fun hx' => hx'.2.2 (hbad q hx)) sc
+    bad := fun q hq => E.stacks_off hp hS hbad hstk hD Pl hq
     got := fun q hq => (SO.job q (.inl hq)).1.2.1
     heap := fun b hb q hx hq => (rs q hq).2.2.1 (by
       rw [← e4, ← e5]
@@ -400,6 +437,9 @@ end
 
 end
 
+#guard_axioms Call.Free.disp
+#guard_axioms DrainEntry.heap_disp
+#guard_axioms DrainEntry.stacks_off
 #guard_axioms DrainEntry.hoAt
 
 end ProverX64V3Clmul.Ntt.Transform
