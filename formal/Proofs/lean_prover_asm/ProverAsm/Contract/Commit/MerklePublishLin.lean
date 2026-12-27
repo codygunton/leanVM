@@ -276,11 +276,11 @@ theorem pubLinearizable (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, 
     Linearizable ((merkleJob p base units uptr N cut lh tabs Arena Free (merkleEff cx p base uptr N cut Arena a)
       (MerklePreP cx p base uptr N cut Arena Free wt blk)).Ready aT.firstRow aT.windowRows cx.sh.b blkR)
       (MerkleSame p Arena Free) (pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0) l0
-      (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free 
+      (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
         (merkleEff cx p base uptr N cut Arena a)
         (MerklePreP cx p base uptr N cut Arena Free wt blk)) cx.sh.b)) T := by
   have hEff : ∀ c d, (runSteps (pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0 c) (d, l0 c)).1 =
-      claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free 
+      claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
         (merkleEff cx p base uptr N cut Arena a)
         (MerklePreP cx p base uptr N cut Arena Free wt blk)) cx.sh.b) c d := fun c d ↦ by
     rw [pSteps_run hL hfa c]
@@ -313,7 +313,7 @@ theorem pubLinearizable (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, 
     fun c' _ _ _ t _ ↦ held_l0 c' t
   obtain ⟨h1, o1⟩ := simP_run hL hF hfa hap ι' (d, l0) x (fun b hb ↦ hmem b (hp.mem_iff.mp hb)) hR hout
   -- the claims run whole, in index order
-  have hseq : runClaims (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free 
+  have hseq : runClaims (claimEff (aT.blockEff (merkleJob p base units uptr N cut lh tabs Arena Free
         (merkleEff cx p base uptr N cut Arena a)
         (MerklePreP cx p base uptr N cut Arena Free wt blk)) cx.sh.b)) cs d =
       (runSteps ((cs.flatMap (pPairs first0)).map F) (d, l0)).1 := by
