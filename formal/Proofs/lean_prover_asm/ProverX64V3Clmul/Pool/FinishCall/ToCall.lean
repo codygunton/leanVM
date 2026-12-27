@@ -54,7 +54,7 @@ structure RestPre (rt : Runtime) (C : SCtx) (it : BitVec 64) (Sa : Nat) (rows : 
   stkLive : ∀ q, stk C.R C.S q → ¬ InLive C.σ0 q
 
 /-- **The machine at `RowSet::append`'s entry**: RSP the return slot, the `RowSet`, the parts and their count in RDI,
-RSI and RDX, the direction flag clear; the memory `m`'s of the call site (`SMem`, `PMem`, from `d1`, `IN_TASK` cleared)
+RSI and RDX, the parts in RBX too, the direction flag clear; the memory `m`'s of the call site (`SMem`, `PMem`, from `d1`, `IN_TASK` cleared)
 but for the return slot. -/
 structure CallMem (rt : Runtime) (C : SCtx) (rows pp : BitVec 64) (d1 : DataMem) (σ : RtState) (hh : VecHdr)
     (d : DataMem) (m1 : MachineData) : Prop where
@@ -62,6 +62,7 @@ structure CallMem (rt : Runtime) (C : SCtx) (rows pp : BitVec 64) (d1 : DataMem)
   rdi : reg m1 .rdi = rows
   rsi : reg m1 .rsi = pp
   rdx : reg m1 .rdx = BitVec.ofNat 64 C.L
+  rbx : reg m1 .rbx = pp
   df : m1.df = false
   sm : SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh d
   parts : C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L d
@@ -362,11 +363,11 @@ theorem call_step (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : Res
     omega
   have hm : Match env tailFr st.data :=
     match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hrsp, trivial⟩ trivial trivial trivial
-  obtain ⟨hsp0, hdi0, hsi0, hdx0, hmem0, -⟩ := tC_S
+  obtain ⟨hsp0, hdi0, hsi0, hdx0, hmem0, hkp0⟩ := tC_S
   refine walk_then hp tC_eq hwf (by walk_ret) hpc hm ⟨?_, trivial⟩
   rintro st1 ⟨hm1, -, hpc1⟩
   refine .done _ ⟨hpc1.1, hpc1.2, ⟨(hm1.regs .rsp _ hsp0).trans (BitVec.add_zero _), ?_, (hm1.regs .rsi _ hsi0).trans hrbx,
-    ?_, hm1.df.trans hdf, hs, hpm, hp8, fun q hq ↦ SMem.stkLive h hk1 hs1 hs hq, hm1.kept_ro hwf, fun q hq ↦ ?_⟩⟩
+    ?_, (reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkp0 (r := .rbx) (by simp)).trans hrbx, hm1.df.trans hdf, hs, hpm, hp8, fun q hq ↦ SMem.stkLive h hk1 hs1 hs hq, hm1.kept_ro hwf, fun q hq ↦ ?_⟩⟩
   · refine (hm1.regs .rdi _ hdi0).trans ?_
     show (Sym.load 0 (992 + 8) 8).eval env = _
     rw [renv_word (h.word hk1 hs1 hs (by decide) h.wRows), ofNat_toNat']

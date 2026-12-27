@@ -50,6 +50,53 @@ theorem CallSince.trans' (h : CallSince T pool wp rs σ l d σ1 l1 d1) (h' : Cal
 end
 
 section
+variable [Kraken.Labels] {rt : Runtime} {T S off : Nat} {tbs : Nat → BitVec 64} {σ σ2 : RtState}
+  {l : Nat → BitVec 64 × Nat} {d d2 : DataMem} {F : BitVec 64} {b : BitVec 64 × Nat}
+
+/-- **The workers' scratches survive a free** of a live block that is none of their lines, their cells off the free's stack. -/
+theorem tls_free (t : TlsScratch σ T tbs off l d) (hla : LiveApart σ d) (x : XFree rt S F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+    (hlb : ∀ i < T, 0 < (l i).2 → lineBlock (l i) ≠ b)
+    (hcs : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q →
+      ¬ InRange (F - BitVec.ofNat 64 (S + 8)) (S + 8) q) : TlsScratch σ2 T tbs off l d2 := by
+  intro i hi
+  obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := t i hi
+  have cellM : ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → (d.get? q).isSome := fun q hq ↦ by
+    have := t1.2.2.2.2.2.2.2.2.1 (q - scratchCell (tbs i) off).toNat hq
+    rwa [addr_of_sub'] at this
+  refine ⟨LocalJob.scratchAt_congr t1 (fun q hq ↦ ?_) fun j hj ↦ ?_, fun hp ↦ ?_, t3, fun q hq ↦ ⟨fun ho ↦ ?_, (t4 q hq).2⟩,
+    by rw [x.threads.1]; exact t5, fun q hq ↦ ⟨?_, fun ho ↦ ?_, (t6 q hq).2.2⟩,
+    fun q hq b' hb' ↦ t7 q hq b' (List.mem_of_mem_erase (x.live ▸ hb'))⟩
+  · refine x.same q fun h' ↦ ?_
+    rcases h' with h' | h' | h' | h'
+    · exact (t4 q hq).1 h'
+    · exact hcs i hi q hq h'
+    · exact t7 q (.inl hq) b hbl h'
+    · exact isSome_not_isNone (cellM q hq) h'
+  · have hp : 0 < (l i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+      rw [h0] at hj
+      simp at hj
+    have hl := t2 hp
+    have hin : InRange (lineBlock (l i)).1 (lineBlock (l i)).2
+        ((l i).1 + BitVec.ofNat 64 j) := by
+      rw [show (lineBlock (l i)).1 = (l i).1 from rfl]
+      exact inRange_off0 hj (by have := (hla.2.2 _ hl).2.2.2.1; omega)
+    exact x.kept _ (fun h' ↦ h'.elim (InLive.not_own hla ⟨_, hl, hin⟩) fun hb' ↦
+      inRange_live_apart hla hl hbl (hlb i hi hp) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
+  · rw [x.live]
+    exact (List.mem_erase_of_ne (hlb i hi hp)).mpr (t2 hp)
+  · rcases x.own q ho with h1 | h1 | h1
+    · exact (t4 q hq).1 h1
+    · exact isSome_not_isNone (cellM q hq) h1
+    · exact t7 q (.inl hq) b hbl h1
+  · exact x.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (t7 q (.inr hq) b hbl)) (t6 q hq).1
+  · rcases x.own q ho with h1 | h1 | h1
+    · exact (t6 q hq).2.1 h1
+    · exact isSome_not_isNone (t6 q hq).1 h1
+    · exact t7 q (.inr hq) b hbl h1
+
+end
+
+section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **`PoolWay` survives a free, for any lines `l`** (`XFree` of a block `b` live at `σ`, its bytes `Loose` at the entry, none of
@@ -159,37 +206,8 @@ theorem PoolWay.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
         have hmd : (d.get? q).isSome := by rw [w.ro q hq]; exact hm
         exact (keep q hmd (notOwn hn) h'.1 fun hin ↦ hn (hbL q hin)).trans (w.ro q hq)
       rt := x.rt
-      tls := fun i hi ↦ by
-        obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := w.tls i hi
-        have cellM : ∀ q, InRange (scratchCell (C.tbs i) C.off) scratchCellBytes q → (d.get? q).isSome := fun q hq ↦ by
-          have := t1.2.2.2.2.2.2.2.2.1 (q - scratchCell (C.tbs i) C.off).toNat hq
-          rwa [addr_of_sub'] at this
-        refine ⟨LocalJob.scratchAt_congr t1 (fun q hq ↦ ?_) fun j hj ↦ ?_, fun hp ↦ ?_, t3, fun q hq ↦ ⟨fun ho ↦ ?_, (t4 q hq).2⟩,
-          by rw [x.threads.1]; exact t5, fun q hq ↦ ⟨?_, fun ho ↦ ?_, (t6 q hq).2.2⟩,
-          fun q hq b' hb' ↦ t7 q hq b' (List.mem_of_mem_erase (x.live ▸ hb'))⟩
-        · obtain ⟨-, -, -, h4, -⟩ := h.fixed q (.inr ⟨hT, i, hi, hq⟩)
-          exact keep q (cellM q hq) (t4 q hq).1 h4 (t7 q (.inl hq) b hbl)
-        · have hp : 0 < (l i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
-            rw [h0] at hj
-            simp at hj
-          have hl := t2 hp
-          have hin : InRange (lineBlock (l i)).1 (lineBlock (l i)).2
-              ((l i).1 + BitVec.ofNat 64 j) := by
-            rw [show (lineBlock (l i)).1 = (l i).1 from rfl]
-            exact inRange_off0 hj (by have := (hla'.2.2 _ hl).2.2.2.1; omega)
-          exact x.kept _ (fun h' ↦ h'.elim (InLive.not_own hla' ⟨_, hl, hin⟩) fun hb' ↦
-            inRange_live_apart hla' hl hbl (hlb i hi hp) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
-        · rw [x.live]
-          exact (List.mem_erase_of_ne (hlb i hi hp)).mpr (t2 hp)
-        · rcases x.own q ho with h1 | h1 | h1
-          · exact (t4 q hq).1 h1
-          · exact isSome_not_isNone (cellM q hq) h1
-          · exact t7 q (.inl hq) b hbl h1
-        · exact x.kept q (fun h' ↦ h'.elim (t6 q hq).2.1 (t7 q (.inr hq) b hbl)) (t6 q hq).1
-        · rcases x.own q ho with h1 | h1 | h1
-          · exact (t6 q hq).2.1 h1
-          · exact isSome_not_isNone (t6 q hq).1 h1
-          · exact t7 q (.inr hq) b hbl h1 }
+      tls := tls_free w.tls hla' x hbl hlb fun i hi q hq hs ↦
+        (h.fixed q (.inr ⟨hT, i, hi, hq⟩)).2.2.2.1 (h.low_scr (inRange_le hs (by omega))) }
 
 /-- **`PoolWay` survives a free, for any lines `l`** (`PoolWay.of_freeW`), no block live at the entry but the `RowSet`'s. -/
 theorem PoolWay.of_freeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {l : Nat → BitVec 64 × Nat}

@@ -85,20 +85,24 @@ theorem Here.pp_ne (hL : F.L ≠ 0) {b : BitVec 64 × Nat} (hb : b ∈ F.A.sfBlk
   have hq : InRange pp (24 * F.L) pp := inRange_first (b := (pp, 24 * F.L)) (by show 0 < 24 * F.L; omega)
   exact H.not_born (H.pre.app_blk hb (q := pp) (by rw [e]; exact hq)) (H.pp_born hL hq)
 
-/-- The parts' array is no scratch's line: a line at `L731` is live there, the array is new. -/
-theorem Here.pp_line (hL : F.L ≠ 0) {i : Nat} (hi : i < F.T) : lineBlock (l2 i) ≠ (pp, 24 * F.L) := fun e ↦ by
-  have hq : InRange (lineBlock (l2 i)).1 (lineBlock (l2 i)).2 pp := by
-    rw [e]; exact inRange_first (b := (pp, 24 * F.L)) (by show 0 < 24 * F.L; omega)
+/-- **A block made since `L731` is no scratch's line**: a line at `L731` is live there. -/
+theorem Here.born_line {b : BitVec 64 × Nat} (hpos : 0 < b.2)
+    (hb : ∀ q, InRange b.1 b.2 q → ((F.C σ2 m2).at d1).Born q) {i : Nat} (hi : i < F.T) : lineBlock (l2 i) ≠ b := fun e ↦ by
+  have hq : InRange (lineBlock (l2 i)).1 (lineBlock (l2 i)).2 b.1 := by rw [e]; exact inRange_first hpos
   have hl := (H.after.tls i hi).2.1 (linePos hq)
   have hA := H.after.rt.2.1
-  rcases H.pp_born hL (q := pp) (inRange_first (b := (pp, 24 * F.L)) (by show 0 < 24 * F.L; omega)) with h | h | ⟨s, hs, h⟩
+  rcases hb _ (inRange_first hpos) with h | h | ⟨s, hs, h⟩
   · exact Trace.Append.not_own_of_live hA hl hq h
   · have := H.k1 _ (live_mapped hA hl hq)
-    have h' : (d1.get? pp).isNone := h
+    have h' : (d1.get? b.1).isNone := h
     rw [Option.isNone_iff_eq_none.mp h'] at this
     exact absurd this (by simp)
   · have hs2 := H.after.reach.keep s (H.pre.steps.blk s hs).1 (H.pre.steps.blk s hs).2
     exact H.line_not_steps hi (linePos hq) (live_eq hA hs2 hl h hq ▸ hs)
+
+/-- The parts' array is no scratch's line: a line at `L731` is live there, the array is new. -/
+theorem Here.pp_line (hL : F.L ≠ 0) {i : Nat} (hi : i < F.T) : lineBlock (l2 i) ≠ (pp, 24 * F.L) :=
+  H.born_line (b := (pp, 24 * F.L)) (by show 0 < 24 * F.L; omega) (fun _ hq ↦ H.pp_born hL hq) hi
 
 /-- A word of the parts' array, from the call site's memory. -/
 theorem Here.ppW (hL : F.L ≠ 0) {o v : Nat} (ho : o + 8 ≤ 24 * F.L) (hw : WordAt dS (pp + BitVec.ofNat 64 o) 8 v) :

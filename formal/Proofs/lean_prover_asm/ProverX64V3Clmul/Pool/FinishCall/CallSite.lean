@@ -276,33 +276,56 @@ theorem Here.pp_born (hL : F.L ≠ 0) {q : BitVec 64} (hq : InRange pp (24 * F.L
   have := (H.cm.parts hL).born _ hq
   rwa [addr_of_sub'] at this
 
+omit H in
+/-- A region of the callee's is one of the caller's, or the parts' array. -/
+theorem mem_regs {r : BitVec 64 × Nat} (hr : r ∈ (F.callG m2 l2 σ' pp).regs) :
+    r ∈ F.rs0 ∨ (F.L ≠ 0 ∧ r = (pp, 24 * F.L)) := by
+  have hr' : r ∈ (F.rows, 192) :: (F.it, 1) :: (F.A.sfBlks ++ F.A.Bp pp F.L) := hr
+  rcases List.mem_cons.1 hr' with rfl | hr
+  · exact .inl (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  rcases List.mem_cons.1 hr with rfl | hr
+  · exact .inl (List.mem_cons_of_mem _ List.mem_cons_self)
+  have big : r ∈ F.A.sfBlks ++ F.A.Bs → r ∈ F.rs0 := fun hr ↦
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hr)))
+  rcases List.mem_append.1 hr with hr | hr
+  · exact .inl (big (List.mem_append_left _ hr))
+  · unfold ASrc.Bp at hr
+    rcases List.mem_append.1 hr with hr | hr
+    · by_cases hL : F.L = 0
+      · simp [hL] at hr
+      · simp only [hL, ↓reduceIte, List.mem_singleton] at hr
+        exact .inr ⟨hL, hr⟩
+    · exact .inl (big (List.mem_append_right _ hr))
+
+omit H in
+theorem regs_cases {q : BitVec 64} (h : ProverAsm.Statement.Commit.X64.InRegions (F.callG m2 l2 σ' pp).regs q) :
+    ProverAsm.Statement.Commit.X64.InRegions F.rs0 q ∨ (F.L ≠ 0 ∧ InRange pp (24 * F.L) q) := by
+  obtain ⟨r, hr, hin⟩ := h
+  rcases mem_regs hr with hr | ⟨hL, rfl⟩
+  · exact .inl ⟨r, hr, hin⟩
+  · exact .inr ⟨hL, hin⟩
+
+/-- **A byte of the callee's regions is one that the runtime could hand out at `L567`, or one of the caller's regions.** -/
+theorem Here.regs_loose {q : BitVec 64} (hq : ProverAsm.Statement.Commit.X64.InRegions (F.callG m2 l2 σ' pp).regs q) :
+    Loose F.σ F.T F.lines F.rs0 F.d q := by
+  rcases regs_cases hq with hr | ⟨hL, hin⟩
+  · exact .inr hr
+  · rcases H.pp_born hL hin with hb | hb | ⟨s, hs, hb⟩
+    · exact .inl (H.after.reach.own q hb)
+    · refine .inl (Classical.byContradiction fun hn ↦ ?_)
+      have := H.k1 q (H.after.mapped hn)
+      have hb' : (d1.get? q).isNone := hb
+      rw [Option.isNone_iff_eq_none.mp hb'] at this
+      exact absurd this (by simp)
+    · exact .inr ⟨s, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hs))),
+        hb⟩
+
 /-- **`EntryOk` at the call**, for the dispatch of each table: the regions that `RowSet::append` writes or gives back are
 the caller's, or the parts' array, which is new. -/
 theorem Here.entry (hT : 2 ≤ F.T) (tb : Tbl) : EntryOk rt (F.Sap + 224) σ' F.T F.p F.wp F.cell ⟨F.tbs, F.off, l2⟩
     (F.callG m2 l2 σ' pp).regs tb.vt m1 := by
   have h := H.pre
   have E := h.pool.entry tb
-  -- A region of the callee's is one of the caller's, or the parts' array.
-  have rg : ∀ {q}, ProverAsm.Statement.Commit.X64.InRegions (F.callG m2 l2 σ' pp).regs q →
-      ProverAsm.Statement.Commit.X64.InRegions F.rs0 q ∨ (F.L ≠ 0 ∧ InRange pp (24 * F.L) q) := by
-    rintro q ⟨r, hr, hin⟩
-    have hr' : r ∈ (F.rows, 192) :: (F.it, 1) :: (F.A.sfBlks ++ F.A.Bp pp F.L) := hr
-    rcases List.mem_cons.1 hr' with rfl | hr
-    · exact .inl ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hin⟩
-    rcases List.mem_cons.1 hr with rfl | hr
-    · exact .inl ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hin⟩
-    have big : r ∈ F.A.sfBlks ++ F.A.Bs → ProverAsm.Statement.Commit.X64.InRegions F.rs0 q := fun hr ↦
-      ⟨r, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hr))), hin⟩
-    rcases List.mem_append.1 hr with hr | hr
-    · exact .inl (big (List.mem_append_left _ hr))
-    · unfold ASrc.Bp at hr
-      rcases List.mem_append.1 hr with hr | hr
-      · by_cases hL : F.L = 0
-        · simp [hL] at hr
-        · simp only [hL, ↓reduceIte, List.mem_singleton] at hr
-          subst hr
-          exact .inr ⟨hL, hin⟩
-      · exact .inl (big (List.mem_append_right _ hr))
   refine E.later hT (H.since hT) (fun b hb hn hr ↦ H.blk_live hb hn fun hs ↦ hr (List.mem_cons_of_mem _
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hs))))) (fun q hq ↦ H.ro hT hq) H.rtPre H.ready
     (fun q hq ↦ h.stack.low q (H.scr_stk hq)) ?_ ?_ ?_ ?_
@@ -313,20 +336,9 @@ theorem Here.entry (hT : 2 ≤ F.T) (tb : Tbl) : EntryOk rt (F.Sap + 224) σ' F.
     · exact h.cell_stk hi hin (H.scr_stk hs)
     · rw [List.mem_singleton.1 hr] at hin
       exact h.stk_old (H.scr_stk hs) (H.line_rt hi hin)
+  · exact fun q hq ↦ H.regs_loose hq
   · intro q hq
-    rcases rg hq with hr | ⟨hL, hin⟩
-    · exact .inr hr
-    · rcases H.pp_born hL hin with hb | hb | ⟨s, hs, hb⟩
-      · exact .inl (H.after.reach.own q hb)
-      · refine .inl (Classical.byContradiction fun hn ↦ ?_)
-        have := H.k1 q (H.after.mapped hn)
-        have hb' : (d1.get? q).isNone := hb
-        rw [Option.isNone_iff_eq_none.mp hb'] at this
-        exact absurd this (by simp)
-      · exact .inr ⟨s, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hs))),
-          hb⟩
-  · intro q hq
-    rcases rg hq with hr | ⟨hL, hin⟩
+    rcases regs_cases hq with hr | ⟨hL, hin⟩
     · exact ⟨fun hs ↦ (E.given q hr).1 (h.stack.low q (H.scr_stk hs)), (E.given q hr).2⟩
     · refine ⟨fun hs ↦ H.fix.lowOk q (H.scr_stk hs) (H.pp_born hL hin), fun l hl i hi hq1 ↦ ?_⟩
       have := H.rtPre.2.2.2.2.1.2.1 _ (H.cm.parts hL).live l hl i hi
@@ -343,7 +355,7 @@ theorem Here.entry (hT : 2 ≤ F.T) (tb : Tbl) : EntryOk rt (F.Sap + 224) σ' F.
       · exact f.off.2.2 i hi (.inl hin)
       · rw [List.mem_singleton.1 hr] at hin
         exact f.notRt (H.line_rt hi hin)
-    · rcases rg ⟨r, hr, hin⟩ with ⟨r, hr, hin⟩ | ⟨hL, hin⟩
+    · rcases regs_cases ⟨r, hr, hin⟩ with ⟨r, hr, hin⟩ | ⟨hL, hin⟩
       · exact (E.vt q hq).2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
       · exact H.not_born f.old (H.pp_born hL hin)
 

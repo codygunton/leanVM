@@ -167,21 +167,25 @@ theorem got_free_byte {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {i : Nat
   rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi)] at hv
   exact hb.trans hv
 
+/-- **A mapped byte that is not the runtime's and in no live block stays so over a free.** -/
+theorem XFree.off {rt : Runtime} {S : Nat} {F : BitVec 64} {σ σ' : RtState} {d d' : DataMem} {b : BitVec 64 × Nat}
+    (x : XFree rt S F σ d σ' d' b) (hl : b ∈ σ.live) {q : BitVec 64}
+    (h : (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q) : (d'.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InLive σ' q := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨x.kept q (fun h ↦ h.elim h2 fun hin ↦ h3 ⟨b, hl, hin⟩) h1, fun ho ↦ ?_, fun ⟨b', hb', hin⟩ ↦ ?_⟩
+  · rcases x.own q ho with ho | hn | hin
+    · exact h2 ho
+    · exact isSome_not_isNone h1 hn
+    · exact h3 ⟨b, hl, hin⟩
+  · rw [x.live] at hb'
+    exact h3 ⟨b', List.mem_of_mem_erase hb', hin⟩
+
 /-- **After a free, what the runtime's state keeps** (`RsRt` with no kept bytes): the frame, the stack below it and the header
 are none of the block's, so they stay mapped, not the runtime's and in no live block. -/
 theorem XFree.rsRt {rt : Runtime} {S : Nat} {m0 : MachineData} {F hb : BitVec 64} {σ σ' : RtState} {d d' : DataMem}
     {b : BitVec 64 × Nat} (x : XFree rt S F σ d σ' d' b) (hr : RsRt rt S m0 F (fun _ ↦ False) hb σ d)
-    (hl : b ∈ σ.live) : RsRt rt S m0 F (fun _ ↦ False) hb σ' d' := by
-  have off : ∀ q, (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q →
-      (d'.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InLive σ' q := fun q ⟨h1, h2, h3⟩ ↦ by
-    refine ⟨x.kept q (fun h ↦ h.elim h2 fun hin ↦ h3 ⟨b, hl, hin⟩) h1, fun ho ↦ ?_, fun ⟨b', hb', hin⟩ ↦ ?_⟩
-    · rcases x.own q ho with ho | hn | hin
-      · exact h2 ho
-      · exact isSome_not_isNone h1 hn
-      · exact h3 ⟨b, hl, hin⟩
-    · rw [x.live] at hb'
-      exact h3 ⟨b', List.mem_of_mem_erase hb', hin⟩
-  exact ⟨x.rt, fun q hq ↦ off q (hr.lowOk q hq), fun q hq ↦ off q (hr.hdrOk q hq), fun _ h ↦ h.elim⟩
+    (hl : b ∈ σ.live) : RsRt rt S m0 F (fun _ ↦ False) hb σ' d' :=
+  ⟨x.rt, fun q hq ↦ x.off hl (hr.lowOk q hq), fun q hq ↦ x.off hl (hr.hdrOk q hq), fun _ h ↦ h.elim⟩
 
 end
 
@@ -221,9 +225,9 @@ theorem xd_cond {m : MachineData} {ret : BitVec 64} {o c : Nat} (hc : c < 2 ^ 64
   simp only [decide_eq_decide]
   exact ofNat_eq_zero_iff' hc
 
-/-- The push of a call writes only the return slot at `F - 8`. -/
-theorem xd_push {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d) (hwf : env.WF)
-    (hb0 : env.regions[0]? = some (F - 8#64, 176)) (hmem : S'.mem = [⟨0, 0, 8, .retAddr⟩]) :
+/-- The push of a call writes only the return slot at `F - 8`, the frame's region of any length `N`. -/
+theorem xd_push {N : Nat} {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d) (hwf : env.WF)
+    (hb0 : env.regions[0]? = some (F - 8#64, N)) (hmem : S'.mem = [⟨0, 0, 8, .retAddr⟩]) :
     SameOutside env.mem0 d.dmem (InRange (F - 8#64) 8) := fun q hq ↦ by
   refine hm.get?_mem0 hwf fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hq ?_
   rw [hmem, List.mem_singleton] at hw
@@ -396,6 +400,7 @@ end
 end
 
 #guard_axioms got_free_byte
+#guard_axioms XFree.off
 #guard_axioms XFree.rsRt
 #guard_axioms xd_free
 #guard_axioms mulDropCode
