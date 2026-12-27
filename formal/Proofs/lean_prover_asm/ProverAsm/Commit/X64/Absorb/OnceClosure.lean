@@ -80,24 +80,24 @@ def ClosureSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ c nptr lock n, SpecOrStop (Kraken.label! claimOnceClosureLabel) (ClosurePre rt Sc σ c nptr lock n)
     (ClosurePost rt Sc σ c lock n)
 
-/-- **What the closure writes**, entered at `m` with the runtime at `σ`: the runtime's memory and the bytes
-that are not data memory (`calloc`'s), its stack and `calloc`'s (`Sc + closureFrame` bytes and the return
-address), `c` and `lock`. -/
-def closureWr (σ : RtState) (Sc : Nat) (c lock : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
-  σ.own q ∨ (m.dmem.get? q).isNone ∨ scratchRet m (Sc + closureFrame) q ∨ InRange c 16 q ∨ InRange lock 16 q
+/-- **What the closure writes**, entered at `m`: its stack and `calloc`'s (`Sc + closureFrame` bytes and the return
+address), `c` and `lock`. `calloc`'s effects on the runtime's memory and on what is not data memory, the block it hands
+out included, are the runtime's (`CallocIn`), not the closure's: `ClosurePost` states them. -/
+def closureWr (Sc : Nat) (c lock : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m (Sc + closureFrame) q ∨ InRange c 16 q ∨ InRange lock 16 q
 
 /-- **What the closure reads**: what it writes, the data word at RDI, the count at `nptr` and `calloc`'s GOT
 slot. -/
-def closureRd [Kraken.Labels] (σ : RtState) (Sc : Nat) (c nptr lock : BitVec 64) (m : MachineData)
+def closureRd [Kraken.Labels] (Sc : Nat) (c nptr lock : BitVec 64) (m : MachineData)
     (q : BitVec 64) : Prop :=
-  closureWr σ Sc c lock m q ∨ InRange (reg m .rdi) 8 q ∨ InRange nptr 8 q ∨ InRange (gotAddr "calloc") 8 q
+  closureWr Sc c lock m q ∨ InRange (reg m .rdi) 8 q ∨ InRange nptr 8 q ∨ InRange (gotAddr "calloc") 8 q
 
 /-- **The closure's contract, its accesses confined**: `ClosureSpec`, each step of the run reading only
 `closureRd` and writing only `closureWr` of the entry state, `calloc` taken as one step within them
 (`step0In`), as `Once::call`'s contract runs a closure (`OnceCallIn`). -/
 def ClosureSpecIn [Host] (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ c nptr lock n m, rt.pre σ → ClosurePre rt Sc σ c nptr lock n m →
-    Eventually (step0In Host.exe rt (closureRd σ Sc c nptr lock m) (closureWr σ Sc c lock m))
+    Eventually (step0In Host.exe rt (closureRd Sc c nptr lock m) (closureWr Sc c lock m))
       (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) ⟨m, Kraken.label! claimOnceClosureLabel⟩
 
 /-- The state at entry: region 0 the frame (the pushes, `calloc`'s return slot, the return address), 1 the
@@ -196,11 +196,11 @@ variable [Host] {k : Nat}
 theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState} {c nptr lock : BitVec 64}
     {n : Nat} {m : MachineData} (hpre : ClosurePre rt Sc σ c nptr lock n m)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (closureRd σ Sc c nptr lock m) (closureWr σ Sc c lock m) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (closureRd Sc c nptr lock m) (closureWr Sc c lock m) Host.exe s P → tr s P)
     (hcal : SpecR tr (Kraken.label! "calloc")
       (fun m' ↦ RtPre rt Sc σ m' ∧ 0 < (reg m' .rdi).toNat * (reg m' .rsi).toNat ∧ m'.df = false ∧
-        ∀ q, σ.own q ∨ (m'.dmem.get? q).isNone ∨ scratchRet m' Sc q →
-          closureRd σ Sc c nptr lock m q ∧ closureWr σ Sc c lock m q)
+        ∀ q, scratchRet m' Sc q →
+          closureRd Sc c nptr lock m q ∧ closureWr Sc c lock m q)
       (fun m m' ↦ CallocPost rt Sc σ m m' ∧ m'.df = false)) :
     Eventually tr (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st)
       ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
@@ -287,20 +287,20 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
   -- the regions, within what the closure reads and writes
   have hscr : ∀ q, scratchRet m S q ↔ (rspOf m).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 8 :=
     fun q ↦ scratchRet_iff hS htop
-  have hfr : ∀ i < 40, closureWr σ Sc c lock m (F0 + BitVec.ofNat 64 i) := fun i hi ↦
-    .inr (.inr (.inl ((hscr _).mpr (by rw [toNat_add_of_lt (by rw [hF0]; omega), hF0]; omega))))
+  have hfr : ∀ i < 40, closureWr Sc c lock m (F0 + BitVec.ofNat 64 i) := fun i hi ↦
+    .inl ((hscr _).mpr (by rw [toNat_add_of_lt (by rw [hF0]; omega), hF0]; omega))
   have hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → r ∉ env.roRegions → ∀ i < n,
-      closureWr σ Sc c lock m (b + BitVec.ofNat 64 i) := fun r b n hb hr i hi ↦ by
+      closureWr Sc c lock m (b + BitVec.ofNat 64 i) := fun r b n hb hr i hi ↦ by
     match r, hb with
     | 0, hb => cases hb; exact hfr i hi
     | 1, _ => exact (hr (by show (1 : Nat) ∈ [1, 3, 5]; decide)).elim
-    | 2, hb => cases hb; exact .inr (.inr (.inr (.inl (inRange_base_add hi))))
+    | 2, hb => cases hb; exact .inr (.inl (inRange_base_add hi))
     | 3, _ => exact (hr (by show (3 : Nat) ∈ [1, 3, 5]; decide)).elim
-    | 4, hb => cases hb; exact .inr (.inr (.inr (.inr (inRange_base_add hi))))
+    | 4, hb => cases hb; exact .inr (.inr (inRange_base_add hi))
     | 5, _ => exact (hr (by show (5 : Nat) ∈ [1, 3, 5]; decide)).elim
     | _ + 6, hb => simp [env, rest] at hb
   have hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
-      closureRd σ Sc c nptr lock m (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦ by
+      closureRd Sc c nptr lock m (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦ by
     match r, hb with
     | 0, hb => cases hb; exact .inl (hfr i hi)
     | 1, hb => cases hb; exact .inr (.inl (inRange_base_add hi))
@@ -336,7 +336,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
       Eventually tr (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) st :=
     fun hw hl st hpc hr hk ↦ by
       obtain ⟨h8, hmap⟩ := hstk st hr hk
-      have hb : ∀ i < 8, closureWr σ Sc c lock m (rspOf st.data - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+      have hb : ∀ i < 8, closureWr Sc c lock m (rspOf st.data - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
         rw [hr, BitVec.add_sub_cancel]; exact hfr i (by omega)
       exact ((stop_callAcc hp hw hl hpc h8 hmap (fun i hi ↦ .inl (hb i hi)) hb).of_imp hlift).monoR
         fun _ h ↦ .inr h
@@ -461,11 +461,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     exact (hscr q).mpr (by simp only [hSdef, closureFrame]; omega)
   refine call_thenR hpc4 hcal ⟨hpre4, by rw [hnn]; exact hn0, hm4.df.trans hdf, fun q hq ↦ ?_⟩
     fun st5 hpc5 hrsp5 ⟨hcp, hdf5⟩ ↦ ?_
-  · have hw : closureWr σ Sc c lock m q := by
-      rcases hq with h | h | h
-      · exact .inl h
-      · exact .inr (.inl (isNone_of_kept hk04 h))
-      · exact .inr (.inr (.inl (hsr4 q h)))
+  · have hw : closureWr Sc c lock m q := .inl (hsr4 q hq)
     exact ⟨.inl hw, hw⟩
   obtain ⟨σ', ⟨hpost, halloc, hhk45⟩, hzero⟩ := hcp
   simp only [hnn] at halloc hzero
@@ -490,13 +486,13 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     show F0.toNat + 40 ≤ lock.toNat ∨ lock.toNat + 16 ≤ F0.toNat
     omega
   have hWr2 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env2.regions[r]? = some (b, n) → r ∉ env2.roRegions → ∀ i < n,
-      closureWr σ Sc c lock m (b + BitVec.ofNat 64 i) := fun r b n hb _ i hi ↦ by
+      closureWr Sc c lock m (b + BitVec.ofNat 64 i) := fun r b n hb _ i hi ↦ by
     match r, hb with
     | 0, hb => cases hb; exact hfr i hi
-    | 1, hb => cases hb; exact .inr (.inr (.inr (.inr (inRange_base_add hi))))
+    | 1, hb => cases hb; exact .inr (.inr (inRange_base_add hi))
     | _ + 2, hb => simp [env2] at hb
   have hRd2 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env2.regions[r]? = some (b, n) → ∀ i < n,
-      closureRd σ Sc c nptr lock m (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦
+      closureRd Sc c nptr lock m (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦
     .inl (hWr2 r b n hb List.not_mem_nil i hi)
   have er145 : reg st5.data .r14 = lock := (hpost.1.1 .r14 rfl).trans er144
   have hm5 : Match env2 backS st5.data := by
@@ -679,7 +675,7 @@ theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : Call
 theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hb : rt.budget ≤ Sc) : ClosureSpecIn rt Sc :=
   fun σ _ _ _ _ _ hσ hpre ↦ closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
     fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr
-      ⟨Sc, σ, ⟨hb, hσ⟩, rfl, h1, h2, h3, fun q hq ↦ h4 q (.inr (.inr hq)), fun _ h ↦ h⟩))
+      ⟨Sc, σ, ⟨hb, hσ⟩, rfl, h1, h2, h3, h4, fun _ h ↦ h⟩))
       fun _ h ↦ .done _ h
 
 end

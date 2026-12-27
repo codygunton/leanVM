@@ -17,8 +17,11 @@ run.
 - `claim_xchg_read`: the run from the closure's entry to there for a call with the read bytes in its job, within
   `callRd` and `callWr`. The flag is that of block `first / 2 ^ b`, the model's.
 
-The run is of one call, without steps of other calls. `callRd` and `callWr` bound it. That they are apart from the
-flags, or from another call's accesses, is not stated.
+The run is of one call, without steps of other calls. `callRd` and `callWr` bound its own accesses; the allocator's
+effects are not in them. That they are apart from the flags, or from another call's accesses, is not stated.
+
+When this call initializes the flags, the run is not one segment of `SinkCodeSteps`: there `Once::call` ends its segment,
+so a boundary comes after it, before `claim_tail`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -104,7 +107,7 @@ variable {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m
 
 /-- **The run of a call of the sink to its claim's `xchgb`**, the call's read bytes in its job, the calls of the C
 library from a state `σ₀` of the pool's machine: `claim_first_read` and `claim_tail`, in any sets that hold `callRd` and
-`callWr` at `σ₀`. The machine reaches a stop, or `absorb`'s `cX`, at an atomic access to the flag of block
+`callWr`. The machine reaches a stop, or `absorb`'s `cX`, at an atomic access to the flag of block
 `first / 2 ^ b` of the builder. The `xchgb` is not run. `hlive` is as in `claim_first_read`. -/
 theorem claim_xchg_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
@@ -120,7 +123,7 @@ theorem claim_xchg_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
     (hsees : SinkSees rt Ss (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
       (merkleHeap (frameAt m0 1344)) xs σ₀ m m.dmem)
     (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live)
-    (hRd : ∀ q, callRd σ₀ Ss m q → Rd q) (hWr : ∀ q, callWr σ₀ Ss m q → Wr q) :
+    (hRd : ∀ q, callRd Ss m q → Rd q) (hWr : ∀ q, callWr Ss m q → Wr q) :
     ∃ d0 x, Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
         (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
       AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧

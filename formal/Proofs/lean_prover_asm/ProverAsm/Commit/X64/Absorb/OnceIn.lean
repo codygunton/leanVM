@@ -11,8 +11,8 @@ public import ProverAsm.Commit.X64.Absorb.OnceInit
 its closure by its own (`Once.closure_specIn`), both from their code, and `Once::call` is one step (`OnceCallIn`),
 `calloc` one step inside it.
 
-- `firstWr`: what this part writes: the call's stack, the builder's `OnceLock`, and, as the two confined contracts
-  state it, the runtime's memory and bytes that were not data memory at the entry (`calloc`'s).
+- `firstWr`: what this part writes: the call's stack and the builder's `OnceLock`. The allocator's effects are not in
+  it: `CallocIn` asks only for `calloc`'s stack. The cuts state them (`OnceAt`, `rtRel`).
 - `firstRd`: what it reads: also what `absorb`'s own code reads (`leadRd`), the closure's `call_mut` slot and
   `calloc`'s GOT slot.
 - `onceR_seg`: `OnceLock::initialize` meets `OnceR` within these sets.
@@ -26,15 +26,14 @@ open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X6
 
 @[expose] public section
 
-/-- **What `absorb`, entered at `m0`, writes up to the claim**: its stack, the builder's `OnceLock`, the runtime's
-memory at `σ0` and what was not data memory. -/
-def firstWr (σ0 : RtState) (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  scratchRet m0 S q ∨ InRange (off (reg m0 .rdi) 288) 24 q ∨ σ0.own q ∨ Unm m0 q
+/-- **What `absorb`, entered at `m0`, writes up to the claim**: its stack and the builder's `OnceLock`. -/
+def firstWr (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m0 S q ∨ InRange (off (reg m0 .rdi) 288) 24 q
 
 /-- **What `absorb`, entered at `m0`, reads up to the claim**: what it writes, the builder's header and `memcpy`'s GOT
 slot (`leadRd`), the closure's `call_mut` slot and `calloc`'s GOT slot. -/
-def firstRd [Kraken.Labels] (σ0 : RtState) (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  firstWr σ0 S m0 q ∨ leadRd S m0 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
+def firstRd [Kraken.Labels] (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  firstWr S m0 q ∨ leadRd S m0 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
@@ -44,14 +43,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **`OnceLock::initialize`'s accesses are within `absorb`'s**, called at `m`. -/
 theorem once_init_in (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : OnceInit.initStack Sc + fsz ≤ S) {m : MachineData}
     (hc : InitCall σ0 m0 m) :
-    (∀ q, OnceInit.onceInitWr σ0 Sc m q → firstWr σ0 S m0 q) ∧
-      ∀ q, OnceInit.onceInitRd σ0 Sc m q → firstRd σ0 S m0 q := by
-  have hW : ∀ q, OnceInit.onceInitWr σ0 Sc m q → firstWr σ0 S m0 q := fun q hq ↦ by
-    rcases hq with hq | hq | hq | hq
-    · exact .inr (.inr (.inl hq))
-    · exact .inr (.inr (own_or_unm hc.kept hq))
+    (∀ q, OnceInit.onceInitWr Sc m q → firstWr S m0 q) ∧
+      ∀ q, OnceInit.onceInitRd Sc m q → firstRd S m0 q := by
+  have hW : ∀ q, OnceInit.onceInitWr Sc m q → firstWr S m0 q := fun q hq ↦ by
+    rcases hq with hq | hq
     · exact .inl (callee_stack hrt hSc hc.rsp hq).1
-    · rw [hc.rdi] at hq; exact .inr (.inl hq)
+    · rw [hc.rdi] at hq; exact .inr hq
   refine ⟨hW, fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq
   · exact .inl (hW q hq)
@@ -70,8 +67,8 @@ that `rt` allows (`hσ`). -/
 theorem onceR_seg (hrt : RtPre rt S σ0 m0) {ki kc Sc : Nat}
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc) (hb : rt.budget ≤ Sc)
-    (hσ : rt.pre σ0) (hSc : OnceInit.initStack Sc + fsz ≤ S) (hRd : ∀ q, firstRd σ0 S m0 q → Rd q)
-    (hWr : ∀ q, firstWr σ0 S m0 q → Wr q) :
+    (hσ : rt.pre σ0) (hSc : OnceInit.initStack Sc + fsz ≤ S) (hRd : ∀ q, firstRd S m0 q → Rd q)
+    (hWr : ∀ q, firstWr S m0 q → Wr q) :
     OnceR rt σ0 m0 (SegStepIn Host.exe rt Rd Wr) (OnceInit.initStack Sc) := fun n m hm hc ↦ by
   obtain ⟨hW, hR⟩ := once_init_in hrt hSc hc
   exact (OnceInit.once_init_specIn hpi (Once.closure_specIn hpc hb) σ0 n none m hσ hm).of_imp fun _ _ h ↦
@@ -82,8 +79,8 @@ theorem c8_stepIn (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuil
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {ki kc Sc : Nat}
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc) (hb : rt.budget ≤ Sc)
-    (hσ : rt.pre σ0) (hSc : OnceInit.initStack Sc + fsz ≤ S) (hRd : ∀ q, firstRd σ0 S m0 q → Rd q)
-    (hWr : ∀ q, firstWr σ0 S m0 q → Wr q) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hσ : rt.pre σ0) (hSc : OnceInit.initStack Sc + fsz ≤ S) (hRd : ∀ q, firstRd S m0 q → Rd q)
+    (hWr : ∀ q, firstWr S m0 q → Wr q) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨

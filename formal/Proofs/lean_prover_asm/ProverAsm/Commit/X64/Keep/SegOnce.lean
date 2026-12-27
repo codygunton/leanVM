@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.OnceIn
 public import ProverAsm.Commit.X64.Keep.SegPrefix
+import ProverAsm.Runtime.Mono
 
 /-!
 # A sink call's run up to the claim of its block, its accesses confined
@@ -15,9 +16,9 @@ run.
 - `callRd`, `callWr`: what the call reads and writes up to there.
 - `claim_first`: the run from `absorb`'s precondition; `claim_first_read`: for a call with the read bytes in its job
   (`readJob`, `readJ`), in `rt.at σ₀`.
-- `callWr_in`, `callRd_in`: for that call a write is of the job's bytes, the stack, or a byte of the job's `Fresh` that
-  is in no block of its heap in the machine's memory; a read is of these or of two GOT slots. `callWr_off_rows`: no
-  write is of a row.
+- `callWr_in`, `callRd_in`: for that call a write is of the job's bytes or the stack; a read is of these or of two GOT
+  slots. `callWr_off_rows`: no write is of a row. `callWr_off_rt`: no write is of the runtime's memory or of a byte that
+  is not data memory. The allocator changes such bytes, and those changes are the runtime's (`CallocIn`).
 
 `SinkSees` does not say that the builder's blocks are live in `σ₀`: `hlive` stays a premise, at `σ₀`, with `ReadImage`.
 -/
@@ -49,14 +50,14 @@ theorem sinkCallPre_sees [Host] {rt : Runtime} {S : Nat} {Sk : Sink} {j : SinkJo
 
 /-! ## The run -/
 
-/-- **What a sink call, entered at `m` with `S` bytes of stack and the runtime at `σ`, writes up to the claim**: its
-stack, the `OnceLock` of the builder that its environment names, the runtime's memory and what is not data memory. -/
-def callWr (σ : RtState) (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
-  scratchRet m S q ∨ InRange (off (word m.dmem (reg m .rdi)) 288) 24 q ∨ σ.own q ∨ Unm m q
+/-- **What a sink call, entered at `m` with `S` bytes of stack, writes up to the claim**: its stack and the `OnceLock`
+of the builder that its environment names. -/
+def callWr (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m S q ∨ InRange (off (word m.dmem (reg m .rdi)) 288) 24 q
 
 /-- **What it reads**: what it writes, `prefixRd`, the closure's `call_mut` slot and `calloc`'s GOT slot. -/
-def callRd [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
-  callWr σ S m q ∨ prefixRd S m q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
+def callRd [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+  callWr S m q ∨ prefixRd S m q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
@@ -74,7 +75,7 @@ theorem claim_first {Rd Wr : BitVec 64 → Prop} {kc ka ki kf lanes Sc : Nat}
     (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
     (hb : rt.budget ≤ Sc) (hσ : rt.pre σ0) (hS : OnceInit.initStack Sc + Absorb.fsz ≤ S)
-    (hRd : ∀ q, callRd σ0 S m q → Rd q) (hWr : ∀ q, callWr σ0 S m q → Wr q) :
+    (hRd : ∀ q, callRd S m q → Rd q) (hWr : ∀ q, callWr S m q → Wr q) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cO
           (PO rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s (rtRel σ0.own) ∨
@@ -89,13 +90,11 @@ theorem claim_first {Rd Wr : BitVec 64 → Prop} {kc ka ki kf lanes Sc : Nat}
   -- the sets of `absorb`'s entry `m1` are the call's
   have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
-  have hW : ∀ q, Absorb.firstWr σ0 S m1 q → callWr σ0 S m q := fun q hq ↦ by
-    rcases hq with hq | hq | hq | hq
+  have hW : ∀ q, Absorb.firstWr S m1 q → callWr S m q := fun q hq ↦ by
+    rcases hq with hq | hq
     · exact .inl (hsr q hq)
-    · rw [ht.2.2.1] at hq; exact .inr (.inl hq)
-    · exact .inr (.inr (.inl hq))
-    · unfold Unm at hq; rw [ht.1] at hq; exact .inr (.inr (.inr hq))
-  have hR : ∀ q, Absorb.firstRd σ0 S m1 q → callRd σ0 S m q := fun q hq ↦ by
+    · rw [ht.2.2.1] at hq; exact .inr hq
+  have hR : ∀ q, Absorb.firstRd S m1 q → callRd S m q := fun q hq ↦ by
     rcases hq with hq | hq | hq
     · exact .inl (hW q hq)
     · refine .inr (.inl ?_)
@@ -111,7 +110,7 @@ variable {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m
   {pin : JPins}
 
 /-- **The run to the claim for a call of the sink with the read bytes in its job**, the calls of the C library from a
-state `σ₀` of the pool's machine (`hsees`), in any sets that hold `callRd` and `callWr` at `σ₀`. `hlive` says that the
+state `σ₀` of the pool's machine (`hsees`), in any sets that hold `callRd` and `callWr`. `hlive` says that the
 builder's blocks are live in `σ₀`, which `SinkSees` does not. -/
 theorem claim_first_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
@@ -127,7 +126,7 @@ theorem claim_first_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
     (hsees : SinkSees rt Ss (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
       (merkleHeap (frameAt m0 1344)) xs σ₀ m m.dmem)
     (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live)
-    (hRd : ∀ q, callRd σ₀ Ss m q → Rd q) (hWr : ∀ q, callWr σ₀ Ss m q → Wr q) :
+    (hRd : ∀ q, callRd Ss m q → Rd q) (hWr : ∀ q, callWr Ss m q → Wr q) :
     ∃ d0 x, Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
         (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
       AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
@@ -153,47 +152,62 @@ theorem claim_first_read {Rd Wr : BitVec 64 → Prop} {kc ka ki kf Sc : Nat}
 section
 variable {cx : Ctx} {a : BitVec 64} {Ss : Nat} {σ : RtState} {k first : Nat} {xs : List K} {m : MachineData}
 
-/-- **The writes are of the job's bytes, the call's stack, or `Fresh` memory in no block of the job's heap**, in the
-machine's memory: the form of `SinkCodeSteps.wrIn`. -/
-theorem callWr_in (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
+/-- **The writes are of the builder's header or the call's stack.** -/
+theorem callWr_hdr (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
     (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
       (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callWr σ Ss m q) :
-    readJ m0 lanes pin q ∨ scratchRet m Ss q ∨ ((readJob cx σ0 T sc lanes m0 msg pin a).Fresh q ∧
-      ¬ HeapAt (merkleHeap (frameAt m0 1344)) m.dmem q) := by
+    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callWr Ss m q) :
+    scratchRet m Ss q ∨ ∃ i < mbBytes, q = frameAt m0 1344 + BitVec.ofNat 64 i := by
   have henv := (claimImage_of_read h hR hpre hlive).env
-  obtain ⟨⟨-, -, hla, -⟩, hrdi, -, -, -, -, -, -, -, -, -, -, -, hHl, -, -, -, -, -, hfr, -⟩ := hpre
-  have hrdi : reg m .rdi = frameAt m0 296 := hrdi
-  rcases hq with hq | hq | hq | hq
-  · exact .inr (.inl hq)
+  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
+  rcases hq with hq | hq
+  · exact .inl hq
   · rw [hrdi, henv] at hq
-    refine .inl (readJ_of_keepJ (merkleJ_hdr ⟨288 + (q - off (frameAt m0 1344) 288).toNat, ?_, ?_⟩))
+    refine .inr ⟨288 + (q - off (frameAt m0 1344) 288).toNat, ?_, ?_⟩
     · have hq : (q - off (frameAt m0 1344) 288).toNat < 24 := hq
       unfold mbBytes; omega
     · rw [BitVec.ofNat_add, ← BitVec.add_assoc]
       exact eq_add_of_inRange hq
-  · refine .inr (.inr ⟨hfr q (.inl hq), fun ⟨b, hb, hin⟩ ↦ ?_⟩)
-    refine hla.1 b (hHl b hb) _ hin ?_
-    rwa [← eq_add_of_inRange hin]
-  · refine .inr (.inr ⟨hfr q (.inr (.inl hq)), fun ⟨b, hb, hin⟩ ↦ ?_⟩)
-    have hmap := (hla.2.2 b (hHl b hb)).1 _ hin
-    rw [← eq_add_of_inRange hin] at hmap
-    unfold Unm at hq
-    rw [Option.isNone_iff_eq_none.mp hq] at hmap
-    cases hmap
+
+/-- **The writes are of the job's bytes or the call's stack**: the first two cases of `SinkCodeSteps.wrIn`. -/
+theorem callWr_in (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
+    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
+      (merkleHeap (frameAt m0 1344)) σ k first xs m)
+    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callWr Ss m q) :
+    readJ m0 lanes pin q ∨ scratchRet m Ss q :=
+  (callWr_hdr h hR hpre hlive hq).symm.imp_left fun hq ↦ readJ_of_keepJ (merkleJ_hdr hq)
+
+/-- **No write is of the runtime's memory, or of a byte that is not data memory at the call's entry**: the allocator's
+effects are not among the call's writes. -/
+theorem callWr_off_rt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
+    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
+      (merkleHeap (frameAt m0 1344)) σ k first xs m)
+    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callWr Ss m q) :
+    ¬ σ.own q ∧ (m.dmem.get? q).isSome := by
+  obtain ⟨hrt, -, -, -, -, hInv, -, -, -, -, -, -, hJo, -⟩ := id hpre
+  refine ⟨?_, ?_⟩
+  · rcases callWr_in h hR hpre hlive hq with hq | hq
+    · exact (hJo q hq).1
+    · exact hrt.2.2.2.1 q hq
+  · rcases callWr_hdr h hR hpre hlive hq with hq | ⟨i, hi, rfl⟩
+    · exact mapped_of_scratchRet hrt.1 hq
+    · by_cases hw : PtrWord (frameAt m0 1344) (frameAt m0 1344 + BitVec.ofNat 64 i)
+      · obtain ⟨h1, h2⟩ := (ptrWord_hdr _ hi).mp hw
+        have := hInv.2.2.1 (i - mbFlagsPtr) (by omega)
+        rwa [show mbFlagsPtr + (i - mbFlagsPtr) = i by omega] at this
+      · exact (hInv.1 _ (.inl ⟨Runtime.inRange_add hi, hw⟩)).2.2.2
 
 /-- **The reads are of the same bytes or of the GOT slots of `memcpy` and `calloc`.** -/
 theorem callRd_in (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
     (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
       (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callRd σ Ss m q) :
-    (readJ m0 lanes pin q ∨ scratchRet m Ss q ∨ ((readJob cx σ0 T sc lanes m0 msg pin a).Fresh q ∧
-      ¬ HeapAt (merkleHeap (frameAt m0 1344)) m.dmem q)) ∨
+    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callRd Ss m q) :
+    (readJ m0 lanes pin q ∨ scratchRet m Ss q) ∨
       InRange (gotAddr "memcpy") 8 q ∨ InRange (gotAddr "calloc") 8 q := by
   rcases hq with hq | hq | hq | hq
   · exact .inl (callWr_in h hR hpre hlive hq)
   · rcases prefixRd_in h hR hpre hlive hq with hq | hq | hq
-    · exact .inl (.inr (.inl hq))
+    · exact .inl (.inr hq)
     · exact .inl (.inl hq)
     · exact .inr (.inl hq)
   · exact .inl (.inl (readJ_of_read (mem_readAddrs (r := claimOnceSlot)
@@ -204,40 +218,14 @@ theorem callRd_in (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
 theorem callWr_off_rows (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
     (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
       (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callWr σ Ss m q) :
+    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) {q : BitVec 64} (hq : callWr Ss m q) :
     ¬ InRange (reg m .rdx) (8 * xs.length) q := fun hr ↦ by
-  rcases callWr_in h hR hpre hlive hq with hj | hs | -
+  rcases callWr_in h hR hpre hlive hq with hj | hs
   · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hrJ, -⟩ := hpre
     refine hrJ _ hr ?_
     unfold off
     rwa [← eq_add_of_inRange hr]
   · exact (prefixWr_off hpre hs).2 hr
-  · obtain ⟨hrt, -, -, -, hks, -, -, -, -, -, -, -, -, -, hoff, hrown, -, hrJ, -⟩ := id hpre
-    rcases hq with hq | hq | hq | hq
-    · exact Absorb.off_not_scratch hrt hoff hr hq
-    · refine prefix_off_rows h hR hpre hlive (.inr (.inr (.inl ?_))) hr
-      have hq : (q - off (word m.dmem (reg m .rdi)) 288).toNat < 24 := hq
-      have e := eq_add_of_inRange (a := off (word m.dmem (reg m .rdi)) 288) (n := 24) hq
-      unfold off at e hq
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add] at e
-      rw [e]
-      exact Runtime.inRange_add (by omega)
-    · refine hrown _ hr ?_
-      unfold off
-      rwa [← eq_add_of_inRange hr]
-    · have hlen : (xs.flatMap K.toBytes).length = 8 * xs.length := by
-        clear hks hrown hrJ hoff hpre hr
-        induction xs with
-        | nil => rfl
-        | cons x xs ih =>
-          rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
-          simp only [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.length_map, List.length_range]
-          omega
-      have hv := hks.2 (q - reg m .rdx).toNat (by rw [hlen]; exact hr)
-      rw [← eq_add_of_inRange hr] at hv
-      unfold Unm at hq
-      rw [hv] at hq
-      cases hq
 
 end
 
@@ -249,6 +237,7 @@ end
 #guard_axioms claim_first
 #guard_axioms claim_first_read
 #guard_axioms callWr_in
+#guard_axioms callWr_off_rt
 #guard_axioms callRd_in
 #guard_axioms callWr_off_rows
 

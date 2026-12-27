@@ -75,16 +75,16 @@ structure AtCall [Kraken.Labels] (m0 m : MachineData) : Prop where
 def wordNe : SBool :=
   .not (.cmp .eq .W32 (.bin .and .W32 (.load 1 16 4) (.load 1 16 4)) (.lit 0))
 
-/-- **What `initialize` writes**, entered at `m0` with the runtime at `σ`: the runtime's memory and the bytes
-that are not data memory (the closure's `calloc`), the `initStack Sc` bytes of stack below RSP that it,
-`Once::call` and the closure take, the return address, and the `OnceLock`. -/
-def onceInitWr (σ : RtState) (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  σ.own q ∨ (m0.dmem.get? q).isNone ∨ scratchRet m0 (initStack Sc) q ∨ InRange (reg m0 .rdi) 24 q
+/-- **What `initialize` writes**, entered at `m0`: the `initStack Sc` bytes of stack below RSP that it, `Once::call` and
+the closure take, the return address, and the `OnceLock`. The allocator's effects are not in it (`Once.closureWr`);
+`OnceInitPost` states them. -/
+def onceInitWr (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m0 (initStack Sc) q ∨ InRange (reg m0 .rdi) 24 q
 
 /-- **What `initialize` reads**: what it writes, the flags' count at RSI, the vtable's `call_mut` word that
 `Once::call` reads and `calloc`'s GOT slot. -/
-def onceInitRd [Kraken.Labels] (σ : RtState) (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  onceInitWr σ Sc m0 q ∨ InRange (reg m0 .rsi) 8 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
+def onceInitRd [Kraken.Labels] (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+  onceInitWr Sc m0 q ∨ InRange (reg m0 .rsi) 8 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
 
 /-- **`Once::call`'s return** from its entry `m`, as `OnceCallSpec` states it (`OncePost`), `S` the closure's
 stack `Sc + closureFrame`, the closure's run as `ClosurePost` says, for `initialize` entered at `m0`. -/
@@ -395,20 +395,20 @@ theorem frame_in (h : OnceInitPre rt (initStack Sc) σ n fp m0) {d : MachineData
     {ret : BitVec 64} :
     (∀ (r : Nat) (b : BitVec 64) (l : Nat),
       (Env.ofMachine d [(stackBelow m0 48, 56), (reg m0 .rdi, 24)] vars ret).regions[r]? = some (b, l) →
-      ∀ i < l, onceInitRd σ Sc m0 (b + BitVec.ofNat 64 i)) ∧
+      ∀ i < l, onceInitRd Sc m0 (b + BitVec.ofNat 64 i)) ∧
     (∀ (r : Nat) (b : BitVec 64) (l : Nat),
       (Env.ofMachine d [(stackBelow m0 48, 56), (reg m0 .rdi, 24)] vars ret).regions[r]? = some (b, l) →
       r ∉ (Env.ofMachine d [(stackBelow m0 48, 56), (reg m0 .rdi, 24)] vars ret).roRegions →
-      ∀ i < l, onceInitWr σ Sc m0 (b + BitVec.ofNat 64 i)) := by
+      ∀ i < l, onceInitWr Sc m0 (b + BitVec.ofNat 64 i)) := by
   have hW : ∀ (r : Nat) (b : BitVec 64) (l : Nat),
       (Env.ofMachine d [(stackBelow m0 48, 56), (reg m0 .rdi, 24)] vars ret).regions[r]? = some (b, l) →
-      ∀ i < l, onceInitWr σ Sc m0 (b + BitVec.ofNat 64 i) := fun r b l hb i hi ↦ by
+      ∀ i < l, onceInitWr Sc m0 (b + BitVec.ofNat 64 i) := fun r b l hb i hi ↦ by
     match r, hb with
     | 0, hb =>
       cases hb
-      exact .inr (.inr (.inl (frame_scratch h (o := 0) (len := 56) (by omega)
-        (by rw [off, BitVec.add_zero]; exact Cfg.inRange_base_add hi))))
-    | 1, hb => cases hb; exact .inr (.inr (.inr (Cfg.inRange_base_add hi)))
+      exact .inl (frame_scratch h (o := 0) (len := 56) (by omega)
+        (by rw [off, BitVec.add_zero]; exact Cfg.inRange_base_add hi))
+    | 1, hb => cases hb; exact .inr (Cfg.inRange_base_add hi)
     | _ + 2, hb => simp at hb
   exact ⟨fun r b l hb i hi ↦ .inl (hW r b l hb i hi), fun r b l hb _ ↦ hW r b l hb⟩
 
@@ -480,18 +480,18 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
 `initialize`'s. -/
 theorem call_in (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m0 m) :
     (∀ q, InRange (reg m .rdi) 4 q ∨ InRange (reg m .rdx + 32#64) 8 q ∨
-      scratchRet m (Sc + closureFrame + onceFrame) q ∨ onceInitRd σ Sc m0 q → onceInitRd σ Sc m0 q) ∧
-    (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (Sc + closureFrame + onceFrame) q ∨ onceInitWr σ Sc m0 q →
-      onceInitWr σ Sc m0 q) := by
+      scratchRet m (Sc + closureFrame + onceFrame) q ∨ onceInitRd Sc m0 q → onceInitRd Sc m0 q) ∧
+    (∀ q, InRange (reg m .rdi) 4 q ∨ scratch m (Sc + closureFrame + onceFrame) q ∨ onceInitWr Sc m0 q →
+      onceInitWr Sc m0 q) := by
   obtain ⟨hT, htop, -⟩ := nums h
   have hB := base_toNat h
   have hrsp2N : (rspOf m).toNat = (rspOf m0).toNat - 48 := by rw [a.rsp, hB]
   have hso : Sc + closureFrame + onceFrame = Sc + 144 := rfl
-  have hword : ∀ q, InRange (reg m .rdi) 4 q → onceInitWr σ Sc m0 q := fun q hq ↦ by
-    rw [a.rdi] at hq; exact .inr (.inr (.inr (word_lock h hq).1))
-  have hstk : ∀ q, scratchRet m (Sc + closureFrame + onceFrame) q → onceInitWr σ Sc m0 q := fun q hq ↦ by
+  have hword : ∀ q, InRange (reg m .rdi) 4 q → onceInitWr Sc m0 q := fun q hq ↦ by
+    rw [a.rdi] at hq; exact .inr (word_lock h hq).1
+  have hstk : ∀ q, scratchRet m (Sc + closureFrame + onceFrame) q → onceInitWr Sc m0 q := fun q hq ↦ by
     rw [scratchRet_iff (by rw [hrsp2N, hso]; omega) (by rw [hrsp2N]; omega), hrsp2N, hso] at hq
-    exact .inr (.inr (.inl ((sr_iff h q).2 (by omega))))
+    exact .inl ((sr_iff h q).2 (by omega))
   refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · rcases hq with hq | hq | hq | hq
     · exact .inl (hword q hq)
@@ -506,26 +506,24 @@ theorem call_in (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m0 m)
 /-- **The closure's accesses**, called back from `Once::call` at `m1`, within `initialize`'s. -/
 theorem closure_in (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m0 m) {m1 : MachineData}
     (hcb : OnceCallback rt (Sc + closureFrame) σ m m1) :
-    (∀ q, Once.closureRd σ Sc (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) m1 q → onceInitRd σ Sc m0 q) ∧
-    (∀ q, Once.closureWr σ Sc (off (stackBelow m0 48) 24) (reg m0 .rdi) m1 q → onceInitWr σ Sc m0 q) := by
-  obtain ⟨⟨j, hj, hrsp1⟩, -, hrdi1, -, hk1, -, -⟩ := hcb
+    (∀ q, Once.closureRd Sc (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) m1 q → onceInitRd Sc m0 q) ∧
+    (∀ q, Once.closureWr Sc (off (stackBelow m0 48) 24) (reg m0 .rdi) m1 q → onceInitWr Sc m0 q) := by
+  obtain ⟨⟨j, hj, hrsp1⟩, -, hrdi1, -, -, -, -⟩ := hcb
   obtain ⟨hT, htop, -⟩ := nums h
   obtain ⟨hr1, -, -, -⟩ := callback_nums h a hj hrsp1
   have hof : onceFrame = 112 := rfl
   have hcf : closureFrame = 32 := rfl
   rw [hof] at hj
-  have hW : ∀ q, Once.closureWr σ Sc (off (stackBelow m0 48) 24) (reg m0 .rdi) m1 q → onceInitWr σ Sc m0 q := by
-    rintro q (hq | hq | hq | hq | hq)
-    · exact .inl hq
-    · exact .inr (.inl (isNone_of_kept (a.kept.trans hk1) hq))
+  have hW : ∀ q, Once.closureWr Sc (off (stackBelow m0 48) 24) (reg m0 .rdi) m1 q → onceInitWr Sc m0 q := by
+    rintro q (hq | hq | hq)
     · rw [scratchRet_iff (by rw [hr1, hcf]; omega) (by rw [hr1]; omega), hr1, hcf] at hq
-      exact .inr (.inr (.inl ((sr_iff h q).2 (by omega))))
-    · exact .inr (.inr (.inl (frame_scratch h (o := 24) (len := 16) (by omega) hq)))
-    · exact .inr (.inr (.inr (by unfold InRange at hq ⊢; omega)))
+      exact .inl ((sr_iff h q).2 (by omega))
+    · exact .inl (frame_scratch h (o := 24) (len := 16) (by omega) hq)
+    · exact .inr (by unfold InRange at hq ⊢; omega)
   refine ⟨?_, hW⟩
   rintro q (hq | hq | hq | hq)
   · exact .inl (hW q hq)
-  · rw [hrdi1, a.rsi] at hq; exact .inl (.inr (.inr (.inl (frame_scratch h (o := 16) (len := 8) (by omega) hq))))
+  · rw [hrdi1, a.rsi] at hq; exact .inl (.inl (frame_scratch h (o := 16) (len := 8) (by omega) hq))
   · exact .inr (.inl hq)
   · exact .inr (.inr (.inr hq))
 
@@ -540,7 +538,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc n : Nat} {σ : RtState} {m0 m : Mac
 /-- **From `Once::call`'s return**, the closure run and the word `0`: `b3` releases the locals and returns,
 the `OnceLock` holding the closure's fresh flags. -/
 theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd σ Sc m0) (onceInitWr σ Sc m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
     (h : OnceInitPre rt (initStack Sc) σ n none m0)
     (a : AtCall m0 m) {st3 : MachineState} (hpc3 : st3.pc = Host.addrOf (k + b3Offset))
     (hrsp3 : rspOf st3.data = rspOf m + 8#64) (hsv23 : SavedOff σ.own m st3.data) (hdf3 : st3.data.df = false)
@@ -731,7 +729,7 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
 /-- **From `Once::call`'s entry** with the word `3`: `Once::call`'s run to its return (`hcall`, as its
 contract states it), then `back_step`. -/
 theorem call_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd σ Sc m0) (onceInitWr σ Sc m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
     (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState} (a : AtCall m0 st2.data)
     (hret : retOf st2.data = Host.addrOf (k + b2Offset + b2.length))
     (hcall : Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ AtStop st) st2) :
@@ -805,7 +803,7 @@ theorem at_call {σ : RtState} {n : Nat} {fp : Option (BitVec 64 × Nat)} {m0 : 
 theorem once_init_run (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option (BitVec 64 × Nat)}
     {m0 : MachineData} (h : OnceInitPre rt (initStack Sc) σ n fp m0)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd σ Sc m0) (onceInitWr σ Sc m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
     (hcall : fp = none → ∀ st2 : MachineState, AtCall m0 st2.data → st2.pc = Kraken.label! onceCallLabel →
       Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ AtStop st) st2) :
     Eventually tr (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m0 st ∨ AtStop st)
@@ -903,7 +901,7 @@ each step reading only `onceInitRd` and writing only `onceInitWr` of the entry s
 one step within them (`OnceCallIn`), the closure it calls within them too. -/
 @[expose] def OnceInitSpecIn (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ n fp m, rt.pre σ → OnceInitPre rt (initStack Sc) σ n fp m →
-    Eventually (SegStepIn Host.exe rt (onceInitRd σ Sc m) (onceInitWr σ Sc m))
+    Eventually (SegStepIn Host.exe rt (onceInitRd Sc m) (onceInitWr Sc m))
       (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m st ∨ AtStop st) ⟨m, Kraken.label! onceInitLabel⟩
 
 /-- **`OnceLock::initialize` meets its contract, its accesses confined**, from the closure's confined
@@ -914,8 +912,8 @@ theorem once_init_specIn (hp : Placed code k) (hcl : Once.ClosureSpecIn rt Sc) :
   subst hfp
   obtain ⟨hpreO, hdf2, h16, hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩ := once_pre h a
   obtain ⟨hRd, hWr⟩ := call_in h a
-  refine .step _ _ (.inr ⟨Sc + closureFrame, σ, Kraken.label! claimOnceClosureLabel, onceInitRd σ Sc m0,
-    onceInitWr σ Sc m0, fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2,
+  refine .step _ _ (.inr ⟨Sc + closureFrame, σ, Kraken.label! claimOnceClosureLabel, onceInitRd Sc m0,
+    onceInitWr Sc m0, fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2,
     hpc, ⟨hσ, hpreO, hdf2, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩, fun q hq ↦ hRd q hq, fun q hq ↦ hWr q hq,
     fun _ m1 hcb1 ↦ ?_, fun _ h ↦ h⟩) fun _ h ↦ .done _ h
   obtain ⟨hcRd, hcWr⟩ := closure_in h a hcb1
