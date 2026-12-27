@@ -414,10 +414,11 @@ theorem frame_in (h : OnceInitPre rt (initStack Sc) σ n fp m0) {d : MachineData
     | _ + 2, hb => simp at hb
   exact ⟨fun r b l hb i hi ↦ .inl (hW r b l hb i hi), fun r b l hb _ ↦ hW r b l hb⟩
 
-/-- **`Once::call`'s precondition** at its entry `m` with the word `3`, from `initialize`'s. -/
-theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0 m) :
+/-- **`Once::call`'s precondition** at its entry `m` with the word `v`, from `initialize`'s with that word. -/
+theorem once_pre_at (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m0 m) {v : Nat}
+    (hv : WordAt m0.dmem (off (reg m0 .rdi) 16) 4 v) :
     RtPre rt (Sc + closureFrame + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-      WordAt m.dmem (reg m .rdi) 4 3 ∧ NoWrap (reg m .rdi) 4 ∧
+      WordAt m.dmem (reg m .rdi) 4 v ∧ NoWrap (reg m .rdi) 4 ∧
       (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (Sc + closureFrame + onceFrame) p) ∧
       GotApart (reg m .rdi) 4 ∧
       WordAt m.dmem (reg m .rdx + 32#64) 8 (Kraken.label! claimOnceClosureLabel).toBitVec.toNat ∧
@@ -434,9 +435,9 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
   have hpreO : RtPre rt (Sc + closureFrame + onceFrame) σ m :=
     RtPre.of_push (j := 48) h.1 a.rsp a.kept a.same
   have h16 : (rspOf m).toNat % 16 = 8 := by have := h.2.2.1; rw [hrsp2N]; omega
-  have hw3 : WordAt m.dmem (reg m .rdi) 4 3 := by
+  have hw3 : WordAt m.dmem (reg m .rdi) 4 v := by
     rw [a.rdi]
-    exact h.2.2.2.2.1.of_agree fun i hi ↦ a.same _ fun hin ↦
+    exact hv.of_agree fun i hi ↦ a.same _ fun hin ↦
       (lock_off h (word_lock h (inRange_add hi (by omega))).1).2.2
         (frame_scratch h (o := 0) (len := 48) (by omega) (by rwa [off, BitVec.add_zero]))
   have hnwW : NoWrap (reg m .rdi) 4 := by
@@ -477,6 +478,19 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
   · rw [a.rdi] at hw
     have := (word_lock h hw).2
     omega
+
+/-- **`Once::call`'s precondition** at its entry `m` with the word `3`, from `initialize`'s. -/
+theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0 m) :
+    RtPre rt (Sc + closureFrame + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+      WordAt m.dmem (reg m .rdi) 4 3 ∧ NoWrap (reg m .rdi) 4 ∧
+      (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (Sc + closureFrame + onceFrame) p) ∧
+      GotApart (reg m .rdi) 4 ∧
+      WordAt m.dmem (reg m .rdx + 32#64) 8 (Kraken.label! claimOnceClosureLabel).toBitVec.toNat ∧
+      NoWrap (reg m .rdx + 32#64) 8 ∧
+      (∀ p, InRange (reg m .rdx + 32#64) 8 p →
+        ¬ scratchRet m (Sc + closureFrame + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p) ∧
+      OnceErrnoOk (Sc + closureFrame + onceFrame) m (reg m .rdi) :=
+  once_pre_at h a h.2.2.2.2.1
 
 /-- **`Once::call`'s accesses**, the `Once` word, the vtable's `call_mut` word and its stack, within
 `initialize`'s. -/
