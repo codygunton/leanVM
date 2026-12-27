@@ -377,8 +377,10 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {tb cell pool wp : BitVec 64} {off T : Nat} {sc : Scratches}
 
 /-- **The premise of a warm call at Prove's entry**, beside `EntryHyp`: the image, the pool that an earlier call left,
-the dispatcher in no task, the hole unmapped; no object of the call is in the pool's or the threads' memory; and no
-thread-local byte of a worker is one that the image fixes. -/
+the dispatcher in no task, the hole unmapped; no object of the call is in the pool's or the threads' memory; no
+thread-local
+byte of a worker is one that the image fixes; and (`threads`) the dispatcher's `IN_TASK` is in no other thread's
+`SCRATCH`: the thread-local blocks of two threads are apart. -/
 structure WarmStart (b : ProverX64V3Clmul.Shim.Ctx) (R : BitVec 64 → Prop) (tb : BitVec 64) (off T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) : Prop where
   image : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0
@@ -389,6 +391,8 @@ structure WarmStart (b : ProverX64V3Clmul.Shim.Ctx) (R : BitVec 64 → Prop) (tb
   hole : HoleUnmapped b.m0.dmem
   call : ∀ q, CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q → ¬ WarmOwn b.σ₀ T pool wp sc b.m0.dmem q
   cells : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q
+  threads : ∀ i, 0 < i → i < T →
+    ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
 
 /-- What a warm call of Prove holds from its entry. -/
 noncomputable abbrev WarmStart.set (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64)
@@ -451,16 +455,18 @@ theorem WarmStart.hold (W : WarmStart b R tb off T pool wp cell sc) (he : EntryH
 
 /-- **A legal warm call gives `WarmStart`** (`WarmPre`, `ReturnsWarm.lean`). The premise `hmain`: the thread record of
 the calling thread, which the pool's array names, is in none of the call's objects. `WarmPre` says it of the other
-workers' records only. -/
+workers' records only. `hthr` is `WarmStart.threads`. -/
 theorem WarmPre.start {Sr Sw : Nat} {M : BitVec 64 → Prop} {retAddr : Int64}
     (h : WarmPre proveImage Sr Sw (frameSize + b.S) 1 x R b.buf b.cap b.m0 retAddr b.rt b.σ₀ tb cell off M
       (.warm T pool wp sc))
     (hmain : 2 ≤ T → ProverAsm.Runtime.WordAt b.m0.dmem (onceAddr wp 0) 4 0 → ∀ q,
-      InRange (threadOf b.m0.dmem wp 0) threadBytes q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q) :
+      InRange (threadOf b.m0.dmem wp 0) threadBytes q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
+    (hthr : ∀ i, 0 < i → i < T →
+      ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)) :
     WarmStart b R tb off T pool wp cell sc := by
   obtain ⟨h1, h2, h3⟩ := h.pool
   refine ⟨h.image, h3, h1, h2, h.ready.inTask, h.entry.2.2.2.2.2.2.2.2.2.2, fun q hc hw ↦ ?_,
-    fun i hi q hq ⟨r, hr, hin⟩ ↦ ?_⟩
+    fun i hi q hq ⟨r, hr, hin⟩ ↦ ?_, hthr⟩
   · have hM : ∀ q, PoolSt.mem b.σ₀ b.m0.dmem (.warm T pool wp sc) q →
         ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q :=
       fun q hq hc ↦ h.apart q hc (h.poolMem q hq)

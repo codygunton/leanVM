@@ -172,7 +172,7 @@ theorem In.live_not_src (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) {b : 
   · exact hla.1 b hb i hi h
   · exact some_of_not_unm ((hla.2.2 b hb).1 i hi) h
   · have hl' := (V.frees_held H.shared.1 hb' (Nat.zero_lt_of_lt h)).1
-    exact hn (live_eq hla hb hl' (inRange_of hi) h ▸ hb')
+    exact hn (liveApart_eq hla hb hl' (inRange_of hi) h ▸ hb')
 
 /-- **A byte of the call's stack or of a caller's object**: data memory, none that the runtime may take, none of the
 shared memory. -/

@@ -71,12 +71,11 @@ theorem CommitPre.swapRt {rt' : Runtime} {loc : CommitLoc} (h : CommitPre rt' S 
   obtain ⟨h1, h2, h3, ⟨h4, -, h5⟩, h6⟩ := h
   exact ⟨h1, h2, h3, ⟨h4, hi, h5⟩, h6⟩
 
-/-- **The blocks `bs` can be lent at `m`**: they are live; and none of their bytes is on the stack, in a worker's
+/-- **The blocks `bs` can be lent at `m`**: they are live; and none of their bytes is in a worker's
 scratch, one that the pool reads or its threads use, or one of what the commitment and `ood_sample` read. -/
 structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
     (bs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   live : ∀ b ∈ bs, b ∈ σ.live
-  stack : ∀ q, InRegions bs q → ¬ scratchRet m S q
   scratch : ∀ q, InRegions bs q → ¬ InRegions (sc.regions T) q
   shared : ∀ q, InRegions bs q → ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q)
   thread : 2 ≤ T → ∀ q, InRegions bs q → ¬ ThreadRo q
@@ -106,11 +105,13 @@ theorem gotSlots_lend (h : GotSlots σ m.dmem) (hl : ∀ b ∈ bs, b ∈ σ.live
   · exact (h.1 l hl').2.2 i hi ho
   · exact h.2.1 c (hl c hc) l hl' i hi hin
 
-theorem rtPre_lend (h : RtPre rt S σ m) (hb : LendOff σ S T pool wp cell sc msg bs m) :
+/-- **The runtime's precondition** while the blocks are lent; they are off the call's stack (`hs`). -/
+theorem rtPre_lend (h : RtPre rt S σ m) (hb : LendOff σ S T pool wp cell sc msg bs m)
+    (hs : ∀ q, InRegions bs q → ¬ scratchRet m S q) :
     RtPre (lendRt rt bs) S (lend σ bs) m := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨h1, .inr ⟨σ, rfl, h2⟩, liveApart_lend h3 hb.live,
-    fun p hp ho => ho.elim (h4 p hp) fun hq => hb.stack p hq hp, gotSlots_lend h5 hb.live, h6⟩
+    fun p hp ho => ho.elim (h4 p hp) fun hq => hs p hq hp, gotSlots_lend h5 hb.live, h6⟩
 
 /-- **The pool is ready** while the blocks are lent. -/
 theorem poolReady_lend (hP : PoolReady σ T pool wp cell sc m.dmem) (hla : LiveApart σ m.dmem)
@@ -165,7 +166,7 @@ theorem rc_oodRo : rcR ∈ (oodRo : List (BitVec 64 × Nat)) :=
 
 /-- **`CommitPre`** while the blocks are lent. -/
 theorem commitPre_lend {L : MachineData → Prop} (h : CommitPre rt S σ T pool wp cell sc (locWith L) msg m)
-    (hb : LendOff σ S T pool wp cell sc msg bs m) :
+    (hb : LendOff σ S T pool wp cell sc msg bs m) (hs : ∀ q, InRegions bs q → ¬ scratchRet m S q) :
     CommitPre (lendRt rt bs) S (lend σ bs) T pool wp cell sc (locWith L) msg m := by
   obtain ⟨hdf, hal, hF, hRt, hP, hL, htab, hvt, hcl, hrc, hks, hlen, hN6, hρ, hNρ, hnL, hreg, hres, hfrm, hfa, hscr,
     hpan, hrod, hhole⟩ := h
@@ -189,7 +190,7 @@ theorem commitPre_lend {L : MachineData → Prop} (h : CommitPre rt S σ T pool 
       (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) :: (commitConsts ++ oodRo) :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_append_right _ rc_oodRo))))
-  refine ⟨hdf, hal, frame_lend hF hla hb, rtPre_lend hRt hb, poolReady_lend hP hla hb, hL, htab, hvt, hcl, hrc, hks,
+  refine ⟨hdf, hal, frame_lend hF hla hb, rtPre_lend hRt hb hs, poolReady_lend hP hla hb, hL, htab, hvt, hcl, hrc, hks,
     hlen, hN6, hρ, hNρ, hnL, regions_lend hreg fun q hq ⟨r, hr, hin⟩ => ?_, hres, hfrm, hfa, hscr, hpan,
     rodata_lend hrod fun q hq ⟨r, hr, hin⟩ => ?_, hhole⟩
   · rcases List.mem_append.mp hr with hr | hr

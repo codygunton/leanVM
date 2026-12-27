@@ -53,7 +53,7 @@ def StatByte (tb p : BitVec 64) : Prop :=
     InStatics (spawnStatics tb) p
 
 /-- **The ready state with the memory `H` that it holds**, since the start `ms` with the runtime at `σs`. -/
-def ReadyAt (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem)
+def ReadySharedAt (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem)
     (H : BitVec 64 → Prop) : Prop :=
   (∃ M, ReadyState σ tb cell off M d ∧ ∀ p, H p ↔ M p ∨ StatByte tb p) ∧
     (∀ p, H p → (d.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1) ∧ cell = tb + addrOf workerIdDtpoffLabel ∧
@@ -319,7 +319,7 @@ variable [Kraken.Labels] {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {H
 
 /-- **The ready state as a state of the shared memory.** -/
 @[expose] def readyShared (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) : Shared where
-  At := ReadyAt tb cell off σs ms
+  At := ReadySharedAt tb cell off σs ms
   off h p hp := h.2.1 p hp
   step := by
     rintro σ σ' d d' H ⟨⟨M, hr, hH⟩, hoff, hcw, ht⟩ hthr hla hsame hown hkeep hnew
@@ -333,14 +333,14 @@ variable [Kraken.Labels] {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {H
 
 /-- **A pool that was set up at the start is set up now**, between two dispatches. A cold pool may be set up or not: it
 is set up only by a dispatch. -/
-theorem readyShared_warm (h : ReadyAt tb cell off σs ms σ d H) (hu : ¬ PoolUninit ms.dmem) :
+theorem readyShared_warm (h : ReadySharedAt tb cell off σs ms σ d H) (hu : ¬ PoolUninit ms.dmem) :
     ∃ M, PoolWarm σ tb cell off M d ∧ SameThreads σs σ := by
   obtain ⟨⟨M, hr, -⟩, -, -, -, ht⟩ := h
   obtain ⟨h1, h2⟩ := ht hu
   exact ⟨M, hr.pool.resolve_left fun hc ↦ h2 hc.once, h1⟩
 
 /-- **`IN_TASK` is clear in the ready state**, so at each return. -/
-theorem readyShared_inTask (h : ReadyAt tb cell off σs ms σ d H) :
+theorem readyShared_inTask (h : ReadySharedAt tb cell off σs ms σ d H) :
     ProverAsm.Runtime.WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 := by
   obtain ⟨⟨M, hr, -⟩, -⟩ := h
   exact hr.inTask

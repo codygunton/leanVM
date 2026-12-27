@@ -268,7 +268,7 @@ theorem SharedStep.keepsView (h : SharedStep V rt S σ σ' H H' W (fun b ↦ b �
     · exact free_off hla hb hm hin hx
     · exact hla.1 b hb i hi hx
     · exact not_none_of_some ((hla.2.2 b hb).1 i hi) hx
-    · exact hn (live_eq hla hb (hFl c hc) hin hx ▸ hc)
+    · exact hn (liveApart_eq hla hb (hFl c hc) hin hx ▸ hc)
     · exact free_off hla hb hm hin (frees_byte hs hc hx)
 
 /-- The caller's slots are none of the runtime's of `sharedRt` after the call. -/

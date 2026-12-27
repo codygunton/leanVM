@@ -68,7 +68,7 @@ theorem TraceOff.build {freed : List (BitVec 64 × Nat)} {lines' : Nat → BitVe
 
 /-- **`LendOff`** from `TraceOff` and the runtime's facts at one state. -/
 theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolReady σ T pool wp cell sc m.dmem)
-    (hl : ∀ b ∈ bs, b ∈ σ.live) (hst : ∀ q, InRegions bs q → ¬ scratchRet m S q)
+    (hl : ∀ b ∈ bs, b ∈ σ.live)
     (hmsg : ∀ q, InRegions bs q → ¬ InRange (proveCommitLoc.msg m) (8 * msg.length) q) :
     LendOff σ S T pool wp cell sc msg bs m := by
   have htls := fun i hi => hP.1.2.2.2.1 i hi
@@ -85,7 +85,7 @@ theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolRead
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
   have hdisp : ∀ {r}, r ∈ dispatchStatics → r ∈ lateStat sc := fun hr =>
     hD (List.mem_append_left _ (List.mem_append_left _ hr))
-  refine ⟨hl, hst, fun q hq ⟨r, hr, hx⟩ => ?_, fun q hq hx => ?_, fun _ q hq => (h.stat q hq).2,
+  refine ⟨hl, fun q hq ⟨r, hr, hx⟩ => ?_, fun q hq hx => ?_, fun _ q hq => (h.stat q hq).2,
     fun q hq ⟨r, hr, hx⟩ => ?_⟩
   · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
     have hi := List.mem_range.mp hi
@@ -118,7 +118,7 @@ theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolRead
           · exact hstat hq (hdisp (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hx
           · exact hstat hq (hD (List.mem_append_right _ hr)) hx
 
-/-- **`LendOff` at 2656** from `layout::build`'s contract: `hpre` is its precondition at 118, `hD`, `hreg`, `hlive` and
+/-- **`LendOff` at 2656** from `layout::build`'s contract: `hpre` is its precondition at 118, `hD`, `hlive` and
 `hfresh` are clauses of `BuildPost` (`Fresh` gives the form of `hfresh`), and `hcap` is a part of its `WitnessAt`: a
 `Vec`'s length is within its capacity.
 
@@ -127,7 +127,6 @@ blocks are off the pool's memory and the static data. -/
 theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
     (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hrsp : rspOf m' = rspOf m)
     (hD : DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m')
-    (hreg : Regions σ' m' S ((frameAt m' 536, 224) :: traceBlocks m'.dmem (frameAt m' 536)))
     (hlive : ∀ b ∈ traceBlocks m'.dmem (frameAt m' 536), b ∈ σ'.live)
     (hfresh : ∀ b ∈ witnessBlocks m'.dmem (frameAt m 1824),
       Handed S σ σ' (InRegions (sc.blocks T)) m m' b.1 b.2 ∧ b ∈ σ'.live)
@@ -143,16 +142,6 @@ theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 
   have hla' : LiveApart σ' m'.dmem := hD.1.2.1
   have hlt : ∀ b ∈ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56), b ∈ σ.live := fun b hb =>
     hlv b (List.mem_append_right _ hb)
-  have hstk : ∀ q, InRegions (traceBlocks m'.dmem (frameAt m' 536)) q → ¬ scratchRet m' S q :=
-    fun q ⟨b, hb, hq⟩ hs => by
-      have ho := (hreg.1 b (List.mem_cons_of_mem _ hb)).1
-      have hok : NoWrap (rspOf m' - BitVec.ofNat 64 S) (S + 8) := by
-        have h1 := hRt.1.1
-        have h2 := hRt.1.2.1
-        unfold NoWrap
-        rw [hrsp, Fragment.sub_toNat h1]
-        omega
-      exact Fragment.not_apart ho.1 hok hq hs ho.2
   have h0 : TraceOff σ T pool wp sc (traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) m.dmem := by
     refine ⟨hpool, fun q ⟨b, hb, hq⟩ i hi hx => ?_, hstat⟩
     exact hscr q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
@@ -161,7 +150,7 @@ theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 
     have hp := (List.pairwise_append.mp (List.pairwise_append.mp hrs.2).1).2.2 f (List.mem_append_right _ hf) b hb
     exact Fragment.not_apart (hla.2.2 f (hlv f (List.mem_append_left _ hf))).2.1 (hla.2.2 b (hlt b hb)).2.1 hx hq hp
   rw [← hsame] at h1
-  refine h1.lendOff hD.2.2.1 hlive hstk fun q ⟨b, hb, hq⟩ hx => ?_
+  refine h1.lendOff hD.2.2.1 hlive fun q ⟨b, hb, hq⟩ hx => ?_
   have hf := hfresh (vecBlock m'.dmem (frameAt m 1824) 8) (List.mem_append_left _ (List.mem_append_left _
     List.mem_cons_self))
   have hfr : ∀ o, frameAt m o = frameAt m' o := fun o => by unfold frameAt; rw [hrsp]

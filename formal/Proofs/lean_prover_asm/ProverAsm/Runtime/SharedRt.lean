@@ -101,7 +101,7 @@ theorem range_exists {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n
   ⟨(q - a).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
 /-- Two live blocks that share a byte are one. -/
-theorem live_eq (hl : LiveApart σ d) {c : BitVec 64 × Nat} (hb : b ∈ σ.live) (hc : c ∈ σ.live)
+theorem liveApart_eq (hl : LiveApart σ d) {c : BitVec 64 × Nat} (hb : b ∈ σ.live) (hc : c ∈ σ.live)
     (h1 : InRange b.1 b.2 p) (h2 : InRange c.1 c.2 p) : b = c := by
   refine Classical.byContradiction fun hne ↦ ?_
   have hap : Apart b.1 b.2 c.1 c.2 ∨ Apart c.1 c.2 b.1 b.2 := by
@@ -130,7 +130,7 @@ theorem free_off (hl : LiveApart σ d) (hb : b ∈ σ.live) (hm : ¬ Meets H b) 
     ¬ HeldMem σ H p := by
   rintro (h | ⟨c, hc, hmc, hin⟩)
   · exact hm ⟨p, h, hp⟩
-  · exact hm (live_eq hl hb hc hp hin ▸ hmc)
+  · exact hm (liveApart_eq hl hb hc hp hin ▸ hmc)
 
 theorem isNone_absurd {q : BitVec 64} (h : (d.get? q).isSome) : ¬ (d.get? q).isNone := fun hn ↦ by
   rw [Option.isNone_iff_eq_none.mp hn] at h
