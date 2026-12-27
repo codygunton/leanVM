@@ -17,8 +17,9 @@ import ProverAsm.Heavy
 - `lateStat_fixed`: each byte of the static data is one of Prove's image, or of a writable static or a thread-local.
 - `stat_of_new`: so a heap block whose bytes were the runtime's or unmapped at the entry has none of them. This is the
   premise `hstat` of `lendOff_build`.
-- `lateIn_of_run`: `LateIn` at 2656. The constants come from the image (`HeldTo`), and the IV and the public input from
-  `ProveExecutionPre`, along a `RunSeg` to 2656. One premise is on the layout: `PlacementsAt`.
+- `lateIn_of_bytes`: `LateIn` at 2656. The constants come from the image (`HeldTo`), the IV and the public input from
+  their bytes at 2656, which `iv_bytes` and `pi_bytes` give at `prove_execution`'s entry. One premise is on the layout:
+  `PlacementsAt`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -175,7 +176,7 @@ theorem stat_of_new (h : CallImage proveImage σ tb off n unit R buf cap m) (ht 
       cases hm
   exact fun q hq => ⟨fun hx => key q hq (.inl hx), fun hx => key q hq (.inr hx)⟩
 
-/-! ## A region that a piece of the run leaves alone -/
+/-! ## The stack and the layout's placements -/
 
 omit [Kraken.Labels] in
 /-- The calls' stack and the frame, as one region. -/
@@ -188,13 +189,6 @@ theorem stack_frame {S : Nat} {m : MachineData} (h0 : S ≤ (rspOf m).toNat) (h1
     rw [hsub, ← Nat.add_assoc, Nat.sub_add_cancel h0]
     exact h1
   exact ⟨hn, fun q hq => Nat.lt_of_lt_of_le (m := S + 8) hq (Nat.add_le_add_left (Nat.le_of_ble_eq_true rfl) S)⟩
-
-omit [Kraken.Labels] in
-/-- **A byte that is none of the start's `HeapByte`s** keeps its value, and at the end it is none of the runtime's and
-in no live block. -/
-theorem seg_byte (h : RunSeg Z σ m σ' m') {q : BitVec 64} (hq : ¬ HeapByte Z σ m q) :
-    m'.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q :=
-  ⟨h.same q hq, fun ho => hq (h.own q ho), fun b hb hx => hq (h.live b hb q hx)⟩
 
 /-- **The layout's placements at 2656**: `len` entries at `p` in one live heap block, off the stack of the calls, and
 not one of the trace's blocks `bs`. Its writer is `layout_of`'s contract. -/
@@ -266,26 +260,20 @@ theorem scratchRet_cases {pool wp cell : BitVec 64} {T : Nat} {rs ro : List (Bit
     omega
   · exact .inr (hF.inFrag_iff.mpr ⟨by omega, by omega⟩)
 
-/-- **`LateIn` at 2656.** `me` is Prove's entry, and `hH` says that the image's bytes are as there and off all that the
-code writes. `mp` is `prove_execution`'s entry with the runtime at `σp`, and `hsp` is the run from there to 2656, for a
-memory `Zp` that the prover's code writes: it has the stack of 2656 with the frame, and no byte of the program and of
-the public input.
+/-- **`LateIn` at 2656**, from the bytes there. `me` is Prove's entry, and `hH` says that the image's bytes are as there
+and off all that the code writes. `hiv`, `hpi`: the IV and the public input at 2656 (`iv_bytes` and `pi_bytes` give them
+at `prove_execution`'s entry); `hobj`: they are off the runtime, the heap, the stack of the calls and the frame.
 
 Open premise: `hpl`, from the layout's contract. -/
-theorem lateIn_of_run {σe σp : RtState} {me mp : MachineData} {Zp : BitVec 64 → Prop} {rt : Runtime}
-    {pool wp cell : BitVec 64} {T : Nat} {rs ro : List (BitVec 64 × Nat)} {p : BitVec 64} {len : Nat} {x : PublicInput}
-    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+theorem lateIn_of_bytes {σe : RtState} {me : MachineData} {rt : Runtime} {pool wp cell w : BitVec 64} {T : Nat}
+    {rs ro : List (BitVec 64 × Nat)} {p : BitVec 64} {len : Nat} {iv pi : Digest256}
     (h : CallImage proveImage σe tb off n unit R buf cap me) (hH : HeldTo me S σ T sc m)
-    (hsp : RunSeg Zp σp mp σ m) (hstp : ∀ q, InRange (rspOf m - BitVec.ofNat 64 S) (S + 2888) q → Zp q)
-    (hprog : shimRepr.programAt mp.dmem (reg mp .rsi) program bl)
-    (hpi : ∀ j < 6, fieldOf mp.dmem (reg mp .r8) j = (ProverAsm.Statement.publicInputWords x).getD j 0)
-    (hobj : ∀ r ∈ [(reg mp .rsi, 216), (reg mp .r8, 48)], Mapped mp.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
-      ∀ q, InRange r.1 r.2 q → ¬ HeapByte Zp σp mp q)
+    (hiv : BytesAt m.dmem (ivAddr m) (KeccakHash.digestBytes iv)) (hpi : BytesAt m.dmem w (piBytes pi))
+    (hobj : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q →
+      ¬ σ.own q ∧ (∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧ ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 2888) q)
     (hRt : RtPre rt S σ m) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hS : 8 ≤ S)
-    (hbp : reg m .rbp = reg mp .rsi) (hw : WordAt m.dmem (frameAt m 472) 8 (reg mp .r8).toNat)
-    (hbs : ∀ b ∈ bs, b ∈ σ.live) (hpl : PlacementsAt S σ bs p len m) :
-    LateIn S σ bs (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
-      (publicInputDigest x) p len (reg mp .r8) m := by
+    (hw : WordAt m.dmem (frameAt m 472) 8 w.toNat) (hbs : ∀ b ∈ bs, b ∈ σ.live) (hpl : PlacementsAt S σ bs p len m) :
+    LateIn S σ bs iv pi p len w m := by
   have hstk := hRt.1
   have hS0 := hstk.1
   obtain ⟨hnwS, hscr⟩ := stack_frame hS0 hF.2.1
@@ -297,34 +285,7 @@ theorem lateIn_of_run {σe σp : RtState} {me mp : MachineData} {Zp : BitVec 64 
     ⟨_, hr, hq⟩
   have hC : ∀ c ∈ sizeConsts, ((Kraken.label! c.1).toBitVec, c.2.length) ∈ proveImage.fixed := fun c hc =>
     table_fixed (sizeConsts_mem c hc)
-  -- the program's and the public input's bytes
-  have hsub2 : ∀ r ∈ [(ivAddr m, digestSize), (reg mp .r8, 48)], ∀ q, InRange r.1 r.2 q →
-      ∃ r' ∈ [(reg mp .rsi, 216), (reg mp .r8, 48)], InRange r'.1 r'.2 q := fun r hr q hq => by
-    rcases List.mem_cons.mp hr with rfl | hr
-    · refine ⟨_, List.mem_cons_self, ?_⟩
-      have hn := (hobj _ List.mem_cons_self).2.1
-      have ha : ivAddr m = reg mp .rsi + 184#64 := by show reg m .rbp + _ = _; rw [hbp]
-      unfold NoWrap at hn
-      dsimp only at hn hq ⊢
-      rw [ha] at hq
-      obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
-      have hi : i < 32 := hi
-      rw [show reg mp .rsi + 184#64 + BitVec.ofNat 64 i = reg mp .rsi + BitVec.ofNat 64 (184 + i) from at_add _ 184 i]
-      exact Runtime.inRange_add (by omega)
-    · exact ⟨r, List.mem_cons_of_mem _ hr, hq⟩
-  have hP : ∀ r ∈ [(ivAddr m, digestSize), (reg mp .r8, 48)], ∀ q, InRange r.1 r.2 q → ¬ HeapByte Zp σp mp q :=
-    fun r hr q hq => let ⟨r', hr', hx⟩ := hsub2 r hr q hq; (hobj r' hr').2.2 q hx
-  have hnwP : ∀ r ∈ [(ivAddr m, digestSize), (reg mp .r8, 48)], NoWrap r.1 r.2 := fun r hr => by
-    rcases List.mem_cons.mp hr with rfl | hr
-    · have hn := (hobj _ List.mem_cons_self).2.1
-      show NoWrap (reg m .rbp + 184#64) 32
-      unfold NoWrap at hn ⊢
-      dsimp only at hn
-      rw [hbp, BitVec.toNat_add, show (184#64).toNat = 184 from rfl, Nat.mod_eq_of_lt (by omega)]
-      omega
-    · obtain rfl := List.mem_singleton.mp hr
-      exact (hobj _ (List.mem_cons_of_mem _ List.mem_cons_self)).2.1
-  have hposP : ∀ r ∈ [(ivAddr m, digestSize), (reg mp .r8, 48)], 0 < r.2 := fun r hr => by
+  have hposP : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], 0 < r.2 := fun r hr => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
     · exact show 0 < 32 by decide
@@ -333,14 +294,10 @@ theorem lateIn_of_run {σe σp : RtState} {me mp : MachineData} {Zp : BitVec 64 
   have hbm := hRt.2.2.1.2.2 _ hbl
   have hle : 24 * len ≤ 24 * cp := Nat.mul_le_mul_left 24 hlen
   have hin : ∀ q, InRange p (24 * len) q → InRange p (24 * cp) q := fun q hq => Nat.lt_of_lt_of_le hq hle
-  have hbyteP : ∀ {a : BitVec 64} {b : List UInt8}, (∀ q, InRange a b.length q → ¬ HeapByte Zp σp mp q) →
-      BytesAt mp.dmem a b → BytesAt m.dmem a b := fun hn hb i hi =>
-    (seg_byte hsp (hn _ (Runtime.inRange_add hi))).1.trans (hb i hi)
-  have hloff : ∀ {Z' : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData}, RunSeg Z' σ1 m1 σ m →
-      (∀ q, InRange (rspOf m - BitVec.ofNat 64 S) (S + 2888) q → Z' q) → ∀ q, ¬ HeapByte Z' σ1 m1 q →
-      ¬ σ.own q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q := fun hseg hst q hq =>
-    ⟨(seg_byte hseg hq).2.1, fun ⟨b, hb, hx⟩ => (seg_byte hseg hq).2.2 b (hbs b hb) hx,
-      fun hx => hq (.inr (.inr (.inr (hst q (hscr q hx)))))⟩
+  have hoff : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], ∀ q, InRange r.1 r.2 q →
+      ¬ σ.own q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q := fun r hr q hq =>
+    have ho := (hobj r hr).2 q hq
+    ⟨ho.1, fun ⟨b, hb, hx⟩ => ho.2.1 b (hbs b hb) hx, fun hx => ho.2.2 (hscr q hx)⟩
   refine {
     size := {
       noWrap := hF.2.1
@@ -356,11 +313,11 @@ theorem lateIn_of_run {σe σp : RtState} {me mp : MachineData} {Zp : BitVec 64 
           (h.link.noWrap _ (List.mem_append_left _ (hC c hc))) hF.2.1 fun q hq hx =>
             (hH.stack q (hE (hC c hc) q hq)).2 (hfr0 q hx)⟩
       align := h.link.align _ sizeConst_align }
-    iv := ?_
-    pi := ?_
-    noWrap := hnwP
-    apart := fun r hr => Fragment.apart_of_disjoint (hposP r hr) (by omega) (hnwP r hr) hnwS fun q hq hx =>
-      hP r hr q hq (.inr (.inr (.inr (hstp q hx))))
+    iv := hiv
+    pi := hpi
+    noWrap := fun r hr => (hobj r hr).1
+    apart := fun r hr => Fragment.apart_of_disjoint (hposP r hr) (by omega) (hobj r hr).1 hnwS fun q hq hx =>
+      ((hobj r hr).2 q hq).2.2 hx
     off := fun q ⟨r, hr, hq⟩ => ?_ }
   · have h1 : Fragment.InFrag m 2888 (rspOf m + BitVec.ofNat 64 i) := by
       have := Runtime.inRange_add (a := Fragment.fragBase m) (show i + 8 < 2888 + 8 by omega)
@@ -374,13 +331,6 @@ theorem lateIn_of_run {σe σp : RtState} {me mp : MachineData} {Zp : BitVec 64 
     omega
   · exact (hH.same _ (hE (hC c hc) _ (Runtime.inRange_add hi))).trans
       ((h.file.table _ (sizeConsts_mem c hc)).1 i hi)
-  · have ha : ivAddr m = reg mp .rsi + 184#64 := by show reg m .rbp + _ = _; rw [hbp]
-    refine hbyteP (fun q hq => ?_) (ha ▸ iv_bytes hprog)
-    rw [ProverAsm.Commit.X64.Finish.length_digestBytes] at hq
-    exact hP _ List.mem_cons_self q hq
-  · refine hbyteP (fun q hq => ?_) (pi_bytes (hobj _ (List.mem_cons_of_mem _ List.mem_cons_self)).1 hpi)
-    rw [piBytes_len] at hq
-    exact hP _ (List.mem_cons_of_mem _ List.mem_cons_self) q hq
   · rcases List.mem_cons.mp hr with rfl | hr
     · have hq := hin q hq
       obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
@@ -390,9 +340,9 @@ theorem lateIn_of_run {σe σp : RtState} {me mp : MachineData} {Zp : BitVec 64 
         exact Fragment.not_apart hbm.2.1 (hRt.2.2.1.2.2 b (hbs b hb)).2.1 hq hx hap
       · exact Fragment.not_scratchRet_of_offStack hstk hos hq hx
     · rcases List.mem_cons.mp hr with rfl | hr
-      · exact hloff hsp hstp q (hP _ List.mem_cons_self q hq)
+      · exact hoff _ List.mem_cons_self q hq
       · rcases List.mem_cons.mp hr with rfl | hr
-        · exact hloff hsp hstp q (hP _ (List.mem_cons_of_mem _ List.mem_cons_self) q hq)
+        · exact hoff _ (List.mem_cons_of_mem _ List.mem_cons_self) q hq
         · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hr
           have hf := hE (hC c hc) q hq
           exact ⟨(hH.heap q hf).1, fun ⟨b, hb, hx⟩ => (hH.heap q hf).2 b (hbs b hb) hx, fun hx =>
@@ -406,6 +356,6 @@ end
 #guard_axioms stat_of_new
 #guard_axioms iv_bytes
 #guard_axioms pi_bytes
-#guard_axioms lateIn_of_run
+#guard_axioms lateIn_of_bytes
 
 end ProverAsm.Contract.Prove.EntryImage

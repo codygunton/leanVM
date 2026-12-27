@@ -25,7 +25,7 @@ theorem At69.seg [Host] {rt : Runtime} {S : Nat} {σ : RtState} {a : RunMem} {B 
     (h : HeadPre rt S σ a B m) (hA : At69 m d)
     {Z : BitVec 64 → Prop} (hZ : ∀ q, scratchRet m (S + hF.P + 8) q → Z q) : RunSeg Z σ m σ d where
   own _ hq := .inl hq
-  live b hb _ hq := .inr (.inr (.inl ⟨b, hb, hq⟩))
+  live b hb _ hq := .inr (.inr ⟨b, hb, hq⟩)
   gone _ hq := .inr (.inl (isNone_of_kept hA.kept hq))
   same q hq := hA.same q fun hf ↦ hq (.inr (.inr (.inr (hZ q (scratch_ret (frame_in h.run hf))))))
   hole := HoleKept.of_sameOutside hA.same fun _ hq ↦ (h.stack (scratch_ret (frame_in h.run hq))).2
@@ -51,5 +51,3 @@ end
 #guard_axioms At69.seg
 
 end ProverX64V3Clmul.Shim.ProveExec
-
--- rebuild
