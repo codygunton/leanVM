@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # The claim's segment of a sink call: boundary `2`
 
 Segment `1` of `pSegs` is the claim's step. This module gives boundary `2`, right after the claim's `xchgb` on a clear
-flag, and the segment from boundary `1` to it.
+flag, and the run from boundary `1` to it.
 
 - `SinkAt2`: `absorb` is at its cut `cXs`. The facts speak of the memory now: with the block's flag set back to clear
   (`clearFlag`), the call's precondition holds of it (`SinkAt0`), and memory represents the model's state before the
@@ -19,8 +19,6 @@ flag, and the segment from boundary `1` to it.
 - `sinkAt2_rep`: the field `rep`. `sinkAt2_stable`: the field `stable`.
 - `sinkAt1_run`: from boundary `1` to a stop or to the `xchgb`, for a warm and for a cold call.
 - `claim_sinkAt2`: the `xchgb` is one step into boundary `2`.
-- `sinkAt1_seg`: the field `seg` at boundary `1`. The segment ends in the field's second case: the machine is at an
-  atomic access to a flag, and the step after it is into boundary `2`.
 
 Not here: the later boundaries, and the final access sets and flags' words. `Rd`, `Wr` and `L` are parameters.
 -/
@@ -400,58 +398,6 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
     rw [e3, e4] at e2
     exact (e1.trans e2).trans hret
 
-/-- **The field `seg` of `SinkCodeSteps` at boundary `1`**, for every call: from `SinkAt1` and `SinkSees`, the machine
-gets to a stop or to an atomic access to the block's flag from which one step ends at boundary `2`, the model's state
-after segment `1`. The instructions before it read within `callRd` and write only the call's stack. `L` holds the
-flags' words (`hLf`). No step is a call that uses the runtime's memory, so the states `pr` from which such a call may
-start are free. -/
-theorem sinkAt1_seg {kc ka ki Sc : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop}
-    {L : DataMem → List (BitVec 64 × Nat)}
-    (hLf : ∀ d, OnceDone (frameAt m0 1344) d → ∀ t < flagsLen (frameAt m0 1344) d,
-      (flagsPtr (frameAt m0 1344) d + BitVec.ofNat 64 t, 1) ∈ L d) {c : Claim} {i : Nat} {m : MachineData}
-    {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h1 : SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem)
-    (hRd : ∀ q, callRd Ss { m with dmem := st.data.dmem } q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
-    let s' := runSteps ((segs.getD 1 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (1 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m · s')) ∨
-        SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m st₁ s') st := by
-  intro segs s'
-  have hs' : s' = claimStep cx σ0 T sc lanes m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s :=
-    (pSegs_one_run cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i s).trans
-        (congrArg (fun t ↦ claimStep cx σ0 T sc lanes m0 pin a c t s) (callRow_task h hps hcx w i)).symm
-  have hlen : 1 + 1 < segs.length := Nat.lt_of_lt_of_eq (show 1 + 1 < 67 by decide)
-    (pSegs_length_eq cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).symm
-  rw [hs']
-  obtain ⟨h0, ho, hkept, hret, d0, x, hR, hst, hA, hrun⟩ :=
-    sinkAt1_run hpc hpa hpi h hS hRI hps hcx hfa hSs h1 hsees
-  -- each step up to the `xchgb` is one instruction
-  have hrun' : Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) _ _ :=
-    (eventually_accFrame hrun).of_imp fun _ _ h' ↦
-      Or.inl (Or.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h')))
-  refine hrun'.monoR fun sx ⟨hs, hk⟩ ↦ hs.imp_right fun ⟨hx, hrep⟩ ↦ Or.inl ⟨hlen, ?_,
-    claim_sinkAt2 hpa h hS hRI hps hcx hfa hSs h0 hkept hret hsees hR hst hA hx hrep hk⟩
-  obtain ⟨k, op, sz, h2, h3, h4, b, hb, h5⟩ := hrep.2.2.2.1
-  rw [List.mem_singleton] at hb
-  subst hb
-  exact ⟨k, op, sz, h2, h3, h4, _, hLf _ hrep.2.1 _ hrep.2.2.1, h5⟩
-
 /-! ## Another claim's step -/
 
 /-- **The field `stable` of `SinkCodeSteps`** at boundary `2`. Another claim makes steps of the model, and the call
@@ -631,7 +577,6 @@ end
 #guard_axioms sinkAt1_run
 #guard_axioms cXs_ret
 #guard_axioms claim_sinkAt2
-#guard_axioms sinkAt1_seg
 #guard_axioms sinkAt2_stable
 
 end ProverAsm.Commit.X64.Keep

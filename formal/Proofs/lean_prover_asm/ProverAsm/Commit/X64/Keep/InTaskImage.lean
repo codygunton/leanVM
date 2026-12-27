@@ -28,38 +28,6 @@ structure InTaskImage [Kraken.Labels] (T : Nat) (it : BitVec 64) : Prop where
   vtables : 2 ≤ T → ∀ v ∈ transformVtables, ¬ InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 it
   tables : ∀ t ∈ transformTables, ¬ InRange (addrOf t.1) t.2.length it
 
-section
-variable [Kraken.Labels] {T : Nat} {it : BitVec 64}
-
-/-- The slot of one vtable. -/
-theorem InTaskImage.of_mem (h : InTaskImage T it) (hT : 2 ≤ T) {l : Label}
-    (hv : ∃ f, (l, f) ∈ transformVtables) : ¬ InRange (addrOf l + BitVec.ofNat 64 vtableCall) 8 it :=
-  hv.elim fun f hv => h.vtables hT (l, f) hv
-
-/-- The transpose's vtable. -/
-theorem InTaskImage.transpose (h : InTaskImage T it) (hT : 2 ≤ T) :
-    ¬ InRange (addrOf transposeLaneMajorVtableLabel + BitVec.ofNat 64 vtableCall) 8 it :=
-  h.of_mem hT ⟨_, List.mem_cons_self⟩
-
-/-- The vtable of `DeepPass::in_place`. -/
-theorem InTaskImage.deepInPlace (h : InTaskImage T it) (hT : 2 ≤ T) :
-    ¬ InRange (addrOf deepInPlaceVtableLabel + BitVec.ofNat 64 vtableCall) 8 it :=
-  h.of_mem hT ⟨_, List.mem_cons_of_mem _ List.mem_cons_self⟩
-
-/-- The vtable of `hand_over`. -/
-theorem InTaskImage.handOver (h : InTaskImage T it) (hT : 2 ≤ T) :
-    ¬ InRange (addrOf handOverVtableLabel + BitVec.ofNat 64 vtableCall) 8 it :=
-  h.of_mem hT ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩
-
-/-- The gathered passes' vtable. -/
-theorem InTaskImage.gathered (h : InTaskImage T it) (hT : 2 ≤ T) :
-    ¬ InRange (addrOf gatheredRunVtableLabel + BitVec.ofNat 64 vtableCall) 8 it :=
-  h.of_mem hT ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
-
 end
-
-end
-
-#guard_axioms InTaskImage.handOver
 
 end ProverAsm.Commit.X64.Keep

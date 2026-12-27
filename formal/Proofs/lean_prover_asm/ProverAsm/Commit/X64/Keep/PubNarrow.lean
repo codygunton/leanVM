@@ -18,8 +18,6 @@ on (`laterRd`, `laterWr`), for the parameters of `sinkRd` and `sinkWr`.
 So the nodes in a set are those of one group and its ancestors in the segment. The whole nodes' buffer is in no set.
 
 - `sinkAt2_segSets`, `sinkAtX_segSets`: the field `seg` for these sets and the words `sinkL` with `ctrWords`.
-- `laterWr_in`: the conclusion of the field `wrIn`. `laterSets_keep`: the field `keep`. The sets read of the model's
-  state only the claim's own places, which no other claim's step changes.
 
 Not here: the fields `excl` and `atomicOnly`.
 -/
@@ -63,27 +61,6 @@ def laterRd [Host] (Ss : Nat) (m0 : MachineData) (msg : List K) (pin : JPins) (c
     arriveRdN Ss m0 pin (callRows cx m0 msg pin w i).length m (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q
   | c, i, _, m, _, s, q => placeRd Ss m0 pin m (s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q
 
-/-- **The conclusion of the field `wrIn`** from boundary `2` on. The nodes are the builder's, so they are the job's. -/
-theorem laterWr_in [Host] {Ss : Nat} {m0 : MachineData} {msg : List K} {pin : JPins} {cx : Ctx} {w : Nat}
-    {H : DataMem → List (BitVec 64 × Nat)} {Q : Prop} (c : Claim) (i : Nat) (σ : RtState)
-    (m : MachineData) {b : Nat} (hb : 2 ≤ b) (s : DataMem × (Claim → MLoc)) (q : BitVec 64)
-    (hq : sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s q) :
-    JobByte (readJ m0 4 pin) H s.1 q ∨ scratchRet m Ss q ∨ Q := by
-  have hnd : ∀ {L F n : Nat}, climbNd m0 pin L F n q → JobByte (readJ m0 4 pin) H s.1 q := fun h ↦
-    Or.inl (merkleJ_builder (climbSet_builder h))
-  obtain ⟨k, rfl⟩ : ∃ k, b = k + 2 := ⟨b - 2, by omega⟩
-  cases k with
-  | zero =>
-    have hq : arriveWrN Ss m (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
-    rcases hq with hq | hq
-    · exact Or.inr (Or.inl hq)
-    · exact Or.inl (hnd hq)
-  | succ k =>
-    have hq : placeWr Ss m0 pin m (s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
-    rcases hq with hq | ⟨f, lv, F, n, -, hq⟩
-    · exact Or.inr (Or.inl hq)
-    · exact Or.inl (hnd hq)
-
 /-- The sets from boundary `2` on are the same in two states with the claim at the same places. -/
 theorem laterSets_congr [Host] {Ss : Nat} {m0 : MachineData} {msg : List K} {pin : JPins} {cx : Ctx} {w : Nat}
     (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) {b : Nat} (hb : 2 ≤ b) {s s' : DataMem × (Claim → MLoc)}
@@ -101,21 +78,6 @@ theorem laterSets_congr [Host] {Ss : Nat} {m0 : MachineData} {msg : List K} {pin
     have e2 : placeWr Ss m0 pin m (s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q =
         placeWr Ss m0 pin m (s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := by rw [hloc]
     exact ⟨fun hq ↦ e1.mpr hq, fun hq ↦ e2.mpr hq⟩
-
-/-- **The field `keep`** from boundary `2` on: another claim's step does not change the claim's places. -/
-theorem laterSets_keep [Host] {Ss : Nat} {m0 : MachineData} {msg : List K} {pin : JPins} {cx : Ctx}
-    {w T n : Nat} {steps : Claim → List (DataMem × MLoc → DataMem × MLoc)} (c : Claim) (i : Nat) (σ : RtState)
-    (m : MachineData) {b : Nat} (hb : 2 ≤ b) {s s' : DataMem × (Claim → MLoc)} (hstep : OtherStep T n steps c s s')
-    (q : BitVec 64) :
-    (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s q →
-        sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s' q) ∧
-      (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s q →
-        sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s' q) := by
-  refine laterSets_congr c i σ m hb ?_ q
-  rcases hstep with rfl | ⟨c', -, hcc, f, -, rfl⟩
-  · rfl
-  · have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
-    simp only [liftStep, hne, ↓reduceIte]
 
 section
 variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
@@ -196,9 +158,7 @@ end
 
 end
 
-#guard_axioms laterWr_in
 #guard_axioms laterSets_congr
-#guard_axioms laterSets_keep
 #guard_axioms sinkAt2_segSets
 #guard_axioms sinkAtX_segSets
 

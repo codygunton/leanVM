@@ -15,10 +15,8 @@ module gives boundary `3`, right after the block's first `lock xadd`, and the se
   `dc`. Nothing says that a node, a counter or a flag now is as in `dc`, or as at an entry.
 - A block that is the whole level of the cut has no `lock xadd`. Its state at boundary `3` is `absorb`'s epilogue after
   `complete` returned, in the second case of `XaddBack`. The claim's place is then `.done`.
-- `sinkAt3_rep`, `sinkAt3_stable`: the fields `rep` and `stable`. The snapshot reads the past memory and the call's
-  stack, so another claim's step keeps it.
-- `sinkAt2_seg`: the field `seg` at boundary `2`, with its three ends. `Rd`, `Wr` and `L` are parameters.
-  `sinkAt2_segN`: the same, and the sets hold the nodes of the block's climb alone.
+- `sinkAt2_segN`: the field `seg` at boundary `2`, with its three ends. `Rd`, `Wr` and `L` are parameters. The sets hold
+  the nodes of the block's climb alone.
 
 The definition does not fix how many arrivals the claim has made. Only `loc` and `XaddBack` name its place.
 
@@ -104,21 +102,7 @@ section
 variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **The field `rep`** at boundary `3`. -/
-theorem sinkAt3_rep {ka kq : Nat} (c : Claim) (i : Nat) (m : MachineData) (st : MachineState)
-    (s : DataMem × (Claim → MLoc)) (h3 : SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s) :
-    readPRep cx σ0 T sc 4 m0 pin w st.data.dmem s :=
-  h3.rep
-
 /-! ## Another claim's step -/
-
-/-- The snapshot of the machine holds in each memory with the same call's stack. -/
-theorem XaddBack.memory {ka kq i : Nat} {m : MachineData} {pc : AbsorbPc} {st : MachineState} {M' : DataMem}
-    (h : XaddBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc st)
-    (hk : ∀ q, scratchRet m Ss q → M'.get? q = st.data.dmem.get? q) :
-    XaddBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc ⟨{ st.data with dmem := M' }, st.pc⟩ := by
-  obtain ⟨d, dc, σ₀, b, fp, done, m1, h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨d, dc, σ₀, b, fp, done, m1, h1, h2, h3, h4, h5, fun q hq ↦ (hk q hq).trans (h6 q hq)⟩
 
 /-- **The machine's part of a call's precondition after another claim's step**, from the premises of the field `stable`.
 The memory before is `M`, and the memory after is `M'`. -/
@@ -147,51 +131,6 @@ theorem sinkCall_stable {j : SinkJob} {first : Nat} {xs : List K} {m : MachineDa
   exact ⟨σ₁, sinkCallAt_change (m := { m with dmem := M }) hc
     (fun q hq ↦ by rw [hk q (Or.inl hq)]; exact mapped_of_scratchRet hst hq) (fun q hq ↦ hk q (Or.inr hq)) hrt1 hl1
     (fun q hq ho ↦ (ho1 q ho).elim (hown q hq) fun hn ↦ hn (hq.imp_right fun hq ↦ hq.imp_right Or.inl)) hb1, hf1⟩
-
-/-- **The field `stable` of `SinkCodeSteps`** at boundary `3`. Another claim makes steps of the model, and the call
-goes on in the memory `M'` there.
-
-- `call`: the runtime clause (`sinkCall_stable`). `once`: `sinkOnce_stable`. `rep`: `M'` represents `s'`.
-- `next`, `loc`: a step of another claim changes no place of this one. The registers and the call's stack are as before,
-  and the snapshot reads no other byte of the memory now (`XaddBack.memory`). -/
-theorem sinkAt3_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) :
-    ∀ {ka kq : Nat} (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState)
-      (s s' : DataMem × (Claim → MLoc)) (M' : DataMem),
-    SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s →
-    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
-    readPRep cx σ0 T sc 4 m0 pin w M' s' →
-    KeptOff (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh st.data.dmem M' →
-    (∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
-      M'.get? q = st.data.dmem.get? q) →
-    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap 4 m0 pin M', b ∈ σ₁.live) ∧
-        (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
-          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-          JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) st.data.dmem q)) ∧
-        RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ₁ M' ∧
-        ∀ b ∈ readHeap 4 m0 pin M', b ∈ readHeap 4 m0 pin st.data.dmem ∨
-          ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) →
-    SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  intro ka kq c i _ m st s s' M' h3 hstep hM hkept hk hrt
-  have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
-  obtain ⟨σ, hc, -⟩ := h3.call
-  obtain ⟨pc, hpc, hb⟩ := h3.loc
-  exact
-    { claim := h3.claim
-      lo := h3.lo
-      hi := h3.hi
-      call := sinkCall_stable hc hk hrt
-      once := sinkOnce_stable h hS hps h3.rep h3.once hstep hM
-      rep := hM
-      kept := fun q hq hm ↦ hkept q hq (h3.kept q hq hm)
-      ret := (word_same fun _ hi ↦
-        hk _ (Or.inl (scratchRet_ret (ProverAsm.Runtime.inRange_add hi)))).trans h3.ret
-      next := by rw [hloc]; exact h3.next
-      loc := ⟨pc, by rw [hloc]; exact hpc, hb.memory fun q hq ↦ hk q (Or.inl hq)⟩ }
 
 /-! ## The segment -/
 
@@ -340,8 +279,8 @@ theorem sinkAt3_of {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc prove
     rw [hs]
     exact (liftStep_other c h3 s₁).trans (h0.bl t (by omega))
 
-/-- **The field `seg` of `SinkCodeSteps`** at boundary `2`, for access sets that hold the segment's (`arriveRd`,
-`arriveWr`) and words `L` that hold each counter that memory has (`hLc`). Its ends are a stop, the `lock xadd` with one
+/-- **The field `seg` of `SinkCodeSteps`** at boundary `2`, for access sets that hold the segment's (`arriveRdN`,
+`arriveWrN`) and words `L` that hold each counter that memory has (`hLc`). Its ends are a stop, the `lock xadd` with one
 step after it into boundary `3`, and, for a block that is the whole level of the cut, boundary `3` itself.
 
 The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block's climb (`blockClimb`). -/
@@ -404,47 +343,13 @@ theorem sinkAt2_segN {Nd : BitVec 64 → Prop} {ka kq : Nat}
       ⟨_, st₁.data.dmem, σ₀, x.1, _, _, m1, hsh, hT, hp1, hA, Or.inr ⟨hdn, hr⟩, fun _ _ ↦ rfl⟩
       ⟨st₁.data.dmem, hrw st₁ hr, fun _ _ ↦ rfl⟩))
 
-/-- `sinkAt2_segN` for the whole nodes' buffer. -/
-theorem sinkAt2_seg {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop}
-    {L : DataMem → List (BitVec 64 × Nat)}
-    (hLc : ∀ d j u, InUnits (2 ^ codeLogOf m0) j u → (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ L d) {c : Claim}
-    {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, arriveRd Ss m0 pin (callRows cx m0 msg pin w i).length m q → Rd q)
-    (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
-    let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
-        SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s') st :=
-  sinkAt2_segN (Nd := InRange pin.np (32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 4 m0).cut - 1)))
-    hpa hpq h hS hRI hps hcx hfa hSs hLc h2 hsees hbl hleaf hSl hSc hb hHM hS0
-    (fun _ hq ↦ climbSet_buf rfl hq) hRd hWr
-
 end
 
 end
 
-#guard_axioms sinkAt3_rep
-#guard_axioms XaddBack.memory
 #guard_axioms sinkCall_stable
-#guard_axioms sinkAt3_stable
 #guard_axioms absorbEnd_ret
 #guard_axioms sinkAt3_of
 #guard_axioms sinkAt2_segN
-#guard_axioms sinkAt2_seg
 
 end ProverAsm.Commit.X64.Keep

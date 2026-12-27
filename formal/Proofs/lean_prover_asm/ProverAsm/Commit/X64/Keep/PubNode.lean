@@ -19,8 +19,8 @@ memory now (`nowCall`): the builder is the one that memory represents now, and t
 - `AtNode`: the machine is at `Complete.cXa` in a call with the entry's memory the memory now, the unit filled, with
   `PreC` and the group's facts. `callIn_node`, `sinkClimb_node` give it from the boundary, with `complete`'s
   return (`RetIn`) for the new call, which is one of the sink call too (`CallIn`).
-- `atNode_climbN`, `atNode_climbR`: from there the machine reaches the unit's own climb (`Complete.c8`) or the whole
-  level's (`Complete.c2`), with their facts (`P8`, `P2`) for the new call. `to_xaddR` goes on from them.
+- `atNode_climbN`: from there the machine reaches the unit's own climb (`Complete.c8`) or the whole
+  level's (`Complete.c2`), with their facts (`P8`, `P2`) for the new call. `to_xaddN` goes on from them.
 
 The count of the unit in the builder now is not needed: the comparison reads registers, and the group's facts come from
 the model's run (`groupOk_of_rep`).
@@ -465,17 +465,6 @@ theorem atNode_climbN [Host] {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.
     rw [h24, h31]
     exact hwh hwe'
 
-/-- `atNode_climbN` for the whole nodes' buffer. -/
-theorem atNode_climbR [Host] {kq : Nat} {C : Complete.Call} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : Complete.Lift C tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    {st : MachineState} (h : AtNode kq C st) :
-    Eventually tr (fun s ↦
-      (∃ g, At2 kq C.m0 Complete.fsz C.Out C.Hx c8 C.P8 g s ∧ (g 21).toNat = C.level ∧ (g 22).toNat = C.first ∧
-        (g 20).toNat = C.n ∧ C.n ≠ C.N >>> C.level) ∨
-      ∃ g, At2 kq C.m0 Complete.fsz C.Out C.Hx c2 C.P2 g s ∧ (g 21).toNat = C.level ∧ (g 20).toNat = C.n ∧
-        C.n = C.N >>> C.level) st :=
-  atNode_climbN (Nd := C.buf) hlift hk h
-
 end
 
 /-! ## From a boundary -/
@@ -590,7 +579,6 @@ end
 #guard_axioms RetIn.move
 #guard_axioms callIn_node
 #guard_axioms atNode_climbN
-#guard_axioms atNode_climbR
 #guard_axioms sinkClimb_node
 
 end ProverAsm.Commit.X64.Keep

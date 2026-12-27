@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.Absorb.ClaimLoad
 /-!
 # A sink call, up to its first load of the `Once` word
 
-`claim_prefixR` runs a call to `absorb`'s cut `c8` and may read the builder's whole header. `claim_toLoad` runs it on,
+`claim_prefixR` runs a call to `absorb`'s cut `c8` and may read the builder's whole header. `claim_toLoadG` runs it on,
 to the load of the `Once` word, and no step reads a byte of the header's `OnceLock` (`prefixRdO`). So a claim that did
 not come to its first load does not stop another claim's call of `Once::call`: `OnceBeginIn` asks that no other claim
 reads the word, and the initializer writes the flags' vector beside it. `load_at`: that load is an atomic access to the
@@ -74,22 +74,6 @@ theorem claim_toLoadG {tr : MachineState → (MachineState → Prop) → Prop} {
   · exact .done _ (.inl hs)
   exact (Absorb.c8_loadG hL hpa (hpre m1 ht) hS hA).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
 
-/-- **The run to the load of the `Once` word** (`claim_toLoadG`), or a panic, under any step relation that takes the
-program's steps within `Rd` and `Wr`. `Rd` need not hold a byte of the `OnceLock`. -/
-theorem claim_toLoad {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka lanes : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m : MachineData}
-    (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
-    (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1) (hS : Absorb.fsz ≤ S)
-    (hRd : ∀ q, prefixRdO S m q → Rd q) (hWr : ∀ q, scratchRet m S q → Wr q) :
-    Eventually tr (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
-      AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cLd (PLd rt σ0 m1 (Xa m1 st np up ups fp) st first xs)
-        g s (rtRel σ0.own))
-      ⟨m, Kraken.label! Sink.closureLabel⟩ :=
-  claim_toLoadG hlift hpc hkc hpa hst hdm hdnw (fun m1 ht ↦ (hpre m1 ht).lead) hS hRd hWr
-
 /-- **At `cLd` the machine is at an atomic access to the `Once` word** of the builder `absorb` was handed, and the step
 reads the word alone, writes nothing and leaves its value `v` in RAX (`claim_load`). `v` is the word's value in the
 memory at the load. -/
@@ -117,7 +101,6 @@ end
 end
 
 #guard_axioms claim_toLoadG
-#guard_axioms claim_toLoad
 #guard_axioms load_at
 
 end ProverAsm.Commit.X64.Keep

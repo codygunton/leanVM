@@ -10,7 +10,7 @@ The field `stable` of `SinkCodeSteps` for the boundaries of `Keep/PubBound.lean`
 claim makes steps of the model, and the call is at the same boundary in the memory `M'` there. The steps are any list of
 steps of that one claim (`OtherSteps`). The pool has a state only at the end of a segment, and a segment can have more
 than one step. So all premises on memory are on `M'`, after the last step, and only the model's facts go step by step.
-One step (`OtherStep`, which `SinkCodeSteps` has) is a list of one (`otherSteps_one`).
+One step (`OtherStep`, which `SinkCodeSteps` has) is a list of one.
 
 - `otherSteps_loc`: the steps do not change this claim's local state.
 - `mqP_step`: a step of a claim of the window keeps the run invariant.
@@ -39,12 +39,6 @@ def OtherSteps {Loc : Type} (T n : Nat) (steps : Claim → List (DataMem × Loc 
     (s s' : DataMem × (Claim → Loc)) : Prop :=
   s' = s ∨ ∃ (c' : Claim) (l : List (DataMem × Loc → DataMem × Loc)), ClaimOf T n c' ∧ Concurrent c c' ∧
     (∀ g ∈ l, g ∈ steps c') ∧ s' = runSteps (l.map (liftStep c')) s
-
-/-- One step is a list of one. -/
-theorem otherSteps_one {Loc : Type} {T n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {c : Claim}
-    {s s' : DataMem × (Claim → Loc)} (h : OtherStep T n steps c s s') : OtherSteps T n steps c s s' :=
-  h.imp_right fun ⟨c', h1, h2, f, hf, e⟩ ↦
-    ⟨c', [f], h1, h2, fun g hg ↦ by rw [List.mem_singleton.mp hg]; exact hf, e⟩
 
 /-- **Another claim's steps keep this claim's local state.** -/
 theorem otherSteps_loc {Loc : Type} {T n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {c : Claim}

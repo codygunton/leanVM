@@ -157,8 +157,8 @@ theorem RepMem.same {base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut :
 
 /-! ## The other blocks after a call -/
 
-/-- **A call keeps memory mapped** on the memories `Rep` represents: the site's instantiation's obligation
-(next to `ClosureMatchesSteps`), which `RepL` does not give. -/
+/-- **A call keeps memory mapped** on the memories `Rep` represents: the site's instantiation's obligation,
+which `RepL` does not give. -/
 def EffKept (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) :
     Prop :=
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →

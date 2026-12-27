@@ -18,12 +18,12 @@ them, and other claims move in between. This module has the representation for t
 - `RLoc`: the model's claim state with a flag: the claim has the call of `Once::call` open. The flag is proof data.
   `RunStep`: the model's step (`run`), the begin of the call (`opens`), the model's allocation, which ends the call
   (`publishes`). `ranTo_drop`: a run of these steps, the flags dropped, is a run of the published model's (`pSteps`).
-- `FlagsHeld`: the flags' block is live and in no worker's own list. So no worker can free it (`FlagsHeld.step`).
+- `FlagsHeld`: the flags' block is live and in no worker's own list. So no worker can free it.
 - `RunRep`: memory and the ghost state represent a state. Closed: no claim has the call open, and `readPRepAt`. Open:
   one claim has it open, the word is RUNNING, and the other bytes of the job are those of a memory with the word
   INCOMPLETE, which has `readPRepAt`.
-- `RunRep.init`: it holds at the start. `RunRep.begin`, `RunRep.silent`, `RunRep.queued`, `RunRep.publish`,
-  `RunRep.late`, `RunRep.step`: the moves keep it.
+- `RunRep.init`: it holds at the start. `RunRep.begin`, `RunRep.silent`, `RunRep.publish`,
+  `RunRep.late`: the moves keep it.
 - `RunRep.one`, `RunRep.opener`, `RunRep.cold`: at most one claim has the call open, a RUNNING word has an opener, and
   the model's flags are not allocated then. `OnceOwn` (`Runtime/OnceOwner.lean`) says of the machine's own record of
   open calls what `one` says of the model's flags.
@@ -216,29 +216,6 @@ def FlagsHeld (T : Nat) (γ : Ghost) (b : BitVec 64 × Nat) : Prop := b ∈ γ.r
 section
 variable {T w : Nat} {γ γ' : Ghost} {d d' : DataMem} {b : BitVec 64 × Nat}
 
-/-- **Each move keeps such a block**, whichever worker makes it. -/
-theorem FlagsHeld.step (h : FlagsHeld T γ b) (hs : GhostStep w γ γ' d d') (hw : w < T) : FlagsHeld T γ' b := by
-  obtain ⟨-, s2, s3, -, -, s6, -, -⟩ := hs
-  refine ⟨(s3 b h.1).resolve_right (h.2 w hw), fun v hv hb ↦ ?_⟩
-  by_cases e : v = w
-  · rw [e] at hb
-    exact (s6 b hb).elim (h.2 w hw) fun hn ↦ hn h.1
-  · rw [s2 v e] at hb
-    exact h.2 v hv hb
-
-/-- **A new block is such a block**, if the move puts it in no worker's list: a block in a list was live. -/
-theorem FlagsHeld.new [Kraken.Labels] {rt : Runtime} (hG : GhostOk rt T γ d) (hn : b ∉ γ.rt.live)
-    (hl : b ∈ γ'.rt.live) (ht : ∀ v, γ'.tok v = γ.tok v) : FlagsHeld T γ' b :=
-  ⟨hl, fun v hv hb ↦ hn (hG.2.1 v hv b (by rwa [ht v] at hb))⟩
-
-/-- Its bytes are data memory, not the runtime's and not freed. -/
-theorem FlagsHeld.bytes [Kraken.Labels] {rt : Runtime} (h : FlagsHeld T γ b) (hG : GhostOk rt T γ d) {i : Nat}
-    (hi : i < b.2) : (d.get? (b.1 + BitVec.ofNat 64 i)).isSome ∧ ¬γ.rt.own (b.1 + BitVec.ofNat 64 i) ∧
-      ¬γ.gone (b.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨⟨-, hla, -⟩, -, -, hg⟩ := hG
-  exact ⟨(hla.2.2 b h.1).1 i hi, hla.1 b h.1 i hi,
-    fun hq ↦ hg _ hq ⟨b, h.1, ProverAsm.Runtime.inRange_add hi⟩⟩
-
 /-- **The ghost state holds of memory that changed off the runtime**, in bytes `W` that it does not own and that are no
 byte of its GOT slots, each mapped byte still mapped. -/
 theorem ghostOk_frame [Kraken.Labels] {rt : Runtime} {W : BitVec 64 → Prop} (hG : GhostOk rt T γ d)
@@ -368,7 +345,7 @@ theorem RunRep.begin (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hw : W
     exact hc.idle c'
 
 /-- **A move that changes no byte of the job**, the flags' block included: a claim's load of the word, its call that
-returns at once, the opener's `calloc`, or its own stack. `hF` comes from the ghost state's step (`FlagsHeld.step`). -/
+returns at once, the opener's `calloc`, or its own stack. `hF` comes from the ghost state's step. -/
 theorem RunRep.silent (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hG : GhostOk rt T γ' M')
     (hF : ∀ b, FlagsHeld T γ b → FlagsHeld T γ' b)
     (hk : ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) :
@@ -379,15 +356,6 @@ theorem RunRep.silent (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hG : 
     readPRepAt_reads w M M' (dropRun s) h.rep hk, fun b hb ↦ hF b (h.held b ?_)⟩) fun ⟨c, M0, h⟩ ↦
       ⟨c, M0, h.one, h.run.kept hword, h.cold, h.rep, fun q hq hn ↦ (hk q (.inl hq)).trans (h.same q hq hn)⟩⟩
   rwa [merkleHeap_hdr M M' hhdr] at hb
-
-/-- **A change of the RUNNING word alone**, to its other value: a caller that waits sets a bit of it. -/
-theorem RunRep.queued (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hc : Opens s c) (hG : GhostOk rt T γ' M')
-    (hr : OnceRunning M' (lockWord m0))
-    (hk : ∀ q, readJ m0 lanes pin q → ¬InRange (lockWord m0) 4 q → M'.get? q = M.get? q) :
-    RunRep rt cx σ0 T sc lanes m0 pin a w M' γ' s := by
-  rcases h.2 with h | ⟨c₀, M0, h⟩
-  · exact absurd hc (h.idle c)
-  · exact ⟨hG, .inr ⟨c₀, M0, h.one, hr, h.cold, h.rep, fun q hq hn ↦ (hk q hq hn).trans (h.same q hq hn)⟩⟩
 
 /-- **The publication**: the opener has written the box, `G0` clear bytes at `f` in the job's arena, a held block, and
 the move sets the word COMPLETE. No other byte of the job changed. The model's step is its allocation, for any task `t`
@@ -449,34 +417,16 @@ theorem RunRep.late (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hw : Wo
   refine Prod.ext rfl (funext fun c' ↦ ?_)
   by_cases h' : c' = c <;> simp only [h', ↓reduceIte]
 
-/-- **A step of the published model**, with no call open: the new memory represents the model's new state (`hR`), it has
-the word as before, and its flags' block is held. -/
-theorem RunRep.step (h : RunClosed cx σ0 T sc lanes m0 pin a w M γ s) (hG : GhostOk rt T γ' M')
-    (hw : WordKept (lockWord m0) M M') {f : DataMem × MLoc → DataMem × MLoc}
-    (hR : readPRepAt cx σ0 T sc lanes m0 pin a w M' (liftStep c f (dropRun s)))
-    (hF : ∀ b ∈ merkleHeap (frameAt m0 1344) M', FlagsHeld T γ' b) :
-    RunRep rt cx σ0 T sc lanes m0 pin a w M' γ' (liftStep c (RunStep.fn (frameAt m0 1344) (.run f)) s) := by
-  refine ⟨hG, .inl ⟨fun c' ho ↦ ?_, h.word.imp (·.kept hw) (·.kept hw), by rw [dropRun_run]; exact hR, hF⟩⟩
-  unfold Opens liftStep at ho
-  by_cases e : c' = c
-  · simp only [e, ↓reduceIte, RunStep.fn] at ho
-    exact h.idle c ho
-  · simp only [e, ↓reduceIte] at ho
-    exact h.idle c' ho
-
 end
 
 end
 
 #guard_axioms ranTo_drop
-#guard_axioms FlagsHeld.step
 #guard_axioms ghostOk_frame
 #guard_axioms RunRep.init
 #guard_axioms RunRep.begin
 #guard_axioms RunRep.silent
-#guard_axioms RunRep.queued
 #guard_axioms RunRep.publish
 #guard_axioms RunRep.late
-#guard_axioms RunRep.step
 
 end ProverAsm.Commit.X64.Keep

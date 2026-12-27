@@ -3,7 +3,8 @@ module
 public import ProverAsm.Commit.X64.Keep.Post
 public import ProverAsm.Commit.X64.Keep.MerkleModel
 public import ProverAsm.Commit.X64.Keep.JMerkle
-public import ProverAsm.Commit.X64.Keep.SinkMerkle
+public import ProverAsm.Commit.X64.Keep.SinkSteps
+public import ProverAsm.Contract.Commit.MerklePre
 public import ProverAsm.Commit.X64.Keep.JReady
 
 /-!
@@ -11,12 +12,12 @@ public import ProverAsm.Commit.X64.Keep.JReady
 
 `windows_run` is the loop over the windows: strong induction on the windows left (ghost 48), which `cL_step`
 drops by one and `cT_step` keeps back at `cL`, until `cT` leaves for `cFr` (the plan keeps nothing) or `cC` (the
-window copied). `keep_run` chains the cuts: `c0` (`start_at`) to `new`'s call (`c0_step`, `new_call`), `cN` to
+window copied). `keep_runF` chains the cuts: `c0` (`start_at`) to `new`'s call (`c0_step`, `new_call`), `cN` to
 `standard`'s (`cN_step`, `std_call`), `cS`, `cQ`, `cR`, `cD` to `cP`, `malloc` to `cM`, `cM` to `cL` with the
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitPost`.
 
-The runs carry a fact of the direction flag from `finish`'s return to the stop (`keep_runF`); `keep_run` drops it.
+The runs carry a fact of the direction flag from `finish`'s return to the stop.
 
 `keepJob` and `keepJ` are the Merkle sink's job and its bytes without the read-only memory. The contract of the fragment
 at the job with it, `keep_start` and `keep_spec`, is in `Keep/PubStart.lean`.
@@ -155,31 +156,8 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
   refine cN_step hp hN fun st2 hm2 hpc2 hret2 => ?_
   exact (std_call h hSd hstd hN hm2 hpc2 hret2).bind fun s hs => hs.elim (rS _ _) (stop s)
 
-/-- **`keep_runF` without the direction flag.** -/
-theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
-    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
-    (hSr : Sr + 8 ≤ S)
-    {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
-    (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
-    (hJE : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFree rt Sf σ0 T sc m0 (J pin))
-    (hJX : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
-      JFinish σ0 T sc lanes m0 msg (J pin))
-    (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
-      TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧
-      SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
-      SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨ AtStop s)
-      ⟨m0, Host.addrOf (k + 3267)⟩ :=
-  (keep_runF hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr hJ hJF hJE hJX
-    hsk).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
-
 #guard_axioms windows_run
 #guard_axioms keep_runF
-#guard_axioms keep_run
 
 end
 

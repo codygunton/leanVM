@@ -14,8 +14,8 @@ import ProverAsm.Heavy
 - `HoleAt.off`, `HoleAt.place`: the call's stack is off the hole, and the model's flags are at `a` or in the machine's
   block.
 - `CallOff`: the call's stack and rows are off the job's bytes and off its heap in the machine's memory, and the stack
-  is off the GOT slots. The boundaries `0` to `2` give it (`callAt_callOff`, `pubCall_of_low`). The boundary after the
-  return (`SinkRet`) does not, so it goes from boundary to boundary: by `CallOff.run` along a segment that writes no
+  is off the GOT slots. The boundaries `0` to `2` give it (`callAt_callOff`). The boundary after the
+  return (`SinkRet`) does not, so it goes from boundary to boundary: along a segment that writes no
   byte of the builder's header, for then the heap at the segment's end is the heap at its start, and by
   `callAt_offStable` across another claim's step.
 -/
@@ -128,50 +128,7 @@ theorem SinkAt2.callOff (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
   obtain ⟨σ₁, hc, -⟩ := h0.call
   exact (CallOff.of_call (m := m) hc).congr (readHeap_flag (lanes := 4) (pin := pin) hL hAD hsD).symm
 
-/-- **`CallOff` along a segment** that writes no byte of the builder's header (`hWh`), with atomic words `L` that have
-none (`hLh`): at each end of the segment that is no stop, the header and so the heap are as at its start. `B` is what
-the segment's run gives there. -/
-theorem CallOff.run (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) {σ₀ : RtState}
-    {Rd Wr : BitVec 64 → Prop} {L : DataMem → List (BitVec 64 × Nat)} {len : Nat} {m : MachineData}
-    {st : MachineState} {s : DataMem × (Claim → MLoc)} {n : Prop} {B : MachineState → Prop}
-    (ho : CallOff Ss m0 pin len m st.data.dmem) (hrep : readPRep cx σ0 T sc 4 m0 pin w st.data.dmem s)
-    (hno : ∀ q, readJ m0 4 pin q → ¬ σ₀.own q) (hWh : ∀ q, Hdr (frameAt m0 1344) q → ¬ Wr q)
-    (hLh : ∀ d, (∀ q, Hdr (frameAt m0 1344) q → d.get? q = st.data.dmem.get? q) → ∀ x ∈ L d, ∀ q,
-      InRange x.1 x.2 q → ¬ Hdr (frameAt m0 1344) q)
-    (hrun : Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨ (n ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧ step1 Host.exe st₁ B) ∨ B st₁) st) :
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨ (n ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ fun st₂ ↦ B st₂ ∧ CallOff Ss m0 pin len m st₂.data.dmem) ∨
-        B st₁ ∧ CallOff Ss m0 pin len m st₁.data.dmem) st := by
-  -- a memory with the same header has the same heap
-  have hof : ∀ d : DataMem, (∀ q, Hdr (frameAt m0 1344) q → d.get? q = st.data.dmem.get? q) →
-      CallOff Ss m0 pin len m d := fun d hd ↦
-    ho.congr (congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ (pinRegions 4 m0 pin).tail)
-      (merkleHeap_hdr st.data.dmem d hd))
-  refine (segStep_kept hrun).monoR fun st₁ hs ↦ ?_
-  rcases hs with hs | ⟨hs, hk⟩
-  · exact .inl hs
-  have hh : ∀ q, Hdr (frameAt m0 1344) q → st₁.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ by
-    obtain ⟨j, hj, e⟩ := id hq
-    refine hk q (by rw [e]; exact hdr_mapped (msg := msg) h hS hps hfa hrep hj) (hWh q hq) (hno q ?_)
-    rw [e]
-    exact readJ_header j hj
-  rcases hs with hs | ⟨h1, h2, h3⟩ | hs
-  · exact .inl hs
-  · obtain ⟨x, hx, h4⟩ := atomicAt_word h2 h3
-    exact .inr (.inl ⟨h1, h2, step1_mono h4 fun st₂ ⟨h5, h6⟩ ↦
-      ⟨h5, hof _ fun q hq ↦ (h6 q fun hr ↦ hLh _ hh x hx q hr hq).trans (hh q hq)⟩⟩)
-  · exact .inr (.inr ⟨hs, hof _ hh⟩)
-
 /-! ## `callAt` -/
-
-omit [Host] in
-theorem HoleAt.mono {m : MachineData} {B B' : MachineState → DataMem × (Claim → MLoc) → Prop} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (hH : HoleAt m0 a Ss m B st s) (hB : B st s → B' st s) : HoleAt m0 a Ss m B' st s :=
-  ⟨hB hH.base, hH.off, hH.place⟩
 
 omit [Host] in
 theorem two_or_three {b : Nat} (hb : 2 ≤ b) : b = 2 ∨ ∃ k, b = k + 3 :=
@@ -184,13 +141,6 @@ theorem callAt_seg {c : Claim} {i : Nat} (σ : RtState) {m : MachineData} {b : N
   match b, hb, hA with
   | 0, _, hA => exact hA
   | 1, _, hA => exact hA
-
-/-- The return is a boundary at each `b` from `3` on. -/
-theorem callAt_ret {c : Claim} {i : Nat} {m : MachineData} {b : Nat} (hb : 2 ≤ b) {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (h4 : SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s) :
-    callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m (b + 1) st s := by
-  obtain ⟨k, rfl⟩ : ∃ k, b = k + 2 := ⟨b - 2, by omega⟩
-  exact Or.inr h4
 
 /-- From boundary `2` on the call's stack is off the job's bytes and the block is in the claim, or the call returned. -/
 theorem callAt_later {c : Claim} {i : Nat} {m : MachineData} {b : Nat} (hb : 2 ≤ b) {st : MachineState}
@@ -230,28 +180,6 @@ theorem callAt_callOff (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   · have h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s := hA
     exact h2.callOff h hS hps
 
-/-- **A boundary `0` to `2` with the two facts of `HoleAt` is a boundary `pubCall`.** -/
-theorem pubCall_of_low (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) {c : Claim} {i : Nat}
-    (σ : RtState) {m : MachineData} {b : Nat} (hb : b ≤ 2) {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (hH : HoleAt m0 a Ss m (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b) st s) :
-    pubCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i σ m b st s :=
-  ⟨⟨hH.base, callAt_callOff h hS hps hb hH.base⟩, hH.off, hH.place⟩
-
-/-- **The end of a segment at a boundary `0` to `2`**, in `pubCall`. -/
-theorem pubCall_run_low (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) {c : Claim} {i : Nat}
-    (σ : RtState) {m : MachineData} {b : Nat} (hb : b ≤ 2) {st : MachineState} {s' : DataMem × (Claim → MLoc)}
-    {tr : MachineState → (MachineState → Prop) → Prop} {L : DataMem → List (BitVec 64 × Nat)} {n : Prop}
-    (hrun : Eventually tr (fun st₁ ↦ AtStop st₁ ∨ (n ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-      step1 Host.exe st₁ (HoleAt m0 a Ss m (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b) · s')) ∨
-      HoleAt m0 a Ss m (callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b) st₁ s') st) :
-    Eventually tr (fun st₁ ↦ AtStop st₁ ∨ (n ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-      step1 Host.exe st₁ (pubCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i σ m b · s')) ∨
-      pubCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i σ m b st₁ s') st :=
-  hrun.monoR fun _ hs ↦ hs.imp_right (Or.imp
-    (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, step1_mono h3 fun _ ↦ pubCall_of_low h hS hps σ hb⟩) (pubCall_of_low h hS hps σ hb))
-
 /-- **`CallOff` across another claim's step** (the field `stable`), from the boundary in the old memory and in the new
 one, and what the field says of the runtime's state. -/
 theorem callAt_offStable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
@@ -288,10 +216,7 @@ end
 #guard_axioms CallOff.of_call
 #guard_axioms CallOff.stable
 #guard_axioms SinkAt2.callOff
-#guard_axioms CallOff.run
 #guard_axioms callAt_rep
-#guard_axioms pubCall_of_low
-#guard_axioms pubCall_run_low
 #guard_axioms callAt_offStable
 
 end ProverAsm.Commit.X64.Keep

@@ -1,24 +1,21 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Run
-public import ProverAsm.Commit.X64.Keep.SegClaim
+public import ProverAsm.Commit.X64.Keep.SegAbsorb
+public import ProverAsm.Commit.X64.Keep.SegXadd
 public import ProverAsm.Commit.X64.Keep.SegStart
 public import ProverAsm.Runtime.X64.FinishGrow
 import ProverAsm.Heavy
 
 /-!
-# The claim segment at a call of `commit_keeping`'s sink
+# `absorb`'s precondition at a call of `commit_keeping`'s sink
 
-`claim_seg` asks for `absorb`'s precondition at the closure's tail jump. A call of the sink (`SinkCallPre` of the
+`absorb`'s contract has a precondition at the closure's tail jump. A call of the sink (`SinkCallPre` of the
 Merkle job at the pins, `keepJob`) gives the builder's state, the rows, the runtime and the flags; it does not speak
 of what the job's bytes leave out.
 
 - `apreW_of_sinkCall`: `absorb`'s precondition from the call and `ClaimImage`, the facts the call lacks: the closure's
   environment word, `absorb`'s read-only data, the GOT slot of `__errno_location` and the builder's blocks live.
-- `claim_seg_keep`: the claim segment from there.
-- `sinkCallPre_env`: the call's precondition does not fix the environment word. With that word changed to RSP it still
-  holds, and `absorb`'s precondition holds then of no builder and no rows. So the fact is no consequence of
-  `SinkCallPre`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -240,184 +237,10 @@ theorem apreW_of_sinkCall (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
   · rw [hlen]; exact Nat.mul_pos (Nat.two_pow_pos _) (by omega)
   · rw [hlen]; exact blockWords_lt h
 
-/-! ## The segment -/
-
-/-- **The claim segment of a call of `commit_keeping`'s sink**: from the closure's entry in a state that meets the
-sink's precondition for the Merkle job at the pins and `ClaimImage`, the machine reaches a stop, or `absorb`'s `xchgb`
-on the block's flag, from which one step reaches right after it. -/
-theorem claim_seg_keep {kc ka : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d)
-    {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64} {Ss So : Nat} (honce : OnceInitSpec rt So)
-    (hSo : So + Absorb.fsz ≤ Ss) {σ : RtState} {k first : Nat} {xs : List K} {sb : List UInt8} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hI : ClaimImage σ0 T sc lanes m0 pin Ss σ xs sb m) :
-    ∃ d0 x, Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
-      AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
-      let fp := flagsOf (frameAt m0 1344) m.dmem
-      let done := flagsDone (frameAt m0 1344) m.dmem
-      Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
-        AtF ka m1 Absorb.fsz σ Ss (Xa m1 x.1 pin.np pin.up pin.ups fp) Absorb.cX
-          (Absorb.PX rt Ss σ m1 (Xa m1 x.1 pin.np pin.up pin.ups fp) (Xn m1 x.1 pin.np pin.up pin.ups)
-            x.1 fp done first xs) g s (rtRel σ.own) ∧
-        step1 Host.exe s (fun s' ↦ ∃ g', AtF ka m1 Absorb.fsz σ Ss (Xa m1 x.1 pin.np pin.up pin.ups fp) Absorb.cXs
-          (Absorb.PXs rt Ss σ m1 (Xa m1 x.1 pin.np pin.up pin.ups fp) (Xn m1 x.1 pin.np pin.up pin.ups)
-            x.1 fp done first xs) g' s' (rtRel σ.own)))
-        ⟨m, (keepSink m0).entry⟩ := by
-  obtain ⟨d0, x, hR, hst, hA⟩ := apreW_of_sinkCall h hS hps hcx hpre hI
-  have hstk := hpre.1.1
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
-  have hrm : Mapped m.dmem (rspOf m) 8 := fun i hi ↦ by
-    have h1 := hstk.2.2 (Ss + i) (by omega)
-    rwa [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel] at h1
-  exact ⟨d0, x, hR, hst, claim_seg hpc (hpc.label (j := 0) rfl) hpa hrm hstk.2.1 (by rw [hrdi]; exact hI.envm)
-    (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA (by omega) honce hSo⟩
-
-/-! ## The call does not fix the environment word -/
-
-/-- Memory `d` with the `n` bytes `f` from `a`. -/
-def pokeN (d : DataMem) (a : BitVec 64) (f : Nat → UInt8) : Nat → DataMem
-  | 0 => d
-  | n + 1 => (pokeN d a f n).insert (a + BitVec.ofNat 64 n) (f n)
-
-omit [Host] in
-theorem pokeN_out (d : DataMem) (a : BitVec 64) (f : Nat → UInt8) {q : BitVec 64} :
-    ∀ n, (∀ i < n, q ≠ a + BitVec.ofNat 64 i) → (pokeN d a f n).get? q = d.get? q
-  | 0, _ => rfl
-  | n + 1, h => by
-    have e := pokeN_out d a f n fun i hi => h i (by omega)
-    simp only [Std.ExtHashMap.get?_eq_getElem?] at e ⊢
-    rw [pokeN, Std.ExtHashMap.getElem?_insert, ite_eq_right fun e' => h n (by omega) (eq_of_beq e').symm, e]
-
-omit [Host] in
-theorem pokeN_in (d : DataMem) (a : BitVec 64) (f : Nat → UInt8) :
-    ∀ n, n ≤ 2 ^ 64 → ∀ i < n, (pokeN d a f n).get? (a + BitVec.ofNat 64 i) = some (f i)
-  | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
-  | n + 1, hn, i, hi => by
-    by_cases hin : i = n
-    · subst hin
-      simp only [Std.ExtHashMap.get?_eq_getElem?]
-      rw [pokeN, Std.ExtHashMap.getElem?_insert_self]
-    · have e := pokeN_in d a f n (by omega) i (by omega)
-      simp only [Std.ExtHashMap.get?_eq_getElem?] at e ⊢
-      rw [pokeN, Std.ExtHashMap.getElem?_insert, ite_eq_right fun e' => hin ?_, e]
-      have := congrArg BitVec.toNat (eq_of_beq e')
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at this
-      omega
-
-/-- **A call's precondition reads only its own bytes**: it holds of a memory that differs from the call's in `W` only,
-mapped as it was, `W` off the job's bytes and heap, the runtime's memory and GOT slots, and the rows, for a job whose
-laws are `SinkJob.Composes` and whose heap is the same there. -/
-theorem sinkCallPre_congr {Sk : Sink} {j : SinkJob} {J : BitVec 64 → Prop}
-    {H : DataMem → List (BitVec 64 × Nat)} (hj : j.Composes J H) {σ : RtState} {k first : Nat} {xs : List K}
-    {m : MachineData} (hpre : Sink.SinkCallPre rt S Sk j J H σ k first xs m) {d' : DataMem} {W : BitVec 64 → Prop}
-    (hd : ∀ q, ¬ W q → d'.get? q = m.dmem.get? q) (hm : ∀ q, (d'.get? q).isSome = (m.dmem.get? q).isSome)
-    (hH : H d' = H m.dmem)
-    (hW : ∀ q, W q → ¬ JobByte J H m.dmem q ∧ ¬ σ.own q ∧ (∀ l ∈ runtimeSyms, ∀ i < 8,
-      q ≠ gotAddr l + BitVec.ofNat 64 i) ∧ ¬ InRange (reg m .rdx) (8 * xs.length) q) :
-    Sink.SinkCallPre rt S Sk j J H σ k first xs { m with dmem := d' } := by
-  obtain ⟨⟨hst, hinv, hla, hso, hgs, hgo⟩, hrdi, hrsi, hrcx, hks, hInv, hP, hD, hF, hdf, hal, hsJ, hJo, hHl, hoff,
-    hrown, hrgot, hrJ, hrH, hfr, hHS⟩ := hpre
-  have hk : Kept m.dmem d' := fun q hq => by rw [hm q]; exact hq
-  have hag : AgreeJH J H m.dmem d' := fun q hq => (hd q fun hw => (hW q hw).1 hq).symm
-  have hrt : RtPre rt S σ { m with dmem := d' } :=
-    ⟨⟨hst.1, hst.2.1, fun i hi => hk _ (hst.2.2 i hi)⟩,
-      rt.inv_frame _ _ _ hinv fun q hq => hd q fun hw => (hW q hw).2.1 hq, LibcWitness.LiveApart.kept hla hk, hso,
-      LibcWitness.GotSlots.frame hgs fun l hl i hi => hd _ fun hw => (hW _ hw).2.2.1 l hl i hi rfl, hgo⟩
-  refine ⟨hrt, hrdi, hrsi, hrcx, ksAt_agree hks fun q hq => hd q fun hw => (hW q hw).2.2.2 hq,
-    hj.inv _ _ hag hInv, hj.pre _ _ hag _ _ hP, hj.notDone _ _ hag _ hD, hj.fits _ _ hag _ _ _ hF, hdf, hal, hsJ, hJo,
-    ?_, hoff, hrown, hrgot, hrJ, ?_, fun p hp => hfr p ?_, ?_⟩
-  · show ∀ b ∈ H d', b ∈ σ.live
-    rw [hH]; exact hHl
-  · intro i hi b (hb : b ∈ H d')
-    rw [hH] at hb; exact hrH i hi b hb
-  · rcases hp with ho | hu | ⟨i, hi, -⟩
-    · exact .inl ho
-    · refine .inr (.inl ?_)
-      have e := hm p
-      cases hx : m.dmem.get? p with
-      | none => rfl
-      | some v =>
-        rw [hx] at e
-        change (d'.get? p).isNone = true at hu
-        cases hy : d'.get? p with
-        | none => rw [hy] at e; cases e
-        | some w => rw [hy] at hu; cases hu
-    · exact absurd hi (Nat.not_lt_zero _)
-  · intro b (hb : b ∈ H d')
-    rw [hH] at hb; exact hHS b hb
-
-/-- **`SinkCallPre` does not give `absorb`'s precondition**: from any call that meets it, its environment word off the
-bytes the call speaks of (as a slot of the frame is), some call that differs in that word only meets it, and at that
-call's tail jump `absorb`'s precondition holds for no builder, flags or rows: RDI is RSP, where no builder lies. -/
-theorem sinkCallPre_env (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d) {cx : Ctx}
-    {a : BitVec 64} (hg : FlagsGap cx.G0 d.dmem a) {Ss : Nat} {σ : RtState} {k first : Nat} {xs : List K}
-    {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (henv : ∀ q, InRange (frameAt m0 296) 8 q → (m.dmem.get? q).isSome ∧
-      ¬ JobByte (keepJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) m.dmem q ∧ ¬ σ.own q ∧
-      (∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i) ∧ ¬ InRange (reg m .rdx) (8 * xs.length) q) :
-    ∃ m', Sink.SinkCallPre rt Ss (keepSink m0) (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
-        (merkleHeap (frameAt m0 1344)) σ k first xs m' ∧
-      (m'.regs = m.regs ∧ ∀ q, ¬ InRange (frameAt m0 296) 8 q → m'.dmem.get? q = m.dmem.get? q) ∧
-      ∀ m1, Sink.Tail m' m1 → ∀ l st np up ups fp done f ys, ¬ AbsorbPreW rt Ss l σ st np up ups fp done f ys m1 := by
-  have hin : ∀ i < 8, (pokeN m.dmem (frameAt m0 296) (byteOf (rspOf m)) 8).get? (frameAt m0 296 + BitVec.ofNat 64 i) =
-      some (byteOf (rspOf m) i) := pokeN_in _ _ _ 8 (by decide)
-  have hout : ∀ q, ¬ InRange (frameAt m0 296) 8 q →
-      (pokeN m.dmem (frameAt m0 296) (byteOf (rspOf m)) 8).get? q = m.dmem.get? q := fun q hq =>
-    pokeN_out _ _ _ 8 fun i hi e => hq (e ▸ Runtime.inRange_add hi)
-  have hInv := inv_of_pin h hS hps
-  have hj := merkle_composes (units := pin.up) (lh := (builder0 lanes m0).leaves) (tabs := [])
-    (layout_of_pin h hS hps) (fun q hq => (hInv.1 q (.inr (.inr (.inr (.inl hq))))).2.1) (flags_of_pin hps hg)
-    (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepBlk T m0 msg)
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
-  have hS0 : Ss ≤ (rspOf m).toNat := hpre.1.1.1
-  refine ⟨{ m with dmem := pokeN m.dmem (frameAt m0 296) (byteOf (rspOf m)) 8 },
-    sinkCallPre_congr hj hpre hout (fun q => ?_) ?_ fun q hq => (henv q hq).2, ⟨rfl, hout⟩, ?_⟩
-  · by_cases hq : InRange (frameAt m0 296) 8 q
-    · rw [(henv q hq).1, eq_add_of_inRange hq, hin _ hq]; rfl
-    · rw [hout q hq]
-  · -- the heap reads the header, whose bytes are the job's
-    have hw := hdr_words (cx := cx) (Arena := keepArena σ0 T sc lanes m0 pin) (p := frameAt m0 1344) (d := m.dmem)
-      (d' := pokeN m.dmem (frameAt m0 296) (byteOf (rspOf m)) 8) fun i hi =>
-        hout _ fun hq => (henv _ hq).2.1 (.inl (merkleJ_hdr ⟨i, hi, rfl⟩))
-    have ho := hw.1
-    unfold OnceDone at ho
-    unfold merkleHeap
-    rw [hw.2.1, hw.2.2.1]
-    by_cases hc : wordOf m.dmem (frameAt m0 1344 + BitVec.ofNat 64 mbOnce) 4 = 0
-    · rw [ite_eq_left hc, ite_eq_left (ho.mpr hc)]
-    · rw [ite_eq_right hc, ite_eq_right fun h' => hc (ho.mp h')]
-  · intro m1 ht l st np up ups fp done f ys hA
-    have e1 : reg m1 .rdi = rspOf m := by
-      rw [ht.2.2.1]
-      show word _ (reg m .rdi) = _
-      rw [hrdi]
-      exact word_of_bytes hin
-    have e2 := Sink.rspOf_tail ht
-    change rspOf m1 = rspOf m at e2
-    have hr := ((Absorb.apre_regionsV hA).1 (reg m1 .rdi, builderBytes)
-      (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))).1.2
-    unfold Apart at hr
-    rw [e1, e2] at hr
-    have hl := (rspOf m).isLt
-    rw [Fragment.sub_toNat hS0] at hr
-    have hb : builderBytes = 328 := rfl
-    dsimp only at hr
-    omega
-
 end
 
 end
 
 #guard_axioms apreW_of_sinkCall
-#guard_axioms claim_seg_keep
-#guard_axioms sinkCallPre_env
 
 end ProverAsm.Commit.X64.Keep

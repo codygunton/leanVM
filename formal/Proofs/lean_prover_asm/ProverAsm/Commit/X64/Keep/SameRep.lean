@@ -7,15 +7,12 @@ import ProverAsm.Heavy
 # The Merkle sink's representation up to the flags' place
 
 `SinkCodeSteps` relates the machine's memory to the model's state by a `Rep` with three fields of its own: `init`,
-`reads` and `final`. `sinkRep` (`Keep/SinkRep.lean`) keeps the model's memory mapped in the machine's, so it holds only
-while the machine's flags' block is where the model puts it, and its `reads` takes that all memory stays mapped.
-`sameRep` takes neither: the machine's memory agrees on the job's bytes with some renaming of the model's memory
+`reads` and `final`. The machine's flags' block need not be where the model puts it, and memory can become unmapped. So
+`sameRep` asks for neither: the machine's memory agrees on the job's bytes with some renaming of the model's memory
 (`MerkleSame`: the flags' block anywhere in `Arena`).
 
 - `sameRep_init`, `sameRep_reads`, `sameRep_final`: the three fields, for any job's bytes `J` and heap `H`. `reads` has
   no premise on the bytes that are not the job's: they may be unmapped.
-- `readRep_init`, `readRep_reads`, `readRep_final`: the fields for the job with the read bytes (`readJob`, `readJ`) at
-  each window. The pins are those of Keep's start.
 
 The other fields of `SinkCodeSteps` stay open.
 -/
@@ -96,15 +93,6 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
 
-/-- **The representation for the job with the read bytes**, at the window `w` of the `2^pin.b`, `1` the lowest:
-`2^(h - b - pin.b)` tasks from task `2^(h - b - pin.b) · (w - 1)`. -/
-def readRep (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
-    (w : Nat) : DataMem → DataMem × (Claim → MLoc) → Prop :=
-  sameRep cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
-    (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (readJ m0 lanes pin)
-    (merkleHeap (frameAt m0 1344))
-
 /-- The builder's header is of the job's bytes. -/
 theorem readJ_hdr {q : BitVec 64} (h : Hdr (frameAt m0 1344) q) : readJ m0 lanes pin q := by
   obtain ⟨i, hi, rfl⟩ := h
@@ -113,49 +101,11 @@ theorem readJ_hdr {q : BitVec 64} (h : Hdr (frameAt m0 1344) q) : readJ m0 lanes
   · exact .inr (.inl hp)
   · exact .inl (.inl ⟨hin, hp⟩)
 
-/-- **`init` for the job with the read bytes**: memory with the window ready represents the model's first state. -/
-theorem readRep_init (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) (a : BitVec 64) (w : Nat) {blkR : Nat → List K} (d : DataMem)
-    (hd : (readJob cx σ0 T sc lanes m0 msg pin a).Ready (keepArgs m0 msg pin.b w pin.buf).firstRow
-      (keepArgs m0 msg pin.b w pin.buf).windowRows cx.sh.b blkR d) :
-    readRep cx σ0 T sc lanes m0 pin w d (d, l0) := by
-  have hh : codeLogOf m0 = cx.sh.h := hcx.hh.symm
-  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
-  have hwr : (keepArgs m0 msg pin.b w pin.buf).windowRows =
-      2 ^ (cx.sh.h - cx.sh.b - pin.b) * 2 ^ cx.sh.b := by
-    show 2 ^ (codeLogOf m0 - pin.b) = _
-    rw [hh, ← Nat.pow_add]; congr 1; omega
-  refine sameRep_init (s := (d, l0)) (fun _ hq ↦ .inl hq)
-    (mq_of_window (layout_of_pin h hS hps) ?_ ?_ (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hd)
-  · show (keepArgs m0 msg pin.b w pin.buf).windowRows * (w - 1) = _
-    rw [hwr, Nat.mul_right_comm]
-  · rw [hwr, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
-
-/-- **`reads` for the job with the read bytes**: memory with the same bytes of the job represents the same state.
-Nothing is asked of the other bytes, mapped or not. -/
-theorem readRep_reads (w : Nat) (M M' : DataMem) (s : DataMem × (Claim → MLoc))
-    (h : readRep cx σ0 T sc lanes m0 pin w M s)
-    (hs : ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) :
-    readRep cx σ0 T sc lanes m0 pin w M' s :=
-  sameRep_reads (fun _ hq ↦ readJ_hdr hq) merkleHeap_hdr h hs
-
-/-- **`final` for the job with the read bytes**: on the job's bytes the machine's memory is the model's up to the job's
-`Same`. -/
-theorem readRep_final (a : BitVec 64) (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc))
-    (h : readRep cx σ0 T sc lanes m0 pin w M s) :
-    ∃ d, (readJob cx σ0 T sc lanes m0 msg pin a).Same d s.1 ∧
-      ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
-  sameRep_final h
-
 end
 
 end
 
 #guard_axioms sameRep_of_same
 #guard_axioms sameRep_reads
-#guard_axioms readRep_init
-#guard_axioms readRep_reads
-#guard_axioms readRep_final
 
 end ProverAsm.Commit.X64.Keep

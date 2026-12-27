@@ -499,7 +499,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
 /-! ## `stable` -/
 
 /-- **The field `stable` at boundary `4`.** The bytes that the opener needs unchanged are its stack and the block
-(`hblk`). The block stays held (`hheld`): `FlagsHeld.step` gives it from the ghost state's step. -/
+(`hblk`). The block stays held (`hheld`). -/
 theorem RunAt4.stable {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (h4 : RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ on st s)
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)

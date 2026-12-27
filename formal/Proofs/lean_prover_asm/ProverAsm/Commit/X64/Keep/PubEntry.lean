@@ -18,7 +18,6 @@ before any claim. Then memory is `Pub`, which `Rep` excludes. This module gives 
   `builderAt_of_rep`, `regions_of_rep` and `apreW_of_call` give for `Rep`.
 - `readJobP`: `readJob` with the precondition `MerklePreP` for `MerklePre`.
 - `apreW_of_sinkCallP`: `apreW_of_sinkCall` for a call of `readJobP`.
-- `claim_warmP`: from such a call with the flags allocated, the run to the claim's `xchgb` or a stop.
 
 Not here: `ClaimImage` from a call of `readJobP`, the model's state along the run, and other calls' steps.
 -/
@@ -404,32 +403,6 @@ theorem apreW_of_sinkCallP (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
   · rw [hlen]; exact Nat.mul_pos (Nat.two_pow_pos _) (by omega)
   · rw [hlen]; exact blockWords_lt h
 
-/-- **A call that finds the flags allocated**, by a claim or by another call's allocation alone, gets from the closure's
-entry to its claim's `xchgb` or a stop, by the program's own instructions, without `Once::call`, writing only the call's
-stack: `claim_warm` from `apreW_of_sinkCallP`. -/
-theorem claim_warmP {kc ka : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d)
-    {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64} {Ss : Nat} (hSs : Absorb.fsz ≤ Ss) {σ : RtState}
-    {k first : Nat} {xs : List K} {sb : List UInt8} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hI : ClaimImage σ0 T sc lanes m0 pin Ss σ xs sb m) (hwarm : OnceDone (frameAt m0 1344) m.dmem) :
-    ∃ d0 x, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
-      AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
-      Eventually (step1Acc (prefixRd Ss m) (scratchRet m Ss) Host.exe)
-        (fun s ↦ AtStop s ∨ ClaimAt rt Ss σ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem)
-          (flagsDone (frameAt m0 1344) m.dmem) first xs ka m s)
-        ⟨m, (keepSink m0).entry⟩ := by
-  obtain ⟨d0, x, hR, hst, hA⟩ := apreW_of_sinkCallP h hS hps hcx hpre hI
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hrdi]; exact hI.env
-  exact ⟨d0, x, hR, hst, claim_warm hpc (hpc.label (j := 0) rfl) hpa hpre.1.1 (by rw [hrdi]; exact hI.envm)
-    (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA hSs (by rw [hword]; exact hwarm)⟩
-
 end
 
 end
@@ -441,6 +414,5 @@ end
 #guard_axioms regions_of_pub
 #guard_axioms apreW_of_pubCall
 #guard_axioms apreW_of_sinkCallP
-#guard_axioms claim_warmP
 
 end ProverAsm.Commit.X64.Keep

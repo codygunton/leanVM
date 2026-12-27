@@ -16,7 +16,6 @@ public import ProverAsm.Heavy
 - `Absorb.repMem_hashed`: the same for the hashed builder.
 - `XaddCall.repMem`: `complete`'s entry memory represents the hashed builder, for a call of `complete` that is at its
   first `lock xadd`.
-- `cS_to_xaddRep`: the run `cS_to_xaddIn` with that fact at its end.
 
 All of them take `absorb`'s entry memory `m0` as the anchor. The nodes and the counters outside the hashed builder's
 bytes are as at `m0`. The bytes that the claim itself has changed since `m0` are others: the block's flag, the
@@ -202,44 +201,11 @@ theorem XaddCall.repMem [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Bu
   rw [hx.p_eq, hx.st_eq, hx.np_eq, hx.up_eq, hx.ups_eq] at hB
   exact Absorb.repMem_hashed h hsh hbk hB hx.keep hrep huptr
 
-/-- **From the claimed block to `complete`'s first `lock xadd`, with the model's memory** (`cS_to_xaddIn`): if
-`absorb`'s entry memory represents `st`, memory at `complete`'s entry represents the block's hashed builder. -/
-theorem cS_to_xaddRep [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
-    {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
-    {m0 : MachineData} {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
-    (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S)
-    (hb : rt'.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q)
-    (hWr : ∀ q, segWr S m0 st np q → Wr q) {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
-    (hrep : RepMem np uptr N cut d0 m0.dmem st) (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
-    {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cS
-      (Absorb.PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
-        (rtRel σ0.own)) :
-    let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-      (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
-        (rtRel σ0.own)
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ Ret s ∨
-      ∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
-        RepMem np uptr N cut d0 c.m0.dmem (Absorb.hashedSt st first xs)) s0 := by
-  intro Ret
-  obtain ⟨-, -, -, hsh, hbk, -⟩ := hA.p
-  refine Eventually.monoR (cS_to_xaddIn hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0 hRd hWr hA) fun s hs ↦ ?_
-  rcases hs with hs | hs | ⟨c, hx⟩
-  · exact .inl hs
-  · exact .inr (.inl hs)
-  · exact .inr (.inr ⟨c, hx, hx.repMem h hsh hbk hrep huptr⟩)
-
 end
 
 #guard_axioms Absorb.grows_hashed
 #guard_axioms Absorb.repMem_of_writes
 #guard_axioms Absorb.repMem_hashed
 #guard_axioms XaddCall.repMem
-#guard_axioms cS_to_xaddRep
 
 end ProverAsm.Commit.X64.Keep

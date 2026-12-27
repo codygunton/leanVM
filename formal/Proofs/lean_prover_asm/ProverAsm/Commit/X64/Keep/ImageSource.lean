@@ -24,7 +24,6 @@ other than the round constants, the `call_mut` slot of the vtable that `OnceLock
 
 - `ImageSource.readStart`, `.readGot`, `.readStatics`, `.readImage`: the premises of the sink's proofs.
 - `ImageAt.of_same`: the first part along memory that keeps the image's bytes, as from the entry to this start.
-- `OffHeap.step`: the heap's clause along a call of the runtime that takes nothing.
 
 No theorem gives `ImageSource`: `EntryPre` says nothing of these bytes (`ProverX64V3Clmul/Shim/EntryImage.lean`).
 -/
@@ -41,16 +40,6 @@ open ProverAsm.Contract.Commit.Merkle
 
 /-- The byte `q` is none of the runtime's and in no live heap block. -/
 def OffHeap (σ : RtState) (q : BitVec 64) : Prop := ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
-
-/-- **A mapped byte off the heap stays off it** across a call from `m` that gives the runtime nothing and whose new
-blocks come from the runtime. -/
-theorem OffHeap.step {σ σ' : RtState} {m : MachineData} {q : BitVec 64} (h : OffHeap σ q)
-    (hm : (m.dmem.get? q).isSome) (hg : NoGift σ σ' m) (hn : NewFromRt σ σ' m) : OffHeap σ' q := by
-  have hno : ¬ (σ.own q ∨ (m.dmem.get? q).isNone) := fun hx => hx.elim h.1 (ProverAsm.Runtime.not_none_of_some hm)
-  refine ⟨fun ho => hno (hg q ho), fun b hb hin => ?_⟩
-  by_cases hb0 : b ∈ σ.live
-  · exact h.2 b hb0 hin
-  · exact hno (hn b hb hb0 q hin)
 
 /-- The targets of the jump table `.LJTI627_0`, in `GatheredPass::run`'s job (`RunClosure0`). -/
 def runClosureJt : List Label := [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
@@ -328,7 +317,6 @@ end
 
 end
 
-#guard_axioms OffHeap.step
 #guard_axioms ImageAt.of_same
 #guard_axioms RunOff.start
 #guard_axioms RunOff.cellOff

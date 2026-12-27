@@ -20,8 +20,7 @@ memory the runtime could change at the start. After it the runtime is one call t
 `dispatchRt_drop`), and the tree's nodes are a block handed out after the dispatches (`FreshD`, from `finish`'s
 `Handed`).
 
-The steps carry a fact `E` of the direction flag at `finish`'s return (`FinishSpecF`): `cC_stepF`, `cC2_stepF`; without
-it they are `cC_step`, `cC2_step`.
+The steps carry a fact `E` of the direction flag at `finish`'s return (`FinishSpecF`): `cC_stepF`, `cC2_stepF`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -586,7 +585,6 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       (fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
         fun p hp => osKeep bb List.mem_cons_self hfb p hp⟩) hE⟩
 
-
 /-- **The builder's copy across a walk** that writes frame slots `lim` apart from `480` and `1344`. -/
 theorem copyAt_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {d d' : DataMem} {lim : List (Nat × Nat × Nat)}
@@ -683,34 +681,6 @@ theorem cC2_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc
   rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
     look 55 (by decide) (by decide), look 56 (by decide) (by decide)]
   exact hpl
-
-/-- A cut's fact weakened. -/
-theorem at2_fact {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {Out : BitVec 64 → Prop}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 8 Out H A P g st rel) (h : P g st.data → P' g st.data) : At2 k m0 8 Out H A P' g st rel :=
-  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, h hA.p⟩
-
-/-- **`cC_stepF` without the direction flag.** -/
-theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
-    (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
-      (relK σ0 T sc m0)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PXC rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st :=
-  (cC_stepF hp h hSf (.of_spec hfin) hJF hJX hA).mono fun _ => Or.imp_left fun ⟨g', hX⟩ => ⟨g', at2_fact hX And.left⟩
-
-/-- **`cC2_stepF` without the direction flag.** -/
-theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
-    (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st
-      (relK σ0 T sc m0)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX2 rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st :=
-  (cC2_stepF hp h hSf (.of_spec hfin) hJF hJX hA).mono fun _ => Or.imp_left fun ⟨g', hX⟩ => ⟨g', at2_fact hX And.left⟩
 
 end
 

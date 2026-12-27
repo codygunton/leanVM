@@ -13,7 +13,6 @@ segment starts from `absorb`'s own facts at its cut `cXs` (`Absorb.PXs`). They c
 - `sinkAt2_absorbT`: `SinkAt2` and `SinkSees` give those facts. The entry's memory is the memory now with the block's
   flag set back to clear (`clearFlag`). The two differ in the flag's byte alone, and that byte is no node and no
   counter. The entry is the tail call's from the sink's closure (`Sink.Tail`), on the builder's address.
-- `sinkAt2_absorb`: the same without the last sentence.
 
 Not here: the segment itself.
 -/
@@ -303,28 +302,6 @@ theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc pro
   rw [eq_of_sub_lt_one h', ← hoA]
   exact hXf t hlt1
 
-/-- **`absorb`'s facts at `cXs` from boundary `2`**: `sinkAt2_absorbT`, with nothing said of the entry `m1`. -/
-theorem sinkAt2_absorb {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hRI : ReadImage m0) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {t : Nat} {D₁ : DataMem}
-    (htk : t = callRow cx m0 msg pin w i / 2 ^ cx.sh.b) (hD1 : D₁ = clearFlag (frameAt m0 1344) st.data.dmem t) :
-    ∃ d0 x m1 g, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        d0 (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (D₁, canonLs x.2) x ∧ AtStart (x.2 t) ∧
-      AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)
-        (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1 ∧
-      AtF ka m1 Absorb.fsz σ₀ Ss (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) Absorb.cXs
-        (Absorb.PXs rt Ss σ₀ m1 (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) (Xn m1 x.1 pin.np pin.up pin.ups)
-          x.1 (flagsHeld m0 D₁) (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i)
-          (callRows cx m0 msg pin w i)) g st (rtRel σ₀.own) ∧
-      flagsDone (frameAt m0 1344) D₁ (g 27).toNat = false :=
-  let ⟨d0, x, m1, g, hR, hst, hA, hX, hd, _⟩ := sinkAt2_absorbT h hS hRI hps hcx hfa hSs h2 hsees htk hD1
-  ⟨d0, x, m1, g, hR, hst, hA, hX, hd⟩
-
 end
 
 end
@@ -333,6 +310,5 @@ end
 #guard_axioms cXs_words
 #guard_axioms cXs_regions
 #guard_axioms sinkAt2_absorbT
-#guard_axioms sinkAt2_absorb
 
 end ProverAsm.Commit.X64.Keep

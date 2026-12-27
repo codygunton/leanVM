@@ -17,15 +17,11 @@ One sink call with the read bytes in its job, no other call's step between its e
   environment's regions. `Absorb.cX_swap` uses it with one region, the flag's byte.
 - `Absorb.cX_swap`: the `xchgb` at `cX` reads and writes the flag's byte alone, leaves `1` there, and is at `cXs`.
   `Absorb.cXs_clear`: from there, the old flag clear, the machine is at `cS`, without the panic of a flag already set.
-- `samePRep_start`: the block's task at its first step in the memory at the call's entry is at its first step in the
-  model's state after the allocation. So the flag is clear at the `xchgb` (`claim_swap_read`).
 - `samePRep_claim`: with flag `t` set in the machine's memory and nothing else changed, memory represents the model's
   state after the claim's step (`cstep`) of task `t`, for a claim that has `t` in its window. With the flags allocated
   that step writes the flag alone.
-- `claim_owns_read`: a claim of the window's dispatch has the block of each of its calls.
-- `claim_swap_read`: the run from the closure's entry (`claim_cont_read`), the flag clear at the `xchgb`, and the one
-  step after it. Its premises are those of `claim_cont_read`. The last part, on the model's claim step, asks that the
-  claim has the block (`claim_swap_rep` has these as premises).
+- `claim_swap_rep`: the `xchgb` of a claim that has the block, the flag clear: memory after it represents the model's
+  state after the claim's step.
 
 Not here: other calls' steps, and the block's leaves and climb after the claim.
 -/
@@ -341,29 +337,6 @@ theorem free_of_inv {d : DataMem} (hi : MerkleInv p base units uptr N cut lh tab
     ∀ q, InBuilder base uptr N cut q → ¬ Free q :=
   fun q hq ↦ (hi.1 q (.inr (.inr (.inr (.inl hq))))).2.1
 
-/-- **The call's block is at its first step in the model after the allocation**: memory `M` represents `s`, and the
-job's precondition holds of `M` for the block from row `f`. -/
-theorem samePRep_start (hL : Layout p base uptr N cut Arena Free)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
-    (h : samePRep cx p base units uptr N cut lh tabs Arena Free first0 wt (merkleJ p base units uptr N cut tabs)
-      (merkleHeap p) M s) {wt' f : Nat} {blk : Nat → List K} {xs : List K}
-    (hp : MerklePre cx p base uptr N cut Arena Free wt' blk f xs M) (c : Claim) (t : Nat) :
-    ∃ d0 x, RepP cx p base uptr N cut d0 Arena Free first0 (liftStep c (pstep cx p Arena (fun _ ↦ a) t) s) x ∧
-      AtStart (x.2 (f / 2 ^ cx.sh.b)) := by
-  obtain ⟨⟨hi, d0, x, hR, -⟩, d, hd, -, ha⟩ := h
-  -- the precondition holds of the model's memory
-  have hp1 : MerklePreP cx p base uptr N cut Arena Free wt' blk f xs s.1 :=
-    merklePreP_same hL (free_of_inv hi) hd (merklePreP_congr (units := units) (tabs := tabs) hL
-      (fun q hq ↦ ha q (hq.imp id heapAt_merkleHeap.mpr)) (merklePreP_iff.mpr (.inl hp)))
-  obtain ⟨-, d1, y, hRy, hy, -⟩ := hp1
-  have hRs : RepP cx p base uptr N cut d0 Arena Free first0 (s.1, s.2) x := hR
-  refine ⟨d0, x, ?_, (atStart_detP hL hRy hRs (lt_of_atStartP hRy hy)).mp hy⟩
-  rcases hR with hR | hR
-  · rcases rep_pstep hfa c t hR with h | h
-    · exact .inr h.2.2.2
-    · rw [h.2]; exact .inl hR
-  · rw [pub_pstep hL _ c t hR]; exact .inr hR
-
 /-- **The flag set is the model's claim step.** Memory `M` represents `s`, the flags allocated, and in the model the
 task `t` is at its first step; the claim `c` of the window from task `first0` has it. Memory `M'` has flag `t` set and
 every other byte of `M`. Then `M'` represents the model's state after `c`'s step of `t`: with the flags allocated the
@@ -436,13 +409,6 @@ theorem samePRep_claim (hL : Layout p base uptr N cut Arena Free)
     unfold JobByte at hb ⊢
     rwa [← hH]
 
-/-- **A claim of a window's dispatch has the block of each of its calls**: `ClaimOf` for the window's `wt` blocks from
-task `first0`, the call for the claim's task `i`. -/
-theorem claim_owns {T i first b : Nat} {c : Claim} (hcl : ClaimOf T wt c) (h1 : c.start ≤ i) (h2 : i < c.stop)
-    (hf : first = first0 * 2 ^ b + i * 2 ^ b) : first / 2 ^ b ∈ Ctx.claimBlocks first0 c ∧ c.stop ≤ wt := by
-  rw [hf, ← Nat.add_mul, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
-  exact ⟨List.mem_map.mpr ⟨i, List.mem_range'_1.mpr ⟨h1, by omega⟩, rfl⟩, hcl.2.1⟩
-
 end
 
 /-! ## The call with the read bytes in its job -/
@@ -451,63 +417,10 @@ section
 variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
 
-/-- **`claim_owns` for `transform`'s call at the window `w`** (`keepArgs`), whose block log is `cx.sh.b`
-(`KeepCtx.hb`): what `SinkCodeSteps.start` gives of the claim `c` and its task `i` gives the premises of
-`claim_swap_rep`. -/
-theorem claim_owns_read (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) {w i first : Nat} {buf : BitVec 64} {c : Claim}
-    (hcl : ClaimOf T ((keepArgs m0 msg pin.b w buf).windowRows / 2 ^ cx.sh.b) c) (h1 : c.start ≤ i) (h2 : i < c.stop)
-    (hf : first = (keepArgs m0 msg pin.b w buf).firstRow + i * 2 ^ cx.sh.b) :
-    first / 2 ^ cx.sh.b ∈ Ctx.claimBlocks (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) c ∧
-      c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) := by
-  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
-  have hwr : 2 ^ (codeLogOf m0 - pin.b) = 2 ^ (cx.sh.h - cx.sh.b - pin.b) * 2 ^ cx.sh.b := by
-    rw [← hcx.hh, ← Nat.pow_add]; congr 1; omega
-  have e : (keepArgs m0 msg pin.b w buf).windowRows / 2 ^ cx.sh.b = 2 ^ (cx.sh.h - cx.sh.b - pin.b) := by
-    show 2 ^ (codeLogOf m0 - pin.b) / 2 ^ cx.sh.b = _
-    rw [hwr, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
-  rw [e] at hcl
-  refine claim_owns hcl h1 h2 (hf.trans ?_)
-  show 2 ^ (codeLogOf m0 - pin.b) * (w - 1) + _ = _
-  rw [hwr, Nat.mul_right_comm]
-
-/-- The call's rows are one block of the builder's rows, for the configuration `x` that memory represents. -/
-theorem rowBlock_read (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hcx : KeepCtx cx T lanes m0 msg) {p' np' : BitVec 64} {uptr : Nat → BitVec 64} {N cut f0 first : Nat}
-    {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {M : DataMem × (Claim → MLoc)} {x : MerkleConf} {xs : List K}
-    (hRep : Rep cx p' np' uptr N cut d0 Arena Free f0 M x) (hxs : xs = keepBlk T m0 msg first) :
-    0 < x.1.leaves.rowBytes ∧ 8 * xs.length = 2 ^ cx.sh.b * x.1.leaves.rowBytes := by
-  have hrb : x.1.leaves.rowBytes = 8 * rwOf m0 := by
-    obtain ⟨B0, C, B, φ, hrun⟩ := hRep.2.2.2.2.2
-    rw [hrun.inv.leaves, hcx.hlh]
-    rfl
-  have hxs : xs.length = 2 ^ keepLog T m0 * rwOf m0 := by
-    rw [hxs]; simp [keepBlk, blockRows]
-  refine ⟨?_, by rw [hxs, hrb, hcx.hb, Nat.mul_left_comm]⟩
-  obtain ⟨-, -, -, h8, -⟩ := plan_vals h
-  omega
-
-/-- A block at its first step in the memory at the call's entry is not done there (`flagsDone`). -/
-theorem done_of_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {d d0 : DataMem} {f0 t : Nat}
-    {ls : Claim → MLoc} {x : MerkleConf}
-    (hRep : Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) f0 (d, ls) x) (hst : AtStart (x.2 t)) :
-    flagsDone (frameAt m0 1344) d t = false := by
-  unfold flagsDone
-  rw [decide_eq_false_iff_not]
-  refine fun ⟨ho, _, hne⟩ ↦ hne ?_
-  have e : d.get? (flagsPtr (frameAt m0 1344) d + BitVec.ofNat 64 t) = OutFlags x.2 t :=
-    flag_of_onceP (layout_of_pin h hS hps) (.inl hRep) ho (lt_of_atStart hRep hst)
-  unfold flagByte
-  rw [e]
-  simp [OutFlags, hst]
-
 /-- **The memory after the claim's `xchgb` represents the model's state after the claim step.** At `s` memory
 represents `s1` (`ClaimRep`), in which the task `t` is at its first step; memory `M'` has the block's flag set and
 every other byte of `s`. `hc` and `hcw` say that the claim `c` of the window `w` has the block: the model lets a claim
-hold only its own blocks. `claim_owns_read` gives them. -/
+hold only its own blocks. -/
 theorem claim_swap_rep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {a : BitVec 64}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) {w t : Nat}
@@ -525,89 +438,6 @@ theorem claim_swap_rep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   samePRep_claim (layout_of_pin h hS hps) hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hs.1 hs.2.1 hc hcw hR hst
     hone hk
 
-/-- **One sink call from its entry through its claim's `xchgb`**, from the premises of `claim_cont_read`, no other
-call's step before the `xchgb`. `s1` is the model's state after the allocation for the call's block `t`, `s2` the one
-after the claim step of `t`. The run is `claim_cont_read`'s. In each state `s` where it gets to the `xchgb`:
-
-- `ClaimRep`: memory represents `s1`; and the block's flag, the byte `A s`, is clear;
-- the `xchgb` is one step that reads and writes `A s` alone, after which `AfterSwap` holds: the old flag `0` in CL, the
-  flag `1`, the rest of memory kept, no panic;
-- if the claim `c` has the block, memory after it represents `s2` (`claim_swap_rep`). -/
-theorem claim_swap_read {kc ka ki kf Sc : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hR : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hb : rt.budget ≤ Sc) (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) {w : Nat} {σ σ₀ : RtState} {k first : Nat}
-    {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hsees : SinkSees rt Ss (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) xs σ₀ m m.dmem)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live)
-    {s0 : DataMem × (Claim → MLoc)} (hM : readPRep cx σ0 T sc lanes m0 pin w m.dmem s0) (c : Claim)
-    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, callRd Ss m q → Rd q) (hWr : ∀ q, callWr Ss m q → Wr q) :
-    ∃ d0 x, Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
-      AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
-      let p := frameAt m0 1344
-      let t := first / 2 ^ cx.sh.b
-      let s1 := liftStep c (pstep cx p (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) t) s0
-      let s2 := liftStep c (cstep cx p pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) c t) s1
-      let A := fun s : MachineState ↦ flagsPtr p s.data.dmem + BitVec.ofNat 64 t
-      let AtX := fun s : MachineState ↦
-        ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs ka m s ∧
-          ClaimRep cx σ0 T sc lanes m0 pin w s1 t s ∧ s.data.dmem.get? (A s) = some 0 ∧
-          step1In Host.exe (InRange (A s) 1) (InRange (A s) 1) s fun s' ↦
-            AfterSwap rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs ka m (A s)
-                s s' ∧
-              (t ∈ Ctx.claimBlocks (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) c →
-                c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) → readPRep cx σ0 T sc lanes m0 pin w s'.data.dmem s2)
-      let Cut := fun s : MachineState ↦
-        ClaimCut rt Ss Sc σ₀ x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs ka ki m s ∧
-          KeptCut p Ss σ₀ m s.data.dmem ∧ readPRep cx σ0 T sc lanes m0 pin w s.data.dmem s1
-      (OnceDone p m.dmem → s1 = s0) ∧
-        Eventually (step1In Host.exe Rd Wr) (fun s ↦ AtStop s ∨ (OnceDone p m.dmem ∧ AtX s) ∨
-          (¬ OnceDone p m.dmem ∧ OnceCallIn Host.exe (rt.at σ₀) Rd Wr s fun s' ↦ AtStop s' ∨
-            (Cut s' ∧ Eventually (step1In Host.exe Rd Wr) (fun s ↦ AtStop s ∨ AtX s) s')))
-          ⟨m, (keepSink m0).entry⟩ := by
-  have hpre' := sinkCallPre_sees hpre hsees
-  have hI := claimImage_of_read h hR hpre' hlive
-  obtain ⟨d0, x, hRep, hst, hA⟩ := apreW_of_sinkCall h hS hps hcx (sinkCallPre_keep hpre') hI
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre'.2.1
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hrdi]; exact hI.env
-  have hfsz : Absorb.fsz ≤ Ss := Nat.le_trans (Nat.le_add_left _ _) hSs
-  -- the block is at its first step in the model's state after the allocation
-  obtain ⟨d1, y, hRy, hy⟩ := samePRep_start (layout_of_pin h hS hps) hfa hM hpre.2.2.2.2.2.2.1 c
-    (first / 2 ^ cx.sh.b)
-  obtain ⟨h0, hlen⟩ := rowBlock_read h hcx hRep hpre.2.2.2.2.2.2.1.1
-  -- the `xchgb`, from each state of the run at it
-  have hswap := fun s (hs : ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem)
-      (flagsDone (frameAt m0 1344) m.dmem) first xs ka m s) ↦
-    claim_swap_at hpa hA hfsz hword (fun _ hsh hbl ↦ blockLog_of hsh hbl h0 hlen) (done_of_start h hS hps hRep hst) hs
-  refine ⟨d0, x, hRep, hst, fun ho ↦ samePRep_warm (J := readJ m0 lanes pin) readJ_header hM ho _ c _, ?_⟩
-  by_cases ho : OnceDone (frameAt m0 1344) m.dmem
-  · refine (claim_warm_rep hpc hpa h hS hR hps hcx hfsz hpre hsees hlive hRep hA hM c ho hRd hWr).2.monoR
-      fun s hs ↦ hs.imp_right fun ⟨hs, hr⟩ ↦ .inl ⟨ho, hs, hr, hr.2.2.2.2 d1 _ y hRy hy, ?_⟩
-    exact step1Acc_iff.mp (allAcc_mono (hswap s hs) fun s' hs' ↦ ⟨hs', fun hc hcw ↦
-      claim_swap_rep h hS hps hfa hr hRy hy hc hcw hs'.2.2.1 hs'.2.2.2.1⟩)
-  refine (claim_cold_once (rt := rt.at σ₀) hpc (hpc.label (j := 0) rfl) hpa hpi hpf hpre'.1.1
-    (by rw [hrdi]; exact hI.envm) (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA hb rfl hSs
-    (by rw [hword]; exact ho) hRd hWr).monoR fun s hs ↦ ?_
-  refine hs.imp_right fun hs ↦ .inr ⟨ho, Absorb.onceCallIn_mono (fun _ h ↦ h) (fun _ h ↦ h) (fun s' hs' ↦ ?_) hs⟩
-  refine hs'.imp_right fun ⟨hc, hk⟩ ↦ ?_
-  rw [hword] at hk
-  obtain ⟨-, h2, -⟩ := claimCut_pstep h hS hps hcx hfa ⟨hrdi, hI.env⟩ hpre' rfl hA hM hc hk c
-  refine ⟨⟨hc, hk, h2⟩, (claim_cold_rep hpa hpi h hS hR hps hcx hSs hpre hsees hlive hRep hA hc h2 hRd hWr).monoR
-    fun s hs ↦ hs.imp_right fun ⟨hs, hr⟩ ↦ ⟨hs, hr, hr.2.2.2.2 d1 _ y hRy hy, ?_⟩⟩
-  exact step1Acc_iff.mp (allAcc_mono (hswap s hs) fun s' hs' ↦ ⟨hs', fun hc hcw ↦
-    claim_swap_rep h hS hps hfa hr hRy hy hc hcw hs'.2.2.1 hs'.2.2.2.1⟩)
-
 end
 
 end
@@ -616,10 +446,7 @@ end
 #guard_axioms Absorb.cX_swap
 #guard_axioms Absorb.cXs_clear
 #guard_axioms claim_swap_at
-#guard_axioms samePRep_start
 #guard_axioms samePRep_claim
-#guard_axioms claim_owns_read
 #guard_axioms claim_swap_rep
-#guard_axioms claim_swap_read
 
 end ProverAsm.Commit.X64.Keep

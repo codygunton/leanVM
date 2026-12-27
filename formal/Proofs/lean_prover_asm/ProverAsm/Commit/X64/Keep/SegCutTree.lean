@@ -17,8 +17,6 @@ prover uses, and joins the two. The sets are those of `Keep/SegLeaves.lean`.
   both trees.
 - `Absorb.cS_to_intoIn_any`: the last one confined to `blockRd` and `blockWr`: the only bytes written are the stack's
 and those of the block's digests at the cut.
-- `cS_to_xaddIn`: in both trees, from `cS` to a stop, to `absorb`'s epilogue after `complete` returned, or to the
-  `lock xadd`, within `segRd` and `segWr`.
 
 `memcpy` is one step of `step0In`, with the runtime's budget as its stack, so it needs no premise.
 
@@ -188,57 +186,8 @@ end
 
 end
 
+#guard_axioms chunks_loopR
+#guard_axioms cS_to_intoR_any
+#guard_axioms cS_to_intoIn_any
+
 end ProverAsm.Commit.X64.Absorb
-
-namespace ProverAsm.Commit.X64.Keep
-
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Keccak
-open ProverAsm.Keccak.X64 (HashManySpecIn)
-open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
-open ProverAsm.Commit.X64.Absorb (AbsorbPreW Xa Xn)
-open ProverAsm.Commit.X64.Finish (AtF)
-open LeanVM.Parameters
-
-@[expose] public section
-
-/-- **From the claimed block to `complete`'s first `lock xadd`, confined, in both trees** (`cS_to_xadd`): `absorb`
-placed at `ka` and `complete` at `kq`, each step within `Rd` and `Wr`, which hold `segRd` and `segWr`, the machine gets
-to a stop, to `absorb`'s epilogue `cC` after `complete` returned, or to the `lock xadd`, which it has not run. A cut
-tree's climb calls `hash_many_from_state_uninit` by the contract `hHM` that `complete` uses, on `complete`'s stack
-bound (`hS0`). -/
-theorem cS_to_xaddIn [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
-    {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
-    {m0 : MachineData} {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
-    (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S)
-    (hb : rt'.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q)
-    (hWr : ∀ q, segWr S m0 st np q → Wr q) {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cS
-      (Absorb.PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
-        (rtRel σ0.own)) :
-    let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-      (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
-        (rtRel σ0.own)
-    Eventually (step0In Host.exe rt' Rd Wr)
-      (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s0 := by
-  intro Ret
-  obtain ⟨-, -, -, hsh, hbk, -⟩ := hA.p
-  refine (Absorb.cS_to_intoIn_any hpa h hC hS hbl hleaf hSl hb hHM (by omega) hSc
-    (fun q hq ↦ hRd q (.inr (.inr hq))) (fun q hq ↦ hWr q (blockWr_seg h hsh hbk hq)) hA).bindR fun s hs ↦ ?_
-  rcases hs with hs | hs
-  · exact .done _ (.inl hs)
-  · exact into_to_xaddIn hpq (Absorb.apre_rt h) hSc hb hHM hS0 hRd hWr hs
-
-end
-
-#guard_axioms Absorb.chunks_loopR
-#guard_axioms Absorb.cS_to_intoR_any
-#guard_axioms Absorb.cS_to_intoIn_any
-#guard_axioms cS_to_xaddIn
-
-end ProverAsm.Commit.X64.Keep

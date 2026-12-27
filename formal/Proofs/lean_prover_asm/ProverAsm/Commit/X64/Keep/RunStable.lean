@@ -51,17 +51,6 @@ theorem runLabel_drop {x : RunStep} (hx : x ∈ runLabels cx p base uptr N cut A
 
 end
 
-/-- **A claim's steps leave the other claims' local states.** -/
-theorem runSteps_loc_other {Loc : Type} {c c' : Claim} (hne : c' ≠ c) (fs : List (DataMem × Loc → DataMem × Loc)) :
-    ∀ s : DataMem × (Claim → Loc), (runSteps (fs.map (liftStep c)) s).2 c' = s.2 c' := by
-  induction fs with
-  | nil => exact fun _ ↦ rfl
-  | cons f fs ih =>
-    intro s
-    refine (ih (liftStep c f s)).trans ?_
-    unfold liftStep
-    simp only [hne, ↓reduceIte]
-
 section
 variable [Host]
 

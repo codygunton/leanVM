@@ -15,12 +15,7 @@ are the job's (`readJ`) already.
 - `jobByte_append`, `composes_append`: constant blocks whose bytes are the job's change neither `JobByte` nor
   `SinkJob.Composes`.
 - `readHeap_reads`, `readHeap_composes`: the heap reads only the job's bytes, and `readJobP` composes with it.
-- `readHeap_wrIn`: the field `wrIn` of `SinkCodeSteps` for `merkleHeap` gives it for `readHeap`. A byte of the job's
-  `Fresh` is in none of the builder's blocks.
-- `readPRep_readHeap`, `pubDataFieldsH`: the representation is the same for the two heaps, and so are the fields `init`,
-  `reads` and `final`.
 - `live_of_sees`: `SinkSees` with `readHeap` says that the builder's blocks are live.
-- `claim_swap_readH`: `claim_swap_readP` for `readHeap`, without its premise on the live blocks.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -91,26 +86,6 @@ theorem composes_append {j : SinkJob} (h : j.Composes J H) : j.Composes J (fun d
           fun hc ↦ hb' (List.mem_append_left _ hc), hin⟩
       · exact Or.inr hFq }
 
-/-- **`SinkCallAt` for a heap gives it for a smaller one.** -/
-theorem sinkCallAt_sub [Kraken.Labels] {rt : Runtime} {S : Nat} {sink : Sink}
-    {H' : DataMem → List (BitVec 64 × Nat)} (hH : ∀ d, ∀ b ∈ H d, b ∈ H' d) {σ : RtState} {first : Nat} {xs : List K}
-    {m : MachineData} (hc : SinkCallAt rt S sink J H' σ first xs m) : SinkCallAt rt S sink J H σ first xs m := by
-  obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩ := hc
-  exact ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, fun b hb ↦ hHl b (hH _ b hb), hoff, hrown, hrgot, hrJ,
-    fun i hi b hb ↦ hrH i hi b (hH _ b hb), fun b hb ↦ hHS b (hH _ b hb)⟩
-
-/-- **`SinkSees` for a heap gives it for a smaller one.** -/
-theorem sinkSees_sub [Kraken.Labels] {rt : Runtime} {S : Nat} {j : SinkJob} {H' : DataMem → List (BitVec 64 × Nat)}
-    (hH : ∀ d, ∀ b ∈ H d, b ∈ H' d) {xs : List K} {σ₀ : RtState} {m : MachineData} {d : DataMem}
-    (hs : SinkSees rt S j J H' xs σ₀ m d) : SinkSees rt S j J H xs σ₀ m d := by
-  obtain ⟨h1, h2, h3, h4⟩ := hs
-  refine ⟨h1, fun b hb ↦ h2 b (hH _ b hb), h3, fun q hq ↦ h4 q ?_⟩
-  rcases hq with hq | hq | hq | ⟨b, hb, hin⟩
-  · exact Or.inl hq
-  · exact Or.inr (Or.inl hq)
-  · exact Or.inr (Or.inr (Or.inl hq))
-  · exact Or.inr (Or.inr (Or.inr ⟨b, hH _ b hb, hin⟩))
-
 /-- **`SinkCallPre` for a heap gives it for a smaller one.** -/
 theorem sinkCallPre_sub [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJob}
     {H' : DataMem → List (BitVec 64 × Nat)} (hH : ∀ d, ∀ b ∈ H d, b ∈ H' d) {σ : RtState} {k first : Nat}
@@ -168,118 +143,15 @@ theorem readHeap_composes (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
       (fun q hq => ((inv_of_pin h hS hps).1 q (.inr (.inr (.inr (.inl hq))))).2.1) hfa _ _
   exact composes_append hC
 
-/-- A byte of the flags' bytes `keepArena` that is not in the flags' block is in no block of `readHeap`. -/
-theorem readHeap_arena (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {d : DataMem}
-    {q : BitVec 64} (hq : keepArena σ0 T sc lanes m0 pin q) (hn : ¬ HeapAt (merkleHeap (frameAt m0 1344)) d q) :
-    ¬ HeapAt (readHeap lanes m0 pin) d q := by
-  rintro ⟨b, hb, hin⟩
-  rcases List.mem_append.mp hb with hb | hb
-  · exact hn ⟨b, hb, hin⟩
-  · rcases merkleRegions_own (List.mem_of_mem_tail hb) hin with hi | hi
-    · rw [eq_add_of_inRange hi] at hq
-      exact ((layout_of_pin h hS hps).hdr _ hi).2.1 hq
-    · exact ((inv_of_pin h hS hps).1 q hi).1 hq
-
-/-- **The conclusion of the field `wrIn`** for `merkleHeap` gives the one for `readHeap`. -/
-theorem readHeap_wrIn (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {a : BitVec 64}
-    {Ss : Nat} {m : MachineData} {d : DataMem} {q : BitVec 64}
-    (hq : JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) d q ∨ scratchRet m Ss q ∨
-      ((readJobP cx σ0 T sc lanes m0 msg pin a).Fresh q ∧ ¬ HeapAt (merkleHeap (frameAt m0 1344)) d q)) :
-    JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d q ∨ scratchRet m Ss q ∨
-      ((readJobP cx σ0 T sc lanes m0 msg pin a).Fresh q ∧ ¬ HeapAt (readHeap lanes m0 pin) d q) := by
-  rw [jobByte_readHeap]
-  exact hq.imp_right fun hq ↦ hq.imp_right fun ⟨hf, hn⟩ ↦ ⟨hf, readHeap_arena h hS hps hf hn⟩
-
-/-- **The representation is the same for the two heaps.** -/
-theorem readPRep_readHeap (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc)) :
-    samePRep cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
-      (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) M s = readPRep cx σ0 T sc lanes m0 pin w M s := by
-  unfold readPRep samePRep
-  rw [jobByte_readHeap]
-
-/-- **The fields `init`, `reads` and `final` of `SinkCodeSteps`** for the heap `readHeap`: `pubDataFields`. -/
-theorem pubDataFieldsH (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) (a : BitVec 64) (w : Nat) :
-    (∀ d, readPReady cx σ0 T sc lanes m0 msg pin a w d →
-      readPRep cx σ0 T sc lanes m0 pin w d (d, MerkleInst.l0)) ∧
-    (∀ M M' s, readPRep cx σ0 T sc lanes m0 pin w M s →
-      (∀ q, JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) M q → M'.get? q = M.get? q) →
-      readPRep cx σ0 T sc lanes m0 pin w M' s) ∧
-    ∀ M s, readPRep cx σ0 T sc lanes m0 pin w M s →
-      ∃ d, MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d s.1 ∧
-        ∀ q, JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) M q → M.get? q = d.get? q := by
-  rw [jobByte_readHeap]
-  exact pubDataFields h hS hps hcx a w
-
-/-! ## The claim's run -/
-
-/-- **One sink call from its entry through its claim's `xchgb`, the builder's blocks in the job's heap**:
-`claim_swap_readP` for `readHeap`. `SinkSees` gives the live blocks (`live_of_sees`), so no premise speaks of them. -/
-theorem claim_swap_readH {kc ka ki kf Sc Ss : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hR : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hb : rt.budget ≤ Sc) (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) {w : Nat} {σ σ₀ : RtState} {k first : Nat}
-    {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) σ k first xs m)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) xs σ₀ m m.dmem)
-    {s0 : DataMem × (Claim → MLoc)} (hM : readPRep cx σ0 T sc lanes m0 pin w m.dmem s0) (c : Claim)
-    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, callRd Ss m q → Rd q) (hWr : ∀ q, callWr Ss m q → Wr q) :
-    ∃ d0 x, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
-      AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
-      let p := frameAt m0 1344
-      let t := first / 2 ^ cx.sh.b
-      let s1 := liftStep c (pstep cx p (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) t) s0
-      let s2 := liftStep c (cstep cx p pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) c t) s1
-      let A := fun s : MachineState ↦ flagsPtr p s.data.dmem + BitVec.ofNat 64 t
-      let AtX := fun s : MachineState ↦
-        ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs ka m s ∧
-          ClaimRep cx σ0 T sc lanes m0 pin w s1 t s ∧ s.data.dmem.get? (A s) = some 0 ∧
-          step1In Host.exe (InRange (A s) 1) (InRange (A s) 1) s fun s' ↦
-            AfterSwap rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs ka m (A s)
-                s s' ∧
-              (t ∈ Ctx.claimBlocks (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) c →
-                c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) → readPRep cx σ0 T sc lanes m0 pin w s'.data.dmem s2)
-      let Cut := fun s : MachineState ↦
-        ClaimCut rt Ss Sc σ₀ x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs ka ki m s ∧
-          KeptCut p Ss σ₀ m s.data.dmem ∧ readPRep cx σ0 T sc lanes m0 pin w s.data.dmem s1
-      (OnceDone p m.dmem → s1 = s0) ∧
-        Eventually (step1In Host.exe Rd Wr) (fun s ↦ AtStop s ∨ (OnceDone p m.dmem ∧ AtX s) ∨
-          (¬ OnceDone p m.dmem ∧ OnceCallIn Host.exe (rt.at σ₀) Rd Wr s fun s' ↦ AtStop s' ∨
-            (Cut s' ∧ Eventually (step1In Host.exe Rd Wr) (fun s ↦ AtStop s ∨ AtX s) s')))
-          ⟨m, (keepSink m0).entry⟩ :=
-  claim_swap_readP hpc hpa hpi hpf h hS hR hps hcx hfa hb hSs
-    (sinkCallPre_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hpre)
-    (sinkSees_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hsees) (live_of_sees hsees) hM c hRd hWr
-
 end
 
 end
 
 #guard_axioms jobByte_append
 #guard_axioms composes_append
-#guard_axioms sinkCallAt_sub
 #guard_axioms live_of_sees
 #guard_axioms jobByte_readHeap
 #guard_axioms readHeap_reads
 #guard_axioms readHeap_composes
-#guard_axioms readHeap_wrIn
-#guard_axioms readPRep_readHeap
-#guard_axioms pubDataFieldsH
-#guard_axioms claim_swap_readH
 
 end ProverAsm.Commit.X64.Keep

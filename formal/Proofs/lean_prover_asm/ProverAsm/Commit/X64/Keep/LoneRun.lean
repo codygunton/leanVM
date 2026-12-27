@@ -38,7 +38,7 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {n
   {m : MachineData}
 
 /-- **A cold call from the closure's entry to the cut after `Once::call`**, or to a stop, by the program's own steps
-(`claim_cold_once` with the call's contract in place of the call as one step). The cut has the facts of the allocation
+with the call's contract in place of the call as one step. The cut has the facts of the allocation
 (`Grown`). -/
 theorem claim_cold_lone {kc ka ki kf Sc : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)

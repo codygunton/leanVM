@@ -222,15 +222,6 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
 
-theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
-    {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
-      {W : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
-    BuilderK σ0 lanes m0 σ' d' :=
-  let ⟨np, up, ups, hb⟩ := hb
-  ⟨np, up, ups, hb.same h hS hrt hk0 hk hl hs hW⟩
-
 omit [Kraken.Labels] in
 /-- Words in memory that agrees on their bytes. -/
 theorem ksAt_agree {d d' : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a xs)

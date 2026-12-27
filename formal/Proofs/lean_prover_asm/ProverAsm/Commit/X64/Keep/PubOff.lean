@@ -4,10 +4,10 @@ public import ProverAsm.Commit.X64.Keep.PubExcl
 import ProverAsm.Heavy
 
 /-!
-# Where the model's flags are, and `excl` for calls with their stacks off the hole
+# Where the model's flags are
 
-`segs_excl_of_off` gives `excl` outside the `OnceLock` if the writer's stack is off the flags' block of the model's
-memory. `readPRep` allows that block at another address than the machine's block, so it does not give that premise.
+`excl` needs the writer's stack off the flags' block of the model's memory. `readPRep` allows that block at another
+address than the machine's block, so it does not give this.
 
 `FlagsPlace` says where the model's block is: at the model's own address `a`, or it is the machine's block. The two are
 not said to be equal. `readPRepAt` is `readPRep` with this fact.
@@ -15,17 +15,13 @@ not said to be equal. `readPRepAt` is `readPRep` with this fact.
 - `readPRepAt_init`, `readPRepAt_reads`, `readPRepAt_final`: the fields `init`, `reads` and `final` for it.
 - `pSteps_heap`, `FlagsPlace.run`: a step of the model allocates at `a` or keeps the block. So a segment's end keeps the
   fact, if the machine's block at the segment's start is still the machine's block.
-- `segAt_off`: with the `G0` bytes from `a` in the hole and the call's stack off the hole, the call's stack is off the
-  model's block. `segs_excl_hole` is `excl` from it.
 
 **How this goes into `SinkCodeStepsOnce InHole`**, with `Rep := readPRepAt`:
 
 - `start` gives both facts: its premise is that the stack is off the hole, and `Rep` holds at the entry.
-- `At` at a boundary is `segAt` and these two facts. The first speaks of the entry only, so it is the same at each
-  boundary. `stable` has `Rep` of the new memory and the new state as a premise, so it gives the second fact.
+- `At` at a boundary is the boundary's facts and these two. The first speaks of the entry only, so it is the same at
+each boundary. `stable` has `Rep` of the new memory and the new state as a premise, so it gives the second fact.
 - `seg` has to give the second fact at its end, by `FlagsPlace.run`.
-
-Not here: the bytes of the `OnceLock` (`segs_excl_once`), and the boundaries after `1`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -155,43 +151,6 @@ theorem readPRepAt_final (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc
       ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
   readPRep_final w M s h.1
 
-/-! ## `excl` -/
-
-/-- **A call's stack is off the model's flags** at the boundaries `0` and `1`, if it is off the hole and the `G0` bytes
-from `a` are in the hole. The model's block is the one at `a`, which is in the hole, or the machine's block, which is
-off the stack (`HeapOffStack`). -/
-theorem segAt_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (ha : ∀ q, InRange a cx.G0 q → InHole q) {c : Claim} {i : Nat} {σ : RtState} {m : MachineData} {b : Nat}
-    (hb : b < 2) {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (hat : segAt rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w later c i σ m b st s)
-    (hpl : FlagsPlace (frameAt m0 1344) a st.data.dmem s) (hstk : ∀ q, scratchRet m Ss q → ¬ InHole q) :
-    ∀ q, scratchRet m Ss q → ¬ HeapAt (merkleHeap (frameAt m0 1344)) s.1 q := by
-  rintro q hq ⟨x, hx, hin⟩
-  have h0 := segAt_entry hb hat
-  rcases hpl x hx with e | hM
-  · obtain ⟨⟨-, d0, y, hR, -⟩, -⟩ := h0.rep
-    obtain ⟨ho, hxe⟩ := mem_merkleHeap_iff.mp hx
-    have hlen : x.2 = cx.G0 := by rw [hxe]; exact (len_of_onceP (layout_of_pin h hS hps) hR ho).2
-    rw [e, hlen] at hin
-    exact hstk q hq (ha q hin)
-  · obtain ⟨σ₁, hc, -⟩ := h0.call
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hHS⟩ := hc
-    exact hHS x (readHeap_sub _ _ hM) q hin hq
-
-/-- **`excl` outside the `OnceLock`** at the boundaries `0` and `1`, for a writer with its stack off the hole. -/
-theorem segs_excl_hole (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (ha : ∀ q, InRange a cx.G0 q → InHole q) {lr lw : SegSet} {c c' : Claim} {i i' : Nat} {σ σ' : RtState}
-    {m m' : MachineData} {b b' : Nat} (hb : b < 2) (hb' : b' < 2) {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} {q : BitVec 64}
-    (hat : segAt rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w later c i σ m b st s)
-    (hpl : FlagsPlace (frameAt m0 1344) a st.data.dmem s) (hstk : ∀ q, scratchRet m Ss q → ¬ InHole q)
-    (hw : sinkWr Ss m0 lw c i σ m b s q) (hj : JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) s.1 q)
-    (ho : ¬ InRange (off (frameAt m0 1344) 288) 24 q) :
-    ¬ sinkRd Ss m0 lr c' i' σ' m' b' s q ∧ ¬ sinkWr Ss m0 lw c' i' σ' m' b' s q :=
-  segs_excl_of_off hb hb' hat (segAt_off h hS hps ha hb hat hpl hstk) hw hj ho
-
 end
 
 end
@@ -201,7 +160,5 @@ end
 #guard_axioms readPRepAt_init
 #guard_axioms readPRepAt_reads
 #guard_axioms readPRepAt_final
-#guard_axioms segAt_off
-#guard_axioms segs_excl_hole
 
 end ProverAsm.Commit.X64.Keep

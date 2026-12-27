@@ -14,15 +14,11 @@ there is `pstep`: the flags allocated and clear, the claims' states unchanged.
   memory then, off the call's stack, none of the runtime's and not one of the `OnceLock`'s 20 bytes that hold its
   words, is as it was. `ClaimCut` alone leaves the lock's 4 bytes of padding (`+308` to `+311`) open: `OnceInitPost`
   allows a write to all 24 bytes. `MerkleSame` asks that those 4 bytes agree, so the cut needs them.
-- `claim_seg1_kept`: `claim_seg1`, its `Once::call` returning at `ClaimCut` with `KeptCut`. The program's own steps
-  before the call write only the stack (`step1Acc_frame`), and `Once::call` and its closure write 20 bytes of the lock
-  (`callRet_same`).
 - `cut_flags`: the lock holds a block with `absorb`'s count of flags. Each byte was the runtime's at the call's entry or
   not data memory then, so `RtFresh` puts it in the job's `Fresh`.
 - `samePRep_publish`: memory with such a block represents the model's state after `pstep`. The block is at any address
   of `Arena`, the model's at `a`: `MerkleSame` relates the two allocations. The header words but the pointer agree.
 - `claimCut_pstep`: so the memory at the cut represents the model's state after `pstep`, with `claimCut_sees`.
-  `claim_pstep_read`: the run from the closure's entry to there.
 
 Not here: the segment after the cut, other calls' steps between, and any field of `SinkCodeSteps`.
 -/
@@ -107,73 +103,6 @@ section
 variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {Rd Wr : BitVec 64 → Prop} {m : MachineData}
-
-/-- **The first segment, with what it keeps**: `claim_seg1`, its `Once::call` returning at `ClaimCut` with `KeptCut`. -/
-theorem claim_seg1_kept {kc ka ki kf Sc : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
-    (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
-    (hb : rt.budget ≤ Sc) (hσ : rt.pre σ0) (hSc : OnceInit.initStack Sc + Absorb.fsz ≤ S)
-    (hRd : ∀ q, callRd S m q → Rd q) (hWr : ∀ q, callWr S m q → Wr q) :
-    Eventually (step1In Host.exe Rd Wr) (fun s ↦ AtStop s ∨ ClaimAt rt S σ0 st np up ups fp done first xs ka m s ∨
-      OnceCallIn Host.exe rt Rd Wr s fun s' ↦ AtStop s' ∨
-        (ClaimCut rt S Sc σ0 st np up ups fp done first xs ka ki m s' ∧
-          KeptCut (word m.dmem (reg m .rdi)) S σ0 m s'.data.dmem)) ⟨m, Kraken.label! Sink.closureLabel⟩ := by
-  have hS : Absorb.fsz ≤ S := Nat.le_trans (Nat.le_add_left _ _) hSc
-  -- to `c8`, writing only the stack
-  refine ((eventually_accFrame (claim_prefixR (tr := step1Acc (prefixRd S m) (scratchRet m S) Host.exe)
-    (fun _ _ h ↦ h) hpc hkc hpa hst hdm hdnw hpre hS (fun _ h ↦ h) fun _ h ↦ h)).of_imp fun _ _ h ↦ step1Acc_iff.mp
-      (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (.inr (.inl hq))) (fun q hq ↦ hWr q (.inl hq)) h)).bindR
-    fun s8 ⟨hs, hsame8⟩ ↦ ?_
-  rcases hs with hs | ⟨m1, ht, g, hA⟩
-  · exact .done _ (.inl hs)
-  obtain ⟨hW, hR⟩ := call_sets (S := S) ht
-  have h := hpre m1 ht
-  have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
-    unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
-  have hL : Absorb.LiftL S m1 (step1In Host.exe Rd Wr) := fun _ _ h ↦ step1Acc_iff.mp
-    (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (hR q (.inr (.inl hq)))) (fun q hq ↦ hWr q (hW q (.inl hq))) h)
-  -- to the call of `initialize`, writing only the stack
-  refine ((eventually_accFrame (Absorb.c8_callR (tr := step1Acc (Absorb.leadRd S m1) (scratchRet m1 S) Host.exe)
-    (fun _ _ h ↦ h) hpa h hS hSc hA)).of_imp fun _ _ h ↦ hL _ _ h).bindR fun s ⟨hs, hsame⟩ ↦ ?_
-  rcases hs with hs | ⟨g, hA⟩ | ⟨n, hl, hpi0, hc, hres⟩
-  · exact .done _ (.inl hs)
-  · exact (Absorb.c13_stepR hL hpa h hS hA).monoR fun _ h ↦ h.imp_right fun h ↦ .inl ⟨m1, ht, h⟩
-  obtain ⟨mi, pc⟩ := s
-  subst hl
-  have hmi : ∀ q, ¬ scratchRet m S q → mi.dmem.get? q = m.dmem.get? q := fun q hq ↦
-    (hsame q fun h ↦ hq (hsr q h)).trans (hsame8 q hq)
-  have hp : reg m1 .rdi = word m.dmem (reg m .rdi) := ht.2.2.1
-  have hrdi : reg mi .rdi = word m.dmem (reg m .rdi) + BitVec.ofNat 64 mbFlagsPtr := by rw [hc.rdi, hp]; rfl
-  -- no flags at the entry
-  have hcold : ¬ OnceDone (word m.dmem (reg m .rdi)) m.dmem := fun ho ↦ by
-    have hw : wordOf mi.dmem (off (reg mi .rdi) 16) 4 = 3 := hpi0.2.2.2.2.1.2
-    have e : wordOf mi.dmem (off (reg mi .rdi) 16) 4 =
-        wordOf m.dmem (word m.dmem (reg m .rdi) + BitVec.ofNat 64 mbOnce) 4 := by
-      have ea : off (reg mi .rdi) 16 = word m.dmem (reg m .rdi) + BitVec.ofNat 64 mbOnce := by
-        rw [hrdi, off, add_ofNat_add]; rfl
-      rw [ea]
-      refine wordOf_congr fun i hi ↦ hmi _ fun hs ↦ ?_
-      rw [add_ofNat_add, ← hp] at hs
-      exact (Absorb.p_mine h (i := mbOnce + i) (by unfold mbOnce; omega)).2.2.1
-        (by unfold scratchRet at hs ⊢; rwa [Sink.rspOf_tail ht])
-    rw [e] at hw
-    exact absurd (ho.symm.trans hw) (by decide)
-  obtain ⟨hW', hR'⟩ := Absorb.once_init_in (Absorb.apre_rt h) hSc hc
-  refine (OnceInit.once_init_to hpi hpi0 fun _ _ h ↦ step1Acc_iff.mp (Kraken.Effects.AllAcc.mono
-    (fun q hq ↦ hRd q (hR q (hR' q hq))) (fun q hq ↦ hWr q (hW q (hW' q hq))) h)).monoR fun s hs ↦ ?_
-  rcases hs with ⟨hn, -⟩ | ⟨-, a, hl, hret⟩
-  · exact (hn rfl).elim
-  refine .inr (.inr (Absorb.onceCallIn_mono (fun q hq ↦ hRd q (hR q (hR' q hq))) (fun q hq ↦ hWr q (hW q (hW' q hq)))
-    (fun s' hs' ↦ ?_) (OnceInit.once_call_in (Once.closure_specIn hpf hb) hσ hpi0 a hl)))
-  refine hs'.symm.imp_right fun hs' ↦ ⟨⟨m1, ht, n, mi, hc, hpi0, .of_ret hpi0 a hret hs', hres⟩, hcold,
-    fun q h1 h2 h3 h4 ↦ ?_⟩
-  refine (callRet_same hpi0 a hs' (fun hs ↦ h1 (hsr q (Finish.callee_stack (Absorb.apre_rt h) hSc hc.rsp hs).1)) h2
-    (by rw [hmi q h1]; exact h3) (by rw [hrdi]; exact h4)).trans (hmi q h1)
 
 /-! ## The block at the cut -/
 
@@ -319,7 +248,7 @@ section
 variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
 
-/-- **The representation for the job with the read bytes, the publication apart** (`readRep`), at the window `w`. -/
+/-- **The representation for the job with the read bytes, the publication apart**, at the window `w`. -/
 def readPRep (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
     (w : Nat) : DataMem → DataMem × (Claim → MLoc) → Prop :=
   samePRep cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
@@ -329,7 +258,7 @@ def readPRep (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
 
 /-- **The return of `Once::call` on no flags is the model's allocation.** A call of the sink with the read bytes in its
 job, entered at `m` from the runtime's state `σ₀`, its memory representing the model's state `s0`. At the cut after
-its `Once::call` (`ClaimCut`, `KeptCut`: `claim_seg1_kept`), the memory represents the model's state after `pstep` of
+its `Once::call` (`ClaimCut`, `KeptCut`), the memory represents the model's state after `pstep` of
 the call's block, by any claim `c`: the flags allocated at the model's address `a`, the claims' states the same. The
 machine's block is at some `f`. Its `G0` bytes are clear and in `keepArena`: each was the runtime's or not data memory
 at the call's entry, and the job's `Fresh` holds those (`RtFresh`). `σ'` is the runtime's state there
@@ -428,60 +357,13 @@ theorem claimCut_pstep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     hkept q (fun hs ↦ hsJ q hs hq) (hJo q hq).1 (hJm q hq) hn) c (lt_of_atStart hRep hst)
   exact ⟨h1, h2, σ', f', hsees, hkl, hth, hheap, hl, hnl, hnw, fun i hi ↦ ⟨har i hi, hz i hi⟩⟩
 
-/-- **The first segment of a cold claim ends at the model's allocation**, for a call with the read bytes in its job from
-a state `σ₀` of the pool's machine (`hsees`, `hlive` as in `claim_cut_read`), its memory representing `s0`: from the
-closure's entry, each step one instruction within `Rd` and `Wr`, to a stop, to the claim's `xchgb`, or to a state from
-which one `Once::call` ends in a stop or at the cut, where memory represents the model's state after `pstep`. -/
-theorem claim_pstep_read {kc ka ki kf Sc : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hR : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hb : rt.budget ≤ Sc) (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) {w : Nat} {σ σ₀ : RtState} {k first : Nat}
-    {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hsees : SinkSees rt Ss (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) xs σ₀ m m.dmem)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live)
-    {s0 : DataMem × (Claim → MLoc)} (hM : readPRep cx σ0 T sc lanes m0 pin w m.dmem s0) (c : Claim)
-    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, callRd Ss m q → Rd q) (hWr : ∀ q, callWr Ss m q → Wr q) :
-    ∃ (st : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool),
-      Eventually (step1In Host.exe Rd Wr) (fun s ↦ AtStop s ∨
-        ClaimAt rt Ss σ₀ st pin.np pin.up pin.ups fp done first xs ka m s ∨
-        OnceCallIn Host.exe (rt.at σ₀) Rd Wr s fun s' ↦ AtStop s' ∨
-          (ClaimCut rt Ss Sc σ₀ st pin.np pin.up pin.ups fp done first xs ka ki m s' ∧
-            readPRep cx σ0 T sc lanes m0 pin w s'.data.dmem (liftStep c (pstep cx (frameAt m0 1344)
-              (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (first / 2 ^ cx.sh.b)) s0) ∧
-            (liftStep c (pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a)
-              (first / 2 ^ cx.sh.b)) s0).2 = s0.2)) ⟨m, (keepSink m0).entry⟩ := by
-  have hpre := sinkCallPre_sees hpre hsees
-  have hI := claimImage_of_read h hR hpre hlive
-  obtain ⟨d0, x, -, -, hA⟩ := apreW_of_sinkCall h hS hps hcx (sinkCallPre_keep hpre) hI
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hrdi]; exact hI.env
-  refine ⟨x.1, flagsOf (frameAt m0 1344) m.dmem, flagsDone (frameAt m0 1344) m.dmem,
-    (claim_seg1_kept (rt := rt.at σ₀) hpc (hpc.label (j := 0) rfl) hpa hpi hpf hpre.1.1 (by rw [hrdi]; exact hI.envm)
-      (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA hb rfl hSs hRd hWr).monoR fun s hs ↦ ?_⟩
-  refine hs.imp_right (Or.imp_right fun hs ↦ Absorb.onceCallIn_mono (fun _ h ↦ h) (fun _ h ↦ h) (fun s' hs' ↦ ?_) hs)
-  refine hs'.imp_right fun ⟨hc, hk⟩ ↦ ?_
-  rw [hword] at hk
-  obtain ⟨h1, h2, -⟩ := claimCut_pstep h hS hps hcx hfa ⟨hrdi, hI.env⟩ hpre rfl hA hM hc hk c
-  exact ⟨hc, h2, by rw [h1]⟩
-
 end
 
 end
 
 #guard_axioms callRet_same
-#guard_axioms claim_seg1_kept
 #guard_axioms cut_flags
 #guard_axioms samePRep_publish
 #guard_axioms claimCut_pstep
-#guard_axioms claim_pstep_read
 
 end ProverAsm.Commit.X64.Keep

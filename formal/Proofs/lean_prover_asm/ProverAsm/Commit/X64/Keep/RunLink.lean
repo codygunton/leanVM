@@ -11,13 +11,8 @@ import ProverAsm.Heavy
 
 - `OnLink`: a claim's record and its flag say the same, and the open call is on the builder's word. Each boundary of a
   sink call has it.
-- `RunRep.idle_other`: if one claim's record has an open call, another claim's record has none.
 - `RunRep.held_of_running`: a claim that finds the word RUNNING, its own call not open, is told by `CodeSteps.seg` that
-  the word is held. So it can wait (`OnceInit.once_wait`). `RunRep.not_held`: an INCOMPLETE or COMPLETE word is not
-  held.
-- `RunRep.other`: while a claim has the call open, a segment of another claim is the identity on the model. Such a
-  segment has no step, or it is the begin alone, or it is after the claim found the flags allocated. The first is the
-  identity. The other two cannot be: the new state would have two openers, or the flags are not allocated yet.
+  the word is held. So it can wait (`OnceInit.once_wait`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -44,21 +39,11 @@ theorem OnLink.opener (h : Opens s c) (hw : reg o.m .rdi = lockWord m0) : OnLink
 theorem OnLink.opens (h : OnLink m0 s c (some o)) : Opens s c :=
   h.flag.mpr fun h ↦ by cases h
 
-theorem OnLink.none_of (h : OnLink m0 s c on) (hc : ¬Opens s c) : on = none := by
-  cases on with
-  | none => rfl
-  | some _ => exact absurd h.opens hc
-
 end
 
 section
 variable [Host] {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {lanes : Nat} {pin : JPins}
   {cx : Ctx} {a : BitVec 64} {w : Nat} {M M' : DataMem} {γ γ' : Ghost} {s : DataMem × (Claim → RLoc)} {c c' : Claim}
-
-/-- **Two claims do not have the call open at once**, in the machine's records. -/
-theorem RunRep.idle_other (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hne : c ≠ c') {o : OnceRun}
-    {on' : Option OnceRun} (hc : OnLink m0 s c (some o)) (hc' : OnLink m0 s c' on') : on' = none :=
-  hc'.none_of fun h' ↦ hne (h.one hc.opens h')
 
 /-- **A RUNNING word that is not the claim's own is held by another claim**. The premise `hh` is what `CodeSteps.seg`
 says of each other claim that has taken a step: it has returned, and its call is not open, or it is at a boundary, and
@@ -81,48 +66,10 @@ theorem RunRep.held_of_running (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ 
       have hw := ho o rfl
       rwa [hl.word o rfl] at hw
 
-/-- **An INCOMPLETE or COMPLETE word is not held**, nor is any other word. The premise `hh` is what `CodeSteps.seg` says
-of a held word: another claim has a call open on it. -/
-theorem RunRep.not_held (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s)
-    (hw : WordAt M (lockWord m0) 4 3 ∨ WordAt M (lockWord m0) 4 0) {held : BitVec 64 → Prop}
-    (hh : ∀ b, held b → ∃ c' o, OnLink m0 s c' (some o) ∧ reg o.m .rdi = b) (b : BitVec 64) : ¬held b := fun hb ↦ by
-  obtain ⟨c', o, hl, -⟩ := hh b hb
-  exact (h.closed hw).idle c' hl.opens
-
-/-! ## The other claims' steps while a call is open -/
-
-/-- **Another claim cannot begin while the call is open**: no memory represents the state after its begin. -/
-theorem RunRep.not_begin (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hc : Opens s c) (hne : c' ≠ c)
-    (h' : RunRep rt cx σ0 T sc lanes m0 pin a w M' γ'
-      (liftStep c' (RunStep.fn (frameAt m0 1344) .opens) s)) : False := by
-  rw [opens_cold (h.cold hc).2] at h'
-  refine hne (h'.one (c := c') (c' := c) ?_ ?_)
-  · unfold Opens
-    simp only [↓reduceIte]
-  · unfold Opens
-    simp only [Ne.symm hne, ↓reduceIte]
-    exact hc
-
-/-- **While claim `c` has the call open, a segment of another claim is the identity on the model.** The segment `l` has
-no step, or it is the begin alone, or the claim is past the call (`OnceDone`). `h'` is what the field `stable` gives:
-memory represents the state after the segment. -/
-theorem RunRep.other (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hc : Opens s c) (hne : c' ≠ c)
-    {l : List RunStep} (hl : l = [] ∨ l = [.opens] ∨ OnceDone (frameAt m0 1344) s.1)
-    (h' : RunRep rt cx σ0 T sc lanes m0 pin a w M' γ'
-      (runSteps ((l.map (RunStep.fn (frameAt m0 1344))).map (liftStep c')) s)) :
-    runSteps ((l.map (RunStep.fn (frameAt m0 1344))).map (liftStep c')) s = s := by
-  rcases hl with rfl | rfl | hl
-  · rfl
-  · exact (h.not_begin hc hne h').elim
-  · exact absurd hl (h.cold hc).2
-
 end
 
 end
 
-#guard_axioms RunRep.idle_other
 #guard_axioms RunRep.held_of_running
-#guard_axioms RunRep.not_held
-#guard_axioms RunRep.other
 
 end ProverAsm.Commit.X64.Keep

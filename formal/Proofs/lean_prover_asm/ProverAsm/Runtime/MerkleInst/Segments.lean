@@ -5,7 +5,7 @@ public import ProverAsm.Contract.Commit.MerklePre
 /-!
 # A block's claim, step by step
 
-The model side of cutting a sink call at its atomic accesses (`Keep/SinkSteps.lean`'s `ClosureSegs`): the
+The model side of cutting a sink call at its atomic accesses: the
 Merkle sink's effect on a block (`merkleEff`) is its one-block claim's `131` steps `cstep` of the block's
 task, from the claim's first state, and those steps are, by the place the claim holds the task at:
 

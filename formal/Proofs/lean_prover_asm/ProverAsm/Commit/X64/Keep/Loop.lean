@@ -383,7 +383,7 @@ state `d` such that
   scratches holding `lines`, and the arguments `keepArgs m0 msg b w buf`,
 
 `transform` runs from `d` to its return with `TransformPost`, or to a stop. These are all its premises. The caller
-proves each of them at its call (`cL_step`). `TransformRun.of_spec` gives it from the general `TransformSpec`. -/
+proves each of them at its call (`cL_step`). -/
 def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
@@ -398,17 +398,9 @@ def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool 
         TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
       (TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H)
 
-/-- **The general contract of `transform` gives its run for each job** that meets the job's premises of the contract. -/
-theorem TransformRun.of_spec {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
-    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0) {j : SinkJob} {Jb : BitVec 64 → Prop}
-    {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps)
-    (hcomp : j.Composes Jb H) : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf _ _ σ lines d ⟨_, _, _, _, _, _, _, _, _, _, _, hAw, hpre⟩ ↦
-    htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H htb hoff hsink hsteps hcomp hAw d hpre
-
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
 `Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s run is
-`TransformRun` for the sink's job (`TransformRun.of_spec` from `TransformSpec`); `J`'s bridge gives the sink's
+`TransformRun` for the sink's job; `J`'s bridge gives the sink's
 clauses and the window's words off its `Fresh` (`SinkReadyAt`), its footprint (`SinkFoot`) and its step
 (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)

@@ -5,7 +5,7 @@ public import ProverAsm.Commit.X64.Keep.ClaimCall
 import ProverAsm.Heavy
 
 /-!
-# The claim segment with the sink's read bytes in its job
+# The sink's job with its read bytes
 
 `readJob` is the Merkle sink's job (`merkleJob`) at the pins with a list of read bytes in its invariant: `absorb`'s
 tables, the `call_mut` slot, the closure's environment word and the GOT slot of `__errno_location`. Each byte is a table
@@ -14,12 +14,8 @@ of one byte, listed once (`readTabs`), so two read regions may share bytes. `kee
 - `inv_read`: the invariant holds each read byte at its value, off the bytes the claims write (`HdrW`, `InBuilder`: the
   footprint `W` of `merkle_sinkAdmissible`), the flags' bytes, the scratch cells and the builder's regions.
 - `readInv_of`: the invariant with the read bytes from the one without: what the caller shows at `transform`'s call.
-- `readJob_composes`, `readJob_steps`: the job's laws hold with the read bytes.
-- `claimImage_of_read`: a call of the sink with this job has `ClaimImage`, given `ReadImage` at the start and the
-  builder's blocks live. `claim_seg_read`: the claim segment from there (`claim_seg_keep`).
 - `errno_start`: from two threads on, `CommitPre` places the GOT slot of `__errno_location` (one of `threadSyms`, not of
   `runtimeSyms`) off the stack, the runtime, its GOT slots, the scratches, the frame and the commitment's regions.
-- `nodesBound_start`: `CommitPre` bounds the nodes' buffer, the one use `absorb`'s proof makes of the live blocks.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -210,29 +206,6 @@ theorem readJ_of_keepJ {q : BitVec 64} (h : keepJ m0 lanes pin q) : readJ m0 lan
 theorem readJ_of_read {q : BitVec 64} (h : q ∈ readAddrs m0) : readJ m0 lanes pin q :=
   .inl (.inr (.inr (.inr (.inr ⟨_, mem_readTabs h, inRange_one q⟩))))
 
-/-- **The job's calls compose** with the read bytes. -/
-theorem readJob_composes (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d) {cx : Ctx}
-    {a : BitVec 64} (hg : FlagsGap cx.G0 d.dmem a) :
-    (readJob cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) :=
-  merkle_composes (layout_of_pin h hS hps)
-    (fun q hq => ((inv_of_pin h hS hps).1 q (.inr (.inr (.inr (.inl hq))))).2.1) (flags_of_pin hps hg) _ _
-
-/-- **A call of the job keeps its invariant, read bytes included** (`SinkJob.Steps`), when the invariant holds of some
-memory (`hInv`: it puts the read bytes off the words the claims write). -/
-theorem readJob_steps (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {d d' : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d) {cx : Ctx}
-    (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64} (hg : FlagsGap cx.G0 d.dmem a)
-    (hInv : (readJob cx σ0 T sc lanes m0 msg pin a).Inv d'.dmem) : (readJob cx σ0 T sc lanes m0 msg pin a).Steps := by
-  have hrw := (log_rw_pos h).2
-  refine merkleJob_steps (layout_of_pin h hS hps) (flags_of_pin hps hg) (by rw [hcx.hh])
-    (fun q hF hr => merkleRead_not_hdrW hInv hr (.inr hF)) (fun f => ?_) ?_
-  · rw [hcx.hb]
-    show 8 * ((List.range (2 ^ keepLog T m0 * rwOf m0)).map _).length = 2 ^ keepLog T m0 * (8 * rwOf m0)
-    rw [List.length_map, List.length_range, Nat.mul_left_comm]
-  · show 0 < 8 * rwOf m0
-    omega
-
 /-- **A call of the job with the read bytes is one of `keepJob`.** -/
 theorem sinkCallPre_keep {cx : Ctx} {a : BitVec 64} {Ss : Nat} {σ : RtState} {k first : Nat} {xs : List K}
     {m : MachineData}
@@ -243,140 +216,6 @@ theorem sinkCallPre_keep {cx : Ctx} {a : BitVec 64} {Ss : Nat} {σ : RtState} {k
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hInv, hP, hD, hF, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrest⟩ := hpre
   exact ⟨hrt, hrdi, hrsi, hrcx, hks, inv_nil hInv, hP, hD, hF, hdf, hal, fun p hp hj => hsJ p hp (readJ_of_keepJ hj),
     fun p hj => hJo p (readJ_of_keepJ hj), hHl, hoff, hrown, hrgot, fun i hi hj => hrJ i hi (readJ_of_keepJ hj), hrest⟩
-
-/-! ## `ClaimImage` from the call -/
-
-/-- **A call of the sink with the read bytes in its job has `ClaimImage`**, given `ReadImage` at the start and the
-builder's blocks live (`hlive`). -/
-theorem claimImage_of_read (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hR : ReadImage m0)
-    {cx : Ctx} {a : BitVec 64} {Ss : Nat} {σ : RtState} {k first : Nat} {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) :
-    ClaimImage σ0 T sc lanes m0 pin Ss σ xs (startSlot m0) m := by
-  obtain ⟨-, -, -, -, -, hInv, -, -, -, -, -, hsJ, hJo, -, -, -, -, hrJ, -⟩ := hpre
-  have hv : ∀ q ∈ readAddrs m0, m.dmem.get? q = some (readByte m0 q) := fun q hq => (inv_read hInv hq).1
-  have hsafe : ∀ q ∈ readAddrs m0, Safe σ m Ss q := fun q hq =>
-    ⟨fun hs => hsJ q hs (readJ_of_read hq), (hJo q (readJ_of_read hq)).1, (hJo q (readJ_of_read hq)).2⟩
-  have hrow : ∀ q ∈ readAddrs m0, ¬ InRange (reg m .rdx) (8 * xs.length) q := fun q hq hin => by
-    refine hrJ _ hin ?_
-    unfold off
-    rw [← eq_add_of_inRange hin]
-    exact readJ_of_read hq
-  -- the start's bytes off the environment word are the call's
-  have hstart : ∀ q ∈ readAddrs m0, ¬ InRange (frameAt m0 296) 8 q →
-      m.dmem.get? q = some ((m0.dmem.get? q).getD 0) := fun q hq hn => by
-    rw [hv q hq, readByte, ite_eq_right (show ¬ (q - frameAt m0 296).toNat < 8 from hn)]
-  -- the regions
-  have hslotA : ∀ q, InRange claimOnceSlot.1 8 q → q ∈ readAddrs m0 := fun q hq =>
-    mem_readAddrs (r := claimOnceSlot) (List.mem_append_right _ List.mem_cons_self) hq
-  have henvA : ∀ q, InRange (frameAt m0 296) 8 q → q ∈ readAddrs m0 := fun q hq =>
-    mem_readAddrs (r := (frameAt m0 296, 8)) (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)) hq
-  have herrA : ∀ q, InRange (gotAddr "__errno_location") 8 q → q ∈ readAddrs m0 := fun q hq =>
-    mem_readAddrs (r := (gotAddr "__errno_location", 8))
-      (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hq
-  have htabA : ∀ t ∈ absorbTables, ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → q ∈ readAddrs m0 :=
-    fun t ht q hq => mem_readAddrs (r := ((Kraken.label! t.1).toBitVec, t.2.length))
-      (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)) hq
-  obtain ⟨-, -, -, -, -, -, -, -, hvt0, hrc, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
-  -- the tables: the round constants from `CommitPre`, the others from `ReadImage`
-  have htab : ∀ t ∈ absorbTables, (BytesAt m0.dmem (Kraken.label! t.1).toBitVec t.2 ∧
-      (Kraken.label! t.1).toBitVec.toNat % ProverAsm.Statement.tableAlign t.1 = 0) ∧
-      NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
-      ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → ¬ InRange (frameAt m0 296) 8 q := fun t ht => by
-    by_cases hl : t.1 = ProverAsm.Statement.Keccak.rcLabel
-    · have hall : ∀ t ∈ absorbTables, t.1 = ProverAsm.Statement.Keccak.rcLabel →
-          t = (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) := by decide +kernel
-      obtain rfl := hall t ht hl
-      have hm : (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) ∈ rsK m0 msg :=
-        List.mem_append_right _ List.mem_cons_self
-      refine ⟨⟨hrc, ?_⟩, ?_, fun q hq he => ?_⟩
-      · rw [show ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 1 by decide, Nat.mod_one]
-      · show NoWrap _ ProverAsm.Statement.Keccak.rcBytes.length
-        rw [rcBytes_length]; exact (hreg _ hm).1.1
-      · have hq : InRange _ ProverAsm.Statement.Keccak.rcBytes.length q := hq
-        rw [rcBytes_length] at hq
-        exact hap q (slot_loc h (o' := 296) (n' := 8) (by decide) le_rfl le_rfl (by decide) (by decide) he) ⟨_, hm, hq⟩
-    · exact hR.tab t ht hl
-  have hslotW : ∀ i < 8, m.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i) =
-      m0.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i) := fun i hi => by
-    have hin : InRange claimOnceSlot.1 8 (claimOnceSlot.1 + BitVec.ofNat 64 i) := Runtime.inRange_add hi
-    rw [hstart _ (hslotA _ hin) (hR.slot _ hin)]
-    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hvt0.1.1 i hi)
-    have hv : m0.dmem.get? (claimOnceSlot.1 + BitVec.ofNat 64 i) = some v := hv
-    rw [hv]; rfl
-  have hslotN : NoWrap claimOnceSlot.1 8 := by
-    have h0 := hvt0.2
-    unfold NoWrap at h0
-    show (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut).toNat + 8 ≤ 2 ^ 64
-    rw [toNat_add_ofNat _ _ (by omega)]
-    omega
-  have hread : ∀ t ∈ absorbTabs (startSlot m0), BytesAt m.dmem t.1 t.2 ∧ NoWrap t.1 t.2.length ∧
-      ∀ q, InRange t.1 t.2.length q → q ∈ readAddrs m0 := fun t ht => by
-    simp only [absorbTabs, List.mem_append, List.mem_map, List.mem_singleton] at ht
-    rcases ht with ⟨t, ht, rfl⟩ | rfl
-    · obtain ⟨⟨hb, -⟩, hn, he⟩ := htab t ht
-      refine ⟨fun i hi => ?_, hn, htabA t ht⟩
-      have hin : InRange (Kraken.label! t.1).toBitVec t.2.length ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
-        Runtime.inRange_add hi
-      rw [hstart _ (htabA t ht _ hin) (he _ hin), hb i hi]; rfl
-    · have hl : (startSlot m0).length = 8 := by simp [startSlot]
-      refine ⟨fun i hi => ?_, by rw [hl]; exact hslotN, by rw [hl]; exact hslotA⟩
-      have hin : InRange claimOnceSlot.1 8 (claimOnceSlot.1 + BitVec.ofNat 64 i) := Runtime.inRange_add (hl ▸ hi)
-      rw [hstart _ (hslotA _ hin) (hR.slot _ hin)]
-      simp [startSlot]
-  have hnil := inv_nil hInv
-  have hhdr : (frameAt m0 1344, mbBytes) ∈ pinRegions lanes m0 pin := List.mem_cons_self
-  have hsl : (startSlot m0).length = 8 := by simp [startSlot]
-  refine ⟨fun i hi => ?_, word_of_bytes fun i hi => ?_, hlive, hsl, fun t ht => ?_, ?_, fun r hr t ht => ?_,
-    fun t ht => (htab t ht).1.2, ⟨hvt0.1.of_agree hslotW, hvt0.2⟩, ⟨⟨fun i hi => ?_, hR.errno, fun i hi hs => ?_⟩, ?_⟩,
-    fun i hi => (hsafe _ (herrA _ (Runtime.inRange_add hi))).2.1⟩
-  · rw [hv _ (henvA _ (Runtime.inRange_add hi))]; rfl
-  · rw [hv _ (henvA _ (Runtime.inRange_add hi)), readByte, add_sub_toNat _ (by omega), ite_eq_left hi]
-  · obtain ⟨hb, hn, hq⟩ := hread t ht
-    exact ⟨hb, hn, fun q hin => ⟨(inv_read hInv (hq q hin)).2.2.1, (inv_read hInv (hq q hin)).2.2.2.1,
-      hsafe q (hq q hin), hrow q (hq q hin)⟩⟩
-  · rw [absorbTabs_regions hsl]; exact hR.apart
-  · refine apart_of_bytes (P := fun q => q ∉ readAddrs m0) (merkleRegions_pos hnil.2.1 (by simp) hr)
-      (absorbTabs_pos hsl t ht) (fun i hi hq => (inv_read hInv hq).2.2.2.2 r hr (Runtime.inRange_add hi))
-      fun i hi hq => hq ((hread t ht).2.2 _ (Runtime.inRange_add hi))
-  · rw [hv _ (herrA _ (Runtime.inRange_add hi))]; rfl
-  · exact (hsafe _ (herrA _ (Runtime.inRange_add hi))).1 hs
-  · refine apart_of_bytes (P := InRange (frameAt m0 1344) mbBytes) (by decide) (by decide) (fun i hi => ?_)
-      fun i hi hq => (inv_read hInv (herrA _ (Runtime.inRange_add hi))).2.2.2.2 _ hhdr hq
-    show InRange (frameAt m0 1344) 328 (frameAt m0 1344 + BitVec.ofNat 64 304 + BitVec.ofNat 64 i)
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact Runtime.inRange_add (by omega)
-
-/-! ## The segment -/
-
-/-- **The claim segment of a call of the sink with the read bytes in its job**: `claim_seg_keep`, its `ClaimImage`
-from the
-call but for the builder's blocks live. -/
-theorem claim_seg_read {kc ka : Nat}
-    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hR : ReadImage m0)
-    {σp : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d)
-    {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64} {Ss So : Nat} (honce : OnceInitSpec rt So)
-    (hSo : So + Absorb.fsz ≤ Ss) {σ : RtState} {k first : Nat} {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ.live) :
-    ∃ d0 x, Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
-      AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
-      let fp := flagsOf (frameAt m0 1344) m.dmem
-      let done := flagsDone (frameAt m0 1344) m.dmem
-      Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
-        AtF ka m1 Absorb.fsz σ Ss (Xa m1 x.1 pin.np pin.up pin.ups fp) Absorb.cX
-          (Absorb.PX rt Ss σ m1 (Xa m1 x.1 pin.np pin.up pin.ups fp) (Xn m1 x.1 pin.np pin.up pin.ups)
-            x.1 fp done first xs) g s (rtRel σ.own) ∧
-        step1 Host.exe s (fun s' ↦ ∃ g', AtF ka m1 Absorb.fsz σ Ss (Xa m1 x.1 pin.np pin.up pin.ups fp) Absorb.cXs
-          (Absorb.PXs rt Ss σ m1 (Xa m1 x.1 pin.np pin.up pin.ups fp) (Xn m1 x.1 pin.np pin.up pin.ups)
-            x.1 fp done first xs) g' s' (rtRel σ.own)))
-        ⟨m, (keepSink m0).entry⟩ :=
-  claim_seg_keep hpc hpa h hS hps hcx honce hSo (sinkCallPre_keep hpre) (claimImage_of_read h hR hpre hlive)
 
 /-! ## What `CommitPre` has -/
 
@@ -392,27 +231,12 @@ theorem errno_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   exact ⟨(hst hT).1 q (.inr hth), h1, h2, h3, h4, fun hf => absurd (h5 _ List.mem_cons_self hf) List.not_mem_nil,
     fun ⟨r, hr, hin⟩ => absurd (h5 r (List.mem_cons_of_mem _ (List.mem_append_left _ hr)) hin) List.not_mem_nil⟩
 
-/-- **`CommitPre` bounds the nodes' buffer** below `2^63` bytes. -/
-theorem nodesBound_start (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
-    NodesBound (builder0 lanes m0) := by
-  obtain ⟨-, h57, -⟩ := plan_vals h
-  show 32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1) < 2 ^ 63
-  have h1 : (2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut ≤ 2 ^ 58 :=
-    Nat.le_trans (Nat.shiftRight_le _ _) (by
-      rw [← Nat.pow_succ']; exact Nat.pow_le_pow_right (by decide) (by omega))
-  exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 32 (Nat.sub_le_sub_right h1 1)) (by decide)
-
 end
 
 end
 
 #guard_axioms inv_read
 #guard_axioms readInv_of
-#guard_axioms readJob_composes
-#guard_axioms readJob_steps
-#guard_axioms claimImage_of_read
-#guard_axioms claim_seg_read
 #guard_axioms errno_start
-#guard_axioms nodesBound_start
 
 end ProverAsm.Commit.X64.Keep

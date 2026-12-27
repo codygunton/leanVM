@@ -403,15 +403,6 @@ theorem roK_rs {m0 : MachineData} {msg : List K} {r : BitVec 64 × Nat} (hr : r 
   simp only [roK, List.mem_append] at hr ⊢
   tauto
 
-/-- `roK` is part of `CommitPre`'s read-only data (`RodataSafe`). -/
-theorem roK_ro {r : BitVec 64 × Nat} (hr : r ∈ roK) :
-    r ∈ ProverAsm.Statement.tableRegions commitTables ++
-      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8),
-        (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
-  simp only [roK, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
-  tauto
-
 omit [Kraken.Labels] in
 /-- In a pairwise list `(a :: res) ++ tb ++ vt ++ rc`, a member of `res` and one of `tb ++ vt ++ rc` are related. -/
 theorem pairwise_res {α : Type} {R : α → α → Prop} {a : α} {res tb vt rc : List α}

@@ -305,7 +305,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
 /-! ## `stable` -/
 
 /-- **The field `stable` at boundary `3`.** While this claim is the opener, the other claim's step can be any that
-leaves the model's flag of this claim (`RunRep.other`). -/
+leaves the model's flag of this claim. -/
 theorem RunAt3.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     (h3 : RunAt3 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s)
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)

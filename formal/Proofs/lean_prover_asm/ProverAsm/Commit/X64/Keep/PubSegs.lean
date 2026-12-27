@@ -9,16 +9,14 @@ public import ProverAsm.Commit.X64.Keep.SegCont
 The published model (`pSteps`) puts the flags' allocation `pstep` before each task's `131` steps. A block's cut is
 then the segment `[pstep]` and, after it, the segments of `mSegs` with no change.
 
-- `pSplit`, `mBl0`, `pFlat`: the fields `split`, `bl0` and `flat` of `SinkCodeSteps` for this cut (`pFields` has the
-  three). The state at a block's start is still `mBl`: it does not speak of the steps.
+- `pSplit`, `mBl0`, `pFlat`: the fields `split`, `bl0` and `flat` of `SinkCodeSteps` for this cut. The state at a
+block's start is still `mBl`: it does not speak of the steps.
 - `pSegs_zero`, `pSegs_succ`, `pSegs_length`: segment `0` is `[pstep]`, segment `j + 1` is the old segment `j`, and
   there is one segment more, so `67` (`pSegs_length_eq`).
-- `pSegs_zero_warm`, `samePRep_seg0`: with the flags allocated, in the model or in the machine's memory, segment `0`
+- `samePRep_seg0`: with the flags allocated in the machine's memory, segment `0`
   does not change the model's state. A warm call is thus at boundary `0` and at boundary `1` in one machine state.
-- `seg0_warm`: the field `seg` permits this. Its `Eventually` can end before the first step, so a warm call goes from
-  boundary `0` to boundary `1` with no machine step, for all boundaries `At` that hold of its state at `1`.
 
-Not here: the boundaries `At`, and the cold call's segment `0`, which ends after its `Once::call` (`claim_pstep_read`).
+Not here: the boundaries `At`, and the cold call's segment `0`, which ends after its `Once::call`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -53,15 +51,6 @@ theorem pFlat (c : Claim) (i : Nat) :
     (pSegs cx p base uptr N cut Arena fa first0 c i).flatten = pBsteps cx p base uptr N cut Arena fa first0 c i := by
   unfold pSegs pBsteps
   rw [List.flatten_cons, mFlat, List.singleton_append]
-
-/-- **The fields `split`, `bl0` and `flat` of `SinkCodeSteps`** for the published steps, with the block starts `mBl`. -/
-theorem pFields :
-    (∀ c, pSteps cx p base uptr N cut Arena fa first0 c =
-      (List.range' c.start (c.stop - c.start)).flatMap (pBsteps cx p base uptr N cut Arena fa first0 c)) ∧
-    (∀ c, mBl first0 c c.start (MerkleInst.l0 c)) ∧
-    ∀ c i, (pSegs cx p base uptr N cut Arena fa first0 c i).flatten =
-      pBsteps cx p base uptr N cut Arena fa first0 c i :=
-  ⟨pSplit cx p base uptr N cut Arena fa first0, mBl0 first0, pFlat cx p base uptr N cut Arena fa first0⟩
 
 /-! ## The numbering -/
 
@@ -107,13 +96,6 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
   {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {f0 wt : Nat} {J : BitVec 64 → Prop}
   {s : DataMem × (Claim → MLoc)}
 
-/-- **With the flags allocated in the model, the run of segment `0` is the identity.** -/
-theorem pSegs_zero_warm (ho : OnceDone p s.1) (fa : DataMem → BitVec 64) (first0 : Nat) (c : Claim) (i : Nat) :
-    runSteps (((pSegs cx p base uptr N cut Arena fa first0 c i).getD 0 []).map (liftStep c)) s = s := by
-  rw [pSegs_zero_run]
-  refine liftStep_self ?_
-  unfold pstep preClaim; dsimp only; rw [ite_eq_left ho, ite_self]
-
 /-- **With the flags allocated in the machine's memory `M`, the run of segment `0` is the identity** on each model state
 that `M` represents: `M` represents the state before the segment and the state after it, which are one state. -/
 theorem samePRep_seg0 {M : DataMem} (hJ : ∀ i < mbBytes, J (p + BitVec.ofNat 64 i))
@@ -122,36 +104,14 @@ theorem samePRep_seg0 {M : DataMem} (hJ : ∀ i < mbBytes, J (p + BitVec.ofNat 6
     runSteps (((pSegs cx p base uptr N cut Arena fa first0 c i).getD 0 []).map (liftStep c)) s = s :=
   (pSegs_zero_run cx p base uptr N cut Arena fa first0 c i s).trans (samePRep_warm (J := J) hJ h ho fa c (first0 + i))
 
-/-- **A warm call passes from boundary `0` to boundary `1` with no machine step**: the conclusion of
-`SinkCodeSteps.seg` at `b = 0`, for any boundaries `At` of the call, from the flags allocated in the machine's memory
-and `At 1` of the same machine state and model state. -/
-theorem seg0_warm [Kraken.Labels] {exe : Executable} {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
-    {L : DataMem → List (BitVec 64 × Nat)} {At : Nat → MachineState → DataMem × (Claim → MLoc) → Prop}
-    {st : MachineState} (hJ : ∀ i < mbBytes, J (p + BitVec.ofNat 64 i))
-    (h : samePRep cx p base units uptr N cut lh tabs Arena Free f0 wt J (merkleHeap p) st.data.dmem s)
-    (ho : OnceDone p st.data.dmem) (hAt : At 1 st s) (fa : DataMem → BitVec 64) (first0 : Nat) (c : Claim) (i : Nat) :
-    let segs := pSegs cx p base uptr N cut Arena fa first0 c i
-    let s' := runSteps ((segs.getD 0 []).map (liftStep c)) s
-    Eventually (SegStepIn exe rt Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (0 + 1 < segs.length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At (0 + 1) · s')) ∨
-        At (0 + 1) st₁ s') st := by
-  intro segs s'
-  have e : s' = s := samePRep_seg0 (J := J) hJ h ho fa first0 c i
-  rw [e]
-  exact .done _ (.inr (.inr hAt))
-
 end
 
 end
 
 #guard_axioms pSplit
 #guard_axioms pFlat
-#guard_axioms pFields
 #guard_axioms pSegs_succ
 #guard_axioms pSegs_length_eq
-#guard_axioms pSegs_zero_warm
 #guard_axioms samePRep_seg0
-#guard_axioms seg0_warm
 
 end ProverAsm.Commit.X64.Keep

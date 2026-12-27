@@ -11,11 +11,10 @@ import ProverAsm.Heavy
 in each memory `d`. The words of the Merkle sink are the flags and the counters (`sinkL`).
 
 - `ctrWords`: the words of all counters, from the pins. `ctrWords_mem`: each counter of the builder is one of them. This
-  is the premise `hLc` of `sinkAt2_segX` and `sinkAtX_seg`.
+  is the premise `hLc` of `sinkAt2_segXN` and `sinkAtX_segN`.
 - `ctrWords_aligned`: they are aligned. `calloc` hands out each level's counters, `new`'s contract keeps that they are
   aligned (`NewPost`), and the pins' entry has it (`BuilderKe`).
 - `sinkL_ctr`, `sinkL_ctr_aligned`: the same for `sinkL` with these words.
-- `sinkAt2_segL`, `sinkAtX_segL`: the field `seg` from boundary `2` on for that list, with no premise about the words.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -78,60 +77,6 @@ theorem sinkL_ctr_aligned {σ : RtState} {d' : MachineData}
     AlignedWords (sinkL m0 (ctrWords m0 pin) d) :=
   sinkL_aligned (ctrWords_aligned hps) d
 
-/-- **The field `seg` at boundary `2`** for the words `sinkL` (`sinkAt2_segX`). -/
-theorem sinkAt2_segL {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat}
-    {m : MachineData}
-    {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, arriveRd Ss m0 pin (callRows cx m0 msg pin w i).length m q → Rd q)
-    (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
-    let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
-        SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st :=
-  sinkAt2_segX (L := sinkL m0 (ctrWords m0 pin)) hpa hpq h hS hRI hps hcx hfa hSs sinkL_ctr h2 hsees hbl hleaf hSl hSc
-    hb hHM hS0 hRd hWr
-
-/-- **The field `seg` at each boundary from `3` on** for the words `sinkL` (`sinkAtX_seg`). -/
-theorem sinkAtX_segL {ka kq b : Nat} (hb3 : 3 ≤ b)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat} {m : MachineData}
-    {st : MachineState}
-    {s : DataMem × (Claim → MLoc)}
-    (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, climbRd Ss m0 pin m q → Rd q) (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
-    let s' := runSteps ((segs.getD b []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
-        SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st :=
-  sinkAtX_seg (L := sinkL m0 (ctrWords m0 pin)) hb3 hpa hpq h hS hRI hps hcx hfa sinkL_ctr hx hsees hSc hb hHM hS0
-    hRd hWr
-
 end
 
 end
@@ -140,7 +85,5 @@ end
 #guard_axioms ctrWords_aligned
 #guard_axioms sinkL_ctr
 #guard_axioms sinkL_ctr_aligned
-#guard_axioms sinkAt2_segL
-#guard_axioms sinkAtX_segL
 
 end ProverAsm.Commit.X64.Keep

@@ -12,19 +12,17 @@ proves the fields of `SinkCodeSteps` for all of them at once.
 
 - `SinkAtX b`: boundary `b`, for `3 ≤ b`. The call is at a boundary `SinkClimb`, or it returned (`SinkRet`). In the
   first case `b ≤ 66`, and a task at a node has at most `66 - b` rounds left. So the last boundary is a return.
-- `sinkClimb_round`: one round. From a boundary `SinkClimb` with the task at a node, the machine gets to a stop, to the
-  next `lock xadd` with one step after it into the next boundary, or to `absorb`'s epilogue with the task done.
-- `sinkAtX_segN`, `sinkAtX_seg`: the field `seg` at each boundary from `3` on. A segment ends in the third form of the
+- `sinkAtX_segN`: the field `seg` at each boundary from `3` on. A segment ends in the third form of the
   field when the call returns in it, and so does each later segment, which has no machine step.
-- `sinkAtX_rep`, `sinkAtX_stable`, `sinkAtX_done`: the other fields for these boundaries.
-- `sinkAt2_segXN`, `sinkAt2_segX`: segment `2` ends at `SinkAtX 3`.
+- `sinkAtX_rep`, `sinkAtX_stable`: the other fields for these boundaries.
+- `sinkAt2_segXN`: segment `2` ends at `SinkAtX 3`.
 
 The model's part is `samePRep_run`: the claim's steps of one task, from a memory that represents the state now. It asks
 of the machine's memory only the nodes and the counters after the steps (`RepMem`).
 
 The access sets are those of the task's place. `climbNd` is the set of the nodes of one climb: the group's and its
 ancestors up to the climb's height. A round reads and writes no other node (`CallIn.nodes`, `sinkClimb_roundN`,
-`sinkAtX_segN`). `climbRd` and `arriveWr` have the whole nodes' buffer. The theorems for them are corollaries.
+`sinkAtX_segN`).
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -184,12 +182,6 @@ theorem pSegs_round_run (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 6
 
 /-! ## The call of `complete` in the sink call -/
 
-/-- **What a round reads** before its `lock xadd`, for the call entered with the data `m`: what it writes (`arriveWr`),
-the counters' outer box, the builder's header without its `OnceLock`, the tables, and the GOT slot of `memcpy`. -/
-def climbRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (q : BitVec 64) : Prop :=
-  arriveWr Ss m0 pin m q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
-    (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
-
 section
 variable [Kraken.Labels] {Ss Sc S0 : Nat} {m0 m : MachineData} {pin : JPins} {cx : Ctx} {C : Complete.Call}
 
@@ -213,27 +205,6 @@ theorem CallIn.off_frame (hxC : CallIn Sc S0 m0 pin cx m C) (hSc : Sc + Absorb.f
   unfold scratch at hq
   rw [hxC.stack_eq, hxC.rsp_eq, e] at hq
   exact below_apart (by omega) hq
-
-/-- What `complete` writes is in the round's set. -/
-theorem CallIn.wr (hxC : CallIn Sc S0 m0 pin cx m C) (hSc : Sc + Absorb.fsz ≤ Ss) (hN : C.N = 2 ^ codeLogOf m0)
-    (hc : C.cut = (builder0 4 m0).cut) {q : BitVec 64} (hq : Complete.completeWr C q) : arriveWr Ss m0 pin m q := by
-  rcases hq with hq | hq
-  · exact .inl (hxC.stack hSc hq)
-  · refine .inr ?_
-    rw [← hN, ← hc, ← hxC.np_eq]
-    exact hq
-
-/-- What `complete` reads is in the round's set. -/
-theorem CallIn.rd (hxC : CallIn Sc S0 m0 pin cx m C) (hSc : Sc + Absorb.fsz ≤ Ss) (hN : C.N = 2 ^ codeLogOf m0)
-    (hc : C.cut = (builder0 4 m0).cut) {q : BitVec 64} (hq : Complete.completeRd C q) : climbRd Ss m0 pin m q := by
-  rcases hq with hq | hq | hq | hq
-  · exact .inl (hxC.wr hSc hN hc hq)
-  · have hq : InRange (reg C.m0 .rdi) 288 q := hq
-    rw [hxC.p_eq] at hq
-    exact .inr (.inr (.inl (Absorb.headO_low hq (Nat.le_refl _))))
-  · rw [hxC.up_eq, hxC.ups_eq] at hq
-    exact .inr (.inl hq)
-  · exact .inr (.inr (.inr hq))
 
 end
 
@@ -603,35 +574,6 @@ theorem sinkClimb_roundN {ka kq : Nat}
         .inl ⟨C, _, hxC, q1, hRet.move rfl rfl (fun _ _ ↦ rfl) fun q hq ↦
           ⟨hq, hag q (Classical.byContradiction fun h' ↦ hq h')⟩, fun _ _ ↦ rfl⟩⟩
 
-/-- `sinkClimb_roundN` for the whole nodes' buffer. -/
-theorem sinkClimb_round {ka kq : Nat}
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {L : DataMem → List (BitVec 64 × Nat)}
-    (hLc : ∀ d j u, InUnits (2 ^ codeLogOf m0) j u → (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ L d) {c : Claim}
-    {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h3 : SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hRd : ∀ q, climbRd Ss m0 pin m q → Rd q)
-    (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) {fuel lv F n : Nat}
-    (hx : s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some (.node fuel lv F n)) :
-    let s' := runSteps (List.replicate 2 (liftStep c (cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0)
-      (2 ^ codeLogOf m0) (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) c
-      (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)))) s
-    1 ≤ fuel ∧
-      (∀ f' L' F' n', s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some (.node f' L' F' n') → f' + 1 = fuel) ∧
-      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
-        (AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
-        (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s' ∧
-          s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done)) st :=
-  sinkClimb_roundN hpq h hS hRI hps hcx hfa hLc h3 hsees hSc hb hHM (lv := lv) (F := F) (n := n)
-    (fun q hq ↦ hRd q (Or.imp_left (Or.imp_right fun hq ↦ climbSet_buf rfl hq) hq))
-    (fun q hq ↦ hWr q (Or.imp_right (fun hq ↦ climbSet_buf rfl hq) hq)) hx
-
 /-! ## The boundaries from `3` on -/
 
 /-- **Boundary `b` of the call for block `i` of claim `c`**, for `3 ≤ b`. The call is at a boundary `SinkClimb`, and a
@@ -654,20 +596,6 @@ theorem sinkAtX_last {ka kq : Nat} {c : Claim} {i : Nat} {m : MachineData} {st :
     {s : DataMem × (Claim → MLoc)} (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m 67 st s) :
     SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s :=
   Or.elim hx (fun h1 ↦ absurd h1.1 (by decide)) id
-
-/-- **The field `done` of `SinkCodeSteps`**, at the last boundary. -/
-theorem sinkAtX_done {ka kq : Nat} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)}
-    (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m
-      (pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).length st s) :
-    st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      SavedOff (fun q ↦ (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh q ∧
-        ¬ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q) m st.data ∧
-      st.data.df = false ∧ mBl (winTask cx pin w) c (i + 1) (s.2 c) ∧
-      ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ'.live := by
-  rw [pSegs_length_eq] at hx
-  exact sinkRet_done (sinkAtX_last hx)
 
 /-- **The field `stable`** at each of these boundaries. -/
 theorem sinkAtX_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
@@ -775,39 +703,6 @@ theorem sinkAtX_segN {ka kq b : Nat} (hb3 : 3 ≤ b)
     omega
   · exact (sinkClimb_exit hpa hpq h hS hps hfa hF hs hd hRb hWb).monoR fun _ hs ↦ .inr (.inr (Or.inr hs))
 
-/-- `sinkAtX_segN` for the whole nodes' buffer. -/
-theorem sinkAtX_seg {ka kq b : Nat} (hb3 : 3 ≤ b)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {L : DataMem → List (BitVec 64 × Nat)}
-    (hLc : ∀ d j u, InUnits (2 ^ codeLogOf m0) j u → (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ L d) {c : Claim}
-    {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, climbRd Ss m0 pin m q → Rd q) (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
-    let s' := runSteps ((segs.getD b []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (b + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
-        SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st :=
-  sinkAtX_segN hb3 hpa hpq h hS hRI hps hcx hfa hLc hx hsees hSc hb hHM hS0
-    (fun q hq ↦ hRd q (by
-      rcases hq with hq | hq | hq
-      · exact .inl (.inl hq)
-      · exact .inr (.inr (.inl hq))
-      · exact .inr (.inr (.inr (.inr hq)))))
-    (fun q hq ↦ hWr q (.inl hq))
-    (fun _ _ _ _ _ q hq ↦ hRd q (Or.imp_left (Or.imp_right fun hq ↦ climbSet_buf rfl hq) hq))
-    fun _ _ _ _ _ q hq ↦ hWr q (Or.imp_right (fun hq ↦ climbSet_buf rfl hq) hq)
-
 /-- **The field `seg` at boundary `2`**, with the boundary after it one of these (`sinkAt2_segN`).
 
 The sets have any set `Nd` of the nodes' bytes that holds the nodes of the block's climb (`blockClimb`). -/
@@ -854,36 +749,6 @@ theorem sinkAt2_segXN {Nd : BitVec 64 → Prop} {ka kq : Nat}
   · exact .inr (.inl ⟨h1, hat, step1_mono hstep h3⟩)
   · exact .inr (.inr (h3 st₁ hs))
 
-/-- `sinkAt2_segXN` for the whole nodes' buffer. -/
-theorem sinkAt2_segX {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop}
-    {L : DataMem → List (BitVec 64 × Nat)}
-    (hLc : ∀ d j u, InUnits (2 ^ codeLogOf m0) j u → (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ L d) {c : Claim}
-    {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, arriveRd Ss m0 pin (callRows cx m0 msg pin w i).length m q → Rd q)
-    (hWr : ∀ q, arriveWr Ss m0 pin m q → Wr q) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
-    let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
-        (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
-        SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st :=
-  sinkAt2_segXN (Nd := InRange pin.np (32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 4 m0).cut - 1)))
-    hpa hpq h hS hRI hps hcx hfa hSs hLc h2 hsees hbl hleaf hSl hSc hb hHM hS0
-    (fun _ hq ↦ climbSet_buf rfl hq) hRd hWr
-
 end
 
 end
@@ -897,13 +762,9 @@ end
 #guard_axioms atNode_runN
 #guard_axioms sinkClimb_of
 #guard_axioms sinkClimb_roundN
-#guard_axioms sinkClimb_round
 #guard_axioms sinkAtX_rep
-#guard_axioms sinkAtX_done
 #guard_axioms sinkAtX_stable
 #guard_axioms sinkAtX_segN
-#guard_axioms sinkAtX_seg
 #guard_axioms sinkAt2_segXN
-#guard_axioms sinkAt2_segX
 
 end ProverAsm.Commit.X64.Keep

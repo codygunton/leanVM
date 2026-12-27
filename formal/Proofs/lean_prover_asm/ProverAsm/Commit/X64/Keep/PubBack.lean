@@ -161,7 +161,7 @@ theorem sinkAt3_toClimb {ka kq : Nat} (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i :
       next := h3.next
       loc := ⟨pc, hpc, hb.climb hSs fun q hq hq' ↦ hsJ q hq (merkleJ_builder hq')⟩ }
 
-/-- **The field `stable` of `SinkCodeSteps`** at each of these boundaries (`sinkAt3_stable`). Another claim makes
+/-- **The field `stable` of `SinkCodeSteps`** at each of these boundaries. Another claim makes
 steps of the model. The registers and the call's stack are the same, and the snapshot reads no other byte of the memory
 now. -/
 theorem sinkClimb_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)

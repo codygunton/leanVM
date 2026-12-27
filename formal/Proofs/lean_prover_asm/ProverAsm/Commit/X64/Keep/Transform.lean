@@ -9,7 +9,7 @@ public meta import ProverAsm.Commit.X64.Keep.Walks
 # `commit_keeping`'s windows: `transform`'s call (`cL` to `cT`)
 
 From the loop's head `cL` the walk `wL` writes the window and the source and calls `transform` once a window
-(`wL_regs`, `wL_words`). At the call `TransformPre` holds (`transform_pre`) for the window `w` of `2^b`
+(`wL_regs`, `wL_words`). At the call `TransformPre` holds (`transform_preAt`) for the window `w` of `2^b`
 (`keepArgs`): its machine clauses from the cut (`PL`), the words `wL` wrote, the start's read-only data
 (`rodata_same`, `vtablesAt_leaf`, `msg_same`) and the runtime after the dispatches so far (`rtPre_dispatch`);
 its sink clauses from the Merkle builder's state `J` (`SinkReady`). After `transform` the cut is `cT` with `PT`
@@ -975,12 +975,6 @@ def SinkReadyAt (S : Nat) (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat)
     SinkClauses rt Sr Ss σ T pool wp cell { sc with lines := lines } m0 (keepArgs m0 msg b w buf) j Jb H ev tb d ∧
       ∀ p, InRange buf (8 * winWords m0 b) p → ¬ j.Fresh p
 
-/-- A job that needs nothing of the read-only memory. -/
-theorem SinkReady.toAt {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
-    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
-    SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
-  fun b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 h9 _ => hJR b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 h9
-
 /-- **At `transform`'s call** from `cL` (`wL`'s leaf), the window `w = g48` of `2^b` (`b = g38`): the runtime after
 the dispatches so far, the table, the window's buffer and `J` as at the cut, the window's buffer off the job's
 `Fresh`, and `TransformPre` for `keepArgs` with `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J`
@@ -1218,25 +1212,5 @@ theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     rw [hrsp]
     exact ProverAsm.Commit.X64.Absorb.usizeAt_wordOf
       (ProverAsm.Bus.X64.Coarsen.usize_leaf (off := 8) hm h0 (by decide) fun t ht => w8 t (List.mem_range.mpr ht))
-
-/-- **`transform_preAt` for a job that needs nothing of the read-only memory** (`SinkReady`). -/
-theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {J : JRel} (hJF : JFrame σ0 T sc m0 J)
-    (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
-    {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
-      (relK σ0 T sc m0))
-    (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
-    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
-      NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st1.data ∧
-      FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
-      OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
-      J (otherBlocks m0 (g 42, 8 * winWords m0 (g 38).toNat) ev tb) (2 ^ (g 38).toNat - (g 48).toNat) σ lines
-        st1.data ∧
-      (∀ p, InRange (g 42) (8 * winWords m0 (g 38).toNat) p → ¬ j.Fresh p) ∧
-      TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines }
-        (keepArgs m0 msg (g 38).toNat (g 48).toNat (g 42)) j Jb H st1.data :=
-  transform_preAt h hSr hJF hJR.toAt hA hm
 
 end

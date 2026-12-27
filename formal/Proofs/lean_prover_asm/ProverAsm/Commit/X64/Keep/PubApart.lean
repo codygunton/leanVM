@@ -23,7 +23,7 @@ The boundary is `callAt`, with `CallOff` as a premise: `pubCall` has both.
 
 - `laterSets_once`: from boundary `2` on, no set holds a byte of the `OnceLock`.
 
-Not here: `excl` on the bytes of the `OnceLock` for two calls at boundary `0` or `1` (`segs_excl_once`).
+Not here: `excl` on the bytes of the `OnceLock` for two calls at boundary `0` or `1`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -263,8 +263,8 @@ theorem callAt_atomicOnly (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
 
 /-! ## `excl` -/
 
-/-- **A call's stack is off the model's flags**, if it is off the hole and the `G0` bytes from `a` are in the hole: the
-form of `segAt_off` at every boundary. -/
+/-- **A call's stack is off the model's flags**, if it is off the hole and the `G0` bytes from `a` are in the hole,
+at every boundary. -/
 theorem stack_heap_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
     (ha : ∀ q, InRange a cx.G0 q → InHole q) {len : Nat} {m : MachineData} {d : DataMem}

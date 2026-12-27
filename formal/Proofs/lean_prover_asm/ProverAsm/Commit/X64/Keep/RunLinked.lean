@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 - `Linked.init`: it holds at the start, with no claim running.
 - `Linked.start`, `Linked.move`, `Linked.stop`: a worker takes a claim, a claim ends a segment, a claim returns. The
   mover's `OnLink` after the move is a premise. The model's steps change the mover's local state
-  alone (`runSteps_loc_other`).
+  alone.
 - `Linked.held`: a word on which another claim has a call open is the builder's word, and that claim is the opener.
 - `Linked.opener_held`: the premise `hh` of `RunRep.held_of_running` and `run_seg2`, for the machine's own `Conf.held`.
 -/

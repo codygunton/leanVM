@@ -14,7 +14,7 @@ job is `readJobP`, its bytes are `readJ`, and its heap is `merkleHeap`.
 - `samePRep_init`, `samePRep_reads`, `samePRep_final`: the fields for any job's bytes and heap. `reads` takes the bytes
   of the job in the old memory, as the field does. `samePRep_frame` takes those in the new memory. The heap reads only
   the builder's header, which is the job's, so the two heaps are equal.
-- `readPRep_init`, `readPRep_reads`, `readPRep_final`: the fields for `readJobP`. `pubDataFields` joins them.
+- `readPRep_init`, `readPRep_reads`, `readPRep_final`: the fields for `readJobP`.
 
 Not here: the fields that speak of the machine's run (`start`, `rep`, `seg` and those after them).
 -/
@@ -114,21 +114,6 @@ theorem readPRep_final (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc))
       ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
   samePRep_final h
 
-/-- **The fields `init`, `reads` and `final` of `SinkCodeSteps`** for the published model at the window `w`, with the
-representation `readPRep` and the precondition `readPReady`. -/
-theorem pubDataFields (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) (a : BitVec 64) (w : Nat) :
-    (∀ d, readPReady cx σ0 T sc lanes m0 msg pin a w d →
-      readPRep cx σ0 T sc lanes m0 pin w d (d, MerkleInst.l0)) ∧
-    (∀ M M' s, readPRep cx σ0 T sc lanes m0 pin w M s →
-      (∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) →
-      readPRep cx σ0 T sc lanes m0 pin w M' s) ∧
-    ∀ M s, readPRep cx σ0 T sc lanes m0 pin w M s →
-      ∃ d, MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d s.1 ∧
-        ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
-  ⟨readPRep_init h hS hps hcx a w, readPRep_reads w, readPRep_final w⟩
-
 end
 
 end
@@ -137,6 +122,5 @@ end
 #guard_axioms readPRep_init
 #guard_axioms readPRep_reads
 #guard_axioms readPRep_final
-#guard_axioms pubDataFields
 
 end ProverAsm.Commit.X64.Keep
