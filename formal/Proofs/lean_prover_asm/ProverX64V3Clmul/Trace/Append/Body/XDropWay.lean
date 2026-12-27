@@ -12,7 +12,8 @@ the pool, a static the pool reads, an image's word the pool's threads read or a 
 runtime's, not on the stack and in no region of the call; a worker's line is a live block at the entry other than the `RowSet`'s,
 so the freed block is none of them.
 
-`PoolWay.of_freeG` takes the block's bytes `Loose` at the entry and no block live at the entry but the `RowSet`'s the block;
+`PoolWay.of_freeL` (for any lines, none the block; `of_freeG` its `C.lines` instance) takes the block's bytes `Loose` at the
+entry and no block live at the entry but the `RowSet`'s the block;
 `PoolWay.of_free` is its `XOR` instance. `CallSince.trans'` joins two `CallSince` whose regions differ, the second's loose at
 the first's start.
 -/
@@ -51,12 +52,13 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **`PoolWay` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call, its bytes
-`Loose` at the entry, and no block live at the entry but the `RowSet`'s. -/
-theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
-    {b : BitVec 64 × Nat} (w : PoolWay rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+/-- **`PoolWay` survives a free, for any lines `l`** (`XFree` of a block `b` live at `σ`, its bytes `Loose` at the entry, no block
+live at the entry but the `RowSet`'s, and no line of `l`). -/
+theorem PoolWay.of_freeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {l : Nat → BitVec 64 × Nat} {d d2 : DataMem}
+    {b : BitVec 64 × Nat} (w : PoolWay rt C m σ l d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
     (hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q)
-    (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b) : PoolWay rt C m σ2 C.lines d2 := by
+    (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b)
+    (hlb : ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) : PoolWay rt C m σ2 l d2 := by
   have E := h.entry hT .xor
   have hla := h.la
   have hla' : LiveApart σ d := w.rt.2.1
@@ -92,9 +94,6 @@ theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
   -- A worker's line is a live block at the entry, none of the `RowSet`'s.
   have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live ∧ lineBlock (C.lines i) ∉ C.sfBlks :=
     fun i hi hp ↦ ⟨((h.scratch hT) i hi).2.1 hp, fun hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)⟩
-  have lineNe : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ≠ b := fun i hi hp e ↦ by
-    obtain ⟨hl1, hl2⟩ := lineL i hi hp
-    exact hne _ hl1 hl2 e
   exact
     { since := CallSince.trans' (rs' := C.regs ++ [b]) since
         (CallSince.of_agree
@@ -170,18 +169,18 @@ theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
           fun q hq b' hb' ↦ t7 q hq b' (List.mem_of_mem_erase (x.live ▸ hb'))⟩
         · obtain ⟨-, -, -, h4, -⟩ := h.fixed q (.inr ⟨hT, i, hi, hq⟩)
           exact keep q (cellM q hq) (t4 q hq).1 h4 (t7 q (.inl hq) b hbl)
-        · have hp : 0 < (C.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
+        · have hp : 0 < (l i).2 := Nat.pos_of_ne_zero fun h0 ↦ by
             rw [h0] at hj
             simp at hj
           have hl := t2 hp
-          have hin : InRange (lineBlock (C.lines i)).1 (lineBlock (C.lines i)).2
-              ((C.lines i).1 + BitVec.ofNat 64 j) := by
-            rw [show (lineBlock (C.lines i)).1 = (C.lines i).1 from rfl]
+          have hin : InRange (lineBlock (l i)).1 (lineBlock (l i)).2
+              ((l i).1 + BitVec.ofNat 64 j) := by
+            rw [show (lineBlock (l i)).1 = (l i).1 from rfl]
             exact inRange_off0 hj (by have := (hla'.2.2 _ hl).2.2.2.1; omega)
           exact x.kept _ (fun h' ↦ h'.elim (InLive.not_own hla' ⟨_, hl, hin⟩) fun hb' ↦
-            inRange_live_apart hla' hl hbl (lineNe i hi hp) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
+            inRange_live_apart hla' hl hbl (hlb i hi hp) hin hb') (t1.2.2.2.2.2.2.2.1 j hj)
         · rw [x.live]
-          exact (List.mem_erase_of_ne (lineNe i hi hp)).mpr (t2 hp)
+          exact (List.mem_erase_of_ne (hlb i hi hp)).mpr (t2 hp)
         · rcases x.own q ho with h1 | h1 | h1
           · exact (t4 q hq).1 h1
           · exact isSome_not_isNone (cellM q hq) h1
@@ -192,6 +191,14 @@ theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
           · exact isSome_not_isNone (t6 q hq).1 h1
           · exact t7 q (.inr hq) b hbl h1 }
 
+/-- **`PoolWay` survives a free** (`PoolWay.of_freeL` for the entry's lines `C.lines`: a worker's line is a block live at the
+entry, none of the `RowSet`'s, so not `b`). -/
+theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
+    {b : BitVec 64 × Nat} (w : PoolWay rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+    (hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q)
+    (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b) : PoolWay rt C m σ2 C.lines d2 := by
+  refine PoolWay.of_freeL h hT w x hbl hbL hne fun i hi hp e ↦ ?_
+  exact hne _ (((h.scratch hT) i hi).2.1 hp) (fun hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)) e
 
 /-- **`PoolWay` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call and made of
 bytes that the runtime owned at the entry, that were unmapped there or that were the `XOR` table's old chunks' buffer's. -/
@@ -219,6 +226,7 @@ end
 
 end
 
+#guard_axioms PoolWay.of_freeL
 #guard_axioms PoolWay.of_freeG
 #guard_axioms PoolWay.of_free
 

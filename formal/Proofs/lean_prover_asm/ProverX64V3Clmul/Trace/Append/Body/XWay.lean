@@ -14,7 +14,8 @@ the call's stack, the runtime's at the entry, unmapped at the entry, in the `Row
 of the `RowSet`, or a block that the resize made of bytes that the runtime owned, that were unmapped or that were the old buffer's
 (`XHead.chunkLoose`, `XHead.bufLoose`).
 
-`PoolWay.of_writeG` is the proof for any table's bytes: each written byte on the call's stack, `Loose` at the entry, `IN_TASK` or
+`PoolWay.of_writeL` (for any lines; `of_writeG` its `C.lines` instance) is the proof for any table's bytes: each written byte on
+the call's stack, `Loose` at the entry, `IN_TASK` or
 the table's `RowSet` words; `PoolWay.of_write` (`XLoose`) is its `XOR` instance.
 -/
 
@@ -72,13 +73,12 @@ theorem rows_hdr {rows q : BitVec 64} (hnw : NoWrap rows 192) (hq : InRange rows
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **`PoolWay` survives writes to loose bytes**, for any table `tb`: each written byte on the call's stack, `Loose` at the
-entry (the runtime's or unmapped there, a worker's line, a region of the call), `IN_TASK` or table `tb`'s `RowSet` words; not the
-runtime's at `σ` and apart from the GOT slots; memory kept mapped. -/
-theorem PoolWay.of_writeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (tb : Tbl) {σ : RtState} {d d' : DataMem}
-    {W : BitVec 64 → Prop} (w : PoolWay rt C m σ C.lines d) (hk : Kept d d') (hs : SameOutside d d' W)
+/-- **`PoolWay` survives writes, for any lines `l`**: each written byte on the call's stack, `Loose` at the entry, `IN_TASK` or table
+`tb`'s `RowSet` words; not the runtime's at `σ` and apart from the GOT slots; memory kept mapped. -/
+theorem PoolWay.of_writeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (tb : Tbl) {σ : RtState} {l : Nat → BitVec 64 × Nat} {d d' : DataMem}
+    {W : BitVec 64 → Prop} (w : PoolWay rt C m σ l d) (hk : Kept d d') (hs : SameOutside d d' W)
     (hW : ∀ q, W q → (scratchRet m (S + 224) q ∨ Loose C.σ C.T C.lines C.regs m.dmem q ∨ InRange C.it 1 q ∨ C.Hdr tb q) ∧
-      ¬ σ.own q ∧ GotApart q 1) : PoolWay rt C m σ C.lines d' := by
+      ¬ σ.own q ∧ GotApart q 1) : PoolWay rt C m σ l d' := by
   have E := h.entry hT .xor
   have hla := h.la
   have lineL : ∀ i < C.T, 0 < (C.lines i).2 → lineBlock (C.lines i) ∈ C.σ.live := fun i hi hp ↦
@@ -155,6 +155,13 @@ theorem PoolWay.of_writeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (
         obtain ⟨h1, h2, h3, h4, -⟩ := h.fixed q (.inr ⟨hT, i, hi, hq⟩)
         exact offF q h1 h2 h4 h3 (fun hit ↦ h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inr (.inr (.inl hit))))
           fun t hh ↦ h.scrApart q ⟨hT, i, hi, .inl hq⟩ (.inl ⟨t, .inl hh⟩) }
+
+/-- **`PoolWay` survives writes** (`PoolWay.of_writeL` for the entry's lines `C.lines`). -/
+theorem PoolWay.of_writeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (tb : Tbl) {σ : RtState} {d d' : DataMem}
+    {W : BitVec 64 → Prop} (w : PoolWay rt C m σ C.lines d) (hk : Kept d d') (hs : SameOutside d d' W)
+    (hW : ∀ q, W q → (scratchRet m (S + 224) q ∨ Loose C.σ C.T C.lines C.regs m.dmem q ∨ InRange C.it 1 q ∨ C.Hdr tb q) ∧
+      ¬ σ.own q ∧ GotApart q 1) : PoolWay rt C m σ C.lines d' :=
+  PoolWay.of_writeL h hT tb w hk hs hW
 
 /-- **`PoolWay` survives writes to loose bytes** (`XLoose`) that are not the runtime's at `σ` and are apart from the GOT slots,
 with memory kept mapped (`PoolWay.of_writeG` for the `XOR` table). -/
@@ -314,6 +321,7 @@ end
 end
 
 #guard_axioms rows_hdr
+#guard_axioms PoolWay.of_writeL
 #guard_axioms PoolWay.of_writeG
 #guard_axioms PoolWay.of_write
 #guard_axioms XHead.chunkLoose
