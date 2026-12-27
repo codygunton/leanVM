@@ -490,7 +490,8 @@ lean_vm_asm() {
 # through the kernel.
 #
 # `field-sites.py --check` and `field-site-gen.py --check-known` read the pinned assembly that `build.sh` writes, so
-# they run after it; they take seconds.
+# they run after it; they take seconds. `place-gen.py` reads it too, and writes `ProverAsm/Witness/Place/`, which the
+# build reads: it runs after `build.sh` and before the build.
 #
 # Not run here: `Bridge/rustc/build-transcript.sh --check`, `scripts/transcript-kat.sh --check` and the pin part of
 # `test-gates-mutation-transcript.sh`. They compile `crates/fiat_shamir_prover/src/state.rs`, the split of the
@@ -517,6 +518,9 @@ lean_prover_asm() {
     fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
+  step "lean_prover_asm: the host of the pinned functions, written (scripts/place-gen.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/place-gen.py ||
+    fail "lean_prover_asm: ProverAsm/Witness/Place is not written (place-gen.py)"
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
@@ -537,6 +541,9 @@ lean_prover_asm() {
     fail "lean_prover_asm: FieldLanes64/SITES.md is stale (field-sites.py)"
   python3 -I Proofs/lean_prover_asm/scripts/field-site-gen.py --check-known ||
     fail "lean_prover_asm: a committed module of FieldLanes64/Sites is not what field-site-gen.py writes"
+  step "lean_prover_asm: the host that the build read is the script's (place-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check ||
+    fail "lean_prover_asm: a module of ProverAsm/Witness/Place is missing or stale (place-gen.py)"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"

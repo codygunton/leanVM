@@ -6,6 +6,7 @@ defaultTargets = [
   "NativeRustcProverArm",
   "NativeRustcProverX64",
   "ProverAsmWitness",
+  "ProverAsmWitnessPlace",
   "ProverAsmHeavy",
   "ProverAsmRuntimeSchemas",
   "ProverAsmFast",
@@ -197,6 +198,13 @@ srcDir = "cli"
 name = "ProverAsmWitness"
 roots = []
 globs = ["ProverAsm.Witness.+"]
+
+# The host of all pinned functions, on which the premises of Prove's entry hold together: the top module of
+# `ProverAsm/Witness/Place/`, which `scripts/place-gen.py` writes (git ignores them). Run it, after
+# `Bridge/rustc_prover/build.sh`, before a build: this target names the module, so a build without it fails.
+[[lean_lib]]
+name = "ProverAsmWitnessPlace"
+roots = ["ProverAsm.Witness.Place.Entry"]
 
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]

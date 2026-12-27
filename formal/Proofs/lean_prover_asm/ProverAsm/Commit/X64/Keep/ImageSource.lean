@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.FirstData
+public import ProverAsm.Commit.X64.Keep.InTaskImage
 import ProverAsm.Heavy
 
 /-!
@@ -112,8 +113,9 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
 - `errnoOne`: `RunOff` of the GOT slot of `__errno_location` with one thread;
 - `errnoCell`: with two threads or more, that slot is off the dispatcher's `WORKER_ID`;
 - `dtpoff`: the scratches' `off` is `SCRATCH`'s linked offset;
-- `inTaskTab`, `inTaskRun`, `inTaskIndex`: the dispatcher's `IN_TASK` byte is in none of `transform`'s tables, not in
-  the `call` slot of the gathered pass's vtable (two threads or more), and not in `SCRATCH`'s `tls_index`. -/
+- `inTask`, `inTaskIndex`: the dispatcher's `IN_TASK` byte is in none of `transform`'s tables, not in the `call` slots
+  of the two vtables of `InTaskImage` (two threads or more), and not in `SCRATCH`'s `tls_index`. These speak of
+  addresses only, and Prove's image condition gives them (`Contract/Prove/ImageTransform.lean`). -/
 structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc : Scratches) (m0 : MachineData) :
     Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -123,9 +125,7 @@ structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc :
   errnoCell : 2 ≤ T → ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ InRange cell 8 q
   index : RunOff S σ0 T sc m0 (addrOf scratchTlsIndexLabel, 16)
   dtpoff : ScratchDtpoff sc.off
-  inTaskTab : ∀ t ∈ transformTables, ¬ InRange (addrOf t.1) t.2.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
-  inTaskRun : 2 ≤ T → ¬ InRange (addrOf gatheredRunVtableLabel + BitVec.ofNat 64 vtableCall) 8
-    (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  inTask : InTaskImage T (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskIndex : ¬ InRange (addrOf scratchTlsIndexLabel) 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
 
 /-- **What the commitment needs of the loaded image** and `CommitPre` does not give, at the start `m0`: the linked

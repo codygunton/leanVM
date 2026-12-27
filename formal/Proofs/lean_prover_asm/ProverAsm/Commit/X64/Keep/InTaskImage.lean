@@ -4,12 +4,13 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 import ProverAsm.Heavy
 
 /-!
-# `IN_TASK`'s byte against the image: three open facts
+# `IN_TASK`'s byte against the image
 
 `InTaskImage T it` says that `IN_TASK`'s byte `it` of the dispatching thread is not in the `call` slot of the two
 vtables that `transform`'s first jobs use, and in none of the tables that `transform` reads. So the thread's block of
-thread-local memory is off these parts of the image. `CommitPre` does not give this. `ImageSource`
-(`Keep/ImageSource.lean`) states facts of the same kind on other objects, and it is the place to prove this structure.
+thread-local memory is off these parts of the image. `CommitPre` does not give this. The condition on Prove's loaded
+image gives it (`HeldApart.inTaskImage`, `Contract/Prove/ImageTransform.lean`), and `ImageSource` carries it
+(`ImageKept.inTask`, `Keep/ImageSource.lean`).
 
 A user is `first_call_transpose_end` (`Keep/CallTpEnd.lean`).
 -/

@@ -12,6 +12,7 @@ other names. So it is one more program `lib` after the windows. Each address of 
 - `LibOk`: the premises on the labels, all of them checks.
 - `lib_fn`, `lib_data`, `lib_cell`: what `placeHost` has.
 - `lib_part`: a part of `lib` is placed.
+- `lib_near`, `lib_after`: the addresses of the labels are below `2 ^ 31`, and those of `lib` after the windows.
 -/
 
 namespace ProverAsm.Witness.LibHost
@@ -150,21 +151,75 @@ theorem lib_cell {cells rest : List Fn} (hb : bytes (joined (cells ++ rest)) ≤
   rw [h1, List.append_assoc, List.cons_append, joined_append, joined_cons, progLabels_append, progLabels_append]
   exact List.mem_append_right _ (List.mem_append_left _ hm)
 
-/-! ## Three programs as one `lib` -/
+theorem self_infix (a : List Directive) : a.IsInfixAt a 0 := ⟨[], List.append_nil a⟩
 
-section Three
+/-! ## Labels by their index, and bounds of their addresses -/
 
-variable (a b c : List Directive)
+theorem mem_label {p : List Directive} {k : Nat} {l : Label} (h : p[k]? = some (.label l)) : l ∈ progLabels p :=
+  List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? h, rfl⟩
 
-theorem three_1 : a.IsInfixAt (a ++ (b ++ c)) 0 := ⟨b ++ c, rfl⟩
+theorem joined_label {f : Fn} {l : Label} (h : l ∈ progLabels f.code) : ∀ {fs : List Fn}, f ∈ fs →
+    l ∈ progLabels (joined fs)
+  | [], hf => absurd hf List.not_mem_nil
+  | g :: fs, hf => by
+    rw [joined_cons, progLabels_append]
+    rcases List.mem_cons.mp hf with rfl | hf
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (joined_label h hf)
 
-theorem three_2 : b.IsInfixAt (a ++ (b ++ c)) a.length := ⟨c, List.drop_left.symm⟩
+theorem bytes_take (p : Program) (j : Nat) : bytes (p.take j) ≤ bytes p := by
+  have h := bytes_append (p.take j) (p.drop j)
+  rw [List.take_append_drop] at h
+  omega
 
-theorem three_3 : c.IsInfixAt (a ++ (b ++ c)) (a.length + b.length) := by
-  rw [← List.append_assoc, ← List.length_append]
-  exact ⟨[], (List.append_nil c).trans List.drop_left.symm⟩
+section Bounds
 
-end Three
+variable (hb : bytes (joined fs) ≤ dataAt) (hL : L.length ≤ 2 ^ 20) (hl : bytes lib ≤ 2 ^ 20) (h : LibOk fs L lib)
+
+include h
+
+/-- **Each label of the host is near**, when the data labels are at most 2048. -/
+theorem lib_near (h2 : L.length ≤ 2048) {l : Label} (hm : l ∈ progLabels (placeProg fs L ++ lib)) :
+    (@addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l).toNat < 2 ^ 31 := by
+  obtain ⟨j, hj⟩ := label_index hm
+  have e : @addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l =
+      BitVec.ofNat 64 (bytes ((placeProg fs L ++ lib).take j)) :=
+    congrArg (·.toBitVec) (seq_label (lib_nodup h) hj)
+  have h0 : dataAt = 0x1000000 := rfl
+  have h1 := bytes_take (placeProg fs L ++ lib) j
+  rw [bytes_append, place_bytes hb] at h1
+  rw [e, BitVec.toNat_ofNat]
+  omega
+
+/-- **A label of `lib` is after the windows.** -/
+theorem lib_after {l : Label} (hm : l ∈ progLabels lib) :
+    dataAt ≤ (@addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l).toNat := by
+  obtain ⟨j, hj⟩ := label_index hm
+  have hj' : (placeProg fs L ++ lib)[(placeProg fs L).length + j]? = some (.label l) := by
+    rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left, hj]
+  have ht : (placeProg fs L ++ lib).take ((placeProg fs L).length + j) = placeProg fs L ++ lib.take j := by
+    rw [List.take_append, List.take_of_length_le (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
+  have e : @addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l =
+      BitVec.ofNat 64 (bytes (placeProg fs L ++ lib.take j)) :=
+    congrArg (·.toBitVec) ((seq_label (lib_nodup h) hj').trans (congrArg (fun p ↦ Int64.ofNat (bytes p)) ht))
+  have h0 : dataAt = 0x1000000 := rfl
+  have h1 := bytes_take lib j
+  rw [e, BitVec.toNat_ofNat, bytes_append, place_bytes hb]
+  omega
+
+end Bounds
+
+/-- In an ordered list two elements are equal or ordered. -/
+theorem pairwise_total {α : Type} {R : α → α → Prop} : ∀ {l : List α}, l.Pairwise R → ∀ {a b : α}, a ∈ l → b ∈ l →
+    a = b ∨ R a b ∨ R b a
+  | [], _, _, _, ha, _ => absurd ha List.not_mem_nil
+  | x :: l, h, a, b, ha, hb => by
+    obtain ⟨h1, h2⟩ := List.pairwise_cons.mp h
+    rcases List.mem_cons.mp ha with ea | ha <;> rcases List.mem_cons.mp hb with eb | hb
+    · exact .inl (ea.trans eb.symm)
+    · exact .inr (.inl (ea ▸ h1 b hb))
+    · exact .inr (.inr (eb ▸ h1 a ha))
+    · exact pairwise_total h2 ha hb
 
 end
 
@@ -172,5 +227,7 @@ end
 #guard_axioms lib_data
 #guard_axioms lib_cell
 #guard_axioms lib_part
+#guard_axioms lib_near
+#guard_axioms lib_after
 
 end ProverAsm.Witness.LibHost
