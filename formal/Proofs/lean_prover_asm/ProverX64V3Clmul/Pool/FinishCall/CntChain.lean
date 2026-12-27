@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall.Cnt
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun
-open ProverX64V3Clmul.Pool.FinishCall.Fix (renv_ptr run_infix rm_toNat frame_hole)
+open ProverX64V3Clmul.Pool.FinishCall.Fix (renv_ptr run_infix off_window rm_toNat frame_hole)
 open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll load_eval wordAt_of_write)
 open ProverX64V3Clmul.Trace (eval_load ult_apply eq_apply add_ofNat_apply add_ofNat_zero shr_apply)
 
@@ -48,7 +48,7 @@ structure ChainOut (R it b tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat
   nT : WordAt m.dmem (R + 80#64) 8 ((P + 4096 - 1) / 4096)
   it1 : WordAt m.dmem it 1 1
   cap : WordAt m.dmem (R + 528#64) 8 L
-  rm : ∀ q, InRange (R + 984#64) 16 q → m.dmem.get? q = dc.get? q
+  rm : ∀ q, chainKept R q → m.dmem.get? q = dc.get? q
 
 end
 
@@ -70,8 +70,9 @@ end
 
 public section
 
-/-- The chain misses the frame's `[984, 1000)`. -/
-theorem chain_rm : ∀ w ∈ chainMem, w.r = 0 → w.off + w.n ≤ 992 ∨ 1008 ≤ w.off := by decide
+/-- The chain misses the frame's kept windows. -/
+theorem chain_rm : ∀ w ∈ chainMem, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) := by
+  decide
 
 theorem chain_ws : ∀ w ∈ chainMem, (w.r = 0 ∧ 80 + 8 ≤ w.off ∧ w.off + w.n ≤ 88 + 8) ∨
     (w.r = 0 ∧ 448 + 8 ≤ w.off ∧ w.off + w.n ≤ 1048 + 8) ∨ (w.r = 1 ∧ w.off = 0 ∧ w.n = 1) := by
@@ -383,8 +384,8 @@ theorem cnt_chain (hp : Placed code k) {rt : Runtime} {S Sa : Nat}
       rwa [BitVec.add_zero] at this
     · exact hw8 (o := 528) (u := .load 0 24 8) (by decide)
         (fun i hi ↦ by rw [hmem]; interval_cases i <;> decide) hLv (by have := h.o64; omega)
-    · have hq' := rm_toNat hF.noWrap hq
-      refine frame_hole hms hwf h0 hq'.1 hq'.2 (by rw [hmem]; exact chain_rm) ?_
+    · obtain ⟨lo, hi, hl, hq1, hq2⟩ := rm_toNat hF.noWrap hq
+      refine frame_hole hms hwf h0 hq1 hq2 (by rw [hmem]; exact fun w hw h0' ↦ off_window hl (chain_rm w hw h0')) ?_
       intro w hw h0' b' sz hb' h1 h2
       rw [hmem] at hw
       rcases chain_ws w hw with ⟨hr, -⟩ | ⟨hr, -⟩ | ⟨hr, ho, hn⟩
@@ -395,7 +396,8 @@ theorem cnt_chain (hp : Placed code k) {rt : Runtime} {S Sa : Nat}
         Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       have e : q = it := BitVec.eq_of_toNat_eq (by omega)
-      exact h.itLow (e ▸ hF.win_stk (lo := 984) (n := 16) (by decide) (by decide) hq)
+      exact h.itLow (e ▸ hq.elim (hF.win_stk (lo := 712) (n := 88) (by decide) (by decide))
+        (hF.win_stk (lo := 816) (n := 208) (by decide) (by decide)))
   obtain ⟨hs2, hr2, hmem2, -, hs3, hr3, hmem3, -⟩ := kC_S
   refine walk_then hp kC_eq hwf (by walk_ret) hpc hm
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans c_it) (by decide),

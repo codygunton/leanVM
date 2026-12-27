@@ -102,8 +102,8 @@ theorem FixOut.ctx (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 m1) : (F.move σ1 
   · exact h1.still (h.ctx.ro hT hq) fun hw ↦ h.pool.roPass hT q hq (.inl hw)
 
 /-- **The count pass's inputs at `L608`**, from `L567`'s and what the first pass leaves. -/
-theorem CntPre.at (hc : F.CntPre rs) (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 m1) (h64 : WordAt m1 (F.R + BitVec.ofNat 64 64) 8 F.it.toNat)
-    (h120 : FWords [120] F.R F.d m1) : (F.move σ1 l1 m1).CntIn rs := by
+theorem CntPre.at (hc : F.CntPre rs) (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 m1)
+    (hIt : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) : (F.move σ1 l1 m1).CntIn rs := by
   have hw : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, F.Still (a + BitVec.ofNat 64 i) ∧ ¬ F.PassW (a + BitVec.ofNat 64 i)) → WordAt F.d a n v →
       WordAt m1 a n v := fun hq hw ↦ hw.of_agree fun i hi ↦ h1.still (hq i hi).1 fun h' ↦ (hq i hi).2 (.inl h')
   have mv : ∀ {q}, F.Still q → (F.move σ1 l1 m1).Still q := fun hq ↦ hq.move h1.reach
@@ -113,8 +113,8 @@ theorem CntPre.at (hc : F.CntPre rs) (h : F.FinPre rt) (h1 : F.FixOut rt σ1 l1 
     wL := h1.frame.word (o := 16) (by decide) h.stack.wL
     wBase := h1.frame.word (o := 24) (by decide) h.stack.wBase
     wEnd := h1.frame.word (o := 104) (by decide) h.stack.wEnd
-    wIt := h64
-    wRs := h120.word (o := 120) (.head _) hc.wRs
+    wIt := h1.frame.word (o := 64) (by decide) hIt
+    wRs := h1.frame.word (o := 120) (by decide) hc.wRs
     rsTot := hw (fun i hi ↦ hc.rsFirm _ (inRange_add (by decide) (by omega))) hc.rsTot
     rsP := hw (fun i hi ↦ hc.rsFirm _ (by
       rw [← e40, ProverAsm.Runtime.add_ofNat_add_ofNat]

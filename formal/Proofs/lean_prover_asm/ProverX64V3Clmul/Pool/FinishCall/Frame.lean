@@ -8,8 +8,8 @@ public import ProverX64V3Clmul.Runtime.Publish
 
 `finish` is inlined in `segments::run`, whose frame at `R` (RSP) has 2448 bytes; its calls use the return slot
 at `R - 8` and `S` bytes of stack below it (`stk`, `FrameFit`). The walks of `finish` read the frame as their
-region 0 from `R - 8`, so that the frame's word at `R + o` is at region offset `o + 8` (`renv`). `finOs` are the
-frame's words that `finish` reads and does not write.
+region 0 from `R - 8`, so that the frame's word at `R + o` is at region offset `o + 8` (`renv`). `FinKept` are the
+frame's bytes that `finish` does not write.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -26,13 +26,19 @@ abbrev renv (R : BitVec 64) (st : MachineData) (rs : List (BitVec 64 × Nat)) (r
     (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) : Env :=
   { Env.ofMachine st ((R - 8#64, 2456) :: rs) vars ret with roRegions := ro }
 
-/-- The frame's words at the offsets `os` hold in `d'` what they held in `d`. -/
-def FWords (os : List Nat) (R : BitVec 64) (d d' : DataMem) : Prop :=
-  ∀ o ∈ os, ∀ i < 8, d'.get? (R + BitVec.ofNat 64 (o + i)) = d.get? (R + BitVec.ofNat 64 (o + i))
+/-- **The frame's bytes that `finish`'s passes do not write**, by their offsets: all but the task count at `80`, the words at
+`128` and `312`, the job's words from `448` to `712`, and the chain of the environment at `800` and `1024`. Among them are the
+words that `finish` reads, and what `run` reads after it: the saved registers, the callers' objects and the headers it frees. -/
+abbrev FinKept (o : Nat) : Prop :=
+  o < 80 ∨ (88 ≤ o ∧ o < 128) ∨ (136 ≤ o ∧ o < 312) ∨ (320 ≤ o ∧ o < 448) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024) ∨
+    (1048 ≤ o ∧ o < 2448)
 
-/-- The frame's words that `finish` reads after its passes and does not write: `L` (`16`), the outputs' base (`24`)
-and end (`104`), `steps` (`272`), the pair mask (`984`), the `RowSet` (`992`). -/
-def finOs : List Nat := [16, 24, 104, 272, 984, 992]
+/-- The bytes `FinKept` of the frame hold in `d'` what they held in `d`. -/
+def FWords (R : BitVec 64) (d d' : DataMem) : Prop :=
+  ∀ o, FinKept o → d'.get? (R + BitVec.ofNat 64 o) = d.get? (R + BitVec.ofNat 64 o)
+
+/-- The two kept windows of the frame among the bytes `448` to `1048` that the environments' chains are in. -/
+def chainKept (R q : BitVec 64) : Prop := InRange (R + 712#64) 88 q ∨ InRange (R + 816#64) 208 q
 
 /-- `run`'s frame at `R` (RSP): its 2456 bytes from the return slot at `R - 8` and the calls' stack
 of `S` bytes below the slot. -/
@@ -64,13 +70,13 @@ theorem pairwise_mem' {α : Type} {R : α → α → Prop} {l : List α} (hl : l
     · subst hy1; exact .inr (hl.1 x hx1)
     · exact ih hl.2 hx1 hy1
 
-theorem FWords.trans {os : List Nat} {R : BitVec 64} {d d' d'' : DataMem} (h1 : FWords os R d d')
-    (h2 : FWords os R d' d'') : FWords os R d d'' := fun o ho i hi ↦ (h2 o ho i hi).trans (h1 o ho i hi)
+theorem FWords.trans {R : BitVec 64} {d d' d'' : DataMem} (h1 : FWords R d d') (h2 : FWords R d' d'') : FWords R d d'' :=
+  fun o ho ↦ (h2 o ho).trans (h1 o ho)
 
-/-- A word at a kept offset keeps its value. -/
-theorem FWords.word {os : List Nat} {R : BitVec 64} {d d' : DataMem} (h : FWords os R d d') {o v : Nat}
-    (ho : o ∈ os) (hw : WordAt d (R + BitVec.ofNat 64 o) 8 v) : WordAt d' (R + BitVec.ofNat 64 o) 8 v :=
-  hw.of_agree fun i hi ↦ by rw [ProverAsm.Runtime.add_ofNat_add_ofNat]; exact h o ho i hi
+/-- A word of kept bytes keeps its value. -/
+theorem FWords.word {R : BitVec 64} {d d' : DataMem} (h : FWords R d d') {o n v : Nat} (ho : ∀ i < n, FinKept (o + i))
+    (hw : WordAt d (R + BitVec.ofNat 64 o) n v) : WordAt d' (R + BitVec.ofNat 64 o) n v :=
+  hw.of_agree fun i hi ↦ by rw [ProverAsm.Runtime.add_ofNat_add_ofNat]; exact h _ (ho i hi)
 
 theorem fr_add (R : BitVec 64) (o : Nat) :
     R - 8#64 + BitVec.ofNat 64 (o + 8) = R + BitVec.ofNat 64 o := by

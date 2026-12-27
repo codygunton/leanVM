@@ -97,7 +97,7 @@ structure Mid (rt : Runtime) (σa : RtState) (b : BitVec 64) (da : DataMem) : Pr
   same : ∀ q, (F.d.get? q).isSome → ¬ F.σ.own q → ¬ stk F.R F.S q → ¬ InRange F.it 1 q → da.get? q = F.d.get? q
   notBuf : ∀ q, (F.d.get? q).isSome → ¬ F.σ.own q → ¬ InRange b (8 * F.L) q
   buf : F.L ≠ 0 → (b, 8 * F.L) ∈ σa.live ∧ ∀ q, InRange b (8 * F.L) q → RtMem F.σ F.T F.lines F.d q
-  frame : FWords finOs F.R F.d da
+  frame : FWords F.R F.d da
   wIt : WordAt da (F.R + BitVec.ofNat 64 64) 8 F.it.toNat
   cap : WordAt da (F.R + BitVec.ofNat 64 528) 8 F.L
   bufW : WordAt da (F.R + BitVec.ofNat 64 536) 8 b.toNat
@@ -140,12 +140,10 @@ theorem CntIn.mid (hc : F.CntIn rs) (h : F.PassCtx rt) {st0 st : MachineState}
     fun q h1 h2 h3 h4 ↦ Cnt.chain_keep hF hsa hH hO h1 h2 h3 h4
   have hnb := hH.notBuf
   have hkept : KeptOff (F.σ.own ·) F.d m.dmem := fun q hn hq ↦ hO.kept q (hH.kept q hn hq)
-  have hfrm : FWords finOs F.R F.d m.dmem := fun o ho i hi ↦ by
-    have hc' : ((o + i < 80 ∨ 88 ≤ o + i ∧ o + i < 312) ∨ (984 ≤ o + i ∧ o + i < 1000)) ∧ o + i < 2448 := by
-      simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
-      omega
+  have hfrm : FWords F.R F.d m.dmem := fun o ho ↦ by
+    have hc' : ((o < 80 ∨ (88 ≤ o ∧ o < 448) ∨ 1048 ≤ o) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024)) ∧ o < 2448 := by omega
     obtain ⟨e, hst⟩ := h.frame_byte hc'.2
-    have hit : ¬ InRange F.it 1 (F.R + BitVec.ofNat 64 (o + i)) := fun hin ↦ h.itStk (BarFix.one hin ▸ hst)
+    have hit : ¬ InRange F.it 1 (F.R + BitVec.ofNat 64 o) := fun hin ↦ h.itStk (BarFix.one hin ▸ hst)
     refine Eq.trans ?_ (hH.same _ (h.stk_off hst).1 (h.stk_off hst).2.1 hit (fun hw ↦ ?_) fun hw ↦ ?_).2
     · rcases hc'.1 with hc' | hc'
       · refine hO.same _ fun hq ↦ hq.elim (fun hq ↦ ?_) hit
@@ -155,9 +153,13 @@ theorem CntIn.mid (hc : F.CntIn rs) (h : F.PassCtx rt) {st0 st : MachineState}
         · have := hF.win_ge (lo := 448) (n := 600) (by decide) (by decide) hq
           omega
       · refine hO.rm _ ?_
-        show InRange (F.R + BitVec.ofNat 64 984) 16 _
-        rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
-        omega
+        refine hc'.imp (fun hc' ↦ ?_) fun hc' ↦ ?_
+        · show InRange (F.R + BitVec.ofNat 64 712) 88 _
+          rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
+          omega
+        · show InRange (F.R + BitVec.ofNat 64 816) 208 _
+          rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
+          omega
     · have := Cnt.wakeSt_lt hF hsa hw
       omega
     · have := hF.win_ge (lo := 312) (n := 8) (by decide) (by decide) hw
@@ -311,12 +313,8 @@ theorem Mid.out (hc : F.CntIn rs) (h : F.PassCtx rt) {σ2 : RtState} {l2 : Nat �
     have hq' : (F.move σa F.lines da).Still q := hq.move M.reach
     exact ⟨hq'.not_fixG id (fun _ ↦ .inl) id, (hN.still hq').trans (M.same q hq.m hq.off.1 hq.stk hq.it)⟩
   have hbytes : CountsBytes F.tot F.seg F.L F.P (F.FixG σa F.lines da) dm m2 := countsBytes_of_tasksRun hc.apart hb
-  refine ⟨M.reach.trans hr h.live h.tls, hrt, htls, M.frame.trans fun o ho i hi ↦ hfr _ ?_ ?_, fun q hq ↦ ?_, fun j hj q hq ↦ ?_,
+  refine ⟨M.reach.trans hr h.live h.tls, hrt, htls, M.frame.trans fun o ho ↦ hfr _ (by omega) (by omega), fun q hq ↦ ?_, fun j hj q hq ↦ ?_,
     hfw (by decide) M.cap, hfw (by decide) M.bufW, fun hL ↦ ?_⟩
-  · simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
-    omega
-  · simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
-    omega
   · -- A byte that the pass leaves stated, and no count.
     obtain ⟨hg, hw⟩ := not_or.mp hq
     have hm : (F.d.get? q).isSome := by

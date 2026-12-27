@@ -26,11 +26,10 @@ namespace FinG
 
 variable [Kraken.Labels] (F : FinG)
 
-/-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, the frame's word at `64` (`IN_TASK`'s address), the one at
-`120` (the program's row set, which the count pass reads) as at `L567`, and `FixOut` for some state of the runtime and lines of the workers' scratches. -/
+/-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, and `FixOut` for some state of the runtime and lines of the
+workers' scratches. -/
 def PassEnd (rt : Runtime) (m : MachineData) : Prop :=
-  reg m .rsp = F.R ∧ m.df = false ∧ WordAt m.dmem (F.R + BitVec.ofNat 64 64) 8 F.it.toNat ∧ FWords [120] F.R F.d m.dmem ∧
-    ∃ σ1 l1, F.FixOut rt σ1 l1 m.dmem
+  reg m .rsp = F.R ∧ m.df = false ∧ ∃ σ1 l1, F.FixOut rt σ1 l1 m.dmem
 
 end
 
@@ -46,16 +45,15 @@ theorem FixPre.off (hx : F.FixPre sb) (h : F.FinPre rt) {q : BitVec 64} (hq : F.
 /-! ## In place -/
 
 /-- **The pass's end where the fixups ran in place**: `d` before them, `d'` after, which is `d` with the tasks run but for the stack below the frame. -/
-theorem fixOut_local (h : F.FinPre rt) (hx : F.FixPre sb) (N : F.Near d) (hW : FWords (64 :: 120 :: finOs) F.R F.d d)
+theorem fixOut_local (h : F.FinPre rt) (hx : F.FixPre sb) (N : F.Near d) (hW : FWords F.R F.d d)
     (hpool : 2 ≤ F.T → ∀ q, InRange F.p poolBytes q → d.get? q = F.d.get? q) (hk : Kept d d')
     (hs : ∀ q, ¬ (stk F.R F.S q ∧ q.toNat < F.R.toNat) → d'.get? q = (F.fixRun d).get? q) :
-    WordAt d' (F.R + BitVec.ofNat 64 64) 8 F.it.toNat ∧ FWords [120] F.R F.d d' ∧
-      F.FixOut rt F.σ F.lines d' := by
+    F.FixOut rt F.σ F.lines d' := by
   have hkd : Kept F.d d' := fun q hq ↦ hk q (N.kept q hq)
   have hsame : SameOutside F.d d' fun q ↦ F.NearW q ∨ F.FixWrites q := fun q hq ↦
     ((hs q fun hs' ↦ hq (.inl (.inl hs'.1))).trans (fixRun_off d fun hw ↦ hq (.inr hw))).trans (N.same q fun hn ↦ hq (.inl hn))
-  have hfr : FWords (64 :: 120 :: finOs) F.R F.d d' := hW.trans fun o ho i hi ↦ by
-    obtain ⟨e, hst⟩ := h.ctx.frame_byte (o := o + i) (by simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho; omega)
+  have hfr : FWords F.R F.d d' := hW.trans fun o ho ↦ by
+    obtain ⟨e, hst⟩ := h.ctx.frame_byte (o := o) (by omega)
     exact (hs _ fun hs' ↦ by omega).trans (fixRun_off d fun hw ↦ (hx.still _ (.inr hw)).stk hst)
   have hP : 2 ≤ F.T → ∀ q, PoolMem F.p F.wp F.T F.d q → d'.get? q = F.d.get? q := fun hT q hq ↦ by
     have hc := h.pool_clean hT hq
@@ -63,7 +61,7 @@ theorem fixOut_local (h : F.FinPre rt) (hx : F.FixPre sb) (N : F.Near d) (hW : F
     by_cases hp : InRange F.p poolBytes q
     · exact hpool hT q hp
     · exact N.same q fun hn ↦ hn.elim hc.2.2.1 fun hn ↦ hn.elim hc.2.2.2 fun hn ↦ hp hn.2
-  refine ⟨hfr.word (.head _) hx.wIt, fun o ho ↦ hfr o (by rw [List.mem_singleton.1 ho]; exact .tail _ (.head _)), ?_, ?_, ?_, fun o ho ↦ hfr o (.tail _ (.tail _ ho)), ?_⟩
+  refine ⟨?_, ?_, ?_, hfr, ?_⟩
   · exact ⟨fun q _ hm ↦ hkd q hm, fun q hq ↦ .inl hq, fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩), fun b hb hn ↦ absurd hb hn, fun b hb _ ↦ hb, ⟨rfl, rfl⟩,
       fun hT ↦ ⟨.write hkd (PoolAt.array (h.ctx.poolPre hT).pool).2 fun q hq ↦ hP hT q (hq.elim (fun hq ↦ ⟨hT, .inl (BarFix.sub hq (by decide) (by decide))⟩)
         fun hq ↦ ⟨hT, .inr (.inl hq)⟩), (PoolIdle.of_pre (h.ctx.poolPre hT)).of_agree fun i hi ↦ hP hT _ ⟨hT, .inl (inRange_add (by decide) hi)⟩⟩⟩
@@ -85,7 +83,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
     (h : F.FinPre rt) (hx : F.FixPre sb) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3839)) (hrsp : reg st.data .rsp = F.R)
     (hdf : st.data.df = false) (hrbx : reg st.data .rbx = BitVec.ofNat 64 F.nT)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (F.L + Fix.chunkW F.L F.T - 1)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 (Fix.chunkW F.L F.T))
-    (N : F.Near st.data.dmem) (henv : FinishFixupsEnvAt (F.fixF sb) st.data.dmem) (hW : FWords (64 :: 120 :: finOs) F.R F.d st.data.dmem)
+    (N : F.Near st.data.dmem) (henv : FinishFixupsEnvAt (F.fixF sb) st.data.dmem) (hW : FWords F.R F.d st.data.dmem)
     (hpool : 2 ≤ F.T → ∀ q, InRange F.p poolBytes q → st.data.dmem.get? q = F.d.get? q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
   have hF := h.stack.frame
@@ -101,10 +99,10 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
   rcases hs1 with ⟨hlt, hpc1, hrsp1, hdf1, hm1⟩ | ⟨hle, hpc1, hrsp1, hret, hrdi, hrsi, hrdx, hdf1, hk1, hs1⟩
   · -- No segment.
     have hn : F.nT = 0 := Nat.div_eq_of_lt hlt
-    obtain ⟨hw, hrs, ho⟩ := fixOut_local (d' := st1.data.dmem) h hx N hW hpool (by rw [hm1]; exact fun _ hq ↦ hq) fun q _ ↦ by
+    have ho := fixOut_local (d' := st1.data.dmem) h hx N hW hpool (by rw [hm1]; exact fun _ hq ↦ hq) fun q _ ↦ by
       rw [hm1, fixRun, hn]
       rfl
-    exact .done _ (.inr ⟨hpc1, hrsp1, hdf1.trans hdf, hw, hrs, _, _, ho⟩)
+    exact .done _ (.inr ⟨hpc1, hrsp1, hdf1.trans hdf, _, _, ho⟩)
   · have hn : 0 < F.nT := Nat.div_pos hle hwp
     have hnL : F.nT ≤ F.L := Fixups.nTasks_le (F.fixF sb)
     have hbelow : ∀ {q}, scratchRet st1.data 208 q → stk F.R F.S q ∧ q.toNat < F.R.toNat := fun {q} hq ↦ by
@@ -145,15 +143,15 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
     refine .inr ⟨hpc2.trans hret, ?_, hdf2.trans (hdf1.trans hdf), ?_⟩
     · show rspOf st2.data = _
       rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
-    · obtain ⟨hw, hrs, ho⟩ := fixOut_local (d' := st2.data.dmem) h hx N1
-        (hW.trans fun o ho i hi ↦ hs1 _ fun hin ↦ by
-          have := (h.ctx.frame_byte (o := o + i) (by simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho; omega)).1
+    · have ho := fixOut_local (d' := st2.data.dmem) h hx N1
+        (hW.trans fun o ho ↦ hs1 _ fun hin ↦ by
+          have := (h.ctx.frame_byte (o := o) (by omega)).1
           have := (hret8 hin).2
           omega)
         (fun hT q hq ↦ (hs1 q fun hin ↦ ((h.ctx.sitePlace hT).pool q hq).1 (hret8 hin).1).trans (hpool hT q hq)) hsv.2 fun q hq ↦ by
           rw [fixRun, ← regionsEff_whole _ F.nT 0]
           exact hso q fun hs ↦ hq (hbelow (BarFix.toRet hs))
-      exact ⟨hw, hrs, _, _, ho⟩
+      exact ⟨_, _, ho⟩
 
 /-! ## The pass -/
 
@@ -194,19 +192,21 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
     (H.out q a b).trans (by rw [hmem])
   have N1 : F.Near st1.data.dmem := ⟨hkept1, fun q hq ↦
     hout q (fun hin ↦ hq (.inl (hF.win_stk (lo := 448) (n := 600) (by decide) (by decide) hin))) fun hin ↦ hq (.inr (.inl hin))⟩
-  have hW1 : FWords (64 :: 120 :: finOs) F.R F.d st1.data.dmem := fun o ho i hi ↦ by
-    have hc : o + i < 2448 ∧ ((o + i < 448 ∨ 1048 ≤ o + i) ∨ (984 ≤ o + i ∧ o + i < 1000)) := by
-      simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
-      omega
+  have hW1 : FWords F.R F.d st1.data.dmem := fun o ho ↦ by
+    have hc : o < 2448 ∧ ((o < 448 ∨ 1048 ≤ o) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024)) := by omega
     obtain ⟨e, hst⟩ := h.ctx.frame_byte hc.1
     rcases hc.2 with hc' | hc'
     · refine hout _ (fun hin ↦ ?_) fun hin ↦ h.it_stk (BarFix.one hin ▸ hst)
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)] at hin
       omega
     · refine (H.rm _ ?_).trans (by rw [hmem])
-      show InRange (F.R + BitVec.ofNat 64 984) 16 _
-      rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
-      omega
+      refine hc'.imp (fun hc' ↦ ?_) fun hc' ↦ ?_
+      · show InRange (F.R + BitVec.ofNat 64 712) 88 _
+        rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
+        omega
+      · show InRange (F.R + BitVec.ofNat 64 816) 208 _
+        rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
+        omega
   have hpool1 : 2 ≤ F.T → ∀ q, PoolMem F.p F.wp F.T F.d q → st1.data.dmem.get? q = F.d.get? q := fun hT q hq ↦ by
     have hc := h.pool_clean hT hq
     exact hout q (fun hin ↦ hc.2.2.1 (hF.win_stk (lo := 448) (n := 600) (by decide) (by decide) hin)) hc.2.2.2
@@ -218,19 +218,19 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
   obtain ⟨hpc2, hm2, hrsp2, hdf2, hreg2⟩ := h2
   rcases hpc2 with ⟨hpc2, -, hT⟩ | ⟨hpc2, -⟩
   · -- The pool.
-    have hW3 : FWords (64 :: 120 :: finOs) F.R F.d st2.data.dmem := hm2 ▸ hW1
+    have hW3 : FWords F.R F.d st2.data.dmem := hm2 ▸ hW1
     refine (SiteG.pool_pass Fix.passCode rfl rfl hp hbud h.ctx (hx.job h) hT hpc2 hrsp2 (hdf2.trans hdf1)
       (.inl ⟨rfl, (hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx⟩) (hm2 ▸ N1)
       (fun i hi ↦ by rw [hm2]; exact hpool1 hT _ ⟨hT, .inl (inRange_ofLt hi)⟩)
       (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, ho⟩ ↦ ?_
     obtain ⟨hrsp3, hdf3, -, hfr3, -⟩ := id ho
     obtain ⟨σ', l', dm, hr3, hrt3, htl3, hN3, hby3⟩ := ho.effect h.ctx hT
-    have hfr4 : FWords (64 :: 120 :: finOs) F.R F.d st3.data.dmem := hW3.trans fun o ho i hi ↦
-      hfr3 _ (by simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho; omega) (by
-        show o + i < 80 ∨ 80 + 8 ≤ o + i
-        simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho; omega)
-    exact ⟨hpc3, hrsp3, hdf3, hfr4.word (.head _) hx.wIt, fun o ho ↦ hfr4 o (by rw [List.mem_singleton.1 ho]; exact .tail _ (.head _)), σ', l', hr3, hrt3,
-      htl3, fun o ho ↦ hfr4 o (.tail _ (.tail _ ho)), hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩
+    have hfr4 : FWords F.R F.d st3.data.dmem := hW3.trans fun o ho ↦
+      hfr3 _ (by omega) (by
+        show o < 80 ∨ 80 + 8 ≤ o
+        omega)
+    exact ⟨hpc3, hrsp3, hdf3, σ', l', hr3, hrt3,
+      htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩
   · -- In place.
     exact pass_inline hp hpT h208 h hx hpc2 hrsp2 (hdf2.trans hdf1) ((hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx)
       ((hreg2 .r14 (by simp [Fix.pubKeep])).trans H.r14)

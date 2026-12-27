@@ -241,7 +241,7 @@ theorem reach12 (hL : 0 < L ∧ L ≤ 65) : RtReach 2 0x12000#64 0x12300#64 (sig
 
 /-! ## The fixups -/
 
-theorem frame_toNat {o i : Nat} (h : o + i < 2448) : (0x20000#64 + BitVec.ofNat 64 (o + i)).toNat = 0x20000 + (o + i) := by bv_omega
+theorem frame_toNat {o : Nat} (h : o < 2448) : (0x20000#64 + BitVec.ofNat 64 o).toNat = 0x20000 + o := by bv_omega
 
 /-- A byte of worker `1`'s scratch's cell. -/
 theorem cell1_in {q : BitVec 64} (h : 0x10408 ≤ q.toNat ∧ q.toNat < 0x10418) : InRange (scratchCell (tls 1) 0) scratchCellBytes q :=
@@ -258,12 +258,10 @@ theorem fixOut (hL : 0 < L ∧ L ≤ 65) : (F L).FixOut rt (sig L 1) (lns 1) (me
   reach := reach01 hL
   rt := rtAt hL
   tls := tlsScratch hL
-  frame o ho i hi := by
-    have h : o + i < 448 ∨ 536 + 8 ≤ o + i ∧ o + i < 2448 := by
-      simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
-      omega
+  frame o ho := by
+    have h : o < 448 ∨ 536 + 8 ≤ o ∧ o < 2448 := by omega
     refine same01 ?_
-    show ¬ S01 L (0x20000#64 + BitVec.ofNat 64 (o + i)).toNat
+    show ¬ S01 L (0x20000#64 + BitVec.ofNat 64 o).toNat
     rw [frame_toNat (by omega)]
     rintro (h' | h' | ⟨j, -, h'⟩) <;> omega
   bytes q hG := by
@@ -319,12 +317,10 @@ theorem cntOut (hL : 0 < L ∧ L ≤ 65) : (F L).CntOut rt (sig L 1) (lns 1) (me
   reach := reach12 hL
   rt := rtAt hL
   tls := tlsScratch hL
-  frame o ho i hi := by
-    have h : o + i < 448 ∨ 536 + 8 ≤ o + i ∧ o + i < 2448 := by
-      simp only [finOs, List.mem_cons, List.not_mem_nil, or_false] at ho
-      omega
+  frame o ho := by
+    have h : o < 448 ∨ 536 + 8 ≤ o ∧ o < 2448 := by omega
     refine same12 hL ?_
-    show ¬ S12 L (0x20000#64 + BitVec.ofNat 64 (o + i)).toNat
+    show ¬ S12 L (0x20000#64 + BitVec.ofNat 64 o).toNat
     rw [frame_toNat (by omega)]
     rintro (h' | h' | h' | ⟨j, -, h'⟩ | h') <;> omega
   same q hq := same12 hL fun h ↦ hq (by

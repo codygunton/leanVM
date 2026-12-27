@@ -31,7 +31,7 @@ structure After (F : FinG) (rt : Runtime) (σ2 : RtState) (l2 : Nat → BitVec 6
   reach : RtReach F.T F.p F.wp F.σ F.lines F.d σ2 l2 m2
   rt : RtAt rt σ2 m2
   tls : TlsScratch σ2 F.T F.tbs F.off l2 m2
-  frame : FWords finOs F.R F.d m2
+  frame : FWords F.R F.d m2
   same : ∀ q, F.Still q → ¬ F.PassW q → m2.get? q = F.d.get? q
 
 theorem FinPre.live (h : F.FinPre rt) : LiveApart F.σ F.d := (h.pool.entry .xor).rt.2.2.1

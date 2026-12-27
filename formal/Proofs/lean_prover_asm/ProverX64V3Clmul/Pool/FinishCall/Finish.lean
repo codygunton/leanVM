@@ -51,9 +51,9 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
   refine (FinG.first_pass hp hpT hd h208 hbud h hx hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, h64, h120, σ1, l1, hF⟩
+  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, σ1, l1, hF⟩
   · exact .done _ (.inl h1)
-  refine (FinG.count_pass (F := F.move σ1 l1 st1.data.dmem) hp hpC hdk halloc hd (Nat.le_trans (by decide) h208) hbud (hF.ctx h) (hc.at h hF h64 h120)
+  refine (FinG.count_pass (F := F.move σ1 l1 st1.data.dmem) hp hpC hdk halloc hd (Nat.le_trans (by decide) h208) hbud (hF.ctx h) (hc.at h hF hx.wIt)
     hpc1 hrsp1 hdf1 rfl).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hrsp2, hrax2, hdf2, σ2, l2, b, hC⟩
   · exact .done _ (.inl h2)

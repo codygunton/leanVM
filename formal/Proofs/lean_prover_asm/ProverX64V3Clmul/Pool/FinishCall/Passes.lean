@@ -112,13 +112,13 @@ abbrev rs0 : List (BitVec 64 × Nat) :=
   (F.sv, 24) :: (F.it, 1) :: (F.rows, 192) :: (F.h0.block 200 ++ (F.A.sfBlks ++ F.A.Bs))
 
 /-- **The fixups have joined** (`L608`): memory `m1`, the runtime at `σ1`, the scratches' lines `l1`. Every segment's
-words are as its fixups leave them, and all else is as at `L567`, but for `FixG`; the frame's words that `finish` reads
-are the same. -/
+words are as its fixups leave them, and all else is as at `L567`, but for `FixG`; the frame's bytes `FinKept` are the
+same. -/
 structure FixOut (rt : Runtime) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) : Prop where
   reach : RtReach F.T F.p F.wp F.σ F.lines F.d σ1 l1 m1
   rt : RtAt rt σ1 m1
   tls : TlsScratch σ1 F.T F.tbs F.off l1 m1
-  frame : FWords finOs F.R F.d m1
+  frame : FWords F.R F.d m1
   bytes : FixupsBytes F.fx F.L (F.FixG F.σ F.lines F.d) F.d m1
 
 /-- **The count pass has joined** (`L731`): memory `m2`, the runtime at `σ2`, the scratches' lines `l2`, from `L608`'s
@@ -130,7 +130,7 @@ structure CntOut (rt : Runtime) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) 
   reach : RtReach F.T F.p F.wp σ1 l1 m1 σ2 l2 m2
   rt : RtAt rt σ2 m2
   tls : TlsScratch σ2 F.T F.tbs F.off l2 m2
-  frame : FWords finOs F.R m1 m2
+  frame : FWords F.R m1 m2
   same : SameOutside m1 m2 fun q ↦ F.FixG σ1 l1 m1 q ∨ ∃ j < F.P, slotReg F.tot F.seg F.L j q
   counts : ∀ j < F.P, ∀ q < F.L + 1,
     WordAt m2 (countAddr F.tot F.seg j q) 4 ((slotNew F.tot F.seg F.L j m1).getD q 0 % 2 ^ 32)

@@ -176,7 +176,7 @@ structure HeadOut [Kraken.Labels] (R it base : BitVec 64) (L T : Nat) (st st' : 
   it1 : WordAt st'.dmem it 1 1
   kept : Kept st.dmem st'.dmem
   env : ∀ sb, FinishFixupsEnvAt (fixLayout R base L T sb) st'.dmem
-  rm : ∀ q, InRange (R + 984#64) 16 q → st'.dmem.get? q = st.dmem.get? q
+  rm : ∀ q, chainKept R q → st'.dmem.get? q = st.dmem.get? q
 
 end
 
@@ -199,15 +199,26 @@ theorem frame_hole [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (h
       rcases hws w hw h0 with h | h <;> omega
     · exact hr w hw h0 b sz hb h1 h2
 
-/-- A byte of the frame's `[984, 1000)` as a number. -/
-theorem rm_toNat {R q : BitVec 64} (hnw : NoWrap (R - 8#64) 2456) (hq : InRange (R + 984#64) 16 q) :
-    (R - 8#64).toNat + 992 ≤ q.toNat ∧ q.toNat < (R - 8#64).toNat + 1008 := by
+/-- A byte of the frame's kept windows (`chainKept`) as a number, the window `[lo, hi)` by offsets in region 0. -/
+theorem rm_toNat {R q : BitVec 64} (hnw : NoWrap (R - 8#64) 2456) (hq : chainKept R q) :
+    ∃ lo hi, ((lo = 720 ∧ hi = 808) ∨ (lo = 824 ∧ hi = 1032)) ∧ (R - 8#64).toNat + lo ≤ q.toNat ∧
+      q.toNat < (R - 8#64).toNat + hi := by
   unfold NoWrap at hnw
-  have e : (R + 984#64).toNat = (R - 8#64).toNat + 992 := by
-    rw [show (984#64 : BitVec 64) = BitVec.ofNat 64 984 from rfl, ← fr_add R 984,
-      toNat_add_ofNat _ _ (by omega)]
-  rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e] at hq
-  omega
+  have key : ∀ {o n : Nat}, 0 < n ∧ o + 8 + n ≤ 2456 → InRange (R + BitVec.ofNat 64 o) n q →
+      (R - 8#64).toNat + (o + 8) ≤ q.toNat ∧ q.toNat < (R - 8#64).toNat + (o + 8 + n) := fun {o n} ho hin ↦ by
+    have e : (R + BitVec.ofNat 64 o).toNat = (R - 8#64).toNat + (o + 8) := by
+      rw [← fr_add R o, toNat_add_ofNat _ _ (by omega)]
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e] at hin
+    omega
+  rcases hq with hq | hq
+  · exact ⟨720, 808, .inl ⟨rfl, rfl⟩, key (o := 712) (n := 88) (by decide) hq⟩
+  · exact ⟨824, 1032, .inr ⟨rfl, rfl⟩, key (o := 816) (n := 208) (by decide) hq⟩
+
+/-- A write off both windows is off the one at hand. -/
+theorem off_window {lo hi a b : Nat} (hl : (lo = 720 ∧ hi = 808) ∨ (lo = 824 ∧ hi = 1032))
+    (h : (a ≤ 720 ∨ 808 ≤ b) ∧ (a ≤ 824 ∨ 1032 ≤ b)) : a ≤ lo ∨ hi ≤ b := by
+  rcases hl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  exacts [h.1, h.2]
 
 variable [Kraken.Labels]
 
@@ -461,7 +472,7 @@ structure Div2Out (R base : BitVec 64) (L T : Nat) (st st' : MachineData) : Prop
   rbx : reg st' .rbx = BitVec.ofNat 64 (nTasksOf L T)
   r14 : reg st' .r14 = BitVec.ofNat 64 (L + chunkW L T - 1)
   r15 : reg st' .r15 = BitVec.ofNat 64 (chunkW L T)
-  rm : ∀ q, InRange (R + 984#64) 16 q → st'.dmem.get? q = st.dmem.get? q
+  rm : ∀ q, chainKept R q → st'.dmem.get? q = st.dmem.get? q
 
 omit [Host] in
 theorem chainA_r : ∀ w ∈ chainA, w.r ≠ 2 := by decide
@@ -470,12 +481,12 @@ omit [Host] in
 theorem chainA_r0 : ∀ w ∈ chainA, w.r = 0 := by decide
 
 omit [Host] in
-/-- The chain's first words miss the frame's `[984, 1000)`. -/
-theorem chainA_rm : ∀ w ∈ chainA, w.r = 0 → w.off + w.n ≤ 992 ∨ 1008 ≤ w.off := by decide
+/-- The chain's first words miss the frame's kept windows. -/
+theorem chainA_rm : ∀ w ∈ chainA, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) := by decide
 
 omit [Host] in
-/-- The chain's last words miss the frame's `[984, 1000)`. -/
-theorem chainB_rm : ∀ w ∈ chainB, w.r = 0 → w.off + w.n ≤ 992 ∨ 1008 ≤ w.off := by decide
+/-- The chain's last words miss the frame's kept windows. -/
+theorem chainB_rm : ∀ w ∈ chainB, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) := by decide
 
 omit [Host] in
 theorem chainA_ws : ∀ w ∈ chainA, (w.r = 0 ∧ 448 + 8 ≤ w.off ∧ w.off + w.n ≤ 1048 + 8) ∨
@@ -553,8 +564,8 @@ theorem head_div2 (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) {R it 
         (h1.regs r hr)
     · exact hms.df.trans h1.df
     · exact (hms.regs .rbx _ hv).trans (hrbx v hv)
-    · have hq' := rm_toNat h.frameNw hq
-      refine (frame_hole hms hwf h0 hq'.1 hq'.2 (by rw [hmems]; exact chainA_rm)
+    · obtain ⟨lo, hi, hl, hq1, hq2⟩ := rm_toNat h.frameNw hq
+      refine (frame_hole hms hwf h0 hq1 hq2 (by rw [hmems]; exact fun w hw h0' ↦ off_window hl (chainA_rm w hw h0'))
         (fun w hw h0' ↦ absurd (chainA_r0 w (hmems ▸ hw)) h0')).trans ?_
       show st.data.dmem.get? q = _
       rw [hd]
@@ -774,8 +785,8 @@ theorem head_tail (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) {R it 
       rw [BitVec.add_assoc, show (1024#64 : BitVec 64) + 16#64 = BitVec.ofNat 64 1040 from rfl]
       exact frame_word_keep (o := 1040) (n := 8) (lo := 704) (hi := 816) hnw hap (by omega)
         (by omega) (by omega) (by omega) h2.vL hout
-  · have hq' := rm_toNat hnw hq
-    refine (frame_hole hms hwf h0 hq'.1 hq'.2 (by rw [hmems]; exact chainB_rm) ?_).trans (h2.rm q hq)
+  · obtain ⟨lo, hi, hl, hq1, hq2⟩ := rm_toNat hnw hq
+    refine (frame_hole hms hwf h0 hq1 hq2 (by rw [hmems]; exact fun w hw h0' ↦ off_window hl (chainB_rm w hw h0')) ?_).trans (h2.rm q hq)
     intro w hw h0' b sz hb h1 h2'
     rcases chainB_ws w (hmems ▸ hw) with ⟨hr, -⟩ | ⟨hr, ho, hn⟩
     · exact h0' hr
