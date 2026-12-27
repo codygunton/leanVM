@@ -73,10 +73,10 @@ theorem wordOf_lt (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 := by
   simpa using this
 
 section
-variable [Host] {k S : Nat}
+variable [Host] {k S : Nat} {N : Names}
 
-/-- A `retq` block of `libc` from a state at the entry's RSP whose return address is unchanged. -/
-theorem ret0 (hp : Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]? = some b)
+/-- A `retq` block of the library from a state at the entry's RSP whose return address is unchanged. -/
+theorem ret0 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (blocksOf N)[i]? = some b)
     (hne : b ≠ []) {S' : SState} (hx : exec b sRet = some (S', .ret (.load 0 0 8)))
     (hrsp : S'.reg .rsp = some (.ptr 0 8)) (hrax : S'.reg .rax = some (.reg .rax))
     (hmem : S'.mem = []) (hk : keeps sRet S' = true) {m : MachineData} {st : MachineState}
@@ -89,7 +89,7 @@ theorem ret0 (hp : Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]
     fun _ _ => by rw [hd]) fun _ ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3.trans hd, h4, h5⟩
 
 /-- **`syscall` meets the futex wake's contract.** -/
-theorem futexWake_spec (hp : Placed libc k) (hdf : DfKept) : FutexWakeSpec S := by
+theorem futexWake_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FutexWakeSpec S := by
   refine spec_df hdf fun m hpre _ => ?_
   rw [lbl hp (i := 16) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [sysc]) e_sysc rfl rfl rfl (by decide)
@@ -97,7 +97,7 @@ theorem futexWake_spec (hp : Placed libc k) (hdf : DfKept) : FutexWakeSpec S := 
     ⟨h1, h2, fun _ _ => by rw [h3], h5⟩
 
 /-- **`log10` meets its contract.** -/
-theorem log10_spec (hp : Placed libc k) : Log10Spec S := by
+theorem log10_spec (hp : Placed (libcOf N) k) : Log10Spec S := by
   intro m hpre
   rw [lbl hp (i := 17) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [lg]) e_lg rfl rfl rfl (by decide)
@@ -105,7 +105,7 @@ theorem log10_spec (hp : Placed libc k) : Log10Spec S := by
     ⟨h1, h2, fun _ _ => by rw [h3], h5⟩
 
 /-- `__tls_get_addr`'s run for the thread block `tlsBase`. -/
-theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : MachineData}
+theorem tlsGetAddr_run (hp : Placed (libcOf N) k) (rt : Runtime) (σ : RtState) {m : MachineData}
     (hpre : RtPre rt S σ m) (hmap : Mapped m.dmem (reg m .rdi) 16) (hnw : NoWrap (reg m .rdi) 16) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m st.data ∧ σ'.live = σ.live ∧
@@ -141,7 +141,7 @@ theorem tlsGetAddr_run (hp : Placed libc k) (rt : Runtime) (σ : RtState) {m : M
 
 /-- **The witness's procedure linkage table entry of `__tls_get_addr`** jumps through the
 function's GOT slot: the label, then `jmpq *__tls_get_addr@GOTPCREL(%rip)`, which reads the slot. -/
-theorem tlsGetAddr_plt (hp : Placed libc k) : PltJmp "__tls_get_addr" := by
+theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) : PltJmp "__tls_get_addr" := by
   intro m hw
   have hl : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + off 62) := lbl hp rfl
   have hk : tlsp.IsInfixAt Host.prog (k + off 62) := blk hp rfl (by simp [tlsp])
@@ -175,7 +175,7 @@ theorem tlsGetAddr_plt (hp : Placed libc k) : PltJmp "__tls_get_addr" := by
     split <;> simp [Kraken.Effects.All, BitVec.ofInt_natCast]
 
 /-- **`__tls_get_addr` meets its contract** for the thread block `tlsBase`. -/
-theorem tlsGetAddr_spec (hp : Placed libc k) (hdf : DfKept) (rt : Runtime) :
+theorem tlsGetAddr_spec (hp : Placed (libcOf N) k) (hdf : DfKept) (rt : Runtime) :
     TlsGetAddrSpec rt S (BitVec.ofNat 64 tlsBase) := fun σ _ ⟨h1, h2, h3, h4⟩ =>
   Eventually.mono ((tlsGetAddr_run hp rt σ h1 h2 h3).dfKept hdf) fun _ ⟨⟨a, b, c⟩, d⟩ =>
     ⟨a, b, c, d.trans h4⟩
@@ -200,7 +200,7 @@ abbrev CPost (S : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ BcmpPost S m st.data
 
 /-- From `libcw_bc_ret` with RAX `v`, `0` exactly when the strings are equal. -/
-theorem bc_finish (hp : Placed libc k) {m : MachineData} (hpre : BcmpPre S m) {st : MachineState}
+theorem bc_finish (hp : Placed (libcOf N) k) {m : MachineData} (hpre : BcmpPre S m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + off 15)) (hsp : reg st.data .rsp = rspOf m)
     (hs : Saved m st.data) (hd : st.data.dmem = m.dmem)
     (hv : (reg st.data .rax).setWidth 32 = 0 ↔ ∀ t < (reg m .rdx).toNat,
@@ -216,7 +216,7 @@ theorem setWidth_one : (1#64).setWidth 32 ≠ 0 := fun h => by
   simp at this
 
 /-- **One byte compared**. -/
-theorem bc_step (hp : Placed libc k) {m : MachineData} (hpre : BcmpPre S m)
+theorem bc_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : BcmpPre S m)
     (hne : reg m .rdi ≠ reg m .rsi) {j : Nat} {st : MachineState} (hI : CInv m k j st) :
     Eventually (step1 Host.exe)
       (fun st' => CPost S m st' ∨ ∃ j' < (reg m .rdx).toNat - j, ∃ i,
@@ -312,7 +312,7 @@ theorem bc_step (hp : Placed libc k) {m : MachineData} (hpre : BcmpPre S m)
       exact ⟨fun h => absurd h setWidth_one, fun h => absurd (h j hn) hb⟩
 
 /-- **`bcmp` meets its contract** wherever placed. -/
-theorem bcmp_spec (hp : Placed libc k) : BcmpSpec S := by
+theorem bcmp_spec (hp : Placed (libcOf N) k) : BcmpSpec S := by
   intro m hpre
   rw [lbl hp (i := 9) rfl]
   refine run0 hp rfl (by simp [bc0]) e_bc0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_

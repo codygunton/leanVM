@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.Div
 public import ProverAsm.Commit.X64.Absorb.Cuts
+public import Elf.X64.Sym.Cfg.AccRo
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -28,6 +29,20 @@ sym_walk wO := run code (jumpTable code) cuts cO.i cO.S
 sym_walk w13 := run code (jumpTable code) cuts c13.i c13.S
 sym_walk w13P296 := run code (jumpTable code) cuts 296 w13.S0
 sym_walk w13P321 := run code (jumpTable code) cuts 321 w13.S1
+
+/-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
+theorem wORo : runRo code (jumpTable code) cuts cO.i cO.S [1, 2] =
+    run code (jumpTable code) cuts cO.i cO.S := by
+  rw [wO]; decide +kernel
+theorem w13Ro : runRo code (jumpTable code) cuts c13.i c13.S [1, 2] =
+    run code (jumpTable code) cuts c13.i c13.S := by
+  rw [w13]; decide +kernel
+theorem w13P296Ro : runRo code (jumpTable code) cuts 296 w13.S0 [1, 2] =
+    run code (jumpTable code) cuts 296 w13.S0 := by
+  rw [w13P296]; decide +kernel
+theorem w13P321Ro : runRo code (jumpTable code) cuts 321 w13.S1 [1, 2] =
+    run code (jumpTable code) cuts 321 w13.S1 := by
+  rw [w13P321]; decide +kernel
 
 theorem w13_noRet : stFree none w13.S0 = true ∧ stFree none w13.S1 = true := by decide +kernel
 

@@ -395,8 +395,10 @@ theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st :
 
 /-- **The unit's arrival, after its `lock xadd`**: not the unit's last arrival, the return; else the unit's own
 climb (`c8`, a group of `1024` nodes from `level + h`), or, the unit the whole level, the whole level's climb
-(`c2`); under any step relation that takes the steps within `complete`'s accesses. -/
-theorem cXa_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+(`c2`); under any step relation that takes the steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem cXa_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
     Eventually tr (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
       (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
@@ -426,7 +428,7 @@ theorem cXa_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
   rw [← h41] at haln hins
   have h41le : (g 41).toNat ≤ (g 33).toNat := by rw [h41]; exact Nat.mod_le _ _
   have hsub : (BinOp.apply .sub .W64 (g 33) (g 41)).toNat = (g 33).toNat - (g 41).toNat := sub_toNat h41le
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) wXa
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) wXa
     ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- not the unit's last arrival: the return
@@ -474,6 +476,17 @@ theorem cXa_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
       (fun a ha => ha.imp (covered_all (ex := []) (fun _ _ => rfl) eX2_cov) id)
       ⟨(df_leaf hm).trans hdf, l256, stc, hp.mem_tr hN hM hs, PreC.fr_tr hF hs, hwl hcu hwe⟩, rfl, rfl, hcu,
       hwe⟩))
+
+/-- `cXa_stepN` for the whole nodes' buffer. -/
+theorem cXa_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
+    Eventually tr (fun s => (c.Done s ∧ (g 44).toNat + (g 38).toNat ≠ (g 31).toNat) ∨
+      (∃ g', At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g' s ∧ g' 21 = g 24 ∧
+        g' 22 = BinOp.apply .sub .W64 (g 33) (g 41) ∧ g' 20 = g 31 ∧ (g 31).toNat = 1024 ∧
+        (g 44).toNat + (g 38).toNat = (g 31).toNat) ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g' s ∧ g' 21 = g 24 ∧ g' 20 = g 31 ∧
+        (g 44).toNat + (g 38).toNat = (g 31).toNat ∧ (g 31).toNat = c.N >>> (g 24).toNat) st :=
+  cXa_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **The unit's arrival, after its `lock xadd`** (`cXa_stepR`). -/
 theorem cXa_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

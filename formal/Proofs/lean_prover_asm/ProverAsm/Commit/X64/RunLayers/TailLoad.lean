@@ -122,11 +122,40 @@ theorem in_word (h : pre S a m0) (hS : smin ≤ S) {A : Cut2}
   rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at this
   omega
 
+/-- A byte of row `j`'s chunk of `8w` bytes at lane `c` is in the block. -/
+theorem chunk_blk (h : pre S a m0) {i c j w : Nat} (hi : i < (shape a).q) (hj : j < (shape a).k)
+    (hc : c + w ≤ (shape a).n) (hw : 0 < w) {u : Nat} (hu : u < 8 * w) :
+    InRange (blk a) (8 * be a) ((shape a).row j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 u) := by
+  have hnw := blk_nw h
+  have hin := (shape a).chunk_in hi hj hc hw
+  rw [hB.be_eq] at hin
+  rw [Shape.row_chunk, addr_add, inRange_iff hnw, hB.blk_eq, toNat_add_ofNat _ _ (by omega)]
+  omega
+
+omit [Host] hL in
+/-- A byte of the source's row `j`'s chunk of `8w` bytes at lane `c` is in the source's block. -/
+theorem chunk_src (h : pre S a m0) {p : BitVec 64} {len : Nat} (hs : src a = some (p, len))
+    {i c j w : Nat} (hi : i < (shape a).q) (hj : j < (shape a).k) (hc : c + w ≤ (shape a).n)
+    (hw : 0 < w) {u : Nat} (hu : u < 8 * w) :
+    InRange ((shape a).srcBlk p) (8 * be a)
+      ((shape a).srow p j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 u) := by
+  obtain ⟨-, hnw, hbl, -⟩ := hB.src_ok h hs
+  have hin := (shape a).chunk_in hi hj hc hw
+  rw [hB.be_eq] at hin
+  have hsnw : ((shape a).srcBlk p).toNat + 8 * be a ≤ 2 ^ 64 := by
+    unfold NoWrap at hnw
+    rw [Shape.srcBlk, toNat_add_ofNat _ _ (by omega)]
+    omega
+  rw [Shape.srow_chunk, addr_add, inRange_iff hsnw, toNat_add_ofNat _ _ (by omega)]
+  omega
+
 /-- **A load's leaf calls `memcpy`** to copy the input's lanes `l … l + r - 1` of row `j`,
 `0 < r ≤ 4` and not yet done, into the frame's buffer at `bo`, to a cut `B`; the leaf writes only
 scratch. `B`'s new regions, aliases and bounds given; its facts given the block as before and the
 buffer's first `r` words. -/
-theorem ld_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S) (h : pre S a m0)
+theorem ld_call {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (C : Conf tr Rd Wr S m0 (blk a) (8 * be a) (offs a) (SrcB (src a) (shape a).start (8 * be a)))
+    {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + fsz + 80 ≤ S) (h : pre S a m0)
     (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)
@@ -161,7 +190,7 @@ theorem ld_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S) (
       (∀ t < r, kAt d2.dmem (fBase fsz m0 + BitVec.ofNat 64 (bo + 8 * t)) =
         (shape a).val m0.dmem i (l + t) 0 j) →
       Q (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a))
         B Q g' s) st1 := by
   have := hF.ok
@@ -199,8 +228,17 @@ theorem ld_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S) (
         toNat_add_ofNat _ _ (by omega)
       refine ⟨by rw [he]; omega, fun u hu => by rw [addr_add]; exact hsm _ (by omega),
         by rw [he]; omega⟩
-  refine memcpy_to_buf hmc hSm h hS hbo hA hb h4 hnout hm hpc hBi hok
-    (fun x hx => .inr (hlim x hx)) hcov hBf hrsp hrdi hrsi hrdx hzw (by omega) (by omega) hxw hxm hxo
+  -- the input's lanes are bytes of the closure
+  have hxR : ∀ u < 8 * r, Rd (inRow (shape a) (src a) j i + BitVec.ofNat 64 (8 * l) + BitVec.ofNat 64 u) :=
+    fun u hu => by
+      unfold inRow
+      cases hs : src a with
+      | none => exact (C.block _ (chunk_blk h hi hj hlr hr0 hu)).1
+      | some q =>
+        obtain ⟨p, len⟩ := q
+        exact C.src _ ⟨(p, len), hs, chunk_src h hs hi hj hlr hr0 hu⟩
+  refine memcpy_to_buf C hmc hSm h hS hbo hA hb h4 hnout hm hpc hBi hok
+    (fun x hx => .inr (hlim x hx)) hcov hBf hrsp hrdi hrsi hrdx hzw (by omega) (by omega) hxw hxm hxo hxR
     hsrc hlen fun d2 hb2 hblk2 hbuf => hQ d2 hb2 ?_ fun t ht => ?_
   · refine (rows_of_scr h hA.wf hm hw hlim hrows).frame fun x hx => ?_
     rw [hB.be_eq] at hx
@@ -256,33 +294,6 @@ theorem src_not_out (h : pre S a m0) (hS : smin ≤ S) {p : BitVec 64} {len : Na
   rw [out_iff hS0 hS]
   omega
 
-/-- A byte of row `j`'s chunk of `8w` bytes at lane `c` is in the block. -/
-theorem chunk_blk (h : pre S a m0) {i c j w : Nat} (hi : i < (shape a).q) (hj : j < (shape a).k)
-    (hc : c + w ≤ (shape a).n) (hw : 0 < w) {u : Nat} (hu : u < 8 * w) :
-    InRange (blk a) (8 * be a) ((shape a).row j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 u) := by
-  have hnw := blk_nw h
-  have hin := (shape a).chunk_in hi hj hc hw
-  rw [hB.be_eq] at hin
-  rw [Shape.row_chunk, addr_add, inRange_iff hnw, hB.blk_eq, toNat_add_ofNat _ _ (by omega)]
-  omega
-
-omit [Host] hL in
-/-- A byte of the source's row `j`'s chunk of `8w` bytes at lane `c` is in the source's block. -/
-theorem chunk_src (h : pre S a m0) {p : BitVec 64} {len : Nat} (hs : src a = some (p, len))
-    {i c j w : Nat} (hi : i < (shape a).q) (hj : j < (shape a).k) (hc : c + w ≤ (shape a).n)
-    (hw : 0 < w) {u : Nat} (hu : u < 8 * w) :
-    InRange ((shape a).srcBlk p) (8 * be a)
-      ((shape a).srow p j i + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 u) := by
-  obtain ⟨-, hnw, hbl, -⟩ := hB.src_ok h hs
-  have hin := (shape a).chunk_in hi hj hc hw
-  rw [hB.be_eq] at hin
-  have hsnw : ((shape a).srcBlk p).toNat + 8 * be a ≤ 2 ^ 64 := by
-    unfold NoWrap at hnw
-    rw [Shape.srcBlk, toNat_add_ofNat _ _ (by omega)]
-    omega
-  rw [Shape.srow_chunk, addr_add, inRange_iff hsnw, toNat_add_ofNat _ _ (by omega)]
-  omega
-
 end
 
 /-! ## A walk's leaves: refuted, or handled -/
@@ -298,15 +309,17 @@ cut's `ret`. -/
 theorem At2.walkT [Host] {k : Nat} {m0 : MachineData} {code : List Directive} {jt : List (Nat × Nat)}
     {cuts : List Nat} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st) {lv : List Leaf}
+    {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st)
+    (hin : A.toCut.In Rd Wr g) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv) {dead live : Leaf → Bool}
     (hchk : lv.all (fun lf => retB A lf.stop && (dead lf || live lf)) = true)
     (hdead : ∀ lf ∈ lv, dead lf = true → ¬CondsOk (A.envAt k g st.data) lf.conds)
     {R : MachineState → Prop}
     (hlive : ∀ lf ∈ lv, live lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  refine At2.walk hp hA hw (allOf_of_forall fun lf hlf => ?_)
+      Eventually tr R st') :
+    Eventually tr R st := by
+  refine At2.walkR hlift hp hA hin hw (allOf_of_forall fun lf hlf => ?_)
     (allOf_of_forall fun lf hlf st' hh => ?_)
   · have h1 := ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp hchk lf hlf)).1
     rcases lf with ⟨cs, S', stop⟩

@@ -5,7 +5,8 @@ public import ProverX64V3Clmul.Ntt.Fill.Entry
 /-!
 # `Stage::fill` on x86-64
 
-**`fill_spec`**: `Stage::fill`, placed anywhere in the program, meets its contract (`FillSpec`). From
+**`fill_in`**: `Stage::fill`, placed anywhere in the program, meets its contract, and it reads and writes only
+the bytes that `Run.Rd` and `Run.Wr` name. **`fill_spec`** is the contract alone (`FillSpec`). From
 the entry, by the stage's rows and the octet's padding count `p`:
 
 - no row: `b0` branches to the epilogue, which returns (`leaf_done`);
@@ -26,29 +27,33 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`Stage::fill` meets its contract.** -/
-theorem fill_spec (hp : Placed code k) : FillSpec := by
-  intro st msg m hpre
-  let R : Run := ⟨st, msg, m⟩
-  have h : R.Pre := hpre
-  show Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
-    FillPost R.st R.msg R.m0 st'.data) ⟨R.m0, Kraken.label! fillLabel⟩
+/-- **`Stage::fill` meets its contract**, and it reads only `Run.Rd` and writes only `Run.Wr`. -/
+theorem fill_in (hp : Placed code k) (R : Run) (h : R.Pre) :
+    Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+      FillPost R.st R.msg R.m0 st'.data) ⟨R.m0, Kraken.label! fillLabel⟩ := by
   rw [show Kraken.label! fillLabel = Host.addrOf (k + 0) from hp.label entry_at]
   by_cases hr0 : R.rows = 0
   · -- No row: `b0` branches to the epilogue.
-    refine exec_at (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) zero0.run (Run.wf0 h)
-      (fun l hl ↦ by rw [zero0_exit] at hl; cases hl) rfl Run.match0 fun st1 hm1 hpc1 ↦ ?_
+    refine eventually_trans _ _ _ _ (Eventually.of_imp (Run.entry_acc h) (exec_soundE
+      (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) zero0.run (Run.wf0 h).toWFRo
+      (fun l hl ↦ by rw [zero0_exit] at hl; cases hl) Run.match0)) fun st1 hs1 ↦ ?_
+    obtain ⟨hm1, hpc1⟩ := hs1
     have hc : (SBool.cmp .eq .W64 rowsS (.lit 0)).eval R.env0 = true := by
       simp only [SBool.eval, Sym.eval]
       rw [Run.eval_rows, hr0]
       decide
     rw [zero0_exit] at hpc1
     simp only [PcOk, hc, ↓reduceIte] at hpc1
-    refine exec_at (b50_in_code.trans hp.1 (List.cons_ne_nil _ _)) zret.run (Run.wf0 h)
-      (fun l hl ↦ by rw [zret_exit] at hl; cases hl) (hpc1.trans (hp.label label_45_at)) hm1
-      fun st2 hm2 hpc2 ↦ .done _ ?_
+    obtain ⟨m1, pc1⟩ := st1
+    have e1 : pc1 = _ := hpc1.trans (hp.label label_45_at)
+    subst e1
+    refine eventually_trans _ _ _ _ (Eventually.of_imp (Run.entry_acc h) (exec_soundE
+      (b50_in_code.trans hp.1 (List.cons_ne_nil _ _)) zret.run (Run.wf0 h).toWFRo
+      (fun l hl ↦ by rw [zret_exit] at hl; cases hl) hm1)) fun st2 hs2 ↦ .done _ ?_
+    obtain ⟨hm2, hpc2⟩ := hs2
     rw [zret_exit] at hpc2
-    obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done h.1 (Run.wf0 h) Run.match0 hm2 hpc2 zret_rsp zret_keeps zret_mem
+    obtain ⟨hpc, hsp, hso, hsv⟩ := leaf_done_ro (ro := [1]) h.1 (Run.wf0 h) Run.match0 hm2 hpc2 zret_rsp
+      zret_keeps zret_mem
     refine ⟨hpc, hsp, fun i hi ↦ absurd hi ?_, fun a ha ↦ hso a fun hin ↦ ha (.inr hin), hsv, hm2.df⟩
     rw [show (reg R.m0 .rdx).toNat / 64 = R.rows from rfl, hr0]
     exact Nat.not_lt_zero _
@@ -57,28 +62,28 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
   have hA := Run.asserts_eval h hr
   have h7 : (laneC 7).eval R.env0 = decide (7 < R.p) := Run.eval_laneC h (by decide)
   have fin : ∀ {st' : MachineState}, st'.pc = Host.addrOf (k + b50Offset) → R.Done st'.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
+      Eventually (step1Acc R.Rd R.Wr Host.exe) (fun st' ↦ st'.pc = retOf R.m0 ∧ rspOf st'.data = rspOf R.m0 + 8#64 ∧
         FillPost R.st R.msg R.m0 st'.data) st' := fun hpc hd ↦ Run.epilogue hp h hpc hd
   rcases (by omega : R.p = 8 ∨ R.p = 0 ∨ (1 ≤ R.p ∧ R.p < 8)) with p8 | p0 | ⟨p1, p7⟩
   · -- All eight lanes padding.
     have hok := ent8_ok
     simp only [fullOk, Bool.and_eq_true, beq_iff_eq] at hok
-    refine part_then hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_) entry_paths.2.1 Run.match0 rfl
-      fun st1 hm1 hpc1 ↦ ?_
+    refine part_thenR (Run.entry_acc h) hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_)
+      entry_paths.2.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_singleton] at hq
         subst hq
         rw [h7, p8]
         rfl
-    · exact (Run.loop_pad hp h (by omega) hr hpc1 (Run.head_pad h hm1 hok.2 fun k hk hk8 ↦ absurd hk (by omega))).bind
+    · exact (Run.loop_pad hp h (by omega) hr hpc1 (Run.head_pad h hm1 hok.2 fun k hk hk8 ↦ absurd hk (by omega))).bindR
         fun st2 hs ↦ fin hs.1 hs.2
   · -- No lane padding.
     have hok := ent0_ok
     have hx := hok
     simp only [unpadOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine part_then hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_) entry_paths.2.2 Run.match0 rfl
-      fun st1 hm1 hpc1 ↦ ?_
+    refine part_thenR (Run.entry_acc h) hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_)
+      entry_paths.2.2 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -87,13 +92,13 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
           rfl
         · rw [Run.eval_maskS h (by omega), p0]
           rfl
-    · exact (Run.loop_unpad hp h p0 hr hpc1 (Run.head_unpad h p0 hm1 hok)).bind fun st2 hs ↦ fin hs.1 hs.2
+    · exact (Run.loop_unpad hp h p0 hr hpc1 (Run.head_unpad h p0 hm1 hok)).bindR fun st2 hs ↦ fin hs.1 hs.2
   · -- Some lanes padding.
     have hok := entP_ok
     have hx := hok
     simp only [padOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine part_then hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_) entry_paths.1 Run.match0 rfl
-      fun st1 hm1 hpc1 ↦ ?_
+    refine part_thenR (Run.entry_acc h) hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_)
+      entry_paths.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -102,11 +107,16 @@ theorem fill_spec (hp : Placed code k) : FillSpec := by
           exact decide_eq_false (by omega)
         · rw [Run.eval_maskS h p7]
           exact decide_eq_false (by omega)
-    · exact (Run.loop_pad hp h p1 hr hpc1 (Run.head_pad h hm1 hx.2.1 (Run.lanes_pad h hm1 hok))).bind
+    · exact (Run.loop_pad hp h p1 hr hpc1 (Run.head_pad h hm1 hx.2.1 (Run.lanes_pad h hm1 hok))).bindR
         fun st2 hs ↦ fin hs.1 hs.2
+
+/-- **`Stage::fill` meets its contract** as a `Spec`. -/
+theorem fill_spec (hp : Placed code k) : FillSpec :=
+  fun st msg m hpre ↦ (fill_in hp ⟨st, msg, m⟩ hpre).step1
 
 end
 
+#guard_axioms fill_in
 #guard_axioms fill_spec
 
 end ProverX64V3Clmul.Ntt.Fill

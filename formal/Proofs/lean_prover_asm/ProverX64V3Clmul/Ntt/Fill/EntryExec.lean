@@ -7,7 +7,7 @@ public meta import ProverX64V3Clmul.Ntt.Fill.Exec
 # `Stage::fill`'s entry, run by the symbolic executor (x86-64)
 
 Region 0 is the frame (the 184 bytes below the entry's RSP and the return address), region 1 `Stage`
-(48 bytes at RDI). From the entry (`entryS`):
+(48 bytes at RDI), read-only. From the entry (`entryS`):
 
 - `zero0`, `zret`: `b0` branches to `.LStageFill_45` when the stage has no row (`rowsS = 0`), and the
   epilogue `b50` returns;
@@ -26,8 +26,8 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Calib ProverX64V3Clmul.N
 
 @[expose] public section
 
-/-- At the entry: RSP at the frame's offset 184, RDI `Stage`. -/
-def entryS : SState := init [192, 48] [(.rsp, .ptr 0 184), (.rdi, .ptr 1 0)]
+/-- At the entry: RSP at the frame's offset 184, RDI `Stage`, read-only. -/
+def entryS : SState := initRo [1] [192, 48] [(.rsp, .ptr 0 184), (.rdi, .ptr 1 0)]
 
 /-- The stage's rows, `len >> 6`. -/
 def rowsS : Sym := .bin .shr .W64 (.reg .rdx) (.lit 6)

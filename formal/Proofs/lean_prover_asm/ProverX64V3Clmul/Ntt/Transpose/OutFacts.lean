@@ -60,7 +60,8 @@ end
 section
 variable [Kraken.Labels] {x : Ctx}
 
-theorem out_mem' : (x.c.out, 8 * x.c.outLen) ∈ tlmRegions x.c x.a := by simp [tlmRegions]
+omit [Kraken.Labels] in
+theorem out_mem' : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
 /-- A byte of the output: off the call's stack, the runtime's memory at the entry, the GOT slots and
 every scratch, data memory at the entry, not outer memory. -/
@@ -69,7 +70,7 @@ theorem outByte_off (hx : Ok x) {p : BitVec 64} (hp : InRange x.c.out (8 * x.c.o
       (∀ i < x.T, ¬ InScratch (scratchCell (x.tbs i) x.off) (x.lines i) p) ∧ ¬ x.Out p ∧
       (x.m0.dmem.get? p).isSome := by
   have hc := hx.regions _ out_mem' _ hp
-  have hm := mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 hp
+  have hm := mapped_of_inRange hx.2.2.2.2.2.2.2.1 hp
   refine ⟨hc.1, fun h ↦ ?_, hc.2.2.1, hc.2.2.2, not_out hc.1 hc.2.1 (hc.2.2.2 0 hx.tlsT), hm⟩
   rcases h with h | h | ⟨i, hi, h⟩
   · exact hc.2.1 h
@@ -80,7 +81,7 @@ theorem outByte_off (hx : Ok x) {p : BitVec 64} (hp : InRange x.c.out (8 * x.c.o
 theorem ro_notOut (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ roRegions x) {p : BitVec 64}
     (hp : InRange q.1 q.2 p) : ¬ InRange x.c.out (8 * x.c.outLen) p := fun ho ↦
   not_inRange_of_apart' (hx.noWrapR _ out_mem') (hx.noWrapR _ (List.mem_of_mem_tail hq))
-    (hx.2.2.2.2.2.2.2.2.2.2.2.1 _ hq) ho hp
+    (hx.2.2.2.2.2.2.2.2.2.2.1 _ hq) ho hp
 
 /-- A tile of the job is in the output. -/
 theorem OutTile.out (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ t) (ht : t < (reg x.m0 .rdx).toNat)
@@ -118,7 +119,7 @@ theorem regV_notOut (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat �
     rw [e17]
     exact fun i hi ho ↦ (outByte_off hx ho).1 (hx.frameByte hi).2.1
   · obtain ⟨rfl, rfl⟩ := hb; rw [e5]
-    exact ro (q := (x.a, 8)) (by simp [roRegions, tlmRegions, TCapture.reads])
+    exact ro (q := (x.a, 8)) (by simp [roRegions, bodyRegions, TCapture.reads])
   · obtain ⟨rfl, rfl⟩ := hb; rw [e18]; exact got memcpy_mem
   · obtain ⟨rfl, rfl⟩ := hb; rw [e19]; exact got memset_mem
   · obtain ⟨rfl, rfl⟩ := hb; rw [h20]; exact ro cl_mem
@@ -146,7 +147,7 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     rcases hW p hp with h | h
     · exact hF.stack hx h hown
     · have ho := outByte_off hx h
-      rcases hF.2.2.2.2.2 p hown with h' | h'
+      rcases hF.2.2.2.2.2.1 p hown with h' | h'
       · exact ho.2.2.2.2.1 h'
       · unfold Unm at h'
         have := ho.2.2.2.2.2

@@ -205,7 +205,7 @@ abbrev otherBlocks (m0 : MachineData) (bb : BitVec 64 × Nat) (ev tb : BitVec 64
 lines and apart from `buf`. -/
 def NttL (σ0 : RtState) (m0 : MachineData) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (buf : BitVec 64 × Nat) (ev tb : BitVec 64) (d : MachineData) : Prop :=
-  NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧
+  NttFull d.dmem (frameAt m0 1712) ev tb (codeLogOf m0) ∧
     ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d ∧ OffLines T lines r ∧ Apart buf.1 buf.2 r.1 r.2
 
 /-- The table before the first dispatch is off the start's lines. -/

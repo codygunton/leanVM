@@ -981,14 +981,15 @@ theorem rowsOk_szM {S : Nat} (h : DropTracePre rt S σ m0) : RowsOk (szM m0) m0.
 
 /-- `DropTracePost` from the run's `Post`. -/
 theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePre rt S σ m0)
-    (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m') : DropTracePost rt S σ m0 m' := by
+    (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m')
+    (hh : HoleKept m0 m') : DropTracePost rt S σ m0 m' := by
   rw [runAll_szM hpre] at h
   obtain ⟨σ', hpost, hl, hdf⟩ := h
   have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
   have hperm := runAll_perm m0.dmem (reg m0 .rdi)
   have hG : InBlocks (runAllM m0.dmem (reg m0 .rdi)) = InRegions (traceBlocks m0.dmem (reg m0 .rdi)) :=
     funext fun p ↦ propext ⟨fun ⟨b, hb, h⟩ ↦ ⟨b, hperm.subset hb, h⟩, fun ⟨b, hb, h⟩ ↦ ⟨b, hperm.symm.subset hb, h⟩⟩
-  refine ⟨σ', ?_, ?_, hdf⟩
+  refine ⟨σ', ?_, ?_, hdf, hh⟩
   · rw [← hG, ← eS]
     exact hpost
   · rw [hl]
@@ -1004,7 +1005,7 @@ theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
   exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
     fun st h ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := h.spec
-      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost⟩
+      exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost h.2.2.2⟩
 
 end
 

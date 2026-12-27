@@ -78,6 +78,7 @@ theorem blkAt_eq {a : LoneArgs} {d : DataMem} {p : BitVec 64} {r c t : Nat}
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The row's tail after its second `memcpy`** (`c180`): row pair `j`, its lanes before `n`
 rounded down to 4 done; the bottom row (ghost `53`), the top row's tail (`54`) and the bottom row's
@@ -102,10 +103,11 @@ theorem g56 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
 
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its first `memcpy`.** -/
-theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c168_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c180 (P180 S a m0) g' s ∧
         μTail a 1 g' < μTail a 0 g) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, hr4, j, hj, hrow, h53, h54, hrows, hbuf⟩ := hA.p
@@ -130,7 +132,8 @@ theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     congr 2
     ring
   obtain ⟨hrs, hrd, hrsi, hrdx⟩ := r168_180
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w168 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide))
+    (cuts := cuts) (jt := jumpTable code) w168 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hblk1 : ∀ i < 8 * a.be, st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
       st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) := fun i hi =>
@@ -140,7 +143,7 @@ theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
         (by decide) hx
       rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at hs
       omega
-  refine (buf_call hmc hSm h hS hA hb0 hG (fun r _ => by rw [hR])
+  refine (buf_call C hmc hSm h hS hA hb0 hG (fun r _ => by rw [hR])
     (Q := fun g' d => P180 S a m0 g' d ∧ μTail a 1 g' < μTail a 0 g)
     (fun r b n hr i hi hx => R13_outB h hS (by rw [← hR]; exact hr) hi (.inl hx)) hm hpc rfl rfl
     rfl rfl e168_180 (hlf _ (by decide))
@@ -148,7 +151,7 @@ theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     (fun d2 i hi => (gC_nil _ _ _ _).trans (hl i (by omega))) hrs hrd hrsi hrdx z168_180
     (o := 8 * ((a.half + j) * a.n + 4 * (a.n / 4))) (L := 8 * (a.n % 4)) (by omega) (by omega)
     (by omega) eU (by show g 45 = _; exact hmul.2.2.2.2.2.2.2.2.2.2.1)
-    fun d2 hb2 hG2 hblk2 hbuf2 => ?_).mono fun _ h => At2.split h
+    fun d2 hb2 hG2 hblk2 hbuf2 => ?_).monoR fun _ h => At2.split h
   have hl2 : ∀ i < 55, gC σ168_180 [] [] E d2 i = g i := fun i hi => (gC_nil _ _ _ _).trans (hl i hi)
   refine ⟨?_, by unfold μTail; exact rowM_same (hl2 30 (by omega)) (by omega) (by omega)⟩
   have hT : (a.blk + BitVec.ofNat 64 (8 * (j * a.n + 4 * (a.n / 4)))).toNat =
@@ -197,10 +200,11 @@ theorem g60 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
 
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its second `memcpy`**: the top row's tail's butterfly. -/
-theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c180_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c180 (P180 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c203 (P203 S a m0) g' s ∧
         μTail a 2 g' < μTail a 1 g) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, hr4, j, hj, hrow, h53, h54, h55, hrows, hu56, hbuf⟩ := hA.p
@@ -222,7 +226,8 @@ theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
   have htwK : K.ofLane (UInt64.ofBitVec (E.vars 29)) = a.tw := by
     rw [show E.vars 29 = g 29 from rfl, hmul.1]
   obtain ⟨hrs, hrd, hrsi, hrdx⟩ := r180_203
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w180 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide))
+    (cuts := cuts) (jt := jumpTable code) w180 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hblk1 : ∀ i < 8 * a.be, st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
       st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) := fun i hi =>
@@ -247,12 +252,12 @@ theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     rw [show (c180.envAt k g st.data).vars (56 + t) = g (56 + t) from rfl, hu56 t ht,
       ← blkAt_eq (d := st.data.dmem) (p := g 54) h54]
     rfl
-  refine (row_call hmc hSm h hS hA hb0 hG hR hm hpc rfl rfl rfl rfl e180_203 (by decide) c180_203
+  refine (row_call C hmc hSm h hS hA hb0 hG hR hm hpc rfl rfl rfl rfl e180_203 (by decide) c180_203
     (Q := fun g' d => P203 S a m0 g' d ∧ μTail a 2 g' < μTail a 1 g)
     (fun d2 i hi => (gC_nil _ _ _ _).trans (hl i (by omega))) hrs hrd hrsi hrdx
     (o := 8 * (j * a.n + 4 * (a.n / 4))) (L := 8 * (a.n % 4)) (by omega) (by omega) (by omega)
     (by show g 54 = _; exact h54) (by show g 45 = _; exact hmul.2.2.2.2.2.2.2.2.2.2.1)
-    fun d2 hb2 hG2 hblk2 => ?_).mono fun _ h => At2.split h
+    fun d2 hb2 hG2 hblk2 => ?_).monoR fun _ h => At2.split h
   have hl2 : ∀ i < 60, gC σ180_203 [] [] E d2 i = g i := fun i hi => (gC_nil _ _ _ _).trans (hl i hi)
   refine ⟨?_, by unfold μTail; exact rowM_same (hl2 30 (by omega)) (by omega) (by omega)⟩
   refine ⟨⟨hb2, hG2⟩, hmul.of_low fun i hi => hl2 i (by omega), htw, hr4, j, hj,
@@ -290,10 +295,11 @@ theorem blkAt_same {a : LoneArgs} {d d' : DataMem} {r l : Nat}
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its third `memcpy`**: the bottom row's tail's butterfly; row pair
 `j` done. -/
-theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c203_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c203 (P203 S a m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun s => ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c211 (P211 S a m0) g' s ∧
         μTail a 3 g' < μTail a 2 g) st := by
   obtain ⟨⟨hb0, hG⟩, hmul, htw, hr4, j, hj, hrow, h55, d0, hrows, hsame, htail⟩ := hA.p
@@ -311,7 +317,8 @@ theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
   have h4 : E.regions[4]? = some (fBase 296 m0, 296) := by
     show (c203.regions g)[4]? = _; rw [hR]; rfl
   obtain ⟨hrs, hrd, hrsi, hrdx⟩ := r203_211
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w203 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide))
+    (cuts := cuts) (jt := jumpTable code) w203 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hblk1 : ∀ i < 8 * a.be, st1.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
       st.data.dmem.get? (a.blk + BitVec.ofNat 64 i) := fun i hi =>
@@ -320,12 +327,12 @@ theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
         (.inl h4) (lim := [(4, 0, 296)]) (by decide) hx
       rw [scratch_iff hS0, toNat_add_ofNat _ _ (by omega)] at hs
       omega
-  refine (row_call hmc hSm h hS hA hb0 hG hR hm hpc rfl rfl rfl rfl e203_211 (by decide) c203_211
+  refine (row_call C hmc hSm h hS hA hb0 hG hR hm hpc rfl rfl rfl rfl e203_211 (by decide) c203_211
     (Q := fun g' d => P211 S a m0 g' d ∧ μTail a 3 g' < μTail a 2 g)
     (fun d2 i hi => (gC_nil _ _ _ _).trans (gOf_below hi (σ := []) (by decide))) hrs hrd hrsi hrdx
     (o := 8 * ((a.half + j) * a.n + 4 * (a.n / 4))) (L := 8 * (a.n % 4)) (by omega) (by omega)
     (by omega) (by show g 55 = _; exact h55) (by show g 45 = _; exact hmul.2.2.2.2.2.2.2.2.2.2.1)
-    fun d2 hb2 hG2 hblk2 => ?_).mono fun _ h => At2.split h
+    fun d2 hb2 hG2 hblk2 => ?_).monoR fun _ h => At2.split h
   have hl2 : ∀ i, gC [] [] [] E d2 i = g i := fun i => rfl
   refine ⟨?_, by unfold μTail; exact rowM_same (hl2 30) (by omega) (by omega)⟩
   -- a word of the block outside the bottom row's tail: as before the leaf

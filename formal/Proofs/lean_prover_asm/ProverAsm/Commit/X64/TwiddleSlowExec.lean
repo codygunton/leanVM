@@ -168,7 +168,7 @@ def x16 : Sym := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .r14) (.lit 8)
 
 /-- An iteration of the 16-wide loop. -/
 def S16 : SState :=
-  (init [128] (aliases := [(x16, 0, 96)])) |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4 |> vin .mm5
+  (initRo [0] [128] (aliases := [(x16, 0, 96)])) |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4 |> vin .mm5
     |> vin .mm6 |> vin .mm7 |> vin .mm8 |> vin .mm9 |> vin .mm10 |> vin .mm11
 
 /-- A lane loaded under its mask: lane `j` of `x` shifted right by the index `c` (masked by lane `j`
@@ -298,7 +298,7 @@ def x4w : Sym := .bin .add .W64 (.reg .r10) (.bin .mul .W64 (.reg .r14) (.lit 8)
 
 /-- An iteration of the 4-wide loop. -/
 def S18 : SState :=
-  (init [32] (aliases := [(x4w, 0, 0)])) |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4
+  (initRo [0] [32] (aliases := [(x4w, 0, 0)])) |> vin .mm0 |> vin .mm1 |> vin .mm2 |> vin .mm3 |> vin .mm4
 
 /-- Lane `j` of the accumulator after an iteration of the 4-wide loop. -/
 def acc4 (j : Nat) : Sym :=
@@ -343,8 +343,8 @@ end
 
 @[expose] public section
 
-/-- The scalar loop's XOR: region 0 the word at R9. -/
-def S24 : SState := init [8] [(.r9, .ptr 0 0)]
+/-- The scalar loop's XOR: region 0 the word at R9, read-only. -/
+def S24 : SState := initRo [0] [8] [(.r9, .ptr 0 0)]
 
 /-- The return: region 0 the frame from RSP. -/
 def S3 : SState := init [32] [(.rsp, .ptr 0 0)]

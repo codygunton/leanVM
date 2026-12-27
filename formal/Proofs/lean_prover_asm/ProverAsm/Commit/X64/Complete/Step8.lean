@@ -56,24 +56,24 @@ theorem group_bounds {fuel : Nat} {stc : Builder} {L F n : Nat} (hG : c.Group fu
 
 omit hp in
 /-- The builder's region at a cut whose region 1 is the builder (ghost 5). -/
-theorem regions_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
-    (d : MachineData) : (cc.envAt k g d).regions[1]? = some (c.p, 328) := by
+theorem regions_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 288)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
+    (d : MachineData) : (cc.envAt k g d).regions[1]? = some (c.p, 288) := by
   show (cc.regions g)[1]? = _
   rw [Cut.regions_get, h1]
   simp [hg5]
 
 /-- **A `usize` of the builder**, loaded at a cut: the entry's. -/
-theorem load_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
+theorem load_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 288)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
     {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
-    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 328) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
+    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 288) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
     (cc.envAt k g d).load 1 o 8 = BitVec.ofNat 64 v :=
   load_usize (regions_b h1 hg5 d) (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi =>
     hp.ro_kept hN hst hF (c.ro_p (by simp only [builderBytes]; omega)))
 
 /-- A `usize`'s low byte of the builder, loaded at a cut. -/
-theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
+theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 288)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
     {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
-    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 328) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
+    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 288) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
     (cc.envAt k g d).load 1 o 1 = BitVec.ofNat 64 (v % 256) :=
   load_byte (regions_b h1 hg5 d) (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi =>
     hp.ro_kept hN hst hF (c.ro_p (by simp only [builderBytes]; omega)))
@@ -81,8 +81,10 @@ theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec
 end PreC
 
 /-- **From the outer loop's head**, to the climb's loop or after it, under any step relation that takes the
-steps within `complete`'s accesses. -/
-theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+steps within `complete`'s accesses. The nodes' bytes are
+any set `Nd`. -/
+theorem c8_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
     Eventually tr (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st := by
@@ -110,7 +112,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       decide (0 < climbHeight 4 (g 20).toNat) := by
     rw [ult_toNat, hLH]
     simp
-  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w8
+  refine At2.walkR hlift hk hA (hp.cut_in2N (Nd := Nd) hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w8
     ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no level to climb: after the climb
@@ -149,6 +151,13 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     · show 0 < (hSym.eval _).toNat
       rw [hHv]
       exact hH0
+
+/-- `c8_stepN` for the whole nodes' buffer. -/
+theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g st) :
+    Eventually tr (fun s => (∃ g', At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g' s ∧ Keep g g') ∨
+      ∃ g', At2 k c.m0 fsz c.Out c.Hx c12 c.P12 g' s ∧ Keep g g') st :=
+  c8_stepN (Nd := c.buf) hlift hk hp hA
 
 /-- **From the outer loop's head** (`c8_stepR`). -/
 theorem c8_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}

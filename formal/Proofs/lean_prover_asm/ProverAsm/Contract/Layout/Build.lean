@@ -484,10 +484,11 @@ def DropTracePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Ma
 
 /-- `drop_glue::<Trace>`'s return: the runtime takes the trace's blocks back (each erased from the live list),
 memory changed only in them, the runtime's memory and the stack, a freed block may be gone from memory; the
-direction flag clear. -/
+direction flag clear; the hole left alone (`HoleKept`, as `free` does). -/
 def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
-  ∃ σ', RtPostRel rt S σ σ' (InRegions bs) (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false
+  ∃ σ', RtPostRel rt S σ σ' (InRegions bs) (InRegions bs) m m' ∧ σ'.live = bs.foldl List.erase σ.live ∧ m'.df = false ∧
+    HoleKept m m'
 
 /-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
 `536(%rsp)`). -/

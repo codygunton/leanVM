@@ -27,6 +27,7 @@ sym_walk w11 := run code (jumpTable code) cuts c11.i c11.S
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 
 /-! ## The call -/
@@ -52,10 +53,12 @@ theorem w11_regs : w11.S0.reg .rsp = some (.ptr 4 0) ∧ w11.S0.reg .rdi = some 
 
 set_option maxHeartbeats 1000000 in
 /-- **The call to `twiddle`**, from `c11` to `c22`. -/
-theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) (hS : 400 ≤ S)
+theorem c11_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k)
+    (htw : TwR tr S m0 a.blk (8 * a.be) a.self a.N) (h : LonePre S a m0) (hS : 400 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 296 S m0) NoH c11 (P11 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 296 S m0) NoH c22 (P22 S a m0) g st)
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 296 S m0) NoH c22 (P22 S a m0) g st)
       st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, hrsi, -, -, -, -, -⟩ := pre_parts h
@@ -65,7 +68,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi
   have hR := rs13_R (B := c11.toCut) rfl h17 h5 hG
   have hg := frame_geom 296 (m0 := m0) (by omega)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w11 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w11 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let E := c11.envAt k g st.data
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -116,7 +119,8 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : LonePre S a m0) 
       ⟨ev, tb, (by rw [vrdi]; exact hntt.agree fun r hr => agree_of hS0 (blk_nw h) hb1 (hnreg r hr).1 (hnreg r hr).2),
         fun r hr => by rw [vrdi] at hr; exact offStack_call hS0 hS hrsp (hnreg r hr).1⟩,
       hN, vrsi, hlN, vrdx, hblk⟩
-  refine Eventually.mono (hA.call (B := c22) hm hpc (htw a.N a.layer (a.sub * a.nb + a.b)) hPc rfl
+  refine Eventually.monoR (hA.callR (B := c22) hm hpc (htw a.layer (a.sub * a.nb + a.b))
+    ⟨hPc, vrdi, hb1, fun q hq => scratchRet_call h hS hrsp (by unfold twiddleStackL; omega) hq⟩ rfl
     (σ := []) (res := [(.rax, 29)]) (resM := []) (p := 13) (lim := [(4, 0, 8)]) (clim := [])
     (cp := []) (Rc := scratch st1.data 24) e11 fun st2 hq => ?_) fun s hs => ⟨_, hs⟩
   obtain ⟨hrax, hso, hsv, hdf⟩ := hq

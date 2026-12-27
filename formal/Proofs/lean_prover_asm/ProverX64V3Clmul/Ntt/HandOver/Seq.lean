@@ -35,16 +35,6 @@ open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters
 
 @[expose] public section
 
-/-- The runtime's state at a runtime call's return. -/
-theorem rtPost_rtAt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
-    {m m' : MachineData} (h : RtPost rt S σ σ' G m m') : RtAt rt σ' m'.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.2.1⟩
-
-/-- A runtime call keeps the threads. -/
-theorem rtPost_threads [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop}
-    {m m' : MachineData} (h : RtPost rt S σ σ' G m m') : SameThreads σ σ' :=
-  h.2.2.2.2.2.2
-
 /-- **The facts of the sink's return** from the runtime at `σ` and the call's memory `m` to `σ'` and
 `m'`: the runtime holds, keeps every live block and owns only what it owned or was unmapped; the
 job's heap's blocks are live (`SinkSpec`'s); each new live block was the runtime's or unmapped memory

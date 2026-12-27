@@ -6,6 +6,7 @@ defaultTargets = [
   "NativeRustcProverArm",
   "NativeRustcProverX64",
   "ProverAsmWitness",
+  "ProverAsmWitnessPlace",
   "ProverAsmHeavy",
   "ProverAsmRuntimeSchemas",
   "ProverAsmFast",
@@ -197,6 +198,13 @@ srcDir = "cli"
 name = "ProverAsmWitness"
 roots = []
 globs = ["ProverAsm.Witness.+"]
+
+# The host of all pinned functions, on which the premises of Prove's entry hold together: the top module of
+# `ProverAsm/Witness/Place/`, which `scripts/place-gen.py` writes (git ignores them). Run it, after
+# `Bridge/rustc_prover/build.sh`, before a build: this target names the module, so a build without it fails.
+[[lean_lib]]
+name = "ProverAsmWitnessPlace"
+roots = ["ProverAsm.Witness.Place.Entry"]
 
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]
@@ -492,7 +500,12 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
   "ProverX64V3Clmul.Runtime.+", "ProverAsm.Runtime.BarFix",
   "ProverAsm.Runtime.CallPost", "ProverAsm.Runtime.ClaimIn", "ProverAsm.Runtime.ClaimTls",
-  "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.Late",
+  "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.OnceOwner",
+  "ProverAsm.Runtime.AtomicLoad",
+  "ProverAsm.Runtime.WalkGap", "ProverAsm.Runtime.SegKept", "ProverAsm.Runtime.SegQuiet", "ProverAsm.Runtime.SegRun",
+  "ProverAsm.Runtime.RunKept", "ProverAsm.Runtime.SegPath",
+  "ProverAsm.Runtime.LocalPost",
+  "ProverAsm.Runtime.Late",
   "ProverAsm.Runtime.LocalJob", "ProverAsm.Runtime.OpenCheck", "ProverAsm.Runtime.OpenKit",
   "ProverAsm.Runtime.OpenQuiet", "ProverAsm.Runtime.OpenSat", "ProverAsm.Runtime.OpenSite",
   "ProverAsm.Runtime.OpenVal", "ProverAsm.Runtime.OpenView", "ProverAsm.Runtime.Placed",

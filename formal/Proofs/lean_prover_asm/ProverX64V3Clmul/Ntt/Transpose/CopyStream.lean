@@ -16,6 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
+open ProverAsm.Runtime.X64 (MemcpyR)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -115,7 +116,7 @@ theorem fresh334 (hx : Ok x) {g : Nat → BitVec 64} (hHG : HG x g) (hVG : VG x 
   · rw [hb14, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     refine ⟨fun i hi ↦ hk.getRt (fun h ↦ (outByte_off hx (hdst i hi)).2.2.2.2.1 (.inr h))
-        (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 (hdst i hi)), ?_,
+        (mapped_of_inRange hx.2.2.2.2.2.2.2.1 (hdst i hi)), ?_,
       fun r2 b2 n2 hne hb2 _ ↦ ?_, fun _ i hi ↦ (outByte_off hx (hdst i hi)).2.2.2.2.1,
       fun h ↦ absurd h (by decide)⟩
     · unfold NoWrap
@@ -163,12 +164,13 @@ theorem regs_notOut (hx : Ok x) {c : Cut2} (hc : c.rs = rsV) {g : Nat → BitVec
   exact regV_notOut hx (by rw [hc]; rfl) hHG hVG e17 e5 e18 e19 hr hb'
 
 /-- **The stream copy's first `memcpy`**: from `c306` to `c322`. -/
-theorem c306_c322 (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) {st1 : MachineState}
+theorem c306_c322 (hx : Ok x) {C : X64.Conf} (hcpy : MemcpyR C x.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) (hin : CopyIn C x (g 54))
+    {st1 : MachineState}
     (hm : Match (c306.envAt k g st.data) w306.S1 st1.data)
     (hpc : Stop.Ok (c306.envAt k g st.data) k st1 (.call "memcpy" 322)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g' st'
-        (rtRel x.Rel)) st1 := by
+    Eventually C.tr (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g' st' (rtRel x.Rel) ∧
+      g' 54 = g 54) st1 := by
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP
   let env := c306.envAt k g st.data
@@ -193,7 +195,7 @@ theorem c306_c322 (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64} {s
   have h44 : (Sym.var 44).eval env = x.c.outAddr (g 30).toNat 0 := hVG.2.2.2.2.2.2.2.2
   have e60 := v60_eval h43 h44 ha hB
   have e61 := v61_eval h43 h44 ha hB
-  refine copy_call hx hcpy hA hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (o := 0) (n := fstOf x g)
+  refine copy_call hx hcpy hA hin hm hpc hok rfl rfl rfl (fun _ ↦ rfl) (fun _ ↦ rfl) (o := 0) (n := fstOf x g)
     (by omega) hrsp ?_ ?_ ?_ hP1 (fun r b m hb i hi ↦ ⟨fun h ↦ ?_, fun h ↦ absurd h List.not_mem_nil⟩)
     (fun d a h ↦ (covered_cov (gC_gok _ [] [] env d) w306_1_cov (H' := Hd x g)
       (fun a h ↦ h) a h).imp id .inl)

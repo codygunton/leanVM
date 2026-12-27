@@ -18,7 +18,7 @@ table's blocks, and its model places the flags' block in the window's buffer.
 The flags' placement. Two blocks hold flags. The real one is its own allocation: `Progress::claim`'s
 `get_or_init` closure (`Once::call_once_force`'s closure for `Progress::claim`) `calloc`s it, apart from the window's
 buffer, and the job's heap `H` lists it (`TransformPost`'s `JobHeap`). The model's, which the sink's effect
-places by ruling (c), is at the window's buffer `pin.buf`, and the job's `Same` renames the real block to it.
+places, is at the window's buffer `pin.buf`, and the job's `Same` renames the real block to it.
 `TransformPre` keeps the job's bytes (`Jb`) off the window's words, which are the whole
 buffer (`8 · winWords` bytes, `a.w` the buffer). So the model's flags lie inside that range, and `Jb` holds the
 builder's flags' pointer word, not the flag bytes: the flags' block is a block the claims allocate (`B` of
@@ -241,7 +241,7 @@ theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame (frameAt m0 1344) pin.n
     (hslot : ∀ a, InRange (frameAt m0 1344) 328 a → Prot σ0 T sc m0 a) :
     JFree rt Sr σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
   intro os i σ σ' lines d d' bb G ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, hB, hF, hO, hMd⟩ hbb hfb hG
-    hsc hpost hkeep
+    hsc hpost _ hkeep
   obtain ⟨hsv, -, hla', hs, hown', -⟩ := hpost
   -- a byte mapped at the start is mapped at `d`
   have hmap : ∀ a, (d.dmem.get? a).isNone → RtMem σ0 T sc.lines m0.dmem a := fun a h => rtMem_of_none hk0 h
@@ -295,7 +295,7 @@ theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
       Mf pin 0 (builder0 lanes m0) none (fun _ => false) d.dmem) :
     JStart rt σ0 T pool wp cell lanes sc m0 fun pin => JInst σ0 T sc lanes m0 (Mf pin) pin := by
   intro pin σ d hps
-  obtain ⟨hD, hk, ⟨hB, hfr, hpw⟩, hoff, hos, hnwo, -, -, -⟩ := id hps
+  obtain ⟨hD, hk, ⟨hB, hfr, hpw, -⟩, hoff, hos, hnwo, -, -, -⟩ := id hps
   refine ⟨rfl, hnwo, ⟨hD.1.2.1, hk, fun a ho => ?_, fun i hi a ha => .inr (.inr ⟨i, hi, ha⟩)⟩,
     builder0 lanes m0, none, fun _ => false, hB, flagsAt_new _ _ _ _ _ _, ⟨hpw, fun r hr h0 => ?_⟩,
     hM0 _ _ _ hps⟩

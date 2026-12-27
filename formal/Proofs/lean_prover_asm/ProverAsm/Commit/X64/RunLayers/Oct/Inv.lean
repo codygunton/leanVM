@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
 set_option Elab.async false
 
-sym_walk w2940 := run code (jumpTable code) cuts c2940.i c2940.S
+sym_walk w2940 := run code jt cuts c2940.i c2940.S
 
 @[expose] public section
 
@@ -31,6 +31,7 @@ theorem x2940 : exitOk 48 c2940.toCut w2940.S0 (.var 16) [] = true := by heavy_d
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 instance : Blocks OctPre OctArgs.blk OctArgs.be OctArgs.shape OctArgs.src where
@@ -84,11 +85,13 @@ theorem to_loop (h : OctPre S a m0) (hS : 1600 ≤ S) {st : MachineState} :
       fun ⟨hP, he0⟩ _ => ⟨hP, Shape.Rows.of_empty (.inl he0)⟩⟩)
 
 /-- **The return**, every group done: `OctPost`. -/
-theorem c2940_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem c2940_step (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S)
+    (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c2940 (P2940 S a m0) g st) :
-    Eventually (step1 Host.exe) (Fin S a m0) st := by
-  obtain ⟨⟨hb0, -⟩, hrows⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w2940 ⟨trivial, trivial⟩ ?_
+    Eventually tr (Fin S a m0) st := by
+  obtain ⟨⟨hb0, hG⟩, hrows⟩ := hA.p
+  refine At2.walkR C.lift hp hA (in14A C h hS hA rfl hG (by decide))
+    (cuts := cuts) (jt := jt) w2940 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x2940
   have hw : writesWithin w2940.S0 [] = true := by

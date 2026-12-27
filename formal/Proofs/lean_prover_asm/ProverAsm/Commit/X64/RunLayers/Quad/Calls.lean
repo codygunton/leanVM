@@ -22,12 +22,13 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w11 := run code (jumpTable code) cuts c11.i c11.S
-sym_walk w24 := run code (jumpTable code) cuts c24.i c24.S
-sym_walk w30 := run code (jumpTable code) cuts c30.i c30.S
+sym_walk w11 := run code jt cuts c11.i c11.S
+sym_walk w24 := run code jt cuts c24.i c24.S
+sym_walk w30 := run code jt cuts c30.i c30.S
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- At `c24`: `self`, the block's index and `&layer` in ghosts `32` to `34`, the first twiddle in `29`. -/
 def P24 (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -141,10 +142,11 @@ theorem layer1 {x : BitVec 64} {L : Nat} (hx : x = BitVec.ofNat 64 L) (hL : L + 
 
 set_option maxHeartbeats 1000000 in
 /-- **The first call to `twiddle`**, from `c11` to `c24`. -/
-theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
+theorem c11_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (htw : TwR tr S m0 a.blk (8 * a.be) a.self a.N) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 680 S m0) NoH c11 (P11 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st)
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hb0, hG⟩ := hA.p
@@ -152,7 +154,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
   obtain ⟨vself, vlayer, vgb, hgb, hlN, hN⟩ := call_vals (k := k) h hR hb0 (g4_eq h hA.fixed)
   have hwl : a.layer < 2 ^ 64 := by omega
   obtain ⟨rrsp, rrdi, rrsi, rrdx, -⟩ := w_regs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w11 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w11 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have v34 : (Sym.load 1 16 8).eval (c11.envAt k g st.data) = a.pLayer :=
     load_cell h hR hb0 (r := 1) (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [QuadArgs.cells])
@@ -169,10 +171,11 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
 
 set_option maxHeartbeats 1000000 in
 /-- **The second call to `twiddle`**, from `c24` to `c30`. -/
-theorem c24_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
+theorem c24_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (htw : TwR tr S m0 a.blk (8 * a.be) a.self a.N) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st)
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨⟨hb0, hG⟩, h32, h33, h34, h29⟩ := hA.p
@@ -180,7 +183,7 @@ theorem c24_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
   obtain ⟨-, vlayer, -, hgb, hlN, hN⟩ := call_vals (k := k) h hR hb0 (g4_eq h hA.fixed)
   have hlt : 2 ^ a.layer ≤ 2 ^ 61 := Nat.pow_le_pow_right (by decide) (by omega)
   obtain ⟨-, -, -, -, rrsp, rrdi, rrsi, rrdx, -⟩ := w_regs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w24 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w24 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine tw_call (B := c30) htw h hS hA hb0 hG rfl hm hpc rfl rfl rfl (j := 30) (by omega) (by decide) e24 c24c h34 (by decide)
     rrsp (by rw [NativeRustcX64.reg, hm.regs _ _ rrdi]; exact h32) (L := a.layer + 1)
@@ -196,10 +199,11 @@ theorem c24_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
 
 set_option maxHeartbeats 1000000 in
 /-- **The third call to `twiddle`**, from `c30` to `c36`. -/
-theorem c30_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
+theorem c30_step (C : QConf tr Rd Wr S a m0)
+    (hp : Placed code k) (htw : TwR tr S m0 a.blk (8 * a.be) a.self a.N) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st)
+    Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st)
       st := by
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨⟨⟨hb0, hG⟩, h32, h33, h34, h29⟩, h30⟩ := hA.p
@@ -207,7 +211,7 @@ theorem c30_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
   obtain ⟨-, vlayer, -, hgb, hlN, hN⟩ := call_vals (k := k) h hR hb0 (g4_eq h hA.fixed)
   have hlt : 2 ^ a.layer ≤ 2 ^ 61 := Nat.pow_le_pow_right (by decide) (by omega)
   obtain ⟨-, -, -, -, -, -, -, -, rrsp, rrdi, rrsi, rrdx⟩ := w_regs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w30 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w30 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine tw_call (B := c36) htw h hS hA hb0 hG rfl hm hpc rfl rfl rfl (j := 31) (by omega) (by decide) e30 c30c h34 (by decide)
     rrsp (by rw [NativeRustcX64.reg, hm.regs _ _ rrdi]; exact h32) (L := a.layer + 1)

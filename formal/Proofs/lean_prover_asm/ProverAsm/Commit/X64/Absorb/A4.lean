@@ -46,23 +46,23 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `c4` to `c8`**, or a panic. -/
-theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+/-- **From `c4` to `c8`** (`c4_stepO`), from what `absorb` asks up to its load of the `Once` word (`AbsorbPreL`). -/
+theorem c4_stepG {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually tr (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
         (rtRel σ0.own))
       s0 := by
-  have hrt := apre_rt h
-  have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
+  have hrt := h.run
+  have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => lead_xa h
   obtain ⟨hdf, hσ, h22, h21, h20, hxk⟩ := hA0.p
-  have hL := apre_lenB h
-  have hb0 : 0 < st.leaves.rowBytes := (apre_leaf h).1
-  have hcut8 : st.cut ≤ 8 := (apre_flags h).1
-  have hB := apre_b h
-  obtain ⟨-, -, -, -, -, -, -, -, -, hcutU, -⟩ := hB
+  have hL := h.lenB
+  have hb0 : 0 < st.leaves.rowBytes := h.leaf.1
+  have hcut8 : st.cut ≤ 8 := h.cut8
+  have hcutU := h.cutU
   -- `n`, the chunk, and the ghosts 40 and 41 the quotient and the remainder of `n` by it
   have hnb : (g 20).toNat * st.leaves.rowBytes ≤ 8 * xs.length := by
     rw [h20]; exact Nat.div_mul_le_self _ _
@@ -85,10 +85,10 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c4.envAt k g1 s0.data).regions[r]? = some (b, n) →
       RegOk σ0 S m0 (Xa m0 st np up ups fp) fsz b n := fun r b n hr => by
     rw [hreg] at hr
-    exact aregs_ok h (List.mem_of_getElem? hr)
+    exact lead_regs h (List.mem_of_getElem? hr)
   have hb1 : (c4.envAt k g1 s0.data).regions[1]? = some (reg m0 .rdi, 328) := by rw [hreg]; rfl
   have l320 : (c4.envAt k g1 s0.data).load 1 320 8 = BitVec.ofNat 64 st.cut :=
-    load_mine hrt hS hA (by decide) hb1 hcutU (p_mine8 h (by decide))
+    load_mine hrt hS hA (by decide) hb1 hcutU (lead_mine8 h (by decide))
   -- the conditions
   have hassert : ∀ b, (SBool.not (.cmp .eq .W64 (.var 21) (.bin .mul .W64 (.var 20) (.var 22)))).eval
       (c4.envAt k g1 s0.data) = b → b = false → (g 20).toNat * st.leaves.rowBytes = 8 * xs.length := by
@@ -132,7 +132,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       rw [min256_toNat, e20]
     have g20 : gOf σ8 (c4.envAt k g1 s0.data) 20 = g 20 := e20
     refine ⟨⟨(df_leaf (st := s0) hm).trans hdf, rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ,
-      ?_, ?_, ?_, xa_leaf h hS hA rfl hm hw hxk⟩, ?_, ?_, ?_⟩
+      ?_, ?_, ?_, lead_leaf h hS hA rfl hm hw hxk⟩, ?_, ?_, ?_⟩
     · show (g1 22).toNat = _; rw [e22]; exact h22
     · show (g1 21).toNat = _; rw [e21]; exact h21
     · rw [g20]; exact h20
@@ -143,18 +143,27 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       s.pc = Host.addrOf (k + c8.i) → edgeOkF 18 σ8 c4 c8 3 Sy limF = true →
       writesWithin Sy limF = true → (g 20).toNat * st.leaves.rowBytes = 8 * xs.length →
       (st.cut ≠ 0 → 0 < (g 20).toNat >>> st.cut ∧ (g 20).toNat % min (g 20).toNat 256 = 0) →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8
+      Eventually tr (fun s => AtStop s ∨ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8
         (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s (rtRel σ0.own)) s :=
     fun hm hpc hok hw hmul hc => .done _ (.inr ⟨_, hA.nextF (B := c8) hm hpc (k0 := 18) (σ := σ8) (p := 3)
       (lim := limF) hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_cov h)) .inr)
       (hP8 hm hw hmul hc)⟩)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w4
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  have hfit := headGap_fits (k := k) (A := c4) (d := s0.data) hreg rfl
+  have hin := headGap_in (k := k) (A := c4) (d := s0.data) hrt hS hreg
+  refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (w4Gap.trans w4)
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w4_noRet.1 w4P279 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  refine ⟨fun s ⟨hm, _, hpc⟩ =>
+      (panic_walkGap hlift hp hA.wf w4_noRet.1 hfit (w4P279Gap.trans w4P279) hpc hm hin).monoR
+        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w4_noRet.2.1 w4P308 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf w4_noRet.2.2.1 w4P147 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ =>
+      (panic_walkGap hlift hp hA.wf w4_noRet.2.1 hfit (w4P308Gap.trans w4P308) hpc hm hin).monoR
+        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    fun s ⟨hm, _, hpc⟩ =>
+      (panic_walkGap hlift hp hA.wf w4_noRet.2.2.1 hfit (w4P147Gap.trans w4P147) hpc hm hin).monoR
+        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no cut
     have hc0 := (hcut _ hc.1).mp rfl
@@ -187,12 +196,14 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       else BitVec.ofNat 64 256) at hr10
     rw [hch] at hr10
     rw [e20, eq_ofNat_toNat (x := g 20) rfl] at hrax
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code144) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code144) hm
       (by rw [hrdx]; rfl) (by rw [hr10]; exact low32_ne (by omega) (by omega))
       (by rw [hrax, hr10, hq32]; exact e40) (by rw [hrax, hr10, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wD144 hA.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
+    refine walk_thenGap hlift hp (wD144Gap.trans wD144) hfit hA.wf ⟨trivial, trivial, trivial⟩ hin (by rw [hps]) hms
       ⟨fun s'' ⟨hm', hc', hpc'⟩ => ?_,
-        fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hp hA.wf w4_noRet.2.2.2.2 wD144P hpc' hm').mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+        fun s'' ⟨hm', _, hpc'⟩ =>
+      (panic_walkGap hlift hp hA.wf w4_noRet.2.2.2.2 hfit (wD144PGap.trans wD144P) hpc' hm' hin).monoR
+        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         trivial⟩
     have hrm := hc'.1
     simp only [SBool.eval, Sym.eval] at hrm
@@ -221,11 +232,13 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       else BitVec.ofNat 64 256) at hr10
     rw [hch] at hr10
     rw [e20, eq_ofNat_toNat (x := g 20) rfl] at hrax
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code58) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r10) (i := 40) (j := 41) (placed_infix hp code58) hm
       (by rw [hrdx]; rfl) (by rw [hr10]; exact ofNat_ne (by omega) (by omega))
       (by rw [hrax, hr10, hq.1]; exact e40) (by rw [hrax, hr10, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wD58 hA.wf ⟨trivial, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => (panic_walk hp hA.wf w4_noRet.2.2.2.1 wD58P hpc' hm').mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+    refine walk_thenGap hlift hp (wD58Gap.trans wD58) hfit hA.wf ⟨trivial, trivial, trivial⟩ hin (by rw [hps]) hms
+      ⟨fun s'' ⟨hm', _, hpc'⟩ =>
+      (panic_walkGap hlift hp hA.wf w4_noRet.2.2.2.1 hfit (wD58PGap.trans wD58P) hpc' hm' hin).monoR
+        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
         fun s'' ⟨hm', hc', hpc'⟩ => ?_, trivial⟩
     have hrm := hc'.1
     simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hrm
@@ -233,6 +246,42 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [and_self_apply, eq_apply, e41, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hn64)] at hrm
     exact hnext hm' hpc' e58_ok e58_ww hmul fun _ => ⟨hsh, by simpa using hrm⟩
+
+/-- **From `c4` to `c8`**, or a panic, under any step relation that takes `absorb`'s own steps there, none of which
+reads the header's `OnceLock` (`LiftO`). -/
+theorem c4_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
+        (rtRel σ0.own))
+      s0 :=
+  c4_stepG hlift hp h.lead hS hA0
+
+/-- **From `c4` to `c8`**, or a panic, under any step relation that takes `absorb`'s own steps there (`LiftL`). -/
+theorem c4_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
+    Eventually tr (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
+        (rtRel σ0.own))
+      s0 :=
+  c4_stepO (liftO_of hlift) hp h hS hA0
+
+/-- **From `c4` to `c8`**, or a panic (`c4_stepR`). -/
+theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
+        (rtRel σ0.own))
+      s0 :=
+  c4_stepR liftL_step1 hp h hS hA0
 
 end
 

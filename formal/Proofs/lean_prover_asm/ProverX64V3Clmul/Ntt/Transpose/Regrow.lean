@@ -264,6 +264,27 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       · exact hb
       · simp only [List.foldl_cons, List.foldl_nil] at hb
         exact List.mem_of_mem_erase hb
+  -- The old lines' block is live no more, unless the call hands it out again.
+  have hfreed : ∀ b ∈ σ'.live, b ∉ h'.block 64 → b ≠ lineBlock l := fun b hb hn he ↦ by
+    have hpos : 0 < b.2 := (hrt.2.1.2.2 b (hback b hb hn)).2.2.2.2.1
+    subst he
+    rw [hlive, List.mem_append] at hb
+    have hb := hb.resolve_left hn
+    have hl0 : 0 < l.2 := Nat.pos_of_mul_pos_left hpos
+    unfold VecHdr.block at hlb hb
+    split at hb
+    · next hc =>
+      have e : (BitVec.ofNat 64 l.2).toNat = 0 := by
+        have hc : BitVec.ofNat 64 l.2 = 0 := hc
+        rw [hc]
+        rfl
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl64] at e
+      omega
+    · next hc =>
+      have := hlb _ (by simp only [hc, ↓reduceIte]; exact List.mem_singleton_self _)
+      simp only [List.foldl_cons, List.foldl_nil] at hb
+      rw [this.1] at hb
+      exact not_mem_erase hrt.2.1.2.1 hpos hb
   -- A byte of a cell or of a thread's words: none of what the call may release or hand out.
   have hoff : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p ∨ ThreadWord x.tbs i p →
       (d.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ InRange (lineBlock l).1 (lineBlock l).2 p := fun i hi p hp ↦ by
@@ -321,7 +342,7 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact (hth.1 i hi).2.2 p hp b (hback b hb hbn) hin
   refine ⟨fun i hi ↦ ⟨?_, fun j hj hij p hp hq ↦ ?_, fun p hp ↦ ⟨fun ho ↦ ?_, fun hq ↦ ?_⟩⟩,
     fun i hi p hp ↦ ?_, fun b hb hne ↦ ?_, fun p hp ↦ toRtMem p (hown' p hp), fun b hb hn p hp ↦ ?_,
-    fun p hp ↦ ?_⟩
+    fun p hp ↦ ?_, fun b hb hn ↦ ?_⟩
   · by_cases hi0 : i = 0
     · subst hi0; rw [lines0_zero]; exact fun _ ↦ hlv'
     · rw [lines0_ne hi0]
@@ -390,9 +411,21 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       exact toRtMem p (hnew p hp)
     · exact hR.2.2.2.2.1 b (hback b hb hbn) hn p hp
   · rcases hown' p hp with h | h | h
-    · exact hR.2.2.2.2.2 p h
+    · exact hR.2.2.2.2.2.1 p h
     · exact (hnone p h).imp_left .inr
     · exact hR.linesOut h0 h
+  · refine .inr ?_
+    by_cases hbn : b ∈ h'.block 64
+    · rw [hblk, List.mem_singleton] at hbn
+      exact ⟨0, h0, by rw [lines0_zero]; exact hbn⟩
+    · rcases hR.2.2.2.2.2.2 b (hback b hb hbn) hn with h | ⟨i, hi, he⟩
+      · exact absurd h List.not_mem_nil
+      · by_cases hi0 : i = 0
+        · subst hi0
+          rw [lines0_zero] at he
+          exact absurd he (hfreed b hb hbn)
+        · rw [lines0_ne hi0] at he
+          exact ⟨i, hi, by rw [lines0_ne hi0]; exact he⟩
 
 end
 

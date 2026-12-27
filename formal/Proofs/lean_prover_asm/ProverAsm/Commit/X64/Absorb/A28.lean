@@ -1,13 +1,16 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.AU
+public import ProverAsm.Commit.X64.Absorb.LeadGap
+import all ProverAsm.Commit.X64.Absorb.CX
 
 /-!
 # `MerkleBuilder::absorb`: after the swap
 
 From `cS` (`cS_step`): an uncut tree hashes the rows into its leaves (`cU_leaf`, to `cU`); a cut tree divides
 the rows' bytes by the chunk's, 32-bit or 64-bit, to `c28` (`P28`: the cut, the chunk's bytes, the remainder);
-a zero chunk panics.
+a zero chunk panics. `cS_stepR` is the same under any step relation that takes the steps that read `leadRdO` and write
+the stack (`LiftO`), given the run of `LeafHasher::hash` in it.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -17,7 +20,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf)
-open ProverAsm.Statement.Keccak (LeafHashSpec leafHashStack)
+open ProverAsm.Statement.Keccak (LeafHashPre LeafHashPost LeafHashSpec leafHashStack leafHashSym)
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -26,7 +29,8 @@ set_option Elab.async false
 
 /-- At `c28`: `cS`'s facts, a cut tree, the cut (ghost 32) and its low six bits (30), the chunk's bytes (31),
 the remainder of the rows' bytes by them (41). -/
-def P28 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def P28 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PS rt S σ0 m0 X Y st fp done first xs g d ∧ st.cut ≠ 0 ∧ (g 32).toNat = st.cut ∧ (g 30).toNat = st.cut ∧
@@ -37,18 +41,35 @@ theorem and63_apply {c : Nat} (hc : c ≤ 8) :
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c)) (BitVec.ofNat 64 63)).toNat = c := by
   interval_cases c <;> rfl
 
+/-- The walks re-run without the header's `OnceLock` have the same leaves: they do not read it, and store to neither the
+builder nor `memcpy`'s slot. -/
+private theorem wSGap : runGap headGap code (jumpTable code) cuts cS.i cS.S =
+    run code (jumpTable code) cuts cS.i cS.S := by
+  rw [wS]; decide +kernel
+private theorem wSP313Gap : runGap headGap code (jumpTable code) cuts 313 wS.S1 =
+    run code (jumpTable code) cuts 313 wS.S1 := by
+  rw [wSP313]; decide +kernel
+private theorem wD116Gap : runGap headGap code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3) =
+    run code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3) := by
+  rw [wD116]; decide +kernel
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `cS`**: to `cU` (an uncut tree's leaves), to `c28` (a cut tree's division), or a panic. -/
-theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
+/-- **From `cS`**: to `cU` (an uncut tree's leaves), to `c28` (a cut tree's division), or a panic. An uncut tree
+calls `LeafHasher::hash`: `hspec` and `hargs` are `cU_leafR`'s. -/
+theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
+    (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
+    (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl))
+    (hargs : st.cut = 0 → ∀ m, HashArgs m0 0 (8 * xs.length) (rowsOf st.leaves.rowBytes xs).length
+      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre Sl m → Pc m)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
+    Eventually tr (fun s => AtStop s ∨ ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
         (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own) ∨
@@ -96,12 +117,9 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [l8, mul_apply_toNat (by rw [elow 23 (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt u8.1, hC]; omega),
       elow 23 (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt u8.1, hC]
   -- the cut's test
-  have hcutT : ∀ b, (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
-      (cS.envAt k g1 s0.data) = b → b = false → st.cut ≠ 0 := by
-    rintro b hc rfl
-    simp only [SBool.eval, Sym.eval] at hc
-    rw [l320, and_self_apply, eq_apply, decide_eq_false_iff_not, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc
-    omega
+  have hcut1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
+      (cS.envAt k g1 s0.data) = false → st.cut ≠ 0 := fun hc h0 =>
+    Bool.eq_false_iff.mp hc ((cS_cut h hS hA).mpr h0)
   -- the edge to `c28`
   have hσ28 : ∀ j, j < 30 ∨ j = 41 → gOf σ28 (cS.envAt k g1 s0.data) j = g1 j := fun j hj => by
     have h1 : (j == 30) = false := by simp; omega
@@ -113,7 +131,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hnext : ∀ {Sy : SState} {s : MachineState}, Match (cS.envAt k g1 s0.data) Sy s.data →
       s.pc = Host.addrOf (k + c28.i) → edgeOkF 18 σ28 cS c28 3 Sy limF = true →
       writesWithin Sy limF = true → st.cut ≠ 0 →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
+      Eventually tr (fun s => AtStop s ∨ ∃ g',
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
           (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
             (rtRel σ0.own) ∨
@@ -139,9 +157,16 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     · rw [g31, hσ28 23 (.inl (by omega)), elow 23 (by omega), ← hC]
     · rw [g31, hσ28 41 (.inr rfl), e41, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := Nat.mod_le R C; omega),
         ← hR]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wS ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, hc, hpc⟩ => (cU_leaf h hS hSl hspec hA hm hc.1 hpc).mono fun s ⟨g', h'⟩ => .inr ⟨g', .inl h'⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wS_noRet wSP313 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  have hfit := headGap_fits (k := k) (A := cS) (d := s0.data) hreg rfl
+  have hin := headGap_in (k := k) (A := cS) (d := s0.data) hrt hS hreg
+  refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wSGap.trans wS)
+    ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, hc, hpc⟩ => by
+      have hcut := (cS_cut h hS hA).mp hc.1
+      exact (cU_leafR h hS hSl hspec (hargs hcut) hA hm hcut hpc).monoR fun s ⟨g', h'⟩ => .inr ⟨g', .inl h'⟩,
+    fun s ⟨hm, _, hpc⟩ => (panic_walkGap hlift hp hA.wf wS_noRet hfit (wSP313Gap.trans wSP313) hpc hm hin).monoR
+      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`
     obtain ⟨d, pc⟩ := s
@@ -163,10 +188,10 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code155) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code155) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact low32_ne hC32 hC0)
       (by rw [hrax, hr13, hq32]; exact e40) (by rw [hrax, hr13, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    exact hnext hms (hps.trans rfl) e155_ok e155_ww (hcutT _ hc.2.2.1 rfl)
+    exact hnext hms (hps.trans rfl) e155_ok e155_ww (hcut1 hc.2.2.1)
   · -- the 64-bit `div`
     obtain ⟨d, pc⟩ := s
     change pc = Host.addrOf (k + 116) at hpc
@@ -180,11 +205,25 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact ofNat_ne (by omega) hC0)
       (by rw [hrax, hr13, hq.1]; exact e40) (by rw [hrax, hr13, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wD116 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s'' ⟨hm', _, hpc'⟩ => hnext hm' hpc' e116_ok e116_ww (hcutT _ hc.2.2.1 rfl), trivial⟩
+    refine walk_thenGap hlift hp (wD116Gap.trans wD116) hfit hA.wf ⟨trivial, trivial⟩ hin (by rw [hps]) hms
+      ⟨fun s'' ⟨hm', _, hpc'⟩ => hnext hm' hpc' e116_ok e116_ww (hcut1 hc.2.2.1), trivial⟩
+
+/-- `cS_stepR` in the plain step. -/
+theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+        (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+          (rtRel σ0.own) ∨
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
+        (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
+  cS_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ hP => hP) hA0
 
 end
 

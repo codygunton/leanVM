@@ -30,7 +30,7 @@ on:
       # `changes.yml`'s `prover_asm_targets`: when not empty, the model libraries that a pull request changes and those
       # that import them (`.github/scripts/affected.py`, `prover_asm_targets`), and the job builds only them.
       targets:
-        description: The libraries to build, space-separated, or empty for every target and check
+        description: Model libraries or `ProverAsmWitnessPlace`, space-separated, or empty for all targets and checks
         type: string
         default: ""
 
@@ -42,6 +42,9 @@ env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+  # Whether the build reads the pinned prover assembly and the host that `place-gen.py` writes from it: a full build, or
+  # `targets` that names the host. The model libraries read neither.
+  PIN: ${{ inputs.targets == '' || contains(inputs.targets, 'ProverAsmWitnessPlace') }}
 
 jobs:
   proofs:
@@ -58,7 +61,7 @@ jobs:
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       # The toolchain's `rust-lld`, which links the pinned assembly for the empirical check.
       - uses: dtolnay/rust-toolchain@stable
-        if: inputs.targets == ''
+        if: env.PIN == 'true'
       # The interpreter that `python3` names, as in `sig-asm-proofs.yml`: the runner's own has no pip, the emulator below
       # is installed into this one, and the gate mutation tests read the lakefile with its `tomllib`.
       - uses: actions/setup-python@v5
@@ -68,7 +71,7 @@ jobs:
       # gate mutation tests and the empirical check, and the emulator that check runs both architectures' assembly
       # under, at the version `sig-asm-proofs.yml` pins.
       - name: Install the assembler and the emulator
-        if: inputs.targets == ''
+        if: env.PIN == 'true'
         run: |
           "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm
           python3 -m pip install unicorn==2.1.4
@@ -113,8 +116,11 @@ jobs:
           formal/tools/test-kernel-replay.sh
           bash formal/tools/test-fast-check.sh
       - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
-        if: inputs.targets == ''
+        if: env.PIN == 'true'
         run: formal/Bridge/rustc_prover/pin.sh
+      - name: Write the host of the pinned functions (`ProverAsmWitnessPlace` reads it)
+        if: env.PIN == 'true'
+        run: python3 -I formal/Proofs/lean_prover_asm/scripts/place-gen.py
       - name: Build the prover assembly proofs
         if: inputs.targets == ''
         run: |
@@ -174,6 +180,7 @@ jobs:
           Bridge/rustc_prover/ingest/wrappers.sh --check
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
+          python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a flipped byte of the known answers, and a changed statement that still elaborates
       # against its proofs. A hypothesis that no proof uses is listed there as one.

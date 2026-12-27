@@ -137,7 +137,7 @@ theorem out_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) 
 since the start. -/
 theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {a : BitVec 64}
     {os : List (BitVec 64 × Nat)} (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb os d a) : OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
@@ -168,7 +168,7 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
 /-- **A protected byte is not in `transform`'s footprint**, off the callee's stack and none of the pool's at the
 start. -/
 theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64} (hP : Prot σ0 T sc m0 p)
     (hns : ¬ scratch d Sr p) (hnp : ¬ (PoolMem pool wp T m0.dmem p ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs p))
@@ -204,7 +204,7 @@ theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Mach
 frame's base. -/
 theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} :
@@ -220,7 +220,7 @@ theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
 /-- **A frame byte is not in `transform`'s footprint** at a call from the frame's base. -/
 theorem frame_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb os d p :=
@@ -367,18 +367,48 @@ theorem keep_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       · exact hnw (.inr (.inl hx))
       · exact hnw (.inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))))
 
-/-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_pre`,
-`Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s contract is
-`TransformSpec`'s for the sink's (`SinkSpec`, `SinkJob.Steps`, `SinkJob.Composes`); `J`'s bridge gives the sink's
-clauses and the window's words off its `Fresh` (`SinkReady`), its footprint (`SinkFoot`) and its step
+/-- **`transform`'s run for one job at `commit_keeping`'s calls**: what the proof of the windows uses of `transform`.
+The job `j`, its bytes `Jb`, its heap `H` and `J` are fixed. For all `b`, `w`, `buf`, `ev`, `tb`, `σ`, `lines` and each
+state `d` such that
+
+- `w` is a window of `2^b`: `b ≤ 1`, `0 < w`, `w ≤ 2^b`;
+- `d` is entered at the frame's base, `rspOf d = fragBase m0`, the result's slot in RDI and the table's in RSI;
+- the runtime went from `σ0` at `m0` to `σ` in `d` by code that dispatches (`DispatchRt`);
+- memory is `m0`'s but for what the fragment writes, with its `S` bytes of stack (`FragSame`);
+- the table is in its slot, its buffers at `ev` and `tb` (`NttL`), and the window's buffer is new since the start
+  (`FreshK`);
+- `J` holds in `d` with `2^b - w` windows done, for the buffer at `buf` and the table's buffers at `ev` and `tb`;
+- the window's buffer is off the job's `Fresh`;
+- `TransformPre` holds in `d`, with the stack `Sr` for `transform` and `Ss` for the sink, the runtime at `σ`, the
+  scratches holding `lines`, and the arguments `keepArgs m0 msg b w buf`,
+
+`transform` runs from `d` to its return with `TransformPost` and the hole left alone, or to a stop. These are all its
+premises. The caller proves each of them at its call (`cL_step`). -/
+def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
+    (J : JRel) : Prop :=
+  ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
+    SpecOrStop (Kraken.label! transformLabel)
+      (fun d ↦ b ≤ 1 ∧ 0 < w ∧ w ≤ 2 ^ b ∧ rspOf d = Fragment.fragBase m0 ∧ reg d .rdi = frameAt m0 480 ∧
+        reg d .rsi = frameAt m0 1712 ∧ DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
+        FragSame S σ0 pool wp T sc m0 d ∧ NttL σ0 m0 σ T lines (buf, 8 * winWords m0 b) ev tb d ∧
+        FreshK σ0 σ m0 (buf, 8 * winWords m0 b) d ∧
+        J (otherBlocks m0 (buf, 8 * winWords m0 b) ev tb) (2 ^ b - w) σ lines d ∧
+        (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) ∧
+        TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d)
+      fun d d' ↦ TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d d' ∧
+        HoleKept d d'
+
+/-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
+`Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s run is
+`TransformRun` for the sink's job; `J`'s bridge gives the sink's
+clauses and the window's words off its `Fresh` (`SinkReadyAt`), its footprint (`SinkFoot`) and its step
 (`SinkStep`). -/
 theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hSr : Sr + 8 ≤ S) {Ss : Nat} {tb0 : BitVec 64} {off0 : Nat} (htr : TransformSpec rt Sr Ss cell tb0 off0)
-    (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
-    {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {J : JRel}
-    (hsink : SinkSpec rt Ss (keepSink m0) j Jb H) (hsteps : j.Steps) (hJF : JFrame σ0 T sc m0 J)
-    (hcomp : j.Composes Jb H) (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {J : JRel} (htr : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJF : JFrame σ0 T sc m0 J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
@@ -394,10 +424,10 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   rw [hb38] at v43 v47 v46 hwb
   have hrs : cL.rs[0]? = some (17, 2888 + 8) := rfl
   have h0 := Fragment.region0 hA hrs st.data
-  obtain ⟨rdi, -, -, -, -, -, rsp⟩ := wL_regs
-  obtain ⟨hok, hcov, -⟩ := wL_ok
+  obtain ⟨rdi, rsi, -, -, -, -, rsp⟩ := wL_regs
+  obtain ⟨hok, hcov, hwr⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_pre h hSr hJF hJR hA hm
+  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_preAt h hSr hJF hJR hA hm
   rw [hb38] at hft hfb1 hlb hJ1 hAw hpre
   have e48 : ∀ d, (gC σT [] [] (cL.envAt k g st.data) d 48).toNat = (g 48).toNat - 1 := fun d => by
     rw [gC_gok σT [] [] _ d 48 (by simp [exOf])]
@@ -410,11 +440,14 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     hA.kept.off.trans_kept (hm.kept_ro hA.wf)
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
-      (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
-    (htr σ T pool wp { sc with lines := lines } (keepArgs m0 msg b (g 48).toNat (g 42)) j Jb H htb hoff hsink
-      hsteps hcomp hAw) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
-  obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
-    hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
+      (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data)
+    (Qc := fun d d' => TransformPost rt Sr σ T pool wp cell { sc with lines := lines }
+      (keepArgs m0 msg b (g 48).toNat (g 42)) j H d d' ∧ HoleKept d d') hA hm hpc
+    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrdi, reg_frame hA hrs hm rsi rfl,
+      hrt1, fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩ rfl hok
+      fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
+  obtain ⟨⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24,
+    u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩, hhole⟩ := hq
   have hk12 : KeptOff (RtMem σ T lines st1.data.dmem) st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
   -- what neither the result's slot, the builder's, nor `transform`'s footprint holds keeps its bytes
@@ -456,7 +489,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep_rt hrt1.1.2.1 hlb (live_step hD2 hfb1.1 hpos8 hlb) hk12,
     offLines_step hD2 hrt1.1.2.1 hfb1.1 hlb, hal, ?_, ?_⟩
   · -- the table: its slot and buffers keep their bytes
-    refine nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => keep12 a ?_ ?_
+    refine nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => keep12 a ?_ ?_
     · simp only [nttRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | hr | hr
       · exact not_inLim_slot h h0 (o := 1712) (n := 48) (by decide) (by decide) ha
@@ -475,7 +508,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         exact fresh_not_trW h hSr hrt1 hrsp hfb1.2.2.2.1 (List.mem_cons_of_mem _ hr') hf.1 hf.2.1 hf.2.2 ha
   · -- `J` one window on
     have hJ2 := hJS b (g 48).toNat (g 42) ev tb σ σ' lines lines' st1.data st2.data bs dd hb1 hw0 hwb hrsp hrt1 hfb1
-      hlb hJ1 hbl hsame hD2 (fun p hp => hso p (by rwa [hrdi])) hk12 hheap
+      hlb hJ1 hbl hsame hD2 (fun p hp => hso p (by rwa [hrdi])) hk12 hheap hhole
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]

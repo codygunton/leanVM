@@ -66,7 +66,7 @@ def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitV
     BlockOk (rtL σ0 T sc) buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧
     (∀ q, InRange pv.ptr pv.cap.toNat q → ¬ (PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨
       2 ≤ T ∧ LateMem σ0 T sc.tbs q)) ∧
-    PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
+    PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap) ∧ HoleKept m0 d
 
 /-- **The facts at `cR`**, after `do_reserve_and_handle`: `Room`, the value's limbs, the direction flag clear. -/
 def PR (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -201,7 +201,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
   have hMid := store_mid h hS8 hA hm hw hst
-  obtain ⟨σ, lines, p, zcap, zp, -, hD, hps, -, hz, hfr⟩ := hMid
+  obtain ⟨σ, lines, p, zcap, zp, -, hD, hps, -, hz, hfr, hhole⟩ := hMid
   have hc63 : cap0 < 2 ^ 63 := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -⟩ := id h
     have hcc : cap = cap0 :=
@@ -301,7 +301,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       fun q hq hr => (reads_late_off h hr).2.2
         ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))),
-          by rwa [hcapN] at hq⟩, hz, hfr⟩, h24, h27,
+          by rwa [hcapN] at hq⟩, hz, hfr, hhole⟩, h24, h27,
       ?_, ?_, hlimbs, hm.df.trans hdf⟩
   · simp only [cW, List.mem_singleton] at hq
     subst hq

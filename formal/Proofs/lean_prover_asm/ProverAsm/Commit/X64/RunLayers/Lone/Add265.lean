@@ -64,6 +64,7 @@ theorem w265_4 : ∀ t < 16, ∀ u < 8, findWrite 14 (8 * t + u) w265.S4.mem = s
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
+  {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- The top row from `n` rounded down to 16 on. -/
@@ -81,9 +82,10 @@ def After265 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **Sixteen lanes on the add path.** -/
-theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
+theorem c265_step (C : LConf tr Rd Wr S a m0)
+    (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c265 (P265 S a m0) g st) :
-    Eventually (step1 Host.exe) (After265 k S a m0 (μ265 a g)) st := by
+    Eventually tr (After265 k S a m0 (μ265 a g)) st := by
   obtain ⟨⟨hb0, hG⟩, hadd, htw, j, hj, c, hrow, hc16, hcn, h72, h70, h71, h73, hrows⟩ := hA.p
   have hn16 : 16 * (a.n / 16) ≤ a.n := Nat.mul_div_le _ _
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -134,7 +136,9 @@ theorem c265_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g 
     rw [hadd.1, eq_and12] at hb
     subst hb
     simp
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w265
+  refine At2.walkR C.lift hp hA
+    (in_two C h hS (m := 16) hRA (by decide) hj (show c + 16 ≤ a.n by omega) (by decide) e72 e73)
+    (cuts := cuts) (jt := jumpTable code) w265
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

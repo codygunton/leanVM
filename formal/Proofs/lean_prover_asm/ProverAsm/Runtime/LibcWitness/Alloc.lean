@@ -66,10 +66,10 @@ theorem gotSlots_sub [Kraken.Labels] {σ : RtState} {d : DataMem} (h : GotSlots 
   ⟨h.1, fun b hb => h.2.1 b (hl.subset hb), h.2.2⟩
 
 section
-variable [Host] {k B S : Nat}
+variable [Host] {k B S : Nat} {N : Names}
 
 /-- A `retq` block from a state at the entry's RSP whose return address is unchanged. -/
-theorem ret1 (hp : Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]? = some b)
+theorem ret1 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (blocksOf N)[i]? = some b)
     (hne : b ≠ []) {S' : SState} (hx : exec b sRet = some (S', .ret (.load 0 0 8)))
     (hrsp : S'.reg .rsp = some (.ptr 0 8)) (hrax : S'.reg .rax = some (.reg .rax))
     (hmem : S'.mem = []) (hk : keeps sRet S' = true) {m : MachineData} {st : MachineState}
@@ -83,7 +83,7 @@ theorem ret1 (hp : Placed libc k) {i : Nat} {b : List Directive} (hb : blocks[i]
   ret_then (blk hp hb hne) hx hrsp hrax hmem hk hpc hstk hsp hslot
 
 /-- **The dispatch on the mode** in R8: to `dispTarget md`, registers and memory kept. -/
-theorem disp (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 26))
+theorem disp (hp : Placed (libcOf N) k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 26))
     {md : Nat} (hmd : (reg st.data .r8).toNat = md) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + off (dispTarget md)) → KeepR st.data st'.data →
       reg st'.data .rax = reg st.data .rax → st'.data.dmem = st.data.dmem →
@@ -174,8 +174,9 @@ theorem WordAt.inj {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a 
   h.2.symm.trans h'.2
 
 /-- `malloc` from the bump word on. -/
-theorem malloc_bump (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m) (hpos : 0 < (reg m .rdi).toNat)
-    {st0 : MachineState} (hpc0 : st0.pc = Host.addrOf (k + off 22)) (hd0 : st0.data.dmem = m.dmem) (hs0 : Saved m st0.data)
+theorem malloc_bump (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
+    (hpos : 0 < (reg m .rdi).toNat) {st0 : MachineState} (hpc0 : st0.pc = Host.addrOf (k + off 22))
+    (hd0 : st0.data.dmem = m.dmem) (hs0 : Saved m st0.data)
     (hsp0 : reg st0.data .rsp = rspOf m) (hdi0 : reg st0.data .rdi = reg m .rdi) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', Allocated (wrt B) S σ σ' m st.data (reg st.data .rax) (reg m .rdi).toNat
@@ -220,7 +221,7 @@ theorem malloc_bump (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre 
 
 /-- **`malloc` meets its contract**, for the witness's runtime; with room in the heap it does not fail; and it hands out the start block of a
 thread that has started (`Cached`). -/
-theorem malloc_room (hp : Placed libc k) (hdf : DfKept) (σ : RtState) : Spec (Kraken.label! "malloc")
+theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : Spec (Kraken.label! "malloc")
     (fun m ↦ RtPre (wrt B) S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
     (fun m m' ↦ ((∃ σ', Allocated (wrt B) S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
@@ -369,11 +370,11 @@ theorem malloc_room (hp : Placed libc k) (hdf : DfKept) (σ : RtState) : Spec (K
     fun _ _ _ => ⟨hA.ne, fun h' => absurd hsz h'⟩⟩, fun v' hc' => by rw [WordAt.inj hv hc'.1]⟩
 
 /-- **`malloc` meets its contract**, for the witness's runtime. -/
-theorem malloc_spec (hp : Placed libc k) (hdf : DfKept) : MallocSpec (wrt B) S := fun σ m h =>
+theorem malloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : MallocSpec (wrt B) S := fun σ m h =>
   (malloc_room hp hdf σ m h).mono fun _ ⟨h1, h2, ⟨⟨σ', h3, _⟩, _⟩, h4⟩ => ⟨h1, h2, ⟨σ', h3⟩, h4⟩
 
 /-- **`free` meets its contract**, for the witness's runtime: the block leaves the live blocks. -/
-theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec (wrt B) S := by
+theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S := by
   intro σ n
   refine spec_df hdf fun m hpre _ => ?_
   rw [lbl hp (i := 47) rfl]
@@ -390,7 +391,7 @@ theorem free_spec (hp : Placed libc k) (hdf : DfKept) : FreeSpec (wrt B) S := by
 
 /-- **`__cxa_thread_atexit_impl` meets its contract**, for the witness's runtime: it records
 nothing, and the runtime's state is unchanged. -/
-theorem cxaThreadAtexit_spec (hp : Placed libc k) (hdf : DfKept) : CxaThreadAtexitSpec (wrt B) S := by
+theorem cxaThreadAtexit_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : CxaThreadAtexitSpec (wrt B) S := by
   intro σ
   refine spec_df hdf fun m hpre _ => ?_
   rw [lbl hp (i := 56) rfl]
@@ -417,7 +418,7 @@ theorem retOf_eq {m m' : MachineData} (hr : rspOf m' = rspOf m)
   rw [hr, loadInt_congr hslot]
 
 /-- **`calloc` meets its contract**, for the witness's runtime, with `memset`'s contract. -/
-theorem calloc_spec (hp : Placed libc k) (hdf : DfKept)
+theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec (wrt B) S := by
   intro σ
   refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_

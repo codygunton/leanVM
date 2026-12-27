@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transpose.Facts
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.Hole
+public import ProverX64V3Clmul.Runtime.Live
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -95,7 +96,7 @@ theorem noTask_post (hx : Ok x) {st' : MachineState}
     saved_rt _ h3 fun _ ↦ hx.rel_rtMem, hm.df,
     HoleKept.of_sameOutside hW fun a h ↦ hx.stack.2.2.isSome_of_inRange (hf a h).1⟩
   rw [Function.update_eq_self]
-  exact rtStep_of_offRt hrt hx.2.2.2.1 hk hW fun p h ↦ hx.offRt (hf p h).1
+  exact ⟨rtStep_of_offRt hrt hx.2.2.2.1 hk hW fun p h ↦ hx.offRt (hf p h).1, NewLiveIn.of_live_eq rfl⟩
 
 end
 
