@@ -18,7 +18,7 @@ and the dispatch of one worker take `S + 1384` bytes of the call's stack.
 
 - `Call.lone_srcSite`: the closure's site there.
 - `Call.LateP.lone`: the record after the claim.
-- `Call.inlRuns`: `Call.InlRuns`, from the placed code and the contracts of the C library.
+- `Call.PassEnv.inlRuns`: `Call.InlRuns`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -63,7 +63,7 @@ theorem wInl_regs : wInl.S0.reg .rsp = some (.ptr 0 0) ∧ wInl.S0.reg .rdi = so
   decide +kernel
 
 section
-variable [Host] {k S N0 : Nat} {c : Call} {it ev tb : BitVec 64} {s : Nat} {inP stream : Bool} {σ : RtState}
+variable [Host] {k S : Nat} {c : Call} {it ev tb : BitVec 64} {s : Nat} {inP stream : Bool} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {st : MachineState} {R : BitVec 64 → Prop} {e : MachineData} {d : DataMem}
 
 /-- **The return's jump** (729): to 452, with the registers and memory kept. -/
@@ -121,7 +121,7 @@ theorem stack_arg (r q : BitVec 64) (h1 : 632 ≤ (q - (r - 624#64)).toNat) (h2 
   bv_omega
 
 /-- **A byte of the cuts' regions on the call's stack below the frame's words** is one of the return slot. -/
-theorem Call.PassEnv.stack_low (H : c.PassEnv it k S N0) {q : BitVec 64} (hq : InRegions c.regs q ∨ q = it)
+theorem Call.PassEnv.stack_low (H : c.PassEnv it k S) {q : BitVec 64} (hq : InRegions c.regs q ∨ q = it)
     (h1 : scratchRet c.m0 c.S q) (h2 : q.toNat < c.fbase.toNat + 8) : InRange c.fbase 8 q := by
   have hp := H.pre
   have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
@@ -165,15 +165,16 @@ theorem Call.PassEnv.stack_low (H : c.PassEnv it k S N0) {q : BitVec 64} (hq : I
 /-! ## The site -/
 
 /-- **The closure's site at its entry**, for the claim of all tasks. -/
-theorem Call.lone_srcSite (H : c.PassEnv it k S N0) (hS : S + 1384 ≤ c.S) (hl : c.LayerOk s)
+theorem Call.lone_srcSite (H : c.PassEnv it k S) (hl : c.LayerOk s)
     (L : c.LateP it σ ls e.dmem) (hsp : rspOf e = c.fbase) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
     (hal : stream = true → c.a.w.toNat % 64 = 0 ∧ c.a.numNtts % 8 = 0)
-    (hI : (c.wjob s inP ev tb stream).Inv e.dmem) : SrcSite (c.ldisp s S σ ls e) (c.wjob s inP ev tb stream) N0 := by
+    (hI : (c.wjob s inP ev tb stream).Inv e.dmem) : SrcSite (c.ldisp s S σ ls e) (c.wjob s inP ev tb stream) 1824 := by
   have hp := H.pre
+  have hS := H.stack
   have hin := H.inl
   have ht := H.tls
   have hs := H.pub
-  have hroom := H.room
+  have hroom : c.rt.budget + 640 ≤ S := Nat.le_trans (Nat.add_le_add_left (by decide) _) H.room
   have R0 := L.core.loneRoom hp hs hS hsp
   have hB2 : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
   have hnw : ∀ {o n : Nat}, o + n ≤ 632 → 0 < n → NoWrap (c.fr o) n := fun {o n} hon hn => by
@@ -231,7 +232,8 @@ theorem Call.lone_srcSite (H : c.PassEnv it k S N0) (hS : S + 1384 ≤ c.S) (hl 
     ⟨hp.num_pos, fun e => (hal e).2, fun e => (hal e).1⟩, hheld, h63, Nat.lt_of_lt_of_le hst1 hsN, hdom,
     (hR.1 (c.a.win, windowBytes) (by simp [TransformArgs.regions])).1.1, hnw (o := 88) (n := 8) (by decide) (by decide),
     (hR.1 (reg c.m0 .rsi, nttBytes) (by simp [TransformArgs.regions, nttRegions])).1.1,
-    fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩, rfl, H.roomRun, fun _ hx => hx, fun _ _ => rfl⟩
+    fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩, rfl, H.room,
+      fun _ hx => hx, fun _ _ => rfl⟩
 
 /-! ## The record after a claim -/
 
@@ -296,15 +298,16 @@ theorem Call.LateP.lone (L : c.LateP it σ ls e.dmem) (hp : Pre c) (hin : c.InlS
   · exact (L.words hT).keep fun q hq => L.lone_pool hp hin hS hsp h hcl hW ⟨hT, .inl hq⟩
 
 /-- **The bytes of the cuts' regions after a claim that ran alone**, but the call's return slot. -/
-theorem Call.LateP.lone_regs (L : c.LateP it σ ls e.dmem) (H : c.PassEnv it k S N0) (hS : S + 1384 ≤ c.S)
+theorem Call.LateP.lone_regs (L : c.LateP it σ ls e.dmem) (H : c.PassEnv it k S)
     (hsp : rspOf e = c.fbase) (h : LoneEnd (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e) c.T W Q cl e st)
     (hcl : cl.worker = 0) (hW : ∀ q, W cl q → InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) {q : BitVec 64}
     (hq : InRegions c.regs q ∨ q = it) (hw : ¬ InRange c.fbase 8 q) : st.data.dmem.get? q = e.dmem.get? q := by
   have hp := H.pre
+  have hS := H.stack
   obtain ⟨f1, f2, f3⟩ := hp.regs_free H.itOk H.inl H.pub H.caller hq
   have ho : ¬ c.σ.own q := by
     rcases hq with hq | rfl
-    · exact (hp.regs_off H.arg H.stack hq).1
+    · exact (hp.regs_off H.arg H.pool hq).1
     · exact H.itOk.2.1
   refine h.same q fun hx => ?_
   rcases L.lone_foot hp hS hsp hcl hW hx with hx | hx | hx | hx
@@ -314,8 +317,7 @@ theorem Call.LateP.lone_regs (L : c.LateP it σ ls e.dmem) (H : c.PassEnv it k S
   · exact hp.regs_gone H.itOk H.inl H.pub H.caller ho hq hx
 
 /-- **The inline call of a pass whose source is in the window** (728): a stop, or the end of the pass. -/
-theorem Call.inlRuns {kf kl k0 k1 k2 kt : Nat} (H : c.PassEnv it k S N0) (P : NumPlaced kf kl k0 k1 k2 kt)
-    (hlib : LoneLib c.rt (c.sc.tbs 0)) (hN0 : 1824 ≤ N0) (hS : S + 1384 ≤ c.S) : c.InlRuns k it := by
+theorem Call.PassEnv.inlRuns (H : c.PassEnv it k S) : c.InlRuns k it := by
   intro s inP σ ls st hl h
   obtain ⟨⟨g, hA⟩, L, hrows⟩ := h
   have hp := H.pre
@@ -325,6 +327,8 @@ theorem Call.inlRuns {kf kl k0 k1 k2 kt : Nat} (H : c.PassEnv it k S N0) (P : Nu
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
   obtain ⟨kf', hkf⟩ := H.finish
+  obtain ⟨_, _, _, _, _, _, P⟩ := H.num
+  have hS := H.stack
   obtain ⟨_, _, -, -, -, -, h0⟩ := hp.topo
   obtain ⟨ev, tb, stream, hntt, hal, hinv⟩ := Call.wInv hp hin H.pass rfl (by decide) hA hN L
   refine (Call.inl_enter H.code hA).bind fun ⟨e, pc⟩ ⟨hpc, hret, hsp, hdi, hsi, hdx, h12, hdf, hkept, hsame⟩ => ?_
@@ -355,7 +359,7 @@ theorem Call.inlRuns {kf kl k0 k1 k2 kt : Nat} (H : c.PassEnv it k S N0) (P : Nu
         ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
           List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), ProverAsm.Runtime.inRange_ofLt hb⟩
       exact Le.core.kept _ (not_gone h2 h7 h4) h7
-  have hsite := Call.lone_srcSite H hS hl Le hsp hntt hal invE
+  have hsite := Call.lone_srcSite H hl Le hsp hntt hal invE
   have hpos : 0 < (c.winJob s).tasks := Nat.two_pow_pos _
   have hPR := Le.core.ready hp Le.words fun _ hq => hp.fixed_off H.offShared hin hq
   obtain ⟨hst, hal16⟩ := hp.callee_ok (N := S) (by omega) hsp fun q hq =>
@@ -364,7 +368,8 @@ theorem Call.inlRuns {kf kl k0 k1 k2 kt : Nat} (H : c.PassEnv it k S N0) (P : Nu
       ⟨0, (c.winJob s).tasks, 0⟩ e :=
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx]; exact hN.count, hst, hal16, fun _ _ hx => hx, hPR.1.2.2.1, trivial, trivial,
       hdf.trans hN.df⟩
-  refine (lone_win P hlib hkg hkr hka hkf hN0 hsite hpos hpre h0 Le.core.scratch fun w hw _ q hq => ⟨fun hx => ?_,
+  refine (lone_win P H.lib hkg hkr hka hkf (Nat.le_refl 1824)
+    hsite hpos hpre h0 Le.core.scratch fun w hw _ q hq => ⟨fun hx => ?_,
     fun hx => ?_⟩).bind fun st1 h1 => ?_
   · exact (hIn q ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
       List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hx⟩).2.2.2.1 (cell_region hw hq)
@@ -389,7 +394,7 @@ theorem Call.inlRuns {kf kl k0 k1 k2 kt : Nat} (H : c.PassEnv it k S N0) (P : Nu
     exact (hq.2 _ ⟨b, hb, rfl, Nat.zero_le _, ht⟩).trans e2
   have own : ∀ q, InRegions c.regs q ∨ q = it → ¬ c.σ.own q := by
     rintro q (hq | rfl)
-    · exact (hp.regs_off H.arg H.stack hq).1
+    · exact (hp.regs_off H.arg H.pool hq).1
     · exact H.itOk.2.1
   refine (ret_729 H.code (h1.pc.trans hret)).mono fun st2 ⟨p1, p2, p3, p4, p5⟩ => .inr ?_
   have hK : ∀ q, ¬ c.RtGone q → (st.data.dmem.get? q).isSome → (st2.data.dmem.get? q).isSome := fun q hn hm => by
@@ -409,7 +414,7 @@ theorem Call.inlRuns {kf kl k0 k1 k2 kt : Nat} (H : c.PassEnv it k S N0) (P : Nu
     show InRange (c.fbase + 0#64) 8 q
     rw [BitVec.add_zero]
     exact hx⟩
-  rw [p5, Le.lone_regs H hS hsp h1 rfl hW hq hw0]
+  rw [p5, Le.lone_regs H hsp h1 rfl hW hq hw0]
   exact hsame q hw0
 
 end
@@ -420,6 +425,6 @@ end
 #guard_axioms Call.lone_srcSite
 #guard_axioms Call.LateP.lone
 #guard_axioms Call.LateP.lone_regs
-#guard_axioms Call.inlRuns
+#guard_axioms Call.PassEnv.inlRuns
 
 end ProverX64V3Clmul.Ntt.Transform
