@@ -128,7 +128,7 @@ structure Shape : Prop where
   dom : x.firstRow + x.held ≤ 2 ^ x.p.logD
   pos : 0 < x.p.numNtts
   fits : x.chunk ≤ 2 ^ 61
-  len : x.len ≤ 2 ^ 60
+  len : x.len ≤ 2 ^ 61
 
 end IpArgs
 

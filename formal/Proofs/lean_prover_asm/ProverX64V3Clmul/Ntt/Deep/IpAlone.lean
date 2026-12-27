@@ -89,9 +89,10 @@ abbrev aloneS (D : Disp) : DataMem × (Claim → Unit) := (D.mem, fun _ => ())
 - `new`: a block of the heap that was not there at the entry was not live, or it was the worker's line.
 - `same`: memory changed only at the job's bytes and in `AloneFree`.
 - `inv`, `ready`: the sink can take the blocks from `i` on.
-- `rel`: memory is the sink's effect on the first `i` blocks, but for bytes that are not the job's (`AloneFree`). -/
-structure Alone [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf : Nat) (P : SinkParts Loc) (c : Claim)
-    (m0 : MachineData) (i : Nat) (γ : Ghost) (M : DataMem) : Prop where
+- `rel`: memory is the sink's effect on the first `i` blocks, from the memory `B`, but for bytes that are not the job's.
+  `B` is the entry's memory, or an earlier one with the same bytes of the job. -/
+structure Alone [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf : Nat) (P : SinkParts Loc) (B : DataMem)
+    (c : Claim) (m0 : MachineData) (i : Nat) (γ : Ghost) (M : DataMem) : Prop where
   rep : poolRep D (aloneParts D P) (ipTramp D x k ka kf (aloneParts D P)) (fun _ => True) M γ (aloneS D)
   old : ∀ b ∈ P.H D.mem, b ∈ P.H M
   new : ∀ b ∈ P.H M, b ∈ P.H D.mem ∨ b ∉ D.σ.live ∨ ∃ w < D.T, b ∈ lineTok (D.lines w)
@@ -99,7 +100,8 @@ structure Alone [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf : Nat) (P :
   inv : P.j.Inv M
   ready : ∀ t, i ≤ t → t < c.stop → BlockReady P.j P.first P.k P.blk t M
   same : SameOutside D.mem M fun q => JobByte P.J P.H D.mem q ∨ AloneFree D c m0 q
-  rel : SinkRel P.j (fun q => ¬ JobByte P.J P.H M q ∧ AloneFree D c m0 q) M (runBlocks P.j P.blk (firsts P i) D.mem)
+  rel : SinkRel P.j (fun q => ¬ JobByte P.J P.H M q ∧ (AloneFree D c m0 q ∨ D.mem.get? q ≠ B.get? q)) M
+    (runBlocks P.j P.blk (firsts P i) B)
 
 end
 
@@ -107,7 +109,7 @@ public section
 
 section
 variable [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
-  {c : Claim} {m0 m1 : MachineData} {i e : Nat} {γ γ' : Ghost} {M M' : DataMem} {st st' : MachineState}
+  {c : Claim} {m0 m1 : MachineData} {i e : Nat} {γ γ' : Ghost} {M M' B : DataMem} {st st' : MachineState}
 
 theorem IpAt.alone (o : IpAt D x k ka kf kr N0 P Bad) : IpAt D x k ka kf kr N0 (aloneParts D P) Bad := by
   cases o
@@ -138,7 +140,7 @@ theorem firsts_succ (i : Nat) : firsts P (i + 1) = firsts P i ++ [P.first + i * 
   rfl
 
 /-- A byte of the heap is one of the heap at the entry, or one that the runtime could hand out there. -/
-theorem Alone.byte (A : Alone D x k ka kf P c m0 i γ M) {q : BitVec 64} (hq : JobByte P.J P.H M q) :
+theorem Alone.byte (A : Alone D x k ka kf P B c m0 i γ M) {q : BitVec 64} (hq : JobByte P.J P.H M q) :
     JobByte P.J P.H D.mem q ∨ LocalJob.S0 D q := by
   have g : IpGlob D x (aloneParts D P) M γ := A.rep.2.2.2
   rcases hq with hq | ⟨b, hb, hin⟩
@@ -149,12 +151,12 @@ theorem Alone.byte (A : Alone D x k ka kf P c m0 i γ M) {q : BitVec 64} (hq : J
     · exact .inr (.inr (.inr ⟨w, hw, b, h, hin⟩))
 
 /-- **After an own segment.** -/
-theorem Alone.own (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka kf P c m0 i γ st.data.dmem)
+theorem Alone.own (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka kf P B c m0 i γ st.data.dmem)
     (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st) (hg : GhostStep c.worker γ γ' st.data.dmem M')
     (hh : ∀ b, HeldBlock D.T γ' b → HeldBlock D.T γ b) (hG : GhostOk D.rt D.T γ' M')
     (g : IpGlob D x (aloneParts D P) M' γ')
     (hs : SameOutside st.data.dmem M' fun q => Wr0 D c m0 γ q ∨ γ.rt.own q ∨ (st.data.dmem.get? q).isNone ∨
-      InWords (γ.tok c.worker) q) : Alone D x k ka kf P c m0 i γ' M' := by
+      InWords (γ.tok c.worker) q) : Alone D x k ka kf P B c m0 i γ' M' := by
   have t := h.ok
   have g0 : IpGlob D x (aloneParts D P) st.data.dmem γ := A.rep.2.2.2
   have hw := h.co.2.2
@@ -191,16 +193,16 @@ theorem Alone.own (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka k
   · obtain ⟨b1, b2, b3⟩ := A.ready t h1 h2
     exact ⟨h.comp.pre _ _ ag _ _ b1, h.comp.notDone _ _ ag _ b2, h.comp.fits _ _ ag _ _ _ b3⟩
   · obtain ⟨d, hd, hdm⟩ := A.rel
-    exact ⟨d, hd, fun q hq => (hs q fun hx => hq ⟨fun hx' => off q ((eJ q).mp hx') hx, free q hx⟩).trans
+    exact ⟨d, hd, fun q hq => (hs q fun hx => hq ⟨fun hx' => off q ((eJ q).mp hx') hx, .inl (free q hx)⟩).trans
       (hdm q fun hx => hq ⟨fun hx' => hx.1 ((eJ q).mp hx'), hx.2⟩)⟩
 
 /-- **After the sink's call for block `i`.** -/
-theorem Alone.call (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka kf P c m0 i γ m1.dmem)
+theorem Alone.call (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka kf P B c m0 i γ m1.dmem)
     (hE : EntOk (ipTramp D x k ka kf (aloneParts D P)) c m0 i γ m1)
     (hF : IpFrm k D x c m0 i m1 (γ.tok c.worker) m1.dmem)
     (hC : SinkCallAt D.rt P.S P.sink P.J P.H γ.rt (P.first + i * 2 ^ P.k) (P.blk (P.first + i * 2 ^ P.k)) m1) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
-      Alone D x k ka kf P c m0 (i + 1) γ' st'.data.dmem) ⟨m1, P.sink.entry⟩ := by
+      Alone D x k ka kf P B c m0 (i + 1) γ' st'.data.dmem) ⟨m1, P.sink.entry⟩ := by
   have t := h.ok
   have g0 : IpGlob D x (aloneParts D P) m1.dmem γ := A.rep.2.2.2
   have hw := h.co.2.2
@@ -278,8 +280,8 @@ theorem Alone.call (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka 
         · exact hn ⟨b, hb, hb', hin⟩
     · refine ⟨Z.off q hx, ?_⟩
       rcases hx with hx | ⟨hx, -⟩
-      · exact .inl (hstk q (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _)))
-      · refine .inr (.inr ?_)
+      · exact .inl (.inl (hstk q (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))))
+      · refine .inl (.inr (.inr ?_))
         rcases HandOver.rtMem_none hx with hx | hx
         · exact g0.pool.since.own q hx
         · exact g0.pool.back hx
@@ -287,9 +289,9 @@ theorem Alone.call (h : IpRun D x k ka kf kr N0 P Bad c m0) (A : Alone D x k ka 
 /-- **The own segments from `e` on, and the sink's call**, for block `i`. -/
 theorem Alone.block (h : IpRun D x k ka kf kr N0 P Bad c m0) (hi : i < c.stop) : ∀ (n e : Nat) (γ : Ghost)
     (st : MachineState), e + n = 4 → IpBd k ka kf D x i c m0 e (γ.tok c.worker) st →
-    Alone D x k ka kf P c m0 i γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Alone D x k ka kf P B c m0 i γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
-        Alone D x k ka kf P c m0 (i + 1) γ' st'.data.dmem) st := by
+        Alone D x k ka kf P B c m0 (i + 1) γ' st'.data.dmem) st := by
   intro n
   induction n with
   | zero =>
@@ -298,7 +300,7 @@ theorem Alone.block (h : IpRun D x k ka kf kr N0 P Bad c m0) (hi : i < c.stop) :
     have next : ∀ fr s, OwnNext D (aloneParts D P) (ipTramp D x k ka kf (aloneParts D P)) Bad c m0 i 4 γ st (aloneS D)
         fr none s → Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
           ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
-            Alone D x k ka kf P c m0 (i + 1) γ' st'.data.dmem) s := fun fr s hs => by
+            Alone D x k ka kf P B c m0 (i + 1) γ' st'.data.dmem) s := fun fr s hs => by
       obtain ⟨-, γ', a1, a2, -, -, a5, a6, a7, a8⟩ := hs
       have B := A.own h hO a1 a2 a5 a6 a7
       have hN : nextPos (ipTramp D x k ka kf (aloneParts D P)).np (ipTramp D x k ka kf (aloneParts D P)).ne
@@ -321,7 +323,7 @@ theorem Alone.block (h : IpRun D x k ka kf kr N0 P Bad c m0) (hi : i < c.stop) :
     have next : ∀ fr s, OwnNext D (aloneParts D P) (ipTramp D x k ka kf (aloneParts D P)) Bad c m0 i e γ st (aloneS D)
         fr none s → Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
           ∃ γ', IpBd k ka kf D x (i + 1) c m0 0 (γ'.tok c.worker) st' ∧
-            Alone D x k ka kf P c m0 (i + 1) γ' st'.data.dmem) s := fun fr s hs => by
+            Alone D x k ka kf P B c m0 (i + 1) γ' st'.data.dmem) s := fun fr s hs => by
       obtain ⟨-, γ', a1, a2, -, -, a5, a6, a7, a8⟩ := hs
       have B := A.own h hO a1 a2 a5 a6 a7
       have hN : nextPos (ipTramp D x k ka kf (aloneParts D P)).np (ipTramp D x k ka kf (aloneParts D P)).ne
@@ -340,9 +342,9 @@ theorem Alone.block (h : IpRun D x k ka kf kr N0 P Bad c m0) (hi : i < c.stop) :
 
 /-- **The blocks from `i` on, and the return.** -/
 theorem Alone.rest (h : IpRun D x k ka kf kr N0 P Bad c m0) : ∀ (n i : Nat) (γ : Ghost) (st : MachineState),
-    i + n = c.stop → IpBd k ka kf D x i c m0 0 (γ.tok c.worker) st → Alone D x k ka kf P c m0 i γ st.data.dmem →
+    i + n = c.stop → IpBd k ka kf D x i c m0 0 (γ.tok c.worker) st → Alone D x k ka kf P B c m0 i γ st.data.dmem →
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ γ', IpFin D c m0 (γ'.tok c.worker) st' ∧
-      Alone D x k ka kf P c m0 c.stop γ' st'.data.dmem) st := by
+      Alone D x k ka kf P B c m0 c.stop γ' st'.data.dmem) st := by
   intro n
   induction n with
   | zero =>
@@ -350,7 +352,7 @@ theorem Alone.rest (h : IpRun D x k ka kf kr N0 P Bad c m0) : ∀ (n i : Nat) (�
     obtain rfl : i = c.stop := hi
     have next : ∀ fr s, OwnNext D (aloneParts D P) (ipTramp D x k ka kf (aloneParts D P)) Bad c m0 c.stop 0 γ st
         (aloneS D) fr none s → Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-          ∃ γ', IpFin D c m0 (γ'.tok c.worker) st' ∧ Alone D x k ka kf P c m0 c.stop γ' st'.data.dmem) s :=
+          ∃ γ', IpFin D c m0 (γ'.tok c.worker) st' ∧ Alone D x k ka kf P B c m0 c.stop γ' st'.data.dmem) s :=
       fun fr s hs => by
         obtain ⟨-, γ', a1, a2, -, -, a5, a6, a7, a8⟩ := hs
         have hN : nextPos (ipTramp D x k ka kf (aloneParts D P)).np (ipTramp D x k ka kf (aloneParts D P)).ne
@@ -375,13 +377,14 @@ theorem Alone.rest (h : IpRun D x k ka kf kr N0 P Bad c m0) : ∀ (n i : Nat) (�
     · exact ih (i + 1) γ' s (by omega) hO' A'
 
 /-- **`DeepPass::in_place`'s closure on one thread**: from its entry on all tasks to a stop, or to its return, where
-memory is the sink's effect on all blocks. -/
+memory is the sink's effect on all blocks, from `B`. -/
 theorem ip_alone (h : IpRun D x k ka kf kr N0 P Bad c m0)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
     (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker) (hm : m0.dmem = D.mem) (hinv : P.j.Inv D.mem)
-    (hready : ∀ t < c.stop, BlockReady P.j P.first P.k P.blk t D.mem) :
+    (hready : ∀ t < c.stop, BlockReady P.j P.first P.k P.blk t D.mem)
+    (hB : ∀ q, JobByte P.J P.H D.mem q → D.mem.get? q = B.get? q) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
-      Alone D x k ka kf P c m0 c.stop γ st.data.dmem) ⟨m0, D.job.entry⟩ := by
+      Alone D x k ka kf P B c m0 c.stop γ st.data.dmem) ⟨m0, D.job.entry⟩ := by
   have t := h.ok
   have E := h.site.entryOk
   obtain ⟨i1, i2, i3⟩ := t.init
@@ -404,7 +407,8 @@ theorem ip_alone (h : IpRun D x k ka kf kr N0 P Bad c m0)
     exact hready u hu
   · rw [hm]
   · rw [hm]
-    exact ⟨D.mem, h.comp.refl _, fun _ _ => rfl⟩
+    exact ⟨B, h.comp.refl _, fun q hq => Classical.byContradiction fun hn =>
+      hq ⟨fun hj => hn (hB q hj), .inr hn⟩⟩
 
 end
 

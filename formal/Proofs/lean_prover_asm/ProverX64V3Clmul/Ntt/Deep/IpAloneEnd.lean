@@ -27,11 +27,11 @@ public section
 
 section
 variable [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf : Nat} {P : SinkParts Loc} {c : Claim} {m0 : MachineData}
-  {i : Nat} {γ : Ghost} {M : DataMem}
+  {i : Nat} {γ : Ghost} {M B : DataMem}
 
 /-- **At the closure's return**, for the caller's `T` workers: the runtime made a step from the entry, each new block is
 in the job's heap or is a worker's line, and the heap's blocks are live and off the runtime's state. -/
-theorem Alone.runtime (A : Alone D x k ka kf P c m0 i γ M) (hT : D.T = 1) (hw : c.worker = 0) {T : Nat} (h0 : 0 < T)
+theorem Alone.runtime (A : Alone D x k ka kf P B c m0 i γ M) (hT : D.T = 1) (hw : c.worker = 0) {T : Nat} (h0 : 0 < T)
     (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem) (hr : AtRest D.tbs D.off γ M 0)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
       ¬ JobByte P.J P.H D.mem q ∧ ¬ scratchRet m0 D.S q)
