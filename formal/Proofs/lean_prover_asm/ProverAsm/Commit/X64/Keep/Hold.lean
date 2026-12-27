@@ -46,12 +46,12 @@ abbrev tableBlocks (m0 : MachineData) (ev tb : BitVec 64) : List (BitVec 64 × N
   [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)]
 
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers `np`, `up`, `ups` handed out along the fragment and
-pairwise apart, at `σ` in `d`. -/
+pairwise apart, its counters aligned words, at `σ` in `d`. -/
 abbrev BuilderKe (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64))
     (σ : RtState) (d : MachineData) : Prop :=
   BuilderAt d.dmem (frameAt m0 1344) lanes (builder0 lanes m0) np up ups none ∧
     (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → FreshK σ0 σ m0 r d) ∧
-    (builderBlocks lanes m0 np up ups).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2)
+    (builderBlocks lanes m0 np up ups).Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) ∧ ∀ u ∈ ups, u.toNat % 8 = 0
 
 /-- **The builder** of `builder0` at `1344(%rsp)`, its buffers handed out along the fragment, at `σ` in `d`. -/
 def BuilderK (σ0 : RtState) (lanes : Nat) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
@@ -214,10 +214,10 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderKe σ0 lanes m0 np up ups σ' d' := by
-  obtain ⟨hB, hf, hpw⟩ := hb
+  obtain ⟨hB, hf, hpw, hal⟩ := hb
   refine ⟨builderAt_agree hB (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
     (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
-    fun r hr hn => (hf r hr hn).keep_off (hl _ (hf r hr hn).1) hk (hrt.2.1.1 r (hf r hr hn).1), hpw⟩
+    fun r hr hn => (hf r hr hn).keep_off (hl _ (hf r hr hn).1) hk (hrt.2.1.1 r (hf r hr hn).1), hpw, hal⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩

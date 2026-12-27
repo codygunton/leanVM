@@ -225,7 +225,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       ⟨rtPost_saved hsaved fun _ h => h, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_, hrtf'.got,
         hrtf'.threads⟩,
       fun p hp => hrtf'.own p hp, hrtf'.keeps, fun b hb hn => fresh_of_blk hpre.1 (hrtf'.blks b hb hn) hrtf',
-      hm.df.trans hbase.cm.df, ?_, ?_, ?_, fun p hp hu => hrtf'.hole p hp hu⟩)
+      hm.df.trans hbase.cm.df, ?_, ?_, ?_, fun p hp hu => hrtf'.hole p hp hu, ?_⟩)
     · rcases h with h | h | h | h
       · rcases hcl a h with h | h | h | h
         · exact .inr (.inl h)
@@ -323,6 +323,12 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         exact apart_comm (hu j hj).apart
       · rw [hslot i (by omega), hslot i' hi']
         exact apart_comm (hpw i' hi' i hii)
+    · -- each level's counters are aligned words
+      intro x hx
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
+      have hj : j < kOf nl + 1 := List.mem_range.mp hj
+      have := units_pos_of (nl := nl) ⟨kk, hnl, h62⟩ (i := j) (by omega)
+      exact (hu j hj).blk.aligned (by omega)
   · rintro st' ⟨-, hc, -⟩
     have h1 : ((SBool.cmp .ult .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1))).or
         (.cmp .eq .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1)))).eval (cC1.envAt k g st.data) = false := hc.2.1
