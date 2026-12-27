@@ -37,8 +37,8 @@ theorem log2CeilUsize_eq (n : Nat) : log2CeilUsize n = log2Ceil n := by
 /-! ## The table's soundness -/
 
 /-- A sound table: `strides[j] = g^(64·j)` for at most `2^24` strides, `first[i] = g^i`, both
-indices well formed, the announced exponents below `MAX_INDEX` and the coarse ones below the
-strides covered, each at its power. -/
+indices well formed and no larger than their keys need (`Index.Tight`), the announced exponents
+below `MAX_INDEX` and the coarse ones below the strides covered, each at its power. -/
 structure GPow.Inv (t : GPow) : Prop where
   strides_pos : 0 < t.strides.size
   strides_le : t.strides.size ≤ 2 ^ 24
@@ -47,8 +47,26 @@ structure GPow.Inv (t : GPow) : Prop where
   first : ∀ i < 64, t.first[i]! = g ^ i
   index_wf : t.index.WF
   index : ∀ y k, t.index.Mem y k → y = g ^ k ∧ k < maxIndex
+  index_tight : t.index.Tight
   coarse_wf : t.coarse.WF
   coarse : ∀ y k, t.coarse.Mem y k → y = g ^ k ∧ k < 64 * t.strides.size
+  coarse_tight : t.coarse.Tight
+
+/-- **A sound table's index of announced exponents** has at most `2^32` slots. -/
+theorem GPow.Inv.index_size {t : GPow} (ht : t.Inv) : t.index.slots.size ≤ 2 ^ 32 := by
+  have h1 := ht.index_wf.len_le (f := fun k ↦ g ^ k) ht.index
+  have h2 := ht.index_tight
+  rw [maxIndex_eq] at h1
+  unfold Index.Tight at h2
+  omega
+
+/-- **A sound table's coarse index** has at most `2^32` slots. -/
+theorem GPow.Inv.coarse_size {t : GPow} (ht : t.Inv) : t.coarse.slots.size ≤ 2 ^ 32 := by
+  have h1 := ht.coarse_wf.len_le (f := fun k ↦ g ^ k) ht.coarse
+  have h2 := ht.coarse_tight
+  have h3 := ht.strides_le
+  unfold Index.Tight at h2
+  omega
 
 theorem GPow.covers_iff (t : GPow) (k : Nat) : t.covers k = true ↔ k / 64 < t.strides.size := by
   unfold GPow.covers
@@ -84,7 +102,7 @@ private theorem inv_extendLoop :
     have ht' : GPow.Inv
         { t with strides := t.strides.push p, coarse := t.coarse.insert p (t.strides.size * 64) } := by
       refine ⟨by simp, by simp; omega, fun j hj ↦ ?_, ht.first_size, ht.first, ht.index_wf,
-        ht.index, hwf, fun y k hk ↦ ?_⟩
+        ht.index, ht.index_tight, hwf, fun y k hk ↦ ?_, ht.coarse_wf.insert_tight ht.coarse_tight _ _⟩
       · simp only [Array.size_push] at hj
         rw [getElem!_eq_getD, Array.getElem?_push]
         split_ifs with hjs
@@ -123,7 +141,7 @@ theorem GPow.Inv.new {upto : Nat} (hup : upto < maxIndex) :
   have h0 : GPow.Inv ⟨#[1], Array.ofFn (fun i : Fin stride ↦ g ^ i.val), Index.new,
       Index.new.insert 1 0⟩ := by
     refine ⟨by simp, by simp, fun j hj ↦ ?_, by simp [stride_eq], fun i hi ↦ ?_, hwf0,
-      fun y k h ↦ absurd h (hm0 y k), hcw, fun y k h ↦ ?_⟩
+      fun y k h ↦ absurd h (hm0 y k), .new, hcw, fun y k h ↦ ?_, hwf0.insert_tight .new _ _⟩
     · simp only [List.size_toArray, List.length_cons, List.length_nil] at hj
       obtain rfl : j = 0 := by omega
       simp
@@ -148,8 +166,10 @@ theorem GPow.Inv.note {t : GPow} (ht : t.Inv) {k : Nat} (hk : k < maxIndex) :
   · have hnone := Option.isNone_iff_eq_none.mp hn
     obtain ⟨hwf, hmem⟩ := h1.index_wf.insert (gpow_ne_zero k)
       ((Index.find_eq_none_iff h1.index_wf).mp hnone) k
-    refine ⟨{ h1 with index_wf := hwf, index := fun y j hy ↦ ?_ }, h3, h2,
-      fun y j ↦ by rw [hmem, h4]⟩
+    refine ⟨{ h1 with
+      index_wf := hwf
+      index := fun y j hy ↦ ?_
+      index_tight := h1.index_wf.insert_tight h1.index_tight _ _ }, h3, h2, fun y j ↦ by rw [hmem, h4]⟩
     rcases (hmem y j).mp hy with h | ⟨rfl, rfl⟩
     · exact h1.index y j h
     · exact ⟨rfl, hk⟩

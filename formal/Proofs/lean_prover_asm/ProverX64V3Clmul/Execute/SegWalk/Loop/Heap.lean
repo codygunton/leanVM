@@ -3,9 +3,28 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.State
 
 /-!
-# The blocks of `walk::<Segment>`'s objects (x86-64)
+# The heap of `walk::<Segment>`'s objects: its laws
 
-`HeapParts`: the headers of what the run, the segment, its rows and its Keccak steps own; `heapBlocks`: their blocks.
+`WalkKit.Heap d ra sa la r g ks bl` (`SegRun/Worker/Contract.lean`) keeps abstract what the run at
+`ra`, the segment at `sa` and the Keccak steps' `Vec` at `la` hold beyond `RunAt`, `SegAt` and the
+`Vec`'s header, and that they own the blocks `bl`. The loop needs those parts concrete
+(`HeapParts`): the segment's tables as the generic model, its cache, pending counts, `nbump` and
+links' `Vec`s (`SegFullAt`'s), the run's `RowSet` (each table at `ra + 48 + 32 t`, its count the
+segment's `rows t`) and its profile `None`, the steps' lanes (`LoopKit.Lanes`).
+
+`HeapLaws K LK`, `walk::<Mem>`'s `held_move`/`held_rows` pattern, says the abstract and the
+concrete agree:
+
+- `heap_open`: from `Heap`, the run and the segment in memory (`RunAt`, `SegAt`), the parts, the
+  blocks `heapBlocks` (the streams' and counts', the segment's, the rows', the lanes');
+- `heap_close`: the run and the segment in memory and the parts give `Heap`, owning `heapBlocks`,
+  when the segment's empty tables point to hashbrown's static empty group (`EmptyStatic`): a kit's
+  `Heap` keeps their control bytes as read-only data.
+
+The prologue opens the heap (its `SegWalkPre.emptyCtrl` gives `EmptyStatic`), the write-back and the
+error exit close it. A concrete kit whose `Heap`
+is `heap_open`'s conclusion satisfies both by construction: the worker's kit proves them. Here the
+laws are a hypothesis of the loop's ends.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Loop
@@ -49,6 +68,22 @@ the rows', the lanes'. -/
 def heapBlocks (hs hc : VecHdr) (h : SegHdrs) (rs : Nat → RowTable) (lb : List Region) :
     List Region :=
   hs.block 40 ++ hc.block 4 ++ h.blocks ++ rowBlocks rs ++ lb
+
+/-- **The segment's empty tables point to hashbrown's static empty group**: each table of bucket
+mask `0` (`emptyCtrls`). -/
+def EmptyStatic [Kraken.Labels] (h : SegHdrs) : Prop :=
+  ∀ e ∈ emptyCtrls h, e = addrOf emptyGroupLabel
+
+/-- **The laws of the objects' heap**: `Heap` is its parts (`HeapParts`), with the run and the
+segment in memory (`RunAt`, `SegAt`), owning `heapBlocks`, the empty tables static
+(`EmptyStatic`). -/
+structure HeapLaws [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) : Prop where
+  heap_open : ∀ d ra sa la (r : Run) (g : Segment) ks bl, K.Heap d ra sa la r g ks bl →
+    ∃ hs es hc pcs x h rs lb, RunAt d ra hs es hc pcs r ∧ SegAt d sa x g ∧
+      HeapParts LK d ra sa la g ks x h rs lb ∧ bl = heapBlocks hs hc h rs lb
+  heap_close : ∀ d ra sa la (r : Run) (g : Segment) ks hs es hc pcs x h rs lb,
+    RunAt d ra hs es hc pcs r → SegAt d sa x g → HeapParts LK d ra sa la g ks x h rs lb →
+    EmptyStatic h → K.Heap d ra sa la r g ks (heapBlocks hs hc h rs lb)
 
 end
 

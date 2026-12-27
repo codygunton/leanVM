@@ -5,7 +5,10 @@ public import Bridge.ProverAsm.Statement.Keccak.Contracts
 /-!
 # `place_value`'s constant pools (x86-64)
 
-`placeValueTables`: the read-only data that `isa::keccak::place_value` loads at its entry whatever the cell.
+`placeValueTables`, the read-only data `isa::keccak::place_value` loads at its entry whatever the
+cell (`PlaceValueSpec`, `Execute/SegWalk/Callees.lean`). It is on its own so that the `KECCAK`
+handlers' read-only data (`WalkMem.keccakRoLabels`, `Execute/WalkMem/KeccakData.lean`), which both
+walks carry to the call, can name it.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk

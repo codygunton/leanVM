@@ -6,11 +6,18 @@ public import ProverX64V3Clmul.Execute.SegWalk.Loop.Heap
 /-!
 # The worker's heap of a run, a segment and its Keccak steps (x86-64)
 
-`HeapAt`: the blocks that the objects own, as the loop names them (`HeapParts`), and the laws of `WalkKit.Heap`:
+`HeapAt ro`: the run at `ra`, the segment at `sa` and the steps at `la` are in memory (`RunAt`,
+`SegAt`) with their parts (`HeapParts` of the worker's `loopKit`), owning exactly `heapBlocks`, the
+16 control bytes of each empty table (`emptyCtrls`) among the read-only data `ro`. It is what
+`HeapLaws.heap_open` asks; `heap_close` gives it when the empty tables are hashbrown's static group.
 
-- `heapAt_move`: the objects copied elsewhere, their blocks in place;
-- `heapAt_rows`, `heapAt_counts`, `heapAt_lanes`, `heapAt_streams`: the blocks of each part;
-- `outAt_frame`, `objs_out_of`: an output keeps its representation, and the objects copied into an output's bytes are an output.
+It reads only the objects' bytes, their blocks and `ro`:
+
+- `tabsAgree_of`: what the segment's tables read lies in its blocks or an empty table's group;
+- `heapAt_move`: `WalkKit.heap_move`, the objects' bytes moved, the blocks and `ro` kept;
+- `outAt_frame`: `WalkKit.out_frame`, an out's representation where memory agrees on its bytes,
+  its blocks and `ro`;
+- `objs_out_of`: `WalkKit.objs_out`, the objects copied into an out's bytes are an out.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Kit

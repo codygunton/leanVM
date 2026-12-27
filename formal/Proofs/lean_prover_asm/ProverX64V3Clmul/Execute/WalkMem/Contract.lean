@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
-public import ProverX64V3Clmul.Execute.SegWalk.Op
+public import ProverX64V3Clmul.Execute.SegRun.ErrIs
 public import ProverX64V3Clmul.Hints.Contract
 public import ProverAsm.Model.Execute.Emit
 public import ProverAsm.Model.Execute.GPow
@@ -9,39 +9,52 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.KeccakData
 public import ProverAsm.Model.Segments.SerialInv
-public import ProverX64V3Clmul.Execute.SegWalk.Held
-public import ProverX64V3Clmul.Execute.ErrConsts
-public import Bridge.ProverAsm.Statement.Keccak.Contracts
-public import Bridge.ProverAsm.Statement.Prove
-public import ProverX64V3Clmul.Shim.Spec
-public import ProverX64V3Clmul.Execute.SegWalk.PlaceValueTables
+public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverAsm.Runtime.HashTable
-public import ProverX64V3Clmul.Execute.WalkMem.Rows
-public import ProverAsm.Model.Execute.EmitCount
-public import ProverAsm.Model.Execute.Ops
+public import ProverX64V3Clmul.Execute.WalkMem.RowCounts
 public import ProverAsm.Model.Execute.Plan
 public import ProverX64V3Clmul.Execute.WalkMem.InsMatch
 
 /-!
-# The serial run's objects in memory (x86-64)
+# `walk::<Mem>`'s contract (x86-64)
 
-- `Mem`: `SegRun.MemAt` (the page table, the links, `used`, `counts`), the g-power table at `48` (`GPowAt`, 648 bytes) and the unwritten reads'
-  `Vec<u32>` at `24` (`MemReadsAt`), its blocks named by `MemHdrs` (`MemFullAt`);
-- `ObjsAt`: the `Mem`, the `Run` (`SegRun.RunAt`, its `RowSet` at `48`) and the Keccak steps' `Vec<Lanes>`, with the blocks they own;
-- `MemWalkKit`: what a proof takes of the shared data, of the streams' entries and of the rows;
-- the jump tables (`JtAt`) and the module's constants, as regions.
+`execute::walk::<Mem>` (`execute.rs:938`), ingested as `ProverX64V3Clmul.Execute.ExecuteMem`, is
+the serial run's interpreter loop. `execute_once` (`execute.rs:820`) calls it once, with
+`Stop::Never`. Its arguments: RDI the result (`Result<bool, ExecError>`, `walkResBytes`), RSI the
+plan, RDX the `Mem`, RCX the `Run`, R8 the Keccak steps' `Vec<Lanes>`, R9 the `Stop`.
+
+Its model is `ProverAsm.Model.Execute.walk`, the loop that `executeOnce` runs, over the
+`GPow` model the hints' contracts use (`Hints.GPowAt`); the rows it pushes are `walkEmits`.
+
+- `Mem` in memory: `SegRun.MemAt` (the page table, the links, `used`, `counts`), the g-power table
+  at `48` (`GPowAt`, 648 bytes) and the unwritten reads' `Vec<u32>` at `24` (`MemReadsAt`), its
+  blocks named by `MemHdrs` (`MemFullAt`).
+- `Run`: `SegRun.RunAt` (registers, step count, streams, bytecode counts), its profile `None`
+  (`-1` at `240`: `execute_once` runs without `DBG_PROF`), its `RowSet` at `48` (`RowSetAt`: the
+  six `Rows<_>`' chunks, which an error frees).
+- What it keeps abstract is a `MemWalkKit`: the plan (`Shared`, which gives its layout `PlanAt`),
+  the streams' entries (`Entries`), and the rows' and the Keccak steps' contents (`Held`). Its laws
+  are frame laws: each holds where memory agrees on what it reads.
+- The jump tables (`JtAt`) and the module's constants (`HintsConsts`, `bounded_dlog`'s `TABLE`)
+  are read-only data the precondition gives.
+
+The postcondition bounds what the runtime comes to own by the live blocks it had: the walk frees
+blocks (a grown `Vec`'s old one, a link list, on an error the run's taken parts), never a caller's
+object.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf)
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError walk walkEmits PlanWF)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
-open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes cellBytes pageCells linkBucket)
+open ProverX64V3Clmul.Execute.SegRun (MemAt RunAt runBytes walkResBytes ErrAt ErrIs cellBytes pageCells
+  linkBucket)
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (RawTable)
 
@@ -56,6 +69,15 @@ abbrev walkFrame : Nat := 2688
 
 /-- A page's bytes. -/
 abbrev pageBytes : Nat := cellBytes * pageCells
+
+/-- **The `Stop` at `a` is `stop`** (`enum Stop`, a `u32` tag at `0`): `Never` `0`, `First` `1`,
+`At` `2` with its pc and stream (`u32` at `4`, `8`) and its pops (at `16`). The walk's prologue
+reads all 24 bytes whatever the tag. -/
+def StopAtE (d : DataMem) (a : BitVec 64) : Stop → Prop
+  | .never => WordAt d a 4 0 ∧ Mapped d a 24
+  | .first => WordAt d a 4 1 ∧ Mapped d a 24
+  | .at pc stream pops => WordAt d a 4 2 ∧ WordAt d (a + 4#64) 4 pc ∧
+      WordAt d (a + 8#64) 4 stream ∧ WordAt d (a + 16#64) 8 pops
 
 /-- **The unwritten reads at `a`**: the `Vec<u32>` `h` of the cells read before written. -/
 def MemReadsAt (d : DataMem) (a : BitVec 64) (h : VecHdr) (rs : Array Nat) : Prop :=
@@ -196,7 +218,7 @@ structure MemWalkKit where
 /-- **The objects at `ma`, `ra`, `la` hold the walk's state `x`**, owning the blocks `bl`: the `Mem`
 (`MemFullAt`, blocks `hm`), the `Run` (`RunAt`, its streams' entries `Entries` and names on the
 shared reads, `SegWalk.StreamNameIn`, its profile `None`, the `RowSet` at `48` of the shape `rh`),
-the `Vec<Lanes>` (`hk`), the steps `es` (`Held`); `bl` the `Mem`'s, the streams', the bytecode
+the `Vec<Lanes>` (`hk`), the steps `es` (`Held`); the rows' chunks as the build reads them (`RowSetForm`); `bl` the `Mem`'s, the streams', the bytecode
 counts', the rows' and the `Vec`'s blocks. -/
 structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     (x : Mem GPow × Run × Array KeccakState) (es : List ProverAsm.Model.Trace.Emit)
@@ -209,7 +231,31 @@ structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     WordAt d (ra + 240#64) 8 (2 ^ 64 - 1) ∧ RowSetAt d (ra + 48#64) rh ∧
     VecHdrAt d la hk x.2.2.size ∧
     K.Held d (ra + 48#64) la es x.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧
-    bl = hm.blocks x.1 ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes
+    bl = hm.blocks x.1 ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes ∧
+    RowSetForm rh
+
+/-- **The objects' streams' names**: stream `i`'s `&str` on the shared reads, for the streams' `Vec`
+`hs` at the `Run`. -/
+theorem ObjsAt.names {K : MemWalkKit} {d : DataMem} {ma ra la : BitVec 64}
+    {x : Mem GPow × Run × Array KeccakState} {es : List ProverAsm.Model.Trace.Emit}
+    {bl : List Region} (h : ObjsAt K d ma ra la x es bl) {hs : VecHdr} {len : Nat}
+    (hv : VecHdrAt d ra hs len) :
+    ∀ i < x.2.1.streams.size,
+      SegWalk.StreamNameIn K.reads d (hs.ptr + BitVec.ofNat 64 (40 * i)) := by
+  obtain ⟨_, hs', _, _, _, _, _, -, hR, hE, -⟩ := h
+  have e : hs.ptr = hs'.ptr := BitVec.eq_of_toNat_eq (hv.2.1.2.symm.trans hR.streams.2.1.2)
+  intro i hi
+  rw [e]
+  exact (hE i hi).2
+
+/-- **The `Run` at `ra` with its parts taken**: empty streams and bytecode counts (`Vec`s of
+capacity `0`, dangling pointers `8` and `4`), an empty `RowSet`, the profile `None`: what the walk
+leaves there while it runs, and after an error. -/
+def RunTaken (d : DataMem) (ra : BitVec 64) : Prop :=
+  VecHdrAt d ra ⟨0, 8⟩ 0 ∧ VecHdrAt d (ra + 24#64) ⟨0, 4⟩ 0 ∧
+    RowSetAt d (ra + 48#64) (List.replicate 6 ⟨⟨0, 8⟩, []⟩) ∧
+    (∀ j < 6, WordAt d (ra + BitVec.ofNat 64 (72 + 32 * j)) 8 0) ∧
+    WordAt d (ra + 240#64) 8 (2 ^ 64 - 1)
 
 /-! ## The jump tables -/
 
@@ -306,15 +352,156 @@ nothing past `used` (`Mem.Clean`: every cell at or past `used` unwritten, so its
 def CountsOk (x : Mem GPow) (r : Run) : Prop := CountsIn x r ∧ x.Clean
 
 /-- The module's read-only constants the hints' callees read: each lookup's 16 bytes, `FROBENIUS`'
-6144, the closure's vtable word. -/
+6144, the closure's vtable word, `Once::call`'s GOT slot (`errnoSlot`). -/
 def constRegs [Kraken.Labels] : List Region :=
   lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
-    [(addrOf Field.Inv.frobLabel, 6144), (addrOf vtableLabel + 32#64, 8)]
+    [(addrOf Field.Inv.frobLabel, 6144), (addrOf vtableLabel + 32#64, 8), (errnoSlot, 8)]
 
 /-- The regions a walk from `m` writes: the result, its objects and their blocks. -/
 def WalkW (m : MachineData) (bl : List Region) (p : BitVec 64) : Prop :=
   InRegions ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl) p
+
+/-- **`walk::<Mem>`'s precondition**, the runtime at `σ` with `S` bytes of stack for its callees:
+RDI the result's bytes, RSI the plan (`Shared`, program `prog`, its hints `PlanWF`), RDX, RCX, R8 the objects
+(`ObjsAt`, owning the live blocks `bl`), R9 the stop; the module's constants (as the hints' callees
+ask them), `bounded_dlog`'s table (`tb` its blocks once built), the jump tables; what the walk writes (`WalkW`) is data
+memory apart from the stack, the runtime's memory, its GOT slots, the shared reads, the read-only
+data, `TABLE` and its blocks and the other live blocks, the objects and blocks pairwise apart. -/
+structure WalkMemPre [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+    (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
+    (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region) (tb : Option GPowHdr)
+    (m : MachineData) : Prop where
+  rt : RtPre rt (S + walkFrame) σ m
+  df : m.df = false
+  align : (rspOf m).toNat % 16 = 8
+  stop : StopAtE m.dmem (reg m .r9) stop
+  shared : ∃ ph, K.Shared m.dmem (reg m .rsi) plan prog ph ∧
+    WordAt m.dmem (reg m .rdx + 728#64) 8 ph.program.toNat
+  planWF : PlanWF plan
+  ins : InsMatch plan prog
+  readsOk : ∀ p, K.reads p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧
+    ¬ scratchRet m (S + walkFrame) p ∧ ¬ TableMem tb p
+  counts : CountsOk x.1 x.2.1
+  empty : EmptyGroupOk σ m.dmem (reg m .rdx) ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes),
+    (reg m .rcx, runBytes), (reg m .r8, 24), (rspOf m - BitVec.ofNat 64 (S + walkFrame),
+      S + walkFrame + 8)] ++ bl) ∧ ∀ ctrl : BitVec 64, WordAt m.dmem (reg m .rdx + 696#64) 8 ctrl.toNat →
+    WordAt m.dmem (reg m .rdx + 704#64) 8 0 → OffTable tb [(ctrl, 16)]
+  objs : ObjsAt K m.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) x es bl
+  live : BlocksLive σ m.dmem bl
+  disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, memBytes), (reg m .rcx, runBytes),
+    (reg m .r8, 24)] ++ bl)
+  res : Mapped m.dmem (reg m .rdi) walkResBytes
+  jt : ∀ k, Placed ExecuteMem.code k → JtAt m.dmem k
+  wconsts : WalkConsts m.dmem
+  roTable : OffTable tb roData
+  constsTable : OffTable tb constRegs
+  ro : ∀ r ∈ roData, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
+    Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 (S + walkFrame)) (S + walkFrame + 8) ∧
+    ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i)
+  /-- The stop's 24 bytes: data memory, not wrapping, none of what the walk writes or its stack. -/
+  stopOk : Mapped m.dmem (reg m .r9) 24 ∧ NoWrap (reg m .r9) 24 ∧
+    ∀ p, InRange (reg m .r9) 24 p → ¬ WalkW m bl p ∧ ¬ scratchRet m (S + walkFrame) p
+  /-- The `Mem`'s, the `Run`'s and the `Vec<Lanes>`' bytes are data memory. -/
+  objsMapped : Mapped m.dmem (reg m .rdx) memBytes ∧ Mapped m.dmem (reg m .rcx) runBytes ∧
+    Mapped m.dmem (reg m .r8) 24
+  /-- The bytecode counts (the `Run`'s `Vec` at `24`, its length at `40`), one per op. -/
+  countsLen : WordAt m.dmem (reg m .rcx + 40#64) 8 plan.prog.size
+  /-- The run has the plan's streams, so that the plan's marks and hints' stream numbers
+  (`PlanWF.streams`) are in range. -/
+  streamsLen : plan.streams.size ≤ x.2.1.streams.size
+  /-- `fp` below `MAX_CELLS`: with `K.shared_size`, `g_grow(max(pc + 2, fp))` is below `MAX_INDEX`. -/
+  fpLt : x.2.1.fp < ProverAsm.Model.Execute.maxCells
+  /-- The blocks are not empty. -/
+  pos : ∀ b ∈ bl, 0 < b.2
+  consts : HintsConsts σ m (S + walkFrame) ∧ VtableAt m.dmem ∧ VtableOffStack σ m (S + walkFrame) ∧
+    ConstsOffTable
+  /-- The cells' access counts and the pcs' execution counts are the steps `es`' (`esCnt`, `esBc`):
+  the rows' counts `Held`'s pushes take. -/
+  cnts : x.1.cnt = esCnt es ∧ x.2.1.bytecodeCount = esBc es
+  table : DlogTableAt σ m.dmem tb ∧ TableOffStack m (S + walkFrame) ∧
+    TableBlocksOffStack tb m (S + walkFrame)
+  wOk : ∀ p, WalkW m bl p → ¬ σ.own p ∧ ¬ scratchRet m (S + walkFrame) p ∧ ¬ K.reads p ∧
+    (∀ b ∈ σ.live, b ∉ bl → ¬ InRange b.1 b.2 p) ∧ ¬ TableMem tb p ∧
+    (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ (∀ l ∈ lookupLabels, ¬ InRange (addrOf l) 16 p) ∧
+    ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p ∧ ¬ InRange errnoSlot 8 p
+  wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
+  /-- The strings `ExecError::new` reads (`ErrConstsAt`): off `TABLE`, none of what the walk writes
+  or the shared reads. -/
+  errConsts : ErrConstsAt σ m (S + walkFrame) ∧ OffTable tb errConstRegions ∧
+    ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
+
+/-- **An empty links' table was empty before, at the same static group**: the `Mem` at `ma`, from memory
+`d` to `d'`; so what the caller knows of the group (`EmptyGroupOk`) still concerns it after. -/
+def LinksKept (ma : BitVec 64) (d d' : DataMem) : Prop :=
+  ∀ ctrl : BitVec 64, WordAt d' (ma + 696#64) 8 ctrl.toNat → WordAt d' (ma + 704#64) 8 0 →
+    WordAt d (ma + 696#64) 8 ctrl.toNat ∧ WordAt d (ma + 704#64) 8 0
+
+/-- **The `Mem` at `ma` keeps its program pointer** (at `728`) from memory `d` to `d'`. -/
+def ProgKept (ma : BitVec 64) (d d' : DataMem) : Prop :=
+  ∀ v, WordAt d (ma + 728#64) 8 v → WordAt d' (ma + 728#64) 8 v
+
+/-- **`walk::<Mem>`'s return**, all but the hole: the model's `walk` from `x` to `stop` ends in `r`; the runtime
+goes to `σ'`, memory changing only in what the walk writes and `TABLE`'s memory, all of it but the
+runtime's own and `bl` still mapped, and it comes to
+own only blocks of `bl` (the ones the walk freed); the live blocks `bl` swapped for `bl'` and the
+error's `eb`, each new one handed out (or `TABLE`'s, which a hint may build: `TABLE` goes from its
+state `tb` at the entry to `tb'`, its new blocks `tn`, none empty, as a next call's precondition
+asks); the returned blocks pairwise apart. On `Ok(b)` (`-1`, then
+`b`) the objects hold the state `y` the model ends in, with the steps `walkEmits` appended, owning
+`bl'`, the links' table empty only if it was, at the same group (`LinksKept`), the program pointer
+kept (`ProgKept`), the bytecode counts as many as the program's ops, the counts in range
+(`CountsOk`) and the steps'; on an error (`ErrAt`, owning `eb`; the
+model's, `ErrIs`) the walk has freed the run's taken parts (`RunTaken`), the links' table is empty
+only if it was, at the same group (`LinksKept`), and `bl'` are the blocks of the `Mem` and of the `Vec<Lanes>`, which the caller drops. -/
+def WalkMemRet [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+    (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
+    (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
+    (m m' : MachineData) : Prop :=
+  ∃ (σ' : RtState) (bl' eb tn : List Region) (tb' : Option GPowHdr),
+    RtPostRel rt (S + walkFrame) σ σ' (fun p ↦ WalkW m bl p ∨ TableMem tb' p) (InRegions bl) m m' ∧ m'.df = false ∧
+    (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p) ∧
+    LiveSwap σ σ' bl (bl' ++ eb ++ tn) ∧ Disjoint (bl' ++ eb ++ tn) ∧
+    (∀ b ∈ bl' ++ eb ++ tn, b ∈ bl ∨ Handed (S + walkFrame) σ σ' (InRegions bl) m m' b.1 b.2) ∧
+    (∀ tb, DlogTableAt σ m.dmem tb → DlogTableAt σ' m'.dmem tb' ∧ TableStep tb tb' ∧
+      tn = tableNew tb tb' ∧ ∀ hb, tb' = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, 0 < b.2) ∧
+    (match (walk plan stop x.2.2 x.1 x.2.1 : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) with
+      | .ok (b, m1, r1, ks1) => eb = [] ∧
+          ObjsAt K m'.dmem (reg m .rdx) (reg m .rcx) (reg m .r8) (m1, r1, ks1)
+            (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) bl' ∧
+          WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1) ∧
+          WordAt m'.dmem (reg m .rdi + 8#64) 1 (if b then 1 else 0) ∧
+          LinksKept (reg m .rdx) m.dmem m'.dmem ∧ ProgKept (reg m .rdx) m.dmem m'.dmem ∧
+          WordAt m'.dmem (reg m .rcx + 40#64) 8 plan.prog.size ∧ CountsOk m1 r1 ∧
+          m1.cnt = esCnt (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1) ∧
+          r1.bytecodeCount = esBc (es ++ walkEmits plan prog stop x.2.2 x.1 x.2.1)
+      | .error e => ErrAt m'.dmem (reg m .rdi) eb ∧ ErrIs m'.dmem (reg m .rdi) e ∧
+          RunTaken m'.dmem (reg m .rcx) ∧ LinksKept (reg m .rdx) m.dmem m'.dmem ∧
+          ∃ (hm : MemHdrs) (y : Mem GPow) (hk : VecHdr) (n : Nat),
+            MemFullAt m'.dmem (reg m .rdx) hm y ∧ VecHdrAt m'.dmem (reg m .r8) hk n ∧
+            bl' = hm.blocks y ++ hk.block lanesBytes)
+
+/-- **`walk::<Mem>`'s postcondition**: its return (`WalkMemRet`), the hole left alone (`HoleKept`). -/
+def WalkMemPost [Kraken.Labels] (K : MemWalkKit) (rt : Runtime) (S : Nat) (σ : RtState)
+    (plan : Plan) (prog : LeanIsaProgram) (x : Mem GPow × Run × Array KeccakState)
+    (es : List ProverAsm.Model.Trace.Emit) (stop : Stop) (bl : List Region)
+    (m m' : MachineData) : Prop :=
+  WalkMemRet K rt S σ plan prog x es stop bl m m' ∧ HoleKept m m'
+
+/-- **The contract of `walk::<Mem>` without the hole**, at its entry: what the loop's proof gives at
+one runtime `rt`. `HolePost.lean` has `WalkMemSpec` from it at the runtimes `rt.holed H`. -/
+def WalkMemRetSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan prog x es stop bl tb,
+    SpecOrStop (Kraken.label! ExecuteMem.entryLabel)
+      (WalkMemPre K rt S σ plan prog x es stop bl tb)
+      (WalkMemRet K rt S σ plan prog x es stop bl)
+
+/-- **The contract of `walk::<Mem>`**, at its entry. -/
+def WalkMemSpec [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ plan prog x es stop bl tb,
+    SpecOrStop (Kraken.label! ExecuteMem.entryLabel)
+      (WalkMemPre K rt S σ plan prog x es stop bl tb)
+      (WalkMemPost K rt S σ plan prog x es stop bl)
 
 end
 

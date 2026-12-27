@@ -18,6 +18,8 @@ frame lemma per layout.
   `reads` only;
 - `EntriesAt`: a stream's entries' predicate `E` of its entries, and each entry a `Vec<F192>` in
   the slice (`EntryVecs`), stable.
+
+`sharedLaws`: `SharedLaws` of any kit whose `Shared`, `gBlocks` and `reads` are these.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.Kit
@@ -47,6 +49,9 @@ variable {reads}
 theorem Agree.trans {d d' d'' : DataMem} (h1 : Agree reads d'' d') (h2 : Agree reads d' d) :
     Agree reads d'' d := fun p hp ↦ (h1 p hp).trans (h2 p hp)
 
+theorem Agree.symm {d d' : DataMem} (h : Agree reads d' d) : Agree reads d d' :=
+  fun p hp ↦ (h p hp).symm
+
 /-- A stable predicate holds. -/
 theorem Stable.now {P : DataMem → Prop} {d : DataMem} (h : Stable reads P d) : P d :=
   h d fun _ _ ↦ rfl
@@ -55,6 +60,11 @@ theorem Stable.now {P : DataMem → Prop} {d : DataMem} (h : Stable reads P d) :
 theorem Stable.frame {P : DataMem → Prop} {d d' : DataMem} (h : Stable reads P d)
     (hag : Agree reads d' d) : Stable reads P d' :=
   fun _ h' ↦ h _ (h'.trans hag)
+
+/-- Agreeing memories have the same stable predicates. -/
+theorem stable_eq {P : DataMem → Prop} {d d' : DataMem} (hag : Agree reads d' d) :
+    Stable reads P d' = Stable reads P d :=
+  propext ⟨fun h _ h' ↦ h _ (h'.trans hag.symm), fun h ↦ h.frame hag⟩
 
 variable (reads)
 
@@ -108,6 +118,14 @@ theorem sharedAt_frame {d d' : DataMem} {pl ga : BitVec 64} {plan : Plan} {g : G
     (h : SharedAt reads d pl ga plan g) (hag : Agree reads d' d) : SharedAt reads d' pl ga plan g :=
   ⟨h.1.imp fun _ h ↦ h.imp_left fun h ↦ h.frame hag, h.2.imp fun _ h ↦ h.frame hag⟩
 
+theorem gBlocksOf_frame {d d' : DataMem} {ga : BitVec 64} {g : GPow} (hag : Agree reads d' d) :
+    gBlocksOf reads d' ga g = gBlocksOf reads d ga g := by
+  unfold gBlocksOf
+  have : (fun gh ↦ Stable reads (fun d ↦ GOk reads d ga g gh) d') =
+      fun gh ↦ Stable reads (fun d ↦ GOk reads d ga g gh) d :=
+    funext fun _ ↦ stable_eq hag
+  rw [this]
+
 theorem entriesAt_frame {E : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
     {d d' : DataMem} {e : BitVec 64 × Nat} {st : ProverAsm.Model.Execute.Stream}
     (h : EntriesAt reads E d e st) (hag : Agree reads d' d) : EntriesAt reads E d' e st :=
@@ -117,6 +135,27 @@ theorem entriesAt_vec {E : DataMem → BitVec 64 × Nat → Option (Array (List 
     {d : DataMem} {e : BitVec 64 × Nat} {st : ProverAsm.Model.Execute.Stream}
     (h : EntriesAt reads E d e st) : EntryVecs reads d e st.entries :=
   h.now.2
+
+/-- **The shared data's laws**: a kit whose `Shared`, `gBlocks` and `reads` are these, with the
+worker's loop kit. -/
+theorem sharedLaws (K : WalkKit GPow) (hS : K.Shared = SharedAt K.reads)
+    (hG : K.gBlocks = gBlocksOf K.reads) : SharedLaws K loopKit where
+  shared_plan d pl ga plan g h := by
+    rw [hS] at h
+    obtain ⟨ph, hp⟩ := h.1
+    exact ⟨ph, hp.1.now⟩
+  shared_gpow d pl ga plan g h := by
+    rw [hS] at h
+    have hex := h.2
+    have hc := Classical.choose_spec hex
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hc.now
+    refine ⟨Classical.choose hex, h1, h2, ?_, h3, h4, h5⟩
+    rw [hG]
+    unfold gBlocksOf
+    simp only [hex, ↓reduceDIte]
+  gBlocks_frame d d' ga g hag := by
+    rw [hG]
+    exact gBlocksOf_frame hag
 
 end
 

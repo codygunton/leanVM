@@ -7,8 +7,16 @@ public import ProverAsm.Model.Trace.Counts
 /-!
 # `walk`'s rows in memory (x86-64)
 
-The `RowSet` (`trace.rs:201`) that a walk pushes its rows on: six `Rows<_>` (`xor`, `mul`, `set`, `deref`, `jump`, `keccak`), each a `Vec` of
-chunks of `2 ^ 14` rows and its row count. `RowSetAt` is the shape, `rowFields` a step's row, `RowsAppended` the rows of more steps.
+The `RowSet` (`trace.rs:201`) a walk pushes its rows on: six `Rows<_>` (`xor`, `mul`, `set`,
+`deref`, `jump`, `keccak`, in memory at `0`, `32`, … in the order `rowBytes` gives their sizes),
+each its chunks' `Vec<Vec<_>>` (chunks of `CHUNK = 16384` rows) and its row count. `RowSetAt` is
+the shape (the headers, which an error's frees walk); the rows' bytes are the kit's (`Held`).
+
+`RowsPushed` is a step's push (`Rows::push`, inlined in each op's handler): its row's bytes at the
+end of its table's last chunk, a new chunk first when the last is full. The row's access counts
+are its reads' from the cells' counts before the step (`rowCounts`, as `Trace.Rec.step` reads
+them), its bytecode count its pc's before the step; walk::<Mem>'s loop holds these counts as the
+times the steps handed so far read each cell (`esCnt`) and ran at each pc (`esBc`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -46,6 +54,14 @@ def RowsAt (d : DataMem) (a : BitVec 64) (h : RowsHdr) (n : Nat) : Prop :=
     ∀ i (hi : i < h.chunks.length), h.chunks[i].cap.toNat = chunkRows ∧
       VecHdrAt d (h.outer.ptr + BitVec.ofNat 64 (24 * i)) h.chunks[i] (min chunkRows (n - chunkRows * i))
 
+/-- **The chunks of a `Rows<_>` lie as the build reads them**: the `Vec` of the chunks and each chunk at an
+address that is not `0` and 8-byte aligned (`Vec::new`'s dangling `8`, or the allocator's). -/
+def RowsHdr.Form (h : RowsHdr) : Prop :=
+  (h.outer.ptr ≠ 0 ∧ h.outer.ptr.toNat % 8 = 0) ∧ ∀ c ∈ h.chunks, c.ptr ≠ 0 ∧ c.ptr.toNat % 8 = 0
+
+/-- **The six tables' chunks lie as the build reads them** (`RowsHdr.Form`). -/
+def RowSetForm (rh : List RowsHdr) : Prop := ∀ h ∈ rh, h.Form
+
 /-- **The `RowSet` at `a` has the shape `rh`** (192 bytes): six `Rows<_>`, the `j`th at `32 j`
 (`RowsAt`). The rows themselves are `MemWalkKit.Held`'s. -/
 def RowSetAt (d : DataMem) (a : BitVec 64) (rh : List RowsHdr) : Prop :=
@@ -54,7 +70,8 @@ def RowSetAt (d : DataMem) (a : BitVec 64) (rh : List RowsHdr) : Prop :=
 /-! ## A step's row -/
 
 open ProverAsm.Model.Trace (Emit)
-open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf)
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
 open LeanVM.Semantics (LeanIsaInstruction)
 
 /-- The table a step's instruction pushes its row on, in the `RowSet`'s order. -/
@@ -111,6 +128,13 @@ def RowPushed (d d' : DataMem) (rw : BitVec 64) (rh rh' : List RowsHdr) (j : Nat
       ¬ InRange (rowAddr (tableHdr rh' j) (rowBytes.getD j 0) n) (rowBytes.getD j 0) p →
       d'.get? p = d.get? p
 
+/-- **A step's rows pushed**: the step `e`'s row on its instruction's table (`tableOf`), its access
+counts its reads' from the cells' counts `mc` before it (`rowCounts`), its bytecode count its pc's
+`bc` before it. -/
+def RowsPushed (d d' : DataMem) (rw : BitVec 64) (rh rh' : List RowsHdr) (mc bc : Nat → Nat)
+    (e : Emit) : Prop :=
+  RowPushed d d' rw rh rh' (tableOf e.ins) (rowFields e (rowCounts e mc) (bc e.pc.toNat))
+
 /-- **Table `j`'s rows of the steps `es'`**, after the steps `es`: each step's fields (`rowFields`) with
 the counts of the steps before it, in order. -/
 def stepRows (j : Nat) : List Emit → List Emit → List (List (Nat × Nat × Nat))
@@ -122,7 +146,7 @@ def stepRows (j : Nat) : List Emit → List Emit → List (List (Nat × Nat × N
 /-- **The steps `es'`'s rows appended** after the steps `es`', from `d` to `d'`, the `RowSet` at `rw`
 going from the shape `rh` to `rh'`: each table's rows and theirs (`stepRows`), its old chunks still its
 first; the new rows' fields in place; the old blocks' bytes kept, but the chunks' `Vec`s' and the new
-rows'. One step at a time or all at once (`RowSet::append`): it does not say in what
+rows'. One step at a time (`RowsPushed`) or all at once (`RowSet::append`): it does not say in what
 order the rows were written. -/
 def RowsAppended (d d' : DataMem) (rw : BitVec 64) (rh rh' : List RowsHdr) (es es' : List Emit) : Prop :=
   ∃ n : Nat → Nat, RowSetAt d rw rh ∧ RowSetAt d' rw rh' ∧

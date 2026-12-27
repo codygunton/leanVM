@@ -11,6 +11,9 @@ public import ProverAsm.Model.Segments.SegEmits
 `OutRows` is the content of an output's `RowSet` (`segments::Out`, at its byte `48`): the rows of its
 segment's walk (`SegRows`) and no other, each table's in the order the walk pushed them, with the
 counts the segment reads, before `finish` makes them serial.
+
+`RowsRan` is the clause of `walk::<Segment>`'s postcondition (`SegWalkPost`), `OutRowsRan` the
+worker's: the output of segment `c` holds the rows of `SegRows` from the segment's start.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun
@@ -30,6 +33,10 @@ counts `mc` and the bytecode counts `bc` the segment read before the pass. -/
 def passRows (j : Nat) (rs : List PassRow) : List (List (Nat × Nat × Nat)) :=
   (rs.filter fun r ↦ tableOf r.emit.ins = j).map fun r ↦
     rowFields r.emit (rowCounts r.emit r.mc) (r.bc r.emit.pc.toNat)
+
+theorem passRows_append (j : Nat) (rs rs' : List PassRow) :
+    passRows j (rs ++ rs') = passRows j rs ++ passRows j rs' := by
+  simp only [passRows, List.filter_append, List.map_append]
 
 /-- **The `RowSet` at `rw`, of shape `rh`, holds the rows `rs`** and no other: each table as many rows
 as `rs` has on it, each row's fields in place. -/

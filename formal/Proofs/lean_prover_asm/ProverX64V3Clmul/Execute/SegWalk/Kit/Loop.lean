@@ -11,6 +11,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Frame
 
 `loopKit`: the `LoopKit` of the worker's `walk::<Segment>`, its predicates the machine code's:
 
+- `LanesAt`: the Keccak steps' `Vec<Lanes>` at `la`, its header (`VecHdrAt`), its block (`200`
+  bytes an element, `lanesBytes`), each element's 25 lanes, the words `walk::<Mem>`'s `LanesPushed`
+  writes;
 - `hintAt40`: a hint's fields in its 40 bytes (`hintFields`), but `AllocArm`'s sizes, which lie past
   them: only their slice's length;
 - `opFields`: an op's fields (`WalkMem/Fields.lean`), all in its 48 bytes.
