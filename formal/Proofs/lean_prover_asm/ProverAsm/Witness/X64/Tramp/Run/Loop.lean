@@ -9,7 +9,7 @@ public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 - `c586_step`: a round by its contract (`RoundSpec`): the state and `u` after the round
   (`states`), the ghosts `40` and `41` the round's quotient and remainder by `depth`;
 - `c718_step`: the round's end; `depth` is not `0` and the round and `depth` fit in 32 bits, so the
-  32-bit `div` is taken (`step_div`); then the next round, or at a segment's start the `lanes`
+  32-bit `div` is taken (`step_divAcc`); then the next round, or at a segment's start the `lanes`
   call;
 - `c747_step`: after a segment's `lanes` call, the next round or, after the last, the frees;
 - `rounds_step`: the loop, from round `1` to the frees, every segment of the block committed.
@@ -48,14 +48,31 @@ theorem bufOf_eq {d : DataMem} {a : BitVec 64} {f : ProverAsm.Model.KeccakGkr.Wi
   unfold bufOf
   rw [(h j hj).2, UInt64.ofNat_toNat]
 
+/-- The claim's bytes hold what a round reads and writes. -/
+theorem Ok.roundIn (hx : Ok x) {g : Nat → BitVec 64} {m : MachineData}
+    (hst0 : BitVec.ofNat 64 (frameWord m 0) = g 32) (hu0 : BitVec.ofNat 64 (frameWord m 8) = g 38)
+    (fab : ∀ p, FrameAndBelow m roundStack p → scratchRet x.m0 x.S p) :
+    RoundIn (AllocRd x.S x.R x.W x.m0 (blks g)) (AllocWr x.S x.W x.m0 (blks g)) m := by
+  have tabIn : ∀ q, InTables rdTables q → AllocRd x.S x.R x.W x.m0 (blks g) q := fun q h ↦
+    (Classical.not_not.1 (hx.tabOff q h).2.1.1).nil
+  refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ⟨.inr (.inr (.inl (fab q hq))), .inr (.inl (fab q hq))⟩,
+    fun t ht q hq ↦ tabIn q ⟨(t.1, t.2, ProverAsm.Statement.tableAlign t.1),
+      List.mem_append_right _ (List.mem_map.mpr ⟨t, List.mem_append_left _ ht, rfl⟩), hq⟩,
+    fun q hq ↦ tabIn q ⟨(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes,
+        ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel),
+      List.mem_append_right _ (List.mem_map.mpr ⟨(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes),
+        List.mem_append_right _ (List.mem_singleton_self _), rfl⟩), hq⟩⟩
+  · rw [hst0] at hq; exact held_rd (b := (g 32, blockBytes)) (by simp) hq
+  · rw [hu0] at hq; exact held_rd (b := (g 38, blockBytes)) (by simp) hq
+
 /-- **A round by its contract**: from a round's start, `RoundSpec` takes the machine to the round's
 end with the state and `u` after the round, or to a stop entry. -/
-theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g) ∨
+theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr (blks g)) (fun st' ↦
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g ∧ x.Ran (blks g) st st') ∨
         AtStop st') st := by
-  obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
+  obtain ⟨⟨hb0, h32, h38, hheld, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
   have hB := hb0.1
   have ht := hb0.2.1
   have hbg := hb0.2.2.1
@@ -90,32 +107,20 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
     rw [fw0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hu0 : BitVec.ofNat 64 (frameWord st.data 8) = g 38 := by
     rw [fw8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  -- the state and `u`, live blocks
-  obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := id hrt
-  have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
-  have huL : (g 38, blockBytes) ∈ σ.live := by rw [hlive]; simp
-  obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL
-  obtain ⟨huM, huW, -⟩ := hrtσ.2.1.2.2 _ huL
-  have hsu : Apart (g 38) blockBytes (g 32) blockBytes := by
-    have hp := hrtσ.2.1.2.1
-    unfold LiveDisjoint at hp
-    rw [hlive] at hp
-    exact (List.pairwise_cons.mp hp).1 (g 32, blockBytes) (by simp)
+  -- the state and `u`, the claim's blocks
+  obtain ⟨-, hstM, hstW, -⟩ := hheld.1 (g 32, blockBytes) (by simp)
+  obtain ⟨-, huM, huW, -⟩ := hheld.1 (g 38, blockBytes) (by simp)
+  have hsu : Apart (g 38) blockBytes (g 32) blockBytes := (List.pairwise_cons.mp hheld.2).1 (g 32, blockBytes) (by simp)
   have hblk : ∀ p, InRange (g 32) stateBytes p ∨ InRange (g 38) stateBytes p →
-      (x.σ0.own p ∨ Unm x.m0 p) ∧ ¬ scratchRet x.m0 x.S p ∧
-        ¬ InRange x.col (8 * (x.slots * x.n)) p := by
+      x.Oth p ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ x.Mine p := by
     rintro p (h | h)
-    · exact hx.blockByte hrt (b := (g 32, blockBytes)) (by simp) h
-    · exact hx.blockByte hrt (b := (g 38, blockBytes)) (by simp) h
+    · exact hx.blockByte hheld (b := (g 32, blockBytes)) (by simp) h
+    · exact hx.blockByte hheld (b := (g 38, blockBytes)) (by simp) h
   have fab : ∀ p, FrameAndBelow st.data roundStack p → scratchRet x.m0 x.S p := fun p h ↦ by
     simp only [FrameAndBelow, frameBytes, hrsp] at h
     exact hx.fabS hrs0 h
-  have notBlk : ∀ p, ¬ x.σ0.own p → (x.m0.dmem.get? p).isSome →
-      ¬ InRange (g 32) stateBytes p ∧ ¬ InRange (g 38) stateBytes p := fun p h1 h2 ↦ by
-    refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩ <;>
-    · rcases (hblk p (by first | exact .inl h | exact .inr h)).1 with h' | h'
-      · exact h1 h'
-      · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at h2; cases h2
+  have notBlk : ∀ p, ¬ x.Oth p → ¬ InRange (g 32) stateBytes p ∧ ¬ InRange (g 38) stateBytes p := fun p h1 ↦
+    ⟨fun h ↦ h1 (hblk p (.inl h)).1, fun h ↦ h1 (hblk p (.inr h)).1⟩
   -- the constants
   have htabs : ∀ t ∈ ProverAsm.Statement.Keccak.linearTables ++
       [(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)],
@@ -127,10 +132,7 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
     obtain ⟨hby, hnw, hal⟩ := hx.tablesAt hA rfl rfl f20 (Nat.le_of_lt ht.2.1) _ hmem
     refine ⟨hby, hnw, hal, fun i hi hw ↦ ?_⟩
     have ho := hx.tabOff _ ⟨_, hmem, inRange_add hi⟩
-    have hmap : (x.m0.dmem.get? (tableAddr (t.1, t.2, ProverAsm.Statement.tableAlign t.1) +
-        BitVec.ofNat 64 i)).isSome := by
-      rw [(hx.tables _ hmem).1 i hi]; rfl
-    have hnb := notBlk _ ho.2.1.1 hmap
+    have hnb := notBlk _ ho.2.1.1
     rcases hw with h | h | h
     · exact hnb.1 h
     · exact hnb.2 h
@@ -150,18 +152,13 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
         hA.kept.getRt (hx.stackOff hs).1 (hx.stackMapped hs)
       refine key (hx.fabS hrs0 ?_)
       exact inRange_add (Nat.lt_of_lt_of_le hi (Nat.le_add_right _ _))
-    · have := hx.stackOff (fab p h)
-      exact notBlk p this.1 (by
-        have h2 := this.2.1
-        unfold Unm at h2
-        cases h0 : x.m0.dmem.get? p
-        · rw [h0] at h2; exact absurd rfl h2
-        · rfl)
+    · exact notBlk p (hx.stackOff (fab p h)).1
   have hst : st = ⟨st.data, Host.addrOf (k + 586)⟩ := by
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  refine (hspec st.data hpre).mono fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+  have hin := hx.roundIn (g := g) (m := st.data) hst0 hu0 fab
+  refine (hspec _ _ st.data hin hpre).monoR fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
   simp only [RoundPost, hst0, hu0, hrsp, hrbx, stateBytes] at hpost
   obtain ⟨hrsp', hrbp', hr12', hr14', hr13', hrbx', hdf', hbu, hbs, hso, hkept⟩ := hpost
   -- the bytes the round writes
@@ -197,20 +194,16 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
         omega
   have hWsub : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨ InRange (g 20 + BitVec.ofNat 64 0) (8 - 0) p := by
     rintro p (h | h | h)
-    · rcases (hblk p (.inl h)).1 with h' | h'
-      · exact .inl (.inr (.inl h'))
-      · exact .inr (.inl h')
-    · rcases (hblk p (.inr h)).1 with h' | h'
-      · exact .inl (.inr (.inl h'))
-      · exact .inr (.inl h')
+    · exact .inl (.inr (.inl (hblk p (.inl h)).1))
+    · exact .inl (.inr (.inl (hblk p (.inr h)).1))
     · rcases (hbelow p h).2 with h' | h'
       · exact .inl (.inl h')
       · exact .inr (.inr h')
-  have hWoff : ∀ p, W p → ¬ InRange x.col (8 * (x.slots * x.n)) p := by
+  have hWoff : ∀ p, W p → ¬ x.Mine p := by
     rintro p (h | h | h) hc
     · exact (hblk p (.inl h)).2.2 hc
     · exact (hblk p (.inr h)).2.2 hc
-    · exact (hx.colOff p hc).1 (hbelow p h).1
+    · exact (hx.mineOff hc).1 (hbelow p h).1
   -- the ghosts after the round
   let g' := gRound x g
   have hrs40 : ∀ q ∈ c586.rs, q.1 ≠ 40 ∧ q.1 ≠ 41 := by decide
@@ -242,7 +235,12 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
         iota_congr (fun i hi ↦ chi_congr hu' _ ((states (blk x g) n).1) hi) _ hj] at this
       exact this
     · rw [← hu' j hj]; exact hbu j hj
-  refine ⟨g', ?_, he, hr'⟩
+  have hran : ∀ p, W p → AllocWr x.S x.W x.m0 (blks g) p := by
+    rintro p (h | h | h)
+    · exact (held_rd (b := (g 32, blockBytes)) (by simp) h).2
+    · exact (held_rd (b := (g 38, blockBytes)) (by simp) h).2
+    · exact .inr (.inl (hbelow p h).1)
+  refine ⟨g', ?_, he, hr', hso.mono hran, hkept⟩
   refine At2.ofPieceG (B := c718) (g' := g') (H' := Hh x) (P' := P718 x) (W := W) hA hpc rfl rfl rfl
     (fun q hq ↦ hgj _ (hrs40 q hq).1 (hrs40 q hq).2) (fun j hj ↦ hgj j (by omega) (by omega))
     (fun q hq ↦ hq) (fun a h ↦ by unfold Hh at h ⊢; rwa [hgj 25 (by decide) (by decide)]) hkept hso
@@ -291,21 +289,14 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
     · show reg st'.data .r14 = _
       rw [hr14']; rfl
   · -- the facts
-    have hcol' : ColDone x x.start (g 25).toNat st'.data.dmem :=
-      hcol.frame hx (by omega) hso fun a h hc ↦ hWoff a h hc
-    have hrt' : RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st'.data.dmem :=
-      hrt.frameBs hx.tls hkept hso fun p hp ↦ by
-        rcases hp with h | h | h
-        · exact .inr ⟨(g 32, blockBytes), by simp, h⟩
-        · exact .inr ⟨(g 38, blockBytes), by simp, h⟩
-        · exact .inl (hx.stackOff (hbelow p h).1)
+    have hcol' : ColDone x x.start (g 25).toNat st'.data.dmem := hcol.frame (Nat.le_of_lt ht.2.1) hso hWoff
     refine ⟨⟨PR.congr he (hgj 42 (by decide) (by decide))
-        ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hbg, hcol', hdf'⟩, h32, h38, hrt', h42⟩,
+        ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hbg, hcol', hdf'⟩, h32, h38, hheld.frame hkept, h42⟩,
       by rw [hgj 43 (by decide) (by decide), hgj 32 (by decide) (by decide)]; exact h43,
       by rw [hr']; exact hr1, by rw [hr']; exact hrl, ?_, ?_⟩, ?_, ?_⟩
     · rw [hr']; exact StU.congr he hstu'
     · rw [hr', show (g' 25) = g 25 from hgj 25 (by decide) (by decide)]
-      exact hseg.frame hx tlt (hx.segs_le (r := rnd g - 1) (by omega)) hso fun a h ↦ hWoff a h
+      exact hseg.frame ⟨ht.1, ht.2.1⟩ (hx.segs_le (r := rnd g - 1) (by omega)) hso hWoff
     · rw [hr']; simp [g', gRound]
     · rw [hr']; simp [g', gRound]
 
@@ -316,14 +307,14 @@ theorem lowEq_gC0 {env : Env} {d : MachineData} : LowEq env.vars (gC [] [] [] en
 /-- **A round's end**: the round's quotient and remainder by `depth` (the 32-bit `div`); then the
 next round, or at a segment's start the `lanes` call for it. `depth = 0` and the 64-bit `div` are
 contradictions. -/
-theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g) st := by
+theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr (blks g)) (fun st' ↦ x.Ran (blks g) st st' ∧
+      ((∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g)) st := by
   obtain ⟨hpl, h40, h41⟩ := hA.p
   have hpl' := hpl
-  obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hpl
+  obtain ⟨⟨hb0, h32, h38, hheld, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hpl
   have hB := hb0.1
   have ht := hb0.2.1
   have hbg := hb0.2.2.1
@@ -337,7 +328,7 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
   have hz : ∀ {env : Env}, env.vars 35 = g 35 →
       (SBool.cmp .eq .W64 (.var 35) (.lit 0)).eval env = true → False := fun he h ↦
     depth_ne hx e35 (he.symm.trans ((cond_eq h).mpr rfl))
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w718
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w718
     ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ (hz rfl hc.2.1).elim,
       fun st' ⟨_, hc, _⟩ ↦ (hz rfl hc.2.1).elim, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -358,7 +349,7 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
     show (low .W32 (g 35)).toNat = _
     rw [low_toNat', hdep32, show Width.W32.bits = 32 from rfl]
     omega
-  refine Eventually.bind (step_div (Or.inl rfl) (r := .rcx) (i := 40) (j := 41)
+  refine Eventually.thenR allocRun (step_divAcc (Or.inl rfl) (r := .rcx) (i := 40) (j := 41)
     (infix_one hp.1 code_735) hm ?_ ?_ ?_ ?_) fun s hs ↦ ?_
   · rw [hm.regs .rdx _ chk_718.2.2]; rfl
   · intro h0
@@ -376,8 +367,9 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
     rw [hrax, hrcx]
   obtain ⟨hps, hms⟩ := hs
   let env := c718.envAt k g st.data
-  refine walk_then hp wDiv32 hA.wf ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
-    (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
+  have hcin := cut_in hx hA rfl rfl (by decide) f20 (blks g)
+  refine walk_thenR allocRun hp wDiv32 hA.wf ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩
+    (hcin.rd _ _) (hcin.wr _ _) (by rw [hps, Nat.add_assoc]) hms ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- round `24`: past the last round
     intro st' ⟨_, hc, _⟩
     have : g 39 = BitVec.ofNat 64 24 := (cond_eq hc.2.1).mpr rfl
@@ -428,8 +420,8 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
       rw [show rnd g - 1 = x.depth * (rnd g / x.depth) + (rnd g % x.depth - 1) by omega,
         Nat.mul_add_div hd0, Nat.div_eq_of_lt (a := rnd g % x.depth - 1) (by omega), Nat.add_zero]
     rw [hseg'] at hpl'
-    refine .done _ (.inl (next_round hx hA rfl hm' hpc' chk_div32.1 chk_div32.2.1
-      (by decide +kernel) hpl' (by omega)))
+    obtain ⟨g', h1, h2, h3, h4⟩ := next_round hx hA rfl hm' hpc' chk_div32.1 chk_div32.2.1 (by decide +kernel) hpl' (by omega)
+    exact .done _ ⟨h4, .inl ⟨g', h1, h2, h3⟩⟩
   · -- a segment's start: the `lanes` call
     intro st1 ⟨hm1, hc, hpc1⟩
     have hrem : rnd g % x.depth = 0 := by
@@ -461,35 +453,35 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
         (by omega))]
     have hstu0 : StU x g (x.depth * (rnd g / x.depth)) st.data.dmem := by rw [← hmmr]; exact hstu
     rw [hsegM] at hseg
-    obtain ⟨hr, hk1, hpre, hrt1, hcol1, hstu1, hseg1, hdf1⟩ := hx.lanesLeaf hA rfl rfl hb0.1 ht hbg
+    obtain ⟨hr, hk1, hpre, hheld1, hcol1, hstu1, hseg1, hdf1, hran1⟩ := hx.lanesLeaf hA rfl rfl hb0.1 ht hbg
       hm1 chk_div32.2.2.1 (by decide) (by decide) chk_div32.2.2.2.1 chk_div32.2.2.2.2.1
-      chk_div32.2.2.2.2.2.1 chk_div32.2.2.2.2.2.2.2.1 hrdx hmm hrt hb0.2.2.2.1 hb0.2.2.2.2 hstu0
+      chk_div32.2.2.2.2.2.1 chk_div32.2.2.2.2.2.2.2.1 hrdx hmm hheld hb0.2.2.2.1 hb0.2.2.2.2 hstu0
       hseg
-    refine (At2.call hA hm1 hpc1 (B := c747)
-      (hls x.cp (x.fr + 136#64) x.col (g 32) x.n (g 25).toNat (rnd g / x.depth)) hpre rfl
+    refine Eventually.monoR (At2.callR hA hm1 hpc1 (B := c747) (H' := Hh x)
+      (P' := fun g' d ↦ P747 x g' d ∧ x.Ran (blks g) st1 ⟨d, 0⟩) (hx.lanesRun hls ht hr hmm) ⟨rfl, hpre⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 9) (lim := [(4, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a ↦ LanesDsts x.col x.n (g 25).toNat (rnd g / x.depth) a ∨ scratch st1.data x.S' a)
-      chk_div32.2.2.2.2.2.2.2.2 fun st2 hpost ↦ ?_).mono
-      fun st2 h ↦ .inr ⟨_, h, lowEq_gC0, rfl⟩
-    obtain ⟨heff, hrt2, hcol2, hstu2, hseg2, hdf2⟩ :=
-      hx.lanesRet hA rfl rfl rfl hb0.1 ht hm1 hr hmm hrt1 hcol1 hstu1 hseg1 hpost
+      chk_div32.2.2.2.2.2.2.2.2 fun st2 hpost ↦ ?_)
+      fun st2 h ↦ ⟨Ran.trans hran1 h.p.2, .inr ⟨_, ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩, lowEq_gC0, rfl⟩⟩
+    obtain ⟨heff, hheld2, hcol2, hstu2, hseg2, hdf2, hran2⟩ :=
+      hx.lanesRet hA rfl ht hr hmm hheld1 hcol1 hstu1 hseg1 hpost
     refine ⟨heff, (fun c hc ↦ by cases hc), fresh2_none (by decide),
       baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]), frameAlign_ok hx rfl rfl f20,
       (fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) (by decide +kernel)
         (H' := Hh x (gC [] [] [] env st2.data)) (fun a h ↦ h) a h).elim .inl
           fun h ↦ .inr (.inl h)), ?_⟩
     rw [← hmmr] at hstu2
-    exact ⟨⟨⟨hb0.1, ht, hbg, hcol2, hdf2⟩, h32, h38, hrt2, h42⟩, h43, hr1, hrl, hstu2, hseg2⟩
+    exact ⟨⟨⟨⟨hb0.1, ht, hbg, hcol2, hdf2⟩, h32, h38, hheld2, h42⟩, h43, hr1, hrl, hstu2, hseg2⟩, hran2⟩
 
 /-- **After a segment's `lanes` call**: the frees after the last round, every segment committed and
 so block `t` done; else the next round. -/
 theorem c747_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) st := by
+    (hA : At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr (blks g)) (fun st' ↦ x.Ran (blks g) st st' ∧
+      ((∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g')) st := by
   have hpl' := hA.p
-  obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
+  obtain ⟨⟨hb0, h32, h38, hheld, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
   obtain ⟨hB, ht, hbg, hcol, hdf⟩ := hb0
   have hB' := hB
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
@@ -504,64 +496,76 @@ theorem c747_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       apply BitVec.eq_of_toNat_eq
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       exact h
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w747 ⟨trivial, trivial, trivial⟩
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 (blks g)) (cuts := cuts) (jt := jumpTable code) w747 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the last round: the frees
     have hl := hlast.mp ((cond_eq hc.1).mpr rfl)
-    obtain ⟨hpr', hW⟩ := PR.leaf hx hA rfl hm chk_747.1
-      ⟨⟨hB', ht, hbg, hcol, hdf⟩, h32, h38, hrt, h42⟩
-    have hseg' := hseg.frame hx tlt (hx.segs_le hrl) hW fun a h ↦ h.2.2.2
+    obtain ⟨hpr', hW, hran⟩ := PR.leaf hx hA rfl hm chk_747.1
+      ⟨⟨hB', ht, hbg, hcol, hdf⟩, h32, h38, hheld, h42⟩
+    have hseg' := hseg.frame ⟨ht.1, ht.2.1⟩ (hx.segs_le hrl) hW fun a h hin ↦ (hx.mineOff hin).1 h
     rw [hl, hx.last_div] at hseg'
-    refine .done _ (.inr ⟨_, hA.next hm hpc (B := c26) (σ := []) (p := 9) (lim := [(4, 0, 1320)])
+    refine .done _ ⟨hran, .inr ⟨_, hA.next hm hpc (B := c26) (σ := []) (p := 9) (lim := [(4, 0, 1320)])
       chk_747.2.1 (fresh2_none (by decide))
       (baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21])) (frameAlign_ok hx rfl rfl f20)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (H' := Hh x (gOf [] (c747.envAt k g st.data))) fun _ h ↦ h)
-      ⟨⟨hB', ht, hbg, hpr'.1.2.2.2.1.succ hx hseg', hpr'.1.2.2.2.2, h32, h38⟩, hpr'.2.2.2.1⟩, rfl⟩)
+      ⟨⟨hB', ht, hbg, hpr'.1.2.2.2.1.succ hx hseg', hpr'.1.2.2.2.2, h32, h38⟩, hpr'.2.2.2.1⟩, fun _ _ ↦ rfl⟩⟩
   · -- the next round
     have hne : rnd g ≠ 24 - x.depth := fun h ↦ absurd ((cond_eq hc.1).mp (hlast.mpr h)) (by decide)
-    exact .done _ (.inl (next_round hx hA rfl hm hpc chk_747.1 chk_747.2.2 (by decide +kernel) hpl'
-      (by omega)))
+    obtain ⟨g', h1, h2, h3, h4⟩ := next_round hx hA rfl hm hpc chk_747.1 chk_747.2.2 (by decide +kernel) hpl' (by omega)
+    exact .done _ ⟨h4, .inl ⟨g', h1, h2, h3⟩⟩
+
+omit [Host] in
+theorem LowEq.trans {g g' g'' : Nat → BitVec 64} (h : LowEq g g') (h' : LowEq g' g'') : LowEq g g'' :=
+  fun j hj ↦ (h' j hj).trans (h j hj)
+
+omit [Host] in
+/-- The claim's blocks are the same under ghosts that agree below `39`. -/
+theorem LowEq.blks {g g' : Nat → BitVec 64} (h : LowEq g g') : blks g' = blks g := by
+  simp only [Run.blks, h 32 (by decide), h 38 (by decide)]
 
 /-- **One round of the loop**: from a round's start, the next round's start, or the frees with the
 block done, or a stop entry. -/
-theorem round_iter (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') (hspec : RoundSpec k)
+theorem round_iter (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hspec : RoundSpec x.rt k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25 ∧
-        rnd g' = rnd g + 1) ∨
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) ∨ AtStop st') st := by
-  refine (c586_step hx hspec hA).bind fun st1 h1 ↦ ?_
-  rcases h1 with ⟨g1, hA1, he1, hr1⟩ | hstop
-  · refine (c718_step hp hx hls hA1).bind fun st2 h2 ↦ ?_
+    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr (blks g)) (fun st' ↦ AtStop st' ∨ x.Ran (blks g) st st' ∧
+      ((∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g')) st := by
+  refine (c586_step hx hspec hA).bindR fun st1 h1 ↦ ?_
+  rcases h1 with ⟨g1, hA1, he1, hr1, hran1⟩ | hstop
+  · have h2 := c718_step hp hx hls hA1
+    rw [he1.blks] at h2
+    refine h2.bindR fun st2 ⟨hran2, h2⟩ ↦ ?_
     rcases h2 with ⟨g2, hA2, he2, hr2⟩ | ⟨g2, hA2, he2, hr2⟩
-    · exact .done _ (.inl ⟨g2, hA2, by rw [he2 25 (by decide), he1 25 (by decide)], by omega⟩)
-    · refine (c747_step hp hx hA2).mono fun st3 h3 ↦ ?_
-      rcases h3 with ⟨g3, hA3, he3, hr3⟩ | ⟨g3, hA3, h25⟩
-      · exact .inl ⟨g3, hA3, by rw [he3 25 (by decide), he2 25 (by decide), he1 25 (by decide)],
-          by omega⟩
-      · exact .inr (.inl ⟨g3, hA3, by rw [h25, he2 25 (by decide), he1 25 (by decide)]⟩)
-  · exact .done _ (.inr (.inr hstop))
+    · exact .done _ (.inr ⟨hran1.trans hran2, .inl ⟨g2, hA2, he1.trans he2, by omega⟩⟩)
+    · have h3 := c747_step hp hx hA2
+      rw [(he1.trans he2).blks] at h3
+      refine h3.monoR fun st3 ⟨hran3, h3⟩ ↦ .inr ⟨(hran1.trans hran2).trans hran3, ?_⟩
+      rcases h3 with ⟨g3, hA3, he3, hr3⟩ | ⟨g3, hA3, he3⟩
+      · exact .inl ⟨g3, hA3, (he1.trans he2).trans he3, by omega⟩
+      · exact .inr ⟨g3, hA3, (he1.trans he2).trans he3⟩
+  · exact .done _ (.inl hstop)
 
 /-- **The loop of rounds**: from a round's start, the frees with block `t` done, or a stop
 entry. -/
-theorem rounds_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') (hspec : RoundSpec k) :
+theorem rounds_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hspec : RoundSpec x.rt k) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
-      At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.σ0.own) → 24 - x.depth - rnd g ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦
-        (∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) ∨ AtStop st') st
+      At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth) → 24 - x.depth - rnd g ≤ n →
+      Eventually (x.tr (blks g)) (fun st' ↦ AtStop st' ∨ x.Ran (blks g) st st' ∧
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g') st
   | n, g, st, hA, hn => by
-    refine (round_iter hp hx hls hspec hA).bind fun st1 h1 ↦ ?_
-    rcases h1 with ⟨g1, hA1, h25, hr⟩ | h | h
+    refine (round_iter hp hx hls hspec hA).bindR fun st1 h1 ↦ ?_
+    rcases h1 with h | ⟨hran, ⟨g1, hA1, he, hr⟩ | h⟩
+    · exact .done _ (.inl h)
     · have hle : rnd g1 ≤ 24 - x.depth := hA1.p.2.2.2.1
       cases n with
       | zero => omega
       | succ n =>
-        exact (rounds_step hp hx hls hspec n g1 st1 hA1 (by omega)).mono fun _ h ↦
-          h.imp (fun ⟨g', h1, h2⟩ ↦ ⟨g', h1, h2.trans h25⟩) id
-    · exact .done _ (.inl h)
-    · exact .done _ (.inr h)
+        have h2 := rounds_step hp hx hls hspec n g1 st1 hA1 (by omega)
+        rw [he.blks] at h2
+        exact h2.monoR fun _ h ↦ h.imp_right fun ⟨h0, g', h1, h2⟩ ↦ ⟨hran.trans h0, g', h1, he.trans h2⟩
+    · exact .done _ (.inr ⟨hran, h⟩)
 
 end
 

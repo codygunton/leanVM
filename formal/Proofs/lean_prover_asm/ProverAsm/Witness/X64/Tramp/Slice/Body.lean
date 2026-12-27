@@ -254,16 +254,16 @@ variable [Host] {m0 : MachineData}
 /-- **A word's gather and transpose**: from the word loop's head (`126`) to the scatter (`484`),
 the frame's 64 words from `256` the lane and word's `sliceWord`; the registers of the head kept but
 R9 incremented. -/
-public theorem word_mid {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) {l w : Nat} (hl : l < 25)
+public theorem word_mid {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) (hin : SliceIn Rd Wr m0) {l w : Nat} (hl : l < 25)
     (hw : w < 8) {m : MachineData} (h : WordInv m0 l w m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧ Base m0 st.data ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧ Base m0 st.data ∧
       reg st.data .rcx = reg m .rcx ∧ reg st.data .rax = reg m .rax ∧
       reg st.data .r14 = reg m .r14 ∧ reg st.data .rdx = reg m .rdx ∧
       reg st.data .rsi = reg m .rsi ∧ reg st.data .r8 = reg m .r8 ∧
       reg st.data .r9 = BitVec.ofNat 64 (w + 1) ∧ Done m0 (8 * l + w) st.data ∧
       ∀ z < 64, word st.data.dmem (rspOf m0 + BitVec.ofNat 64 (256 + 8 * z)) = sliceWord m0 l w z)
       ⟨m, Host.addrOf (k + 126)⟩ := by
-  refine (word_spec hp m).bind fun st1 h1 ↦ ?_
+  refine (word_spec hp m).bindR fun st1 h1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   obtain ⟨hpc1, hrdi1, hr10_1, hr11_1, hk1, hdf1, hkm1, hs1⟩ := h1
   simp only at hpc1 hrdi1 hr10_1 hr11_1 hk1 hdf1 hkm1 hs1
@@ -284,7 +284,7 @@ public theorem word_mid {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) {l w :
       inputs := hpre.inputs.of_kept hB1.mem
       inputsNoWrap := hpre.inputsNoWrap
       apart := by rw [hB1.rsp]; exact hpre.inFrame }
-  refine (gather_spec hp hg).bind fun st2 h2 ↦ ?_
+  refine (gather_spec hp hg (by rw [hB1.rsp]; exact hin.frame) hin.inputs).bindR fun st2 h2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   obtain ⟨hpc2, hrows, hrsp2, hrbx2, hk2, hdf2, hkm2, hs2⟩ := h2
   simp only at hpc2 hrows hrsp2 hrbx2 hk2 hdf2 hkm2 hs2
@@ -301,7 +301,7 @@ public theorem word_mid {k : Nat} (hp : Placed runCode k) (hpre : Pre m0) {l w :
       consts := by rw [hB2.rsp]; exact consts_base hpre hB2
       regs := fun _ h ↦ by cases h
       vregs := fun _ h ↦ by cases h }
-  refine (transpose_spec hp hstage).mono fun st3 h3 ↦ ?_
+  refine (transpose_spec hp hstage (by rw [hB2.rsp]; exact ⟨hin.frame, hin.tables⟩)).monoR fun st3 h3 ↦ ?_
   obtain ⟨hpc3, hrsp3, hbits, hk3, hr9_3, hdf3, hkm3, hs3, -⟩ := h3
   rw [hB2.rsp] at hbits hs3
   have k3 : ∀ r ∈ keptRegs, reg st3.data r = reg d2 r := hk3

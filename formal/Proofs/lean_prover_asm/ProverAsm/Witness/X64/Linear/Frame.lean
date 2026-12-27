@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Linear.Walks
 public import ProverAsm.Witness.X64.Tramp.Round.Words
+public import ProverAsm.Witness.X64.Confined
 
 /-!
 # `positions::linear`'s frame and its walks on the machine
@@ -39,6 +40,14 @@ def frameOf (m0 : MachineData) : BitVec 64 := stackOf m0 linearStack
 /-- The bytes `linear` may change: `out` and the stack below the entry's RSP. -/
 def W (m0 : MachineData) (p : BitVec 64) : Prop :=
   InRange (reg m0 .rsi) positionsBytes p ∨ InRange (frameOf m0) linearStack p
+
+/-- **The bytes that a run entered at `m0` writes**: `out` and its stack with the return address. -/
+def LinWr (m0 : MachineData) (q : BitVec 64) : Prop :=
+  InRange (reg m0 .rsi) positionsBytes q ∨ ProverAsm.Runtime.scratchRet m0 linearStack q
+
+/-- **The bytes that it reads**: `a`, the tables, and those that it writes. -/
+def LinRd (m0 : MachineData) (q : BitVec 64) : Prop :=
+  InRange (reg m0 .rdi) positionsBytes q ∨ (∃ t ∈ linearTables, InRange (Kraken.label! t.1).toBitVec t.2.length q) ∨ LinWr m0 q
 
 /-- The bytes of `F` at offsets `[lo, hi)`. -/
 def Within (F : BitVec 64) (lo hi : Nat) (p : BitVec 64) : Prop :=
@@ -105,25 +114,25 @@ theorem not_within {F : BitVec 64} {lo hi o t : Nat} (hF : F.toNat + 40992 ≤ 2
 /-! ## A loop of `N` iterations -/
 
 section
-variable [Host]
+variable {R : MachineState → (MachineState → Prop) → Prop}
 
 /-- **A loop of `N` iterations**: from iteration `n`'s invariant, each reaches the next one's, or
 `Q` after the last. -/
 theorem count_loop {N : Nat} {P : Nat → MachineState → Prop} {Q : MachineState → Prop}
     (step : ∀ n st, n < N → P n st →
-      Eventually (step1 Host.exe) (fun s ↦ (n + 1 < N ∧ P (n + 1) s) ∨ (n + 1 = N ∧ Q s)) st) :
-    ∀ m n st, n + m + 1 = N → P n st → Eventually (step1 Host.exe) Q st := by
+      Eventually R (fun s ↦ (n + 1 < N ∧ P (n + 1) s) ∨ (n + 1 = N ∧ Q s)) st) :
+    ∀ m n st, n + m + 1 = N → P n st → Eventually R Q st := by
   intro m
   induction m with
   | zero =>
     intro n st hn h
-    refine (step n st (by omega) h).mono fun s hs ↦ ?_
+    refine (step n st (by omega) h).monoR fun s hs ↦ ?_
     rcases hs with ⟨hlt, -⟩ | ⟨-, hq⟩
     · omega
     · exact hq
   | succ m ih =>
     intro n st hn h
-    refine (step n st (by omega) h).bind fun s hs ↦ ?_
+    refine (step n st (by omega) h).bindR fun s hs ↦ ?_
     rcases hs with ⟨-, hp⟩ | ⟨heq, -⟩
     · exact ih (n + 1) s (by omega) hp
     · omega
@@ -231,15 +240,17 @@ variable [Host]
 
 /-- **A walk from a frame template**: from `i`, its registers and vector registers holding, the
 machine reaches its one leaf. -/
-theorem frame_walk {k : Nat} (hp : Placed code k) {cuts : List Nat} {i j : Nat}
+theorem frame_walk {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {cuts : List Nat} {i j : Nat}
     {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)} {S : SState}
     (hw : run code (jumpTable code) cuts i (frameT regs vregs).S = some [⟨[], S, .at j⟩])
     {d : MachineData} {F : BitVec 64} (hmap : Mapped d.dmem F frameSize) (hnw : NoWrap F frameSize)
+    (hin : ∀ i < frameSize, Rd (F + BitVec.ofNat 64 i) ∧ Wr (F + BitVec.ofNat 64 i))
     (hrsp : rspOf d = F) (hregs : ∀ p ∈ regs, reg d p.1 = p.2.eval (fEnv (frameT regs vregs) d F))
     (hv : ∀ p ∈ vregs, VecOk (fEnv (frameT regs vregs) d F) p.2 (d.zmms.get512 p.1)) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + j) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ s.pc = Host.addrOf (k + j) ∧
       Match (fEnv (frameT regs vregs) d F) S s.data) ⟨d, Host.addrOf (k + i)⟩ :=
-  walk_then hp hw (fEnv_wf (regs := regs) (vregs := vregs) hmap hnw) ⟨trivial, trivial⟩ rfl
+  ProverAsm.Runtime.walk_thenIn hp hw (fEnv_wf (regs := regs) (vregs := vregs) hmap hnw)
+    (.of ⟨ProverAsm.Runtime.rwIn hin, trivial⟩) ⟨trivial, trivial⟩ rfl
     (fEnv_match hrsp hregs hv) ⟨fun _ hl ↦ .done _ ⟨hl.2.2, hl.1⟩, trivial⟩
 
 end
@@ -266,6 +277,32 @@ theorem pre_of {m0 : MachineData} (h : LinearPre m0) : Pre m0 := by
     have := (rspOf m0).isLt
     omega
   exact ⟨h, by rw [e]; omega, by rw [e]; omega, h3⟩
+
+/-- **A part of the frame, the pushes and the return address** is the run's own. -/
+theorem stack_in {m0 : MachineData} {o n : Nat} (h : o + n ≤ 40992) :
+    ∀ i < n, LinRd m0 (frameOf m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∧
+      LinWr m0 (frameOf m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi ↦
+  have : LinWr m0 (frameOf m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    .inr (inRange_sub (a := frameOf m0) (N := 40992) h (by decide) hi)
+  ⟨.inr (.inr this), this⟩
+
+/-- `stack_in` from the frame's first byte. -/
+theorem stack0_in {m0 : MachineData} {n : Nat} (h : n ≤ 40992) :
+    ∀ i < n, LinRd m0 (frameOf m0 + BitVec.ofNat 64 i) ∧ LinWr m0 (frameOf m0 + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have := stack_in (m0 := m0) (o := 0) (n := n) (by omega) i hi
+  rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+
+/-- A part of `a` is read. -/
+theorem a_in {m0 : MachineData} {o n : Nat} (h : o + n ≤ 102400) :
+    ∀ i < n, LinRd m0 (reg m0 .rdi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun _ hi ↦
+  .inl (inRange_sub (N := positionsBytes) h (by decide) hi)
+
+/-- A part of `out` is read and written. -/
+theorem out_in {m0 : MachineData} {o n : Nat} (h : o + n ≤ 102400) :
+    ∀ i < n, LinRd m0 (reg m0 .rsi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) ∧
+      LinWr m0 (reg m0 .rsi + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun _ hi ↦
+  have : LinWr m0 _ := .inl (inRange_sub (N := positionsBytes) h (by decide) hi)
+  ⟨.inr (.inr this), this⟩
 
 /-- **`Base` after writes in the frame's bytes `[lo, hi)`**, `hi ≤ 40960`: RSP the frame,
 `keepRegs` kept. -/

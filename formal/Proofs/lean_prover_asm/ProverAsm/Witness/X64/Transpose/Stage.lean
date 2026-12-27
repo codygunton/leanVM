@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.X64.BitNF
 public import ProverAsm.Witness.X64.Lanes.Tpl
 public import ProverAsm.Witness.X64.Lanes.Contract
+public import ProverAsm.Witness.X64.Confined
 public import Elf.X64.Sym.Walk
 public import Elf.X64.Sym.Cfg.Frame
 
@@ -25,9 +26,9 @@ the constant `T.tables[r]` at its label, read only, its bytes known in words of 
 - `srcOf S o c`: the source of bit `c` of the frame word at `o` in a walk's leaf `S`, a bit of a
   word of a region at the stage's start, when the leaf's form (`ProverAsm.Witness.X64.BitNF`) says
   so; `bit_of_srcOf` proves it;
-- `stage_last`, `stage_step`: a stage run from a machine state with `StageOk`: the machine reaches
+- `stage_lastIn`, `stage_stepIn` (and `stage_last`, `stage_step`, their accesses not stated): a stage run from a machine state with `StageOk`: the machine reaches
   the walk's end, the registers the leaf keeps kept, memory outside the written range of the frame
-  the start's, and (`stage_step`) `StageOk` again for the next stage.
+  the start's, and (`stage_stepIn`) `StageOk` again for the next stage.
 - `SrcAll`, `srcW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a window
   of 64 frame words at the start, checked once per stage;
 - `MapOk`, `map_ok`, `srcAll_of_map`: the same check, which also says that the stage only permutes
@@ -138,6 +139,11 @@ structure FrameOk (T : Setting) (m : MachineData) : Prop where
   frame : Mapped m.dmem (rspOf m) T.frameSize
   noWrap : (rspOf m).toNat + T.frameSize ≤ 2 ^ 64
   consts : ConstsIn T m.dmem (rspOf m)
+
+/-- **What a stage reads and writes**, the frame at `f`: the frame, and the constants, which it only reads. -/
+structure Setting.In (T : Setting) (Rd Wr : BitVec 64 → Prop) (f : BitVec 64) : Prop where
+  frame : ∀ i < T.frameSize, Rd (f + BitVec.ofNat 64 i) ∧ Wr (f + BitVec.ofNat 64 i)
+  consts : ∀ q, Lanes.InTables T.tables q → Rd q
 
 /-- **A stage's start**: the machine state `m` is what `stageS T regs vregs` describes. -/
 structure StageOk (T : Setting) (m : MachineData) (regs : List (Reg64 × Sym) := [])
@@ -401,6 +407,30 @@ theorem env_wf {m : MachineData} (h : FrameOk T m)
       · rw [List.getElem?_append_right (by omega)] at hb''
         exact (hx _ (List.mem_of_getElem? hb'')).2.2
 
+theorem Setting.In.of_eq {Rd Wr : BitVec 64 → Prop} {f f' : BitVec 64} (h : T.In Rd Wr f) (e : f' = f) : T.In Rd Wr f' :=
+  e ▸ h
+
+/-- The environment's regions are within `Rd` and `Wr`, the regions `xs` within `Rd`. -/
+theorem env_in {Rd Wr : BitVec 64 → Prop} {m : MachineData} (h : T.In Rd Wr (rspOf m))
+    (hx : ∀ e ∈ xs, ∀ i < e.2, Rd (e.1 + BitVec.ofNat 64 i)) : ProverAsm.Runtime.EnvIn Rd Wr (T.env m xs vars) := by
+  intro r b n hb i hi
+  cases r with
+  | zero => cases hb; exact ⟨(h.frame i hi).1, fun _ ↦ (h.frame i hi).2⟩
+  | succ r =>
+    have hb' : (T.constRegions ++ xs)[r]? = some (b, n) := hb
+    refine ⟨?_, fun hro ↦ absurd ?_ hro⟩
+    · rcases List.mem_append.mp (List.mem_of_getElem? hb') with he | he
+      · simp only [Setting.constRegions, List.mem_map] at he
+        obtain ⟨t, ht, he⟩ := he
+        cases he
+        exact h.consts _ ⟨t, ht, Cfg.inRange_base_add hi⟩
+      · exact hx _ he i hi
+    · have hlt := (List.getElem?_eq_some_iff.mp hb').1
+      simp only [Setting.constRegions, List.length_append, List.length_map] at hlt
+      show r + 1 ∈ List.range' 1 (T.tables.length + (xs.map Prod.snd).length)
+      simp only [List.mem_range'_1, List.length_map]
+      omega
+
 /-- **A template over the setting describes the machine**: its frame and constants, and the
 registers, aliases, known words and vector registers it gives besides. -/
 theorem tpl_match {m : MachineData} (h : FrameOk T m) {xs : List (BitVec 64 × Nat)}
@@ -603,28 +633,56 @@ end
 
 public section
 
-variable [Host] {T : Setting}
+variable [Host] {T : Setting} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A stage**: from a stage's start, the machine runs the walk to its single leaf at `j`, where the
 leaf describes the machine, RSP is the start's, the registers the leaf keeps are the start's, and
 memory outside the frame's bytes `[lo, hi)` is the start's. -/
-theorem stage_last {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
+theorem stage_lastIn {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
     {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
     (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
     (hn : EndOk T S' lo hi = true) (hf : FormsOk regs vregs = true) {m : MachineData}
-    (h : StageOk T m regs vregs) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+    (h : StageOk T m regs vregs) (hin : T.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       Match (T.env m) S' st.data ∧ rspOf st.data = rspOf m ∧
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
   have hwf := stage_wf h
-  refine walk_then hp hw hwf ⟨trivial, trivial⟩ rfl (stage_match h hf) ⟨fun st hl ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (env_in hin fun _ h ↦ nomatch h) ⟨trivial, trivial⟩ rfl (stage_match h hf) ⟨fun st hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hs, hso⟩ := end_of_leaf hwf hm hn
   exact .done _ ⟨hpc, hm, hs, fun r hr ↦ hm.regs r _ hr, hso⟩
 
-/-- **A stage before another**: `stage_last`, and the next stage may start with the registers
+/-- **A stage before another**: `stage_lastIn`, and the next stage may start with the registers
 `regs'` and vector registers `vregs'`. -/
+theorem stage_stepIn {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
+    {vregs vregs' : List (RegMm × List Sym)} {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
+    (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
+    (hn : NextOk T S' regs' vregs' lo hi = true) (hf : FormsOk regs vregs = true)
+    (hf' : FormsOk regs' vregs' = true) {m : MachineData} (h : StageOk T m regs vregs) (hin : T.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+      Match (T.env m) S' st.data ∧ StageOk T st.data regs' vregs' ∧ rspOf st.data = rspOf m ∧
+      (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
+  have he : EndOk T S' lo hi = true := by
+    simp only [NextOk, Bool.and_eq_true] at hn; exact hn.1.1
+  refine (stage_lastIn hp hw he hf h hin).monoR fun st ⟨hpc, hm, hs, hr, hso⟩ ↦ ?_
+  exact ⟨hpc, hm, stageOk_of_leaf h.toFrameOk (stage_wf h) hm hn hf', hs, hr, hso⟩
+
+theorem Setting.In.all {f : BitVec 64} : T.In (fun _ ↦ True) (fun _ ↦ True) f := ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial⟩
+
+/-- `stage_lastIn`, its accesses not stated. -/
+theorem stage_last {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)}
+    {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
+    (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
+    (hn : EndOk T S' lo hi = true) (hf : FormsOk regs vregs = true) {m : MachineData} (h : StageOk T m regs vregs) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+      Match (T.env m) S' st.data ∧ rspOf st.data = rspOf m ∧
+      (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ :=
+  (stage_lastIn hp hw hn hf h .all).step1
+
+/-- `stage_stepIn`, its accesses not stated. -/
 theorem stage_step {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
     {vregs vregs' : List (RegMm × List Sym)} {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
     (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
@@ -633,11 +691,8 @@ theorem stage_step {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       Match (T.env m) S' st.data ∧ StageOk T st.data regs' vregs' ∧ rspOf st.data = rspOf m ∧
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
-      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ := by
-  have he : EndOk T S' lo hi = true := by
-    simp only [NextOk, Bool.and_eq_true] at hn; exact hn.1.1
-  refine (stage_last hp hw he hf h).mono fun st ⟨hpc, hm, hs, hr, hso⟩ ↦ ?_
-  exact ⟨hpc, hm, stageOk_of_leaf h.toFrameOk (stage_wf h) hm hn hf', hs, hr, hso⟩
+      SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ :=
+  (stage_stepIn hp hw hn hf hf' h .all).step1
 
 end
 

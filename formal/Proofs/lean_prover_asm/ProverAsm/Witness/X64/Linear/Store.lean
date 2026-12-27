@@ -121,6 +121,14 @@ theorem table_nw (hpre : Pre m0) {t : Label × List UInt8} (ht : t ∈ linearTab
 
 end
 
+/-- `RHO` is read. -/
+theorem rho_in [Kraken.Labels] {m0 : MachineData} : ∀ i < 100, LinRd m0 (rhoA + BitVec.ofNat 64 i) := fun i hi ↦
+  .inr (.inl ⟨_, mem_linearTables_rho, by rw [rhoBytes_length]; exact ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩)
+
+/-- `PI` is read. -/
+theorem pi_in [Kraken.Labels] {m0 : MachineData} : ∀ i < 200, LinRd m0 (piA + BitVec.ofNat 64 i) := fun i hi ↦
+  .inr (.inl ⟨_, mem_linearTables_pi, by rw [piBytes_length]; exact ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩)
+
 /-! ## A lane's head -/
 
 theorem fhOk_spec {L : Nat} (h : fhOk L = true) :
@@ -199,11 +207,12 @@ theorem add_sub_ofNat (x : BitVec 64) (p q : Nat) :
 /-- **A lane's head** (`178 → 191`): the store loop's first position of lane `L`. -/
 theorem head_step (hp : Placed code k) (hpre : Pre m0) {L : Nat} (hL : L < 25) {d : MachineData}
     (h : HInv m0 L d) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 191) ∧ SInv m0 (64 * L) s.data)
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 191) ∧ SInv m0 (64 * L) s.data)
       ⟨d, Host.addrOf (k + 178)⟩ := by
   obtain ⟨S, hw, hmem, hbx, h14, h11, h15, hdx, hk, hr⟩ := fhOk_spec (fh_ok L hL)
   have hwf := head_wf (L := L) hpre h.base
-  refine walk_then hp hw hwf ⟨trivial, trivial⟩ rfl (head_match hpre h)
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.roIn (by simp [hEnv, fhT, Tpl.env]) rho_in,
+    ProverAsm.Runtime.roIn (by simp [hEnv, fhT, Tpl.env]) pi_in, trivial⟩) ⟨trivial, trivial⟩ rfl (head_match hpre h)
     ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_⟩, trivial⟩
   have hsame : SameOutside d.dmem s.data.dmem (fun _ ↦ False) :=
     (hm.sameOutside_within hwf (lim := []) (by simp [writesWithin, hmem])).mono
@@ -434,7 +443,7 @@ theorem s_leaf (hpre : Pre m0) {n : Nat} (hn : n < 1600) {d d' : MachineData} (h
 out to `212` after the last. -/
 theorem store_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 1600) {d : MachineData}
     (h : SInv m0 n d) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦
       (n + 1 < 1600 ∧ s.pc = Host.addrOf (k + 191) ∧ SInv m0 (n + 1) s.data) ∨
       (n + 1 = 1600 ∧ s.pc = Host.addrOf (k + 212) ∧ Base m0 s.data ∧ OutDone m0 1600 s.data))
       ⟨d, Host.addrOf (k + 191)⟩ := by
@@ -449,7 +458,9 @@ theorem store_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 1600
     eval_cmp_eq (eval_lit_add hv45 64) (by omega) (by decide)
   have hc46 : (SBool.cmp .eq .W64 (.var 46) (.lit 25)).eval (sEnv m0 n d) = decide (n / 64 + 1 = 25) :=
     eval_cmp_eq hv46 (by omega) (by decide)
-  refine walk_then hp wF hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl (s_match hn h)
+  refine ProverAsm.Runtime.walk_thenIn hp wF hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0, 1] by decide) (a_in (by omega)),
+    ProverAsm.Runtime.roIn (show 1 ∈ [0, 1] by decide) fun i hi ↦ (stack_in (by omega) i hi).1,
+    ProverAsm.Runtime.rwIn (out_in (by have := dstp_lt hn; omega)), trivial⟩) ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl (s_match hn h)
     ⟨fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ ?_,
       fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- The bounds check does not fail.
@@ -508,7 +519,7 @@ theorem store_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 1600
     obtain ⟨d', pc⟩ := s
     simp only at hpc
     subst hpc
-    refine (head_step hp hpre (by omega) hH).mono fun s' ⟨hpc', h'⟩ ↦ .inl ⟨by omega, hpc', ?_⟩
+    refine (head_step hp hpre (by omega) hH).monoR fun s' ⟨hpc', h'⟩ ↦ .inl ⟨by omega, hpc', ?_⟩
     rw [hn1]
     exact h'
   · -- After the last store.
@@ -525,9 +536,9 @@ theorem store_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 1600
 
 /-- **The stores** (`178 → 212`): all 1600 positions of `out`. -/
 theorem store_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (h : HInv m0 0 d) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 212) ∧ Base m0 s.data ∧
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 212) ∧ Base m0 s.data ∧
       OutDone m0 1600 s.data) ⟨d, Host.addrOf (k + 178)⟩ :=
-  (head_step hp hpre (by decide) h).bind fun ⟨d', pc⟩ ⟨hpc, h'⟩ ↦ by
+  (head_step hp hpre (by decide) h).bindR fun ⟨d', pc⟩ ⟨hpc, h'⟩ ↦ by
     simp only at hpc
     subst hpc
     exact count_loop (N := 1600) (P := fun n st ↦ st.pc = Host.addrOf (k + 191) ∧ SInv m0 n st.data)
@@ -535,7 +546,7 @@ theorem store_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (h : H
         obtain ⟨d, pc⟩ := st
         simp only at hpc
         subst hpc
-        exact (store_step hp hpre hn h).mono fun s hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
+        exact (store_step hp hpre hn h).monoR fun s hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
           fun ⟨h1, h2⟩ ↦ ⟨h1, h2⟩) 1599 0 _ rfl ⟨rfl, h'⟩
 
 end

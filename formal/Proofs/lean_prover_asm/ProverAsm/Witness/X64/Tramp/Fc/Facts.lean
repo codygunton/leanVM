@@ -1,7 +1,8 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Cuts
-public import ProverAsm.Witness.X64.Tramp.RtTrack
+public import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
+public import ProverAsm.Runtime.X64.AllocCut
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverAsm.Runtime.Sites.BlocksLink
@@ -9,17 +10,16 @@ public import ProverAsm.Runtime.Sites.BlocksLink
 /-!
 # `from_committed`'s trampoline: what each cut carries
 
-A claim of `from_committed`'s trampoline (`Ctx`): the machine at its entry `m0`, the runtime at
-`σ0` with the workers' scratches holding `lines`, the claim's tasks `[start, stop)`, the
-environment's words (`fromCommittedWords`) and the extent. `Ok` is what the trampoline's
+A claim of `from_committed`'s trampoline (`Ctx`): the machine at its entry `m0`, the bytes `R` it
+reads and `W` it writes, the claim's tasks `[start, stop)`, the environment's words (`fromCommittedWords`) and the extent. `Ok` is what the trampoline's
 precondition and the job's invariant give at the entry.
 
 The cut proof's parameters (`ProverAsm.Witness.X64.Tramp.Fc.Cuts`):
 
-- the outer memory `Out`: the claim's stack below the frame region, and the memory the runtime
-  owned at the entry;
+- the outer memory `Out`: the claim's stack below the frame region, and every byte that is not the
+  claim's own (`Oth`), its blocks' too;
 - the heap part `Exts lo hi`: the extent's blocks of tasks `[lo, hi)`, which the claim writes;
-- the facts: the ghosts' meanings (`BaseG`, `TaskG`), the runtime now (`RtNow`).
+- the facts: the ghosts' meanings (`BaseG`, `TaskG`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
@@ -37,11 +37,9 @@ structure Ctx where
   /-- The claim's stack, and the stack a callee gets. -/
   S : Nat
   S' : Nat
-  T : Nat
-  tbs : Nat → BitVec 64
-  off : Nat
-  σ0 : RtState
-  lines : Nat → BitVec 64 × Nat
+  /-- The bytes that the claim reads, and those that it writes, but its stack and its blocks. -/
+  R : BitVec 64 → Prop
+  W : BitVec 64 → Prop
   start : Nat
   stop : Nat
   /-- The environment's word, the closure, and the closure's pointers. -/
@@ -74,9 +72,12 @@ def fr : BitVec 64 := ((x.rsp0 - 48#64) &&& 18446744073709551584#64) - 1408#64
 /-- The claim's stack's lowest byte. -/
 def lo : BitVec 64 := x.rsp0 - BitVec.ofNat 64 x.S
 
-/-- **The outer memory**: the claim's stack below the frame's region (a callee's stack), and the
-memory the runtime owned at the entry. -/
-def Out (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.σ0.own p
+/-- **A byte that is not the claim's own**: the runtime or another claim may change it. -/
+def Oth [Kraken.Labels] (p : BitVec 64) : Prop := ¬ AllocRd x.S x.R x.W x.m0 [] p
+
+/-- **The outer memory** (`AllocOut`): the claim's stack below the frame's region (a callee's stack), and what is not
+the claim's own. -/
+def Out [Kraken.Labels] (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p
 
 /-- The environment's words (`fromCommittedWords`). -/
 def ws : List (BitVec 64 × Nat) :=
@@ -89,11 +90,15 @@ def slotBase (t : Nat) : BitVec 64 := x.ext + BitVec.ofNat 64 (8 * 12800 * t)
 def Exts (a b : Nat) (p : BitVec 64) : Prop :=
   ∃ t, a ≤ t ∧ t < b ∧ InRanges ((extBuf x.ext x.written).ranges t) p
 
-/-- The runtime now, with the trampoline's live blocks `bs`. -/
-def RtNow [Kraken.Labels] (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  Tramp.RtNow x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 bs d
-
 end Ctx
+
+/-- The constants the trampoline reads (`fcTables`), the `lanes` closure reads (`fcLanesTables`),
+and `linear` and ι read (`linearTables`, `rcLabel`), with their alignments. -/
+def fcRdTables : List ProverAsm.Witness.X64.Lanes.Table :=
+  fcTables ++ ProverAsm.Witness.X64.Lanes.fcLanesTables ++
+    (ProverAsm.Statement.Keccak.linearTables ++
+      [(ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes)]).map
+      fun t ↦ (t.1, t.2, ProverAsm.Statement.tableAlign t.1)
 
 section
 variable [Kraken.Labels]
@@ -109,6 +114,7 @@ structure Ok (x : Ctx) : Prop where
   stack : StackOk x.m0 x.S
   align : x.rsp0.toNat % 16 = 8
   big : x.S' + 1500 ≤ x.S
+  budget : x.rt.budget ≤ x.S'
   words : ∀ q ∈ x.ws, WordAt x.m0.dmem q.1 8 q.2
   noWrap : ∀ q ∈ x.ws, NoWrap q.1 8
   /-- The environment's words are apart from the claim's stack. -/
@@ -116,17 +122,17 @@ structure Ok (x : Ctx) : Prop where
   /-- The closure's 40 bytes and the slots' `Vec`'s 24 do not wrap. -/
   closure : NoWrap x.c 40
   slNoWrap : NoWrap x.sl 24
-  rtAt : RtAt x.rt x.σ0 x.m0.dmem
-  tls : TlsScratch x.σ0 x.T x.tbs x.off x.lines x.m0.dmem
-  offWords : ∀ q ∈ x.ws, ∀ i < 8, OffRt x.σ0 x.T x.tbs x.off x.lines (q.1 + BitVec.ofNat 64 i)
-  offStack : ∀ p, scratchRet x.m0 x.S p → OffRt x.σ0 x.T x.tbs x.off x.lines p
+  got : GotSeen x.m0 x.S
+  /-- The claim reads the environment's words, which are no GOT slot. -/
+  wordsR : ∀ q ∈ x.ws, ∀ i < 8, x.R (q.1 + BitVec.ofNat 64 i) ∧ GotApart (q.1 + BitVec.ofNat 64 i) 1
   df : x.m0.df = false
   /-- The extent: `written` blocks of `25` rounds of `12800` words, data memory that does not
-  wrap, off the claim's stack and the runtime, apart from the environment's words. -/
+  wrap, off the claim's stack, apart from the environment's words. -/
   extNoWrap : NoWrap x.ext (8 * (25 * (12800 * x.written)))
   extMapped : Mapped x.m0.dmem x.ext (8 * (25 * (12800 * x.written)))
-  extOff : ∀ p, InRange x.ext (8 * (25 * (12800 * x.written))) p →
-    ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
+  extOff : ∀ p, InRange x.ext (8 * (25 * (12800 * x.written))) p → ¬ scratchRet x.m0 x.S p
+  /-- The claim writes its tasks' blocks of it. -/
+  extW : ∀ p, x.Exts x.start x.stop p → x.W p
   wordsExt : ∀ q ∈ x.ws, ∀ i < 8,
     ¬ InRange x.ext (8 * (25 * (12800 * x.written))) (q.1 + BitVec.ofNat 64 i)
   /-- The committed column: `25` lanes of `n` words, at most its length, data memory that does
@@ -136,10 +142,18 @@ structure Ok (x : Ctx) : Prop where
   colNoWrap : x.cm.toNat + 200 * x.n ≤ 2 ^ 64
   colMapped : Mapped x.m0.dmem x.cm (200 * x.n)
   colOff : ∀ p, InRange x.cm (200 * x.n) p →
-    ¬ scratchRet x.m0 x.S p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p
+    ¬ scratchRet x.m0 x.S p ∧ x.R p
   colExt : Apart x.cm (200 * x.n) x.ext (8 * (25 * (12800 * x.written)))
   /-- Each slot's two words do not wrap. -/
   slotNoWrap : ∀ t < x.written, NoWrap (x.arr + BitVec.ofNat 64 (16 * t)) 16
+  /-- The constants the trampoline and its callees read, at their labels, off the claim's stack,
+  the runtime and the extent. -/
+  tables : ProverAsm.Witness.X64.Lanes.TablesIn x.m0.dmem fcRdTables
+  tabOff : ∀ p, ProverAsm.Witness.X64.Lanes.InTables fcRdTables p → ¬ scratchRet x.m0 x.S p ∧
+    x.R p ∧ ¬ InRange x.ext (8 * (25 * (12800 * x.written))) p
+  /-- The callee's stack covers `linear`'s and the `lanes` closure's. -/
+  linStack : ProverAsm.Statement.Keccak.linearStack ≤ x.S'
+  lanesStack : 680 ≤ x.S'
 
 end
 
@@ -175,10 +189,10 @@ theorem Ok.fr_toNat {x : Ctx} (hx : Ok x) :
 
 /-- A byte of the claim's stack is off the runtime. -/
 theorem Ok.stackOff {x : Ctx} (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.S p) :
-    ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p := by
+    ¬ x.Oth p ∧ ¬ Unm x.m0 p := by
   have hst := hx.stack
   unfold StackOk at hst
-  refine ⟨(hx.offStack p hp).1, fun hu ↦ ?_, hx.offStack p hp⟩
+  refine ⟨fun h ↦ h (.inr (.inr (.inl hp))), fun hu ↦ ?_⟩
   have hlt : (p - (rspOf x.m0 - BitVec.ofNat 64 x.S)).toNat < x.S + 8 := hp
   have e : p = rspOf x.m0 - BitVec.ofNat 64 x.S +
       BitVec.ofNat 64 (p - (rspOf x.m0 - BitVec.ofNat 64 x.S)).toNat := by
@@ -282,9 +296,9 @@ theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.w
     (hi : i < 8) :
     (x.m0.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome ∧
       ¬ scratchRet x.m0 x.S (q.1 + BitVec.ofNat 64 i) ∧
-      OffRt x.σ0 x.T x.tbs x.off x.lines (q.1 + BitVec.ofNat 64 i) ∧
+      ¬ x.Oth (q.1 + BitVec.ofNat 64 i) ∧
       ¬ x.Out (q.1 + BitVec.ofNat 64 i) := by
-  refine ⟨(hx.words q hq).1 i hi, hx.wordsOff q hq i hi, hx.offWords q hq i hi, ?_⟩
+  refine ⟨(hx.words q hq).1 i hi, hx.wordsOff q hq i hi, fun h ↦ h (.inl (hx.wordsR q hq i hi).1), ?_⟩
   rintro (h | h)
   · exact hx.wordsOff q hq i hi (by
       have hfr := hx.fr_toNat
@@ -295,7 +309,7 @@ theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.w
         simp only [Ctx.lo, Ctx.rsp0] at *; bv_omega
       simp only [scratchRet, InRange, Ctx.rsp0, Ctx.lo] at *
       omega)
-  · exact (hx.offWords q hq i hi).1 h
+  · exact h (.inl (hx.wordsR q hq i hi).1)
 
 omit [Kraken.Labels] in
 /-- The frame word `4096·t + 24` the code makes with a shift and an `or`. -/
@@ -359,13 +373,6 @@ theorem regions_rs6 {c : Cut2} (hc : c.rs = rs6) {g : Nat → BitVec 64} {r : Na
   | r + 6, h => simp [rs6] at h
 
 end
-
-/-- The runtime survives a write off it (`Tramp.RtNow.frame`). -/
-theorem Ctx.RtNow.frame [Kraken.Labels] {x : Ctx} {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
-    (h : x.RtNow bs d) (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p) :
-    x.RtNow bs d' :=
-  Tramp.RtNow.frame h hk hs hW
 
 /-! ## The ghosts -/
 

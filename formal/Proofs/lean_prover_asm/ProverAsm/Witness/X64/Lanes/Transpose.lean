@@ -31,8 +31,9 @@ variable [Host]
 the frame word `z` at `96` is bit `z` of row `c` at the start; RSP, RAX, R14 and the callee-saved
 registers are the start's, RCX the frame word at `48`, the frame word at `88` is `RAX + 1`, and
 memory outside the frame's bytes `[88, 1216)` is the start's. -/
-public theorem transpose_spec {k : Nat} (hp : Placed code k) {m : MachineData} (h : GatherOk m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + commitAt) ∧
+public theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed code k) {m : MachineData} (h : GatherOk m)
+    (hin : lanesT.In Rd Wr (rspOf m)) (hrows : ∀ i < rowsSize, Rd (rowsOf m + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + commitAt) ∧
       rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (96 + 8 * z))).getLsbD c =
         (word m.dmem (rowsOf m + BitVec.ofNat 64 (64 * c))).getLsbD z) ∧
@@ -42,12 +43,12 @@ public theorem transpose_spec {k : Nat} (hp : Placed code k) {m : MachineData} (
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 88 1216) ∧
       Kept m.dmem st.data.dmem ∧ st.data.df = m.df)
       ⟨m, Host.addrOf (k + gatherAt)⟩ := by
-  refine (gather_spec hp h).bind fun st1 hst1 ↦ ?_
+  refine (gather_spec hp h hin hrows).bindR fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   obtain ⟨hpc1, -, h1, hs1, hb1, hax1, h141, hsi1, hk1, ho1, hkm1, hdf1⟩ := hst1
   simp only at hpc1 hs1 hb1 hax1 h141 hsi1 hk1 ho1 hkm1 hdf1
   subst hpc1
-  refine (swaps_spec hp h1).mono fun st hst ↦ ?_
+  refine (swaps_spec hp h1 (hin.of_eq hs1)).monoR fun st hst ↦ ?_
   obtain ⟨hpc, hs, hb, hk, hcx, h88, ho, hkm, hdf⟩ := hst
   rw [hs1] at hs hb ho hcx h88
   have hnw : (rspOf m).toNat + 1216 ≤ 2 ^ 64 := by have := h.noWrap; simp only [frameSize] at this; omega

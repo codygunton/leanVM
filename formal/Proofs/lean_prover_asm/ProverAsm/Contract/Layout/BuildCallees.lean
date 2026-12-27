@@ -625,7 +625,7 @@ def BuildSpec [Host] (rt : Runtime) (S Sj Sl Sb Sp Sf Ss : Nat) (cell tb : BitVe
     (start stop : Int64) (loc : BuildLoc) : Prop :=
   Sb + 8 ≤ S → Sj + 8 ≤ S → Sp + 8 ≤ S → Sf + 8 ≤ S → Ss + 8 ≤ S →
     GPowersJobSpec rt Sj off cell → PadTailJobSpec rt Sj off cell → MemoryImageJobSpec rt Sj off cell →
-    BytecodeCountersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec Sl →
+    BytecodeCountersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec rt Sl →
     ProverAsm.Statement.Keccak.LinearSpec → BlockLanesIntoSpec rt Sb → NCommittedSpec → PaddingSpec rt Sp →
     TableFillSpec rt Sf cell tb off → IpnsortSpec rt Ss →
     ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →

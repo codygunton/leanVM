@@ -124,7 +124,7 @@ theorem c_load (hpre : Pre m0) {n : Nat} (hn : n < 320) {d : MachineData} (h : C
 to the second zeroing loop's head. -/
 theorem c_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 320) {d : MachineData}
     (h : CInv m0 n d) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦
       (n + 1 < 320 ∧ s.pc = Host.addrOf (k + 42) ∧ CInv m0 (n + 1) s.data) ∨
       (n + 1 = 320 ∧ s.pc = Host.addrOf (k + 65) ∧ Base m0 s.data ∧
         reg s.data .rax = BitVec.ofNat 64 448 ∧ Zero0 s.data ∧ reg s.data .rdi = reg m0 .rdi ∧
@@ -182,7 +182,8 @@ theorem c_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 320) {d 
     eval_cmp_eq (eval_lit_add hv33 64) (by omega) (by decide)
   have hc32 : (SBool.cmp .eq .W64 (.var 32) (.lit 5)).eval (cEnv m0 n d) = decide (n / 64 + 1 = 5) :=
     eval_cmp_eq hv32 (by omega) (by decide)
-  refine walk_then hp wC hwf ⟨trivial, trivial, trivial, trivial⟩ rfl (c_match h)
+  refine ProverAsm.Runtime.walk_thenIn hp wC hwf (.of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0] by decide) (a_in (by omega)),
+    ProverAsm.Runtime.rwIn (stack_in (by omega)), trivial⟩) ⟨trivial, trivial, trivial, trivial⟩ rfl (c_match h)
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- The word loop's back edge.
@@ -237,7 +238,7 @@ theorem c_step (hp : Placed code k) (hpre : Pre m0) {n : Nat} (hn : n < 320) {d 
 
 /-- **`c`'s loop** (`42 → 65`): `c`'s 2560 words, to the second zeroing loop's head. -/
 theorem c_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (h : CInv m0 0 d) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 65) ∧ Base m0 s.data ∧
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 65) ∧ Base m0 s.data ∧
       reg s.data .rax = BitVec.ofNat 64 448 ∧ Zero0 s.data ∧ reg s.data .rdi = reg m0 .rdi ∧
       FrameW s.data.dmem (frameOf m0) 0 2560 (Cw (bOf m0))) ⟨d, Host.addrOf (k + 42)⟩ :=
   count_loop (N := 320) (P := fun n st ↦ st.pc = Host.addrOf (k + 42) ∧ CInv m0 n st.data)
@@ -245,7 +246,7 @@ theorem c_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (h : CInv 
       obtain ⟨d, pc⟩ := st
       simp only at hpc
       subst hpc
-      exact (c_step hp hpre hn h).mono fun s hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
+      exact (c_step hp hpre hn h).monoR fun s hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3⟩)
         fun ⟨h1, h2⟩ ↦ ⟨h1, h2⟩) 319 0 _ rfl ⟨rfl, h⟩
 
 end

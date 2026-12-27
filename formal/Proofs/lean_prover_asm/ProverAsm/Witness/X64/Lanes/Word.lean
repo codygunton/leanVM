@@ -254,10 +254,7 @@ theorem D_facts {l w : Nat} (hl : l < 25) (hw : w < 8) :
 
 theorem D_mapped {l w : Nat} (hl : l < 25) (hw : w < 8) {d : DataMem} (hk : Kept c.m0.dmem d) :
     Mapped d (c.D l w) 512 := fun i hi ↦ by
-  obtain ⟨-, -, h3⟩ := h.D_facts hl hw
-  unfold Call.D lanesDst
-  rw [Nat.add_zero, addr_add]
-  exact hk _ (h.colM _ (by omega))
+  exact hk _ (h.colM _ ⟨l, hl, w, hw, inRange_ofNat hi (by decide)⟩)
 
 /-- The stack range the commit uses, below the frame and the frame. -/
 theorem stack_range : c.rsp0.toNat - c.S ≤ (c.F - BitVec.ofNat 64 (c.S' + 8)).toNat ∧
@@ -522,23 +519,34 @@ theorem mid {l w : Nat} {d d2 d3 : MachineData} (hi : c.WordInv l w d)
 end Call.Ok
 
 section
-variable [Host] {c : Call}
+variable [Host] {c : Call} {rt : Runtime}
 
 /-- **The word loop's body**: from the word loop's head for lane `l` and word `w`, the machine
 reaches the second `memcpy`'s return with the run of `l` and `w` written. -/
-theorem word_spec {k : Nat} (hp : Placed code k) (hcpy : MemcpySpec c.S') (h : c.Ok) {l w : Nat}
+theorem word_spec {k : Nat} (hp : Placed code k) (hcpy : rt.budget ≤ c.S') (h : c.Ok) {l w : Nat}
     {d : MachineData} (hi : c.WordInv l w d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧ c.Mid l w st.data)
+    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧ c.Mid l w st.data)
       ⟨d, Host.addrOf (k + gatherAt)⟩ := by
-  refine (transpose_spec hp (h.gatherOk hi)).bind fun st2 hst2 ↦ ?_
+  have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have ht := h.rsp0_top
+  have hl := hi.hl; have hw := hi.hw
+  refine (toRun (transpose_spec hp (h.gatherOk hi) ⟨by rw [hi.base.rsp]; exact h.stack_in (by omega) (by show _ + 1248 ≤ _; omega),
+    fun q hq ↦ .inr (.inr (.inr (.inl hq)))⟩ fun i hi' ↦ .inl (by
+      rw [Call.Ok.rowsOf_eq hi]; exact inRange_sub (by simp only [rowsSize]; omega) (by decide) hi'))).bindR fun st2 hst2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   obtain ⟨hpc2, hrsp2, hbits, hregs, hrcx, h88, hso, hk, hdf⟩ := hst2
   simp only at hpc2 hrsp2 hbits hregs hrcx h88 hso hk hdf
   subst hpc2
   rw [hi.base.rsp] at hrsp2 hbits hrcx h88 hso
   have hco := h.commitOk hi hrsp2 (hregs .rax (by simp)) (hregs .r13 (by simp)) hrcx hso hk hdf
-  exact (commit_spec hp hcpy hco).mono fun st ⟨hpc, hcd⟩ ↦
+  have hFS : (c.F - BitVec.ofNat 64 (c.S' + 8)).toNat = c.F.toNat - (c.S' + 8) := toNat_FS h.F_ge
+  refine (commit_spec hp hcpy hco ⟨by omega, fun q hq ↦ ?_, fun q hq ↦ ?_, fun i hi ↦ .inr (.inl (inRange_ofNat hi (by decide))),
+    fun i hi ↦ .inr (.inr (.inl (inRange_ofNat hi (by decide)))),
+    fun i hi ↦ .inr (.inr (.inr (.inr (.inl (inRange_ofNat hi (by decide))))))⟩).monoR fun st ⟨hpc, hcd⟩ ↦
     ⟨hpc, h.mid hi hbits hregs h88 hso hk hcd⟩
+  · rw [← BarFix.at_off (c.F - BitVec.ofNat 64 (c.S' + 8)) q]
+    exact h.stack_in (n := c.S' + 1256) (by omega) (by omega) _ hq
+  · have hw' : c.Wr q := .inl ⟨l, hl, w, hw, hq⟩
+    exact ⟨.inr (.inr (.inr (.inr (.inr hw')))), hw'⟩
 
 end
 

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Witness.X64.Confined
 public import ProverAsm.Witness.X64.Lanes.CommitWalks
 public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Lanes.CommitWalks
@@ -248,9 +249,10 @@ variable [Host] {k : Nat}
 /-- **The loop**: from its head with `B - c = 64·(n + 1)`, the machine reaches its exit, the bytes
 from `A + c` to `A + B` the source's from `Sv + c`, memory outside them as it was, the registers but
 RCX and RDX and the direction flag the start's. -/
-public theorem loop_spec (hp : Placed code k) : ∀ (n : Nat) {m : MachineData} {A Sv : BitVec 64}
+public theorem loop_spec {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) : ∀ (n : Nat) {m : MachineData} {A Sv : BitVec 64}
     {B c : Nat}, B - c = 64 * (n + 1) → LoopOk m A Sv B c →
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
+    (∀ q, InRange A B q → Rd q ∧ Wr q) → (∀ q, InRange Sv B q → Rd q) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
       (∀ i < B - c, st.data.dmem.get? (A + BitVec.ofNat 64 c + BitVec.ofNat 64 i) =
         m.dmem.get? (Sv + BitVec.ofNat 64 c + BitVec.ofNat 64 i)) ∧
       SameOutside m.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) (B - c)) ∧
@@ -261,11 +263,13 @@ public theorem loop_spec (hp : Placed code k) : ∀ (n : Nat) {m : MachineData} 
   | zero => ?_
   | succ n ih => ?_
   all_goals
-    intro m A Sv B c hn h
+    intro m A Sv B c hn h hd hs
     obtain ⟨cd, hw, hcd⟩ := wCL_leaves
     subst hcd
     have hwf := loop_wf h
-    refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ rfl (loop_match h)
+    have hBlt := h.Blt
+    refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hd _ (inRange_sub (by omega) (by omega) hi),
+      ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ hs _ (inRange_sub (by omega) (by omega) hi), trivial⟩) ⟨trivial, trivial, trivial⟩ rfl (loop_match h)
       ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   -- n = 0: the back edge is not taken.
   · obtain ⟨-, hc, -⟩ := hl
@@ -290,7 +294,7 @@ public theorem loop_spec (hp : Placed code k) : ∀ (n : Nat) {m : MachineData} 
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine (ih (by omega) h').mono fun st ⟨hpc2, hb2, hs2, hr2, hk2, hd2⟩ ↦ ?_
+    refine (ih (by omega) h' hd hs).monoR fun st ⟨hpc2, hb2, hs2, hr2, hk2, hd2⟩ ↦ ?_
     have hs1 := loop_same h hm
     have hdn := h.dstNoWrap
     have hsn := h.srcNoWrap

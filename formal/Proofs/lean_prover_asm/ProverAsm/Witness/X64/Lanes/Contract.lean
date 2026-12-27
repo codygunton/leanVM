@@ -1,6 +1,6 @@
 module
 
-public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import Bridge.Elf.X64.Spec.Got
 
 /-!
@@ -55,10 +55,10 @@ and the 16-bit mask for `j = 8`. -/
 def lanesTables : List Table :=
   [(".LCPI214_4", [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28,
       29, 22, 23, 30, 31, 22, 23, 30, 31], 32),
-    (".LCPI214_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI214_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI214_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI214_5", [255, 0], 2)]
+    (".LCPI214_1", qwordBytes 1085102592571150095, 1),
+    (".LCPI214_2", qwordBytes 3689348814741910323, 1),
+    (".LCPI214_3", qwordBytes 6148914691236517205, 1),
+    (".LCPI214_5", [255, 0], 1)]
 
 /-- `from_committed`'s closure's constants. -/
 def fcLanesTables : List Table :=
@@ -91,15 +91,15 @@ def LanesDsts (col : BitVec 64) (n g mm : Nat) (p : BitVec 64) : Prop :=
   ∃ l < 25, ∃ w < 8, InRange (lanesDst col n g mm l w 0) 512 p
 
 /-- **`run`'s closure's precondition**: the arguments; the column's words and `n`, the block index
-`g`, neither wrapping around; the state (1600 positions of 8 words) and the column's `25·(mm + 1)`
-slots mapped; `memcpy`'s GOT slot and the constants; the destination runs apart from the state, the
+`g`, neither wrapping around; the state (1600 positions of 8 words) and the
+destination runs mapped; `memcpy`'s GOT slot and the constants; the destination runs apart from the state, the
 column's and the block index's words, the constants and the stack, which is apart from all of them;
 RSP `8` modulo `16`, as at a call; the direction flag clear. -/
 def LanesPre (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) : Prop :=
   reg m .rdi = cp ∧ reg m .rsi = gp ∧ (reg m .rdx).toNat = mm ∧ reg m .rcx = st ∧
     WordAt m.dmem cp 8 col.toNat ∧ WordAt m.dmem (cp + 8#64) 8 n ∧ WordAt m.dmem gp 8 g ∧
     NoWrap cp 16 ∧ NoWrap gp 8 ∧ Mapped m.dmem st 102400 ∧ NoWrap st 102400 ∧
-    Mapped m.dmem col (8 * (25 * (mm + 1) * n)) ∧ NoWrap col (8 * (25 * (mm + 1) * n)) ∧
+    (∀ p, LanesDsts col n g mm p → (m.dmem.get? p).isSome) ∧ NoWrap col (8 * (25 * (mm + 1) * n)) ∧
     512 * (g + 1) ≤ n ∧
     GotAt m S [(st, 102400), (cp, 16), (gp, 8), (col, 8 * (25 * (mm + 1) * n))] ["memcpy"] ∧
     TablesIn m.dmem lanesTables ∧
@@ -132,10 +132,21 @@ def FcLanesPost (S : Nat) (m m' : MachineData) : Prop :=
 
 end
 
-/-- **`run`'s closure's contract.** -/
-def LanesSpec [Host] (S : Nat) : Prop :=
-  ∀ cp gp col st n g mm, Spec (Kraken.label! lanesLabel) (LanesPre S cp gp col st n g mm)
-    (LanesPost S col st n g mm)
+/-- **What `run`'s closure writes**, entered at `m`: the destination runs, its stack and the return address. -/
+def LanesWr (S : Nat) (col : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
+  LanesDsts col n g mm p ∨ scratchRet m S p
+
+/-- **What it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT slot, and what it writes. -/
+def LanesRd [Kraken.Labels] (S : Nat) (cp gp col st : BitVec 64) (n g mm : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
+  InRange st 102400 p ∨ InRange cp 16 p ∨ InRange gp 8 p ∨ InTables lanesTables p ∨ InRange (gotAddr "memcpy") 8 p ∨
+    LanesWr S col n g mm m p
+
+/-- **`run`'s closure's contract**, its accesses confined: a run inside a segment, whose calls of `memcpy` are steps, that reads only
+`LanesRd` and writes only `LanesWr`. -/
+def LanesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ cp gp col st n g mm m, LanesPre S cp gp col st n g mm m →
+    Eventually (RunStepIn Host.exe rt (LanesRd S cp gp col st n g mm m) (LanesWr S col n g mm m))
+      (RetOf (LanesPost S col st n g mm) m) ⟨m, Kraken.label! lanesLabel⟩
 
 /-- **`from_committed`'s closure's contract.** -/
 def FcLanesSpec [Host] (S : Nat) : Prop :=

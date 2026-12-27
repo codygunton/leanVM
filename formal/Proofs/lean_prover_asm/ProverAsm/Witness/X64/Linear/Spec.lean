@@ -6,7 +6,7 @@ public import ProverAsm.Witness.X64.Lanes.Call
 /-!
 # `positions::linear` meets its contract
 
-`linear_spec`: placed at `k`, `positions::linear::<[u64; 8], witness::xor>` meets `LinearSpec`.
+`linear_in`, `linear_spec`: placed at `k`, `positions::linear::<[u64; 8], witness::xor>` meets `LinearSpecIn`, and so `LinearSpec`.
 From the entry with `LinearPre`: the entry (`entry_spec`), the first zeroing loop (`z1_spec`), `c`'s
 loop (`c_spec`), the second zeroing loop (`z2_spec`), `d`'s loops (`d_spec`), the stores
 (`store_spec`) and the return (`exit_spec`), where the pops restore RBX, R14, R15. `out` then holds
@@ -28,6 +28,12 @@ open ProverAsm.Statement (stackOf)
 open ProverAsm.Model.KeccakGkr.Witness (rhoPiSrc rhoPiSrc_lt dst_rhoPiSrc)
 
 @[expose] public section
+
+/-- **`linear`'s contract, its accesses confined**: from `LinearPre`, a run that reads only `LinRd` and writes only `LinWr` of the
+entry's state, to its return with `LinearPost`. -/
+def LinearSpecIn [Host] : Prop :=
+  ∀ m, LinearPre m → Eventually (step1Acc (LinRd m) (LinWr m) Host.exe)
+    (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LinearPost m st.data) ⟨m, Kraken.label! linearSym⟩
 
 /-- The return's environment: region 0 the frame, the pushes and the return address. -/
 def xEnv [Kraken.Labels] (m0 d : MachineData) : Env := xT.env d [(frameOf m0, stackSize)] fun _ ↦ 0
@@ -70,7 +76,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 entry's, with `LinearPost`. -/
 theorem exit_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : Base m0 d)
     (hout : OutDone m0 1600 d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (step1Acc (LinRd m0) (LinWr m0) Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       LinearPost m0 st.data) ⟨d, Host.addrOf (k + 212)⟩ := by
   obtain ⟨hbx, h14, h15, hrsp, hk, hmem⟩ := wX_facts
   have hF := hpre.top
@@ -112,7 +118,7 @@ theorem exit_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : B
     · rw [inRange_iff (by unfold linearStack; omega), toNat_off hF (by omega)] at h
       unfold linearStack at h
       omega
-  refine walk_then hp wX hwf ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp wX hwf (.of ⟨ProverAsm.Runtime.rwIn (stack0_in (show stackSize ≤ 40992 by decide)), trivial⟩) ⟨trivial, trivial⟩ rfl hm0 ⟨fun s ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   have hs : SameOutside d.dmem s.data.dmem (fun _ ↦ False) :=
     (hm.sameOutside_within hwf (lim := []) (by simp [writesWithin, hmem])).mono
       fun p ⟨q, hq, _⟩ ↦ by cases hq
@@ -146,31 +152,34 @@ theorem exit_spec (hp : Placed code k) (hpre : Pre m0) {d : MachineData} (hB : B
   · exact hm.kept_ro hwf p (hB.kept p hp)
   · exact hm.df.trans hB.df
 
-/-- **`positions::linear::<[u64; 8], witness::xor>` meets its contract**, placed at `k`. -/
-theorem linear_spec (hp : Placed code k) : LinearSpec := by
+/-- **`positions::linear::<[u64; 8], witness::xor>` meets its contract**, placed at `k`, its accesses confined. -/
+theorem linear_in (hp : Placed code k) : LinearSpecIn := by
   intro m hpre
   have hP := pre_of hpre
   have hl : Kraken.label! linearSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl]
-  refine (entry_spec hp hP).bind fun ⟨d1, pc1⟩ ⟨hpc1, hB1, hrax1, hz1, hrdi1⟩ ↦ ?_
+  refine (entry_spec hp hP).bindR fun ⟨d1, pc1⟩ ⟨hpc1, hB1, hrax1, hz1, hrdi1⟩ ↦ ?_
   simp only at hpc1
   subst hpc1
-  refine (z1_spec hp hP hB1 hrax1 hz1 hrdi1).bind fun ⟨d2, pc2⟩ ⟨hpc2, hc2⟩ ↦ ?_
+  refine (z1_spec hp hP hB1 hrax1 hz1 hrdi1).bindR fun ⟨d2, pc2⟩ ⟨hpc2, hc2⟩ ↦ ?_
   simp only at hpc2
   subst hpc2
-  refine (c_spec hp hP hc2).bind fun ⟨d3, pc3⟩ ⟨hpc3, hB3, hrax3, hz3, hrdi3, hc3⟩ ↦ ?_
+  refine (c_spec hp hP hc2).bindR fun ⟨d3, pc3⟩ ⟨hpc3, hB3, hrax3, hz3, hrdi3, hc3⟩ ↦ ?_
   simp only at hpc3
   subst hpc3
-  refine (z2_spec hp hP hB3 hrax3 hz3 hrdi3 hc3).bind fun ⟨d4, pc4⟩ ⟨hpc4, hd4⟩ ↦ ?_
+  refine (z2_spec hp hP hB3 hrax3 hz3 hrdi3 hc3).bindR fun ⟨d4, pc4⟩ ⟨hpc4, hd4⟩ ↦ ?_
   simp only at hpc4
   subst hpc4
-  refine (d_spec hp hP hd4).bind fun ⟨d5, pc5⟩ ⟨hpc5, hh5⟩ ↦ ?_
+  refine (d_spec hp hP hd4).bindR fun ⟨d5, pc5⟩ ⟨hpc5, hh5⟩ ↦ ?_
   simp only at hpc5
   subst hpc5
-  refine (store_spec hp hP hh5).bind fun ⟨d6, pc6⟩ ⟨hpc6, hB6, hout6⟩ ↦ ?_
+  refine (store_spec hp hP hh5).bindR fun ⟨d6, pc6⟩ ⟨hpc6, hB6, hout6⟩ ↦ ?_
   simp only at hpc6
   subst hpc6
   exact exit_spec hp hP hB6 hout6
+
+/-- **`positions::linear::<[u64; 8], witness::xor>` meets its contract**, placed at `k`. -/
+theorem linear_spec (hp : Placed code k) : LinearSpec := fun m hpre ↦ (linear_in hp m hpre).step1
 
 end
 

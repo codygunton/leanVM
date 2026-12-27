@@ -9,9 +9,7 @@ public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 
 `c34_step`: at a task's end (`c34`), the loop goes on to the head at the next task, or, after the
 claim's last task, to the epilogue (`c846`) with every block of the claim the model's.
-`c846_exit`: the epilogue returns, the callee-saved registers kept, memory changed only on the
-scratch stack, in the claim's blocks, in the runtime's memory at the entry and where there was no
-data memory, the runtime as at the entry.
+`c846_exit`: the epilogue returns, the callee-saved registers kept and every block of the claim the model's.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -26,18 +24,14 @@ set_option Elab.async false
 
 /-- At the epilogue: the claim's blocks done. -/
 def P846 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG x g ∧ RtNow x [] d.dmem ∧ ColDone x x.start x.stop d.dmem ∧ d.df = false
+  BaseG x g ∧ ColDone x x.start x.stop d.dmem ∧ d.df = false
 
 /-- The heap part at the epilogue: the claim's blocks. -/
 def H846 (x : Ctx) (_ : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.start x.stop
 
-/-- What the return leaves: the callee-saved registers, the direction flag clear, the runtime as
-at the entry, the claim's blocks the model's, and memory changed only on the scratch stack, in the
-claim's blocks, the runtime's memory at the entry and where there was no data memory. -/
-def RunPost [Kraken.Labels] (x : Ctx) (m' : MachineData) : Prop :=
-  SavedOff x.σ0.own x.m0 m' ∧ m'.df = false ∧ RtNow x [] m'.dmem ∧ ColDone x x.start x.stop m'.dmem ∧
-    SameOutside x.m0.dmem m'.dmem
-      (fun q ↦ scratch x.m0 x.S q ∨ x.Cols x.start x.stop q ∨ x.σ0.own q ∨ Unm x.m0 q)
+/-- What the return leaves: the callee-saved registers, the direction flag clear and the claim's blocks the model's. -/
+def RunPost (x : Ctx) (m' : MachineData) : Prop :=
+  (∀ r, calleeSaved r = true → m'.regs.get64 r = x.m0.regs.get64 r) ∧ m'.df = false ∧ ColDone x x.start x.stop m'.dmem
 
 section
 variable [Host] {k : Nat} {x : Ctx}
@@ -77,14 +71,14 @@ theorem frameAlign_ok (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9) (hb : c.bounds =
 
 /-- **A task's end**: the head at the next task, or the epilogue after the claim's last one. -/
 theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.σ0.own) ∧ (g' 25).toNat = (g 25).toNat + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st' (rtRel x.σ0.own)) st := by
-  obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩ := hA.p
+    (hA : At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr []) (fun st' ↦ x.Ran [] st st' ∧
+      ((∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧ (g' 25).toNat = (g 25).toNat + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st' (rtRel x.Oth) ∧ (g 25).toNat + 1 = x.stop)) st := by
+  obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩ := hA.p
   have tlt : (g 25).toNat < x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have hstop : x.stop < 2 ^ 64 := by rw [← hx.rdx]; exact BitVec.isLt _
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w34 ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w34 ⟨trivial, trivial, trivial⟩ ?_
   let env := c34.envAt k g st.data
   have e1 : g 25 + 1#64 = BitVec.ofNat 64 ((g 25).toNat + 1) := by
     rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -118,10 +112,10 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   have common : ∀ (st' : MachineState) (S : SState), Match env S st'.data →
       (∀ q, InLim env [(4, 0, 1320)] q →
         scratchRet x.m0 x.S q) → SameOutside st.data.dmem st'.data.dmem (InLim env [(4, 0, 1320)]) →
-      RtNow x [] st'.data.dmem ∧ ColDone x x.start ((g 25).toNat + 1) st'.data.dmem ∧
+      x.Ran [] st st' ∧ ColDone x x.start ((g 25).toNat + 1) st'.data.dmem ∧
         st'.data.df = false := fun st' S hm hWs hW ↦
-    ⟨hrt.frame (hm.kept_ro hA.wf) hW fun a h ↦ hx.stackOff (hWs a h),
-      hcol.frame hx (by omega) hW fun a h hin ↦ (hx.colOff a hin).1 (hWs a h), hm.df.trans hdf⟩
+    ⟨⟨hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩,
+      hcol.frame ht.2.1 hW fun a h hin ↦ (hx.mineOff hin).1 (hWs a h), hm.df.trans hdf⟩
   have hWs : ∀ q, InLim env [(4, 0, 1320)] q → scratchRet x.m0 x.S q :=
     fun q h ↦ hx.limFrame (c := c34) rfl f20 h
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -130,13 +124,13 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     have hok : edgeOk2 σ34 c34 c846 9 w34.S0 [(4, 0, 1320)] = true := chk_34.2.1
     have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_34.1
     obtain ⟨h1, h2, h3⟩ := common st' _ hm hWs hW
-    refine .done _ (.inr ⟨_, hA.next hm hpc (B := c846) (σ := σ34) (p := 9)
+    refine .done _ ⟨h1, .inr ⟨_, hA.next hm hpc (B := c846) (σ := σ34) (p := 9)
       (lim := [(4, 0, 1320)]) hok (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by
         show g 26 = g 21; rw [f26, f21])) (frameAlign_ok hx rfl rfl f20)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (H' := H846 x (gOf σ34 env)) fun a h ↦ by
           obtain ⟨t, a1, a2, a3⟩ := h; exact ⟨t, a1, by omega, a3⟩)
-      ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, h1, by rw [← hlast]; exact h2, h3⟩⟩)
+      ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, by rw [← hlast]; exact h2, h3⟩, hlast⟩⟩
   · -- the next task: the head
     have hnext : (g 25).toNat + 1 < x.stop := by
       have h := hcond false hc
@@ -146,14 +140,14 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     have hok : edgeOk2 σ34 c34 head 9 w34.S0 [(4, 0, 1320)] = true := chk_34.2.2
     have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_34.1
     obtain ⟨h1, h2, h3⟩ := common st' _ hm hWs hW
-    refine .done _ (.inl ⟨_, hA.next hm hpc (B := head) (σ := σ34) (p := 9)
+    refine .done _ ⟨h1, .inl ⟨_, hA.next hm hpc (B := head) (σ := σ34) (p := 9)
       (lim := [(4, 0, 1320)]) hok (fresh2_none (by decide)) (baseAliases_ok rfl rfl (by
         show g 26 = g 21; rw [f26, f21])) (frameAlign_ok hx rfl rfl f20)
       (covered_cov (ex := []) (fun _ _ ↦ rfl) (by decide +kernel)
         (H' := Hh x (gOf σ34 env)) fun a h ↦ by
           obtain ⟨t, a1, a2, a3⟩ := h; exact ⟨t, a1, by have := t1; omega, a3⟩)
       ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ⟨by have := t1; have := t1'; have := ht.1; omega, by have := t1; have := t1'; omega, ?_, ?_, ?_⟩,
-        h1, by rw [t1]; exact h2, h3⟩, t1⟩)
+        by rw [t1]; exact h2, h3⟩, t1⟩⟩
     · rw [t1]
       show 4096#64 + g 29 = _
       rw [ht.2.2.1]
@@ -175,36 +169,18 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
 
 /-- **The return**: from the epilogue, the trampoline returns with `RunPost`. -/
 theorem c846_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf x.m0 ∧
+    (hA : At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g st (rtRel x.Oth)) :
+    Eventually (x.tr []) (fun st' ↦ x.Ran [] st st' ∧ st'.pc = retOf x.m0 ∧
       rspOf st'.data = rspOf x.m0 + 8#64 ∧ RunPost x st'.data) st := by
-  obtain ⟨⟨⟨f20, _⟩, _⟩, hrt, hcol, hdf⟩ := hA.p
-  have h17 := g17_of hA
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w846 ⟨trivial, trivial⟩
+  obtain ⟨⟨⟨f20, _⟩, _⟩, hcol, hdf⟩ := hA.p
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) w846 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := []) chk_846.1
+  obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc (lim := []) chk_846.1
   have hso := hm.sameOutside_within hA.wf (lim := []) chk_846.2
   have hk := hm.kept_ro hA.wf
   have none : ∀ a, InLim (c846.envAt k g st.data) [] a → False := fun a ⟨q, hq, _⟩ ↦ by cases hq
-  refine .done _ ⟨h1, h2, saved_rt _ h3 fun _ h ↦ h, hm.df.trans hdf, hrt.frame hk hso fun a h ↦ (none a h).elim,
-    hcol.frame hx (by have := hx.stopLe; omega) hso fun a h ↦ (none a h).elim, h4.mono ?_⟩
-  rintro q (h | h | h | h)
-  · rw [List.append_nil] at h
-    exact .inl (hx.dirtyScratch (c := c846) rfl rfl h17 f20 h)
-  · exact .inr (.inl h)
-  · rcases h with h | h | h
-    · refine .inl (hx.scratchOf ?_ ?_) <;>
-      · have hfr := hx.fr_toNat
-        have hlo := hx.lo_toNat
-        have e : (x.fr - 8#64 - x.lo).toNat = x.fr.toNat - 8 - x.lo.toNat := by
-          simp only [Ctx.lo, Ctx.rsp0] at *; bv_omega
-        simp only [InRange] at h
-        rw [e, BitVec.toNat_sub] at h
-        have := q.isLt
-        omega
-    · exact .inr (.inr (.inl h))
-    · exact .inr (.inl h)
-  · exact .inr (.inr (.inr h))
+  exact .done _ ⟨⟨hso.mono fun a h ↦ (none a h).elim, hk⟩, h1, h2, (saved_rt _ h3 fun _ h ↦ h).1, hm.df.trans hdf,
+    hcol.frame (Nat.le_refl _) hso fun a h ↦ (none a h).elim⟩
 
 end
 
