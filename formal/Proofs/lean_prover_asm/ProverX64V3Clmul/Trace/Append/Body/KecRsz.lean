@@ -132,25 +132,6 @@ sym_walk kWS1 := run kecTab.seg (jumpTable kecTab.seg) kecCuts.cuts 171 (s1S.ren
 sym_walk kWS4 := run kecTab.seg (jumpTable kecTab.seg) kecCuts.cuts 186 (s4S.ren kecC)
 sym_walk kWFail2 := run kecTab.fail2 (jumpTable kecTab.fail2) [] 0 frS
 
-theorem WritesAs.cons [Kraken.Labels] {ρ : RegRen} {env : Env} {w w' : Write} {ws ws' : List Write} (h1 : w'.r = w.r)
-    (h2 : w'.off = w.off) (h3 : w'.n = w.n) (h4 : w'.v.eval env = w.v.eval (env.ren ρ)) (h : WritesAs ρ env ws ws') :
-    WritesAs ρ env (w :: ws) (w' :: ws') := ⟨h1, h2, h3, h4, h⟩
-
-/-- `LeafAs` for a leaf of a walk here, given its conditions and registers: the other clauses by evaluation. -/
-local macro "leaf_as_of " c:term ", " r:term : tactic => `(tactic| exact
-  { conds := $c
-    regs := $r
-    mem := fun env ↦ by repeat (first | exact trivial | refine WritesAs.cons rfl rfl rfl rfl ?_)
-    regions := rfl
-    labels := rfl
-    known := rfl
-    roRegions := rfl
-    stop := fun env ↦ by first | exact rfl | exact ⟨rfl, rfl⟩ })
-
-/-- `LeafAs` for a leaf whose conditions and registers are the renamed leaf's terms. -/
-local macro "leaf_as" : tactic => `(tactic| leaf_as_of (fun env h ↦ h),
-  (fun env r ↦ by cases r <;> first | exact trivial | exact ⟨_, rfl, rfl⟩))
-
 /-- `LeafAs` for a leaf some of whose sums are in another order, or with `c` false for `not c` true: its conditions and registers by
 value. -/
 local macro "leaf_as_ac" : tactic => `(tactic| leaf_as_of
@@ -180,7 +161,8 @@ noncomputable def kecMalPostL : List Leaf :=
 
 end
 
-section
+public section
+
 variable [Host]
 
 theorem kecRsz_as : WalksAs .id kecTab.seg 0 (rszS kecTab.H) (rszLR kecTab kecLay) :=

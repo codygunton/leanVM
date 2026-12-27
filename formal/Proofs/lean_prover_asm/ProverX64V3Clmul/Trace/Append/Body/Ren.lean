@@ -491,6 +491,27 @@ theorem WalksAs.of_ren {ρi : RegRen} {code : List Directive} {jt : List (Nat ×
 
 end
 
+/-! ## The checks of a leaf -/
+
+public theorem WritesAs.cons [Kraken.Labels] {ρ : RegRen} {env : Env} {w w' : Write} {ws ws' : List Write} (h1 : w'.r = w.r)
+    (h2 : w'.off = w.off) (h3 : w'.n = w.n) (h4 : w'.v.eval env = w.v.eval (env.ren ρ)) (h : WritesAs ρ env ws ws') :
+    WritesAs ρ env (w :: ws) (w' :: ws') := ⟨h1, h2, h3, h4, h⟩
+
+/-- `LeafAs` for a leaf of a walk here, given its conditions and registers: the other clauses by evaluation. -/
+macro "leaf_as_of " c:term ", " r:term : tactic => `(tactic| exact
+  { conds := $c
+    regs := $r
+    mem := fun env ↦ by repeat (first | exact trivial | refine WritesAs.cons rfl rfl rfl rfl ?_)
+    regions := rfl
+    labels := rfl
+    known := rfl
+    roRegions := rfl
+    stop := fun env ↦ by first | exact rfl | exact ⟨rfl, rfl⟩ })
+
+/-- `LeafAs` for a leaf whose conditions and registers are the renamed leaf's terms. -/
+macro "leaf_as" : tactic => `(tactic| leaf_as_of (fun env h ↦ h),
+  (fun env r ↦ by cases r <;> first | exact trivial | exact ⟨_, rfl, rfl⟩))
+
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.WalkAs.of_run

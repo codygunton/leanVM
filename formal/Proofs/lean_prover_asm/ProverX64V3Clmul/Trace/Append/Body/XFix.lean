@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.XTask
+public import ProverX64V3Clmul.Trace.Append.Body.Ren
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.XTask
@@ -123,15 +124,18 @@ def Leaf.adapt (f : Label → Label) (S0 : SState) (lf : Leaf) : Leaf :=
   { lf with stop := stopRelabel f lf.stop, S := { lf.S with aliases := S0.aliases } }
 
 /-- **The dispatch's end's named directives** in its segment: the first chunk's length (`.LBB507_98`), the loop's head
-(`.LBB507_100`), the table's length (`.LBB507_101`) and the test before `dst`'s `free` (`cmpq $0, 104(%rsp)`). -/
+(`.LBB507_100`), the table's length (`.LBB507_101`) and the test before `dst`'s `free` (`cmpq $0, 104(%rsp)`); the renaming that its registers are
+read through (`RegRen`), and whether it loads R14 from the frame's word at `F + 88` (`pl`; the `KECCAK` table's does not). -/
 structure FixCuts where
   i98 : Nat
   i100 : Nat
   i101 : Nat
   iEnd : Nat
+  ρ : RegRen := .id
+  pl : Bool := true
 
 /-- The `XOR` and `MUL` tables' directives (`xEndSeg`, `mulEndSeg`: an `.align 16, 144` before the loop's head). -/
-def xFC : FixCuts := ⟨16, 34, 42, 44⟩
+def xFC : FixCuts := { i98 := 16, i100 := 34, i101 := 42, iEnd := 44 }
 
 /-- The walks' cuts at `fc`. -/
 def FixCuts.cuts (fc : FixCuts) : List Nat := [fc.i98, fc.i100, fc.i101]
@@ -156,6 +160,57 @@ structure XFixCode (fc : FixCuts) (seg seg' : List Directive) (f : Label → Lab
   l98 : seg[fc.i98]? = some (.label (f ".LRowSetAppend_98"))
   l101 : seg[fc.i101]? = some (.label (f ".LRowSetAppend_101"))
   l187 : seg'[0]? = some (.label (f ".LRowSetAppend_187"))
+
+/-- What a leaf that loads R14 holds there, in code that does not load it (`b` false): its value at the start. -/
+def r14Of (b : Bool) : Option NativeRustcX64.Sym → Option NativeRustcX64.Sym
+  | some (.reg r) => some (.reg r)
+  | s => if b then s else some (.reg .r14)
+
+/-- The leaf `lf` with R14 as `r14Of` says. -/
+def Leaf.r14 (b : Bool) (lf : Leaf) : Leaf :=
+  { lf with S := { lf.S with regs := lf.S.regs.set 14 (r14Of b (lf.S.reg .r14)) } }
+
+/-- **What the proof of a dispatch's end takes of its code** (`XFixCode`), its registers read through `fc.ρ`: the walks are the
+`XOR` table's, R14 loaded only if `fc.pl`. `XFixCode.as` gives it for no renaming. -/
+structure XFixAs [Host] (fc : FixCuts) (seg seg' : List Directive) (f : Label → Label) (H : Nat) : Prop where
+  w95 : WalkAs fc.ρ fc.ρ seg 0 (x95SH H) (((run xEndSeg (jumpTable xEndSeg) xECuts 0 x95S).getD []).map
+    fun lf ↦ Leaf.r14 fc.pl (leafAt fc.map (Leaf.adapt f (x95SH H) lf)))
+  w98 : WalkAs fc.ρ fc.ρ seg fc.i98 x98S (((run xEndSeg (jumpTable xEndSeg) xECuts 16 x98S).getD []).map
+    fun lf ↦ leafAt fc.map (Leaf.relabel f lf))
+  w100 : WalkAs fc.ρ fc.ρ seg fc.i100 x100S (((run xEndSeg (jumpTable xEndSeg) xECuts 34 x100S).getD []).map
+    fun lf ↦ leafAt fc.map (Leaf.relabel f lf))
+  w101 : WalkAs fc.ρ fc.ρ seg fc.i101 (x101SH H) [{ conds := [], S := x101LS H, stop := .at fc.iEnd }]
+  w187 : WalkAs fc.ρ fc.ρ seg' 0 x187S (((run x187Seg (jumpTable x187Seg) [] 0 x187S).getD []).map
+    fun lf ↦ Leaf.r14 fc.pl (leafAt fc.map (Leaf.relabel f lf)))
+  l98 : seg[fc.i98]? = some (.label (f ".LRowSetAppend_98"))
+  l101 : seg[fc.i101]? = some (.label (f ".LRowSetAppend_101"))
+  l187 : seg'[0]? = some (.label (f ".LRowSetAppend_187"))
+
+/-- `XFixCode` for a code with no register renamed that loads R14. -/
+theorem XFixCode.as [Host] {fc : FixCuts} {seg seg' : List Directive} {f : Label → Label} {H : Nat}
+    (h : XFixCode fc seg seg' f H) (hρ : fc.ρ = .id) (hb : fc.pl = true) : XFixAs fc seg seg' f H := by
+  have h95 := h.w95
+  have h98 := h.w98
+  have h100 := h.w100
+  have h187 := h.w187
+  rw [wXe95] at h95
+  rw [wXe98] at h98
+  rw [wXe100] at h100
+  rw [wXe187] at h187
+  refine ⟨?_, ?_, ?_, ?_, ?_, h.l98, h.l101, h.l187⟩ <;> rw [hρ] <;> (try rw [hb])
+  · rw [wXe95]
+    refine WalksAs.only (WalkAs.of_run h95) ?_
+    simp only [Option.getD, List.map, OnlyOf]
+    exact ⟨⟨trivial, allRegs, true, rfl⟩, ⟨trivial, allRegs, true, rfl⟩, ⟨trivial, allRegs, true, rfl⟩, trivial⟩
+  · rw [wXe98]
+    exact WalkAs.of_run h98
+  · rw [wXe100]
+    exact WalkAs.of_run h100
+  · exact WalkAs.of_run h.w101
+  · rw [wXe187]
+    refine WalksAs.only (WalkAs.of_run h187) ?_
+    simp only [Option.getD, List.map, OnlyOf]
+    exact ⟨⟨trivial, allRegs, true, rfl⟩, ⟨trivial, allRegs, true, rfl⟩, trivial⟩
 
 theorem relabel_id : Leaf.relabel id = id := by
   funext lf
@@ -247,7 +302,7 @@ theorem set403Seg_placed [Host] {K : Nat} (hp : Placed code K) : Placed set403Se
   Placed.infix hp set403Seg_in_code (append_ne_nil (ne_nil_of_length b482_length (by decide)))
 
 /-- The `SET` table's end's named directives: no `.align` before the loop's head. -/
-def setFC : FixCuts := ⟨16, 33, 41, 43⟩
+def setFC : FixCuts := { i98 := 16, i100 := 33, i101 := 41, iEnd := 43 }
 
 /-- The `SET` table's labels for the `XOR` table's, in the dispatch's end. -/
 def setFixRelabel (l : Label) : Label :=
@@ -362,26 +417,26 @@ variable [Host]
 /-- **The first chunk to set** (`.LBB507_98`, the segment at `k`), `c0 = start / 2^14`. -/
 def XJ98C (fc : FixCuts) (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64)
     (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + fc.i98) ∧ start / 16384 < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
-    reg st.data .rcx = ptr ∧ reg st.data .rdx = BitVec.ofNat 64 Cn ∧ reg st.data .r8 = centry ptr (start / 16384) ∧
-    reg st.data .rdi = BitVec.ofNat 64 (16384 * (start / 16384)) ∧ reg st.data .rax = BitVec.ofNat 64 (start / 16384) ∧
-    reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧
-    XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) ∧ reg st.data .r14 = pp
+  (st.pc = Host.addrOf (k + fc.i98) ∧ start / 16384 < Cn ∧ reg (fc.ρ.view st.data) .rsp = F ∧ st.data.df = false ∧
+    reg (fc.ρ.view st.data) .rcx = ptr ∧ reg (fc.ρ.view st.data) .rdx = BitVec.ofNat 64 Cn ∧ reg (fc.ρ.view st.data) .r8 = centry ptr (start / 16384) ∧
+    reg (fc.ρ.view st.data) .rdi = BitVec.ofNat 64 (16384 * (start / 16384)) ∧ reg (fc.ρ.view st.data) .rax = BitVec.ofNat 64 (start / 16384) ∧
+    reg (fc.ρ.view st.data) .r10 = BitVec.ofNat 64 E ∧ reg (fc.ρ.view st.data) .rbx = sf ∧
+    XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) ∧ reg (fc.ρ.view st.data) .r14 = pp
 
 /-- **Chunk `c`** (`.LBB507_100`), after the first: RSI its entry, RAX and RDI its rows from its first on, RCX the entries' end. -/
 def XJ100C (fc : FixCuts) (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (c : Nat)
     (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + fc.i100) ∧ start / 16384 < c ∧ c < Cn ∧ reg st.data .rsp = F ∧ st.data.df = false ∧
-    reg st.data .rcx = centry ptr Cn ∧ reg st.data .rdx = BitVec.ofNat 64 16384 ∧ reg st.data .rsi = centry ptr c ∧
-    reg st.data .rax = BitVec.ofNat 64 (E - 16384 * c) ∧ reg st.data .rdi = BitVec.ofNat 64 (E - 16384 * c) ∧
-    reg st.data .r10 = BitVec.ofNat 64 E ∧ reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) c d0 st.data.dmem) ∧
-    reg st.data .r14 = pp
+  (st.pc = Host.addrOf (k + fc.i100) ∧ start / 16384 < c ∧ c < Cn ∧ reg (fc.ρ.view st.data) .rsp = F ∧ st.data.df = false ∧
+    reg (fc.ρ.view st.data) .rcx = centry ptr Cn ∧ reg (fc.ρ.view st.data) .rdx = BitVec.ofNat 64 16384 ∧ reg (fc.ρ.view st.data) .rsi = centry ptr c ∧
+    reg (fc.ρ.view st.data) .rax = BitVec.ofNat 64 (E - 16384 * c) ∧ reg (fc.ρ.view st.data) .rdi = BitVec.ofNat 64 (E - 16384 * c) ∧
+    reg (fc.ρ.view st.data) .r10 = BitVec.ofNat 64 E ∧ reg (fc.ρ.view st.data) .rbx = sf ∧ XLens it ptr E (start / 16384) c d0 st.data.dmem) ∧
+    reg (fc.ρ.view st.data) .r14 = pp
 
 /-- **The table's length** (`.LBB507_101`): every chunk's length set. -/
 def XJ101C (fc : FixCuts) (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64)
     (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + fc.i101) ∧ reg st.data .rsp = F ∧ st.data.df = false ∧ reg st.data .r10 = BitVec.ofNat 64 E ∧
-    reg st.data .rbx = sf ∧ XLens it ptr E (start / 16384) Cn d0 st.data.dmem) ∧ reg st.data .r14 = pp
+  (st.pc = Host.addrOf (k + fc.i101) ∧ reg (fc.ρ.view st.data) .rsp = F ∧ st.data.df = false ∧ reg (fc.ρ.view st.data) .r10 = BitVec.ofNat 64 E ∧
+    reg (fc.ρ.view st.data) .rbx = sf ∧ XLens it ptr E (start / 16384) Cn d0 st.data.dmem) ∧ reg (fc.ρ.view st.data) .r14 = pp
 
 /-- **The dispatch's end done** (directive 44, `cmpq $0, 104(%rsp)`, before `dst`'s `free`): RSP `F`, the direction flag clear,
 RBX the `RowSet`; from `d0`, `IN_TASK` `0`, every chunk from `start / 2^14` on its length (`xLen`), the table's length `E`, and
@@ -408,20 +463,20 @@ def XJEndGC (fc : FixCuts) (k : Nat) (F rs hb ptr it : BitVec 64) (E start Cn : 
     ∀ c, start / 16384 ≤ c → c < Cn → WordAt st.data.dmem (centry ptr c + 16#64) 8 (xLen E c)) ∧
     reg st.data .r14 = pp
 
-/-- `XJ98C` at the `XOR` and `MUL` tables' directives. -/
-abbrev XJ98 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
-    Prop :=
-  XJ98C xFC k F sf ptr it E start Cn d0 pp st
-
-/-- `XJ100C` at the `XOR` and `MUL` tables' directives. -/
-abbrev XJ100 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (c : Nat)
+/-- `XJEndGC`, the registers read through `fc.ρ`. -/
+def XJEndR (fc : FixCuts) (k : Nat) (F rs hb ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64)
     (st : MachineState) : Prop :=
-  XJ100C xFC k F sf ptr it E start Cn d0 pp c st
+  (st.pc = Host.addrOf (k + fc.iEnd) ∧ reg (fc.ρ.view st.data) .rsp = F ∧ st.data.df = false ∧ reg (fc.ρ.view st.data) .rbx = rs ∧
+    Kept d0 st.data.dmem ∧
+    SameOutside d0 st.data.dmem (fun q ↦ InRange it 1 q ∨ InRange (hb + BitVec.ofNat 64 24) 8 q ∨
+      ∃ c, start / 16384 ≤ c ∧ c < Cn ∧ InRange (centry ptr c + 16#64) 8 q) ∧
+    WordAt st.data.dmem it 1 0 ∧ WordAt st.data.dmem (hb + BitVec.ofNat 64 24) 8 E ∧
+    ∀ c, start / 16384 ≤ c → c < Cn → WordAt st.data.dmem (centry ptr c + 16#64) 8 (xLen E c)) ∧
+    reg (fc.ρ.view st.data) .r14 = pp
 
-/-- `XJ101C` at the `XOR` and `MUL` tables' directives. -/
-abbrev XJ101 (k : Nat) (F sf ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
-    Prop :=
-  XJ101C xFC k F sf ptr it E start Cn d0 pp st
+/-- **What R14 will hold** at the dispatch's end: the frame's word at `F + 88`, if the code loads it, else its value now. -/
+def PpAt (fc : FixCuts) (F pp : BitVec 64) (d0 : DataMem) (m : MachineData) : Prop :=
+  if fc.pl then WordAt d0 (slot F 88) 8 pp.toNat else reg (fc.ρ.view m) .r14 = pp
 
 /-- `XJEndGC` at the `XOR` and `MUL` tables' directives (directive 44). -/
 abbrev XJEndG (k : Nat) (F rs hb ptr it : BitVec 64) (E start Cn : Nat) (d0 : DataMem) (pp : BitVec 64) (st : MachineState) :
@@ -566,7 +621,7 @@ variable [Host] {k k' : Nat} {F sf ptr it pp : BitVec 64} {E start Cn : Nat} {d0
 
 /-- **The first chunk's length** (`.LBB507_98`): to chunk `c0 + 1` (`.LBB507_100`), or to the table's length (`.LBB507_101`) if
 it is the last. -/
-theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
+theorem xf_98G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
     {st : MachineState} (hs : XJ98C fc k F rs ptr it E start Cn d0 pp st) :
     Eventually (step1 Host.exe) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
       XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
@@ -577,23 +632,23 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F r
   have hE := h.eLt
   have hnw := h.entNw
   have hcE : 16384 * c0 < E := by rw [hcn] at hc; unfold chunksOf at hc; omega
-  let env : Env := { Env.ofMachine st.data [(centry ptr c0 + 16#64, 8)] with roRegions := [] }
+  let env : Env := { Env.ofMachine (fc.ρ.view st.data) [(centry ptr c0 + 16#64, 8)] with roRegions := [] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ l.kept _ (h.entM c0 hc i hi), h.entNw' hc⟩, trivial⟩ ?_
     intro r r' b b' n n' _ hne h1 h2
     have h1' : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
     have h2' : r' < 1 := (List.getElem?_eq_some_iff.mp h2).1
     omega
-  have hm0 : Match env x98S st.data := by
+  have hm0 : Match env x98S (fc.ρ.view st.data) := by
     refine match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .r8 = centry ptr c0 + 16#64 + BitVec.ofInt 64 (-16)
+    show reg (fc.ρ.view st.data) .r8 = centry ptr c0 + 16#64 + BitVec.ofInt 64 (-16)
     rw [hr8, add16_neg16]
-  have hv : (BinOp.apply .sub .W64 (reg st.data .r10) (reg st.data .rdi)) = BitVec.ofNat 64 E - BitVec.ofNat 64 (16384 * c0) := by
+  have hv : (BinOp.apply .sub .W64 (reg (fc.ρ.view st.data) .r10) (reg (fc.ρ.view st.data) .rdi)) = BitVec.ofNat 64 E - BitVec.ofNat 64 (16384 * c0) := by
     rw [hr10, hrdi, xsub_apply]
   have hend : (Sym.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.bin .add .W64 (.reg .rdx) (.bin .mul .W64 (.reg .rdx) (.lit 2)))
       (.lit 8))).eval env = centry ptr Cn := by
-    show BinOp.apply .add .W64 (reg st.data .rcx) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (reg st.data .rdx)
-      (BinOp.apply .mul .W64 (reg st.data .rdx) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
+    show BinOp.apply .add .W64 (reg (fc.ρ.view st.data) .rcx) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (reg (fc.ρ.view st.data) .rdx)
+      (BinOp.apply .mul .W64 (reg (fc.ρ.view st.data) .rdx) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
     rw [hrcx, hrdx, mul_apply, add_ofNat_apply, mul_apply, add_apply]
     unfold centry
     congr 2
@@ -621,18 +676,16 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F r
       rw [add_ofNat_zero] at this
       have hval : (Sym.ite (SBool.cmp .ult .W64 (.bin .sub .W64 (.reg .r10) (.reg .rdi)) (.lit 16384)).not (.lit 16384)
           (.bin .sub .W64 (.reg .r10) (.reg .rdi))).eval env = BitVec.ofNat 64 (xLen E c0) := by
-        show (if (!CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 (reg st.data .r10) (reg st.data .rdi))
+        show (if (!CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 (reg (fc.ρ.view st.data) .r10) (reg (fc.ρ.view st.data) .rdi))
           (BitVec.ofNat 64 16384)) = true then BitVec.ofNat 64 16384 else
-            BinOp.apply .sub .W64 (reg st.data .r10) (reg st.data .rdi)) = _
+            BinOp.apply .sub .W64 (reg (fc.ρ.view st.data) .r10) (reg (fc.ρ.view st.data) .rdi)) = _
         rw [hv]
         exact xLen_eval hcE (by omega)
       rw [hval, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (xLen_lt E c0)] at this
       exact this
-  have hW := hX.w98
+  have hW := @XFixAs.w98 _ fc seg seg' f H hX
   rw [wXe98] at hW
-  simp only [Option.map, List.map, Leaf.relabel, stopRelabel, leafAt, stopTo, FixCuts.map]
-    at hW
-  refine walk_then hp hW hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine hW hp hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- The last chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
@@ -640,7 +693,7 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F r
     refine .done _ (.inr ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .r10 _ rfl).trans hr10,
       (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
     rw [← e]
-    exact post hm' rfl rfl
+    exact post (d := fc.ρ.view d) hm' rfl rfl
   · -- The next chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
@@ -648,8 +701,8 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F r
     have hlt : 16384 * (c0 + 1) < E := by rw [hcn] at e hc; unfold chunksOf at e hc; omega
     have hrax : (Sym.bin .add .W64 (.lit 18446744073709535232) (.bin .sub .W64 (.reg .r10)
         (.bin .shl .W64 (.reg .rax) (.lit 14)))).eval env = BitVec.ofNat 64 (E - 16384 * (c0 + 1)) := by
-      show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709535232) (BinOp.apply .sub .W64 (reg st.data .r10)
-        (BinOp.apply .shl .W64 (reg st.data .rax) (BitVec.ofNat 64 14))) = _
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709535232) (BinOp.apply .sub .W64 (reg (fc.ρ.view st.data) .r10)
+        (BinOp.apply .shl .W64 (reg (fc.ρ.view st.data) .rax) (BitVec.ofNat 64 14))) = _
       rw [hr10, hrax, shl_apply _ _ (by decide), xsub_apply, add_apply]
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
@@ -657,10 +710,10 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F r
     exact .done _ (.inl ⟨⟨hpc', by omega, by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hend, hm'.regs .rdx (.lit 16384) rfl, (hm'.regs .rsi _ rfl).trans hnext,
       (hm'.regs .rax _ rfl).trans hrax, (hm'.regs .rdi _ rfl).trans hrax, (hm'.regs .r10 _ rfl).trans hr10,
-      (hm'.regs .rbx _ rfl).trans hrbx, post hm' rfl rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
+      (hm'.regs .rbx _ rfl).trans hrbx, post (d := fc.ρ.view d) hm' rfl rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
 
 /-- **A next chunk's length** (`.LBB507_100`): to chunk `c + 1`, or to the table's length after the last. -/
-theorem xf_100G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0) {c : Nat}
+theorem xf_100G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0) {c : Nat}
     {st : MachineState} (hs : XJ100C fc k F rs ptr it E start Cn d0 pp c st) :
     Eventually (step1 Host.exe) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (c + 1) st' ∨
       XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
@@ -670,20 +723,20 @@ theorem xf_100G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F 
   have hE := h.eLt
   have hnw := h.entNw
   have hcE : 16384 * c < E := by rw [hcn] at hc; unfold chunksOf at hc; omega
-  let env : Env := { Env.ofMachine st.data [(centry ptr c + 16#64, 8)] with roRegions := [] }
+  let env : Env := { Env.ofMachine (fc.ρ.view st.data) [(centry ptr c + 16#64, 8)] with roRegions := [] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ l.kept _ (h.entM c hc i hi), h.entNw' hc⟩, trivial⟩ ?_
     intro r r' b b' n n' _ hne h1 h2
     have h1' : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
     have h2' : r' < 1 := (List.getElem?_eq_some_iff.mp h2).1
     omega
-  have hm0 : Match env x100S st.data := by
+  have hm0 : Match env x100S (fc.ρ.view st.data) := by
     refine match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .rsi = centry ptr c + 16#64 + BitVec.ofInt 64 (-16)
+    show reg (fc.ρ.view st.data) .rsi = centry ptr c + 16#64 + BitVec.ofInt 64 (-16)
     rw [hrsi, add16_neg16]
   have hnext : (Sym.ptr 0 8).eval env = centry ptr (c + 1) := centry_next ptr c
   have hcond : ((SBool.cmp .eq .W64 (.ptr 0 8) (.reg .rcx)).not).eval env = !decide (c + 1 = Cn) := by
-    show (!CmpOp.apply .eq .W64 ((Sym.ptr 0 8).eval env) (reg st.data .rcx)) = _
+    show (!CmpOp.apply .eq .W64 ((Sym.ptr 0 8).eval env) (reg (fc.ρ.view st.data) .rcx)) = _
     rw [hnext, hrcx, ← ofNat_toNat' (centry ptr (c + 1)), ← ofNat_toNat' (centry ptr Cn),
       centry_toNat (by omega), centry_toNat (by omega), eq_apply (by omega) (by omega)]
     congr 1
@@ -702,30 +755,28 @@ theorem xf_100G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F 
       rw [add_ofNat_zero] at this
       have hval : (Sym.ite (SBool.cmp .ult .W64 (.reg .rax) (.lit 16384)).not (.reg .rdx) (.reg .rdi)).eval env =
           BitVec.ofNat 64 (xLen E c) := by
-        show (if (!CmpOp.apply .ult .W64 (reg st.data .rax) (BitVec.ofNat 64 16384)) = true then reg st.data .rdx else
-          reg st.data .rdi) = _
+        show (if (!CmpOp.apply .ult .W64 (reg (fc.ρ.view st.data) .rax) (BitVec.ofNat 64 16384)) = true then reg (fc.ρ.view st.data) .rdx else
+          reg (fc.ρ.view st.data) .rdi) = _
         rw [hrax, hrdx, hrdi, ← xofNat_sub (a := E) (b := 16384 * c) (by omega) (by omega)]
         exact xLen_eval hcE (by omega)
       rw [hval, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (xLen_lt E c)] at this
       exact this
-  have hW := hX.w100
+  have hW := @XFixAs.w100 _ fc seg seg' f H hX
   rw [wXe100] at hW
-  simp only [Option.map, List.map, Leaf.relabel, stopRelabel, leafAt, stopTo, FixCuts.map]
-    at hW
-  refine walk_then hp hW hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine hW hp hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- The next chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
     have e : ¬ c + 1 = Cn := by simpa using hc1
     have hlt : 16384 * (c + 1) < E := by rw [hcn] at e hc; unfold chunksOf at e hc; omega
     have hrax' : (Sym.bin .sub .W64 (.reg .rax) (.lit 16384)).eval env = BitVec.ofNat 64 (E - 16384 * (c + 1)) := by
-      show BinOp.apply .sub .W64 (reg st.data .rax) (BitVec.ofNat 64 16384) = _
+      show BinOp.apply .sub .W64 (reg (fc.ρ.view st.data) .rax) (BitVec.ofNat 64 16384) = _
       rw [hrax, xsub_apply, xofNat_sub (a := E - 16384 * c) (b := 16384) (by omega) (by omega),
         show E - 16384 * c - 16384 = E - 16384 * (c + 1) by omega]
     exact .done _ (.inl ⟨⟨hpc', by omega, by omega, (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hrcx, (hm'.regs .rdx _ rfl).trans hrdx, (hm'.regs .rsi _ rfl).trans hnext,
       (hm'.regs .rax _ rfl).trans hrax', (hm'.regs .rdi _ rfl).trans hrax', (hm'.regs .r10 _ rfl).trans hr10,
-      (hm'.regs .rbx _ rfl).trans hrbx, post hm' rfl rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
+      (hm'.regs .rbx _ rfl).trans hrbx, post (d := fc.ρ.view d) hm' rfl rfl⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
   · -- The last chunk.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
@@ -733,12 +784,12 @@ theorem xf_100G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F 
     refine .done _ (.inr ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans hrsp, hm'.df.trans hdf, (hm'.regs .r10 _ rfl).trans hr10,
       (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans hr14⟩)
     rw [← e]
-    exact post hm' rfl rfl
+    exact post (d := fc.ρ.view d) hm' rfl rfl
 
 /-- **The table's length** (`.LBB507_101`): `E` at `hb + 24`; to the dispatch's end done. -/
-theorem xf_101G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
+theorem xf_101G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
     {st : MachineState} (hs : XJ101C fc k F rs ptr it E start Cn d0 pp st) :
-    Eventually (step1 Host.exe) (XJEndGC fc k F rs hb ptr it E start Cn d0 pp) st := by
+    Eventually (step1 Host.exe) (XJEndR fc k F rs hb ptr it E start Cn d0 pp) st := by
   obtain ⟨hpc, hrsp, hdf, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
   have hE := h.eLt
@@ -750,18 +801,18 @@ theorem xf_101G (hp : Placed seg k) (hX : XFixCode fc seg seg' f H) (h : XClG F 
   have hlm : Mapped st.data.dmem (hb + BitVec.ofNat 64 24) 8 := fun i hi ↦ by
     rw [add_ofNat_add_ofNat]
     exact l.kept _ (h.hdrM (24 + i) (by omega))
-  let env : Env := { Env.ofMachine st.data [(hb + BitVec.ofNat 64 24, 8)] with roRegions := [] }
+  let env : Env := { Env.ofMachine (fc.ρ.view st.data) [(hb + BitVec.ofNat 64 24, 8)] with roRegions := [] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨hlm, hlnw⟩, trivial⟩ ?_
     intro r r' b b' n n' _ hne h1 h2
     have h1' : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
     have h2' : r' < 1 := (List.getElem?_eq_some_iff.mp h2).1
     omega
-  have hm0 : Match env (x101SH H) st.data := by
+  have hm0 : Match env (x101SH H) (fc.ρ.view st.data) := by
     refine match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .rbx = hb + BitVec.ofNat 64 24 + BitVec.ofInt 64 (-((H + 24 : Nat) : Int))
+    show reg (fc.ρ.view st.data) .rbx = hb + BitVec.ofNat 64 24 + BitVec.ofInt 64 (-((H + 24 : Nat) : Int))
     rw [hrbx, sf_of_hb h.hbE 24]
-  refine walk_then hp hX.w101 hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
+  refine hX.w101 hp hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
   have hk := hm'.kept_ro hwf
   have hs : SameOutside st.data.dmem d.dmem (InRange (hb + BitVec.ofNat 64 24) 8) := fun q hq ↦
@@ -797,13 +848,13 @@ theorem XLens.empty {it ptr : BitVec 64} {E c0 c c' : Nat} {d0 d : DataMem} (l :
     fun _ a b ↦ absurd b (by omega)⟩
 
 /-- **`.LBB507_187`**: the first chunk to set is past the chunks (to the table's length), or chunk `c0` (to `.LBB507_98`). -/
-theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H)
+theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixAs fc seg seg' f H)
     (h : XClG F rs hb ptr it H E start Cn d0)
-    (hpp : WordAt d0 (slot F 88) 8 pp.toNat) {st : MachineState}
+    {st : MachineState} (hpp : PpAt fc F pp d0 st.data)
     (l : XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) (hpc : st.pc = Host.addrOf (k' + 0))
-    (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) (hrax : reg st.data .rax = BitVec.ofNat 64 (start / 16384))
-    (hrdx : reg st.data .rdx = BitVec.ofNat 64 Cn) (hrcx : reg st.data .rcx = ptr)
-    (hrdi : reg st.data .rdi = BitVec.ofNat 64 start) (hrbx : reg st.data .rbx = rs) :
+    (hrsp : reg (fc.ρ.view st.data) .rsp = F) (hdf : st.data.df = false) (hrax : reg (fc.ρ.view st.data) .rax = BitVec.ofNat 64 (start / 16384))
+    (hrdx : reg (fc.ρ.view st.data) .rdx = BitVec.ofNat 64 Cn) (hrcx : reg (fc.ρ.view st.data) .rcx = ptr)
+    (hrdi : reg (fc.ρ.view st.data) .rdi = BitVec.ofNat 64 start) (hrbx : reg (fc.ρ.view st.data) .rbx = rs) :
     Eventually (step1 Host.exe) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn d0 pp st' ∨
       XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   have hE := h.eLt
@@ -817,36 +868,41 @@ theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg
   have hfr : ∀ q, InRange (F - 8#64) 176 q → st.data.dmem.get? q = d0.get? q := fun q hq ↦
     l.same q fun h' ↦ h'.elim (fun hi ↦ inRange_apart (apart_symm h.itFrame) h.frameNw h.itNw hq hi)
       fun ⟨_, a, b, _⟩ ↦ absurd b (by omega)
-  let env : Env := { Env.ofMachine st.data [(F - 8#64, 176)] with roRegions := [0] }
+  let env : Env := { Env.ofMachine (fc.ρ.view st.data) [(F - 8#64, 176)] with roRegions := [0] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨fun i hi ↦ l.kept _ (h.frameM i hi), h.frameNw⟩, trivial⟩ ?_
     intro r r' b b' n n' hr hne h1 h2
     have h1' : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
     exact absurd (List.mem_singleton.mpr (by omega)) hr
-  have hm0 : Match env x187S st.data := by
+  have hm0 : Match env x187S (fc.ρ.view st.data) := by
     refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
+    show reg (fc.ρ.view st.data) .rsp = F - 8#64 + BitVec.ofInt 64 8
     rw [hrsp, fb_add8]
   have hF24 : env.load 0 24 8 = BitVec.ofNat 64 E :=
     frame_load (env := env) rfl rfl (h.fE.of_agree fun i hi ↦ hfr _ (frame_byte (o := 16) (by omega)))
-  have h88 : env.load 0 96 8 = pp := by
-    rw [frame_load (env := env) rfl rfl (hpp.of_agree fun i hi ↦ hfr _ (frame_byte (o := 88) (by omega))), ofNat_toNat']
+  have h88 : ∀ {S' : SState} {d : MachineData}, Match env S' (fc.ρ.view d) →
+      S'.reg .r14 = (if fc.pl then some (.load 0 96 8) else some (.reg .r14)) → reg (fc.ρ.view d) .r14 = pp := by
+    intro S' d hm hv
+    unfold PpAt at hpp
+    split at hv <;> rename_i hb <;> simp only [hb, ↓reduceIte, Bool.false_eq_true] at hpp
+    · exact (hm.regs .r14 _ hv).trans ((frame_load (env := env) rfl rfl (hpp.of_agree fun i hi ↦ hfr _ (frame_byte (o := 88) (by omega)))).trans
+        (ofNat_toNat' _))
+    · exact (hm.regs .r14 _ hv).trans hpp
   have hcond : ((SBool.cmp .ult .W64 (.reg .rax) (.reg .rdx)).not).eval env = !decide (start / 16384 < Cn) := by
-    show (!CmpOp.apply .ult .W64 (reg st.data .rax) (reg st.data .rdx)) = _
+    show (!CmpOp.apply .ult .W64 (reg (fc.ρ.view st.data) .rax) (reg (fc.ρ.view st.data) .rdx)) = _
     rw [hrax, hrdx, ult_apply hc064 hCn64]
   have hdm : ∀ {S' : SState} {d : MachineData}, Match env S' d → S'.mem = [] → d.dmem = st.data.dmem :=
     fun hm hmem ↦ hm.dmem_eq_ro hwf hmem
-  have hW := hX.w187
+  have hW := @XFixAs.w187 _ fc seg seg' f H hX
   rw [wXe187] at hW
-  simp only [Option.map, List.map, Leaf.relabel, stopRelabel, leafAt, stopTo] at hW
-  refine walk_then hp' hW hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
+  refine hW hp' hwf ⟨trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, trivial⟩
   · -- Past the chunks: to the table's length.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
     rw [hcond] at hc1
     have e : ¬ start / 16384 < Cn := by simpa using hc1
     refine .done _ (.inr ⟨⟨hpc'.trans (hp.label hX.l101), (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
-      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
-    show XLens it ptr E (start / 16384) Cn d0 d.dmem
+      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, h88 hm' rfl⟩)
+    show XLens it ptr E (start / 16384) Cn d0 (fc.ρ.view d).dmem
     rw [hdm hm' rfl]
     exact l.empty (Nat.le_refl _) (by omega)
   · -- Chunk `c0`.
@@ -855,14 +911,14 @@ theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg
     have e : start / 16384 < Cn := by simpa using hc1
     have hr8 : (Sym.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax)
         (.lit 2))) (.lit 8))).eval env = centry ptr (start / 16384) := by
-      show BinOp.apply .add .W64 (reg st.data .rcx) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (reg st.data .rax)
-        (BinOp.apply .mul .W64 (reg st.data .rax) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
+      show BinOp.apply .add .W64 (reg (fc.ρ.view st.data) .rcx) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (reg (fc.ρ.view st.data) .rax)
+        (BinOp.apply .mul .W64 (reg (fc.ρ.view st.data) .rax) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
       rw [hrcx, hrax, mul_apply, add_ofNat_apply, mul_apply, add_apply,
         show (start / 16384 + start / 16384 * 2) * 8 = 24 * (start / 16384) by omega]
       rfl
     have hrdi' : (Sym.bin .and .W64 (.reg .rdi) (.lit 18446744073709535232)).eval env =
         BitVec.ofNat 64 (16384 * (start / 16384)) := by
-      show BinOp.apply .and .W64 (reg st.data .rdi) (BitVec.ofNat 64 18446744073709535232) = _
+      show BinOp.apply .and .W64 (reg (fc.ρ.view st.data) .rdi) (BitVec.ofNat 64 18446744073709535232) = _
       rw [hrdi]
       apply BitVec.eq_of_toNat_eq
       simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
@@ -871,16 +927,16 @@ theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg
     refine .done _ (.inl ⟨⟨hpc'.trans (hp.label hX.l98), e, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hrcx, (hm'.regs .rdx _ rfl).trans hrdx, (hm'.regs .r8 _ rfl).trans hr8,
       (hm'.regs .rdi _ rfl).trans hrdi', (hm'.regs .rax _ rfl).trans hrax, (hm'.regs .r10 _ rfl).trans hF24,
-      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
-    show XLens it ptr E (start / 16384) (start / 16384) d0 d.dmem
+      (hm'.regs .rbx _ rfl).trans hrbx, ?_⟩, h88 hm' rfl⟩)
+    show XLens it ptr E (start / 16384) (start / 16384) d0 (fc.ρ.view d).dmem
     rw [hdm hm' rfl]
     exact l
 
 /-- **`.LBB507_95`**: `IN_TASK` cleared, the table's words read; to the first chunk to set (`.LBB507_98`, through
 `.LBB507_187` when it is not chunk `0`), or to the table's length when there is none. -/
-theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H) {st : MachineState}
-    (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
-    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
+theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixAs fc seg seg' f H) {st : MachineState}
+    (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : PpAt fc F pp st.data.dmem st.data)
+    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg (fc.ρ.view st.data) .rsp = F)
     (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn st.data.dmem pp st' ∨
       XJ101C fc k F rs ptr it E start Cn st.data.dmem pp st') st := by
@@ -890,7 +946,7 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg 
   have hnw := h.entNw
   have hst64 : start < 2 ^ 64 := by omega
   have hCn64 : Cn < 2 ^ 64 := by omega
-  let env : Env := { Env.ofMachine st.data [(F - 8#64, 176), (it, 1), (hb, 32)] with roRegions := [0, 2] }
+  let env : Env := { Env.ofMachine (fc.ρ.view st.data) [(F - 8#64, 176), (it, 1), (hb, 32)] with roRegions := [0, 2] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨h.frameM, h.frameNw⟩, ⟨h.itM, h.itNw⟩, ⟨h.hdrM, h.hdrNw⟩, trivial⟩ ?_
     intro r r' b b' n n' hr hne h1 h2
@@ -907,13 +963,19 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg 
   have hA16 : env.load 0 16 8 = it := by rw [frame_load (env := env) rfl rfl h.fIt, ofNat_toNat']
   have hA88 : env.load 0 88 8 = rs := by rw [frame_load (env := env) rfl rfl h.fSf, ofNat_toNat']
   have hF24 : env.load 0 24 8 = BitVec.ofNat 64 E := frame_load (env := env) rfl rfl h.fE
-  have h88 : env.load 0 96 8 = pp := by rw [frame_load (env := env) rfl rfl hpp, ofNat_toNat']
+  have h88 : ∀ {S' : SState} {d : MachineData}, Match env S' (fc.ρ.view d) →
+      S'.reg .r14 = (if fc.pl then some (.load 0 96 8) else some (.reg .r14)) → reg (fc.ρ.view d) .r14 = pp := by
+    intro S' d hm hv
+    unfold PpAt at hpp
+    split at hv <;> rename_i hb <;> simp only [hb, ↓reduceIte, Bool.false_eq_true] at hpp
+    · exact (hm.regs .r14 _ hv).trans ((frame_load (env := env) rfl rfl hpp).trans (ofNat_toNat' _))
+    · exact (hm.regs .r14 _ hv).trans hpp
   have hL24 : env.load 2 24 8 = BitVec.ofNat 64 start := eval_load h.hLen
   have hL16 : env.load 2 16 8 = BitVec.ofNat 64 Cn := eval_load h.hCn
   have hL8 : env.load 2 8 8 = ptr := by rw [eval_load (v := ptr.toNat) h.hPtr, ofNat_toNat']
-  have hm0 : Match env (x95SH H) st.data := by
+  have hm0 : Match env (x95SH H) (fc.ρ.view st.data) := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
-    · show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
+    · show reg (fc.ρ.view st.data) .rsp = F - 8#64 + BitVec.ofInt 64 8
       rw [hrsp, fb_add8]
     · show env.load 0 16 8 = it + BitVec.ofInt 64 0
       rw [hA16, add_ofInt_zero]
@@ -948,14 +1010,17 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg 
         (by show (BitVec.ofNat 64 0).toNat < 256; decide)
       rw [add_ofNat_zero] at this
       exact this
-  have hW := hX.w95
+  have hW := @XFixAs.w95 _ fc seg seg' f H hX
   rw [wXe95] at hW
-  simp only [Option.map, List.map, Leaf.adapt, stopRelabel, leafAt, stopTo, FixCuts.map]
-    at hW
-  refine walk_then hp hW hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
+  refine hW hp hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- `start / 2^14` not `0`: `.LBB507_187`.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
-    refine xf_187G hp hp' hX h hpp (post hm' rfl rfl) (hpc'.trans (hp'.label hX.l187)) ((hm'.regs .rsp _ rfl).trans
+    have hpp' : PpAt fc F pp st.data.dmem d := by
+      unfold PpAt at hpp ⊢
+      split at hpp <;> rename_i hb <;> simp only [hb, ↓reduceIte, Bool.false_eq_true]
+      · exact hpp
+      · exact (hm'.regs .r14 (.reg .r14) rfl).trans hpp
+    refine xf_187G hp hp' hX h hpp' (post (d := fc.ρ.view d) hm' rfl rfl) (hpc'.trans (hp'.label hX.l187)) ((hm'.regs .rsp _ rfl).trans
       (fb_add8 F)) (hm'.df.trans hdf) ((hm'.regs .rax _ rfl).trans hshr) ((hm'.regs .rdx _ rfl).trans hL16)
       ((hm'.regs .rcx _ rfl).trans hL8) ((hm'.regs .rdi _ rfl).trans hL24) ((hm'.regs .rbx _ rfl).trans hA88)
   · -- No chunk: to the table's length.
@@ -965,8 +1030,8 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg 
     have e1 : Cn = 0 := of_decide_eq_true hc1
     have e2 : start / 16384 = 0 := by simpa using hc2
     refine .done _ (.inr ⟨⟨hpc', (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
-      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hA88, ?_⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
-    exact (post hm' rfl rfl).empty (Nat.le_refl _) (by omega)
+      (hm'.regs .r10 _ rfl).trans hF24, (hm'.regs .rbx _ rfl).trans hA88, ?_⟩, h88 hm' rfl⟩)
+    exact (post (d := fc.ρ.view d) hm' rfl rfl).empty (Nat.le_refl _) (by omega)
   · -- Chunk `0`.
     rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, hc2, -⟩, hpc'⟩
     rw [c_cn] at hc1
@@ -984,14 +1049,14 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg 
     exact .done _ (.inl ⟨⟨hpc', by omega, (hm'.regs .rsp _ rfl).trans (fb_add8 F), hm'.df.trans hdf,
       (hm'.regs .rcx _ rfl).trans hL8, (hm'.regs .rdx _ rfl).trans hL16, (hm'.regs .r8 _ rfl).trans hr8,
       (hm'.regs .rdi _ rfl).trans hrdi, (hm'.regs .rax _ rfl).trans hshr, (hm'.regs .r10 _ rfl).trans hF24,
-      (hm'.regs .rbx _ rfl).trans hA88, post hm' rfl rfl⟩, (hm'.regs .r14 _ rfl).trans h88⟩)
+      (hm'.regs .rbx _ rfl).trans hA88, post (d := fc.ρ.view d) hm' rfl rfl⟩, h88 hm' rfl⟩)
 
 /-- **The dispatch's end** (x86-64): from `.LBB507_95` with what it reads (`XCl`), the code clears `IN_TASK`, sets every chunk's
 length from chunk `start / 2^14` on, stores the table's length and reaches the test before `dst`'s `free` (`XJEnd`). -/
-theorem xf_runG (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H) {st : MachineState}
-    (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
-    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (XJEndGC fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
+theorem xf_runR (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixAs fc seg seg' f H) {st : MachineState}
+    (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : PpAt fc F pp st.data.dmem st.data)
+    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg (fc.ρ.view st.data) .rsp = F) (hdf : st.data.df = false) :
+    Eventually (step1 Host.exe) (XJEndR fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
   have loop : ∀ r c, Cn - c = r → ∀ st', XJ100C fc k F rs ptr it E start Cn st.data.dmem pp c st' →
       Eventually (step1 Host.exe) (XJ101C fc k F rs ptr it E start Cn st.data.dmem pp) st' := by
     intro r
@@ -1011,47 +1076,19 @@ theorem xf_runG (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg
     · exact xf_101G hp hX h h2
   · exact xf_101G hp hX h h1
 
+/-- **The dispatch's end** (`xf_runR`), for a code with no register renamed that loads R14: to `XJEndGC`. -/
+theorem xf_runG (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg seg' f H) {st : MachineState}
+    (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
+    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false)
+    (hρ : fc.ρ = .id := by rfl) (hl : fc.pl = true := by rfl) :
+    Eventually (step1 Host.exe) (XJEndGC fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
+  refine (xf_runR hp hp' (hX.as hρ hl) h (by unfold PpAt; rw [hl]; exact hpp) hpc (by rw [hρ]; exact hrsp) hdf).mono fun st' h' ↦ ?_
+  unfold XJEndR at h'
+  rw [hρ] at h'
+  exact h'
+
 
 /-! ## The `XOR` table's instances and the `MUL` table's end -/
-
-/-- **The first chunk's length** (`xf_98G` at the `XOR` table's code). -/
-theorem xf_98 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st : MachineState}
-    (hs : XJ98 k F sf ptr it E start Cn d0 pp st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F sf ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
-      XJ101 k F sf ptr it E start Cn d0 pp st') st :=
-  xf_98G (seg' := x187Seg) hp xFixCode h.toG hs
-
-/-- **A next chunk's length** (`xf_100G` at the `XOR` table's code). -/
-theorem xf_100 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {c : Nat} {st : MachineState}
-    (hs : XJ100 k F sf ptr it E start Cn d0 pp c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100 k F sf ptr it E start Cn d0 pp (c + 1) st' ∨
-      XJ101 k F sf ptr it E start Cn d0 pp st') st :=
-  xf_100G (seg' := x187Seg) hp xFixCode h.toG hs
-
-/-- **The table's length** (`xf_101G` at the `XOR` table's code). -/
-theorem xf_101 (hp : Placed xEndSeg k) (h : XCl F sf ptr it E start Cn d0) {st : MachineState}
-    (hs : XJ101 k F sf ptr it E start Cn d0 pp st) : Eventually (step1 Host.exe) (XJEnd k F sf ptr it E start Cn d0 pp) st :=
-  xf_101G (seg' := x187Seg) hp xFixCode h.toG hs
-
-/-- **`.LBB507_187`** (`xf_187G` at the `XOR` table's code). -/
-theorem xf_187 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') (h : XCl F sf ptr it E start Cn d0)
-    (hpp : WordAt d0 (slot F 88) 8 pp.toNat) {st : MachineState}
-    (l : XLens it ptr E (start / 16384) (start / 16384) d0 st.data.dmem) (hpc : st.pc = Host.addrOf (k' + 0))
-    (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) (hrax : reg st.data .rax = BitVec.ofNat 64 (start / 16384))
-    (hrdx : reg st.data .rdx = BitVec.ofNat 64 Cn) (hrcx : reg st.data .rcx = ptr)
-    (hrdi : reg st.data .rdi = BitVec.ofNat 64 start) (hrbx : reg st.data .rbx = sf) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F sf ptr it E start Cn d0 pp st' ∨ XJ101 k F sf ptr it E start Cn d0 pp st')
-      st :=
-  xf_187G hp hp' xFixCode h.toG hpp l hpc hrsp hdf hrax hrdx hrcx hrdi hrbx
-
-/-- **`.LBB507_95`** (`xf_95G` at the `XOR` table's code). -/
-theorem xf_95 (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineState}
-    (h : XCl F sf ptr it E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
-    (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F)
-    (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98 k F sf ptr it E start Cn st.data.dmem pp st' ∨
-      XJ101 k F sf ptr it E start Cn st.data.dmem pp st') st :=
-  xf_95G hp hp' xFixCode h.toG hpp hpc hrsp hdf
 
 /-- **The dispatch's end** (x86-64): from `.LBB507_95` with what it reads (`XCl`), the code clears `IN_TASK`, sets every chunk's
 length from chunk `start / 2^14` on, stores the table's length and reaches the test before `dst`'s `free` (`XJEnd`);
@@ -1091,16 +1128,12 @@ end
 #guard_axioms xf_101G
 #guard_axioms xf_187G
 #guard_axioms xf_95G
+#guard_axioms xf_runR
 #guard_axioms xf_runG
 #guard_axioms mf_run
 #guard_axioms setFixCode
 #guard_axioms sf_run
-#guard_axioms xf_98
-#guard_axioms xf_100
-#guard_axioms xf_101
 #guard_axioms and_mask14
-#guard_axioms xf_187
-#guard_axioms xf_95
 #guard_axioms xf_run
 
 end ProverX64V3Clmul.Trace.Append.Body
