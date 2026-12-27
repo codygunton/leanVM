@@ -51,12 +51,13 @@ def capW (X : WCx) : Nat → List (Nat × BitVec 64)
 def blockW (X : WCx) (L r : Nat) (o : Option (BitVec 64 × Nat)) : List (Nat × BitVec 64) :=
   X.sweepW L r ++ X.capW r ++ X.runW L o
 
-/-- **The numbers of block `b` of a sweep** of `r` layers from `L`. -/
+/-- **The numbers of block `b` of a sweep** of `r` layers from `L`, a block that the sweep does. -/
 structure Sweep (X : WCx) (r L b : Nat) : Prop where
   lo : X.a.first ≤ L
   hi : L < X.a.N
   rad : rad X.a L = r
   blk : b < 2 ^ (L - X.a.outer)
+  live : Alive X.a L (b * 2 ^ (X.a.N - L))
 
 /-- The region `r` is a part of the frame or of the arguments, off a callee's return address. -/
 def Slot (X : WCx) (r : BitVec 64 × Nat) : Prop := ∃ o, r.1 = fw X.m0 o ∧ 8 ≤ o ∧ 0 < r.2 ∧ o + r.2 ≤ 280
@@ -538,7 +539,7 @@ theorem oct_done {N0 : Nat} (hL : OctIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N) :
         have hlt : i * 2 ^ (X.a.N - L - 3) + r' < 2 ^ (X.a.N - L) := by
           rw [h2e]
           exact mul_add_lt hi' hr'
-        refine Eq.trans ?_ (R.input hout (Nat.le_of_lt hhi) F.blk hlt hl)
+        refine Eq.trans ?_ (R.input hout (Nat.le_of_lt hhi) F.blk F.live hlt hl)
         have a1 : 8 * (a.start + (i * 2 ^ (X.a.N - L - 3) + r') * X.a.numNtts + l) =
             8 * ((b * 2 ^ (X.a.N - L) + (i * 2 ^ (X.a.N - L - 3) + r')) * X.a.numNtts + l) := by
           show 8 * (b * a.be + (i * 2 ^ (X.a.N - L - 3) + r') * X.a.numNtts + l) = _
@@ -661,7 +662,7 @@ theorem quad_done {N0 : Nat} (hL : QuadIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N)
         have hlt : i * 2 ^ (X.a.N - L - 2) + r' < 2 ^ (X.a.N - L) := by
           rw [h2e]
           exact mul_add_lt hi' hr'
-        refine Eq.trans ?_ (R.input hout (Nat.le_of_lt hhi) F.blk hlt hl)
+        refine Eq.trans ?_ (R.input hout (Nat.le_of_lt hhi) F.blk F.live hlt hl)
         have a1 : 8 * (a.start + (i * 2 ^ (X.a.N - L - 2) + r') * X.a.numNtts + l) =
             8 * ((b * 2 ^ (X.a.N - L) + (i * 2 ^ (X.a.N - L - 2) + r')) * X.a.numNtts + l) := by
           show 8 * (b * a.be + (i * 2 ^ (X.a.N - L - 2) + r') * X.a.numNtts + l) = _
@@ -767,8 +768,8 @@ theorem lone_done {N0 : Nat} (hL : LoneIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N)
               (8 * ((b * 2 ^ (X.a.N - L) + (2 ^ (X.a.N - L - 1) + r)) * X.a.numNtts + l))) =
             stageA X.D X.a (L + rad X.a L) (b * 2 ^ (X.a.N - L) + (2 ^ (X.a.N - L - 1) + r)) l := fun r hr' l hl => by
       have hp := P.1 r hr' l hl
-      have i1 := R.input hout (Nat.le_of_lt hhi) F.blk (s := r) (by omega) hl
-      have i2 := R.input hout (Nat.le_of_lt hhi) F.blk (s := 2 ^ (X.a.N - L - 1) + r) (by omega) hl
+      have i1 := R.input hout (Nat.le_of_lt hhi) F.blk F.live (s := r) (by omega) hl
+      have i2 := R.input hout (Nat.le_of_lt hhi) F.blk F.live (s := 2 ^ (X.a.N - L - 1) + r) (by omega) hl
       have a1 : 8 * (a.start + r * X.a.numNtts + l) = 8 * ((b * 2 ^ (X.a.N - L) + r) * X.a.numNtts + l) := by
         show 8 * (b * a.be + r * X.a.numNtts + l) = _
         rw [hbe]

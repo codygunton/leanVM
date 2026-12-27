@@ -20,8 +20,10 @@ the contracts of the three leaves. Its parts:
 - `AtEnd`: at the return (286), with the layers done.
 - `enter`: from the entry to 27, with the copy of the source by `memcpy` if there is no layer. `begin_run`: from 27 to
   the first sweep, or to the return.
-- `sweep_head`, `blk_call`, `blk_next`: the head of a sweep, a block's call, and its return. `blks_run`, `sweeps_run`:
-  the two loops. `exit_run`: the return.
+- `sweep_head`, `blk_call`, `blk_next`: the head of a sweep, a block's call, and its return, with no list of live rows.
+  `sweep_end` and `sweep_more`: the end of a sweep. `blks_run`, `sweeps_run`: the two loops. `exit_run`: the return.
+- `call_run`: the whole call, from the run of a sweep (`SweepRun`). `sweep_all` gives it with no list, and
+  `RunLayers/LiveRun.lean` with a list.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Wide
@@ -53,7 +55,8 @@ namespace WCx
 /-- The arguments and the return address, as the caller writes them. -/
 def argW (X : WCx) : List (Nat × BitVec 64) :=
   [(232, BitVec.ofNat 64 X.a.numNtts), (240, BitVec.ofNat 64 X.a.first), (248, BitVec.ofNat 64 X.a.outer),
-    (256, BitVec.ofNat 64 X.a.sub), (264, 0#64), (224, BitVec.ofNat 64 (wordOf X.m0.dmem (rspOf X.m0) 8))]
+    (256, BitVec.ofNat 64 X.a.sub), (264, BitVec.ofNat 64 (stackArg X.m0 5)),
+    (272, BitVec.ofNat 64 (stackArg X.m0 6)), (224, BitVec.ofNat 64 (wordOf X.m0.dmem (rspOf X.m0) 8))]
 
 /-- The words that the prologue writes. -/
 def saveW (X : WCx) : List (Nat × BitVec 64) :=
@@ -275,10 +278,24 @@ theorem Ok.walk (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S : 
 
 /-! ## The return -/
 
+omit [Host] in
+/-- A row that the call must leave right is in the sub-block, and in a block that the last sweep does. -/
+theorem out_alive [Kraken.Labels] (P : RunLayersLivePre X.S X.D X.ev X.tb X.a X.m0) {q : Nat} (h : q ∈ X.a.rowsOut)
+    (L : Nat) : q < 2 ^ (X.a.N - X.a.outer) ∧ Alive X.a L q := by
+  unfold RunLayersArgs.rowsOut at h
+  have hp := P.live
+  cases hl : X.a.live with
+  | none =>
+    rw [hl] at h
+    exact ⟨List.mem_range.mp h, alive_none hl L q⟩
+  | some s =>
+    rw [hl] at h hp
+    exact ⟨hp.2.2.2.2.2.1 q h, (alive_some (x := s.1) (rs := s.2) hl).mpr ⟨q, h, rfl⟩⟩
+
 /-- **From 286 to the caller.** -/
 theorem exit_run (C : X.Ok N) (hk : NativeRustcX64.Placed code k) (O : X.AtEnd k st) :
     X.Run (fun s => s.pc = retOf X.m0 ∧ rspOf s.data = rspOf X.m0 + 8#64 ∧
-      RunLayersWidePost X.S X.D X.a X.m0 s.data) st := by
+      RunLayersLivePost X.S X.D X.a X.m0 s.data) st := by
   obtain ⟨S, hw, hmem, hr⟩ := wX_run
   have Q := O.ins
   have W := Q.words
@@ -300,8 +317,9 @@ theorem exit_run (C : X.Ok N) (hk : NativeRustcX64.Placed code k) (O : X.AtEnd k
     exact e.trans ((fw_add X.m0 224 8).symm.trans (congrArg (· + 8#64) (fw_top X.m0)))
   · -- the rows
     intro r hr' l hl
+    obtain ⟨hr', ha⟩ := out_alive C.pre hr' X.a.N
     have hlt := word_lt hr' hl
-    have h := (O.rows r hr' l hl).2 (Nat.not_lt_zero _)
+    have h := (O.rows r hr' l hl ha).2 (Nat.not_lt_zero _)
     rw [stage_last C.pre.layers.2.2.1 C.pre.layers.1] at h
     rw [hd]
     refine bytes_of_kAt (fun i hi => ?_) h
@@ -326,7 +344,7 @@ theorem exit_run (C : X.Ok N) (hk : NativeRustcX64.Placed code k) (O : X.AtEnd k
 /-! ## The entry -/
 
 /-- An argument of the call. -/
-theorem Ok.arg (C : X.Ok N) {i v : Nat} (hi : 1 ≤ i ∧ i ≤ 5) (h : stackArg X.m0 i = v) :
+theorem Ok.arg (C : X.Ok N) {i v : Nat} (hi : 1 ≤ i ∧ i ≤ 6) (h : stackArg X.m0 i = v) :
     WordAt X.m0.dmem (fw X.m0 (224 + 8 * i)) 8 (BitVec.ofNat 64 v).toNat := by
   have e : fw X.m0 (224 + 8 * i) = off (rspOf X.m0) (8 * i) := by
     rw [← fw_add, fw_top]
@@ -338,15 +356,16 @@ theorem Ok.arg (C : X.Ok N) {i v : Nat} (hi : 1 ≤ i ∧ i ≤ 5) (h : stackArg
 
 /-- **The state at the entry.** -/
 theorem Ok.start (C : X.Ok N) : X.InW X.argW X.m0 := by
-  obtain ⟨a1, a2, a3, a4, a5⟩ := C.pre.args
+  obtain ⟨a1, a2, a3, a4⟩ := C.pre.args
   refine ⟨C.pre.df, fun _ h => h, fun _ _ => rfl, fun w hw => ?_⟩
   simp only [argW, List.mem_cons, List.not_mem_nil, or_false] at hw
-  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact C.arg (i := 1) (by decide) a1
   · exact C.arg (i := 2) (by decide) a2
   · exact C.arg (i := 3) (by decide) a3
   · exact C.arg (i := 4) (by decide) a4
-  · exact C.arg (i := 5) (by decide) a5
+  · exact C.arg (i := 5) (by decide) rfl
+  · exact C.arg (i := 6) (by decide) rfl
   · have hw : WordAt X.m0.dmem (fw X.m0 224) 8 (wordOf X.m0.dmem (rspOf X.m0) 8) := by
       refine ⟨fun j hj => ?_, by rw [fw_top]⟩
       rw [fw_add]
@@ -386,7 +405,7 @@ theorem Ok.startWords (C : X.Ok N) {d : DataMem} (W : Cells X.m0 (X.saveW ++ X.a
   · rcases List.mem_append.mp hw with hw | hw
     · refine W w ?_
       simp only [baseW, List.mem_cons, List.not_mem_nil, or_false] at hw
-      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp [saveW, argW]
     · cases hs : X.src with
       | none =>
@@ -400,7 +419,7 @@ theorem Ok.startWords (C : X.Ok N) {d : DataMem} (W : Cells X.m0 (X.saveW ++ X.a
         exact h
 
 /-- **The rows at the entry**: the input is the stage before the first layer. -/
-theorem Ok.rows0 (C : X.Ok N) : RowsAt X.D X.a (X.ip X.src) X.a.first 0 X.m0.dmem := fun p hp l hl => by
+theorem Ok.rows0 (C : X.Ok N) : RowsAt X.D X.a (X.ip X.src) X.a.first 0 X.m0.dmem := fun p hp l hl _ => by
   refine ⟨fun h => absurd h (Nat.not_lt_zero _), fun _ => ?_⟩
   unfold stageA
   rw [stage_first]
@@ -615,7 +634,7 @@ theorem enter (C : X.Ok N) (hk : NativeRustcX64.Placed code k) :
   refine ⟨none, hpc2.trans hret, ?_, ⟨hdf2, fun q hq => hk2 q (I.kept q hq), fun q hq => (hso q fun h => hq ?_).trans
     (I.same q hq), I.words.callee hr hS hsp C.bufNw C.bufOff hso ?_⟩,
     (hsv .r14 rfl).trans ((leaf_reg hm hr2 4 rfl).trans h9), (hsv .rbp rfl).trans ((leaf_reg hm hr2 6 rfl).trans hf1),
-    (hsv .rbx rfl).trans ((leaf_reg hm hr2 5 rfl).trans hdx), fun q hq l hl => ?_, .inr ⟨rfl, hnf⟩⟩
+    (hsv .rbx rfl).trans ((leaf_reg hm hr2 5 rfl).trans hdx), fun q hq l hl ha => ?_, .inr ⟨rfl, hnf⟩⟩
   · rw [hsp2, hsp]
     exact fw_add X.m0 0 8
   · exact h.imp_right fun h => callee_ret hr hS hsp (BarFix.toRet h)
@@ -623,7 +642,7 @@ theorem enter (C : X.Ok N) (hk : NativeRustcX64.Placed code k) :
     rw [hx]
     rfl
   · -- a word of the buffer is a word of the source
-    refine ⟨fun h => absurd h (Nat.not_lt_zero _), fun h => Eq.trans ?_ ((R1 q hq l hl).2 h)⟩
+    refine ⟨fun h => absurd h (Nat.not_lt_zero _), fun h => Eq.trans ?_ ((R1 q hq l hl ha).2 h)⟩
     have hlt := word_lt hq hl
     rw [← P.len] at hlt
     refine congrArg (fun n => K.ofLane (UInt64.ofNat n)) ?_
@@ -684,6 +703,11 @@ theorem begin_run (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {o : Option (
 
 /-! ## The head of a sweep -/
 
+omit [Host] in
+/-- A word that holds to the return is one between the sweeps. -/
+theorem base_run {L : Nat} {o : Option (BitVec 64 × Nat)} {w : Nat × BitVec 64} (h : w ∈ X.baseW) : w ∈ X.runW L o :=
+  List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ h)))
+
 /-- **The words of a sweep and its captures**, as the head writes them. -/
 theorem sweep_vals {L r : Nat} {o : Option (BitVec 64 × Nat)} {d : MachineData} (C : X.Ok N)
     (W : Cells X.m0 (X.runW L o) d.dmem) (hlo : X.a.first ≤ L) (hL : L < 64)
@@ -719,8 +743,9 @@ theorem sweep_vals {L r : Nat} {o : Option (BitVec 64 × Nat)} {d : MachineData}
   exact .cons ⟨rfl, blocksW_ev hbp e24 (Nat.le_trans C.pre.layers.1 hlo) hL⟩ (.cons ⟨rfl, h48⟩ (.cons ⟨rfl, p 256⟩
     (.cons ⟨rfl, p 168⟩ (.cons ⟨rfl, h24⟩ hcap))))
 
-/-- **From the head of a sweep to its first block.** -/
-theorem sweep_head (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {L : Nat} {o : Option (BitVec 64 × Nat)}
+/-- **From the head of a sweep to its first block**, with no list of live rows. -/
+theorem sweep_head (C : X.Ok N) (hnl : X.a.live = none) (hk : NativeRustcX64.Placed code k)
+    {L : Nat} {o : Option (BitVec 64 × Nat)}
     (O : X.AtSweep k L o st) :
     X.Run (fun s => X.AtBlk k (headR (rad X.a L)) (rad X.a L) L 0 0 .rsi o s) st := by
   obtain ⟨S2, S1, S3, hw, ⟨ok2, hr2⟩, ⟨ok1, hr1⟩, ok3, hr3⟩ := wH_run
@@ -750,9 +775,9 @@ theorem sweep_head (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {L : Nat} {o
     exact ⟨hpc, leaf_sp rfl hm (o := 8) (of_decide_eq_true (List.all_eq_true.mp hrs _ List.mem_cons_self)), I,
       (leaf_reg hm hrs 1 rfl).trans (blocksW_ev O.rbp (load1 Q.words (by simp [runW, baseW])) (by omega) (by omega)),
       (leaf_reg hm hrs 2 rfl).trans (ptr_ev st.data 0 56), (leaf_reg hm hrs 3 rfl).trans O.r14, leaf_reg hm hrs 4 rfl,
-      C.rows O.src O.rows hs', O.src, ⟨hlo, hhi, er, Nat.two_pow_pos _⟩⟩
+      C.rows O.src O.rows hs', O.src, ⟨hlo, hhi, er, Nat.two_pow_pos _, alive_none hnl L _⟩⟩
   refine C.walk hk Q (ret := 0) hw ⟨trivial, trivial, trivial, trivial⟩ O.pc
-    (matW Q O.rsp O.r13 (by simp [runW, baseW])) ⟨fun s hs => ?_, fun s hs => ?_, fun s hs => ?_, trivial⟩
+    (matW Q O.rsp O.r13 (base_run (C.noLive hnl))) ⟨fun s hs => ?_, fun s hs => ?_, fun s hs => ?_, trivial⟩
   · have er := hc2.mp hs.2.1.1
     rw [er]
     exact fin 2 S2 s er (.inr (.inl rfl)) hs.1 ok2 hr2 hs.2.2
@@ -792,14 +817,15 @@ theorem runW_blockW {L r : Nat} {o : Option (BitVec 64 × Nat)} {w : Nat × BitV
     w ∈ X.blockW L r o := List.mem_append_right _ h
 
 /-- **The call for a block**, back at its return: one block more is done. -/
-theorem blk_call (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {r L b : Nat} {o : Option (BitVec 64 × Nat)}
+theorem blk_call (C : X.Ok N) (hnl : X.a.live = none) (hk : NativeRustcX64.Placed code k)
+    {r L b : Nat} {o : Option (BitVec 64 × Nat)}
     (hB : X.Call r) (hr : r = 1 ∨ r = 2 ∨ r = 3) (O : X.AtBlk k (headR r) r L b b .rsi o st) :
     X.Run (fun s => AtStop s ∨ X.AtBlk k (retR r) r L (b + 1) b .rbx o s) st := by
   obtain ⟨S, hw, ok, hrs⟩ := call_walk hr
   have Q := O.ins
   let ret := (Host.addrOf (k + retR r)).toBitVec
   refine Eventually.bindR (C.walk hk Q (ret := ret) hw ⟨rfl, trivial⟩ O.pc
-    (matW Q O.rsp O.r13 (runW_blockW (by simp [runW, baseW]))) (P := fun s =>
+    (matW Q O.rsp O.r13 (runW_blockW (base_run (C.noLive hnl)))) (P := fun s =>
       Match (envW X.m0 st.data ret) S s.data ∧ s.pc = Kraken.Labels.label! (leafW r) ∧
         retOf s.data = Host.addrOf (k + retR r)) ⟨fun s hs => ⟨hs.1, hs.2.2.1, hs.2.2.2⟩, trivial⟩)
     fun s ⟨hm, hpc, hret⟩ => ?_
@@ -818,8 +844,74 @@ theorem blk_call (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {r L b : Nat} 
   rw [p2, hsp]
   exact fw_add X.m0 0 8
 
+/-! ## The end of a sweep -/
+
+/-- The next layer, as the code computes it. -/
+theorem next_ev {ws : List (Nat × BitVec 64)} {L : Nat} (Q : X.InW ws st.data) (h : (16, BitVec.ofNat 64 L) ∈ ws)
+    (r : Nat) : (nextW r).eval (envW X.m0 st.data 0) = BitVec.ofNat 64 (L + r) := nextW_ev (load0 Q.words h)
+
+section
+variable {r L : Nat} {o : Option (BitVec 64 × Nat)} {S : SState} {s : MachineState}
+
+/-- **A leaf that ends a sweep**: the words, and the rows of the next stage. -/
+theorem sweep_last (C : X.Ok N) (Q : X.InW (X.blockW L r o) st.data) (ho : o = none ∨ o = X.src) (hlo : X.a.first ≤ L)
+    (hhi : L < X.a.N) (hrad : rad X.a L = r) (R : RowsAt X.D X.a (X.ip o) L (2 ^ (L - X.a.outer)) st.data.dmem)
+    (hm : Match (envW X.m0 st.data 0) S s.data) (ok : frameOk [(16, nextW r), (128, .lit 0)] S = true) :
+    X.InW ([(16, BitVec.ofNat 64 (L + r)), (128, 0#64)] ++ (160, BitVec.ofNat 64 X.a.buf.length) :: X.baseW) s.data ∧
+      RowsAt X.D X.a X.a.bufPtr (L + r) 0 s.data.dmem := by
+  obtain ⟨I, hs'⟩ := Q.leaf C (C.wf Q.kept) rfl rfl rfl hm ok rfl
+    (.cons ⟨rfl, next_ev Q (runW_blockW (by simp [runW])) r⟩ (.cons ⟨rfl, rfl⟩ .nil) :
+      List.Forall₂ _ _ [(16, BitVec.ofNat 64 (L + r)), (128, 0#64)])
+    (ws' := (160, BitVec.ofNat 64 X.a.buf.length) :: X.baseW) (fun w h => runW_blockW (by
+      rcases List.mem_cons.mp h with rfl | h
+      · exact List.mem_cons_of_mem _ List.mem_cons_self
+      · exact base_run h)) rfl
+  refine ⟨I, ?_⟩
+  have R' := (C.rows ho R hs').done (Nat.le_trans C.pre.layers.1 hlo) (Nat.le_of_lt hhi)
+  rwa [hrad] at R'
+
+/-- **The last sweep's end**, at the return. -/
+theorem sweep_end (C : X.Ok N) (Q : X.InW (X.blockW L r o) st.data) (ho : o = none ∨ o = X.src) (hlo : X.a.first ≤ L)
+    (hhi : L < X.a.N) (hrad : rad X.a L = r) (R : RowsAt X.D X.a (X.ip o) L (2 ^ (L - X.a.outer)) st.data.dmem)
+    (hm : Match (envW X.m0 st.data 0) S s.data) (ok : frameOk [(16, nextW r), (128, .lit 0)] S = true)
+    (hr : regsOk [(.rsp, .ptr 0 8)] S = true) (hend : X.a.N ≤ L + r) (hpc : s.pc = Host.addrOf (k + 286)) :
+    X.AtEnd k s := by
+  obtain ⟨I, R⟩ := sweep_last C Q ho hlo hhi hrad R hm ok
+  have hrle : r ≤ X.a.N - L := hrad ▸ radixLayers_le (X.a.N - L)
+  have e : L + r = X.a.N := by omega
+  rw [e] at R
+  exact ⟨hpc, leaf_sp rfl hm (o := 8) (of_decide_eq_true (List.all_eq_true.mp hr _ List.mem_cons_self)),
+    I.sub fun w h => List.mem_append_right _ (List.mem_cons_of_mem _ h), R⟩
+
+/-- **Another sweep's end**, at the head of the next one. -/
+theorem sweep_more (C : X.Ok N) (Q : X.InW (X.blockW L r o) st.data) (ho : o = none ∨ o = X.src) (hlo : X.a.first ≤ L)
+    (hrad : rad X.a L = r) (R : RowsAt X.D X.a (X.ip o) L (2 ^ (L - X.a.outer)) st.data.dmem)
+    (h14 : reg st.data .r14 = BitVec.ofNat 64 X.a.N) (hm : Match (envW X.m0 st.data 0) S s.data)
+    (ok : frameOk [(16, nextW r), (128, .lit 0)] S = true) (hr : regsOk [(.rsp, .ptr 0 8), (.r13, .ptr 0 56),
+      (.r14, .reg .r14), (.rbp, nextW r), (.rbx, .load 0 160 8)] S = true) (hlt : L + r < X.a.N)
+    (hpc : s.pc = Host.addrOf (k + 44)) : X.AtSweep k (L + r) none s := by
+  obtain ⟨I, R⟩ := sweep_last C Q ho hlo (Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hlt) hrad R hm ok
+  refine ⟨hpc, leaf_sp rfl hm (o := 8) (of_decide_eq_true (List.all_eq_true.mp hr _ List.mem_cons_self)),
+    I.sub fun w h => ?_, (leaf_reg hm hr 1 rfl).trans (ptr_ev st.data 0 56), (leaf_reg hm hr 2 rfl).trans h14,
+    (leaf_reg hm hr 3 rfl).trans (next_ev Q (runW_blockW (by simp [runW])) r),
+    (leaf_reg hm hr 4 rfl).trans (load0 Q.words (runW_blockW (by simp [runW]))), R, .inl rfl,
+    Nat.le_trans hlo (Nat.le_add_right _ _), hlt⟩
+  -- the words of `runW` with no source, in another order
+  rcases List.mem_cons.mp h with rfl | h
+  · exact List.mem_append_left _ List.mem_cons_self
+  · rcases List.mem_cons.mp h with rfl | h
+    · exact List.mem_append_right _ List.mem_cons_self
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
+      · rcases List.mem_append.mp h with h | h
+        · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+        · exact absurd h List.not_mem_nil
+
+end
+
 /-- **After a block**: the next block, the next sweep, or the return. -/
-theorem blk_next (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {r L b : Nat} {o : Option (BitVec 64 × Nat)}
+theorem blk_next (C : X.Ok N) (hnl : X.a.live = none) (hk : NativeRustcX64.Placed code k)
+    {r L b : Nat} {o : Option (BitVec 64 × Nat)}
     (hr : r = 1 ∨ r = 2 ∨ r = 3) (O : X.AtBlk k (retR r) r L (b + 1) b .rbx o st) :
     X.Run (fun s => X.AtBlk k (headR r) r L (b + 1) (b + 1) .rsi o s ∨ X.AtEnd k s ∨
       X.AtSweep k (L + r) none s) st := by
@@ -834,36 +926,18 @@ theorem blk_next (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {r L b : Nat} 
   have hlo := F.lo
   have hhi := F.hi
   have hrle := F.rle
-  have hout := F.out C
-  have e16 : (envW X.m0 st.data 0).load 0 16 8 = BitVec.ofNat 64 L :=
-    load0 Q.words (runW_blockW (by simp [runW]))
-  have e160 : (envW X.m0 st.data 0).load 0 160 8 = BitVec.ofNat 64 X.a.buf.length :=
-    load0 Q.words (runW_blockW (by simp [runW]))
-  have eL : (nextW r).eval (envW X.m0 st.data 0) = BitVec.ofNat 64 (L + r) := nextW_ev e16
+  have eL : (nextW r).eval (envW X.m0 st.data 0) = BitVec.ofNat 64 (L + r) :=
+    next_ev Q (runW_blockW (by simp [runW])) r
   have hm' : cMoreW.eval (envW X.m0 st.data 0) = true ↔ ¬ 2 ^ (L - X.a.outer) = b + 1 :=
     neg_ev (eq_ev (a := .reg .r12) (b := .reg .rbx) O.r12 O.cnt n2 (by omega))
   have he : (cEndW r).eval (envW X.m0 st.data 0) = true ↔ X.a.N ≤ L + r :=
     lt_ev eL (b := .reg .r14) O.r14 (by omega) (by omega)
-  -- a leaf that ends the sweep: the words, and the rows of the next stage
-  have last : ∀ {S : SState} {s : MachineState}, Match (envW X.m0 st.data 0) S s.data →
-      frameOk [(16, nextW r), (128, .lit 0)] S = true → cMoreW.eval (envW X.m0 st.data 0) = false →
-      X.InW ([(16, BitVec.ofNat 64 (L + r)), (128, 0#64)] ++ (160, BitVec.ofNat 64 X.a.buf.length) :: X.baseW) s.data ∧
-        RowsAt X.D X.a X.a.bufPtr (L + r) 0 s.data.dmem := fun {S s} hm okS hc => by
-    obtain ⟨I, hs'⟩ := Q.leaf C (C.wf Q.kept) rfl rfl rfl hm okS rfl
-      (.cons ⟨rfl, eL⟩ (.cons ⟨rfl, rfl⟩ .nil) : List.Forall₂ _ _ [(16, BitVec.ofNat 64 (L + r)), (128, 0#64)])
-      (ws' := (160, BitVec.ofNat 64 X.a.buf.length) :: X.baseW) (fun w h => runW_blockW (by
-        rcases List.mem_cons.mp h with rfl | h
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-            (List.mem_append_left _ h))))) rfl
-    refine ⟨I, ?_⟩
-    have e : 2 ^ (L - X.a.outer) = b + 1 := Decidable.byContradiction (ne_of_false hm' hc)
-    have R := C.rows O.src O.rows hs'
-    rw [← e] at R
-    have R' := R.done hout (Nat.le_of_lt hhi)
-    rwa [F.rad] at R'
+  have hdone : cMoreW.eval (envW X.m0 st.data 0) = false →
+      RowsAt X.D X.a (X.ip o) L (2 ^ (L - X.a.outer)) st.data.dmem := fun hc => by
+      have R := O.rows
+      rwa [← show 2 ^ (L - X.a.outer) = b + 1 from Decidable.byContradiction (ne_of_false hm' hc)] at R
   refine C.walk hk Q (ret := 0) hw ⟨trivial, trivial, trivial, trivial⟩ O.pc
-    (matW Q O.rsp O.r13 (runW_blockW (by simp [runW, baseW])))
+    (matW Q O.rsp O.r13 (runW_blockW (base_run (C.noLive hnl))))
     ⟨fun s hs => .inl ?_, fun s hs => .inr (.inl ?_), fun s hs => .inr (.inr ?_), trivial⟩
   · have hm : Match (envW X.m0 st.data 0) S0 s.data := hs.1
     have hne := hm'.mp hs.2.1.1
@@ -872,29 +946,10 @@ theorem blk_next (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {r L b : Nat} 
     exact ⟨hs.2.2, leaf_sp rfl hm (o := 8) (of_decide_eq_true (List.all_eq_true.mp hr0 _ List.mem_cons_self)), I,
       (leaf_reg hm hr0 1 rfl).trans O.r12, (leaf_reg hm hr0 2 rfl).trans (ptr_ev st.data 0 56),
       (leaf_reg hm hr0 3 rfl).trans O.r14, (leaf_reg hm hr0 4 rfl).trans O.cnt, C.rows O.src O.rows hs', O.src,
-      ⟨hlo, hhi, F.rad, by omega⟩⟩
-  · have hm : Match (envW X.m0 st.data 0) S1 s.data := hs.1
-    obtain ⟨I, R⟩ := last hm ok1 hs.2.1.2.1
-    have e : L + r = X.a.N := Nat.le_antisymm (by omega) (he.mp hs.2.1.1)
-    rw [e] at R
-    exact ⟨hs.2.2, leaf_sp rfl hm (o := 8) (of_decide_eq_true (List.all_eq_true.mp hr1 _ List.mem_cons_self)),
-      I.sub fun w h => List.mem_append_right _ (List.mem_cons_of_mem _ h), R⟩
-  · have hm : Match (envW X.m0 st.data 0) S2 s.data := hs.1
-    obtain ⟨I, R⟩ := last hm ok2 hs.2.1.2.1
-    refine ⟨hs.2.2, leaf_sp rfl hm (o := 8) (of_decide_eq_true (List.all_eq_true.mp hr2 _ List.mem_cons_self)),
-      I.sub fun w h => ?_, (leaf_reg hm hr2 1 rfl).trans (ptr_ev st.data 0 56), (leaf_reg hm hr2 2 rfl).trans O.r14,
-      (leaf_reg hm hr2 3 rfl).trans eL, (leaf_reg hm hr2 4 rfl).trans e160, R, .inl rfl,
-      Nat.le_trans hlo (Nat.le_add_right _ _), Nat.lt_of_not_le (ne_of_false he hs.2.1.1)⟩
-    -- the words of `runW` with no source, in another order
-    rcases List.mem_cons.mp h with rfl | h
-    · exact List.mem_append_left _ List.mem_cons_self
-    · rcases List.mem_cons.mp h with rfl | h
-      · exact List.mem_append_right _ List.mem_cons_self
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        · rcases List.mem_append.mp h with h | h
-          · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
-          · exact absurd h List.not_mem_nil
+      ⟨hlo, hhi, F.rad, by omega, alive_none hnl L _⟩⟩
+  · exact sweep_end C Q O.src hlo hhi F.rad (hdone hs.2.1.2.1) hs.1 ok1 hr1 (he.mp hs.2.1.1) hs.2.2
+  · exact sweep_more C Q O.src hlo F.rad (hdone hs.2.1.2.1) O.r14 hs.1 ok2 hr2
+      (Nat.lt_of_not_le (ne_of_false he hs.2.1.1)) hs.2.2
 
 /-! ## The loops -/
 
@@ -903,32 +958,68 @@ theorem andThen {P Q : MachineState → Prop} (h : X.Run (fun s => AtStop s ∨ 
     (g : ∀ s, P s → X.Run (fun s' => AtStop s' ∨ Q s') s) : X.Run (fun s => AtStop s ∨ Q s) st :=
   h.bindR fun s hs => hs.elim (fun hs => .done _ (.inl hs)) (g s)
 
-/-- **The blocks of a sweep**, from block `b`. -/
-theorem blks_run (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {r L : Nat} {o : Option (BitVec 64 × Nat)}
+/-- **The blocks of a sweep**, from block `b`, with no list of live rows. -/
+theorem blks_run (C : X.Ok N) (hnl : X.a.live = none) (hk : NativeRustcX64.Placed code k)
+    {r L : Nat} {o : Option (BitVec 64 × Nat)}
     (hB : X.Call r) (hr : r = 1 ∨ r = 2 ∨ r = 3) : ∀ (n b : Nat) (st : MachineState), 2 ^ (L - X.a.outer) ≤ b + n →
       X.AtBlk k (headR r) r L b b .rsi o st →
       X.Run (fun s => AtStop s ∨ (X.AtEnd k s ∨ X.AtSweep k (L + r) none s)) st
   | 0, _, _, hn, O => absurd O.num.blk (Nat.not_lt.mpr hn)
-  | n + 1, b, _, hn, O => andThen (blk_call C hk hB hr O) fun _ O1 => (blk_next C hk hr O1).bindR fun s h =>
-    h.elim (fun h => blks_run C hk hB hr n (b + 1) s (by omega) h) fun h => .done _ (.inr h)
+  | n + 1, b, _, hn, O => andThen (blk_call C hnl hk hB hr O) fun _ O1 => (blk_next C hnl hk hr O1).bindR fun s h =>
+    h.elim (fun h => blks_run C hnl hk hB hr n (b + 1) s (by omega) h) fun h => .done _ (.inr h)
+
+/-- **A sweep's run**: from its head to the head of the next one, or to the return. -/
+@[expose] def SweepRun (X : WCx) (k : Nat) : Prop :=
+  ∀ (L : Nat) (o : Option (BitVec 64 × Nat)) (st : MachineState), X.AtSweep k L o st →
+    X.Run (fun s => AtStop s ∨ (X.AtEnd k s ∨ X.AtSweep k (L + rad X.a L) none s)) st
+
+omit [Host] in
+/-- The layers of a sweep. -/
+theorem rad_cases {L : Nat} (h : L < X.a.N) : rad X.a L = 1 ∨ rad X.a L = 2 ∨ rad X.a L = 3 := by
+  have t1 : 0 < rad X.a L := radixLayers_pos _ (by omega)
+  have t3 : rad X.a L ≤ 3 := radixLayers_le_three _
+  omega
+
+/-- **A sweep's run with no list of live rows.** -/
+theorem sweep_all (C : X.Ok N) (hnl : X.a.live = none) (hk : NativeRustcX64.Placed code k)
+    (hB : ∀ r, r = 1 ∨ r = 2 ∨ r = 3 → X.Call r) : X.SweepRun k := fun L _ _ O =>
+  (sweep_head C hnl hk O).bindR fun s1 O1 =>
+    blks_run C hnl hk (hB _ (rad_cases O.hi)) (rad_cases O.hi) (2 ^ (L - X.a.outer)) 0 s1 (by omega) O1
 
 /-- **The sweeps**, from layer `L`. -/
-theorem sweeps_run (C : X.Ok N) (hk : NativeRustcX64.Placed code k) (hB : ∀ r, r = 1 ∨ r = 2 ∨ r = 3 → X.Call r) :
-    ∀ (n L : Nat) (o : Option (BitVec 64 × Nat)) (st : MachineState), X.a.N ≤ L + n → X.AtSweep k L o st →
-      X.Run (fun s => AtStop s ∨ X.AtEnd k s) st
+theorem sweeps_run (hS : X.SweepRun k) : ∀ (n L : Nat) (o : Option (BitVec 64 × Nat)) (st : MachineState),
+    X.a.N ≤ L + n → X.AtSweep k L o st → X.Run (fun s => AtStop s ∨ X.AtEnd k s) st
   | 0, _, _, _, hn, O => absurd O.hi (Nat.not_lt.mpr hn)
-  | n + 1, L, o, _, hn, O => by
+  | n + 1, L, o, st, hn, O => by
     have hhi := O.hi
     have t1 : 0 < rad X.a L := radixLayers_pos _ (by omega)
-    have t3 : rad X.a L ≤ 3 := radixLayers_le_three _
-    have hr : rad X.a L = 1 ∨ rad X.a L = 2 ∨ rad X.a L = 3 := by omega
-    refine (sweep_head C hk O).bindR fun s1 O1 => ?_
-    refine andThen (blks_run C hk (hB _ hr) hr (2 ^ (L - X.a.outer)) 0 s1 (by omega) O1) fun s h => ?_
+    refine andThen (hS L o st O) fun s h => ?_
     rcases h with h | h
     · exact .done _ (.inr h)
-    · exact sweeps_run C hk hB n (L + rad X.a L) none s (by omega) h
+    · exact sweeps_run hS n (L + rad X.a L) none s (by omega) h
 
 end
+
+/-- **The contracts of the three leaves**, as the calls of the sweeps. -/
+theorem calls_of [Host] {X : WCx} {NL N0 : Nat} (h3 : OctIn NL) (h2 : QuadIn NL) (h1 : LoneIn NL) (hN : NL + 224 ≤ N0)
+    (C : X.Ok N0) : ∀ r, r = 1 ∨ r = 2 ∨ r = 3 → X.Call r := fun r hr => by
+  rcases hr with rfl | rfl | rfl
+  · exact lone_done h1 C hN
+  · exact quad_done h2 C hN
+  · exact oct_done h3 C hN
+
+/-- **The whole call**, from the run of a sweep. -/
+theorem call_run [Host] {X : WCx} {k N : Nat} (C : X.Ok N) (hk : NativeRustcX64.Placed code k) (hS : X.SweepRun k) :
+    X.Run (fun st => AtStop st ∨ st.pc = retOf X.m0 ∧ rspOf st.data = rspOf X.m0 + 8#64 ∧
+      RunLayersLivePost X.S X.D X.a X.m0 st.data) ⟨X.m0, Kraken.label! runLayersLabel⟩ := by
+  have hfin : ∀ s, X.AtEnd k s → X.Run (fun st => AtStop st ∨ st.pc = retOf X.m0 ∧
+      rspOf st.data = rspOf X.m0 + 8#64 ∧ RunLayersLivePost X.S X.D X.a X.m0 st.data) s := fun s O =>
+    Eventually.monoR (exit_run C hk O) fun _ h => .inr h
+  refine Eventually.bindR (enter C hk) fun s ⟨o, O⟩ => ?_
+  refine Eventually.bindR (begin_run C hk O) fun s1 h => ?_
+  rcases h with h | ⟨o', h⟩
+  · exact hfin s1 h
+  · exact andThen (sweeps_run hS X.a.N X.a.first o' s1 (Nat.le_add_left _ _) h) hfin
 
 end WCx
 
@@ -937,20 +1028,10 @@ end WCx
 theorem run_layers_wide [Host] {k NL N0 : Nat} (hk : NativeRustcX64.Placed code k) (h3 : OctIn NL) (h2 : QuadIn NL)
     (h1 : LoneIn NL) (hN : NL + 224 ≤ N0) : RunLayersWide N0 := fun D ev tb a rt Rd Wr m hP hR hW => by
   let X : WCx := ⟨rt.budget + N0, D, ev, tb, a, m, rt, Rd, Wr⟩
-  have C : X.Ok N0 := ⟨hP, hR, hW, Nat.le_refl _, by omega⟩
-  have hB : ∀ r, r = 1 ∨ r = 2 ∨ r = 3 → X.Call r := fun r hr => by
-    rcases hr with rfl | rfl | rfl
-    · exact WCx.lone_done h1 C hN
-    · exact WCx.quad_done h2 C hN
-    · exact WCx.oct_done h3 C hN
-  have hfin : ∀ s, X.AtEnd k s → X.Run (fun st => AtStop st ∨ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      RunLayersWidePost (rt.budget + N0) D a m st.data) s := fun s O =>
-    Eventually.monoR (WCx.exit_run C hk O) fun _ h => .inr h
-  refine Eventually.bindR (WCx.enter C hk) fun s ⟨o, O⟩ => ?_
-  refine Eventually.bindR (WCx.begin_run C hk O) fun s1 h => ?_
-  rcases h with h | ⟨o', h⟩
-  · exact hfin s1 h
-  · exact WCx.andThen (WCx.sweeps_run C hk hB a.N a.first o' s1 (Nat.le_add_left _ _) h) hfin
+  have C : X.Ok N0 := ⟨.of_wide hP, hR, fun s hs => absurd (hP.live ▸ hs) (Option.not_mem_none s), hW, Nat.le_refl _,
+    by omega⟩
+  exact Eventually.monoR (WCx.call_run C hk (WCx.sweep_all C hP.live hk (WCx.calls_of h3 h2 h1 hN C))) fun _ h =>
+    h.imp_right fun ⟨p1, p2, p3⟩ => ⟨p1, p2, p3.wide hP.live⟩
 
 #guard_axioms run_layers_wide
 

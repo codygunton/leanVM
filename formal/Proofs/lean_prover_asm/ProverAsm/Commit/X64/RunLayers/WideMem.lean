@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.RunLayers.LiveSpec
 public import ProverAsm.Commit.X64.RunLayers.WideRows
 public import ProverAsm.Commit.X64.RunLayers.WideWalks
 public import ProverAsm.Commit.X64.Keep.Hold
@@ -26,7 +27,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Wide
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Ntt.GatheredRun (RunLayersWidePre LayersRd apart_of regsOk wrote_word keep_byte)
+open ProverX64V3Clmul.Ntt.GatheredRun (LayersRd apart_of regsOk wrote_word keep_byte)
 
 set_option Elab.async false
 
@@ -91,8 +92,9 @@ def ip (X : WCx) (o : Option (BitVec 64 × Nat)) : BitVec 64 := (o.map (·.1)).g
 
 /-- **What the call has**, with `N` bytes of stack above the runtime's budget. -/
 structure Ok [Host] (X : WCx) (N : Nat) : Prop where
-  pre : RunLayersWidePre X.S X.D X.ev X.tb X.a X.m0
+  pre : RunLayersLivePre X.S X.D X.ev X.tb X.a X.m0
   rd : ∀ q, LayersRd X.S X.D X.ev X.tb X.a X.m0 q → X.Rd q
+  rdLive : ∀ s ∈ X.a.live, ∀ q, InRange s.1 (8 * s.2.length) q → X.Rd q
   wr : ∀ q, X.Own q → X.Wr q
   room : X.rt.budget + N ≤ X.S
   frame : 224 ≤ N
@@ -111,9 +113,10 @@ structure InW (X : WCx) (ws : List (Nat × BitVec 64)) (m : MachineData) : Prop 
 /-- The words that hold to the return: the arguments, the buffer, the table, and the caller's registers. -/
 def baseW (X : WCx) : List (Nat × BitVec 64) :=
   [(232, BitVec.ofNat 64 X.a.numNtts), (240, BitVec.ofNat 64 X.a.first), (248, BitVec.ofNat 64 X.a.outer),
-    (256, BitVec.ofNat 64 X.a.sub), (264, 0#64), (32, X.a.bufPtr), (40, reg X.m0 .rdi), (216, reg X.m0 .rbp),
-    (208, reg X.m0 .r15), (200, reg X.m0 .r14), (192, reg X.m0 .r13), (184, reg X.m0 .r12), (176, reg X.m0 .rbx),
-    (224, BitVec.ofNat 64 (wordOf X.m0.dmem (rspOf X.m0) 8))]
+    (256, BitVec.ofNat 64 X.a.sub), (264, BitVec.ofNat 64 (stackArg X.m0 5)), (32, X.a.bufPtr), (40, reg X.m0 .rdi),
+    (216, reg X.m0 .rbp), (208, reg X.m0 .r15), (200, reg X.m0 .r14), (192, reg X.m0 .r13), (184, reg X.m0 .r12),
+    (176, reg X.m0 .rbx), (224, BitVec.ofNat 64 (wordOf X.m0.dmem (rspOf X.m0) 8)),
+    (272, BitVec.ofNat 64 (stackArg X.m0 6))]
 
 /-- The source `o` in the frame. Its length has a value only if there is a source. -/
 def srcW (o : Option (BitVec 64 × Nat)) : List (Nat × BitVec 64) :=
@@ -523,7 +526,15 @@ theorem up_ok (m0 : MachineData) {env : Env} (h0 : env.base 0 = fw m0 0) (h1 : e
 theorem matB {d : MachineData} {ret : BitVec 64} (hsp : rspOf d = fw X.m0 8) : Match (envW X.m0 d ret) sB d :=
   match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨hsp.trans (fw_base X.m0 8).symm, trivial⟩ trivial trivial (up_ok X.m0 rfl rfl)
 
-/-- The state of a walk of the loops. -/
+/-- With no list of live rows, the pointer to it is 0. -/
+theorem Ok.noLive (C : X.Ok N) (h : X.a.live = none) : (264, 0#64) ∈ X.baseW := by
+  have h5 := C.pre.live
+  rw [h] at h5
+  have h5' : stackArg X.m0 5 = 0 := h5
+  have hm : (264, BitVec.ofNat 64 (stackArg X.m0 5)) ∈ X.baseW := by simp [baseW]
+  rwa [h5'] at hm
+
+/-- The state of a walk of the loops, with no list of live rows. -/
 theorem matW {ws : List (Nat × BitVec 64)} {d : MachineData} {ret : BitVec 64} (Q : X.InW ws d)
     (hsp : rspOf d = fw X.m0 8) (h13 : reg d .r13 = fw X.m0 56) (hl : (264, 0#64) ∈ ws) :
     Match (envW X.m0 d ret) sW d := by

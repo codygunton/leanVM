@@ -11,8 +11,10 @@ import ProverAsm.Heavy
 - `oct_next`, `quad_next`, `lone_next`: a block's rows after a sweep of three, two and one layers, as the leaves'
   contracts give them. They are `oct_rows`, `quad_rows` and `lone_rows` of the closure in `GatheredPass::run`, for a
   first layer that is not the sub-block's.
+- `Alive L p`: the sweep from layer `L` does the block of row `p`: there is no list of live rows, or the block holds a
+  live row. The next sweep's blocks are parts of these (`Alive.mono`).
 - `RowsAt ip L b`: in the sweep from layer `L`, with the first `b` blocks done. The other blocks' input is at `ip`: the
-  source in the first sweep, if there is one, and the buffer after it.
+  source in the first sweep, if there is one, and the buffer after it. It says nothing of the rows that are not alive.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Wide
@@ -41,10 +43,13 @@ def stageA (D : Nat) (a : RunLayersArgs) (L : Nat) : Buf := stage D a.N a.first 
 /-- The layers of the sweep from layer `L`. -/
 def rad (a : RunLayersArgs) (L : Nat) : Nat := radixLayers (a.N - L)
 
-/-- **In the sweep from layer `L`, with `b` blocks done**: the done blocks' rows are in the buffer, the input of the
-others is at `ip`. -/
+/-- **The sweep from layer `L` does the block of row `p`**: there is no list of live rows, or the block holds one. -/
+def Alive (a : RunLayersArgs) (L p : Nat) : Prop := liveBlock (a.live.map (·.2)) (a.N - L) p = true
+
+/-- **In the sweep from layer `L`, with `b` blocks done**: of the rows whose blocks the sweep does, those of the done
+blocks are in the buffer, and the input of the others is at `ip`. -/
 def RowsAt (D : Nat) (a : RunLayersArgs) (ip : BitVec 64) (L b : Nat) (d : DataMem) : Prop :=
-  ∀ p < 2 ^ (a.N - a.outer), ∀ l < a.numNtts,
+  ∀ p < 2 ^ (a.N - a.outer), ∀ l < a.numNtts, Alive a L p →
     (p / 2 ^ (a.N - L) < b →
       kAt d (a.bufPtr + BitVec.ofNat 64 (8 * (p * a.numNtts + l))) = stageA D a (L + rad a L) p l) ∧
     (¬ p / 2 ^ (a.N - L) < b → kAt d (ip + BitVec.ofNat 64 (8 * (p * a.numNtts + l))) = stageA D a L p l)
@@ -177,6 +182,48 @@ theorem lone_next (hD : D ≤ 63) (hN : N ≤ D) (h1 : outer ≤ L) (hs : sub < 
   rw [e]
   exact ⟨rfl, rfl⟩
 
+/-! ## The blocks that a sweep does -/
+
+section
+variable {a : RunLayersArgs}
+
+/-- With no list, a sweep does each block. -/
+theorem alive_none (h : a.live = none) (L p : Nat) : Alive a L p := by
+  unfold Alive
+  rw [h]
+  rfl
+
+/-- **With a list `rs`**: a row of `rs` is in the block. -/
+theorem alive_some {x : BitVec 64} {rs : List Nat} (h : a.live = some (x, rs)) {L p : Nat} :
+    Alive a L p ↔ ∃ q ∈ rs, q / 2 ^ (a.N - L) = p / 2 ^ (a.N - L) := by
+  unfold Alive
+  rw [h]
+  show (rs.any fun q => q / 2 ^ (a.N - L) == p / 2 ^ (a.N - L)) = true ↔ _
+  simp only [List.any_eq_true, beq_iff_eq]
+
+/-- The rows of one block. -/
+theorem Alive.congr {L p p' : Nat} (h : Alive a L p) (e : p / 2 ^ (a.N - L) = p' / 2 ^ (a.N - L)) : Alive a L p' := by
+  cases hl : a.live with
+  | none => exact alive_none hl L p'
+  | some s =>
+    obtain ⟨q, hq, hq'⟩ := (alive_some (x := s.1) (rs := s.2) hl).mp h
+    exact (alive_some (x := s.1) (rs := s.2) hl).mpr ⟨q, hq, hq'.trans e⟩
+
+/-- **A block of a later sweep is a part of a block of this one.** -/
+theorem Alive.mono {L L' p : Nat} (h : Alive a L' p) (hL : L ≤ L') : Alive a L p := by
+  cases hl : a.live with
+  | none => exact alive_none hl L p
+  | some s =>
+    obtain ⟨q, hq, hq'⟩ := (alive_some (x := s.1) (rs := s.2) hl).mp h
+    refine (alive_some (x := s.1) (rs := s.2) hl).mpr ⟨q, hq, ?_⟩
+    have e : 2 ^ (a.N - L) = 2 ^ (a.N - L') * 2 ^ (a.N - L - (a.N - L')) := by
+      rw [← Nat.pow_add]
+      congr 1
+      omega
+    rw [e, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, hq']
+
+end
+
 /-! ## Rows in memory -/
 
 /-- A word that no byte changes. -/
@@ -238,7 +285,7 @@ theorem RowsAt.step (h : RowsAt D a ip L b d) (hL1 : a.outer ≤ L) (hL2 : L ≤
     (hin : ∀ s < 2 ^ (a.N - L), ∀ l < a.numNtts,
       kAt d' (a.bufPtr + BitVec.ofNat 64 (8 * ((b * 2 ^ (a.N - L) + s) * a.numNtts + l))) =
         stageA D a (L + rad a L) (b * 2 ^ (a.N - L) + s) l) :
-    RowsAt D a ip L (b + 1) d' := fun p hp l hl => by
+    RowsAt D a ip L (b + 1) d' := fun p hp l hl ha => by
   have hM : 0 < 2 ^ (a.N - L) := Nat.two_pow_pos _
   have hlt := word_lt hp hl
   have hsp := rows_split hL1 hL2
@@ -260,8 +307,8 @@ theorem RowsAt.step (h : RowsAt D a ip L b d) (hL1 : a.outer ≤ L) (hL2 : L ≤
         exact Nat.div_add_mod' p _
       have hv := hin (p % 2 ^ (a.N - L)) (Nat.mod_lt _ hM) l hl
       rwa [e] at hv
-    · exact (hbuf he).trans ((h p hp l hl).1 (by omega))
-  · refine Eq.trans ?_ ((h p hp l hl).2 (by omega))
+    · exact (hbuf he).trans ((h p hp l hl ha).1 (by omega))
+  · refine Eq.trans ?_ ((h p hp l hl ha).2 (by omega))
     rcases hip with rfl | hip
     · exact hbuf (by omega)
     · refine kAt_congr fun i hi => ?_
@@ -270,18 +317,23 @@ theorem RowsAt.step (h : RowsAt D a ip L b d) (hL1 : a.outer ≤ L) (hL2 : L ≤
 
 /-- **After the last block** the rows are in the buffer, at the next sweep's stage. -/
 theorem RowsAt.done (h : RowsAt D a ip L (2 ^ (L - a.outer)) d) (hL1 : a.outer ≤ L) (hL2 : L ≤ a.N) :
-    RowsAt D a a.bufPtr (L + rad a L) 0 d := fun p hp l hl =>
-  ⟨fun h' => absurd h' (Nat.not_lt_zero _), fun _ => (h p hp l hl).1
+    RowsAt D a a.bufPtr (L + rad a L) 0 d := fun p hp l hl ha =>
+  ⟨fun h' => absurd h' (Nat.not_lt_zero _), fun _ => (h p hp l hl (ha.mono (Nat.le_add_right _ _))).1
     ((Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr (by rw [← rows_split hL1 hL2]; exact hp))⟩
+
+/-- **The sweep skips the blocks from `b` to `b'`**: it does none of them. -/
+theorem RowsAt.skip {b' : Nat} (h : RowsAt D a ip L b d) (hb : b ≤ b')
+    (hs : ∀ p, Alive a L p → p / 2 ^ (a.N - L) < b' → p / 2 ^ (a.N - L) < b) : RowsAt D a ip L b' d :=
+  fun p hp l hl ha => ⟨fun h1 => (h p hp l hl ha).1 (hs p ha h1), fun h1 => (h p hp l hl ha).2 (by omega)⟩
 
 /-- The rows where no byte of the buffer or of the input changes. -/
 theorem RowsAt.agree (h : RowsAt D a ip L b d)
     (hs : ∀ q, InRange a.bufPtr (8 * (2 ^ (a.N - a.outer) * a.numNtts)) q ∨
       InRange ip (8 * (2 ^ (a.N - a.outer) * a.numNtts)) q → d'.get? q = d.get? q) : RowsAt D a ip L b d' :=
-  fun p hp l hl => by
+  fun p hp l hl ha => by
   have hlt := word_lt hp hl
-  refine ⟨fun hc => (kAt_congr fun i hi => ?_).trans ((h p hp l hl).1 hc),
-    fun hc => (kAt_congr fun i hi => ?_).trans ((h p hp l hl).2 hc)⟩
+  refine ⟨fun hc => (kAt_congr fun i hi => ?_).trans ((h p hp l hl ha).1 hc),
+    fun hc => (kAt_congr fun i hi => ?_).trans ((h p hp l hl ha).2 hc)⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hs _ (.inl (inRange_ofLt (by omega)))
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -289,10 +341,11 @@ theorem RowsAt.agree (h : RowsAt D a ip L b d)
 
 /-- **A word of a block's input.** -/
 theorem RowsAt.input (h : RowsAt D a ip L b d) (hL1 : a.outer ≤ L) (hL2 : L ≤ a.N) (hb : b < 2 ^ (L - a.outer))
-    {s l : Nat} (hs : s < 2 ^ (a.N - L)) (hl : l < a.numNtts) :
+    (ha : Alive a L (b * 2 ^ (a.N - L))) {s l : Nat} (hs : s < 2 ^ (a.N - L)) (hl : l < a.numNtts) :
     kAt d (ip + BitVec.ofNat 64 (8 * ((b * 2 ^ (a.N - L) + s) * a.numNtts + l))) =
       stageA D a L (b * 2 ^ (a.N - L) + s) l :=
-  (h _ (by rw [rows_split hL1 hL2]; exact mul_add_lt hb hs) l hl).2
+  (h _ (by rw [rows_split hL1 hL2]; exact mul_add_lt hb hs) l hl
+    (ha.congr (by rw [(div_mod_of_lt hs).1, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]))).2
     (by rw [(div_mod_of_lt hs).1]; exact Nat.lt_irrefl b)
 
 /-- The words of a list in memory are its rows. -/
@@ -312,7 +365,9 @@ end
 #guard_axioms oct_next
 #guard_axioms quad_next
 #guard_axioms lone_next
+#guard_axioms Alive.mono
 #guard_axioms RowsAt.step
+#guard_axioms RowsAt.skip
 #guard_axioms lanes_at
 
 end
