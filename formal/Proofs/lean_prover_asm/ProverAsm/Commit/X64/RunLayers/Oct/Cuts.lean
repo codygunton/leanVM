@@ -377,9 +377,13 @@ def lnR (s : Bool) : List (Reg64 × Sym) :=
 
 def c492 (s : Bool) : Cut2 := lnCut 492 s (lnR s)
 
-def c367 (s : Bool) : Cut2 := lnCut 367 s [(.r13, .var 76), (.r8, .var 51)]
+/-- The tail's head; its walk calls `memcpy` for row `0`'s first half, back at `1009` with a source, `1040` without. -/
+def c367 (s : Bool) : Cut2 :=
+  { lnCut 367 s [(.r13, .var 76), (.r8, .var 51)] with ret := if s then 1009 else 1040 }
 
-def c287 (s : Bool) : Cut2 := lnCut 287 s [(.rcx, .var 57)]
+/-- The group done. RBX is not the source's row here: the tail uses it, and the code loads the next one. -/
+def c287 (s : Bool) : Cut2 :=
+  { lnCut 287 s [(.rcx, .var 57)] with regs := lnRegs.filter (·.1 != .rbx) ++ [(.rcx, .var 57)] }
 
 /-! ## Eight lanes
 
