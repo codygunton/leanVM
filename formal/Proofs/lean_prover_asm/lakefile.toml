@@ -468,7 +468,7 @@ globs = ["ProverAsm.Layout.X64.Tables.+"]
 [[lean_lib]]
 name = "ProverAsmContractProve"
 roots = []
-globs = ["ProverAsm.Contract.Prove.+"]
+globs = ["ProverAsm.Contract.Prove.+", "ProverAsm.Contract.Runtime.PoolSetup"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
@@ -513,7 +513,10 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.OpenVal", "ProverAsm.Runtime.OpenView", "ProverAsm.Runtime.Placed",
   "ProverAsm.Runtime.PoolCarry", "ProverAsm.Runtime.QuietKit", "ProverAsm.Runtime.Realize",
   "ProverAsm.Runtime.RegsIn", "ProverAsm.Runtime.RtCuts", "ProverAsm.Runtime.RtTail",
-  "ProverAsm.Runtime.SlotJob", "ProverAsm.Runtime.ThereOf"]
+  "ProverAsm.Runtime.SlotJob", "ProverAsm.Runtime.ThereOf",
+  "ProverAsm.Runtime.AllocCallee",
+  "ProverAsm.Runtime.ClaimAlloc",
+  "ProverAsm.Runtime.SharedAlloc"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.

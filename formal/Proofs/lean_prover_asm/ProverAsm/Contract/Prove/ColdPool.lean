@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.ColdTopology
+public import ProverAsm.Contract.Runtime.PoolSetup
 public import ProverAsm.Runtime.X64.PoolInitReady
 import ProverAsm.Heavy
 
@@ -461,6 +462,51 @@ theorem coldPool_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs
       obtain ⟨r, hr, hin⟩ := key
       exact ((h.image r hr).2 q hin).2 _ hlv hq
 
+/-- **The precondition of `POOL`'s setup** in a process with no pool, `TOPOLOGY` detected. -/
+theorem poolPre_of_cold (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs : SetupStack I S σ tb line m)
+    (hI : setupImage.Sub I) {T : Nat} (ht : TopologyAt T m.dmem) (hT : T < 2 ^ 64) : PoolInitPre rt S σ T tb off m := by
+  obtain rfl := h.main
+  have hc := coldPool_of h hl hs hI ht
+  have hp : (addrOf poolLabel, 16) ∈ imageRegions I (σ.tls 0) := Obj.region (setupObj_in hI pool_obj)
+  have htp : (addrOf topologyLabel, 24) ∈ imageRegions I (σ.tls 0) := Obj.region (setupObj_in hI topology_obj)
+  have hpn : (addrOf globalPanicCountLabel, 8) ∈ imageRegions I (σ.tls 0) := Obj.region (setupObj_in hI panic_obj)
+  have hwk := Obj.region (tb := σ.tls 0) (setupObj_in hI worker_obj)
+  have t24 : ∀ q, InRange (addrOf topologyLabel) topoBytes q → InRange (addrOf topologyLabel) 24 q := fun q hq =>
+    Nat.lt_of_lt_of_le hq (by decide)
+  have p16 : ∀ q, InRange (addrOf poolLabel) poolStaticBytes q → InRange (addrOf poolLabel) 16 q := fun q hq =>
+    Nat.lt_of_lt_of_le hq (by decide)
+  have hv : (poolOnceVtableLabel, 32, poolOnceClosureLabel) ∈ setupImage.slots := pool_slots.2.1
+  obtain ⟨i1, i2, i3, i4⟩ := poolImage_of h hl hs hI
+  have hsep : PoolInitSep S σ m := by
+    refine ⟨?_, fun q hq => ⟨(h.byte hs htp (t24 q hq)).2.2, (h.byte hs htp (t24 q hq)).2.1, fun hx =>
+        obj_disjoint hl (setupObj_in hI topology_obj) (setupObj_in hI pool_obj) (by decide +kernel)
+          (t24 q hq) (p16 q hx)⟩,
+      fun q hq => (h.byte hs hp (p16 q hq)).2.1, fun q hq => ⟨(h.byte hs hpn hq).2.2, (h.byte hs hpn hq).2.1, fun hx =>
+        obj_disjoint hl (setupObj_in hI panic_obj) (setupObj_in hI pool_obj) (by decide +kernel)
+          hq (p16 q hx)⟩⟩
+    have h24 : NoWrap (addrOf topologyLabel) 24 := hl.noWrap htp
+    unfold NoWrap topoBytes at *
+    omega
+  have hst : ∀ R, (∀ o ∈ spawnObjs, ∀ q, InRange (o.at (σ.tls 0)).1 (o.at (σ.tls 0)).2 q → ¬ R q) →
+      StaticsReady S σ (spawnStatics (σ.tls 0)) R m := fun R hR => by
+    rw [spawnStatics_eq]
+    exact staticsReady_of h hl hs hI spawn_sub (by decide +kernel) hR
+  refine ⟨h.rtPre hs, rfl, h.threads, fun q hq => ⟨(h.byte hs hwk hq).1, (h.byte hs hwk hq).2.1,
+      fun l hl' hx => (hc.starts l hl' q hx).1 (.inr (.inr hq))⟩, ht, hT, h.once, h.panic, hsep,
+    onceVtable_of h hl hs hI hv pool_obj (by decide), (h.image _ hp).1, hl.noWrap hp,
+    fun q hq => ⟨(h.byte hs hp hq).2.2, (h.byte hs hp hq).2.1⟩, hl.got hp,
+    fun _ => ⟨h.loader.cxa, h.loader.scratch, h.std, hst _ fun o ho q hq hx => ?_,
+      i1, i2, i3, i4⟩, errnoSlot_of h hl hs hI, errno_apart hl hI pool_obj, hs.df,
+    hs.align⟩
+  rcases hx with hx | hx | hx | hx
+  · exact obj_disjoint hl (setupObj_in hI pool_obj) (setupObj_in hI (spawn_sub ho))
+      (ne_of_list ho (by decide +kernel)) hx hq
+  · exact obj_disjoint hl (setupObj_in hI topology_obj) (setupObj_in hI (spawn_sub ho))
+      (ne_of_list ho (by decide +kernel)) hx hq
+  · exact obj_disjoint hl (setupObj_in hI panic_obj) (setupObj_in hI (spawn_sub ho))
+      (ne_of_list ho (by decide +kernel)) hx hq
+  · exact obj_fixed hl (setupObj_in hI (spawn_sub ho)) (slot_fixed (hI.slots hv)) hx hq
+
 end
 
 /-! ## The two setups on a host -/
@@ -498,45 +544,8 @@ theorem pool_setup (hspec : PoolInitSpec rt S tb off) (hl : ImageLink I tb) (hI 
   rintro m ⟨h, hs, ht⟩
   obtain rfl := h.main
   have hc := coldPool_of h hl hs hI ht
-  have hp : (addrOf poolLabel, 16) ∈ imageRegions I (σ.tls 0) := Obj.region (setupObj_in hI pool_obj)
-  have htp : (addrOf topologyLabel, 24) ∈ imageRegions I (σ.tls 0) := Obj.region (setupObj_in hI topology_obj)
-  have hpn : (addrOf globalPanicCountLabel, 8) ∈ imageRegions I (σ.tls 0) := Obj.region (setupObj_in hI panic_obj)
-  have hwk := Obj.region (tb := σ.tls 0) (setupObj_in hI worker_obj)
-  have t24 : ∀ q, InRange (addrOf topologyLabel) topoBytes q → InRange (addrOf topologyLabel) 24 q := fun q hq =>
-    Nat.lt_of_lt_of_le hq (by decide)
-  have p16 : ∀ q, InRange (addrOf poolLabel) poolStaticBytes q → InRange (addrOf poolLabel) 16 q := fun q hq =>
-    Nat.lt_of_lt_of_le hq (by decide)
-  have hv : (poolOnceVtableLabel, 32, poolOnceClosureLabel) ∈ setupImage.slots := pool_slots.2.1
-  obtain ⟨i1, i2, i3, i4⟩ := poolImage_of h hl hs hI
-  have hsep : PoolInitSep S σ m := by
-    refine ⟨?_, fun q hq => ⟨(h.byte hs htp (t24 q hq)).2.2, (h.byte hs htp (t24 q hq)).2.1, fun hx =>
-        obj_disjoint hl (setupObj_in hI topology_obj) (setupObj_in hI pool_obj) (by decide +kernel)
-          (t24 q hq) (p16 q hx)⟩,
-      fun q hq => (h.byte hs hp (p16 q hq)).2.1, fun q hq => ⟨(h.byte hs hpn hq).2.2, (h.byte hs hpn hq).2.1, fun hx =>
-        obj_disjoint hl (setupObj_in hI panic_obj) (setupObj_in hI pool_obj) (by decide +kernel)
-          hq (p16 q hx)⟩⟩
-    have h24 : NoWrap (addrOf topologyLabel) 24 := hl.noWrap htp
-    unfold NoWrap topoBytes at *
-    omega
-  have hst : ∀ R, (∀ o ∈ spawnObjs, ∀ q, InRange (o.at (σ.tls 0)).1 (o.at (σ.tls 0)).2 q → ¬ R q) →
-      StaticsReady S σ (spawnStatics (σ.tls 0)) R m := fun R hR => by
-    rw [spawnStatics_eq]
-    exact staticsReady_of h hl hs hI spawn_sub (by decide +kernel) hR
-  refine (hspec σ T m ⟨h.rtPre hs, rfl, h.threads, fun q hq => ⟨(h.byte hs hwk hq).1, (h.byte hs hwk hq).2.1,
-      fun l hl' hx => (hc.starts l hl' q hx).1 (.inr (.inr hq))⟩, ht, hT, h.once, h.panic, hsep,
-    onceVtable_of h hl hs hI hv pool_obj (by decide), (h.image _ hp).1, hl.noWrap hp,
-    fun q hq => ⟨(h.byte hs hp hq).2.2, (h.byte hs hp hq).2.1⟩, hl.got hp,
-    fun _ => ⟨h.loader.cxa, h.loader.scratch, h.std, hst _ fun o ho q hq hx => ?_,
-      i1, i2, i3, i4⟩, errnoSlot_of h hl hs hI, errno_apart hl hI pool_obj, hs.df,
-    hs.align⟩).mono fun st hst => hst.imp_left fun ⟨h1, h2', hq⟩ => ⟨h1, h2', ?_⟩
-  · rcases hx with hx | hx | hx | hx
-    · exact obj_disjoint hl (setupObj_in hI pool_obj) (setupObj_in hI (spawn_sub ho))
-        (ne_of_list ho (by decide +kernel)) hx hq
-    · exact obj_disjoint hl (setupObj_in hI topology_obj) (setupObj_in hI (spawn_sub ho))
-        (ne_of_list ho (by decide +kernel)) hx hq
-    · exact obj_disjoint hl (setupObj_in hI panic_obj) (setupObj_in hI (spawn_sub ho))
-        (ne_of_list ho (by decide +kernel)) hx hq
-    · exact obj_fixed hl (setupObj_in hI (spawn_sub ho)) (slot_fixed (hI.slots hv)) hx hq
+  refine (hspec σ T m (poolPre_of_cold h hl hs hI ht hT)).mono fun st hst =>
+    hst.imp_left fun ⟨h1, h2', hq⟩ => ⟨h1, h2', ?_⟩
   obtain ⟨σ', p, wp, hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨-, hthr⟩, hh, hn⟩ := hq
   have su : PoolSetUp rt S σ σ' T (σ.tls 0) p wp off m st.data :=
     ⟨hpost, hmain, hk, hn, hpool, hal, hcl, hfr, hlive, hw, hthr⟩
@@ -609,6 +618,7 @@ end
 
 #guard_axioms ColdAt.same
 #guard_axioms topology_setup
+#guard_axioms poolPre_of_cold
 #guard_axioms pool_setup
 
 end ProverAsm.Contract.Prove.EntryImage
