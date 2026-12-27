@@ -21,8 +21,8 @@ public section
 (x86-64). From `L567` (directive `3625`) the code reaches a stop entry (`AtStop`; nothing is said of why), the inline path
 (`AtXInline`, `.LBB507_66`, with `PoolWay` there), or, after the pooled dispatch, the release, the fix-up and the frees
 (`xor_mulStart`), the `MUL` table's tasks' loop's start (`MulStartAt` for the frees' last runtime and the lines `lOut` that
-`DrainEnd` returns). The entry `m`, called from directive `4663`, had `AppendCallSite` for the caller's values
-`F.callG m2 l2 σ' pp`. The premises are `finish_to_xpooldropW`'s. NOTHING ON THIS BASE SUPPLIES `hpcs`. -/
+`DrainEnd` returns, with `IN_TASK` `0` at the frees' end `stD`). The entry `m`, called from directive `4663`, had
+`AppendCallSite` for the caller's values `F.callG m2 l2 σ' pp`. The premises are `finish_to_xpooldropW`'s. NOTHING ON THIS BASE SUPPLIES `hpcs`. -/
 theorem finish_to_xmulstart [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}
     (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
     (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
@@ -42,7 +42,8 @@ theorem finish_to_xmulstart [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fin
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
         retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ((∃ (stD : MachineState) (lOut : Nat → BitVec 64 × Nat) (σL : RtState),
-            MulStartAt ka rt F.Sap (F.callG m2 l2 σ' pp) m stD.data σL lOut st' ∧ ¬ σL.own (F.callG m2 l2 σ' pp).it) ∨
+            MulStartAt ka rt F.Sap (F.callG m2 l2 σ' pp) m stD.data σL lOut st' ∧ ¬ σL.own (F.callG m2 l2 σ' pp).it ∧
+            WordAt stD.data.dmem (F.callG m2 l2 σ' pp).it 1 0) ∨
           (AtXInline rt F.Sap (F.callG m2 l2 σ' pp) m st' ∧
             (2 ≤ F.T → ∃ σ, PoolWay rt (F.callG m2 l2 σ' pp) m σ l2 st'.data.dmem)))) st := by
   have h56 : 56 ≤ F.Sd := by omega

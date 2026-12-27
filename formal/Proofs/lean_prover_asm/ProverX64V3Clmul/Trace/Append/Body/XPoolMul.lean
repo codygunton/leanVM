@@ -91,7 +91,8 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 /-- **The `MUL` table's tasks' loop's start after the pooled `XOR` publication** (x86-64): from the frees' end
 (`XPoolDroppedW`, at `.LBB507_105`) for the runtime `σ2` and the lines `l2` that the pool contract's `DrainEnd` returns from the
 view `md` of `drain`'s call, with the release `XRelW` to `.LBB507_95` (`s95`) and the lines none of the `MUL` table's blocks
-or a later table's (`LinesOff`), the code reaches `MulStartAt` for the frees' last runtime and the lines `l2`. -/
+or a later table's (`LinesOff`), the code reaches `MulStartAt` for the frees' last runtime and the lines `l2`, with `IN_TASK`
+`0` at the frees' end (the fix-up's, which the frees keep). -/
 theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     {mL mW md0 md : MachineData}
     (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW)
@@ -103,7 +104,8 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       { md with dmem := dout } σ2 l2)
     {s95 stD : MachineState} (hR : XRelW C.p C.F dout s95.data) (hpc95 : s95.pc = Kraken.label! ".LRowSetAppend_95")
     (hD : XPoolDroppedW K0 rt S C m hv hc dp cp σ2 l2 s95 stD) (hlo : LinesOff C l2 .mul) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m stD.data σL l2 st' ∧ ¬ σL.own C.it) stD := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, MulStartAt K0 rt S C m stD.data σL l2 st' ∧ ¬ σL.own C.it ∧
+      WordAt stD.data.dmem C.it 1 0) stD := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have PP := h.pool hT
@@ -347,18 +349,30 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     · -- A block of the `RowSet` or the parts live at the entry, not the old buffer: live at the head, no line, so live at
       -- `σ2`.
       exact hlive2 b (hE0.live b hb hx) fun i hi e ↦ hP.linesB hT i hi (e ▸ hbs)
-  -- `IN_TASK` is not the runtime's at the end.
+  -- `IN_TASK`: not the runtime's at the end, its byte the fix-up's `0`, which the frees keep.
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
     rw [BitVec.sub_self]
     decide
-  have hitOwn : ¬ σF.own C.it := by
-    have hfI : C.Fixed m.dmem C.it := CallG.fixed_of (.inr (.inr (.inl hii)))
-    have fx := hP.fixed C.it (.inl hfI)
-    have hnb : ¬ InRegions ((C.hc0 .xor).block 24) C.it := fun h' ↦ fx.2.2.1 (xbufL h')
-    have hmL : (mL.dmem.get? C.it).isSome := hE0.kept _ (fun h' ↦ h'.elim fx.2.1 hnb) fx.1
-    have ho' : ¬ σ'.own C.it := fun h' ↦ (hE0.own _ h').elim fx.2.1 fun h' ↦ h'.elim (isSome_not_isNone fx.1) hnb
-    exact (chain _ fx.1 fx.2.1 hnb hmL ho' (lineFixedE hP hT hfI)).2.2.2.2.1
+  have hfI : C.Fixed m.dmem C.it := CallG.fixed_of (.inr (.inr (.inl hii)))
+  have fx := hP.fixed C.it (.inl hfI)
+  have hnb : ¬ InRegions ((C.hc0 .xor).block 24) C.it := fun h' ↦ fx.2.2.1 (xbufL h')
+  have hmL : (mL.dmem.get? C.it).isSome := hE0.kept _ (fun h' ↦ h'.elim fx.2.1 hnb) fx.1
+  have ho' : ¬ σ'.own C.it := fun h' ↦ (hE0.own _ h').elim fx.2.1 fun h' ↦ h'.elim (isSome_not_isNone fx.1) hnb
+  obtain ⟨-, ho2, hmE, -, hitOwn, -⟩ := chain _ fx.1 fx.2.1 hnb hmL ho' (lineFixedE hP hT hfI)
+  have hitD : WordAt stD.data.dmem C.it 1 0 := hitE.of_agree fun i hi ↦ by
+    obtain rfl : i = 0 := by omega
+    rw [add_ofNat_zero]
+    have stk : ¬ InRange (C.F - BitVec.ofNat 64 (S + 8)) (S + 8) C.it := fun hs ↦
+      fx.2.2.2.1 (hP.low_scr (show InRange _ (S + 176) _ by unfold InRange at hs ⊢; omega))
+    obtain ⟨nd, nt⟩ := notFr fx.1 fx.2.1 hnb
+    obtain ⟨e1, m1, o1⟩ : d1.get? C.it = stE.data.dmem.get? C.it ∧ (d1.get? C.it).isSome ∧ ¬ σ1.own C.it := by
+      rcases hdst with ⟨-, rfl, rfl⟩ | ⟨-, x1⟩
+      · exact ⟨rfl, hmE, ho2⟩
+      · exact x1.keepAt hmE ho2 stk nd
+    rcases htask with ⟨-, rfl, hd⟩ | ⟨-, x2⟩
+    · rw [hd, e1]
+    · rw [(x2.keepAt m1 o1 stk nt).1, e1]
   -- The frame's words at the end: the head's at `.LBB507_95`, kept by the fix-up and the frees.
   have fw : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → WordAt mL.dmem (slot C.F o) 8 v →
       WordAt stD.data.dmem (slot C.F o) 8 v := fun {o v} h8 ho ho' hw ↦ hw.of_agree fun i hi ↦ by
@@ -409,10 +423,11 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       · exact (x2.keepAt m1 o1 stk nt).1
     rw [e2, e1, hEq]
     exact hframe h8 ho ho' i hi
-  exact mul_start_of hcode h hrF hparts hhdr gap hitOwn (fun _ ↦ ⟨hwayF, hlo⟩)
+  exact (mul_start_of hcode h hrF hparts hhdr gap hitOwn (fun _ ↦ ⟨hwayF, hlo⟩)
     (fw (by omega) (by omega) (by omega) r.frame.wtls) (fw (by omega) (by omega) (by omega) r.frame.wsf)
     (fw (by omega) (by omega) (by omega) (r.frame.wpp (by decide))) (fw (by omega) (by omega) (by omega) r.frame.last)
-    (fw (by omega) (by omega) (by omega) r.frame.wP) hpcD hrspD hdfD hrbxD hr14D
+    (fw (by omega) (by omega) (by omega) r.frame.wP) hpcD hrspD hdfD hrbxD hr14D).mono
+    fun _ ⟨σL, hs, ho⟩ ↦ ⟨σL, hs, ho, hitD⟩
 
 end
 
@@ -421,7 +436,8 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The pooled `XOR` publication from its opening `o` to the `MUL` table's tasks' loop's start** (x86-64): `xor_dropW`'s
 chain (`AtXOpen.winW`, the view of `o`, `xor_release'`'s `DrainEnd` and `Woken`, `XHead.poolDrop`), then
-`XHead.poolMulStart` at the frees' end, for the frees' last runtime and the lines `l2` that `DrainEnd` returns. -/
+`XHead.poolMulStart` at the frees' end `stD`, for the frees' last runtime and the lines `l2` that `DrainEnd` returns, with
+`IN_TASK` `0` at `stD`. -/
 theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
@@ -429,7 +445,7 @@ theorem xor_mulStart {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL : RtState),
-      MulStartAt K0 rt S C m stD.data σL l2 s ∧ ¬ σL.own C.it) o := by
+      MulStartAt K0 rt S C m stD.data σL l2 s ∧ ¬ σL.own C.it ∧ WordAt stD.data.dmem C.it 1 0) o := by
   have hT : 2 ≤ C.T := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -⟩ := ho
     exact hT
