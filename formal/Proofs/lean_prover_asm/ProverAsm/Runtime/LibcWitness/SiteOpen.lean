@@ -110,7 +110,7 @@ structure Opens (S T : Nat) (wp : BitVec 64) (priv : BitVec 64 → Prop) (o : Ma
   same : SameOutside o.data.dmem st.data.dmem fun q ↦ SiteW S T wp priv o.data.dmem m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
 
 /-- **The site reaches the call of `drain`.** -/
-theorem open_run (hall : Host.prog.all plain = true) (hfx : ∀ S, FutexWakeSpec S) (hstk : StackOk m (S + drainFrame)) (hrt : RtAt rt σ m.dmem)
+theorem open_run (hfx : ∀ S, FutexWakeSpec S) (hstk : StackOk m (S + drainFrame)) (hrt : RtAt rt σ m.dmem)
     (P : PoolThere S T tbs off cell σ lines job wp m)
     (hpv : ∀ q, priv q → ¬ InRange (reg m .rdi) poolBytes q ∧ ¬ InRange wp (workerBytes * T) q)
     (hq : QuietOpen Host.exe rt S T wp σ slot priv o m J μ) :
@@ -120,7 +120,8 @@ theorem open_run (hall : Host.prog.all plain = true) (hfx : ∀ S, FutexWakeSpec
   suffices key : ∀ n st, μ st = n → J st → Kept o.data.dmem st.data.dmem → WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 →
       SameOutside o.data.dmem st.data.dmem (fun q ↦ SiteW S T wp priv o.data.dmem m q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q) →
       Eventually (step1 Host.exe) (Opens S T wp priv o m J) st from
-    .step _ _ (step1In_frame hall hq.opens) fun st ⟨⟨h1, h2⟩, hf⟩ => key _ st rfl h2 hf.2 h1 fun q hq => hf.1 q fun h => hq (.inr h)
+    .step _ _ (step1In_fr hq.opens) fun st ⟨⟨h1, h2⟩, hf⟩ =>
+      key _ st rfl h2 hf.2 h1 fun q hq => hf.1 q fun h => hq (.inr h)
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
@@ -131,12 +132,12 @@ theorem open_run (hall : Host.prog.all plain = true) (hfx : ∀ S, FutexWakeSpec
         fun q h => (hf.1 q fun h' => h (.inl (hW q h'))).trans (hs q h)
     rcases hq.quiet st hJ with ⟨h1, h2, h3⟩ | ⟨a, -, h⟩ | ⟨a, ha, -, h⟩ | ⟨S', -, hS, hr, hpc, hpre, hdf, hpost⟩
     · exact .done _ ⟨hJ, h1, h2, h3, hk, hw, hs⟩
-    · refine .step _ _ (step1In_frame hall h) fun st' ⟨h1, h2⟩ => go _ st' ?_ h1 h2
+    · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => go _ st' ?_ h1 h2
       rintro q (h | h)
       · exact .inl h
       · obtain ⟨i, hi, rfl⟩ := InRange.offset h
         exact .inr (.inl (slot_scratchRet hstk hi))
-    · refine .step _ _ (step1In_frame hall h) fun st' ⟨h1, h2⟩ => go _ st' (fun q h => ?_) h1 h2
+    · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => go _ st' (fun q h => ?_) h1 h2
       rcases ha with rfl | ⟨i, h0, hi, hon, rfl⟩
       · exact .inr (.inr (.inl h))
       · obtain ⟨e1, e2⟩ := started_congr (d := st.data.dmem) (d' := o.data.dmem) hT

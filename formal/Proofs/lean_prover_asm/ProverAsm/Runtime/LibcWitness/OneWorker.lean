@@ -2,9 +2,10 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import ProverAsm.Runtime.LibcWitness.Common
-public import ProverAsm.Runtime.LibcWitness.Confine
+public import ProverAsm.Runtime.LibcWitness.Frame
 public import ProverAsm.Runtime.LibcWitness.Steps
 public import ProverAsm.Runtime.Mono
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.Hole
 public import Elf.X64.Frame
 
@@ -18,7 +19,7 @@ instruction is the host's instruction, and a library call taken as one step is t
 
 What the machine's text leaves to the reader is proved here for such a host: the bytes that no claim may write (each
 worker's number, `drain`'s return address) are as at the entry when the claim returns. Two facts give it: a confined
-instruction changes only its write set (`step1In_frame`), and memory says what the runtime owns (`LibOk.own`), so no
+instruction changes only its write set (`step1In_fr`), and memory says what the runtime owns (`LibOk.own`), so no
 state of the runtime that a proof names at a library call can own such a byte (`Tr`).
 -/
 
@@ -29,15 +30,14 @@ open NativeRustcX64 ProverAsm.Runtime
 public section
 
 /-- **What the host's library gives**, for the runtime `rt` and the dispatcher's block of thread-local storage `tb`: each
-function's contract at every stack, a runtime whose memory says what it owns, and a program of plain instructions. -/
-structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : MachineData → MachineData → Prop) : Prop where
-  prog : Host.prog.all plain = true
-  df : DfKept
+function's contract at every stack, a runtime whose memory says what it owns, and the moves of `Once::call`. It says
+nothing of the host's other code. `Op` is what a call of `Once::call` that is open needs. -/
+structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : OnceRun → Prop) : Prop where
   own : ∀ σ σ' d, rt.Inv σ d → rt.Inv σ' d → ∀ q, σ.own q → σ'.own q
   memcpy : ∀ S, MemcpySpec S
   memmove : ∀ S, MemmoveSpec S
   memset : ∀ S, MemsetSpec S
-  bcmp : ∀ S, BcmpSpec S
+  bcmp : ∀ S, BcmpSpecDf S
   calloc : ∀ S, CallocSpec rt S
   tls : ∀ S, TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"
@@ -47,27 +47,26 @@ structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : MachineData → Mac
   free : ∀ S, FreeSpec rt S
   realloc : ∀ S, ReallocSpec rt S
   futexWake : ∀ S, FutexWakeSpec S
-  /-- `Once::call` on the word INCOMPLETE runs to the closure's entry, the word RUNNING; `Op` is what the open call needs. -/
+  /-- `Once::call` on the word INCOMPLETE runs to the closure's entry, the word RUNNING, and the call is open. -/
   onceBegin : ∀ (S : Nat) (σ : RtState) (f : Int64) (m : MachineData), OncePre rt S σ f m → WordAt m.dmem (reg m .rdi) 4 3 →
-    Eventually (step1 Host.exe) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧ WordAt m1.dmem (reg m .rdi) 4 1 ∧ Op m m1)
+    Eventually (step1 Host.exe) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧
+        WordAt m1.dmem (reg m .rdi) 4 1 ∧ Op ⟨S, m, m1⟩)
       ⟨m, Kraken.label! onceCallLabel⟩
-  /-- The closure's return in an open call runs to `Once::call`'s, the word COMPLETE. -/
-  onceEnd : ∀ m m1 m2 : MachineData, Op m m1 → rspOf m2 = rspOf m1 + 8#64 →
-    (∀ g, calleeSaved g = true → m2.regs.get64 g = m1.regs.get64 g) →
-    (∀ p, InRange (rspOf m1) ((rspOf m - rspOf m1).toNat + 8) p → m2.dmem.get? p = m1.dmem.get? p) →
-    Mapped m2.dmem (reg m .rdi) 4 →
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = m2.df ∧
-      st.data.dmem = put4 m2.dmem (reg m .rdi) 0) ⟨m2, retOf m1⟩
+  /-- The closure's return in an open call runs to `Once::call`'s, the word COMPLETE. The call's stack is data memory,
+  and the GOT slot of `syscall`, which the pinned code calls if the word says that a caller waits, has its value. -/
+  onceEnd : ∀ {Rd Wr : BitVec 64 → Prop} {o : OnceRun} {st : MachineState} {post : MachineState → Prop}, Op o →
+    OnceEndIn Rd Wr o st post → (∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome) →
+    WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat →
+    Eventually (step1 Host.exe) post st
+  /-- `Once::call` on the word COMPLETE returns, and changes only its stack. -/
   onceDone : ∀ (S : Nat) (σ : RtState) (f : Int64) (m : MachineData), OncePre rt S σ f m → WordAt m.dmem (reg m .rdi) 4 0 →
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.dmem = m.dmem ∧
-      Saved m st.data) ⟨m, Kraken.label! onceCallLabel⟩
+    Eventually (step1 Host.exe) (RetOf (fun m m' ↦ (∀ g, calleeSaved g = true → m'.regs.get64 g = m.regs.get64 g) ∧
+      m'.df = false ∧ Kept m.dmem m'.dmem ∧ SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)) ∧ HoleKept m m') m)
+      ⟨m, Kraken.label! onceCallLabel⟩
 
 /-- The library is the same whatever states a claim's calls may start from. -/
-theorem LibOk.at [Host] {rt : Runtime} {tb : BitVec 64} {Op : MachineData → MachineData → Prop} (L : LibOk rt tb Op) (σ₀ : RtState) :
+theorem LibOk.at [Host] {rt : Runtime} {tb : BitVec 64} {Op : OnceRun → Prop} (L : LibOk rt tb Op) (σ₀ : RtState) :
     LibOk (rt.at σ₀) tb Op where
-  prog := L.prog
-  df := L.df
   own := L.own
   memcpy := L.memcpy
   memmove := L.memmove
@@ -106,7 +105,8 @@ theorem Tr.fr (hW : ∀ q, W q → Q q ∧ ¬ K q) (h : Tr rt Q K d0 d) (hf : Fr
     fun q hq => hf.2 q (h.map q hq), fun q hq => (hf.1 q fun hw => (hW q hw).2 hq).trans (h.keep q hq)⟩
 
 section
-variable [Host] {tb : BitVec 64} {Op : MachineData → MachineData → Prop} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {G Rel : BitVec 64 → Prop}
+variable [Host] {tb : BitVec 64} {Op : OnceRun → Prop} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+  {G Rel : BitVec 64 → Prop}
 
 theorem LibOk.not_own (L : LibOk rt tb Op) (h : Tr rt Q K d0 d) (hi : rt.Inv σ d) {q : BitVec 64} (hq : Q q) :
     ¬ σ.own q := fun ho =>
@@ -160,15 +160,17 @@ theorem LibOk.mem (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hWr
   · refine (Spec.apply (L.memset S) hpc ⟨hpre, hstk, hdf⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
     obtain ⟨-, -, ⟨⟨d₁, hq, hs⟩, hk⟩, -⟩ := h
     exact t.fr hW (fr_upToScratch hq.2.2.1 hs hk fun q hq => hWr q (hw q hq))
-  · refine ((Spec.apply (L.bcmp S) hpc hpre).dfKept L.df).mono fun st' ⟨⟨h1, h2, h3⟩, h4⟩ =>
-      ⟨hpost st' ⟨h1, h2, h3, h4.trans hdf⟩, t.fr hW ⟨fun p hp => h3.2.1 p fun hs => hp (hWr p (hw p hs)), h3.2.2.2⟩⟩
+  · refine (Spec.apply (L.bcmp S) hpc ⟨hpre, hdf⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
+    obtain ⟨-, -, h3, -⟩ := h
+    exact t.fr hW ⟨fun p hp => h3.2.1 p fun hs => hp (hWr p (hw p hs)), h3.2.2.2⟩
 
 /-- A step inside a segment. -/
 theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hWr : ∀ q, Wr q → W q)
     (h : RunStepIn Host.exe rt Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with h | h
-  · refine .step _ _ (step1In_frame L.prog h) fun st' ⟨h1, h2⟩ => .done _ ⟨h1, t.fr hW ⟨fun p hp => h2.1 p fun hw => hp (hWr p hw), h2.2⟩⟩
+  · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ =>
+      .done _ ⟨h1, t.fr hW ⟨fun p hp => h2.1 p fun hw => hp (hWr p hw), h2.2⟩⟩
   · exact L.mem hW hWr h t
 
 /-- A call of the runtime taken as one step is the library's run. -/
@@ -217,17 +219,18 @@ theorem LibOk.run (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q)
 /-- **The end of a segment is a run of the host** that changes no byte of `K`, for a claim that has no other one to wait
 for (`hno`). -/
 theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) {oR oW held Sh : BitVec 64 → Prop}
-    (hSh : ∀ q, Sh q → Q q ∧ ¬ K q) (hno : ∀ a, ¬ held a) {on : Option OnceRun} (hop : ∀ o, on = some o → Op o.m o.m1)
+    (hSh : ∀ q, Sh q → Q q ∧ ¬ K q) (hno : ∀ a, ¬ held a) {on : Option OnceRun} (hop : ∀ o, on = some o → Op o)
+    (hRd : ∀ q, Rd q → (st.data.dmem.get? q).isSome)
+    (hsys : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat)
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh st G) (t : Tr rt Q K d0 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧ (∀ o, on' = some o → Op o.m o.m1) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧ (∀ o, on' = some o → Op o) ∧
       ∀ q, K q → st'.data.dmem.get? q = d0.get? q) st := by
   rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, hop, t.keep⟩
-  · refine .step _ _ (atomicAt_frame L.prog hat h) fun st' ⟨h1, b, hb, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
-    obtain rfl := List.mem_singleton.mp hb
+  · refine .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
     exact (h2 q fun hr => (hSh q (haS q hr).1).2 hq).trans (t.keep q hq)
-  · exact .step _ _ (step1In_frame L.prog h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, (t.fr hW h2).keep⟩
+  · exact .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, (t.fr hW h2).keep⟩
   · obtain ⟨S, σ, n, -, hpc, hpre, hdf, hrw, hpost⟩ := h
     have hs : ∀ q, scratch st.data S q → Wr q := fun q hq => (hrw q (.inl (scratch_scratchRet hq))).2
     refine (Spec.apply (L.free S σ n) hpc ⟨hpre, hdf⟩).mono fun st' h => ⟨_, _, hpost st' h, hop, fun q hq => ?_⟩
@@ -256,26 +259,22 @@ theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) 
     rcases hr with hr | hr
     · exact (hW q (hw q (scratch_mono' hpre.1.1 (Nat.le_add_left _ _) hr))).2 hq
     · exact (hSh q (hwd q hr).1).2 hq
-  · obtain ⟨hpc, hr, hs, hdf, hf, hw, -, -, hpost⟩ := h
-    obtain ⟨m2, pc⟩ := st
-    dsimp only at hpc hr hs hdf hf hw hpost t
-    subst hpc
-    have hwm : Mapped m2.dmem (reg o.m .rdi) 4 := hw.elim (fun h => h.1) fun h => h.1
-    refine (L.onceEnd o.m o.m1 m2 (hop o ho) hr hs hf hwm).mono fun st' ⟨e1, e2, e3, e4, e5⟩ => ⟨_, _, hpost st' e1 e2 e3 (e4.trans hdf) ?_ ?_ ?_ ?_,
-      (fun _ e => nomatch e), fun q hq => ?_⟩
-    · rw [e5]; exact put4_kept _ _ _
-    · exact HoleKept.of_sameOutside (R := InRange (reg o.m .rdi) 4) (fun p h => by rw [e5]; exact put4_out h) fun p h => hwm.isSome_of_inRange h
-    · rw [e5]; exact put4_word _ _ (by decide)
-    · intro p h
-      rw [e5]; exact put4_out fun h' => h (.inl h')
-    · rw [e5]
-      exact (put4_out fun h => (hSh q (hwd q h).1).2 hq).trans (t.keep q hq)
-  · obtain ⟨S, σ, f, hpc, ⟨-, hpre⟩, h0, -, -, hpost⟩ := h
+  · obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, hpost⟩ := h
+    refine (L.onceEnd (hop o ho) (post := fun st' ↦ G (fun _ ↦ False) none st' ∧ SameOutside st.data.dmem st'.data.dmem
+      fun p ↦ InRange (reg o.m .rdi) 4 p ∨ scratch o.m (o.S + onceFrame) p)
+      ⟨k1, k2, k3, k4, k5, k6, k7, k8, fun st' a b c d e f g i => ⟨hpost st' a b c d e f g i, i⟩⟩
+      (fun q hq => hRd q (k7 q hq)) hsys).mono fun st' ⟨h1, h2⟩ => ⟨_, _, h1, (fun _ e => nomatch e), fun q hq =>
+        (h2 q ?_).trans (t.keep q hq)⟩
+    rintro (h | h)
+    · exact (hSh q (hwd q h).1).2 hq
+    · exact (hW q (k8 q h)).2 hq
+  · obtain ⟨S, σ, f, hpc, ⟨-, hpre⟩, h0, -, hw, hpost⟩ := h
     obtain ⟨m, pc⟩ := st
-    dsimp only at hpc hpre h0 hpost t
+    dsimp only at hpc hpre h0 hw hpost t
     subst hpc
-    refine ((L.onceDone S σ f m hpre h0).dfKept L.df).mono fun st' ⟨⟨e1, e2, e3, e4⟩, e5⟩ => ⟨_, _, hpost st' ⟨e1, e2, e4.1, e5.trans hpre.2.1,
-      fun p hp => by rw [e3]; exact hp, fun p _ => by rw [e3], fun _ _ hn => by rwa [e3]⟩, hop, fun q hq => by rw [e3]; exact t.keep q hq⟩
+    refine (L.onceDone S σ f m hpre h0).mono fun st' h => ⟨_, _, hpost st' h, hop, fun q hq => ?_⟩
+    obtain ⟨-, -, -, -, -, hs, -⟩ := h
+    exact (hs q fun h => (hW q (hw q h)).2 hq).trans (t.keep q hq)
   · exact (hno _ h).elim
 
 end
@@ -286,13 +285,13 @@ end
 
 /-- The bytes that a claim leaves as they were: the workers' numbers, `drain`'s return address, the dispatch site's slots and the
 pool's counts. -/
-@[expose] def Kp (D : Disp) (q : BitVec 64) : Prop := 
+@[expose] def Kp (D : Disp) (q : BitVec 64) : Prop :=
   D.Id q ∨ InRange (rspOf D.m) 8 q ∨ D.slot q ∨ Counts (reg D.m .rdi) q
 
 /-- The machine at `C` runs worker `0`'s claim `r` and nothing else. -/
-structure One (Op : MachineData → MachineData → Prop) (D : Disp) (C : Conf) (r : Running) : Prop where
+structure One (Op : OnceRun → Prop) (D : Disp) (C : Conf) (r : Running) : Prop where
   thr : C.thr 0 = some r
-  opn : ∀ o, r.once = some o → Op o.m o.m1
+  opn : ∀ o, r.once = some o → Op o
   oth : ∀ v, v ≠ 0 → C.thr v = none
   mem : r.st.data.dmem = C.mem
   loc : ∀ q, D.Local q ∨ Kp D q → (C.mem.get? q).isSome ∧ ¬ C.gh.rt.own q ∧ ¬ InWords (C.gh.tok 0) q
@@ -333,7 +332,8 @@ structure Ended [Kraken.Labels] (D : Disp) (Post : Ghost → DataMem → Prop) (
   loc : ∀ q, D.Local q → (st.data.dmem.get? q).isSome
 
 section
-variable [Host] {tb : BitVec 64} {Op : MachineData → MachineData → Prop} {D : Disp} {Post : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop}
+variable [Host] {tb : BitVec 64} {Op : OnceRun → Prop} {D : Disp} {Post : Ghost → DataMem → Prop}
+  {X : Type} {Inv : X → Conf → Prop}
   {fp : X → Conf → Nat → Foot}
 
 /-- **A safe job's claim of all the tasks left runs on the host** to a memory that meets the job's end, or stops. -/
@@ -373,11 +373,20 @@ theorem claim_run (L : LibOk D.rt tb Op) (hT : 0 < D.T) (htb : D.tbs 0 = tb) (hs
         fun _ _ => rfl⟩
     have hmv := hs.move x C 0 r n hI o.thr hn
     rw [htb] at hmv
-    refine (L.run (fun q hq => ⟨.inl hq, hKW q hq⟩) hmv t).bind fun st1 h1 => ?_
-    rcases h1 with ⟨h1 | h1, t1⟩
+    refine (L.run (fun q hq => ⟨.inl hq, hKW q hq⟩) (run_kept hmv) t).bind fun st1 h1 => ?_
+    rcases h1 with ⟨⟨h1 | h1, hso, hkp⟩, t1⟩
     · exact .done _ (.inr h1)
-    · refine ((L.at C.gh.rt).segEnd (fun q hq => ⟨.inl hq, hKW q hq⟩) (fun q hq => .inr (.inr hq))
-        (fun q hq => ⟨.inr (.inl hq), hKS q hq⟩) (fun a ⟨v, r', o', hv, hr', _⟩ => by rw [o.oth v hv] at hr'; cases hr') o.opn h1 ⟨t1.inv, t1.map, t1.keep⟩).bind fun st2 h2 => ?_
+    · -- No claim writes a GOT slot.
+      have hsys : WordAt st1.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat := by
+        have hl : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
+        refine (hgo.1.2.2.1 _ hl).1.of_agree fun i hi => ?_
+        rw [← o.mem]
+        exact hso _ fun hw => hfix _ hw (.inr (.inr (.inr (.inr (.inr (.inl fun hg => hg _ hl i hi (by
+          unfold InRange; rw [BitVec.sub_self]; decide)))))))
+      refine ((L.at C.gh.rt).segEnd (fun q hq => ⟨.inl hq, hKW q hq⟩) (fun q hq => .inr (.inr hq))
+        (fun q hq => ⟨.inr (.inl hq), hKS q hq⟩)
+        (fun a ⟨v, r', o', hv, hr', _⟩ => by rw [o.oth v hv] at hr'; cases hr') o.opn
+        (fun q hq => hkp q (hmap q (.inl hq)).1) hsys h1 ⟨t1.inv, t1.map, t1.keep⟩).bind fun st2 h2 => ?_
       obtain ⟨fr, on, ⟨γ, hg, -, hC⟩, hop, hk⟩ := h2
       obtain ⟨g1, -, -, g4, g5, g6, -, -⟩ := hg
       have hmp : ∀ q, D.Local q ∨ Kp D q → (st2.data.dmem.get? q).isSome := fun q hq =>

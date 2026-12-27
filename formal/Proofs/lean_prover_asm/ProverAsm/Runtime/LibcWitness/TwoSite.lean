@@ -287,7 +287,8 @@ theorem site_done [End] : Eventually (step1 Host.exe) (fun st ↦ st.pc = sa 15 
   obtain ⟨_, hL⟩ := host_lib 64
   refine site_head.bind ?_
   rintro _ rfl
-  refine (drain_spec hp (S := 512) (cell := widCell) (dtpoff := 0) hL 2 job 0 σ2 tbE lines (fun γ d ↦ Done γ.rt d) (fun _ ↦ False) (sa 15) (fun _ ↦ False)
+  refine (drain_spec hp libc_flags (S := 512) (cell := widCell) (dtpoff := 0) hL 2 job 0 σ2 tbE lines
+    (fun γ d ↦ Done γ.rt d) (fun _ ↦ False) (sa 15) (fun _ ↦ False)
     (SiteJ pE m) (SiteI pE m) (fun _ ↦ False) siteμ wE ⟨o, sa 7⟩ m drainPre2 rfl rtM tls2 cellsGot2 (fun p hp ↦ ?_) there2 ⟨by decide, by decide⟩
     w_entry w_exited open2 wait2 ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩ fun stk mem hP ↦ ?_).mono fun st h ↦ ?_
   · have := scrRet hp

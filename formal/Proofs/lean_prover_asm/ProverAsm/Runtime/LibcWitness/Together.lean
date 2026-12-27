@@ -21,6 +21,9 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+/-- The library has no vector instruction and no `cld` or `std`. -/
+theorem libc_flags : libc.all noZmmsDf = true := by decide +kernel
+
 /-- **The witness host's library**, for the runtime `wrt B`. -/
 theorem host_lib (B : Nat) : ∃ Op, LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op := by
   obtain ⟨k, hp⟩ := host_libc
@@ -28,14 +31,12 @@ theorem host_lib (B : Nat) : ∃ Op, LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op 
   obtain ⟨_, hms⟩ := host_memset
   have hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost := Mem.Memcpy.memcpy_spec hmc
   have hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost := Mem.Memset.memset_spec hms
-  exact ⟨Opened k, {
-    prog := host_plain
-    df := host_dfKept
+  exact ⟨fun o ↦ Opened k o.m o.m1, {
     own := fun σ σ' d ⟨_, h⟩ ⟨_, h'⟩ q => (h.own_iff h' q).1
     memcpy := fun _ => memcpy_contract host_dfKept hmemcpy
     memmove := fun _ => memmove_spec hp host_dfKept
     memset := fun _ => memset_contract host_dfKept hmemset
-    bcmp := fun _ => bcmp_spec hp
+    bcmp := fun _ => .of_kept host_dfKept (bcmp_spec hp)
     calloc := fun _ => calloc_spec hp host_dfKept hmemset
     tls := fun _ => tlsGetAddr_spec hp host_dfKept _
     plt := tlsGetAddr_plt hp
@@ -46,8 +47,8 @@ theorem host_lib (B : Nat) : ∃ Op, LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op 
     realloc := fun _ => realloc_spec hp host_dfKept hmemcpy
     futexWake := fun _ => futexWake_spec hp host_dfKept
     onceBegin := fun _ => once_begin hp host_dfKept
-    onceEnd := fun _ _ _ => once_end hp
-    onceDone := fun _ => once_done hp }⟩
+    onceEnd := fun ho h _ _ => once_end_in hp ho h
+    onceDone := fun _ => once_done_ret hp host_dfKept }⟩
 
 /-- `WORKER_ID`'s word in the dispatcher's block of thread-local storage. -/
 abbrev widCell : BitVec 64 := BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel
@@ -67,14 +68,14 @@ theorem contracts_hold {B S : Nat} (hB : B ≤ S) :
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
     tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,
     topologyInit_spec hp, poolInit_spec hp,
-    drain_spec hp hL, onceCall_spec hp host_dfKept⟩
+    drain_spec hp libc_flags hL, onceCall_spec hp host_dfKept⟩
 
 /-- **What the end statements take holds on the witness host**, for every stack `Sw` of the workers. -/
 theorem runtimeContracts_hold {B S : Nat} (hB : B ≤ S) (Sw : Nat) :
     RuntimeContracts (wrt B) S Sw (BitVec.ofNat 64 tlsBase) widCell 0 := by
   obtain ⟨_, hp⟩ := host_libc
   obtain ⟨_, hL⟩ := host_lib B
-  exact ⟨contracts_hold hB, fun _ _ _ => drain_spec hp hL, fun _ => onceCall_spec hp host_dfKept⟩
+  exact ⟨contracts_hold hB, fun _ _ _ => drain_spec hp libc_flags hL, fun _ => onceCall_spec hp host_dfKept⟩
 
 #guard_axioms contracts_hold
 #guard_axioms runtimeContracts_hold
