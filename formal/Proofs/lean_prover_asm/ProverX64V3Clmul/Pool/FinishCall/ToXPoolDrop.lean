@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Pool.FinishCall.ToXGuarded
 public import ProverX64V3Clmul.Trace.Append.Body.XOpen
 public import ProverX64V3Clmul.Trace.Append.Body.XDropJoin
-public import ProverX64V3Clmul.Trace.Append.Body.XPoolWay
+public import ProverX64V3Clmul.Trace.Append.Body.XPoolLines
 
 /-!
 `finish_to_xpooldrop` joins `finish_to_xguarded` (`L567` of the pinned `segments::run` to the guard's end or the inline path) with
@@ -17,7 +17,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (AppendCallSite)
-open ProverX64V3Clmul.Trace.Append.Body (AtXInline PoolWay XPoolDropped XPoolDroppedW append_xopen xor_dropW)
+open ProverX64V3Clmul.Trace.Append.Body (AtXInline LinesOff PoolWay XPoolDropped XPoolDroppedW append_xopen xor_dropW)
 
 public section
 
@@ -25,7 +25,8 @@ public section
 From `L567` (directive `3625`) the code reaches a stop entry (`AtStop`; nothing is said of why), the inline path (`AtXInline`,
 `.LBB507_66`, with `PoolWay` there), or `.LBB507_105` (`XPoolDroppedW`: the fix-up's end from a state `s95` at `.LBB507_95`, then
 `dst`'s and the tasks' frees from `DrainEnd`'s runtime `σ2`, and `PoolWay` for the frees' last runtime and `DrainEnd`'s lines `lOut`,
-which are not the entry's `C.lines`). The entry `m`, called from directive `4663`, had `AppendCallSite` for
+which are not the entry's `C.lines`, and none of them a block of the `MUL` table or a later one,
+`LinesOff … .mul`). The entry `m`, called from directive `4663`, had `AppendCallSite` for
 the caller's values `F.callG m2 l2 σ' pp`.
 
 ONE witness chain: `AtXOpen` is destructured once; its `XHead` and `XOpenSt` go to `xor_dropW`. Everything after the dispatch rests on
@@ -48,7 +49,8 @@ theorem finish_to_xpooldropW [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fi
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
         retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ((∃ (hv hc : VecHdr) (dp : BitVec 64) (cp : Nat → BitVec 64) (s95 : MachineState) (σ2 : RtState)
-            (lOut : Nat → BitVec 64 × Nat), XPoolDroppedW ka rt F.Sap (F.callG m2 l2 σ' pp) m hv hc dp cp σ2 lOut s95 st') ∨
+            (lOut : Nat → BitVec 64 × Nat), XPoolDroppedW ka rt F.Sap (F.callG m2 l2 σ' pp) m hv hc dp cp σ2 lOut s95 st' ∧
+            LinesOff (F.callG m2 l2 σ' pp) lOut .mul) ∨
           (AtXInline rt F.Sap (F.callG m2 l2 σ' pp) m st' ∧
             (2 ≤ F.T → ∃ σ, PoolWay rt (F.callG m2 l2 σ' pp) m σ l2 st'.data.dmem)))) st := by
   have h56 : 56 ≤ F.Sd := by omega
@@ -59,8 +61,8 @@ theorem finish_to_xpooldropW [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fi
   · exact .done _ (.inl h1)
   · refine (append_xopen hpA hS h2).bind fun o ho ↦ ?_
     obtain ⟨_, _, hv, _, _, hc, cp, dp, _, _, _, _, -, -, -, r, x⟩ := id ho
-    exact (xor_dropW hd hS hfree hpA hpTr h56 hbud' ho r x).mono fun st3 ⟨s95, σd, lOut, h3⟩ ↦
-      .inr ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, hret, hS, .inl ⟨hv, hc, dp, cp, s95, σd, lOut, h3⟩⟩
+    exact (xor_dropW hd hS hfree hpA hpTr h56 hbud' ho r x).mono fun st3 ⟨s95, σd, lOut, h3, hlo⟩ ↦
+      .inr ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, hret, hS, .inl ⟨hv, hc, dp, cp, s95, σd, lOut, h3, hlo⟩⟩
   · exact .done _ (.inr ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, hret, hS, .inr h2⟩)
 
 /-- **`finish`, from its first block to the end of the `XOR` table's pooled publication's frees in `RowSet::append`** (x86-64).
@@ -94,7 +96,7 @@ theorem finish_to_xpooldrop [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fin
             (2 ≤ F.T → ∃ σ, PoolWay rt (F.callG m2 l2 σ' pp) m σ l2 st'.data.dmem)))) st :=
   (finish_to_xpooldropW hp hpT hpC hpA hpTr hdk hd h208 hbud hres hcpy halloc hgrow hmal hres24 htls hplt hfree h hx hc hpcs hpc
     hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right fun ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, hret, hS, h3⟩ ↦
-      ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, hret, hS, h3.imp_left fun ⟨hv, hc, dp, cp, s95, σd, _, hw⟩ ↦
+      ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, hret, hS, h3.imp_left fun ⟨hv, hc, dp, cp, s95, σd, _, hw, _⟩ ↦
         ⟨hv, hc, dp, cp, s95, σd, by
           obtain ⟨stE, σa, d1, σF, hb, -⟩ := hw
           unfold XPoolDropped
