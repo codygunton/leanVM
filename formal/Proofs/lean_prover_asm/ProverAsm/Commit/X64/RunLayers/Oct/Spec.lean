@@ -21,9 +21,9 @@ closure's bytes. From the entry, `entry_step` to `c182_step` reach the loop's he
 the closure.
 
 The table's cuts are `ON`'s, numbered by `ON.num` (`ON.ofNum` back): the group's head, the inner loop's cuts, the tail's
-head `c367`, the group's end `c287`, and the tail's (`cWh s`, `cL s k`, the schedule's `cT s q`, `cO s big`, `cS s k`).
+head `c367`, the group's end `c287`, and the tail's (`cWh s`, `cL s k`, the schedule's `cT q`, `cO big`, `cS k`).
 The measure: group `i`'s weight less the cut's position (`Oct/LoopKit`), the tail's positions `16n + 16` (`cWh`),
-`16n + 17 + k` (`cL s k`), `16n + 33 + q` (`cT s q`), `16n + 44` (`cO`), `16n + 45 + k` (`cS s k`).
+`16n + 17 + k` (`cL s k`), `16n + 33 + q` (`cT q`), `16n + 44` (`cO`), `16n + 45 + k` (`cS k`).
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Oct
@@ -126,7 +126,7 @@ def nodeO : ON → Cut2
   | g302 => c302 | n492 s => c492 s | n540 s => if s then c515 else c540 | n569 s => c569 s | n630 s => c630 s
   | n695 s => c695 s | n770 s => c770 s | n776 s => c776 s | n855 s => c855 s | n900 s => c900 s
   | n940 s => c940 s | n977 s => c977 s | n458 s => c458 s | t367 s => c367 s | e287 s => c287 s | tWh s => cWh s
-  | tL s k => cL s k | tT s q => cT s q | tO s big => cO s big | tS s k => cS s k
+  | tL s k => cL s k | tT _ q => cT q | tO _ big => cO big | tS _ k => cS k
 
 /-- The table's measure. -/
 def μO (a : OctArgs) : ON → (Nat → BitVec 64) → Nat

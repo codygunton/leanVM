@@ -25,9 +25,12 @@ The cuts:
 - `cWh s`: `r ≥ 4`, before the first whole load; the rows' first halves at lane `c` are regions `14` to `21`, the
   source's `22` to `29`;
 - `cL s k`: after the `memcpy` of half-row `k` (row `k / 2`, half `k % 2`), half-rows `0 … k - 1` in the frame's slots;
-- `cT s q`: the schedule's cuts, `q` from `0` to `10`, each with its registers and its frame slots (`stg`);
-- `cO s big`: the outputs before the stores (`big`: `r ≥ 4`, the block's first halves at lane `c` regions `14` to `21`);
-- `cS s k`: after the `memcpy` of output half-row `k` to the block.
+- `cT q`: the schedule's cuts, `q` from `0` to `10`, each with its registers and its frame slots (`stg`);
+- `cO big`: the outputs before the stores (`big`: `r ≥ 4`, the block's first halves at lane `c` regions `14` to `21`);
+- `cS k`: after the `memcpy` of output half-row `k` to the block.
+
+From the schedule on the code does not use the source. These cuts name the source's words of the frame in each case:
+without a source their ghosts (`srcGh`) are what the frame holds.
 
 Each walk's cut list is `cutsFor`: the closure's cuts and the `memcpy` calls but the walk's own, so that the other
 calls' leaves, which only other lane counts reach, end at a cut.
@@ -234,10 +237,14 @@ def cTb (s big : Bool) (q : Nat) : Cut2 where
   ro := roB
   ret := if big then retS 1 else retS 0
 
-def cT (s : Bool) (q : Nat) : Cut2 := cTb s false q
+def cT (q : Nat) : Cut2 := cTb true false q
 
 /-- **The outputs, before the stores** (`big`: `r ≥ 4`). -/
-def cO (s big : Bool) : Cut2 := cTb s big 11
+def cO (big : Bool) : Cut2 := cTb true big 11
+
+/-- The source's words in the frame (`srcW`), each with its ghost. -/
+def srcGh : List (Nat × Nat × Nat) :=
+  (List.range 7).map (fun j => (4, 504 - 8 * j, 79 + j)) ++ (List.range 7).map fun j => (4, 840 + 8 * j, 86 + j)
 
 /-! ## The stores' cuts -/
 
@@ -255,11 +262,11 @@ def regsS (k : Nat) : List (Reg64 × Sym) :=
     (.r13, .var 76)] ++ if k = 14 then [] else [(.rbx, .var 117)]
 
 /-- **After the `memcpy` of output half-row `k`**: `k` even with `r < 4`, odd with `r > 4`. -/
-def cS (s : Bool) (k : Nat) : Cut2 where
+def cS (k : Nat) : Cut2 where
   i := retS k
   rs := rs14 ++ if k % 2 = 1 then ldX false else []
   regs := regsS k
-  words := lnW s ++ tailG ++ laneW (fSk k)
+  words := lnW true ++ tailG ++ laneW (fSk k)
   bounds := bnds
   aliases := cellAl ++ if k % 2 = 1 then ldY false else []
   dirty := if k % 2 = 1 then blkD else frD

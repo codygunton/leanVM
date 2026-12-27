@@ -1,12 +1,13 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Oct.TailInv
+public import ProverAsm.Commit.X64.RunLayers.Learn
 
 /-!
 # The radix-8 closure: a group's last lanes, the schedule's step
 
-The cuts of the tail's schedule (`cT s q`, tables `stg q`): their half-rows are lanes of the schedule after its first
-butterflies, below `n` (`PTc q`); at the outputs `cO s big` also, with `r ≥ 4` (`big`), the rows' first halves at lane
+The cuts of the tail's schedule (`cT q`, tables `stg q`): their half-rows are lanes of the schedule after its first
+butterflies, below `n` (`PTc q`); at the outputs `cO big` also, with `r ≥ 4` (`big`), the rows' first halves at lane
 `c` (`PO`). The code tests each twiddle and skips its products when it is zero: `zTest`, sound by `zTest_ok`.
 
 `altOk`: the Boolean for a leaf into cut `q'` that skips the twiddles `sk`. `tl_leaf`: such a leaf gives `q'`'s facts,
@@ -34,7 +35,7 @@ def PTc [Host] (q S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (i c : Na
 def PT [Host] (q S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i c, PTc q S a m0 s i c g d
 
-/-- **The outputs** (`cO s big`): `big` when `r ≥ 4`, then the rows' first halves at lane `c`. -/
+/-- **The outputs** (`cO big`): `big` when `r ≥ 4`, then the rows' first halves at lane `c`. -/
 def PO [Host] (S : Nat) (a : OctArgs) (m0 : MachineData) (s big : Bool) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   ∃ i c, PTc 11 S a m0 s i c g d ∧ (big = true ↔ c + 4 ≤ a.n) ∧ (big = true → ChunkG a g i c)
@@ -60,12 +61,12 @@ def nxt : Nat → List (Nat × List Nat)
 /-- **A leaf into the schedule's cut `alt.1`** that skips the products by the twiddles `alt.2`: the leaf's tests or the
 cut's facts (`zA`) find these and the new cut's `z` zero; the new half-rows are the butterflies' of the old words `src`
 of the entries `LA`. -/
-def altOk (s big : Bool) (A : Cut2) (LA : List (Nat × Nat × Nat)) (src : Nat → Nat → Nat → Nat → Sym)
+def altOk (w big : Bool) (A : Cut2) (LA : List (Nat × Nat × Nat)) (src : Nat → Nat → Nat → Nat → Sym)
     (zA : List Nat) (alt : Nat × List Nat) (lf : Leaf) : Bool :=
   lf.stop == .at (stg alt.1).i && alt.2.all (fun k => zTest k lf.conds || zA.contains k) &&
     (stg alt.1).z.all (fun k => zTest k lf.conds || zA.contains k) &&
-    edgeOkF 18 (tlσ big alt.1 lf.S) A (cTb s big alt.1) 14 lf.S frL &&
-    (frD ++ frL).all (covered (tlσ big alt.1 lf.S) [] A (cTb s big alt.1)) &&
+    edgeOkF 18 (tlσ big alt.1 lf.S) A (cTb w big alt.1) 14 lf.S frL &&
+    (frD ++ frL).all (covered (tlσ big alt.1 lf.S) [] A (cTb w big alt.1)) &&
     (laneL (stg alt.1).Y (stg alt.1).F).all
       (entryOk 200 radix8Schedule 8 LA src (tlσ big alt.1 lf.S) twS (fk alt.2))
 
@@ -131,7 +132,7 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- **A leaf into a cut of the schedule**, from a cut whose first regions are `R14`'s and whose words `src` are lanes of
 the schedule. -/
-theorem tl_leaf (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s big : Bool}
+theorem tl_leaf (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s w big : Bool}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) {i c : Nat} (ht : TailG S a m0 s g st.data i c) (hcn : c < a.n)
     (hrows : a.shape.Rows m0.dmem st.data.dmem i c) {L : List (Nat × Nat)}
@@ -141,9 +142,9 @@ theorem tl_leaf (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s big : Bool}
     {LA : List (Nat × Nat × Nat)} {src : Nat → Nat → Nat → Nat → Sym}
     (hLA : LanesAt a.shape m0.dmem i c a.n src (A.envAt k g st.data) LA) {zA : List Nat}
     (hzA : ∀ k ∈ zA, a.tws.getD k 0 = 0) (hbig : big = true → c + 4 ≤ a.n) {alt : Nat × List Nat} {lf : Leaf}
-    (hok : altOk s big A LA src zA alt lf = true) (hm : Match (A.envAt k g st.data) lf.S st'.data)
+    (hok : altOk w big A LA src zA alt lf = true) (hm : Match (A.envAt k g st.data) lf.S st'.data)
     (hcs : CondsOk (A.envAt k g st.data) lf.conds) (hpc : lf.stop.Ok (A.envAt k g st.data) k st') :
-    ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cTb s big alt.1)
+    ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cTb w big alt.1)
       (fun g' d => PTc alt.1 S a m0 s i c g' d ∧ (big = true → ChunkG a g' i c)) g' st' ∧ g' 57 = g 57 := by
   obtain ⟨hb, hG⟩ := ht.base
   have hP := ht.1
@@ -164,7 +165,7 @@ theorem tl_leaf (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s big : Bool}
     have := tlσ_keys q hq
     omega
   have hcov' : ∀ x, InLim E (A.dirty ++ frL) x →
-      InLim ((cTb s big alt.1).envAt k (gOf (tlσ big alt.1 lf.S) E) st'.data) (cTb s big alt.1).dirty x ∨
+      InLim ((cTb w big alt.1).envAt k (gOf (tlσ big alt.1 lf.S) E) st'.data) (cTb w big alt.1).dirty x ∨
         InRange a.blk (8 * a.be) x := fun x hx => by
     rcases inLim_append.mp hx with hx | hx
     · exact (hd x hx).imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcov (inLim_append.mpr (.inl hx))
@@ -194,19 +195,88 @@ theorem tl_leaf (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2} {s big : Bool}
         al_ld (s := false) (s' := s) rfl (hL.of_low hlow) (fun h => nomatch h) (hch rfl) (fun h => nomatch h),
         hQ hb'⟩)
 
+omit [Host] in
+/-- Without a source, group `i`'s rows do not name the source's words. -/
+theorem LaneG.of_none {g g' : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g false i c)
+    (he : ∀ j, j < 79 ∨ 93 ≤ j → g' j = g j) : LaneG a g' false i c := by
+  obtain ⟨h57, hrow, h76, hs⟩ := hL
+  refine ⟨(he 57 (by omega)).trans h57, fun j hj => (he _ (by omega)).trans (hrow j hj),
+    (he 76 (by omega)).trans h76, ?_⟩
+  revert hs
+  cases a.src with
+  | none => exact fun ⟨h1, h2, h3⟩ => ⟨h1, (he 59 (by omega)).trans h2, (he 93 (by omega)).trans h3⟩
+  | some q => exact fun hs => absurd hs.1 (by decide)
+
+omit [Host] in
+theorem srcGh_keys : ∀ w ∈ srcGh, 79 ≤ w.2.2 ∧ w.2.2 < 93 := by decide +kernel
+
+omit [Host] in
+/-- **The schedule's cuts name the source's words in each case**: these are free ghosts of the cut that does not. -/
+theorem cT_learn : ∀ q < 11, learnOk (cTb false false q) srcGh = true ∧
+    (cT q).words.all (fun w => (srcGh.foldl learn (cTb false false q)).words.contains w) = true := by
+  heavy_decide
+
+omit [Host] in
+theorem learn_words (c : Cut2) : ∀ ws : List (Nat × Nat × Nat),
+    { ws.foldl learn c with words := c.words } = c := fun ws => by
+  induction ws generalizing c with
+  | nil => rfl
+  | cons w ws ih =>
+    have h := ih (learn c w)
+    show { ws.foldl learn (learn c w) with words := c.words } = c
+    have e : { ws.foldl learn (learn c w) with words := c.words } =
+        { { ws.foldl learn (learn c w) with words := (learn c w).words } with words := c.words } := rfl
+    rw [e, h]
+    rfl
+
+/-- **From the loads into the schedule**: at a cut of the schedule with or without a source, the machine is at the cut
+that both share. -/
+theorem to_cT {s : Bool} {q : Nat} (hq : q < 11) {i c : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) (cTb s false q) (PTc q S a m0 s i c) g st) :
+    ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cT q) (PTc q S a m0 s i c) g' st ∧ g' 57 = g 57 := by
+  cases s with
+  | true => exact ⟨g, hA, rfl⟩
+  | false =>
+    obtain ⟨hok, hw⟩ := cT_learn q hq
+    obtain ⟨g', h1, h2⟩ := At2.learnAll (fun _ _ _ => Iff.rfl) srcGh hA hok fun g' hg' => by
+      have he : ∀ j, j < 79 ∨ 93 ≤ j → g' j = g j := fun j hj => hg' j fun w hw e => by
+        have := srcGh_keys w hw
+        omega
+      obtain ⟨ht, hcn, hrows, hl, hz⟩ := hA.p
+      have hb := ht.base.1
+      obtain ⟨hP, hi, hc, hnc, hL, hv⟩ := ht
+      refine ⟨⟨hP.of_low (fun j hj => he j (by omega)) hb, hi, hc, hnc, hL.of_none he, fun j x hx => ?_⟩, hcn, hrows,
+        fun e h t ht hn => ?_, hz⟩
+      · have hj := tA_dom hx
+        simp only [tD, List.mem_cons, List.not_mem_nil, or_false] at hj
+        rw [he j (by omega)]
+        exact hv j x hx
+      · refine Eq.trans ?_ (hl e h t ht hn)
+        unfold kg
+        rw [he _ (.inr (by unfold gh; omega))]
+    refine ⟨g', ?_, h2 57 fun w hw e => by have := srcGh_keys w hw; omega⟩
+    have h3 := At2.withWords h1 (ws := (cT q).words) fun w h => List.contains_iff_mem.mp (List.all_eq_true.mp hw w h)
+    have e : { srcGh.foldl learn (cTb false false q) with words := (cT q).words } = cT q := by
+      have := learn_words (cTb false false q) srcGh
+      show { { srcGh.foldl learn (cTb false false q) with words := (cTb false false q).words } with
+        words := (cT q).words } = _
+      rw [this]
+      rfl
+    rwa [e] at h3
+
 /-- **The schedule's walk from its cut `q`**, its leaves checked by `altOk`. -/
 theorem stg_run {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
     (C : OConf tr Rd Wr S a m0) (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {s big : Bool} {q : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutB S a m0) (HB a) (cT s q) P g st) {i c : Nat} (hP : PTc q S a m0 s i c g st.data)
+    (hA : At2 k m0 48 (OutB S a m0) (HB a) (cT q) P g st) {i c : Nat} (hP : PTc q S a m0 s i c g st.data)
     (hbig : big = true → c + 4 ≤ a.n) {cs : List Nat} {lv : List Leaf}
-    (hw : run code jt cs (cT s q).i (cT s q).S = some lv) {alts : List (Nat × List Nat)}
-    (hchk : lv.all (fun lf => retB (cT s q) lf.stop && (false || alts.any fun al =>
-      altOk s big (cT s q) (laneL (stg q).Y (stg q).F) (ghS 200) (stg q).z al lf)) = true) :
-    Eventually tr (fun st' => ∃ al ∈ alts, ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cTb s big al.1)
+    (hw : run code jt cs (cT q).i (cT q).S = some lv) {alts : List (Nat × List Nat)}
+    (hchk : lv.all (fun lf => retB (cT q) lf.stop && (false || alts.any fun al =>
+      altOk true big (cT q) (laneL (stg q).Y (stg q).F) (ghS 200) (stg q).z al lf)) = true) :
+    Eventually tr (fun st' => ∃ al ∈ alts, ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cTb true big al.1)
       (fun g' d => PTc al.1 S a m0 s i c g' d ∧ (big = true → ChunkG a g' i c)) g' st' ∧ g' 57 = g 57) st := by
   obtain ⟨ht, hcn, hrows, hl, hz⟩ := hP
-  have hrs : (cT s q).rs = rs14 := List.append_nil _
+  have hrs : (cT q).rs = rs14 := List.append_nil _
   obtain ⟨hR, -, -⟩ := regs14 h hS hrs hA ht.base.2
   refine At2.walkT C.lift hp hA (in14A C h hS hA hrs ht.base.2 roB_lo) hw (dead := fun _ => false) hchk
     (fun _ _ hf => (Bool.false_ne_true hf).elim) fun lf _ hlv st' ⟨hm, hcs, hpc⟩ => ?_

@@ -6,8 +6,8 @@ public import ProverAsm.Commit.X64.RunLayers.Oct.TailStageKit
 # The radix-8 closure: a group's last lanes, the loads' step
 
 The loads' cuts (`cWh s`, `cL s k`) and their walks: each leaf is refuted for the cut's counts, or calls `memcpy` for
-the next half-row into `cL s k'` (`to_cL`), or has the sixteen half-rows and goes to the schedule's first cut `cT s 0`,
-with the first stage's twiddle zero past it to `cT s 2` (`altOk`). `ld_step`: a load's walk, its leaves checked by one
+the next half-row into `cL s k'` (`to_cL`), or has the sixteen half-rows and goes to the schedule's first cut `cT 0`,
+with the first stage's twiddle zero past it to `cT 2` (`altOk`). `ld_step`: a load's walk, its leaves checked by one
 Boolean (`ldLive`).
 -/
 
@@ -100,7 +100,7 @@ theorem to_cL (C : OConf tr Rd Wr S a m0) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hS
 def AfterL (k S : Nat) (a : OctArgs) (m0 : MachineData) (s : Bool) (k' : Nat)
     (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   (k' < 16 ∧ ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cL s k') (PL S a m0 s k') g' st ∧ g' 57 = g 57) ∨
-    (∃ q < 11, ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cT s q) (PT q S a m0 s) g' st ∧ g' 57 = g 57)
+    (∃ q < 11, ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cT q) (PT q S a m0 s) g' st ∧ g' 57 = g 57)
 
 /-- **A load's walk**: its leaves refuted for the counts `R`, or `ldLive`'s: the `memcpy` of the next half-row (the
 counts past `Rn`, `hN`'s facts) or the schedule (the counts past `Re`, `hE`'s). -/
@@ -161,8 +161,10 @@ theorem ld_step (C : OConf tr Rd Wr S a m0)
     have hok' : altOk s false A (halfL 16) (srcσ σE) [] al lf = true := hok
     obtain ⟨g', hA', e57⟩ := tl_leaf (big := false) (zA := []) h hS hA ht hcn hrows hR hd (lanes_src hlanes)
       (fun _ h => absurd h List.not_mem_nil) (fun h => absurd h (by decide)) hok' hm hcs hpc
-    exact .done _ (.inr ⟨al.1, hlt, g', ⟨hA'.pc, hA'.fixed, hA'.wf, hA'.m, hA'.kept, hA'.frame, hA'.outer, hA'.born,
-      i, c, hA'.p.1⟩, e57⟩)
+    obtain ⟨g2, hA2, e2⟩ := to_cT hlt ⟨hA'.pc, hA'.fixed, hA'.wf, hA'.m, hA'.kept, hA'.frame, hA'.outer, hA'.born,
+      hA'.p.1⟩
+    exact .done _ (.inr ⟨al.1, hlt, g2, ⟨hA2.pc, hA2.fixed, hA2.wf, hA2.m, hA2.kept, hA2.frame, hA2.outer, hA2.born,
+      i, c, hA2.p⟩, e2.trans e57⟩)
 
 /-! ## The loads' cuts -/
 
