@@ -82,7 +82,7 @@ theorem xor_dispatch {K0 : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : 
       ProverAsm.Runtime.Woken C.T C.wp σ.thr st0.data.dmem st.data.dmem) o := by
   have f := hv.facts h
   have hK := hv.waitOk h
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, -, hret, -, hT, r, -, -, -, -, hrsp, hrdi, -, -, hdf⟩ := hv
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, -, hret, -, hT, r, -, -, -, -, hrsp, hrdi, -, -, hdf, -⟩ := hv
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   -- The counter's room: at most `2 ^ 58` tasks (the tasks' `Vec`), fewer than `2 ^ 61` workers.

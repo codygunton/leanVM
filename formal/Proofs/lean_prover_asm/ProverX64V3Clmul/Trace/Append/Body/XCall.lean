@@ -53,14 +53,15 @@ variable [Host]
 
 /-- **At `drain`'s entry** (the pool's contract's sequential view of the call): the state at the lock (`XHead` at `mL`), the
 window (`XWin` to `mW`), the workers woken (`XWoken` to `md0`, the machine at the call), and from `md0` only the return slot
-at `F - 8` written; RSP `F - 8`, the return address block 57, RDI the pool, R13 the pool, RBP `0`, the direction flag clear. -/
+at `F - 8` written; RSP `F - 8`, the return address block 57, RDI the pool, R13 the pool, RBP `0`, the direction flag clear,
+RBX the frame's word at `F + 8` at the call (`movq 8(%rsp), %rbx`). -/
 def AtXDrainEntry (K0 : Nat) (rt : Runtime) (S Sw : Nat) (C : CallG) (m : MachineData) (st : MachineState) : Prop :=
   ∃ dS σT hv dT σ hc cp dp dJ σ' d2, ∃ mL mW md0 : MachineData, st.pc = Kraken.label! drainLabel ∧
     retOf st.data = Host.addrOf (K0 + b57Offset) ∧ 2 ≤ (C.Q .xor).idx (C.Q .xor).P 0 ∧ 2 ≤ C.T ∧
     XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL ∧ XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW ∧
     XWoken C Sw mW md0 ∧ Kept md0.dmem st.data.dmem ∧ SameOutside md0.dmem st.data.dmem (InRange (C.F - 8#64) 8) ∧
     rspOf st.data = C.F - 8#64 ∧ reg st.data .rdi = C.p ∧ reg st.data .r13 = C.p ∧ reg st.data .rbp = 0 ∧
-    st.data.df = false
+    st.data.df = false ∧ reg st.data .rbx = BitVec.ofNat 64 (wordOf md0.dmem (slot C.F 8) 8)
 
 end
 
@@ -92,23 +93,27 @@ theorem append_xcall {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
     rw [w.rsp, fb_add8]
   have post : ∀ {S' : SState} {d : MachineData}, Match env S' d → writesIn [0] S' = true →
       keepsOff 0 176 [(0, 8)] S'.mem = true → S'.reg .rsp = some (.ptr 0 0) → S'.reg .rdi = some (.reg .r13) →
-      S'.reg .r13 = some (.reg .r13) → S'.reg .rbp = some (.reg .rbp) →
+      S'.reg .r13 = some (.reg .r13) → S'.reg .rbp = some (.reg .rbp) → S'.reg .rbx = some (.load 0 16 8) →
       Kept st.data.dmem d.dmem ∧ SameOutside st.data.dmem d.dmem (InRange (C.F - 8#64) 8) ∧ rspOf d = C.F - 8#64 ∧
-        reg d .rdi = C.p ∧ reg d .r13 = C.p ∧ reg d .rbp = 0 ∧ d.df = false := by
-    intro S' d hm hwi hko hsp hdi h13 hbp
+        reg d .rdi = C.p ∧ reg d .r13 = C.p ∧ reg d .rbp = 0 ∧ d.df = false ∧
+        reg d .rbx = BitVec.ofNat 64 (wordOf st.data.dmem (slot C.F 8) 8) := by
+    intro S' d hm hwi hko hsp hdi h13 hbp hbx
     refine ⟨hm.kept_ro hwf.toWFRo, fun q hq ↦ frame_same hm hwf.toWFRo hb0 (rs := []) hwi (P := fun i ↦ i < 8)
       (fun i hi hP ↦ keepsOff_none hko hi fun ab hab hab' ↦ hP (by
         rw [List.mem_singleton] at hab
         subst hab
         exact hab'.2)) (fun hin hP ↦ hq (by unfold InRange; exact hP)) fun _ hr ↦ absurd hr List.not_mem_nil,
       (hm.regs .rsp _ hsp).trans (add_ofInt_zero _), (hm.regs .rdi _ hdi).trans w.r13, (hm.regs .r13 _ h13).trans w.r13,
-      (hm.regs .rbp _ hbp).trans w.rbp, hm.df.trans w.df⟩
+      (hm.regs .rbp _ hbp).trans w.rbp, hm.df.trans w.df, (hm.regs .rbx _ hbx).trans ?_⟩
+    show env.load 0 16 8 = _
+    rw [load_eq_wordOf', show env.base 0 = C.F - 8#64 from rfl, show (16 : Nat) = 8 + 8 from rfl, slot_eq]
+    rfl
   refine walk_then hp wXCall hwf.toWFRo ⟨rfl, trivial⟩ (hpc.trans (by rw [Nat.add_zero])) hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc', hret⟩
-  obtain ⟨hk, hsm, hrsp, hrdi, h13, hbp, hdf⟩ :=
-    post hm' (by decide) (by decide) rfl rfl rfl rfl
+  obtain ⟨hk, hsm, hrsp, hrdi, h13, hbp, hdf, hbx⟩ :=
+    post hm' (by decide) (by decide) rfl rfl rfl rfl rfl
   exact .done _ ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, mW, st.data, hpc',
-    hret.trans (by rw [Nat.add_assoc K0 b56Offset 5, xret_eq]), hn, hT, r, x, w, hk, hsm, hrsp, hrdi, h13, hbp, hdf⟩
+    hret.trans (by rw [Nat.add_assoc K0 b56Offset 5, xret_eq]), hn, hT, r, x, w, hk, hsm, hrsp, hrdi, h13, hbp, hdf, hbx⟩
 
 end
 
