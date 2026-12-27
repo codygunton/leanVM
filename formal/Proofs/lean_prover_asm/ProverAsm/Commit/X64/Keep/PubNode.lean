@@ -383,7 +383,7 @@ theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m0 m m1 :
   · -- the cut, its outer memory the old call's
     have hB := cXa_at hA (M := st.data.dmem) hag fun j hj ↦ by
       rw [hp1]
-      exact Absorb.apre_pmap h1 j hj
+      exact Absorb.apre_pmap h1 j (Nat.lt_trans hj (by decide))
     refine ⟨hB.pc, hB.fixed, hB.wf, hB.m, hB.kept, fun _ _ ↦ rfl, fun r b' n' hb' hr i hi ho ↦ ?_,
       (fun r hr ↦ by cases hr), hdf⟩
     refine hA.outer r b' n' hb' hr i hi ?_

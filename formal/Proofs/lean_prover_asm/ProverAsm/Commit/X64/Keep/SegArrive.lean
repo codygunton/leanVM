@@ -14,7 +14,7 @@ import all ProverAsm.Commit.X64.Absorb.CX
 One call of `absorb`, entered at `m0`, has set its block's flag and is at `Absorb.cXs`. This file runs it to
 `complete`'s first `lock xadd`, and through that instruction. No other call takes a step in this run.
 
-- `Absorb.cXs_stepR`: `Absorb.cXs_step` under any step relation that takes `absorb`'s own steps (`LiftL`).
+- `Absorb.cXs_stepR`: `Absorb.cXs_step` under any step relation that takes `absorb`'s own steps (`LiftO`).
 - `eventually_callFrame`: a confined run (`step0In`) that calls no `calloc` leaves each byte off its write set as it
   was. A `calloc` step does not have this property: its writes to the runtime's memory are not in the write set.
   `noAlloc` is the runtime that takes no such step. The runs from `cS` are proved for each runtime, so they hold for
@@ -48,11 +48,12 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
-theorem wXsRo : runRo code (jumpTable code) cuts cXs.i cXs.S [1, 2] =
+/-- The walks re-run without the header's `OnceLock` have the same leaves: they do not read it, and store to neither the
+builder nor `memcpy`'s slot. -/
+theorem wXsGap : runGap headGap code (jumpTable code) cuts cXs.i cXs.S =
     run code (jumpTable code) cuts cXs.i cXs.S := by
   rw [wXs]; decide +kernel
-theorem wXsP303Ro : runRo code (jumpTable code) cuts 303 wXs.S0 [1, 2] =
+theorem wXsP303Gap : runGap headGap code (jumpTable code) cuts 303 wXs.S0 =
     run code (jumpTable code) cuts 303 wXs.S0 := by
   rw [wXsP303]; decide +kernel
 
@@ -61,9 +62,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **After the swap** (`cXs_step`), under any step relation that takes `absorb`'s own steps (`LiftL`): from `cXs`, a
+/-- **After the swap** (`cXs_step`), under any step relation that takes `absorb`'s own steps (`LiftO`): from `cXs`, a
 panic if the old flag was set, else `cS`. The steps write the stack alone. -/
-theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : NativeRustcX64.Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
@@ -74,14 +75,13 @@ theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
   have hrt := apre_rt h
   obtain ⟨hlow, h27, hPS⟩ := hA.p
   have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
-  have hsub : ∀ r ∈ cXs.ro, r ∈ [1, 2] := by decide
-  have hled := lead_in (A := cXs) hrt hS hreg
-  have hRd := hled.rdRo k s0.data
-  have hWr := hled.wrRo k s0.data
-  refine At2.walkRo hlift hp hA hsub hled (cuts := cuts) (jt := jumpTable code) (wXsRo.trans wXs)
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  have hfit := headGap_fits (k := k) (A := cXs) (d := s0.data) hreg rfl
+  have hin := headGap_in (k := k) (A := cXs) (d := s0.data) hrt hS hreg
+  refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wXsGap.trans wXs)
     ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ ↦ (panic_walkRo hlift hp hA.wf wXs_noRet hsub (wXsP303Ro.trans wXsP303) hpc hm hRd
-    hWr).monoR fun _ h ↦ .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine ⟨fun s ⟨hm, _, hpc⟩ ↦ (panic_walkGap hlift hp hA.wf wXs_noRet hfit (wXsP303Gap.trans wXsP303) hpc hm
+    hin).monoR fun _ h ↦ .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   -- the old flag was clear
   have hc1 := hc.1
   simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hc1
@@ -351,7 +351,7 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
         (∀ q, HeapAt (merkleHeap (reg m0 .rdi)) s0.data.dmem q → ¬ scratchRet m0 S q) ∧
         ∃ g1, Absorb.Shape st xs g1 ∧ Absorb.Block st first g1)) s0 := by
   intro Ret
-  have h1 := eventually_accFrame (Absorb.cXs_stepR (tr := step1Acc (Absorb.leadRd S m0) (scratchRet m0 S) Host.exe)
+  have h1 := eventually_accFrame (Absorb.cXs_stepR (tr := step1Acc (Absorb.leadRdO S m0) (scratchRet m0 S) Host.exe)
     (fun _ _ h ↦ h) hpa h hS hA)
   refine (h1.of_imp fun _ _ hs ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono
     (fun q hq ↦ hRd q (.inr (.inr (Absorb.leadRd_block hq)))) (fun q hq ↦ hWr q (.inl hq)) hs))).bindR

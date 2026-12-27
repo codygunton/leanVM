@@ -181,7 +181,7 @@ theorem c15_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
           Option.map_some, Option.some.injEq, Prod.mk.injEq] at hr2'
         obtain ⟨rfl, rfl⟩ := hr2'
         rw [show gOf σ15 (c15.envAt k g st.data) 5 = c.p from hA.fixed.regs .rdi]
-        exact hapP
+        exact (Apart.sub hapP.symm (Nat.le_refl _) (Nat.add_le_add_left (by decide) _)).symm
       · simp only [cX, rs2, List.cons_append, List.getElem?_cons_succ] at hr2'
         obtain ⟨rfl, rfl⟩ := hr2'
         rw [show gOf σ15 (c15.envAt k g st.data) 36 = g 36 from rfl, h36]

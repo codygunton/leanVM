@@ -75,7 +75,7 @@ theorem chunk_sets (hrt : RtPre rt S σ0 m0) {Sl : Nat} (hSl : leafHashStack Sl 
   rcases hq with hq | hq | hq | ⟨t, ht, hq⟩ | hq | hq
   · exact .inl (hW q hq)
   · rw [hrdi] at hq
-    exact .inr (.inl (ProverAsm.Runtime.MerkleInst.inRange_mono hq (by decide)))
+    exact .inr (.inl (headO_low hq (by decide)))
   · rw [hrsi, hrdx] at hq
     exact .inr (.inr (.inl (inRange_of_add (by rw [← Nat.succ_mul]; exact hlen) hq)))
   · exact .inr (.inr (.inr (.inl ⟨t, List.mem_cons_of_mem _ ht, hq⟩)))

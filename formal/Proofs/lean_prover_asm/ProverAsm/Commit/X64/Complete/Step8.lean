@@ -56,24 +56,24 @@ theorem group_bounds {fuel : Nat} {stc : Builder} {L F n : Nat} (hG : c.Group fu
 
 omit hp in
 /-- The builder's region at a cut whose region 1 is the builder (ghost 5). -/
-theorem regions_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
-    (d : MachineData) : (cc.envAt k g d).regions[1]? = some (c.p, 328) := by
+theorem regions_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 288)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
+    (d : MachineData) : (cc.envAt k g d).regions[1]? = some (c.p, 288) := by
   show (cc.regions g)[1]? = _
   rw [Cut.regions_get, h1]
   simp [hg5]
 
 /-- **A `usize` of the builder**, loaded at a cut: the entry's. -/
-theorem load_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
+theorem load_b {cc : Cut2} (h1 : cc.rs[1]? = some (5, 288)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
     {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
-    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 328) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
+    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 288) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
     (cc.envAt k g d).load 1 o 8 = BitVec.ofNat 64 v :=
   load_usize (regions_b h1 hg5 d) (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi =>
     hp.ro_kept hN hst hF (c.ro_p (by simp only [builderBytes]; omega)))
 
 /-- A `usize`'s low byte of the builder, loaded at a cut. -/
-theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 328)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
+theorem load_b1 {cc : Cut2} (h1 : cc.rs[1]? = some (5, 288)) {g : Nat → BitVec 64} (hg5 : g 5 = c.p)
     {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
-    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 328) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
+    {d : MachineData} (hF : c.Fr stc d) {o v : Nat} (ho : o + 8 ≤ 288) (hu : UsizeAt c.m0.dmem (off c.p o) v) :
     (cc.envAt k g d).load 1 o 1 = BitVec.ofNat 64 (v % 256) :=
   load_byte (regions_b h1 hg5 d) (ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi =>
     hp.ro_kept hN hst hF (c.ro_p (by simp only [builderBytes]; omega)))

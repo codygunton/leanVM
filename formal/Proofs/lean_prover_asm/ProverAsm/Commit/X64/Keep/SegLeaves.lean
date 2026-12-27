@@ -21,7 +21,8 @@ The sets, for `absorb` entered at `m0` with `S` bytes of stack, a block of `n` r
 - `Absorb.blockWr`: the stack, and the block's digests at the level `cut` of the tree: `32 * (n >> cut)` bytes from
   `32 * (first >> cut)` in the nodes' buffer. In an uncut tree these are the block's `n` leaf digests. A cut tree has
   its leaf digests on the stack only.
-- `Absorb.blockRd`: `blockWr`, the builder's header, the rows, the tables, the GOT slots of `memset` and `memcpy`.
+- `Absorb.blockRd`: `blockWr`, the builder's header without its `OnceLock`, the rows, the tables, the GOT
+  slots of `memset` and `memcpy`.
 - `segWr`: the stack and the whole nodes' buffer, since `completeWr` holds the whole buffer. `segRd`: `segWr`, `blockRd`
   and the outer box of the counters. `blockWr_seg`: `blockWr` is in `segWr`.
 - `segWrN`, `segRdN`: the same with any set of the nodes' bytes in place of the whole buffer. `blockSet` is the least
@@ -70,11 +71,11 @@ def blockWr (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first 
   scratchRet m0 S q ∨ InRange (np + BitVec.ofNat 64 (32 * (first >>> st.cut)))
     (32 * ((rowsOf st.leaves.rowBytes xs).length >>> st.cut)) q
 
-/-- **What it reads there**: what it writes, the builder's header, the rows, the tables, and the GOT slots of `memset`
-and `memcpy`. -/
+/-- **What it reads there**: what it writes, the builder's header without its `OnceLock`, the rows, the tables, and the
+GOT slots of `memset` and `memcpy`. -/
 def blockRd [Kraken.Labels] (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K)
     (q : BitVec 64) : Prop :=
-  blockWr S m0 st np first xs q ∨ InRange (reg m0 .rdi) builderBytes q ∨ InRange (reg m0 .rdx) (8 * xs.length) q ∨
+  blockWr S m0 st np first xs q ∨ headO (reg m0 .rdi) q ∨ InRange (reg m0 .rdx) (8 * xs.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memset") 8 q ∨
     InRange (gotAddr "memcpy") 8 q
 
@@ -90,10 +91,12 @@ def AtDiv [Host] (k : Nat) (g : Nat → BitVec 64) (s0 s : MachineState) : Prop 
   (Match (cS.envAt k g s0.data) wS.S2 s.data ∧ s.pc = Host.addrOf (k + 155)) ∨
     (Match (cS.envAt k g s0.data) wS.S3 s.data ∧ s.pc = Host.addrOf (k + 116))
 
-/-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
-theorem wSRo : runRo code (jumpTable code) cuts cS.i cS.S [1, 2] = run code (jumpTable code) cuts cS.i cS.S := by
+/-- The walks re-run without the header's `OnceLock` have the same leaves: they do not read it, and store to neither the
+builder nor `memcpy`'s slot. -/
+theorem wSGap : runGap headGap code (jumpTable code) cuts cS.i cS.S =
+    run code (jumpTable code) cuts cS.i cS.S := by
   rw [wS]; decide +kernel
-theorem wSP313Ro : runRo code (jumpTable code) cuts 313 wS.S1 [1, 2] =
+theorem wSP313Gap : runGap headGap code (jumpTable code) cuts 313 wS.S1 =
     run code (jumpTable code) cuts 313 wS.S1 := by
   rw [wSP313]; decide +kernel
 
@@ -102,7 +105,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder}
   {xs : List K} {m0 : MachineData}
 
 /-- `absorb`'s own reads are among the block's. -/
-theorem leadRd_block {q : BitVec 64} (hq : leadRd S m0 q) : blockRd S m0 st np first xs q := by
+theorem leadRd_block {q : BitVec 64} (hq : leadRdO S m0 q) : blockRd S m0 st np first xs q := by
   rcases hq with hq | hq | hq
   · exact .inl (.inl hq)
   · exact .inr (.inl hq)
@@ -124,7 +127,7 @@ theorem leaf_sets (hrt : RtPre rt S σ0 m0) {Sl : Nat} (hSl : leafHashStack Sl +
   rcases hq with hq | hq | hq | ⟨t, ht, hq⟩ | hq | hq
   · exact .inl (hW q hq)
   · rw [hrdi] at hq
-    exact .inr (.inl (ProverAsm.Runtime.MerkleInst.inRange_mono hq (by decide)))
+    exact .inr (.inl (headO_low hq (by decide)))
   · rw [hrsi, hrdx] at hq
     exact .inr (.inr (.inl hq))
   · exact .inr (.inr (.inr (.inl ⟨t, List.mem_cons_of_mem _ ht, hq⟩)))
@@ -151,8 +154,8 @@ theorem leafHash_specR {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {Sl : Nat} (
     Eventually.of_imp (fun _ _ h ↦ ProverAsm.Keccak.X64.step0In_mono hRd hWr h) (h rt' hb m hpre)
 
 /-- **From `cS`**, writing the stack alone: to a stop, in an uncut tree to the call of `LeafHasher::hash`, in a cut
-tree to the division, under any step relation that takes `absorb`'s own steps (`LiftL`). -/
-theorem cS_walkR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+tree to the division, under any step relation that takes `absorb`'s own steps (`LiftO`). -/
+theorem cS_walkR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : NativeRustcX64.Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
@@ -182,15 +185,13 @@ theorem cS_walkR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     simp only [SBool.eval, Sym.eval] at hc
     rw [l320, and_self_apply, eq_apply, decide_eq_false_iff_not, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc
     omega
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ cS.ro, r ∈ [1, 2] := by decide
-  have hled := lead_in (A := cS) hrt hS hreg
-  have hRd := hled.rdRo k s0.data
-  have hWr := hled.wrRo k s0.data
-  refine At2.walkRo hlift hp hA hsub hled (cuts := cuts) (jt := jumpTable code) (wSRo.trans wS)
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  have hfit := headGap_fits (k := k) (A := cS) (d := s0.data) hreg rfl
+  have hin := headGap_in (k := k) (A := cS) (d := s0.data) hrt hS hreg
+  refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wSGap.trans wS)
     ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   exact ⟨fun s ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inl ⟨hcut0 hc.1, hm, hpc.1, hpc.2⟩)),
-    fun s ⟨hm, _, hpc⟩ ↦ (panic_walkRo hlift hp hA.wf wS_noRet hsub (wSP313Ro.trans wSP313) hpc hm hRd hWr).monoR
+    fun s ⟨hm, _, hpc⟩ ↦ (panic_walkGap hlift hp hA.wf wS_noRet hfit (wSP313Gap.trans wSP313) hpc hm hin).monoR
       fun _ h ↦ .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inr ⟨hcut1 hc.2.2.1, .inl ⟨hm, hpc⟩⟩)),
     fun s ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inr ⟨hcut1 hc.2.2.1, .inr ⟨hm, hpc⟩⟩)), trivial⟩
@@ -305,7 +306,7 @@ theorem cS_leavesIn {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
         SameOutside s0.data.dmem m1.dmem (scratchRet m0 S) ∧ retOf m1 = Host.addrOf (k + cU.i) ∧
         RetOf (LeafHashPost Sl) m1 s) ∨
       (st.cut ≠ 0 ∧ AtDiv k g s0 s)) s0 := by
-  have hL : LiftL S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs ↦ .inl (step1Acc_iff.mp
+  have hL : LiftO S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs ↦ .inl (step1Acc_iff.mp
     (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (leadRd_block hq)) (fun q hq ↦ hWr q (.inl hq)) hs))
   refine (cS_walkR hL hp h hS hA).bindR fun s hs ↦ ?_
   rcases hs with hs | ⟨hcut, hm, hpc, hret⟩ | hs
@@ -531,9 +532,9 @@ theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
   have hR : ∀ q, Complete.nodeRd c Nd q → Rd q := fun q hq ↦ hRd q (by
     rcases hq with hq | hq | hq | hq | hq
     · exact .inl (hW q hq)
-    · replace hq : InRange (reg m .rdi) builderBytes q := hq
+    · replace hq : InRange (reg m .rdi) 288 q := hq
       rw [hrdi] at hq
-      exact .inr (.inr (.inr (.inl hq)))
+      exact .inr (.inr (.inr (.inl (Absorb.headO_low hq (Nat.le_refl _)))))
     · exact .inr (.inl hq)
     · exact .inr (.inr (.inr (.inr (.inr (.inl hq)))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))

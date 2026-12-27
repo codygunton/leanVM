@@ -49,7 +49,7 @@ theorem cS_to_intoIn {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
-  have hL : LiftL S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs ↦ .inl (step1Acc_iff.mp
+  have hL : LiftO S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs ↦ .inl (step1Acc_iff.mp
     (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (leadRd_block hq)) (fun q hq ↦ hWr q (.inl hq)) hs))
   -- the accesses of `LeafHasher::hash`
   have hargs : ∀ m, HashArgs m0 0 (8 * xs.length) (rowsOf st.leaves.rowBytes xs).length

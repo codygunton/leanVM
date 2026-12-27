@@ -57,7 +57,7 @@ theorem chunks_loopIn {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
-  have hL : LiftL S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs => .inl (step1Acc_iff.mp
+  have hL : LiftO S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs => .inl (step1Acc_iff.mp
     (Kraken.Effects.AllAcc.mono (fun q hq => hRd q (leadRd_block hq)) (fun q hq => hWr q (.inl hq)) hs))
   -- `memcpy`'s stack: the runtime's budget
   have hSm : rt'.budget + fsz ≤ S := by
@@ -148,7 +148,7 @@ theorem cS_to_intoIn_cut {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
-  have hL : LiftL S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs => .inl (step1Acc_iff.mp
+  have hL : LiftO S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs => .inl (step1Acc_iff.mp
     (Kraken.Effects.AllAcc.mono (fun q hq => hRd q (leadRd_block hq)) (fun q hq => hWr q (.inl hq)) hs))
   refine (cS_stepR hL hp h hS hSl (leafHash_specR hleaf hbl) (fun h0 => (hcut h0).elim) hA).bindR fun s hs => ?_
   rcases hs with hs | ⟨g', hA' | hA'⟩

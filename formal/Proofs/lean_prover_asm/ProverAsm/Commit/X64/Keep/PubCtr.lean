@@ -85,7 +85,8 @@ theorem sinkAt2_segL {ka kq : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat} {m : MachineData}
+    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat}
+    {m : MachineData}
     {st : MachineState} {s : DataMem × (Claim → MLoc)}
     (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
@@ -97,7 +98,7 @@ theorem sinkAt2_segL {ka kq : Nat}
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
+    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
@@ -112,7 +113,8 @@ theorem sinkAtX_segL {ka kq b : Nat} (hb3 : 3 ≤ b)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    {σ₀ : RtState} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
+    {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat} {m : MachineData}
+    {st : MachineState}
     {s : DataMem × (Claim → MLoc)}
     (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b st s)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
@@ -122,7 +124,7 @@ theorem sinkAtX_segL {ka kq b : Nat} (hb3 : 3 ≤ b)
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD b []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
+    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨

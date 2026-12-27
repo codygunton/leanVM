@@ -175,7 +175,8 @@ theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState 
   have hwt := (climb_written (π := keccakF1600) t L 0 n stc (Nat.dvd_zero _) hdn
     fun i _ hi => hwr i (by omega)).2 t (Nat.le_refl _)
   have hwc : ∀ i, 0 ≤ i → i < 0 + n >>> t → ((stc.climb keccakF1600 L 0 n t).nodes (L + t) i).isSome :=
-    fun i _ h2 => hwt i (by rw [Nat.zero_div]; exact Nat.zero_le _) (by rw [Nat.zero_add, ← Nat.shiftRight_eq_div_pow]; omega)
+    fun i _ h2 => hwt i (by rw [Nat.zero_div]; exact Nat.zero_le _)
+        (by rw [Nat.zero_add, ← Nat.shiftRight_eq_div_pow]; omega)
   have hst : ∃ nodes units, stc.climb keccakF1600 L 0 n t = { c.st with nodes, units } := hM.1
   obtain ⟨hnw, -, -, -, -⟩ := hp.np_facts
   have hnb : 32 * c.len < 2 ^ 63 := hp.nodesBound
@@ -260,7 +261,7 @@ theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState 
     have hstn : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
       unfold NoWrap; rw [toNat_sub_ofNat hs1]; omega
     have hnpS := hp.np_facts.2.1
-    have hreg : (c5.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 328)] := rfl
+    have hreg : (c5.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 288)] := rfl
     rw [hreg] at hr
     have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := hA.fixed.base_eq
     have hf : fsz = 112 := rfl
@@ -283,8 +284,10 @@ theorem c5_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState 
       rw [hg5] at hrc
       have hpr : (c.p, builderBytes) ∈ c.rs := by rw [Call.rs_eq]; simp
       obtain ⟨hpnw, hpS⟩ := hp.offRs _ hpr
+      have hi : i < builderBytes := Nat.lt_of_lt_of_le hi (by decide)
       rcases hrc with h | h
-      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
+      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw
+          (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
       · have h' := hstk _ h
         refine not_inRange_of_apart' hpS hpnw hstn (inRange_add c.p (n := builderBytes) hi) ?_
         unfold InRange at h' ⊢

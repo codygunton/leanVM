@@ -78,9 +78,9 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Na
 /-- The regions of `cXa`, from the machine's entry facts there. -/
 theorem cXa_regions {st : MachineState} (hA : At2 k m0 Complete.fsz Out H Complete.cXa P g st rel) :
     Complete.cXa.regions g =
-      [(rspOf m0 - BitVec.ofNat 64 Complete.fsz, Complete.fsz + 8), (reg m0 .rdi, 328)] := by
+      [(rspOf m0 - BitVec.ofNat 64 Complete.fsz, Complete.fsz + 8), (reg m0 .rdi, 288)] := by
   have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 Complete.fsz := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
-  show [(g 17, Complete.fsz + 8), (g 5, (328 : Nat))] = _
+  show [(g 17, Complete.fsz + 8), (g 5, (288 : Nat))] = _
   rw [h17, show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
 
 /-- At `cXa` the frame holds the entry's return address. -/
@@ -97,7 +97,7 @@ past. `M` has the same frame (`hfr`), and the builder's header is mapped in it (
 theorem cXa_at {st : MachineState} (hA : At2 k m0 Complete.fsz Out H Complete.cXa P g st rel) {M : DataMem}
     (hfr : ∀ i < Complete.fsz + 8, M.get? (rspOf m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 i) =
       st.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 i))
-    (hhdr : ∀ i < 328, (M.get? (reg m0 .rdi + BitVec.ofNat 64 i)).isSome) :
+    (hhdr : ∀ i < 288, (M.get? (reg m0 .rdi + BitVec.ofNat 64 i)).isSome) :
     At2 k { m0 with dmem := M } Complete.fsz (fun a ↦ ¬ InRegions (Complete.cXa.regions g) a) (fun _ _ ↦ False)
       Complete.cXa (fun _ _ ↦ True) g ⟨{ st.data with dmem := M }, st.pc⟩ rel := by
   have hreg := cXa_regions hA
@@ -136,7 +136,7 @@ theorem cXa_exitR {tr : MachineState → (MachineState → Prop) → Prop} {Rd W
     (hS0 : Complete.fsz ≤ (rspOf m0).toNat)
     (hfr : ∀ i < Complete.fsz + 8, Rd (rspOf m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 i) ∧
       Wr (rspOf m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 i))
-    (hhdr : ∀ i < 328, Rd (reg m0 .rdi + BitVec.ofNat 64 i)) :
+    (hhdr : ∀ i < 288, Rd (reg m0 .rdi + BitVec.ofNat 64 i)) :
     Eventually tr (RetOver (InRange (rspOf m0 - BitVec.ofNat 64 Complete.fsz) Complete.fsz) m0) st := by
   have hreg := cXa_regions hA
   have hin : Cut.In Rd Wr Complete.cXa.toCut g := by

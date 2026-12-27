@@ -48,11 +48,11 @@ address, and the nodes' buffer. -/
 def arriveWr (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m Ss q ∨ InRange pin.np (32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 4 m0).cut - 1)) q
 
-/-- **What the segment reads** before its `lock xadd`: what it writes, the counters' outer box, the builder's header,
-the `len` words of the rows, the tables, and the GOT slots of `memset` and `memcpy`. -/
+/-- **What the segment reads** before its `lock xadd`: what it writes, the counters' outer box, the builder's header
+without its `OnceLock`, the `len` words of the rows, the tables, and the GOT slots of `memset` and `memcpy`. -/
 def arriveRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
     (q : BitVec 64) : Prop :=
-  arriveWr Ss m0 pin m q ∨ InRange pin.up (16 * pin.ups.length) q ∨ InRange (frameAt m0 1344) builderBytes q ∨
+  arriveWr Ss m0 pin m q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     InRange (reg m .rdx) (8 * len) q ∨ (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨
     InRange (gotAddr "memset") 8 q ∨ InRange (gotAddr "memcpy") 8 q
 
@@ -72,7 +72,7 @@ def arriveWrN (Ss : Nat) (m : MachineData) (Nd : BitVec 64 → Prop) (q : BitVec
 /-- `arriveRd` with any set `Nd` of the nodes' bytes in place of the whole buffer. -/
 def arriveRdN [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
     (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
-  arriveWrN Ss m Nd q ∨ InRange pin.up (16 * pin.ups.length) q ∨ InRange (frameAt m0 1344) builderBytes q ∨
+  arriveWrN Ss m Nd q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     InRange (reg m .rdx) (8 * len) q ∨ (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨
     InRange (gotAddr "memset") 8 q ∨ InRange (gotAddr "memcpy") 8 q
 
@@ -94,6 +94,7 @@ theorem sinkAt2_runN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
+    {pr : RtState → Prop}
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl Sc S0 : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
@@ -124,7 +125,7 @@ theorem sinkAt2_runN {Nd : BitVec 64 → Prop} {ka kq : Nat}
       let L := x.1.cut + Builder.climbHeight 4 n
       let r := runAbsorb keccakF1600 2 (.node 64 x.1.cut F n) (Absorb.hashedSt x.1 first xs)
       runAbsorb cx.π 3 (.claimed (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b) (cx.rows (first / 2 ^ cx.sh.b))) x.1 = r ∧
-      Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
         ((∀ q, HeapAt (merkleHeap p) st.data.dmem q → ¬ scratchRet m Ss q) ∧
           ((Ret st₁ ∧ r.2 = .done ∧
               RepMem pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut d0 st₁.data.dmem r.1 ∧
@@ -184,9 +185,9 @@ theorem sinkAt2_runN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     · rw [hrdx] at hq
       exact .inr (.inr (.inr (.inl hq)))
     · exact .inr (.inr (.inr (.inr hq))))
-  have hrun0 := cXs_to_arriveN (rt' := rt.at σ₀) (Rd := Rd) (Wr := Wr) hpa hpq hA hC hSs hbl hleaf hSl hSc hb hHM hS0
-    hNd1 hR1 (fun q hq ↦ hWr q (hW1 q hq)) hrx1 hups.2 hX
-  have hrun : Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) _ _ := hrun0.of_imp fun _ _ h' ↦ Or.inl h'
+  have hrun0 := cXs_to_arriveN (rt' := { rt with pre := pr }) (Rd := Rd) (Wr := Wr) hpa hpq hA hC hSs hbl hleaf hSl hSc
+    hb hHM hS0 hNd1 hR1 (fun q hq ↦ hWr q (hW1 q hq)) hrx1 hups.2 hX
+  have hrun : Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) _ _ := hrun0.of_imp fun _ _ h' ↦ Or.inl h'
   refine ⟨d0, x, m1, g, hR, hst, hT, hp1, hA, hC, hsh, hbk, hrx, ?_⟩
   intro Ret n F L r
   refine ⟨e3, hrun.monoR fun st₁ hs1 ↦ ?_⟩
@@ -208,6 +209,7 @@ theorem sinkAt2_run {ka kq : Nat}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
+    {pr : RtState → Prop}
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl Sc S0 : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
@@ -237,7 +239,7 @@ theorem sinkAt2_run {ka kq : Nat}
       let L := x.1.cut + Builder.climbHeight 4 n
       let r := runAbsorb keccakF1600 2 (.node 64 x.1.cut F n) (Absorb.hashedSt x.1 first xs)
       runAbsorb cx.π 3 (.claimed (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b) (cx.rows (first / 2 ^ cx.sh.b))) x.1 = r ∧
-      Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
         ((∀ q, HeapAt (merkleHeap p) st.data.dmem q → ¬ scratchRet m Ss q) ∧
           ((Ret st₁ ∧ r.2 = .done ∧
               RepMem pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut d0 st₁.data.dmem r.1 ∧
@@ -277,6 +279,7 @@ theorem sinkAt2_arriveN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
+    {pr : RtState → Prop}
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl Sc S0 : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
@@ -309,7 +312,7 @@ theorem sinkAt2_arriveN {Nd : BitVec 64 → Prop} {ka kq : Nat}
         ¬ InBuilder pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut q → d.get? q = st.data.dmem.get? q
       s'.2 c (first / 2 ^ cx.sh.b) = some r.2 ∧
       InUnits (2 ^ codeLogOf m0) L ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)) ∧
-      Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
         (∃ C : Complete.Call, XaddCall kq Sc S0 m1 x.1 pin.np pin.up pin.ups first xs Ret C st₁ ∧
           AtomicAt Host.exe
             [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)), 8)] st₁ ∧
@@ -321,8 +324,8 @@ theorem sinkAt2_arriveN {Nd : BitVec 64 → Prop} {ka kq : Nat}
   intro p uptr first xs D segs s'
   have hL := layout_of_pin h hS hps
   have hups := ups_of_pin hps
-  obtain ⟨d0, x, m1, g, hR, hst, hT, hp1, hA, hC, hsh, hbk, hrx, e3, hrun⟩ := sinkAt2_runN hpa hpq h hS hRI hps hcx hfa
-    hSs h2 hsees hbl hleaf hSl hSc hb hHM hS0 hNd hRd hWr
+  obtain ⟨d0, x, m1, g, hR, hst, hT, hp1, hA, hC, hsh, hbk, hrx, e3, hrun⟩ := sinkAt2_runN (pr := pr) hpa hpq h hS hRI
+    hps hcx hfa hSs h2 hsees hbl hleaf hSl hSc hb hHM hS0 hNd hRd hWr
   obtain ⟨s₁, h0, hs⟩ := h2.claimed
   -- the call's facts in the memory `D`
   obtain ⟨σ, hpre⟩ := h0.callPre h hS hps hfa
@@ -401,6 +404,7 @@ theorem sinkAt2_arriveT {ka kq : Nat}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
+    {pr : RtState → Prop}
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl Sc S0 : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
@@ -432,7 +436,7 @@ theorem sinkAt2_arriveT {ka kq : Nat}
         ¬ InBuilder pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut q → d.get? q = st.data.dmem.get? q
       s'.2 c (first / 2 ^ cx.sh.b) = some r.2 ∧
       InUnits (2 ^ codeLogOf m0) L ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)) ∧
-      Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
         (∃ C : Complete.Call, XaddCall kq Sc S0 m1 x.1 pin.np pin.up pin.ups first xs Ret C st₁ ∧
           AtomicAt Host.exe
             [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)), 8)] st₁ ∧
@@ -455,6 +459,7 @@ theorem sinkAt2_arrive {ka kq : Nat}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
+    {pr : RtState → Prop}
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl Sc S0 : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
@@ -483,7 +488,7 @@ theorem sinkAt2_arrive {ka kq : Nat}
       let r := runAbsorb keccakF1600 2 (.node 64 x.1.cut F n) (Absorb.hashedSt x.1 first xs)
       let Frame := fun d : DataMem ↦ ∀ q, ¬ scratchRet m Ss q →
         ¬ InBuilder pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut q → d.get? q = st.data.dmem.get? q
-      Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
+      Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ AtStop st₁ ∨
         (∃ C : Complete.Call, XaddCall kq Sc S0 m1 x.1 pin.np pin.up pin.ups first xs Ret C st₁ ∧
           AtomicAt Host.exe
             [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)), 8)] st₁ ∧
@@ -491,8 +496,8 @@ theorem sinkAt2_arrive {ka kq : Nat}
             Frame st₂.data.dmem) ∨
         (Ret st₁ ∧ r.2 = .done ∧ readPRep cx σ0 T sc 4 m0 pin w st₁.data.dmem s' ∧ Frame st₁.data.dmem)) st := by
   intro p uptr first xs D segs s'
-  obtain ⟨x, m1, hT, -, -, hA, -, -, hrun⟩ := sinkAt2_arriveT hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl hleaf hSl
-    hSc hb hHM hS0 hRd hWr
+  obtain ⟨x, m1, hT, -, -, hA, -, -, hrun⟩ := sinkAt2_arriveT (pr := pr) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl
+    hleaf hSl hSc hb hHM hS0 hRd hWr
   refine ⟨x, m1, hT, hA, hrun.monoR fun st₁ hs ↦ ?_⟩
   rcases hs with hs | ⟨C, hxC, hat, hstep⟩ | ⟨hr, hd, h1, h2', -⟩
   · exact .inl hs

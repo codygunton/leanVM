@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Absorb.AU
+public import ProverAsm.Commit.X64.Absorb.LeadGap
 import all ProverAsm.Commit.X64.Absorb.CX
 
 /-!
@@ -8,8 +9,8 @@ import all ProverAsm.Commit.X64.Absorb.CX
 
 From `cS` (`cS_step`): an uncut tree hashes the rows into its leaves (`cU_leaf`, to `cU`); a cut tree divides
 the rows' bytes by the chunk's, 32-bit or 64-bit, to `c28` (`P28`: the cut, the chunk's bytes, the remainder);
-a zero chunk panics. `cS_stepR` is the same under any step relation that takes the steps that read `leadRd` and write
-the stack (`LiftL`), given the run of `LeafHasher::hash` in it.
+a zero chunk panics. `cS_stepR` is the same under any step relation that takes the steps that read `leadRdO` and write
+the stack (`LiftO`), given the run of `LeafHasher::hash` in it.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -28,7 +29,8 @@ set_option Elab.async false
 
 /-- At `c28`: `cS`'s facts, a cut tree, the cut (ghost 32) and its low six bits (30), the chunk's bytes (31),
 the remainder of the rows' bytes by them (41). -/
-def P28 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def P28 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PS rt S σ0 m0 X Y st fp done first xs g d ∧ st.cut ≠ 0 ∧ (g 32).toNat = st.cut ∧ (g 30).toNat = st.cut ∧
@@ -39,14 +41,15 @@ theorem and63_apply {c : Nat} (hc : c ≤ 8) :
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c)) (BitVec.ofNat 64 63)).toNat = c := by
   interval_cases c <;> rfl
 
-/-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
-private theorem wSRo : runRo code (jumpTable code) cuts cS.i cS.S [1, 2] =
+/-- The walks re-run without the header's `OnceLock` have the same leaves: they do not read it, and store to neither the
+builder nor `memcpy`'s slot. -/
+private theorem wSGap : runGap headGap code (jumpTable code) cuts cS.i cS.S =
     run code (jumpTable code) cuts cS.i cS.S := by
   rw [wS]; decide +kernel
-private theorem wSP313Ro : runRo code (jumpTable code) cuts 313 wS.S1 [1, 2] =
+private theorem wSP313Gap : runGap headGap code (jumpTable code) cuts 313 wS.S1 =
     run code (jumpTable code) cuts 313 wS.S1 := by
   rw [wSP313]; decide +kernel
-private theorem wD116Ro : runRo code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3) [1, 2] =
+private theorem wD116Gap : runGap headGap code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3) =
     run code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3) := by
   rw [wD116]; decide +kernel
 
@@ -57,7 +60,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **From `cS`**: to `cU` (an uncut tree's leaves), to `c28` (a cut tree's division), or a panic. An uncut tree
 calls `LeafHasher::hash`: `hspec` and `hargs` are `cU_leafR`'s. -/
-theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
     (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl))
@@ -154,17 +157,15 @@ theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     · rw [g31, hσ28 23 (.inl (by omega)), elow 23 (by omega), ← hC]
     · rw [g31, hσ28 41 (.inr rfl), e41, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := Nat.mod_le R C; omega),
         ← hR]
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ cS.ro, r ∈ [1, 2] := by decide
-  have hled := lead_in (A := cS) hrt hS hreg
-  have hRd := hled.rdRo k s0.data
-  have hWr := hled.wrRo k s0.data
-  refine At2.walkRo hlift hp hA hsub hled (cuts := cuts) (jt := jumpTable code) (wSRo.trans wS)
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  have hfit := headGap_fits (k := k) (A := cS) (d := s0.data) hreg rfl
+  have hin := headGap_in (k := k) (A := cS) (d := s0.data) hrt hS hreg
+  refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wSGap.trans wS)
     ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun s ⟨hm, hc, hpc⟩ => by
       have hcut := (cS_cut h hS hA).mp hc.1
       exact (cU_leafR h hS hSl hspec (hargs hcut) hA hm hcut hpc).monoR fun s ⟨g', h'⟩ => .inr ⟨g', .inl h'⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walkRo hlift hp hA.wf wS_noRet hsub (wSP313Ro.trans wSP313) hpc hm hRd hWr).monoR
+    fun s ⟨hm, _, hpc⟩ => (panic_walkGap hlift hp hA.wf wS_noRet hfit (wSP313Gap.trans wSP313) hpc hm hin).monoR
       fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`
@@ -207,7 +208,7 @@ theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact ofNat_ne (by omega) hC0)
       (by rw [hrax, hr13, hq.1]; exact e40) (by rw [hrax, hr13, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_thenRo hlift hp (wD116Ro.trans wD116) hA.wf hsub ⟨trivial, trivial⟩ hRd hWr (by rw [hps]) hms
+    refine walk_thenGap hlift hp (wD116Gap.trans wD116) hfit hA.wf ⟨trivial, trivial⟩ hin (by rw [hps]) hms
       ⟨fun s'' ⟨hm', _, hpc'⟩ => hnext hm' hpc' e116_ok e116_ww (hcut1 hc.2.2.1), trivial⟩
 
 /-- `cS_stepR` in the plain step. -/
@@ -222,7 +223,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
           (rtRel σ0.own) ∨
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
         (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
-  cS_stepR liftL_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ hP => hP) hA0
+  cS_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ hP => hP) hA0
 
 end
 

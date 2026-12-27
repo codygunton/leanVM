@@ -46,10 +46,10 @@ def placeWr (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (pc : 
   scratchRet m Ss q ∨ placeNd m0 pin pc q
 
 /-- **What a segment from boundary `3` on reads**, with the claim's task at the place `pc`: what it writes, the
-counters' outer box, the builder's header, the tables, and the GOT slot of `memcpy`. -/
+counters' outer box, the builder's header without its `OnceLock`, the tables, and the GOT slot of `memcpy`. -/
 def placeRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (pc : Option AbsorbPc)
     (q : BitVec 64) : Prop :=
-  placeWr Ss m0 pin m pc q ∨ InRange pin.up (16 * pin.ups.length) q ∨ InRange (frameAt m0 1344) builderBytes q ∨
+  placeWr Ss m0 pin m pc q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 
 /-- **`Wr` from boundary `2` on**, for the window `w`. -/

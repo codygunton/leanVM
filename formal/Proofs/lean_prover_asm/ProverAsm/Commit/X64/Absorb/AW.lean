@@ -12,8 +12,8 @@ calls `complete(cut, first >> cut, n >> cut)` on its tops, each return in `compl
 (`cM_next`, `IntoComplete`). The model's
 `absorb` of a cut block is that `complete` of the builder after its chunks (`cut_complete`).
 
-`cK_nextR` and `cM_nextR` hold under any step relation that takes the steps that read `leadRd` and write the stack
-(`LiftL`), `cK_nextR` with `memcpy`'s run in that relation. The end of `cM_nextR` names the call of `complete`
+`cK_nextR` and `cM_nextR` hold under any step relation that takes the steps that read `leadRdO` and write the stack
+(`LiftO`), `cK_nextR` with `memcpy`'s run in that relation. The end of `cM_nextR` names the call of `complete`
 (`IntoTree`).
 -/
 
@@ -31,10 +31,13 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
-theorem wKRo : runRo code (jumpTable code) cuts cK.i cK.S [1, 2] = run code (jumpTable code) cuts cK.i cK.S := by
+/-- The walks re-run without the header's `OnceLock` have the same leaves: they do not read it, and store to neither the
+builder nor `memcpy`'s slot. -/
+theorem wKGap : runGap headGap code (jumpTable code) cuts cK.i cK.S =
+    run code (jumpTable code) cuts cK.i cK.S := by
   rw [wK]; decide +kernel
-theorem wMRo : runRo code (jumpTable code) cuts cM.i cM.S [1, 2] = run code (jumpTable code) cuts cM.i cM.S := by
+theorem wMGap : runGap headGap code (jumpTable code) cuts cM.i cM.S =
+    run code (jumpTable code) cuts cM.i cM.S := by
   rw [wM]; decide +kernel
 
 /-- A cut block's first leaf and size from the cut: `2^(b - cut)` nodes from `(first >> b) 2^(b - cut)`. -/
@@ -133,7 +136,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **After a level of chunk `k`'s climb**: from `cK`, the next level below the cut, or the tops into the
 tree. `hmc` and `hacc` are those of `cM_topsR`. -/
-theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) {Rd Wr : BitVec 64 → Prop}
     (hmc : SpecR tr (Kraken.label! "memcpy")
@@ -156,10 +159,10 @@ theorem cK_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
           (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   have hreg := rs3_regions (k := k) hA rfl rfl (d := s0.data)
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ cK.ro, r ∈ [1, 2] := by decide
-  exact At2.walkRo hlift hp hA hsub (lead_in (A := cK) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
-    (wKRo.trans wK) ⟨trivial, rfl, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  exact At2.walkGap hlift hp hA (headGap_fits (k := k) (A := cK) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := cK) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wKGap.trans wK) ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl (cI_nextR h hS hA hm hc.1 hpc)),
       fun _ ⟨hm, hc, hpc⟩ => (cM_topsR h hS hSm hmc hacc hA hm hc.1 hpc).monoR fun _ h => .inr h, trivial⟩
 
@@ -176,12 +179,12 @@ theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
         (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
           (rtRel σ0.own)) s0 :=
-  cK_nextR liftL_step1 hp h hS hSm (Rd := fun _ => True) (Wr := fun _ => True)
+  cK_nextR liftO_step1 hp h hS hSm (Rd := fun _ => True) (Wr := fun _ => True)
     (fun m hm => hmc m ⟨hm.1, hm.2.1, hm.2.2.1⟩) (fun _ _ => ⟨fun _ _ => trivial, fun _ _ => trivial⟩) hA
 
 /-- **After chunk `k`'s tops**: from `cM`, the next chunk's head, or the cut tree's call of `complete`, at its
 entry with every return in its contract at `cC`. -/
-theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
@@ -207,10 +210,10 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hDB : DirtyB fsz 328 288 312 cM = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ cM.ro, r ∈ [1, 2] := by decide
-  refine At2.walkRo hlift hp hA hsub (lead_in (A := cM) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
-    (wMRo.trans wM) ⟨rfl, trivial, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  refine At2.walkGap hlift hp hA (headGap_fits (k := k) (A := cM) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := cM) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wMGap.trans wM) ⟨rfl, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the last chunk: the cut tree's `complete(cut, first >> cut, n >> cut)`
     have hcond := hc.1
@@ -347,7 +350,7 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
       s0 :=
-  (cM_nextR liftL_step1 hp h hC hS hSc hA).monoR fun _ h => .inr (h.imp_right IntoTree.into)
+  (cM_nextR liftO_step1 hp h hC hS hSc hA).monoR fun _ h => .inr (h.imp_right IntoTree.into)
 
 end
 

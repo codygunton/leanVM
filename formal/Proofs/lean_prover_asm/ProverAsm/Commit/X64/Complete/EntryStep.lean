@@ -50,7 +50,7 @@ theorem level_le : c.level ≤ Nat.log2 c.N ∧ c.first + c.n ≤ c.N >>> c.leve
 theorem loadN {g : Nat → BitVec 64} (hg : g 5 = c.p) {d : MachineData} (hd : d = c.m0) :
     (entry.envAt k g d).load 1 256 8 = BitVec.ofNat 64 c.N := by
   subst hd
-  have hb : (entry.envAt k g c.m0).regions[1]? = some (c.p, 328) := by
+  have hb : (entry.envAt k g c.m0).regions[1]? = some (c.p, 288) := by
     show (entry.regions g)[1]? = _
     rw [Cut.regions_get]; simp [entry, Cut2.entry, Cut.entry, hg]
   exact load_usize hb hp.b.2.2.2.2.2.2.1

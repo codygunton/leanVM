@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AComplete
 public import ProverAsm.Commit.X64.Absorb.CU
+public import ProverAsm.Commit.X64.Absorb.LeadGap
 import all ProverAsm.Commit.X64.Absorb.CU
 
 /-!
@@ -10,8 +11,8 @@ import all ProverAsm.Commit.X64.Absorb.CU
 From `cU` to `complete`'s entry (`cU_into`): an uncut tree completes the block's leaves, `complete(0, first, n)`,
 and each return of the call in `complete`'s contract is at `cC` (`IntoComplete`). At `cC` the builder holds
 the model's `absorb` of the block (`PC`), and the nodes and the counters are as at the entry but the bytes the
-model's `absorb` writes. `cU_intoR` is the same under any step relation that takes the steps that read `leadRd` and
-write the stack (`LiftL`). Its end (`IntoTree`) names the call: the block's hashed builder, the group of the block's
+model's `absorb` writes. `cU_intoR` is the same under any step relation that takes the steps that read `leadRdO` and
+write the stack (`LiftO`). Its end (`IntoTree`) names the call: the block's hashed builder, the group of the block's
 nodes at the cut, and the nodes and the counters as at the entry but the bytes the hashed builder writes.
 -/
 
@@ -37,7 +38,8 @@ abbrev absorbSt (st : Builder) (first : Nat) (xs : List K) : Builder :=
 the direction flag is clear, the shape, the block, the flags `done` with the block's set; the nodes and the
 counters `Y` as at the entry but the bytes the model's `absorb` writes (`BuilderWrites` of `absorbSt`); the
 builder of `absorbSt` with whatever flags its `OnceLock` holds. -/
-def PC [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PC [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+    Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧ d.df = false ∧
@@ -103,8 +105,10 @@ theorem IntoTree.into [Host] {Sc lanes : Nat} {m0 : MachineData} {st : Builder} 
   obtain ⟨hpc, -, -, -, fp1, hP, hK⟩ := h
   exact ⟨hpc, _, np, up, ups, fp1, _, _, _, hP, hK⟩
 
-/-- The walk re-run with the builder and `memcpy`'s slot read-only has the same leaves: it stores to neither. -/
-theorem wURo : runRo code (jumpTable code) cuts cU.i cU.S [1, 2] = run code (jumpTable code) cuts cU.i cU.S := by
+/-- The walk re-run without the header's `OnceLock` has the same leaves: it does not read it, and stores to neither the
+builder nor `memcpy`'s slot. -/
+theorem wUGap : runGap headGap code (jumpTable code) cuts cU.i cU.S =
+    run code (jumpTable code) cuts cU.i cU.S := by
   rw [wU]; decide +kernel
 
 /-- The rows' count, `n`. -/
@@ -190,7 +194,7 @@ theorem hashedOk_of_flags (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fi
 
 /-- **The uncut tree's call of `complete`**: from `cU`, `complete(0, first, n)` of the block's leaves, at its
 entry with every return in its contract at `cC`. The walk writes the stack alone. -/
-theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
@@ -230,10 +234,10 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome⟩ := id hon
   have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
   have hB0 := hB fl hol0
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ cU.ro, r ∈ [1, 2] := by decide
-  refine At2.walkRo hlift hp hA hsub (lead_in (A := cU) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
-    (wURo.trans wU) ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  refine At2.walkGap hlift hp hA (headGap_fits (k := k) (A := cU) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := cU) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wUGap.trans wU) ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eC_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
   have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
@@ -337,7 +341,7 @@ theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
       s0 :=
-  (cU_intoR liftL_step1 hp h hC hS hSc hA).monoR fun _ hs => .inr hs.into
+  (cU_intoR liftO_step1 hp h hC hS hSc hA).monoR fun _ hs => .inr hs.into
 
 end
 

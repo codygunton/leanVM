@@ -8,7 +8,7 @@ import all ProverAsm.Commit.X64.Absorb.Loop
 
 From `cH` to `cL` (`cL_step`): `LeafHasher::hash` of chunk `k`'s rows into the scratch's first half, the
 model's leaves of the chunk (`leaf_chunk`). `cL_stepR` is the same under any step relation that takes the steps that
-read `leadRd` and write the stack (`LiftL`), given the run of `LeafHasher::hash` in it.
+read `leadRdO` and write the stack (`LiftO`), given the run of `LeafHasher::hash` in it.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -43,8 +43,10 @@ theorem chunk_rows {d : DataMem} {a : BitVec 64} {R rb c k i : Nat} (hR : (k + 1
   congr 1
   simp only [Nat.mul_add, Nat.mul_comm, Nat.mul_left_comm, Nat.add_comm]
 
-/-- The walk re-run with the builder and `memcpy`'s slot read-only has the same leaves: it stores to neither. -/
-theorem wHRo : runRo code (jumpTable code) cuts cH.i cH.S [1, 2] = run code (jumpTable code) cuts cH.i cH.S := by
+/-- The walk re-run without the header's `OnceLock` has the same leaves: it does not read it, and stores to neither the
+builder nor `memcpy`'s slot. -/
+theorem wHGap : runGap headGap code (jumpTable code) cuts cH.i cH.S =
+    run code (jumpTable code) cuts cH.i cH.S := by
   rw [wH]; decide +kernel
 
 section
@@ -56,7 +58,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 `cL`. Under any step relation that takes the walk's steps and in which `hash` meets its contract (`hspec`) from an
 entry state `Pc`. The call's arguments, with the chunk's rows among the block's and at most `256`, and the
 precondition of `hash` give `Pc` (`hargs`). -/
-theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr)
+theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr)
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
     (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl)) {kc : Nat} {g : Nat → BitVec 64}
@@ -100,10 +102,10 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hDB : DirtyB fsz 328 288 312 cH = true := by decide
   have hnwP : (reg m0 .rdi).toNat + 328 ≤ 2 ^ 64 :=
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
-  -- the walk stores to the frame alone
-  have hsub : ∀ r ∈ cH.ro, r ∈ [1, 2] := by decide
-  refine At2.walkRo hlift hp hA hsub (lead_in (A := cH) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
-    (wHRo.trans wH) ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  -- the walk stores to the frame alone, and does not read the `OnceLock`
+  refine At2.walkGap hlift hp hA (headGap_fits (k := k) (A := cH) (d := s0.data) hreg rfl)
+    (headGap_in (k := k) (A := cH) (d := s0.data) hrt hS hreg) (cuts := cuts) (jt := jumpTable code)
+    (wHGap.trans wH) ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eL_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
   have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
@@ -223,7 +225,7 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
         (rtRel σ0.own))
       s0 :=
-  cL_stepR liftL_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ _ hP => hP) hA
+  cL_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ _ hP => hP) hA
 
 end
 

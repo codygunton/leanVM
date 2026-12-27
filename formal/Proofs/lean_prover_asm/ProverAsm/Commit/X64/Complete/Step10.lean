@@ -305,7 +305,7 @@ theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
     have hstn : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
       unfold NoWrap; rw [toNat_sub_ofNat hs1]; omega
     have hnpS := hp.np_facts.2.1
-    have hreg : (c10.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 328)] := rfl
+    have hreg : (c10.envAt k g st.data).regions = [(g 17, fsz + 8), (g 5, 288)] := rfl
     rw [hreg] at hr
     have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := hA.fixed.base_eq
     have hf : fsz = 112 := rfl
@@ -328,8 +328,10 @@ theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
       rw [hg5] at hrc
       have hpr : (c.p, builderBytes) ∈ c.rs := by rw [Call.rs_eq]; simp
       obtain ⟨hpnw, hpS⟩ := hp.offRs _ hpr
+      have hi : i < builderBytes := Nat.lt_of_lt_of_le hi (by decide)
       rcases hrc with h | h
-      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
+      · exact not_inRange_of_apart' (hp.pw'.1 _ List.mem_cons_self) hpnw hnw
+          (inRange_add c.p (n := builderBytes) hi) (hOin _ h)
       · have h' := hstk _ h
         refine not_inRange_of_apart' hpS hpnw hstn (inRange_add c.p (n := builderBytes) hi) ?_
         unfold InRange at h' ⊢

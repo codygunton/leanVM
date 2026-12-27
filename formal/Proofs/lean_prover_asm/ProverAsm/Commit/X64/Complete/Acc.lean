@@ -10,8 +10,9 @@ public import Elf.X64.Sym.WalkIn
 
 What a call `c` of `complete` reads (`completeRd`) and writes (`completeWr`): it writes its stack (the frame,
 `hash_many_from_state_uninit`'s stack and the return address) and the nodes' buffer; it reads besides the
-builder, the counters' outer box, the tables and `memcpy`'s GOT slot (`hash_many_from_state_uninit`'s). Neither
-holds a counter: `complete` accesses a counter only by its `lock xadd`, outside these sets.
+builder up to its `OnceLock`, the counters' outer box, the tables and `memcpy`'s GOT slot
+(`hash_many_from_state_uninit`'s). Neither holds a counter: `complete` accesses a counter only by its `lock xadd`,
+outside these sets.
 
 The step lemmas of `complete` hold under any step relation `tr` that takes every step reading only
 `completeRd c` and writing only `completeWr c` (`Lift`), `hash_many_from_state_uninit` meeting its contract
@@ -40,10 +41,10 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Co
 def completeWr (c : Call) (q : BitVec 64) : Prop :=
   scratchRet c.m0 c.S q ∨ InRange c.np (32 * c.len) q
 
-/-- **What `complete` reads**: what it writes, the builder, the counters' outer box, the tables and `memcpy`'s
-GOT slot. -/
+/-- **What `complete` reads**: what it writes, the builder up to its `OnceLock`, the counters' outer box, the tables
+and `memcpy`'s GOT slot. -/
 def completeRd [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
-  completeWr c q ∨ InRange c.p builderBytes q ∨ InRange c.up (16 * c.ups.length) q ∨
+  completeWr c q ∨ InRange c.p 288 q ∨ InRange c.up (16 * c.ups.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 
 /-- The nodes' buffer. -/
@@ -59,7 +60,7 @@ def nodeWr (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
 
 /-- What `complete` reads, with `Nd` for the nodes' bytes: `completeRd c` for the whole buffer. -/
 def nodeRd [Kraken.Labels] (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
-  nodeWr c Nd q ∨ InRange c.p builderBytes q ∨ InRange c.up (16 * c.ups.length) q ∨
+  nodeWr c Nd q ∨ InRange c.p 288 q ∨ InRange c.up (16 * c.ups.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 
 section
