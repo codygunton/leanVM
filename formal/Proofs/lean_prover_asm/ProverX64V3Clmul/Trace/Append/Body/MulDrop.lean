@@ -1,14 +1,14 @@
 module
 
 public import ProverX64V3Clmul.Trace.Append.Body.MulFix
-public import ProverX64V3Clmul.Trace.Append.Body.TabDrop
+public import ProverX64V3Clmul.Trace.Append.Body.TabFrees
 
 /-!
 # The frees after the `MUL` table's dispatch, from its inline path (x86-64)
 
 After the `MUL` table's dispatch (`AtMCleared`, directive 44 of `mulEndSeg`, directive 2 of `mulDropSeg`: `cmpq $0, 104(%rsp)`),
 `RowSet::append` frees `dst` and the tasks' `Vec` (blocks 256 to 260, `mulDropSeg`) as after the `XOR` table's: the code is the
-same (`mulDropCode`). `append_mdrop` is `tab_drop_at` (`TabDrop.lean`) for the `MUL` table: its resize keeps `mulKr`, its job's
+same (`mulDropCode`). `append_mdrop` is `tab_drop_at` (`TabFrees.lean`) for the `MUL` table: its resize keeps `mulKr`, its job's
 head writes `jobW` (`MRaw.toT`), its loop's end is `MLoopEndAt` from the loop's start `m0`, for the lines `l`.
 
 `MInline.drop`: the `MUL` table's inline path (`MInline`) from its entry to `AtMDropped`; `AtMDropped.linesOff`: the lines `l`

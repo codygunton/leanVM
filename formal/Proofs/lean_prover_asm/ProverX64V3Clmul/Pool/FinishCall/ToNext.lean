@@ -15,7 +15,7 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (AppendCallSite)
-open ProverX64V3Clmul.Trace.Append.Body (NextAt append_xopen xdropped_next xor_next)
+open ProverX64V3Clmul.Trace.Append.Body (NextAt append_xopen xdropped_next xinline_dropped xor_next)
 
 public section
 

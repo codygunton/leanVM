@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Trace.Append.Body.TabFrees
 public import ProverX64V3Clmul.Trace.Append.Body.DrowTab
 public import ProverX64V3Clmul.Trace.Append.Body.MulFix
 public import ProverX64V3Clmul.Trace.Append.Body.TabEntry

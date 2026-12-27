@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Trace.Append.Body.TabFrees
 public import ProverX64V3Clmul.Trace.Append.Body.SetClear
 
 /-!
@@ -7,7 +8,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.SetClear
 
 After the `SET` table's dispatch (`AtSCleared`, directive 43 of `setEndSeg`, directive 2 of `setDropSeg`: `cmpq $0, 104(%rsp)`),
 `RowSet::append` frees `dst` and the tasks' `Vec` (blocks 387 to 391, `setDropSeg`) with the `XOR` table's code
-(`setDropCode`). `append_sdrop` is `tab_drop_at` (`TabDrop.lean`) for the `SET` table: its resize keeps `setKr`, its job's head
+(`setDropCode`). `append_sdrop` is `tab_drop_at` (`TabFrees.lean`) for the `SET` table: its resize keeps `setKr`, its job's head
 writes `sJobW` (`SRaw.toT`), its loop's end is `SLoopEndAt` for the lines `l`; `PoolWay` is kept for `l`.
 
 - `append_sdrop`: from `AtSCleared` to `.LRowSetAppend_321` (`AtSDropped`), each free unless its capacity is `0`.

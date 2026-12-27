@@ -99,9 +99,9 @@ def kecC : RegRen where
   gf r := by cases r <;> rfl
   rsp := rfl
 
-theorem kecR_abi : kecR.Abi := 
+theorem kecR_abi : kecR.Abi :=
   ⟨fun r h ↦ (by cases r <;> first | rfl | cases h), fun r h ↦ (by cases r <;> first | rfl | cases h)⟩
-theorem kecC_abi : kecC.Abi := 
+theorem kecC_abi : kecC.Abi :=
   ⟨fun r h ↦ (by cases r <;> first | rfl | cases h), fun r h ↦ (by cases r <;> first | rfl | cases h)⟩
 
 /-- The `KECCAK` table's copy's directives. -/
