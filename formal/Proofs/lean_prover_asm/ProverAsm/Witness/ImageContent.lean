@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.ImageReturn
 public import ProverAsm.Witness.ImageWindows
+public import ProverAsm.Witness.Bits
 public import Bridge.Elf.ElfWitness
 import ProverAsm.Heavy
 
@@ -12,6 +13,7 @@ Several lists of an image can name one label: two contracts that read the same t
 the same object. A memory with all of them exists only if they agree. This module states the check and the memory.
 
 - `Piece`: bytes, a relocated word, a jump table or a `Once` word, at an offset of a label. `pieces I` are the image's.
+- `checkAll`: the check of a list. It compares only pieces whose label comes twice.
 - `agree`: two pieces are of different labels, do not overlap, or have the same bytes where they do. `agree_sound` gives
   the meaning. `Consistent`: all pieces of a list agree in this sense.
 - `imgByte`: the byte at each address of the windows: the first piece that covers it, or `0`. `Holds`: a memory with
@@ -23,6 +25,7 @@ namespace ProverAsm.Witness.ImageWindows
 
 open NativeRustcX64 ProverAsm.Runtime
 open NativeRustc.ElfWitness (labelKey)
+open ProverAsm.Witness.Bits
 open ProverAsm.Statement (tableAlign)
 open ProverAsm.Contract.Prove.EntryImage
 
@@ -85,7 +88,7 @@ def sameSrc (o : Nat) (s : Src) (o' : Nat) (s' : Src) : Bool :=
 
 /-- The check of two pieces. -/
 def agree (p q : Piece) : Bool :=
-  labelKey p.label != labelKey q.label || (decide (p.off + p.src.len ≤ q.off) ||
+  !(Nat.beq (labelKey p.label) (labelKey q.label)) || (decide (p.off + p.src.len ≤ q.off) ||
     (decide (q.off + q.src.len ≤ p.off) || sameSrc p.off p.src q.off q.src))
 
 /-- **What the check means**: a byte that both pieces cover is the same in both. -/
@@ -147,7 +150,8 @@ theorem agree_sound [Kraken.Labels] {p q : Piece} (h : agree p q = true) : Agree
   have e : p.label = q.label := p1.trans q1.symm
   unfold agree at h
   rcases (Bool.or_eq_true _ _).mp h with h | h
-  · exact absurd (congrArg labelKey e) (bne_iff_ne.mp h)
+  · rw [congrArg labelKey e, Nat.beq_refl] at h
+    exact absurd h (by decide)
   rcases (Bool.or_eq_true _ _).mp h with h | h
   · have := of_decide_eq_true h
     omega
@@ -159,6 +163,8 @@ theorem agree_sound [Kraken.Labels] {p q : Piece} (h : agree p q = true) : Agree
 
 theorem Agrees.refl [Kraken.Labels] (p : Piece) : Agrees p p := fun _ _ _ _ => rfl
 
+theorem Agrees.symm [Kraken.Labels] {p q : Piece} (h : Agrees p q) : Agrees q p := fun l o hq hp => (h l o hp hq).symm
+
 /-- Pieces of labels with different numbers agree. -/
 theorem agrees_of_key [Kraken.Labels] {p q : Piece} (h : labelKey p.label ≠ labelKey q.label) : Agrees p q :=
   fun _ _ hp hq => absurd (congrArg labelKey ((covers_iff.mp hp).1.trans (covers_iff.mp hq).1.symm)) h
@@ -166,21 +172,95 @@ theorem agrees_of_key [Kraken.Labels] {p q : Piece} (h : labelKey p.label ≠ la
 /-- All pieces of `P` agree. -/
 def Consistent [Kraken.Labels] (P : List Piece) : Prop := ∀ p ∈ P, ∀ q ∈ P, Agrees p q
 
-/-- The pieces of `P` whose label's number is `b` modulo `64`. -/
-def bucket (P : List Piece) (b : Nat) : List Piece := P.filter fun p ↦ labelKey p.label % 64 == b
+/-! ## The check, only for labels that come twice
 
-/-- The check, one bucket after the other: pieces of different buckets have different labels. -/
-def checkAll (P : List Piece) : Bool :=
-  (List.range 64).all fun b ↦ (bucket P b).all fun p ↦ (bucket P b).all fun q ↦ agree p q
+Most labels have one piece, and a piece agrees with itself. So the check first finds the labels that come twice, as the
+bits of a number, and compares only their pieces. No byte of another piece is evaluated. -/
+
+/-- The bit of a piece: its label's number modulo `65537`. Two labels with one bit only make the check longer. -/
+def pieceBit (p : Piece) : Nat := Nat.mod (labelKey p.label) 65537
+
+/-- The bits of all pieces. -/
+noncomputable def keyBits (P : List Piece) : Nat :=
+  @List.rec Piece (fun _ ↦ Nat) 0 (fun p _ s ↦ addBit s (pieceBit p)) P
+
+/-- The bits that come twice. -/
+noncomputable def dupBits (P : List Piece) : Nat :=
+  @List.rec Piece (fun _ ↦ Nat) 0
+    (fun p ps s ↦ cond (hasBit (keyBits ps) (pieceBit p)) (addBit s (pieceBit p)) s) P
+
+theorem keyBits_mem : ∀ {P : List Piece} {p : Piece}, p ∈ P → hasBit (keyBits P) (pieceBit p) = true
+  | [], _, h => absurd h List.not_mem_nil
+  | a :: P, p, h => by
+    show hasBit (addBit (keyBits P) (pieceBit a)) (pieceBit p) = true
+    rcases List.mem_cons.mp h with e | h
+    · rw [e, hasBit_self]
+    · rw [hasBit_add, keyBits_mem h, Bool.true_or]
+
+/-- Two pieces with one bit that does not come twice are the same piece. -/
+theorem dup_unique : ∀ {P : List Piece} {p q : Piece}, p ∈ P → q ∈ P → pieceBit p = pieceBit q →
+    hasBit (dupBits P) (pieceBit p) = false → p = q
+  | [], _, _, h, _, _, _ => absurd h List.not_mem_nil
+  | a :: P, p, q, hp, hq, he, h => by
+    have h : hasBit (cond (hasBit (keyBits P) (pieceBit a)) (addBit (dupBits P) (pieceBit a)) (dupBits P))
+      (pieceBit p) = false := h
+    have hold : hasBit (dupBits P) (pieceBit p) = false := by
+      cases hc : hasBit (keyBits P) (pieceBit a) with
+      | true =>
+        rw [hc] at h
+        exact hasBit_old h
+      | false =>
+        rw [hc] at h
+        exact h
+    have hnew : ∀ {r}, r ∈ P → pieceBit r = pieceBit a → pieceBit p = pieceBit a → False := fun hr hra hpa => by
+      have hc := keyBits_mem hr
+      rw [hra] at hc
+      rw [hc, hpa] at h
+      exact Bool.noConfusion ((hasBit_self (dupBits P) (pieceBit a)).symm.trans h)
+    rcases List.mem_cons.mp hp with e | hp
+    · rcases List.mem_cons.mp hq with e' | hq
+      · rw [e, e']
+      · exact (hnew hq (he.symm.trans (congrArg pieceBit e)) (congrArg pieceBit e)).elim
+    · rcases List.mem_cons.mp hq with e' | hq
+      · exact (hnew hp (he.trans (congrArg pieceBit e')) (he.trans (congrArg pieceBit e'))).elim
+      · exact dup_unique hp hq he hold
+
+/-- Each piece agrees with those after it. -/
+def checkPairs : List Piece → Bool
+  | [] => true
+  | p :: ps => ps.all (agree p) && checkPairs ps
+
+theorem checkPairs_sound [Kraken.Labels] : ∀ {P : List Piece}, checkPairs P = true → Consistent P
+  | [], _, _, h, _, _ => absurd h List.not_mem_nil
+  | a :: P, h, p, hp, q, hq => by
+    have h : (P.all (agree a) && checkPairs P) = true := h
+    obtain ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+    rcases List.mem_cons.mp hp with e | hp
+    · rcases List.mem_cons.mp hq with e' | hq
+      · rw [e, e']
+        exact Agrees.refl a
+      · rw [e]
+        exact agree_sound (List.all_eq_true.mp h1 q hq)
+    · rcases List.mem_cons.mp hq with e' | hq
+      · rw [e']
+        exact (agree_sound (List.all_eq_true.mp h1 p hp)).symm
+      · exact checkPairs_sound h2 p hp q hq
+
+/-- **The check of a list of pieces.** -/
+noncomputable def checkAll (P : List Piece) : Bool :=
+  checkPairs (P.filter fun p ↦ hasBit (dupBits P) (pieceBit p))
 
 theorem consistent_of_check [Kraken.Labels] {P : List Piece} (h : checkAll P = true) : Consistent P := by
   intro p hp q hq
-  by_cases he : labelKey p.label % 64 = labelKey q.label % 64
-  · have hb := List.all_eq_true.mp h (labelKey p.label % 64) (List.mem_range.mpr (Nat.mod_lt _ (by decide)))
-    have hp' : p ∈ bucket P (labelKey p.label % 64) := List.mem_filter.mpr ⟨hp, beq_iff_eq.mpr rfl⟩
-    have hq' : q ∈ bucket P (labelKey p.label % 64) := List.mem_filter.mpr ⟨hq, beq_iff_eq.mpr he.symm⟩
-    exact agree_sound (List.all_eq_true.mp (List.all_eq_true.mp hb p hp') q hq')
-  · exact agrees_of_key fun hk => he (congrArg (· % 64) hk)
+  by_cases he : labelKey p.label = labelKey q.label
+  · have hb : pieceBit p = pieceBit q := congrArg (Nat.mod · 65537) he
+    cases hd : hasBit (dupBits P) (pieceBit p) with
+    | false =>
+      rw [dup_unique hp hq hb hd]
+      exact Agrees.refl q
+    | true => exact checkPairs_sound h p (List.mem_filter.mpr ⟨hp, hd⟩) q (List.mem_filter.mpr ⟨hq,
+      (congrArg (hasBit (dupBits P)) hb).symm.trans hd⟩)
+  · exact agrees_of_key he
 
 /-! ## The memory -/
 

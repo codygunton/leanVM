@@ -10,8 +10,9 @@ import ProverAsm.Heavy
 `prove_consistent`: all bytes, relocated words, jump tables and `Once` words that `proveImage` lists agree where they
 name the same object. So a memory with all of them exists, and `prove_fileAt` gives `FileAt proveImage` in it.
 
-`FROBENIUS` is taken out of the kernel's check: each table of its label is `frobeniusTables`' own, so its bytes are
-compared with themselves only.
+`FROBENIUS` is taken out of the kernel's check: each table of its label is `frobeniusTables`' own, so its pieces are the
+same piece. Of the others, the check compares only pieces whose label comes twice (`checkAll`). So it evaluates no byte
+of a table that one list names, and no table is compared with itself.
 -/
 
 namespace ProverAsm.Witness.ImageWindows
