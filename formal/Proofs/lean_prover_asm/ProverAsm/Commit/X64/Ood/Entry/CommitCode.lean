@@ -17,7 +17,8 @@ import ProverAsm.Heavy
 - the sink's part (`KeepOpen`) from its placed code and the loaded image (`keepOpen_image`).
 
 Open premises, each with no proof yet: `TransformSpecOnce InHole` (`transform`'s contract at these stacks),
-`ImageSource` (the loaded image at 3267), and `OodEntry` and `CommitPre` (the state at 3267).
+`ImageSource` (the loaded image at 3267), `OodEntry` and `CommitPre` (the state at 3267), and that the message is not at
+the null address.
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry
@@ -44,6 +45,7 @@ theorem commit_ood_code (hP : CodePlaced commitCode)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
+    (hmsg : proveCommitLoc.msg m0 ≠ 0)
     (htr : TransformSpecOnce InHole rt (transformStack S0) (sinkStack S0) cell tb off) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
@@ -81,7 +83,7 @@ theorem commit_ood_code (hP : CodePlaced commitCode)
     hmal hrea hpma hfree htls hplt (hdr _ hj.evalRuntime hj.evalWorkers) he.eval he.sample he.ood htb hoff h e hcal hmc
     hms he.standard he.transform htr
     (Keep.keepOpen_image (hP.mono (List.subset_append_left _ _)) (honce _) hcal hms hmc hb hs.absorb h
-      (Nat.le_trans (Nat.le_add_left _ _) he.runtime) hI)
+      (Nat.le_trans (Nat.le_add_left _ _) he.runtime) hI hmsg)
 
 end
 

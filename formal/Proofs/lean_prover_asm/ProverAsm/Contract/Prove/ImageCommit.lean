@@ -142,7 +142,7 @@ theorem CallImage.imageSource (h : CallImage proveImage σ tb off n unit R buf c
     index := run (tls_fixed scratch_mem)
     runJt := run (jump_fixed runClosure_jump)
     dtpoff := by rw [hoff]; exact h.loader.scratch
-    inTask := by rw [ht]; exact h.held.inTaskImage T
+    inTask := fun n => by rw [ht]; exact h.held.inTaskImage n
     inTaskIndex := by rw [ht]; exact h.held.inTask_index
     inTaskRunJt := by rw [ht]; exact h.held.inTask_runJt
     inTaskRead := by rw [ht]; exact h.held.inTask_read }
