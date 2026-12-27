@@ -80,7 +80,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 /-- **The `SET` table's tasks' loop's start** (x86-64): from `.LBB507_213` after the `MUL` table's inline dispatch and frees
 (`AtMDropped`), for a call with `AppendCallSite`, the pinned code, placed at `K0`, resets the tasks' `Vec`, stores the `SET`
 table's length as `end` and reaches part `0`'s head (`TOut .set`) or, with no part, the tasks' end (`TEnd .set`): `SetStartAt`
-at the machine `st.data` there, for a runtime state `σL` that does not own `IN_TASK` (`AtMDropped`'s `MTab` bytes, kept off
+at the machine `st.data` there, for a runtime state `σL` that does not own `IN_TASK` (`AtMDropped`'s `TTab .mul` bytes, kept off
 the runtime by `free`'s post for each freed block). No contract is called. -/
 theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : AtMDropped K0 rt S C m st) :

@@ -51,9 +51,6 @@ theorem setPostLeaves : ∀ lf ∈ malPostL setTab, PostLeafOk setTab 26 55 lf :
 
 @[expose] public section
 
-/-- The frame's bytes that the `SET` table's job's head writes: the job's words (`jobW`) and the task count at `F + 24`. -/
-def sJobW (F q : BitVec 64) : Prop := jobW F q ∨ InRange (slot F 24) 8 q
-
 section
 variable [Host]
 
@@ -78,18 +75,6 @@ end
 public section
 
 /-! ## The frame's arithmetic -/
-
-theorem sJobW_low {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : sJobW F q) : low F S q := by
-  rcases h with h | h
-  · exact jobW_low hF h
-  have h2 := hF.lowBase
-  have hh := hF.hi
-  have hl := hF.lo
-  have e24 := hF.slot_toNat (o := 24) (by omega)
-  unfold low
-  rw [Sym.inRange_iff (by omega)]
-  rw [Sym.inRange_iff (by omega)] at h
-  omega
 
 /-- The frame's offsets that the `SET` table's job's head writes are `sJobW`'s or the return slot. -/
 theorem sWritten_w {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (hin : InRange (F - 8#64) 176 q)
