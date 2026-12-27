@@ -403,7 +403,8 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
 /-- **The field `seg` of `SinkCodeSteps` at boundary `1`**, for every call: from `SinkAt1` and `SinkSees`, the machine
 gets to a stop or to an atomic access to the block's flag from which one step ends at boundary `2`, the model's state
 after segment `1`. The instructions before it read within `callRd` and write only the call's stack. `L` holds the
-flags' words (`hLf`). -/
+flags' words (`hLf`). No step is a call that uses the runtime's memory, so the states `pr` from which such a call may
+start are free. -/
 theorem sinkAt1_seg {kc ka ki Sc : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -412,7 +413,8 @@ theorem sinkAt1_seg {kc ka ki Sc : Nat}
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {Rd Wr : BitVec 64 → Prop} {L : DataMem → List (BitVec 64 × Nat)}
+    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop}
+    {L : DataMem → List (BitVec 64 × Nat)}
     (hLf : ∀ d, OnceDone (frameAt m0 1344) d → ∀ t < flagsLen (frameAt m0 1344) d,
       (flagsPtr (frameAt m0 1344) d + BitVec.ofNat 64 t, 1) ∈ L d) {c : Claim} {i : Nat} {m : MachineData}
     {st : MachineState} {s : DataMem × (Claim → MLoc)}
@@ -423,7 +425,7 @@ theorem sinkAt1_seg {kc ka ki Sc : Nat}
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD 1 []).map (liftStep c)) s
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
+    Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨
         (1 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m · s')) ∨
@@ -440,8 +442,9 @@ theorem sinkAt1_seg {kc ka ki Sc : Nat}
   obtain ⟨h0, ho, hkept, hret, d0, x, hR, hst, hA, hrun⟩ :=
     sinkAt1_run hpc hpa hpi h hS hRI hps hcx hfa hSs h1 hsees
   -- each step up to the `xchgb` is one instruction
-  have hrun' : Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr) _ _ := (eventually_accFrame hrun).of_imp fun _ _ h' ↦
-    Or.inl (Or.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h')))
+  have hrun' : Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) _ _ :=
+    (eventually_accFrame hrun).of_imp fun _ _ h' ↦
+      Or.inl (Or.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h')))
   refine hrun'.monoR fun sx ⟨hs, hk⟩ ↦ hs.imp_right fun ⟨hx, hrep⟩ ↦ Or.inl ⟨hlen, ?_,
     claim_sinkAt2 hpa h hS hRI hps hcx hfa hSs h0 hkept hret hsees hR hst hA hx hrep hk⟩
   obtain ⟨k, op, sz, h2, h3, h4, b, hb, h5⟩ := hrep.2.2.2.1

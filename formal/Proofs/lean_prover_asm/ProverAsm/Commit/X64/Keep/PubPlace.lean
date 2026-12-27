@@ -18,10 +18,9 @@ hold: the call's stack is off the hole, and the model's flags are at `a` or in t
   allocate at `a` only (`FlagsPlace.run`). `segStep_kept` gives the frame, so no code is walked again.
 - `sinkAt0_segH`: the segment `0` writes the header's `OnceLock`. For a cold call no block is there at its start. A warm
   call has no step.
-- `sinkAt1_segH`, `sinkAt2_segH`, `sinkAt3_segH_done`, `sinkRet_segH`: the later segments.
-- `pubAt`: the boundaries as one predicate, and `pubAt_stable`, its field `stable` at each boundary.
+- `sinkAt1_segH`: the segment `1`.
 
-Not here: the segments from boundary `3` with the block's task at a node.
+Not here: the segments from boundary `2` on.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -29,8 +28,6 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
-open ProverAsm.Statement.Keccak
-open ProverAsm.Keccak.X64 (HashManySpecIn)
 
 @[expose] public section
 
@@ -323,148 +320,6 @@ theorem sinkAt1_segH {kc ka ki : Nat}
     (fun _ hq ↦ hdr_not_stack hsJ hq) (fun _ hd _ hx _ hq ↦ sinkL_not_hdr h hS hps hC hrep hd hx hq)
     (sinkAt1_seg hpc hpa hpi h hS hRI hps hcx hfa hSs sinkL_flag hH.base hsees hRd fun _ hq ↦ hq)
 
-/-- **The field `seg` at boundary `2`** with the place: `sinkAt2_seg`, the writes of the call's stack and the nodes'
-buffer, the atomic words `sinkL m0 C` with each counter in `C`. -/
-theorem sinkAt2_segH {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hSs : Absorb.fsz ≤ Ss) {σ₀ : RtState} {Rd : BitVec 64 → Prop} {C : List (BitVec 64 × Nat)}
-    (hC : ∀ q, InWords C q →
-      InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut q)
-    (hCc : ∀ j u, InUnits (2 ^ codeLogOf m0) j u → (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ C) {c : Claim}
-    {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (hH : HoleAt m0 a Ss m (SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m) st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    (hRd : ∀ q, arriveRd Ss m0 pin (callRows cx m0 msg pin w i).length m q → Rd q) :
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd (arriveWr Ss m0 pin m))
-      (fun st₁ ↦ AtStop st₁ ∨
-        (2 + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧ AtomicAt Host.exe (sinkL m0 C st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (HoleAt m0 a Ss m (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m) ·
-            (segTo cx σ0 T sc 4 m0 pin a w c i 2 s))) ∨
-        HoleAt m0 a Ss m (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m) st₁
-          (segTo cx σ0 T sc 4 m0 pin a w c i 2 s)) st := by
-  obtain ⟨hsJ, hlo, hhi⟩ := hH.base.stack
-  exact HoleAt.run h hS hps hfa hH hH.base.rep hlo hhi (fun q hq ↦ hsees.2.2.2 q (.inr (.inr (.inl hq))))
-    (fun _ hq hw ↦ hw.elim (hdr_not_stack hsJ hq) fun hn ↦ nodes_not_hdr h hS hps hn hq)
-    (fun _ hd _ hx _ hq ↦ sinkL_not_hdr h hS hps hC hH.base.rep hd hx hq)
-    (sinkAt2_seg (L := sinkL m0 C) hpa hpq h hS hRI hps hcx hfa hSs
-      (fun _ j u hu ↦ List.mem_append_right _ (hCc j u hu)) hH.base hsees hbl hleaf hSl hSc hb hHM hS0 hRd
-      fun _ hq ↦ hq)
-
-/-- **The field `seg` from boundary `3` with the block's task done**, with the place: `sinkAt3_seg_done`. There is no
-atomic step, so its clause is of each `n` and each `L` off the header. -/
-theorem sinkAt3_segH_done {ka kq b : Nat} (hb : 1 ≤ b)
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hF : Absorb.fsz + Complete.fsz ≤ Ss) {σ₀ : RtState} {Rd : BitVec 64 → Prop} {C : List (BitVec 64 × Nat)}
-    (hC : ∀ q, InWords C q →
-      InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut q) {c : Claim} {i : Nat}
-    {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)} {n : Prop}
-    (hH : HoleAt m0 a Ss m (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m) st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem)
-    (hdone : s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done)
-    (hRd : ∀ q, backRd Ss m0 m q → Rd q) :
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd (scratchRet m Ss))
-      (fun st₁ ↦ AtStop st₁ ∨ (n ∧ AtomicAt Host.exe (sinkL m0 C st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ (HoleAt m0 a Ss m (SinkRet rt σ0 T sc m0 msg pin cx a w c i m) ·
-          (segTo cx σ0 T sc 4 m0 pin a w c i b s))) ∨
-        HoleAt m0 a Ss m (SinkRet rt σ0 T sc m0 msg pin cx a w c i m) st₁
-          (segTo cx σ0 T sc 4 m0 pin a w c i b s)) st := by
-  obtain ⟨σ, ⟨-, -, -, -, -, -, -, hsJ, -⟩, -⟩ := hH.base.call
-  exact HoleAt.run h hS hps hfa hH hH.base.rep hH.base.lo hH.base.hi
-    (fun q hq ↦ hsees.2.2.2 q (.inr (.inr (.inl hq)))) (fun _ hq ↦ hdr_not_stack hsJ hq)
-    (fun _ hd _ hx _ hq ↦ sinkL_not_hdr h hS hps hC hH.base.rep hd hx hq)
-    ((sinkAt3_seg_done hb hpa hpq h hS hps hcx hfa hF hH.base hdone hRd fun _ hq ↦ hq).monoR fun _ hs ↦ .inr (.inr hs))
-
-/-- **The field `seg` after the return** with the place: no machine step, and the model's state is the same. -/
-theorem sinkRet_segH {b : Nat} (hb : 1 ≤ b) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hcx : KeepCtx cx T 4 m0 msg) {σ₀ : RtState} {Rd Wr : BitVec 64 → Prop} {L : DataMem → List (BitVec 64 × Nat)}
-    {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)} {n : Prop}
-    (hH : HoleAt m0 a Ss m (SinkRet rt σ0 T sc m0 msg pin cx a w c i m) st s) :
-    Eventually (SegStepIn Host.exe (rt.at σ₀) Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨ (n ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-        step1 Host.exe st₁ (HoleAt m0 a Ss m (SinkRet rt σ0 T sc m0 msg pin cx a w c i m) ·
-          (segTo cx σ0 T sc 4 m0 pin a w c i b s))) ∨
-        HoleAt m0 a Ss m (SinkRet rt σ0 T sc m0 msg pin cx a w c i m) st₁
-          (segTo cx σ0 T sc 4 m0 pin a w c i b s)) st := by
-  have e : segTo cx σ0 T sc 4 m0 pin a w c i b s = s :=
-    pSegs_held hb (by rw [← callRow_task h hps hcx w i]; exact hH.base.place)
-  rw [e]
-  exact .done _ (.inr (.inr hH))
-
-/-! ## The boundaries as one predicate -/
-
-/-- **The boundaries of block `i`'s call entered at `m`**: `0` to `2`, and from `3` on `SinkAt3` or the return. -/
-def pubAt (rt : Runtime) (Ss Sc S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K)
-    (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) (c : Claim) (i : Nat) (m : MachineData) :
-    Nat → MachineState → DataMem × (Claim → MLoc) → Prop
-  | 0 => SinkAt0 rt Ss σ0 T sc 4 m0 msg pin cx a w c i m
-  | 1 => SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m
-  | 2 => SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m
-  | _ + 3 => fun st s ↦ SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s ∨
-      SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s
-
-/-- **The field `rep` of `SinkCodeStepsOff InHole`** at each boundary of `pubAt`. -/
-theorem pubAt_rep {ka ki kq : Nat} (c : Claim) (i : Nat) (m : MachineData) (b : Nat) (st : MachineState)
-    (s : DataMem × (Claim → MLoc))
-    (hH : HoleAt m0 a Ss m (pubAt rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b) st s) :
-    readPRepAt cx σ0 T sc 4 m0 pin a w st.data.dmem s := by
-  refine hH.rep ?_
-  have h1 := hH.base
-  match b, h1 with
-  | 0, h1 => exact sinkAt0_rep c i m st s h1
-  | 1, h1 => exact sinkAt1_rep c i m st s h1
-  | 2, h1 => exact sinkAt2_rep c i m st s h1
-  | _ + 3, h1 => exact Or.elim h1 (sinkAt3_rep c i m st s) fun h4 ↦ h4.rep
-
-/-- **The field `stable` of `SinkCodeStepsOff InHole`** at each boundary of `pubAt`: another claim makes one step of the
-model, and the new memory represents its result with the place. -/
-theorem pubAt_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) {ka ki kq : Nat}
-    (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) (b : Nat) (st : MachineState)
-    (s s' : DataMem × (Claim → MLoc)) (M' : DataMem)
-    (hH : HoleAt m0 a Ss m (pubAt rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b) st s)
-    (hstep : OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
-    (hM : readPRepAt cx σ0 T sc 4 m0 pin a w M' s')
-    (hkept : KeptOff (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh st.data.dmem M')
-    (hk : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
-      M'.get? q = st.data.dmem.get? q)
-    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap 4 m0 pin M', b ∈ σ₁.live) ∧
-        (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
-          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-          JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) st.data.dmem q)) ∧
-        RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ₁ M' ∧
-        ∀ b ∈ readHeap 4 m0 pin M', b ∈ readHeap 4 m0 pin st.data.dmem ∨
-          ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
-    HoleAt m0 a Ss m (pubAt rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b)
-      ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  refine hH.stable hM fun hM ↦ ?_
-  have h1 := hH.base
-  match b, h1 with
-  | 0, h1 => exact sinkAt0_stable h hS hps hcx hfa c i σ m st s s' M' h1 hstep hM hkept hk hrt
-  | 1, h1 => exact sinkAt1_stable h hS hps hcx hfa c i σ m st s s' M' h1 hstep hM hkept hk hrt
-  | 2, h1 => exact sinkAt2_stable h hS hps hcx hfa c i σ m st s s' M' h1 hstep hM hkept hk hrt
-  | _ + 3, h1 =>
-    exact Or.imp (fun h3 ↦ sinkAt3_stable h hS hps c i σ m st s s' M' h3 hstep hM hkept hk hrt)
-      (fun h4 ↦ sinkRet_stable h hS hps c i σ m st s s' M' h4 hstep hM hkept hk hrt) h1
-
 end
 
 end
@@ -473,10 +328,5 @@ end
 #guard_axioms sinkAt0_startH
 #guard_axioms sinkAt0_segH
 #guard_axioms sinkAt1_segH
-#guard_axioms sinkAt2_segH
-#guard_axioms sinkAt3_segH_done
-#guard_axioms sinkRet_segH
-#guard_axioms pubAt_rep
-#guard_axioms pubAt_stable
 
 end ProverAsm.Commit.X64.Keep
