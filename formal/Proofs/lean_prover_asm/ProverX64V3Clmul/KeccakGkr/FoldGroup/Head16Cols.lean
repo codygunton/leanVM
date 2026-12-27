@@ -34,14 +34,13 @@ theorem clOdd_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 2)
   simp only [clOdd, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_ext, h]
   rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl <;> decide
 
-variable [Host] {k S S' : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat}
 
 /-- **A slot's columns** (`wL2`): from slot `i`'s first load, its 8 columns stored, the loop's head
 for the second slot or past the loop. -/
-theorem stepL2 (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
-    {i : Nat} {st : MachineState} (h : AtLoad k S ws cs n slots start out m0 i st) :
-    Eventually (step1 Host.exe)
+theorem stepL2 {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {i : Nat} {st : MachineState}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 16 S cs.length out m0) (hS : frame 16 + S' ≤ S) (h : AtLoad k S ws cs n slots start out m0 i st) :
+    Eventually tr
       (fun st' ↦ (i = 0 ∧ AtHead k S ws cs n slots start out m0 1 st') ∨
         (i = 1 ∧ AtPast k S ws cs n slots start out m0 st')) st := by
   obtain ⟨hL, hpc, hrdi, hfits⟩ := h
@@ -144,9 +143,14 @@ theorem stepL2 (hp : Placed C k) (hdk : DfKept) (hS : frame 16 + S' ≤ S) {ws :
       rw [this, colsOf_slot hil (by omega) hc hq]
       rfl
     · rcases hwr w hw with ⟨hr, hn⟩ | ⟨hr, ho, hn⟩ <;> rw [hr] at hb <;> cases hb <;> omega
-  refine (walk_df hp hdk wL2 hwf (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) (show ∀ i < 200, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 2784) hbase (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [1]) (by decide) fun j hj ↦ hcf.data nib _ hbf.1 (.inl (hWd j hj)),
+    rwIn (ro := [1]) (show ∀ i < 512, Rd (C2 + BitVec.ofNat 64 i) ∧ Wr (C2 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 1072 - 512 * i) (by omega) (by omega) hrspS htop24 (by omega)), trivial⟩
+  refine (walk_dfR hp hcf.lift wL2 hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl <;> trivial) hpc hm).mono fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    rcases hlf with rfl | rfl <;> trivial) hpc hm).monoR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   have hrcxE : low .W8 (env.regs .rcx) = if i = 0 then 1#8 else 0#8 := hL.rcx
   rcases hlf with rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh <;>

@@ -81,15 +81,16 @@ theorem rsp_ptr8 [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm 
   exact this
 
 /-- At a panic's block with RSP the frame's offset `8`, the frame mapped: the machine stops. -/
-theorem stop_at [Host] {k : Nat} {j j' : Nat} {cs : List (SBool × Bool)} {S : SState} {l : Label}
+theorem stop_at [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k : Nat} {j j' : Nat} {cs : List (SBool × Bool)} {S : SState} {l : Label}
+    (hls : Lift tr Rd Wr) {B : BitVec 64} (hfi : ∀ i < 2248, Rd (B + BitVec.ofNat 64 i) ∧ Wr (B + BitVec.ofNat 64 i))
     (hp : Placed C8 k) (hw : run C8 (jumpTable C8) [] j stackS = some [⟨cs, S, .call l j'⟩])
-    (hl : l ∈ stopEntries) {B : BitVec 64} (hBN : NoWrap B 2248) {st : MachineState}
+    (hl : l ∈ stopEntries) (hBN : NoWrap B 2248) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hrsp : rspOf st.data = B + 8#64)
     (hM : Mapped st.data.dmem B 2248) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually tr AtStop st := by
   have e : rspOf st.data - 8#64 = B := by rw [hrsp, BitVec.add_sub_cancel]
-  exact stop_block hp hw hl hpc (by rw [e]; exact fun i hi ↦ hM i (by omega))
-    (by rw [e]; unfold NoWrap at hBN ⊢; omega)
+  exact stop_block hls hp hw hl hpc (by rw [e]; exact fun i hi ↦ hM i (by omega))
+    (by rw [e]; unfold NoWrap at hBN ⊢; omega) (by rw [e]; exact fun i hi ↦ hfi i (by omega))
 
 /-- **The mask**: four lanes of the byte `15` at the label make `maskYmm`. -/
 theorem mask_eq [Kraken.Labels] {env : Env} {z : BitVec 512} (h : VecOk env maskLanes z)
@@ -131,12 +132,12 @@ theorem base8_add (m0 : MachineData) (x : Nat) :
     base8 m0 + 8#64 + BitVec.ofNat 64 x = base8 m0 + BitVec.ofNat 64 (8 + x) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
-variable [Host] {k S S' : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat}
 
-theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
+theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
+    (hp : Placed C8 k) (hcf : Conf tr Rd Wr 8 S cs.length out m0) (hS : frame 8 + S' ≤ S)
     (hpre : FoldGroupPre 8 S ws cs n slots start out m0) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ AtA k S ws cs n slots start out m0 st)
+    Eventually tr (fun st ↦ AtStop st ∨ AtA k S ws cs n slots start out m0 st)
       ⟨m0, Kraken.label! (label 8)⟩ := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := hpre
@@ -209,15 +210,19 @@ theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
   have hcsLt : cs.length < 2 ^ 64 := by rw [← hrdx]; exact (NativeRustcX64.reg m0 .rdx).isLt
   have hpc0 : Kraken.label! (label 8) = Host.addrOf (k + 0) :=
     hp.label (l := label 8) (j := 0) (by decide)
-  refine Eventually.bind (walk_df hp hdk wA hwf (fun lf hlf ↦ by
+  have hfi := show ∀ i < 2248, Rd (base8 m0 + BitVec.ofNat 64 i) ∧ Wr (base8 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 2240) hbase (by omega) hrspS htop24 (by omega)
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) hfi,
+    roIn (ro := [1]) (by decide) fun i hi ↦ hcf.data nib _ h32 (.inl (.inl (inRange_off (by decide) hi))), trivial⟩
+  refine Eventually.bindR (walk_dfR hp hcf.lift wA hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc0 hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
-  · exact Eventually.mono (stop_at hp wP13 (by simp [stopEntries]) hBN hpc1
+  · exact Eventually.monoR (stop_at hcf.lift hfi hp wP13 (by simp [stopEntries]) hBN hpc1
       ((rsp_ptr8 hm1 wA_stops).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi)) fun _ h ↦ .inl h
-  · exact Eventually.mono (stop_at hp wP2 (by simp [stopEntries]) hBN hpc1
+  · exact Eventually.monoR (stop_at hcf.lift hfi hp wP2 (by simp [stopEntries]) hBN hpc1
       ((rsp_ptr8 hm1 wA_at13.2.2.1).trans (by rw [hb0])) fun i hi ↦ hkept hm1 _ (hfrM i hi)) fun _ h ↦ .inl h
   · obtain ⟨hpush, hwr, hrsp1, hrcx1, hkeep1, hrdi1⟩ := wA_at13
     have hsubE : (Sym.bin .sub .W64 (.reg .rdx)
@@ -282,10 +287,9 @@ theorem stepA (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
       exact wordAt_of_byteOfs (hm1.bytesAt_write (b := base8 m0) (sz := 2248) rfl hq8 (hpush q hq))
 /-- **From `memset`'s return to the cut**: R14 moved to the nibble entries' second half, the mask
 broadcast. -/
-theorem stepC (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out nib : BitVec 64} {m0 : MachineData}
-    {st : MachineState} (h : AtM k S ws cs n slots start out nib m0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColsAt 8 k S ws cs n slots start out nib m0 st') st := by
+theorem stepC {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out nib : BitVec 64} {m0 : MachineData} {st : MachineState}
+    (hp : Placed C8 k) (hcf : Conf tr Rd Wr 8 S cs.length out m0) (hS : frame 8 + S' ≤ S) (h : AtM k S ws cs n slots start out nib m0 st) :
+    Eventually tr (fun st' ↦ ColsAt 8 k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨nib', hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := h.pre
   have hS8 : 2240 ≤ S := by have := hS; simp only [frame] at this; omega
@@ -325,9 +329,16 @@ theorem stepC (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) {ws : 
     rw [h.rsp]
     rfl
   obtain ⟨hmem3, hrsp3, hr14, hkeep3, hmm0⟩ := wC_head
-  refine (walk_df hp hdk wC hwf (fun lf hlf ↦ by
+  have htop24 := hargs.2.1
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) (show ∀ i < 2248, Rd (base8 m0 + BitVec.ofNat 64 i) ∧ Wr (base8 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 2240) hbase (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [1]) (by decide) (fun i hi ↦ by
+      obtain rfl : i = 0 := by omega
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+      exact hcf.data nib' _ hbf.1 (.inl hmD)), trivial⟩
+  refine (walk_dfR hp hcf.lift wC hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    subst hlf; trivial) h.pc hm).mono fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    subst hlf; trivial) h.pc hm).monoR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   subst hlf
   obtain ⟨hm1, -, hpc1⟩ := hh

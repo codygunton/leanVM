@@ -64,13 +64,12 @@ theorem inRange_of_sub {a : BitVec 64} {x n m : Nat} (hm : a.toNat + m ≤ 2 ^ 6
   rw [hax] at hp
   omega
 
-variable [Host] {k S S' : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat}
 
 /-- **From the first load to `memset`'s return**: the columns, the `BitFold`'s checks, `memset`. -/
-theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset : MemsetSpec S')
-    {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64}
-    {m0 : MachineData} {st : MachineState} (h : AtA k S ws cs n slots start out m0 st) :
-    Eventually (step1 Host.exe)
+theorem stepB {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {st : MachineState}
+    (hp : Placed C8 k) (hcf : Conf tr Rd Wr 8 S cs.length out m0) (hS : frame 8 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (h : AtA k S ws cs n slots start out m0 st) :
+    Eventually tr
       (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := h.pre
@@ -194,7 +193,14 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
   have hBN : NoWrap (base8 m0) 2248 := by unfold NoWrap; omega
   have hkept : ∀ {m : MachineData} {S : SState}, Match env S m → Kept m0.dmem m.dmem :=
     fun hm' p hp ↦ hm'.kept_ro hwf p (h.mapped p hp)
-  refine Eventually.bind (walk_df hp hdk wB hwf (fun lf hlf ↦ by
+  have hfi := show ∀ i < 2248, Rd (base8 m0 + BitVec.ofNat 64 i) ∧ Wr (base8 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 2240) hbase (by omega) hrspS htop24 (by omega)
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1, 2, 3]) (show ∀ i < 2256, Rd (base8 m0 + BitVec.ofNat 64 i) ∧ Wr (base8 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 2240) hbase (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [1, 2, 3]) (by decide) fun i hi ↦ hcf.data nib _ h32 (.inl (hd1 i hi)),
+    roIn (ro := [1, 2, 3]) (by decide) fun i hi ↦ hcf.data nib _ h32 (.inl (hd2 i hi)),
+    roIn (ro := [1, 2, 3]) (by decide) fun i hi ↦ hcf.data nib _ h32 (.inl (hd3 i hi)), trivial⟩
+  refine Eventually.bindR (walk_dfR hp hcf.lift wB hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl
     · trivial
@@ -203,9 +209,9 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.mono (stop_at hp wP15 (by simp [stopEntries]) hBN hpc1
+  · exact Eventually.monoR (stop_at hcf.lift hfi hp wP15 (by simp [stopEntries]) hBN hpc1
       (rsp_ptr8 hm1 wB_stops.1) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
-  · exact Eventually.mono (stop_at hp wP16 (by simp [stopEntries]) hBN hpc1
+  · exact Eventually.monoR (stop_at hcf.lift hfi hp wP16 (by simp [stopEntries]) hBN hpc1
       (rsp_ptr8 hm1 wB_stops.2) fun i hi ↦ hkept hm1 _ (hfrM i (by omega))) fun _ h ↦ .inl h
   obtain ⟨hcols, hwr, -, hrsp2, hrdi2, hrdx2, hrsi2, hrbx2, hr14, hr12, hr15, hkeep2⟩ := wB_memset
   -- the call of `memset`
@@ -243,7 +249,14 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
       unfold Apart
       rw [hB 672 (by decide)]
       omega
-  refine call_leaf (env := env) hpc1 hset hPc
+  have hPw : (∀ q, scratchRet st1.data S' q → Rd q ∧ Wr q) ∧
+      ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q → Wr q := by
+    refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+    · rw [KeccakGkr.scratchRet_iff (by rw [hrspB]; omega) (by rw [hrspB]; omega), hrspB] at hq
+      exact hcf.stk q (by omega) (by omega)
+    · rw [hdst, hlen1, ProverX64V3Clmul.Runtime.inRange_iff (by rw [hB 672 (by decide)]; omega), hB 672 (by decide)] at hq
+      exact (hcf.stk q (by omega) (by omega)).2
+  refine NativeRustcX64.Sym.Cfg.call_leafR (env := env) hpc1 hset ⟨hPc, hPw⟩
     fun st3 hpc3 hrsp3 ⟨⟨⟨d, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept3⟩, hdf3⟩ ↦ .done _ (.inr ⟨nib, ?_⟩)
   rw [hdst, hlen1] at hbytes hso
   rw [hsi] at hbytes
@@ -365,16 +378,17 @@ theorem stepB (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset 
   · exact fun p hp ↦ hkept3 p (hkept hm1 p hp)
 
 /-- **`fold_group::<8>`'s head**: from the entry, the cut or a stop. -/
-theorem head8 (hp : Placed C8 k) (hdk : DfKept) (hS : frame 8 + S' ≤ S) (hset : MemsetSpec S') :
-    HeadSpec 8 k S := by
-  intro ws cs n slots start out m0 hpre
-  refine (stepA hp hdk hS hpre).bind fun st h ↦ ?_
+theorem head8
+    (hp : Placed C8 k) (hS : frame 8 + S' ≤ S) (hset : MemsetR tr Rd Wr S') :
+    HeadSpec tr Rd Wr 8 k S := by
+  intro ws cs n slots start out m0 hcf hpre
+  refine (stepA hp hcf hS hpre).bindR fun st h ↦ ?_
   rcases h with hs | hA
   · exact .done _ (.inr hs)
-  refine (stepB hp hdk hS hset hA).bind fun st2 h2 ↦ ?_
+  refine (stepB hp hcf hS hset hA).bindR fun st2 h2 ↦ ?_
   rcases h2 with hs | ⟨nib, hM⟩
   · exact .done _ (.inr hs)
-  exact (stepC hp hdk hS hM).mono fun _ h ↦ .inl ⟨nib, h⟩
+  exact (stepC hp hcf hS hM).monoR fun _ h ↦ .inl ⟨nib, h⟩
 
 end
 

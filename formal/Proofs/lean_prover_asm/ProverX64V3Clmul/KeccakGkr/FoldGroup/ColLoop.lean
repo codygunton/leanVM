@@ -57,10 +57,10 @@ theorem lt64 {a : Nat} (h : a ≤ 98304) : a < 2 ^ 64 := Nat.lt_of_le_of_lt h (b
 end
 
 public section
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The column loop of limb `k`, half `h`**: from zero accumulators to `columnAcc`. -/
-theorem col_loop {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {lim : Nat}
+theorem col_loop (hl : Lift tr Rd Wr) {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {lim : Nat}
     {lbl : Label} (hk : blk.IsInfixAt Host.prog off) (hok : colOk blk h colsOff nibR lim lbl = true)
     (hlbl : Kraken.Labels.label! lbl = Host.addrOf off) (hR : nibR ≠ .rcx ∧ nibR ≠ .rax)
     {N k : Nat} (hN : 0 < N) (hN64 : N ≤ 64) (hlim : lim = if h = 0 then 64 * N else 1536 * N)
@@ -74,8 +74,10 @@ theorem col_loop {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {li
     (hnib : ∀ j < N, ∀ t < 16, ∀ p < 32, st.data.dmem.get? (nibWin h nibR st.data +
       BitVec.ofNat 64 (1536 * j + 32 * t + p)) = some (nibbles (24 * j + 8 * k + t / 2) (t % 2) p))
     (hmask : (st.data.zmms.get512 .mm0).setWidth 256 = nibbleMask)
-    (hacc : ∀ i < 8, st.data.zmms.get512 (accReg i) = 0#512) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
+    (hacc : ∀ i < 8, st.data.zmms.get512 (accReg i) = 0#512)
+    (hRc : ∀ j < N, ∀ p < 32, Rd (colWin h colsOff st.data + BitVec.ofNat 64 (64 * j + p)))
+    (hRn : ∀ j < N, ∀ p < 512, Rd (nibWin h nibR st.data + BitVec.ofNat 64 (1536 * j + p))) :
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
       reg st'.data .rcx = reg st.data .rcx + BitVec.ofNat 64 (64 * N) ∧
       reg st'.data .rax = reg st.data .rax + BitVec.ofNat 64 (1536 * N) ∧
       (∀ r, r ≠ .rcx → r ≠ .rax → reg st'.data r = reg st.data r) ∧
@@ -130,9 +132,9 @@ theorem col_loop {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {li
     split_ifs
     · exact (ofNat_inj64 (lt64 (by omega)) (lt64 (by omega))).trans (by omega)
     · exact (ofNat_inj64 (lt64 (by omega)) (lt64 (by omega))).trans (by omega)
-  refine (col_iter hk hok hlbl s hpcs (c := fun p ↦ cols j (32 * h + p))
+  refine (col_iter hl hk hok hlbl s hpcs (c := fun p ↦ cols j (32 * h + p))
     (T := fun t p ↦ nibbles (24 * j + 8 * k + t / 2) (t % 2) p) (A := acc j) ?_ ?_ ?_ ?_
-    (by rw [h0]; exact hmask) haccs).mono
+    (by rw [h0]; exact hmask) haccs ?_ ?_).monoR
     fun s' ⟨hpc', hcx', hax', hregs', h0', hacc', hmem', hdf'⟩ ↦ ?_
   · rw [hcw]
     unfold NoWrap at hcnw ⊢
@@ -148,6 +150,12 @@ theorem col_loop {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {li
   · intro t ht p hp
     rw [hmem, hnw, BitVec.add_assoc, ← BitVec.ofNat_add, ← Nat.add_assoc]
     exact hnib j hj t ht p hp
+  · intro p hp
+    rw [hcw, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hRc j hj p hp
+  · intro p hp
+    rw [hnw, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hRn j hj p hp
   -- After the pass.
   have hacc1 : ∀ i < 8, s'.data.zmms.get512 (accReg i) = (acc (j + 1) i).setWidth 512 := by
     intro i hi

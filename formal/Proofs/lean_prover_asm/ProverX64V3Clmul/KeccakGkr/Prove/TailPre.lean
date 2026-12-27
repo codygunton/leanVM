@@ -131,6 +131,32 @@ theorem RunT.get_eq (h : RunT c lines bl sp pf pv σc d) {p : BitVec 64} (hp : �
     · exact hp (.inr (.inr (.inr hx)))
     · exact not_isNone_of_isSome hm hx
 
+/-- **The pool's threads are ready for a dispatch along the run**: the run writes none of the words that only the
+threads' code reads. -/
+theorem RunT.there (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hT : 2 ≤ c.X.T) :
+    c.X.There σc lines d.dmem := by
+  have h0 := he.there hT
+  have hpb : ∀ q, ProofB c q → ¬c.X.Shared c.lines c.m0.dmem q ∧ ¬scratchRet c.m0 c.n q := fun q hq ↦
+    ⟨(proofB_ps hq).elim (fun h' ↦ he.objX q (.inr (.inr (.inl h')))) fun h' ↦ he.objX q (.inr (.inr (.inr h'))),
+      (he.psBytes_off (proofB_ps hq)).1⟩
+  have hgot : ∀ q, ProofB c q → GotApart q 1 := fun q ⟨b, hb, hin⟩ l hl i hi hq ↦
+    (Frame.live_off (Frame.refl (W := fun _ ↦ False) (G := fun _ ↦ False) he.rt) (he.psBlocks_live b (by
+      simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))) hin).2 l hl i hi (eq_of_inRange_one hq).symm
+  refine h0.next_give (h0.entryOk_give he.rt he.disp he.stackX fun q hq ↦ ⟨(hpb q hq).1, (hpb q hq).2, hgot q hq⟩) hT
+    (h.since hT) h.disp h.keep fun q hq ↦ ?_
+  have hs : c.X.Shared c.lines c.m0.dmem q := Mle.FillTab.Disp.shared_of_ro hT hq
+  have hW := h0.ro_not_W he.disp hT hq
+  refine h.get_eq (fun hx ↦ ?_) (fun hx ↦ ?_) (fun hx ↦ he.objX q (.inl hx) hs) (he.disp.mapped q hs)
+  · rcases hx with hx | hx | hx | hx
+    · exact (he.disp.own q hs).1 hx
+    · exact not_isNone_of_isSome (he.disp.mapped q hs) hx
+    · exact hW (.inr (.inr hx))
+    · exact (hpb q hx).1 hs
+  · rcases hx with hx | hx | hx
+    · exact he.stackX q hx hs
+    · exact he.objX q (.inr (.inr (.inl hx))) hs
+    · exact hW hx
+
 /-- **The transcript call's precondition** at a call from `d`, the callee's RSP `j` below the
 entry's, its stack `N` bytes down to the call's lowest byte, on regions `rs` each the opening, a
 piece of the frame's region or a block of the run, pairwise apart. -/
@@ -188,7 +214,7 @@ theorem RunT.tcallPre (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {j N :
     exact hp.elim (fun h' ↦ (he.oldLine_off h').1) fun h' ↦ (he.psBytes_off (proofB_ps h')).1
   refine ⟨hrt, hdf, by have := he.rsp16; omega,
     h.ps, fun i hi ↦ ?_, fun r hr ↦ ?_, hpw, fun p hp ↦ ?_, fun p hp ↦ ?_, hrc_nw, nw3,
-    fun p hp ↦ ?_, he.gotApart.2, h.disp, fun q hq hs ↦ ?_⟩
+    fun p hp ↦ ?_, he.gotApart.2, h.disp, fun q hq hs ↦ ?_, h.there he⟩
   · -- The round constants keep their values.
     have hmap : (c.m0.dmem.get? (rcAddr + BitVec.ofNat 64 i)).isSome := by
       rw [he.rc i hi]; rfl

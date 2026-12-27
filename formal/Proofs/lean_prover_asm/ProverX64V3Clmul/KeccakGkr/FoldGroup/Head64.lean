@@ -114,7 +114,7 @@ theorem load_of_usizeAt [Kraken.Labels] {env : Env} {r v : Nat}
 theorem bv_of_toNat {x : BitVec 64} {v : Nat} (h : x.toNat = v) : x = BitVec.ofNat 64 v := by
   rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-variable [Host] {k S S' : Nat} {ws : List E} {cs : List K} {n : Nat} {slots : List Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat} {ws : List E} {cs : List K} {n : Nat} {slots : List Nat}
   {start : Nat} {out : BitVec 64} {m0 : MachineData}
 
 /-- Outside the call's stack, memory in the loop is the entry's. -/
@@ -145,9 +145,10 @@ theorem Inv64.transfer {i : Nat} {st st' : MachineState}
   df := hdf.trans h.df
 
 /-- **From the entry to the slot loop's head**: the prologue, the columns zeroed, no slot done. -/
-theorem stepA64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S)
+theorem stepA64
+    (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) (hS : frame 64 + S' ≤ S)
     (hpre : FoldGroupPre 64 S ws cs n slots start out m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 146) ∧
+    Eventually tr (fun st ↦ st.pc = Host.addrOf (k + 146) ∧
       Inv64 S ws cs n slots start out m0 0 st) ⟨m0, Kraken.label! (label 64)⟩ := by
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := id hpre
@@ -175,9 +176,11 @@ theorem stepA64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S)
     omega
   have hpc0 : Kraken.label! (label 64) = Host.addrOf (k + 0) :=
     hp.label (l := label 64) (j := 0) (by decide)
-  refine (walk_df hp hdk wA64 hwf (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := []) (show ∀ i < 5848, Rd (base64 m0 + BitVec.ofNat 64 i) ∧ Wr (base64 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 5824) hbase (by omega) hrspS htop24 (by omega)), trivial⟩
+  refine (walk_dfR hp hcf.lift wA64 hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    subst hlf; trivial) hpc0 hm).mono fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    subst hlf; trivial) hpc0 hm).monoR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   subst hlf
   obtain ⟨hm1, -, hpc1⟩ := hh
@@ -205,9 +208,10 @@ theorem stepA64 (hp : Placed C64 k) (hdk : DfKept) (hS : frame 64 + S' ≤ S)
 
 /-- **Slot `i`'s bounds checks**: a stop, or the first load, RAX the slot's word index, its 64 words
 inside `committed`. -/
-theorem stepL1 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : MachineState}
+theorem stepL1 {i : Nat} {st : MachineState}
+    (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) (hi : i < 8)
     (h : Inv64 S ws cs n slots start out m0 i st) (hpc : st.pc = Host.addrOf (k + 146)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 155) ∧
+    Eventually tr (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 155) ∧
       Inv64 S ws cs n slots start out m0 i st' ∧
       reg st'.data .rax = BitVec.ofNat 64 (idx64 slots n start i) ∧
       idx64 slots n start i + 64 ≤ cs.length)) st := by
@@ -251,16 +255,22 @@ theorem stepL1 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
   have hrspK : ∀ {S1 : SState} {st1 : MachineState}, Match env S1 st1.data →
       keeps S1 [.rsp] = true → rspOf st1.data = base64 m0 + 8#64 :=
     fun hm1 hk ↦ (Match.reg_kept hm1 hk List.mem_cons_self).trans h.rsp
-  refine Eventually.bind (walk_df hp hdk wL1 hwf (fun lf hlf ↦ by
+  have hslA : ∀ j < 8, ArgsFp 64 m0 (off (reg m0 .r8) (8 * i) + BitVec.ofNat 64 j) := fun j hj ↦ .inr ⟨by decide, by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), addN (by omega), hA]
+    omega⟩
+  have hfi := show ∀ i < 5832, Rd (base64 m0 + BitVec.ofNat 64 i) ∧ Wr (base64 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 5824) hbase (by omega) hrspS htop24 (by omega)
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨roIn (ro := [0]) (by decide) fun j hj ↦ hcf.data nib _ hbf.1 (.inr (hslA j hj)), trivial⟩
+  refine Eventually.bindR (walk_dfR hp hcf.lift wL1 hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
-  · exact (stopAt hp wPan16 (by simp [stopEntries]) (by decide) hBN hpc1
-      (hrspK hm1 wL1_stops.1) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).mono fun _ h ↦ .inl h
-  · exact (stopAt hp wPan19 (by simp [stopEntries]) (by decide) hBN hpc1
-      (hrspK hm1 wL1_stops.2) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).mono fun _ h ↦ .inl h
+  · exact (stopAt hcf.lift hfi hp wPan16 (by simp [stopEntries]) (by decide) hBN hpc1
+      (hrspK hm1 wL1_stops.1) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).monoR fun _ h ↦ .inl h
+  · exact (stopAt hcf.lift hfi hp wPan19 (by simp [stopEntries]) (by decide) hBN hpc1
+      (hrspK hm1 wL1_stops.2) fun j hj ↦ hm1.kept_ro hwf _ (hfrM j hj)).monoR fun _ h ↦ .inl h
   obtain ⟨hmem1, hrax1, hkeep1⟩ := wL1_load
   have hidxLt : idx64 slots n start i < 2 ^ 64 :=
     hslot _ (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil])
@@ -281,11 +291,12 @@ theorem stepL1 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
 
 /-- **Slot `i`'s columns**: from the first load, its 8 columns stored, to the loop's head with slot
 `i + 1` or past the loop after the last slot. -/
-theorem stepL2 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : MachineState}
+theorem stepL2 {i : Nat} {st : MachineState}
+    (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) (hi : i < 8)
     (h : Inv64 S ws cs n slots start out m0 i st) (hpc : st.pc = Host.addrOf (k + 155))
     (hrax : reg st.data .rax = BitVec.ofNat 64 (idx64 slots n start i))
     (hfit : idx64 slots n start i + 64 ≤ cs.length) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually tr (fun st' ↦
       (i + 1 < 8 ∧ st'.pc = Host.addrOf (k + 146) ∧ Inv64 S ws cs n slots start out m0 (i + 1) st') ∨
       (i + 1 = 8 ∧ st'.pc = Host.addrOf (k + 267) ∧ Inv64 S ws cs n slots start out m0 (i + 1) st'))
       st := by
@@ -424,9 +435,16 @@ theorem stepL2 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     show reg st.data .r14 + BitVec.ofNat 64 1 = _
     rw [h.r14, ← BitVec.ofNat_add]
-  refine (walk_df hp hdk wL2 hwf (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [2]) (show ∀ i < 152, Rd (base64 m0 + BitVec.ofNat 64 i) ∧ Wr (base64 m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 5824) hbase (by omega) hrspS htop24 (by omega)),
+    rwIn (ro := [2]) (show ∀ i < 512, Rd (B1 + BitVec.ofNat 64 i) ∧ Wr (B1 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 5672 - 512 * i) (by omega) (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [2]) (by decide) fun j hj ↦ hcf.data nib _ hbf.1 (.inl (.inr (.inr (.inl (by
+      rw [hWdef, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact inRange_off (by omega) (by omega)))))), trivial⟩
+  refine (walk_dfR hp hcf.lift wL2 hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl <;> trivial) hpc hm).mono fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    rcases hlf with rfl | rfl <;> trivial) hpc hm).monoR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   have hcases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
   rcases hlf with rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh <;>
@@ -439,19 +457,20 @@ theorem stepL2 (hp : Placed C64 k) (hdk : DfKept) {i : Nat} (hi : i < 8) {st : M
 
 /-- **The slot loop**: from its head with slot `i` next, a stop, or past the loop with the 8 slots'
 columns. -/
-theorem loop64 (hp : Placed C64 k) (hdk : DfKept) :
+theorem loop64
+    (hp : Placed C64 k) (hcf : Conf tr Rd Wr 64 S cs.length out m0) :
     ∀ d i (st : MachineState), i + d = 8 → i < 8 → Inv64 S ws cs n slots start out m0 i st →
       st.pc = Host.addrOf (k + 146) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually tr (fun st' ↦ AtStop st' ∨
         (st'.pc = Host.addrOf (k + 267) ∧ Inv64 S ws cs n slots start out m0 8 st')) st
   | 0, _, _, hd, hi, _, _ => absurd hi (by omega)
   | d + 1, i, st, hd, hi, h, hpc => by
-    refine (stepL1 hp hdk hi h hpc).bind fun st1 h1 ↦ ?_
+    refine (stepL1 hp hcf hi h hpc).bindR fun st1 h1 ↦ ?_
     rcases h1 with hs | ⟨hpc1, h1, hrax, hfit⟩
     · exact .done _ (.inl hs)
-    refine (stepL2 hp hdk hi h1 hpc1 hrax hfit).bind fun st2 h2 ↦ ?_
+    refine (stepL2 hp hcf hi h1 hpc1 hrax hfit).bindR fun st2 h2 ↦ ?_
     rcases h2 with ⟨hlt, hpc2, h2⟩ | ⟨heq, hpc2, h2⟩
-    · exact loop64 hp hdk d (i + 1) st2 (by omega) hlt h2 hpc2
+    · exact loop64 hp hcf d (i + 1) st2 (by omega) hlt h2 hpc2
     · exact .done _ (.inr ⟨hpc2, heq ▸ h2⟩)
 
 end

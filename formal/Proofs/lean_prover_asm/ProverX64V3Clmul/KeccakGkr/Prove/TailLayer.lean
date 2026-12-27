@@ -195,7 +195,7 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
   rw [hr81] at hdr
   rw [hrdi1] at hcl' htc
   rw [hrsi1] at htc
-  obtain ⟨hrp, hdf2, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
+  obtain ⟨hrp, hdf2, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
   let bl := claimBlocks (lastPb g) (lastWb g) ++ loopRest g a
   -- The run after the call: the new claim's blocks handed out.
   have hf592 : FramePiece c (fa c 592, 456) := ⟨592, by norm_num, by norm_num, rfl⟩

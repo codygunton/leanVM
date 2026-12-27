@@ -34,14 +34,13 @@ theorem nextS_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 4)
   simp only [nextS, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, h]
   rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 by omega) with rfl | rfl | rfl | rfl <;> decide
 
-variable [Host] {k S S' : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat}
 
 /-- **A slot's columns** (`wL2`): from slot `i`'s first load, its 8 columns stored, the loop's head
 for the second slot or past the loop. -/
-theorem stepL2 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
-    {i : Nat} {st : MachineState} (h : AtLoad k S ws cs n slots start out m0 i st) :
-    Eventually (step1 Host.exe)
+theorem stepL2 {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {i : Nat} {st : MachineState}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (h : AtLoad k S ws cs n slots start out m0 i st) :
+    Eventually tr
       (fun st' ↦ (i + 1 < 4 ∧ AtHead k S ws cs n slots start out m0 (i + 1) st') ∨
         (i = 3 ∧ AtPast k S ws cs n slots start out m0 st')) st := by
   obtain ⟨hL, hpc, hrdi, hfits⟩ := h
@@ -147,9 +146,14 @@ theorem stepL2 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws :
       rw [this, colsOf_slot hil (by omega) hc hq]
       rfl
     · rcases hwr w hw with ⟨hr, hn⟩ | ⟨hr, ho, hn⟩ <;> rw [hr] at hb <;> cases hb <;> omega
-  refine (walk_df hp hdk wL2 hwf (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) (show ∀ i < 200, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 3808) hbase (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [1]) (by decide) fun j hj ↦ hcf.data nib _ hbf.1 (.inl (hWd j hj)),
+    rwIn (ro := [1]) (show ∀ i < 512, Rd (C2 + BitVec.ofNat 64 i) ∧ Wr (C2 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 2096 - 512 * i) (by omega) (by omega) hrspS htop24 (by omega)), trivial⟩
+  refine (walk_dfR hp hcf.lift wL2 hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl <;> trivial) hpc hm).mono fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    rcases hlf with rfl | rfl <;> trivial) hpc hm).monoR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   have hr14E : env.regs .r14 = BitVec.ofNat 64 i := hL.r14
   rcases hlf with rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh <;>

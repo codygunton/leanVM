@@ -199,32 +199,34 @@ theorem FoldBitFoldAt.mapped {d : DataMem} {N : Nat} {f nib : BitVec 64} {ws : L
     rwa [show off f 48 + BitVec.ofNat 64 (i - 16) = f + 32#64 + BitVec.ofNat 64 i by
       simp only [off]; bv_omega] at this
 
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A panic's block** of any code: from RSP `8` above a mapped run of at least `16` bytes, the
 machine stops. -/
 theorem stopAt {code : List Directive} {k j j' : Nat} {cs : List (SBool × Bool)} {S : SState}
-    {l : Label} (hp : Placed code k)
+    {l : Label} (hls : Lift tr Rd Wr) {B : BitVec 64} {sz : Nat} (hfi : ∀ i < sz, Rd (B + BitVec.ofNat 64 i) ∧ Wr (B + BitVec.ofNat 64 i))
+    (hp : Placed code k)
     (hw : run code (jumpTable code) [] j stackS = some [⟨cs, S, .call l j'⟩])
-    (hl : l ∈ stopEntries) {B : BitVec 64} {sz : Nat} (hsz : 16 ≤ sz) (hBN : NoWrap B sz)
+    (hl : l ∈ stopEntries) (hsz : 16 ≤ sz) (hBN : NoWrap B sz)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hrsp : rspOf st.data = B + 8#64)
     (hM : Mapped st.data.dmem B sz) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually tr AtStop st := by
   have e : rspOf st.data - 8#64 = B := by rw [hrsp, BitVec.add_sub_cancel]
-  exact stop_block hp hw hl hpc (by rw [e]; exact fun i hi ↦ hM i (by omega))
-    (by rw [e]; unfold NoWrap at hBN ⊢; omega)
+  exact stop_block hls hp hw hl hpc (by rw [e]; exact fun i hi ↦ hM i (by omega))
+    (by rw [e]; unfold NoWrap at hBN ⊢; omega) (by rw [e]; exact fun i hi ↦ hfi i (by omega))
 
 /-- **A call of `memset`** with RSP at `B`, on the `len` bytes at `B + o` (`8 ≤ o`), the `S'` bytes
 below `B` the callee's stack: the machine returns to the directive after the call with RSP `B + 8`,
 the bytes zero, memory the same outside them and the callee's stack, the callee-saved registers
 and the mapped bytes kept, the direction flag clear. -/
-theorem memset_leaf [Kraken.Labels] {env : Env} {k i S' : Nat} {st : MachineState}
-    {R : MachineState → Prop} (hset : MemsetSpec S') (hpc : Stop.Ok env k st (.call "memset" i))
+theorem memset_leaf {env : Env} {k i S' : Nat} {st : MachineState}
+    {R : MachineState → Prop} (hset : MemsetR tr Rd Wr S') (hpc : Stop.Ok env k st (.call "memset" i))
     {B : BitVec 64} {o len : Nat} (hrsp : rspOf st.data = B)
     (hdst : reg st.data .rdi = B + BitVec.ofNat 64 o) (hlen : (reg st.data .rdx).toNat = len)
     (hsi : (reg st.data .rsi).toNat = 0) (h8 : 8 ≤ o) (hBN : B.toNat + o + len < 2 ^ 64)
     (hS' : S' ≤ B.toNat) (hM : Mapped st.data.dmem (B - BitVec.ofNat 64 S') (S' + o + len))
     (hdf : st.data.df = false)
+    (hfp : ∀ q : BitVec 64, B.toNat - S' ≤ q.toNat → q.toNat < B.toNat + o + len → Rd q ∧ Wr q)
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B + 8#64 →
       (∀ j < len, st'.data.dmem.get? (B + BitVec.ofNat 64 (o + j)) = some 0) →
       (∀ p, ¬ (B.toNat - S' ≤ p.toNat ∧ p.toNat < B.toNat) →
@@ -232,8 +234,8 @@ theorem memset_leaf [Kraken.Labels] {env : Env} {k i S' : Nat} {st : MachineStat
         st'.data.dmem.get? p = st.data.dmem.get? p) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       Kept st.data.dmem st'.data.dmem → st'.data.df = false →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually tr R st') :
+    Eventually tr R st := by
   have hBo : (B + BitVec.ofNat 64 o).toNat = B.toNat + o := addN (by omega)
   have hBS : (B - BitVec.ofNat 64 S').toNat = B.toNat - S' := KeccakGkr.toNat_sub_of_le hS'
   have hMB : ∀ x, x < o + len → (st.data.dmem.get? (B + BitVec.ofNat 64 x)).isSome := fun x hx ↦ by
@@ -259,7 +261,14 @@ theorem memset_leaf [Kraken.Labels] {env : Env} {k i S' : Nat} {st : MachineStat
       unfold Apart
       rw [hBo]
       omega
-  refine call_leaf (env := env) hpc hset hPc
+  have hPw : (∀ q, scratchRet st.data S' q → Rd q ∧ Wr q) ∧
+      ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q → Wr q := by
+    refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+    · rw [KeccakGkr.scratchRet_iff (by rw [hrsp]; omega) (by rw [hrsp]; omega), hrsp] at hq
+      exact hfp q (by omega) (by omega)
+    · rw [hdst, hlen, ProverX64V3Clmul.Runtime.inRange_iff (by rw [hBo]; omega), hBo] at hq
+      exact (hfp q (by omega) (by omega)).2
+  refine NativeRustcX64.Sym.Cfg.call_leafR (env := env) hpc hset ⟨hPc, hPw⟩
     fun st3 hpc3 hrsp3 ⟨⟨⟨d, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept3⟩, hdf3⟩ ↦ ?_
   rw [hdst, hlen, hsi] at hbytes
   rw [hdst, hlen] at hso

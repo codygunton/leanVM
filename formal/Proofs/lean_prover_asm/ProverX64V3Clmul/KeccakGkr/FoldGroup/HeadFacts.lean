@@ -174,28 +174,18 @@ theorem Match.reg_kept [Kraken.Labels] {env : Env} {S : SState} {m : MachineData
 
 
 section
-variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
-
-/-- **A walk's leaves**, with the direction flag kept. -/
-theorem walk_df (hp : Placed code k) (hdk : DfKept) {i : Nat} {S : SState} {lv : List Leaf}
-    (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo)
-    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) :
-    Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
-  ((walk_cases hp hw hwf hret hpc hm (R := fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st')
-    fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h⟩).dfKept hdk).mono fun _ ⟨⟨lf, hlf, h⟩, hdf⟩ ↦
-      ⟨lf, hlf, h, hdf⟩
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
 
 /-- RSP's 16 bytes from `8` below as a walk's region `0`. -/
 @[expose] def stackS : SState := init [16] [(.rsp, .ptr 0 8)]
 
 /-- **A panic's block**: its walk calls a stop entry, so the machine stops. -/
-theorem stop_block (hp : Placed code k) {j j' : Nat} {cs : List (SBool × Bool)} {S : SState}
-    {l : Label} (hw : run code jt [] j stackS = some [⟨cs, S, .call l j'⟩]) (hl : l ∈ stopEntries)
+theorem stop_block (hl : Lift tr Rd Wr) (hp : Placed code k) {j j' : Nat} {cs : List (SBool × Bool)} {S : SState}
+    {l : Label} (hw : run code jt [] j stackS = some [⟨cs, S, .call l j'⟩]) (hle : l ∈ stopEntries)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
-    (hM : Mapped st.data.dmem (rspOf st.data - 8#64) 16) (hN : NoWrap (rspOf st.data - 8#64) 16) :
-    Eventually (step1 Host.exe) AtStop st := by
+    (hM : Mapped st.data.dmem (rspOf st.data - 8#64) 16) (hN : NoWrap (rspOf st.data - 8#64) 16)
+    (hRW : ∀ i < 16, Rd (rspOf st.data - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf st.data - 8#64 + BitVec.ofNat 64 i)) :
+    Eventually tr AtStop st := by
   let env : Env := { Env.ofMachine st.data [(rspOf st.data - 8#64, 16)] (fun _ ↦ 0)
     (Host.addrOf (k + j')).toBitVec with roRegions := [] }
   have hwf : env.WFRo := by
@@ -208,13 +198,13 @@ theorem stop_block (hp : Placed code k) {j j' : Nat} {cs : List (SBool × Bool)}
     refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
     show rspOf st.data = rspOf st.data - 8#64 + BitVec.ofInt 64 8
     rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
-  refine walk_cases hp hw hwf (fun lf hlf ↦ by
+  refine (walk_dfR hp hl hw hwf (EnvIn.of ⟨rwIn (ro := []) hRW, trivial⟩) (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     subst hlf
-    rfl) hpc hm fun lf hlf st' h ↦ ?_
+    rfl) hpc hm).monoR fun st' ⟨lf, hlf, h, _⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   subst hlf
-  exact .done _ ⟨l, hl, h.2.2.1⟩
+  exact ⟨l, hle, h.2.2.1⟩
 
 end
 
