@@ -26,6 +26,12 @@ What changes against `SinkCodeStepsOff`:
 - **`stable` and `keep` are for a whole segment of the other claim** (`OtherSinkSeg`), not for one step. The pool has no
   state between two steps of a segment, so it cannot give the premises for one step (`CodeSteps.stable`, `OtherSeg`).
 - **`held`**: no set has a byte of a word on which a call is open.
+- **The sets have bounds**, for the claim's own code around the call: `rdIn`, `wrIn`, and `words` for the atomic words.
+  `sets`: they read only the RSP and the RDX of the call's entry.
+- **An atomic end names its word** in the memory at the segment's start, and what the segment wrote. The words of `L`
+  are apart from the `Once` words (`wordsOff`).
+- **`later`**: a segment keeps the claim's later blocks ready, so the claim can call the sink on them.
+- **`heap`**: a block of the job's heap is there in each memory, or it is a held block that lies in `Fresh`.
 - **`Priv`**: the bytes that a call needs unchanged but are no job bytes: the block that `calloc` gave, before the end
   of the call puts it in the job's heap.
 
@@ -41,11 +47,16 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 /-- A live block in no worker's own list: no claim can free it. -/
 def HeldBlock (T : Nat) (γ : Ghost) (b : BitVec 64 × Nat) : Prop := b ∈ γ.rt.live ∧ ∀ v < T, b ∉ γ.tok v
 
+/-- The byte `q` is in the GOT slot of a function that the sink's code calls: one that ends no segment, or `calloc`. The
+slot of `__tls_get_addr` is not here, because the pool bars it to the claims. -/
+def SinkGot [Kraken.Labels] (q : BitVec 64) : Prop :=
+  ∃ l ∈ ["memcpy", "memmove", "memset", "bcmp", "calloc"], InRange (gotAddr l) 8 q
+
 /-- **What a segment of a call does to memory and to the ghost state**, from `d` to `d'`: it is a step of worker `wk`
-(`GhostStep`), and memory changes only in the call's write set `W`, in the runtime's memory, in unmapped memory, and in
-the `Once` words `O`. -/
+(`GhostStep`), no worker's own blocks change, and memory changes only in the call's write set `W`, in the runtime's
+memory, in unmapped memory, and in the `Once` words `O`. -/
 def SinkMove (wk : Nat) (O W : BitVec 64 → Prop) (γ γ' : Ghost) (d d' : DataMem) : Prop :=
-  GhostStep wk γ γ' d d' ∧
+  GhostStep wk γ γ' d d' ∧ γ'.tok = γ.tok ∧
     SameOutside d d' fun q ↦ W q ∨ γ.rt.own q ∨ (d.get? q).isNone ∨ ∃ a, O a ∧ InRange a 4 q
 
 /-- **Another claim's segment**: `s'` is `s`, or the state after the steps of one segment of a call of a claim that is
@@ -55,13 +66,18 @@ def OtherSinkSeg {Loc : Type} (T n : Nat) (segs : Claim → Nat → List (List (
   s' = s ∨ ∃ c' i b, ClaimOf T n c' ∧ Concurrent c c' ∧ c'.start ≤ i ∧ i < c'.stop ∧
     s' = runSteps (((segs c' i).getD b []).map (liftStep c')) s
 
+/-- Block `i` can be handed to the sink in the memory `d` of the model: the clauses of `start` on the model. -/
+def BlockReady (j : SinkJob) (first k : Nat) (blk : Nat → List K) (i : Nat) (d : DataMem) : Prop :=
+  j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) d ∧ ¬ j.Done d (first + i * 2 ^ k) ∧
+    j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length d
+
 /-- **The sink's code realizes its claims' steps, the initializer's call split.** The arguments are those of
 `SinkCodeStepsOff`, but:
 
 - `W`: the `Once` words whose calls are split, in place of `O`;
 - `Op`: a claim with this local state has a call of `Once::call` open;
-- `Priv`: the bytes that a call at a boundary needs unchanged besides its stack, its rows and the job's bytes. Another
-  call writes them only if they are on its own stack (`priv`). The pool's stacks are apart from the allocator's blocks.
+- `Priv`: the bytes that a call at a boundary needs unchanged besides its stack, its rows and the job's bytes. They are
+  in a held block that is not the job's, so no other claim writes them (`priv`).
 
 The sets `Rd` and `Wr` do not read the ghost state. `held` in `seg` is the set of the words that other claims hold, `Sh`
 the bytes that a claim may share, `oR` and `oW` the others' sets: on the job's bytes they are the sets of calls at some
@@ -74,7 +90,7 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
     (Pre : DataMem → Prop) (Same : DataMem → DataMem → Prop)
     (Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop) (Bl : Claim → Nat → Loc → Prop)
     (Rd Wr : Claim → Nat → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop)
-    (Priv : Claim → Nat → MachineData → Nat → Option OnceRun → MachineState → BitVec 64 → Prop)
+    (Priv : Claim → Nat → Nat → Option OnceRun → MachineState → BitVec 64 → Prop)
     (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
     (At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop) :
     Prop where
@@ -110,22 +126,33 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
     let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
     Eventually (RunStepIn exe rt (Rd c i m0 b s) (Wr c i m0 b s))
       (fun st₁ ↦ AtStop st₁ ∨
-        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧
-          step1 exe st₁ (At c i m0 (b + 1) γ on · s')) ∨
+        (b + 1 < (segs c i).length ∧ ∃ x ∈ L st.data.dmem, AtomicAt exe [x] st₁ ∧
+          step1 exe st₁ fun st' ↦ At c i m0 (b + 1) γ on st' s' ∧ GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧
+            SameOutside st.data.dmem st'.data.dmem fun q ↦ Wr c i m0 b s q ∨ InRange x.1 x.2 q) ∨
         SegEnd exe (rt.at γ.rt) tb on (Rd c i m0 b s) (Wr c i m0 b s) oR oW held Sh st₁ fun fr on' st' ↦
           (∀ q, ¬ fr q) ∧ ∃ γ', At c i m0 (b + 1) γ' on' st' s' ∧
             SinkMove c.worker W (Wr c i m0 b s) γ γ' st.data.dmem st'.data.dmem) st
-  wrIn : ∀ c i m0 b s q, Wr c i m0 b s q →
-    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)
+  rdIn : ∀ c i m0 b s q, Rd c i m0 b s q → J q ∨ scratchRet m0 S q ∨
+    InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ SinkGot q
+  wrIn : ∀ c i m0 b s q, Wr c i m0 b s q → J q ∨ scratchRet m0 S q
+  sets : ∀ c i m0 m1 b s q, rspOf m0 = rspOf m1 → reg m0 .rdx = reg m1 .rdx →
+    (Rd c i m0 b s q → Rd c i m1 b s q) ∧ (Wr c i m0 b s q → Wr c i m1 b s q)
+  heap : ∀ M M0 γ s, Rep M γ s → ∀ x ∈ H M, x ∈ H M0 ∨
+    (HeldBlock T γ x ∧ ∀ q, InRange x.1 x.2 q → j.Fresh q)
+  words : ∀ M q, InWords (L M) q → JobByte J H M q
+  wordsOff : ∀ M γ s q w, Rep M γ s → InWords (L M) q → W w → ¬ InRange w 4 q
+  wordsRead : ∀ M M', (∀ q, JobByte J H M q → M'.get? q = M.get? q) → L M' = L M
+  later : ∀ c i m0 b γ on st s i', ClaimOf T n c → c.start ≤ i → i < i' → i' < c.stop → At c i m0 b γ on st s →
+    BlockReady j first k blk i' s.1 →
+    BlockReady j first k blk i' (runSteps (((segs c i).getD b []).map (liftStep c)) s).1
   excl : ∀ c c' i i' m0 m0' b b' γ on on' st st' s q, Concurrent c c' →
     At c i m0 b γ on st s → At c' i' m0' b' γ on' st' s → Wr c i m0 b s q → JobByte J H s.1 q →
     ¬ Rd c' i' m0' b' s q ∧ ¬ Wr c' i' m0' b' s q
   held : ∀ c c' i i' m0 m0' b b' γ o on st st' s q, c' = c ∨ Concurrent c c' →
     At c i m0 b γ (some o) st s → At c' i' m0' b' γ on st' s → InRange (reg o.m .rdi) 4 q →
     ¬ Rd c' i' m0' b' s q ∧ ¬ Wr c' i' m0' b' s q
-  priv : ∀ c c' i i' m0 m0' b b' γ on on' st st' s q, Concurrent c c' →
-    At c i m0 b γ on st s → At c' i' m0' b' γ on' st' s → Priv c i m0 b on st q →
-    (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ (Wr c' i' m0' b' s q → scratchRet m0' S q)
+  priv : ∀ c i m0 b γ on st s q, At c i m0 b γ on st s → Priv c i b on st q →
+    ¬ JobByte J H st.data.dmem q ∧ j.Fresh q ∧ ∃ x, HeldBlock T γ x ∧ InRange x.1 x.2 q
   atomicOnly : ∀ c i m0 b γ on st s q, At c i m0 b γ on st s → Rd c i m0 b s q ∨ Wr c i m0 b s q →
     ¬ InWords (L st.data.dmem) q
   keep : ∀ c i m0 b γ on st s s' q, At c i m0 b γ on st s → OtherSinkSeg T n segs c s s' →
@@ -133,7 +160,7 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
   stable : ∀ c i m0 b γ γ' on st s s' M', At c i m0 b γ on st s → OtherSinkSeg T n segs c s s' → Rep M' γ' s' →
     (∀ b, HeldBlock T γ b → HeldBlock T γ' b) → KeptOff j.Fresh st.data.dmem M' →
     (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨
-      Priv c i m0 b on st q → M'.get? q = st.data.dmem.get? q) →
+      Priv c i b on st q → M'.get? q = st.data.dmem.get? q) →
     (∀ b ∈ H M', b ∈ γ'.rt.live) →
     (∀ q, γ'.rt.own q → γ.rt.own q ∨ ¬ (scratchRet m0 S q ∨
       InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H st.data.dmem q)) →
@@ -164,7 +191,7 @@ variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {exe : Executable} {rt : Run
   {bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Op : Loc → Prop}
   {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop} {Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop}
   {Bl : Claim → Nat → Loc → Prop} {Rd Wr : Claim → Nat → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop}
-  {Priv : Claim → Nat → MachineData → Nat → Option OnceRun → MachineState → BitVec 64 → Prop}
+  {Priv : Claim → Nat → Nat → Option OnceRun → MachineState → BitVec 64 → Prop}
   {segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc))}
   {At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop}
 

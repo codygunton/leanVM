@@ -314,11 +314,12 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (hRd : ∀ q, scratchRet m Ss q ∨ InRange (lockAt m0) 16 q ∨ InRange (gotAddr "calloc") 8 q → Rd q)
     (hWr : ∀ q, scratchRet m Ss q ∨ InRange (lockAt m0) 16 q → Wr q)
     (hG : ∀ γ' s', RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ' on s' s →
-      ClaimMove c.worker γ γ' st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
+      ClaimMove c.worker γ γ' st.data.dmem s'.data.dmem (scratchRet m Ss) → γ'.tok = γ.tok →
+        G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h3 with hP | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
-  · exact .done _ (.inr (.inl (hG γ st (.inl hP) (claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)))))
+  · exact .done _ (.inr (.inl (hG γ st (.inl hP) (claimMove_same (fun _ _ ↦ rfl) (Kept.toRel fun _ h ↦ h)) rfl)))
   subst hon
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ o.m1 with dmem := M }, Kraken.label! claimOnceClosureLabel⟩ := ⟨_, hst⟩
   subst hst
@@ -432,7 +433,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
         omega
     rw [e1, e2, hstk q hq]
   refine hG (allocGhost γ σ') s' (.inr ⟨o, rfl, hJ', hop, hoc, ?_, hbx, hdf, hup, fun hp ↦ ?_⟩)
-    ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_⟩
+    ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_⟩ rfl
   · -- the closure's frame, for its entry in the memory when the call began
     exact
       { pc := hbk.pc

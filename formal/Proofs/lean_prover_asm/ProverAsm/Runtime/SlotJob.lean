@@ -659,7 +659,8 @@ theorem Rep.step (E : EntryOk D) (J : SlotJob D U A K R W Q n B) {c : Claim} {m0
 theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     CodeSteps D A (fun c ↦ List.replicate (n c) tick) (fun _ ↦ 0) (fun _ ↦ True) (fun _ _ ↦ True) (SlotPost D U A K W Q)
       (Rep D U A K R W Q n)
-      (fun c m0 γ q ↦ ClaimOf D.T D.job.tasks c ∧ (R c q ∨ K.Wr W m0 c q ∨ Scr D.tbs D.off c.worker (γ.tok c.worker) q))
+      (fun c m0 _ γ _ _ q ↦ ClaimOf D.T D.job.tasks c ∧
+        (R c q ∨ K.Wr W m0 c q ∨ Scr D.tbs D.off c.worker (γ.tok c.worker) q))
       (fun c m0 _ γ _ ↦ jRd D U R (K.Wr W m0) c m0 γ) (fun c m0 _ γ _ ↦ jWr D U (K.Wr W m0) c m0 γ)
       (fun c ↦ List.replicate (n c) [tick]) (At D U A K R W Q n B) (fun _ _ _ ↦ False)
       (fun c _ _ s ↦ ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) := by
