@@ -295,16 +295,19 @@ theorem inLim_entG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : 48 ≤ S) {en
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
   exact hent i hi
 
+/-- The entry's regions. -/
+theorem entry_regionsR {ret : Nat} : (Cut2.entry 48 [(5, 16)] [] [] ret).regions (g0R m0) = frameR m0 := by
+  show [(g0R m0 17, 56), (g0R m0 5, 16)] = _
+  rw [g0R, entryG_low (by decide), entryG_low (by decide)]
+  show [(fixedG m0 48 17, 56), (fixedG m0 48 Reg64.rdi.idx, 16)] = _
+  rw [fixedG_reg]
+  rfl
+
 /-- **The entry.** -/
 theorem entry_atG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : 48 ≤ S) {ret : Nat} :
     At2 k m0 48 (OutR σ0 S size h m0) NoH (Cut2.entry 48 [(5, 16)] [] [] ret)
       (fun _ d => d.df = false) (g0R m0) ⟨m0, Host.addrOf k⟩ := by
-  have hreg : (Cut2.entry 48 [(5, 16)] [] [] ret).regions (g0R m0) = frameR m0 := by
-    show [(g0R m0 17, 56), (g0R m0 5, 16)] = _
-    rw [g0R, entryG_low (by decide), entryG_low (by decide)]
-    show [(fixedG m0 48 17, 56), (fixedG m0 48 Reg64.rdi.idx, 16)] = _
-    rw [fixedG_reg]
-    rfl
+  have hreg := entry_regionsR (m0 := m0) (ret := ret)
   obtain ⟨h1, h2⟩ := frame_factsG hpre hS
   have he : ((Cut2.entry 48 [(5, 16)] [] [] ret).envAt k (entryG m0 48 []) m0).regions =
       frameR m0 := hreg
@@ -385,6 +388,40 @@ theorem rtpre_calleeG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : Sf + 48 �
     exact (stack_okG hpre (a := a) (by omega) (by omega)).2.1 ho
 
 
+/-- **The registers at the call of `finish_grow`** (`callLeaf`): RSP 48 bytes below the entry's, the result's 24 bytes 8
+above it, the old capacity and pointer, the new capacity, the layout's immediates. -/
+theorem callLeaf_regs {env : Env} {m : MachineData} (hreg : env.regions = frameR m0)
+    (hm : Match env (callLeaf fgL a8 r9 n).S m) (hraw : RawVecAt env.mem0 (reg m0 .rdi) h)
+        (hcap : h.cap.toNat < 2 ^ 63) :
+    rspOf m = rspOf m0 - BitVec.ofNat 64 48 ∧ reg m .rdi = rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 8 ∧
+      reg m .rsi = h.cap ∧ reg m .rdx = h.ptr ∧ reg m .rcx = ncapS.eval env ∧
+      (ncapS.eval env).toNat = max (2 * h.cap.toNat) 4 ∧ reg m .r8 = BitVec.ofNat 64 a8 ∧
+      ∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b := by
+  have hb0 : env.base 0 = rspOf m0 - BitVec.ofNat 64 48 := Env.base_eq (n := 56) (by rw [hreg]; rfl)
+  have hb1 : env.base 1 = reg m0 .rdi := Env.base_eq (n := 16) (by rw [hreg]; rfl)
+  have h0 : env.load 1 0 8 = BitVec.ofNat 64 h.cap.toNat := load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1)
+  refine ⟨?_, ?_, ?_, ?_, hm.regs .rcx ncapS rfl, ncap_spec (by rw [h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]) hcap,
+    hm.regs .r8 (.lit a8) rfl, ?_⟩
+  · rw [show rspOf m = _ from hm.regs .rsp (.ptr 0 0) rfl]
+    show env.base 0 + BitVec.ofInt 64 0 = _
+    rw [hb0]
+    exact BitVec.add_zero _
+  · show m.regs.get64 .rdi = _
+    rw [hm.regs .rdi (.ptr 0 8) rfl]
+    show env.base 0 + BitVec.ofInt 64 8 = _
+    rw [hb0]
+    rfl
+  · show m.regs.get64 .rsi = _
+    rw [hm.regs .rsi (.load 1 0 8) rfl]
+    show env.load 1 0 8 = _
+    rw [h0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  · show m.regs.get64 .rdx = _
+    rw [hm.regs .rdx (.load 1 8 8) rfl]
+    show env.load 1 8 8 = _
+    rw [load_wordAt (by rw [hb1]; exact hraw.2), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  · rintro b rfl
+    exact hm.regs .r9 (.lit b) rfl
+
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
 theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
@@ -406,46 +443,11 @@ theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
   refine At2.walk hp hA (cuts := []) (jt := jt) hE ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st1 ⟨hm, hc, hpc⟩
-  have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 48 := by
-    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
-    show ((entry n).envAt k (g0R m0) m0).base 0 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq (env := (entry n).envAt k (g0R m0) m0) (b := rspOf m0 - BitVec.ofNat 64 48)
-      (n := 56) (by rw [hreg]; rfl)]
-    exact BitVec.add_zero _
-  have hb1 : ((entry n).envAt k (g0R m0) m0).base 1 = reg m0 .rdi :=
-    Env.base_eq (env := (entry n).envAt k (g0R m0) m0) (n := 16) (by rw [hreg]; rfl)
-  have hraw := hpre.2.2.1
-  have hrsi1 : reg st1.data .rsi = h.cap := by
-    show st1.data.regs.get64 .rsi = _
-    rw [hm.regs .rsi (.load 1 0 8) rfl]
-    show ((entry n).envAt k (g0R m0) m0).load 1 0 8 = _
-    rw [load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1), BitVec.ofNat_toNat,
-      BitVec.setWidth_eq]
-  have hrdx1 : reg st1.data .rdx = h.ptr := by
-    show st1.data.regs.get64 .rdx = _
-    rw [hm.regs .rdx (.load 1 8 8) rfl]
-    show ((entry n).envAt k (g0R m0) m0).load 1 8 8 = _
-    rw [load_wordAt (by rw [hb1]; exact hraw.2), BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hrdi1 : reg st1.data .rdi = rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 8 := by
-    show st1.data.regs.get64 .rdi = _
-    rw [hm.regs .rdi (.ptr 0 8) rfl]
-    show ((entry n).envAt k (g0R m0) m0).base 0 + BitVec.ofInt 64 8 = _
-    rw [Env.base_eq (env := (entry n).envAt k (g0R m0) m0) (b := rspOf m0 - BitVec.ofNat 64 48)
-      (n := 56) (by rw [hreg]; rfl)]
-    rfl
+  obtain ⟨hrsp, hrdi1, hrsi1, hrdx1, hrcx1, hncap, hr8, hr9⟩ := callLeaf_regs hreg hm hpre.2.2.1
+    (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by omega : 0 < size)) hpre.2.2.2.1)
   have hout : (reg st1.data .rdi).toNat = (rspOf m0).toNat - 40 := by
     rw [hrdi1, toNat_add_ofNat _ _ (by rw [h48]; omega), h48]
     omega
-  have hrcx1 : reg st1.data .rcx = ncapS.eval ((entry n).envAt k (g0R m0) m0) := hm.regs .rcx ncapS rfl
-  have hncap : (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat = max (2 * h.cap.toNat) 4 :=
-    ncap_spec (by
-      rw [load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1)]
-      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt h.cap.isLt)
-      (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by omega : 0 < size)) hpre.2.2.2.1)
-  have hr8 : reg st1.data .r8 = BitVec.ofNat 64 a8 := hm.regs .r8 (.lit a8) rfl
-  have hr9 : ∀ b, r9 = some b → reg st1.data .r9 = BitVec.ofNat 64 b := by
-    rintro b rfl
-    exact hm.regs .r9 (.lit b) rfl
   have hhdr : ProverAsm.Runtime.X64.FinishGrow.hdr st1.data = h := by
     cases h; simp only [ProverAsm.Runtime.X64.FinishGrow.hdr, hrsi1, hrdx1]
   have hold1 : ProverAsm.Runtime.X64.FinishGrow.old size st1.data = h.block size := by

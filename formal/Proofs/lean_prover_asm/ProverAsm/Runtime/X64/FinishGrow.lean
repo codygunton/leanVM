@@ -251,6 +251,13 @@ def old (size : Nat) (m : MachineData) : List Region := (hdr m).block size
 /-- The new block's byte count, `size · new_cap`. -/
 def nbOf (size : Nat) (m : MachineData) : Nat := size * (reg m .rcx).toNat
 
+/-- **The layout arguments that the code serves** with `malloc` and `realloc`: an alignment (R8) positive, at most
+`8` and at most the new block's size, the element's size (R9). -/
+structure FgArgs (size : Nat) (m : MachineData) : Prop where
+  al : 0 < (reg m .r8).toNat ∧ (reg m .r8).toNat ≤ 8
+  sz : (reg m .r9).toNat = size
+  fit : (reg m .r8).toNat ≤ nbOf size m
+
 /-- `finish_grow`'s precondition, for elements of `size` bytes, the runtime at `σ` and `S` bytes of
 stack: DF clear; an alignment (R8) positive and at most `8`, the size (R9), a new block of at least
 `8` bytes; the old block live; `out`'s 24 bytes data memory, not wrapping, apart from the stack,
@@ -343,6 +350,9 @@ theorem FgPre.al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m
     (h : FgPre rt S size σ m) : FgPreAl rt S size σ m := by
   obtain ⟨hdf, hrt, ha, h9, h8, hrest⟩ := h
   exact ⟨hdf, hrt, ha, h9, by omega, hrest⟩
+
+theorem FgPreAl.args [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m : MachineData}
+    (h : FgPreAl rt S size σ m) : FgArgs size m := ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
 /-- **`FgSpec` from `FgSpecAl`.** -/
 theorem fgSpec_of_al [Host] {sym : Label} {rt : Runtime} {S size : Nat}
@@ -647,16 +657,17 @@ theorem entry_at (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) (ret : Nat) :
 
 /-! ## Facts across the cuts -/
 
+omit [Host] in
 /-- The ghosts of the arguments. -/
-theorem ghosts {g : Nat → BitVec 64} (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 F g) :
+theorem ghosts {g : Nat → BitVec 64} (hpre : FgArgs size m0) (hf : Fixed m0 F g) :
     (0 < (g 8).toNat ∧ (g 8).toNat ≤ 8 ∧ (g 8).toNat ≤ nbOf size m0) ∧
       (g 9).toNat * (g 2).toNat = nbOf size m0 ∧
       g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx ∧ g 5 = reg m0 .rdi := by
   refine ⟨?_, ?_, hf.regs .rsi, hf.regs .rdx, hf.regs .rdi⟩
   · rw [show g 8 = reg m0 .r8 from hf.regs .r8]
-    exact ⟨hpre.2.2.1.1, hpre.2.2.1.2, hpre.2.2.2.2.1⟩
+    exact ⟨hpre.al.1, hpre.al.2, hpre.fit⟩
   · rw [show g 9 = reg m0 .r9 from hf.regs .r9, show g 2 = reg m0 .rcx from hf.regs .rcx,
-      hpre.2.2.2.1]
+      hpre.sz]
     rfl
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory and mapped,
@@ -1003,7 +1014,7 @@ theorem post_of_alloc (hpre : FgPreAl rt S size σ0 m0) {G : BitVec 64 → Prop}
 
 /-- The size test passed: the size does not overflow and is at most `2^63 - align`. -/
 theorem size_ok {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
-    (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 F g) (h : cOk.eval env = true) :
+    (hpre : FgArgs size m0) (hf : Fixed m0 F g) (h : cOk.eval env = true) :
     nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63 ∧ (nbytes.eval env).toNat = nbOf size m0 := by
   subst hv
   obtain ⟨⟨-, ha8, -⟩, hg92, -⟩ := ghosts hpre hf
@@ -1014,7 +1025,7 @@ theorem size_ok {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
 
 /-- The size, once tested. -/
 theorem nbytes_toNat {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
-    (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 F g)
+    (hpre : FgArgs size m0) (hf : Fixed m0 F g)
     (hb : nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63) :
     (nbytes.eval env).toNat = nbOf size m0 := by
   subst hv
@@ -1054,7 +1065,7 @@ takes the walk's checks (`decide`) on the leaf's state, at the copy's cuts `fgEn
 `fgMid F regs words`. -/
 
 /-- The capacity's test: RSI at the entry is `0`. -/
-theorem cap_spec (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
+theorem cap_spec (hpre : FgArgs size m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
     {env : Env} (hv : env.vars = g) {b : Bool} (h : (cZero (.var 4)).eval env = b) :
     b = decide (reg m0 .rsi = 0) := by
   subst hv
@@ -1062,18 +1073,18 @@ theorem cap_spec (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf :
   rfl
 
 /-- **No dangling block**: a size that passed its test is at least `8`, not `0`. -/
-theorem no_dangling (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
+theorem no_dangling (hpre : FgArgs size m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
     {env : Env} (hv : env.vars = g) (hz : (cZero nbytes).eval env = true)
     (hok : cOk.eval env = true) : False := by
   obtain ⟨-, hn⟩ := size_ok hv hpre hf hok
-  have h8n := hpre.2.2.2.2.1
-  have ha0 := hpre.2.2.1.1
+  have h8n := hpre.fit
+  have ha0 := hpre.al.1
   rw [of_decide_eq_true (cZero_spec hz).symm] at hn
   simp at hn
   omega
 
 /-- **No `posix_memalign`**: the alignment is at most a size that passed its test. -/
-theorem no_posix (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
+theorem no_posix (hpre : FgArgs size m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
     {env : Env} (hv : env.vars = g) (hle : cLe.eval env = false) (hok : cOk.eval env = true) :
     False := by
   obtain ⟨-, hn⟩ := size_ok hv hpre hf hok
@@ -1102,8 +1113,8 @@ theorem entry_mal {ret i r : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
   have hreg : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 :=
     entry_regions F ret m0
   have hq : [(0, 0, F)].all (okq F) = true := by simp [okq]
-  obtain ⟨hb, -⟩ := size_ok rfl hpre hA.fixed hok
-  have hc0 : reg m0 .rsi = 0 := of_decide_eq_true (cap_spec hpre hA.fixed rfl hcap).symm
+  obtain ⟨hb, -⟩ := size_ok rfl hpre.args hA.fixed hok
+  have hc0 : reg m0 .rsi = 0 := of_decide_eq_true (cap_spec hpre.args hA.fixed rfl hcap).symm
   have hso := hm.sameOutside_within hA.wf hwl
   have hinv : rt.Inv σ0 st'.data.dmem := rt.inv_frame σ0 _ _ hpre.2.1.2.1 fun a ha =>
     hso a fun h => (inLim_ent hpre hS hreg hq h).2 (.inl ha)
@@ -1136,8 +1147,8 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
   have hreg : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 :=
     entry_regions F ret m0
   have hq : [(0, 0, F)].all (okq F) = true := by simp [okq]
-  obtain ⟨hb, hn⟩ := size_ok rfl hpre hA.fixed hok
-  have hc0 : reg m0 .rsi ≠ 0 := of_decide_eq_false (cap_spec hpre hA.fixed rfl hcap).symm
+  obtain ⟨hb, hn⟩ := size_ok rfl hpre.args hA.fixed hok
+  have hc0 : reg m0 .rsi ≠ 0 := of_decide_eq_false (cap_spec hpre.args hA.fixed rfl hcap).symm
   have hold := old_of_ne (size := size) hc0
   have hrsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hrsp]
@@ -1154,7 +1165,7 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
   have hPc := rtpre_callee hpre hS hrsp1 hk1 hinv
     (gotSlots_write hpre hSF hreg hq hpre.2.1.2.2.2.2.1 hso1)
   have hrdi1 : reg st1.data .rdi = reg m0 .rdx :=
-    (hm.regs .rdi (.var 3) hrdi).trans (ghosts hpre hA.fixed).2.2.2.1
+    (hm.regs .rdi (.var 3) hrdi).trans (ghosts hpre.args hA.fixed).2.2.2.1
   have hrsi1 : (reg st1.data .rsi).toNat = nbOf size m0 := by
     show (st1.data.regs.get64 .rsi).toNat = _
     rw [hm.regs .rsi nbytes hrsi]; exact hn
@@ -1238,7 +1249,7 @@ theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
   have hrdi1 : (reg st1.data .rdi).toNat = nbOf size m0 := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi nbytes hrdi]
-    exact nbytes_toNat rfl hpre hA.fixed hb
+    exact nbytes_toNat rfl hpre.args hA.fixed hb
   refine Eventually.mono (At2.call hA.toRel hm hpc (hmal σ0) ⟨hPc, by
       rw [hrdi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
@@ -1294,7 +1305,7 @@ theorem entry_err {ret : Nat} (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S)
   refine ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
     .inl ⟨hw1, rfl, fun hle => ?_, holeKept_ent (.refl m0) hso fun _ h => h⟩⟩
   exfalso
-  obtain ⟨-, hg92, -⟩ := ghosts hpre hA.fixed
+  obtain ⟨-, hg92, -⟩ := ghosts hpre.args hA.fixed
   have hok' := cOk_of_le (env := (fgEntry F ret).envAt k (g0 F m0) m0) (by
     show (g0 F m0 9).toNat * (g0 F m0 2).toNat + (g0 F m0 8).toNat ≤ 2 ^ 63
     rw [hg92, show g0 F m0 8 = reg m0 .r8 from hA.fixed.regs .r8]
@@ -1416,18 +1427,18 @@ theorem entry_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hre :
     ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · intro _ ⟨_, hc, _⟩
-    exact (no_dangling hpre hA.fixed rfl hc.1 hc.2.2.1).elim
+    exact (no_dangling hpre.args hA.fixed rfl hc.1 hc.2.2.1).elim
   · intro st' ⟨hm, hc, hpc⟩
     exact .done _ (.inr (.inl ⟨_, entry_mal (regs := midRegs) (words := frameWords) hpre hS80 hA hm
       hpc hc.2.2.1 hc.2.2.2.1 (by decide +kernel) (by decide +kernel) (by decide +kernel)⟩))
   · intro _ ⟨_, hc, _⟩
-    exact (no_posix hpre hA.fixed rfl hc.1 hc.2.2.2.1).elim
+    exact (no_posix hpre.args hA.fixed rfl hc.1 hc.2.2.2.1).elim
   · intro st1 ⟨hm, hc, hpc⟩
     exact (entry_realloc (regs := midRegs) (words := frameWords) hre hS hpre hA hm hpc hc.2.1
       hc.2.2.1 rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)).mono
       fun _ h => .inr (.inr h)
   · intro _ ⟨_, hc, _⟩
-    exact (no_posix hpre hA.fixed rfl hc.1 hc.2.2.1).elim
+    exact (no_posix hpre.args hA.fixed rfl hc.1 hc.2.2.1).elim
   · intro _ ⟨hm, hc, hpc⟩
     exact .done _ (.inl (entry_err hpre hS80 hA hm hpc hc.1 (by decide +kernel) (by decide +kernel)
       (by decide +kernel)))

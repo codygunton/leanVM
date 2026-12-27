@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.RunLayers.Oct.TailInv
 public import ProverAsm.Commit.X64.RunLayers.Learn
 public meta import ProverAsm.Commit.X64.RunLayers.Learn
+public meta import ProverAsm.Commit.X64.RunLayers.Oct.TailCuts
 
 /-!
 # The radix-8 closure: a group's last lanes, the schedule's step
