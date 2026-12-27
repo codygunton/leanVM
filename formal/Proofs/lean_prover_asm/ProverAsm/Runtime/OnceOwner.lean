@@ -19,18 +19,15 @@ state: `Running.once`. This module proves that this record is an ownership.
   they are, or it begins a call on a word that is INCOMPLETE, or it publishes the open call, and its word is COMPLETE.
 - `OnceOwn`: each open call's word is RUNNING, and two claims have no open calls on one word. `Safe.onceOwn`: the
   states of a safe job have it. The invariant of `Safe` with `OnceOwn` is an invariant again, so each move keeps it.
-- `Safe.open_quiet`, `Safe.open_run`: while a claim has a call open, no claim's footprint has a byte of the word, and no
-  claim's run inside a segment changes one.
-- `SegEnd.complete`: a COMPLETE word stays COMPLETE at the end of a segment, and no call on it begins there.
-- `AtomicWrite`: the atomic accesses but the loads. `SegEnd.lockStep_writes` and `SegEnd.complete_writes` are the two
-  facts for an end that can load the word atomically.
+- `Safe.open_quiet`: while a claim has a call open, no claim's footprint has a byte of the word.
+- `AtomicWrite`: the atomic accesses but the loads. `SegEnd.lockStep_writes` is the fact for an end that can load the
+word atomically.
 
 `Safe.onceOwn` has one premise that the machine does not give: the runtime does not own a byte of an open call's word.
 `GhostStep` lets the runtime take bytes of the mover's own blocks, and `Conf.Good` keeps the runtime's bytes only off
 the footprints, where an open word is not.
 
-`SegEnd.complete` has two premises that the machine does not give: no write set has a byte of the word, and no atomic
-access writes one. `Conf.Good` and `SegEnd` protect a word only while a call is open on it. After the call is published,
+`Conf.Good` and `SegEnd` protect a word only while a call is open on it. After the call is published,
 a claim that has the word in its write set can store INCOMPLETE there, and the machine permits a new call on it. So "the
 closure runs once in a dispatch" is not a fact of the machine alone: the job's footprints must give it.
 -/
@@ -425,43 +422,6 @@ theorem SegEnd.lockStep {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → P
       G fr on' st' ∧ LockStep K Sh on on' st.data.dmem st'.data.dmem :=
   SegEnd.lockStep_writes hK (fun a ha ↦ hat a ha.at) h
 
-/-- **A COMPLETE word stays COMPLETE at the end of a segment, and no call on it begins there**, if the claim does not
-write it, the runtime does not own it, and no atomic write at `st` is on it. An atomic load of the word is admitted. The
-machine does not give these premises (the module's text has a case where they fail). -/
-theorem SegEnd.complete_writes {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop} {a : BitVec 64}
-    {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (h0 : WordAt st.data.dmem a 4 0)
-    (hn : ∀ q, InRange a 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
-    (hat : ∀ x, AtomicWrite Host.exe x st → ∀ q, InRange a 4 q → ¬ InRange x.1 x.2 q)
-    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
-      G fr on' st' ∧ WordAt st'.data.dmem a 4 0 ∧ ∀ o, on' = some o → on = some o ∨ reg o.m .rdi ≠ a := by
-  have h' := SegEnd.lockStep_writes (K := fun b ↦ b = a)
-    (fun b (hb : b = a) ↦ by subst hb; exact ⟨⟨0, by decide, h0⟩, hn⟩)
-    (fun x hx _ b (hb : b = a) ↦ by subst hb; exact hat x hx) h
-  refine SegEnd.mono (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) ?_ h'
-  rintro fr on' st' ⟨hG, ⟨rfl, hk⟩ | ⟨o, -, rfl, -, h3, -, hk⟩ | ⟨o, -, rfl, hr, -, hk⟩⟩
-  · exact ⟨hG, h0.kept (hk a rfl), fun o ho ↦ .inl ho⟩
-  · have hne : a ≠ reg o.m .rdi := fun e ↦ by
-      rw [← e] at h3
-      exact absurd (h0.2.symm.trans h3.2) (by decide)
-    exact ⟨hG, h0.kept (hk a rfl hne), fun o' ho ↦ .inr (by
-      obtain rfl := Option.some.inj ho
-      exact hne.symm)⟩
-  · have hne : a ≠ reg o.m .rdi := fun e ↦ by
-      rw [← e] at hr
-      exact absurd (hr.val h0) (by decide)
-    exact ⟨hG, h0.kept (hk a rfl hne), fun o' ho ↦ by cases ho⟩
-
-/-- `SegEnd.complete_writes`, if no atomic access at `st` is on the word. -/
-theorem SegEnd.complete {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop} {a : BitVec 64}
-    {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (h0 : WordAt st.data.dmem a 4 0)
-    (hn : ∀ q, InRange a 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
-    (hat : ∀ x, AtomicAt Host.exe [x] st → ∀ q, InRange a 4 q → ¬ InRange x.1 x.2 q)
-    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
-      G fr on' st' ∧ WordAt st'.data.dmem a 4 0 ∧ ∀ o, on' = some o → on = some o ∨ reg o.m .rdi ≠ a :=
-  SegEnd.complete_writes h0 hn (fun x hx ↦ hat x hx.at) h
-
 end
 
 /-! ## The owner of an open call -/
@@ -531,14 +491,6 @@ theorem Safe.open_quiet (h : Safe D Post Inv fp) {x : X} {C : Conf} (hx : Inv x 
     {o : OnceRun} (hr : C.thr w = some r) (ho : r.once = some o) (hr' : C.thr v = some r') {q : BitVec 64}
     (hq : InRange (reg o.m .rdi) 4 q) : ¬ (fp x C v).rd q ∧ ¬ (fp x C v).wr q :=
   ((h.good x C hx).2 w r hr).2.2.1 o ho v r' hr' q hq
-
-/-- **While a claim has a call open, no claim's run inside a segment changes the word.** -/
-theorem Safe.open_run (h : Safe D Post Inv fp) {x : X} {C : Conf} (hx : Inv x C) {v w : Nat} {r r' : Running}
-    {o : OnceRun} (hr : C.thr w = some r) (ho : r.once = some o) (hr' : C.thr v = some r')
-    {P : MachineState → Prop} (hP : Eventually (RunStepIn Host.exe D.rt (fp x C v).rd (fp x C v).wr) P r'.st) :
-    Eventually (RunStepIn Host.exe D.rt (fp x C v).rd (fp x C v).wr)
-      (fun st ↦ P st ∧ WordKept (reg o.m .rdi) r'.st.data.dmem st.data.dmem) r'.st :=
-  (run_writes hP).monoR fun _ ⟨h1, hs⟩ ↦ ⟨h1, fun q hq ↦ hs q (h.open_quiet hx hr ho hr' hq).2⟩
 
 /-- **Along a safe job, at most one claim has a call of `Once::call` open on a word, and the word is then RUNNING.** The
 job is safe by its invariant together with `OnceOwn`: the entry has it, and each start, move and return keeps it. The
@@ -636,11 +588,8 @@ end
 #guard_axioms atomicAt_load
 #guard_axioms SegEnd.lockStep_writes
 #guard_axioms SegEnd.lockStep
-#guard_axioms SegEnd.complete_writes
-#guard_axioms SegEnd.complete
 #guard_axioms OnceOwn.moved
 #guard_axioms Safe.open_quiet
-#guard_axioms Safe.open_run
 #guard_axioms Safe.onceOwn
 
 end ProverAsm.Runtime

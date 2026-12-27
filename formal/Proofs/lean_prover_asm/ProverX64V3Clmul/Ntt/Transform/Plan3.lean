@@ -13,10 +13,9 @@ import ProverAsm.Heavy
   `deep_start ≤ start`, and at most two layers past the first gathered pass go to `c180`, each with `¬ ReadsLanes`; the
   last goes to `c430`, the gathered passes, with `ReadsLanes`. No fact at `c157` excludes `c430`, so it stays.
 - `Pre.s180r`, `c180` to `c196r`: the window's rows (ghost `28`), its length by `num_ntts`, and its length in R8 (ghost
-  `39`), which 182 loads. `Pre.s180` is its corollary at `c196`, which does not name R8 (`Pre.at196`). The leaves of
-  `w180`, 2: the divisions at 195 (`divl %ecx`, both operands below `2^32`) and 190 (`divq %rcx`), by `num_ntts`, which
-  is nonzero. `w191`, after 190, has one leaf, at `c196`.
-- `Pre.s106_196r` joins the steps from `c106`: `c196r` or `c430`. `Pre.s106_196` is its corollary at `c196`.
+  `39`), which 182 loads. The leaves of `w180`, 2: the divisions at 195 (`divl %ecx`, both operands below `2^32`) and
+  190 (`divq %rcx`), by `num_ntts`, which is nonzero. `w191`, after 190, has one leaf, at `c196`.
+- `Pre.s106_196r` joins the steps from `c106`: `c196r` or `c430`.
 
 No stop is on the way, and no walk calls, or reads the pool, the thread's storage or a `Once` word. `c196` and `c430`
 are the ends of the checked walks.
@@ -124,10 +123,6 @@ theorem w191_0r : edgeOk2 [(28, .var 52), (39, .load 1 8 8)] c180 c196r 7 w191.S
 
 /-- `w180_0` with R8, the window's length (ghost `39`). -/
 theorem w180_0r : edgeOk2 [(28, .var 54), (39, .load 1 8 8)] c180 c196r 7 (afterDiv 54 55 w180.S0) limF = true := by
-  decide +kernel
-
-/-- `c196r` is `c196` with one more register. -/
-theorem c196r_196 : edgeOk2 [] c196r c196 7 c196r.S limF = true := by
   decide +kernel
 
 /-! ## The facts at `c180`, `c196` and `c430` -/
@@ -397,20 +392,6 @@ theorem Pre.s180r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     exact walk_then hk w191 hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
       ⟨fun _ ⟨hm', _, hpc'⟩ => go hm' hpc' w191_0r e52, trivial⟩
 
-/-- **`c196r` is at `c196`**, R8 forgotten. -/
-theorem Pre.at196 (hp : Pre c) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g s) :
-    ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s :=
-  ⟨_, hp.edge (A := c196r) (B := c196) (P := c.P196r) (P' := c.P196) (σ := []) ⟨rfl, rfl, rfl, rfl⟩
-    ⟨rfl, rfl, rfl, rfl⟩ hA hA.p.1.1.1.1.1.1.1.1 hA.p.1.1.1.1.1.1.1.2.1 hA.m hA.pc c196r_196 rfl fun hd hf =>
-      (P196r_of hA.p hd hf fun _ _ => gOf_none rfl _).1⟩
-
-/-- **From `c180` to `c196`**, with the window's rows. No stop is on the way. -/
-theorem Pre.s180 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c180 c.P180 g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s) st :=
-  (hp.s180r hk hA).mono fun _ ⟨_, h⟩ => hp.at196 h
-
 /-! ## `c106` to `c196` or `c430` -/
 
 /-- **From `c106`**: to `c196r`, the transpose with R8 named, with the facts `Call.P196r`, or to `c430`, the gathered
@@ -424,24 +405,12 @@ theorem Pre.s106_196r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tra
     (hp.s157 hk h157).bind fun _ h => h.elim
       (fun ⟨_, h180⟩ => (hp.s180r hk h180).mono fun _ h196 => .inl h196) fun h430 => .done _ (.inr h430)
 
-/-- **From `c106`**: to `c196`, the transpose, with the facts `Call.P196`, or to `c430`, the gathered passes, with
-`Call.P430`. No stop is on the way. -/
-theorem Pre.s106_196 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g st) :
-    Eventually (step1 Host.exe)
-      (fun s => (∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c196 c.P196 g' s) ∨
-        ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c430 c.P430 g' s) st :=
-  (hp.s106_196r hk hA).mono fun _ h => h.imp_left fun ⟨_, h196⟩ => hp.at196 h196
-
 end
 
 end
 
 #guard_axioms Pre.s157
 #guard_axioms Pre.s180r
-#guard_axioms Pre.at196
-#guard_axioms Pre.s180
 #guard_axioms Pre.s106_196r
-#guard_axioms Pre.s106_196
 
 end ProverX64V3Clmul.Ntt.Transform

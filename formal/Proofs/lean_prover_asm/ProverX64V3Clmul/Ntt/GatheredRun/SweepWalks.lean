@@ -17,8 +17,8 @@ import ProverAsm.Heavy
 - `wC3`, `wC2`, `wC1`: a block's call. `wR3`, `wR2`, `wR1`: from its return to the next block, to the next sweep
   (1029), or to the write-back (1207).
 
-The regions are those of `sLoop`. `radS_eval`, `pow_eval`, `diff_eval`, `width_eval` and `slab_eval` give the numbers
-that the code computes: the sweep's layers, its blocks, a block's words, and a slab's rows.
+The regions are those of `sLoop`. `radS_eval`, `diff_eval`, `width_eval` and `slab_eval` give the numbers
+that the code computes: the sweep's layers, a block's words, and a slab's rows.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -206,14 +206,6 @@ theorem radS_eval {n : Nat} (h : leftS'.eval env = BitVec.ofNat 64 n) (hn : n < 
   refine Eq.trans ?_ (key n hn)
   rw [← h]
   rfl
-
-omit [Kraken.Labels] in
-/-- `1 << n`. -/
-theorem pow_eval {n : Nat} (hn : n < 64) :
-    BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n) = BitVec.ofNat 64 (2 ^ n) := by
-  have key : ∀ n < 64, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n) = BitVec.ofNat 64 (2 ^ n) := by
-    decide +kernel
-  exact key n hn
 
 /-- **The blocks of a sweep.** -/
 theorem blocks_eval {l f : Nat} (hax : env.regs .rax = BitVec.ofNat 64 l) (hbp : env.regs .rbp = BitVec.ofNat 64 f)

@@ -13,7 +13,6 @@ segments make one run of the program (`LocalJob.lone`). There is no pool.
 - `lone_last`: the claim from the closure's entry to its return (`LoneEnd`), given its last run.
 - `lone_lanes`, `lone_win`: the same from the placed code, for a pass that stages a lane-major message and for a pass
   with its source in the window.
-- `GJob.whole`: the claim of all tasks writes each byte of the window.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -25,11 +24,6 @@ open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X
 set_option Elab.async false
 
 public section
-
-/-- **The claim of all tasks writes the whole window.** -/
-theorem GJob.whole {κ : SrcKind} {y : GJob κ} {n b : Nat} (hn : ∀ b < y.winLen, y.task b < n) (hb : b < y.winLen) :
-    y.W ⟨0, n, 0⟩ (y.w + BitVec.ofNat 64 b) :=
-  ⟨b, hb, rfl, Nat.zero_le _, hn b hb⟩
 
 section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell : BitVec 64} {σ : RtState}

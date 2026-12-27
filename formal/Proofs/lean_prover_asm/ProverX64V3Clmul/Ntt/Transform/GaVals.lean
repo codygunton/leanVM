@@ -186,15 +186,6 @@ theorem Call.MemAt.same2 {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt 
     fun _ hq => h.same hp hit harg hSc nT mT aFT aST
       (fun _ hq => ⟨(addrOf topologyLabel, 20), by simp [Call.regs], hq⟩) hq⟩
 
-/-- `Call.MemAt.same` for the passes' facts. -/
-theorem Call.DAt.same {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
-    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
-    {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (hm : Mapped c.m0.dmem b n)
-    (haF : Apart (rspOf c.m0 - BitVec.ofNat 64 fsz) (fsz + 8) b n) (haS : Apart (reg c.m0 .r8) 32 b n)
-    (hr : ∀ q, InRange b n q → InRegions c.regs q) {q : BitVec 64} (hq : InRange b n q) :
-    d.dmem.get? q = c.m0.dmem.get? q :=
-  h.memAt.same hp hit harg hSc hnw hm haF haS hr hq
-
 /-- `Call.MemAt.same2` for the passes' facts. -/
 theorem Call.DAt.same2 {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc it g d) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S) :

@@ -642,12 +642,6 @@ theorem Ok.rows (C : X.Ok N) {o : Option (BitVec 64 × Nat)} (ho : o = none ∨ 
       exact C.buf_stk hq
     · exact fun h' => h q hq (.inr h')
 
-omit [Host] in
-/-- The words of `runW` are words of the frame. -/
-theorem runW_off (X : WCx) (L : Nat) (o : Option (BitVec 64 × Nat)) :
-    ((X.runW L o).map Prod.fst).all (offSlots []) = true := by
-  cases o <;> rfl
-
 end
 
 end WCx

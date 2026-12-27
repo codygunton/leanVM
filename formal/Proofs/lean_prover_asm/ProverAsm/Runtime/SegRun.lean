@@ -13,9 +13,6 @@ run of the machine (`step0In_run`, `segStepIn_run`). A call of a memory function
 
 Thus a theorem that is proved for each `pre` gives the machine's form, with no premise on the code. No fact on the
 address of `calloc` is necessary.
-
-`runStepIn_seg` is the other direction: a step of the machine is a step under `SegStepIn`, at each `pre`. So a theorem
-for each step relation that has the machine's steps has both forms.
 -/
 
 namespace ProverAsm.Runtime
@@ -44,16 +41,9 @@ theorem segStepIn_run (h : SegStepIn exe { rt with pre := fun _ ↦ False } Rd W
   · exact step0In_run h
   · exact (show False from hσ).elim
 
-/-- A step of the machine is a step of a segment, at each `pre`. -/
-theorem runStepIn_seg (h : RunStepIn exe rt Rd Wr st P) : SegStepIn exe { rt with pre := pr } Rd Wr st P := by
-  rcases h with h | h
-  · exact .inl (.inl h)
-  · exact .inl (.inr (.inl h))
-
 end
 
 #guard_axioms step0In_run
 #guard_axioms segStepIn_run
-#guard_axioms runStepIn_seg
 
 end ProverAsm.Runtime

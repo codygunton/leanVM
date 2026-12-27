@@ -24,8 +24,8 @@ no single step for it. This file gives the runs between these calls. They serve 
 `malloc` nor `realloc`. With the capacity 0 it calls `posix_memalign` only. Else it calls `posix_memalign`, `memcpy` for
 the old lines, and `free`.
 
-- `to_memalign`: from the entry to the entry of `posix_memalign`, when the new lines fit in `2 ^ 63` bytes.
-- `to_memalign_or`: the same without that bound. When the new lines do not fit, the run is at `handle_error`.
+- `to_memalign_or`: from the entry to the entry of `posix_memalign`, when the new lines fit in `2 ^ 63` bytes. When the
+new lines do not fit, the run is at `handle_error`.
 - `regrow`: from the return of `posix_memalign`, with a block, to the entry of `free`. The old lines are copied.
 - `finish_old`: from the return of `free` to the return of `do_reserve_and_handle`.
 - `finish_new`: from the return of `posix_memalign`, with a block, to that return, for the old capacity 0.
@@ -1566,25 +1566,6 @@ theorem AtGrow.memalign {d : DataMem} {st : MachineState} (G : AtGrow x k kf nc 
   · exact .inl ⟨h0, up h⟩
   · exact .inr ⟨h0, up h, h'⟩
 
-/-- **From the entry of `do_reserve_and_handle` to the entry of `posix_memalign`**, when the length and the lines to add
-fit in 64 bits and the new lines in `2 ^ 63` bytes. The new capacity `nc` is at least the length with the lines to add,
-the old capacity, and 4. -/
-theorem to_memalign (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
-    {len add : BitVec 64} (hpc : st.pc = Host.addrOf k) (hs : Start x len add st.data)
-    (hsum : len.toNat + add.toNat < 2 ^ 64)
-    (hfit : 64 * newCap len.toNat add.toNat x.cap.toNat 64 + 64 ≤ 2 ^ 63)
-    (hR : Room x st.data.dmem) (hA : Acc C x) :
-    Eventually C.tr (fun s => ∃ nc : BitVec 64, len.toNat + add.toNat ≤ nc.toNat ∧ x.cap.toNat ≤ nc.toNat ∧
-      4 ≤ nc.toNat ∧ nc.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 ∧
-      ((x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) st.data.dmem s) ∨
-        (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 st.data.dmem s ∧
-          W8 s.data.dmem (x.base + 24#64) x.cap))) st := by
-  have h2c : 2 * x.cap.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 :=
-    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
-  refine (to_grow hk hkf hpc hs hsum (by omega) hR hA).bindR fun s ⟨nc, n1, n2, n3, n4, G⟩ => ?_
-  exact (G.memalign hkf (by omega) (by omega) hA).monoR fun _ h => ⟨nc, n1, n2, n3, n4, h⟩
-
 /-- **From the entry of `do_reserve_and_handle`**, without a bound on the new lines: at `handle_error`, or at the entry
 of `posix_memalign` with new lines that fit in `2 ^ 63` bytes. -/
 theorem to_memalign_or (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
@@ -1606,7 +1587,6 @@ end
 
 end
 
-#guard_axioms to_memalign
 #guard_axioms to_memalign_or
 #guard_axioms regrow
 #guard_axioms finish_old

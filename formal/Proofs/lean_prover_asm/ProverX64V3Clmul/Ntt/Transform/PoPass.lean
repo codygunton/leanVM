@@ -17,7 +17,7 @@ to `drain`'s call (659, the certificate in `PoWindow.lean`); the wait (660 to 67
 closing bit in RBP, and the pass's layers in R12. The walk stops at the slow paths: `POOL`'s setup (761), a taken lock
 (764), a panic in progress (768), the poison byte (1502). `passSite_ok` proves what the proofs ask of a site.
 
-`Call.PoolAt.site` proves `PoolSite` from the cut `c619`, and `Call.PoolAt.to_drain` runs it to `drain`'s entry.
+`Call.PoolAt.site` proves `PoolSite` from the cut `c619`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -180,21 +180,10 @@ theorem Call.PoolAt.site (hp : Pre c) (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShare
   rw [hsp, b0]
   rfl
 
-/-- **From the cut at 619 to `drain`'s entry**, for some state of the runtime. -/
-theorem Call.PoolAt.to_drain (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
-    (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared it) (hs : c.PubShared it) {S : Nat} (hS : S + drainFrame + 624 ≤ c.S)
-    (hbud : c.rt.budget ≤ S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + 648) ∧
-      ∃ σ d0, DrainEntry passSite c it k S c.sc.lines σ d0 o (c.poView passSite k S σ.thr o.data)) s := by
-  obtain ⟨σ, -, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
-  exact (h.to_drain hk passSite_ok hp hs hs.vt hS hbud hA.pc).mono fun _ ⟨h1, h2⟩ => ⟨h1, σ, _, h2⟩
-
 end
 
 end
 
 #guard_axioms passSite_ok
-#guard_axioms Call.PoolAt.to_drain
 
 end ProverX64V3Clmul.Ntt.Transform

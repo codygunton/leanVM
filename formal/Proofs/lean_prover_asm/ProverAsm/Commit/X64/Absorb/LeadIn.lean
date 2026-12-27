@@ -38,25 +38,6 @@ abbrev LiftL (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState �
 /-- `step1` takes every step. -/
 theorem liftL_step1 : LiftL S m0 (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
 
-/-- `SegStepIn` within sets that hold `leadRd` and the stack takes every step. -/
-theorem liftL_seg {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, leadRd S m0 q → Rd q)
-    (hWr : ∀ q, scratchRet m0 S q → Wr q) : LiftL S m0 (SegStepIn Host.exe rt Rd Wr) :=
-  fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
-
-/-- A call of `Once::call` within `Rd` and `Wr` is one within any larger sets, to any weaker end. -/
-theorem onceCallIn_mono {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
-    (hWr : ∀ q, Wr q → Wr' q) {exe : Executable} {s : MachineState} {post post' : MachineState → Prop}
-    (hp : ∀ s, post s → post' s) (h : OnceCallIn exe rt Rd Wr s post) : OnceCallIn exe rt Rd' Wr' s post' := by
-  obtain ⟨S, σ, f, Rc, Wc, Q, h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨S, σ, f, Rc, Wc, Q, h1, h2, fun q hq ↦ hRd q (h3 q hq), fun q hq ↦ hWr q (h4 q hq), h5,
-    fun s' hs ↦ hp s' (h6 s' hs)⟩
-
-/-- A step of `SegStepIn` within `Rd` and `Wr` is one within any larger sets. -/
-theorem segStepIn_mono {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
-    (hWr : ∀ q, Wr q → Wr' q) {exe : Executable} {s : MachineState} {post : MachineState → Prop}
-    (h : SegStepIn exe rt Rd Wr s post) : SegStepIn exe rt Rd' Wr' s post :=
-  h.imp (ProverAsm.Keccak.X64.step0In_mono hRd hWr) (onceCallIn_mono hRd hWr fun _ h ↦ h)
-
 /-- A byte of the frame, return address included, is of the call's stack. -/
 theorem lead_frame {rt : Runtime} {σ0 : RtState} (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {i : Nat}
     (hi : i < fsz + 8) : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := by

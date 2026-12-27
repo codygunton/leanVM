@@ -14,8 +14,6 @@ is no step inside a segment: it is the segment's end, an atomic access (`AtomicA
 - `step1In_at`: one instruction that the symbolic executor steps, falling through, is one confined step (`step1In`)
   within the environment's regions. `Step1.lean` has the same without the confinement.
 - `atomicAt_load32`: a 32-bit `mov` load whose address the symbolic state names is an atomic access to that word.
-- `SegEnd.load`: such a load ends a segment. It asks nothing of the word's value, and the word need not be in the
-  claim's footprint. The word may be one on which a call is open.
 - `addrOf_label`: a label takes no bytes.
 -/
 
@@ -87,22 +85,11 @@ theorem atomicAt_load32 {code : List Directive} {k : Nat} (hp : NativeRustcX64.P
     by rw [Host.exe_getElem?, hd]; rfl, instr_size_pos hd, rfl, _, List.mem_singleton.mpr rfl, rfl,
     (hm.addr hx _).trans ha⟩
 
-/-- **A load of a shared word ends a segment**: the word is aligned, the claim may share it, and no other claim has it
-in its write set. The step reads the word and what the claim may read, and writes only what the claim may write. -/
-theorem SegEnd.load {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun} {Rd Wr oR oW held Sh R W : BitVec 64 → Prop}
-    {st : MachineState} {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} {P : MachineState → Prop}
-    {a : BitVec 64 × Nat} (hal : AlignedWords [a]) (hsh : ∀ q, InRange a.1 a.2 q → Sh q ∧ ¬ oW q)
-    (hat : AtomicAt Host.exe [a] st) (hst : step1In Host.exe R W st P) (hR : ∀ q, R q → Rd q ∨ InRange a.1 a.2 q)
-    (hW : ∀ q, W q → Wr q) (hG : ∀ s, P s → G (fun _ ↦ False) on s) :
-    SegEnd Host.exe rt tb on Rd Wr oR oW held Sh st G :=
-  .inr (.inl ⟨a, hal, hsh, hat, .inr (allIn_mono hR hW hG _ hst)⟩)
-
 end
 
 end
 
 #guard_axioms step1In_at
 #guard_axioms atomicAt_load32
-#guard_axioms SegEnd.load
 
 end ProverAsm.Runtime

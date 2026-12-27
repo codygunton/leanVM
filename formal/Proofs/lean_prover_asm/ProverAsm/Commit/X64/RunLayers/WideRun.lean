@@ -32,7 +32,7 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Model.Ntt
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Ntt.GatheredRun (RunLayersWide RunLayersWidePre RunLayersWidePost LayersRd apart_of regsOk
-  leaf_reg toRun add_ev sub_ev lt_ev eq_ev pow_eval slab_eval octL quadL loneL OctIn QuadIn LoneIn
+  leaf_reg toRun add_ev sub_ev lt_ev eq_ev slab_eval octL quadL loneL OctIn QuadIn LoneIn
   lanesOf layersWide bytes_of_kAt)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers (code)
 

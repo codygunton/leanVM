@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Commit.X64.Absorb.OnceIn
+public import ProverAsm.Commit.X64.Absorb.A8
+public import ProverAsm.Commit.X64.Absorb.OnceInit
 public import ProverAsm.Commit.X64.Keep.SegPrefix
 import ProverAsm.Runtime.Mono
 

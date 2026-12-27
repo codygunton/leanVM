@@ -19,7 +19,7 @@ layers of the window's first block. These call only `memcpy` and the numeric fun
   message.
 - `seg4`: the last segment, from `ready_run`, `resize_run` and `LastRun`.
 - `localJob_of_last`, `dispatch_last`: the job is a `LocalJob`, and its dispatch, given `LastRun`.
-- `localJob_of_tasks`, `dispatch_tasks`: these for a lane-major message, given `LoopCalls`.
+- `dispatch_tasks`: the dispatch for a lane-major message, given `LoopCalls`.
 
 **`LoopCalls k N`** asks for `N` bytes of stack above the runtime's budget. `GrowOk` asks for 640. So a proof of
 `LoopCalls` names the stack of the numeric functions, and the dispatch takes the larger of the two.
@@ -213,17 +213,6 @@ theorem localJob_of_last {κ : SrcKind} {y : GJob κ}
     | i + 5, hi, _ => exact absurd hi (by omega)
   done c m0 tk st hco hb := hb
 
-/-- **The job of a pass that stages a lane-major message is a `LocalJob`**, given what is left of its code. -/
-theorem localJob_of_tasks {y : GJob} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
-    (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopCalls k N)
-    (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8)
-    (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st) :
-    LocalJob D True False (fun _ => y.R) y.W (y.Q D.m.dmem) (fun _ => 5) (Bounds k ka kf D y) :=
-  localJob_of_last hk hkr hka hkf (fun _ _ _ _ _ _ hco S A ht hg hpl hh =>
-    task_run hk hT h hG hL htk hN hstop hco S A ht hg hpl hh) h hG hstop
-
 end
 
 /-! ## The dispatch -/
@@ -288,7 +277,6 @@ end
 end
 
 #guard_axioms localJob_of_last
-#guard_axioms localJob_of_tasks
 #guard_axioms dispatch_tasks
 
 end ProverX64V3Clmul.Ntt.GatheredRun

@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # `MerkleBuilder::absorb`: from `c8` to the load of the `Once` word
 
-`c8_callR` goes through the load and decides by the word at the entry. `c8_loadO` stops at the load, with the same
+`c8_callR` goes through the load and decides by the word at the entry. `c8_loadG` stops at the load, with the same
 checks done: the block aligned, a power of two and inside the tree. Up to there `absorb` reads nothing of the header's
 `OnceLock` (`LiftO`).
 -/
@@ -37,7 +37,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `c8` to the load of the `Once` word** (`c8_loadO`), from what `absorb` asks up to there (`AbsorbPreL`). -/
+/-- **From `c8` to the load of the `Once` word** (`c8_loadG`), from what `absorb` asks up to there (`AbsorbPreL`). -/
 theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
     (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
@@ -107,23 +107,10 @@ theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       hshape.of_eq fun j h1 h2 => gO_low h1 h2, hblock hc.2.2.1 hc.2.1 hc.1 fun _ => rfl,
       lead_leaf h hS hA rfl hm eLd_ww hxk⟩⟩)
 
-/-- **From `c8` to the load of the `Once` word**, or a panic, under any step relation that takes `absorb`'s own steps
-there, none of which reads the header's `OnceLock` (`LiftO`). -/
-theorem c8_loadO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
-    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
-    {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
-      (rtRel σ0.own)) :
-    Eventually tr (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cLd (PLd rt σ0 m0 (Xa m0 st np up ups fp) st first xs) g' s
-        (rtRel σ0.own)) s0 :=
-  c8_loadG hlift hp h.lead hS hA
-
 end
 
 end
 
 #guard_axioms c8_loadG
-#guard_axioms c8_loadO
 
 end ProverAsm.Commit.X64.Absorb

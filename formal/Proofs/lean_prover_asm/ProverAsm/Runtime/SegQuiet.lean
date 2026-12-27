@@ -9,9 +9,9 @@ import ProverAsm.Heavy
 # A segment that does not use the runtime's memory, as a run of the program alone
 
 `SegStepIn` takes a call of `memcpy`, `memmove`, `memset` or `bcmp` as one step. The contract of a sink (`SinkSpec`) is
-of plain runs (`step1`), where the library's code runs. `segQuiet_step1` changes the first into the second, from the
-contracts of these four functions (`MemSpecs`), for a runtime from whose states no call of `calloc` or `Once::call` may
-start (`pre` is false). Then a run writes only its set `Wr`.
+of plain runs (`step1`), where the library's code runs. The lemmas here change a step of the first into the second, from
+the contracts of these four functions (`MemSpecs`), for a runtime from whose states no call of `calloc` or `Once::call`
+may start (`pre` is false).
 
 `BcmpSpec` does not say that `bcmp` returns with the direction flag clear, but `MemCallIn` tells the caller so. Thus
 `MemSpecs` asks for the flag in its field `cmp`.
@@ -63,27 +63,8 @@ theorem memCall_step1 (hM : MemSpecs rt.budget) (h : MemCallIn rt Rd Wr st P) :
     exact (hM.cmp_up hb m ⟨h2, h3⟩).monoR fun s' hr ↦
       ⟨h6 s' hr, fun q hq ↦ hr.2.2.1.2.1 q fun hs ↦ hq (h5 q hs)⟩
 
-/-- **A run of a segment in which no step uses the runtime's memory is a run of the program**, and it writes only the
-segment's set. -/
-theorem segQuiet_step1 (hM : MemSpecs rt.budget)
-    (h : Eventually (SegStepIn Host.exe { rt with pre := fun _ ↦ False } Rd Wr) P st) :
-    Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr) st := by
-  induction h with
-  | done s h => exact .done _ ⟨h, fun _ _ ↦ rfl⟩
-  | step s mid h _ ih =>
-    have hn : ∀ s1, mid s1 ∧ SameOutside s.data.dmem s1.data.dmem Wr →
-        Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem Wr) s1 := fun s1 ⟨hm, hs⟩ ↦
-      (ih s1 hm).monoR fun _ ⟨hp, hs2⟩ ↦ ⟨hp, fun q hq ↦ (hs2 q hq).trans (hs q hq)⟩
-    rcases h with (h | h | ⟨_, _, ⟨_, hσ⟩, _⟩) | ⟨_, _, _, _, _, _, _, ⟨hσ, _⟩, _⟩
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes h))) hn
-    · exact (memCall_step1 (rt := { rt with pre := fun _ ↦ False }) hM h).bindR hn
-    · exact (show False from hσ).elim
-    · exact (show False from hσ).elim
-
 end
 
 end
-
-#guard_axioms segQuiet_step1
 
 end ProverAsm.Runtime

@@ -19,8 +19,7 @@ Region `0` is the frame (520 bytes), region `1` the worker's `SCRATCH` cell (40 
   - the call of `do_reserve_and_handle`, which returns to 1608: the capacity is too small (`cRoom`);
   - 52: the capacity is enough, the length is not.
 
-The values are `linesS`, the lines that R13 words need, and `addS`, the lines to add. The conditions are read as
-statements on numbers here.
+The values are `linesS`, the lines that R13 words need, and `addS`, the lines to add.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun

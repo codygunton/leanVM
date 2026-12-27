@@ -16,7 +16,6 @@ begun, which `Rep` excludes). Only the job with the publication apart (`MerklePu
 - `rep_pstep`: from `Rep`, `pstep` gives `Pub` of the same configuration if it allocates, else changes nothing.
   `pub_pstep`: from `Pub` it changes nothing.
 - `pub_cstep`: from `Pub`, a claim's step of one of the tree's blocks gives `Rep` of the model's step.
-  `pub_cstep_out`: a step past the tree's blocks changes nothing, nor does the model's.
 
 The premises are the builder's layout (`Layout`), the builder off `Free`, and the flags' address: `G0` bytes of `Arena`
 that do not wrap around. Not here: the run invariant, the claims' readiness, the interleavings and the machine's code.
@@ -231,24 +230,6 @@ theorem pub_cstep (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuil
   rw [cstep_fa ho (fun _ ↦ a) (fun _ ↦ a') c t (ls c), ← e2]
   exact rep_of_same hL hF hS' hR'
 
-/-- **Past the tree's blocks nothing changes**: from `Pub`, neither the claim's step nor the model's. -/
-theorem pub_cstep_out (fa : DataMem → BitVec 64) (c : Claim) {t : Nat} (ht : cx.G0 ≤ t)
-    {m : DataMem × (Claim → MLoc)} {x : MerkleConf} (h : Pub cx p base uptr N cut d0 Arena Free first m x) :
-    liftStep c (cstep cx p base uptr N cut Arena fa c t) m = m ∧ cx.advStep t x = x := by
-  obtain ⟨D, a', -, -, hR, -⟩ := h
-  have hd : x.2 t = .done := by
-    obtain ⟨-, -, -, -, -, B0, C, B, φ, hrun⟩ := hR
-    exact hrun.outside t ht
-  refine ⟨liftStep_self ?_, Ctx.advStep_done hd⟩
-  unfold cstep; dsimp only
-  cases hc : m.2 c t with
-  | none => dsimp only; exact ite_eq_left (.inl ht)
-  | some pc =>
-    obtain ⟨-, hx, -⟩ := hR.2.2.2.2.1.1 c t pc hc
-    obtain rfl : pc = .done := hx.symm.trans hd
-    simp only [memStep]
-    rw [← hc, setAt_self]
-
 end
 
 end
@@ -258,6 +239,5 @@ end
 #guard_axioms pub_facts
 #guard_axioms rep_pstep
 #guard_axioms pub_cstep
-#guard_axioms pub_cstep_out
 
 end ProverAsm.Contract.Commit.Merkle

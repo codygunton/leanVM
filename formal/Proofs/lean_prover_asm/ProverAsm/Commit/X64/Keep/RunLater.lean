@@ -13,10 +13,9 @@ of `Once::call` is a step inside one. From the claim's `xchgb` on, `absorb` and 
 functions, `memset` and `memcpy`. Their segments are proved for each `pre` of the runtime, so they hold under
 `RunStepIn` with the same sets, words and boundaries (`segStepIn_run`).
 
-- `HashManySpecIn.run`, `LeafHashSpecIn.run`: the confined contracts of the two callees under `RunStepIn`.
 - `sinkAt2_segR`, `sinkAtX_segR`: the segment at boundary `2`, and the segment at each boundary from `3` on, for each
   step relation `tr` that has the machine's steps. `tr := RunStepIn Host.exe rt _ _` with the identity is the machine's
-  form, and `runStepIn_seg` gives `SegStepIn`'s.
+  form.
 
 The boundary numbers and the model's states are those of `callAt`, where the initializer's call is one step.
 -/
@@ -30,22 +29,6 @@ open ProverAsm.Keccak.X64 (HashManySpecIn hashManyRd hashManyWr)
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 public section
-
-/-! ## The callees -/
-
-/-- **`hash_many_from_state_uninit`'s confined contract, under the machine's steps.** -/
-theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.run [Host] {S : Nat} (h : HashManySpecIn S) {rt : Runtime}
-    (hb : rt.budget ≤ S) {m : MachineData} (hpre : HashManyPre S m) :
-    Eventually (RunStepIn Host.exe rt (hashManyRd S m) (hashManyWr S m)) (RetOf (HashManyPost S) m)
-      ⟨m, Kraken.label! hashManySym⟩ :=
-  Eventually.of_imp (fun _ _ h ↦ step0In_run h) (h { rt with pre := fun _ ↦ False } hb m hpre)
-
-/-- **`LeafHasher::hash`'s confined contract, under the machine's steps.** -/
-theorem _root_.ProverAsm.Commit.X64.LeafHash.LeafHashSpecIn.run [Host] {S : Nat} (h : LeafHash.LeafHashSpecIn S)
-    {rt : Runtime} (hb : rt.budget ≤ S) {m : MachineData} (hpre : LeafHashPre S m) :
-    Eventually (RunStepIn Host.exe rt (LeafHash.leafHashRd S m) (LeafHash.leafHashWr S m)) (RetOf (LeafHashPost S) m)
-      ⟨m, Kraken.label! leafHashSym⟩ :=
-  Eventually.of_imp (fun _ _ h ↦ step0In_run h) (h { rt with pre := fun _ ↦ False } hb m hpre)
 
 /-! ## The segments -/
 
@@ -115,8 +98,6 @@ end
 
 end
 
-#guard_axioms ProverAsm.Keccak.X64.HashManySpecIn.run
-#guard_axioms ProverAsm.Commit.X64.LeafHash.LeafHashSpecIn.run
 #guard_axioms sinkAt2_segR
 #guard_axioms sinkAtX_segR
 
