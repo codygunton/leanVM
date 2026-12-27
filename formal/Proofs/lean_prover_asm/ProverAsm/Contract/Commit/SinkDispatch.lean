@@ -216,13 +216,13 @@ theorem SinkLeft.array (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (E : Entry
     (hq : InRange D.wp (workerBytes * D.T) q) : d.get? q = D.m.dmem.get? q := by
   have hp : PoolMem (reg D.m .rdi) D.wp D.T D.m.dmem q := ⟨E.there.two, .inr (.inl hq)⟩
   have hbar : D.Barred q := .inl (.inr (.inl hp))
-  obtain ⟨b1, b2, b3, -⟩ := E.bar q hbar
+  obtain ⟨b1, b2, b3, b4⟩ := E.bar q hbar
   have hm : (D.m.dmem.get? q).isSome := live_mapped E.rt E.there.live.2.1 hq
   have hs := Pl.off hm b1
   have Jp := J.place E Pl
   have hc : ¬ Counts (reg D.m .rdi) q := fun h ↦ E.arr_pool hq (counts_pool h)
   refine (hd.eq hs hc).trans ((L.same q ?_).trans (Pl.eq hs))
-  rintro ((h | h | h) | h | h | h | h)
+  rintro ((h | h | h) | h | h | h | h | ⟨w, hw, h⟩)
   · exact (show (∃ w < D.T, D.Stk w q) ∨ scratch D.m (D.S + drainFrame) q from h).elim hs b1
   · exact b2 h
   · rcases h with h | ⟨w, h0, hw, h1, h⟩
@@ -232,6 +232,7 @@ theorem SinkLeft.array (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (E : Entry
   · exact (Jp.off q (.inl h)).2.2.2.1 hbar
   · exact (J.old _ E.there.live.2.1 q hq h).2.2.1 hbar
   · exact (Jp.off q (.inr h)).2.2.2.1 hbar
+  · exact b4 w hw h
 
 /-- **The end on the memory `d'`** that the caller has when its wait is over: `d` is the real memory at the machine's
 end,

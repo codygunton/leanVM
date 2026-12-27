@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 `TrampOk` asks where the job's bytes are in each state of the dispatch. Here they come from facts of the entry alone.
 
-- `PoolSince`: what the moves since the entry did to the runtime's state (`Since`), for claims that free no byte.
+- `PoolSince`: what the moves since the entry did to the runtime's state (`Since`).
 - `JobPlace`: the facts of the entry, on the machine's memory. `JobEntry`: the same on the memory of the call of
   `drain`, and `JobEntry.place` goes from the second to the first.
 - `JobPlace.byte`, `JobPlace.fresh`, `JobPlace.init`: the premises `job`, `fix`, `fresh` and `init` of `TrampOk`. A
@@ -25,10 +25,11 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 
 @[expose] public section
 
-/-- **What the moves since the entry did to the runtime's state**, for claims that free no byte. -/
+/-- **What the moves since the entry did to the runtime's state**: each byte that is freed or in a worker's hands is one
+that blocks come from. -/
 structure PoolSince (D : Disp) (γ : Ghost) (M : DataMem) : Prop where
   since : Since D.T (entGhost D) γ γ.rt.live D.mem M
-  gone : ∀ q, ¬ γ.gone q
+  gone : ∀ q, γ.gone q → LocalJob.S0 D q
   tok : ∀ w < D.T, ∀ q, InWords (γ.tok w) q → LocalJob.S0 D q
 
 /-- **Where the sink's bytes are at the entry of the dispatch**, on the memory that the machine starts from:
@@ -58,9 +59,11 @@ structure JobEntry [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc) :
     ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ ¬ D.Fixed q
   src : ∀ q, RtMem D.σ D.T D.lines D.m.dmem q → P.j.Fresh q
 
-/-- **The bytes that a dispatch can change**, for claims that write shared memory only by the sink. -/
+/-- **The bytes that a dispatch can change**, for claims that write shared memory only by the sink and in their worker's
+`SCRATCH` cell. -/
 def SinkFoot {Loc : Type} (D : Disp) (P : SinkParts Loc) (q : BitVec 64) : Prop :=
-  D.Local q ∨ LocalJob.S0 D q ∨ P.J q ∨ P.j.Fresh q ∨ HeapAt P.H D.mem q
+  D.Local q ∨ LocalJob.S0 D q ∨ P.J q ∨ P.j.Fresh q ∨ HeapAt P.H D.mem q ∨
+    ∃ w < D.T, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
 
 /-- **What the claims leave**, at the machine's end, for the tiling `cs` and the model's state `s`:
 
@@ -107,7 +110,7 @@ theorem since_blocks {T : Nat} {γ γ' : Ghost} {K K' : List (BitVec 64 × Nat)}
   ⟨h.kept, h.live, h.own, h.born, h.held, hK, h.hole, h.tls⟩
 
 theorem PoolSince.refl (D : Disp) : PoolSince D (entGhost D) D.mem :=
-  ⟨since_blocks (Since.refl _ _ _) fun _ hb _ ↦ .inl hb, fun _ h ↦ h, fun w hw _ h ↦ .inr (.inr ⟨w, hw, h⟩)⟩
+  ⟨since_blocks (Since.refl _ _ _) fun _ hb _ ↦ .inl hb, fun _ h ↦ h.elim, fun w hw _ h ↦ .inr (.inr ⟨w, hw, h⟩)⟩
 
 theorem PoolSince.view (h : PoolSince D γ M) (he : ∀ q, (M'.get? q).isSome = (M.get? q).isSome) : PoolSince D γ M' :=
   ⟨h.since.view he, h.gone, h.tok⟩
@@ -125,7 +128,7 @@ theorem PoolSince.step [Kraken.Labels] {rt : Runtime} {w : Nat} (h : PoolSince D
 /-- A byte that was data memory and that no block comes from is as free as a claim needs it. -/
 theorem PoolSince.plain (h : PoolSince D γ M) (h0 : ¬ LocalJob.S0 D q) (hm : (D.mem.get? q).isSome) :
     (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ∀ w < D.T, ¬ InWords (γ.tok w) q :=
-  ⟨h.since.kept q h0 hm, fun ho ↦ h0 (h.since.own q ho), h.gone q, fun w hw ht ↦ h0 (h.tok w hw q ht)⟩
+  ⟨h.since.kept q h0 hm, fun ho ↦ h0 (h.since.own q ho), fun hg ↦ h0 (h.gone q hg), fun w hw ht ↦ h0 (h.tok w hw q ht)⟩
 
 /-- What is not data memory now can be a new block's. -/
 theorem PoolSince.back (h : PoolSince D γ M) (hn : (M.get? q).isNone) : LocalJob.S0 D q := by

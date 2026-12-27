@@ -704,7 +704,7 @@ theorem hoTrampOk {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {
             SinkFoot D P q := by
           rintro q ((h | ⟨b, hb, hin⟩) | h | h | h)
           · exact .inr (.inr (.inl h))
-          · exact (r.heap M γ s hR.1 b hb).elim (fun hb ↦ .inr (.inr (.inr (.inr ⟨b, hb, hin⟩)))) fun hf ↦
+          · exact (r.heap M γ s hR.1 b hb).elim (fun hb ↦ .inr (.inr (.inr (.inr (.inl ⟨b, hb, hin⟩))))) fun hf ↦
               .inr (.inr (.inr (.inl (hf q hin))))
           · exact .inl (hloc q (hF.pre.sink o.stack hF.rsp h).1)
           · exact .inr (.inl (hsrc q (.inl h)))

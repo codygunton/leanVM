@@ -185,7 +185,7 @@ theorem SinkLeft.rel (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (Jp : JobPla
       by_cases hid : D.Id q
       · exact L.ids q hid
       · refine L.same q ?_
-        rintro ((h | h | h) | h | h | h | h)
+        rintro ((h | h | h) | h | h | h | h | h)
         · exact hfr (.inl h)
         · exact hid h
         · exact hfr (.inr (.inl h))
@@ -193,6 +193,7 @@ theorem SinkLeft.rel (L : SinkLeft D P steps l0 P.j.Same γ M cs s) (Jp : JobPla
         · exact hnj (.inl h)
         · exact hnf h
         · exact hh0 h
+        · exact hfr (.inr (.inr h))
     exact e2.trans e1.symm
   obtain ⟨d2, h1, h2⟩ := hc.step G' (fun q ↦ SinkFree D q ∧ ¬ JobByte P.J P.H M q) b (P.blk b) _ _ M hpb g2
     (fun q hq ↦ ⟨fun h ↦ hq.2 (.inl h), fun h ↦ hq.2 (.inr h)⟩) g3 hF
