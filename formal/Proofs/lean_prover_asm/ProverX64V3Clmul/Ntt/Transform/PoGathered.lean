@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 `Call.PoolAt.gathered`: from the cut at 619, under the pool's contract, a stop, or directive 678 with the wait over and
 memory as `DrainEnd` says for the gathered pass's effect.
 
-**The open inputs**: `LoopSpec` for the loop of the closure's code; the premises on the caller's memory,
+**The open inputs**: `LoopCalls` for the calls that the closure's loops make; the premises on the caller's memory,
 `Call.PubShared`, `Call.InlShared` and `Call.ScratchTls`; and that the message's address is not 0 (`hmsg`), which
 neither `TransformPre` nor `CommitPre` states.
 -/
@@ -49,8 +49,18 @@ variable [Host] {k kg kr ka kf N : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64}
 theorem Pre.laneOk (hp : Pre c) (hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.start) (hmsg : c.a.msgPtr ≠ 0#64)
     (ev tb : BitVec 64) {stream : Bool} (hal : stream = true → c.a.w.toNat % 64 = 0) :
     LaneOk (c.gjob ev tb stream) := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, h63, -, -, -, -, -, -, -, -, -, hlen, -⟩ := hp.pre
-  exact ⟨hmsg, hrl.2.1, hp.num_pos, hp.lanes_le, hlen, Call.eight_le_step hrl, h63, hal⟩
+  obtain ⟨-, -, -, -, -, -, -, -, htab, -, _, _, -, -, -, -, -, -, h63, -, -, hdom, -, -, -, -, -, -, hlen, hnl0, -, -,
+    -, -, -, -, -, hR, -⟩ := hp.pre
+  have hB : c.fbase.toNat + 632 ≤ 2 ^ 64 := hp.fr_nw
+  have hbase : NoWrap (c.fr 88) 8 := by
+    unfold NoWrap
+    show (c.fbase + BitVec.ofNat 64 88).toNat + 8 ≤ 2 ^ 64
+    rw [po_add (by omega)]
+    omega
+  exact ⟨hmsg, hrl.2.1, hp.num_pos, hp.lanes_le, hnl0, hlen, Call.eight_le_step hrl, h63, hdom, hal,
+    (hR.1 (c.a.win, windowBytes) (by simp [TransformArgs.regions])).1.1, hbase,
+    (hR.1 (reg c.m0 .rsi, nttBytes) (by simp [TransformArgs.regions, nttRegions])).1.1,
+    fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩⟩
 
 /-- **`transform`'s first gathered pass on the pool**, from directive 619 to the end of the wait. -/
 theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
@@ -61,7 +71,7 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 640 ≤ S) (hN : c.rt.budget + N ≤ S)
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : LoopSpec kg N)
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : LoopCalls kg N)
     (hmsg : c.a.msgPtr ≠ 0#64) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,

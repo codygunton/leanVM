@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg1
-public import ProverX64V3Clmul.Ntt.GatheredRun.LoopHead
+public import ProverX64V3Clmul.Ntt.GatheredRun.BlockTurn
 public import ProverAsm.Runtime.LocalPost
 import ProverAsm.Heavy
 
@@ -9,17 +9,18 @@ import ProverAsm.Heavy
 # `GatheredPass::run`'s job as a `LocalJob`, from its tasks
 
 A claim runs in 5 segments. Segments 0 to 3 are proved: the entry, the borrow of `SCRATCH`, and the growth of its
-lines. In segment 4 the resize of the lines (`resize_run`), the way to the loop (`head_run`) and the way from it to the
-return (`tail_run`) are proved. `LoopSpec` states what is left of the closure's code: its loop over the groups of eight
-lanes, the tasks and the blocks. It calls only `memcpy` and the numeric functions, so it ends no segment.
+lines. In segment 4 the resize of the lines (`resize_run`), the way to the loop (`head_run`), the loops over the
+groups of eight lanes, the tasks and the blocks (`loop_run`) and the way from them to the return (`tail_run`) are
+proved. `LoopCalls` states what is left of the closure's code: its calls of `Stage::fill` and `run_layers`, and the
+layers of the window's first block. These call only `memcpy` and the numeric functions, so they end no segment.
 
-- `task_run`: from directive 87 to the return, given `LoopSpec`.
+- `task_run`: from directive 87 to the return, given `LoopCalls`.
 - `seg4`: the last segment, from `ready_run`, `resize_run` and `task_run`.
-- `localJob_of_tasks`: the job is a `LocalJob`, given `LoopSpec`.
+- `localJob_of_tasks`: the job is a `LocalJob`, given `LoopCalls`.
 - `dispatch_tasks`: a dispatch of the job, from its opening to the end of the site's wait.
 
-**`LoopSpec k N`** asks for `N` bytes of stack above the runtime's budget. `GrowOk` asks for 640. So a proof of
-`LoopSpec` names the stack of the numeric functions, and the dispatch takes the larger of the two.
+**`LoopCalls k N`** asks for `N` bytes of stack above the runtime's budget. `GrowOk` asks for 640. So a proof of
+`LoopCalls` names the stack of the numeric functions, and the dispatch takes the larger of the two.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -30,17 +31,6 @@ open ProverX64V3Clmul.Runtime ProverX64V3Clmul.Runtime.SegQuiet ProverX64V3Clmul
 set_option Elab.async false
 
 @[expose] public section
-
-/-- **What is left of the closure's code**, placed at `k`: its loop over the groups of eight lanes, the tasks and the
-blocks, from its head (941) to its end (1516), for a claim with `N` bytes of stack above the runtime's budget. -/
-def LoopSpec [Host] (k N : Nat) : Prop :=
-  ∀ (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost) (line : BitVec 64 × Nat) (len : Nat)
-    (st : MachineState), Site D y → GrowOk D y → LaneOk y → D.job.tasks = y.gp.step / 8 → D.rt.budget + N ≤ D.S →
-    (∀ st, AtStop st → D.stop st) → ClaimOf D.T D.job.tasks c → Still D y c m0 st.data.dmem → y.need ≤ 8 * len →
-    AtOctet k y m0 (cellOf D c) line len 0 st → γ.tok c.worker = lineTok line → GhostOk D.rt D.T γ st.data.dmem →
-    Solid D γ st.data.dmem → (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
-      (fun s => D.stop s ∨ AtDone k D y c m0 γ line st.data.dmem s) st
 
 /-- **All the boundaries**: `Bd`'s first three, `Rest3`, `Rest4`, and the return. -/
 def Bounds [Host] (k ka kf : Nat) (D : Disp) (y : GJob) :
@@ -81,7 +71,7 @@ theorem Bounds.stable (h : Site D y) (hG : GrowOk D y) {c : Claim} {m0 : Machine
       (lines_mapped fun b hb => hm b (by rwa [h6])), h6⟩
 
 /-- **From directive 87 to the return**, given the loop. -/
-theorem task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hT : LoopSpec k N)
+theorem task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hT : LoopCalls k N)
     (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8) (hN : D.rt.budget + N ≤ D.S)
     (hstop : ∀ st, AtStop st → D.stop st) {c : Claim} {m0 : MachineData} {γ : Ghost} {line : BitVec 64 × Nat}
     {len : Nat} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (S : Still D y c m0 st.data.dmem)
@@ -120,7 +110,7 @@ theorem task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
       fun l hl i hi => hV _ fun h' => (hff _ h').2.2.2 l hl i hi (BarFix.self _)
   have hSs : Still D y c m0 s.data.dmem :=
     ⟨S.pre, S.stk, fun q hq => (V q fun h' => (h.use hq).1 (hloc q h')).trans (S.mem q hq), O.loop.frame⟩
-  refine (hT D y c m0 γ line len s h hG hL htk hN hstop hco hSs A.enough O ht hgs
+  refine (loop_run hk hT h hG hL htk hN hstop hco hSs A.enough O ht hgs
     (fun q h1 h2 => ⟨K q (hpl q h1 h2).1, (hpl q h1 h2).2⟩) hh).bindR fun e he => ?_
   rcases he with he | E
   · exact .done _ (.inl he)
@@ -135,7 +125,7 @@ theorem task_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
 /-- **Segment 4**: `LocalJob.walk` from the return of `free` to the claim's return. -/
 theorem seg4 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopSpec k N)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopCalls k N)
     (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8)
     (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st)
     {c : Claim} {m0 : MachineData} {γ : Ghost} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c)
@@ -183,7 +173,7 @@ theorem seg4 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
 theorem localJob_of_tasks (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopSpec k N)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopCalls k N)
     (h : Site D y) (hG : GrowOk D y) (hL : LaneOk y) (htk : D.job.tasks = y.gp.step / 8)
     (hN : D.rt.budget + N ≤ D.S) (hstop : ∀ st, AtStop st → D.stop st) :
     LocalJob D True False (fun _ => y.R) y.W (y.Q D.m.dmem) (fun _ => 5) (Bounds k ka kf D y) where
@@ -227,7 +217,7 @@ theorem dispatch_tasks (hd : DrainSpecMachine rt S cell off)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopSpec k N)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopCalls k N)
     (hL : LaneOk y) (htk : job.tasks = y.gp.step / 8) (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18)
     (hroom : rt.budget + 640 ≤ S) (hN : rt.budget + N ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen) (hstop : ∀ st, AtStop st → stop st)

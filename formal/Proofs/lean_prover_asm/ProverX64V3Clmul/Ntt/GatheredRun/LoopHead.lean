@@ -12,9 +12,10 @@ import ProverAsm.Heavy
   0). The stage is the first `GJob.group` words of the lines, the scratch the words after it.
 - `tail_run`: from the loop's end (`AtDone`) to the claim's return (`TaskEnd`).
 
-**The premises** are `LaneOk`: the shape of a lane-major message, that its address is not 0, and that a window with the
-stream byte is on 64-byte lines. The code reads the address as the tag of an option: with the address 0 it takes the
-path of a pass that has no stage. A streaming store (`vmovntdq`) faults at an address off its 32 bytes.
+**The premises** are `LaneOk`: the shape of a lane-major message, that its address is not 0, that a window with the
+stream byte is on 64-byte lines, and where the records and the tables are. The code reads the address as the tag of an
+option: with the address 0 it takes the path of a pass that has no stage. A streaming store (`vmovntdq`) faults at an
+address off its 32 bytes.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -29,17 +30,25 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **A lane-major message as the closure reads it**: at an address that is not 0, `nLanes` blocks of `B` words, in rows
-of `numNtts` lanes, a multiple of 8; residues in batches of 8; and a window that streams on 64-byte lines. -/
-structure LaneOk (y : GJob) : Prop where
+/-- **A lane-major message as the closure reads it**: at an address that is not 0, `nLanes` blocks of `B` words, at
+least one, in rows of `numNtts` lanes, a multiple of 8; residues in batches of 8; a window in the domain, on 64-byte
+lines if it streams. The window's record, the word with the window's address, the table's header and the read-only
+tables do not wrap around, and the read-only tables are aligned. -/
+structure LaneOk [Kraken.Labels] (y : GJob) : Prop where
   ptr : y.msgPtr ≠ 0#64
   eight : y.gp.numNtts % 8 = 0
   pos : 0 < y.gp.numNtts
   lanes : y.nLanes ≤ y.gp.numNtts
+  data : 0 < y.nLanes
   words : y.len = y.nLanes * y.gp.B
   step : 8 ≤ y.gp.step
   dim : y.gp.D ≤ 63
+  dom : y.gp.firstRow + y.gp.held ≤ 2 ^ y.gp.D
   align : y.stream = true → y.w.toNat % 64 = 0
+  winRec : NoWrap y.win windowBytes
+  base : NoWrap y.basep 8
+  ntt : NoWrap y.ntt nttBytes
+  tabs : ∀ t ∈ transformTables, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % tableAlign t.1 = 0
 
 /-- The words of a group: the stage's, and the scratch's if the window has more than one block. -/
 def GJob.group (y : GJob) : Nat := 2 ^ y.gp.g * 64
