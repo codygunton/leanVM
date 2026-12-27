@@ -362,7 +362,7 @@ def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block of at least their bytes, handed out of the runtime's memory, unmapped memory or the builder's nodes'
+block of the `Vec`'s capacity, handed out of the runtime's memory, unmapped memory or the builder's nodes'
 buffer (`Handed`: `realloc` may reuse it); the caller's other blocks that are not empty stay live, and no
 other block is new; the runtime owns none of the result. The builder's blocks it gives back may be gone from
 memory (`RtPostRel`). -/
@@ -373,9 +373,9 @@ def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Bui
     RtPostRel rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) (InRegions rs.tail) m m' ∧
     ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
-    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧
-      Handed S σ σ' (InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) m m' np' n ∧
-      (∀ b ∈ σ.live, 0 < b.2 → b ∉ rs.tail → b ∈ σ'.live) ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
+    ∃ cap, UsizeAt m'.dmem (reg m .rdi) cap ∧ (np', 32 * cap) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ 32 * cap ∧
+      Handed S σ σ' (InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) m m' np' (32 * cap) ∧
+      (∀ b ∈ σ.live, 0 < b.2 → b ∉ rs.tail → b ∈ σ'.live) ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', 32 * cap)
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=

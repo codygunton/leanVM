@@ -61,14 +61,16 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {poo
 omit [Kraken.Labels] in
 /-- **The tree after `finish` in memory that agrees** on its slot at `240` and on the memory the runtime could
 change at the start, which holds its nodes. -/
-theorem TreeK.keep {σ : RtState} {g : Nat → BitVec 64} {d d' : MachineData} (hT : TreeK S σ0 σ T sc m0 msg g d)
+theorem TreeK.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64} {d d' : MachineData}
+    (hT : TreeK S σ0 σ T sc lines m0 msg g d)
     (hk : Kept d.dmem d'.dmem)
     (hag : ∀ p, (InRange (frameAt m0 240) 40 p ∨ RtMem σ0 T sc.lines m0.dmem p) →
-      d'.dmem.get? p = d.dmem.get? p) : TreeK S σ0 σ T sc m0 msg g d' := by
-  obtain ⟨t, hct, hN, hc, hn, h58, n, hle, ⟨hH, hl, hnew⟩⟩ := hT
+      d'.dmem.get? p = d.dmem.get? p) : TreeK S σ0 σ T sc lines m0 msg g d' := by
+  obtain ⟨t, hct, hN, hc, hn, h58, n, hle, ⟨hH, hl, hnew⟩, hoff, cap, hcap, hu⟩ := hT
   have hnw := hH.2.1
   refine ⟨t, CutTreeModelAt.agree hct (fun i hi => hag _ (.inl (inRange_add _ hi))) fun i hi => hag _ (.inr ?_), hN,
-    hc, hn, h58, n, hle, ⟨⟨fun i hi => hk _ (hH.1 i hi), hnw, hH.2.2⟩, hl, hnew⟩⟩
+    hc, hn, h58, n, hle, ⟨⟨fun i hi => hk _ (hH.1 i hi), hnw, hH.2.2⟩, hl, hnew⟩, hoff, cap, hcap,
+    ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => hag _ (.inl (inRange_add _ (by omega)))⟩
   rcases (hH.2.2 i (by omega)).1 with h1 | h1 | h1
   · exact .inl h1
   · exact .inr (.inl h1)
@@ -181,7 +183,7 @@ theorem px_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     hT.keep hk fun p hp => hs1 p fun hw => hp.elim (lim_frame h h0 (o := 240) (n := 40) (by decide) hl2 hw).2
       ((hprot p hw).not_rtMem),
     hX _ _ _ _ _ _ hx hk fun r hf p hp => hs1 p fun hw => (hprot p hw).not_fresh hf hp⟩
-  exact nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
+  exact nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
     obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) hl1 hw
     rcases List.mem_cons.mp hr with rfl | hr
     · exact hn ha
@@ -275,7 +277,7 @@ theorem root_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       (relK σ0 T sc m0) := by
   have hrs : A.rs[0]? = some (17, 2888 + 8) := by rw [hArs]; rfl
   have hp := px_walk h hS hX hA hrs hA.p hm hwr (by decide) (by decide) (by decide)
-  obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, hrt, -, ⟨t, -, -, -, -, g58, n, hle, hfd⟩, -⟩ := hA.p
+  obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, hrt, -, ⟨t, -, -, -, -, g58, n, hle, hfd, -⟩, -⟩ := hA.p
   have hnw : NoWrap (g 57) n := hfd.1.2.1
   have hlen : 0 < (cutTreeNodes t).length := Nat.pos_of_ne_zero fun h0 => h58 (by rw [g58, h0]; rfl)
   have hlt : 32 * (cutTreeNodes t).length ≤ 2 ^ 64 := by

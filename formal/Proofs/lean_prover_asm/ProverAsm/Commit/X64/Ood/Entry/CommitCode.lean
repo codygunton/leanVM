@@ -41,7 +41,7 @@ variable [Host] {rt : Runtime} {S0 Sw S : Nat} {σ0 : RtState} {T : Nat} {pool w
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 : MachineData} {k : Nat}
 
-/-- `commit_ood_code` for a runtime whose budget is the contracts' own. -/
+/-- `commit_ood_stop` for a runtime whose budget is the contracts' own. -/
 theorem commit_ood_budget (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hbudget : rt.budget = S0)
@@ -49,14 +49,8 @@ theorem commit_ood_budget (hP : CodePlaced commitCode)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
-      OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m ∧
-      OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
-      AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP
   have htr := transform_code hC hR hbudget hbc hSw
   obtain ⟨⟨⟨hb, -⟩, -, hmc, -, hms, -, hmal, hcal, hrea, hpma, hfree, -, htls, hplt, -⟩, hdr, -⟩ := hR
@@ -88,8 +82,19 @@ theorem commit_ood_budget (hP : CodePlaced commitCode)
     (Keep.keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb h
       (Nat.le_trans (Nat.le_add_left _ _) he.runtime) hI)
 
-/-- **`commit_keeping` and `ood_sample`, from the caller's host and the runtime's contracts.** `k` is the place of
-`prove_execution`. -/
+/-- **`commit_keeping` and `ood_sample`, from the caller's host and the runtime's contracts**, to `OodStop`, which has
+the commitment's `ProverData` where the opening reads it. `k` is the place of `prove_execution`. -/
+theorem commit_ood_stop (hP : CodePlaced commitCode)
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S)
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
+    (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ :=
+  commit_ood_budget (rt := rt.withBudget S0) hP hp hR.withBudget rfl hSw hS htb hoff h e hI hmsg hbc
+
+/-- `commit_ood_stop` with the trusted postcondition of `ood_sample`. -/
 theorem commit_ood_code (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S)
@@ -104,12 +109,14 @@ theorem commit_ood_code (hP : CodePlaced commitCode)
         (rootObserved sponge (commitRoot m0 msg))
         (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
       AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
-  exact commit_ood_budget (rt := rt.withBudget S0) hP hp hR.withBudget rfl hSw hS htb hoff h e hI hmsg hbc
+  exact (commit_ood_stop hP hp hR hSw hS htb hoff h e hI hmsg hbc).mono fun _ hs =>
+    hs.imp_left fun ⟨hpc, hq⟩ => ⟨hpc, hq.posts⟩
 
 end
 
 end
 
+#guard_axioms commit_ood_stop
 #guard_axioms commit_ood_code
 
 end ProverAsm.Commit.X64.Ood.Entry

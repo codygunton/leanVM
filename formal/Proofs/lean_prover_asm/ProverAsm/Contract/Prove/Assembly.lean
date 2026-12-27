@@ -36,7 +36,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel GPowTablesAt)
-open ProverAsm.Commit.X64.Ood.Entry (OodStart OodEntry LendOff LateIn startLoc commitRoot commit_chain)
+open ProverAsm.Commit.X64.Ood.Entry (OodStart OodEntry LendOff LateIn OodStop startLoc commit_chain)
 open ProverAsm.Contract.Transcript (announced announcedBytes sizesOf)
 open ProverAsm.Commit.X64.Keep (ImageSource commitCode jobStack commitStack)
 open ProverAsm.Commit.X64.Absorb (CodePlaced)
@@ -105,7 +105,7 @@ structure At2656 (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell
 
 /-- **The end of `ood_sample`** (3748), as `commit_chain` gives it, for the program's IV `iv` and the public input `pi`:
 `m2` is the state at 2656, whose frame has the sizes that the transcript announces, and `m3` the state at 3267, where
-the commitment starts. -/
+the commitment starts. `OodStop` has the commitment's `ProverData` at `2192(%rsp)`, with its blocks live. -/
 def AtOod (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (iv pi : Digest256)
     (m' : MachineData) : Prop :=
   ∃ lines msg m2 σ3 m3 pv,
@@ -113,13 +113,8 @@ def AtOod (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     let sponge := announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m2)
     let proof := announcedBytes (sizesOf m2)
     CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3 ∧
-    OodEntry S σ3 T pool wp cell sc msg sponge proof pv 8 m3 ∧ ∃ σ' lines' buf cap m4,
-      OodPre rt S σ' T pool wp cell { sc with lines := lines' } proveOodLoc
-        (ProverAsm.Statement.TranscriptTier.rootObserved sponge (commitRoot m3 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m3 msg)) buf cap msg m4 ∧
-      OodPost rt S σ' T pool wp cell { sc with lines := lines' } proveOodLoc
-        (ProverAsm.Statement.TranscriptTier.rootObserved sponge (commitRoot m3 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m3 msg)) buf cap msg m4 m'
+    OodEntry S σ3 T pool wp cell sc msg sponge proof pv 8 m3 ∧
+    OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 m'
 
 omit [Kraken.Labels] in
 /-- A slot of the frame is in the frame. -/

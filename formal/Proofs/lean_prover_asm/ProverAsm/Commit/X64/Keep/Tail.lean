@@ -293,7 +293,7 @@ theorem walkK (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (
     hJF _ _ _ _ _ _ hJ hk (hs1.mono fun a ha => ⟨prot_frame h hS (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) hl2 ha).2⟩),
     fun r hf p hp => hs1 p fun hw => (prot_frame h hS (slotW_frag h (hWL p hw))).not_fresh hf hp⟩
-  exact nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
+  exact nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
     obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) hl1 hw
     rcases List.mem_cons.mp hr with rfl | hr
     · exact hn ha
@@ -419,7 +419,7 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     fun q hq => by rw [hBa] at hq; exact absurd hq List.not_mem_nil,
     fun q hq => by rw [hBb] at hq; exact absurd hq List.not_mem_nil,
     fun a ha => .inl (covered_all (gC_gok _ _ _ _ st2.data) hcov (ha.resolve_right fun h => h)),
-    hP' st2 hdf2 hk12 hrt2 ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => by
+    hP' st2 hdf2 hk12 hrt2 ⟨nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => by
         rcases List.mem_cons.mp hr with rfl | hr
         · exact keep2 a (slot_off h (o := 480) (n := 328) (o' := 1712) (n' := 48) (by decide) (by decide)
             (by decide) ha)
@@ -698,7 +698,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       · exact .inl (.inr (.inr (.inl hu)))
   obtain ⟨hN1, hft⟩ := hnl1
   have hnl2 : NttL σ0 m0 σ' T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st2.data := by
-    refine ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hfoot a ?_,
+    refine ⟨nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hfoot a ?_,
       fun r hr hn => ⟨(hft r hr hn).1.keep_off (hl1 r (hft r hr hn).1.1 fun e => ?_) hpost.1.2 fun i hi hR => ?_,
         (hft r hr hn).2⟩⟩
     · rcases List.mem_cons.mp hr with rfl | hr

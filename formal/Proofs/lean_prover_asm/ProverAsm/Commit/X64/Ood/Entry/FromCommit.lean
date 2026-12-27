@@ -9,13 +9,13 @@ import ProverAsm.Heavy
 # From `commit_keeping`'s start to `ood_sample`'s stop
 
 `commit_ood`: the run of `commit_keeping` (3267 to 3673, `keep_start`) and then `entry_ood_placed` (3673 to 3748). What
-the second needs of the state at 3673, `CommitPost` and the clear direction flag, is the first's end: `finish` returns
+the second needs of the state at 3673, `CommitEnd` and the clear direction flag, is the first's end: `finish` returns
 with the flag clear (`finishSpecF_placed`) and nothing after it changes it. All premises on memory speak of 3267:
 `CommitPre`, `OodEntry`, a message not at the null address, and what the commitment's proof leaves open there
 (`KeepOpen`).
 
 Of the commitment's callees `finish` and its drop come from their placed code. `MerkleBuilder::new` (`NewSpec`),
-`AdditiveNttF64::standard` (`StandardSpec`) and `transform` (`TransformSpecOnce InHole`) stay premises by contract.
+`AdditiveNttF64::standard` (`StandardSpecC`) and `transform` (`TransformSpecOnce InHole`) stay premises by contract.
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry
@@ -65,17 +65,11 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0)
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSD : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSD : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
-      OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m ∧
-      OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
-      AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   refine (Keep.keep_start hp hSn hnew hSD hstd (by omega) hmal (by omega) hfree hSm hmc (by omega)
     (Keep.finishSpecF_placed hpF hpD hrea hfree) hSt htr (by decide) (by decide) htb hoff h

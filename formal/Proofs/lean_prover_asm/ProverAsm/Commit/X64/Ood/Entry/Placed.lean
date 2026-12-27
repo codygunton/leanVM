@@ -55,13 +55,9 @@ theorem entry_ood_placed {ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hSd : duplexStack + frameSize ≤ Sr) (hSr : Sr + 8 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
-    (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
-      OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
-      OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
-      AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
+    (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   exact entry_ood (Sx := S0 + 80) hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
     hplt hdr hS0 hSd hSr htb hoff

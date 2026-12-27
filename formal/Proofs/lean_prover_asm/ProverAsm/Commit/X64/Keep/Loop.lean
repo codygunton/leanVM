@@ -137,7 +137,7 @@ theorem out_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) 
 since the start. -/
 theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {a : BitVec 64}
     {os : List (BitVec 64 × Nat)} (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb os d a) : OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
@@ -168,7 +168,7 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
 /-- **A protected byte is not in `transform`'s footprint**, off the callee's stack and none of the pool's at the
 start. -/
 theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64} (hP : Prot σ0 T sc m0 p)
     (hns : ¬ scratch d Sr p) (hnp : ¬ (PoolMem pool wp T m0.dmem p ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs p))
@@ -204,7 +204,7 @@ theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Mach
 frame's base. -/
 theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} :
@@ -220,7 +220,7 @@ theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
 /-- **A frame byte is not in `transform`'s footprint** at a call from the frame's base. -/
 theorem frame_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb os d p :=
@@ -486,7 +486,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
         (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep_rt hrt1.1.2.1 hlb (live_step hD2 hfb1.1 hpos8 hlb) hk12,
     offLines_step hD2 hrt1.1.2.1 hfb1.1 hlb, hal, ?_, ?_⟩
   · -- the table: its slot and buffers keep their bytes
-    refine nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => keep12 a ?_ ?_
+    refine nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => keep12 a ?_ ?_
     · simp only [nttRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | hr | hr
       · exact not_inLim_slot h h0 (o := 1712) (n := 48) (by decide) (by decide) ha

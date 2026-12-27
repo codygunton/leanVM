@@ -44,7 +44,7 @@ theorem job_inputs (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
         ¬ JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) d.dmem q ∧ ¬ j.Fresh q := by
   intro ev' tb' hN' q hq
   rw [hsi] at hN' hq
-  obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN' hN.1
+  obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN' hN.1.1
   have hF := h.2.2.1
   have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
   have hR := hI.readStart h

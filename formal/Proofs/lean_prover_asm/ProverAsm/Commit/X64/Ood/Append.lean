@@ -47,7 +47,7 @@ theorem frame_noPR (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
 end
 
 /-- `OodPost` with the runtime's state `σ'` at the stop named (`oodPost_iff`). -/
-def OodPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
+@[expose] def OodPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (loc : OodLoc) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat)
     (stack : List K) (m m' : MachineData) : Prop :=
   let z := (sampledN sponge (loc.logN m)).1
@@ -90,8 +90,8 @@ structure OodMore (σ' : RtState) (sponge : Sponge) (proof : List UInt8) (stack 
     (proof ++ (valOf sponge stack m0).toBytes) [] ⟨pv, ⟨0, p⟩, []⟩
 
 /-- `OodPost` and `OodMore` for one state of the runtime. -/
-def OodEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
+@[expose] def OodEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K)
     (m m' : MachineData) : Prop :=
   ∃ σ', OodPostAt rt S σ σ' T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m m' ∧
     OodMore σ' sponge proof stack m m'

@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 
 `commit_ood` takes the contracts of `MerkleBuilder::new` and `AdditiveNttF64::standard` as premises.
 `commit_ood_placed` proves both: `new` (`Merkle.new_spec`) from its pinned code and `keccak_f`'s, `standard`
-(`Standard.standard_spec`) from its own, `F64::inv`'s and `frobenius`'s, placed in the program, and the C
+(`Standard.standard_specC`) from its own, `F64::inv`'s and `frobenius`'s, placed in the program, and the C
 library's contracts. Of the commitment's callees only `transform` (`TransformSpecOnce InHole`) stays a premise by
 contract, with what its sink
 leaves open (`KeepOpen`).
@@ -74,20 +74,14 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
     (hcal : CallocSpec rt S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hSD : max S0 invStack + 6656 ≤ S)
     (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
-      OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m ∧
-      OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
-        (rootObserved sponge (commitRoot m0 msg))
-        (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
-      AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _
   have hnew : ProverAsm.Contract.Commit.Merkle.NewSpec rt (608 + Merkle.Sc S0) 4 :=
     Merkle.new_spec hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK)
-  have hstd : StandardSpec rt (6648 + max S0 invStack) :=
-    Standard.standard_spec hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
+  have hstd : StandardSpecC rt (6648 + max S0 invStack) :=
+    Standard.standard_specC hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega))
   exact commit_ood hp hpF hpD hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
     hplt hdr hS0 hSd hSr htb hoff h e hmsg

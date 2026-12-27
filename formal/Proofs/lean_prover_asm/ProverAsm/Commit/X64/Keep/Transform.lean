@@ -1026,8 +1026,8 @@ theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
   have hfb1 := hfb.keep hfb.1 hk
   obtain ⟨hN0, hft⟩ := hnl
   -- the walk writes none of the table's bytes
-  have hN1 : NttAt st1.data.dmem (frameAt m0 1712) ev tb (codeLogOf m0) :=
-    nttAt_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
+  have hN1 : NttFull st1.data.dmem (frameAt m0 1712) ev tb (codeLogOf m0) :=
+    nttFull_agree hN0 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => hs1 a fun hw => by
       obtain ⟨hfr, hn⟩ := lim_frame h h0 (o := 1712) (n := 48) (by decide) (by decide) hw
       rcases List.mem_cons.mp hr with rfl | hr
       · exact hn ha
@@ -1096,7 +1096,7 @@ theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
   case c7 => exact sFits
   case c8 => exact tablesAt_leaf h hSr hfs hrsp fun t ht => List.mem_append_right _ ht
   case c9 => exact vtablesAt_leaf h hS8 hfs fun v hv => List.mem_append_right _ hv
-  case c10 => exact hN1
+  case c10 => exact hN1.1
   case c11 => exact hrdx
   case w6 => exact hfb.2.2.2.1
   case w7 => exact hal.1

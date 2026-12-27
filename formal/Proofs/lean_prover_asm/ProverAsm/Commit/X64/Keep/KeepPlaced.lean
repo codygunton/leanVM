@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 The batch width is `4`. The premises that are left:
 
 - the placed code: `commit_keeping`'s, and the sink's with that of its callees (`CodePlaced absorbCode`);
-- the contracts of `commit_keeping`'s callees: `NewSpec`, `StandardSpec`, `MallocSpec`, `FreeSpec`, `MemcpySpec`,
+- the contracts of `commit_keeping`'s callees: `NewSpec`, `StandardSpecC`, `MallocSpec`, `FreeSpec`, `MemcpySpec`,
   `FinishSpec`, and `TransformSpecOnce InHole` (`transform_code` proves it);
 - the contracts of the sink's callees in the C library: `CallocSpec`, `MemsetSpec`, `MemcpySpec`. `Once::call`'s comes
   from its placed code, for the run of one thread;
@@ -54,7 +54,7 @@ The batch width is `4`. The premises that are left:
 theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {cell tb : BitVec 64} {off : Nat}
     {Sn Sd Sa Sf Sm Sx Sr Ss S0 : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx 4)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off)

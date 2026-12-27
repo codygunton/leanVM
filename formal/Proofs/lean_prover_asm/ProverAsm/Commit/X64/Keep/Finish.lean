@@ -75,15 +75,16 @@ theorem cellsApart {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem}
 /-- **The tree `finish` left at `240`**, its nodes' buffer ghost 57 and their count ghost 58: a model tree of
 `2^N` leaves cut at `cutOf N` whose nodes are the committed word's, its nodes in a block handed out after the
 dispatches since the start (`FreshD`). -/
-def TreeK (S : Nat) (σ0 σ : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def TreeK (S : Nat) (σ0 σ : RtState) (T : Nat) (sc : Scratches) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData)
+    (msg : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ t, CutTreeModelAt d.dmem (frameAt m0 240) (g 57) t ∧ t.numLeaves = 2 ^ codeLogOf m0 ∧
     t.cut = cutOf (codeLogOf m0) ∧
     (∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
       t.node j i = treeNode (codeLogOf m0)
         (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg) j i) ∧
     g 58 = BitVec.ofNat 64 (cutTreeNodes t).length ∧
-    ∃ n, 32 * (cutTreeNodes t).length ≤ n ∧ FreshD S σ0 σ T sc.lines m0 d (g 57) n
+    ∃ n, 32 * (cutTreeNodes t).length ≤ n ∧ FreshD S σ0 σ T sc.lines m0 d (g 57) n ∧ OffLines T lines (g 57, n) ∧
+      ∃ cap, n = 32 * cap ∧ UsizeAt d.dmem (frameAt m0 240) cap
 
 /-- **The facts after `finish`**: `PE`'s ghosts, plan, runtime and table, the tree at `240` (`TreeK`), and `X` for
 the plan's defer flag and deep layers. -/
@@ -95,7 +96,7 @@ def PX (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
     ∃ deferred deep maxG, PlanG m0 (g 38).toNat g deferred deep maxG ∧
       ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
         NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb d ∧
-        TreeK S σ0 σ T sc m0 msg g d ∧ X deferred deep σ lines d
+        TreeK S σ0 σ T sc lines m0 msg g d ∧ X deferred deep σ lines d
 
 /-- `PC`'s codeword: the plan in one window, the tag (ghost 50), all rows in the buffer, the buffer. -/
 def XC (σ0 : RtState) (T : Nat) (m0 : MachineData) (msg : List K) (g : Nat → BitVec 64) (deferred : Bool)
@@ -348,7 +349,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (hcopy : CopyAt m0 s1.data.dmem)
     (hP' : ∀ (st2 : MachineState) σ', DispatchRt rt σ0 σ' pool wp cell T sc [] lines m0 st2.data → NttL σ0 m0 σ' T
       lines bb ev tb st2.data →
-      TreeK S σ0 σ' T sc m0 msg (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data →
+      TreeK S σ0 σ' T sc lines m0 msg (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data →
       (0 < bb.2 → FreshK σ0 σ m0 bb s1.data → FreshK σ0 σ' m0 bb st2.data ∧
         ∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) → E st2.data.df →
       P' (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data) :
@@ -389,11 +390,14 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (clim := climX) (cp := []) (Rc := FinW Sf σ s1.data (builderRegions (frameAt m0 1344) np up ups fp stB).tail)
     (Qc := fun m m' => FinishPost rt Sf σ stB np up ups fp m m' ∧ E m'.df) hA hm hpc (hfin σ stB np up ups fp) hpre hi hok fun st2 hq => ?_).mono
     fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, n, hnl', hnn, hhand, hkeep, hnew⟩, hE⟩ := hq
+  obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, cap, hcap, hnl', hnn, hhand, hkeep, hnew⟩, hE⟩ := hq
+  obtain ⟨n, hn32⟩ : ∃ n, n = 32 * cap := ⟨_, rfl⟩
+  rw [← hn32] at hnl' hnn hhand
+  simp only [← hn32] at hnew
   rw [hft, Option.some.injEq] at hft'
   subst hft'
   simp only [hrdi, hrsi, builderRegions_cons (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
-    at hpost hno htree hkeep
+    at hpost hno htree hkeep hcap
   have hk12 : KeptOff (fun p => σ.own p ∨ InRegions (builderRegions (frameAt m0 1344) np up ups fp stB).tail p)
       s1.data.dmem st2.data.dmem := hpost.1.2
   -- what `finish` writes: the tree's slot and `FinW`
@@ -509,7 +513,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         (ProverAsm.Runtime.inRange_add hi)
   obtain ⟨hN1, hftb⟩ := hnl
   have hnl2 : NttL σ0 m0 σ' T lines bb ev tb st2.data := by
-    refine ⟨nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => ?_,
+    refine ⟨nttFull_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => ?_,
       fun r hr hn => ⟨(hftb r hr hn).1.keep_off (osLive r (List.mem_cons_of_mem _ hr) hn (hftb r hr hn).1.1) hk12
           (osOff r (List.mem_cons_of_mem _ hr) (hftb r hr hn).1.1),
         (hftb r hr hn).2⟩⟩
@@ -529,6 +533,13 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
         exact .inr (.inr ⟨j, List.mem_range.mp hj, hin⟩)
     · exact rtMem_of_none hk1 hu
     · exact rtmT _ ⟨_, List.mem_cons_self, hn⟩
+  have hoffL : OffLines T lines (np', n) := fun i hi q hq hin => by
+    have hll : lineBlock (lines i) ∈ σ.live := (hrt1.2.2.1.1.2.2.2.1 i hi).2.1 (line_pos hq)
+    obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hhand.2.1 hin
+    rcases (hhand.2.2 j hj).1 with ho | hu | hn
+    · exact live_not_own hrt1.1.2.1 hll hq ho
+    · exact none_of_some hu (live_mapped hrt1.1.2.1 hll hq)
+    · exact (hbr' _ List.mem_cons_self).2.2.2.1 i hi _ hq hn
   have hfd : FreshD S σ0 σ' T sc.lines m0 st2.data np' n := by
     refine ⟨⟨hhand.1, hhand.2.1, fun i hi => ⟨.inr (.inr (hByte i hi)), (hhand.2.2 i hi).2.1,
       fun hs => (prot_ret h hs).not_rtMem (hByte i hi)⟩⟩, hnl', ?_⟩
@@ -554,7 +565,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       rw [base0 hA hrs0, fragBase_frame m0 (o := 248) rfl]
     · show word st2.data.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 264) = _
       rw [base0 hA hrs0, fragBase_frame m0 (o := 256) rfl]
-  obtain ⟨⟨cap, -, u8, u16, -⟩, -⟩ := id htree
+  obtain ⟨⟨_, -, u8, u16, -⟩, -⟩ := id htree
   rw [off_frame] at u8 u16
   have g57 : gC [] [] resX (A.envAt k g st.data) st2.data 57 = np' := by
     rw [e5 57 256 (.inl ⟨rfl, rfl⟩), ProverAsm.Bus.X64.word_of_usizeAt u8]
@@ -581,7 +592,8 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     fun a ha => .inl (covered_all (gC_gok [] [] resX _ st2.data) (A := A) (B := B)
       (l := A.dirty ++ [(0, 0, 8)] ++ climX) hcov (ha.resolve_right fun h => h)),
     hP' st2 σ' hD hnl2
-      ⟨t, by rw [g57]; exact htree, htN, htc, htn, g58, n, hnn, by rw [g57]; exact hfd⟩
+      ⟨t, by rw [g57]; exact htree, htN, htc, htn, g58, n, hnn, by rw [g57]; exact hfd, by rw [g57]; exact hoffL,
+        cap, hn32, hcap⟩
       (fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
         fun p hp => osKeep bb List.mem_cons_self hfb p hp⟩) hE⟩
 

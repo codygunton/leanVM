@@ -120,7 +120,7 @@ theorem call_mem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   · -- `transform`'s arguments and tables
     rw [hsi] at hN' ⊢
     rw [hdi]
-    obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN' hN.1
+    obtain ⟨rfl, rfl⟩ := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN' hN.1.1
     have blk : ∀ r ∈ tableBlocks m0 ev' tb', ¬ InRange r.1 r.2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) :=
       fun r hr hx => hPi.not_fresh (hN.2 r hr (Nat.lt_of_le_of_lt (Nat.zero_le _) hx)).1 hx
     rintro ⟨r, hr, hx⟩

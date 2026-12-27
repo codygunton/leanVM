@@ -76,7 +76,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`commit_keeping` from one start**, from 3267 to 3673 of `code` placed at `k`, `CommitPost` and `E` of the
+/-- **`commit_keeping` from one start**, from 3267 to 3673 of `code` placed at `k`, `CommitEnd` and `E` of the
 direction flag at 3673, `finish`'s (`FinishSpecF`), or a stop: under the callees' contracts, each with `8` bytes of
 stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what the proof leaves open at this start
 (`KeepOpen`). The sink's job is the published one, `readJobP`. `J` is `JInst` with the model's part `keepModel` at the
@@ -86,7 +86,7 @@ and its calls compose (`readHeap_composes`); `transform`'s run with it is `Trans
 `pubReady`, its footprint `sinkFoot` and its step `sinkStep` (`sinkStep_congr`, `keepX_step`). -/
 theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecF rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
@@ -95,7 +95,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
+      CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
   obtain ⟨hI0, hopen⟩ := hopen
@@ -162,7 +162,7 @@ The premises are the placed `code`, the contracts of the callees with their stac
 `keep_spec_placed` (`Keep/KeepPlaced.lean`) has no `hopen`, and lists what is left. -/
 theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
@@ -175,7 +175,7 @@ theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off
         (CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg) :=
   fun σ0 T pool wp sc msg htb hoff m0 ⟨h, ho, hI⟩ =>
     (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr hl0 hl htb hoff h ho
-      ⟨hI, hopen σ0 T pool wp sc msg m0 h hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
+      ⟨hI, hopen σ0 T pool wp sc msg m0 h hI⟩).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2.post⟩
 
 #guard_axioms keep_start
 #guard_axioms keep_spec

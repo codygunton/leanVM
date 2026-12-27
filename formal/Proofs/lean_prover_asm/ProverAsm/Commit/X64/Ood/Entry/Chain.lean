@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # From the end of `layout::build` to the end of `ood_sample`
 
-`commit_chain`: from 2656 to 3748, `drop_commit` and then `commit_ood_code`. The premises on the state are all at 2656:
+`commit_chain`: from 2656 to 3748, `drop_commit` and then `commit_ood_stop`. The premises on the state are all at 2656:
 
 - `CommitPre … startLoc` and `OodStart`, which are also what `ood_sample` needs;
 - the trace at `536(%rsp)`, its blocks live and apart, and `LendOff`: no block of the trace has a byte that the
@@ -113,7 +113,8 @@ variable [Host] {rt : Runtime} {S0 Sw Sd S : Nat} {σ : RtState} {T : Nat} {pool
   {sc : Scratches} {msg : List K} {m : MachineData} {k : Nat} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
 
 /-- **From 2656 to 3748**: the drop of the trace, the start of the transcript, `commit_keeping` and `ood_sample`, or a
-stop. `m3` is the state at 3267, where the commitment starts, with the runtime at `σ3`; the sizes that the transcript
+stop. The end is `OodStop`: `ood_sample`'s, and the commitment's `ProverData` at `2192(%rsp)` with its live blocks. `m3`
+is the state at 3267, where the commitment starts, with the runtime at `σ3`; the sizes that the transcript
 announces are the frame's words at 2656. -/
 theorem commit_chain (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
@@ -130,11 +131,8 @@ theorem commit_chain (hP : CodePlaced commitCode)
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ3 m3 pv,
       Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3 ∧ rspOf m3 = rspOf m ∧
       proveCommitLoc.msg m3 = proveCommitLoc.msg m ∧ CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3 ∧
-      OodEntry S σ3 T pool wp cell sc msg sponge proof pv 8 m3 ∧ ∃ σ' lines buf cap m4,
-        OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc (rootObserved sponge (commitRoot m3 msg))
-          (proof ++ digestBytes (commitRoot m3 msg)) buf cap msg m4 ∧
-        OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc (rootObserved sponge (commitRoot m3 msg))
-          (proof ++ digestBytes (commitRoot m3 msg)) buf cap msg m4 s.data) ∨ AtStop s)
+      OodEntry S σ3 T pool wp cell sc msg sponge proof pv 8 m3 ∧
+      OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 s.data) ∨ AtStop s)
       ⟨m, Host.addrOf (k + 2656)⟩ := by
   have hC := CommitCode.of_placed hP
   obtain ⟨_, hpx⟩ := hC.duplex
@@ -156,7 +154,7 @@ theorem commit_chain (hP : CodePlaced commitCode)
   dsimp only at hmsg3 hst hq hc ho
   have hr : rspOf m3 = rspOf m := hq.post.rsp.trans hrsp
   have hI3 := hI.still hst h.2.2.2.1.1 e.frame.1 e.frame.2.1 hb.live h.2.2.2.2.2.2.2.2.1 hr
-  exact (commit_ood_code hP hp hR hSw hS htb hoff hc ho hI3 (hmsg3 ▸ hmsg) hbc).mono fun _ hs =>
+  exact (commit_ood_stop hP hp hR hSw hS htb hoff hc ho hI3 (hmsg3 ▸ hmsg) hbc).mono fun _ hs =>
     hs.imp_left fun ⟨hpc, hq⟩ => ⟨hpc, σ3, m3, pv, hst, hr, hmsg3, hc, ho, hq⟩
 
 end

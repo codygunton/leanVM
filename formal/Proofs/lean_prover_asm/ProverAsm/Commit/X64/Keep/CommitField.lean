@@ -77,7 +77,7 @@ theorem commit_field_budget (hP : CodePlaced commitCode) {k : Nat}
   have hs1 := he.standard
   exact keep_spec_placed (hP.mono (List.subset_append_left _ _)) hp he.new
     (Merkle.new_spec hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK))
-    (by omega) (Standard.standard_spec hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
+    (by omega) (Standard.standard_specC hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega)))
     he.runtime hmal he.runtime hfree he.runtime hmc he.finish (finishSpec_placed hpF hpD hrea hfree) he.transform htr
     hcal hms hmc hb hs.absorb
