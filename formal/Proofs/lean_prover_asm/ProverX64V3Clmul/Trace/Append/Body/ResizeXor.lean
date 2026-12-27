@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Body.Resize
+public import ProverX64V3Clmul.Trace.Append.Body.MalCommon
 public import ProverX64V3Clmul.Trace.Append.Body.ResizeSeg
 public meta import ProverX64V3Clmul.Trace.Append.Body.ResizeSeg
 public import ProverX64V3Clmul.Trace.Append.States
@@ -16,7 +16,8 @@ From the tasks' end (`.LBB507_9`), the code resizes the table's chunks to `end.d
 - `xrsz_head`: the chunk count, to the setup (`.LBB507_11`, directive 16), to the reserve (`.LBB507_83`) or, with as many chunks
   as before, the length stored again, to `.LBB507_16` (44); fewer is ruled out;
 - `xrsv_spec`: `do_reserve_and_handle`, back to `.LBB507_11`. The old buffer may be unmapped from here on;
-- `xr72_spec`, `xmal_step`, `xmal_loop`: the allocation loop (`.LBB507_12`, 24), a `malloc` for each new chunk, to `.LBB507_16`;
+- `xr72_spec`, `xmal_step`, `xmal_loop`: the allocation loop (`.LBB507_12`, 24), a `malloc` for each new chunk, to `.LBB507_16`
+  (`mal_step_gen`, `mal_loop_gen` at the `XOR` table's directives, on `wXMal`, `wXMalPost`, `wXFail`);
 - `xtest_spec`: with no chunk, to the job (195); else to the copy of the chunks' pointers (47).
 
 **`xresize_spec`**: from the start (`RStart`), under `malloc`'s and `do_reserve_and_handle`'s contracts, the machine reaches
@@ -133,6 +134,19 @@ theorem RInit.old_unread [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineD
 
 /-! ## The allocation loop -/
 
+omit [Host] in
+/-- The `XOR` table's leaves after `malloc`: the failure, the next chunk, the last. -/
+theorem xmal_post {Ls : List Leaf} (h : run xorTab.seg (jumpTable xorTab.seg) cutsX 27 (malPostS xorTab.H) = some Ls) :
+    ∀ lf ∈ Ls, PostLeafOk xorTab 24 44 lf := by
+  rw [wXMalPost] at h
+  cases h
+  intro lf hlf
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
+  rcases hlf with rfl | rfl | rfl
+  · post_fail
+  · post_next
+  · post_last
+
 /-- **A step of the allocation loop**: `malloc(cb)`, chunk `j`'s `Vec` written, to the next chunk
 or, after the last, the length stored and on to `.LBB507_16`; or, the allocation failing, a stop. -/
 theorem xmal_step {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime} {S : Nat}
@@ -140,332 +154,18 @@ theorem xmal_step {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.f
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) {j : Nat} {st : MachineState}
     (h : XMLoop k rt S m0 K X j st) :
     Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then XTest k rt S m0 K X st'
-      else XMLoop k rt S m0 K X (j + 1) st') ∨ AtStop st') st := by
-  obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp⟩ := h
-  have hF := hy.frame
-  set C := chunksOf X.E with hC
-  have hcC := hs.capC
-  have hcap := hs.cap63
-  have hcne : hc.cap ≠ 0 := cap_ne (show j < hc.cap.toNat by omega)
-  have hC64 : C < 2 ^ 64 := by have := hc.cap.isLt; omega
-  -- The call of `malloc` through R14.
-  let env : Env := Env.ofMachine st.data [(X.F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 27)).toBitVec
-  have hfm : Mapped st.data.dmem (X.F - 8#64) 176 := fun i hi ↦ (hs.rs.lowOk _ (frame_low hF hi)).1
-  have hwf : env.WF := Env.wf_of ⟨⟨hfm, hF.noWrap⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm0 : Match env malS st.data := by
-    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, hr14, trivial⟩ trivial trivial trivial
-    show reg st.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
-    rw [hrsp, fb_add8]
-  refine walk_then hp wXMal hwf.toWFRo ⟨rfl, trivial⟩ hpc hm0 ⟨?_, trivial⟩
-  rintro ⟨d1, pc1⟩ ⟨hm1, -, hpc1, hret1⟩
-  have hpc1' : pc1 = Kraken.label! "malloc" := hpc1
-  subst hpc1'
-  have hrsp1 : rspOf d1 = X.F - 8#64 := (hm1.regs .rsp (.ptr 0 0) rfl).trans (add_ofInt_zero _)
-  have hdf1 : d1.df = false := hm1.df.trans hdf
-  -- The push wrote the return slot only.
-  have hd1 : ∀ q, ¬ low X.F S q ∨ InRange X.F 168 q → d1.dmem.get? q = st.data.dmem.get? q :=
-    push_only hF hm1 hwf rfl rfl rfl
-  have hs1 := hs.of_low hy (hm1.kept hwf) hd1
-  have hk1 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg d1 r = reg st.data r := fun r hr ↦
-    hm1.regs r (.reg r) (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
-  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1,
-    by rw [show reg d1 .rdi = BitVec.ofNat 64 393216 from hm1.regs .rdi (.lit 393216) rfl]; decide, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
-  have hsv := ha.1.1
-  obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
-  have hrdi : (reg d1 .rdi).toNat = X.cb := by
-    have e : reg d1 .rdi = BitVec.ofNat 64 393216 := hm1.regs .rdi (.lit 393216) rfl
-    rw [e, hx.cbT]
-    rfl
-  rw [hrdi] at hnew
-  have hrsp2' : reg st2.data .rsp = X.F := by
-    show rspOf st2.data = X.F
-    rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
-  have hk2 : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], reg st2.data r = reg st.data r :=
-    fun r hr ↦ (hsv.1 r (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)).trans (hk1 r hr)
-  have hr14' : reg st2.data .r14 = (Kraken.label! "malloc").toBitVec :=
-    (hsv.1 .r14 rfl).trans (hm1.regs .r14 (.label "malloc") rfl)
-  have hpc2' : st2.pc = Host.addrOf (k + 27) := hpc2.trans hret1
-  set p := reg st2.data .rax with hpdef
-  -- After `malloc`: chunk `j`'s `Vec` and the chunks' length.
-  obtain ⟨hbl, hbm, hbnw⟩ := buf_live hs2.live hcne
-  have hEin : ∀ i < 24, InRegions (hc.block 24) (centry hc.ptr j + BitVec.ofNat 64 i) := fun i hi ↦
-    centry_inBlock (by omega) hi hcap
-  have hEl : ∀ i < 24, InLive σ' (centry hc.ptr j + BitVec.ofNat 64 i) := fun i hi ↦
-    inLive_of_block hs2.live (hEin i hi)
-  have hHd : ∀ {o i : Nat}, o + i < 24 → hdr X.hb (X.hb + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-    fun h ↦ by unfold hdr; rw [add_ofNat_add_ofNat]; exact inRange_off0 h (by decide)
-  have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
-  have hLh : ∀ i < 8, hdr X.hb (X.hb + 16#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
-    rw [e80]; exact hHd (by omega)
-  have hEnw : NoWrap (centry hc.ptr j) 24 := by
-    have := centry_toNat (show j < hc.cap.toNat by omega) hbnw
-    unfold NoWrap at hbnw ⊢
-    omega
-  have hLnw : NoWrap (X.hb + 16#64) 8 := by
-    have h := hy.hdrNw
-    unfold NoWrap at h ⊢
-    rw [e80, toNat_add_ofNat _ _ (by omega)]
-    omega
-  let env2 : Env := Env.ofMachine st2.data
-    [(X.F - 8#64, 176), (centry hc.ptr j, 24), (X.hb + 16#64, 8)]
-  have hfm2 : Mapped st2.data.dmem (X.F - 8#64) 176 := fun i hi ↦ (hs2.rs.lowOk _ (frame_low hF hi)).1
-  have hwf2 : env2.WF := by
-    refine Env.wf_of ⟨⟨hfm2, hF.noWrap⟩,
-      ⟨fun i hi ↦ (hEl i hi).mapped hs2.rs.rt.2.1, hEnw⟩,
-      ⟨fun i hi ↦ (hs2.rs.hdrOk _ (hLh i hi)).1, hLnw⟩, trivial⟩ ?_
-    refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.pairwise_singleton _ _))
-    · intro b hb
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-      rcases hb with rfl | rfl
-      · exact frame_apart hF (by simp) fun i hi hl ↦ (hs2.rs.lowOk _ hl).2.2 (hEl i hi)
-      · exact frame_apart hF (by simp) fun i hi hl ↦ hy.hdrLow _ (hLh i hi) hl
-    · intro b hb
-      rw [List.mem_singleton] at hb
-      subst hb
-      refine apart_of_not_inRange (by simp) (by simp) fun i hi hin ↦ ?_
-      refine (hs2.rs.hdrOk _ (hLh i hi)).2.2 ?_
-      rw [addr_of_sub (centry hc.ptr j) (X.hb + 16#64 + BitVec.ofNat 64 i)]
-      exact hEl _ hin
-  have hb1 : env2.regions[1]? = some (centry hc.ptr j, 24) := rfl
-  have hb2 : env2.regions[2]? = some (X.hb + 16#64, 8) := rfl
-  have hm2 : Match env2 (malPostS xorTab.H) st2.data := by
-    refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
-    · show reg st2.data .rsp = X.F - 8#64 + BitVec.ofInt 64 8
-      rw [hrsp2', fb_add8]
-    · exact hr14'
-    · show reg st2.data .rbx = centry hc.ptr j + BitVec.ofInt 64 16
-      rw [hk2 .rbx (by simp), hrbx]
-      rfl
-    · show env2.load 0 88 8 = X.hb + 16#64 + BitVec.ofInt 64 (-((xorTab.H + 16 : Nat) : Int))
-      rw [frame_load (o := 80) rfl rfl (hs2.word hF (by omega) hx.wsf), ofNat_toNat']
-      exact (sf_of_hb hx.hbT 16).symm
-  have hr13' : reg st2.data .r13 = BitVec.ofNat 64 j := (hk2 .r13 (by simp)).trans hr13
-  have hr15' : reg st2.data .r15 = BitVec.ofNat 64 (C - j) := (hk2 .r15 (by simp)).trans hr15
-  have hA : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env2 =
-      decide (p = 0) := by
-    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 p p) (BitVec.ofNat 64 0) = _
-    rw [and_self_apply, eq_zero_apply]
-  have hB : (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .r15) (.lit 1)) (.lit 0)).eval env2 =
-      decide (j + 1 = C) := by
-    show CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (reg st2.data .r15) (BitVec.ofNat 64 1))
-      (BitVec.ofNat 64 0) = _
-    rw [hr15', sub_ofNat_apply (by omega) (by omega), eq_apply (by omega) (by decide)]
-    simp only [decide_eq_decide]
-    omega
-  -- The state after the walk: chunk `j` written, the length `len'`.
-  let cp' : Nat → BitVec 64 := fun c ↦ if c = j then p else cp c
-  have post : ∀ {S' : SState} {d : MachineData} {len' : Nat}, Match env2 S' d →
-      writesIn [1, 2] S' = true → (p ≠ 0) →
-      (∀ i < 8, findWrite 1 (0 + i) S'.mem = some (.lit 16384, i)) →
-      (∀ i < 8, findWrite 1 (8 + i) S'.mem = some (.reg .rax, i)) →
-      (∀ i < 8, findWrite 1 (16 + i) S'.mem = some (.lit 0, i)) →
-      WordAt d.dmem (X.hb + 16#64) 8 len' →
-      AState rt S m0 K X σ' hc cp' (j + 1) len' d.dmem := by
-    intro S' d len' hm hwi hp0 hw0 hw8 hw16 hlen
-    obtain ⟨hpl, hpn⟩ := hnew hp0
-    have hag : ∀ q, ¬ InRange (centry hc.ptr j) 24 q → ¬ InRange (X.hb + 16#64) 8 q →
-        d.dmem.get? q = st2.data.dmem.get? q := fun q h1 h2 ↦
-      get?_of_unwritten hm hwf2.toWFRo hwi fun r hr b sz hb hin ↦ by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl
-        · cases hb; exact h1 hin
-        · cases hb; exact h2 hin
-    have hnE : ∀ q, ¬ InLive σ' q → ¬ InRange (centry hc.ptr j) 24 q := fun q hq hin ↦ by
-      rw [addr_of_sub (centry hc.ptr j) q] at hq
-      exact hq (hEl _ hin)
-    have hnL : ∀ q, ¬ hdr X.hb q → ¬ InRange (X.hb + 16#64) 8 q := fun q hq hin ↦ by
-      rw [addr_of_sub (X.hb + 16#64) q] at hq
-      exact hq (hLh _ hin)
-    have hagL : ∀ q, InLive σ' q → ¬ InRange (centry hc.ptr j) 24 q →
-        d.dmem.get? q = st2.data.dmem.get? q := fun q h1 h2 ↦
-      hag q h2 (hnL q fun hh ↦ (hs2.rs.hdrOk q hh).2.2 h1)
-    have hwE : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 24 → (∀ i < 8, findWrite 1 (o + i) S'.mem = some (v, i)) →
-        WordAt d.dmem (centry hc.ptr j + BitVec.ofNat 64 o) 8 (v.eval env2).toNat := fun ho hw ↦
-      wordAt_of_bytesAt (hm.bytesAt_write hb1 ho hw)
-    -- Another chunk's word, kept.
-    have hcw : ∀ {c o v : Nat}, c < j → o + 8 ≤ 24 →
-        WordAt st2.data.dmem (centry hc.ptr c + BitVec.ofNat 64 o) 8 v →
-        WordAt d.dmem (centry hc.ptr c + BitVec.ofNat 64 o) 8 v := fun hcj ho hw ↦
-      hw.of_agree fun i hi ↦ by
-        rw [add_ofNat_add_ofNat]
-        exact hagL _ (inLive_of_block hs2.live (centry_inBlock (by omega) (by omega) hcap))
-          (centry_apart (N := hc.cap.toNat) (by omega) (by omega) (by omega) (by omega) hbnw)
-    have hkept : Kept st2.data.dmem d.dmem := hm.kept hwf2
-    have e8 : (8#64 : BitVec 64) = BitVec.ofNat 64 8 := rfl
-    have e16 : (16#64 : BitVec 64) = BitVec.ofNat 64 16 := rfl
-    refine ⟨hs2.rs.of_agree hy hkept fun q _ hh hl ↦ hag q (hnE q hl) (hnL q hh),
-      fun q hq ↦ ?_, ⟨?_, ?_⟩, hlen, hs2.capC, by omega, hs2.cap63,
-      fun b hb ↦ ⟨(hs2.live b hb).1, fun i hi ↦ hkept _ ((hs2.live b hb).2.1 i hi), (hs2.live b hb).2.2⟩,
-      fun c hc0 ↦ ?_, fun c hcj ↦ ?_, fun c h0 hcj ↦ ?_, fun c hcj ↦ ?_, fun q h1 h2 ↦ ?_,
-      fun c h0 hcj q hq hl ↦ ?_, hs2.blk, hs2.ownR, hs2.growR,
-      fun q hq ↦ (hag q (fun hin ↦ by
-        rw [addr_of_sub (centry hc.ptr j) q] at hq
-        exact hq (.inr (.inr (hs2.buf_w (hEin _ hin))))) (hnL q fun hh ↦ hq (.inr (.inl hh)))).trans
-        (hs2.same q hq), fun c hc' q hq ↦ ?_, fun c hc0 hcE i hi ↦ ?_,
-      fun q hn hm ↦ hkept q (hs2.kept q hn hm), hs2.threads⟩
-    · have hl := low_of_frame hF (frame_of_inRange hF hq)
-      have h3 := (hs2.rs.lowOk q hl).2.2
-      rw [hag q (hnE q h3) (hnL q fun hh ↦ hy.hdrLow q hh hl)]
-      exact hs2.frame q hq
-    · refine hs2.vec.1.of_agree fun i hi ↦ ?_
-      have hh : hdr X.hb (X.hb + BitVec.ofNat 64 i) := by
-        simpa only [add_ofNat_zero] using hHd (o := 0) (i := i) (by omega)
-      refine hag _ (hnE _ (hs2.rs.hdrOk _ hh).2.2) fun hin ↦ ?_
-      have h := hy.hdrNw
-      unfold NoWrap at h
-      rw [inRange_iff hLnw, e80, toNat_add_ofNat (X.hb) 16 (by omega),
-        toNat_add_ofNat (X.hb) i (by omega)] at hin
-      omega
-    · refine hs2.vec.2.of_agree fun i hi ↦ ?_
-      have hh : hdr X.hb (X.hb + 8#64 + BitVec.ofNat 64 i) := by rw [e8]; exact hHd (by omega)
-      refine hag _ (hnE _ (hs2.rs.hdrOk _ hh).2.2) fun hin ↦ ?_
-      have h := hy.hdrNw
-      unfold NoWrap at h
-      rw [inRange_iff hLnw, e80, toNat_add_ofNat (X.hb) 16 (by omega), e8,
-        add_ofNat_add_ofNat, toNat_add_ofNat (X.hb) (8 + i) (by omega)] at hin
-      omega
-    · have hne : c ≠ j := by omega
-      simp only [cp', hne, ↓reduceIte]
-      exact hs2.old c hc0
-    · by_cases hcj' : c = j
-      · subst hcj'
-        simp only [cp', ↓reduceIte]
-        have := hwE (o := 8) (by omega) hw8
-        rwa [← e8] at this
-      · have hne : c ≠ j := hcj'
-        simp only [cp', hne, ↓reduceIte]
-        rw [e8]
-        exact hcw (by omega) (by omega) (by rw [← e8]; exact hs2.ptrs c (by omega))
-    · by_cases hcj' : c = j
-      · subst hcj'
-        refine ⟨?_, ?_⟩
-        · have := hwE (o := 0) (by omega) hw0
-          rwa [add_ofNat_zero] at this
-        · have := hwE (o := 16) (by omega) hw16
-          rwa [← e16] at this
-      · obtain ⟨h1, h2⟩ := hs2.fresh c h0 (by omega)
-        refine ⟨?_, ?_⟩
-        · rw [← add_ofNat_zero (centry hc.ptr c)]
-          exact hcw (by omega) (by omega) (by rw [add_ofNat_zero]; exact h1)
-        · rw [e16]
-          exact hcw (by omega) (by omega) (by rw [← e16]; exact h2)
-    · by_cases hcj' : c = j
-      · subst hcj'
-        simp only [cp', ↓reduceIte]
-        exact hpl
-      · have hne : c ≠ j := hcj'
-        simp only [cp', hne, ↓reduceIte]
-        exact hs2.chunks c (by omega)
-    · obtain ⟨h3, h4, h5⟩ := hs2.fixed q h1 h2
-      refine ⟨h3, h4, ?_⟩
-      rw [← h5]
-      refine hag q (fun hin ↦ h4 ?_) (hnL q fun hh ↦ (hs2.rs.hdrOk q hh).2.2 h3)
-      rw [addr_of_sub (centry hc.ptr j) q]
-      exact hEin _ hin
-    · by_cases hcj' : c = j
-      · subst hcj'
-        simp only [cp', ↓reduceIte] at hq
-        by_contra hb
-        have := hpn (q - p).toNat hq
-        rw [← addr_of_sub p q] at this
-        exact this.2.2.2 (hs1.fixed q hl hb).1
-      · have hne : c ≠ j := hcj'
-        simp only [cp', hne, ↓reduceIte] at hq
-        exact hs2.new c h0 (by omega) q hq hl
-    · exact AState.sep_step hs1 hs2 hpn hc' hq
-    · exact (hagL _ (inLive_of_block hs2.live (centry_inBlock (by omega) hi hcap))
-        (centry_apart (N := hc.cap.toNat) (by omega) (by omega) (by omega) hi hbnw)).trans
-        (hs2.ents c hc0 hcE i hi)
-  have hregs : ∀ {S' : SState} {d : MachineData}, Match env2 S' d → S'.reg .rsp = some (.ptr 0 8) →
-      S'.reg .r14 = some (.label "malloc") → S'.reg .rbp = some (.reg .rbp) →
-      reg d .rsp = X.F ∧ reg d .r14 = (Kraken.label! "malloc").toBitVec ∧ reg d .rbp = hc.ptr :=
-    fun hm h1 h2 h3 ↦
-    ⟨(hm.regs .rsp _ h1).trans (fb_add8 X.F), (hm.regs .r14 _ h2),
-      (hm.regs .rbp _ h3).trans ((hk2 .rbp (by simp)).trans hrbp)⟩
-  refine walk_then hp wXMalPost hwf2.toWFRo ⟨trivial, trivial, trivial, trivial⟩ hpc2' hm2
-    ⟨?_, ?_, ?_, trivial⟩
-  · -- `malloc` failed.
-    rintro st3 ⟨hm3, ⟨hc1, -⟩, hpc3⟩
-    refine Eventually.mono (fail_stop wXFail rfl hp1 hpc3 ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F))
-      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap) fun _ h ↦ .inr h
-  · -- The next chunk.
-    rintro ⟨d3, pc3⟩ ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
-    simp only [Stop.Ok] at hpc3
-    subst hpc3
-    rw [show (SBool.not _).eval env2 = !(SBool.eval env2 _) from rfl, hB] at hc1
-    rw [hA] at hc2
-    have hne : ¬ j + 1 = C := by simpa using hc1
-    have hp0 : p ≠ 0 := by simpa using hc2
-    have hn : ∀ i < 8, findWrite 2 i wXMalPost.S1.mem = none := by decide
-    have hlen : WordAt d3.dmem (X.hb + 16#64) 8 X.c0 :=
-      hs2.len.of_agree fun i hi ↦ by
-        have := hm3.mem 2 _ 8 hb2 i hi
-        unfold memByte at this
-        rw [hn i hi] at this
-        exact this
-    obtain ⟨g1, g2, g3⟩ := hregs hm3 rfl rfl rfl
-    refine .done _ (.inl ?_)
-    simp only [hne, ↓reduceIte]
-    refine ⟨rfl, by omega, by omega, σ', hc, cp', post hm3 (by decide) hp0 (by decide) (by decide)
-      (by decide) hlen, g1, hm3.df.trans hdf2, ?_, ?_, ?_, g2, g3⟩
-    · refine (hm3.regs .rbx _ rfl).trans ?_
-      show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (reg st2.data .rbx) = _
-      rw [hk2 .rbx (by simp), hrbx, centry_succ]
-    · refine (hm3.regs .r13 _ rfl).trans ?_
-      show BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1) = _
-      rw [hr13', add_ofNat_apply]
-    · refine (hm3.regs .r15 _ rfl).trans ?_
-      show BinOp.apply .sub .W64 (reg st2.data .r15) (BitVec.ofNat 64 1) = _
-      rw [hr15', sub_ofNat_apply (by omega) (by omega), Nat.sub_sub]
-  · -- The last chunk: the length stored.
-    rintro ⟨d3, pc3⟩ ⟨hm3, ⟨hc2, hc3, -⟩, hpc3⟩
-    simp only [Stop.Ok] at hpc3
-    subst hpc3
-    rw [show (SBool.not _).eval env2 = !(SBool.eval env2 _) from rfl, hB] at hc2
-    rw [hA] at hc3
-    have hlast : j + 1 = C := by simpa using hc2
-    have hp0 : p ≠ 0 := by simpa using hc3
-    have hlen : WordAt d3.dmem (X.hb + 16#64) 8 C := by
-      have := wordAt_of_bytesAt (hm3.bytesAt_write hb2 (o := 0)
-        (v := .bin .add .W64 (.reg .r13) (.lit 1)) (by omega) (by decide))
-      rw [add_ofNat_zero] at this
-      convert this using 1
-      show C = (BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1)).toNat
-      rw [hr13', add_ofNat_apply, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-      omega
-    obtain ⟨g1, -, g3⟩ := hregs hm3 rfl rfl rfl
-    refine .done _ (.inl ?_)
-    simp only [hlast, ↓reduceIte]
-    have hst := post hm3 (by decide) hp0 (by decide) (by decide) (by decide) hlen
-    rw [hlast] at hst
-    refine ⟨rfl, σ', hc, cp', hst, g1, hm3.df.trans hdf2, g3, ?_⟩
-    refine (hm3.regs .r13 _ rfl).trans ?_
-    show BinOp.apply .add .W64 (reg st2.data .r13) (BitVec.ofNat 64 1) = _
-    rw [hr13', add_ofNat_apply, hlast]
+      else XMLoop k rt S m0 K X (j + 1) st') ∨ AtStop st') st :=
+  (mal_step_gen (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost) wXFail rfl
+    (by decide) (by decide) hmal hy hx h rfl).mono fun _ h' ↦ h'.imp_left And.left
 
 /-- **The allocation loop**, from chunk `j`: the chunks allocated, at `.LBB507_16`, or a stop. -/
 theorem xmal_loop {k k1 : Nat} (hp : Placed xorTab.seg k) (hp1 : Placed xorTab.fail k1) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts xorTab X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, XMLoop k rt S m0 K X j st →
-      Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ AtStop st') st := by
-  intro n
-  induction n with
-  | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
-  | succ n ih =>
-    intro j hj st h
-    refine Eventually.bind (xmal_step hp hp1 hmal hy hx h) fun st1 h1 ↦ ?_
-    rcases h1 with h1 | h1
-    · by_cases hl : j + 1 = chunksOf X.E
-      · simp only [hl, ↓reduceIte] at h1
-        exact .done _ (.inl h1)
-      · simp only [hl, ↓reduceIte] at h1
-        exact ih (j + 1) (by omega) st1 h1
-    · exact .done _ (.inr h1)
+      Eventually (step1 Host.exe) (fun st' ↦ XTest k rt S m0 K X st' ∨ AtStop st') st :=
+  fun n j hn st h ↦ (mal_loop_gen (i0 := 24) (i1 := 27) (iL := 44) hp hp1 wXMal (by decide +kernel) wXMalPost (xmal_post wXMalPost)
+    wXFail rfl (by decide) (by decide) hmal hy hx n j hn st h rfl).mono fun _ h' ↦ h'.imp_left And.left
 
 /-- **To the allocation loop** (`.LBB507_11`): the buffer, past the table's chunks, `malloc` from
 its GOT slot. -/
