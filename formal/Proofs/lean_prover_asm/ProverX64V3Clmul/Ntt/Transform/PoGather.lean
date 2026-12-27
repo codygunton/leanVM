@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Ntt.GatheredRun.Job
+public import ProverX64V3Clmul.Ntt.GatheredRun.Seg1
 public import ProverX64V3Clmul.Ntt.Transform.PoInline
 public import ProverX64V3Clmul.Ntt.Transform.PoQuiet
 import ProverAsm.Heavy
