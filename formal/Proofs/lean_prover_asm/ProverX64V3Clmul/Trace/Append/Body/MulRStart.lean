@@ -12,13 +12,13 @@ public import ProverX64V3Clmul.Trace.Append.Body.MulEntry
 against the entry `m`, the bytes `K` that the resize keeps. `RFacts.wtls`: `X.tls = C.it`, the word at `F + 8` that the loop's
 frame carries (`TFrame`'s `tls`, `IN_TASK`'s address, as `MulStart` states it at `m0`).
 
-`MulGap` states what `MulStart`/`MulEnd` do not carry from `.LBB507_105`: the `MUL` table's header (`C.Hdr .mul`) not the
-runtime's at `σL` and in no live block there; its old chunks' buffer (`(C.hc0 .mul).block 24`) as at the entry and not the
-runtime's at `σL`; the buffer and the table's `c0` chunks live at `σL`; the bytes `K` as at the entry, mapped there, not the
-runtime's and in no live block at `σL`, off `low` and the header. The `XOR` table's dispatch and frees supply it
-(`append_mulStart`, from `XHead.safeKeep`'s `EntrySince`).
+`MulGap` (`MulEntry`) is what the resize needs at `.LBB507_105` beyond the loop's facts: the `MUL` table's header not the
+runtime's at `σL` and in no live block there; its old chunks' buffer as at the entry and not the runtime's at `σL`; the buffer and
+the table's `c0` chunks live at `σL`; the bytes `K` as at the entry, mapped there, not the runtime's and in no live block at `σL`,
+off `low` and the header. `MulStart` and `MulEnd` carry it, for `K = mulKr C m` (`append_mulStart`, `mulGap_of`).
 
-`mul_end_job`: from `MulEndG` (`MulEnd`'s parts with `MulGap`), `mul_to_job` runs to the job (`MJob`, R12 `C.it`) or a stop.
+`mul_end_job`: from `MulEnd`, `mul_to_job` runs to the job (`MJob`, R12 `C.it`) or a stop. `mul_start_job`: from `MulStart`,
+the tasks' loop (`append_mulTasks`) and then `mul_end_job`.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -42,30 +42,6 @@ def mulCtx [Kraken.Labels] (C : CallG) (σ0 : RtState) (d0 : DataMem) : RCtx whe
   σ0 := σ0
   d0 := d0
   hc0 := C.hc0 .mul
-
-/-- **What the `MUL` table's resize needs at `.LBB507_105`** (the machine `m0`, the runtime `σL`) and `MulStart` does not
-carry, against the entry `m`, the bytes `K` that the resize keeps. -/
-structure MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) :
-    Prop where
-  hdrOff : ∀ q, C.Hdr .mul q → ¬ σL.own q ∧ ¬ InLive σL q
-  buf : ∀ q, InRegions ((C.hc0 .mul).block 24) q → m0.dmem.get? q = m.dmem.get? q ∧ ¬ σL.own q
-  bufLive : ∀ b ∈ (C.hc0 .mul).block 24, b ∈ σL.live
-  chunks : ∀ c < C.c0 .mul, (C.cp0 .mul c, Tbl.mul.cb) ∈ σL.live
-  keep : ∀ q, K q → m0.dmem.get? q = m.dmem.get? q ∧ (m.dmem.get? q).isSome ∧ ¬ σL.own q ∧ ¬ InLive σL q
-  keepLow : ∀ q, K q → ¬ low C.F S q
-  keepHdr : ∀ q, K q → ¬ hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q
-
-section
-variable [Host]
-
-/-- **The `MUL` table's tasks' end** as `MulEnd` says it, with `MulGap` at the loop's start. -/
-def MulEndG (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (K : BitVec 64 → Prop)
-    (st : MachineState) : Prop :=
-  ∃ (m0 : MachineData) (σL : RtState),
-    TEnd .mul (K0 + b129Offset) rt S m0 σL m0.dmem C.F (mulK C) (fun _ ↦ False) [] (C.Q .mul) (C.start .mul) C.it C.sf st ∧
-    (∀ q, C.Hdr .mul q → m0.dmem.get? q = m.dmem.get? q) ∧ MulGap S C m m0 σL K
-
-end
 
 end
 
@@ -142,15 +118,26 @@ theorem mul_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]
     exact centry_inBlock (by have := h.c0cap .mul; omega) (by omega) ht.cap63
 
-/-- **From the `MUL` table's tasks' end to its job** (x86-64): from `MulEndG`, under `malloc`'s and `do_reserve_and_handle`'s
-contracts, `mul_rstart` and `mul_to_job` reach the job (`MJob`, for the context `mulCtx` at the tasks' end) or a stop. -/
+/-- **From the `MUL` table's tasks' end to its job** (x86-64): from `MulEnd` (its `MulGap`), under `malloc`'s and
+`do_reserve_and_handle`'s contracts, `mul_rstart` and `mul_to_job` reach the job (`MJob`, for the context `mulCtx` at the tasks'
+end, R12 `C.it`) or a stop. -/
 theorem mul_end_job (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
-    (h : AppendCallPre rt S Sw Sd C m) {K : BitVec 64 → Prop} {st : MachineState} (hs : MulEndG K0 rt S C m K st) :
+    (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : MulEnd K0 rt S C m st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m K (mulCtx C σT d0) st') ∨ AtStop st') st := by
-  obtain ⟨m0, σL, hT, hhdr, g⟩ := hs
+      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st := by
+  obtain ⟨m0, σL, -, hT, hhdr, g, -⟩ := hs
   obtain ⟨σT, hst, hy, hx, hi⟩ := mul_rstart hcode h hT hhdr g
   exact (mul_to_job hcode hmal hres hy hx hi hst).mono fun _ h' ↦ h'.imp_left fun hj ↦ ⟨σT, _, hj⟩
+
+/-- **From the `MUL` table's tasks' loop's start to its job** (x86-64): the loop (`append_mulTasks`), the resize's start
+(`mul_rstart`) and the resize and copy (`mul_to_job`), or a stop. -/
+theorem mul_start_job (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
+    (hs : MulStart K0 rt S C m st) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st :=
+  Eventually.bind (append_mulTasks hcode hgrow h hs) fun _ h' ↦
+    h'.elim (mul_end_job hcode hmal hres h.toAppendCallPre) fun hst ↦ .done _ (.inr hst)
 
 end
 
@@ -158,3 +145,4 @@ end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rstart
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_end_job
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_start_job
