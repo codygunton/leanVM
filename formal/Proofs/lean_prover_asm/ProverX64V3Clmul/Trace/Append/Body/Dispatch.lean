@@ -15,9 +15,9 @@ bytes) and the claims' walk (`ClaimRunIn`). This module says what of them the ca
 - `Opening`: `PoolWay`, and what the publication itself must show at the instruction that opens the dispatch.
 - `Opening.dispatchAt`: they give `DispatchAt`. `Opening.jobOk`: with the places of the job's bytes (`JobBytes`), `JobOk`.
 
-NO DISPATCH OF THE BODY IS PROVED HERE, and nothing says that the code reaches an `Opening`. The `XOR` table's
-tasks' loop is proved (`append_tasks`), and so is its resize (`append_resize`). Not proved on this base: the other tables' loops
-and resizes, the copy, `__tls_get_addr`, the publication's lock and window, and the
+NO DISPATCH OF THE BODY IS PROVED HERE, and nothing says that the code reaches an `Opening`. Of the `XOR` table, the
+tasks' loop (`append_tasks`), the resize (`append_resize`) and the copy of the chunks' pointers (`append_copy`) are proved. Not
+proved on this base: the other tables' loops, resizes and copies, `__tls_get_addr`, the publication's lock and window, and the
 trampolines' walks as claims that run at the same time (`ClaimRunIn`).
 -/
 
