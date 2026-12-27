@@ -27,9 +27,9 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat}
   {dS dT dJ d2 : DataMem} {σT σ σ' : RtState} {hv hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
 
-/-- **The pool's returned lines are none of the `MUL` table's blocks or the later tables'** (`LinesOff C l2 .mul`): from the
-head `r` at `mL`, the view `md` of `drain`'s call that keeps `mL`'s memory, and the pool contract's `DrainEnd` from `md` with the
-lines `l2`. -/
+/-- **The pool's returned lines are none of the `MUL` table's blocks or the later tables', nor the parts'**
+(`LinesOff C l2 .mul`): from the head `r` at `mL`, the view `md` of `drain`'s call that keeps `mL`'s memory, and the pool
+contract's `DrainEnd` from `md` with the lines `l2`. -/
 theorem XHead.linesOff (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW md0 md : MachineData}
     (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW)
     (w : XWoken C Sw mW md0) (hk : Kept md0.dmem md.dmem)
@@ -43,7 +43,28 @@ theorem XHead.linesOff (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL 
   have hES : EntrySince rt S C .xor m σ' mL.dmem :=
     ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
   obtain ⟨-, -, hlines2, -⟩ := hE.step
-  intro i hi _ t ht hb
+  intro i hi _
+  refine ⟨fun t ht hb ↦ ?_, fun hb ↦ ?_⟩
+  swap
+  · -- A block of the parts: live at the entry, not the `XOR` table's old buffer, no entry line.
+    have hL := hlines2 i hi
+    generalize lineBlock (l2 i) = b at hb hL
+    have hl0 : b ∈ C.σ.live := hP.blk_live (List.mem_append_right _ hb)
+    have hpos : 0 < b.2 := (hla.2.2 _ hl0).2.2.2.2.1
+    have hq0 : InRange b.1 b.2 b.1 := by unfold InRange; simp; omega
+    have hin0 : InLive C.σ b.1 := ⟨b, hl0, hq0⟩
+    have hbuf : ¬ InRegions ((C.hc0 .xor).block 24) b.1 := fun ⟨b', hb', hin'⟩ ↦
+      inRange_live_apart hla hl0 (hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))))
+        (fun e ↦ h.bpOther b hb (e ▸ CallG.mem_sfBlks (CallG.buf_sfBlk hb'))) hq0 hin'
+    rcases hL _ hq0 with h1 | h1 | ⟨j, hj, h1⟩
+    · rcases hES.own _ h1 with h2 | h2 | h2
+      · exact InLive.not_own hla hin0 h2
+      · exact isSome_not_isNone (InLive.mapped hla hin0) h2
+      · exact hbuf h2
+    · have hm := hES.kept _ (fun h2 ↦ h2.elim (InLive.not_own hla hin0) hbuf) (InLive.mapped hla hin0)
+      exact isSome_not_isNone (hK _ hm) h1
+    · exact inRange_live_apart hla (lineLiveE hP hT hj h1) hl0
+        (fun e ↦ hP.linesB hT j hj (e ▸ List.mem_append_right _ hb)) h1 hq0
   have hne : t ≠ .xor := fun e ↦ by subst e; simp [Tbl.idx] at ht
   have hL := hlines2 i hi
   generalize lineBlock (l2 i) = b at hb hL
