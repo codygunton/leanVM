@@ -267,11 +267,11 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
     simp only [fRs, bR_eq, List.pairwise_cons] at hpw
     exact hpw.2.2.2
 
-/-- `finish`'s return. -/
+/-- `finish`'s return, the direction flag clear. -/
 def FDone [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s : MachineState) : Prop :=
-  (s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ FinishPost rt S σ0 st np up ups fp m0 s.data) ∨
-    AtStop s
+  (s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ FinishPost rt S σ0 st np up ups fp m0 s.data ∧
+    s.data.df = false) ∨ AtStop s
 
 /-- **The tail call of `drop_in_place::<Progress>`** returns with `FinishPost`: at its label, the frame
 popped, the result holding the nodes' `Vec` at `np'` (a live block of the nodes' bytes, apart from the
@@ -368,9 +368,9 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
     have htl := (dblk h hfp hx).2.1
     exact @List.Pairwise.forall _ _ _ ⟨fun _ _ h => apart_symm h⟩ hσ.2.1.2.1 _ hb1 _
       (hkeep x (fpre_live h x htl hx0) (hne x hx hx0)) fun e => hbt (e ▸ htl)
-  refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], σ2, t, np', hf, ?_, ?_, ?_, 32 * lenOf st,
+  refine ⟨hpc2.trans hret, by rw [hrsp2, hrsp], ⟨σ2, t, np', hf, ?_, ?_, ?_, 32 * lenOf st,
     hsurv _ hnp (by omega) hapD, by show 32 * (levelsOf t _).length ≤ _; rw [hnl], hhd, hother,
-    fun b hb => hlive b (hsub b hb)⟩
+    fun b hb => hlive b (hsub b hb)⟩, hdf2⟩
   · -- the runtime, across `finish` and the drop
     have hX : ∀ a, Xf st np a → InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a :=
       fun a ha => ⟨(np, 32 * lenOf st), by simp [builderRegions], ha⟩

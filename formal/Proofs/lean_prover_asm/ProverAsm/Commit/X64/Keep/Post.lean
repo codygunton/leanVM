@@ -563,44 +563,50 @@ theorem codeword_nothing (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
   simp at hb
 
 
-/-- **From `cY`: the results' copies**, the codeword keeping the buffer, to the stop with `CommitPost`. -/
+/-- **From `cY`: the results' copies**, the codeword keeping the buffer, to the stop with `CommitPost` and the
+fact `E` of the direction flag. -/
 theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY (PYC rt S σ0 T pool wp cell sc m0 msg) g st
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
+      (fun g d => PYC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
-  obtain ⟨-, -, v43, -⟩ := hA.p.1
+      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) st := by
+  obtain ⟨-, -, v43, -⟩ := hA.p.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
       (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st (relK σ0 T sc m0) :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   have h0 := Fragment.region0 hA (show cY.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨⟨rsp, rbp, r13, r14, hws, hun, hwr⟩, -⟩ := wY_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wY ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cY.envAt k g st.data) wY.S0 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + 3673) := hpc
   exact .done _ ⟨hpc, post_leaf h hS (xKeepC g) rfl rfl (by decide) (by decide) hA' hm rsp rbp r13 r14 hws hun
-    hwr fun _ _ _ _ _ hpl hrt hx => codeword_kept h hm h0 hws (fun _ => rfl) v43 hrt hpl hx⟩
+    hwr fun _ _ _ _ _ hpl hrt hx => codeword_kept h hm h0 hws (fun _ => rfl) v43 hrt hpl hx,
+    (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩
 
-/-- **From `cY2`: the results' copies**, the plan keeping nothing, to the stop with `CommitPost`. -/
+/-- **From `cY2`: the results' copies**, the plan keeping nothing, to the stop with `CommitPost` and the fact `E`
+of the direction flag. -/
 theorem cY2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2 (PY2 rt S σ0 T pool wp cell sc m0 msg) g st
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
+      (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
-  have hG := hA.p.1.1
+      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) st := by
+  have hG := hA.p.1.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
       (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g' d ∧ RootG g') g st
         (relK σ0 T sc m0) :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   have h0 := Fragment.region0 hA (show cY2.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨-, ⟨rsp, rbp, r13, r14, hws, hun, hwr⟩⟩ := wY_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wY2 ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   replace hm : Match (cY2.envAt k g st.data) wY2.S0 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + 3673) := hpc
   exact .done _ ⟨hpc, post_leaf h hS (fun _ _ _ _ _ _ hx _ _ => hx) rfl rfl (by decide) (by decide) hA' hm rsp rbp
-    r13 r14 hws hun hwr fun _ _ _ _ _ hpl _ _ => codeword_nothing h hm h0 hws (fun _ => rfl) hG hpl⟩
+    r13 r14 hws hun hwr fun _ _ _ _ _ hpl _ _ => codeword_nothing h hm h0 hws (fun _ => rfl) hG hpl,
+    (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩
 
 
 #guard_axioms cY_step

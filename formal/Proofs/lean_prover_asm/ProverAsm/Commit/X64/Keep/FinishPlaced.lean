@@ -32,12 +32,19 @@ section
 variable [Host] {k kf kd : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {J : JRel}
 
-/-- **`finish`'s contract at the batch width `4`** (placed at `kf`), with `drop_in_place::<Progress>` (`kd`) by its
-proof: `finish` takes 64 bytes above the allocator's `Sr`, which cover the 48 of the drop. -/
+/-- **`finish`'s contract at the batch width `4`** (placed at `kf`), its return with the direction flag clear, with
+`drop_in_place::<Progress>` (`kd`) by its proof: `finish` takes 64 bytes above the allocator's `Sr`, which cover the 48
+of the drop. -/
+theorem finishSpecF_placed (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf)
+    (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressProgress.code kd)
+    (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) : Finish.FinishSpecF rt (Sr + 64) 4 (· = false) :=
+  Finish.finish_specF hpf hre le_rfl (Finish.drop_spec hpd hfree (by omega)) (by decide) (by decide)
+
+/-- `finishSpecF_placed` without the direction flag. -/
 theorem finishSpec_placed (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf)
     (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressProgress.code kd)
     (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) : FinishSpec rt (Sr + 64) 4 :=
-  Finish.finish_spec hpf hre le_rfl (Finish.drop_spec hpd hfree (by omega)) (by decide) (by decide)
+  (finishSpecF_placed hpf hpd hre hfree).spec
 
 /-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC`, or a stop, `finish` placed. The
 bound `hS` is the call: its return address and `finish`'s 64 bytes, then the allocator's `Sr`. -/

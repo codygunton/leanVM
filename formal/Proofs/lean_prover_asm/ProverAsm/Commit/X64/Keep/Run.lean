@@ -16,6 +16,9 @@ window copied). `keep_run` chains the cuts: `c0` (`start_at`) to `new`'s call (`
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
 root (`cX`, `cX2`) and the results (`cY`, `cY2`) to the stop 3673 with `CommitPost`.
 
+The runs carry a fact of the direction flag from `finish`'s return to the stop (`keep_runF`, `keep_start`); `keep_run`
+and `keep_spec` drop it.
+
 `keep_spec` is `CommitSpec` with `J := fun pin => JInst … (keepModel cx … pin) pin` at the Merkle sink's context
 `cx` (`jStart`, `jFrame`, `jFree`, `jFinish`; the model's part `keepModel_start`, `keepModel_frame`,
 `keepX_finish`), under the callees' contracts, the batch width in `1..512`, and the hypotheses it leaves open at
@@ -31,6 +34,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
+open ProverAsm.Commit.X64.Finish (FinishSpecF)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false
@@ -73,15 +77,17 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
   · exact .done _ (.inr (.inr hs))
 
 /-- **`commit_keeping` from its start to its stop**: from `CommitPre` at directive 3267, under the callees'
-contracts (each with `8` bytes of stack less than the fragment's), `CommitPost` at 3673 or a stop. `J` is the
+contracts (each with `8` bytes of stack less than the fragment's), `CommitPost` at 3673 with
+`E` of the direction flag, `finish`'s (`FinishSpecF`), or a stop. `J` is the
 builder's state through the windows, at the pins `cM` fixes (`JStart`; `JFrame`, `JFree`, `JFinish` at pins with
 an entry), with a sink job for each pin whose calls compose (`SinkJob.Composes`) and whose clauses `J` gives
 (`SinkReady`, `SinkFoot`, `SinkStep`). -/
-theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat} {tb0 : BitVec 64} {off0 : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecF rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
@@ -93,29 +99,32 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
       SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨ AtStop s)
+      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
   have stop : ∀ s, AtStop s → Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨ AtStop s) s :=
+      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨ AtStop s) s :=
     fun s hs => .done _ (.inr hs)
   -- `cX`/`cX2` to the stop
   have rX : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PXC rt S σ0 T pool wp cell sc m0 msg) g st (relK σ0 T sc m0) → Eventually (step1 Host.exe) (fun s =>
-        (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
+      (fun g d => PXC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st (relK σ0 T sc m0) →
+      Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+        CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨
           AtStop s) st := fun g st hA =>
     (cX_step hp h hS hA).bind fun s hs => hs.elim
       (fun ⟨_, hY⟩ => (cY_step hp h hS hY).mono fun _ => .inl) (stop s)
   have rX2 : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX2 rt S σ0 T pool wp cell sc m0 msg) g st (relK σ0 T sc m0) → Eventually (step1 Host.exe) (fun s =>
-        (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
+      (fun g d => PX2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st (relK σ0 T sc m0) →
+      Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+        CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨
           AtStop s) st := fun g st hA =>
     (cX2_step hp h hS hA).bind fun s hs => hs.elim
       (fun ⟨_, hY⟩ => (cY2_step hp h hS hY).mono fun _ => .inl) (stop s)
   -- `cP` to the stop, through `malloc`, the pins and the windows
   have rP : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
       (PP rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
-        (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
+        (s.pc = Host.addrOf (k + 3673) ∧
+          CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨
           AtStop s) st := fun g st hA => by
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
     refine (cM_step hp h hS hJ hM).bind fun s hs => hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) (stop s)
@@ -125,15 +134,16 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
     · refine (cFr_step hp h hSf hfree (hJF pin hps) (hJE pin hps) hFr).bind fun s ⟨_, hF⟩ => ?_
       refine (cF_step hp h hSm hmc (hJF pin hps) hF).bind fun s ⟨_, hC2⟩ => ?_
-      exact (cC2_step hp h hSx hfn (hJF pin hps) (hJX pin hps) hC2).bind fun s hs =>
+      exact (cC2_stepF hp h hSx hfn (hJF pin hps) (hJX pin hps) hC2).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
-    · exact (cC_step hp h hSx hfn (hJF pin hps) (hJX pin hps) hC).bind fun s hs =>
+    · exact (cC_stepF hp h hSx hfn (hJF pin hps) (hJX pin hps) hC).bind fun s hs =>
         hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
     · exact stop s hs
   -- `cS` to `cP`: the shape and the plan
   have rS : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
-        (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
+        (s.pc = Host.addrOf (k + 3673) ∧
+          CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨
           AtStop s) st := fun g st hA => by
     refine (cS_step hp h hS hA).bind fun s hs => hs.elim (fun ⟨_, hQ⟩ => ?_) (stop s)
     refine (cQ_step hp h hS hQ).bind fun s hs => ?_
@@ -153,7 +163,30 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   refine cN_step hp hN fun st2 hm2 hpc2 hret2 => ?_
   exact (std_call h hSd hstd hN hm2 hpc2 hret2).bind fun s hs => hs.elim (rS _ _) (stop s)
 
+/-- **`keep_runF` without the direction flag.** -/
+theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat} {tb0 : BitVec 64} {off0 : Nat}
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
+    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb0 off0) (htb : sc.tbs 0 = tb0) (hoff : sc.off = off0)
+    {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
+    (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))
+    (hJE : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFree rt Sf σ0 T sc m0 (J pin))
+    (hJX : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) →
+      JFinish σ0 T sc lanes m0 msg (J pin))
+    (hsk : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → ∃ j Jb H,
+      SinkSpec rt Ss (keepSink m0) j Jb H ∧ j.Steps ∧ j.Composes Jb H ∧
+      SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (J pin) ∧ SinkFoot σ0 T sc m0 msg j (J pin) ∧
+      SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H (J pin)) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨ AtStop s)
+      ⟨m0, Host.addrOf (k + 3267)⟩ :=
+  (keep_runF hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr htb hoff hJ hJF hJE hJX
+    hsk).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
+
 #guard_axioms windows_run
+#guard_axioms keep_runF
 #guard_axioms keep_run
 
 end
@@ -214,26 +247,29 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
-/-- **`commit_keeping`'s contract** (`CommitSpec`) from 3267 to 3673 of `code` placed at `k`: under the callees'
+/-- **`commit_keeping` from one start**, from 3267 to 3673 of `code` placed at `k`, `CommitPost` and `E` of the
+direction flag at 3673, `finish`'s (`FinishSpecF`), or a stop: under the callees'
 contracts, each with `8` bytes of stack less than the fragment's `S`, the batch width `lanes` in `1..512`, and what
-the proof leaves open at each start (`KeepOpen`). `J` is `JInst` with the model's part `keepModel` at the Merkle
+the proof leaves open at this start (`KeepOpen`). `J` is `JInst` with the model's part `keepModel` at the Merkle
 sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`), reading only the builder
 (`keepModel_frame`), giving `finish`'s tree after the windows (`keepX_finish`); the sink's contract and `Steps`
 (`merkleJob_spec`), its calls composing (`merkle_composes`), its clauses with the window's buffer off the flags'
 bytes (`sinkReady`, `window_not_keepArena`), footprint (`sinkFoot`) and step (`sinkStep`, `keepX_step`). -/
-theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
+theorem keep_start (hp : Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
     (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecF rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
-    (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
-      KeepOpen rt Ss lanes σ0 T pool wp cell sc msg m0) :
-    CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc := by
-  intro σ0 T pool wp sc msg htb hoff m0 h
+    {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hopen : KeepOpen rt Ss lanes σ0 T pool wp cell sc msg m0) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+      CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data ∧ E s.data.df) ∨ AtStop s)
+      ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
   obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
-  refine keep_run hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
+  refine keep_runF hp h hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx hfn hSr htr htb hoff
     (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
     (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
     (fun _ ⟨_, _, hps⟩ => jFree (keepModel_frame hps) fun _ ha =>
@@ -247,7 +283,7 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     exact hhu
   have hg : FlagsGap cx.G0 d.dmem (BitVec.ofNat 64 (2 ^ 62)) :=
     flagsGap_of_hole (hhu.of_kept hps.2.2.2.2.2.2.2.2.2) (MerkleInst.G0_le cx)
-  obtain ⟨hm, hSR⟩ := hopen σ0 T pool wp sc msg m0 h pin σ d hps cx hcx _ hg
+  obtain ⟨hm, hSR⟩ := hopen pin σ d hps cx hcx _ hg
   have hL := layout_of_pin h hS hps
   have hI := inv_of_pin h hS hps
   have hfa := flags_of_pin hps hg
@@ -273,6 +309,22 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
       (hcx.hh ▸ (log_rw_pos h).1) hrw (fun _ _ _ => hcx.hb.symm) (by rw [hcx.hb, hcx.hh]; exact hbb)
       (b_of_pin h hps).1 (ups_of_pin hps).1 (ups_of_pin hps).2 (keepX_step hcx hbb)⟩
 
+/-- **`commit_keeping`'s contract** (`CommitSpec`) from 3267 to 3673 of `code` placed at `k`: `keep_start` at every
+start, without the direction flag. -/
+theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
+    {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
+    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpec rt Sd)
+    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpec rt Sx lanes)
+    (hSr : Sr + 8 ≤ S) (htr : TransformSpec rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+    (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
+      KeepOpen rt Ss lanes σ0 T pool wp cell sc msg m0) :
+    CommitSpec rt S cell tb off (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673)) proveCommitLoc :=
+  fun σ0 T pool wp sc msg htb hoff m0 h =>
+    (keep_start hp hSn hnew hSd hstd hSa hmal hSf hfree hSm hmc hSx (.of_spec hfn) hSr htr hl0 hl htb hoff h
+      (hopen σ0 T pool wp sc msg m0 h)).mono fun _ => Or.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
+
+#guard_axioms keep_start
 #guard_axioms keep_spec
 
 end

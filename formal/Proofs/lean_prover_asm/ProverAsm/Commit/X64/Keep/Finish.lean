@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Tail
+public import ProverAsm.Commit.X64.Finish.Flag
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -18,6 +19,9 @@ memory the runtime could change at the start. After it the runtime is one call t
 (`DispatchRt.of_rtPostRel_lines` with the builder's blocks and the live blocks of no byte freed, `trans_live`, then
 `dispatchRt_drop`), and the tree's nodes are a block handed out after the dispatches (`FreshD`, from `finish`'s
 `Handed`).
+
+The steps carry a fact `E` of the direction flag at `finish`'s return (`FinishSpecF`): `cC_stepF`, `cC2_stepF`; without
+it they are `cC_step`, `cC2_step`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -25,6 +29,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
+open ProverAsm.Commit.X64.Finish (FinishSpecF)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false
@@ -327,7 +332,7 @@ windows: `J (2^b)` holds the builder at `1344`, copied to `480` (`CopyAt`). `fin
 after it the runtime is one call that dispatches from the start with no block freed, the table and the window's
 buffer `bb` keep their bytes, and the tree is at `240` (`TreeK`). -/
 theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sf lanes : Nat}
-    (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+    {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecF rt Sf lanes E)
     (hJX : JFinish σ0 T sc lanes m0 msg J) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st (relK σ0 T sc m0)) (hrs : A.rs = rsL)
@@ -346,7 +351,7 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       lines bb ev tb st2.data →
       TreeK S σ0 σ' T sc m0 msg (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data →
       (0 < bb.2 → FreshK σ0 σ m0 bb s1.data → FreshK σ0 σ' m0 bb st2.data ∧
-        ∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) →
+        ∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) → E st2.data.df →
       P' (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun s =>
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' g' s (relK σ0 T sc m0)) ∨ AtStop s) s1 := by
@@ -383,9 +388,9 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     (Fragment.callee_scratch hRt.1 hSf hrsp hq).1
   refine (At2.callS (Stp := AtStop) (σ := []) (res := []) (resM := resX) (p := 4) (lim := [(0, 0, 8)])
     (clim := climX) (cp := []) (Rc := FinW Sf σ s1.data (builderRegions (frameAt m0 1344) np up ups fp stB).tail)
-    hA hm hpc (hfin σ stB np up ups fp) hpre hi hok fun st2 hq => ?_).mono
+    (Qc := fun m m' => FinishPost rt Sf σ stB np up ups fp m m' ∧ E m'.df) hA hm hpc (hfin σ stB np up ups fp) hpre hi hok fun st2 hq => ?_).mono
     fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
-  obtain ⟨σ', t', np', hft', hpost, hno, htree, n, hnl', hnn, hhand, hkeep, hnew⟩ := hq
+  obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, n, hnl', hnn, hhand, hkeep, hnew⟩, hE⟩ := hq
   rw [hft, Option.some.injEq] at hft'
   subst hft'
   simp only [hrdi, hrsi, builderRegions_cons (frameAt m0 480) (frameAt m0 1344), List.tail_cons]
@@ -578,8 +583,8 @@ theorem finish_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       (l := A.dirty ++ [(0, 0, 8)] ++ climX) hcov (ha.resolve_right fun h => h)),
     hP' st2 σ' hD hnl2
       ⟨t, by rw [g57]; exact htree, htN, htc, htn, g58, n, hnn, by rw [g57]; exact hfd⟩
-      fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
-        fun p hp => osKeep bb List.mem_cons_self hfb p hp⟩⟩
+      (fun hbp hfb => ⟨hfb.keep_off (osLive bb List.mem_cons_self hbp hfb.1) hk12 (osOff bb List.mem_cons_self hfb.1),
+        fun p hp => osKeep bb List.mem_cons_self hfb p hp⟩) hE⟩
 
 
 /-- **The builder's copy across a walk** that writes frame slots `lim` apart from `480` and `1344`. -/
@@ -598,15 +603,16 @@ theorem gX_low {E : Env} {d : MachineData} {j : Nat} (h57 : j ≠ 57) (h58 : j �
     gC [] [] resX E d j = E.vars j :=
   gC_gok [] [] resX E d j (by simp [exOf, resX]; omega)
 
-/-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC`, or a stop. -/
-theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+/-- **From `cC`: `finish`'s call**, the codeword keeping the buffer, to `cX` with `PXC` and `E` of the direction
+flag, or a stop. -/
+theorem cC_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecF rt Sf lanes E)
     (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PXC rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+      (fun g d => PXC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, h38, h50, hrows, hfb, hlb,
     hal, hcopy⟩ := hA.p
@@ -624,7 +630,7 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hfb1 := hfb.keep hfb.1 hk
   refine finish_call h hSf hfin hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
     (hm.df.trans hdf) (b := (g 38).toNat) (by omega) rfl hrt1 hnl1 hJ1 hcopy1
-    fun st2 σ' hD hnl2 hT hbb => ?_
+    fun st2 σ' hD hnl2 hT hbb hE => ⟨?_, hE⟩
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
   obtain ⟨hfb2, hbuf⟩ := hbb hpos8 hfb1
@@ -641,15 +647,16 @@ theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   · rw [← h38] at hp
     exact (hbuf p hp).trans (hkeep _ hfb p hp)
 
-/-- **From `cC2`: `finish`'s call**, the plan keeping nothing, to `cX2` with `PX2`, or a stop. -/
-theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+/-- **From `cC2`: `finish`'s call**, the plan keeping nothing, to `cX2` with `PX2` and `E` of the direction flag, or a
+stop. -/
+theorem cC2_stepF (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {Sf lanes : Nat} {E : Bool → Prop} (hSf : Sf + 8 ≤ S) (hfin : FinishSpecF rt Sf lanes E)
     (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX2 rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+      (fun g d => PX2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, hcopy⟩ := hA.p
   obtain ⟨-, -, -, rdi, rsi, rsp⟩ := wC_regs
@@ -663,7 +670,8 @@ theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   obtain ⟨-, hrt1, hnl1, hJ1, -⟩ := walkK h hS8 hJF hA hrs hrt hnl hJ hm hwr (by decide) (by decide) (by decide)
   have hcopy1 := copyAt_walk h h0 (hm.sameOutside_within hA.wf hwr) (by decide) (by decide) hcopy
   refine finish_call h hSf hfin hJX hA rfl rfl (by decide) rfl rfl hm hpc rfl rdi rsi rsp hok hcov
-    (hm.df.trans hdf) hb rfl hrt1 hnl1 hJ1 hcopy1 fun st2 σ' hD hnl2 hT _ => ?_
+    (hm.df.trans hdf) hb rfl hrt1 hnl1 hJ1 hcopy1
+    fun st2 σ' hD hnl2 hT _ hE => ⟨?_, hE⟩
   have look : ∀ j, j ≠ 57 → j ≠ 58 → gC [] [] resX (cC2.envAt k g st.data) st2.data j = g j :=
     fun j h1 h2 => gX_low h1 h2
   unfold PX2 PX
@@ -675,6 +683,34 @@ theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   rw [look 52 (by decide) (by decide), look 53 (by decide) (by decide), look 54 (by decide) (by decide),
     look 55 (by decide) (by decide), look 56 (by decide) (by decide)]
   exact hpl
+
+/-- A cut's fact weakened. -/
+theorem at2_fact {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 8 Out H A P g st rel) (h : P g st.data → P' g st.data) : At2 k m0 8 Out H A P' g st rel :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, h hA.p⟩
+
+/-- **`cC_stepF` without the direction flag.** -/
+theorem cC_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+    (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
+      (PXC rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st :=
+  (cC_stepF hp h hSf (.of_spec hfin) hJF hJX hA).mono fun _ => Or.imp_left fun ⟨g', hX⟩ => ⟨g', at2_fact hX And.left⟩
+
+/-- **`cC2_stepF` without the direction flag.** -/
+theorem cC2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    {Sf lanes : Nat} (hSf : Sf + 8 ≤ S) (hfin : FinishSpec rt Sf lanes)
+    (hJF : JFrame σ0 T sc m0 J) (hJX : JFinish σ0 T sc lanes m0 msg J)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
+      (PX2 rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st :=
+  (cC2_stepF hp h hSf (.of_spec hfin) hJF hJX hA).mono fun _ => Or.imp_left fun ⟨g', hX⟩ => ⟨g', at2_fact hX And.left⟩
 
 end
 

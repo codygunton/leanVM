@@ -312,16 +312,18 @@ theorem nodes_pos {env : Env} (c : (SBool.cmp .ult .W64 (.var 58) (.lit 1)).eval
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at c
   exact fun h0 => by simp [BitVec.ult, h0] at c
 
-/-- **From `cX`: the root's load**, the codeword keeping the buffer, to `cY` with `PYC`, or a stop (no node). -/
+/-- **From `cX`: the root's load**, the codeword keeping the buffer, to `cY` with `PYC`, or a stop (no node); a fact
+`E` of the direction flag is kept. -/
 theorem cX_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX (PXC rt S σ0 T pool wp cell sc m0 msg) g st
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
+      (fun g d => PXC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
-      (PYC rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+      (fun g d => PYC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
       (PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g)) g st (relK σ0 T sc m0) :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   obtain ⟨r0, -, ⟨ok, wr, cov⟩, -⟩ := wX_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wX ⟨trivial, trivial, trivial⟩
     ⟨fun s hs => (stop_leaf hp hA rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,
@@ -329,18 +331,21 @@ theorem cX_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   replace hm : Match (cX.envAt k g st.data) wX.S1 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + cY.i) := hpc
   exact .done _ (.inl ⟨_, root_leaf h hS (xKeepC g) rfl rfl rfl rfl rfl rfl hA' hm hpc ok wr cov
-    (nodes_pos hc.1) fun hp hr => ⟨PXC.congr hp fun j hj => gY_low (by omega), hr⟩⟩)
+    (nodes_pos hc.1) fun hp hr => ⟨⟨PXC.congr hp fun j hj => gY_low (by omega), hr⟩,
+      (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩⟩)
 
-/-- **From `cX2`: the root's load**, the plan keeping nothing, to `cY2` with `PY2`, or a stop (no node). -/
+/-- **From `cX2`: the root's load**, the plan keeping nothing, to `cY2` with `PY2`, or a stop (no node); a
+fact `E` of the direction flag is kept. -/
 theorem cX2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2 (PX2 rt S σ0 T pool wp cell sc m0 msg) g st
+    {E : Bool → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
+      (fun g d => PX2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
-      (PY2 rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+      (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
       (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st (relK σ0 T sc m0) :=
-    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
+    ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   obtain ⟨-, r0, -, ⟨ok, wr, cov⟩⟩ := wX_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wX2 ⟨trivial, trivial, trivial⟩
     ⟨fun s hs => (stop_leaf hp hA rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,
@@ -348,7 +353,8 @@ theorem cX2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   replace hm : Match (cX2.envAt k g st.data) wX2.S1 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + cY2.i) := hpc
   exact .done _ (.inl ⟨_, root_leaf h hS (fun _ _ _ _ _ _ hx _ _ => hx) rfl rfl rfl rfl rfl rfl hA' hm hpc ok wr
-    cov (nodes_pos hc.1) fun hp hr => ⟨PX2.congr hp fun j hj => gY_low (by omega), hr⟩⟩)
+    cov (nodes_pos hc.1) fun hp hr => ⟨⟨PX2.congr hp fun j hj => gY_low (by omega), hr⟩,
+      (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩⟩)
 
 end
 
