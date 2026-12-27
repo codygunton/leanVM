@@ -15,7 +15,6 @@ namespace ProverX64V3Clmul.Pool.FinishCall
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Trace.Append (AppendCallSite)
-open ProverX64V3Clmul.Trace.Append (AppendLayout)
 open ProverX64V3Clmul.Trace.Append.Body (AtXInline PoolWay XJEnd xLayout append_xopen xor_end)
 open ProverX64V3Clmul.Execute.RowSetAppend (b119Offset)
 
