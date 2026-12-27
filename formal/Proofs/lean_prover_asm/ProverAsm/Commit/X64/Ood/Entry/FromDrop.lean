@@ -128,13 +128,64 @@ theorem LateIn.drop (h : LateIn S σ bs iv pi p len w m) (a : Quiet rt S (lend �
 
 end
 
+/-! ## The bytes that no piece writes -/
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ' : RtState} {m m1 m' : MachineData}
+  {bs : List (BitVec 64 × Nat)} {slots : List (Nat × Nat)} {pv : VecHdr}
+
+/-- **A byte that a piece from `m` leaves alone**: data memory that is none of the runtime's, in no block of `bs`, not
+on the stack and not in the frame. -/
+def Quieted (S : Nat) (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
+  Safe σ m q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q ∧ ¬ Fragment.InFrag m 2888 q
+
+/-- **What a piece says of the bytes that it leaves alone**: they are as before and still data memory, none of the
+runtime's; and a live block at the end that has one of them was live before. -/
+structure Still (S : Nat) (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × Nat)) (σ' : RtState)
+    (m' : MachineData) : Prop where
+  get : ∀ q, Quieted S σ m bs q → m'.dmem.get? q = m.dmem.get? q
+  safe : ∀ q, Quieted S σ m bs q → Safe σ' m' q
+  live : ∀ q, Quieted S σ m bs q → ∀ b ∈ σ'.live, InRange b.1 b.2 q → b ∈ σ.live
+  threads : SameThreads σ σ'
+
+theorem Quiet.still (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888)
+    (hnw : NoWrap (rspOf m) 2888) (h8 : 8 ≤ (rspOf m).toNat) : Still S σ m [] σ' m' where
+  get _ h := a.get hnw h8 hs h.1 h.2.2.1 h.2.2.2
+  safe _ h := (a.byte h.1).1
+  live _ h b hb hq := (a.newLive b hb).resolve_right fun hx => (a.byte h.1).2 ⟨b, hx, hq⟩
+  threads := a.threads
+
+omit [Kraken.Labels] in
+/-- A piece from the state in which the runtime already has the blocks `bs`. -/
+theorem Still.lent (h : Still S (lend σ bs) m [] σ' m') : Still S σ m bs σ' m' := by
+  have hq : ∀ q, Quieted S σ m bs q → Quieted S (lend σ bs) m [] q := fun q h =>
+    ⟨⟨h.1.1, fun ho => ho.elim h.1.2 h.2.1⟩, fun ⟨_, hr, _⟩ => (by cases hr), h.2.2⟩
+  exact ⟨fun q hx => h.get q (hq q hx), fun q hx => h.safe q (hq q hx),
+    fun q hx b hb hin => (mem_lend.mp (h.live q (hq q hx) b hb hin)).1, h.threads⟩
+
+omit [Kraken.Labels] in
+theorem Still.trans (h1 : Still S σ m bs σ1 m1) (hr : rspOf m1 = rspOf m) (h2 : Still S σ1 m1 [] σ' m') :
+    Still S σ m bs σ' m' := by
+  have hq : ∀ q, Quieted S σ m bs q → Quieted S σ1 m1 [] q := fun q h => by
+    refine ⟨h1.safe q h, fun ⟨_, hr, _⟩ => (by cases hr), ?_, ?_⟩
+    · unfold scratchRet
+      rw [hr]
+      exact h.2.2.1
+    · unfold Fragment.InFrag Fragment.fragBase
+      rw [hr]
+      exact h.2.2.2
+  exact ⟨fun q hx => (h2.get q (hq q hx)).trans (h1.get q hx), fun q hx => h2.safe q (hq q hx),
+    fun q hx b hb hin => h1.live q hx b (h2.live q (hq q hx) b hb hin) hin, h1.threads.trans h2.threads⟩
+
+end
+
 section
 variable [Host] {rt : Runtime} {S Sd Sr : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m : MachineData} {k : Nat} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
 
 /-- **From 2656 to the commitment.** `m1` is the state at 2950: the transcript's part of the result speaks of it. The
 announced sizes are the frame's words at 2656, and the message's address is as there: `witness_msgNe` says at 2656 that
-it is not 0. -/
+it is not 0. `Still`: what the code between the two states leaves alone. -/
 theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
@@ -149,6 +200,7 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
       rspOf m1 = rspOf m ∧ (∀ r, calleeSaved r = true → reg m1 r = reg m r) ∧
       proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
+      Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' st.data ∧
       StartPost rt S σ1 iv pi m1 st.data σ' pv ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
@@ -226,7 +278,11 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
   have hw : frameWord st.data 1832 = frameWord m 1832 :=
     ((quiet_of_start hq).words start_slots h2.2.2.2.1.1 hS e2.frame 1832 (by decide)).trans
       ((a2.words hso hRt1.1 hS e1.frame 1832 (by decide)).trans (a1.words no_slots hstk hS hel.frame 1832 (by decide)))
-  exact ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, hq, hc, ho⟩
+  have hnw1 : NoWrap (rspOf m1) 2888 := e1.frame.2.1
+  have hnw2 : NoWrap (rspOf m2) 2888 := e2.frame.2.1
+  have hst := (((a1.still no_slots.1 hel.frame.2.1 hel.frame.1).lent.trans a1.rsp
+    (a2.still hso.1 hnw1 e1.frame.1)).trans hrsp ((quiet_of_start hq).still start_slots.1 hnw2 e2.frame.1))
+  exact ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, hst, hq, hc, ho⟩
 
 end
 

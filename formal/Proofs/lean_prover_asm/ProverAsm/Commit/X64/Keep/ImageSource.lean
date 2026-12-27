@@ -24,6 +24,7 @@ other than the round constants, the `call_mut` slot of the vtable that `OnceLock
 
 - `ImageSource.readStart`, `.readGot`, `.readStatics`, `.readImage`: the premises of the sink's proofs.
 - `ImageAt.of_same`: the first part along memory that keeps the image's bytes, as from the entry to this start.
+- `OffHeap.step`: the heap's clause along a call of the runtime that takes nothing.
 
 No theorem gives `ImageSource`: `EntryPre` says nothing of these bytes (`ProverX64V3Clmul/Shim/EntryImage.lean`).
 -/
@@ -40,6 +41,16 @@ open ProverAsm.Contract.Commit.Merkle
 
 /-- The byte `q` is none of the runtime's and in no live heap block. -/
 def OffHeap (σ : RtState) (q : BitVec 64) : Prop := ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
+
+/-- **A mapped byte off the heap stays off it** across a call from `m` that gives the runtime nothing and whose new
+blocks come from the runtime. -/
+theorem OffHeap.step {σ σ' : RtState} {m : MachineData} {q : BitVec 64} (h : OffHeap σ q)
+    (hm : (m.dmem.get? q).isSome) (hg : NoGift σ σ' m) (hn : NewFromRt σ σ' m) : OffHeap σ' q := by
+  have hno : ¬ (σ.own q ∨ (m.dmem.get? q).isNone) := fun hx => hx.elim h.1 (ProverAsm.Runtime.not_none_of_some hm)
+  refine ⟨fun ho => hno (hg q ho), fun b hb hin => ?_⟩
+  by_cases hb0 : b ∈ σ.live
+  · exact h.2 b hb0 hin
+  · exact hno (hn b hb hb0 q hin)
 
 /-- The targets of the jump table `.LJTI627_0`, in `GatheredPass::run`'s job (`RunClosure0`). -/
 def runClosureJt : List Label := [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
@@ -157,36 +168,42 @@ def imageBytes : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions absorbTables ++
     [(gotAddr "__errno_location", 8), (addrOf scratchTlsIndexLabel, 16), (addrOf ".LJTI627_0", 16)]
 
-/-- **The linked file's part in memory that keeps the image's bytes.** -/
-theorem ImageAt.of_same {T : Nat} {d d' : DataMem} (h : ImageAt T d)
-    (hs : ∀ r ∈ imageBytes, ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) : ImageAt T d' := by
-  have htab : ∀ t ∈ absorbTables, ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → d'.get? q = d.get? q :=
-    fun t ht => hs ((Kraken.label! t.1).toBitVec, t.2.length)
-      (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩))
-  have herr : ∀ q, InRange (gotAddr "__errno_location") 8 q → d'.get? q = d.get? q :=
-    hs (gotAddr "__errno_location", 8) (List.mem_append_right _ List.mem_cons_self)
-  have hidx : ∀ q, InRange (addrOf scratchTlsIndexLabel) 16 q → d'.get? q = d.get? q :=
-    hs (addrOf scratchTlsIndexLabel, 16) (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hjt : ∀ q, InRange (addrOf ".LJTI627_0") 16 q → d'.get? q = d.get? q :=
-    hs (addrOf ".LJTI627_0", 16)
-      (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-  exact { h with
+/-- **The linked file's part in memory that keeps the bytes that `ImageAt` states**: the tables but the round constants,
+`SCRATCH`'s `tls_index`, the jump table, and, with one thread, the GOT slot of `__errno_location`. -/
+theorem ImageAt.of_kept {T : Nat} {d d' : DataMem} (h : ImageAt T d)
+    (htab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel → ∀ q,
+      InRange (Kraken.label! t.1).toBitVec t.2.length q → d'.get? q = d.get? q)
+    (herr : T < 2 → ∀ q, InRange (gotAddr "__errno_location") 8 q → d'.get? q = d.get? q)
+    (hidx : ∀ q, InRange (addrOf scratchTlsIndexLabel) 16 q → d'.get? q = d.get? q)
+    (hjt : ∀ q, InRange (addrOf ".LJTI627_0") 16 q → d'.get? q = d.get? q) : ImageAt T d' :=
+  { h with
     runJt := ⟨h.runJt.1, fun i hi => by
       obtain ⟨v, hw, he⟩ := h.runJt.2 i hi
       have hi' : i < 4 := hi
       refine ⟨v, hw.of_agree fun k hk => ?_, he⟩
       rw [ProverAsm.Runtime.add_ofNat_add]
       exact hjt _ (Runtime.inRange_add (by omega))⟩
-    tab := fun t ht hl => ⟨⟨fun i hi => (htab t ht _ (Runtime.inRange_add hi)).trans ((h.tab t ht hl).1.1 i hi),
+    tab := fun t ht hl => ⟨⟨fun i hi => (htab t ht hl _ (Runtime.inRange_add hi)).trans ((h.tab t ht hl).1.1 i hi),
       (h.tab t ht hl).1.2⟩, (h.tab t ht hl).2⟩
     errnoOne := fun hT => ⟨fun i hi => by
-      rw [herr _ (Runtime.inRange_add hi)]
+      rw [herr hT _ (Runtime.inRange_add hi)]
       exact (h.errnoOne hT).1 i hi, (h.errnoOne hT).2⟩
     index := ⟨fun i hi => by
       rw [hidx _ (Runtime.inRange_add hi)]
       exact h.index.1 i hi, h.index.2.1, h.index.2.2.of_agree fun i hi => by
         rw [ProverAsm.Runtime.add_ofNat_add]
         exact hidx _ (Runtime.inRange_add (by omega))⟩ }
+
+/-- **The linked file's part in memory that keeps the image's bytes.** -/
+theorem ImageAt.of_same {T : Nat} {d d' : DataMem} (h : ImageAt T d)
+    (hs : ∀ r ∈ imageBytes, ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) : ImageAt T d' :=
+  h.of_kept
+    (fun t ht _ => hs ((Kraken.label! t.1).toBitVec, t.2.length)
+      (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)))
+    (fun _ => hs (gotAddr "__errno_location", 8) (List.mem_append_right _ List.mem_cons_self))
+    (hs (addrOf scratchTlsIndexLabel, 16) (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+    (hs (addrOf ".LJTI627_0", 16)
+      (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
 
 /-! ## The separations at the start -/
 
@@ -317,6 +334,7 @@ end
 
 end
 
+#guard_axioms OffHeap.step
 #guard_axioms ImageAt.of_same
 #guard_axioms RunOff.start
 #guard_axioms RunOff.cellOff
