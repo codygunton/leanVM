@@ -33,11 +33,24 @@ public section
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
+/-- **The view's memory** is `xmW`'s with the return address at `F - 8`. -/
+theorem xview_mem (K0 : Nat) (o : MachineData) : (xview K0 C Sd o).dmem =
+    Open.put (xmW C o).dmem (C.F - 8#64) (Host.addrOf (K0 + xcert.call + 1)).toBitVec 8 := by
+  have hKp : (xctx C Sd o).p = C.p := xopenCtx_p
+  have hKF : (xctx C Sd o).F = C.F := xopenCtx_F
+  have hKg : (xctx C Sd o).g0 = BitVec.ofNat 64 (wordOf o.dmem C.p 8) := xopenCtx_g0
+  have hKC : (xctx C Sd o).C = xcert := xopenCtx_C
+  show (xctx C Sd o).viewMem xfin _ o.dmem = _
+  unfold Open.Ctx.viewMem
+  rw [hKC, hKp, hKg, hKF]
+  rfl
+
 /-- **The contract's view is a `drain` entry**: at `drain`'s label, the view of the opening `o` is an `AtXDrainEntry` state. -/
 theorem AtXOpen.viewEntry {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtXOpen K0 rt S C m o) :
     AtXDrainEntry K0 rt S Sw C m ⟨xview K0 C Sd o.data, Kraken.label! drainLabel⟩ := by
   have hs8 := AtXOpen.slot8 h ho
-  obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, r, x, w, wk⟩ := AtXOpen.winW (Sw := Sw) h ho
+  obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, -, -, -, r, x⟩ := id ho
+  obtain ⟨w, wk⟩ := AtXOpen.winW (Sw := Sw) h ho r x
   have hn : 2 ≤ (C.Q .xor).idx (C.Q .xor).P 0 := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, hn, -⟩ := ho
     exact hn
@@ -53,19 +66,12 @@ theorem AtXOpen.viewEntry {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Ma
   -- The site's fields.
   have hKp : (xctx C Sd o.data).p = C.p := xopenCtx_p
   have hKF : (xctx C Sd o.data).F = C.F := xopenCtx_F
-  have hKg : (xctx C Sd o.data).g0 = BitVec.ofNat 64 (wordOf o.data.dmem C.p 8) := xopenCtx_g0
-  have hKC : (xctx C Sd o.data).C = xcert := xopenCtx_C
   have hKini : (xctx C Sd o.data).ini = fun r ↦ o.data.regs.get64 r := xopenCtx_ini
   have hKsl : (xctx C Sd o.data).sl 8 = C.it := by
     show (if (8 : Nat) = 8 then C.it else 0) = C.it
     rfl
   -- The view's memory is `xmW`'s with the return address at `F - 8`.
-  have hmem : (xview K0 C Sd o.data).dmem =
-      Open.put (xmW C o.data).dmem (C.F - 8#64) (Host.addrOf (K0 + xcert.call + 1)).toBitVec 8 := by
-    show (xctx C Sd o.data).viewMem xfin _ o.data.dmem = _
-    unfold Open.Ctx.viewMem
-    rw [hKC, hKp, hKg, hKF]
-    rfl
+  have hmem := xview_mem (C := C) (Sd := Sd) K0 o.data
   have hvr := Open.viewRegs_get (K := xctx C Sd o.data) (fin := xfin) o.data.regs
   have hreg : ∀ (r : Reg64) (v : Sym), r ∈ Open.callee → xfin.regs.lookup r = some v →
       reg (xview K0 C Sd o.data) r = v.eval ((xctx C Sd o.data).E 0 1#64) := fun r v hr hlk ↦ by
@@ -107,6 +113,7 @@ end
 
 end
 
+#guard_axioms xview_mem
 #guard_axioms AtXOpen.viewEntry
 
 end ProverX64V3Clmul.Trace.Append.Body

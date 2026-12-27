@@ -86,12 +86,13 @@ theorem xoff_in0 {p q : BitVec 64} (hnw : p.toNat + 640 ≤ 2 ^ 64) (h : InRange
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **At the opening, the view before its return address is a window's end from the lock and its own wake's end.** -/
-theorem AtXOpen.winW {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtXOpen K0 rt S C m o) :
-    ∃ dS σT hv dT σ hc cp dp dJ σ' d2, ∃ mL : MachineData,
-      XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL ∧ XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data ∧
-      XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL (xmW C o.data) ∧ XWoken C Sw (xmW C o.data) (xmW C o.data) := by
-  obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, -, -, hT, r, x⟩ := ho
+/-- **At the opening, the view before its return address is a window's end from the lock and its own wake's end**, for the
+caller's lock state (`XHead`, `XOpenSt`). -/
+theorem AtXOpen.winW {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
+    {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
+    (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
+    XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL (xmW C o.data) ∧ XWoken C Sw (xmW C o.data) (xmW C o.data) := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, -, -, hT, -, -⟩ := ho
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have E := h.entry hT .xor
@@ -143,7 +144,7 @@ theorem AtXOpen.winW {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Machine
   have hlock : WordAt (xmW C o.data).dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 1 :=
     keepW (by unfold poolDispatchLock; omega) (by unfold poolDispatchLock; omega) (by unfold poolDispatchLock; omega) x.lock
   have kept : Kept mL.dmem (xmW C o.data).dmem := fun q hq ↦ Open.put_kept (Open.put_kept (x.kept q hq))
-  refine ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, r, x, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · refine ⟨kept, fun q hq ↦ ?_, hlock, ?_, ?_, keepW (by unfold poolCounter; omega) (by unfold poolCounter; omega)
       (by unfold poolCounter; omega) x.counter, (Open.Bytes.wordAt hentB (by decide)), keepW (by unfold poolExited; omega)
       (by unfold poolExited; omega) (by unfold poolExited; omega) x.exited, keepW (by unfold poolJob; omega)

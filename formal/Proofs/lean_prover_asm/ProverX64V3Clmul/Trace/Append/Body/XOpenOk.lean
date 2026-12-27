@@ -18,7 +18,8 @@ value of the frame's word at `F + 8` that the window reads (`AtXOpen.slot8`), wh
   (`AppendCallPre.got`), the own slot and `drain`'s stack (offsets).
 - `AtXOpen.sat`: the check's state at the opening (`Open.sat_open`): the registers, the generation, the mapped zones (`mapAll`), the
   words of the array (`AtXOpen.cert`), the slot `F + 8` (`slot8`).
-- `AtXOpen.quietOpen`: `QuietOpen` (`Open.quietOpen_view`) for the runtime `σ'` at the lock (`XHead`; its threads the entry's,
+- `AtXOpen.quietOpen`: `QuietOpen` (`Open.quietOpen_view`) for the caller's runtime `σ'` at the lock (`XHead`, `XOpenSt`: the same
+  `σ'` for the opening, the wake and the dispatch; its threads the entry's,
   `EntrySince.threads`), with `slot` any set that holds the slot `F + 8` (one for `QuietOpen` and `QuietWait`: `xwaitCtx`'s `[8, 24]`),
   `priv` none (the window writes no slot), and the runtime's budget within `drain`'s stack (`hbud`). `hbud` is not in
   `AppendCallSite`: FinishCall takes it from its caller too (`rt.budget ≤ F.Sd`), and the end statements give `rt.budget ≤ S` at their
@@ -225,9 +226,9 @@ theorem AtXOpen.quietOpen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSit
     (hthr : (xopenCtx C Sd xcert C.σ.thr o.data).thr = C.σ.thr) (hC : (xopenCtx C Sd xcert C.σ.thr o.data).C = xcert)
     (hini : (xopenCtx C Sd xcert C.σ.thr o.data).ini = fun r ↦ o.data.regs.get64 r)
     (hbud : rt.budget ≤ Sd + drainFrame) {slot : BitVec 64 → Prop}
-    (hslot : ∀ q, InRange (C.F + BitVec.ofNat 64 8) 8 q → slot q) :
-    ∃ dS σT hv dT σ hc cp dp dJ σ' d2, ∃ mL : MachineData,
-      XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL ∧ XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data ∧
+    (hslot : ∀ q, InRange (C.F + BitVec.ofNat 64 8) 8 q → slot q)
+    {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
+    (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
       QuietOpen Host.exe rt Sd C.T C.wp σ' slot (fun _ ↦ False) o
         ((xctx C Sd o.data).view xfin (Host.addrOf (K0 + xcert.call + 1)) o.data)
         (fun st ↦ ∃ r, Open.Pos ((xctx C Sd o.data).seen xfin (Host.addrOf (K0 + xcert.call + 1)) o.data) xfin code K0 xhead 60 r st)
@@ -244,7 +245,7 @@ theorem AtXOpen.quietOpen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSit
   have hfrag : Quiet.Frag code K0 := by
     have := Quiet.Frag.of_placed hcode 0 code.length
     rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
-  obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc, -, hT2, r, x⟩ := ho
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hpc, -, hT2, -, -⟩ := ho
   have hE : EntrySince rt S C .xor m σ' mL.dmem :=
     ((EntrySince.of_resize h.toAppendCallPre r.start r.loop r.rsz).tls h.toAppendCallPre r.call r.rt2).head h.toAppendCallPre
       r.kept r.same r.rs.rt
@@ -268,7 +269,7 @@ theorem AtXOpen.quietOpen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSit
       exact hslot q hq)
     (fun q ↦ ⟨False.elim, fun ⟨_, ho', _⟩ ↦ by rw [hC'] at ho'; exact absurd ho' List.not_mem_nil⟩) hshut
   rw [hT', hwp', hC'] at q
-  exact ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, r, x, q⟩
+  exact q
 
 end
 
