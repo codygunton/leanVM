@@ -40,7 +40,7 @@ theorem finish_to_xdrain [Host] {k kt kc ka : Nat} {rt : Runtime} {F : FinG} {sb
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
-        retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
+        F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         (AtXDrain ka rt F.Sap F.Sw (F.callG m2 l2 σ' pp) m st' ∨
           (AtXInline rt F.Sap (F.callG m2 l2 σ' pp) m st' ∧
             (2 ≤ F.T → ∃ σ, PoolWay rt (F.callG m2 l2 σ' pp) m σ l2 st'.data.dmem)))) st := by

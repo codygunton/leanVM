@@ -37,11 +37,11 @@ theorem finish_to_body [Host] {k kt kc ka : Nat} {rt : Runtime} {F : FinG} {sb :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
-        retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
+        F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         AtStart ka rt F.Sap (F.callG m2 l2 σ' pp) m st' ∧
         (2 ≤ F.T → ∃ σ, PoolWay rt (F.callG m2 l2 σ' pp) m σ l2 st'.data.dmem)) st := by
   refine (finish_to_append hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hret, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, hP, hS⟩
+  rcases h1 with h1 | ⟨hpc1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, hret, hP, hS⟩
   · exact .done _ (.inl h1)
   exact (append_start hpA hP hpc1).mono fun st2 h2 ↦
     .inr ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, st1.data, hF, hC, hret, hS, h2, fun hT ↦ h2.way hS hT⟩

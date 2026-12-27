@@ -46,9 +46,9 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
     (hbud : rt.budget ≤ F.Sd) (hres : ReserveSpecFor coreReserveSym 200 8 true rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧ retOf st'.data = Host.addrOf (k + 4669) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
-        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
+        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
   refine (FinG.first_pass hp hpT hd h208 hbud h hx hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, h64, h120, σ1, l1, hF⟩
@@ -59,7 +59,7 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
   · exact .done _ (.inl h2)
   have hC := hC.of_move
   exact (append_call_of_passes hp hdk hres hcpy halloc h hpcs hF hC hpc2 hrsp2 hrax2 hdf2 rfl).mono fun st3 h3 ↦ h3.imp_right
-    fun ⟨g1, g2, σ', pp, g3, g4⟩ ↦ ⟨g1, g2, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, hC, g3, g4⟩
+    fun ⟨g1, σ', pp, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, hC, g2, g3, g4⟩
 
 #guard_axioms finish_to_append
 

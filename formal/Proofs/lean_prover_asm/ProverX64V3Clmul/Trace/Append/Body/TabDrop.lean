@@ -611,7 +611,7 @@ theorem TRaw.outAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
         have o := r.outOff hP hE (.inl hq)
         ⟨hhdr q hq, hnl q o.1 o.2.1 (r.hdrNL q hq)⟩
       live := fun b hb ↦ hlv b (r.outBlks hE hb).1 (fun hT ↦ r.outLine hP hT hE hb) (r.outBlks hE hb).2
-      other := fun b hb ↦ ⟨fun hb' ↦ notOut (g.parts b hb').1 (fun hx ↦ h.bpOther b hb' (CallG.mem_sfBlks hx)) hb,
+      other := fun b hb ↦ ⟨fun fb ↦ notOut (g.saved.foreign b fb).1 (fun hx ↦ fb.notSf (CallG.mem_sfBlks hx)) hb,
         fun t ht hb' ↦ notOut (g.later t ht b hb').1
           (h.sfApart t tb (fun e ↦ by subst e; exact Nat.not_succ_le_self _ ht) b hb') hb⟩
       loose := fun hT b hb q hq ↦ (r.outPool h hT hE (outB_of_blk hb hq)).1

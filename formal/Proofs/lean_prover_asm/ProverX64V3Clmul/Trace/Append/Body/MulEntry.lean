@@ -458,6 +458,17 @@ theorem Idle.safe (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : Idle 
     fun c hc hin ↦ hq.notLive ⟨_, h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (List.mem_append_right _
       (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))), hin⟩, hq.notIt⟩
 
+/-- A byte of a `Foreign` block is a safe one. -/
+theorem Foreign.safe (h : AppendCallPre rt S Sw Sd C m) {b : BitVec 64 × Nat} (fb : Foreign C m b) {q : BitVec 64}
+    (hq : InRange b.1 b.2 q) : XSafe S C m q := by
+  have lk := h.live_ok fb.live hq
+  have sf : ∀ b' ∈ C.sfBlk .xor, ¬ InRange b'.1 b'.2 q := fun b' hb' ↦ inRange_live_apart h.la fb.live
+    (h.blk_live (List.mem_append_left _ (CallG.mem_sfBlks hb'))) (fun e ↦ fb.notSf (e ▸ CallG.mem_sfBlks hb')) hq
+  exact ⟨lk.2.2, lk.2.1, lk.1, fun hh ↦ (h.fixed q (.inl (.inl ⟨.xor, .inl hh⟩))).2.2.1 ⟨b, fb.live, hq⟩,
+    fun ⟨b', hb', hin⟩ ↦ sf b' (CallG.buf_sfBlk hb') hin, fun c hc hin ↦ sf _ (List.mem_append_right _
+      (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)) hin,
+    fun hi ↦ (h.fixed q (.inl (CallG.fixed_of (.inr (.inr (.inl hi)))))).2.2.1 ⟨b, fb.live, hq⟩⟩
+
 /-- **The `XOR` table's blocks at its head's end**: live, made of bytes the runtime's at the entry, unmapped there or of the table's
 old blocks, and none of `dst`'s or the tasks'. -/
 theorem XHead.outBlks (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 m0)
@@ -586,12 +597,12 @@ made of bytes the runtime's at the entry, unmapped there or in a block live ther
 parts live at the entry, not the `XOR` table's old buffer, is live there), the two frees (or their no-free cases), the freed
 blocks' freshness, the keep of the safe bytes that are fixed or in a block of the `RowSet` or the parts, the saved registers
 (`hsv`, `hup`), the bytes that the call does not touch (`hidle`), and the `XOR` table finished: what it holds (`hout`), its words
-and its blocks (`hhO`, `hob`), none of them a line (`hln`). -/
+and its blocks (`hhO`, `hob`), none of them a line (`hln`), and the blocks that the call does not own (`hfk`, `hfl`). -/
 theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE d1 : DataMem} {mF : MachineData}
     {n : Nat} {dp : BitVec 64} {hv : VecHdr}
     (hgrow : ∀ b ∈ σ'.live, b ∉ C.σ.live → ∀ q, InRange b.1 b.2 q →
       C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InLive C.σ q)
-    (hlive : ∀ b ∈ C.σ.live, b ∈ C.sfBlks ++ C.Bp → b ∉ (C.hc0 .xor).block 24 → b ∈ σ'.live)
+    (hlive : ∀ b ∈ C.σ.live, b ∈ C.sfBlks ++ C.Bp ∨ Foreign C m b → b ∉ (C.hc0 .xor).block 24 → b ∈ σ'.live)
     (hdst : (n = 0 ∧ σ1 = σ' ∧ d1 = dE) ∨ (n ≠ 0 ∧ XFree rt S C.F σ' dE σ1 d1 (dp, 8 * n)))
     (htask : (hv.cap.toNat = 0 ∧ σF = σ1 ∧ mF.dmem = d1) ∨
       (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF mF.dmem (hv.ptr, 32 * hv.cap.toNat)))
@@ -606,6 +617,9 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
     (hob : ∀ b ∈ outBlk .xor C hc cp, b ∈ σF.live ∧ ∀ q, InRange b.1 b.2 q →
       C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (C.sfBlk .xor) q)
     (hln : 2 ≤ C.T → ∀ l, TlsScratch σF C.T C.tbs C.off l mF.dmem → ∀ b ∈ outBlk .xor C hc cp, ∀ i < C.T, 0 < (l i).2 →
+      lineBlock (l i) ≠ b)
+    (hfk : ∀ b, Foreign C m b → ∀ q, InRange b.1 b.2 q → mF.dmem.get? q = m.dmem.get? q)
+    (hfl : 2 ≤ C.T → ∀ l, TlsScratch σF C.T C.tbs C.off l mF.dmem → ∀ b, Foreign C m b → ∀ i < C.T, 0 < (l i).2 →
       lineBlock (l i) ≠ b) :
     MulGap S C m mF σF (mulKr C m) := by
   have hA := append_call_pre h
@@ -638,7 +652,7 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
         · exact hl h1
   -- A block live at the entry, not the `XOR` table's old buffer, with a byte mapped there, not the runtime's and not the old
   -- buffer's, is live at `σF`.
-  have liveF : ∀ {b : BitVec 64 × Nat} {q}, b ∈ C.σ.live → b ∈ C.sfBlks ++ C.Bp → InRange b.1 b.2 q →
+  have liveF' : ∀ {b : BitVec 64 × Nat} {q}, b ∈ C.σ.live → b ∈ C.sfBlks ++ C.Bp ∨ Foreign C m b → InRange b.1 b.2 q →
       (m.dmem.get? q).isSome → ¬ C.σ.own q → ¬ InRegions ((C.hc0 .xor).block 24) q → b ∈ σF.live :=
       fun {b q} hb hbs hin hm ho hx ↦ by
     have h' : b ∈ σ'.live := hlive b hb hbs fun hbx ↦ hx ⟨b, hbx, hin⟩
@@ -663,6 +677,7 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
       rcases htF q ⟨_, hmem, hin⟩ with h2 | h2
       · exact ho h2
       · exact isSome_not_isNone hm h2
+  have liveF := fun {b : BitVec 64 × Nat} {q} (hb : b ∈ C.σ.live) (hbs : b ∈ C.sfBlks ++ C.Bp) ↦ liveF' (q := q) hb (.inl hbs)
   have self : ∀ {b : BitVec 64 × Nat}, 0 < b.2 → InRange b.1 b.2 b.1 := fun {b} h0 ↦ by
     show (b.1 - b.1).toNat < b.2
     rw [BitVec.sub_self]
@@ -703,6 +718,10 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dE
       have xo := xoff_upper h hq
       notLiveF xo.mapped xo.notOwn (h.stackLive q (h.upper_scr hq))⟩⟩
       (fun q hq ↦ ⟨(hidle q hq).1, (hidle q hq).2, notLiveF hq.mapped hq.notOwn hq.notLive⟩)
+      (fun b fb ↦
+        have hpos : 0 < b.2 := (hla0.2.2 _ fb.live).2.2.2.2.1
+        have xs := fb.safe h (self hpos)
+        ⟨liveF' fb.live (.inr fb) (self hpos) xs.mapped xs.notOwn xs.notBuf, hfk b fb, fun hT l hl ↦ hfl hT l hl b fb⟩)
       { out := hout
         hdr := fun q hq ↦
           have fx := h.fixed q (.inl (.inl ⟨.xor, .inl hq⟩))
@@ -953,12 +972,15 @@ theorem append_mulStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       (fun b hb ↦
         have o := r.outBlks hP hb
         ⟨frees_live hdst htask o.1 (r.rs.rt.2.1.2.2 _ o.1).2.2.2.2.1 fun q hq ↦ (o.2 q hq).2, fun q hq ↦ (o.2 q hq).1⟩)
-      fun hT l hl b hb i hi _ e ↦ by
+      (fun hT l hl b hb i hi _ e ↦ by
         rw [lines_eq hl (hway hT).tls hi] at e
         have o := r.outBlks hP hb
         have hpos := (r.rs.rt.2.1.2.2 _ o.1).2.2.2.2.1
         have hq : InRange b.1 b.2 b.1 := by unfold InRange; simp; exact hpos
-        exact src_line hP hT (o.2 _ hq).1 i hi (e ▸ hq)
+        exact src_line hP hT (o.2 _ hq).1 i hi (e ▸ hq))
+      (fun b fb q hq ↦ (keepS (fb.safe hP hq)).1) fun hT l hl b fb i hi hp ↦ by
+        rw [lines_eq hl (hway hT).tls hi] at hp ⊢
+        exact fb.line hT i hi hp
   exact mul_start_of hcode h hrF (fun q hq ↦ keepS (xsafe_parts hP hq))
     (fun q hq ↦ (keepS (xsafe_hdr hP hq)).1) gap hitOwn (fun hT ↦ ⟨hway hT, linesOff_entry h hT⟩) hwTls hwSf hwPp hwLast hwP
     hpc hrsp hdf hrbx hr14

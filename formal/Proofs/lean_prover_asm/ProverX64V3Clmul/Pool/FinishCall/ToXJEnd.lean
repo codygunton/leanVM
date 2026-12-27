@@ -44,7 +44,7 @@ theorem finish_to_xjend [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : FinG} {
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
-        retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
+        F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ((∃ (hv hc : VecHdr) (dp : BitVec 64) (cp : Nat → BitVec 64) (md : MachineData)
             (s95 : MachineState),
             (∀ q, (xLayout (F.callG m2 l2 σ' pp) hv dp cp).J .drow q → s95.data.dmem.get? q =

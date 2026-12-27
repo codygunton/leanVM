@@ -410,6 +410,15 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         refine newLines_ne hlaH hK hE.step.2.2.1 (fun j hj hp ↦ hE0.live _ ((hP.scratch hT j hj).2.1 hp) fun hb' ↦
           hP.linesB hT j hj (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb')))) o.1 (fun j hj _ e' ↦
           src_line hP hT (o.2 _ self).1 j hj (e' ▸ self)) i hi e)
+      (fun b fb q hq ↦
+        have xs := fb.safe hP hq
+        (r.safeKeep hP xs (voff q (xs.off hP) (fb.pool hT q hq).1 (fb.pool hT q hq).2 fun i hi hl ↦
+          inRange_live_apart hP.la (lineLiveE hP hT hi hl) fb.live (fun e ↦ fb.lineNe hP hT i hi e.symm) hl hq)).1)
+      (fun _ l hl b fb i hi _ ↦ by
+        rw [lines_eq hl hwayF.tls hi]
+        exact newLines_ne hlaH hK hE.step.2.2.1 (fun j hj hp ↦ hE0.live _ ((hP.scratch hT j hj).2.1 hp) fun hb' ↦
+          hP.linesB hT j hj (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))))
+          (hE0.live b fb.live fun hb' ↦ fb.notSf (CallG.mem_sfBlks (CallG.buf_sfBlk hb'))) (fb.line hT) i hi)
     · -- A block live at `σ2` and not at the entry: live at the head (grown since the entry), or new at the dispatch.
       have fromE : C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q →
           C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InLive C.σ q := fun h' ↦ h'.imp_right (Or.imp_right xbufL)
@@ -427,7 +436,8 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         · exact .inr (.inr ⟨_, lineLiveE hP hT hi h1, h1⟩)
     · -- A block of the `RowSet` or the parts live at the entry, not the old buffer: live at the head, no line, so live at
       -- `σ2`.
-      exact hlive2 b (hE0.live b hb hx) fun i hi e ↦ hP.linesB hT i hi (e ▸ hbs)
+      exact hlive2 b (hE0.live b hb hx) fun i hi e ↦
+        hbs.elim (fun hbs ↦ hP.linesB hT i hi (e ▸ hbs)) fun fb ↦ fb.lineNe hP hT i hi e
   -- `IN_TASK`: not the runtime's at the end, its byte the fix-up's `0`, which the frees keep.
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1

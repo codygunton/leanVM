@@ -44,7 +44,7 @@ theorem finish_to_next [Host] {k kt kc ka kr ks : Nat} {rt : Runtime} {F : FinG}
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
-        retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
+        F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ∃ (σF : RtState) (l : Nat → BitVec 64 × Nat),
           NextAt .set .deref (ka + Execute.RowSetAppend.b391Offset) rt F.Sap (F.callG m2 l2 σ' pp) m σF l st') st := by
   have h56 : 56 ≤ F.Sd := by omega

@@ -47,7 +47,7 @@ theorem finish_to_xpooldropW [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fi
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
-        retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
+        F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ((∃ (hv hc : VecHdr) (dp : BitVec 64) (cp : Nat → BitVec 64) (s95 : MachineState) (σ2 : RtState)
             (lOut : Nat → BitVec 64 × Nat), XPoolDroppedW ka rt F.Sap (F.callG m2 l2 σ' pp) m hv hc dp cp σ2 lOut s95 st' ∧
             LinesOff (F.callG m2 l2 σ' pp) lOut .mul) ∨
@@ -89,7 +89,7 @@ theorem finish_to_xpooldrop [Host] {k kt kc ka kr : Nat} {rt : Runtime} {F : Fin
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
-        retOf m = Host.addrOf (k + 4669) ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
+        F.Called k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ((∃ (hv hc : VecHdr) (dp : BitVec 64) (cp : Nat → BitVec 64) (s95 : MachineState) (σ2 : RtState),
             XPoolDropped ka rt F.Sap (F.callG m2 l2 σ' pp) hv hc dp cp σ2 s95 st') ∨
           (AtXInline rt F.Sap (F.callG m2 l2 σ' pp) m st' ∧
