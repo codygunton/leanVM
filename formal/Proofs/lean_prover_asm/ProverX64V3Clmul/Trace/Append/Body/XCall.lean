@@ -84,7 +84,7 @@ private theorem pool_off {p : BitVec 64} {o k i : Nat} (ho : o + k ≤ 640) (hi 
     InRange p ProverAsm.Runtime.poolBytes (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   unfold InRange ProverAsm.Runtime.poolBytes; bv_omega
 
-private theorem stack_low {S n i : Nat} {F : BitVec 64} (hlo : S + 8 ≤ F.toNat) (hhi : F.toNat + 176 ≤ 2 ^ 64)
+private theorem xstack_low {S n i : Nat} {F : BitVec 64} (hlo : S + 8 ≤ F.toNat) (hhi : F.toNat + 176 ≤ 2 ^ 64)
     (hn : n ≤ S) (hi : i < n + 8) : low F S (F - 8#64 - BitVec.ofNat 64 n + BitVec.ofNat 64 i) := by
   unfold low InRange; bv_omega
 
@@ -181,7 +181,7 @@ private theorem keepFacts {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {st : M
   · have ho0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho
     rw [parkerOf_congr hi hArr] at hin
     exact ⟨hT, .inr (.inr ⟨i, hi, ho0, hin⟩)⟩
-  · have := ((hwk.parker i hi ho).2 (q - parkerOf mW.dmem C.wp i).toNat (by rwa [addr_of_sub'])).1
+  · have := ((hwk.parker i hi ho).2 (q - parkerOf mW.dmem C.wp i).toNat hin).1
     rw [addr_of_sub'] at this
     exact this hq
 
@@ -213,14 +213,14 @@ theorem AtXDrainEntry.drainPre {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {s
   have hsd := hP.sd
   have hal := hP.align
   have hfb := hF.fb
-  rw [hrdi]
   -- `TOPOLOGY`: kept since the lock.
   have htopo : TopologyAt C.T st.data.dmem := TopologyAt.of_agree r.topo fun i hi ↦ by
     have hq : InRange (addrOf topologyLabel) topoBytes (addrOf topologyLabel + BitVec.ofNat 64 i) := inRange_off0 hi (by decide)
     have hK := he.pubK _ (.inl (.inl hq))
     exact kL _ (fun hpm ↦ (PP.statics _ hpm).1 (.inl hq)) (hy.keepLow _ (hy.zKeep _ (ht.zKr _ hK)))
   -- `WORKER_ID` and the vtable's `call` slot: the entry's.
-  have hcell : WordAt st.data.dmem C.cell 8 0 := E.ready.1.2.2.1.of_agree fun i hi ↦ by
+  have hc0 : WordAt m.dmem C.cell 8 0 := E.ready.1.2.2.1
+  have hcell : WordAt st.data.dmem C.cell 8 0 := hc0.of_agree fun i hi ↦ by
     have hq : InRange C.cell 8 (C.cell + BitVec.ofNat 64 i) := inRange_off0 hi (by decide)
     refine kK _ (he.pubK _ (.inr (.inr hq))) (fun hit ↦ ?_) (PP.cellApart i hi)
     have e := eq_of_inRange_one hit
@@ -234,12 +234,22 @@ theorem AtXDrainEntry.drainPre {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {s
     refine ⟨by rw [hrsp, hfb, show drainFrame = 128 from rfl]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩
     rw [hrsp]
     have hl : low C.F S (C.F - 8#64 - BitVec.ofNat 64 (Sd + drainFrame) + BitVec.ofNat 64 i) :=
-      stack_low hFlo hFhi (by rw [show drainFrame = 128 from rfl]; omega) hi
+      xstack_low hFlo hFhi (by rw [show drainFrame = 128 from rfl]; omega) hi
     exact hk _ (w.woken.1 _ (x.kept _ (r.rs.lowOk _ hl).1))
   have hd0 : slot C.F 96 ≠ 0 := slot96_ne hFhi
-  refine ⟨⟨hst, by rw [hrsp, hfb]; omega, htopo, (PoolAt.bytes hpa).2, poolSt (by decide) x.counter,
-    ⟨hd0, poolSt (by decide) x.data, poolSt (by decide) x.vtable, poolSt (by decide) x.tasks, hvt, h.vtNw .xor⟩,
-    hcell, by omega, hdf⟩, poolSt (by decide) x.entry, poolSt (by decide) x.exited⟩
+  have hnw : NoWrap (reg st.data .rdi) ProverAsm.Runtime.poolBytes := by rw [hrdi]; exact (PoolAt.bytes hpa).2
+  have hctr : WordAt st.data.dmem (reg st.data .rdi + BitVec.ofNat 64 poolCounter) 8 0 := by
+    rw [hrdi]; exact poolSt (by decide) x.counter
+  have hjob : JobAt (reg st.data .rdi)
+      (appendJob (Tbl.kind .xor) (slot C.F 96) (Tbl.vt .xor) ((C.Q .xor).idx (C.Q .xor).P 0)) st.data.dmem := by
+    rw [hrdi]
+    exact ⟨hd0, poolSt (by decide) x.data, poolSt (by decide) x.vtable, poolSt (by decide) x.tasks, hvt, h.vtNw .xor⟩
+  have he0 : WordAt st.data.dmem (reg st.data .rdi + BitVec.ofNat 64 poolEntry) 8 0 := by
+    rw [hrdi]; exact poolSt (by decide) x.entry
+  have hx0 : WordAt st.data.dmem (reg st.data .rdi + BitVec.ofNat 64 poolExited) 8 0 := by
+    rw [hrdi]; exact poolSt (by decide) x.exited
+  have hal' : (rspOf st.data).toNat % 16 = 8 := by rw [hrsp, hfb]; omega
+  exact ⟨⟨hst, hal', htopo, hnw, hctr, hjob, hcell, by omega, hdf⟩, he0, hx0⟩
 
 end
 

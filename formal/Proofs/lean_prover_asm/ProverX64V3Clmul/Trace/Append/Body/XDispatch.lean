@@ -34,7 +34,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 public section
 
-private theorem sub_ret {F q : BitVec 64} {S Sd : Nat} (hlo : S + 8 ≤ F.toNat) (hhi : F.toNat + 224 ≤ 2 ^ 64)
+private theorem sub_ret {F q : BitVec 64} {S Sd : Nat} (_hlo : S + 8 ≤ F.toNat) (_hhi : F.toNat + 224 ≤ 2 ^ 64)
     (hsd : Sd + 128 ≤ S) (hq : InRange (F - 8#64 - BitVec.ofNat 64 (Sd + 128)) (Sd + 128 + 8) q) :
     InRange (F + BitVec.ofNat 64 216 - BitVec.ofNat 64 (S + 224)) (S + 224 + 8) q := by
   unfold InRange at *; bv_omega
