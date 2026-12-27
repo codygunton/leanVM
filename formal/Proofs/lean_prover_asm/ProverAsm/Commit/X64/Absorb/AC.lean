@@ -11,7 +11,8 @@ From `cU` to `complete`'s entry (`cU_into`): an uncut tree completes the block's
 and each return of the call in `complete`'s contract is at `cC` (`IntoComplete`). At `cC` the builder holds
 the model's `absorb` of the block (`PC`), and the nodes and the counters are as at the entry but the bytes the
 model's `absorb` writes. `cU_intoR` is the same under any step relation that takes the steps that read `leadRd` and
-write the stack (`LiftL`), with the builder's addresses in its end (`IntoTree`).
+write the stack (`LiftL`). Its end (`IntoTree`) names the call: the block's hashed builder, the group of the block's
+nodes at the cut, and the nodes and the counters as at the entry but the bytes the hashed builder writes.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -47,23 +48,60 @@ def PC [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
     ∀ fp', OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') →
       BuilderAt d.dmem (reg m0 .rdi) lanes (absorbSt st first xs) np up ups (some fp')
 
-/-- **`IntoComplete` for the tree of `absorb`'s builder**, `absorb` entered at `m0`: the builder's address, its buffers,
-its leaves' count and cut, and the callee's stack below `absorb`'s frame. Every return in `complete`'s contract goes on
-in `Ret`. -/
-def IntoTree [Host] (Sc lanes : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
-    (Ret : MachineState → Prop) (s : MachineState) : Prop :=
-  s.pc = Kraken.label! completeLabel ∧ rspOf s.data = rspOf m0 - BitVec.ofNat 64 fsz ∧
-    reg s.data .rdi = reg m0 .rdi ∧ ∃ st1 fp1 level f n, st1.numLeaves = st.numLeaves ∧ st1.cut = st.cut ∧
-      CompletePre Sc lanes st1 np up ups fp1 level f n s.data ∧
-      ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
-        CompletePost Sc lanes st1 np up ups fp1 level f n s.data s2.data → Ret s2
+/-- The block's hashed builder has the leaves' count of `absorb`'s. -/
+theorem hashedSt_numLeaves (st : Builder) (first : Nat) (xs : List K) :
+    (hashedSt st first xs).numLeaves = st.numLeaves := by
+  unfold hashedSt
+  split
+  · simp
+  · rw [Builder.scratch_with]; simp
 
-/-- `IntoTree` without the builder's addresses. -/
+/-- The block's hashed builder has the cut of `absorb`'s. -/
+theorem hashedSt_cut (st : Builder) (first : Nat) (xs : List K) : (hashedSt st first xs).cut = st.cut := by
+  unfold hashedSt
+  split
+  · simp
+  · rw [Builder.scratch_with]; simp
+
+/-- **At `complete`'s entry, called from `absorb`**, which was entered at `m0` for the block `xs` from row `first`:
+`IntoComplete` for the block's hashed builder (`hashedSt`), from its nodes of the cut, `n >> cut` from `first >> cut`.
+The callee's stack is below `absorb`'s frame. A byte of the nodes or the counters that the hashed builder does not write
+is as at `m0`. The flags are not such bytes: the claim has set its own. Every return in `complete`'s contract goes on in
+`Ret`. -/
+def IntoTree [Host] (Sc lanes : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (first : Nat) (xs : List K) (Ret : MachineState → Prop) (s : MachineState) : Prop :=
+  s.pc = Kraken.label! completeLabel ∧ rspOf s.data = rspOf m0 - BitVec.ofNat 64 fsz ∧
+    reg s.data .rdi = reg m0 .rdi ∧
+    (∀ a, Xn m0 st np up ups a → ¬BuilderWrites (reg m0 .rdi) np up ups (hashedSt st first xs) a →
+      s.data.dmem.get? a = m0.dmem.get? a) ∧
+    ∃ fp1, CompletePre Sc lanes (hashedSt st first xs) np up ups fp1 st.cut (first >>> st.cut)
+        ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) s.data ∧
+      ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
+        CompletePost Sc lanes (hashedSt st first xs) np up ups fp1 st.cut (first >>> st.cut)
+          ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) s.data s2.data → Ret s2
+
+/-- `IntoTree` from the call's builder and group in the caller's own form. -/
+theorem IntoTree.of [Host] {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {np up : BitVec 64}
+    {ups : List (BitVec 64)} {first : Nat} {xs : List K} {Ret : MachineState → Prop} {s : MachineState}
+    {st1 : Builder} {fp1 : Option (BitVec 64 × Nat)} {level f n : Nat} (hpc : s.pc = Kraken.label! completeLabel)
+    (hrsp : rspOf s.data = rspOf m0 - BitVec.ofNat 64 fsz) (hrdi : reg s.data .rdi = reg m0 .rdi)
+    (hst : hashedSt st first xs = st1) (hl : st.cut = level) (hf : first >>> st.cut = f)
+    (hn : (rowsOf st.leaves.rowBytes xs).length >>> st.cut = n)
+    (hkeep : ∀ a, Xn m0 st np up ups a → ¬BuilderWrites (reg m0 .rdi) np up ups st1 a →
+      s.data.dmem.get? a = m0.dmem.get? a)
+    (hP : CompletePre Sc lanes st1 np up ups fp1 level f n s.data)
+    (hK : ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
+      CompletePost Sc lanes st1 np up ups fp1 level f n s.data s2.data → Ret s2) :
+    IntoTree Sc lanes m0 st np up ups first xs Ret s := by
+  subst hst hl hf hn
+  exact ⟨hpc, hrsp, hrdi, hkeep, fp1, hP, hK⟩
+
+/-- `IntoTree` without the builder and the entry's bytes. -/
 theorem IntoTree.into [Host] {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {np up : BitVec 64}
-    {ups : List (BitVec 64)} {Ret : MachineState → Prop} {s : MachineState}
-    (h : IntoTree Sc lanes m0 st np up ups Ret s) : IntoComplete Sc lanes Ret s := by
-  obtain ⟨hpc, -, -, st1, fp1, level, f, n, -, -, hP, hK⟩ := h
-  exact ⟨hpc, st1, np, up, ups, fp1, level, f, n, hP, hK⟩
+    {ups : List (BitVec 64)} {first : Nat} {xs : List K} {Ret : MachineState → Prop} {s : MachineState}
+    (h : IntoTree Sc lanes m0 st np up ups first xs Ret s) : IntoComplete Sc lanes Ret s := by
+  obtain ⟨hpc, -, -, -, fp1, hP, hK⟩ := h
+  exact ⟨hpc, _, np, up, ups, fp1, _, _, _, hP, hK⟩
 
 /-- The walk re-run with the builder and `memcpy`'s slot read-only has the same leaves: it stores to neither. -/
 theorem wURo : runRo code (jumpTable code) cuts cU.i cU.S [1, 2] = run code (jumpTable code) cuts cU.i cU.S := by
@@ -159,7 +197,7 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually tr (IntoTree Sc lanes m0 st np up ups fun s => ∃ g',
+    Eventually tr (IntoTree Sc lanes m0 st np up ups first xs fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s0 := by
@@ -183,6 +221,8 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
   obtain ⟨hgrow, hok⟩ := hC
   simp only [hashedSt, hcut, ↓reduceIte, Nat.shiftRight_zero, hlen] at hgrow hok
+  have hhs : hashedSt st first xs = leavesSt st first xs := by
+    unfold hashedSt; rw [ite_eq_left hcut]
   have hst : absorbSt st first xs = Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n := by
     show st.absorb keccakF1600 first _ = _
     rw [Builder.absorb_eq (π := keccakF1600), ite_eq_left hcut, hlen]
@@ -202,6 +242,25 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hleafS a ha.2.2.1).trans (mineB_kept hrt hS hA hDB ha fun hb => hno (once_of_lt hnwP hb))
   have hnN : (leavesSt st first xs).numLeaves = st.numLeaves := by simp
   have hnc : (leavesSt st first xs).cut = st.cut := by simp
+  -- the nodes and the counters but the block's leaves
+  have hkeep : ∀ a, Xn m0 st np up ups a → ¬BuilderWrites (reg m0 .rdi) np up ups (leavesSt st first xs) a →
+      s1.data.dmem.get? a = m0.dmem.get? a := by
+    intro a ha hno
+    refine (hleafS a (xa_off h (xn_xa ha))).trans (hkx a ha (xn_mapped h ha) fun hin => hno (.inl ?_))
+    -- a leaf's slot is one of the written nodes'
+    obtain ⟨hout, hnwO, -⟩ := out_facts h (n := n) (by rw [hpow]; exact Nat.two_pow_pos _) (leaves_fit h hcut hfn)
+    have hnw' : (np + BitVec.ofNat 64 (32 * first)).toNat + 32 * n ≤ 2 ^ 64 := hnwO
+    rw [inRange_iff hnwO, hout] at hin
+    obtain ⟨q, hq, rfl⟩ := addr_of_range (b := np + BitVec.ofNat 64 (32 * first)) (a := a) (n := 32 * n)
+      (by rw [hout]; omega) (by rw [hout]; omega)
+    refine ⟨0, first + q / 32, by simp [hcut], Nat.zero_le _, by simp [Builder.width]; omega,
+      (Builder.hashLeaves_written (π := keccakF1600) st first _).2 _ (by omega) (by rw [hlen]; omega), ?_⟩
+    rw [hnc, hcut, Nat.sub_self, Nat.zero_add]
+    have e : np + BitVec.ofNat 64 (32 * first) + BitVec.ofNat 64 q =
+        off np (32 * (first + q / 32)) + BitVec.ofNat 64 (q % 32) := by
+      simp only [off]; rw [addr_add, addr_add]; congr 2; omega
+    rw [e]
+    exact Runtime.inRange_add (Nat.mod_lt _ (by decide))
   have hcN : (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n).numLeaves = st.numLeaves := by simp
   have hcc : (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n).cut = st.cut := by simp
   -- the builder at the call
@@ -237,13 +296,14 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups
       (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a → Xn m0 st np up ups a :=
     fun a hw => builderWrites_xn h hcN hcc hw
-  refine .done _ ⟨hpc.1, hrsp, hrdi, _, _, _, _, _, hnN, hnc, hPc, fun s2 hpc2 hsp2 hq => ⟨_, At2.call_result hA hm
+  refine .done _ (IntoTree.of hpc.1 hrsp hrdi hhs hcut (by rw [hcut, Nat.shiftRight_zero])
+    (by rw [hcut, Nat.shiftRight_zero, hlen]) hkeep hPc fun s2 hpc2 hsp2 hq => ⟨_, At2.call_result hA hm
     (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := []) (cp := [])
     (H' := fun _ _ => False)
     (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
     (Rc := fun a => scratch s1.data Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups
       (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a) eC_ok (hpc2.trans hpc.2) hsp2 hq
-    ?_⟩⟩
+    ?_⟩)
   rintro st2 ⟨hB2, hdf2, hfr, hsv⟩
   rw [hrdi] at hB2 hfr
   refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha), fun a ha => ha.elim
@@ -259,24 +319,11 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   rw [show gC [] [] [] (cU.envAt k g s0.data) st2.data = g from funext fun _ => rfl]
   rw [← hst] at hB2 hfr
   refine pc_of_complete h hSc hrsp (by rw [hc]; exact hd) h24f hdf2 hsh hbl
-    (by rw [hc]; exact hon.of_same hrt hleafS hk1 (once_off h) rfl) (fun a ha hm0 hno => ?_) hfr hsv.2 hol1 hB2
-  -- the nodes and the counters but the bytes `absorb` writes
-  rw [hst] at hno
-  refine (hleafS a (xa_off h (xn_xa ha))).trans (hkx a ha hm0 fun hin => hno (.inl ?_))
-  -- a leaf's slot is one of the written nodes'
-  obtain ⟨hout, hnwO, -⟩ := out_facts h (n := n) (by rw [hpow]; exact Nat.two_pow_pos _) (leaves_fit h hcut hfn)
-  have hnw' : (np + BitVec.ofNat 64 (32 * first)).toNat + 32 * n ≤ 2 ^ 64 := hnwO
-  rw [inRange_iff hnwO, hout] at hin
-  obtain ⟨q, hq, rfl⟩ := addr_of_range (b := np + BitVec.ofNat 64 (32 * first)) (a := a) (n := 32 * n) (by rw [hout]; omega)
-    (by rw [hout]; omega)
-  refine ⟨0, first + q / 32, by simp [hcut], Nat.zero_le _, by simp [Builder.width]; omega,
-    hgrow 0 _ ((Builder.hashLeaves_written (π := keccakF1600) st first _).2 _ (by omega) (by rw [hlen]; omega)), ?_⟩
-  rw [hcc, hcut, Nat.sub_self, Nat.zero_add]
-  have e : np + BitVec.ofNat 64 (32 * first) + BitVec.ofNat 64 q =
-      off np (32 * (first + q / 32)) + BitVec.ofNat 64 (q % 32) := by
-    simp only [off]; rw [addr_add, addr_add]; congr 2; omega
-  rw [e]
-  exact Runtime.inRange_add (Nat.mod_lt _ (by decide))
+    (by rw [hc]; exact hon.of_same hrt hleafS hk1 (once_off h) rfl) (fun a ha _ hno => hkeep a ha fun hw => hno ?_)
+    hfr hsv.2 hol1 hB2
+  -- the bytes the hashed builder writes are among those `absorb` writes
+  rw [hst]
+  exact builderWrites_mono hgrow (hcN.trans hnN.symm) (hcc.trans hnc.symm) hw
 
 /-- `cU_intoR` in the plain step. -/
 theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)

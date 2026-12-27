@@ -30,11 +30,14 @@ The runs:
   rows' bytes (cut tree). The steps write the stack alone.
 - `Absorb.cS_leavesIn`: in an uncut tree, the run then goes through `LeafHasher::hash` to its return, within `blockRd`
   and `blockWr` (`Absorb.leaf_sets`).
-- `into_to_xaddIn`: from `complete`'s entry (`IntoAt`) to a stop, to the return of `complete`, or to the `lock xadd`,
-  within `segRd` and `segWr`.
+- `into_to_xaddIn`: from `complete`'s entry (`Absorb.IntoTree`) to a stop, to the return of `complete`, or to the
+  `lock xadd` (`AtXadd`), within `segRd` and `segWr`.
 
 The run between the two parts, to `complete`'s entry, is not in this file. `Keep/SegLeavesInto.lean` confines it for an
 uncut tree and `Keep/SegCutTree.lean` for both.
+
+`AtXadd` names the call's builder, the block's hashed builder, and the bytes that are as at `absorb`'s entry.
+`Keep/HashedMem.lean` derives from it that memory at `complete`'s entry represents that builder.
 
 Not here: the `lock xadd` itself and the model's state.
 -/
@@ -365,28 +368,42 @@ theorem blockWr_seg [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtStat
 
 /-! ## From `complete`'s entry -/
 
-/-- **At `complete`'s entry, called from `absorb`, which was entered at `m0`**: `Absorb.IntoComplete` for the tree of
-`absorb`'s builder (its address, buffers, leaves' count and cut) and the callee's stack below `absorb`'s frame. Every
-return in `complete`'s contract goes on in `Ret`. -/
-def IntoAt [Host] (Sc : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
-    (Ret : MachineState → Prop) (s : MachineState) : Prop :=
-  s.pc = Kraken.label! completeLabel ∧ rspOf s.data = rspOf m0 - BitVec.ofNat 64 Absorb.fsz ∧
-    reg s.data .rdi = reg m0 .rdi ∧ ∃ st1 fp1 level f n, st1.numLeaves = st.numLeaves ∧ st1.cut = st.cut ∧
-      CompletePre Sc 4 st1 np up ups fp1 level f n s.data ∧
-      ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
-        CompletePost Sc 4 st1 np up ups fp1 level f n s.data s2.data → Ret s2
+/-- **The call `c` of `complete` is at its first `lock xadd`**: `complete` is placed at `kq`, with `Sc` bytes of stack
+and `hash_many_from_state_uninit`'s `S0`, called from `absorb`, which was entered at `m0` for the block `xs` from row
+`first` of the builder `st`. -/
+structure XaddCall [Host] (kq Sc S0 : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (first : Nat) (xs : List K) (Ret : MachineState → Prop) (c : Complete.Call)
+    (s : MachineState) : Prop where
+  stack_eq : c.S = Sc
+  hashStack_eq : c.S0 = S0
+  /-- The call's builder is the block's hashed builder. -/
+  st_eq : c.st = Absorb.hashedSt st first xs
+  /-- The call's group is the block's nodes of the cut. -/
+  level_eq : c.level = st.cut
+  first_eq : c.first = first >>> st.cut
+  n_eq : c.n = (rowsOf st.leaves.rowBytes xs).length >>> st.cut
+  /-- The builder is pinned to the one at the entry. -/
+  pin_eq : c.pin = (· = c.st)
+  p_eq : c.p = reg m0 .rdi
+  np_eq : c.np = np
+  up_eq : c.up = up
+  ups_eq : c.ups = ups
+  /-- The callee's stack is below `absorb`'s frame. -/
+  rsp_eq : rspOf c.m0 = rspOf m0 - BitVec.ofNat 64 Absorb.fsz
+  /-- At the call's entry, a byte of the nodes or the counters that the hashed builder does not write is as at `m0`. -/
+  keep : ∀ a, Absorb.Xn m0 st np up ups a →
+    ¬BuilderWrites (reg m0 .rdi) np up ups (Absorb.hashedSt st first xs) a → c.m0.dmem.get? a = m0.dmem.get? a
+  pre : Complete.PreC c
+  /-- Every return in the call's contract goes on in `Ret`. -/
+  ret : ∀ s2, c.Done s2 → Ret s2
+  /-- The group's ghosts `20`, `21`, `22` are the call's `n`, `level` and `first`. -/
+  at_xadd : ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
+    (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first
 
-/-- **At `complete`'s first `lock xadd`**, `complete` placed at `kq`, in a call `c` from its entry: `Sc` bytes of
-stack and `hash_many_from_state_uninit`'s `S0`, the tree of `absorb`'s builder, the callee's stack below the frame of
-`absorb`, which was entered at `m0`. The builder is pinned to the one at the entry, and the group's ghosts `20`, `21`,
-`22` are the call's `n`, `level` and `first`. Every return in the call's contract goes on in `Ret`. -/
-def AtXadd [Host] (kq Sc S0 : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64))
-    (Ret : MachineState → Prop) (s : MachineState) : Prop :=
-  ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ c.p = reg m0 .rdi ∧ c.np = np ∧ c.up = up ∧
-    c.ups = ups ∧ rspOf c.m0 = rspOf m0 - BitVec.ofNat 64 Absorb.fsz ∧ Complete.PreC c ∧
-    (∀ s2, c.Done s2 → Ret s2) ∧
-    ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
-      (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first
+/-- **At `complete`'s first `lock xadd`**, in some call of `complete` from `absorb` (`XaddCall`). -/
+def AtXadd [Host] (kq Sc S0 : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (first : Nat) (xs : List K) (Ret : MachineState → Prop) (s : MachineState) : Prop :=
+  ∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s
 
 section
 variable [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
@@ -399,19 +416,22 @@ theorem into_to_xaddIn {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.
     (hrt : RtPre rt S σ0 m0) {Sc S0 : Nat} (hSc : Sc + Absorb.fsz ≤ S) (hb : rt'.budget ≤ S0)
     (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q) (hWr : ∀ q, segWr S m0 st np q → Wr q)
-    {Ret : MachineState → Prop} {s : MachineState} (hs : IntoAt Sc m0 st np up ups Ret s) :
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 np up ups Ret s) s := by
+    {Ret : MachineState → Prop} {s : MachineState} (hs : Absorb.IntoTree Sc 4 m0 st np up ups first xs Ret s) :
+    Eventually (step0In Host.exe rt' Rd Wr)
+      (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
   obtain ⟨m, pc⟩ := s
-  obtain ⟨hpc, hrsp, hrdi, st1, fp1, level, f, n, hN, hcut, hP, hK⟩ := hs
+  obtain ⟨hpc, hrsp, hrdi, hkeep, fp1, hP, hK⟩ := hs
   replace hpc : pc = Kraken.label! completeLabel := hpc
-  let c : Complete.Call := ⟨Sc, S0, m, st1, np, up, ups, fp1, level, f, n, (· = st1)⟩
+  let c : Complete.Call := ⟨Sc, S0, m, Absorb.hashedSt st first xs, np, up, ups, fp1, st.cut, first >>> st.cut,
+    (rowsOf st.leaves.rowBytes xs).length >>> st.cut, (· = Absorb.hashedSt st first xs)⟩
   have hp : Complete.Pre c := Complete.Pre.of hP hS0 rfl
   -- the accesses of `complete`
   have hW : ∀ q, Complete.completeWr c q → segWr S m0 st np q := fun q hq ↦ by
     rcases hq with hq | hq
     · exact .inl (Finish.callee_stack hrt hSc hrsp hq).1
-    · replace hq : InRange np (32 * ((2 * st1.numLeaves) >>> st1.cut - 1)) q := hq
-      rw [hN, hcut] at hq
+    · replace hq : InRange np (32 * ((2 * (Absorb.hashedSt st first xs).numLeaves) >>>
+        (Absorb.hashedSt st first xs).cut - 1)) q := hq
+      rw [Absorb.hashedSt_numLeaves, Absorb.hashedSt_cut] at hq
       exact .inr hq
   have hR : ∀ q, Complete.completeRd c q → Rd q := fun q hq ↦ hRd q (by
     rcases hq with hq | hq | hq | hq | hq
@@ -430,15 +450,15 @@ theorem into_to_xaddIn {kq : Nat} (hpq : NativeRustcX64.Placed ProverX64V3Clmul.
   have hx : ∀ j, j ≠ 5 → ∀ g s, At2 kq c.m0 Complete.fsz c.Out c.Hx (Complete.node j) (Complete.fact c j) g s →
       (j ≤ 4 → (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) →
       Eventually (step0In Host.exe rt' Rd Wr)
-        (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 np up ups Ret s) s :=
+        (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s :=
     fun j hj g s hA hg ↦ (to_xaddIn hR hW' hpq hp.toPreC ⟨hb, hHM⟩ hj hA).monoR fun s h ↦ by
       rcases h with h | h | h
       · exact .inr (.inl (hdone s h.2))
       · exact .inl h
       · obtain ⟨g', hX, hj4, h20, h21, -, h22⟩ := h
         obtain ⟨e20, e21, e22⟩ := hg hj4
-        exact .inr (.inr ⟨c, rfl, rfl, rfl, hrdi, rfl, rfl, rfl, hrsp, hp.toPreC, hdone, g', hX,
-          by rw [h20]; exact e20, by rw [h21]; exact e21, by rw [h22]; exact e22⟩)
+        exact .inr (.inr ⟨c, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hrdi, rfl, rfl, rfl, hrsp, hkeep, hp.toPreC, hdone,
+          g', hX, by rw [h20]; exact e20, by rw [h21]; exact e21, by rw [h22]; exact e22⟩)
   rcases hs with ⟨g, hA, hg⟩ | ⟨g, hA⟩
   · exact hx 0 (by decide) g s hA fun _ ↦ hg
   · exact hx 6 (by decide) g s hA (by omega)

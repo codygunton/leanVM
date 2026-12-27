@@ -13,7 +13,7 @@ calls `complete(cut, first >> cut, n >> cut)` on its tops, each return in `compl
 `absorb` of a cut block is that `complete` of the builder after its chunks (`cut_complete`).
 
 `cK_nextR` and `cM_nextR` hold under any step relation that takes the steps that read `leadRd` and write the stack
-(`LiftL`), `cK_nextR` with `memcpy`'s run in that relation. The end of `cM_nextR` names the builder's addresses
+(`LiftL`), `cK_nextR` with `memcpy`'s run in that relation. The end of `cM_nextR` names the call of `complete`
 (`IntoTree`).
 -/
 
@@ -81,6 +81,14 @@ variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Bu
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 omit [Kraken.Labels] in
+/-- **A cut block's hashed builder** is the builder after the block's `n / c` chunks. -/
+theorem hashedSt_chunks {g : Nat → BitVec 64} (hsh : Shape st xs g) (hc0 : st.cut ≠ 0) :
+    hashedSt st first xs = cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) := by
+  obtain ⟨-, -, -, h23, -, -⟩ := id hsh
+  unfold hashedSt
+  rw [ite_eq_right hc0, rows_length hsh, show min (g 20).toNat scratchLeaves = (g 23).toNat by rw [h23]]
+
+omit [Kraken.Labels] in
 /-- **A cut block's `absorb`**: the model's `absorb` is `complete(cut, first >> cut, n >> cut)` of the builder
 after the block's `n / c` chunks (`hashedSt`), which keeps every written node and is safe (`HashedOk`). -/
 theorem cut_complete (hC : HashedOk st first xs) {g : Nat → BitVec 64} (hsh : Shape st xs g) (hc0 : st.cut ≠ 0) :
@@ -92,10 +100,8 @@ theorem cut_complete (hC : HashedOk st first xs) {g : Nat → BitVec 64} (hsh : 
           (first >>> st.cut) ((g 20).toNat >>> st.cut)) ∧
       CompleteOk keccakF1600 64 (cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat)) st.cut
         (first >>> st.cut) ((g 20).toNat >>> st.cut) := by
-  obtain ⟨-, -, -, h23, -, -⟩ := id hsh
-  have e : hashedSt st first xs = cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) := by
-    unfold hashedSt
-    rw [ite_eq_right hc0, rows_length hsh, show min (g 20).toNat scratchLeaves = (g 23).toNat by rw [h23]]
+  have e : hashedSt st first xs = cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) :=
+    hashedSt_chunks hsh hc0
   obtain ⟨hg, hok⟩ := hC
   rw [e, rows_length hsh] at hg hok
   exact ⟨(absorb_hashed st first xs).trans (by rw [e, rows_length hsh]), hg, hok⟩
@@ -185,7 +191,7 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     Eventually tr (fun s => (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s
         (rtRel σ0.own)) ∨
-      IntoTree Sc lanes m0 st np up ups (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+      IntoTree Sc lanes m0 st np up ups first xs (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
       s0 := by
@@ -214,7 +220,9 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rw [hlast.mp hcond] at hkx hB
     obtain ⟨hst, hgrow, hok⟩ := cut_complete hC hsh hc0
     obtain ⟨hpow', hal', hfn'⟩ := cut_args h hsh hbl
-    generalize cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) = stF at hkx hB hst hgrow hok
+    have hhs : hashedSt st first xs = cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) :=
+      hashedSt_chunks hsh hc0
+    generalize cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) = stF at hkx hB hst hgrow hok hhs
     have hfs := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
     have hFN : (absorbSt st first xs).numLeaves = st.numLeaves := hfs.1
     have hFc : (absorbSt st first xs).cut = st.cut := hfs.2.2.1
@@ -229,6 +237,9 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     have hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
         s1.data.dmem.get? a = m0.dmem.get? a := fun a ha hno =>
       (hleafS a ha.2.2.1).trans (mineB_kept hrt hS hA hDB ha fun hb => hno (once_of_lt hnwP hb))
+    have hkeep : ∀ a, Xn m0 st np up ups a → ¬BuilderWrites (reg m0 .rdi) np up ups stF a →
+        s1.data.dmem.get? a = m0.dmem.get? a := fun a ha hno =>
+      (hleafS a (xa_off h (xn_xa ha))).trans (hkx a ha (xn_mapped h ha) hno)
     have hol1 : OnceLockAt s1.data.dmem (off (reg m0 .rdi) 288) (some fl) :=
       onceLockAt_of_agree hol0 (fun i hi => hleafS _ (once_off h i hi)) hk1
     have hB1 : BuilderAt s1.data.dmem (reg m0 .rdi) lanes stF np up ups (some fl) :=
@@ -272,12 +283,13 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → Xn m0 st np up ups a :=
       fun a hw => builderWrites_xn h (by rw [hst]; exact hFN) (by rw [hst]; exact hFc) hw
     rw [← hst] at hgrow
-    refine .done _ (.inr ⟨hpc.1, hrsp, hrdi, _, _, _, _, _, hcN, hcc, hPc, fun s2 hpc2 hsp2 hq => ⟨_,
+    refine .done _ (.inr (IntoTree.of hpc.1 hrsp hrdi hhs rfl rfl (by rw [rows_length hsh]) hkeep hPc
+      fun s2 hpc2 hsp2 hq => ⟨_,
       At2.call_result hA hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [])
       (cp := []) (H' := fun _ _ => False)
       (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
       (Rc := fun a => scratch s1.data Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a)
-      eCM_ok (hpc2.trans hpc.2) hsp2 hq ?_⟩⟩)
+      eCM_ok (hpc2.trans hpc.2) hsp2 hq ?_⟩))
     rintro st2 ⟨hB2, hdf2, hfr, hsv⟩
     rw [hrdi, ← hst] at hB2 hfr
     refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha), fun a ha => ha.elim
@@ -292,9 +304,8 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     -- at `cC`
     rw [show gC [] [] [] (cM.envAt k g s0.data) st2.data = g from funext fun _ => rfl]
     exact pc_of_complete h hSc hrsp hd h24f hdf2 hsh hbl (hon.of_same hrt hleafS hk1 (once_off h) rfl)
-      (fun a ha hm0 hno => (hleafS a (xa_off h (xn_xa ha))).trans
-        (hkx a ha hm0 fun hw => hno (builderWrites_mono hgrow (hfs.1.trans hcN.symm)
-          (hfs.2.2.1.trans hcc.symm) hw)))
+      (fun a ha _ hno => hkeep a ha fun hw => hno (builderWrites_mono hgrow (hfs.1.trans hcN.symm)
+        (hfs.2.2.1.trans hcc.symm) hw))
       hfr hsv.2 hol1 hB2
   · -- a whole chunk left: chunk `kc + 1`'s head
     have hcond := hc.1

@@ -52,7 +52,7 @@ theorem chunks_loopIn {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0
         (rtRel σ0.own)) :
-    Eventually (step0In Host.exe rt' Rd Wr) (IntoTree Sc lanes m0 st np up ups fun s => ∃ g',
+    Eventually (step0In Host.exe rt' Rd Wr) (IntoTree Sc lanes m0 st np up ups first xs fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s0 := by
@@ -144,7 +144,7 @@ theorem cS_to_intoIn_cut {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s => AtStop s ∨ Keep.IntoAt Sc m0 st np up ups (fun s => ∃ g',
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s => AtStop s ∨ IntoTree Sc 4 m0 st np up ups first xs (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
@@ -168,7 +168,7 @@ theorem cS_to_intoIn_any {rt' : Runtime} (hp : NativeRustcX64.Placed code k)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s => AtStop s ∨ Keep.IntoAt Sc m0 st np up ups (fun s => ∃ g',
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s => AtStop s ∨ IntoTree Sc 4 m0 st np up ups first xs (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
@@ -216,7 +216,8 @@ theorem cS_to_xaddIn [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : B
     let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
       (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 np up ups Ret s) s0 := by
+    Eventually (step0In Host.exe rt' Rd Wr)
+      (fun s ↦ AtStop s ∨ Ret s ∨ AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s0 := by
   intro Ret
   obtain ⟨-, -, -, hsh, hbk, -⟩ := hA.p
   refine (Absorb.cS_to_intoIn_any hpa h hC hS hbl hleaf hSl hb hHM (by omega) hSc
