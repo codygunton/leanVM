@@ -51,18 +51,29 @@ section
 variable [Kraken.Labels] {C : CallG} {Sd : Nat} {cert : Open.Cert} {thr : Nat → BitVec 64} {o : MachineData}
 
 /-! The site's fields, for importers (`xopenCtx`'s body is not exposed). -/
-theorem xopenCtx_p : (xopenCtx C Sd cert thr o).p = C.p := rfl
-theorem xopenCtx_wp : (xopenCtx C Sd cert thr o).wp = C.wp := rfl
-theorem xopenCtx_F : (xopenCtx C Sd cert thr o).F = C.F := rfl
-theorem xopenCtx_T : (xopenCtx C Sd cert thr o).T = C.T := rfl
-theorem xopenCtx_N : (xopenCtx C Sd cert thr o).N = Sd + drainFrame := rfl
-theorem xopenCtx_ini : (xopenCtx C Sd cert thr o).ini = fun r ↦ o.regs.get64 r := rfl
+theorem xopenCtx_p : (xopenCtx C Sd cert thr o).p = C.p := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_wp : (xopenCtx C Sd cert thr o).wp = C.wp := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_F : (xopenCtx C Sd cert thr o).F = C.F := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_T : (xopenCtx C Sd cert thr o).T = C.T := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_N : (xopenCtx C Sd cert thr o).N = Sd + drainFrame := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_ini : (xopenCtx C Sd cert thr o).ini = fun r ↦ o.regs.get64 r := by
+  unfold xopenCtx; rfl
 /-- Slot 8, the frame's word at `F + 8` that the window reads, is `IN_TASK`'s address. -/
-theorem xopenCtx_sl8 : (xopenCtx C Sd cert thr o).sl 8 = C.it := rfl
-theorem xopenCtx_g0 : (xopenCtx C Sd cert thr o).g0 = BitVec.ofNat 64 (wordOf o.dmem C.p 8) := rfl
-theorem xopenCtx_thr : (xopenCtx C Sd cert thr o).thr = thr := rfl
-theorem xopenCtx_C : (xopenCtx C Sd cert thr o).C = cert := rfl
-theorem xopenCtx_m : (xopenCtx C Sd cert thr o).m = o := rfl
+theorem xopenCtx_sl8 : (xopenCtx C Sd cert thr o).sl 8 = C.it := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_g0 : (xopenCtx C Sd cert thr o).g0 = BitVec.ofNat 64 (wordOf o.dmem C.p 8) := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_thr : (xopenCtx C Sd cert thr o).thr = thr := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_C : (xopenCtx C Sd cert thr o).C = cert := by
+  unfold xopenCtx; rfl
+theorem xopenCtx_m : (xopenCtx C Sd cert thr o).m = o := by
+  unfold xopenCtx; rfl
 
 end
 
