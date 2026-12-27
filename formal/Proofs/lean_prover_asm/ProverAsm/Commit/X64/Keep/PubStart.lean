@@ -46,15 +46,31 @@ theorem sinkStep_congr {rt : Runtime} {Sr : Nat} {σ0 : RtState} {T : Nat} {pool
   rw [he, hs]
   exact h
 
+section
+variable {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
+  {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {eff : Nat → List K → DataMem → DataMem}
+  {Pre : Nat → List K → DataMem → Prop}
+
+omit [Host] in
+theorem merkleJob_eff : (merkleJob p base units uptr N cut lh tabs Arena Free eff Pre).eff = eff := rfl
+
+omit [Host] in
+theorem merkleJob_same :
+    (merkleJob p base units uptr N cut lh tabs Arena Free eff Pre).Same = MerkleSame p Arena Free := rfl
+
+end
+
 /-- The published job has the effect of `keepJob`. -/
 theorem readJobP_eff (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (msg : List K) (pin : JPins) (a : BitVec 64) :
-    (readJobP cx σ0 T sc lanes m0 msg pin a).eff = (keepJob cx σ0 T sc lanes m0 msg pin a).eff := rfl
+    (readJobP cx σ0 T sc lanes m0 msg pin a).eff = (keepJob cx σ0 T sc lanes m0 msg pin a).eff :=
+  merkleJob_eff.trans merkleJob_eff.symm
 
 /-- The published job has the `Same` of `keepJob`. -/
 theorem readJobP_same (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (msg : List K) (pin : JPins) (a : BitVec 64) :
-    (readJobP cx σ0 T sc lanes m0 msg pin a).Same = (keepJob cx σ0 T sc lanes m0 msg pin a).Same := rfl
+    (readJobP cx σ0 T sc lanes m0 msg pin a).Same = (keepJob cx σ0 T sc lanes m0 msg pin a).Same :=
+  merkleJob_same.trans merkleJob_same.symm
 
 /-- **What `commit_keeping`'s proof leaves open of the sink's code** at a start `m0` (the runtime at `σ0`, `T` workers,
 the scratches `sc`, the message `msg`), `lanes` the builder's batch width, `Ss` the stack of `transform`'s sink. For
