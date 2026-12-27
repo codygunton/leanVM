@@ -48,10 +48,6 @@ theorem part_fixed {p : Label × Nat × List UInt8} (hp : p ∈ I.parts) :
     (addrOf p.1 + BitVec.ofNat 64 p.2.1, p.2.2.length) ∈ I.fixed :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩)))
 
-theorem jump_fixed {j : Label × List Label} (hj : j ∈ I.jumps) : (addrOf j.1, 4 * j.2.length) ∈ I.fixed :=
-  List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
-    (List.mem_append_left _ (List.mem_map.mpr ⟨j, hj, rfl⟩))))
-
 theorem weak_fixed {l : Label} (hl : l ∈ I.weak) : (gotAddr l, 8) ∈ I.fixed :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨l, List.mem_append_right _ hl, rfl⟩))
 

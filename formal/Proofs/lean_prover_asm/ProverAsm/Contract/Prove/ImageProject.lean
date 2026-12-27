@@ -17,7 +17,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions claimOnceSlot claimOnceVtableLabel vtableCallMut claimOnceClosureLabel)
 open ProverAsm.Contract.Commit.Merkle (absorbTables)
-open ProverAsm.Commit.X64.Keep (ImageAt LinkOff dispatchStatics threadStatics)
+open ProverAsm.Commit.X64.Keep (ImageAt LinkOff dispatchStatics threadStatics runClosureJt)
 
 @[expose] public section
 
@@ -50,6 +50,11 @@ theorem got_fixed {I : Image} {l : Label} (hl : l ∈ I.got) : (gotAddr l, 8) �
 theorem tls_fixed {I : Image} {l : Label} (hl : l ∈ I.tls) : (addrOf l, 16) ∈ I.fixed :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩))
 
+/-- A jump table is one of the read-only bytes. -/
+theorem jump_fixed {I : Image} {j : Label × List Label} (hj : j ∈ I.jumps) : (addrOf j.1, 4 * j.2.length) ∈ I.fixed :=
+  List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
+    (List.mem_append_left _ (List.mem_map.mpr ⟨j, hj, rfl⟩))))
+
 omit [Kraken.Labels] in
 theorem claim_mem : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImage.slots := by
   refine List.mem_append_right _ ?_
@@ -62,6 +67,9 @@ theorem errno_mem : "__errno_location" ∈ proveImage.got := by decide +kernel
 
 omit [Kraken.Labels] in
 theorem scratch_mem : scratchTlsIndexLabel ∈ proveImage.tls := by decide +kernel
+
+omit [Kraken.Labels] in
+theorem runClosure_jump : (".LJTI627_0", runClosureJt) ∈ proveImage.jumps := by decide +kernel
 
 /-- **The statics that a dispatch reads or a worker's start writes are among Prove's writable statics**, each inside
 one of them. -/
@@ -109,6 +117,12 @@ theorem LoadedImage.imageAt (h : LoadedImage proveImage σ tb off n unit R buf c
   index := ⟨(h.held.held _ (List.mem_append_left _ (tls_fixed scratch_mem))).1,
     h.link.noWrap _ (List.mem_append_left _ (tls_fixed scratch_mem)), h.loader.tls _ scratch_mem⟩
   indexOff := h.link.linkOff (tls_fixed scratch_mem)
+  runJt := ⟨h.link.noWrap _ (List.mem_append_left _ (jump_fixed runClosure_jump)), fun i hi => by
+    obtain ⟨v, hw, he⟩ := h.file.jump _ runClosure_jump i hi
+    refine ⟨v.toNat, hw, ?_⟩
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
+    exact he⟩
+  runJtOff := h.link.linkOff (jump_fixed runClosure_jump)
   cxa := h.loader.cxa
 
 end

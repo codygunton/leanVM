@@ -52,6 +52,9 @@ theorem OffHeap.step {σ σ' : RtState} {m : MachineData} {q : BitVec 64} (h : O
   · exact h.2 b hb0 hin
   · exact hno (hn b hb hb0 q hin)
 
+/-- The targets of the jump table `.LJTI627_0`, in `GatheredPass::run`'s job (`RunClosure0`). -/
+def runClosureJt : List Label := [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
+
 section
 variable [Kraken.Labels]
 
@@ -82,6 +85,13 @@ structure RunOff (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : Mach
   heap : ∀ q, InRange r.1 r.2 q → OffHeap σ0 q
   tls : ∀ q, InRange r.1 r.2 q → ∀ i < T, ¬ TlsByte sc i q
 
+/-- **The jump table `.LJTI627_0`** in the memory `d`: its 16 bytes do not wrap around, and its word `i` is the distance
+of the target `i` from the table. -/
+def RunClosureJtAt (d : DataMem) : Prop :=
+  NoWrap (addrOf ".LJTI627_0") 16 ∧ ∀ i (h : i < runClosureJt.length), ∃ v,
+    ProverAsm.Runtime.WordAt d (addrOf ".LJTI627_0" + BitVec.ofNat 64 (4 * i)) 4 v ∧
+      (BitVec.ofNat 32 v).signExtend 64 + addrOf ".LJTI627_0" = addrOf runClosureJt[i]
+
 /-- **The linked file's part**, in the memory `d`, for `T` threads:
 
 - `tab`: `absorb`'s tables but the round constants hold their bytes, aligned, without wrapping, in their linked place;
@@ -92,6 +102,7 @@ structure RunOff (S : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : Mach
 - `errnoOne`: with one thread, that slot is data memory and is off the runtime's slots;
 - `index`, `indexOff`: `SCRATCH`'s `tls_index`, its offset word `0`, in its linked place. The linker must keep the
   access: where it replaces it, the file has no such words;
+- `runJt`, `runJtOff`: the jump table of the gathered pass's job holds its targets, in its linked place;
 - `cxa`: `__cxa_thread_atexit_impl` is linked. -/
 structure ImageAt (T : Nat) (d : DataMem) : Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -105,17 +116,21 @@ structure ImageAt (T : Nat) (d : DataMem) : Prop where
   errnoOne : T < 2 → Mapped d (gotAddr "__errno_location") 8 ∧ GotApart (gotAddr "__errno_location") 8
   index : ProverAsm.Statement.TlsIndexAt d (addrOf scratchTlsIndexLabel)
   indexOff : LinkOff (addrOf scratchTlsIndexLabel, 16)
+  runJt : RunClosureJtAt d
+  runJtOff : LinkOff (addrOf ".LJTI627_0", 16)
   cxa : CxaThreadAtexitLinked
 
 /-- **The run's part**, at the start `m0`:
 
-- `tab`, `slot`, `index`: `RunOff` of the tables, the `call_mut` slot and `SCRATCH`'s `tls_index`;
+- `tab`, `slot`, `index`, `runJt`: `RunOff` of the tables, the `call_mut` slot, `SCRATCH`'s `tls_index` and the jump
+  table `.LJTI627_0`;
 - `errnoOne`: `RunOff` of the GOT slot of `__errno_location` with one thread;
 - `errnoCell`: with two threads or more, that slot is off the dispatcher's `WORKER_ID`;
 - `dtpoff`: the scratches' `off` is `SCRATCH`'s linked offset;
-- `inTask`, `inTaskIndex`: the dispatcher's `IN_TASK` byte is in none of `transform`'s tables, not in the `call` slots
-  of the two vtables of `InTaskImage` (two threads or more), and not in `SCRATCH`'s `tls_index`. These speak of
-  addresses only, and Prove's image condition gives them (`Contract/Prove/ImageTransform.lean`). -/
+- `inTask`, `inTaskIndex`, `inTaskRunJt`: the dispatcher's `IN_TASK` byte is in none of `transform`'s tables, not in
+  the `call` slots of the two vtables of `InTaskImage` (two threads or more), not in `SCRATCH`'s `tls_index`, and not in
+  that jump table. These speak of addresses only, and Prove's image condition gives them
+  (`Contract/Prove/ImageTransform.lean`). -/
 structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc : Scratches) (m0 : MachineData) :
     Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
@@ -124,9 +139,11 @@ structure ImageKept (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc :
   errnoOne : T < 2 → RunOff S σ0 T sc m0 (gotAddr "__errno_location", 8)
   errnoCell : 2 ≤ T → ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ InRange cell 8 q
   index : RunOff S σ0 T sc m0 (addrOf scratchTlsIndexLabel, 16)
+  runJt : RunOff S σ0 T sc m0 (addrOf ".LJTI627_0", 16)
   dtpoff : ScratchDtpoff sc.off
   inTask : InTaskImage T (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   inTaskIndex : ¬ InRange (addrOf scratchTlsIndexLabel) 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  inTaskRunJt : ¬ InRange (addrOf ".LJTI627_0") 16 (sc.tbs 0 + addrOf inTaskDtpoffLabel)
 
 /-- **What the commitment needs of the loaded image** and `CommitPre` does not give, at the start `m0`: the linked
 file's part (`ImageAt`) and the run's part (`ImageKept`). -/
@@ -140,7 +157,7 @@ structure ImageSource (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc
 /-- The regions whose bytes `ImageAt` states. -/
 def imageBytes : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions absorbTables ++
-    [(gotAddr "__errno_location", 8), (addrOf scratchTlsIndexLabel, 16)]
+    [(gotAddr "__errno_location", 8), (addrOf scratchTlsIndexLabel, 16), (addrOf ".LJTI627_0", 16)]
 
 /-- **The linked file's part in memory that keeps the image's bytes.** -/
 theorem ImageAt.of_same {T : Nat} {d d' : DataMem} (h : ImageAt T d)
@@ -152,7 +169,16 @@ theorem ImageAt.of_same {T : Nat} {d d' : DataMem} (h : ImageAt T d)
     hs (gotAddr "__errno_location", 8) (List.mem_append_right _ List.mem_cons_self)
   have hidx : ∀ q, InRange (addrOf scratchTlsIndexLabel) 16 q → d'.get? q = d.get? q :=
     hs (addrOf scratchTlsIndexLabel, 16) (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hjt : ∀ q, InRange (addrOf ".LJTI627_0") 16 q → d'.get? q = d.get? q :=
+    hs (addrOf ".LJTI627_0", 16)
+      (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   exact { h with
+    runJt := ⟨h.runJt.1, fun i hi => by
+      obtain ⟨v, hw, he⟩ := h.runJt.2 i hi
+      have hi' : i < 4 := hi
+      refine ⟨v, hw.of_agree fun k hk => ?_, he⟩
+      rw [ProverAsm.Runtime.add_ofNat_add]
+      exact hjt _ (Runtime.inRange_add (by omega))⟩
     tab := fun t ht hl => ⟨⟨fun i hi => (htab t ht _ (Runtime.inRange_add hi)).trans ((h.tab t ht hl).1.1 i hi),
       (h.tab t ht hl).1.2⟩, (h.tab t ht hl).2⟩
     errnoOne := fun hT => ⟨fun i hi => by

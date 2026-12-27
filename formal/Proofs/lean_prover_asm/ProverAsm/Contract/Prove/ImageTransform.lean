@@ -7,8 +7,9 @@ import ProverAsm.Heavy
 # `transform`'s facts on the image, from the condition at the entry
 
 - `HeldApart.inTaskImage`: `IN_TASK`'s byte of the dispatching thread is off the vtables' `call` slots and off
-  `transform`'s tables (`InTaskImage`). `HeldApart.inTask_index`: it is off `SCRATCH`'s `tls_index`. Both speak of
-  addresses only, so they hold in each later state whose dispatcher has its block at the same `tb`.
+  `transform`'s tables (`InTaskImage`). `HeldApart.inTask_index`, `HeldApart.inTask_runJt`: it is off `SCRATCH`'s
+  `tls_index` and off the jump table `.LJTI627_0`. They speak of addresses only, so they hold in each later state whose
+  dispatcher has its block at the same `tb`.
 - `FileAt.relJt`: a relative jump table of the image in the form that a walk reads (`RelJtAt`). `RelJtAt.of_same` moves
   it along memory that keeps its bytes.
 - `runClosure_jt`: the case of `.LJTI627_0`, 16 bytes, which `RunClosure0` reads.
@@ -17,7 +18,7 @@ import ProverAsm.Heavy
 namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Commit.X64.Keep (InTaskImage LinkOff)
+open ProverAsm.Commit.X64.Keep (InTaskImage LinkOff runClosureJt)
 open ProverX64V3Clmul.Shim (RelJtAt)
 
 @[expose] public section
@@ -50,11 +51,6 @@ theorem gathered_vtable : ∃ f, (ProverAsm.Statement.Commit.X64.gatheredRunVtab
   ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
 
 theorem inTask_local : (inTaskDtpoffLabel, 1) ∈ proveImage.locals := by decide +kernel
-
-/-- The targets of `.LJTI627_0`, in `RunClosure0`. -/
-def runClosureJt : List Label := [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
-
-theorem runClosure_jump : (".LJTI627_0", runClosureJt) ∈ proveImage.jumps := by decide +kernel
 
 section
 variable [Kraken.Labels] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
@@ -101,6 +97,10 @@ theorem HeldApart.inTaskImage (h : HeldApart proveImage σ tb n unit R buf cap m
 theorem HeldApart.inTask_index (h : HeldApart proveImage σ tb n unit R buf cap m) :
     ¬ InRange (addrOf scratchTlsIndexLabel) 16 (tb + addrOf inTaskDtpoffLabel) :=
   h.inTask_off (tls_fixed scratch_mem)
+
+theorem HeldApart.inTask_runJt (h : HeldApart proveImage σ tb n unit R buf cap m) :
+    ¬ InRange (addrOf ".LJTI627_0") 16 (tb + addrOf inTaskDtpoffLabel) :=
+  h.inTask_off (jump_fixed runClosure_jump)
 
 /-! ## The jump tables -/
 
@@ -152,6 +152,7 @@ end
 
 #guard_axioms HeldApart.inTaskImage
 #guard_axioms HeldApart.inTask_index
+#guard_axioms HeldApart.inTask_runJt
 #guard_axioms FileAt.relJt
 #guard_axioms RelJtAt.of_same
 #guard_axioms runClosure_jt
