@@ -34,6 +34,7 @@ structure Call.Transposed [Host] (c : Call) (it : BitVec 64) (k S : Nat) (σ : R
   post : ∃ σ' lines', ProverX64V3Clmul.Ntt.Transpose.TlmEnd c.rt S c.T c.sc.tbs c.sc.off c.wp σ c.sc.lines m c.tcap d0
     σ' lines' st.data.dmem
   woken : Woken c.T c.wp σ.thr m.dmem st.data.dmem
+  site : ∃ s0 : MachineData, s0.dmem = d0 ∧ PoolSite tileSite c it σ s0
 
 end
 
@@ -65,7 +66,7 @@ theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
     congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 347 19)
   refine (ProverX64V3Clmul.Ntt.Transpose.tlm_dispatch hd hDA hkt hkr hka hkf (t := c.tcap) rfl hJ.geometry hJ.outWrap
     fun stk mem P => ?_).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>
-      ⟨σ, _, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5⟩
+      ⟨σ, _, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5, ⟨_, rfl, h⟩⟩
   exact E.tlm_site h hJ hp hrl hs hv hin ht htl hS hroom
     (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil)
     (fun _ h => ProverAsm.Runtime.X64.Reserve.AtHandleError.atStop h) rfl (hDA.entry stk mem) (hDA.pool stk mem) P

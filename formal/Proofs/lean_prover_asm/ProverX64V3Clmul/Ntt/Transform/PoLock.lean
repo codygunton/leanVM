@@ -188,8 +188,8 @@ theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it σ st.data)
   obtain ⟨hm, hcs, hpc'⟩ := h'
   have hg := ProverX64V3Clmul.DispKit.leaf_good hok (pubBad_off PP) hlf hcs
   simp only [pubGood, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hrv⟩, hwi⟩, hfw⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w384⟩, w536⟩, w16⟩,
-    wit⟩ := hg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hrv⟩, hwi⟩, hfw⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w384⟩, w536⟩, w16⟩,
+    wit⟩, wlk⟩ := hg
   rw [hstop] at hpc'
   have hb0 : (poEnv c.fbase c.pool st.data).regions[0]? = some (c.fbase, 632) := rfl
   have hb3 : (poEnv c.fbase c.pool st.data).regions[3]? = some (c.pool, poolBytes) := rfl
@@ -234,7 +234,7 @@ theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it σ st.data)
     hX.opened c (poEnv c.fbase c.pool st.data) _ h.regs fun y hy =>
       hm.regs y.1 _ (of_decide_eq_true (List.all_eq_true.mp hrv y hy)),
     ⟨fun q hq => hm.kept_ro hwf q hq, fun q hq => hsame q (fun h => hq (.inl h)) fun h => hq (.inr h),
-      fun i hi hn => hpool i hi fun ho => hn ?_, ?_, ?_, ?_, ?_, ?_, ?_, itw_of wit h.itAt hm, ?_⟩,
+      fun i hi hn => hpool i hi fun ho => hn ?_, ?_, ?_, ?_, ?_, ?_, ?_, itw_of wit h.itAt hm, ?_, fun o ho => ?_⟩,
     x, hx, ProverX64V3Clmul.Runtime.wordAt_pool hpool (by decide) (fun j hj => by unfold poolEntry; omega) hxw⟩
   · unfold ProverX64V3Clmul.Runtime.PubOff
     omega
@@ -255,6 +255,17 @@ theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it σ st.data)
   · exact ProverX64V3Clmul.DispKit.wordAt_of_bytesAt' (x := BitVec.ofNat 64 0) (n := 4)
       (hm.bytesAt_write hb0 (o := 16) (v := .lit 0) (by decide) (ProverX64V3Clmul.Runtime.wroteAt_get w16))
       (by decide)
+  · rw [ho] at wlk
+    have wlk : ProverX64V3Clmul.Runtime.wroteAt 0 o 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) lf.S.mem = true := wlk
+    have hd := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
+      (hm.bytesAt_write hb0 (hX.lockO o ho).2 (ProverX64V3Clmul.Runtime.wroteAt_get wlk))
+    have e : (Sym.bin .add .W64 (.load 1 0 8) (.lit 536)).eval (poEnv c.fbase c.pool st.data) =
+        c.pool + BitVec.ofNat 64 poolDispatchLock := by
+      show BinOp.apply .add .W64 ((poEnv c.fbase c.pool st.data).load 1 0 8) (BitVec.ofNat 64 536) = _
+      rw [po_sum, hLp]
+      rfl
+    rw [e] at hd
+    exact hd
 
 end
 

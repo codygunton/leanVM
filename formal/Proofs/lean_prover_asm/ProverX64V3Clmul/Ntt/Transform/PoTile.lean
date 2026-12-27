@@ -36,7 +36,11 @@ def tcCuts : List Nat := [335, 1696, 1699, 1706, 1713]
 
 sym_walk wPubT := run AdditiveNttF64Transform.code jt tcCuts 305 poS
 
-/-- **The site of the transpose.** -/
+/-- The plan's bound in RBP: the passes run if `start` is below it. -/
+def Call.floorN (c : Call) : Nat :=
+  max (planParLog c.T c.a.N) (c.a.N - planDeep c.a.N c.a.numNtts c.a.start)
+
+/-- **The site of the transpose.** RBP keeps the plan's bound, which the code after the dispatch reads. -/
 def tileSite : PubSite where
   vtl := transposeLaneMajorVtableLabel
   env := 176
@@ -47,17 +51,18 @@ def tileSite : PubSite where
   cuts := tcCuts
   nR := .r14
   iR := some .rbx
-  regs0 := fun _ _ => True
-  rv := []
-  regs := fun _ _ => True
-  saved := []
+  regs0 := fun c R => (R .rbp).toNat = c.floorN
+  rv := [(.rbp, .reg .rbp)]
+  regs := fun c R => (R .rbp).toNat = c.floorN
+  saved := [.rbp]
   pR := .rbx
   cert := tcCert
   head := tcHead
   fin := tcFin
   out := 19
   known := []
-  after := [.rbx]
+  after := [.rbx, .rbp]
+  lockO := some 104
 
 /-- **The transpose's job**: its environment in the frame, its vtable, a task for each tile. -/
 def Call.tlmJob [Kraken.Labels] (c : Call) : Job := tileSite.job c
@@ -69,6 +74,9 @@ public section
 /-- The cut's registers at 305: RSP the frame, RBX `IN_TASK`'s address, R14 the task count. -/
 theorem c305_regs : c305.S.reg .rsp = some (.ptr 0 8) ∧ c305.S.reg .rbx = some itS ∧
     c305.S.reg .r14 = some (.var 31) := by
+  decide +kernel
+
+theorem c305_rbp : c305.S.reg .rbp = some (.var 25) := by
   decide +kernel
 
 /-- The vtable of the transpose's job is one of `transform`'s. -/
@@ -88,20 +96,36 @@ theorem tileSite_ok [Kraken.Labels] : tileSite.Ok where
   wr := by decide
   slot := ⟨(0, 20), by decide, rfl, by decide⟩
   lock := ⟨_, wPubT, by decide +kernel⟩
-  opened := fun _ _ _ _ _ => trivial
+  opened := fun _ E R h0 h => by
+    have h : ∀ y ∈ [(Reg64.rbp, Sym.reg .rbp)], R y.1 = y.2.eval E := h
+    have h1 : R .rbp = E.regs .rbp := h _ List.mem_cons_self
+    show (R .rbp).toNat = _
+    rw [h1]
+    exact h0
   noRd := rfl
   noWr := rfl
   check := tc_check
   fixed := tc_fixed
   pool := ⟨by simp [Open.callee, tileSite], tc_regs.1⟩
-  saved := fun _ hr => absurd hr List.not_mem_nil
-  regs := fun _ _ _ _ _ => trivial
+  saved := fun r hr => by
+    have hr : r ∈ [Reg64.rbp] := hr
+    obtain rfl := List.mem_singleton.mp hr
+    exact ⟨by simp [Open.callee], 7, by decide, rfl, tc_regs.2⟩
+  regs := fun _ R R' hs h => by
+    have hs : ∀ r ∈ [Reg64.rbp], R' r = R r := hs
+    show (R' .rbp).toNat = _
+    rw [hs _ List.mem_cons_self]
+    exact h
   known := fun _ _ _ r n hn => by
     have hn : ([] : List (Reg64 × Nat)).lookup r = some n := hn
     cases hn
   wait := by decide +kernel
   after := by decide +kernel
   last := by decide +kernel
+  lockO := fun o ho => by
+    have ho : some 104 = some o := ho
+    cases ho
+    decide
 
 /-- A byte of the frame from `88` on, but the lock's address at `104`, is in none of the site's words. -/
 theorem tile_inWr {B q : BitVec 64} (hnw : NoWrap B 632) (h88 : B.toNat + 88 ≤ q.toNat)
@@ -142,10 +166,14 @@ theorem Call.PoolT.site (hp : Pre c) (hSc : Sc + 624 ≤ c.S) (hsh : c.OffShared
   have hn : (reg s.data .r14).toNat = c.tpTasks := by
     rw [h14]
     exact hN.tlm.tasks
-  refine hD.poolSite tileSite_ok hp hSc hsh hs hv hT (fun p h1 h2 => hA.kept.getRt h1 h2) ?_ hn hi trivial
-  show reg s.data .rsp = _
-  rw [hsp, b0]
-  rfl
+  refine hD.poolSite tileSite_ok hp hSc hsh hs hv hT (fun p h1 h2 => hA.kept.getRt h1 h2) ?_ hn hi ?_
+  · show reg s.data .rsp = _
+    rw [hsp, b0]
+    rfl
+  · have hbp : reg s.data .rbp = g 25 := hA.m.regs .rbp _ c305_rbp
+    show (reg s.data .rbp).toNat = _
+    rw [hbp]
+    exact hN.plan.floor
 
 end
 

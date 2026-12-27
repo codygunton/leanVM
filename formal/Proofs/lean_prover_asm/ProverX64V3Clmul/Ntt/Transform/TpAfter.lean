@@ -24,8 +24,8 @@ left. Then it is at the passes' call of `__tls_get_addr@PLT` (438), before it ru
 `Call.s425` is this run. It asks nothing of the runtime, the output or the scratches: its facts (`Call.TiledAt`) are on
 the plan's numbers and the addresses, and it says which bytes it writes. A caller carries the rest over these writes.
 
-**What is not here**: that the machine is at `c425` after the closure's return (`Call.InlinedT`) or after the pool's
-wait (366, `Call.Transposed`); and the call at `c438t`, as `Call.tls_call` starts from `c438`.
+`TpReturn.lean` proves `c425` after the closure's return, and `TpPool.lean` after the pool's wait. **What is not here**:
+the call at `c438t`, as `Call.tls_call` starts from `c438`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -84,16 +84,21 @@ structure Call.TiledAt (c : Call) (it : BitVec 64) (g : Nat → BitVec 64) (d : 
 
 end
 
+/-- **At cut `B`**, for some ghosts, in a run whose calls may have released the bytes `R`. -/
+def Call.LandsR [Host] (c : Call) (k : Nat) (R : BitVec 64 → Prop) (B : Cut2)
+    (P : (Nat → BitVec 64) → MachineData → Prop) (s : MachineState) : Prop :=
+  ∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) B P g s (rtRel R)
+
 section
 variable [Host] {k : Nat} {c : Call} {it : BitVec 64}
 
 /-- **A leaf after the transpose**, at `B`, the ghosts kept; the bytes that the walk wrote. -/
 theorem Call.teLeaf {A B : Cut2} (hAr : A.rs = gaRs) (hBr : B.rs = gaRs) (hBa : B.aliases = tpA) (hBb : B.bounds = [])
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState} {S : SState}
-    (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g st (rtRel c.σ.own)) (hT : c.TiledAt it g st.data)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {R : BitVec 64 → Prop} {g : Nat → BitVec 64} {st s : MachineState}
+    {S : SState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g st (rtRel R)) (hT : c.TiledAt it g st.data)
     (hm : Match (A.envAt k g st.data) S s.data) (hpc : s.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 [] A B 8 S dirtyG = true) (hcov : (A.dirty ++ dirtyG).all (covered [] [] A B) = true) :
-    c.Lands k B (c.TiledAt it) s ∧ Kept st.data.dmem s.data.dmem ∧
+    c.LandsR k R B (c.TiledAt it) s ∧ Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (c.WD it) := by
   have e : gOf [] (A.envAt k g st.data) = g := funext fun _ => rfl
   have hw : writesWithin S dirtyG = true := by
@@ -115,11 +120,11 @@ theorem Call.teLeaf {A B : Cut2} (hAr : A.rs = gaRs) (hBr : B.rs = gaRs) (hBa : 
 /-- **From the end of the transpose** (425): the gathered passes' call of `__tls_get_addr@PLT` (438), before it runs, if
 the plan has a gathered pass; else directive 820. The code clears `IN_TASK`, sets the source's tag and writes the frame,
 and nothing else. No stop is on the way. -/
-theorem Call.s425 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState}
-    (hA : c.Lands k c425 (c.TiledAt it) st) :
+theorem Call.s425 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
+    {R : BitVec 64 → Prop} {st : MachineState} (hA : c.LandsR k R c425 (c.TiledAt it) st) :
     Eventually (step1 Host.exe) (fun s =>
-      ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.Lands k c438t (c.TiledAt it) s) ∨
-        (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.Lands k c820t (c.TiledAt it) s)) ∧
+      ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k R c438t (c.TiledAt it) s) ∨
+        (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.LandsR k R c820t (c.TiledAt it) s)) ∧
       Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (c.WD it)) st := by
   obtain ⟨g, hA⟩ := hA
   obtain ⟨_, _, -, -, -, hrcx, -⟩ := hp.args

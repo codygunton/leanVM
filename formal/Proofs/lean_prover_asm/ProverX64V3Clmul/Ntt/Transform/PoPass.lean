@@ -131,6 +131,9 @@ theorem passSite_ok [Kraken.Labels] : passSite.Ok where
   wait := by decide +kernel
   after := by decide +kernel
   last := by decide +kernel
+  lockO := fun o ho => by
+    have ho : (none : Option Nat) = some o := ho
+    cases ho
 
 /-- A byte of the frame from `88` on is in none of the site's words. -/
 theorem pass_inWr {B q : BitVec 64} (hnw : NoWrap B 632) (h88 : B.toNat + 88 ≤ q.toNat) : ¬ passSite.InWr B q := by

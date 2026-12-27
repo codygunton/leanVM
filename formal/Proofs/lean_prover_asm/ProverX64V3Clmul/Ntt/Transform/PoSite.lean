@@ -109,6 +109,8 @@ structure PubSite where
   known : List (Reg64 × Nat)
   /-- The registers that are at `out` as at the call. -/
   after : List Reg64
+  /-- The offset of the frame's word to which the site stores the dispatch lock's address, if any. -/
+  lockO : Option Nat := none
 
 namespace PubSite
 
@@ -174,6 +176,8 @@ structure PubMem (X : PubSite) (c : Call) (it : BitVec 64) (d0 d : DataMem) : Pr
   lock : WordAt d (c.pool + BitVec.ofNat 64 poolDispatchLock) 4 1
   itw : WordAt d (c.fbase + BitVec.ofNat 64 8) 8 it.toNat
   flag : WordAt d (c.fbase + BitVec.ofNat 64 16) 4 0
+  lockw : ∀ o, X.lockO = some o →
+    WordAt d (c.fbase + BitVec.ofNat 64 o) 8 (c.pool + BitVec.ofNat 64 poolDispatchLock).toNat
 
 /-! ## The lock's walk and its check -/
 
@@ -189,8 +193,14 @@ def itGood (iR : Option Reg64) (mem : List Write) : Bool :=
   | some r => ProverX64V3Clmul.Runtime.wroteAt 0 8 8 (.reg r) mem
   | none => (List.range 8).all fun i => (findWrite 0 (8 + i) mem).isNone
 
+/-- The dispatch lock's address is at its word of the frame, if the site has one. -/
+def lockGood (o : Option Nat) (mem : List Write) : Bool :=
+  match o with
+  | some o => ProverX64V3Clmul.Runtime.wroteAt 0 o 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) mem
+  | none => true
+
 /-- **The walk's good leaf**, at the opening: the registers, the site's writes in the frame and in the `Pool`, the
-job's words, the counter, `exited`, the lock and the guard's flag. -/
+job's words, the counter, `exited`, the lock, the guard's flag and the lock's address. -/
 def pubGood (X : PubSite) (lf : Leaf) : Bool :=
   decide (lf.stop = .at X.opens) && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
     decide (lf.S.reg X.pR = some (.load 1 0 8)) && X.rv.all (fun y => decide (lf.S.reg y.1 = some y.2)) &&
@@ -203,7 +213,8 @@ def pubGood (X : PubSite) (lf : Leaf) : Bool :=
     ProverX64V3Clmul.Runtime.wroteAt 3 128 8 (.lit 0) lf.S.mem &&
     ProverX64V3Clmul.Runtime.wroteAt 3 384 8 (.lit 0) lf.S.mem &&
     ProverX64V3Clmul.Runtime.wroteAt 3 536 4 (.lit 1) lf.S.mem &&
-    ProverX64V3Clmul.Runtime.wroteAt 0 16 4 (.lit 0) lf.S.mem && itGood X.iR lf.S.mem
+    ProverX64V3Clmul.Runtime.wroteAt 0 16 4 (.lit 0) lf.S.mem && itGood X.iR lf.S.mem &&
+    lockGood X.lockO lf.S.mem
 
 /-- The conditions of the slow paths: `POOL` not set up, a panic in progress, the lock poisoned, the lock taken. -/
 def pubBad : List (SBool × Bool) :=
@@ -236,6 +247,7 @@ structure PubSite.Ok (X : PubSite) : Prop where
   wait : Quiet.check X.pR [] X.waitCode X.out (Quiet.start X.known) = true
   after : X.afterOk = true
   last : Quiet.isInstr X.waitCode[X.out - 1]? = true
+  lockO : ∀ o, X.lockO = some o → 8 ≤ o ∧ o + 8 ≤ 632
 
 end
 
@@ -249,6 +261,10 @@ theorem po_in {a q : BitVec 64} {o n : Nat} (hn : 0 < n) (h : a.toNat + o + n �
     InRange (a + BitVec.ofNat 64 o) n q ↔ a.toNat + o ≤ q.toNat ∧ q.toNat < a.toNat + o + n := by
   have e := po_add (a := a) (o := o) (by omega)
   rw [NativeRustcX64.Sym.inRange_iff (by rw [e]; exact h), e]
+
+/-- A 64-bit sum, as the walks write it. -/
+theorem po_sum (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
+  simp only [BinOp.apply, low_W64, ext_W64]
 
 theorem po_off (a : BitVec 64) (o i : Nat) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
@@ -572,7 +588,8 @@ theorem view (h : PubMem X c it d0 d) (hX : X.Ok) (hp : Pre c) (hnw : NoWrap c.p
       · exact hfr _ (hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))) (sub _ hw)
   refine ⟨fun q hq => hk q (h.kept q hq), fun q hq => (hs q fun hw => hq ?_).trans (h.same q hq), fun i hi hn => ?_,
     pw (by decide) h.data, pw (by decide) h.vt, pw (by decide) h.tasks, pw (by decide) h.counter,
-    pw (by decide) h.exited, pw (by decide) h.lock, fw (by decide) h.itw, fw (by decide) h.flag⟩
+    pw (by decide) h.exited, pw (by decide) h.lock, fw (by decide) h.itw, fw (by decide) h.flag,
+    fun o ho => fw (hX.lockO o ho) (h.lockw o ho)⟩
   · exact hw.elim (fun hw => .inl (hX.slotWr hw)) fun hw => .inr (sub q hw)
   · unfold ProverX64V3Clmul.Runtime.PubOff at hn
     exact (pk i (by omega) (by omega) (by omega)).trans
