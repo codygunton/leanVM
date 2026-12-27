@@ -21,7 +21,7 @@ public section
 /-- **`add_scalar` meets its contract**, with `duplex` (placed at `kd`), `do_reserve_and_handle` (`kr`) and
 `finish_grow` (`kf`) by their proofs. The bound `hS` is the call of `do_reserve_and_handle`: its 48 bytes and
 `finish_grow`'s 32, then the allocator's `Sr`. -/
-theorem add_scalar_spec_placed [NativeRustcX64.Host] {k kd kr kf : Nat}
+theorem add_scalar_spec_placed [Host] {k kd kr kf : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Transcript.ProverStateAddScalar.code k)
     (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
     (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
