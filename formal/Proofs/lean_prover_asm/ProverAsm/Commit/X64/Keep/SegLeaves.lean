@@ -34,7 +34,7 @@ The runs:
   within `segRd` and `segWr`.
 
 The run between the two parts, to `complete`'s entry, is not in this file. `Keep/SegLeavesInto.lean` confines it for an
-uncut tree. For a cut tree `Absorb`'s step lemmas take any step relation, but nothing joins its loop yet.
+uncut tree and `Keep/SegCutTree.lean` for both.
 
 Not here: the `lock xadd` itself and the model's state.
 -/

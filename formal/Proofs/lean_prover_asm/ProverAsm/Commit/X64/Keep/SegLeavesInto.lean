@@ -15,8 +15,7 @@ The runs, from `Absorb.cS_stepR` and `Absorb.cU_intoR`, with the sets of `Keep/S
 - `cS_to_xaddIn_uncut`: from `cS` to a stop, to `absorb`'s epilogue after `complete` returned, or to the `lock xadd`,
   within `segRd` and `segWr`: from `complete`'s entry on, the bytes written can be anywhere in the nodes' buffer.
 
-Not here: a cut tree (`st.cut ≠ 0`), whose run from the division on is not confined, the `lock xadd` itself, and the
-model's state.
+Not here: a cut tree (`st.cut ≠ 0`, `Keep/SegCutTree.lean`), the `lock xadd` itself, and the model's state.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
