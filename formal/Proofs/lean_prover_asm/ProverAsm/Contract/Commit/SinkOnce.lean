@@ -1,0 +1,175 @@
+module
+
+public import ProverAsm.Contract.Commit.TransformOff
+public import Bridge.ProverAsm.Statement.Runtime.Machine
+import ProverAsm.Heavy
+
+/-!
+# The sink's step contract with the initializer's call split
+
+`SinkCodeStepsOff` takes a call of `Once::call` as one step. The step writes the `OnceLock`, and two calls of the sink
+can each be at the point where it can start. So `excl` is false there (`Keep/PubAssemble.lean`, `OnceExcl`). The pool's
+machine (`Safe`, `SegEnd`) has the call in parts: a begin, the closure's own code, `calloc`, and an end, with other
+claims' moves between them. `SinkCodeStepsOnce` is the sink's contract for these parts.
+
+What changes against `SinkCodeStepsOff`:
+
+- **The runtime is the pool's ghost state** `γ` (`Ghost`), not a state that the call's entry fixes. `Rep` and `At` read
+  it, because the block of an open call is live before the model has it.
+- **`At` has the open call** (`Option OnceRun`). `Op l` says that a claim with the local state `l` has a call open, and
+  `link` says that this is the same fact.
+- **`seg`**: each step is one of the machine's (`RunStepIn`: an instruction, or `memcpy` and its kind). So `calloc` and
+  `Once::call` are not steps inside a segment. A segment ends in the trusted ways, or in one of `SegEnd`'s: a shared
+  load, `calloc`, the begin, the end, the return at once, or the wait. The field is told which words other claims hold.
+- **`excl` has no exception.** The list `O` of `Once` words is gone. A call has the `OnceLock`'s bytes in its write set
+  only while its own call is open.
+- **`held`**: no set has a byte of a word on which a call is open.
+- **`Priv`**: the bytes that a call needs unchanged but are no job bytes: the block that `calloc` gave, before the end
+  of the call puts it in the job's heap.
+
+This is a definition. No proof of it for the Merkle sink is here, and no proof that `transform` can use it.
+-/
+
+namespace ProverAsm.Contract.Commit
+
+open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+
+@[expose] public section
+
+/-- A live block in no worker's own list: no claim can free it. -/
+def HeldBlock (T : Nat) (γ : Ghost) (b : BitVec 64 × Nat) : Prop := b ∈ γ.rt.live ∧ ∀ v < T, b ∉ γ.tok v
+
+/-- **What a segment of a call does to memory and to the ghost state**, from `d` to `d'`: it is a step of worker `wk`
+(`GhostStep`), and memory changes only in the call's write set `W`, in the runtime's memory, in unmapped memory, and in
+the `Once` words `O`. -/
+def SinkMove (wk : Nat) (O W : BitVec 64 → Prop) (γ γ' : Ghost) (d d' : DataMem) : Prop :=
+  GhostStep wk γ γ' d d' ∧
+    SameOutside d d' fun q ↦ W q ∨ γ.rt.own q ∨ (d.get? q).isNone ∨ ∃ a, O a ∧ InRange a 4 q
+
+/-- **The sink's code realizes its claims' steps, the initializer's call split.** The arguments are those of
+`SinkCodeStepsOff`, but:
+
+- `W`: the `Once` words whose calls are split, in place of `O`;
+- `Op`: a claim with this local state has a call of `Once::call` open;
+- `Priv`: the bytes that a call at a boundary needs unchanged besides its stack, its rows and the job's bytes.
+
+The sets `Rd` and `Wr` do not read the ghost state. `held` in `seg` is the set of the words that other claims hold, `Sh`
+the bytes that a claim may share, `oR` and `oW` the others' sets: on the job's bytes they are the sets of calls at some
+boundary. -/
+structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
+    (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
+    (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc))
+    (bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Op : Loc → Prop)
+    (Pre : DataMem → Prop) (Same : DataMem → DataMem → Prop)
+    (Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop) (Bl : Claim → Nat → Loc → Prop)
+    (Rd Wr : Claim → Nat → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop)
+    (Priv : Claim → Nat → MachineData → Nat → Option OnceRun → MachineState → BitVec 64 → Prop)
+    (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc)))
+    (At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop) :
+    Prop where
+  init : ∀ d γ, Pre d → GhostOk rt T γ d → (∀ b ∈ H d, HeldBlock T γ b) → Rep d γ (d, l0)
+  ghost : ∀ M γ s, Rep M γ s → GhostOk rt T γ M
+  reads : ∀ M M' γ γ' s, Rep M γ s → GhostOk rt T γ' M' → (∀ b, HeldBlock T γ b → HeldBlock T γ' b) →
+    (∀ q, JobByte J H M q → M'.get? q = M.get? q) → Rep M' γ' s
+  final : ∀ M γ s, Rep M γ s → (∀ c, ¬ Op (s.2 c)) →
+    ∃ d, Same d s.1 ∧ ∀ q, JobByte J H M q → M.get? q = d.get? q
+  split : ∀ c, steps c = (List.range' c.start (c.stop - c.start)).flatMap (bsteps c)
+  bl0 : ∀ c, Bl c c.start (l0 c)
+  idle0 : ∀ c, ¬ Op (l0 c)
+  flat : ∀ c i, (segs c i).flatten = bsteps c i
+  start : ∀ c i γ m0 s, ClaimOf T n c → c.start ≤ i → i < c.stop →
+    SinkCallAt rt S sink J H γ.rt (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) m0 →
+    RtFresh j γ.rt m0.dmem → (∀ q, scratchRet m0 S q → ¬ Bad q) →
+    Rep m0.dmem γ s → Bl c i (s.2 c) → ¬ Op (s.2 c) → j.Inv s.1 →
+    j.Pre (first + i * 2 ^ k) (blk (first + i * 2 ^ k)) s.1 →
+    ¬ j.Done s.1 (first + i * 2 ^ k) → j.Fits k (first + i * 2 ^ k) (blk (first + i * 2 ^ k)).length s.1 →
+    At c i m0 0 γ none ⟨m0, sink.entry⟩ s
+  rep : ∀ c i m0 b γ on st s, At c i m0 b γ on st s → Rep st.data.dmem γ s
+  link : ∀ c i m0 b γ on st s, At c i m0 b γ on st s →
+    (Op (s.2 c) ↔ on ≠ none) ∧ ∀ o, on = some o → W (reg o.m .rdi)
+  seg : ∀ c i m0 b γ on st s (tb : BitVec 64) (held Sh oR oW : BitVec 64 → Prop), b < (segs c i).length →
+    At c i m0 b γ on st s →
+    SinkSees rt S j J H (blk (first + i * 2 ^ k)) γ.rt m0 st.data.dmem →
+    (∀ a, held a → ∃ c' i' m0' b' o st', Concurrent c c' ∧ At c' i' m0' b' γ (some o) st' s ∧ reg o.m .rdi = a) →
+    (∀ c', Op (s.2 c') → c' = c ∨ ∃ i' m0' b' o st', Concurrent c c' ∧ At c' i' m0' b' γ (some o) st' s ∧
+      held (reg o.m .rdi)) →
+    (∀ q, J q → Sh q) →
+    (∀ q, J q → oR q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Rd c' i' m0' b' s q) →
+    (∀ q, J q → oW q → ∃ c' i' m0' b' on' st', Concurrent c c' ∧ At c' i' m0' b' γ on' st' s ∧ Wr c' i' m0' b' s q) →
+    let s' := runSteps (((segs c i).getD b []).map (liftStep c)) s
+    Eventually (RunStepIn exe rt (Rd c i m0 b s) (Wr c i m0 b s))
+      (fun st₁ ↦ AtStop st₁ ∨
+        (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧
+          step1 exe st₁ (At c i m0 (b + 1) γ on · s')) ∨
+        SegEnd exe (rt.at γ.rt) tb on (Rd c i m0 b s) (Wr c i m0 b s) oR oW held Sh st₁ fun fr on' st' ↦
+          (∀ q, ¬ fr q) ∧ ∃ γ', At c i m0 (b + 1) γ' on' st' s' ∧
+            SinkMove c.worker W (Wr c i m0 b s) γ γ' st.data.dmem st'.data.dmem) st
+  wrIn : ∀ c i m0 b s q, Wr c i m0 b s q →
+    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)
+  excl : ∀ c c' i i' m0 m0' b b' γ on on' st st' s q, Concurrent c c' →
+    At c i m0 b γ on st s → At c' i' m0' b' γ on' st' s → Wr c i m0 b s q → JobByte J H s.1 q →
+    ¬ Rd c' i' m0' b' s q ∧ ¬ Wr c' i' m0' b' s q
+  held : ∀ c c' i i' m0 m0' b b' γ o on st st' s q, c' = c ∨ Concurrent c c' →
+    At c i m0 b γ (some o) st s → At c' i' m0' b' γ on st' s → InRange (reg o.m .rdi) 4 q →
+    ¬ Rd c' i' m0' b' s q ∧ ¬ Wr c' i' m0' b' s q
+  priv : ∀ c c' i i' m0 m0' b b' γ on on' st st' s q, Concurrent c c' →
+    At c i m0 b γ on st s → At c' i' m0' b' γ on' st' s → Priv c i m0 b on st q →
+    (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ scratchRet m0' S q ∧ ¬ Wr c' i' m0' b' s q
+  atomicOnly : ∀ c i m0 b γ on st s q, At c i m0 b γ on st s → Rd c i m0 b s q ∨ Wr c i m0 b s q →
+    ¬ InWords (L st.data.dmem) q
+  keep : ∀ c i m0 b γ on st s s' q, At c i m0 b γ on st s → OtherStep T n steps c s s' →
+    (Rd c i m0 b s q → Rd c i m0 b s' q) ∧ (Wr c i m0 b s q → Wr c i m0 b s' q)
+  stable : ∀ c i m0 b γ γ' on st s s' M', At c i m0 b γ on st s → OtherStep T n steps c s s' → Rep M' γ' s' →
+    (∀ b, HeldBlock T γ b → HeldBlock T γ' b) → KeptOff j.Fresh st.data.dmem M' →
+    (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨
+      Priv c i m0 b on st q → M'.get? q = st.data.dmem.get? q) →
+    (∀ b ∈ H M', b ∈ γ'.rt.live) →
+    (∀ q, γ'.rt.own q → γ.rt.own q ∨ ¬ (scratchRet m0 S q ∨
+      InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨ JobByte J H st.data.dmem q)) →
+    RtFresh j γ'.rt M' →
+    (∀ b ∈ H M', b ∈ H st.data.dmem ∨ ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m0 S q ∨
+      InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q)) →
+    At c i m0 b γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s'
+  done : ∀ c i m0 γ on st s, At c i m0 (segs c i).length γ on st s →
+    on = none ∧ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    SavedOff (fun q ↦ j.Fresh q ∧ ¬ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q) m0 st.data ∧
+    st.data.df = false ∧ Bl c (i + 1) (s.2 c) ∧ ∀ b ∈ H st.data.dmem, b ∈ γ.rt.live
+
+/-- **The sink's code realizes its claims' steps with the initializer's call split**, for some representation, block
+starts, access sets, segments and boundaries. -/
+def SinkStepsRealizedOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
+    (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
+    (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
+    (Same : DataMem → DataMem → Prop) : Prop :=
+  ∃ bsteps Op Rep Bl Rd Wr Priv segs At, SinkCodeStepsOnce Bad exe rt S sink j J H T n first k blk L W steps bsteps l0
+    Op Pre Same Rep Bl Rd Wr Priv segs At
+
+section
+variable [Kraken.Labels] {Bad : BitVec 64 → Prop} {exe : Executable} {rt : Runtime} {S : Nat} {sink : Sink}
+  {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat}
+  {blk : Nat → List K} {L : DataMem → List (BitVec 64 × Nat)} {W : BitVec 64 → Prop} {Loc : Type}
+  {steps : Claim → List (DataMem × Loc → DataMem × Loc)}
+  {bsteps : Claim → Nat → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Op : Loc → Prop}
+  {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop} {Rep : DataMem → Ghost → DataMem × (Claim → Loc) → Prop}
+  {Bl : Claim → Nat → Loc → Prop} {Rd Wr : Claim → Nat → MachineData → Nat → DataMem × (Claim → Loc) → BitVec 64 → Prop}
+  {Priv : Claim → Nat → MachineData → Nat → Option OnceRun → MachineState → BitVec 64 → Prop}
+  {segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc))}
+  {At : Claim → Nat → MachineData → Nat → Ghost → Option OnceRun → MachineState → DataMem × (Claim → Loc) → Prop}
+
+/-- **A call that has returned has none open**: `transform` can go on to the claim's next block, whose `start` asks for
+this. -/
+theorem SinkCodeStepsOnce.idle_done
+    (h : SinkCodeStepsOnce Bad exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr Priv
+      segs At) {c : Claim} {i : Nat} {m0 : MachineData} {γ : Ghost} {on : Option OnceRun} {st : MachineState}
+    {s : DataMem × (Claim → Loc)} (ha : At c i m0 (segs c i).length γ on st s) : ¬ Op (s.2 c) := fun ho ↦
+  (h.link _ _ _ _ _ _ _ _ ha).1.mp ho (h.done _ _ _ _ _ _ _ ha).1
+
+end
+
+end
+
+#guard_axioms SinkCodeStepsOnce.idle_done
+
+end ProverAsm.Contract.Commit
