@@ -23,7 +23,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w193 := run code (jumpTable code) cuts c193.i c193.S
+sym_walk w193 := run code jt cuts c193.i c193.S
 
 /-- `x` less `n`. -/
 def subN (x : Nat) : Sym := .bin .sub .W64 (.var x) nS
@@ -93,7 +93,7 @@ theorem c193_step (C : QConf tr Rd Wr S a m0)
   have hlim : ∀ x, InLim E [(4, 0, 680)] x → InRange a.blk (8 * a.be) x ∨ scratch m0 S x :=
     fun x hx => .inr (hscr x hx)
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After193 k S a m0 (grpM a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
@@ -112,7 +112,7 @@ theorem c193_step (C : QConf tr Rd Wr S a m0)
       obtain ⟨p, len⟩ := q
       rintro ⟨h46, -⟩
       exact absurd (h46.symm.trans h0) (srow_ne h hs hi (by simp) hn0)
-  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w193
+  refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w193
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1482 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,

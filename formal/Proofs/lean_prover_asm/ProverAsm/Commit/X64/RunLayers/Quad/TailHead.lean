@@ -26,8 +26,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w229s := run code (jumpTable code) (cutsFor 486) (c229 true).i (c229 true).S
-sym_walk w229n := run code (jumpTable code) (cutsFor 520) (c229 false).i (c229 false).S
+sym_walk w229s := run code jt (cutsFor 486) (c229 true).i (c229 true).S
+sym_walk w229n := run code jt (cutsFor 520) (c229 false).i (c229 false).S
 
 /-- `8 min(r, 4)`, the bytes of row `0`'s first half `memcpy` copies. -/
 def lenS : Sym := .bin .shl .W32 minR (.lit 3)
@@ -260,7 +260,7 @@ theorem c229_step (C : QConf tr Rd Wr S a m0)
     obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := r229s
     obtain ⟨p, len, hs, h46, -⟩ := hL.src_true
     refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide))
-      (cuts := cutsFor 486) (jt := jumpTable code) w229s
+      (cuts := cutsFor 486) (jt := jt) w229s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
@@ -281,7 +281,7 @@ theorem c229_step (C : QConf tr Rd Wr S a m0)
     obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := r229n
     obtain ⟨hs, -⟩ := hL.src_false
     refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide))
-      (cuts := cutsFor 520) (jt := jumpTable code) w229n
+      (cuts := cutsFor 520) (jt := jt) w229n
       ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨hm, hc, hpc⟩ => ?_,

@@ -3,16 +3,18 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.Calls
 public import ProverAsm.Commit.X64.RunLayers.Lone.Spec
 public import ProverAsm.Commit.X64.RunLayers.Quad.Spec
+public import ProverAsm.Commit.X64.RunLayers.Oct.Spec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import Elf.X64.Sym.WalkIn
 import ProverAsm.Heavy
 
 /-!
-# Two of `run_layers`' leaves within the caller's bytes
+# `run_layers`' leaves within the caller's bytes
 
-`lone_in : LoneIn N0`, from 400 bytes, and `quad_in : QuadIn N0`, from 800 bytes: the leaves `s2` and `s1` meet
-`LeafIn`, given only that the leaf's code and `twiddle`'s are placed. `loopCalls_placed` is `loopCalls_of` with them.
-They are `lone_run` and `quad_run` under the step relation `RunStepIn` of the task:
+`lone_in : LoneIn N0`, from 400 bytes, `quad_in : QuadIn N0`, from 800 bytes, and `oct_in : OctIn N0`, from 1600 bytes:
+the leaves `s2`, `s1` and `s0` meet `LeafIn`, given only that the leaf's code and `twiddle`'s are placed.
+`loopCalls_placed` is `loopCalls_of` with them.
+They are `lone_run`, `quad_run` and `oct_run` under the step relation `RunStepIn` of the task:
 
 - an instruction within the claim's bytes is a step of `RunStepIn` (`Conf.lift`);
 - a call of `memcpy` is one step of it (`mcR_in`);
@@ -25,8 +27,8 @@ namespace ProverX64V3Clmul.Ntt.GatheredRun
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Ntt
-open ProverAsm.Commit.X64.RunLayers (LoneArgs QuadArgs LonePre QuadPre nttRegionsL OffStackL TablesAtL twiddleTablesL
-  tableAlignL TwiddlePreT twiddleStackL CutBase Conf SrcB TwR McR Layout Agree)
+open ProverAsm.Commit.X64.RunLayers (LoneArgs QuadArgs OctArgs LonePre QuadPre OctPre nttRegionsL OffStackL
+  TablesAtL twiddleTablesL tableAlignL TwiddlePreT twiddleStackL CutBase Conf SrcB TwR McR Layout Agree)
 
 set_option Elab.async false
 
@@ -176,20 +178,40 @@ theorem quad_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul
     exact (ProverAsm.Commit.X64.RunLayers.Quad.quad_run hp (quad := quadL) rfl C htw mcR_in (by omega) h).monoR
       fun _ hf => Or.symm hf
 
-/-- **What is left of the closure's code**, from the placed code and the two contracts that stay open: `run_layers`' and
-its leaf of three layers. -/
-theorem loopCalls_placed [Host] {k kf k1 k2 kt N NR NL : Nat}
+/-- **`s0` within the caller's bytes.** -/
+theorem oct_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k)
+    (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kt) {N0 : Nat} (h0 : 1600 ≤ N0) :
+    OctIn N0 :=
+  fun a ev tb rt Rd Wr m h hN hR hW => by
+    obtain ⟨C, htw⟩ := leaf_conf (pre := OctPre) (tab := ".LCPI635_0") ht (by decide) (start := a.start) (src := a.src)
+      (rt := rt) h hN hR hW
+    -- the leaf reads the table's evaluations
+    have hev : ProverAsm.Commit.X64.RunLayers.Oct.evP a m = ev := by
+      obtain ⟨⟨⟨_, -, h8, -⟩, -⟩, -⟩ := hN
+      show BitVec.ofNat 64 (wordOf m.dmem (a.self + BitVec.ofNat 64 8) 8) = ev
+      rw [ProverAsm.Commit.X64.RunLayers.Oct.wordOf_usize h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    refine (ProverAsm.Commit.X64.RunLayers.Oct.oct_run hp (oct := octL) rfl C (fun q hq => ?_) htw mcR_in
+      (by omega) h).monoR fun _ hf => Or.symm hf
+    rw [hev] at hq
+    exact hR q (.inl ⟨(ev, 8 * (nttEvals a.N).length),
+      List.mem_append_left _ (List.mem_append_left _ (by simp [nttRegionsL])), hq⟩)
+
+/-- **What is left of the closure's code**, from the placed code and `run_layers`' contract, which stays open. -/
+theorem loopCalls_placed [Host] {k kf k0 k1 k2 kt N NR : Nat}
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hf : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.StageFill.code kf)
+    (h0 : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k0)
     (h1 : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k1)
     (h2 : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code k2)
     (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kt) (hR : RunLayersWide NR)
-    (h3 : OctIn NL) (hN : 696 ≤ N) (hNR : NR + 560 ≤ N) (h800 : 800 ≤ NL) (hNL : NL + 512 ≤ N) : LoopCalls k N :=
-  loopCalls_of hk hf hR h3 (quad_in h1 ht h800) (lone_in h2 ht (by omega)) hN hNR hNL
+    (hN : 2112 ≤ N) (hNR : NR + 560 ≤ N) : LoopCalls k N :=
+  loopCalls_of hk hf hR (oct_in h0 ht (N0 := 1600) (by omega)) (quad_in h1 ht (by omega)) (lone_in h2 ht (by omega))
+    (by omega) hNR (by omega)
 
 #guard_axioms loopCalls_placed
 #guard_axioms lone_in
 #guard_axioms quad_in
+#guard_axioms oct_in
 
 end
 

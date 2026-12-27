@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.RunLayers.Quad.TailStageKit
+public import ProverAsm.Commit.X64.RunLayers.RowsTo
 
 /-!
 # The radix-4 closure: a group's last lanes, the stores' step
@@ -27,31 +28,6 @@ open ProverX64V3Clmul.Ntt.RunLayersClosure3 LeanVM.Parameters
 set_option Elab.async false
 
 @[expose] public section
-
-/-- **Rows `J … J' - 1` stored**: their words of lanes `c … c + m - 1` of group `j` the schedule's,
-the others as they were. -/
-theorem _root_.ProverAsm.Commit.X64.RunLayers.Shape.RowsP.stepTo {s : Shape} {d0 d d' : DataMem}
-    {j c m J J' : Nat} (h : s.RowsP d0 d j c m J) (hJ : J ≤ J')
-    (hnew : ∀ i, J ≤ i → i < J' → ∀ l, c ≤ l → l < c + m → l < s.n →
-      s.blkAt d' (i * s.q + j) l = (s.out d0 j l).getD i 0)
-    (hrest : ∀ r < s.q, ∀ l < s.n, ∀ i < s.k, ¬(r = j ∧ J ≤ i ∧ i < J' ∧ c ≤ l ∧ l < c + m) →
-      s.blkAt d' (i * s.q + r) l = s.blkAt d (i * s.q + r) l) :
-    s.RowsP d0 d' j c m J' := by
-  intro r hr l hl i hi
-  by_cases hin : r = j ∧ J ≤ i ∧ i < J' ∧ c ≤ l ∧ l < c + m
-  · obtain ⟨rfl, h0, h1, h2, h3⟩ := hin
-    exact ⟨fun _ => hnew i h0 h1 l h2 h3 hl, fun hd => absurd (.inr ⟨rfl, h2, h3, h1⟩) hd⟩
-  · have hd : (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J')) ↔
-        (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J)) := by
-      constructor
-      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
-        · exact .inl h1
-        · exact .inr ⟨h1, h2, h3, Nat.lt_of_not_le fun hJi => hin ⟨h1, hJi, h4, h2, h3⟩⟩
-      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
-        · exact .inl h1
-        · exact .inr ⟨h1, h2, h3, by omega⟩
-    rw [hrest r hr l hl i hi hin, hd]
-    exact h r hr l hl i hi
 
 /-! ## The leaves' checks -/
 
@@ -614,7 +590,7 @@ theorem st_step (C : QConf tr Rd Wr S a m0)
     (hArs : A.rs = rs13 ++ (if big then ldX false else [])) (hAd : A.dirty = if big then blkD else frD)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hin : A.toCut.In Rd Wr g) {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
+    (hw : run code jt cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
     {σN : List (Nat × Sym)} {len : Sym} {Rn W Re : List Nat}
     (hchk : lv.all (fun lf => retB A lf.stop &&
       (Dead s R lf.conds || stLive s A k' σN len Rn W Re lf)) = true)
@@ -765,7 +741,7 @@ theorem c1181n_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s false) (P1181 S a m0 s false) g st)
     {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs (c1181 s false).i (c1181 s false).S = some lv)
+    (hw : run code jt cs (c1181 s false).i (c1181 s false).S = some lv)
     (hchk : lv.all (fun lf => retB (c1181 s false) lf.stop && (Dead s [1, 2, 3] lf.conds ||
       stLive s (c1181 s false) 0 σS len0 [] [] (List.range 8) lf)) = true) :
     Eventually tr (AfterS k S a m0 s 0 g) st := by
@@ -786,7 +762,7 @@ theorem c1181b_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s true) (P1181 S a m0 s true) g st)
     {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs (c1181 s true).i (c1181 s true).S = some lv)
+    (hw : run code jt cs (c1181 s true).i (c1181 s true).S = some lv)
     (hchk : lv.all (fun lf => retB (c1181 s true) lf.stop && (Dead s [4, 5, 6, 7] lf.conds ||
       stLive s (c1181 s true) 1 σS (.var 78) [4] [0, 1, 2, 3] [5, 6, 7] lf)) = true) :
     Eventually tr (AfterS k S a m0 s 1 g) st := by
@@ -812,7 +788,7 @@ theorem cSe_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 0) (hk6 : kk ≤ 6)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
+    {lv : List Leaf} (hw : run code jt cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
     {len : Sym} {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB (cS s kk) lf.stop && (Dead s [1, 2, 3] lf.conds ||
       stLive s (cS s kk) k' [] len Rn [] Re lf)) = true)
@@ -848,7 +824,7 @@ theorem cSo_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 1) (hk7 : kk ≤ 7)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
+    {lv : List Leaf} (hw : run code jt cs (cS s kk).i (cS s kk).S = some lv) {k' : Nat}
     {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB (cS s kk) lf.stop && (Dead s [5, 6, 7] lf.conds ||
       stLive s (cS s kk) k' [] (.var 78) Rn [] Re lf)) = true)

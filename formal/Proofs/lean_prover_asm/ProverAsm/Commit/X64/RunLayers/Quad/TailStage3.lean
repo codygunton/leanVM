@@ -20,8 +20,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w1145s := run code (jumpTable code) (cutsFor (c1145 true).ret) (c1145 true).i (c1145 true).S
-sym_walk w1145n := run code (jumpTable code) (cutsFor (c1145 false).ret) (c1145 false).i (c1145 false).S
+sym_walk w1145s := run code jt (cutsFor (c1145 true).ret) (c1145 true).i (c1145 true).S
+sym_walk w1145n := run code jt (cutsFor (c1145 false).ret) (c1145 false).i (c1145 false).S
 
 theorem e1145sk : edgeOkF 18 (σ3 false) (c1145 true) (c1181 true false) 13 w1145s.S0 frL = true := by
   heavy_decide

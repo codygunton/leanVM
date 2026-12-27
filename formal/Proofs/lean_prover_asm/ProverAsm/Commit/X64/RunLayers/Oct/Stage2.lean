@@ -19,8 +19,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w776n := run code (jumpTable code) cuts (c776 false).i (c776 false).S
-sym_walk w776s := run code (jumpTable code) cuts (c776 true).i (c776 true).S
+sym_walk w776n := run code jt cuts (c776 false).i (c776 false).S
+sym_walk w776s := run code jt cuts (c776 true).i (c776 true).S
 
 theorem e776nm : edgeOkF 18 (laneσ y855 f855 w776n.S0) (c776 false) (c855 false) 14 w776n.S0
     [(4, 0, 1384)] = true := by heavy_decide
@@ -47,8 +47,8 @@ theorem c776sk : ((c776 true).dirty ++ [(4, 0, 1384)]).all
 theorem l776sk : (laneL y855 f855).all (entryOk 200 radix8Schedule 8 (laneL y776 f776) (ghS 200)
     (laneσ y855 f855 w776s.S1) twS (fz 2 false)) = true := by heavy_decide
 
-sym_walk w855n := run code (jumpTable code) cuts (c855 false).i (c855 false).S
-sym_walk w855s := run code (jumpTable code) cuts (c855 true).i (c855 true).S
+sym_walk w855n := run code jt cuts (c855 false).i (c855 false).S
+sym_walk w855s := run code jt cuts (c855 true).i (c855 true).S
 
 theorem e855nk : edgeOkF 18 (laneσ y900 f900 w855n.S0) (c855 false) (c900 false) 14 w855n.S0
     [(4, 0, 1384)] = true := by heavy_decide
@@ -91,7 +91,7 @@ theorem c776_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w776n ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w776n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y776) (FA := f776)
         (YB := y855) (FB := f855) (zB := []) (kA := 6) (kB := 7) (Sy := w776n.S0) (A := c776 false)
         (B := c855 false) h hS hA rfl hm hpc e776nm c776nm hz_mul l776nm
@@ -103,7 +103,7 @@ theorem c776_step (C : OConf tr Rd Wr S a m0)
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w776s ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w776s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y776) (FA := f776)
         (YB := y855) (FB := f855) (zB := []) (kA := 6) (kB := 7) (Sy := w776s.S0) (A := c776 true)
         (B := c855 true) h hS hA rfl hm hpc e776sm c776sm hz_mul l776sm
@@ -126,7 +126,7 @@ theorem c855_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w855n ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w855n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y855) (FA := f855)
         (YB := y900) (FB := f900) (zB := []) (kA := 7) (kB := 8) (Sy := w855n.S0) (A := c855 false)
         (B := c900 false) h hS hA rfl hm hpc e855nk c855nk
@@ -138,7 +138,7 @@ theorem c855_step (C : OConf tr Rd Wr S a m0)
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w855s ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w855s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y855) (FA := f855)
         (YB := y900) (FB := f900) (zB := []) (kA := 7) (kB := 8) (Sy := w855s.S0) (A := c855 true)
         (B := c900 true) h hS hA rfl hm hpc e855sk c855sk

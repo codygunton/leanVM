@@ -24,9 +24,9 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w302 := run code (jumpTable code) cuts c302.i c302.S
-sym_walk w287n := run code (jumpTable code) cuts (c287 false).i (c287 false).S
-sym_walk w287s := run code (jumpTable code) cuts (c287 true).i (c287 true).S
+sym_walk w302 := run code jt cuts c302.i c302.S
+sym_walk w287n := run code jt cuts (c287 false).i (c287 false).S
+sym_walk w287s := run code jt cuts (c287 true).i (c287 true).S
 
 /-- The edge into a group's lanes without a source: the first counter less `n`, lane `0`, no next
 source row. -/
@@ -133,7 +133,7 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     rw [hR]
     rfl
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After302 k S a m0 (μ a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
@@ -155,7 +155,7 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     rows_of_scr h hA.wf hm (writes_of_edgeOkF hok)
       (fun x hx => scr_of_inLim h hS (by show (c302.regions g)[0]? = _; rw [hR]; rfl) (.inl hR4)
         (by decide) hx) hrows
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w302
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w302
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2998 (by simp [stopEntries]) hm hpc (by decide),
@@ -329,7 +329,7 @@ theorem c287_step (C : OConf tr Rd Wr S a m0)
       | none => exact fun _ => rfl
       | some q => exact fun h => absurd h.1 (by decide)
     refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide))
-      (cuts := cuts) (jt := jumpTable code) w287n ⟨trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w287n ⟨trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => hfin e287n_2940 c287n_2940 hm hpc (he1.mp hc.1),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
     have hne : i + 1 ≠ a.e := fun he => by
@@ -353,7 +353,7 @@ theorem c287_step (C : OConf tr Rd Wr S a m0)
     rw [hs] at hsrc
     obtain ⟨-, -, h93, hsr⟩ := hsrc
     refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide))
-      (cuts := cuts) (jt := jumpTable code) w287s ⟨trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w287s ⟨trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => hfin e287s_2940 c287s_2940 hm hpc (he1.mp hc.1),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
     have hne : i + 1 ≠ a.e := fun he => by

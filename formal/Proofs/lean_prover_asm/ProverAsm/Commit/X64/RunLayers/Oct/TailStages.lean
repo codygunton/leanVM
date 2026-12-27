@@ -33,7 +33,7 @@ theorem cT_step (C : OConf tr Rd Wr S a m0) (hp : Placed code k) (h : OctPre S a
     Eventually tr (fun st' => ∃ q', (q < q' ∧ q' < 11) ∧ ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cT s q')
       (PT q' S a m0 s) g' st' ∧ g' 57 = g 57) st := by
   obtain ⟨i, c, hP⟩ := hA.p
-  have key : ∀ {lv : List Leaf}, run code (jumpTable code) (cutsFor 0) (cT s q).i (cT s q).S = some lv →
+  have key : ∀ {lv : List Leaf}, run code jt (cutsFor 0) (cT s q).i (cT s q).S = some lv →
       lv.all (fun lf => retB (cT s q) lf.stop && (false || (nxt q).any fun al =>
         altOk s false (cT s q) (laneL (stg q).Y (stg q).F) (ghS 200) (stg q).z al lf)) = true →
       Eventually tr (fun st' => ∃ q', (q < q' ∧ q' < 11) ∧ ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cT s q')
@@ -115,7 +115,7 @@ theorem cT10_step (C : OConf tr Rd Wr S a m0) (hp : Placed code k) (h : OctPre S
       g' 57 = g 57) st := by
   obtain ⟨i, c, hP⟩ := hA.p
   have key : ∀ {big : Bool} {lv : List Leaf}, (big = true ↔ c + 4 ≤ a.n) →
-      run code (jumpTable code) (cutsFor 0) (cT s 10).i (cT s 10).S = some lv →
+      run code jt (cutsFor 0) (cT s 10).i (cT s 10).S = some lv →
       lv.all (fun lf => retB (cT s 10) lf.stop && (false || (nxt 10).any fun al =>
         altOk s big (cT s 10) (laneL (stg 10).Y (stg 10).F) (ghS 200) (stg 10).z al lf)) = true →
       Eventually tr (fun st' => ∃ big g', At2 k m0 48 (OutB S a m0) (HB a) (cO s big) (PO S a m0 s big) g' st' ∧

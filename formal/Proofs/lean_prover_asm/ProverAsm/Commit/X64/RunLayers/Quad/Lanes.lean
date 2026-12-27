@@ -25,10 +25,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w306s := run code (jumpTable code) cuts (c306 true).i (c306 true).S
-sym_walk w306n := run code (jumpTable code) cuts (c306 false).i (c306 false).S
-sym_walk w320 := run code (jumpTable code) cuts c320.i c320.S
-sym_walk w330 := run code (jumpTable code) cuts c330.i c330.S
+sym_walk w306s := run code jt cuts (c306 true).i (c306 true).S
+sym_walk w306n := run code jt cuts (c306 false).i (c306 false).S
+sym_walk w320 := run code jt cuts c320.i c320.S
+sym_walk w330 := run code jt cuts c330.i c330.S
 
 /-- The edges to the loads: the rows' chunks at lane `c`. -/
 def σ330 : List (Nat × Sym) := [(64, a8 42), (65, a8 43), (66, a8 44), (67, a8 45)]
@@ -178,7 +178,7 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
   have hk : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data → Kept m0.dmem st'.data.dmem :=
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After306 k S a m0 (μLane 1 a g)) st' :=
@@ -189,7 +189,7 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
   cases s with
   | false =>
     obtain ⟨hs, h46, -⟩ := hL.src_false
-    refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w306n
+    refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w306n
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1447 (by simp [stopEntries]) hm hpc (by decide),
       fun st' ⟨hm, _, hpc⟩ => ?_,
@@ -215,7 +215,7 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
       exact absurd ((and_zero _ c4').mp h46) (by simp)
   | true =>
     obtain ⟨p, len, hs, h46, -, h61, h62, h63, -, -, -, h59, h60⟩ := hL.src_true
-    refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w306s
+    refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w306s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1447 (by simp [stopEntries]) hm hpc (by decide),
       fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -364,7 +364,7 @@ theorem c330_step (C : QConf tr Rd Wr S a m0)
   have t0 := fun hc => tws_zero (a := a) (g := g) (j := 0) hq.2.1.1 hc
   have t1 := fun hc => tws_zero (a := a) (g := g) (j := 1) hq.2.1.2.1 hc
   refine At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
-    (cuts := cuts) (jt := jumpTable code) w330
+    (cuts := cuts) (jt := jt) w330
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -446,7 +446,7 @@ theorem c320_step (C : QConf tr Rd Wr S a m0)
   have t1 := fun hc => tws_zero (a := a) (g := g) (j := 1) hq.2.1.2.1 hc
   refine At2.walkR C.lift hp hA
     (in_ch C h hS (s := true) (w := 8) hR (by decide) (fun _ => by decide) hi hc (by decide) hch hsg)
-    (cuts := cuts) (jt := jumpTable code) w320
+    (cuts := cuts) (jt := jt) w320
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

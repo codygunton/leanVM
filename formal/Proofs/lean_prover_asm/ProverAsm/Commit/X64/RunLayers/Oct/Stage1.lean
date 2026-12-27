@@ -24,14 +24,14 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w569n := run code (jumpTable code) cuts (c569 false).i (c569 false).S
-sym_walk w569s := run code (jumpTable code) cuts (c569 true).i (c569 true).S
-sym_walk w630n := run code (jumpTable code) cuts (c630 false).i (c630 false).S
-sym_walk w630s := run code (jumpTable code) cuts (c630 true).i (c630 true).S
-sym_walk w695n := run code (jumpTable code) cuts (c695 false).i (c695 false).S
-sym_walk w695s := run code (jumpTable code) cuts (c695 true).i (c695 true).S
-sym_walk w770n := run code (jumpTable code) cuts (c770 false).i (c770 false).S
-sym_walk w770s := run code (jumpTable code) cuts (c770 true).i (c770 true).S
+sym_walk w569n := run code jt cuts (c569 false).i (c569 false).S
+sym_walk w569s := run code jt cuts (c569 true).i (c569 true).S
+sym_walk w630n := run code jt cuts (c630 false).i (c630 false).S
+sym_walk w630s := run code jt cuts (c630 true).i (c630 true).S
+sym_walk w695n := run code jt cuts (c695 false).i (c695 false).S
+sym_walk w695s := run code jt cuts (c695 true).i (c695 true).S
+sym_walk w770n := run code jt cuts (c770 false).i (c770 false).S
+sym_walk w770s := run code jt cuts (c770 true).i (c770 true).S
 
 theorem e569n0 : edgeOkF 18 (laneσ y695 f695 w569n.S0) (c569 false) (c695 false) 14 w569n.S0
     [(4, 0, 1384)] = true := by heavy_decide
@@ -154,7 +154,7 @@ theorem c569_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w569n ⟨trivial, trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w569n ⟨trivial, trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => .done _ (.inl (.inl (lane_leaf (YB := y695) (FB := f695) (zB := []) (kA := 3) (kB := 5)
         (Sy := w569n.S0) (A := c569 false) (B := c695 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e569n0 c569n0
@@ -174,7 +174,7 @@ theorem c569_step (C : OConf tr Rd Wr S a m0)
         l569n2 rfl rfl rfl rfl rfl (by decide) (by decide))), trivial⟩
   | true =>
     refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w569s ⟨trivial, trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w569s ⟨trivial, trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, c1, _⟩, hpc⟩ => .done _ (.inl (.inl (lane_leaf (YB := y695) (FB := f695) (zB := []) (kA := 3) (kB := 5)
         (Sy := w569s.S0) (A := c569 true) (B := c695 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e569s0 c569s0
@@ -206,7 +206,7 @@ theorem c630_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w630n ⟨trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w630n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (.inr (lane_leaf (YB := y770) (FB := f770) (zB := [1]) (kA := 4) (kB := 5)
         (Sy := w630n.S0) (A := c630 false) (B := c770 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (a_zero h hP (E := (c630 false).envAt k g st.data) rfl rfl c0) hm hpc e630n0 c630n0
@@ -219,7 +219,7 @@ theorem c630_step (C : OConf tr Rd Wr S a m0)
         l630n1 rfl rfl rfl rfl rfl (by decide) (by decide))), trivial⟩
   | true =>
     refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w630s ⟨trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w630s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (.inr (lane_leaf (YB := y770) (FB := f770) (zB := [1]) (kA := 4) (kB := 5)
         (Sy := w630s.S0) (A := c630 true) (B := c770 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (a_zero h hP (E := (c630 true).envAt k g st.data) rfl rfl c0) hm hpc e630s0 c630s0
@@ -244,7 +244,7 @@ theorem c695_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w695n ⟨trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w695n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w695n.S0) (A := c695 false) (B := c776 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e695n0 c695n0
@@ -252,7 +252,7 @@ theorem c695_step (C : OConf tr Rd Wr S a m0)
         l695n0 rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w695s ⟨trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w695s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w695s.S0) (A := c695 true) (B := c776 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e695s0 c695s0
@@ -275,7 +275,7 @@ theorem c770_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w770n ⟨trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w770n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w770n.S0) (A := c770 false) (B := c776 false) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e770n0 c770n0
@@ -283,7 +283,7 @@ theorem c770_step (C : OConf tr Rd Wr S a m0)
         l770n0 rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w770s ⟨trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w770s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y776) (FB := f776) (zB := []) (kA := 5) (kB := 6)
         (Sy := w770s.S0) (A := c770 true) (B := c776 true) h hS hA rfl hP hi hc hL hsl hch hrows
         hln.at (fun _ h => nomatch h) hm hpc e770s0 c770s0

@@ -23,8 +23,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w458n := run code (jumpTable code) cuts (c458 false).i (c458 false).S
-sym_walk w458s := run code (jumpTable code) cuts (c458 true).i (c458 true).S
+sym_walk w458n := run code jt cuts (c458 false).i (c458 false).S
+sym_walk w458s := run code jt cuts (c458 true).i (c458 true).S
 
 /-- The next eight lanes: lane `c + 8`; with a source, its rows `6` and `7` there. -/
 def σ458 : List (Nat × Sym) :=
@@ -165,13 +165,13 @@ theorem c458_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w458n ⟨trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w458n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to367 hm hpc ((hcnd _ c0).mpr rfl) e458n_367 c458n_367
         s458n),
       fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to492 hm hpc (hge c0 rfl) e458n_492 c458n_492 s458n), trivial⟩
   | true =>
     refine At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w458s ⟨trivial, trivial, trivial⟩ ?_
+      (cuts := cuts) (jt := jt) w458s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to367 hm hpc ((hcnd _ c0).mpr rfl) e458s_367 c458s_367
         s458s),
       fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (to492 hm hpc (hge c0 rfl) e458s_492 c458s_492 s458s), trivial⟩

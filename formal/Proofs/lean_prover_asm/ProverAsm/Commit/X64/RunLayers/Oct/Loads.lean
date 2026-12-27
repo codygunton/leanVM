@@ -23,10 +23,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w492n := run code (jumpTable code) cuts (c492 false).i (c492 false).S
-sym_walk w492s := run code (jumpTable code) cuts (c492 true).i (c492 true).S
-sym_walk w540 := run code (jumpTable code) cuts c540.i c540.S
-sym_walk w515 := run code (jumpTable code) cuts c515.i c515.S
+sym_walk w492n := run code jt cuts (c492 false).i (c492 false).S
+sym_walk w492s := run code jt cuts (c492 true).i (c492 true).S
+sym_walk w540 := run code jt cuts c540.i c540.S
+sym_walk w515 := run code jt cuts c515.i c515.S
 
 /-- The edge to the loads: the block's rows' chunks at lane `c`. -/
 def σ540 : List (Nat × Sym) := (List.range 8).map fun j => (94 + j, a8 (60 + j))
@@ -86,7 +86,7 @@ theorem c492_step (C : OConf tr Rd Wr S a m0)
     rfl
   have h76 : E.vars 76 = BitVec.ofNat 64 c := hL.2.2.1
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After492 k S a m0 (μLane 1 a g)) st' :=
@@ -129,7 +129,7 @@ theorem c492_step (C : OConf tr Rd Wr S a m0)
       have := hL.2.2.2
       rw [hs] at this
       exact this.2.1
-    refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w492n
+    refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w492n
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
         trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2955 (by simp [stopEntries]) hm hpc (by decide),
@@ -162,7 +162,7 @@ theorem c492_step (C : OConf tr Rd Wr S a m0)
         exact a8_eval h59 h76
       · rw [sv515 j (by omega)]
         exact a8_eval (hsrj j (by omega)) h76
-    refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w492s
+    refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w492s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
         trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2955 (by simp [stopEntries]) hm hpc (by decide),
@@ -194,7 +194,7 @@ theorem c540_step (C : OConf tr Rd Wr S a m0)
   obtain ⟨hP, i, hi, c, hc, hL, hsl, hch, hsg, hrows⟩ := hA.p
   have hLA := ld_lanes_blk (k := k) (A := c540) rfl hL.src_none hi hc hch hrows
   exact At2.walkR C.lift hp hA (in_lane C h hS hA (sc := false) rfl rfl hP.1.1.1.1.1.2 hi hc hch fun h => nomatch h)
-    (cuts := cuts) (jt := jumpTable code) w540 ⟨trivial, trivial⟩
+    (cuts := cuts) (jt := jt) w540 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y569) (FB := f569) (zB := []) (kA := 2)
       (kB := 3) (Sy := w540.S0) (A := c540) (B := c569 false) h hS hA rfl hP hi hc hL hsl hch hrows hLA
       (fun _ h => nomatch h) hm hpc e540 c540c (fun _ h => absurd h (by simp)) l540 rfl rfl rfl rfl rfl
@@ -210,7 +210,7 @@ theorem c515_step (C : OConf tr Rd Wr S a m0)
   obtain ⟨hP, i, hi, c, hc, hL, hsl, hch, hsg, hrows⟩ := hA.p
   have hLA := ld_lanes_src h hS hA rfl rfl hP.1.1.1.1.1.2 hi hc hch (hsg rfl)
   exact At2.walkR C.lift hp hA (in_lane C h hS hA (sc := true) rfl rfl hP.1.1.1.1.1.2 hi hc hch hsg)
-    (cuts := cuts) (jt := jumpTable code) w515 ⟨trivial, trivial⟩
+    (cuts := cuts) (jt := jt) w515 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (lane_leaf (YB := y569) (FB := f569) (zB := []) (kA := 2)
       (kB := 3) (Sy := w515.S0) (A := c515) (B := c569 true) h hS hA rfl hP hi hc hL hsl hch hrows hLA
       (fun _ h => nomatch h) hm hpc e515 c515c (fun _ h => absurd h (by simp)) l515 rfl rfl rfl rfl rfl

@@ -44,14 +44,14 @@ def hdLive (s : Bool) (lf : Leaf) : Bool :=
     (List.range 4).all fun t => (List.range 8).all fun u =>
       findWrite 4 (40 + 8 * t + u) lf.S.mem == some (.lit 0, u))
 
-sym_walk w367s := run code (jumpTable code) (cutsFor (c367 true).ret) (c367 true).i (c367 true).S
-sym_walk w367n := run code (jumpTable code) (cutsFor (c367 false).ret) (c367 false).i (c367 false).S
+sym_walk w367s := run code jt (cutsFor (c367 true).ret) (c367 true).i (c367 true).S
+sym_walk w367n := run code jt (cutsFor (c367 false).ret) (c367 false).i (c367 false).S
 
-theorem k367s : ((run code (jumpTable code) (cutsFor (c367 true).ret) (c367 true).i (c367 true).S).getD []).all
+theorem k367s : ((run code jt (cutsFor (c367 true).ret) (c367 true).i (c367 true).S).getD []).all
     (fun lf => retB (c367 true) lf.stop && (Dead0 true (List.range 8) lf.conds || hdLive true lf)) = true := by
   rw [w367s]
   heavy_decide
-theorem k367n : ((run code (jumpTable code) (cutsFor (c367 false).ret) (c367 false).i (c367 false).S).getD []).all
+theorem k367n : ((run code jt (cutsFor (c367 false).ret) (c367 false).i (c367 false).S).getD []).all
     (fun lf => retB (c367 false) lf.stop && (Dead0 false (List.range 8) lf.conds || hdLive false lf)) = true := by
   rw [w367n]
   heavy_decide
@@ -107,7 +107,7 @@ theorem c367_run (C : OConf tr Rd Wr S a m0)
     (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 1600 ≤ S)
     (h : OctPre S a m0) (hS : 1600 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c367 s) (P367 S a m0 s) g st) {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs (c367 s).i (c367 s).S = some lv)
+    (hw : run code jt cs (c367 s).i (c367 s).S = some lv)
     (hchk : lv.all (fun lf => retB (c367 s) lf.stop &&
       (Dead0 s (List.range 8) lf.conds || hdLive s lf)) = true) :
     Eventually tr (After367 k S a m0 s (μLane 15 a g)) st := by

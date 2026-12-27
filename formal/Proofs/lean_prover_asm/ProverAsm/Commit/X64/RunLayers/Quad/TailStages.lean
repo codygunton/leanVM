@@ -59,13 +59,13 @@ theorem c1043_step (C : QConf tr Rd Wr S a m0)
   cases s with
   | true =>
     refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-      (jt := jumpTable code) w1043s ⟨trivial, trivial, trivial⟩ ?_
+      (jt := jt) w1043s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1043sk v1043sk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1043sm v1043sm fun h => absurd h (by decide)),
       trivial⟩
   | false =>
     refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-      (jt := jumpTable code) w1043n ⟨trivial, trivial, trivial⟩ ?_
+      (jt := jt) w1043n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1043nk v1043nk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1043nm v1043nm fun h => absurd h (by decide)),
       trivial⟩
@@ -93,13 +93,13 @@ theorem c1098_step (C : QConf tr Rd Wr S a m0)
   cases s with
   | true =>
     refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-      (jt := jumpTable code) w1098s ⟨trivial, trivial, trivial⟩ ?_
+      (jt := jt) w1098s ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1098sk v1098sk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1098sm v1098sm fun h => absurd h (by decide)),
       trivial⟩
   | false =>
     refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-      (jt := jumpTable code) w1098n ⟨trivial, trivial, trivial⟩ ?_
+      (jt := jt) w1098n ⟨trivial, trivial, trivial⟩ ?_
     exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1098nk v1098nk fun _ => tw_test c0 rfl),
       fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1098nm v1098nm fun h => absurd h (by decide)),
       trivial⟩
@@ -142,14 +142,14 @@ theorem c1145_step (C : QConf tr Rd Wr S a m0)
     cases s with
     | true =>
       refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-        (jt := jumpTable code) w1145s ⟨trivial, trivial, trivial⟩ ?_
+        (jt := jt) w1145s ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc b1145sk u1145sk (hkb k3B) (fun _ => hchB)
           (fun _ => tw_test c0 rfl) (lan3B false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc b1145sm u1145sm (hkb k3B') (fun _ => hchB')
           (fun h => absurd h (by decide)) (lan3B true) hb), trivial⟩
     | false =>
       refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-        (jt := jumpTable code) w1145n ⟨trivial, trivial, trivial⟩ ?_
+        (jt := jt) w1145n ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc b1145nk u1145nk (hkb k3B) (fun _ => hchB)
           (fun _ => tw_test c0 rfl) (lan3B false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc b1145nm u1145nm (hkb k3B') (fun _ => hchB')
@@ -158,14 +158,14 @@ theorem c1145_step (C : QConf tr Rd Wr S a m0)
     cases s with
     | true =>
       refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-        (jt := jumpTable code) w1145s ⟨trivial, trivial, trivial⟩ ?_
+        (jt := jt) w1145s ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1145sk v1145sk (hks k3) nob
           (fun _ => tw_test c0 rfl) (lan3 false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1145sm v1145sm (hks k3') nob
           (fun h => absurd h (by decide)) (lan3 true) hb), trivial⟩
     | false =>
       refine At2.walkR C.lift hp hA (in13A C h hS hA rfl ht.1.1.2 (by decide))
-        (jt := jumpTable code) w1145n ⟨trivial, trivial, trivial⟩ ?_
+        (jt := jt) w1145n ⟨trivial, trivial, trivial⟩ ?_
       exact ⟨fun st' ⟨hm, ⟨c0, _⟩, hpc⟩ => .done _ (leaf hm hpc e1145nk v1145nk (hks k3) nob
           (fun _ => tw_test c0 rfl) (lan3 false) hb),
         fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e1145nm v1145nm (hks k3') nob

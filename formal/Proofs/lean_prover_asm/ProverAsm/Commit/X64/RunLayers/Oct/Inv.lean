@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
 set_option Elab.async false
 
-sym_walk w2940 := run code (jumpTable code) cuts c2940.i c2940.S
+sym_walk w2940 := run code jt cuts c2940.i c2940.S
 
 @[expose] public section
 
@@ -91,7 +91,7 @@ theorem c2940_step (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 �
     Eventually tr (Fin S a m0) st := by
   obtain ⟨⟨hb0, hG⟩, hrows⟩ := hA.p
   refine At2.walkR C.lift hp hA (in14A C h hS hA rfl hG (by decide))
-    (cuts := cuts) (jt := jumpTable code) w2940 ⟨trivial, trivial⟩ ?_
+    (cuts := cuts) (jt := jt) w2940 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x2940
   have hw : writesWithin w2940.S0 [] = true := by

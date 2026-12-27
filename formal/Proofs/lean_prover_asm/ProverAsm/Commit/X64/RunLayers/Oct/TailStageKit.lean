@@ -200,7 +200,7 @@ theorem stg_run {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cT s q) P g st) {i c : Nat} (hP : PTc q S a m0 s i c g st.data)
     (hbig : big = true → c + 4 ≤ a.n) {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs (cT s q).i (cT s q).S = some lv) {alts : List (Nat × List Nat)}
+    (hw : run code jt cs (cT s q).i (cT s q).S = some lv) {alts : List (Nat × List Nat)}
     (hchk : lv.all (fun lf => retB (cT s q) lf.stop && (false || alts.any fun al =>
       altOk s big (cT s q) (laneL (stg q).Y (stg q).F) (ghS 200) (stg q).z al lf)) = true) :
     Eventually tr (fun st' => ∃ al ∈ alts, ∃ g', At2 k m0 48 (OutB S a m0) (HB a) (cTb s big al.1)

@@ -19,8 +19,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w977n := run code (jumpTable code) cuts (c977 false).i (c977 false).S
-sym_walk w977s := run code (jumpTable code) cuts (c977 true).i (c977 true).S
+sym_walk w977n := run code jt cuts (c977 false).i (c977 false).S
+sym_walk w977s := run code jt cuts (c977 true).i (c977 true).S
 
 theorem e977nm : edgeOkF 18 (laneσ y458 f458 w977n.S0) (c977 false) (c458 false) 14 w977n.S0
     [(4, 0, 1384)] = true := by heavy_decide
@@ -63,7 +63,7 @@ theorem c977_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w977n ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w977n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y977) (FA := f977)
         (YB := y458) (FB := f458) (zB := []) (kA := 10) (kB := 11) (Sy := w977n.S0) (A := c977 false)
         (B := c458 false) h hS hA rfl hm hpc e977nm c977nm hz_mul l977nm
@@ -75,7 +75,7 @@ theorem c977_step (C : OConf tr Rd Wr S a m0)
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w977s ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w977s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y977) (FA := f977)
         (YB := y458) (FB := f458) (zB := []) (kA := 10) (kB := 11) (Sy := w977s.S0) (A := c977 true)
         (B := c458 true) h hS hA rfl hm hpc e977sm c977sm hz_mul l977sm

@@ -28,8 +28,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
-sym_walk w10 := run code (jumpTable code) cuts c10.i c10.S
+sym_walk wEntry := run code jt cuts entry.i entry.S
+sym_walk w10 := run code jt cuts c10.i c10.S
 
 section
 variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
@@ -73,7 +73,7 @@ theorem entry_step (C : QConf tr Rd Wr S a m0)
     have := entry_regions (tab := ".LCPI636_0") (k := k) (m0 := m0) (d := m0)
     rw [hrdi] at this; exact this
   refine At2.walkR C.lift hp hA (in_reg C h hS (regOk_entry (by simp [offs]) (by simp [offs]) (by simp [offs]))
-    hER (nr := 4) rfl (by decide)) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+    hER (nr := 4) rfl (by decide)) (cuts := cuts) (jt := jt) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := [(0, 0, 48)]) hA.p rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => .inr (scr_of_inLim h hS
@@ -224,7 +224,7 @@ theorem c10_step (C : QConf tr Rd Wr S a m0)
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi
   have hRA := c10_R h17 h5 hG
   refine At2.walkR C.lift hp hA (in_reg C h hS R10_ok hRA (nr := 11) rfl (by decide))
-    (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial⟩ ?_
+    (cuts := cuts) (jt := jt) w10 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => (not_inLim_nil hx).elim

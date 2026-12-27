@@ -19,8 +19,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w900n := run code (jumpTable code) cuts (c900 false).i (c900 false).S
-sym_walk w900s := run code (jumpTable code) cuts (c900 true).i (c900 true).S
+sym_walk w900n := run code jt cuts (c900 false).i (c900 false).S
+sym_walk w900s := run code jt cuts (c900 true).i (c900 true).S
 
 theorem e900nm : edgeOkF 18 (laneσ y940 f940 w900n.S0) (c900 false) (c940 false) 14 w900n.S0
     [(4, 0, 1384)] = true := by heavy_decide
@@ -47,8 +47,8 @@ theorem c900sk : ((c900 true).dirty ++ [(4, 0, 1384)]).all
 theorem l900sk : (laneL y940 f940).all (entryOk 200 radix8Schedule 8 (laneL y900 f900) (ghS 200)
     (laneσ y940 f940 w900s.S1) twS (fz 4 false)) = true := by heavy_decide
 
-sym_walk w940n := run code (jumpTable code) cuts (c940 false).i (c940 false).S
-sym_walk w940s := run code (jumpTable code) cuts (c940 true).i (c940 true).S
+sym_walk w940n := run code jt cuts (c940 false).i (c940 false).S
+sym_walk w940s := run code jt cuts (c940 true).i (c940 true).S
 
 theorem e940nk : edgeOkF 18 (laneσ y977 f977 w940n.S0) (c940 false) (c977 false) 14 w940n.S0
     [(4, 0, 1384)] = true := by heavy_decide
@@ -91,7 +91,7 @@ theorem c900_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w900n ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w900n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y900) (FA := f900)
         (YB := y940) (FB := f940) (zB := []) (kA := 8) (kB := 9) (Sy := w900n.S0) (A := c900 false)
         (B := c940 false) h hS hA rfl hm hpc e900nm c900nm hz_mul l900nm
@@ -103,7 +103,7 @@ theorem c900_step (C : OConf tr Rd Wr S a m0)
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w900s ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w900s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y900) (FA := f900)
         (YB := y940) (FB := f940) (zB := []) (kA := 8) (kB := 9) (Sy := w900s.S0) (A := c900 true)
         (B := c940 true) h hS hA rfl hm hpc e900sm c900sm hz_mul l900sm
@@ -126,7 +126,7 @@ theorem c940_step (C : OConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w940n ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w940n ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y940) (FA := f940)
         (YB := y977) (FB := f977) (zB := []) (kA := 9) (kB := 10) (Sy := w940n.S0) (A := c940 false)
         (B := c977 false) h hS hA rfl hm hpc e940nk c940nk
@@ -138,7 +138,7 @@ theorem c940_step (C : OConf tr Rd Wr S a m0)
         (fun _ h => nomatch h) rfl rfl rfl rfl rfl (by decide) (by decide)), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_st C h hS hA rfl rfl)
-      (cuts := cuts) (jt := jumpTable code) w940s ⟨trivial, trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w940s ⟨trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, ⟨c, _⟩, hpc⟩ => .done _ (st_leaf (YA := y940) (FA := f940)
         (YB := y977) (FB := f977) (zB := []) (kA := 9) (kB := 10) (Sy := w940s.S0) (A := c940 true)
         (B := c977 true) h hS hA rfl hm hpc e940sk c940sk

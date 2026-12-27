@@ -244,6 +244,10 @@ def cO (s big : Bool) : Cut2 := cTb s big 11
 /-- The output half-rows in the frame, from the first store on. -/
 def fS : List (Nat × Nat × Nat × Nat) := fO ++ [(960, 12, 7, 1), (64, 12, 6, 1), (96, 12, 6, 0), (192, 10, 2, 0)]
 
+/-- The output half-rows still to store after half-row `k`: the later ones, with `r < 4` (`k` even) the first halves. -/
+def fSk (k : Nat) : List (Nat × Nat × Nat × Nat) :=
+  fS.filter fun e => decide (k < 2 * e.2.2.1 + e.2.2.2) && (k % 2 == 1 || e.2.2.2 == 0)
+
 /-- The registers `memcpy` keeps in the stores: `r` (R15) and `min(r, 4)` (RBX; `8 min(r, 4)` after the last `memcpy`
 with `r < 4`); the last `memcpy` with `r > 4` is after R15's restore. -/
 def regsS (k : Nat) : List (Reg64 × Sym) :=
@@ -255,7 +259,7 @@ def cS (s : Bool) (k : Nat) : Cut2 where
   i := retS k
   rs := rs14 ++ if k % 2 = 1 then ldX false else []
   regs := regsS k
-  words := lnW s ++ tailG ++ laneW fS
+  words := lnW s ++ tailG ++ laneW (fSk k)
   bounds := bnds
   aliases := cellAl ++ if k % 2 = 1 then ldY false else []
   dirty := if k % 2 = 1 then blkD else frD
@@ -324,9 +328,16 @@ def bufL : List (Nat × Nat × Nat) := [(4, 40, 72)]
 /-- The directives after the tail's `memcpy` calls. -/
 def tlRets : List Nat := (List.range 16).flatMap fun k => [retL true k, retL false k, retS k]
 
-/-- **A walk's cut list**: the closure's cuts, the tail's, and the `memcpy` calls but the walk's own, back at `live`. -/
+/-- Where the code takes a second half whole, `r - 4 > 3`: no lane count of the tail reaches these. As cuts they keep a
+walk's leaves few: past them every row would double its paths. -/
+def wideL : List Nat :=
+  [1025, 1055, 1124, 1192, 1260, 1332, 1405, 1478, 1549, 1601, 1663, 1722, 1788, 1850, 1912, 1975, 2504, 2566, 2625,
+    2685, 2745, 2803, 2858, 2910]
+
+/-- **A walk's cut list**: the closure's cuts, the tail's, the paths `wideL` of no lane count, and the `memcpy` calls
+but the walk's own, back at `live`. -/
 def cutsFor (live : Nat) : List Nat :=
-  cuts ++ [406, 998] ++ (List.range 12).map (fun q => (stg q).i) ++ tlRets ++
+  cuts ++ [406, 998] ++ wideL ++ (List.range 12).map (fun q => (stg q).i) ++ tlRets ++
     (tlRets.filter (· != live)).map (· - 1)
 
 /-! ## The readings -/

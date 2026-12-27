@@ -272,7 +272,7 @@ theorem ld_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hin : A.toCut.In Rd Wr g) {cs : List Nat} {lv : List Leaf}
-    (hw : run code (jumpTable code) cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
+    (hw : run code jt cs A.i A.S = some lv) {R : List Nat} {k' : Nat}
     {σN σE : List (Nat × Sym)} {src len : Sym} {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB A lf.stop &&
       (Dead s R lf.conds || ldLive s A k' σN σE src len Rn Re lf)) = true)
@@ -396,7 +396,7 @@ theorem cLe_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 0) (hk6 : kk ≤ 6)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (cL s kk).i (cL s kk).S = some lv)
+    {lv : List Leaf} (hw : run code jt cs (cL s kk).i (cL s kk).S = some lv)
     {σ : List (Nat × Sym)} {k' : Nat} {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB (cL s kk) lf.stop && (Dead s [1, 2, 3] lf.conds ||
       ldLive s (cL s kk) k' σ σ (a8 (rowV s (kk / 2 + 1))) (.var 76) Rn Re lf)) = true)
@@ -466,7 +466,7 @@ theorem cLo_step (C : QConf tr Rd Wr S a m0)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 1) (hk7 : kk ≤ 7)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cL s kk) (PL S a m0 s kk) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (cL s kk).i (cL s kk).S = some lv)
+    {lv : List Leaf} (hw : run code jt cs (cL s kk).i (cL s kk).S = some lv)
     {σ : List (Nat × Sym)} {k' : Nat} {Rn Re : List Nat}
     (hchk : lv.all (fun lf => retB (cL s kk) lf.stop && (Dead s [5, 6, 7] lf.conds ||
       ldLive s (cL s kk) k' σ σ (a84 (rowV s (kk / 2 + 1))) (.var 78) Rn Re lf)) = true)
@@ -553,7 +553,7 @@ theorem c269_step (C : QConf tr Rd Wr S a m0)
     (hp : Placed code k) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c269 s) (P269 S a m0 s) g st) {cs : List Nat}
-    {lv : List Leaf} (hw : run code (jumpTable code) cs (c269 s).i (c269 s).S = some lv)
+    {lv : List Leaf} (hw : run code jt cs (c269 s).i (c269 s).S = some lv)
     {σN σE : List (Nat × Sym)}
     (hchk : lv.all (fun lf => retB (c269 s) lf.stop && (Dead s [4, 5, 6, 7] lf.conds ||
       ldLive s (c269 s) 1 σN σE (a84 (rowV s 0)) (.var 78) [0, 1, 2, 3, 4] [0, 1, 2, 3, 5, 6, 7] lf)) =

@@ -25,10 +25,10 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w405s := run code (jumpTable code) cuts (c405 true).i (c405 true).S
-sym_walk w405n := run code (jumpTable code) cuts (c405 false).i (c405 false).S
-sym_walk w432s := run code (jumpTable code) cuts (c432 true).i (c432 true).S
-sym_walk w432n := run code (jumpTable code) cuts (c432 false).i (c432 false).S
+sym_walk w405s := run code jt cuts (c405 true).i (c405 true).S
+sym_walk w405n := run code jt cuts (c405 false).i (c405 false).S
+sym_walk w432s := run code jt cuts (c432 true).i (c432 true).S
+sym_walk w432n := run code jt cuts (c432 false).i (c432 false).S
 
 /-- **The second stage**: row `0`'s lanes, multiplied. -/
 def σS2 : List (Nat × Sym) :=
@@ -170,11 +170,11 @@ theorem c405_step (C : QConf tr Rd Wr S a m0)
   cases s with
   | false =>
     exact At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
-      (cuts := cuts) (jt := jumpTable code) w405n ⟨trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w405n ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432n c405_432n), trivial⟩
   | true =>
     exact At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
-      (cuts := cuts) (jt := jumpTable code) w405s ⟨trivial, trivial⟩
+      (cuts := cuts) (jt := jt) w405s ⟨trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (leaf hm hpc e405_432s c405_432s), trivial⟩
 
 end
@@ -416,7 +416,7 @@ theorem c432_step (C : QConf tr Rd Wr S a m0)
   cases s with
   | false =>
     refine At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
-      (cuts := cuts) (jt := jumpTable code) w432n
+      (cuts := cuts) (jt := jt) w432n
       ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩
@@ -434,7 +434,7 @@ theorem c432_step (C : QConf tr Rd Wr S a m0)
         (stores_of w432n_m))
   | true =>
     refine At2.walkR C.lift hp hA (in_rsD C h hS hA rfl hq.1.2 (by decide) hi hc hch)
-      (cuts := cuts) (jt := jumpTable code) w432s
+      (cuts := cuts) (jt := jt) w432s
       ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_, fun st' ⟨hm, hc', hpc⟩ => ?_,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩

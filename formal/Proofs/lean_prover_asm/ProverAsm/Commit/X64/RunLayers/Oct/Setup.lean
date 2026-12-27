@@ -30,11 +30,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w98 := run code (jumpTable code) cuts c98.i c98.S
-sym_walk w136 := run code (jumpTable code) cuts c136.i c136.S
-sym_walk w168 := run code (jumpTable code) cuts c168.i c168.S
-sym_walk w163 := run code (jumpTable code) cuts c163.i c163.S
-sym_walk w182 := run code (jumpTable code) cuts c182.i c182.S
+sym_walk w98 := run code jt cuts c98.i c98.S
+sym_walk w136 := run code jt cuts c136.i c136.S
+sym_walk w168 := run code jt cuts c168.i c168.S
+sym_walk w163 := run code jt cuts c163.i c163.S
+sym_walk w182 := run code jt cuts c182.i c182.S
 
 /-! ## The edges -/
 
@@ -337,7 +337,7 @@ theorem su_stop (C : OConf tr Rd Wr S a m0) (h : OctPre S a m0) (hS : 1600 ≤ S
     (hA : At2 k m0 48 Out' H' A P g st) (hR : (A.regions g)[4]? = some (fBase 1384 m0, 1384))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {i ret : Nat}
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}
-    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
+    (hw : run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i))
     (hrsp : Sy.reg .rsp = some (.ptr 4 8)) : Eventually tr AtStop st' :=
   At2.stop C.lift hA hm hp hw hl hpc hrsp hR (by decide) (by decide) (frame_in C h hS)
@@ -434,7 +434,7 @@ theorem c98_step (C : OConf tr Rd Wr S a m0)
         omega]
     exact ev_word h hb0 (by omega)
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After98 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
@@ -479,7 +479,7 @@ theorem c98_step (C : OConf tr Rd Wr S a m0)
   refine At2.walkR C.lift hp hA
     (in98 C hev h hS (o1 := rowOff a.N (a.N - a.layer - 2) + 1) (o2 := rowOff a.N (a.N - a.layer - 3) + 1) hR
       (by omega) (by omega) (by decide))
-    (cuts := cuts) (jt := jumpTable code) w98
+    (cuts := cuts) (jt := jt) w98
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3013 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
@@ -547,12 +547,12 @@ theorem c136_step (C : OConf tr Rd Wr S a m0)
   have hR := su_R h (B := c136.toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c136.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After136 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
     (su_stop C h hS hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).monoR fun _ h => .inl h
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w136
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w136
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
@@ -582,12 +582,12 @@ theorem c168_step (C : OConf tr Rd Wr S a m0)
   have hR := su_R h (B := c168.toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c168.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (After136 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
     (su_stop C h hS hp hA (by rw [hR]; rfl) hm hw hl hpc hrsp).monoR fun _ h => .inl h
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w168
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w168
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2988 (by simp [stopEntries]) hm hpc (by decide),
@@ -613,7 +613,7 @@ theorem c163_step (C : OConf tr Rd Wr S a m0)
     {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c163 (PS S a m0) g st) :
     Eventually tr (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c182 (PS S a m0) g st) st := by
   refine At2.walkR C.lift hp hA (in14A C h hS hA rfl hA.p.1.1.1.1.1.2 (by decide))
-    (cuts := cuts) (jt := jumpTable code) w163 ⟨trivial, trivial⟩ ?_
+    (cuts := cuts) (jt := jt) w163 ⟨trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (after_div h hS rfl hA hm (B := c182) hpc e163_182 (by decide)
     ⟨rfl, rfl, rfl⟩ fun _ _ hP => hP), trivial⟩
 
@@ -719,7 +719,7 @@ theorem c182_step (C : OConf tr Rd Wr S a m0)
   have h4R : (c182.regions g)[4]? = some (fBase 1384 m0, 1384) := by rw [hR]; rfl
   have hPS : ∀ d', OctBase S a m0 d' → PS S a m0 (gOf σ302 E) d' := fun d' hd =>
     hP.of_low (fun x hx => hkeep x (by omega)) hd
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w182
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w182
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

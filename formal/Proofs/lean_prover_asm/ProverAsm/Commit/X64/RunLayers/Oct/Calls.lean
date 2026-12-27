@@ -30,9 +30,9 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w11 := run code (jumpTable code) cuts c11.i c11.S
-sym_walk w66 := run code (jumpTable code) cuts c66.i c66.S
-sym_walk w71 := run code (jumpTable code) cuts c71.i c71.S
+sym_walk w11 := run code jt cuts c11.i c11.S
+sym_walk w66 := run code jt cuts c66.i c66.S
+sym_walk w71 := run code jt cuts c71.i c71.S
 
 /-! ## The rows `radix8` reads -/
 
@@ -244,14 +244,14 @@ theorem c11_step (C : OConf tr Rd Wr S a m0)
   obtain ⟨rows1, rows2, rows3, rows4⟩ := row_vals a.N (by omega) a.layer (by omega) (by omega)
   obtain ⟨rrsp, rrdi, rrsi, rrdx, -⟩ := w_regs
   have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
+      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
       l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c11.envAt k g st.data) Sy st'.data →
       st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
       Eventually tr (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c66 (P66 S a m0) g st) ∨
         AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
     (At2.stop C.lift hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
       (by decide) (frame_in C h hS)).monoR fun _ h => .inr h
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w11
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w11
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3002 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP3002 (by simp [stopEntries]) hm hpc (by decide),
@@ -289,7 +289,7 @@ theorem c66_step (C : OConf tr Rd Wr S a m0)
   obtain ⟨-, -, -, -, -, hgb, hlN, hN⟩ := call_vals (k := k) h hR hb0 (g4_eq h hA.fixed)
   have hlt : 2 ^ a.layer ≤ 2 ^ 60 := Nat.pow_le_pow_right (by decide) (by omega)
   obtain ⟨-, -, -, -, rrsp, rrdi, rrsi, rrdx, -⟩ := w_regs
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w66 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w66 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine tw_call htw h hS hA hb0 hG rfl hm hpc rfl rfl rfl (j := 31) (by omega) (by decide) e66 c66c
     h40 (by decide) rrsp (by rw [NativeRustcX64.reg, hm.regs _ _ rrdi]; exact h40) (L := a.layer + 1)
@@ -320,7 +320,7 @@ theorem c71_step (C : OConf tr Rd Wr S a m0)
   obtain ⟨-, -, -, -, -, hgb, hlN, hN⟩ := call_vals (k := k) h hR hb0 (g4_eq h hA.fixed)
   have hlt : 2 ^ a.layer ≤ 2 ^ 60 := Nat.pow_le_pow_right (by decide) (by omega)
   obtain ⟨-, -, -, -, -, -, -, -, rrsp, rrdi, rrsi, rrdx⟩ := w_regs
-  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w71 ⟨rfl, trivial⟩ ?_
+  refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w71 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine tw_call htw h hS hA hb0 hG rfl hm hpc rfl rfl rfl (j := 32) (by omega) (by decide) e71 c71c
     h40 (by decide) rrsp (by rw [NativeRustcX64.reg, hm.regs _ _ rrdi]; exact h40) (L := a.layer + 2)

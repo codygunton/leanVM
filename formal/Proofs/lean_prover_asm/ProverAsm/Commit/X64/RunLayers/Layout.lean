@@ -885,8 +885,8 @@ theorem At2.widen {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 → Prop}
 data memory, not wrapping, and bytes that the steps may use. -/
 theorem stop_of {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
     (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive} (hp : Placed code k) {i ret : Nat}
-    {cs : List (SBool × Bool)} {S' : SState} {l : Label}
-    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
+    {jt : List (Nat × Nat)} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
+    (hw : run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) {m : MachineData} (hnw : (rspOf m - 8#64).toNat + 48 ≤ 2 ^ 64)
     (hmap : Mapped m.dmem (rspOf m - 8#64) 48)
     (hin : ∀ i < 48, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
@@ -927,8 +927,8 @@ theorem At2.stop {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     {S : SState} (hA : At2 k m0 fsz Out H A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
-    (hp : Placed code k) {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
-    (hw : run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
+    (hp : Placed code k) {i ret : Nat} {jt : List (Nat × Nat)} {cs : List (SBool × Bool)} {S' : SState}
+    {l : Label} (hw : run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩])
     (hl : l ∈ stopEntries) (hpc : st'.pc = Host.addrOf (k + i)) {r o : Nat}
     (hrsp : S.reg .rsp = some (.ptr r o)) {b : BitVec 64} {n : Nat}
     (hr : (A.regions g)[r]? = some (b, n)) (ho : 8 ≤ o) (hon : o + 40 ≤ n)
