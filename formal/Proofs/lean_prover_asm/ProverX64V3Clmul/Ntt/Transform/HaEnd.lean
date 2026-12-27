@@ -1,6 +1,10 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.HaOver
+public import ProverX64V3Clmul.Ntt.Transform.HaPool
+public import ProverX64V3Clmul.Ntt.Transform.MdRecord
+public import ProverX64V3Clmul.Ntt.Transform.PoWait
+public import ProverX64V3Clmul.Ntt.Transform.TpLate
+public import ProverAsm.Contract.Commit.SinkDispatch
 public import ProverX64V3Clmul.Ntt.Transform.HaJoin
 public import ProverX64V3Clmul.Ntt.Transform.TpPool
 import ProverX64V3Clmul.Runtime.ReservePcsSeg
@@ -14,6 +18,7 @@ import ProverAsm.Heavy
   the defer flag.
 - `Call.EndAt.toReturn`: from 1418 to the return address, with `TransformPost`. `IN_TASK` is clear, and RDX is
   `deep_start`.
+- `Call.EndAt.clear`: a write of `IN_TASK`'s byte keeps `Call.EndAt`.
 - `Call.EndAt.returns`: the same from 1414, before `IN_TASK` is cleared.
 -/
 
@@ -333,6 +338,64 @@ theorem Call.EndAt.toReturn (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     rw [show ∀ x, off c.a.w x = c.a.w + BitVec.ofNat 64 x from fun _ => rfl, po_off]
     exact ProverAsm.Runtime.inRange_ofLt hlt
 
+/-- **The same state after a write of `IN_TASK`'s byte alone.** -/
+theorem Call.EndAt.clear (hp : Pre c)
+    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hit : c.ItOk it) (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it)
+    (hso : c.SinkOff it) {s s1 : MachineData} (h : c.EndAt it f bs ls σ s) (p2 : rspOf s1 = c.fbase + 8#64)
+    (p3 : s1.df = s.df) (p4 : reg s1 .rbp = reg s .rbp) (p6 : Kept s.dmem s1.dmem)
+    (p7 : SameOutside s.dmem s1.dmem (InRange it 1)) : c.EndAt it f bs ls σ s1 := by
+  have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
+      c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
+  have itFr : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
+  obtain ⟨deep, maxG, g1, g2, g3, g5, g4, hrows⟩ := id h.plan
+  -- all but `it` is as before
+  have same : ∀ {q}, q ≠ it → s1.dmem.get? q = s.dmem.get? q := fun hq => p7 _ fun hx => hq (eq_one hx)
+  have fw : ∀ {o v : Nat}, o + 8 ≤ 632 → WordAt s.dmem (c.fr o) 8 v → WordAt s1.dmem (c.fr o) 8 v :=
+    fun {o v} ho hw => hw.of_agree fun i hi => same fun e => itFr (by
+      rw [← e, show c.fr o = c.fbase + BitVec.ofNat 64 o from rfl, po_off]
+      exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))
+  have jOff : ∀ {q}, JobByte c.J c.H s.dmem q → q ≠ it := fun hq e => by
+    rw [e] at hq
+    rcases hq with hq | hq
+    · exact hso.inTask.1 (.inl hq)
+    · exact (h.grown _ hq).elim (fun hq => hso.inTask.1 (.inr hq)) hso.inTask.2
+  obtain ⟨eH, hiff⟩ := jobByte_same S0.reads fun q (hq : JobByte c.J c.H s.dmem q) => same (jOff hq)
+  have eH : c.H s1.dmem = c.H s.dmem := eH
+  have itQ := (hp.wd_quiet hit hin hs hc hcp (.inr (.inr (self_one it)))).1
+  obtain ⟨d, e1, e2⟩ := h.sink
+  refine ⟨p2, p3.trans h.df, by rw [p4]; exact h.flag, h.late.write p6 p7 fun q hq => ?_, fun hT =>
+      (h.words hT).keep fun q hq => same fun e => hcp.it (.inl (.inl ⟨hT, .inl (e ▸ hq)⟩)), by rw [eH]; exact h.new,
+      fun b hb => h.heap b (by rw [← eH]; exact hb), fun q ⟨b, hb, hx⟩ => h.grown q ⟨b, by rw [← eH]; exact hb, hx⟩,
+      h.order, ⟨d, e1, fun q hq => ?_⟩, h.half, fun q hq => (same fun e => hc.itStack ?_).trans (h.ret q hq),
+      fun y hy => fw ?_ (h.saved y hy), fw (by decide) h.res,
+      deep, maxG, g1, g2, g3, g5, fun y hy => fw ?_ (g4 y hy), fun r hr l hl j hj =>
+        (same fun e => ?_).trans (hrows r hr l hl j hj)⟩
+  · rw [eq_one hq]
+    exact ⟨itQ.gone, itQ.got, itQ.scr, itQ.array, .inl (.inl itQ.late)⟩
+  · by_cases hi : q = it
+    · exact absurd ⟨fun hj => jOff ((hiff q).1 hj) hi, .inr (.inr (.inr hi))⟩ hq
+    · exact (same hi).trans (e2 q fun hx => hq ⟨fun hj => hx.1 ((hiff q).1 hj), hx.2⟩)
+  · rw [← e]
+    obtain ⟨g1, g2, -, -⟩ := hp.geo
+    refine hp.stk_iff.mpr ?_
+    rw [NativeRustcX64.Sym.inRange_iff g2] at hq
+    omega
+  · exact (show ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
+      y.2 + 8 ≤ 632 by decide) y hy
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+    rcases hy with rfl | rfl | rfl | rfl | rfl <;> exact Nat.le_of_ble_eq_true rfl
+  · refine (hp.regs_free hit hin hs hc (.inr e)).1 ?_
+    have hj8 : j < 8 := by
+      have hj := hj
+      rwa [ProverAsm.Commit.X64.Keep.length_toBytes] at hj
+    have hlt : 8 * (r * c.a.numNtts + l) + j < 8 * (c.a.windowRows * c.a.numNtts) := by
+      have := Nat.mul_le_mul_right c.a.numNtts (Nat.succ_le_of_lt hr)
+      rw [Nat.succ_mul] at this
+      omega
+    rw [show ∀ x, off c.a.w x = c.a.w + BitVec.ofNat 64 x from fun _ => rfl, po_off]
+    exact ProverAsm.Runtime.inRange_ofLt hlt
+
 /-- **From 1414 to the return**, after the sink's last call. -/
 theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hp : Pre c)
     (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
@@ -342,8 +405,6 @@ theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     (hpc : s.pc = Host.addrOf (k + 1414)) :
     Eventually (step1 Host.exe) (fun st => st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data) s := by
-  have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
-      c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
   have itGone : ¬ c.RtGone it := hp.regs_gone hit hin hs hc hit.2.1 (.inr rfl)
   have itFr : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
   have z : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := BitVec.add_zero
@@ -371,61 +432,17 @@ theorem Call.EndAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
       · exact a01
       · exact ProverX64V3Clmul.Trace.apart_symm a01
       · exact absurd rfl hne
-  obtain ⟨deep, maxG, g1, g2, g3, g5, g4, hrows⟩ := id h.plan
+  obtain ⟨deep, _, -, g2, -, -, g4, -⟩ := id h.plan
   have hd64 : deep < 2 ^ 64 := by
     obtain ⟨_, _, -, -, -, -, -, h63, -⟩ := hp.args
     omega
   refine (hand_clear hk hwf hpc h.rsp hitw (g4 (64, deep) (by simp))).bind
     fun s1 ⟨p1, p2, p3, p4, p5, p6, p7, p8⟩ => ?_
-  -- all but `it` is as before
-  have same : ∀ {q}, q ≠ it → s1.data.dmem.get? q = s.data.dmem.get? q := fun hq => p7 _ fun hx => hq (eq_one hx)
-  have fw : ∀ {o v : Nat}, o + 8 ≤ 632 → WordAt s.data.dmem (c.fr o) 8 v → WordAt s1.data.dmem (c.fr o) 8 v :=
-    fun {o v} ho hw => hw.of_agree fun i hi => same fun e => itFr (by
-      rw [← e, show c.fr o = c.fbase + BitVec.ofNat 64 o from rfl, po_off]
-      exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))
-  have jOff : ∀ {q}, JobByte c.J c.H s.data.dmem q → q ≠ it := fun hq e => by
-    rw [e] at hq
-    rcases hq with hq | hq
-    · exact hso.inTask.1 (.inl hq)
-    · exact (h.grown _ hq).elim (fun hq => hso.inTask.1 (.inr hq)) hso.inTask.2
-  obtain ⟨eH, hiff⟩ := jobByte_same S0.reads fun q (hq : JobByte c.J c.H s.data.dmem q) => same (jOff hq)
-  have eH : c.H s1.data.dmem = c.H s.data.dmem := eH
-  have itQ := (hp.wd_quiet hit hin hs hc hcp (.inr (.inr (self_one it)))).1
-  obtain ⟨d, e1, e2⟩ := h.sink
-  refine Call.EndAt.toReturn (f := f) (bs := bs) (ls := ls) (σ := σ) hk hp hP hit hsh hs hin hc hso hC
-    ⟨p2, p3.trans h.df, by rw [p4]; exact h.flag, h.late.write p6 p7 fun q hq => ?_, fun hT =>
-      (h.words hT).keep fun q hq => same fun e => hcp.it (.inl (.inl ⟨hT, .inl (e ▸ hq)⟩)), by rw [eH]; exact h.new,
-      fun b hb => h.heap b (by rw [← eH]; exact hb), fun q ⟨b, hb, hx⟩ => h.grown q ⟨b, by rw [← eH]; exact hb, hx⟩,
-      h.order, ⟨d, e1, fun q hq => ?_⟩, h.half, fun q hq => (same fun e => hc.itStack ?_).trans (h.ret q hq),
-      fun y hy => fw ?_ (h.saved y hy), fw (by decide) h.res,
-      deep, maxG, g1, g2, g3, g5, fun y hy => fw ?_ (g4 y hy), fun r hr l hl j hj =>
-        (same fun e => ?_).trans (hrows r hr l hl j hj)⟩ p8 ?_ p1
-  · rw [eq_one hq]
-    exact ⟨itQ.gone, itQ.got, itQ.scr, itQ.array, .inl (.inl itQ.late)⟩
-  · by_cases hi : q = it
-    · exact absurd ⟨fun hj => jOff ((hiff q).1 hj) hi, .inr (.inr (.inr hi))⟩ hq
-    · exact (same hi).trans (e2 q fun hx => hq ⟨fun hj => hx.1 ((hiff q).1 hj), hx.2⟩)
-  · rw [← e]
-    obtain ⟨g1, g2, -, -⟩ := hp.geo
-    refine hp.stk_iff.mpr ?_
-    rw [NativeRustcX64.Sym.inRange_iff g2] at hq
-    omega
-  · exact (show ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
-      y.2 + 8 ≤ 632 by decide) y hy
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
-    rcases hy with rfl | rfl | rfl | rfl | rfl <;> exact Nat.le_of_ble_eq_true rfl
-  · refine (hp.regs_free hit hin hs hc (.inr e)).1 ?_
-    have hj8 : j < 8 := by
-      have hj := hj
-      rwa [ProverAsm.Commit.X64.Keep.length_toBytes] at hj
-    have hlt : 8 * (r * c.a.numNtts + l) + j < 8 * (c.a.windowRows * c.a.numNtts) := by
-      have := Nat.mul_le_mul_right c.a.numNtts (Nat.succ_le_of_lt hr)
-      rw [Nat.succ_mul] at this
-      omega
-    rw [show ∀ x, off c.a.w x = c.a.w + BitVec.ofNat 64 x from fun _ => rfl, po_off]
-    exact ProverAsm.Runtime.inRange_ofLt hlt
-  · rw [p5, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd64]
-    exact fw (by decide) (g4 (64, deep) (by simp))
+  refine (h.clear hp hP hit hs hin hc hcp hso p2 p3 p4 p6 p7).toReturn hk hp hP hit hsh hs hin hc hso hC p8 ?_ p1
+  rw [p5, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd64]
+  refine (g4 (64, deep) (by simp)).of_agree fun i hi => p7 _ fun hx => itFr ?_
+  rw [← eq_one hx, show c.fr 64 = c.fbase + BitVec.ofNat 64 64 from rfl, po_off]
+  exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
 
 end
 

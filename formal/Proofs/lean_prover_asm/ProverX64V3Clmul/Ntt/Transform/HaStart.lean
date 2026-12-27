@@ -121,6 +121,116 @@ theorem Call.LateM.rtCall {σ2 : RtState} {m2 : MachineData} (h : c.LateM it σ 
     · exact hx.elim
     · exact .inl (.inr (.inr (.inr (.inl (none_gone q hx)))))
 
+/-- **The call of `__tls_get_addr` for `IN_TASK`**, entered at `d1` with the return address stored: RAX is the thread's
+block, and the record goes on. -/
+theorem Call.LateM.inTaskCall {d1 : MachineData} (L1 : c.LateM it σ ls d1.dmem) (hp : Pre c) (hsh : c.OffShared it)
+    (hin : c.InlShared it) (hs : c.PubShared it) (hti : c.InTaskTls it) (hSc : Sc + 624 ≤ c.S) {tb : BitVec 64}
+    (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hrsp : rspOf d1 = c.fbase)
+    (hrdi : reg d1 .rdi = addrOf inTaskTlsIndexLabel) (hdf : d1.df = false) :
+    Eventually (step1 Host.exe) (fun s2 => s2.pc = retOf d1 ∧ rspOf s2.data = c.fbase + 8#64 ∧ s2.data.df = false ∧
+      reg s2.data .rax = tb ∧ (∀ r, calleeSaved r = true → reg s2.data r = reg d1 r) ∧
+      (∀ i < 632, s2.data.dmem.get? (c.fbase + BitVec.ofNat 64 i) = d1.dmem.get? (c.fbase + BitVec.ofNat 64 i)) ∧
+      (∀ q, ¬ scratchRet c.m0 c.S q → ¬ c.RtGone q → s2.data.dmem.get? q = d1.dmem.get? q) ∧
+      ∃ σ2, c.LateM it σ2 ls s2.data.dmem) ⟨d1, Kraken.label! "__tls_get_addr@PLT"⟩ := by
+  have hC1 := L1.core
+  have stk : ∀ q, scratchRet d1 Sc q → scratchRet c.m0 c.S q := fun q hq => (hp.callee_stk hSc hrsp hq).1
+  have hpre : RtPre c.rt Sc σ d1 := by
+    refine ⟨(hp.callee_ok hSc hrsp fun q hq => hC1.kept q (hp.stk_gone hs hq) (hp.stk_some hq)).1, hC1.rt.1,
+      hC1.rt.2.1, fun q hq ho => hp.stk_gone hs (stk q hq) (hC1.own q ho), hC1.rt.2.2, fun l hl i hi hq => ?_⟩
+    exact hp.pre.2.2.1.2.2.2.2.2 l hl i hi (stk _ hq)
+  have idx : ∀ i < 16, d1.dmem.get? (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) =
+      c.m0.dmem.get? (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) := fun i hi =>
+    have hq := ProverAsm.Runtime.inRange_ofLt hi
+    hC1.mem _ fun hx => hx.elim (hti.off _ hq) (hti.source _ hq)
+  obtain ⟨im, inw, iw⟩ := hti.index
+  have hw0 : WordAt d1.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := iw.of_agree fun i hi => by
+    have := idx (8 + i) (by omega)
+    rwa [← po_off] at this
+  refine (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ d1 ⟨hpre, by
+    rw [hrdi]
+    exact fun i hi => by rw [idx i hi]; exact im i hi, by rw [hrdi]; exact inw, hdf⟩).bind
+    fun s2 ⟨p1, p2, ⟨σ2, hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_
+  have L2 : c.LateM it σ2 ls s2.data.dmem := L1.rtCall hp hsh hin hs hSc hrsp hpost hlive hhk
+  have hax : reg s2.data .rax = tb := by
+    have hw0' := hw0.2
+    rw [hrax, hrdi]
+    show tb + BitVec.ofNat 64 (wordOf d1.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8) = tb
+    rw [hw0']
+    exact BitVec.add_zero _
+  -- a byte that the call keeps
+  have call : ∀ q, ¬ c.RtGone q → ¬ scratch d1 Sc q → s2.data.dmem.get? q = d1.dmem.get? q := fun q hg hx =>
+    hpost.frame q fun hy => by
+      rcases hy with hy | hy | hy | hy
+      · exact hg (hC1.own q hy)
+      · exact hx hy
+      · exact hy
+      · refine ProverAsm.Runtime.not_none_of_some (hC1.kept q hg ?_) hy
+        cases hm : c.m0.dmem.get? q with
+        | none => exact absurd (.inr (.inl (by unfold Unm; rw [hm]; rfl))) hg
+        | some v => rfl
+  have fr2 : ∀ i < 632, s2.data.dmem.get? (c.fbase + BitVec.ofNat 64 i) = d1.dmem.get? (c.fbase + BitVec.ofNat 64 i) :=
+    fun i hi => by
+      refine call _ (hp.stk_gone hs (hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))) fun hx => ?_
+      have hx : InRange (rspOf d1 - BitVec.ofNat 64 Sc) Sc (c.fbase + BitVec.ofNat 64 i) := hx
+      obtain ⟨g1, g2, g3, g4⟩ := hp.geo
+      have hr1 : rspOf d1 = c.fbase := hrsp
+      rw [hr1] at hx
+      have e1 : (c.fbase - BitVec.ofNat 64 Sc).toNat = c.fbase.toNat - Sc :=
+        ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
+      have e2 : (c.fbase + BitVec.ofNat 64 i).toNat = c.fbase.toNat + i := po_add (by omega)
+      rw [NativeRustcX64.Sym.inRange_iff (by rw [e1]; omega), e1, e2] at hx
+      omega
+  exact .done _ ⟨p1, by rw [p2, hrsp], hdf2, hax, hpost.1.1, fr2, fun q h1 h2 =>
+    call q h2 fun hx => h1 (stk q (BarFix.toRet hx)), σ2, L2⟩
+
+/-- The memory of the test of `IN_TASK` is well formed: the frame, `TOPOLOGY` and `IN_TASK`'s byte. -/
+theorem Call.LateM.flagEnv {d2 : MachineData} {tb : BitVec 64} (L2 : c.LateM it σ ls d2.dmem) (hp : Pre c)
+    (hsh : c.OffShared it) (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it)
+    (it2 : d2.dmem.get? it = some 0) : (hfEnv c.fbase it tb d2).WFRo := by
+  have z : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := BitVec.add_zero
+  have itR : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
+  obtain ⟨hall, hpw⟩ := hp.entry_facts
+  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hpw hall
+  obtain ⟨⟨-, -, -, -, aFT⟩, -⟩ := hpw
+  obtain ⟨-, -, -, -, -, nwT, -⟩ := hall
+  have aFT : Apart c.fbase 632 (addrOf topologyLabel) 20 := aFT
+  have aIF : Apart c.fbase 632 it 1 := ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide)
+    fun i hi hx => itR (by
+      obtain rfl : i = 0 := by omega
+      rwa [z] at hx)
+  have aIT : Apart it 1 (addrOf topologyLabel) 20 := ProverX64V3Clmul.Trace.apart_symm
+    (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hx => by
+      obtain rfl : i = 0 := by omega
+      rw [z] at hx
+      exact hsh.1 it (.inl (.inr (.inl hx))) rfl)
+  have frM : Mapped d2.dmem c.fbase 632 := fun i hi => by
+    have hq := hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (a := c.fbase) (n := 632) (by decide) hi)
+    exact L2.core.kept _ (hp.stk_gone hs hq) (hp.stk_some hq)
+  have tpM : Mapped d2.dmem (addrOf topologyLabel) 20 := fun i hi =>
+    PoolReady.reads_mapped (L2.ready hp hsh hin)
+      (.inl (.inr (.inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))))
+  refine Env.wf_of_ro ⟨⟨frM, hp.fr_nw⟩, ⟨tpM, nwT⟩, ⟨fun i hi => ?_, ?_⟩, trivial⟩ ?_
+  · obtain rfl : i = 0 := by omega
+    show (d2.dmem.get? (it + BitVec.ofNat 64 0)).isSome
+    rw [z, it2]
+    rfl
+  · show it.toNat + 1 ≤ 2 ^ 64
+    have := it.isLt
+    omega
+  · intro r r' b b' n n' hr hne h1 h2
+    have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
+    have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
+    have hr : r ∉ [1] := hr
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases (show r = 0 ∨ r = 2 by omega) with rfl | rfl <;>
+      rcases (show r' = 0 ∨ r' = 1 ∨ r' = 2 by omega) with rfl | rfl | rfl <;> cases h1 <;> cases h2
+    · exact absurd rfl hne
+    · exact aFT
+    · exact aIF
+    · exact ProverX64V3Clmul.Trace.apart_symm aIF
+    · exact aIT
+    · exact absurd rfl hne
+
 /-- **The record gives a site of the pool's dispatch**, its registers and `IN_TASK`'s address given, and the `call` slot
 of its vtable off the window. -/
 theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.Ok) (hp : Pre c) (hsh : c.OffShared it)
@@ -279,102 +389,22 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
       omega
     · exact H.same q hin'
   have L1 : c.LateM it σ ls s1.data.dmem := h.late.write hp hit hin hs hc hcp H.kept own1
-  have hC1 := L1.core
   have itR : ¬ InRange c.fbase 632 it := fun hx => hc.itStack (hp.fr_stk hx)
   have itGone : ¬ c.RtGone it := hp.regs_gone hit hin hs hc hit.2.1 (.inr rfl)
   -- the call
-  have stk : ∀ q, scratchRet s1.data Sc q → scratchRet c.m0 c.S q := fun q hq => (hp.callee_stk hSc H.rsp hq).1
-  have hpre : RtPre c.rt Sc σ s1.data := by
-    refine ⟨(hp.callee_ok hSc H.rsp fun q hq => hC1.kept q (hp.stk_gone hs hq) (hp.stk_some hq)).1, hC1.rt.1,
-      hC1.rt.2.1, fun q hq ho => hp.stk_gone hs (stk q hq) (hC1.own q ho), hC1.rt.2.2, fun l hl i hi hq => ?_⟩
-    exact hp.pre.2.2.1.2.2.2.2.2 l hl i hi (stk _ hq)
-  have idx : ∀ i < 16, s1.data.dmem.get? (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) =
-      c.m0.dmem.get? (addrOf inTaskTlsIndexLabel + BitVec.ofNat 64 i) := fun i hi =>
-    have hq := ProverAsm.Runtime.inRange_ofLt hi
-    hC1.mem _ fun hx => hx.elim (hti.off _ hq) (hti.source _ hq)
-  obtain ⟨im, inw, iw⟩ := hti.index
-  have hw0 : WordAt s1.data.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := iw.of_agree fun i hi => by
-    have := idx (8 + i) (by omega)
-    rwa [← po_off] at this
   obtain ⟨d1, pc1⟩ := s1
   have hpc1 : pc1 = Kraken.label! "__tls_get_addr@PLT" := H.pc
   subst hpc1
-  refine (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ d1 ⟨hpre, by
-    rw [H.rdi]
-    exact fun i hi => by rw [idx i hi]; exact im i hi, by rw [H.rdi]; exact inw, H.df.trans h.df⟩).bind
-    fun s2 ⟨p1, p2, ⟨σ2, hpost, hlive, hrax, hhk⟩, hdf2⟩ => ?_
-  have L2 : c.LateM it σ2 ls s2.data.dmem := L1.rtCall hp hsh hin hs hSc H.rsp hpost hlive hhk
-  have hax : reg s2.data .rax = tb := by
-    have hw0' := hw0.2
-    rw [hrax, H.rdi]
-    show tb + BitVec.ofNat 64 (wordOf d1.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8) = tb
-    rw [hw0']
-    exact BitVec.add_zero _
-  have sv2 : ∀ r, calleeSaved r = true → reg s2.data r = reg d1 r := hpost.1.1
-  -- a byte that the call keeps
-  have call : ∀ q, ¬ c.RtGone q → ¬ scratch d1 Sc q → s2.data.dmem.get? q = d1.dmem.get? q := fun q hg hx =>
-    hpost.frame q fun hy => by
-      rcases hy with hy | hy | hy | hy
-      · exact hg (hC1.own q hy)
-      · exact hx hy
-      · exact hy
-      · refine ProverAsm.Runtime.not_none_of_some (hC1.kept q hg ?_) hy
-        cases hm : c.m0.dmem.get? q with
-        | none => exact absurd (.inr (.inl (by unfold Unm; rw [hm]; rfl))) hg
-        | some v => rfl
-  have fr2 : ∀ i < 632, s2.data.dmem.get? (c.fbase + BitVec.ofNat 64 i) = d1.dmem.get? (c.fbase + BitVec.ofNat 64 i) :=
-    fun i hi => by
-      refine call _ (hp.stk_gone hs (hp.fr_stk (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))) fun hx => ?_
-      have hx : InRange (rspOf d1 - BitVec.ofNat 64 Sc) Sc (c.fbase + BitVec.ofNat 64 i) := hx
-      obtain ⟨g1, g2, g3, g4⟩ := hp.geo
-      have hr1 : rspOf d1 = c.fbase := H.rsp
-      rw [hr1] at hx
-      have e1 : (c.fbase - BitVec.ofNat 64 Sc).toNat = c.fbase.toNat - Sc :=
-        ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
-      have e2 : (c.fbase + BitVec.ofNat 64 i).toNat = c.fbase.toNat + i := po_add (by omega)
-      rw [NativeRustcX64.Sym.inRange_iff (by rw [e1]; omega), e1, e2] at hx
-      omega
-  have it2 : s2.data.dmem.get? it = some 0 := by
-    refine (call it itGone fun hx => hc.itStack (stk _ (BarFix.toRet hx))).trans ?_
-    exact (H.same it itR).trans h.clear
-  -- the walk after the call
-  have aIF : Apart c.fbase 632 it 1 := ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide)
-    fun i hi hx => itR (by
-      obtain rfl : i = 0 := by omega
-      rwa [z] at hx)
-  have aIT : Apart it 1 (addrOf topologyLabel) 20 := ProverX64V3Clmul.Trace.apart_symm
-    (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hx => by
-      obtain rfl : i = 0 := by omega
-      rw [z] at hx
-      exact hsh.1 it (.inl (.inr (.inl hx))) rfl)
-  have hwf2 : (hfEnv c.fbase it tb s2.data).WFRo := by
-    refine Env.wf_of_ro ⟨⟨frM L2, hp.fr_nw⟩, ⟨tpM L2, nwT⟩, ⟨fun i hi => ?_, ?_⟩, trivial⟩ ?_
-    · obtain rfl : i = 0 := by omega
-      show (s2.data.dmem.get? (it + BitVec.ofNat 64 0)).isSome
-      rw [z, it2]
-      rfl
-    · show it.toNat + 1 ≤ 2 ^ 64
-      have := it.isLt
-      omega
-    · intro r r' b b' n n' hr hne h1 h2
-      have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
-      have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
-      have hr : r ∉ [1] := hr
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases (show r = 0 ∨ r = 2 by omega) with rfl | rfl <;>
-        rcases (show r' = 0 ∨ r' = 1 ∨ r' = 2 by omega) with rfl | rfl | rfl <;> cases h1 <;> cases h2
-      · exact absurd rfl hne
-      · exact aFT
-      · exact aIF
-      · exact ProverX64V3Clmul.Trace.apart_symm aIF
-      · exact aIT
-      · exact absurd rfl hne
+  refine (L1.inTaskCall hp hsh hin hs hti hSc htls hplt H.rsp H.rdi (H.df.trans h.df)).bind
+    fun s2 ⟨p1, p2, hdf2, hax, sv2, fr2, call, σ2, L2⟩ => ?_
+  have it2 : s2.data.dmem.get? it = some 0 := (call it hc.itStack itGone).trans ((H.same it itR).trans h.clear)
+  have hwf2 := L2.flagEnv (tb := tb) hp hsh hin hs hc it2
   have hr14 : reg s2.data .r14 = BitVec.ofNat 64 (c.a.windowRows / 2 ^ c.a.blockLog c.T) :=
     (sv2 .r14 rfl).trans H.tasks
   have htl : c.a.windowRows / 2 ^ c.a.blockLog c.T < 2 ^ 64 := Nat.lt_of_le_of_lt hp.handTasks_le (by decide)
   have ht14 : (reg s2.data .r14).toNat = c.a.windowRows / 2 ^ c.a.blockLog c.T := by
     rw [hr14, BitVec.toNat_ofNat, Nat.mod_eq_of_lt htl]
-  refine (hand_flag hk hwf2 (p1.trans H.ret) (by rw [p2, H.rsp]) hax he it2 (L2.ready hp hsh hin).1.1 hp.T_lt).mono
+  refine (hand_flag hk hwf2 (p1.trans H.ret) p2 hax he it2 (L2.ready hp hsh hin).1.1 hp.T_lt).mono
     fun s3 ⟨F, hdst⟩ => ⟨σ2, ?_, by rw [ht14] at hdst; exact hdst⟩
   have L3 : c.LateM it σ2 ls s3.data.dmem := L2.write hp hit hin hs hc hcp F.kept fun q hq => F.same q fun hx =>
     hx.elim (fun hx => hq (.inl (by
@@ -418,7 +448,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
   -- a byte that nobody writes
   have far : ∀ q, ¬ scratchRet c.m0 c.S q → ¬ c.RtGone q → q ≠ it →
       s3.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 h3 => by
-    refine (F.same q fun hx => ?_).trans ((call q h2 fun hx => h1 (stk q (BarFix.toRet hx))).trans
+    refine (F.same q fun hx => ?_).trans ((call q h1 h2).trans
       (H.same q fun hx => h1 (hp.fr_stk hx)))
     rcases hx with hx | hx
     · refine h1 (hp.fr_stk ?_)

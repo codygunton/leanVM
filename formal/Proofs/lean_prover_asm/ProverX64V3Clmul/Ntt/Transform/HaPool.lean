@@ -118,6 +118,45 @@ theorem hand_rs_cases (hp : Pre c) {q : BitVec 64} (hq : InRegions (c.hoArgs Ss)
     | exact .inl (Nat.le_of_ble_eq_true rfl)
     | exact .inr (Nat.le_of_ble_eq_true rfl)
 
+/-- The `call` slot of the sink's vtable is free at `drain`'s entry, and none of its bytes is one of the job's or of its
+`Fresh`. -/
+theorem slot_free {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0) (hX : X.Ok)
+    (hp : Pre c) (hs : c.PubShared it) (hv : c.SinkOff it)
+    (hjo : JobOff c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0) (hS : S + drainFrame + 624 ≤ c.S)
+    {q : BitVec 64} (hq : InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q) :
+    c.Free S ls σ m0.dmem m q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧ ¬ c.j.Fresh q := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hjo.slot q hq
+  have hm : (c.m0.dmem.get? q).isSome := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      hsl, -⟩ := hp.pre
+    exact BarFix.mapped hsl.1.1 hq
+  exact ⟨E.free_of h hX hp hs hS h1 h2 h3 h4 h5 hm, fun hx => hx.elim (hv.slot q hq) h6, h7⟩
+
+/-- **The window's words** are free at `drain`'s entry, and none of their bytes is one of the job's or of its
+`Fresh`. -/
+theorem window_free {X : PubSite} (E : DrainEntry X c it k S ls σ m0.dmem o m) (h : PoolSite X c it ls σ m0)
+    (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) (hin : c.InlShared it) (hS : S + drainFrame + 624 ≤ c.S)
+    (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {q : BitVec 64}
+    (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
+    c.Free S ls σ m0.dmem m q ∧ ¬ JobByte c.J c.H c.m0.dmem q ∧ ¬ c.j.Fresh q := by
+  obtain ⟨ev, tb, hN, -, -, hI⟩ := hp.inputs hin
+  have hr : InRegions (c.inRs ev tb) q := ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
+    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
+  obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hI q hr
+  refine ⟨E.free_of h hX hp hs hS h1 h2 h3 h4 (hp.input_pool hN hr).1 h7, ?_, hfr q hq⟩
+  obtain ⟨-, -, -, -, -, -, hwJ, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, -, hwH, -⟩ := hp.pre
+  have e := ProverAsm.Runtime.eq_add_of_inRange hq
+  rintro (hj | ⟨b, hb, hx⟩)
+  · refine hwJ _ hq ?_
+    show c.J (c.a.w + BitVec.ofNat 64 _)
+    rw [← e]
+    exact hj
+  · refine hwH _ hq b hb ?_
+    show InRange b.1 b.2 (c.a.w + BitVec.ofNat 64 _)
+    rw [← e]
+    exact hx
+
 /-- **The bytes that the closure only reads** are free at `drain`'s entry, and none of them is one of the job's or of
 its `Fresh`. -/
 theorem hand_rs (E : DrainEntry handSite c it k S ls σ m0.dmem o m) (h : PoolSite handSite c it ls σ m0) (hp : Pre c)
@@ -131,29 +170,8 @@ theorem hand_rs (E : DrainEntry handSite c it k S ls σ m0.dmem o m) (h : PoolSi
   · have hst := hstk q (hp.fr_stk hq.1)
     have h88 := hq.2.1
     exact ⟨E.free_frame h hp hs hS hq.1 (by omega) (hand_inWr hp.fr_nw (by omega) hq.2.2), hst.2, hst.1⟩
-  · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hjo.slot q hq
-    have hm : (c.m0.dmem.get? q).isSome := by
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-        hsl, -⟩ := hp.pre
-      exact BarFix.mapped hsl.1.1 hq
-    exact ⟨E.free_of h handSite_ok hp hs hS h1 h2 h3 h4 h5 hm, fun hx => hx.elim (hv.slot q hq) h6, h7⟩
-  · obtain ⟨ev, tb, hN, -, -, hI⟩ := hp.inputs hin
-    have hr : InRegions (c.inRs ev tb) q := ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
-      List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
-    obtain ⟨h1, h2, h3, h4, -, -, h7⟩ := hI q hr
-    refine ⟨E.free_of h handSite_ok hp hs hS h1 h2 h3 h4 (hp.input_pool hN hr).1 h7, ?_, hfr q hq⟩
-    obtain ⟨-, -, -, -, -, -, hwJ, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-      -, -, -, -, -, -, -, -, -, -, -, hwH, -⟩ := hp.pre
-    have e := ProverAsm.Runtime.eq_add_of_inRange hq
-    rintro (hj | ⟨b, hb, hx⟩)
-    · refine hwJ _ hq ?_
-      show c.J (c.a.w + BitVec.ofNat 64 _)
-      rw [← e]
-      exact hj
-    · refine hwH _ hq b hb ?_
-      show InRange b.1 b.2 (c.a.w + BitVec.ofNat 64 _)
-      rw [← e]
-      exact hx
+  · exact slot_free E h handSite_ok hp hs hv hjo hS hq
+  · exact window_free E h handSite_ok hp hs hin hS hfr hq
 
 /-- The bytes that the closure only reads do not wrap around. -/
 theorem hand_nw (hp : Pre c) : ∀ r ∈ (c.hoArgs Ss).rs, NoWrap r.1 r.2 := by
@@ -177,6 +195,11 @@ theorem hand_nw (hp : Pre c) : ∀ r ∈ (c.hoArgs Ss).rs, NoWrap r.1 r.2 := by
     exact hwin.2.2.2.2.2.1
   all_goals exact fr ⟨Nat.le_of_ble_eq_true rfl, Nat.le_of_ble_eq_true rfl⟩
 
+/-- The window has a row. -/
+theorem Pre.rows_pos (hp : Pre c) : 0 < c.a.windowRows := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, h, -⟩ := hp.pre
+  rcases h with h | ⟨h, -⟩ <;> rw [h] <;> exact Nat.two_pow_pos _
+
 /-- The numbers of `hand_over`'s job. -/
 theorem Pre.handNum (hp : Pre c) : (c.hoArgs Ss).Num := by
   have hB := ProverAsm.Contract.Commit.BlockLog.blockLog_of_pre hp.pre
@@ -187,9 +210,7 @@ theorem Pre.handNum (hp : Pre c) : (c.hoArgs Ss).Num := by
     exact h
   have h2 : 2 ^ c.a.N ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) h63
   have hd : 2 ^ c.a.blockLog c.T ∣ c.a.windowRows := Nat.dvd_of_mod_eq_zero hB.2.1
-  have hpos : 0 < c.a.windowRows := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, h, -⟩ := hp.pre
-    rcases h with h | ⟨h, -⟩ <;> rw [h] <;> exact Nat.two_pow_pos _
+  have hpos := hp.rows_pos
   have hle : c.a.numNtts * 2 ^ c.a.blockLog c.T ≤ c.a.windowRows * c.a.numNtts := by
     rw [Nat.mul_comm]
     exact Nat.mul_le_mul_right _ (Nat.le_of_dvd hpos hd)

@@ -16,7 +16,6 @@ import ProverAsm.Heavy
   RBX, and the dispatch lock's address at `96(%rsp)`. RBP is kept. In memory only the two locks and the payload's word
   are written (`Released`).
 - `hand_clear`: from 1414 to 1418. The inline path of `hand_over` comes to 1414 too. The code clears `IN_TASK`.
-- `hand_skip`: from 1160 to 1418, if the deep pass did the last layers: it handed the rows over.
 - `hand_out`: from 1418 to the return. The code writes the result's 41 bytes from the frame's words (`endWords`), RDX
   and RBP's low byte, the defer flag, and pops the registers.
 -/
@@ -50,26 +49,6 @@ def clearGood (lf : Leaf) : Bool :=
 /-- The walk's memory at 1414. -/
 def clearEnv [Kraken.Labels] (B it : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 632), (it, 1)] with roRegions := [] }
-
-/-- At 1160: region `0` the frame. -/
-def skipS : SState := initRo [] [632] [(.rsp, .ptr 0 8)] [] [] []
-
-sym_walk wSkipH := run AdditiveNttF64Transform.code jt [1165, 1418] 1160 skipS
-
-/-- The ways to `hand_over`: `deep_start = 0`, or no layer is left. -/
-def skipBad : List (SBool × Bool) :=
-  [(.cmp .eq .W64 (.bin .and .W64 (.reg .rdx) (.reg .rdx)) (.lit 0), true),
-    (.and (.not (.cmp .ult .W64 (.load 0 32 8) (.reg .rdx))) (.not (.cmp .eq .W64 (.load 0 32 8) (.reg .rdx))), false)]
-
-/-- **The walk's leaf** at 1418: nothing is written. -/
-def skipGood (lf : Leaf) : Bool :=
-  decide (lf.stop = .at 1418) && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    decide (lf.S.reg .rbp = some (.reg .rbp)) && decide (lf.S.reg .rdx = some (.reg .rdx)) &&
-    ProverX64V3Clmul.Trace.writesIn [] lf.S
-
-/-- The walk's memory at 1160. -/
-def skipEnv [Kraken.Labels] (B : BitVec 64) (d : MachineData) : Env :=
-  { Env.ofMachine d [(B, 632)] with roRegions := [] }
 
 /-- At 1418: region `0` the frame (RSP its offset `8`), `1` the result, whose address is the frame's word at `528`. -/
 def endS : SState := initRo [] [632, 48] [(.rsp, .ptr 0 8)] [] [] [(.load 0 528 8, 1, 0)]
@@ -164,47 +143,6 @@ theorem hand_clear (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {
     rw [hf, show it + BitVec.ofNat 64 0 = it from BitVec.add_zero _] at h
     exact h.trans (congrArg some (show NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 0) 0 = 0 by decide))
 
-/-- **From 1160 to 1418 after a deep pass** (`0 < deep_start < N`): no register that the return reads changes, and
-memory is the same. -/
-theorem hand_skip (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState} {B : BitVec 64}
-    {n : Nat} (hwf : (skipEnv B st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1160)) (hsp : rspOf st.data = B + 8#64)
-    (hN : WordAt st.data.dmem (B + BitVec.ofNat 64 32) 8 n) (h64 : n < 2 ^ 64) (h0 : 0 < (reg st.data .rdx).toNat)
-    (hlt : (reg st.data .rdx).toNat < n) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 1418) ∧ rspOf st'.data = B + 8#64 ∧
-      st'.data.df = st.data.df ∧ reg st'.data .rbp = reg st.data .rbp ∧ reg st'.data .rdx = reg st.data .rdx ∧
-      Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem fun _ => False) st := by
-  have hm0 : Match (skipEnv B st.data) skipS st.data := by
-    refine match_ofMachine_ro ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
-    show reg st.data .rsp = B + BitVec.ofInt 64 8
-    exact hsp
-  have ebad : ∀ x ∈ skipBad, x.1.eval (skipEnv B st.data) = !x.2 := by
-    intro x hx
-    simp only [skipBad, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .rdx) (reg st.data .rdx)) (BitVec.ofNat 64 0) =
-        false
-      rw [cmp_eq]
-      simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-      exact decide_eq_false fun e => by rw [e] at h0; exact absurd h0 (by decide)
-    · show (!CmpOp.apply .ult .W64 ((skipEnv B st.data).load 0 32 8) (reg st.data .rdx) &&
-        !CmpOp.apply .eq .W64 ((skipEnv B st.data).load 0 32 8) (reg st.data .rdx)) = true
-      rw [ProverX64V3Clmul.Trace.eval_load (env := skipEnv B st.data) (r := 0) (off := 32) hN, cmp_ult, cmp_eq,
-        BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64, decide_eq_false (by omega), decide_eq_false fun e => by
-          rw [← e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64] at hlt
-          omega]
-      rfl
-  obtain ⟨lv, hw, hok⟩ : ∃ lv, run AdditiveNttF64Transform.code jt [1165, 1418] 1160 skipS = some lv ∧
-      ProverX64V3Clmul.DispKit.leavesOk skipGood skipBad lv = true := ⟨_, wSkipH, by decide +kernel⟩
-  refine walk_cases hk hw hwf (ProverX64V3Clmul.DispKit.leavesOk_retOk hok) hpc hm0 fun lf hlf st' h' => ?_
-  obtain ⟨hm, hcs, hpc'⟩ := h'
-  have hg := ProverX64V3Clmul.DispKit.leaf_good hok ebad hlf hcs
-  simp only [skipGood, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨⟨⟨⟨hstop, g1⟩, g2⟩, g3⟩, hwi⟩ := hg
-  rw [hstop] at hpc'
-  exact .done _ ⟨hpc', hm.regs .rsp _ g1, hm.df, hm.regs .rbp _ g2, hm.regs .rdx _ g3,
-    fun q hq => hm.kept_ro hwf q hq, fun q _ => ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf hwi
-      fun r hr => absurd hr List.not_mem_nil⟩
-
 /-- **From 1418 to the return**, `B` the frame's base, `res` the result, `f` the defer flag. -/
 theorem hand_out (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState} {B res : BitVec 64}
     {f : Bool} (hwf : (endEnv B res st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1418))
@@ -270,7 +208,6 @@ end
 
 #guard_axioms hand_join
 #guard_axioms hand_clear
-#guard_axioms hand_skip
 #guard_axioms hand_out
 
 end ProverX64V3Clmul.Ntt.Transform

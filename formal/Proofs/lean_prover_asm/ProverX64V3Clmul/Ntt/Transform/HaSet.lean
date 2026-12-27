@@ -235,26 +235,23 @@ theorem hand_setup (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {
         rw [hv56, ProverAsm.Commit.X64.Absorb.trunc32_apply (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h1.1)]) hm'
           hpc'), trivial⟩
 
-/-- **From the return of the call to the dispatch**, `it` `IN_TASK`'s byte, which is `0`: at 1246 with two tasks and two
-threads or more, else at the inline loop (1356). -/
-theorem hand_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState} {it tb : BitVec 64}
-    {T : Nat} (hwf : (hfEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1231))
+/-- **A walk from the return of the call**, `it` `IN_TASK`'s byte, which is `0`: it ends at a good leaf, whose
+conditions on the task count and the threads hold. -/
+theorem flag_run (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {cuts : List Nat} {start : Nat}
+    {good : Leaf → Bool} {lv : List Leaf} (hwk : run AdditiveNttF64Transform.code jt cuts start hfS = some lv)
+    (hok : ProverX64V3Clmul.DispKit.leavesOk good hfBad lv = true) {st : MachineState} {it tb : BitVec 64}
+    {T : Nat} (hwf : (hfEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + start))
     (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60) :
-    Eventually (step1 Host.exe) (fun st' => HandFlag B it st.data st'.data ∧
-      ((st'.pc = Host.addrOf (k + 1246) ∧ 2 ≤ (reg st.data .r14).toNat ∧ 2 ≤ T) ∨
-        (st'.pc = Host.addrOf (k + 1356) ∧ ((reg st.data .r14).toNat < 2 ∨ T = 1)))) st := by
+    Eventually (step1 Host.exe) (fun s => ∃ lf, good lf = true ∧ Match (hfEnv B it tb st.data) lf.S s.data ∧
+      Stop.Ok (hfEnv B it tb st.data) k s lf.stop ∧
+      (∀ b, (oneB, b) ∈ lf.conds → decide ((reg st.data .r14).toNat < 2) = b) ∧
+      ∀ b, (soloB, b) ∈ lf.conds → decide (T = 1) = b) st := by
   obtain ⟨perf, eff, t0, t8, t16, rfl, t1⟩ := ht
-  generalize hE : hfEnv B it tb st.data = E at hwf
-  have hr0 : E.regions[0]? = some (B, 632) := by rw [← hE]; rfl
-  have hr2 : E.regions[2]? = some (it, 1) := by rw [← hE]; rfl
+  generalize hE : hfEnv B it tb st.data = E at hwf ⊢
   have hb1 : E.base 1 = addrOf topologyLabel := by rw [← hE]; rfl
   have hmem : E.mem0 = st.data.dmem := by rw [← hE]; rfl
   have hregs : ∀ r, E.regs r = st.data.regs.get64 r := fun _ => by rw [← hE]; rfl
-  have hita : itaS.eval E = it := by
-    rw [← hE]
-    exact he.symm
-  have hdfE : E.df = st.data.df := by rw [← hE]; rfl
   have ld : ∀ {o m v : Nat}, WordAt st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 o) m v →
       E.load 1 o m = BitVec.ofNat 64 v := fun hw =>
     ProverX64V3Clmul.Trace.eval_load (by rw [hmem, hb1]; exact hw)
@@ -300,20 +297,40 @@ theorem hand_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     · show tb + addrOf inTaskDtpoffLabel = it + BitVec.ofInt 64 0
       rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
       exact he.symm
-  obtain ⟨lv, hwk, hok⟩ : ∃ lv, run AdditiveNttF64Transform.code jt [1246, 1356, 1497, 1570] 1231 hfS = some lv ∧
-      ProverX64V3Clmul.DispKit.leavesOk hfGood hfBad lv = true := ⟨_, wFlagH, by decide +kernel⟩
   refine walk_cases hk hwk hwf (ProverX64V3Clmul.DispKit.leavesOk_retOk hok) hpc hm0 fun lf hlf s h' => ?_
   obtain ⟨hm, hcs, hpc'⟩ := h'
-  have hg := ProverX64V3Clmul.DispKit.leaf_good hok ebad hlf hcs
+  refine .done _ ⟨lf, ProverX64V3Clmul.DispKit.leaf_good hok ebad hlf hcs, hm, hpc', fun b hb => ?_, fun b hb => ?_⟩
+  · rw [← eOne]
+    exact mem_of_allOf hcs hb
+  · rw [← eSolo]
+    exact mem_of_allOf hcs hb
+
+/-- **From the return of the call to the dispatch**, `it` `IN_TASK`'s byte, which is `0`: at 1246 with two tasks and two
+threads or more, else at the inline loop (1356). -/
+theorem hand_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState} {it tb : BitVec 64}
+    {T : Nat} (hwf : (hfEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1231))
+    (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
+    (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60) :
+    Eventually (step1 Host.exe) (fun st' => HandFlag B it st.data st'.data ∧
+      ((st'.pc = Host.addrOf (k + 1246) ∧ 2 ≤ (reg st.data .r14).toNat ∧ 2 ≤ T) ∨
+        (st'.pc = Host.addrOf (k + 1356) ∧ ((reg st.data .r14).toNat < 2 ∨ T = 1)))) st := by
+  have hr0 : (hfEnv B it tb st.data).regions[0]? = some (B, 632) := rfl
+  have hr2 : (hfEnv B it tb st.data).regions[2]? = some (it, 1) := rfl
+  have hita : itaS.eval (hfEnv B it tb st.data) = it := he.symm
+  have hT0 : 1 ≤ T := by
+    obtain ⟨_, _, -, -, -, rfl, h1⟩ := ht
+    exact h1
+  refine (flag_run hk wFlagH (good := hfGood) (by decide +kernel) hwf hpc hsp hax he h0 ht hT).mono fun s h' => ?_
+  obtain ⟨lf, hg, hm, hpc', c1, c2⟩ := h'
   simp only [hfGood, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hg
   obtain ⟨⟨⟨⟨⟨⟨⟨hst, g1⟩, g2⟩, g3⟩, g4⟩, g5⟩, g6⟩, g7⟩ := hg
   have hitw := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
     (hm.bytesAt_write hr0 (show 8 + 8 ≤ 632 by decide) (ProverX64V3Clmul.Runtime.wroteAt_get g6))
   rw [hita] at hitw
-  refine .done _ ⟨⟨hm.regs .rsp _ g1 |>.trans ?_, (hm.regs .rbp _ g2).trans (hregs _),
-    (hm.regs .r14 _ g3).trans (hregs _), hm.df.trans hdfE, fun q hq => hm.kept_ro hwf q (by rw [hmem]; exact hq),
+  refine ⟨⟨hm.regs .rsp _ g1 |>.trans ?_, hm.regs .rbp _ g2,
+    hm.regs .r14 _ g3, hm.df, fun q hq => hm.kept_ro hwf q hq,
     fun q hq => ?_, hitw, ?_⟩, ?_⟩
-  · show E.base 0 + BitVec.ofInt 64 8 = _
+  · show (hfEnv B it tb st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [Env.base_eq hr0]
     rfl
   · by_cases hin : InRange B 632 q
@@ -326,8 +343,8 @@ theorem hand_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
         refine hq (.inl ?_)
         have hx : 8 ≤ i ∧ i < 16 := hx
         exact ProverX64V3Clmul.DispKit.inRange_of_off hx.1 hx.2 (by omega)] at h
-      exact h.trans (by rw [hmem])
-    · refine (ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf g4 fun r hr b sz hb hin' => ?_).trans (by rw [hmem])
+      exact h
+    · refine ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf g4 fun r hr b sz hb hin' => ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl
       · rw [hr0] at hb; cases hb; exact hin hin'
@@ -340,28 +357,19 @@ theorem hand_flag (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     exact h.trans (congrArg some (show NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 1) 0 = 1 by decide))
   · rcases hst with ⟨⟨h1, h2⟩, h3⟩ | ⟨h1, h2⟩
     · rw [h1] at hpc'
-      have e2 := mem_of_allOf hcs h2
-      have e3 := mem_of_allOf hcs h3
-      simp only at e2 e3
-      rw [eOne, decide_eq_false_iff_not] at e2
-      rw [eSolo, decide_eq_false_iff_not] at e3
-      exact .inl ⟨hpc', by omega, by omega⟩
+      exact .inl ⟨hpc', Nat.le_of_not_lt (of_decide_eq_false (c1 _ h2)), by
+        have := of_decide_eq_false (c2 _ h3)
+        have := hT0
+        omega⟩
     · rw [h1] at hpc'
-      refine .inr ⟨hpc', h2.imp (fun h2 => ?_) fun h2 => ?_⟩
-      · have e2 := mem_of_allOf hcs h2
-        simp only at e2
-        rw [eOne, decide_eq_true_eq] at e2
-        exact e2
-      · have e2 := mem_of_allOf hcs h2
-        simp only at e2
-        rw [eSolo, decide_eq_true_eq] at e2
-        exact e2
+      exact .inr ⟨hpc', h2.imp (fun h2 => of_decide_eq_true (c1 _ h2)) fun h2 => of_decide_eq_true (c2 _ h2)⟩
 
 end
 
 end
 
 #guard_axioms hand_setup
+#guard_axioms flag_run
 #guard_axioms hand_flag
 
 end ProverX64V3Clmul.Ntt.Transform
