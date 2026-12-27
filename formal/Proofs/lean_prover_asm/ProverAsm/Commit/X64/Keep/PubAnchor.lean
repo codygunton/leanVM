@@ -10,9 +10,10 @@ import ProverAsm.Heavy
 segment starts from `absorb`'s own facts at its cut `cXs` (`Absorb.PXs`). They compare memory with the memory at
 `absorb`'s entry: the nodes and the counters are the same, and the flags are the entry's with the block's added.
 
-- `sinkAt2_absorb`: `SinkAt2` and `SinkSees` give those facts. The entry's memory is the memory now with the block's
+- `sinkAt2_absorbT`: `SinkAt2` and `SinkSees` give those facts. The entry's memory is the memory now with the block's
   flag set back to clear (`clearFlag`). The two differ in the flag's byte alone, and that byte is no node and no
-  counter.
+  counter. The entry is the tail call's from the sink's closure (`Sink.Tail`), on the builder's address.
+- `sinkAt2_absorb`: the same without the last sentence.
 
 Not here: the segment itself.
 -/
@@ -61,8 +62,9 @@ state that the pool's machine can be in (`SinkSees`). `D₁` is the memory of `s
 cleared. Then
 `D₁` represents a configuration `x` with the block at its first step. `absorb`'s precondition holds of `D₁` for the
 builder of `x` and the flags in `D₁`. From an entry in `D₁` the machine is at `cXs` in `st` with `absorb`'s facts there
-(`PXs`), and the old flag was clear. These are the premises of `Absorb.cXs_clear`. -/
-theorem sinkAt2_absorb {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+(`PXs`), and the old flag was clear. These are the premises of `Absorb.cXs_clear`. The entry `m1` has the memory `D₁`,
+the call's stack and rows, and the builder's address. -/
+theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hRI : ReadImage m0) {σp : RtState} {dp : MachineData}
     (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
@@ -79,7 +81,8 @@ theorem sinkAt2_absorb {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc prov
         (Absorb.PXs rt Ss σ₀ m1 (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) (Xn m1 x.1 pin.np pin.up pin.ups)
           x.1 (flagsHeld m0 D₁) (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i)
           (callRows cx m0 msg pin w i)) g st (rtRel σ₀.own) ∧
-      flagsDone (frameAt m0 1344) D₁ (g 27).toNat = false := by
+      flagsDone (frameAt m0 1344) D₁ (g 27).toNat = false ∧
+      Sink.Tail { m with dmem := D₁ } m1 ∧ reg m1 .rdi = frameAt m0 1344 := by
   have hL := layout_of_pin h hS hps
   obtain ⟨s₁, h0, rfl⟩ := h2.claimed
   have hrep := h2.rep
@@ -294,10 +297,33 @@ theorem sinkAt2_absorb {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc prov
     (fun r hr ↦ by cases hr) hP
   -- the entry's memory is `D₁`: it differs in the flag's byte, which is `absorb`'s to write
   refine ⟨d0, x, { m1 with dmem := D₁ }, g, hR, hst, hA1, ⟨hB.pc, ⟨hB.fixed.regs, hret1.symm, hB.fixed.base⟩, hB.wf,
-    hB.m, Kept.toRel hkp, fun q hq ↦ (hsD q fun h' ↦ hq ?_).symm, hB.outer, (fun r hr ↦ by cases hr), hB.p⟩, hd27⟩
+    hB.m, Kept.toRel hkp, fun q hq ↦ (hsD q fun h' ↦ hq ?_).symm, hB.outer, (fun r hr ↦ by cases hr), hB.p⟩, hd27,
+    hT, hp1⟩
   refine Or.inr (Or.inr (Or.inl (Or.inr (Or.inr ?_))))
   rw [eq_of_sub_lt_one h', ← hoA]
   exact hXf t hlt1
+
+/-- **`absorb`'s facts at `cXs` from boundary `2`**: `sinkAt2_absorbT`, with nothing said of the entry `m1`. -/
+theorem sinkAt2_absorb {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
+    (hRI : ReadImage m0) {σp : RtState} {dp : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
+    (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
+    {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
+    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
+      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {t : Nat} {D₁ : DataMem}
+    (htk : t = callRow cx m0 msg pin w i / 2 ^ cx.sh.b) (hD1 : D₁ = clearFlag (frameAt m0 1344) st.data.dmem t) :
+    ∃ d0 x m1 g, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
+        d0 (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (D₁, canonLs x.2) x ∧ AtStart (x.2 t) ∧
+      AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)
+        (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1 ∧
+      AtF ka m1 Absorb.fsz σ₀ Ss (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) Absorb.cXs
+        (Absorb.PXs rt Ss σ₀ m1 (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) (Xn m1 x.1 pin.np pin.up pin.ups)
+          x.1 (flagsHeld m0 D₁) (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i)
+          (callRows cx m0 msg pin w i)) g st (rtRel σ₀.own) ∧
+      flagsDone (frameAt m0 1344) D₁ (g 27).toNat = false :=
+  let ⟨d0, x, m1, g, hR, hst, hA, hX, hd, _⟩ := sinkAt2_absorbT h hS hRI hps hcx hfa hSs h2 hsees htk hD1
+  ⟨d0, x, m1, g, hR, hst, hA, hX, hd⟩
 
 end
 
@@ -306,6 +332,7 @@ end
 #guard_axioms cXs_memFree
 #guard_axioms cXs_words
 #guard_axioms cXs_regions
+#guard_axioms sinkAt2_absorbT
 #guard_axioms sinkAt2_absorb
 
 end ProverAsm.Commit.X64.Keep

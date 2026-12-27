@@ -23,18 +23,10 @@ that the machine's memory after the `lock xadd` represents `s3` (`readPRep`).
 - `samePRep_arrive`: the conclusion for memories. The machine and the model start from different configurations: the
   one that memory represents at the call's entry, and the one of the run invariant. The proof does not relate the two.
   It takes the three steps on the memory after the swap, and compares bytes.
-- `apreW_of_repP`: `absorb`'s precondition for each configuration that the entry's memory represents. The theorems of
-  the swap give their configuration by an existential, without this fact.
-- `swap_arrive_read`: the run from after the swap (`AfterSwap`) through the `lock xadd`, for a call of the sink.
 - `pSegs_two_run`: the three steps are segment `2` of `pSegs`.
+- `block_facts`: for a block at its first step, the three steps are the ones that `XaddCall.arrive` has.
 
-The anchor: `absorb`'s facts compare the nodes and the counters with its entry. They hold here because the run has no
-other claim's steps. With such steps the anchor must change. This file does not treat that.
-
-A block that is the whole level of the cut has no `lock xadd`: the second disjunct of `swap_arrive_read` (`absorb`'s
-epilogue after `complete` returned) is this case. In the model the climb step then goes to the root and leaves the task
-done (`cstep_node`), and the third step changes nothing (`cstep_done`). That memory at the epilogue represents this
-state is not proved here.
+`Keep/PubArrive.lean` has the run of the machine code, from boundary `2` of a sink call.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -435,157 +427,30 @@ theorem pSegs_two_run (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64)
   (congrArg (fun l ↦ runSteps (l.map (liftStep c)) s)
     (pSegs_succ cx p base uptr N cut Arena fa first0 c i 1)).trans rfl
 
-/-! ## A call of the sink -/
-
-/-- `absorb`'s precondition for another builder with the same leaves, cut and hasher that memory holds. -/
-theorem apreW_builder [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st st' : Builder}
-    {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat}
-    {xs : List K} {m : MachineData} (h : AbsorbPreW rt S lanes σ st np up ups fp done first xs m)
-    (hB : BuilderAt m.dmem (reg m .rdi) lanes st' np up ups fp) (hn : st'.numLeaves = st.numLeaves)
-    (hc : st'.cut = st.cut) (hl : st'.leaves = st.leaves) :
-    AbsorbPreW rt S lanes σ st' np up ups fp done first xs m := by
-  obtain ⟨h1, h2, h3, -, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
-  have hr : builderRegions (reg m .rdi) np up ups fp st' = builderRegions (reg m .rdi) np up ups fp st :=
-    Absorb.builderRegions_congr (reg m .rdi) np up ups fp hn hc
-  refine ⟨h1, h2, h3, hB, h5, ?_, by rw [hl]; exact h7, by rw [hr]; exact h8, h9, by rw [hn]; exact h10, h11, h12, h13,
-    h14, h15, by rw [hr]; exact h16, h17⟩
-  unfold Absorb.FlagsAtW at h6 ⊢
-  rw [hn, hc]
-  exact h6
+/-! ## A block at its first step -/
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {msg : List K} {m0 : MachineData} {cx : Ctx}
 
-/-- **`absorb`'s precondition for each configuration `x` that the memory at the call's entry represents**, from the
-premises of `claim_swap_readH`. `apreW_of_sinkCallP` gives it for some configuration. The precondition reads of the
-builder only what memory holds, and its leaves, cut and hasher, which are the tree's in each configuration. -/
-theorem apreW_of_repP {lanes : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hR : ReadImage m0) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg) {σ σ₀ : RtState}
-    {k first : Nat} {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) σ k first xs m)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) xs σ₀ m m.dmem) {d0 : DataMem} {x : MerkleConf}
+/-- **A block at its first step, for `absorb` and in the model.** Memory represents the configuration `x`, in which the
+block of the rows `xs` from row `first` is at its first step. Then the block's hashed builder is in order
+(`Absorb.HashedOk`). The model's three steps after the claim are the hashed builder, the climb and the arrival, as
+`XaddCall.arrive` has them. -/
+theorem block_facts {lanes : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hcx : KeepCtx cx T lanes m0 msg) {pin : JPins} {first : Nat} {xs : List K} {d d0 : DataMem} {x : MerkleConf}
     (hRep : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x) :
-    ∀ m1, Sink.Tail m m1 → AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem)
-      (flagsDone (frameAt m0 1344) m.dmem) first xs m1 := by
-  have hpre' := sinkCallPre_sees (sinkCallPre_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hpre)
-    (sinkSees_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hsees)
-  have hI := claimImage_of_readP h hR hpre' (live_of_sees hsees)
-  obtain ⟨d1, y, hRy, -, hA⟩ := apreW_of_sinkCallP h hS hps hcx hpre' hI
-  have hL := layout_of_pin h hS hps
-  have hups := ups_of_pin hps
-  have hInv : MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin)
-      (keepFree T sc) m.dmem := hpre'.2.2.2.2.2.1
-  obtain ⟨-, B0, C, B, φ, hrun⟩ := repP_run hRep
-  obtain ⟨-, B0', C', B', φ', hrun'⟩ := repP_run hRy
-  have hB : BuilderAt m.dmem (frameAt m0 1344) cx.sh.lanes x.1 pin.np pin.up pin.ups
-      (flagsOf (frameAt m0 1344) m.dmem) := by
-    have hu : ∀ j u, InUnits (2 ^ codeLogOf m0) j u → x.1.units j u < 2 ^ 64 := fun j u _ ↦
-      units_lt_of_run hrun j u
-    rcases hRep with hr | hp
-    · exact builderAt_of_rep hL hInv hr hcx.hlh hups.1 hups.2 hu
-    · exact builderAt_of_pub hL hInv hp hcx.hlh hups.1 hups.2 hu
-  intro m1 ht
-  have hp1 : reg m1 .rdi = frameAt m0 1344 := by
-    rw [ht.2.2.1, show reg m .rdi = frameAt m0 296 from hpre'.2.1]; exact hI.env
-  refine apreW_builder (hA m1 ht) ?_ (hrun.inv.numLeaves.trans hrun'.inv.numLeaves.symm)
-    (hrun.inv.cut.trans hrun'.inv.cut.symm) (hrun.inv.leaves.trans hrun'.inv.leaves.symm)
-  rw [ht.1, hp1, ← hcx.hl]
-  exact hB
-
-/-- **One sink call from after its claim's `xchgb` through `complete`'s first `lock xadd`.** The premises are those of
-`claim_swap_readH`, its conclusions at the swap (`hRep`, `hst`, `hsw`, `h2`), the claim's ownership of the block
-(`claim_owns_read` gives `hc` and `hcw`), and those of `cS_to_xaddIn` on the callees' contracts and stacks. `s1` is the
-model's state after the allocation, and `s2` the one after the claim's step.
-
-From the state `s'` after the swap, with no step of another call, the machine gets to a stop, to `absorb`'s epilogue
-after `complete` returned, or to the `lock xadd`, each step within `Rd` and `Wr`. At the `lock xadd` it is at an atomic
-access to the counter of the unit that the block's group arrives at. One machine step then gives:
-
-- the boundary `XAt` of the call of `complete`, at the model's builder and place;
-- memory that represents the model's state after three more steps of the claim. -/
-theorem swap_arrive_read {ka kq : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hR : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) {w : Nat}
-    {σ σ₀ : RtState} {k first : Nat} {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
-      (readHeap 4 m0 pin) σ k first xs m)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
-      (readHeap 4 m0 pin) xs σ₀ m m.dmem)
-    {s0 : DataMem × (Claim → MLoc)} (hM : readPRep cx σ0 T sc 4 m0 pin w m.dmem s0) {c : Claim}
-    (hc : first / 2 ^ cx.sh.b ∈ Ctx.claimBlocks (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) c)
-    (hcw : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b)) {d0 : DataMem} {x : MerkleConf}
-    (hRep : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut d0
-      (keepArena σ0 T sc 4 m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x)
-    (hst : AtStart (x.2 (first / 2 ^ cx.sh.b))) {A : BitVec 64} {s s' : MachineState}
-    (hsw : AfterSwap rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem)
-      (flagsDone (frameAt m0 1344) m.dmem) first xs ka m A s s')
-    (h2 : readPRep cx σ0 T sc 4 m0 pin w s'.data.dmem
-      (liftStep c (cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) c (first / 2 ^ cx.sh.b))
-        (liftStep c (pstep cx (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (first / 2 ^ cx.sh.b)) s0)))
-    {rt' : Runtime} (hfsz : Absorb.fsz ≤ Ss) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
-    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
-    (hb : rt'.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
-    {Rd Wr : BitVec 64 → Prop}
-    (hRd : ∀ m1, Sink.Tail m m1 → ∀ q, segRd Ss m1 x.1 pin.np pin.up pin.ups first xs q → Rd q)
-    (hWr : ∀ m1, Sink.Tail m m1 → ∀ q, segWr Ss m1 x.1 pin.np q → Wr q) :
-    let p := frameAt m0 1344
-    let t := first / 2 ^ cx.sh.b
-    let step := cstep cx p pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) c t
-    let s1 := liftStep c (pstep cx p (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) t) s0
-    let s2 := liftStep c step s1
-    let s3 := runSteps (List.replicate 3 (liftStep c step)) s2
-    let n := (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs).length >>> x.1.cut
-    let F := first >>> x.1.cut
-    let L := x.1.cut + Builder.climbHeight 4 n
-    let r := runAbsorb keccakF1600 2 (.node 64 x.1.cut F n) (Absorb.hashedSt x.1 first xs)
-    ∃ m1, Sink.Tail m m1 ∧
-      let Ret := fun s : MachineState ↦ ∃ g', AtF ka m1 Absorb.fsz σ₀ Ss
-        (Xa m1 x.1 pin.np pin.up pin.ups (flagsOf p m.dmem)) Absorb.cC
-        (Absorb.PC rt Ss 4 σ₀ m1 (Xa m1 x.1 pin.np pin.up pin.ups (flagsOf p m.dmem))
-          (Xn m1 x.1 pin.np pin.up pin.ups) x.1 pin.np pin.up pin.ups (flagsOf p m.dmem) (flagsDone p m.dmem) first
-          xs) g' s (rtRel σ₀.own)
-      Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ Ret s ∨
-        ∃ C : Complete.Call, XaddCall kq Sc S0 m1 x.1 pin.np pin.up pin.ups first xs Ret C s ∧
-          AtomicAt Host.exe [(unitAddr (fun j => pin.ups.getD j 0) L
-            ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)), 8)] s ∧
-          step1 Host.exe s fun s'' ↦ XAt kq C r.1 r.2 s'' ∧ readPRep cx σ0 T sc 4 m0 pin w s''.data.dmem s3) s' := by
-  intro p t step s1 s2 s3 n F L r
-  obtain ⟨⟨m1, ht, g, hX⟩, -⟩ := hsw
-  have hA := apreW_of_repP h hS hR hps hcx hpre hsees hRep m1 ht
-  have hL := layout_of_pin h hS hps
-  have hups := ups_of_pin hps
-  obtain ⟨-, hrdi, -, -, -, hInv, hP, -, hfit, -, -, hsJ, -⟩ := id hpre
-  have hInv : MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 4 m0).cut (builder0 4 m0).leaves (readTabs m0) (keepArena σ0 T sc 4 m0 pin)
-      (keepFree T sc) m.dmem := hInv
-  have hfit : MerkleFits (frameAt m0 1344) k first xs.length m.dmem := hfit
-  have hP : MerklePreP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepBlk T m0 msg) first xs
-      m.dmem := hP
-  have hxs : xs = keepBlk T m0 msg first := hP.1
-  obtain ⟨h0, hlen⟩ := rowBlock_readP h hcx hRep hxs
+      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (d, canonLs x.2) x)
+    (hst : AtStart (x.2 (first / 2 ^ cx.sh.b))) (hxs : xs = keepBlk T m0 msg first) (hdvd : 2 ^ cx.sh.b ∣ first) :
+    Absorb.HashedOk x.1 first xs ∧
+      runAbsorb cx.π 3 (.claimed (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b) (cx.rows (first / 2 ^ cx.sh.b))) x.1 =
+        runAbsorb keccakF1600 2 (.node 64 x.1.cut (first >>> x.1.cut)
+          ((ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs).length >>> x.1.cut))
+          (Absorb.hashedSt x.1 first xs) := by
   obtain ⟨-, B0, C0, B, φ, hrun⟩ := repP_run hRep
   have hlt := lt_of_atStartP hRep hst
-  have hlv : x.1.leaves = (builder0 4 m0).leaves := hrun.inv.leaves.trans hcx.hlh
-  have hrb : x.1.leaves.rowBytes = 8 * rwOf m0 := by rw [hlv]; rfl
-  -- the block's first row is the task's
-  have hfst : first / 2 ^ cx.sh.b * 2 ^ cx.sh.b = first := by
-    obtain ⟨h8, hdvd, -⟩ := hfit
-    rw [inv_rows hInv, ← hlv] at h8
-    have hk2 : 2 ^ k = 2 ^ cx.sh.b := Nat.eq_of_mul_eq_mul_right h0 (h8.symm.trans hlen)
-    rw [hk2] at hdvd
-    exact Nat.div_mul_cancel hdvd
+  have hrb : x.1.leaves.rowBytes = 8 * rwOf m0 := by rw [hrun.inv.leaves.trans hcx.hlh]; rfl
+  have hfst : first / 2 ^ cx.sh.b * 2 ^ cx.sh.b = first := Nat.div_mul_cancel hdvd
   -- the call's rows are the task's
   have hrows : ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs = cx.rows (first / 2 ^ cx.sh.b) := by
     have e := keepRows_eq (T := T) h (t := first / 2 ^ cx.sh.b) (by rw [← hcx.hh, ← hcx.hb]; exact hlt)
@@ -595,51 +460,14 @@ theorem swap_arrive_read {ka kq : Nat}
       .start first (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs) := by
     rw [hrows]
     exact (fresh_of_run hrun hlt hst).trans (by rw [hfst])
-  have hC : Absorb.HashedOk x.1 first xs := hashedOk_of_start hrun hcx.hπ hstx
-  have hrx := repMem_of_repP hL hInv hRep
-  -- the model's state before the claim step has the block at its first step
-  obtain ⟨d1, y, hRy, hy⟩ := samePRep_startP hL hfa hM hP c (first / 2 ^ cx.sh.b)
-  -- the machine's facts at the call of `absorb`
-  have hp1 : reg m1 .rdi = frameAt m0 1344 := by
-    have hpre' := sinkCallPre_sees (sinkCallPre_sub (readHeap_sub (lanes := 4) (m0 := m0) (pin := pin)) hpre)
-      (sinkSees_sub (readHeap_sub (lanes := 4) (m0 := m0) (pin := pin)) hsees)
-    have hI := claimImage_of_readP h hR hpre' (live_of_sees hsees)
-    rw [ht.2.2.1, show reg m .rdi = frameAt m0 296 from hrdi]; exact hI.env
-  have hsr : ∀ q, scratchRet m1 Ss q → scratchRet m Ss q := fun q hq ↦ by
-    unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
-  have hrx1 : RepMem pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut d0 m1.dmem x.1 := by
-    rw [ht.1]; exact hrx
-  have hrun1 := cXs_to_arrive (rt' := rt') (Rd := Rd) (Wr := Wr) hpa hpq hA hC hfsz hbl hleaf hSl hSc hb hHM hS0
-    (hRd m1 ht) (hWr m1 ht) hrx1 hups.2 hX
-  refine ⟨m1, ht, Eventually.monoR hrun1 fun s3' hs ↦ ?_⟩
-  rcases hs with hs | hs | ⟨C, hxC, hxn, hheap, hat, hstep⟩
-  · exact .inl hs
-  · exact .inr (.inl hs)
-  refine .inr (.inr ⟨C, hxC, hat, step1_mono hstep fun s4 ⟨q1, q2, q3⟩ ↦ ⟨q1, ?_⟩⟩)
-  rw [hp1] at hheap
-  -- the nodes and the counters are as at the entry
-  have hMe : ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut q →
-      s'.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ by
-    obtain ⟨b, hbm, hin⟩ := inBuilder_common hInv ⟨_, rfl⟩ hrx.numLeaves_eq hrx.cut_eq hups.1 hups.2 hq
-    rw [← ht.1]
-    exact hxn q ⟨b, by rw [regions_tail]; exact List.mem_append_left _ hbm, hin⟩
-  -- the three steps of the claimed block are `absorb`'s hashes, the climb and the arrival
-  have e3 : runAbsorb cx.π 3 (.claimed (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b) (cx.rows (first / 2 ^ cx.sh.b))) x.1 =
-      runAbsorb keccakF1600 2 (.node 64 x.1.cut (first >>> x.1.cut)
-        ((ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs).length >>> x.1.cut))
-        (Absorb.hashedSt x.1 first xs) := by
-    rw [hfst, ← hrows, hcx.hπ]
-    show runAbsorb keccakF1600 2
-      (absorbStep keccakF1600 (.claimed first
-        (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs)) x.1).2
-      (absorbStep keccakF1600 (.claimed first
-        (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs)) x.1).1 = _
-    simp only [absorbStep_claimed]
-  have hr3 : RepMem pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut d0 s4.data.dmem
-      (runAbsorb cx.π 3 (.claimed (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b) (cx.rows (first / 2 ^ cx.sh.b))) x.1).1 := by
-    rw [e3]; exact q2
-  exact samePRep_arrive hL hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hc hcw hRy hy h2 hRep hst hrx hMe hr3
-    fun q hj hnb ↦ q3 q (fun hq ↦ Or.elim hj (hsJ q (hsr q hq)) fun hh ↦ hheap q hh hq) hnb
+  refine ⟨hashedOk_of_start hrun hcx.hπ hstx, ?_⟩
+  rw [hfst, ← hrows, hcx.hπ]
+  show runAbsorb keccakF1600 2
+    (absorbStep keccakF1600 (.claimed first
+      (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs)) x.1).2
+    (absorbStep keccakF1600 (.claimed first
+      (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs)) x.1).1 = _
+  simp only [absorbStep_claimed]
 
 end
 
@@ -652,7 +480,6 @@ end
 #guard_axioms claimed_step
 #guard_axioms samePRep_arrive
 #guard_axioms pSegs_two_run
-#guard_axioms apreW_of_repP
-#guard_axioms swap_arrive_read
+#guard_axioms block_facts
 
 end ProverAsm.Commit.X64.Keep

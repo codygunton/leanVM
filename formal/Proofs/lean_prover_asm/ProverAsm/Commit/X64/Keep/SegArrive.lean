@@ -19,15 +19,18 @@ One call of `absorb`, entered at `m0`, has set its block's flag and is at `Absor
   was. A `calloc` step does not have this property: its writes to the runtime's memory are not in the write set.
   `noAlloc` is the runtime that takes no such step. The runs from `cS` are proved for each runtime, so they hold for
   `noAlloc`, and `step0In_alloc` gives them back for the first runtime.
-- `cXs_to_xaddRep`: from `cXs` to the `lock xadd`, confined, with the memory at `complete`'s entry (`RepMem`), the
+- `cXs_to_xaddW`: from `cXs` to the `lock xadd`, confined, with the memory at `complete`'s entry (`RepMem`), the
   bytes that the run leaves as they were, and two facts of the memory at `cXs`: the nodes and the counters are as at
-  `m0`, and the flags' block is off the stack.
+  `m0`, and the flags' block is off the stack. Or `complete` returned with no `lock xadd`: then the block's group is
+  the whole level of the cut. `cXs_to_xaddRep` says nothing more of that end.
 - `xadd_arrive`: at a `lock xadd` of a group the model's claim stands at, the machine is at an atomic access to the
   unit's counter. One machine step gives memory that represents the model's builder after two of the claim's steps, the
   climb and the arrival.
 - `XaddCall.arrive`: the same for `complete`'s first `lock xadd` in a call from `absorb`.
-- `cXs_to_arrive`: the run with that step at its end. Memory after the step is as at `cXs`, off the stack, the nodes
-  and the counters.
+- `ret_repMem`: at a return for a whole level, memory represents the model's builder after the same two steps: the
+  climb goes to the root and leaves the task done, and the second step changes nothing (`runAbsorb_whole`).
+- `cXs_to_arriveW`: the run with that step, or that return, at its end. Memory is as at `cXs`, off the stack, the nodes
+  and the counters. `cXs_to_arrive` says nothing more of the return.
 
 The nodes and the counters are compared with `absorb`'s entry `m0`. This needs that no other claim writes them after
 `m0`. The premise holds here because the run has no other call's steps. A proof for concurrent claims needs another
@@ -313,11 +316,13 @@ variable [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np 
 step within `Rd` and `Wr`, which hold `segRd` and `segWr`, the machine gets from `cXs` at `s0` to a stop, to `absorb`'s
 epilogue after `complete` returned (the block's group was the whole level of the cut), or to the `lock xadd`. There:
 
-- memory at `complete`'s entry represents the block's hashed builder (`cS_to_xaddRep`);
+- memory at `complete`'s entry represents the block's hashed builder (`XaddCall.repMem`);
 - each byte off `segWr` is as at `s0`;
 - at `s0` the nodes and the counters were as at `m0`, and the flags' block was off the stack;
-- the block has some ghosts (`Absorb.Shape`, `Absorb.Block`). -/
-theorem cXs_to_xaddRep (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+- the block has some ghosts (`Absorb.Shape`, `Absorb.Block`).
+
+The last three hold at the epilogue too. -/
+theorem cXs_to_xaddW (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
@@ -333,9 +338,10 @@ theorem cXs_to_xaddRep (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.Merk
     let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
       (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ Ret s ∨
-      ((∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
-          RepMem np uptr N cut d0 c.m0.dmem (Absorb.hashedSt st first xs)) ∧
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
+      (((Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
+          ∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
+            RepMem np uptr N cut d0 c.m0.dmem (Absorb.hashedSt st first xs)) ∧
         SameOutside s0.data.dmem s.data.dmem (segWr S m0 st np) ∧
         (∀ q, Xn m0 st np up ups q → s0.data.dmem.get? q = m0.dmem.get? q) ∧
         (∀ q, HeapAt (merkleHeap (reg m0 .rdi)) s0.data.dmem q → ¬ scratchRet m0 S q) ∧
@@ -361,19 +367,192 @@ theorem cXs_to_xaddRep (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.Merk
     have hq : InRange f nf q := hq
     have h3 : ¬ scratchRet m0 S (f + BitVec.ofNat 64 (q - f).toNat) := (hfl _ hq).2.2.1
     rwa [← eq_add_of_inRange hq] at h3
-  have h2 := eventually_callFrame (cS_to_xaddRep (rt' := noAlloc rt') (Rd := segRd S m0 st np up ups first xs)
-    (Wr := segWr S m0 st np) hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0 (fun _ h ↦ h) (fun _ h ↦ h) hrep huptr hA1)
+  have h3 : Eventually (step0In Host.exe (noAlloc rt') (segRd S m0 st np up ups first xs) (segWr S m0 st np))
+      (fun s ↦ AtStop s ∨
+        (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
+        AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
+    refine (Absorb.cS_to_intoIn_any (rt' := noAlloc rt') (Rd := segRd S m0 st np up ups first xs)
+      (Wr := segWr S m0 st np) hpa h hC hS hbl hleaf hSl hb hHM (by omega) hSc
+      (fun q hq ↦ .inr (.inr hq)) (fun q hq ↦ blockWr_seg h hsh hbk hq) hA1).bindR fun s2 hs2 ↦ ?_
+    rcases hs2 with hs2 | hs2
+    · exact .done _ (.inl hs2)
+    · exact into_to_xaddW (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hHM hS0 (fun _ h ↦ h) (fun _ h ↦ h) hs2
+  have h2 := eventually_callFrame h3
   refine (h2.of_imp fun _ _ hs ↦ step0In_alloc (ProverAsm.Keccak.X64.step0In_mono hRd hWr hs)).monoR
     fun s' ⟨hs', hso'⟩ ↦ ?_
-  rcases hs' with hs' | hs' | hs'
+  have hfr : SameOutside s0.data.dmem s'.data.dmem (segWr S m0 st np) :=
+    fun q hq ↦ (hso' q hq).trans (hso q fun h ↦ hq (.inl h))
+  rcases hs' with hs' | hs' | ⟨c, hc⟩
   · exact .inl hs'
-  · exact .inr (.inl hs')
-  · exact .inr (.inr ⟨hs', fun q hq ↦ (hso' q hq).trans (hso q fun h ↦ hq (.inl h)), hx, hh, g1, hsh, hbk⟩)
+  · exact .inr ⟨.inl hs', hfr, hx, hh, g1, hsh, hbk⟩
+  · exact .inr ⟨.inr ⟨c, hc, hc.repMem h hsh hbk hrep huptr⟩, hfr, hx, hh, g1, hsh, hbk⟩
 
-/-- **From the claimed flag through `complete`'s first `lock xadd`**: `cXs_to_xaddRep`, and `XaddCall.arrive` at its
-end. At the `lock xadd` the machine is at an atomic access to the counter of the unit that the block's group arrives
-at. One machine step then gives memory that represents the block's hashed builder after the model's climb and arrival,
-and that is as at `s0` off the stack, the nodes and the counters. -/
+/-- **From the claimed flag to `complete`'s first `lock xadd`, confined**: `cXs_to_xaddW`, a return with no more
+said. -/
+theorem cXs_to_xaddRep (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
+    (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
+    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S)
+    (hb : rt'.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
+    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q)
+    (hWr : ∀ q, segWr S m0 st np q → Wr q) {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
+    (hrep : RepMem np uptr N cut d0 m0.dmem st) (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
+      (Absorb.PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
+        (rtRel σ0.own)) :
+    let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
+      (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+        (rtRel σ0.own)
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨ Ret s ∨
+      ((∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
+          RepMem np uptr N cut d0 c.m0.dmem (Absorb.hashedSt st first xs)) ∧
+        SameOutside s0.data.dmem s.data.dmem (segWr S m0 st np) ∧
+        (∀ q, Xn m0 st np up ups q → s0.data.dmem.get? q = m0.dmem.get? q) ∧
+        (∀ q, HeapAt (merkleHeap (reg m0 .rdi)) s0.data.dmem q → ¬ scratchRet m0 S q) ∧
+        ∃ g1, Absorb.Shape st xs g1 ∧ Absorb.Block st first g1)) s0 := by
+  intro Ret
+  refine (cXs_to_xaddW hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0 hRd hWr hrep huptr hA).monoR fun s hs ↦ ?_
+  rcases hs with hs | ⟨⟨hs, -⟩ | hs, hr⟩
+  · exact .inl hs
+  · exact .inr (.inl hs)
+  · exact .inr (.inr ⟨hs, hr⟩)
+
+omit [Host] in
+/-- The model's two steps of a group that is a whole level: the climb goes to the root and leaves the task done, and
+the second step changes nothing. -/
+theorem runAbsorb_whole {π : KeccakState → KeccakState} {fuel L F n : Nat} {b : Builder} (hw : n = b.width L) :
+    runAbsorb π 2 (.node (fuel + 1) L F n) b = (Builder.complete π (fuel + 1) b L F n, .done) := by
+  show runAbsorb π 1 (absorbStep π (.node (fuel + 1) L F n) b).2 (absorbStep π (.node (fuel + 1) L F n) b).1 = _
+  simp only [absorbStep, Builder.complete, ite_eq_left hw]
+  exact runAbsorb_done π 1 _
+
+/-- A byte of the nodes' buffer that is no node and no counter of `RepMem`: a builder of `absorb`'s shape does not write
+it. -/
+theorem buffer_not_written (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) {b : Builder}
+    (hbn : b.numLeaves = st.numLeaves) (hbc : b.cut = st.cut) {uptr : Nat → BitVec 64} {N cut : Nat}
+    (hN : b.numLeaves = N) (hcut : b.cut = cut) {q : BitVec 64}
+    (hbuf : InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q) (hbq : ¬ InBuilder np uptr N cut q) :
+    ¬ BuilderWrites (reg m0 .rdi) np up ups b q := by
+  intro hw
+  rcases hw with ⟨j, i, hcj, hj, hi, -, hin⟩ | ⟨r, hrm, hin⟩
+  · rw [← hN, ← hcut] at hbq
+    exact hbq (.inl ⟨j, i, ⟨hcj, hj, hi⟩, by rw [Absorb.nodeAddr_eq np hcj]; exact hin⟩)
+  · rw [Absorb.builderRegions_congr _ _ _ _ _ hbn hbc] at hrm
+    have hn0 : 0 < (2 * st.numLeaves) >>> st.cut - 1 := by
+      have h' := hbuf
+      unfold InRange at h'
+      omega
+    obtain ⟨-, hnw, -, -, -, hap⟩ := Absorb.out_facts h (o := 0) hn0 (Nat.le_of_eq (Nat.zero_add _))
+    have e0 : np + BitVec.ofNat 64 (32 * 0) = np := BitVec.add_zero np
+    have hap := hap r hrm
+    rw [e0] at hnw hap
+    have hnb := (Absorb.aRs_off h (Absorb.mem_aRs_of_tail (xs := xs)
+      (Absorb.mem_tail_of_none (fp := fp) (List.mem_of_mem_tail hrm)))).1.1
+    exact ProverAsm.Runtime.not_inRange_both hap hnw hnb hbuf hin
+
+/-- **`absorb` after `complete` returned, in memory**: it represents the model's builder after the block's `absorb`. A
+byte of the nodes' buffer that is no node is as at `absorb`'s entry. -/
+theorem ret_repMem (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
+    {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem} (hrep : RepMem np uptr N cut d0 m0.dmem st)
+    (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j]) {g : Nat → BitVec 64} {s : MachineState}
+    (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
+      (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s
+        (rtRel σ0.own)) :
+    RepMem np uptr N cut d0 s.data.dmem (Absorb.absorbSt st first xs) ∧
+      ∀ q, InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q → ¬ InBuilder np uptr N cut q →
+        s.data.dmem.get? q = m0.dmem.get? q := by
+  obtain ⟨-, -, -, hsh, hbk, ⟨_, ⟨f, nf⟩, -, -, hol, -⟩, hkp, hB⟩ := hA.p
+  have e := Absorb.absorb_hashed st first xs
+  have hn : (Absorb.absorbSt st first xs).numLeaves = st.numLeaves := by
+    show (st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs)).numLeaves = _
+    rw [e, Builder.complete_numLeaves, Absorb.hashedSt_numLeaves]
+  have hc : (Absorb.absorbSt st first xs).cut = st.cut := by
+    show (st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs)).cut = _
+    rw [e, Builder.complete_cut, Absorb.hashedSt_cut]
+  have hgrow : Builder.Grows st (Absorb.absorbSt st first xs) := by
+    show Builder.Grows st (st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs))
+    rw [e]
+    exact (Absorb.grows_hashed hsh hbk (Absorb.apre_flags h).1).trans hC.1
+  refine ⟨Absorb.repMem_of_writes h hn hc hgrow (hB _ hol) (fun q hq hw ↦ hkp q hq (Absorb.xn_mapped h hq) hw) hrep
+    huptr, fun q hbuf hbq ↦ ?_⟩
+  have hX : Xn m0 st np up ups q :=
+    ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], hbuf⟩
+  exact hkp q hX (Absorb.xn_mapped h hX)
+    (buffer_not_written h hn hc (hn.trans hrep.numLeaves_eq) (hc.trans hrep.cut_eq) hbuf hbq)
+
+/-- **From the claimed flag through `complete`'s first `lock xadd`**: `cXs_to_xaddW`, with `XaddCall.arrive` or
+`ret_repMem` at its end.
+
+- At the `lock xadd` the machine is at an atomic access to the counter of the unit that the block's group arrives at.
+  One machine step then gives memory that represents the block's hashed builder after the model's climb and arrival.
+- At `absorb`'s epilogue the group was the whole level. Memory represents the same builder `r.1`, and the model's task
+  is done.
+
+In both, memory is as at `s0` off the stack, the nodes and the counters. -/
+theorem cXs_to_arriveW (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
+    (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
+    (hS : Absorb.fsz ≤ S) {Sl Sc S0 : Nat} (hbl : rt'.budget ≤ Sl)
+    (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S)
+    (hb : rt'.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
+    {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, segRd S m0 st np up ups first xs q → Rd q)
+    (hWr : ∀ q, segWr S m0 st np q → Wr q) {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
+    (hrep : RepMem np uptr N cut d0 m0.dmem st) (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j])
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
+      (Absorb.PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
+        (rtRel σ0.own)) :
+    let Ret := fun s : MachineState ↦ ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
+      (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+        (rtRel σ0.own)
+    let n := (rowsOf st.leaves.rowBytes xs).length >>> st.cut
+    let F := first >>> st.cut
+    let L := st.cut + Builder.climbHeight 4 n
+    let r := runAbsorb keccakF1600 2 (.node 64 st.cut F n) (Absorb.hashedSt st first xs)
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
+      ((∀ q, Xn m0 st np up ups q → s0.data.dmem.get? q = m0.dmem.get? q) ∧
+        (∀ q, HeapAt (merkleHeap (reg m0 .rdi)) s0.data.dmem q → ¬ scratchRet m0 S q) ∧
+        ((Ret s ∧ r.2 = .done ∧ RepMem np uptr N cut d0 s.data.dmem r.1 ∧
+            ∀ q, ¬ scratchRet m0 S q → ¬ InBuilder np uptr N cut q → s.data.dmem.get? q = s0.data.dmem.get? q) ∨
+          ∃ c : Complete.Call, XaddCall kq Sc S0 m0 st np up ups first xs Ret c s ∧
+            AtomicAt Host.exe
+              [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes (N >>> L)), 8)] s ∧
+            step1 Host.exe s fun s' ↦ XAt kq c r.1 r.2 s' ∧ RepMem np uptr N cut d0 s'.data.dmem r.1 ∧
+              ∀ q, ¬ scratchRet m0 S q → ¬ InBuilder np uptr N cut q →
+                s'.data.dmem.get? q = s0.data.dmem.get? q))) s0 := by
+  intro Ret n F L r
+  refine Eventually.monoR (cXs_to_xaddW hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0 hRd hWr hrep huptr hA)
+    fun s hs ↦ ?_
+  rcases hs with hs | ⟨⟨⟨g', hr⟩, hwh⟩ | ⟨c, hx, hr⟩, hso, hxn, hh, -⟩
+  · exact .inl hs
+  · -- `complete` returned: the block's group is the whole level
+    have hw : n = (Absorb.hashedSt st first xs).width st.cut :=
+      hwh.trans (congrArg (· >>> st.cut) (Absorb.hashedSt_numLeaves st first xs)).symm
+    have er : r = (Absorb.absorbSt st first xs, .done) :=
+      (runAbsorb_whole (π := keccakF1600) (fuel := 63) (L := st.cut) (F := F) hw).trans
+        (congrArg (fun b ↦ (b, AbsorbPc.done)) (Absorb.absorb_hashed st first xs).symm)
+    obtain ⟨h1, h2⟩ := ret_repMem h hC hrep huptr hr
+    refine .inr ⟨hxn, hh, .inl ⟨⟨g', hr⟩, by rw [er], by rw [er]; exact h1, fun q hq hbq ↦ ?_⟩⟩
+    by_cases hbuf : InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q
+    · exact (h2 q hbuf hbq).trans
+        (hxn q ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], hbuf⟩).symm
+    · exact hso q fun h' ↦ h'.elim hq hbuf
+  obtain ⟨hat, hstep⟩ := hx.arrive hpq hC hr huptr
+  refine .inr ⟨hxn, hh, .inr ⟨c, hx, hat, step1_mono hstep fun s' ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, fun q hq hbq ↦ ?_⟩⟩⟩
+  have hsc : ¬ scratch c.m0 c.S q := fun h' ↦ hq (Finish.callee_stack (Absorb.apre_rt h)
+    (by rw [hx.stack_eq]; exact hSc) hx.rsp_eq (Absorb.scratchRet_of_scratch h')).1
+  obtain ⟨e1, e2⟩ := h3 q hsc hbq
+  by_cases hbuf : InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q
+  · -- in the nodes' buffer, off every node: no step writes it after `m0`
+    have hX : Xn m0 st np up ups q :=
+      ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], hbuf⟩
+    exact e1.trans ((hx.keep q hX (buffer_not_written h (Absorb.hashedSt_numLeaves st first xs)
+      (Absorb.hashedSt_cut st first xs) hr.numLeaves_eq hr.cut_eq hbuf hbq)).trans (hxn q hX).symm)
+  · exact (e1.trans e2.symm).trans (hso q fun h' ↦ h'.elim hq hbuf)
+
+/-- **From the claimed flag through `complete`'s first `lock xadd`**: `cXs_to_arriveW`, a return with no more said. -/
 theorem cXs_to_arrive (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
@@ -404,38 +583,11 @@ theorem cXs_to_arrive (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.Merkl
           ∀ q, ¬ scratchRet m0 S q → ¬ InBuilder np uptr N cut q →
             s'.data.dmem.get? q = s0.data.dmem.get? q) s0 := by
   intro Ret n F L r
-  refine Eventually.monoR (cXs_to_xaddRep hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0 hRd hWr hrep huptr hA)
-    fun s hs ↦ ?_
-  rcases hs with hs | hs | ⟨⟨c, hx, hr⟩, hso, hxn, hh, -⟩
+  refine (cXs_to_arriveW hpa hpq h hC hS hbl hleaf hSl hSc hb hHM hS0 hRd hWr hrep huptr hA).monoR fun s hs ↦ ?_
+  rcases hs with hs | ⟨hxn, hh, ⟨hs, -⟩ | ⟨c, hx, hs⟩⟩
   · exact .inl hs
   · exact .inr (.inl hs)
-  obtain ⟨hat, hstep⟩ := hx.arrive hpq hC hr huptr
-  refine .inr (.inr ⟨c, hx, hxn, hh, hat, step1_mono hstep fun s' ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, fun q hq hbq ↦ ?_⟩⟩)
-  have hsc : ¬ scratch c.m0 c.S q := fun h' ↦ hq (Finish.callee_stack (Absorb.apre_rt h)
-    (by rw [hx.stack_eq]; exact hSc) hx.rsp_eq (Absorb.scratchRet_of_scratch h')).1
-  obtain ⟨e1, e2⟩ := h3 q hsc hbq
-  by_cases hbuf : InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) q
-  · -- in the nodes' buffer, off every node: no step writes it after `m0`
-    have hX : Xn m0 st np up ups q :=
-      ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], hbuf⟩
-    refine e1.trans ((hx.keep q hX fun hw ↦ ?_).trans (hxn q hX).symm)
-    rcases hw with ⟨j, i, hcj, hj, hi, -, hin⟩ | ⟨b, hbm, hin⟩
-    · rw [← hr.numLeaves_eq, ← hr.cut_eq] at hbq
-      exact hbq (.inl ⟨j, i, ⟨hcj, hj, hi⟩, by rw [Absorb.nodeAddr_eq np hcj]; exact hin⟩)
-    · rw [Absorb.builderRegions_congr _ _ _ _ _ (Absorb.hashedSt_numLeaves st first xs)
-        (Absorb.hashedSt_cut st first xs)] at hbm
-      have hn0 : 0 < (2 * st.numLeaves) >>> st.cut - 1 := by
-        have h' := hbuf
-        unfold InRange at h'
-        omega
-      obtain ⟨-, hnw, -, -, -, hap⟩ := Absorb.out_facts h (o := 0) hn0 (Nat.le_of_eq (Nat.zero_add _))
-      have e0 : np + BitVec.ofNat 64 (32 * 0) = np := BitVec.add_zero np
-      have hap := hap b hbm
-      rw [e0] at hnw hap
-      have hnb := (Absorb.aRs_off h (Absorb.mem_aRs_of_tail (xs := xs)
-        (Absorb.mem_tail_of_none (fp := fp) (List.mem_of_mem_tail hbm)))).1.1
-      exact ProverAsm.Runtime.not_inRange_both hap hnw hnb hbuf hin
-  · exact (e1.trans e2.symm).trans (hso q fun h' ↦ h'.elim hq hbuf)
+  · exact .inr (.inr ⟨c, hx, hxn, hh, hs⟩)
 
 end
 
@@ -445,7 +597,10 @@ end
 #guard_axioms eventually_callFrame
 #guard_axioms xadd_arrive
 #guard_axioms XaddCall.arrive
+#guard_axioms cXs_to_xaddW
 #guard_axioms cXs_to_xaddRep
+#guard_axioms ret_repMem
+#guard_axioms cXs_to_arriveW
 #guard_axioms cXs_to_arrive
 
 end ProverAsm.Commit.X64.Keep
