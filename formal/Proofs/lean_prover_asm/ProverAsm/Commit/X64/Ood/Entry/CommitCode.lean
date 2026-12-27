@@ -95,7 +95,8 @@ theorem commit_ood_stop (hP : CodePlaced commitCode)
     (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ :=
-  commit_ood_budget (rt := rt.withBudget S0) hP hp hR.withBudget rfl hSw hS htb hoff h e hI hmsg hbc
+  (commit_ood_budget (rt := rt.withBudget S0) hP hp hR.withBudget rfl hSw hS htb hoff h e hI hmsg hbc).mono
+    fun _ hs => hs.imp_left fun ⟨hpc, hq⟩ => ⟨hpc, hq.ofBudget⟩
 
 /-- `commit_ood_stop` with the trusted postcondition of `ood_sample`. -/
 theorem commit_ood_code (hP : CodePlaced commitCode)

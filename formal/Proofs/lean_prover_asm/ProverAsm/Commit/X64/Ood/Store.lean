@@ -54,7 +54,8 @@ pointer `p`, the point's `Vec` of capacity `zcap` and pointer `zp`, the proof's 
 code that dispatches from the start and may free the proof's old block; the `ProverState` holding the sponge that
 observed the value, its proof in `pv`'s block with room for the value, the old block or one grown from it
 (`Regrown`, `BlockOk`), none of its bytes one the pool read at the start, the rest of its heap as at the start;
-the challenges in the point's `Vec` (`PointAt`), its block handed out since the start. -/
+the challenges in the point's `Vec` (`PointAt`), its block handed out since the start; both blocks off the scratches'
+lines; the hole left alone. -/
 def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (p zcap zp : Nat) (pv : VecHdr) (d : MachineData) : Prop :=
@@ -66,7 +67,9 @@ def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitV
     BlockOk (rtL σ0 T sc) buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧
     (∀ q, InRange pv.ptr pv.cap.toNat q → ¬ (PoolReads pool wp T cell sc.tbs sc.off m0.dmem q ∨
       2 ≤ T ∧ LateMem σ0 T sc.tbs q)) ∧
-    PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap) ∧ HoleKept m0 d
+    PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap) ∧
+    (Keep.OffLines T lines (BitVec.ofNat 64 zp, 24 * zcap) ∧ Keep.OffLines T lines (pv.ptr, pv.cap.toNat)) ∧
+    HoleKept m0 d
 
 /-- **The facts at `cR`**, after `do_reserve_and_handle`: `Room`, the value's limbs, the direction flag clear. -/
 def PR (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -186,6 +189,20 @@ abbrev fullC : SBool := (SBool.cmp .ult .W64 freeS (.lit 23)).or (SBool.cmp .eq 
 /-- The ghosts of the append from a store: RBP and R13 as at the start. -/
 abbrev σJ : List (Nat × Sym) := σW (.var Reg64.rbp.idx) (.var Reg64.r13.idx)
 
+/-- **The proof's old block is off the scratches' lines** after code that dispatches and frees nothing: a line's byte
+was the runtime's at the start, not data memory, or an old line's. -/
+theorem buf_offLines (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hD : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) :
+    Keep.OffLines T lines (buf, cap0) := fun i hi q hl hq => by
+  obtain ⟨-, -, -, hRt, -, -, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -, -, -, -, hsp, -⟩ := id h
+  rcases hD.2.2.2.2.1 i hi q hl with (ho | hn | ⟨j, hj, hl'⟩) | ⟨r, hr, _⟩
+  · exact Keep.live_not_own hRt.2.2.1 hlive0 hq ho
+  · exact not_none_of_some (Keep.live_mapped hRt.2.2.1 hlive0 hq) hn
+  · exact hsp q ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl'⟩
+      ⟨(buf, cap0), List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_cons_of_mem _ List.mem_cons_self))), hq⟩
+  · exact absurd hr List.not_mem_nil
+
 /-- **With room**: from a store's leaf at the append, with 24 bytes free, the cut `cW` with `PW`, the proof's old
 block (region 1 in it). -/
 theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
@@ -201,7 +218,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
   have hMid := store_mid h hS8 hA hm hw hst
-  obtain ⟨σ, lines, p, zcap, zp, -, hD, hps, -, hz, hfr, hhole⟩ := hMid
+  obtain ⟨σ, lines, p, zcap, zp, -, hD, hps, -, hz, hfr, hzl, hhole⟩ := hMid
   have hc63 : cap0 < 2 ^ 63 := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -⟩ := id h
     have hcc : cap = cap0 :=
@@ -301,7 +318,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       fun q hq hr => (reads_late_off h hr).2.2
         ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
           (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))),
-          by rwa [hcapN] at hq⟩, hz, hfr, hhole⟩, h24, h27,
+          by rwa [hcapN] at hq⟩, hz, hfr, ⟨hzl, by rw [hcapN]; exact buf_offLines h hD⟩, hhole⟩, h24, h27,
       ?_, ?_, hlimbs, hm.df.trans hdf⟩
   · simp only [cW, List.mem_singleton] at hq
     subst hq

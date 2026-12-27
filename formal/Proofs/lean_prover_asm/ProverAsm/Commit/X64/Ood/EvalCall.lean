@@ -528,7 +528,11 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       ⟨⟨(hD2.1.2.1.2.2 _ hzL2).1, (hD2.1.2.1.2.2 _ hzL2).2.1, fun i hi => ⟨(hzb i hi).elim .inl fun h' => .inr (.inl h'),
         hD2.1.2.1.1 _ hzL2 i hi, hscrZ _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)⟩⟩, hzL2, fun h0' =>
         hheapF _ (ProverAsm.Transcript.X64Tier.inRange_add _ hpos) ((hRt.2.2.1.2.2 _ h0').1 0 hpos)
-          (hRt.2.2.1.1 _ h0' 0 hpos)⟩, (hole_walk hhole0 hA.wf rfl hm).trans hhole⟩,
+          (hRt.2.2.1.1 _ h0' 0 hpos)⟩,
+      Keep.offLines_step hD2 hrt1.2.1 hzL fun i hi q hl hq =>
+        have hb := hscm q (blocks_regions ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hl⟩)
+        hheapF q hq hb.1 hb.2,
+      (hole_walk hhole0 hA.wf rfl hm).trans hhole⟩,
     fun t ht => ⟨?_, ?_, ?_⟩, hdf2⟩
   · -- the call's footprint: its result, `IN_TASK` (clear again) and what code that dispatches may write
     by_cases hia : InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 a
