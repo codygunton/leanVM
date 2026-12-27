@@ -47,7 +47,7 @@ theorem xor_end {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : Ap
     rw [hmem]; exact Open.put_off hq
   refine (xor_release' hd h hcode hpT h56 hbud ho r x).bind fun s95 ⟨hpc, _, _, hR, _, _, hE⟩ ↦ ?_
   have P := XHead.poolEnd hcode h hT r w wk hk hsm hrsp hrdi (job := xorJob C) rfl hE hR hpc
-  exact P.2.mono fun s hs ↦ ⟨s95, P.1, hs⟩
+  exact P.2.2.mono fun s hs ↦ ⟨s95, P.1, hs⟩
 
 end
 
