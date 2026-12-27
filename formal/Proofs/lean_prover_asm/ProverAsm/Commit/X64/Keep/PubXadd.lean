@@ -148,7 +148,7 @@ theorem sinkCall_stable {j : SinkJob} {first : Nat} {xs : List K} {m : MachineDa
     (fun q hq ↦ by rw [hk q (Or.inl hq)]; exact mapped_of_scratchRet hst hq) (fun q hq ↦ hk q (Or.inr hq)) hrt1 hl1
     (fun q hq ho ↦ (ho1 q ho).elim (hown q hq) fun hn ↦ hn (hq.imp_right fun hq ↦ hq.imp_right Or.inl)) hb1, hf1⟩
 
-/-- **The field `stable` of `SinkCodeSteps`** at boundary `3`. Another claim makes one step of the model, and the call
+/-- **The field `stable` of `SinkCodeSteps`** at boundary `3`. Another claim makes steps of the model, and the call
 goes on in the memory `M'` there.
 
 - `call`: the runtime clause (`sinkCall_stable`). `once`: `sinkOnce_stable`. `rep`: `M'` represents `s'`.
@@ -159,7 +159,7 @@ theorem sinkAt3_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     ∀ {ka kq : Nat} (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState)
       (s s' : DataMem × (Claim → MLoc)) (M' : DataMem),
     SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s →
-    OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
         (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
     readPRep cx σ0 T sc 4 m0 pin w M' s' →
@@ -177,11 +177,7 @@ theorem sinkAt3_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
             InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) →
     SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   intro ka kq c i _ m st s s' M' h3 hstep hM hkept hk hrt
-  have hloc : s'.2 c = s.2 c := by
-    rcases hstep with rfl | ⟨c', -, hcc, f, -, rfl⟩
-    · rfl
-    · have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
-      simp only [liftStep, hne, ↓reduceIte]
+  have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
   obtain ⟨σ, hc, -⟩ := h3.call
   obtain ⟨pc, hpc, hb⟩ := h3.loc
   exact

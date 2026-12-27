@@ -510,7 +510,7 @@ theorem RunPast.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
     (h : OtherMove rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st.data.dmem γ s M' γ' s') :
     RunPast rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  have hloc := otherStep_loc h.step
+  have hloc := otherSteps_loc h.step
   refine ⟨h1.job.other hs h, ?_, h1.shut, otherStep_once hs h.step h1.once,
     h1.past.of_mem hs.frame fun q hq ↦ h.same q (.inl hq)⟩
   unfold Opens
@@ -525,7 +525,7 @@ theorem RunAt2.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     RunAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   rcases h2 with h2 | ⟨hJ, hidle, hon, v, hv, hv0, hA⟩
   · exact .inl (h2.stable hs h)
-  have hloc := otherStep_loc h.step
+  have hloc := otherSteps_loc h.step
   have hsame := fun q (hq : scratchRet m Ss q) ↦ h.same q (.inl hq)
   refine .inr ⟨hJ.other hs h, ?_, hon, v, hv, fun e ↦ otherStep_once hs h.step (hv0 e), ?_⟩
   · unfold Opens

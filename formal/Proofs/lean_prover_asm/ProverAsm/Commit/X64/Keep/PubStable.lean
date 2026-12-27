@@ -4,14 +4,19 @@ public import ProverAsm.Commit.X64.Keep.PubBound
 import ProverAsm.Heavy
 
 /-!
-# Another claim's step keeps the first two boundaries of a sink call
+# Another claim's steps keep the first two boundaries of a sink call
 
 The field `stable` of `SinkCodeSteps` for the boundaries of `Keep/PubBound.lean`: a call waits at a boundary, another
-claim makes one step of the model (`OtherStep`), and the call is at the same boundary in the memory `M'` there.
+claim makes steps of the model, and the call is at the same boundary in the memory `M'` there. The steps are any list of
+steps of that one claim (`OtherSteps`). The pool has a state only at the end of a segment, and a segment can have more
+than one step. So all premises on memory are on `M'`, after the last step, and only the model's facts go step by step.
+One step (`OtherStep`, which `SinkCodeSteps` has) is a list of one (`otherSteps_one`).
 
+- `otherSteps_loc`: the steps do not change this claim's local state.
+- `mqP_step`: a step of a claim of the window keeps the run invariant.
 - `mqP_other`: a step of a claim on other blocks keeps this block's `MerklePreP`, not done, and its fit.
-- `pSteps_once`, `samePRep_once`: a step keeps the flags allocated in the model, and the machine's memory has them
-  allocated exactly when the model has. `sinkOnce_stable`: so the machine's memory keeps them allocated.
+- `pSteps_once`, `pSteps_onces`, `samePRep_once`: the steps keep the flags allocated in the model, and the machine's
+  memory has them allocated exactly when the model has. `sinkOnce_stable`: so the machine's memory keeps them allocated.
 - `sinkAt0_stable`: `stable` at boundary `0`.
 - `SinkAt0.here`: the facts of boundary `0`, with the call's entry taken in the memory now.
 - `sinkAt1_stable`: `stable` at boundary `1`, for a warm call and for a call at `SinkCut`.
@@ -26,12 +31,53 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.M
 
 @[expose] public section
 
+/-! ## The other claim's steps -/
+
+/-- **Another claim's steps**: a list of steps of one claim that is concurrent with `c`, or none. A segment of that
+claim is such a list. -/
+def OtherSteps {Loc : Type} (T n : Nat) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (c : Claim)
+    (s s' : DataMem × (Claim → Loc)) : Prop :=
+  s' = s ∨ ∃ (c' : Claim) (l : List (DataMem × Loc → DataMem × Loc)), ClaimOf T n c' ∧ Concurrent c c' ∧
+    (∀ g ∈ l, g ∈ steps c') ∧ s' = runSteps (l.map (liftStep c')) s
+
+/-- One step is a list of one. -/
+theorem otherSteps_one {Loc : Type} {T n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {c : Claim}
+    {s s' : DataMem × (Claim → Loc)} (h : OtherStep T n steps c s s') : OtherSteps T n steps c s s' :=
+  h.imp_right fun ⟨c', h1, h2, f, hf, e⟩ ↦
+    ⟨c', [f], h1, h2, fun g hg ↦ by rw [List.mem_singleton.mp hg]; exact hf, e⟩
+
+/-- **Another claim's steps keep this claim's local state.** -/
+theorem otherSteps_loc {Loc : Type} {T n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {c : Claim}
+    {s s' : DataMem × (Claim → Loc)} (h : OtherSteps T n steps c s s') : s'.2 c = s.2 c := by
+  rcases h with rfl | ⟨c', l, -, hcc, -, rfl⟩
+  · rfl
+  have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
+  induction l generalizing s with
+  | nil => rfl
+  | cons f l ih =>
+    refine (ih (s := liftStep c' f s)).trans ?_
+    simp only [liftStep, hne, ↓reduceIte]
+
 /-! ## The model -/
 
 section
 variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
   {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {a : BitVec 64} {first0 wt : Nat}
   {J : BitVec 64 → Prop} {M : DataMem} {s : DataMem × (Claim → MLoc)}
+
+/-- **A step of a claim of the window keeps the run invariant.** -/
+theorem mqP_step (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hw0 : 0 < wt) (hw : wt ∣ first0)
+    {c' : Claim} {f : DataMem × MLoc → DataMem × MLoc}
+    (hf : f ∈ pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0 c') (hcw : c'.stop ≤ wt)
+    (hQ : MQP cx p base units uptr N cut lh tabs Arena Free first0 wt s) :
+    MQP cx p base units uptr N cut lh tabs Arena Free first0 wt (liftStep c' f s) := by
+  obtain ⟨hi', t', ht', d0, x, x', -, hout, hR', h1', hx⟩ := mqP_next hL hF hfa hf hQ
+  obtain ⟨j, -, hj2, rfl⟩ := mem_claimBlocks ht'
+  have hin : (first0 + j) / wt = first0 / wt := div_window hw0 hw (by omega) (by omega)
+  refine ⟨hi', d0, x', hR', fun β hβ ↦ ?_, h1'⟩
+  rw [hx β fun e ↦ hβ (by rw [e]; exact hin)]
+  exact hout β hβ
 
 /-- **A step of a claim keeps the readiness of a block that is not its own**: block `i` of the window of `wt` tasks from
 `first0`, its first row `fr`. After the step the block has its precondition, is not done, and fits as before. `hQ'` is
@@ -69,6 +115,15 @@ theorem pSteps_once (hL : Layout p base uptr N cut Arena Free) {fa : DataMem →
     exact ho
   · exact cstep_once hL fa c t (s.1, s.2 c) ho
 
+/-- **The steps of a claim keep the flags allocated** in the model. -/
+theorem pSteps_onces (hL : Layout p base uptr N cut Arena Free) {fa : DataMem → BitVec 64} {c : Claim} :
+    ∀ (l : List (DataMem × MLoc → DataMem × MLoc)) (s : DataMem × (Claim → MLoc)),
+      (∀ f ∈ l, f ∈ pSteps cx p base uptr N cut Arena fa first0 c) → OnceDone p s.1 →
+      OnceDone p (runSteps (l.map (liftStep c)) s).1
+  | [], _, _, ho => ho
+  | f :: l, s, hl, ho => pSteps_onces hL l (liftStep c f s) (fun g hg ↦ hl g (List.mem_cons_of_mem _ hg))
+      (pSteps_once hL (hl f List.mem_cons_self) ho)
+
 /-- **The machine's memory has the flags allocated exactly when the model has.** -/
 theorem samePRep_once (hJ : ∀ i < mbBytes, J (p + BitVec.ofNat 64 i))
     (h : samePRep cx p base units uptr N cut lh tabs Arena Free first0 wt J (merkleHeap p) M s) :
@@ -85,38 +140,44 @@ section
 variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **The model's part of boundary `0` after another claim's step**: the claim is still at the start of block `i`, and
-the job's clauses for the block hold at the model's new memory. The other claim has another worker, so the step does not
-change this claim's state. Its range is apart, so the step is of another block (`mqP_other`). -/
+/-- **The model's part of boundary `0` after another claim's steps**: the claim is still at the start of block `i`, and
+the job's clauses for the block hold at the model's new memory. The other claim has another worker, so the steps do not
+change this claim's state. Its range is apart, so each step is of another block (`mqP_other`). -/
 theorem sinkAt0_model (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
     {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s s' : DataMem × (Claim → MLoc)}
     (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s)
-    (hstep : OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
-    {M' : DataMem} (hM : readPRep cx σ0 T sc lanes m0 pin w M' s') :
+        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s') :
     mBl (winTask cx pin w) c i (s'.2 c) ∧
       (readJobP cx σ0 T sc lanes m0 msg pin a).Pre (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) s'.1 ∧
       ¬ (readJobP cx σ0 T sc lanes m0 msg pin a).Done s'.1 (callRow cx m0 msg pin w i) ∧
       (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b (callRow cx m0 msg pin w i)
         (callRows cx m0 msg pin w i).length s'.1 := by
-  rcases hstep with rfl | ⟨c', hc', hcc, f, hf, rfl⟩
-  · exact ⟨h0.bl, h0.pre, h0.notDone, h0.fits⟩
-  have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
-  have hloc : (liftStep c' f s).2 c = s.2 c := by simp only [liftStep, hne, ↓reduceIte]
+  refine ⟨by rw [otherSteps_loc hstep]; exact h0.bl, ?_⟩
+  rcases hstep with rfl | ⟨c', l, hc', hcc, hl, rfl⟩
+  · exact ⟨h0.pre, h0.notDone, h0.fits⟩
   have hlo := h0.lo
   have hhi := h0.hi
   have hstop : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) := h0.claim.2.1
   have hap := hcc.2
   obtain ⟨hQ, -⟩ := id h0.rep
-  obtain ⟨hQ', -⟩ := id hM
-  obtain ⟨h1, h2, h3⟩ := mqP_other (layout_of_pin h hS hps) (free_of_inv hQ.1) hfa (by rw [hcx.hh])
-    (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hf hQ hQ' (i := i) (by omega) (by omega)
-    (callRow_task h hps hcx w i) h0.pre
-  exact ⟨by rw [hloc]; exact h0.bl, h1, h2, h3 _ h0.fits⟩
+  have hL := layout_of_pin h hS hps
+  have hP := h0.pre
+  have hD := h0.notDone
+  have hF := h0.fits
+  clear h0
+  induction l generalizing s with
+  | nil => exact ⟨hP, hD, hF⟩
+  | cons f l ih =>
+    have hf := hl f List.mem_cons_self
+    have hQ' := mqP_step hL (free_of_inv hQ.1) hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hf hc'.2.1 hQ
+    obtain ⟨h1, h2, h3⟩ := mqP_other hL (free_of_inv hQ.1) hfa (by rw [hcx.hh]) (Nat.two_pow_pos _)
+      (Nat.dvd_mul_right _ _) hf hQ hQ' (i := i) (by omega) (by omega) (callRow_task h hps hcx w i) hP
+    exact ih (s := liftStep c' f s) (fun g hg ↦ hl g (List.mem_cons_of_mem _ hg)) hQ' h1 h2 (h3 _ hF)
 
 /-- **The field `stable` of `SinkCodeSteps`** at boundary `0`, for the heap `readHeap`, the steps `pSteps` and the
 representation `readPRep`. Each clause of `SinkAt0` in the memory `M'` comes from:
@@ -125,14 +186,14 @@ representation `readPRep`. Each clause of `SinkAt0` in the memory `M'` comes fro
 - `stack`: the call's stack and rows are the same in `M'`. `kept`: `M'` keeps each byte off `Fresh` mapped.
 - `call`: the runtime clause, at the runtime state of the boundary before (`sinkCallAt_change`).
 - `rep`: `M'` represents `s'`.
-- `bl`, `pre`, `notDone`, `fits`: the other claim's step (`sinkAt0_model`). -/
+- `bl`, `pre`, `notDone`, `fits`: the other claim's steps (`sinkAt0_model`). -/
 theorem sinkAt0_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
     (hcx : KeepCtx cx T lanes m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) :
     ∀ (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState) (s s' : DataMem × (Claim → MLoc))
       (M' : DataMem), SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s →
-    OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
         (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
     readPRep cx σ0 T sc lanes m0 pin w M' s' →
@@ -150,7 +211,7 @@ theorem sinkAt0_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
             InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) →
     SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   intro c i _ m st s s' M' h0 hstep hM hkept hk hrt
-  obtain ⟨hbl, hpre, hnd, hfit⟩ := sinkAt0_model h hS hps hcx hfa h0 hstep hM
+  obtain ⟨hbl, hpre, hnd, hfit⟩ := sinkAt0_model h hS hps hcx hfa h0 hstep
   -- the call's registers are the entry's
   have hsr : ∀ q, scratchRet st.data Ss q = scratchRet m Ss q :=
     fun q ↦ (congrArg (fun x ↦ scratchRet x Ss q) h0.data).trans rfl
@@ -213,21 +274,21 @@ theorem SinkAt0.here {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
       notDone := h0.notDone
       fits := h0.fits }
 
-/-- **Another claim's step keeps the flags allocated in the machine's memory.** The model has them allocated
-(`samePRep_once`), the step keeps them (`pSteps_once`), and `M'` represents the model's state after it. -/
+/-- **Another claim's steps keep the flags allocated in the machine's memory.** The model has them allocated
+(`samePRep_once`), the steps keep them (`pSteps_onces`), and `M'` represents the model's state after them. -/
 theorem sinkOnce_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {c : Claim}
     {n : Nat} {s s' : DataMem × (Claim → MLoc)} {M M' : DataMem} (hM : readPRep cx σ0 T sc lanes m0 pin w M s)
     (ho : OnceDone (frameAt m0 1344) M)
-    (hstep : OtherStep T n
+    (hstep : OtherSteps T n
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
         (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
     (hM' : readPRep cx σ0 T sc lanes m0 pin w M' s') : OnceDone (frameAt m0 1344) M' := by
   have hos := (samePRep_once (J := readJ m0 lanes pin) readJ_header hM).mp ho
   refine (samePRep_once (J := readJ m0 lanes pin) readJ_header hM').mpr ?_
-  rcases hstep with rfl | ⟨c', -, -, f, hf, rfl⟩
+  rcases hstep with rfl | ⟨c', l, -, -, hl, rfl⟩
   · exact hos
-  · exact pSteps_once (layout_of_pin h hS hps) hf hos
+  · exact pSteps_onces (layout_of_pin h hS hps) l _ hl hos
 
 /-- **The field `stable` of `SinkCodeSteps`** at boundary `1`. For a warm call it is `sinkAt0_stable`, and the flags
 stay allocated (`sinkOnce_stable`). A call at `SinkCut` is the same, for its entry taken in the memory now. Its stack
@@ -239,7 +300,7 @@ theorem sinkAt1_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     ∀ {Sc ka ki : Nat} (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState)
       (s s' : DataMem × (Claim → MLoc)) (M' : DataMem),
     SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m st s →
-    OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
         (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
     readPRep cx σ0 T sc lanes m0 pin w M' s' →
@@ -274,6 +335,8 @@ end
 
 end
 
+#guard_axioms otherSteps_loc
+#guard_axioms mqP_step
 #guard_axioms mqP_other
 #guard_axioms pSteps_once
 #guard_axioms samePRep_once

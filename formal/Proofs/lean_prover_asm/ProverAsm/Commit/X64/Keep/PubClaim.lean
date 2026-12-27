@@ -454,7 +454,7 @@ theorem sinkAt1_seg {kc ka ki Sc : Nat}
 
 /-! ## Another claim's step -/
 
-/-- **The field `stable` of `SinkCodeSteps`** at boundary `2`. Another claim makes one step of the model, and the call
+/-- **The field `stable` of `SinkCodeSteps`** at boundary `2`. Another claim makes steps of the model, and the call
 goes on in the memory `M'` there.
 
 - The two claims' steps commute (`claim_other`). So the model's new state is the claim's step from a state `s₁'`, which
@@ -470,7 +470,7 @@ theorem sinkAt2_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     ∀ {ka : Nat} (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState)
       (s s' : DataMem × (Claim → MLoc)) (M' : DataMem),
     SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m st s →
-    OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
         (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
     readPRep cx σ0 T sc lanes m0 pin w M' s' →
@@ -539,8 +539,8 @@ theorem sinkAt2_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     rw [hHD] at hHl'
     obtain ⟨σ₁, -, -, -, -, hb1⟩ := hrt σ₂ (hback σ₂ ⟨hinv, hla, hgs⟩ hHl') hHl'
     exact (hb1 _ hbM).elim (fun hb ↦ hoffD _ hb _ hiM) fun hn ↦ hn _ hiM
-  -- the other claim's step, from the state before the claim's
-  have key : ∃ s₁', OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+  -- the other claim's steps, from the state before the claim's
+  have key : ∃ s₁', OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
         (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
           (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s₁ s₁' ∧
       s' = claimStep cx σ0 T sc lanes m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s₁' ∧
@@ -555,12 +555,13 @@ theorem sinkAt2_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       ((flag_words hL hAD hsD).1.mpr h2.once)
     have hlo := h0.lo
     have hhi := h0.hi
-    rcases hstep with rfl | ⟨c', hc', hcc, f, hf, rfl⟩
+    rcases hstep with rfl | ⟨c', l, hc', hcc, hl, rfl⟩
     · exact ⟨s₁, Or.inl rfl, rfl, hQ, ho1, d1, y, hRy, hy⟩
     · have hap := hcc.2
-      obtain ⟨e1, e2, e3, e4⟩ := claim_other hL (free_of_inv hQ.1) hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hf
-        hc'.2.1 hQ ho1 (fun e ↦ hcc.1 (congrArg Claim.worker e)) (callRow_task h hps hcx w i) (by omega) hRy hy
-      exact ⟨_, Or.inr ⟨c', hc', hcc, f, hf, rfl⟩, e4, e1, e2, e3⟩
+      obtain ⟨e1, e2, e3, e4⟩ := claim_others hL (free_of_inv hQ.1) hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _)
+        hc'.2.1 (fun e ↦ hcc.1 (congrArg Claim.worker e)) (callRow_task h hps hcx w i) (by omega) l s₁ hl hQ ho1
+        ⟨d1, y, hRy, hy⟩
+      exact ⟨_, Or.inr ⟨c', l, hc', hcc, hl, rfl⟩, e4, e1, e2, e3⟩
   obtain ⟨s₁', hstep1, rfl, hQ', ho', d2, x, hRx, hxs⟩ := key
   have hrep1 : readPRep cx σ0 T sc lanes m0 pin w (clearFlag (frameAt m0 1344) M'
       (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) s₁' := samePRep_unswap hL hQ' ho' hRx hxs hM

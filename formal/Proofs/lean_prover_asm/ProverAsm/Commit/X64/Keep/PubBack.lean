@@ -161,14 +161,14 @@ theorem sinkAt3_toClimb {ka kq : Nat} (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i :
       next := h3.next
       loc := ⟨pc, hpc, hb.climb hSs fun q hq hq' ↦ hsJ q hq (merkleJ_builder hq')⟩ }
 
-/-- **The field `stable` of `SinkCodeSteps`** at each of these boundaries (`sinkAt3_stable`). Another claim makes one
-step of the model. The registers and the call's stack are the same, and the snapshot reads no other byte of the memory
+/-- **The field `stable` of `SinkCodeSteps`** at each of these boundaries (`sinkAt3_stable`). Another claim makes
+steps of the model. The registers and the call's stack are the same, and the snapshot reads no other byte of the memory
 now. -/
 theorem sinkClimb_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hSs : Absorb.fsz ≤ Ss)
     {ka kq : Nat} (c : Claim) (i : Nat) (m : MachineData) (st : MachineState) (s s' : DataMem × (Claim → MLoc))
     (M' : DataMem) (h3 : SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s)
-    (hstep : OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
         (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
     (hM : readPRep cx σ0 T sc 4 m0 pin w M' s')
@@ -185,11 +185,7 @@ theorem sinkClimb_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
             InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
     SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  have hloc : s'.2 c = s.2 c := by
-    rcases hstep with rfl | ⟨c', -, hcc, f, -, rfl⟩
-    · rfl
-    · have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
-      simp only [liftStep, hne, ↓reduceIte]
+  have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
   obtain ⟨σ, hc, -⟩ := h3.call
   obtain ⟨pc, hpc, hb⟩ := h3.loc
   exact

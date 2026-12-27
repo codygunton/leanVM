@@ -490,7 +490,7 @@ theorem RunAt4.stable {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   rcases h4 with h4 | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
   · exact .inl (h4.stable hs h)
-  have hloc := otherStep_loc h.step
+  have hloc := otherSteps_loc h.step
   have hJ' := hJ.other hs h
   have hsame := fun q (hq : scratchRet m Ss q) ↦ h.same q (.inl hq)
   obtain ⟨n1, n2, -⟩ := hJ.nums

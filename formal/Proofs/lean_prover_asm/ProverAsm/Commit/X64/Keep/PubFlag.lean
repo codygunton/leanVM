@@ -16,7 +16,7 @@ not taken its step.
 - `claim_ready`, `claim_eq`: with the flags allocated, the claim's step of a block at its first step sets the flag and
   takes the task, and changes nothing more.
 - `cstep_setFlag`, `claim_comm`: another claim's step of another block commutes with it, on any such state.
-- `mqP_step`, `claim_other`: so a state after the claim's step and then another claim's step is a state after the
+- `claim_other`, `claim_others`: so a state after the claim's step and then another claim's step is a state after the
   other's step and then the claim's.
 - `samePRep_unswap`: memory that represents the state after the claim's step represents, with the flag cleared, the
   state before it.
@@ -285,20 +285,6 @@ theorem claim_comm (hL : Layout p base uptr N cut Arena Free) {d0 : DataMem} {f0
 
 /-! ## The run invariant -/
 
-/-- **A step of a claim of the window keeps the run invariant.** -/
-theorem mqP_step (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hw0 : 0 < wt) (hw : wt ∣ first0)
-    {c' : Claim} {f : DataMem × MLoc → DataMem × MLoc}
-    (hf : f ∈ pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0 c') (hcw : c'.stop ≤ wt)
-    (hQ : MQP cx p base units uptr N cut lh tabs Arena Free first0 wt s) :
-    MQP cx p base units uptr N cut lh tabs Arena Free first0 wt (liftStep c' f s) := by
-  obtain ⟨hi', t', ht', d0, x, x', -, hout, hR', h1', hx⟩ := mqP_next hL hF hfa hf hQ
-  obtain ⟨j, -, hj2, rfl⟩ := mem_claimBlocks ht'
-  have hin : (first0 + j) / wt = first0 / wt := div_window hw0 hw (by omega) (by omega)
-  refine ⟨hi', d0, x', hR', fun β hβ ↦ ?_, h1'⟩
-  rw [hx β fun e ↦ hβ (by rw [e]; exact hin)]
-  exact hout β hβ
-
 /-- **Another claim's step from the state before the claim's.** The claim `c` has block `i` of the window, at its first
 step in `s`, and `c'` has other blocks. After `c'`'s step the run invariant holds, the flags are allocated, the block is
 still at its first step, and `c`'s step then gives the state that the two steps give in the other order. -/
@@ -331,6 +317,31 @@ theorem claim_other (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBu
   obtain ⟨t', htt, hft⟩ := hmem
   exact ⟨mqP_step hL hF hfa hw0 hw hf hcw hQ, ho', ⟨d2, x', hR', hst'⟩,
     claim_comm hL hRy ho hy hc htt hft hR' ho' hst'⟩
+
+/-- **The claim's step commutes with each list of the other claim's steps** (`claim_other`). -/
+theorem claim_others (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hw0 : 0 < wt) (hw : wt ∣ first0)
+    {c c' : Claim} (hcw : c'.stop ≤ wt) (hc : c ≠ c') {i : Nat} (hti : t = first0 + i)
+    (hd : i < c'.start ∨ c'.stop ≤ i) :
+    ∀ (l : List (DataMem × MLoc → DataMem × MLoc)) (s : DataMem × (Claim → MLoc)),
+      (∀ f ∈ l, f ∈ pSteps cx p base uptr N cut Arena (fun _ ↦ a) first0 c') →
+      MQP cx p base units uptr N cut lh tabs Arena Free first0 wt s → OnceDone p s.1 →
+      (∃ d2 x, RepP cx p base uptr N cut d2 Arena Free first0 s x ∧ AtStart (x.2 t)) →
+      MQP cx p base units uptr N cut lh tabs Arena Free first0 wt (runSteps (l.map (liftStep c')) s) ∧
+        OnceDone p (runSteps (l.map (liftStep c')) s).1 ∧
+        (∃ d2 x, RepP cx p base uptr N cut d2 Arena Free first0 (runSteps (l.map (liftStep c')) s) x ∧
+          AtStart (x.2 t)) ∧
+        runSteps (l.map (liftStep c')) (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s) =
+          liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) (runSteps (l.map (liftStep c')) s)
+  | [], _, _, hQ, ho, hR => ⟨hQ, ho, hR, rfl⟩
+  | f :: l, s, hl, hQ, ho, ⟨_, _, hRy, hy⟩ => by
+    obtain ⟨e1, e2, e3, e4⟩ := claim_other hL hF hfa hw0 hw (hl f List.mem_cons_self) hcw hQ ho hc hti hd hRy hy
+    obtain ⟨g1, g2, g3, g4⟩ := claim_others hL hF hfa hw0 hw hcw hc hti hd l (liftStep c' f s)
+      (fun g hg ↦ hl g (List.mem_cons_of_mem _ hg)) e1 e2 e3
+    refine ⟨g1, g2, g3, ?_⟩
+    simp only [List.map_cons, runSteps]
+    rw [e4]
+    exact g4
 
 /-! ## The machine's memory -/
 

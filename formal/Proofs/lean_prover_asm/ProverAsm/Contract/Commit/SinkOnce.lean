@@ -23,6 +23,8 @@ What changes against `SinkCodeStepsOff`:
   load, `calloc`, the begin, the end, the return at once, or the wait. The field is told which words other claims hold.
 - **`excl` has no exception.** The list `O` of `Once` words is gone. A call has the `OnceLock`'s bytes in its write set
   only while its own call is open.
+- **`stable` and `keep` are for a whole segment of the other claim** (`OtherSinkSeg`), not for one step. The pool has no
+  state between two steps of a segment, so it cannot give the premises for one step (`CodeSteps.stable`, `OtherSeg`).
 - **`held`**: no set has a byte of a word on which a call is open.
 - **`Priv`**: the bytes that a call needs unchanged but are no job bytes: the block that `calloc` gave, before the end
   of the call puts it in the job's heap.
@@ -46,12 +48,20 @@ def SinkMove (wk : Nat) (O W : BitVec 64 → Prop) (γ γ' : Ghost) (d d' : Data
   GhostStep wk γ γ' d d' ∧
     SameOutside d d' fun q ↦ W q ∨ γ.rt.own q ∨ (d.get? q).isNone ∨ ∃ a, O a ∧ InRange a 4 q
 
+/-- **Another claim's segment**: `s'` is `s`, or the state after the steps of one segment of a call of a claim that is
+concurrent with `c`. -/
+def OtherSinkSeg {Loc : Type} (T n : Nat) (segs : Claim → Nat → List (List (DataMem × Loc → DataMem × Loc))) (c : Claim)
+    (s s' : DataMem × (Claim → Loc)) : Prop :=
+  s' = s ∨ ∃ c' i b, ClaimOf T n c' ∧ Concurrent c c' ∧ c'.start ≤ i ∧ i < c'.stop ∧
+    s' = runSteps (((segs c' i).getD b []).map (liftStep c')) s
+
 /-- **The sink's code realizes its claims' steps, the initializer's call split.** The arguments are those of
 `SinkCodeStepsOff`, but:
 
 - `W`: the `Once` words whose calls are split, in place of `O`;
 - `Op`: a claim with this local state has a call of `Once::call` open;
-- `Priv`: the bytes that a call at a boundary needs unchanged besides its stack, its rows and the job's bytes.
+- `Priv`: the bytes that a call at a boundary needs unchanged besides its stack, its rows and the job's bytes. Another
+  call writes them only if they are on its own stack (`priv`). The pool's stacks are apart from the allocator's blocks.
 
 The sets `Rd` and `Wr` do not read the ghost state. `held` in `seg` is the set of the words that other claims hold, `Sh`
 the bytes that a claim may share, `oR` and `oW` the others' sets: on the job's bytes they are the sets of calls at some
@@ -115,12 +125,12 @@ structure SinkCodeStepsOnce [Kraken.Labels] (Bad : BitVec 64 → Prop) (exe : Ex
     ¬ Rd c' i' m0' b' s q ∧ ¬ Wr c' i' m0' b' s q
   priv : ∀ c c' i i' m0 m0' b b' γ on on' st st' s q, Concurrent c c' →
     At c i m0 b γ on st s → At c' i' m0' b' γ on' st' s → Priv c i m0 b on st q →
-    (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ scratchRet m0' S q ∧ ¬ Wr c' i' m0' b' s q
+    (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ (Wr c' i' m0' b' s q → scratchRet m0' S q)
   atomicOnly : ∀ c i m0 b γ on st s q, At c i m0 b γ on st s → Rd c i m0 b s q ∨ Wr c i m0 b s q →
     ¬ InWords (L st.data.dmem) q
-  keep : ∀ c i m0 b γ on st s s' q, At c i m0 b γ on st s → OtherStep T n steps c s s' →
+  keep : ∀ c i m0 b γ on st s s' q, At c i m0 b γ on st s → OtherSinkSeg T n segs c s s' →
     (Rd c i m0 b s q → Rd c i m0 b s' q) ∧ (Wr c i m0 b s q → Wr c i m0 b s' q)
-  stable : ∀ c i m0 b γ γ' on st s s' M', At c i m0 b γ on st s → OtherStep T n steps c s s' → Rep M' γ' s' →
+  stable : ∀ c i m0 b γ γ' on st s s' M', At c i m0 b γ on st s → OtherSinkSeg T n segs c s s' → Rep M' γ' s' →
     (∀ b, HeldBlock T γ b → HeldBlock T γ' b) → KeptOff j.Fresh st.data.dmem M' →
     (∀ q, scratchRet m0 S q ∨ InRange (reg m0 .rdx) (8 * (blk (first + i * 2 ^ k)).length) q ∨
       Priv c i m0 b on st q → M'.get? q = st.data.dmem.get? q) →

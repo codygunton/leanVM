@@ -358,13 +358,13 @@ theorem sinkRet_done {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
       ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ'.live :=
   ⟨h4.pc, h4.rsp, h4.saved, h4.df, h4.next, h4.live⟩
 
-/-- **The field `stable` of `SinkCodeSteps`** after the return. Another claim makes one step of the model. The registers
+/-- **The field `stable` of `SinkCodeSteps`** after the return. Another claim makes steps of the model. The registers
 are the same, and no fact here is on a node, a counter or a flag of the machine but `rep` and `once`. -/
 theorem sinkRet_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (c : Claim) (i : Nat)
     (_ : RtState) (m : MachineData) (st : MachineState) (s s' : DataMem × (Claim → MLoc)) (M' : DataMem)
     (h4 : SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s)
-    (hstep : OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
         (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
     (hM : readPRep cx σ0 T sc 4 m0 pin w M' s')
@@ -381,11 +381,7 @@ theorem sinkRet_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
             InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
     SinkRet rt σ0 T sc m0 msg pin cx a w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  have hloc : s'.2 c = s.2 c := by
-    rcases hstep with rfl | ⟨c', -, hcc, f, -, rfl⟩
-    · rfl
-    · have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
-      simp only [liftStep, hne, ↓reduceIte]
+  have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
   obtain ⟨σ, hσ, hl⟩ := h4.live
   obtain ⟨σ₁, h1, h2, -⟩ := hrt σ hσ hl
   exact

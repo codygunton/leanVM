@@ -11,8 +11,8 @@ import ProverAsm.Heavy
 
 - `Linked.init`: it holds at the start, with no claim running.
 - `Linked.start`, `Linked.move`, `Linked.stop`: a worker takes a claim, a claim ends a segment, a claim returns. The
-  mover's `OnLink` after the move is a premise. The model's step changes the mover's local state alone
-  (`runSteps_other`).
+  mover's `OnLink` after the move is a premise. The model's steps change the mover's local state
+  alone (`runSteps_loc_other`).
 - `Linked.held`: a word on which another claim has a call open is the builder's word, and that claim is the opener.
 - `Linked.opener_held`: the premise `hh` of `RunRep.held_of_running` and `run_seg2`, for the machine's own `Conf.held`.
 -/
@@ -23,17 +23,6 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Runtime.Merkle
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
 
 @[expose] public section
-
-/-- **A claim's steps leave the other claims' local states.** -/
-theorem runSteps_other {Loc : Type} {c c' : Claim} (hne : c' ≠ c) (fs : List (DataMem × Loc → DataMem × Loc)) :
-    ∀ s : DataMem × (Claim → Loc), (runSteps (fs.map (liftStep c)) s).2 c' = s.2 c' := by
-  induction fs with
-  | nil => exact fun _ ↦ rfl
-  | cons f fs ih =>
-    intro s
-    refine (ih (liftStep c f s)).trans ?_
-    unfold liftStep
-    simp only [hne, ↓reduceIte]
 
 /-- The link of a claim reads only its own local state. -/
 theorem OnLink.of_loc {m0 : MachineData} {s s' : DataMem × (Claim → RLoc)} {c : Claim} {on : Option OnceRun}
@@ -177,7 +166,6 @@ end
 
 end
 
-#guard_axioms runSteps_other
 #guard_axioms Linked.init
 #guard_axioms Linked.move
 #guard_axioms Linked.start

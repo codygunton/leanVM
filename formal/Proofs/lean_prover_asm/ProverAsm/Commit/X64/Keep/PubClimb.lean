@@ -675,7 +675,7 @@ theorem sinkAtX_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     {ka kq b : Nat} (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) (st : MachineState)
     (s s' : DataMem × (Claim → MLoc)) (M' : DataMem)
     (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b st s)
-    (hstep : OtherStep T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
         (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
     (hM : readPRep cx σ0 T sc 4 m0 pin w M' s')
@@ -692,11 +692,7 @@ theorem sinkAtX_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
             InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
     SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  have hloc : s'.2 c = s.2 c := by
-    rcases hstep with rfl | ⟨c', -, hcc, f, -, rfl⟩
-    · rfl
-    · have hne : c ≠ c' := fun e ↦ hcc.1 (congrArg Claim.worker e)
-      simp only [liftStep, hne, ↓reduceIte]
+  have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
   rcases hx with ⟨h1, h2, h3⟩ | h4
   · exact Or.inl ⟨h1, sinkClimb_stable h hS hps hSs c i m st s s' M' h2 hstep hM hkept hk hrt, by rw [hloc]; exact h3⟩
   · exact Or.inr (sinkRet_stable h hS hps c i σ m st s s' M' h4 hstep hM hkept hk hrt)

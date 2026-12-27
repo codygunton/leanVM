@@ -311,7 +311,7 @@ theorem RunAt3.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     RunAt3 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   rcases h3 with h3 | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
   · exact .inl (h3.stable hs h)
-  have hloc := otherStep_loc h.step
+  have hloc := otherSteps_loc h.step
   refine .inr ⟨o, hon, hJ.other hs h, ?_, hoc, ?_, fun q hq ↦ (h.same q (.inl hq)).trans (hstk q hq)⟩
   · unfold Opens
     rw [hloc]

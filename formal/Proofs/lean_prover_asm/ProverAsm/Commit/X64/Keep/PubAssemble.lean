@@ -326,6 +326,45 @@ theorem pubCall_later
     rw [e]
     exact .done _ (.inr (.inr (hH.mono fun hA ↦ ⟨callAt_ret hb h4, hA.2⟩)))
 
+/-- **The field `stable` at each boundary, for a list of another claim's steps** (`OtherSteps`): the premises are on the
+memory `M'` after all of them. -/
+theorem pubCall_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) (hF : Absorb.fsz ≤ Ss)
+    (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) (b : Nat) (st : MachineState)
+    (s s' : DataMem × (Claim → MLoc)) (M' : DataMem) :
+    pubCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i σ m b st s →
+    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
+        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
+    readPRepAt cx σ0 T sc 4 m0 pin a w M' s' →
+    KeptOff (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh st.data.dmem M' →
+    (∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
+      M'.get? q = st.data.dmem.get? q) →
+    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap 4 m0 pin M', b ∈ σ₁.live) ∧
+        (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
+          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
+          JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) st.data.dmem q)) ∧
+        RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ₁ M' ∧
+        ∀ b ∈ readHeap 4 m0 pin M', b ∈ readHeap 4 m0 pin st.data.dmem ∨
+          ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
+            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) →
+    pubCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i σ m b ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+  intro hH hstep hM hkept hk hrt
+  refine hH.stable hM fun hM ↦ ?_
+  have hA := hH.base.1
+  have hA' : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b
+      ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+    match b, hA with
+    | 0, hA => exact sinkAt0_stable h hS hps hcx hfa c i σ m st s s' M' hA hstep hM hkept hk hrt
+    | 1, hA => exact sinkAt1_stable h hS hps hcx hfa c i σ m st s s' M' hA hstep hM hkept hk hrt
+    | 2, hA => exact sinkAt2_stable h hS hps hcx hfa c i σ m st s s' M' hA hstep hM hkept hk hrt
+    | b + 3, hA => exact sinkAtX_stable h hS hps hF c i σ m st s s' M' hA hstep hM hkept hk hrt
+  exact ⟨hA', callAt_offStable h hS hps hA hH.base.2 hA' fun σ₀ h1 h2 ↦
+    let ⟨σ₁, h3, h4, _, _, h5⟩ := hrt σ₀ h1 h2
+    ⟨σ₁, h3, h4, h5⟩⟩
+
 /-- **The four fields at all boundaries**, from the runs after boundary `1` (`LaterSeg`) and the bound of the writes. -/
 theorem callFields_of {kc kf : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
@@ -345,7 +384,9 @@ theorem callFields_of {kc kf : Nat}
     pSegs_length_eq cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
   refine ⟨fun c i σ m b st s hH ↦ hH.rep (callAt_rep hH.base.1), fun c i σ m b st s σ₀ hb hH hsees ↦ ?_,
-    fun c i σ m b st s s' M' hH hstep hM hkept hk hrt ↦ hH.stable hM fun hM ↦ ?_, fun c i σ m st s hH ↦ ?_⟩
+    fun c i σ m b st s s' M' hH hstep ↦
+      pubCall_stable h hS hps hcx hfa hF c i σ m b st s s' M' hH (otherSteps_one hstep),
+    fun c i σ m st s hH ↦ ?_⟩
   · rw [hlen c i] at hb
     match b, hb, hH with
     | 0, _, hH =>
@@ -359,17 +400,6 @@ theorem callFields_of {kc kf : Nat}
         (sinkAt1_segH hpc hpa hpi h hS hRI hps hcx hfa hF (fun _ hq ↦ ctrWords_in hq) (hH.mono And.left) hsees
           fun q hq ↦ (sinkAt1_sets h1 h hS hRI hps hfa q).1.mp hq)
     | b + 2, hb, hH => exact pubCall_later h hS hps hcx hfa hsub hseg σ (by omega) hb hH hsees
-  · have hA := hH.base.1
-    have hA' : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b
-        ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-      match b, hA with
-      | 0, hA => exact sinkAt0_stable h hS hps hcx hfa c i σ m st s s' M' hA hstep hM hkept hk hrt
-      | 1, hA => exact sinkAt1_stable h hS hps hcx hfa c i σ m st s s' M' hA hstep hM hkept hk hrt
-      | 2, hA => exact sinkAt2_stable h hS hps hcx hfa c i σ m st s s' M' hA hstep hM hkept hk hrt
-      | b + 3, hA => exact sinkAtX_stable h hS hps hF c i σ m st s s' M' hA hstep hM hkept hk hrt
-    exact ⟨hA', callAt_offStable h hS hps hA hH.base.2 hA' fun σ₀ h1 h2 ↦
-      let ⟨σ₁, h3, h4, _, _, h5⟩ := hrt σ₀ h1 h2
-      ⟨σ₁, h3, h4, h5⟩⟩
   · have hA := hH.base.1
     rw [hlen c i] at hA
     have hX : SinkAtX rt Ss Sx S0 σ0 T sc m0 msg pin cx a ka kq w c i m 67 st s := hA
@@ -499,6 +529,7 @@ end
 #guard_axioms buffer_conflict
 #guard_axioms onceExcl_of_words
 #guard_axioms laterSeg_of_sets
+#guard_axioms pubCall_stable
 #guard_axioms callFields_of
 #guard_axioms sinkWr_all
 #guard_axioms sinkSets_excl
