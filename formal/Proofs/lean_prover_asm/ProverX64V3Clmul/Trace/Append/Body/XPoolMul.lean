@@ -19,9 +19,10 @@ frees' end):
   (`RtStep`'s growth: a new block is `RtMem` at the view). This is `RsRt.lowOk` and `RsRt.hdrOk` at the end: the frame and the
   stack below it (which holds `drain`'s stack, whose VALUES the dispatch may change) and the `XOR` table's header. No value is
   claimed of these bytes.
-- `vkeep`: a byte safe for the `XOR` table (`XSafe`), none of the pool's memory, not what the pool's threads may write at any
+- `voff`: a byte that the `XOR` table's dispatch does not write (`XOff`: a safe one or a saved register's), none of the pool's memory, not what the pool's threads may write at any
   time (`LateMem`) and in no line of a worker at the entry is in none of `DrainEnd.run`'s exceptions and no row, nor written
-  by the release, the fix-up or the frees: its value at the end is the entry's. `offPool` gives these for a fixed byte (the
+  by the release, the fix-up or the frees: its value at the end is the head's, for a safe byte
+  the entry's. `offPool` gives these for a fixed byte (the
   `IN_TASK` `tls_index` by `AppendCallSite.lateTls`, a vtable's slot by `lateVt`, the statics and `cell` by `LateOff`, a
   `RowSet` word or `IN_TASK` by `SharedApart`) and for a byte of a block of the `RowSet` or the parts.
 -/
@@ -81,6 +82,26 @@ theorem offPool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {q : BitVec
     · obtain ⟨b', hb', hin', hn⟩ := hP.poolBlk hT q hpm
       exact inRange_live_apart hla hbl hb' (fun e ↦ hn (e ▸ hb)) hin hin'
     · exact inRange_live_apart hla (lineLiveE hP hT hi hl) hbl (fun e ↦ hP.linesB hT i hi (e ▸ hb)) hl hin
+
+/-- **A byte that a table's pooled dispatch keeps is off the pool and the frame's words**: a fixed byte, a byte of a block of the
+`RowSet` or the parts (`offPool`), or a byte of the saved registers, which is in the call's stack. -/
+theorem keep_offPool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {q : BitVec 64}
+    (hq : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q ∨ upper C.F q) :
+    ¬ PoolMem C.p C.wp C.T m.dmem q ∧ ¬ LateMem C.σ C.T C.tbs q ∧ ¬ low C.F S q := by
+  have hP := h.toAppendCallPre
+  rcases hq with hf | ⟨b, hb, hin⟩ | hu
+  · have o := offPool h hT (.inl hf)
+    exact ⟨o.1, o.2.1, fun hl ↦ (hP.fixed q (.inl hf)).2.2.2.1 (hP.low_scr hl)⟩
+  · have o := offPool h hT (.inr ⟨b, hb, hin⟩)
+    exact ⟨o.1, o.2.1, fun hl ↦ (hP.live_ok (hP.blk_live hb) hin).1 (hP.low_scr hl)⟩
+  · have hs := hP.upper_scr hu
+    have hpb := (h.entry hT .xor).shared.2.2.2.1 q
+    refine ⟨fun hpm ↦ (hpb (Or.inl (Or.inl hpm))).1 hs, fun lm ↦ ?_, (upper_off hP hu).1⟩
+    have wm : WorkerMem C.σ C.wp C.T C.tbs m.dmem q := by
+      rcases lm with sm | ⟨i, -, hi, hw⟩
+      · exact .inr ⟨hT, sm⟩
+      · exact .inl ⟨i, hi, .inr hw⟩
+    exact (hpb (Or.inr wm)).1 hs
 
 end
 
@@ -207,8 +228,8 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         (lineFixedE hP hT (.inl ⟨.xor, .inl hH⟩))
       exact ⟨c1, c2, c3 a3⟩
   -- The value of a byte that the dispatch, the release, the fix-up and the frees do not write.
-  have dsub : ∀ {q : BitVec 64}, scratch md (Sd + drainFrame) q → scratchRet m (S + 224) q := fun hq ↦
-    (drain_sub hP hrsp (scratchRet_of_scratch hq)).1
+  have dsub : ∀ {q : BitVec 64}, scratch md (Sd + drainFrame) q → low C.F S q := fun hq ↦
+    drain_low hP hrsp (scratchRet_of_scratch hq)
   have late0 : ∀ {q : BitVec 64}, LateMem σ' C.T C.tbs q → LateMem C.σ C.T C.tbs q := fun hq ↦ by
     unfold LateMem StartMem at hq ⊢
     rwa [hthr] at hq
@@ -224,17 +245,15 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       PoolMem C.p C.wp C.T m.dmem q := fun ho hq ↦ ⟨hT, .inl (BarFix.sub hq ho (by decide))⟩
   have hcap : N ≤ hc.cap.toNat := r.rsz.capC
   have hlaH : LiveApart σ' mL.dmem := r.rs.rt.2.1
-  have vkeep : ∀ q, XSafe S C m q → ¬ PoolMem C.p C.wp C.T m.dmem q → ¬ LateMem C.σ C.T C.tbs q →
+  have voff : ∀ q, XOff S C m q → ¬ PoolMem C.p C.wp C.T m.dmem q → ¬ LateMem C.σ C.T C.tbs q →
       (∀ i < C.T, ¬ InRange (lineBlock (C.lines i)).1 (lineBlock (C.lines i)).2 q) →
-      stD.data.dmem.get? q = m.dmem.get? q ∧ (stD.data.dmem.get? q).isSome ∧ ¬ σF.own q := by
+      stD.data.dmem.get? q = mL.dmem.get? q ∧ (stD.data.dmem.get? q).isSome ∧ ¬ σF.own q := by
     intro q xs hpm hlm hln
-    have hm0 : mL.dmem.get? q = m.dmem.get? q :=
-      hE0.same q xs.mapped xs.notOwn xs.notScr xs.notHdr xs.notBuf xs.notIt
-    have hmL : (mL.dmem.get? q).isSome := by rw [hm0]; exact xs.mapped
+    have hmL : (mL.dmem.get? q).isSome := hE0.kept q (fun h' ↦ h'.elim xs.notOwn xs.notBuf) xs.mapped
     have ho' : ¬ σ'.own q := fun h' ↦
       (hE0.own q h').elim xs.notOwn fun h' ↦ h'.elim (isSome_not_isNone xs.mapped) xs.notBuf
     obtain ⟨nrm, ho2, hmE, -, -, -⟩ := chain q xs.mapped xs.notOwn xs.notBuf hmL ho' hln
-    have hlow : ¬ low C.F S q := fun hl ↦ xs.notScr (hP.low_scr hl)
+    have hlow : ¬ low C.F S q := xs.notLow
     have hmd : md.dmem.get? q = mL.dmem.get? q := (XDrainEntry.keep (st := ⟨md, 0⟩) h hT r x w hsm).1 q hpm hlow
     -- `q` is in no chunk of the `XOR` table that the run writes, nor in its chunks' buffer.
     have notChunk : ∀ c < N, ¬ InRange (cp c) Tbl.xor.cb q := by
@@ -271,7 +290,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
     have hdo : dout.get? q = md.dmem.get? q := by
       refine (hso q fun hx ↦ ?_).trans (doneTo_out (r.ctx hP).hc offR _ _ _ _)
       rcases hx with hx | hx | hx | ⟨hx, -⟩
-      · exact xs.notScr (dsub hx)
+      · exact xs.notLow (dsub hx)
       · rw [hrdi] at hx
         rcases hx with hx | hx | hx
         · exact hpm (poolIn (by unfold ProverAsm.Runtime.poolBytes poolCounter; omega) hx)
@@ -307,7 +326,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat, add_ofNat_add_ofNat]
         exact inRange_off0 (by omega) (by omega)
     have stk : ¬ InRange (C.F - BitVec.ofNat 64 (S + 8)) (S + 8) q := fun hs ↦
-      xs.notScr (hP.low_scr (inRange_le hs (by omega)))
+      xs.notLow (inRange_le hs (by omega))
     obtain ⟨nd, nt⟩ := notFr xs.mapped xs.notOwn xs.notBuf
     obtain ⟨e1, m1, o1⟩ : d1.get? q = stE.data.dmem.get? q ∧ (d1.get? q).isSome ∧ ¬ σ1.own q := by
       rcases hdst with ⟨-, rfl, rfl⟩ | ⟨-, x1⟩
@@ -317,11 +336,16 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
       rcases htask with ⟨-, rfl, hd⟩ | ⟨-, x2⟩
       · rw [hd]; exact ⟨rfl, m1, o1⟩
       · exact x2.keepAt m1 o1 stk nt
-    exact ⟨e2.trans (e1.trans (hEq.trans (h95.trans (hdo.trans (hmd.trans hm0))))), m2, o2⟩
+    exact ⟨e2.trans (e1.trans (hEq.trans (h95.trans (hdo.trans hmd)))), m2, o2⟩
   have vkeepO : ∀ q, XSafe S C m q → C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q →
       stD.data.dmem.get? q = m.dmem.get? q ∧ (stD.data.dmem.get? q).isSome ∧ ¬ σF.own q := fun q xs hq ↦
     have o := offPool h hT hq
-    vkeep q xs o.1 o.2.1 o.2.2
+    r.safeKeep hP xs (voff q (xs.off hP) o.1 o.2.1 o.2.2)
+  -- The saved registers.
+  have vup : ∀ q, upper C.F q → stD.data.dmem.get? q = mL.dmem.get? q ∧ (stD.data.dmem.get? q).isSome ∧ ¬ σF.own q :=
+    fun q hu ↦
+      have o := keep_offPool h hT (.inr (.inr hu))
+      voff q (xoff_upper hP hu) o.1 o.2.1 (stkOk (hP.upper_scr hu)).2.2.2
   -- The `MUL` table's parts' words and `RowSet` words.
   have hparts : ∀ q, PartsBytes Tbl.mul.H (C.Q .mul) q →
       stD.data.dmem.get? q = m.dmem.get? q ∧ (stD.data.dmem.get? q).isSome ∧ ¬ σF.own q := fun q hq ↦ by
@@ -335,6 +359,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
   have gap : MulGap S C m stD.data σF (mulKr C m) := by
     refine mulGap_of hP (σ' := σ2) (fun b hb hb0 q hin ↦ ?_) (fun b hb hbs hx ↦ ?_) hdst htask
       (fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)) r.loop.freshT vkeepO
+      (r.saved.of_same fun q hu ↦ (vup q hu).1) fun q hu ↦ (vup q hu).2
     · -- A block live at `σ2` and not at the entry: live at the head (grown since the entry), or new at the dispatch.
       have fromE : C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q →
           C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InLive C.σ q := fun h' ↦ h'.imp_right (Or.imp_right xbufL)
@@ -532,5 +557,6 @@ end
 end ProverX64V3Clmul.Trace.Append.Body
 
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.offPool
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.keep_offPool
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.XHead.poolMulStart
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.xor_mulStart

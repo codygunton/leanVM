@@ -24,7 +24,8 @@ variable [Kraken.Labels]
 /-- **What the entry of the table after `tb` takes**, the runtime at `σF`, memory `d`: what the runtime's state keeps (`RsRt`);
 the bytes that `tb`'s resize keeps (`Krd tb` but `IN_TASK`) as at the entry `m`, not the runtime's, in no live block; the parts'
 blocks and the later tables' blocks live, their bytes as at the entry; `IN_TASK` `0`, not the runtime's, in no live block; the
-frame's words that a table's loop keeps (`IN_TASK`'s address, the `RowSet`, the parts, their end and count). -/
+frame's words that a table's loop keeps (`IN_TASK`'s address, the `RowSet`, the parts, their end and count); the entry's saved
+registers and return address (`SavedAt`), which `RowSet::append`'s end reads. -/
 structure TabIn (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σF : RtState) (d : DataMem) : Prop where
   rs : RsRt rt S m C.F (fun _ ↦ False) (C.sf + BitVec.ofNat 64 tb.H) σF d
   kr : ∀ q, (C.ghost m.dmem).Krd tb q ∧ ¬ InRange C.it 1 q →
@@ -39,6 +40,7 @@ structure TabIn (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData
   wPp : WordAt d (slot C.F 88) 8 (C.Q tb).pp.toNat
   wLast : WordAt d (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat
   wP : WordAt d (slot C.F 152) 8 (C.Q tb).P
+  saved : SavedAt C m σF d
 
 end
 
@@ -80,7 +82,7 @@ theorem AtTDroppedAt.tabIn {st : MachineState} (hs : AtTDroppedAt fc kE kF tb K 
       st.pc = Host.addrOf kF ∧ reg st.data .rsp = C.F ∧ st.data.df = false ∧ reg st.data .rbx = C.sf ∧
       reg st.data .r14 = (C.Q tb).pp := by
   obtain ⟨σT, dT, σL, hv, σ, hc, cp, dp, dJ, md, d203, stE, σ1, d1, σF, hE, -, -, -, hx, -, -, hpc, hrsp, hdf, hrbx,
-    hr14, hrF, htab, hkr, hitF, hlat, w8, w80, w88, w128, w152, hway⟩ := hs
+    hr14, hrF, htab, hkr, hitF, hlat, w8, w80, w88, w128, w152, hway, hsv⟩ := hs
   obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := hx
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
@@ -88,7 +90,7 @@ theorem AtTDroppedAt.tabIn {st : MachineState} (hs : AtTDroppedAt fc kE kF tb K 
     decide
   exact ⟨σF, ⟨hrF, fun q hq ↦ hkr q (hK q hq), hlat,
     hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1, (htab C.it (.inl hii)).2, hitF, w8, w80, w88,
-    w128, w152⟩, fun hT ↦ ⟨hway hT, (hE.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT).2⟩, hpc, hrsp, hdf, hrbx, hr14⟩
+    w128, w152, hsv⟩, fun hT ↦ ⟨hway hT, (hE.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT).2⟩, hpc, hrsp, hdf, hrbx, hr14⟩
 
 /-- **The next table's entry after a table's inline path and frees** (`AtTDroppedAt.tabIn`), from the loop's start `m0`: with two
 threads or more, if the dispatch lock is free, `Pool::entry` closed and the result mutex free at `m0`. -/

@@ -50,7 +50,7 @@ theorem mul_keepOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : M
         XFree rt S C.F σ2 stE.data.dmem σ1 d1 (dp, 8 * chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0))))
     (htask : (hv.cap.toNat = 0 ∧ σF = σ1 ∧ stD.data.dmem = d1) ∨
       (hv.cap.toNat ≠ 0 ∧ XFree rt S C.F σ1 d1 σF stD.data.dmem (hv.ptr, 32 * hv.cap.toNat)))
-    {q : BitVec 64} (hf : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q) (hm : (st.data.dmem.get? q).isSome)
+    {q : BitVec 64} (hf : C.Fixed m.dmem q ∨ InRegions (C.sfBlks ++ C.Bp) q ∨ upper C.F q) (hm : (st.data.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hln : ∀ i < C.T, ¬ InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q)
     (htab : ¬ TTab .mul C hc cp q)
     (hd : ¬ InRange dp (8 * chunksOf (C.start .mul + (C.Q .mul).rowsBefore (C.Q .mul).P 0)) q)
@@ -61,12 +61,7 @@ theorem mul_keepOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : M
   obtain ⟨J, -, -, -, c, -⟩ := r.jobSt hP hE
   have hcon := (tabCtx rfl hP J).hc
   obtain ⟨-, -, -, -, hown2, -, -⟩ := hD.step
-  obtain ⟨npm, nlm, -⟩ := offPool h hT hf
-  have hscr : ¬ scratchRet m (S + 224) q := by
-    rcases hf with hf | ⟨b, hb, hin⟩
-    · exact (hP.fixed q (.inl hf)).2.2.2.1
-    · exact (hP.live_ok (hP.blk_live hb) hin).1
-  have hlo : ¬ low C.F S q := fun hl ↦ hscr (hP.low_scr hl)
+  obtain ⟨npm, nlm, hlo⟩ := keep_offPool h hT hf
   -- The dispatch's exceptions.
   have np : ¬ InRange C.p ProverAsm.Runtime.poolBytes q := fun hq ↦ npm ⟨hT, .inl hq⟩
   have nlate : ¬ LateFree σ C.wp C.T C.tbs q := by
@@ -98,7 +93,7 @@ theorem mul_keepOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : M
     have hw := (J.la.2.2 _ hl).2.1
     exact htab (.inr (.inr (.inl ⟨_, hcN, inBlock_inRange (row_inBlock .drow cp i hw) hw hr⟩)))
   have e1 : s.data.dmem.get? q = st.data.dmem.get? q :=
-    (mul_poolKeep hrdi hjob hD hR (fun hs ↦ hscr (drain_sub hP hrsp (scratchRet_of_scratch hs)).1) np nlate nrt).trans
+    (mul_poolKeep hrdi hjob hD hR (fun hs ↦ hlo (drain_low hP hrsp (scratchRet_of_scratch hs))) np nlate nrt).trans
       ((doneTo_out hcon offR _ _ _ _).trans (hst q np (fun hr ↦ hlo (low_of_frame hF (inRange_le hr (by omega))))
         fun hg ↦ hlo (slot_range_low hF (by omega) hg)))
   -- The fix-up and the frees.
@@ -192,6 +187,7 @@ theorem mul_tabIn (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLo
     { rs := hrF
       kr := fun q hq ↦ ?_
       later := fun b hb ↦ ?_
+      saved := (rT.savedAt hP hE).step fun q hu hm ho hnl ↦ ?_
       it0 := hit.of_agree fun i hi ↦ (htab _ (.inl (inRange_off0 hi (by decide)))).1
       itOwn := (htab C.it (.inl hii)).2
       itLive := ?_
@@ -232,13 +228,18 @@ theorem mul_tabIn (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : MLo
       · rw [x2.live]
         exact (List.mem_erase_of_ne fun e ↦ (hbq _ self).2.2.2.2 (by rw [e] at self ⊢; exact self)).mpr hb1
     · obtain ⟨e, hm, nT, nd, nt⟩ := hbq q hq
-      exact (keep (.inr ⟨b, hreg, hq⟩) (by rw [e]; exact hm) (InLive.not_own la ⟨b, hbJ, hq⟩)
+      exact (keep (.inr (.inl ⟨b, hreg, hq⟩)) (by rw [e]; exact hm) (InLive.not_own la ⟨b, hbJ, hq⟩)
         (fun i hi hin ↦ inRange_live_apart la hbJ (lineLive hi hin) (neLine i hi) hq hin) nT nd nt).1.trans e
   · -- `IN_TASK`.
     obtain ⟨f1, f2, -, -⟩ := rT.fixedOff hP hE (.inr hii)
     refine notLiveF ?_ f1 f2
     have := r.it1.1 0 (by decide)
     rwa [add_ofNat_zero] at this
+  · -- The saved registers.
+    obtain ⟨-, hH, hitu⟩ := upper_off hP hu
+    obtain ⟨nT, nd, nt⟩ := rT.offTab hnl hitu (hH .mul)
+    obtain ⟨e', o'⟩ := keep (.inr (.inr hu)) hm ho (fun i hi hin ↦ hnl ⟨_, lineLive hi hin, hin⟩) nT nd nt
+    exact ⟨e', o', notLiveF hm ho hnl⟩
 
 end
 

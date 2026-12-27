@@ -78,7 +78,7 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb
           C.sf st') ∧
       (∀ q, C.Hdr nx q → st.data.dmem.get? q = m.dmem.get? q) ∧ WordAt st.data.dmem (slot C.F 8) 8 C.it.toNat ∧
       WordAt st.data.dmem C.it 1 0 ∧ ¬ σF.own C.it ∧ TabGap nx S C m st.data σF (tabKr nx C m)) st := by
-  obtain ⟨hrF, hkr, hlat, hit0, hitO, hitF, w8, w80, w88, w128, w152⟩ := x
+  obtain ⟨hrF, hkr, hlat, hit0, hitO, hitF, w8, w80, w88, w128, w152, hsv⟩ := x
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -154,7 +154,8 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hlt : tb
         exact Nat.lt_trans hw (by decide)
       parts := fun b hb ↦ hlat b (.inl hb)
       itOff := hitF
-      later := fun t' ht' b hb ↦ hlat b (.inr ⟨t', Nat.lt_trans hlt ht', hb⟩) }
+      later := fun t' ht' b hb ↦ hlat b (.inr ⟨t', Nat.lt_trans hlt ht', hb⟩)
+      saved := hsv }
   refine (tbl_entry hp hX hP hrF hy (fun q hq ↦ (pk q hq).2) hlenF
     (fun i hi hl ↦ (hP.fixed _ (.inl (.inl ⟨nx, .inl (hdrLen i hi)⟩))).2.2.2.1 (hP.low_scr hl)) w8 w80 w88 w128 w152
     hpc hrsp hdf hrbx hr14 hrp).mono fun _ h' ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩

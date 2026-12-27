@@ -116,6 +116,20 @@ theorem drain_sub (h : AppendCallPre rt S Sw Sd C m) {md : MachineData} (hrsp : 
   · unfold InRange slot at *
     bv_omega
 
+/-- **`drain`'s stack is off the frame's saved registers**: in the frame's words and the stack below them. -/
+theorem drain_low (h : AppendCallPre rt S Sw Sd C m) {md : MachineData} (hrsp : rspOf md = C.F - 8#64) {q : BitVec 64}
+    (hq : scratchRet md (Sd + drainFrame) q) : low C.F S q := by
+  have hlo := h.frameLo
+  have hhi := h.frameHi
+  have hsd := h.sd
+  have e : drainFrame = 128 := rfl
+  rw [e] at hsd hq
+  unfold scratchRet at hq
+  rw [hrsp] at hq
+  unfold low
+  unfold InRange at *
+  bv_omega
+
 end
 
 section
