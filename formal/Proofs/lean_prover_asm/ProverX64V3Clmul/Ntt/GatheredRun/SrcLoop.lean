@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcGroup
+public import ProverX64V3Clmul.Ntt.GatheredRun.SrcEnv
 import all ProverX64V3Clmul.Ntt.GatheredRun.SrcWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.LoopWalks
@@ -56,12 +57,6 @@ end
 public section
 
 variable [Host] {κ : SrcKind} {N0 k t : Nat} {st : MachineState}
-
-/-- The bytes of the frame are not the worker's cell. -/
-theorem SrcIn.cell_frame {X : SrcCx κ} {d : DataMem} (T : SrcOk X N0) (H : SrcIn X d) : ∀ q,
-    InRange (cellOf X.D X.c) scratchCellBytes q → ¬ InRange (fr X.m0 0) 520 q := fun q hq h => by
-  obtain ⟨h0, h560⟩ := H.stack T
-  exact H.cell T hq (.inr (.inr (frame_in h0 (by omega) h)))
 
 section
 variable {X : SrcCx .inPlace}
@@ -148,40 +143,12 @@ theorem src_task_next [κ.Win] (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.
   have A := B.at'
   obtain ⟨h0, h560⟩ := A.mem.stack T
   have hN : 512 ≤ X.D.S := by omega
-  have E := A.mem.reads T
   have hfs : ∀ q, InRange (fr X.m0 0) 520 q → scratchRet X.m0 X.D.S q := fun q hq => frame_in h0 hN hq
   have hb0 : (envHW X.y X.m0 st.data).regions[0]? = some (fr X.m0 0, 520) := rfl
-  have hwf : (envHW X.y X.m0 st.data).WFRo := by
-    refine Env.wf_of_ro ⟨⟨fun i hi => A.mem.stk_map (hfs _ (ProverAsm.Runtime.inRange_ofLt hi)), frame_nw h0 hN⟩,
-      E.pass, E.recd, E.base, trivial⟩ fun r r' x x' n n' hr hne h1 h2 => ?_
-    have h3 : r < 4 := (List.getElem?_eq_some_iff.mp h1).1
-    have h4 : r' < 4 := (List.getElem?_eq_some_iff.mp h2).1
-    have hr : r ∉ [1, 2, 3] := hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hr
-    obtain rfl : r = 0 := by omega
-    cases h1
-    rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl
-    · cases h2
-      exact frame_apart h0 hN (by decide) fun q hq => (E.off q (.inl hq)).1
-    · cases h2
-      exact frame_apart h0 hN (by decide) fun q hq => (E.off q (.inr (.inl hq))).1
-    · cases h2
-      exact frame_apart h0 hN (by decide) fun q hq => (E.off q (.inr (.inr (.inl hq)))).1
+  have hwf := A.mem.envHW_wf (m := st.data) T
+  obtain ⟨hR, hW⟩ := A.mem.envHW_acc (m := st.data) T
   have word : ∀ w ∈ winWords X.y X.m0 (cellOf X.D X.c) X.line, (envHW X.y X.m0 st.data).load 0 w.1 8 = w.2 :=
     fun w hw => (frame_load (m0 := X.m0) hb0 (A.loop.words w hw)).trans (ProverX64V3Clmul.Trace.ofNat_toNat' _)
-  have hm0 : Match (envHW X.y X.m0 st.data) sLoop st.data := by
-    refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
-    · show reg st.data .rsp = fr X.m0 0 + BitVec.ofInt 64 8
-      rw [show reg st.data .rsp = _ from A.rsp]
-      exact (fr_add X.m0 0 8).symm
-    · show reg st.data .r15 = X.y.pass + BitVec.ofInt 64 0
-      rw [B.r15, ProverX64V3Clmul.Trace.add_ofInt_zero]
-    · show (envHW X.y X.m0 st.data).load 0 224 8 = X.y.win + BitVec.ofInt 64 0
-      rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
-      exact word (224, X.y.win) (by simp [winWords, keptWords])
-    · show (envHW X.y X.m0 st.data).load 0 200 8 = X.y.basep + BitVec.ofInt 64 0
-      rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
-      exact word (200, X.y.basep) (by simp [winWords, keptWords])
   -- the next task, and the claim's stop
   have v64 : (envHW X.y X.m0 st.data).load 0 64 8 = BitVec.ofNat 64 t := frame_load (m0 := X.m0) hb0 A.loop.task
   have vn : nextW.eval (envHW X.y X.m0 st.data) = BitVec.ofNat 64 (t + 1) := by
@@ -226,25 +193,7 @@ theorem src_task_next [κ.Win] (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.
       rw [← fr_add, fr_top] at e
       exact e.trans (A.loop.ret j hj)
     · exact (A.win.move fun q hq => hF.same q fun h => A.mem.off T (.inl hq) (hfs q h)).task T.site.gpOk
-  refine toRun (walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial⟩ (fun r a n hb i hi => ?_)
-    (fun r a n hb hr i hi => ?_) B.pc hm0 ⟨?_, ?_, trivial⟩)
-  · rcases r with _ | _ | _ | _ | r
-    · cases hb
-      exact (SrcCx.stk_acc (hfs _ (ProverAsm.Runtime.inRange_ofLt hi))).1
-    · cases hb
-      exact (E.off _ (.inl (ProverAsm.Runtime.inRange_ofLt hi))).2
-    · cases hb
-      exact (E.off _ (.inr (.inl (ProverAsm.Runtime.inRange_ofLt hi)))).2
-    · cases hb
-      exact (E.off _ (.inr (.inr (.inl (ProverAsm.Runtime.inRange_ofLt hi))))).2
-    · simp [envHW, Env.ofMachine] at hb
-  · have hr : r ∉ [1, 2, 3] := hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hr
-    rcases r with _ | r
-    · cases hb
-      exact (SrcCx.stk_acc (hfs _ (ProverAsm.Runtime.inRange_ofLt hi))).2
-    · have h3 : r + 1 < 4 := (List.getElem?_eq_some_iff.mp hb).1
-      omega
+  refine toRun (walk_thenAcc hk hw hwf ⟨trivial, trivial, trivial⟩ hR hW B.pc (A.envHW_match B.r15) ⟨?_, ?_, trivial⟩)
   · rintro s ⟨hm, hcs, hpc'⟩
     have h := hcond.mp hcs.1
     exact .done _ ⟨fun h' => absurd h h', fun _ => fin s 1516 hm hpc'⟩
