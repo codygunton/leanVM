@@ -55,6 +55,7 @@ structure MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL
   keepLow : ∀ q, K q → ¬ low C.F S q
   keepHdr : ∀ q, K q → ¬ hdr (C.sf + BitVec.ofNat 64 Tbl.mul.H) q
   parts : ∀ b ∈ C.Bp, b ∈ σL.live ∧ ∀ q, InRange b.1 b.2 q → m0.dmem.get? q = m.dmem.get? q
+  itOff : ¬ InLive σL C.it
 
 section
 variable [Host]
@@ -478,7 +479,7 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dX
         exact inRange_live_apart hla0 hl0 (h.live _ (List.mem_append_left _ hmem)).1
           (fun e ↦ h.bpOther b hb (e ▸ hmem)) hq hq'
   refine ⟨fun q hq ↦ ?_, fun q ⟨b, hb, hin⟩ ↦ ?_, fun b hb ↦ ?_, fun c hc ↦ ?_, fun q hq ↦ ?_, fun q hq hlo ↦ ?_,
-    fun q hq hh ↦ ?_, fun b hb ↦ ?_⟩
+    fun q hq hh ↦ ?_, fun b hb ↦ ?_, ?_⟩
   · -- The header: safe, fixed.
     have hfx := h.fixed q (.inl (.inl ⟨.mul, .inl hq⟩))
     have hnw := hA.wrApart .mul .xor q (by decide) (.inl hq)
@@ -511,6 +512,13 @@ theorem mulGap_of (h : AppendCallPre rt S Sw Sd C m) {σ' σ1 σF : RtState} {dX
     have hpos := (h.live b (List.mem_append_right _ hb)).2
     obtain ⟨hbl, xs⟩ := partSafe hb (self hpos)
     exact ⟨liveF hbl (self hpos) xs.mapped xs.notOwn xs.notBuf, fun q hq ↦ (hkeep q (partSafe hb hq).2).1⟩
+  · -- `IN_TASK`: fixed.
+    have hii : InRange C.it 1 C.it := by
+      show (C.it - C.it).toNat < 1
+      rw [BitVec.sub_self]
+      decide
+    have fx := h.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))
+    exact notLiveF fx.1 fx.2.1 fx.2.2.1
 
 end
 
