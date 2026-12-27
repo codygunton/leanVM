@@ -213,16 +213,21 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : MachineData}
 
 /-- **From the `SET` table's tasks' end to its `IN_TASK` test and beyond** (x86-64): from `SetEndAt`, for a call with
-`AppendCallSite`, the pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the resize, the copy,
-the job's head and `IN_TASK`'s test, to the `SET` table's inline path (`SInline`) or `POOL`'s test (`SPool`), for the resize's
-context `tblCtx C .set` at the tasks' end and the job's runtime `σ`, with two threads or more `PoolWay` at `σ`; or a stop. -/
+`AppendCallSite`, the pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the loop's end
+(`LoopRt`, `TFrame`, `DoneAt` at the runtime `σT`); then the resize, the copy, the job's head and `IN_TASK`'s test, to the `SET`
+table's inline path (`SInline`) or `POOL`'s test (`SPool`), for the resize's context `tblCtx C .set` at the tasks' end and the
+job's runtime `σ`, with two threads or more `PoolWay` at `σ`; or a stop. -/
 theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 σ,
-      (SInline K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∨
-        SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st') ∧
-      (2 ≤ C.T → PoolWay rt C m σ C.lines st'.data.dmem)) ∨ AtStop st') st := by
+    ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
+      TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
+        (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data ∧
+      DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
+      Eventually (step1 Host.exe) (fun st' ↦ (∃ σ,
+        (SInline K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st' ∨
+          SPool K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st') ∧
+        (2 ≤ C.T → PoolWay rt C m σ C.lines st'.data.dmem)) ∨ AtStop st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -242,15 +247,15 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
     ⟨hpe.pubK _ (.inl (.inl (inRange_off0 hi (by decide)))), fun hin ↦ by
       have e := eq_of_inRange_one hin
       exact hitSt (e ▸ .inl (inRange_off0 hi (by decide)))⟩
-  obtain ⟨σT, -, -, -, -, hw⟩ := set_end_words hcode hmal hres h hE
-  refine hw.bind fun st4 h4 ↦ ?_
+  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_words hcode hmal hres h hE
+  refine ⟨σT, hv, hl, hfr, hdone, hw.bind fun st4 h4 ↦ ?_⟩
   rcases h4 with ⟨r15, σ, h4, hway, hit4, hown4⟩ | h4
   swap
   · exact .done _ (.inr h4)
   have htopo4 : TopologyAt C.T st4.data.dmem := TopologyAt.of_agree htopo0 fun i hi' ↦
     SJobAt.keepK h4 hF (g.keepLow _ (hK i hi')) (hK i hi')
   refine (set_pub_head hcode hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ g.keepLow _ (hK i hi'))
-    hitSt).mono fun st5 ⟨h5, hk5, hs5⟩ ↦ .inl ⟨σT, st.data.dmem, σ, h5.symm, fun hT2 ↦ ?_⟩
+    hitSt).mono fun st5 ⟨h5, hk5, hs5⟩ ↦ .inl ⟨σ, h5.symm, fun hT2 ↦ ?_⟩
   -- `PoolWay` after `IN_TASK`'s write: `IN_TASK` is not `σ`'s and is apart from the GOT slots.
   refine PoolWay.of_writeG h hT2 .set (hway hT2) hk5 hs5 fun q hq ↦ ?_
   have e : q = C.it := eq_of_inRange_one hq

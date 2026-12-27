@@ -148,6 +148,18 @@ open NativeRustcX64.Sym ProverAsm.Statement.TranscriptTier ProverAsm.Statement.R
 
 @[expose] public section
 
+/-- **What an inline loop takes**, for rows of kind `k`, memory `m0`'s: the job's layout `L` and its invariant
+(`AppendInv k`, its environment at `F + 96`), the tasks' ranges consecutive, the frame data memory, not wrapping around,
+16-aligned, its spill bytes (`F + 32` to `F + 56`) none of the job's bytes. `XCtx` is its `.drow` form. -/
+structure KCtx (k : RowKind) (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) : Prop where
+  hc : Consecutive L.pos L.len
+  inv : AppendInv k L m0.dmem
+  data : L.data = slot F 96
+  frameMapped : Mapped m0.dmem (F - 8#64) 176
+  frameNw : NoWrap (F - 8#64) 176
+  align : F.toNat % 16 = 0
+  spillJ : ∀ q, InRange (slot F 32) 24 q → ¬ L.J k q
+
 /-- **Table `tb`'s job**, for the caller's values `C`, the tasks' `Vec` `hv`, `dst` at `dp`, the table's chunks `cp`: the
 environment at `F + 96`, `F + 136`, the tasks' `Vec` at `F + 56` and `dst`'s at `F + 104`; task `t` the chunk `Q.task t` of its
 part, from row `Q.tpos start t`; the table's `chunksOf E` chunks. -/
@@ -226,22 +238,23 @@ structure JobSt (S : Nat) (C : CallG) (m : MachineData) (tb : Tbl) (hv : VecHdr)
   rowOff : ∀ c < chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0), ∀ q, InRange (cp c) tb.cb q →
     ¬ InRegions (hv.block 32) q ∧ ∀ b ∈ C.Bp, ¬ InRange b.1 b.2 q
 
-/-- **Table `tb`'s job's invariant**, for a `.drow` table: for a call with `AppendCallPre`, the job `tLayout tb` meets the inline
-loop's context (`XCtx`: `AppendInv` and the frame's facts) in the memory of `md`, from the job's facts there (`JobSt`). -/
-theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C m) {hv : VecHdr} {dp : BitVec 64}
-    {cp : Nat → BitVec 64} {σ' : RtState} {md : MachineData} (J : JobSt S C m tb hv dp cp σ' md) :
-    XCtx (tLayout tb C hv dp cp) C.F md := by
+/-- **Table `tb`'s job's invariant**, its rows of kind `k` (a row's pc and `bytecode_read` inside it): for a call with
+`AppendCallPre`, the job `tLayout tb` meets an inline loop's context (`KCtx k`: `AppendInv` and the frame's facts) in the memory
+of `md`, from the job's facts there (`JobSt`). -/
+theorem tabCtxK {tb : Tbl} {k : RowKind} (hk : tb.kind = k) (hpcO : k.pcOff + 4 ≤ k.size) (hbrO : k.brOff + 4 ≤ k.size)
+    (h : AppendCallPre rt S Sw Sd C m) {hv : VecHdr} {dp : BitVec 64} {cp : Nat → BitVec 64} {σ' : RtState}
+    {md : MachineData} (J : JobSt S C m tb hv dp cp σ' md) : KCtx k (tLayout tb C hv dp cp) C.F md := by
   have hF : FrameFit S C.F := h.frameFit
   have hla : LiveApart σ' md.dmem := J.la
   have hla0 : LiveApart C.σ m.dmem := h.pre.2.2.1
   have hn : (C.Q tb).idx (C.Q tb).P 0 ≤ hv.cap.toNat := J.le
   have hcap := J.cap
   have hEn : C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0 < 2 ^ 62 := h.rowsLt tb
-  have ecb : tb.cb = RowKind.drow.size * 16384 := by unfold Tbl.cb; rw [hk, Nat.mul_comm]
-  have srcB' : ∀ p < C.P, ∀ c < C.nc tb p, ∃ b ∈ C.Bp, InBlock b (C.src tb p c) (RowKind.drow.size * C.cl tb p c) := by
+  have ecb : tb.cb = k.size * 16384 := by unfold Tbl.cb; rw [hk, Nat.mul_comm]
+  have srcB' : ∀ p < C.P, ∀ c < C.nc tb p, ∃ b ∈ C.Bp, InBlock b (C.src tb p c) (k.size * C.cl tb p c) := by
     rw [← hk]; exact h.srcB tb
   have rows' : ∀ p < C.P, ∀ c < C.nc tb p, ∀ j < C.cl tb p c,
-      SrcRow .drow (C.Q tb) (C.start tb) (C.src tb) (C.bytes tb) m.dmem p c j := by
+      SrcRow k (C.Q tb) (C.start tb) (C.src tb) (C.bytes tb) m.dmem p c j := by
     rw [← hk]; exact h.rows tb
   -- The parts' blocks, live at the entry.
   have hlive0 : ∀ b ∈ C.sfBlks ++ C.Bp, b ∈ C.σ.live := fun b hb ↦ (h.live b hb).1
@@ -268,7 +281,7 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
     fun ht ↦ (C.Q tb).task_of_lt ht
   -- The chunks: live blocks at `σ'`; the rows in them.
   have hchunk : ∀ c < chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0),
-      (cp c, RowKind.drow.size * 16384) ∈ σ'.live := fun c hc ↦ ecb ▸ J.chunks c hc
+      (cp c, k.size * 16384) ∈ σ'.live := fun c hc ↦ ecb ▸ J.chunks c hc
   have hposn : (C.Q tb).tpos (C.start tb) ((C.Q tb).idx (C.Q tb).P 0) =
       C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0 := (C.Q tb).tpos_idx0 _ _ (Nat.le_refl _)
   have hrowc : ∀ i, i < (C.Q tb).tpos (C.start tb) ((C.Q tb).idx (C.Q tb).P 0) →
@@ -277,10 +290,10 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
     unfold chunksOf
     omega
   have hrowIn : ∀ i, i < (C.Q tb).tpos (C.start tb) ((C.Q tb).idx (C.Q tb).P 0) → ∀ q,
-      rowReg .drow cp i q → InRange (cp (i / 16384)) tb.cb q ∧ InLive σ' q := fun i hi q hq ↦ by
+      rowReg k cp i q → InRange (cp (i / 16384)) tb.cb q ∧ InLive σ' q := fun i hi q hq ↦ by
     have hc := hchunk _ (hrowc i hi)
     have hw := (hla.2.2 _ hc).2.1
-    have hin := inBlock_inRange (row_inBlock .drow cp i hw) hw hq
+    have hin := inBlock_inRange (row_inBlock k cp i hw) hw hq
     exact ⟨ecb ▸ hin, ⟨_, hc, hin⟩⟩
   -- What the job reads: the frame's words, `dst`'s, the tasks' or the parts'.
   have hcap0 : ∀ {t : Nat}, t < (C.Q tb).idx (C.Q tb).P 0 → hv.cap ≠ 0 := fun ht e ↦ by
@@ -303,7 +316,7 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
       InRange (dp + BitVec.ofNat 64 (8 * c)) 8 q →
       InRange dp (8 * chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) q := fun c hc _ hq ↦
     inRange_of_add hq (by omega) (by have := (hla.2.2 _ (hdl (by omega))).2.2.2.1; omega)
-  have hReads : ∀ q, (tLayout tb C hv dp cp).Reads .drow q → InRange (slot C.F 56) 96 q ∨
+  have hReads : ∀ q, (tLayout tb C hv dp cp).Reads k q → InRange (slot C.F 56) 96 q ∨
       InRange dp (8 * chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) q ∨
       InRegions (hv.block 32) q ∨ ∃ b ∈ C.Bp, InRange b.1 b.2 q := by
     intro q hq
@@ -349,7 +362,7 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
           rw [show (C.Q tb).vec p c + 16#64 = (C.Q tb).vec p c + 8#64 + BitVec.ofNat 64 8 by bv_omega] at hqa'
           exact .inr (.inr (.inr (hIn (h.vecB tb p hp c hc) (inRange_of_add hqa' (by omega) (by omega)))))
     · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
-      have hq' : InRange (C.src tb p c) (RowKind.drow.size * C.cl tb p c) q := by
+      have hq' : InRange (C.src tb p c) (k.size * C.cl tb p c) q := by
         simp only [tLayout, htk, (C.Q tb).tlen_idx hp hc] at hq
         exact hq
       exact .inr (.inr (.inr (hIn (srcB' p hp c hc) hq')))
@@ -359,7 +372,7 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
         exact hq
       exact .inr (.inr (.inr (hIn (h.offsB tb p hp c hc) hq')))
   -- The environment.
-  have henv : AppendEnvAt .drow (tLayout tb C hv dp cp) md.dmem := by
+  have henv : AppendEnvAt k (tLayout tb C hv dp cp) md.dmem := by
     refine
       { data := J.words.data
         tasks := J.words.tasks
@@ -425,40 +438,29 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
       simp only [tLayout, (C.Q tb).tlen_idx hp hc] at hj'
       exact hj'
     obtain ⟨pc, br, off, hpc, hbr, hlt, hoff, hb⟩ := rows' p hp c hc j hj2
-    have hsrw : ∀ {o : Nat}, o < 24 → md.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 o) =
-        m.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 o) := fun {o} ho ↦ by
+    have hsrw : ∀ {o : Nat}, o < k.size →
+        md.dmem.get? (C.src tb p c + BitVec.ofNat 64 (k.size * j) + BitVec.ofNat 64 o) =
+          m.dmem.get? (C.src tb p c + BitVec.ofNat 64 (k.size * j) + BitVec.ofNat 64 o) := fun {o} ho ↦ by
       rw [add_ofNat_add_ofNat]
-      exact hBk (o := 24 * j + o) (srcB' p hp c hc) (by show 24 * j + o < 24 * C.cl tb p c; omega)
-    have hb' : ∀ b < 24, C.bytes tb (C.start tb + (C.Q tb).rowsBefore p c + j) b =
-        if 20 ≤ b ∧ b < 20 + 4 then u32Byte ((br + off) % 2 ^ 32) (b - 20)
-        else (m.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 b)).getD 0 := hb
+      exact hBk (o := k.size * j + o) (srcB' p hp c hc)
+        (Nat.lt_of_lt_of_le (Nat.add_lt_add_left ho _) (by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hj2))
     simp only [tLayout, AppendLayout.srcRow, htk]
-    show ∃ pc br off : Nat, WordAt md.dmem (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 0) 4 pc ∧
-      WordAt md.dmem (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 20) 4 br ∧ pc < C.ol p ∧
-      WordAt md.dmem (C.op p + BitVec.ofNat 64 (4 * pc)) 4 off ∧
-      ∀ b < 24, C.bytes tb ((C.Q tb).tpos (C.start tb) ((C.Q tb).idx p c) + j) b =
-        if 20 ≤ b ∧ b < 20 + 4 then u32Byte ((br + off) % 2 ^ 32) (b - 20)
-        else (md.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 b)).getD 0
     rw [(C.Q tb).tpos_idx _ hp (Nat.le_of_lt hc)]
     refine ⟨pc, br, off, hpc.of_agree fun i hi ↦ ?_, hbr.of_agree fun i hi ↦ ?_, hlt, hoff.of_agree fun i hi ↦ ?_,
       fun b hb2 ↦ ?_⟩
-    · show md.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 0 + BitVec.ofNat 64 i) =
-        m.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 0 + BitVec.ofNat 64 i)
-      rw [add_ofNat_add_ofNat (C.src tb p c + BitVec.ofNat 64 (24 * j))]
-      exact hsrw (o := 0 + i) (by omega)
-    · show md.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 20 + BitVec.ofNat 64 i) =
-        m.dmem.get? (C.src tb p c + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 20 + BitVec.ofNat 64 i)
-      rw [add_ofNat_add_ofNat (C.src tb p c + BitVec.ofNat 64 (24 * j))]
-      exact hsrw (o := 20 + i) (by omega)
+    · rw [add_ofNat_add_ofNat (C.src tb p c + BitVec.ofNat 64 (k.size * j))]
+      exact hsrw (o := k.pcOff + i) (by omega)
+    · rw [add_ofNat_add_ofNat (C.src tb p c + BitVec.ofNat 64 (k.size * j))]
+      exact hsrw (o := k.brOff + i) (by omega)
     · show md.dmem.get? (C.op p + BitVec.ofNat 64 (4 * pc) + BitVec.ofNat 64 i) =
         m.dmem.get? (C.op p + BitVec.ofNat 64 (4 * pc) + BitVec.ofNat 64 i)
       have hlt' : pc < C.ol p := hlt
       rw [add_ofNat_add_ofNat]
       exact hBk (o := 4 * pc + i) (h.offsB tb p hp c hc) (by show 4 * pc + i < 4 * C.ol p; omega)
-    · rw [hb' b hb2, hsrw hb2]
+    · rw [hb b hb2, hsrw hb2]
   -- No byte the job reads is a row's.
-  have hnotrow : ∀ q, (tLayout tb C hv dp cp).Reads .drow q → ∀ i, i < (C.Q tb).tpos (C.start tb)
-      ((C.Q tb).idx (C.Q tb).P 0) → ¬ rowReg .drow cp i q := by
+  have hnotrow : ∀ q, (tLayout tb C hv dp cp).Reads k q → ∀ i, i < (C.Q tb).tpos (C.start tb)
+      ((C.Q tb).idx (C.Q tb).P 0) → ¬ rowReg k cp i q := by
     intro q hq i hi hr
     obtain ⟨hin, hlive⟩ := hrowIn i hi q hr
     have hc := hrowc i hi
@@ -477,7 +479,7 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
       fun t ht ↦ ?_, fun i _ hi ↦ ?_, fun i _ hi ↦ hrowc i hi, ?_⟩, fun q hq i _ hi ↦ hnotrow q hq i hi⟩,
     rfl, fun i hi ↦ (J.lowOk _ (frame_low hF hi)).1, hF.noWrap, h.align, fun q hq hJ ↦ ?_⟩
   · have hc := hchunk _ (hrowc i hi)
-    exact (row_inBlock .drow cp i (hla.2.2 _ hc).2.1).mapped (hla.2.2 _ hc).1
+    exact (row_inBlock k cp i (hla.2.2 _ hc).2.1).mapped (hla.2.2 _ hc).1
   · obtain ⟨p, c, hp, hc, rfl, htk⟩ := hent ht
     simp only [tLayout, htk, (C.Q tb).tlen_idx hp hc]
     exact hBm (srcB' p hp c hc)
@@ -511,7 +513,7 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
     simp only [tLayout, htk]
     exact (hBlt (h.offsB tb p hp c hc)).2
   · have hc := hchunk _ (hrowc i hi)
-    exact (row_inBlock .drow cp i (hla.2.2 _ hc).2.1).noWrap (hla.2.2 _ hc).2.1
+    exact (row_inBlock k cp i (hla.2.2 _ hc).2.1).noWrap (hla.2.2 _ hc).2.1
   · show (C.Q tb).tpos (C.start tb) ((C.Q tb).idx (C.Q tb).P 0) < 2 ^ 64
     rw [hposn]
     omega
@@ -529,6 +531,13 @@ theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C
       · exact hnl (hBp b hb q h1).2
     · exact hnl (hrowIn i hi q hr).2
 
+
+/-- **Table `tb`'s job's invariant**, for a `.drow` table: the inline loop's context (`XCtx`), `tabCtxK` for `.drow`. -/
+theorem tabCtx {tb : Tbl} (hk : tb.kind = .drow) (h : AppendCallPre rt S Sw Sd C m) {hv : VecHdr} {dp : BitVec 64}
+    {cp : Nat → BitVec 64} {σ' : RtState} {md : MachineData} (J : JobSt S C m tb hv dp cp σ' md) :
+    XCtx (tLayout tb C hv dp cp) C.F md :=
+  have K := tabCtxK hk (by decide) (by decide) h J
+  ⟨K.hc, K.inv, K.data, K.frameMapped, K.frameNw, K.align, K.spillJ⟩
 
 /-- **The `XOR` table's job's facts at the head's end** (`JobSt .xor`): the head's state's (`XHead`) and the entry's. -/
 theorem XHead.jobSt {dS dT dJ d2 : DataMem} {σT σ σ' : RtState} {hv hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
@@ -634,6 +643,7 @@ end
 
 end
 
+#guard_axioms tabCtxK
 #guard_axioms tabCtx
 #guard_axioms XHead.jobSt
 #guard_axioms XHead.ctx
