@@ -440,7 +440,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     fun st h ↦ .done _ (.inr h.1)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
-  obtain ⟨hsv34, hdf4, -, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, hsi4, hnew24⟩ := hpost4
+  obtain ⟨hsv34, hdf4, hh34, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, hsi4, hnew24⟩ := hpost4
   rw [hrdx3] at hvals4 Ffill
   have hrsp4' : reg m4 .rsp = F + 8#64 := by
     rw [show reg m4 .rsp = rspOf m4 from rfl, hrsp4, hrsp3]
@@ -652,9 +652,17 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     · exact popVal 2 (by omega)
     · exact popVal 3 (by omega)
     · exact popVal 4 (by omega)
+  -- The hole: the walks write mapped bytes, `malloc` and `fill_eq_table` state it.
+  have hF64 : ∀ q, InRange F 64 q → (m0.dmem.get? q).isSome := fun q hq ↦ hsmap' q (hFstk (by omega) hq)
+  have hh05 : HoleKept m0 m5 :=
+    ((((HoleKept.of_sameOutside s01 hF64).trans hal.2.2).trans
+      (HoleKept.of_sameOutside s23 fun q hq ↦ (Mapped.sub hFmap2 le_rfl (by omega) (by omega) :
+        Mapped m2.dmem F 8).isSome_of_inRange hq)).trans hh34).trans
+      (HoleKept.of_sameOutside c45 fun q hq ↦
+        k04 q (hout_q q hq).1 (hout_q q hq).2.1 (hout_q q hq).2.2.1)
   refine .done _ (.inl ⟨hpc5.trans (load_ret ⟨by omega, hR8, hFmap⟩ hret),
     (hm5.regs _ _ hsp5).trans (ProverX64V3Clmul.Calib.frame_rsp (m0 := m0) 64 8),
-    hsv05, hm5.df.trans hdf4, σ2, buf, F05, ?_, ?_, ?_, hval5, hbuf0, halign 3 (by decide) (by omega),
+    hsv05, hm5.df.trans hdf4, hh05, σ2, buf, F05, ?_, ?_, ?_, hval5, hbuf0, halign 3 (by decide) (by omega),
     hlive2 _ (by rw [hlive1]; exact List.mem_cons_self) hN fun i hi ↦ hbufLine i hi,
     fun i hi ↦ by
       have := hbuf_born _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hh.2.1 hi)

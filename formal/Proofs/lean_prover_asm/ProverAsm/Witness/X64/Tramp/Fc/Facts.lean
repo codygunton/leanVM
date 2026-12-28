@@ -90,6 +90,13 @@ def slotBase (t : Nat) : BitVec 64 := x.ext + BitVec.ofNat 64 (8 * 12800 * t)
 def Exts (a b : Nat) (p : BitVec 64) : Prop :=
   ∃ t, a ≤ t ∧ t < b ∧ InRanges ((extBuf x.ext x.written).ranges t) p
 
+/-- A byte of the extent's blocks of the claim's tasks, the bytes of the extent that are the claim's own. -/
+def Mine (p : BitVec 64) : Prop := x.Exts x.start x.stop p
+
+/-- **The claim holds the blocks `bs`**: none of their bytes is the claim's own at its entry, and no two of them share one. -/
+def Held [Kraken.Labels] (bs : List (BitVec 64 × Nat)) : Prop :=
+  (∀ b ∈ bs, ∀ i < b.2, x.Oth (b.1 + BitVec.ofNat 64 i)) ∧ bs.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
+
 end Ctx
 
 /-- The constants the trampoline reads (`fcTables`), the `lanes` closure reads (`fcLanesTables`),
@@ -133,6 +140,7 @@ structure Ok (x : Ctx) : Prop where
   extOff : ∀ p, InRange x.ext (8 * (25 * (12800 * x.written))) p → ¬ scratchRet x.m0 x.S p
   /-- The claim writes its tasks' blocks of it. -/
   extW : ∀ p, x.Exts x.start x.stop p → x.W p
+  extGot : ∀ p, InRange x.ext (8 * (25 * (12800 * x.written))) p → GotApart p 1
   wordsExt : ∀ q ∈ x.ws, ∀ i < 8,
     ¬ InRange x.ext (8 * (25 * (12800 * x.written))) (q.1 + BitVec.ofNat 64 i)
   /-- The committed column: `25` lanes of `n` words, at most its length, data memory that does
@@ -423,12 +431,46 @@ theorem extWord_in {x : Ctx} {t r k j : Nat} (ht : t < x.written) (hr : r < 25) 
     BitVec.toNat_ofNat]
   omega
 
-/-- **The finished blocks stay** under a change of memory off the extent. -/
-theorem ExtDone.frame {x : Ctx} {a b : Nat} (hb : b ≤ x.written) {d d' : DataMem} (h : ExtDone x a b d)
-    {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → ¬ InRange x.ext (8 * (25 * (12800 * x.written))) p) : ExtDone x a b d' :=
-  fun t h1 h2 r hr k hk ↦ WordAt.of_sameOutside (h t h1 h2 r hr k hk) hs fun j hj _ hw ↦
-    hW _ hw (extWord_in (by omega) hr hk hj)
+/-- **A byte of task `t`'s block in the extent**, `i` bytes into its round `r`. -/
+theorem Ok.exts_byte [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b t r i : Nat} (ha : a ≤ t) (hb : t < b) (ht : t < x.written) (hr : r < 25)
+    (hi : i < 102400) : x.Exts a b (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t) * 12800) + i)) := by
+  have hnw := hx.extNoWrap
+  unfold NoWrap at hnw
+  have h1 : r * x.written + t + 1 ≤ 25 * x.written := by
+    have := Nat.mul_le_mul_right x.written (show r + 1 ≤ 25 by omega)
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+  have h2 := Nat.mul_le_mul_right 12800 h1
+  refine ⟨t, ha, hb, ?_⟩
+  unfold Buf.ranges
+  rw [ite_eq_left (show t < (extBuf x.ext x.written).G from ht)]
+  refine (inRanges_stride (M := 12800 * x.written) (G := x.written) rfl ht hnw).2 ⟨r, hr, i, by omega, ?_⟩
+  have e2 : (r * x.written + t) * 12800 = r * (12800 * x.written) + 12800 * t := by
+    rw [Nat.mul_comm 12800 x.written, Nat.add_mul, Nat.mul_assoc, Nat.mul_comm t]
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), e2]
+
+/-- A byte of a word of the extent's blocks. -/
+theorem Ok.extWord_exts [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b t r k j : Nat} (ha : a ≤ t) (hb : t < b) (ht : t < x.written) (hr : r < 25)
+    (hk : k < 12800) (hj : j < 8) :
+    x.Exts a b (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t) * 12800 + k)) + BitVec.ofNat 64 j) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add, Nat.add_assoc]
+  exact hx.exts_byte ha hb ht hr (by omega)
+
+/-- The extent's blocks of the claim's tasks are in the extent. -/
+theorem Ok.exts_in [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b : Nat} {p : BitVec 64}
+    (h : x.Exts a b p) : InRange x.ext (8 * (25 * (12800 * x.written))) p := by
+  obtain ⟨t, -, -, hp⟩ := h
+  exact Buf.inRange_of (b := extBuf x.ext x.written) (by have := hx.extNoWrap; exact this) hp
+
+/-- The claim's bytes of the extent are off its stack, and its own. -/
+theorem Ok.mineOff [Kraken.Labels] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : ¬ scratchRet x.m0 x.S p ∧ ¬ x.Oth p :=
+  ⟨hx.extOff p (hx.exts_in h), fun ho ↦ ho (.inr (.inl (hx.extW p h)))⟩
+
+/-- **The finished blocks stay** under a change of memory off the claim's bytes of the extent. -/
+theorem ExtDone.frame [Kraken.Labels] {x : Ctx} (hx : Ok x) {b : Nat} (hb : b ≤ x.stop) {d d' : DataMem} (h : ExtDone x x.start b d)
+    {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ p, W p → ¬ x.Mine p) : ExtDone x x.start b d' :=
+  fun t h1 h2 r hr k hk ↦ WordAt.of_sameOutside (h t h1 h2 r hr k hk) hs fun _ hj _ hw ↦
+    hW _ hw (hx.extWord_exts h1 (by omega) (by have := hx.inside; omega) hr hk hj)
 
 end
 

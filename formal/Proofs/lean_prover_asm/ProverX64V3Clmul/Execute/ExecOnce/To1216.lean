@@ -37,7 +37,7 @@ def mem1026 [Kraken.Labels] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (
   MarkedM (KeptM c x H ss hsv G) (markP x H ss ps hsv lp L ln fs) lq L
 
 /-- **At 1216**, `nc` instructions, the main frame `mf`, the public input `v0`, `v1`, the flag `seg` (ghost 175); the
-counts at ghost 168. -/
+counts at ghost 168, not null and 4-byte aligned. -/
 def At1216 [Host] (k : Nat) (c : Call) (D : BitVec 64 → Prop) (g0 : Nat → BitVec 64) (x : PCx) (lp : BitVec 64)
     (L : Nat) (lq : Nat → BitVec 64) (ln fs : Nat → Nat) (E' : List Region) (G : DataMem → Prop) (mf nc : Nat)
     (v0 v1 : E) (seg : Bool) (st : MachineState) : Prop :=
@@ -46,7 +46,7 @@ def At1216 [Host] (k : Nat) (c : Call) (D : BitVec 64 → Prop) (g0 : Nat → Bi
     StrOk c H ss ps tm ∧ PSt c x x.T H ss ps hsv ∧ hsv.length = x.K ∧ StrG H ss.length g ∧ HsG x x.T hsv.length g ∧
     HeldM c (hsBlk nc (g 168) ++ blk1026 x H lp L E')
       (CntM (fun d ↦ mem1026 c x H ss ps hsv lp L lq ln fs G d ∧ HintB d) (g 168) nc) ∧
-    (g 175).toNat = seg.toNat ∧
+    (g 175).toNat = seg.toNat ∧ (g 168 ≠ 0 ∧ (g 168).toNat % 4 = 0) ∧
     AtD k c D c1216 (PMem c g0 (hsBlk nc (g 168) ++ blk1026 x H lp L E')
       (CntM (fun d ↦ mem1026 c x H ss ps hsv lp L lq ln fs G d ∧ HintB d) (g 168) nc) (max (nc + 2) mf) h pt pg
       ((max mf 2 - 1) / 65536 + 1) (max mf 2) (pubCells v0 v1)) g st
@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 : Nat → BitV
 the dispatch's ghosts (the main frame, the instructions, the lists' buffer, the cells, the lists' number). -/
 theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopRo c) (hfree : FreeSpec c.rt c.S)
     {Sg Sm : Nat} (hSg : Sg + gpowNewFrame = c.S) (hSm : Sm + Grow.growFrame = c.S)
-    (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S) (hgrow : Grow.GrowSpec c.rt Sm)
+    (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S) (hgrow : Grow.GrowHoleSpec c.rt Sm)
     (hcal : CallocSpec c.rt c.S) (henv : EnvLookupP c)
     (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8)) (hhint : HintRo c (· = c.m0.dmem))
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) {seg : Bool} (hs : SegArg c seg)
@@ -83,7 +83,7 @@ theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopR
   refine (mem_run hp he hl hSg hSm hnew hcpy hgrow hcal hlive hhint hD hM a6 ((hP.ghosts 30 (by decide)).trans h30)
     ((hP.ghosts 31 (by decide)).trans h31) ((hP.ghosts 36 (by decide)).trans h36) hmf hnc hu hv0 hv1 hA1).bind
     fun s2 h2 ↦ ?_
-  rcases h2 with h2 | ⟨g2, h, pt, pg, k2, hA2⟩
+  rcases h2 with h2 | ⟨g2, h, pt, pg, k2, hA2, hal⟩
   · exact .done _ (.inr h2)
   have hM2 : HeldM c (hsBlk nc (g2 168) ++ blk1026 x H lp L E')
       (CntM (fun d ↦ mem1026 c x H ss ps hsv lp L lq ln fs G d ∧ HintB d) (g2 168) nc) :=
@@ -93,7 +93,7 @@ theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopR
   have e : g2 168 = g3 168 := (k3 168 (by decide)).symm
   rw [e] at hM2 hA3
   exact ⟨H, ss, ps, tm, hsv, g3, h, pt, pg, a1, a2, a3, a4.of fun i _ _ ↦ hk i (by omega),
-    a5.of ((hk 67 (by decide)).trans a5.g67) fun j _ _ _ _ ↦ hk j (by omega), hM2, f3, hA3⟩
+    a5.of ((hk 67 (by decide)).trans a5.g67) fun j _ _ _ _ ↦ hk j (by omega), hM2, f3, by rwa [k3 168 (by decide)], hA3⟩
 
 #guard_axioms to_1216
 

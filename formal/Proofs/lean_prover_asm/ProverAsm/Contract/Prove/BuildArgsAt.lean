@@ -89,10 +89,7 @@ structure BuildIn [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx 
     (vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24).2
   place : ∀ p, InRange (vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24).1
     (vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24).2 p → a.inputs p ∧ CallerByte H Sx mx σ1 m1 p
-  layoutOff : ∀ (d : DataMem) (w : BitVec 64),
-    (∀ p, a.inputs p → (m1.dmem.get? p).isSome → ¬ InRange (rspOf m1) proveBuildLoc.frameBytes p →
-      ¬ InRegions a.taken p → d.get? p = m1.dmem.get? p) →
-    (∀ i < 208, d.get? (off w i) = m1.dmem.get? (off (proveBuildLoc.layout m1) i)) → LayoutAt d w a.layout
+  layoutOff : LayoutOff proveBuildLoc a m1
 
 /-- **What holds of the caller's bytes at 118**, between the entry `mx`, the state `d` at 69 and the state `m1`: `rbl`
 are the blocks of the run and of its lanes, `bs` the layout's. -/
@@ -551,12 +548,7 @@ theorem argRegions_apart {bs : List HeapBlock} {Sx S : Nat} {a : BuildArgs}
 when its heap blocks' bytes are where they were. -/
 theorem layout_facts118 {bs : List HeapBlock} {Sx S : Nat} {rbl : List HeapBlock} {a : BuildArgs}
     (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl rbl bs) (A : ArgsOfRun mx d m1 bl rbl bs a) :
-    vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24 ∈ bs ∧
-      ∀ (d' : DataMem) (w : BitVec 64),
-        (∀ p, a.inputs p → (m1.dmem.get? p).isSome → ¬ InRange (rspOf m1) proveBuildLoc.frameBytes p →
-          ¬ InRegions a.taken p → d'.get? p = m1.dmem.get? p) →
-        (∀ i < 208, d'.get? (off w i) = m1.dmem.get? (off (proveBuildLoc.layout m1) i)) →
-        LayoutAt d' w a.layout := by
+    vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24 ∈ bs ∧ LayoutOff proveBuildLoc a m1 := by
   obtain ⟨hLat, hbsL⟩ := F.layout.layout m1.dmem fun _ _ ↦ rfl
   constructor
   · obtain ⟨-, -, -, ⟨p, ⟨cp, hv0, -, -, hle, -⟩, -⟩, -⟩ := id hLat

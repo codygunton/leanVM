@@ -148,7 +148,7 @@ theorem placements_of_build (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBu
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) (hl : layoutVec m1 ∈ σ1.live)
     (hn : layoutVec m1 ∉ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)) :
     ∃ p len, PlacementsAt S σ2 (traceBlocks m2.dmem (frameAt m2 536)) p len m2 := by
-  obtain ⟨_, -, hr, -, -, -, hD, -, -, -, -, -, -, -, -, -, -, hsame, hlay⟩ := id hE
+  obtain ⟨_, -, hr, -, -, -, hD, -, -, -, -, -, -, -, -, -, -, hsame, hlay, -⟩ := id hE
   obtain ⟨-, -, -, hrt, -, -, -, -, -, hat, -, hin, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, -, -, -, hnw, hpl, -⟩ := id hB
   obtain ⟨-, -, -, -, -, -, -, ⟨p, ⟨cp, hv0, hv1, hv2, hle, -⟩, -⟩, -⟩ := id hat
@@ -249,12 +249,12 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
   have h8 : reg d .r8 = reg mx .r8 := h1.head.args .r8 (by simp)
   obtain ⟨msg, hL, hne⟩ := lateState_of_build hS h htb h1.warm hB hE hR hhole hrows hl (hlr ▸ hmu)
     (by rw [h13]; exact hrate)
-  obtain ⟨_, -, hr, -, hregs2, -, hD, -, -, -, -, hfresh, htr, hlive, hreg, -, -, hsame, -⟩ := id hE
+  obtain ⟨_, -, hr, -, hregs2, -, hD, -, -, -, -, hfresh, htr, hlive, hreg, -, -, hsame, -, htab⟩ := id hE
   have hfr : ∀ k, frameAt m1 k = frameAt m2 k := fun k ↦ by
     unfold frameAt
     rw [hr]
   have e536 : proveBuildLoc.trace m1 = frameAt m2 536 := hfr 536
-  rw [e536] at htr hlive hreg hsame
+  rw [e536] at htr hlive hreg hsame htab
   obtain ⟨p, len, hpl⟩ := placements_of_build hB hE hvl hvn
   have hRt1 := hB.2.2.2.1
   have hF1 := hB.2.2.1
@@ -343,7 +343,8 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
         hoffF q hq (h1.flat q (lateStat_flat htb (.inr hx)))⟩
     late := lateIn_of_bytes h hR ?_ ?_ (fun r hr' ↦ ?_) hL.rt hL.frame hS h472 hlive hpl
     msgNe := hne
-    sizes := hL.sizes }⟩
+    sizes := hL.sizes
+    tables := htab }⟩
   · obtain ⟨⟨f1, f2, f3⟩, f4, -⟩ := hfresh b hb
     exact ⟨⟨f1, f2, fun i hi ↦ ⟨(f3 i hi).1.imp_right fun hx ↦ hx.imp_right False.elim, (f3 i hi).2⟩⟩, f4⟩
   · rw [hiv]

@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 # The premises of `ready_commit` at the build's end
 
 `ready_commit` (`LeftCommit.lean`) has three premises on memory at 2656. Here they follow from `At2656`, the ready state
-there, the image at an earlier entry whose stack has this one, and `TablesApart`: where the buffers of `g_pow`'s
-`TABLES` are. The build must say `TablesApart` of its end, because it may allocate these buffers.
+there and the image at an earlier entry whose stack has this one. `At2656` has `TablesApart`, where the buffers of
+`g_pow`'s `TABLES` are: the build says it of its end, because it may allocate these buffers.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -16,7 +16,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
-open ProverAsm.Contract.Layout (traceBlocks)
+open ProverAsm.Contract.Layout (traceBlocks TablesApart)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open ProverAsm.Commit.X64.Ood.Entry (Still Lent OodStop OodEntry LendOff itR)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
@@ -28,16 +28,6 @@ variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' σ3 σe : RtState} {
   {sc : Scratches} {bs : List (BitVec 64 × Nat)} {m m' m3 me : MachineData} {off n unit : Nat}
   {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {msg : List K} {iv pi : Digest256} {p w : BitVec 64}
   {len : Nat} {q : BitVec 64}
-
-/-- **Where the buffers of `TABLES` are**, at the state `m` with the workers' array at `wp` and the blocks `bs` that the
-code is about to free: each is not the workers' array, not a worker's line, not in `bs`, and off the stack. The sizes
-exclude the pool's other blocks. -/
-structure TablesApart (S T : Nat) (wp : BitVec 64) (sc : Scratches) (bs : List (BitVec 64 × Nat)) (m : MachineData) :
-    Prop where
-  array : ∀ b ∈ gPowBlocks m.dmem, b ≠ (wp, workerBytes * T)
-  line : ∀ b ∈ gPowBlocks m.dmem, ∀ i < T, b ≠ lineBlock (sc.lines i)
-  freed : ∀ b ∈ gPowBlocks m.dmem, b ∉ bs
-  stack : ∀ q, InRegions (gPowBlocks m.dmem) q → ¬ scratchRet m S q
 
 /-- A buffer of a built `TABLES` has `2 ^ 19` bytes at least. -/
 theorem gPow_size {d : DataMem} (h : GPowTablesAt σ d) {b : BitVec 64 × Nat} (hb : b ∈ gPowBlocks d) :
@@ -162,12 +152,11 @@ theorem trace_off (hP : PoolReady σ T pool wp cell sc m.dmem) {M : BitVec 64 �
 variable {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
 
 /-- **`ready_commit` from the state at 2656**: its three premises on memory are proved. What stays is the ready state
-at 2656, `TablesApart`, and that the frame and the stack are in the stack of an entry `me` with the image. -/
+at 2656, and that the frame and the stack are in the stack of an entry `me` with the image. -/
 theorem ready_from2656 (hS : 8 ≤ S) (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m)
     (hI : CallImage proveImage σe (sc.tbs 0) sc.off n unit R buf cap me)
     (hin : ∀ q, CodeByte S m q → CallByte n unit R buf cap me q)
     (hR : ReadyAt σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
-    (hG : TablesApart S T wp sc (traceBlocks m.dmem (frameAt m 536)) m)
     (hst : Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3)
     (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q)
     (hr : rspOf m3 = rspOf m) (hc : CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3)
@@ -178,8 +167,8 @@ theorem ready_from2656 (hS : 8 ≤ S) (h : At2656 rt S σ T pool wp cell sc msg 
       ∀ q, σe.own q ∨ WarmMem σe T pool wp { sc with lines := lines } cell m'.dmem q →
         WarmMem σ T pool wp sc cell m.dmem q ∨ Lent σ m (traceBlocks m.dmem (frameAt m 536)) q :=
   have hP := h.commit.2.2.2.2.1
-  ready_commit hI.link hS hR (tables_poolOff hP hR.toReadyOff hG) (code_off h hI hin hR.ready.tables hG)
-    (trace_off hP hR.toReadyOff h.lend hG) h.lend.live hst hpv hr hc ho hq
+  ready_commit hI.link hS hR (tables_poolOff hP hR.toReadyOff h.tables) (code_off h hI hin hR.ready.tables h.tables)
+    (trace_off hP hR.toReadyOff h.lend h.tables) h.lend.live hst hpv hr hc ho hq
 
 end
 

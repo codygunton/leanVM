@@ -132,7 +132,7 @@ theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z �
   have hgp : ∀ i < 56, m'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       m.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := hb (gPowTablesLabel, 56) (by decide +kernel)
   have hw : PoolWarm σ' tb cell off M m'.dmem := by
-    obtain ⟨T, pool, wp, sc, htb, hof, hp, hin⟩ := h.warm
+    obtain ⟨T, pool, wp, sc, htb, hof, hp, hpl, hin⟩ := h.warm
     have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun h2 q hq =>
       hM q (hin q (.inl ⟨h2, .inr (.inl hq)⟩))
     have htls : ∀ i < T, ∀ q, TlsByte sc i q → M q := fun i hi q hq => by
@@ -141,7 +141,7 @@ theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z �
       · exact hin q (.inr (.inr (.inl ⟨i, hi, hq⟩)))
     refine ⟨T, pool, wp, sc, htb, hof, ProverAsm.Runtime.PoolReady.of_agree_lines hp hthr hla (fun i hi q hq => ?_)
       (fun q hq _ => ?_) (fun i hi h0 hl => ?_) (fun b hb hx => ?_) (fun q hq ho => ?_) (fun b hb => ?_),
-      fun p hx => hin p ?_⟩
+      fun h2 => (hpl h2).of_mem hthr fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => hin p ?_⟩
     · rw [hM q (htls i hi q (.inr hq))]
       exact h.map q (htls i hi q (.inr hq))
     · rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
@@ -244,7 +244,7 @@ pool. -/
 theorem ReadyAt.of_entry (h : CallImage proveImage σ tb off n unit R buf cap m) (hr : ReadyState σ tb cell off M m.dmem)
     (hw : PoolWarm σ tb cell off M m.dmem) (hs : MemSafe proveImage σ M) (hla : LiveApart σ m.dmem)
     (hh : HoleUnmapped m.dmem) : ReadyAt σ tb cell off (fun p => M p ∧ (m.dmem.get? p).isSome) m := by
-  obtain ⟨T, pool, wp, sc, htb, hof, hP, hin⟩ := hw
+  obtain ⟨T, pool, wp, sc, htb, hof, hP, hpl, hin⟩ := hw
   have hT1 : 0 < T := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
     exact h1
@@ -278,7 +278,7 @@ theorem ReadyAt.of_entry (h : CallImage proveImage σ tb off n unit R buf cap m)
   have hgp : ∀ p, InRegions (gPowBlocks m.dmem) p → (m.dmem.get? p).isSome := fun p ⟨b, hb, hp⟩ =>
     live_isSome hla (gPow_live hr.tables hb) hp
   have hw' : PoolWarm σ tb cell off (fun p => M p ∧ (m.dmem.get? p).isSome) m.dmem :=
-    ⟨T, pool, wp, sc, htb, hof, hP, fun p hp => ⟨hin p hp, hpool p hp⟩⟩
+    ⟨T, pool, wp, sc, htb, hof, hP, hpl, fun p hp => ⟨hin p hp, hpool p hp⟩⟩
   exact {
     ready := { hr with
       pool := .inr hw'

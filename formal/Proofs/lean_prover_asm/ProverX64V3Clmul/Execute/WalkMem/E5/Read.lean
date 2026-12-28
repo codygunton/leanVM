@@ -147,7 +147,7 @@ theorem MemFullAt.of_agree (h : MemFullAt d ma hm x)
       · exact hB r (mem_blocks_table hr))
     fun r hr ↦ hB r (mem_blocks_lv hr)
   obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, hcounts⟩, hgp, hinv,
-    ⟨hrd, hrde⟩, hfresh, hlinksLt, -, hptc, -⟩ := h
+    ⟨hrd, hrde⟩, hfresh, hlinksLt, -, hptc, -, hform⟩ := h
   obtain ⟨hl1, hl2, hl3⟩ := hlk
   refine ⟨⟨⟨RawVecAt.agree hhdr (hM.sub0 (by decide)), wAgreeLit 16 hlen hM (by decide), hle,
       fun i hi ↦ wAgree0 (hptr i hi) (vec_elem_agree (fun r hr ↦ hB r (mem_blocks_pt hr)) hle hi)
@@ -156,7 +156,7 @@ theorem MemFullAt.of_agree (h : MemFullAt d ma hm x)
     GPowAt.of_agree hgp fun p hp ↦ ?_, hinv,
     ⟨VecHdrAt.agree hrd (hM.sub (o := 24) (by decide)), fun i hi ↦ wAgree0 (hrde i hi)
       (vec_elem_agree (fun r hr ↦ hB r (mem_blocks_rd hr)) hrd.2.2.2 hi) (by decide)⟩,
-    hfresh, hlinksLt, hl2, hptc, hl3⟩
+    hfresh, hlinksLt, hl2, hptc, hl3, hform⟩
   · rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hc
   · rcases hp with hp | ⟨r, hr, hp⟩
     · exact (hM.sub (o := 48) (by decide)).get hp

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RegsIn
 public import ProverAsm.Witness.X64.Lanes.Tpl
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
@@ -293,14 +294,15 @@ theorem gi_cond (m : MachineData) (D R : BitVec 64) {j : Nat} (hj : j < 128) :
 end
 
 section
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The inner loop**: from its head at iteration `j`, the machine reaches its exit with word `i`
 of the source in the inputs' cell `i`, for `4j ≤ i < 512`, memory outside those cells as it was,
 the registers but R9, R10 and R11 and the direction flag the start's. -/
 public theorem gInner_spec (hp : Placed code k) : ∀ (n : Nat) {m : MachineData} {D R : BitVec 64}
     {j : Nat}, j + n + 1 = 128 → GIOk m D R j →
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + giOut) ∧
+    (∀ i < giSpan, Rd (D + BitVec.ofNat 64 i) ∧ Wr (D + BitVec.ofNat 64 i)) → (∀ i < 4096, Rd (R - 24#64 + BitVec.ofNat 64 i)) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + giOut) ∧
       (∀ i, 4 * j ≤ i → i < 512 → ∀ b < 8,
         st.data.dmem.get? (D + BitVec.ofNat 64 (200 * i + b)) =
           m.dmem.get? (R - 24#64 + BitVec.ofNat 64 (8 * i + b))) ∧
@@ -312,12 +314,16 @@ public theorem gInner_spec (hp : Placed code k) : ∀ (n : Nat) {m : MachineData
   | zero => ?_
   | succ n ih => ?_
   all_goals
-    intro m D R j hn h
+    intro m D R j hn h hD hR
+    have hj' := h.j
     obtain ⟨cd, hw, hcd⟩ := wGI_leaves
     subst hcd
     have hwf := gi_wf h
     have hc := gi_cond m D R h.j
-    refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ rfl (gi_match h)
+    refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ by
+        rw [add_add_ofNat]; exact hD _ (by unfold giSpan; omega),
+      ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) fun i hi ↦ by
+        rw [add_add_ofNat]; exact hR _ (by omega), trivial⟩) ⟨trivial, trivial, trivial⟩ rfl (gi_match h)
       ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   -- n = 0: the back edge is not taken.
   · obtain ⟨-, hcs, -⟩ := hl
@@ -344,7 +350,7 @@ public theorem gInner_spec (hp : Placed code k) : ∀ (n : Nat) {m : MachineData
     have hap := h.apart
     unfold giSpan at hd
     unfold Apart giSpan at hap
-    refine (ih (by omega) h').mono fun st ⟨hpc2, hb2, hs2, hr2, hk2, hd2⟩ ↦ ?_
+    refine (ih (by omega) h' hD hR).monoR fun st ⟨hpc2, hb2, hs2, hr2, hk2, hd2⟩ ↦ ?_
     have hs1 := gi_same h hm
     refine ⟨hpc2, fun i hi1 hi2 b hb ↦ ?_, fun a ha ↦ ?_,
       fun r h1 h2 h3 ↦ (hr2 r h1 h2 h3).trans (gi_regs h hm h1 h2 h3),

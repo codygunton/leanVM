@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.StepSums.Claim
+public import ProverAsm.Runtime.ClaimDrains
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SeamsKeep
 public import ProverX64V3Clmul.KeccakGkr.StepSums.Code1
 public import ProverX64V3Clmul.KeccakGkr.StepSums.Code2
@@ -9,7 +10,7 @@ public import ProverX64V3Clmul.KeccakGkr.StepSums.Code2
 # `step_sums`' sums job under the pool's contract
 
 `Inv.congr`: a claim finds the job's invariant whatever the other claims wrote, for it speaks of bytes that no claim writes. `SiteBytes`: what a
-dispatch site shows of the job's bytes. `dispatch`: from a site's `DispatchAt`, the pool's one contract `DrainSpecMachine` and the trampoline's
+dispatch site shows of the job's bytes. `dispatch`: from a site's `DispatchAt`, the pool's dispatches (`ClaimDrains`) and the trampoline's
 confined walk (`claimRun`), the dispatch ends at the site's `out`, or stops, with the buffer as all the tasks leave it; on a buffer of zeros, the
 model's sums (`dispatch_sums`).
 -/
@@ -139,7 +140,7 @@ include C
 
 /-- **The sums' dispatch from its opening**: it stops, or the site is at `out` in a state of its own invariant, the wait over, memory as `DrainEnd`
 says, and the buffer as all the tasks leave it. -/
-theorem dispatch (hd : DrainSpecMachine rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) (hS : stackRoom L rt.budget S)
+theorem dispatch (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) (hS : stackRoom L rt.budget S)
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp))
     (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : Inv y m.dmem)
     (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv AtStop stk mem)) :
@@ -165,7 +166,7 @@ theorem dispatch (hd : DrainSpecMachine rt S cell off) (hp : Placed code k) (hL 
     regions_apartR (R := fun _ ↦ RdG y) hTR (fun _ t ht p hr hR ↦ by
       obtain ⟨e, -, -, he, hre⟩ := hr
       exact hinv.sep p (y.elReg_buf he hre) hR) hra q hq
-  refine (ClaimRunIn.dispatch hd hA (claimRun C hp hL hF rt hS y hK htr cell) (regions_confinedR hTR fun _ i hi ↦ hcellR i hi) hap
+  refine (ClaimRunIn.drained hd hA (claimRun C hp hL hF rt hS y hK htr cell) (regions_confinedR hTR fun _ i hi ↦ hcellR i hi) hap
     (fun stk mem ↦ (hs stk mem).jobOk hinv.mapped) fun c d hc hag hm ↦ hinv.congr (fun q hq ↦ hag q (.inl hq)) hm).mono fun st hst ↦ ?_
   refine hst.imp_right fun ⟨hpc, hI, hw, hE, hwk⟩ ↦ ⟨hpc, hI, hw, hE, hwk, fun q hq ↦ ?_⟩
   obtain ⟨σ', lines', hE⟩ := hE
@@ -201,7 +202,7 @@ theorem dispatch (hd : DrainSpecMachine rt S cell off) (hp : Placed code k) (hL 
     · exact o4.2.2 i hi (.inr h)
 
 /-- **The sums of a dispatch on a buffer of zeros** are the model's `stepSums`. -/
-theorem dispatch_sums (hd : DrainSpecMachine rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced)
+theorem dispatch_sums (hd : ClaimDrains rt S cell off) (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced)
     (hS : stackRoom L rt.budget S) (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp))
     (hA : DispatchAt rt S T tbs off (job y) cell σ lines wp o m slot priv out J₀ I AtStop) (hinv : Inv y m.dmem)
     (hs : ∀ stk mem, SiteBytes y (dispOf rt S T tbs off (job y) cell σ lines 0 m slot priv AtStop stk mem))

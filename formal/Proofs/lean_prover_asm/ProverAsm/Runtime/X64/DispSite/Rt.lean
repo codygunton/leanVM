@@ -1,0 +1,46 @@
+module
+
+public import ProverAsm.Runtime.X64.DispSite.End
+
+/-!
+# A pool's dispatch inlined in a function: the statement's step of the runtime and the pool
+
+`SiteEnd.dispatchRt`: the site's end is `DispatchRt` after the state before the publication.
+-/
+
+namespace ProverAsm.Runtime.X64.DispSite
+
+open NativeRustcX64 NativeRustcX64.Sym
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Runtime
+
+public section
+
+variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {Sd : Nat} {σ σ1 : RtState} {T : Nat} {pool wp cell F : BitVec 64} {sc : Scratches}
+  {l1 : Nat → BitVec 64 × Nat} {s : MachineData} {st : MachineState} {job : Job} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
+  {Wr : BitVec 64 → Prop}
+
+/-- **The step of the runtime and the pool**: the pool was ready before the site, and no worker's line has a byte that the pool or a worker uses. -/
+theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines σ job J eff Wr s σ1 l1 st) (hT : 2 ≤ T)
+    (hP : PoolReady σ T pool wp cell sc s.dmem)
+    (hline : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → ¬ PoolMem pool wp T s.dmem q)
+    (hthr : ∀ i, 0 < i → i < T → ∀ j < T, (σ.thr i, threadBytes) ≠ lineBlock (sc.lines j)) :
+    DispatchRt rt σ σ1 pool wp cell T sc [] l1 s st.data := by
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := E.step
+  have hready : PoolReady σ1 T pool wp cell { sc with lines := l1 } st.data.dmem :=
+    PoolReady.carry (sc := sc) (lines' := l1) hP g7 g1.2.1 g1.2.2 g2
+      (fun b hb ⟨q, hq, hm⟩ ↦ g4 b hb fun i hi e ↦ hline i hi q (e ▸ hq) hm)
+      (fun i h0 hi ↦ g4 _ ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1 (hthr i h0 hi))
+      (fun _ ↦ ⟨E.idle.lock, E.idle.panicLock, E.idle.payload, E.idle.workers, E.idle.len, E.idle.closed⟩)
+      (fun q hq ↦ hq.elim (fun hq ↦ E.statics q (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ E.statics q (.inr hq)) fun hq ↦ E.arr0 q hq.2)
+      fun _ ↦ E.woken
+  refine ⟨g1, fun b hb hn _ ↦ g4 b hb fun i hi e ↦ hn (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩), hready,
+    fun q hq ↦ PoolMem.back (fun _ ↦ E.woken) (fun _ ↦ E.arr0) hq,
+    fun i hi q hq ↦ .inl (g3 i hi q hq), fun b hb hn q hq ↦ .inl (g6 b hb hn q hq), fun q hq ↦ ?_, g7⟩
+  refine (g5 q hq).imp_right fun hx ↦ hx.imp_right fun ⟨i, hi, hx⟩ ↦ ⟨_, ?_, hx⟩
+  exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+
+end
+
+#guard_axioms ProverAsm.Runtime.X64.DispSite.SiteEnd.dispatchRt
+
+end ProverAsm.Runtime.X64.DispSite

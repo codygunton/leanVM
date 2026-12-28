@@ -6,9 +6,9 @@ import ProverAsm.Heavy
 /-!
 # The pool at a cut across a step of `segments::run` (x86-64)
 
-`AtSite` across a step between two dispatches: the scratches' lines stay, `rs` are blocks of the call that the step may give back.
+`PoolSite` and `AtSite` across a step between two dispatches: the scratches' lines stay, `rs` are blocks of the call that the step may give back.
 
-- `AtSite.needed`: what the pool needs is none of what such a step writes;
+- `PoolSite.needed`: what the pool needs is none of what such a step writes;
 - `AtSite.step`: the carry, from what the step does to the memory and the runtime (`SiteStep`) and `Sofar` after it;
 - `AtSite.write`, `AtSite.call`, `AtSite.alloc`, `AtSite.frees`, `AtSite.swapT`, `AtSite.sub`: the steps that have a `Sofar` lemma of the same name.
 -/
@@ -54,7 +54,7 @@ theorem not_none {x : Option UInt8} (h : x.isSome) : ¬ x.isNone := by
   cases x <;> simp_all
 
 /-- A quiet byte is none that the pool needs. -/
-theorem AtSite.quiet_needed (h : AtSite c P σ l tb lv d) {q : BitVec 64} (hQ : Quiet (site c P σ l d) q) : ¬ Needed (site c P σ l d) q := by
+theorem PoolSite.quiet_needed (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hQ : Quiet (site c P σ l d) q) : ¬ Needed (site c P σ l d) q := by
   rintro ((hq | hq | ⟨hT, hq | hq⟩) | hq | ⟨-, hq⟩ | ⟨i, hi, hq⟩)
   · exact hQ.2.1 hq
   · exact hQ.1.it hq
@@ -65,7 +65,7 @@ theorem AtSite.quiet_needed (h : AtSite c P σ l tb lv d) {q : BitVec 64} (hQ : 
   · exact hQ.1.off.2.2 i hi (.inl hq)
 
 /-- **What the pool needs is mapped, none of the runtime's memory, off the call's stack**, and none of its objects, its blocks or `TABLE`. -/
-theorem AtSite.needed (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64} (hq : Needed (site c P σ l d) q) :
+theorem PoolSite.needed (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64} (hq : Needed (site c P σ l d) q) :
     ¬ σ.own q ∧ (d.get? q).isSome ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧ ¬ InRegions (objRegions c ++ lv) q ∧ ¬ TableMem tb q := by
   have hn : ¬ InRegions (objRegions c ++ lv) q ∧ ¬ TableMem tb q := by
     refine ⟨fun ⟨r, hr, hin⟩ ↦ ?_, fun ht ↦ h.quiet_needed (h.table q ht) hq⟩
@@ -96,7 +96,7 @@ theorem AtSite.needed (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q
 namespace SiteStep
 
 /-- What the pool needs is as it was. -/
-theorem needed (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
+theorem needed (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
     (hq : Needed (site c P σ l d) q) : d'.get? q = d.get? q ∧ ¬ (σ.own q ∨ (d.get? q).isNone ∨ InRegions rs q) := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := h.needed so hq
   refine ⟨H.same q ?_, ?_⟩
@@ -117,14 +117,14 @@ theorem stay (H : SiteStep c σ tb lv rs d σ' d') {q : BitVec 64} (h1 : ¬ σ.o
   ⟨fun ho ↦ (H.own q ho).elim h1 fun h ↦ h.elim (not_none h2) h3, H.kept q (fun h ↦ h.elim h1 h3) h2⟩
 
 /-- The scratches' lines are none of the blocks given back. -/
-theorem line_rs (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {i : Nat} (hi : i < c.threads) {q : BitVec 64}
+theorem line_rs (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {i : Nat} (hi : i < c.threads) {q : BitVec 64}
     (hq : InRange (lineBlock (l i)).1 (lineBlock (l i)).2 q) : lineBlock (l i) ∈ σ.live ∧ ¬ InRegions rs q := by
   have hl := (h.ctx.tls i hi).2.1 (linePos hq)
   refine ⟨hl, fun ⟨b, hb, hin⟩ ↦ h.blks b (H.sub b hb) (.inl ⟨i, hi, ?_⟩)⟩
   exact Pool.FinishCall.live_eq so.apart (so.live_of_lv (H.sub b hb)) hl hin hq
 
 /-- **The scratches stay.** -/
-theorem tls (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) :
+theorem tls (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) :
     TlsScratch σ' c.threads P.tbs P.off l d' := fun i hi ↦ by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h.ctx.tls i hi
   have cell : ∀ q, InRange (scratchCell (P.tbs i) P.off) scratchCellBytes q → d'.get? q = d.get? q ∧ ¬ (σ.own q ∨ (d.get? q).isNone ∨ InRegions rs q) :=
@@ -149,7 +149,7 @@ theorem tls (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) 
       · exact hn.elim (h6 q hq).2.1 fun hn ↦ hn.elim (not_none (h6 q hq).1) (word q hq)
 
 /-- The words of the pool's array are as they were. -/
-theorem since (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (hT : 2 ≤ c.threads) :
+theorem since (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (hT : 2 ≤ c.threads) :
     CallSince c.threads P.p P.wp rs σ l d σ' l d' := by
   have mem : ∀ q, PoolMem P.p P.wp c.threads d q → d'.get? q = d.get? q := fun q hq ↦
     (H.needed h so (.inr (.inr (.inl ⟨hT, .inl (.inl hq)⟩)))).1
@@ -181,7 +181,7 @@ theorem since (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d
         congrArg (BitVec.ofNat 64) (hcg fun j hj ↦ arr i hi (o := 0) (n := 8) (by decide) j hj)⟩ }
 
 /-- **The pool is ready after the step.** -/
-theorem ready (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) :
+theorem ready (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) :
     PoolReady σ' c.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ d' := by
   have E := h.entry so (rs := rs) (vt := addrOf Pool.FinishCall.Fix.fixVt) (fun q ⟨b, hb, hin⟩ ↦ .inl ⟨b, H.sub b hb, hin⟩) ro_fixVt
   refine poolReady_of_since E (H.since h so) H.threads (fun b hb _ hn ↦ H.live b hb hn) (H.tls h so) (fun hT ↦ ?_) fun q hq _ ↦ (H.needed h so ?_).1
@@ -194,7 +194,7 @@ theorem ready (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d
     · exact .inl (.inl (.inr (.inr hq)))
 
 /-- **A `Still` byte in no block given back stays `Still`.** -/
-theorem still (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
+theorem still (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
     (hq : (site c P σ l d).Still q) (hr : ¬ InRegions rs q) : (site c P σ' l d').Still q where
   m := (H.stay hq.off.1 hq.m hr).2
   off := ⟨(H.stay hq.off.1 hq.m hr).1, hq.off.2⟩
@@ -204,7 +204,7 @@ theorem still (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d
       (hq.pool hT).2 (.inl h'), fun hl ↦ (hq.pool hT).2 (lateMem_same H.threads hl)⟩
 
 /-- **The dispatch's context after the step.** -/
-theorem ctx (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ' lv' tb' d') :
+theorem ctx (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ' lv' tb' d') :
     (site c P σ' l d').PassCtx c.rt := by
   have E := h.entry so (rs := rs) (vt := addrOf Pool.FinishCall.Fix.fixVt) (fun q ⟨b, hb, hin⟩ ↦ .inl ⟨b, H.sub b hb, hin⟩) ro_fixVt
   have word : ∀ {q}, Needed (site c P σ l d) q → d'.get? q = d.get? q := fun hq ↦ (H.needed h so hq).1
@@ -236,7 +236,7 @@ theorem ctx (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) 
       ro := fun hT _ hq ↦ H.still h so (h.ctx.ro hT hq) (hn (.inl (.inr (.inr ⟨hT, .inl hq⟩)))) }
 
 /-- The words that no block holds are in no new block. -/
-theorem image (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
+theorem image (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
     (hq : ImageWord (site c P σ' l d') q) : ¬ InLive σ' q := fun ⟨b, hb, hin⟩ ↦ by
   have hq : ImageWord (site c P σ l d) q := hq
   by_cases hl : b ∈ σ.live
@@ -244,7 +244,7 @@ theorem image (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d
   · exact (H.needed h so (.inl hq)).2 (H.new b hb hl q hin)
 
 /-- **A block whose bytes were free or the call's is none of the pool's.** -/
-theorem needs (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ' lv' tb' d') {b : Region}
+theorem needs (H : SiteStep c σ tb lv rs d σ' d') (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ' lv' tb' d') {b : Region}
     (hb : b ∈ σ'.live) (hs : ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) : ¬ SiteNeeds (site c P σ' l d') b := by
   have hp : 0 < b.2 := (so'.apart.2.2 b hb).2.2.2.2.1
   -- a live block of the pool's shares no byte with `b`
@@ -287,13 +287,13 @@ theorem needs (H : SiteStep c σ tb lv rs d σ' d') (h : AtSite c P σ l tb lv d
 
 end SiteStep
 
-/-- **`AtSite` across a step between two dispatches.** `so'` is `Sofar` after it; `hw`, `R + 64` still has `IN_TASK`'s address; `hlv`, `htb`: a block of
+/-- **`PoolSite` across a step between two dispatches.** `so'` is `Sofar` after it; `hlv`, `htb`: a block of
 the call or of `TABLE` after the step is one of the call's or of `TABLE`'s before it, or its bytes were free or in the call's blocks. -/
-theorem AtSite.step (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (H : SiteStep c σ tb lv rs d σ' d') (so' : Sofar c σ' lv' tb' d')
-    (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat)
+theorem PoolSite.step (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (H : SiteStep c σ tb lv rs d σ' d') (so' : Sofar c σ' lv' tb' d')
+    (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2)
     (hlv : ∀ b ∈ lv', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q)
     (htb : ∀ q, TableMem tb' q → TableMem tb q ∨ ∃ b ∈ σ'.live, InRange b.1 b.2 q ∧
-      ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) : AtSite c P σ' l tb' lv' d' := by
+      ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) : PoolSite c P σ' l tb' lv' d' := by
   have hc := H.ctx h so so'
   have hr := H.ready h so
   have hi : ∀ q, ImageWord (site c P σ' l d') q → ¬ InLive σ' q := fun q hq ↦ H.image h so hq
@@ -302,15 +302,13 @@ theorem AtSite.step (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (H :
   exact
     { ctx := hc
       ready := hr
-      inTask := hw
-      clear := h.clear.of_agree fun i hi ↦ (H.needed h so (.inl (.inr (.inl (inRange_ofLt hi))))).1
       image := hi
       objs := fun q hq ↦ still (h.objs q hq) fun hn ↦ by
         obtain ⟨b, hb, hin⟩ := wr hn
         obtain ⟨r, hr, hq⟩ := hq
         have hm := so.live_of_lv hb
         exact not_inRange_of_apart (so.objsLive r hr b hm) (hO r hr) (so.apart.2.2 b hm).2.1 hin hq
-      ro := fun q ⟨r, hr, hq⟩ ↦ still (h.ro q ⟨r, hr, hq⟩) fun hn ↦ h.ro_given so hr hq (.inl (wr hn))
+      ro := fun q ⟨r, hr, hq⟩ ↦ ⟨H.still h so (h.ro q ⟨r, hr, hq⟩).1 fun hn ↦ h.ro_given so hr hq (.inl (wr hn)), (h.ro q ⟨r, hr, hq⟩).2⟩
       blks := fun b hb ↦ H.needs h so so' (so'.live_of_lv hb) (hlv b hb)
       table := fun q hq ↦ by
         rcases htb q hq with hq | ⟨b, hb, hin, hs⟩
@@ -325,39 +323,55 @@ theorem AtSite.step (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (H :
 theorem wable_or {q : BitVec 64} (hq : Wable c lv q) : scratchRet c.m0 (c.S + segRunFrame) q ∨ InRegions (objRegions c ++ lv) q :=
   hq.imp_left fun h ↦ Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)
 
+/-- **`AtSite` across a step**: `hw`, the frame's word `64` still has `IN_TASK`'s address. -/
+theorem AtSite.step (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (H : SiteStep c σ tb lv rs d σ' d') (so' : Sofar c σ' lv' tb' d')
+    (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat)
+    (hlv : ∀ b ∈ lv', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q)
+    (htb : ∀ q, TableMem tb' q → TableMem tb q ∨ ∃ b ∈ σ'.live, InRange b.1 b.2 q ∧
+      ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) : AtSite c P σ' l tb' lv' d' :=
+  ⟨h.toPoolSite.step so H so' hO hlv htb, hw, h.clear.of_agree fun _ hi ↦ (H.needed h.toPoolSite so (.inl (.inr (.inl (inRange_ofLt hi))))).1⟩
+
+/-- **The call's own writes** are such a step. -/
+theorem SiteStep.of_write {W : BitVec 64 → Prop} (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') :
+    SiteStep c σ tb lv [] d σ d' where
+  sub _ hb := absurd hb List.not_mem_nil
+  kept q _ hm := hk q hm
+  own _ ho := .inl ho
+  same q hq := hso q fun hp ↦ hq (.inr (.inr ((wable_or (hW q hp)).imp_right .inl)))
+  live _ hb _ := hb
+  new _ hb hn := absurd hb hn
+  threads := ⟨rfl, rfl⟩
+
+/-- **`PoolSite` across the call's own writes** (`Sofar.write`'s hypotheses). -/
+theorem PoolSite.write (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d') (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2)
+    {W : BitVec 64 → Prop} (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') : PoolSite c P σ l tb lv d' :=
+  h.step so (.of_write hW hso hk) so' hO (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) fun _ hq ↦ .inl hq
+
 /-- **`AtSite` across the call's own writes** (`Sofar.write`'s hypotheses). -/
 theorem AtSite.write (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d') (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2)
     {W : BitVec 64 → Prop} (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d')
     (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat) : AtSite c P σ l tb lv d' :=
-  h.step so (rs := [])
-    { sub := fun _ hb ↦ absurd hb List.not_mem_nil
-      kept := fun q _ hm ↦ hk q hm
-      own := fun _ ho ↦ .inl ho
-      same := fun q hq ↦ hso q fun hp ↦ hq (.inr (.inr ((wable_or (hW q hp)).imp_right .inl)))
-      live := fun _ hb _ ↦ hb
-      new := fun _ hb hn ↦ absurd hb hn
-      threads := ⟨rfl, rfl⟩ } so' hO hw (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) fun _ hq ↦ .inl hq
+  h.step so (.of_write hW hso hk) so' hO hw (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) fun _ hq ↦ .inl hq
 
-/-- **`AtSite` across a call into the runtime** that hands out the blocks `nb` and takes none (`Sofar.call`'s hypotheses). -/
-theorem AtSite.call {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so : Sofar c σ lv tb m.dmem) {nb : List Region}
-    (so' : Sofar c σ' (nb ++ lv) tb m'.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) {S' : Nat} {G : BitVec 64 → Prop}
+/-- **A call into the runtime** that hands out the blocks `nb` and takes none (`Sofar.call`'s hypotheses) is such a step. -/
+theorem SiteStep.of_call {m m' : MachineData} {nb : List Region} {S' : Nat} {G : BitVec 64 → Prop}
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c lv p) (hpost : RtPost c.rt S' σ σ' G m m')
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hnb : ∀ b ∈ nb, Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
-    (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live)
-    (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) : AtSite c P σ' l tb (nb ++ lv) m'.dmem := by
+    (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live) : SiteStep c σ tb lv [] m.dmem σ' m'.dmem ∧
+      ∀ b ∈ nb ++ lv, ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions lv q := by
   obtain ⟨hsv, -, -, hso, -, -, hthr⟩ := hpost
   have hN : ∀ b ∈ nb, ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone := fun b hb q hq ↦ by
     have := ((hnb b hb).2.2 _ hq).1
     rw [addr_of_sub'] at this
     exact this.imp_right fun h ↦ h.elim id False.elim
-  refine h.step so (rs := [])
+  refine ⟨
     { sub := fun _ hb ↦ absurd hb List.not_mem_nil
       kept := fun q hq hm ↦ hsv.2 q (fun h ↦ h.elim (hq ∘ .inl) id) hm
       own := fun q ho ↦ (hgift q ho).imp_right .inl
       same := fun q hq ↦ hso q fun hp ↦ ?_
       live := fun b hb _ ↦ (hlive b).2 (.inr hb)
       new := fun b hb hn q hq ↦ (hN b (((hlive b).1 hb).resolve_right hn) q hq).imp_right .inl
-      threads := hthr } so' hO hw (fun b hb q hq ↦ ?_) fun _ hq ↦ .inl hq
+      threads := hthr }, fun b hb q hq ↦ ?_⟩
   · rcases hp with hp | hp | hp | hp
     · exact hq (.inl hp)
     · exact hq (.inr (.inr (.inl (Nat.lt_of_lt_of_le (hsc q hp) (Nat.le_add_right _ _)))))
@@ -366,6 +380,25 @@ theorem AtSite.call {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so 
   · rcases List.mem_append.1 hb with hb | hb
     · exact (hN b hb q hq).imp_right .inl
     · exact .inr (.inr ⟨b, hb, hq⟩)
+
+/-- **`PoolSite` across a call into the runtime** that hands out the blocks `nb` and takes none (`Sofar.call`'s hypotheses). -/
+theorem PoolSite.call {m m' : MachineData} (h : PoolSite c P σ l tb lv m.dmem) (so : Sofar c σ lv tb m.dmem) {nb : List Region}
+    (so' : Sofar c σ' (nb ++ lv) tb m'.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) {S' : Nat} {G : BitVec 64 → Prop}
+    (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c lv p) (hpost : RtPost c.rt S' σ σ' G m m')
+    (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hnb : ∀ b ∈ nb, Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
+    (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live) : PoolSite c P σ' l tb (nb ++ lv) m'.dmem :=
+  have H := SiteStep.of_call (tb := tb) hsc hG hpost hgift hnb hlive
+  h.step so H.1 so' hO H.2 fun _ hq ↦ .inl hq
+
+/-- **`AtSite` across a call into the runtime** that hands out the blocks `nb` and takes none (`Sofar.call`'s hypotheses). -/
+theorem AtSite.call {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so : Sofar c σ lv tb m.dmem) {nb : List Region}
+    (so' : Sofar c σ' (nb ++ lv) tb m'.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) {S' : Nat} {G : BitVec 64 → Prop}
+    (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c lv p) (hpost : RtPost c.rt S' σ σ' G m m')
+    (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hnb : ∀ b ∈ nb, Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
+    (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live)
+    (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) : AtSite c P σ' l tb (nb ++ lv) m'.dmem :=
+  have H := SiteStep.of_call (tb := tb) hsc hG hpost hgift hnb hlive
+  h.step so H.1 so' hO hw H.2 fun _ hq ↦ .inl hq
 
 /-- **`AtSite` after an allocation** (`Sofar.alloc`'s hypotheses): a block handed out joins the call's. -/
 theorem AtSite.alloc {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so : Sofar c σ lv tb m.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2)

@@ -73,7 +73,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemFullAt.withG (h : MemFullAt d
       · exact hB r (mem_base_table hr))
     fun r hr ↦ hB r (mem_base_lv hr)
   obtain ⟨⟨⟨hhdr, hlen, hle, hptr, hcell⟩, -, hused, husedLe, hcounts⟩, -, -,
-    ⟨hrd, hrde⟩, hfresh, hlinksLt, -, hptc, -⟩ := h
+    ⟨hrd, hrde⟩, hfresh, hlinksLt, -, hptc, -, hform⟩ := h
   obtain ⟨hl1, hl2, hl3⟩ := hlk
   refine ⟨⟨⟨RawVecAt.agree hhdr (hM0.sub0 (by decide)), wAgreeLit 16 hlen hM0 (by decide), hle,
       fun i hi ↦ wAgree0 (hptr i hi) (vec_elem_agree (fun r hr ↦ hB r (mem_base_pt hr)) hle hi)
@@ -83,7 +83,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemFullAt.withG (h : MemFullAt d
     hg, hi,
     ⟨VecHdrAt.agree hrd (agree_off hM 24 24 (by decide) (.inl le_rfl)), fun i hi ↦ wAgree0 (hrde i hi)
       (vec_elem_agree (fun r hr ↦ hB r (mem_base_rd hr)) hrd.2.2.2 hi) (by decide)⟩,
-    hfresh, hlinksLt, hl2, hptc, hl3⟩
+    hfresh, hlinksLt, hl2, hptc, hl3, hform⟩
   rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]; exact hc
 
 end

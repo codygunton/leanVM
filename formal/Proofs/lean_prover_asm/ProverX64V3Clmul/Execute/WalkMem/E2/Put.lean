@@ -173,6 +173,7 @@ theorem MemFullAt.agree_cells (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memB
       (fun _ _ ↦ by simp [ProverAsm.Runtime.HashTable.enc32, ProverAsm.Runtime.HashTable.u32Bytes])
       (agM.sub (o := 696) (by decide)) tLinks.1 tLinks.2
     ptCap := H.ptCap
+    ptForm := H.ptForm
     linkVecs := ⟨lvh, hlv, fun i hi hf ↦ ⟨SegWalk.VecHdrAt.agree (hlvh i hi hf).1
       ((tLinks.2 i hi hf).sub (o := 8) (by decide)), (hlvh i hi hf).2⟩⟩
     gpow := GPowAt.of_agree H.gpow fun p hp ↦ by

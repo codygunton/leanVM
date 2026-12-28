@@ -8,7 +8,7 @@ public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 # `from_committed`'s trampoline: from the entry to the first allocation's return
 
 `head_go`: from the task loop's head, the call of `calloc` for the task's inputs, and after it `c49` in every state that the return
-allows, the inputs' block (ghost `32`) the claim's newest, or `0`. `claim_go`: the claim's walk from its entry, given the walk from `c49`.
+allows, the inputs' block (ghost `32`) the claim's newest, or `0`.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
@@ -20,10 +20,25 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- What an allocation of `102400` bytes gave at `p` (`0` for a failure) to a claim that held the blocks `bs`, zeros: it then holds `bs'`. -/
+/-- What an allocation of `102400` bytes gave at `p` (`0` for a failure) to a claim that held the blocks `bs`: zeros, and it then holds
+`bs'`. -/
 def Alloc [Kraken.Labels] (x : Ctx) (p : BitVec 64) (bs bs' : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  (p = 0 ∧ bs' = bs) ∨ (NewBlock x.S x.R x.W x.m0 bs d p 102400 ∧ MallocAligned 102400 p ∧
-    BytesAt d p (List.replicate 102400 0) ∧ bs' = (p, 102400) :: bs)
+  p = 0 ∨ (p ≠ 0 ∧ Mapped d p 102400 ∧ NoWrap p 102400 ∧ BytesAt d p (List.replicate 102400 0) ∧ x.Held ((p, 102400) :: bs) ∧
+    bs' = (p, 102400) :: bs)
+
+theorem held_nil [Kraken.Labels] {x : Ctx} : x.Held [] := ⟨fun _ h ↦ (nomatch h), .nil⟩
+
+/-- **The newest block and the claim's**: what the return of `calloc` for `102400` bytes says of them. -/
+theorem alloc_of_back [Kraken.Labels] {x : Ctx} {bs bs' : List (BitVec 64 × Nat)} (h : x.Held bs) (hpos : ∀ b ∈ bs, 0 < b.2)
+    {st st' : MachineState} (hq : CallocBack x.S x.S' x.R x.W x.m0 bs bs' st st')
+    (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = 102400) : Alloc x (reg st'.data .rax) bs bs' st'.data.dmem := by
+  have hres := hq.2
+  simp only [hn] at hres
+  rcases hres with ⟨h0, -⟩ | ⟨hnew, -, hz, rfl⟩
+  · exact .inl h0
+  · obtain ⟨hm, hnw, ho, hap⟩ := hnew.fresh (low := fun _ ↦ False)
+    refine .inr ⟨hnew.ne, hm, hnw, hz, ⟨List.forall_mem_cons.2 ⟨fun i hi ↦ (ho i hi).resolve_left id, h.1⟩, .cons (fun b hb ↦ ?_) h.2⟩, rfl⟩
+    exact hap b.1 b.2 (hpos b hb) fun i hi ↦ .inr (.inr (.inr (.inr ⟨b, hb, Run.inRange_add hi⟩)))
 
 /-- At `c49`: the head's facts, the inputs' allocation. -/
 def P49 [Kraken.Labels] (x : Ctx) (bs' : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -72,8 +87,8 @@ theorem head_go (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 8)]) wHead_within
   have hWs : ∀ a, InLim env [(4, 0, 8)] a → scratchRet x.m0 x.S a :=
     fun a h ↦ hx.frameLim (c := head) rfl f20 (by decide) h
-  have hwr : (g 25).toNat ≤ x.written := by have := ht.2.1; have := hx.inside; omega
-  have hext1 := hext.frame hwr hW fun a h hin ↦ hx.extOff a hin (hWs a h)
+  have hwr : (g 25).toNat ≤ x.stop := Nat.le_of_lt ht.2.1
+  have hext1 := hext.frame hx hwr hW fun a h hin ↦ (hx.mineOff hin).1 (hWs a h)
   have hrdi : NativeRustcX64.reg st1.data .rdi = 102400#64 := hm.regs .rdi _ wHead_regs.2.1
   have hrsi : NativeRustcX64.reg st1.data .rsi = 1#64 := hm.regs .rsi _ wHead_regs.2.2
   have hpc' : Stop.Ok env k st1 (.call "calloc" c49.i) := hpc
@@ -101,20 +116,10 @@ theorem head_go (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
       exact ht
     · rw [e 25 (by decide)]
       exact hx.extBack (Nat.le_of_lt ht.2.1) hrsp hext1 hq.1
-    · rw [Alloc, e32]
-      have h := hq.2
-      simp only [hn] at h
-      exact h
+    · rw [e32]
+      exact alloc_of_back held_nil (fun _ h ↦ (nomatch h)) hq hn
 
-/-- **The claim's walk from its entry**, given the walk from the first allocation's return. -/
-theorem claim_go (hp : Placed code k) (hx : Ok x)
-    (cont : ∀ g' st' bs', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x bs') g' st' (rtRel x.Oth) →
-      Mid bs' st'.data.dmem ∧ AllocGo x.rt x.S tb x.R x.W x.m0 Mid stop End n bs' st') :
-    AllocGo x.rt x.S tb x.R x.W x.m0 Mid stop End (n + 1) [] ⟨x.m0, Host.addrOf k⟩ :=
-  .run ((to_c10 hp hx).bindR fun _ ⟨_, h1, r1⟩ ↦ (c10_step hp hx h1).monoR fun _ ⟨_, h2, r2⟩ ↦
-    .inr ⟨Ran.trans r1 r2, head_go hp hx h2 fun g' st' bs' h _ ↦ cont g' st' bs' h⟩)
-
-#guard_axioms claim_go
+#guard_axioms head_go
 
 end
 

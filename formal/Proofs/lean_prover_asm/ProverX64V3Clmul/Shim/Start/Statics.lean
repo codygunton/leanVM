@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Shim.RelJt
 public import ProverX64V3Clmul.Shim.ProgramNew.Contract
 public import ProverX64V3Clmul.Shim.RelJt
 public import ProverX64V3Clmul.Shim.DecodeOp.Leaf

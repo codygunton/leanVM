@@ -34,7 +34,7 @@ script on a sponge and the proof's bytes, as the code does.
 
 - `ProvePre`: the runtime's precondition with the function's frame (`proveFrame`) and `S` bytes for
   its callees, the transcript at RDX, the witness at RSI, `committed`, the output claim at R9, the
-  read objects' bytes in `Rd`, which is apart from the stack, the opening, the transcript and its
+  read objects' bytes in `Rd`, which is data memory (`rdMap`), apart from the stack, the opening, the transcript and its
   blocks, and the runtime's memory; the round constants; the pool between two dispatches, the
   dispatch's shared memory (`FillTab.DispAt`, parameters `X`) apart from the stack, the objects and
   the read bytes; the constants `fill_eq_doubling`, `slot_weights` and `step_sums` (its permutation
@@ -45,7 +45,8 @@ script on a sponge and the proof's bytes, as the code does.
   runtime's memory, the stack and where it was unmapped; the runtime owning only what it owned, what
   was unmapped, the proof's old block and the old scratch lines; the live blocks of positive size
   kept but those; the dispatch's shared memory again, its new lines from what the runtime may own;
-- `ProveSpec`: the contract, a `SpecOrStop` (the function panics on a bad shape or a failed
+- `ProveSpec`: the contract, proved for every runtime (that the hole is left alone follows: `ProveHoleSpec`,
+  `Prove/HoleProve.lean`), a `SpecOrStop` (the function panics on a bad shape or a failed
   allocation, which are stop entries).
 -/
 
@@ -206,6 +207,9 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
     InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
+  /-- The read bytes are data memory. The caller's are the witness's and the output claim's objects and heap blocks,
+  `committed`'s, and constants and vtables of the loaded image. -/
+  rdMap : ∀ p, Rd p → (m.dmem.get? p).isSome
   /-- With two threads or more, the pool between two dispatches. -/
   pool : 2 ≤ X.T → ∃ p wp, PoolAt p wp X.T m.dmem
   /-- The dispatch's shared memory, none of it on the stack, in the opening, the round constants,

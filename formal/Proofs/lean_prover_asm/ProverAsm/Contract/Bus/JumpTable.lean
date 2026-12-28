@@ -1,7 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Shim.RelJt
 public import Bridge.ProverAsm.Statement.Runtime.Tls
+public import ProverX64V3Clmul.Shim.RelJt
 
 /-!
 # `push_terms`' jump table

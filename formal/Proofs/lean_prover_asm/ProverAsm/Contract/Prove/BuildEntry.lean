@@ -32,7 +32,7 @@ open ProverAsm.Model.Orch (Execution Blocks)
 section
 variable {α : Type} {fr tk rd tr vt tl ts s : List α} {it rc gp pc tb x : α}
 
-theorem mem_frameL (h : x ∈ fr ++ tk ++ [it] ++ rd ++ (vt ++ (ts ++ [rc, gp])) ++ [tb]) :
+theorem mem_frameL (h : x ∈ fr ++ tk ++ [it] ++ rd ++ tr ++ (vt ++ (ts ++ [rc, gp])) ++ [tb]) :
     x ∈ fr ∨ x ∈ rd ++ [it] ++ tk ++ tr ∨ x ∈ vt ++ [rc] ++ (ts ++ [gp]) ∨ x = tb := by
   simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h ⊢
   tauto
@@ -145,6 +145,7 @@ theorem all_in (hr : r ∈ startRs a tb m1 ∨ r ∈ buildVt ++ [(TranscriptTier
 /-- **The enclosing frame with the build's regions.** -/
 theorem frame_build : FragmentFrame σ1 pool wp cell T sc S proveBuildLoc.frameBytes
     (proveBuildLoc.frame m1 ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads proveBuildLoc m1 ++
+      traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56) ++
       (buildVt ++ (tableRegions buildTs ++ [(TranscriptTier.rcAddr, rcSize), (addrOf gPowersConst, 16)])) ++
       [(addrOf gPowTablesLabel, 56)]) m1 (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) := by
   have h0 := F.frame0
@@ -155,11 +156,11 @@ theorem frame_build : FragmentFrame σ1 pool wp cell T sc S proveBuildLoc.frameB
     · exact inFrag_slot (o := 0) (n := 472) (by decide) hi
     · exact inFrag_slot (o := 480) (n := 2408) (by decide) hi
   refine frame_with h0 (fun q hq ⟨r, hr, hx⟩ ↦ ?_) fun hT q hq r hr hx ↦ ?_
-  · rcases mem_frameL (tr := traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)) hr with hr | hr
+  · rcases mem_frameL hr with hr | hr
     · exact (h0.sharedApart.2.2.2.1 q hq).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hfr r hr q hx⟩
     · exact (F.all_in hr).1.shared q hx hq
   · have hf := threadRo_fixed hq
-    rcases mem_frameL (tr := traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)) hr with hr | hr | hr | rfl
+    rcases mem_frameL hr with hr | hr | hr | rfl
     · exact absurd ((h0.sharedApart.2.2.2.2.1 hT q hq).2.2.2.2 _ List.mem_cons_self (hfr r hr q hx)) List.not_mem_nil
     · exact ((F.startRs_not hr hx).1 hf).elim
     · exact (mem_vtL hr).elim id fun h ↦ (threadRo_build F.warm.image.link F.link hq h hx).elim
@@ -367,7 +368,8 @@ theorem buildPre : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 := 
     gPowersConst_word hd, gPowersConst_align hl, v1, v2, v3, v4, F.start.tables, c11, c6, c7, c8, F.args.rows.length,
     F.args.rows.lanes, c14, c9, F.tables_in.1.got, F.args.shifts, F.args.rows.vars, F.args.rows.carve,
     F.args.rows.window, F.args.rows.counts, F.args.rows.counters, fillRodata_placed hl, F.args.rows.rows, c12, c13, c16,
-    F.args.placeWrap, c15, F.args.rows.keccak, F.built118⟩
+    F.args.placeWrap, c15, F.args.rows.keccak, F.built118, F.args.layoutOff,
+    F.start.hole⟩
 
 end StartFacts
 

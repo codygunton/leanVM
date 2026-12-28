@@ -473,7 +473,7 @@ theorem c10_in (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 /-- **To the task loop's head**, the claim not empty. -/
 theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st (rtRel x.Oth)) :
-    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧ x.Ran [] st st') st := by
+    Eventually (x.tr []) (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Oth) ∧ (g' 25).toNat = x.start ∧ x.Ran [] st st') st := by
   obtain ⟨⟨f20, f21⟩, hdf⟩ := hA.p
   have g17 : g 17 = x.rsp0 - 48#64 := by
     have := hA.fixed.base
@@ -616,7 +616,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
         rw [e28, g3, ← hx.rdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
       refine .done _ ⟨_, head_of_head0 hnext hb ⟨hb, ⟨Nat.le_of_eq t0.symm,
         by rw [t0]; exact hx.claim, by rw [e29, e25]⟩, fun t h1 h2 ↦ by rw [t0] at h2; omega,
-          hm.df.trans hdf⟩ hws', hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩
+          hm.df.trans hdf⟩ hws', t0, hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩
     · intro q hq
       simp only [head0, head, base, headAliases, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl <;>

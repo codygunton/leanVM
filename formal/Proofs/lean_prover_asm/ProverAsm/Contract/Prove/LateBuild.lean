@@ -28,14 +28,15 @@ variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σe σ1 σ2 : RtState} {poo
 
 theorem BuildEnd.post (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
     BuildPostRt rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2 := by
-  obtain ⟨chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := h
-  exact ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩
+  obtain ⟨chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩ := h
+  exact ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16, h19⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩
 
 /-- `BuildPostRt` is `BuildEnd` at some end state and lines. -/
 theorem BuildPostRt.toEnd (h : BuildPostRt rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2) :
     ∃ σ2 lines', BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 := by
-  obtain ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩ := h
-  exact ⟨σ2, lines', chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
+  obtain ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16, h19⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14,
+    h15⟩ := h
+  exact ⟨σ2, lines', chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩
 
 /-- A slot that the build leaves with a value, at its end. -/
 theorem BuildEnd.slot (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) {k v : Nat}
@@ -77,8 +78,9 @@ theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1
     unfold Apart at this
     omega
   exact frame_dispatch hF hix hRt hS hP hD hk hr (fun b hb ↦ hlv b (List.mem_append_left _ hb))
-    (fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ hb)))))
+    (fun b hb ↦ by
+      simp only [List.mem_append]
+      exact .inl (.inl (.inl (.inl (.inl (.inr hb))))))
     hst fun q hq ↦ (hR.same q (threadRo_fixed hq)).trans (hb.image.same q (threadRo_fixed hq)).symm
 
 /-- **The runtime at 2656.** -/
@@ -135,8 +137,9 @@ theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
     rintro q rfl hx
     refine (hF.sharedApart.2.2.2.1 _ (shared_back hD hx)).2.2.2 ⟨(tb + addrOf inTaskDtpoffLabel, 1), ?_,
       inRange_self (show 0 < 1 by decide)⟩
-    exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))))
+    refine List.mem_append_right _ (List.mem_cons_of_mem _ ?_)
+    simp only [List.mem_append]
+    exact .inl (.inl (.inl (.inl (.inr (List.mem_singleton_self _)))))
   have hnf : ¬ Fragment.InFrag m2 2888 (tb + addrOf inTaskDtpoffLabel) := by
     unfold Fragment.InFrag Fragment.fragBase at c4 ⊢
     rwa [hr]

@@ -127,12 +127,13 @@ def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell
         LeanVM.Protocol.Verifier.keccakDepth a.trace.keccak.size) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), ∀ i < T, b ≠ lineBlock (lines' i)) ∧
     traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
-    ∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)
+    (∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)) ∧
+    TablesApart S T wp { sc with lines := lines' } (traceBlocks m'.dmem (loc.trace m)) m'
 
 /-- **The state at 2656**, where `commit_chain` starts, with its premises on the state but for the image's: the
 commitment's and `ood_sample`'s preconditions but for what the transcript's start gives, the trace that the code is
-about to drop, what it reads until 3267, the message not at address 0; and the message's
-sizes (`CommitSizes`), of which `CommitPre` has only a part. -/
+about to drop, what it reads until 3267, the message not at address 0; the message's
+sizes (`CommitSizes`), of which `CommitPre` has only a part; and where the buffers of `TABLES` are. -/
 structure At2656 (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (msg : List K) (iv pi : Digest256) (p : BitVec 64) (len : Nat) (w : BitVec 64) (m : MachineData) : Prop where
   commit : CommitPre rt S σ T pool wp cell sc startLoc msg m
@@ -143,6 +144,7 @@ structure At2656 (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell
   late : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m
   msgNe : proveCommitLoc.msg m ≠ 0
   sizes : CommitSizes msg m
+  tables : TablesApart S T wp sc (traceBlocks m.dmem (frameAt m 536)) m
 
 /-- **The end of `ood_sample`** (3748), as `commit_chain` gives it, for the program's IV `iv` and the public input `pi`:
 `m2` is the state at 2656, whose frame has the sizes that the transcript announces, and `m3` the state at 3267, where

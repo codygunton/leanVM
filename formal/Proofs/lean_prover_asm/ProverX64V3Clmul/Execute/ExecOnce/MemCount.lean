@@ -43,8 +43,9 @@ structure PCntR [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List R
   s : MemS c u h pt pg n used cells d.dmem
   nd : (memBlk pt pg n h u ++ bl).Nodup
   ptCap : 8 * pt.cap.toNat < 2 ^ 63
+  ptForm : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0
   rt : g 168 ≠ 0 → ∃ σ', c.fr.RtNow σ' ((g 168, 4 * nc) :: (memBlk pt pg n h u ++ bl)) d ∧
-    Zeros d.dmem (g 168) (4 * nc) ∧ (g 168, 4 * nc) ∉ memBlk pt pg n h u ++ bl
+    Zeros d.dmem (g 168) (4 * nc) ∧ (g 168, 4 * nc) ∉ memBlk pt pg n h u ++ bl ∧ (g 168).toNat % 4 = 0
 
 end
 
@@ -79,7 +80,8 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
     (hA : AtD k c D c1137 (PMem c g0 bl M u h pt pg n used cells) g st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', (∀ j < 163, g' j = g j) ∧
-        AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st') ∨
+        AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
+        g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) ∨
       ∃ g', (∀ j < 163, g' j = g j) ∧ AtD k c D c1145 (PCntR c g0 bl M u h pt pg n used cells nc) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   obtain ⟨k0, ⟨k1, k1w⟩, -⟩ := ok_count
@@ -101,7 +103,10 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
         mem := ⟨hQ.mem, fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩
         s := hQ.s
         nd := hQ.nd
-        ptCap := hQ.ptCap } }⟩)
+        ptCap := hQ.ptCap
+        ptForm := hQ.ptForm } }, by
+          rw [show gOf [(168, Sym.lit 4)] (c1137.envAt k g st.data) 168 = 4#64 from rfl]
+          decide⟩)
   · have hnz : nc ≠ 0 := of_decide_eq_false (hz.symm.trans hc.1)
     obtain ⟨σ', hrt⟩ := hP.rt
     have hW := callOk2_within k1
@@ -172,15 +177,17 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
                 cases this) fun X hX a ha ↦ held_call he hrt1 hrsp1 hkm hpost (.inl ⟨X, List.mem_append_left _ hX, ha⟩)
             nd := hP.nd
             ptCap := hP.ptCap
+            ptForm := hP.ptForm
             rt := fun hne ↦ by
               rw [h168] at hne ⊢
-              rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
+              rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hal, hlive⟩
               · exact absurd h0 hne
-              · rw [hnn] at hH hlive
+              · rw [hnn] at hH hal hlive
                 have hz' := (hzero hne).2
                 rw [hnn] at hz'
                 exact ⟨σ'', Fr.RtNow.alloc he.ok hrt1 hkm hpost hH hlive hh, hz',
-                  handed_new hrt1 (b := (reg st2.data .rax, 4 * nc)) hH (by show 0 < 4 * nc; omega)⟩ }
+                  handed_new hrt1 (b := (reg st2.data .rax, 4 * nc)) hH (by show 0 < 4 * nc; omega),
+                  hal 2 (by decide) (by omega)⟩ }
     · exact gC_gok [] [(.rax, 168)] [] (c1137.envAt k g st.data) st2.data j (by
         have : j ≠ 168 := by omega
         simpa [exOf] using this)
@@ -189,7 +196,8 @@ theorem c1137_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : C
 theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
     (hA : AtD k c D c1145 (PCntR c g0 bl M u h pt pg n used cells nc) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g', (∀ j, g' j = g j) ∧
-      AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st') st := by
+      AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
+        g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st := by
   have hP : PCntR c g0 bl M u h pt pg n used cells nc g st.data := hA.p
   refine At2.walk hp hA wk1145 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by decide, hpc.1⟩), trivial⟩
@@ -198,7 +206,7 @@ theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
         (c1145.envAt k g st.data) = false := by
       simpa only [SBool.eval, Bool.not_eq_true'] using hc.1
     exact absurd h0 (of_decide_eq_false (zE.symm.trans h1))
-  obtain ⟨σ', hrt, hzr, hnew⟩ := hP.rt h168
+  obtain ⟨σ', hrt, hzr, hnew, hal⟩ := hP.rt h168
   have hB : hsBlk nc (g 168) = [(g 168, 4 * nc)] := hsBlk_pos hP.nz _
   have hper : (memBlk pt pg n h u ++ (hsBlk nc (g 168) ++ bl)).Perm
       ((g 168, 4 * nc) :: (memBlk pt pg n h u ++ bl)) := by
@@ -211,17 +219,19 @@ theorem c1145_step (hp : Placed code k) (he : Entry c) (hM : HeldM c bl M)
       mem := ⟨hP.mem, hzr⟩
       s := hP.s
       nd := hper.nodup_iff.mpr (List.nodup_cons.mpr ⟨hnew, hP.nd⟩)
-      ptCap := hP.ptCap }
+      ptCap := hP.ptCap
+      ptForm := hP.ptForm }
   exact .done _ (.inr ⟨_, fun _ ↦ rfl, keep_edge he (A := c1145) (B := c1153) (mA := []) (mB := []) rfl rfl rfl rfl rfl
     rfl (σ := []) (by decide) ok_count.2.2 (cntM_held hM) { hA with p := hQ } hm hpc
-    (fun _ _ ↦ fresh2_none (by decide)) (fun q hq ↦ by cases hq)⟩)
+    (fun _ _ ↦ fresh2_none (by decide)) (fun q hq ↦ by cases hq), h168, hal⟩)
 
 /-- **1137 to 1153**: `bytecode_count` a block of `nc` zeros, or an allocation fails. -/
 theorem count_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcal : CallocSpec c.rt c.S)
     (hM : HeldM c bl M) (h31 : g 31 = BitVec.ofNat 64 nc) (hnc : 4 * nc < 2 ^ 64)
     (hA : AtD k c D c1137 (PMem c g0 bl M u h pt pg n used cells) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g', (∀ j < 163, g' j = g j) ∧
-      AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st') st :=
+      AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM M (g' 168) nc) u h pt pg n used cells) g' st' ∧
+        g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st :=
   (c1137_step hp he hl hcal hM h31 hnc hA).bind fun _ hh ↦ hh.elim (fun hh ↦ .done _ (.inr hh)) fun ⟨_, k1, h1⟩ ↦
     (c1145_step hp he hM h1).mono fun _ hh ↦ hh.imp_right fun ⟨g2, k2, h2⟩ ↦ ⟨g2, fun j hj ↦ (k2 j).trans (k1 j hj), h2⟩
 

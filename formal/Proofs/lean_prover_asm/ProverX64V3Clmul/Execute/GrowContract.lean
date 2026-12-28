@@ -12,7 +12,8 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.MemGrow
 until the page table covers cell `idx`; the table grows by `RawVec::grow_one`. The `Mem` at RDI: the page table's `Vec`
 at `0` (capacity, pointer, length) and `used` at `736`; `idx` is RSI.
 
-- `GrowPre`, `GrowPost`, `GrowSpec`: the contract. Its proof is not on this base.
+- `GrowPre`, `GrowPost`, `GrowSpec`: the contract, proved in `Execute/GrowOneCore.lean` at every runtime.
+- `GrowHoleSpec`: the contract with the hole left alone, proved in `Execute/GrowHole.lean`.
 -/
 
 namespace ProverX64V3Clmul.Execute.Grow
@@ -66,20 +67,20 @@ structure GrowPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : V
   idx : (reg m .rsi).toNat < 2 ^ 63
 
 /-- **`Mem::grow`'s postcondition**: the runtime goes to `σ'`, memory changed only in the `Mem`'s
-page table header (24 bytes), `used` and the page table's old block (`RtPost`, with the runtime's and
-the stack's); `used` is `idx + 1`; the page table `h'` holds `pagesTo len idx` pages, the old ones
+page table header (24 bytes), `used` and the page table's old block (`RtPostRel`: with the runtime's and
+the stack's; the old block, given back, may be unmapped); `used` is `idx + 1`; the page table `h'` holds `pagesTo len idx` pages, the old ones
 first, then the new pages `ps`, each a live zeroed block of `pageBytes` bytes; the live blocks are
 the old ones less the old table block, the new table block and the pages; every new live block was
 the runtime's, unmapped, or the old table block; the `Mem`'s bytes stay apart from the runtime's
 memory and the nonempty live blocks; the new pages are distinct, none of them the new table block,
 and each byte of the new table block and of the new pages was the runtime's, unmapped, or the old
-table block's; the hole left alone. -/
+table block's; the new table's buffer is the old one or 8-byte aligned. -/
 def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let idx := (reg m .rsi).toNat; let L := pagesTo len idx
   ∃ (σ' : RtState) (h' : VecHdr) (ps : List (BitVec 64)),
-    RtPost rt (S + growFrame) σ σ'
-      (fun p ↦ InRange a 24 p ∨ InRange (a + 736#64) 8 p ∨ InRegions (h.block 8) p) m m' ∧
+    RtPostRel rt (S + growFrame) σ σ'
+      (fun p ↦ InRange a 24 p ∨ InRange (a + 736#64) 8 p ∨ InRegions (h.block 8) p) (InRegions (h.block 8)) m m' ∧
     WordAt m'.dmem (a + 736#64) 8 (idx + 1) ∧
     RawVecAt m'.dmem a h' ∧ WordAt m'.dmem (a + 16#64) 8 L ∧ L ≤ h'.cap.toNat ∧
     8 * h'.cap.toNat < 2 ^ 63 ∧ BlocksLive σ' m'.dmem (h'.block 8) ∧
@@ -93,13 +94,22 @@ def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr
     (∀ b ∈ σ'.live, b ∉ σ.live → ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
       (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions (h.block 8) (b.1 + BitVec.ofNat 64 i)) ∧
     NotOwned σ' [(a, memBytes)] ∧ (∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 a memBytes) ∧
-    m'.df = false ∧ HoleKept m m' ∧ ps.Nodup ∧ (∀ p ∈ ps, (p, pageBytes) ∉ h'.block 8) ∧
-    ∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
-      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q
+    m'.df = false ∧ ps.Nodup ∧ (∀ p ∈ ps, (p, pageBytes) ∉ h'.block 8) ∧
+    (∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
+      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q) ∧ (h' = h ∨ h'.ptr.toNat % 8 = 0)
 
 /-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s: it stops only on an allocation failure. -/
 def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h len, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! entryLabel) (GrowPre rt S σ h len) (GrowPost rt S σ h len)
+
+/-- `Mem::grow`'s postcondition, the hole left alone (`HoleKept`). -/
+def GrowHolePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
+    (m m' : MachineData) : Prop := GrowPost rt S σ h len m m' ∧ HoleKept m m'
+
+/-- **The contract of `Mem::grow` with the hole left alone.** -/
+def GrowHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ h len, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! entryLabel) (GrowPre rt S σ h len)
+    (GrowHolePost rt S σ h len)
 
 end
 

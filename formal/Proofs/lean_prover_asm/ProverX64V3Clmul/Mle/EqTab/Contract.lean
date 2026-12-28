@@ -21,7 +21,7 @@ memory, its GOT and the dispatch's shared bytes (`FillTab.Area`); the dispatch's
 (`FillTab.DispAt`); `D` holding every byte the dispatch may write (`Disp.W`).
 
 `EqTabPost rt S σ X lines D r`: the callee-saved registers and mapped memory kept, the direction
-flag clear; `out` holds `(2^n, buf, 2^n)` and `buf[x] = eq(r, x)` (`ProverAsm.Mle.eqWeight r x`);
+flag clear, the hole left alone (`HoleKept`); `out` holds `(2^n, buf, 2^n)` and `buf[x] = eq(r, x)` (`ProverAsm.Mle.eqWeight r x`);
 the run's effect a `Frame` that writes the stack, `out` and `D`, and hands the runtime only the
 workers' scratches' lines (which a pass may regrow); `buf` nonzero and `8`-aligned, its
 block live, its bytes the runtime's, unmapped or `D`'s at the entry; the dispatch's shared memory
@@ -76,7 +76,7 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m m' : MachineData) :
     Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi
-  SavedOff (RtMem σ X.T lines m.dmem) m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
+  SavedOff (RtMem σ X.T lines m.dmem) m m' ∧ m'.df = false ∧ HoleKept m m' ∧ ∃ (σ' : RtState) (buf : BitVec 64),
     Frame rt σ σ' (fun p ↦ scratch m S p ∨ InRange out 24 p ∨ D p)
       (fun p ↦ ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) m m' ∧
     WordAt m'.dmem out 8 N ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧

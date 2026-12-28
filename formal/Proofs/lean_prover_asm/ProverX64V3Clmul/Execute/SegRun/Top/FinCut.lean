@@ -270,10 +270,10 @@ theorem cell_live (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl
 
 /-! ## Bytes that only the passes write -/
 
-/-- **A quiet byte that is none of the steps'** header or block is `Firm`. -/
-theorem firm {q : BitVec 64} (h1 : Quiet (Top.site c P σ l d) q) (h2 : ¬ InRegions (hk.block 200) q) (h3 : ¬ InRange c.la 24 q)
+/-- **A `Still` byte that is none of the steps'** header or block is `Firm`. -/
+theorem firm {q : BitVec 64} (h1 : (Top.site c P σ l d).Still q) (h2 : ¬ InRegions (hk.block 200) q) (h3 : ¬ InRange c.la 24 q)
     (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) : (finG c P σ l d obl fx z).Firm q where
-  toStill := h1.1
+  toStill := h1
   steps := by
     show ¬ InRegions ((hdrAt d c.la).block 200) q
     rw [hdrAt_vec K.lay.steps]
@@ -283,12 +283,12 @@ theorem firm {q : BitVec 64} (h1 : Quiet (Top.site c P σ l d) q) (h2 : ¬ InReg
 /-- A byte of a block of the call but the steps' is `Firm`. -/
 theorem firm_blk (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) {b : Region} (hb : b ∈ bl ++ own)
     (hs : b ∉ hk.block 200) {q : BitVec 64} (hq : InRange b.1 b.2 q) : (finG c P σ l d obl fx z).Firm q :=
-  firm (K.site.blk_quiet K.so hb hq) (fun ⟨b', hb', hin⟩ ↦ hs (live_eq K.lay.la (K.lay.live b hb)
+  firm (K.site.blk_quiet K.so hb hq).1 (fun ⟨b', hb', hin⟩ ↦ hs (live_eq K.lay.la (K.lay.live b hb)
     (K.lay.live_bl (K.lay.blMem b' (List.mem_append_right _ hb'))) hq hin ▸ hb'))
     (fun hv ↦ K.obj_live (la_obj c) hv ⟨b, K.lay.live b hb, hq⟩) K
 
-/-- A byte in no live block, quiet and none of the steps' header, is `Firm` and no pass writes it. -/
-theorem firm_off (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) {q : BitVec 64} (h1 : Quiet (Top.site c P σ l d) q)
+/-- A `Still` byte in no live block and none of the steps' header, is `Firm` and no pass writes it. -/
+theorem firm_off (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) {q : BitVec 64} (h1 : (Top.site c P σ l d).Still q)
     (h2 : ¬ InLive σ q) (h3 : ¬ InRange c.la 24 q) : (finG c P σ l d obl fx z).Firm q ∧ ¬ (finG c P σ l d obl fx z).PassW q :=
   ⟨firm h1 (fun ⟨b, hb, hin⟩ ↦ h2 ⟨b, K.lay.live_bl (K.lay.blMem b (List.mem_append_right _ hb)), hin⟩) h3 K, fun hw ↦ h2 (K.pass_live hw)⟩
 

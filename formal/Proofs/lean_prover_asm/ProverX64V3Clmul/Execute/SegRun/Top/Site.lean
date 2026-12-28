@@ -68,27 +68,36 @@ def ImageWord (F : SiteG) (q : BitVec 64) : Prop :=
 /-- A byte that no dispatch reads or writes but by its job: `Still`, and none of the words that the pool's code reads. -/
 def Quiet (F : SiteG) (q : BitVec 64) : Prop := F.Still q ∧ ¬ Statics q ∧ ¬ InRange F.cell 8 q ∧ (2 ≤ F.T → ¬ ThreadRo q)
 
-/-- **The pool at a cut of `segments::run`**, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`, the scratches' lines `l`. Producers:
-- `ctx`: before the segments' dispatch the pool's precondition in the environment of `execute_once`'s call; after it `SegOut.next`; from there on
+/-- `Quiet`, but for the words that the threads' code only reads. -/
+def QuietRo (F : SiteG) (q : BitVec 64) : Prop := F.Still q ∧ ¬ Statics q ∧ ¬ InRange F.cell 8 q
+
+/-- **The pool at a point of `segments::run`**, from its entry on, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`, the
+scratches' lines `l`. Producers:
+- `ctx`: before the segments' dispatch the pool in the caller's ready state (`PoolHome.site`); after it `SegOut.next`; from there on
   `PassCtx.move` over each call of the runtime;
 - `ready`: the same (with two threads or more it is part of `ctx`);
-- `inTask`, `clear`: `__tls_get_addr`'s result, stored before the loop; the end of each dispatch clears `IN_TASK` (`SegOut.it`);
 - `image`: the loaded image and the thread's storage are no heap memory: a fact of `execute_once`'s entry, kept as a new block comes from the runtime's
   memory (`RtReach.newLive`);
 - `objs`: where the caller has the result, the `Mem`, the `Run` and the steps' header: a fact of `execute_once`'s frame, kept by `Still.move`;
-- `ro`: the link: `segments::run`'s read-only objects are none of the statics and off the pool, kept by `Still.move`;
+- `ro`: the link: `segments::run`'s read-only objects are off the pool, kept by `Still.move`. They may share bytes with what the threads' code only
+  reads: the linker can make one `tls_index` for the module;
 - `blks`: a block of the call was handed out while the pool's were live, so it is none of them;
 - `table`: the link and the same for the blocks of `TABLE`. -/
-structure AtSite (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop where
+structure PoolSite (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop where
   ctx : (site c P σ l d).PassCtx c.rt
   ready : PoolReady σ c.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ d
-  inTask : WordAt d (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat
-  clear : WordAt d (site c P σ l d).it 1 0
   image : ∀ q, ImageWord (site c P σ l d) q → ¬ InLive σ q
   objs : ∀ q, InRegions (objRegions c) q → Quiet (site c P σ l d) q
-  ro : ∀ q, InRegions segRunRoRegions q → Quiet (site c P σ l d) q
+  ro : ∀ q, InRegions segRunRoRegions q → QuietRo (site c P σ l d) q
   blks : ∀ b ∈ lv, ¬ SiteNeeds (site c P σ l d) b
   table : ∀ q, TableMem tb q → Quiet (site c P σ l d) q
+
+/-- **The pool at a cut of `segments::run`**: `PoolSite`; the frame's word `64` has `IN_TASK`'s address, which `__tls_get_addr` gave before the
+loop; and `IN_TASK` is clear (`clear`: the caller's ready state; the end of each dispatch clears it, `SegOut.it`). -/
+structure AtSite (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop
+    extends PoolSite c P σ l tb lv d where
+  inTask : WordAt d (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat
+  clear : WordAt d (site c P σ l d).it 1 0
 
 end
 
@@ -146,14 +155,14 @@ theorem quiet_live (ctx : (site c P σ l d).PassCtx c.rt) (ready : PoolReady σ 
     exact .inr (.inl (e ▸ hc))
 
 /-- **A byte of a block of the call is quiet.** -/
-theorem AtSite.blk_quiet (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
+theorem PoolSite.blk_quiet (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     Quiet (site c P σ l d) q := quiet_live h.ctx h.ready h.image so (so.live_of_lv hb) (h.blks b hb) hq
 
 /-! ## The pool's bytes -/
 
 /-- **The bytes that the pool's code uses**: a byte that is none of the pool's memory, of what its threads write at any time, of the statics and of
 `WORKER_ID` is none of them. -/
-theorem AtSite.pool_off (h : AtSite c P σ l tb lv d) {q : BitVec 64} (h1 : 2 ≤ c.threads → ¬ PoolMem P.p P.wp c.threads d q ∧ ¬ LateMem σ c.threads P.tbs q)
+theorem PoolSite.pool_off (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (h1 : 2 ≤ c.threads → ¬ PoolMem P.p P.wp c.threads d q ∧ ¬ LateMem σ c.threads P.tbs q)
     (h2 : ¬ Statics q) (h3 : ¬ InRange P.cell 8 q) : ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q := by
   have e : P.cell = P.tbs 0 + addrOf workerIdDtpoffLabel := h.ready.1.2.2.2.2.1
   rintro ((hq | hq | hq | hq | hq) | ⟨i, hi, ⟨hT, h0, ho, hq⟩ | hq⟩ | ⟨hT, hq⟩)
@@ -170,11 +179,14 @@ theorem AtSite.pool_off (h : AtSite c P σ l tb lv d) {q : BitVec 64} (h1 : 2 �
   · exact (h1 hT).2 (.inl hq)
 
 /-- A quiet byte is none of them. -/
-theorem AtSite.quiet_pool (h : AtSite c P σ l tb lv d) {q : BitVec 64} (hq : Quiet (site c P σ l d) q) :
-    ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q := h.pool_off hq.1.pool hq.2.1 hq.2.2.1
+theorem PoolSite.quietRo_pool (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hq : QuietRo (site c P σ l d) q) :
+    ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q := h.pool_off hq.1.pool hq.2.1 hq.2.2
+
+theorem PoolSite.quiet_pool (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hq : Quiet (site c P σ l d) q) :
+    ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q := h.quietRo_pool ⟨hq.1, hq.2.1, hq.2.2.1⟩
 
 /-- `IN_TASK`'s byte is none of them. -/
-theorem AtSite.it_pool (h : AtSite c P σ l tb lv d) : ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d (site c P σ l d).it :=
+theorem PoolSite.it_pool (h : PoolSite c P σ l tb lv d) : ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d (site c P σ l d).it :=
   h.pool_off (fun hT ↦ ⟨(h.ready.1.2.1 hT).itApart, (h.ready.2.2.2 hT).1⟩) (fun hs ↦ (h.ctx.stat (.inl hs)).it (BarFix.self _))
     fun hc ↦ (h.ctx.stat (.inr hc)).it (BarFix.self _)
 
@@ -190,7 +202,7 @@ theorem not_regions {T : Nat} {sc : Scratches} {q : BitVec 64} (h : ∀ i < T, �
     exact h i (List.mem_range.1 hi) (.inr hin)
 
 /-- **What a callee may give back**: regions of the call's blocks, of its objects, and `IN_TASK`. -/
-theorem AtSite.given (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
+theorem PoolSite.given (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q : BitVec 64}
     (hq : InRegions lv q ∨ InRegions (objRegions c) q ∨ InRange (site c P σ l d).it 1 q) :
     ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q ∧ ¬ scratchRet (c.virt d) (c.S + segRunFrame) q ∧ GotApart q 1 ∧ (2 ≤ c.threads → ¬ ThreadRo q) := by
   have key : Quiet (site c P σ l d) q → ¬ PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q ∧ ¬ scratchRet (c.virt d) (c.S + segRunFrame) q ∧
@@ -203,7 +215,7 @@ theorem AtSite.given (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {q 
     exact ⟨h.it_pool, fun hs ↦ h.ctx.itStk ((stk_iff c d _).2 hs), h.ctx.itOff.2.1, fun hT ht ↦ (h.ctx.ro hT ht).it (BarFix.self _)⟩
 
 /-- The pool's bytes are off the stack, the runtime's memory, the GOT and the scratches. -/
-theorem AtSite.pool_place (h : AtSite c P σ l tb lv d) {q : BitVec 64} (hq : PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q) :
+theorem PoolSite.pool_place (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (hq : PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q) :
     ¬ scratchRet (c.virt d) (c.S + segRunFrame) q ∧ ¬ σ.own q ∧ GotApart q 1 ∧
       ¬ ProverAsm.Statement.Commit.X64.InRegions (Scratches.regions ⟨P.tbs, P.off, l⟩ c.threads) q := by
   by_cases hT : 2 ≤ c.threads
@@ -216,7 +228,7 @@ theorem AtSite.pool_place (h : AtSite c P σ l tb lv d) {q : BitVec 64} (hq : Po
     exact ⟨fun hs ↦ hS.stk ((stk_iff c d q).2 hs), hS.off.1, hS.off.2.1, not_regions hS.off.2.2⟩
 
 /-- **The pool's bytes are apart from what a callee may write.** -/
-theorem AtSite.shared (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region}
+theorem PoolSite.shared (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region}
     (hrs : ∀ q, InRegions rs q → InRegions lv q ∨ InRegions (objRegions c) q ∨ InRange (site c P σ l d).it 1 q) :
     ProverAsm.Statement.Commit.X64.SharedApart σ (c.S + segRunFrame) P.p P.wp c.threads P.cell ⟨P.tbs, P.off, l⟩ rs (c.virt d) := by
   refine ⟨fun q hq ↦ ?_, h.ctx.topoNw, h.ctx.poolNw, fun q hq ↦ ?_, fun hT q hq ↦ ?_, fun hT ↦ ?_⟩
@@ -238,7 +250,7 @@ theorem AtSite.shared (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {r
     exact E.shared.2.2.2.2.2 hT
 
 /-- A read-only byte of the call is in none of the regions that a callee may give back. -/
-theorem AtSite.ro_given (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {r : Region} (hr : r ∈ segRunRoRegions) {q : BitVec 64}
+theorem PoolSite.ro_given (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {r : Region} (hr : r ∈ segRunRoRegions) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ (InRegions lv q ∨ InRegions (objRegions c) q ∨ InRange (site c P σ l d).it 1 q) := by
   have hB : RoByte c q := roByte_of hr hq
   rintro (⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hin)
@@ -247,7 +259,7 @@ theorem AtSite.ro_given (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) 
   · exact (h.ro q ⟨r, hr, hq⟩).1.it hin
 
 /-- **A read-only byte of the call is off all that a dispatch writes.** -/
-theorem AtSite.ro_place (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region}
+theorem PoolSite.ro_place (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region}
     (hrs : ∀ q, InRegions rs q → InRegions lv q ∨ InRegions (objRegions c) q ∨ InRange (site c P σ l d).it 1 q) {r : Region}
     (hr : r ∈ segRunRoRegions) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet (c.virt d) (c.S + segRunFrame) q ∧
@@ -261,7 +273,7 @@ theorem AtSite.ro_place (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) 
 
 /-- **The precondition of a call that dispatches**, at a cut of `segments::run`: the callee may give back the regions `rs`, each of whose bytes is in a
 block of the call, one of its objects, or `IN_TASK`; its job's vtable `vt` is one of the call's read-only objects. -/
-theorem AtSite.entry (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region} {vt : BitVec 64}
+theorem PoolSite.entry (h : PoolSite c P σ l tb lv d) (so : Sofar c σ lv tb d) {rs : List Region} {vt : BitVec 64}
     (hrs : ∀ q, InRegions rs q → InRegions lv q ∨ InRegions (objRegions c) q ∨ InRange (site c P σ l d).it 1 q)
     (hvt : (vt + BitVec.ofNat 64 vtableCall, 8) ∈ segRunRoRegions) :
     EntryOk c.rt (c.S + segRunFrame) σ c.threads P.p P.wp P.cell ⟨P.tbs, P.off, l⟩ rs vt (c.virt d) where
@@ -279,4 +291,4 @@ end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.AtSite.entry
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.PoolSite.entry

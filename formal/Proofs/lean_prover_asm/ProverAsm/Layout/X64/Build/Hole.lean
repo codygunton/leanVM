@@ -197,7 +197,7 @@ theorem buildPre_hole (hS : 8 ≤ S) (h : BuildPre rt S σ T pool wp cell tb sc 
     BuildPre (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp cell tb sc loc (a.mappedIn m.dmem) m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
     h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45, h46,
-    h47, h48⟩ := h
+    h47, h48, h49, h50, h51⟩ := h
   have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
   refine ⟨h1, h2, fragmentFrame_hole h3 hS h4 h5 hn, rtPre_withHole h4, poolReady_hole h5 hn, h6, h7, h8, h9, h10,
     fun d hd ↦ args_only_mapped h11 hd, fun p hp ↦ ⟨not_own_withHole hn hp.2 (h12 p hp.1).1, (h12 p hp.1).2⟩, h13,
@@ -205,7 +205,8 @@ theorem buildPre_hole (hS : 8 ≤ S) (h : BuildPre rt S σ T pool wp cell tb sc 
     ⟨fun i hi ↦ not_own_withHole hn (h25.2.1 i hi)
         (h25.1 i hi), h25.2⟩, h26, h27, h28, rodataSafe_hole h29 hn, h30, h31,
     h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45, h46,
-    fun p hp ↦ ⟨⟨(h47 p hp).1, mapped_byte h45 hp⟩, (h47 p hp).2⟩, h48⟩
+    fun p hp ↦ ⟨⟨(h47 p hp).1, mapped_byte h45 hp⟩, (h47 p hp).2⟩, h48, h49,
+    fun d w hd hw ↦ h50 d w (fun p hp hm ↦ hd p ⟨hp, hm⟩ hm) hw, h51⟩
   · have blk : ∀ b ∈ a.taken ++ traceBlocks m.dmem (off (loc.exec m) 56), Mapped m.dmem b.1 b.2 := fun b hb ↦
       (h4.2.2.1.2.2 b (h13 b hb)).1
     rcases List.mem_append.mp hr with hr | hr

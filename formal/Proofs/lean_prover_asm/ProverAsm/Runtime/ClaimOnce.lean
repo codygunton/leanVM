@@ -93,11 +93,11 @@ structure SeenOk [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → P
 
 /-- **The end of a segment at the cell**, at `st`, of a claim that holds the blocks `bs`, in the mode `md`: the atomic load of the word, the call of
 `Once::call`, or the initializer's return; each way on reaches `G` with the blocks and the mode that the claim then has. `R` and `W` are the claim's own bytes
-without the cell's. After it the walk goes on from every state that agrees on the bytes that are then the claim's. -/
+without the cell's. After it the walk goes on from every state that agrees on the bytes that are then the claim's. The load may take the cell's bytes as data memory. -/
 inductive CellCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat)) :
     OnceMode → MachineState → (List (BitVec 64 × Nat) → OnceMode → MachineState → Prop) → Prop where
   | load {st : MachineState} {G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop} (at_ : AtomicAt Host.exe [(O.a, 4)] st)
-      (step : step1In Host.exe (fun q ↦ AllocRd S R W m bs q ∨ InRange O.a 4 q) (AllocWr S W m bs) st fun st' ↦
+      (step : (∀ q, O.A q → (st.data.dmem.get? q).isSome) → step1In Host.exe (fun q ↦ AllocRd S R W m bs q ∨ InRange O.a 4 q) (AllocWr S W m bs) st fun st' ↦
         st'.data.dmem = st.data.dmem ∧
         (∀ v, (v = 3 ∨ v = 1 ∨ v = 5) → WordAt st.data.dmem O.a 4 v → ∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) →
           G bs .closed ⟨{ st'.data with dmem := d' }, st'.pc⟩) ∧
@@ -190,8 +190,8 @@ theorem CellCall.mono [Host] {O : OnceCell} {rt : Runtime} {S : Nat} {R W : BitV
     {md : OnceMode} {st : MachineState} {G G' : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop} (h : CellCall O rt S R W m bs md st G)
     (hG : ∀ bs' md' st', G bs' md' st' → G' bs' md' st') : CellCall O rt S R W m bs md st G' := by
   cases h with
-  | load at_ step => exact .load at_ (allIn_mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ ⟨h.1, fun v hv hw d' hd ↦ hG _ _ _ (h.2.1 v hv hw d' hd),
-      fun hs hb d' hd hb' hs' ↦ hG _ _ _ (h.2.2 hs hb d' hd hb' hs')⟩) _ step)
+  | load at_ step => exact .load at_ fun hm ↦ (allIn_mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ ⟨h.1, fun v hv hw d' hd ↦ hG _ _ _ (h.2.1 v hv hw d' hd),
+      fun hs hb d' hd hb' hs' ↦ hG _ _ _ (h.2.2 hs hb d' hd hb' hs')⟩) _ (step hm))
   | call h k1 k2 => exact .call h (fun o st' h ↦ hG _ _ _ (k1 o st' h)) fun hs st' h h' hs' ↦ hG _ _ _ (k2 hs st' h h' hs')
   | publish h k => exact .publish h fun st' h ↦ hG _ _ _ (k st' h)
 
@@ -283,7 +283,7 @@ theorem CellCall.at (hJ : OnceUse D.T D.job.tasks J O R W Q D.m.dmem) {c : Claim
     hh.at (fun q hq ↦ (hs q fun h' ↦ hcell q (.inr h') hq).trans (cell1 q hq)) fun b hb i hi ↦ hk _ (hran.2 _ (htk b hb i hi))
   cases h with
   | load at_ step =>
-    refine .load at_ (allIn_mono (fun q hq ↦ hq.imp_left (hRd q)) hWr' (fun st' ⟨hd, h1, h2⟩ ↦ ⟨hd, fun v hv hw ↦ ?_, fun hs hsn hb ↦ ?_⟩) _ step)
+    refine .load at_ (allIn_mono (fun q hq ↦ hq.imp_left (hRd q)) hWr' (fun st' ⟨hd, h1, h2⟩ ↦ ⟨hd, fun v hv hw ↦ ?_, fun hs hsn hb ↦ ?_⟩) _ (step fun q hq ↦ hran.2 q (hmap q (.inr hq))))
     · exact hnext _ _ _ _ (held (by rw [hd]; exact fun _ h ↦ h) (by rw [hd]; exact fun _ _ ↦ rfl)) fun d' he ↦ h1 v hv hw d' fun q hq ↦
         (he q (sub _ _ q hq)).trans (by rw [hd])
     · exact hnext _ _ _ _ (held (by rw [hd]; exact fun _ h ↦ h) (by rw [hd]; exact fun _ _ ↦ rfl)) fun d' he ↦ h2 hs hb d' (fun q hq ↦

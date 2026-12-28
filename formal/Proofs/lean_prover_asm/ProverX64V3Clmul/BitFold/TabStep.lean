@@ -173,12 +173,12 @@ omit [Host] in
 theorem zeroed_labels : zeroed.labels = gotLs := rfl
 
 /-- **After `memset`**: the loop's entry `v = 1`. -/
-theorem zeroed_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH zeroed (Pz c) g st (rtRel c.σ.own)) : Goal k c 2 g st := by
+theorem zeroed_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH zeroed (Pz B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 2 g st := by
   obtain ⟨hokE, hcv, hmem0⟩ := ok_zeroed
   have hP := hA.p
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts (more := []) rfl zeroed_labels hA
-  refine At2.walk hp hA wZeroed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkR K.lift hp hA (base_in he hI rfl zeroed_labels rfl hA) wZeroed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hg : ∀ i, i ≠ 25 → i ≠ 40 → gOf σT0 (zeroed.envAt k g st.data) i = g i := fun i h1 h2 => by
     simp [gOf, sv, σT0, List.lookup, show (i == 25) = false from by simpa using h1,
       show (i == 40) = false from by simpa using h2]
@@ -205,7 +205,7 @@ theorem zeroed_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
     show (tab.regions _)[0]? = _
     rw [tab_regions, hg 17 (by decide) (by decide), h17]
     rfl
-  refine .done _ (.inr ⟨3, _, At2.nextF (B := tab) (P' := Pt c) (H' := NoH) hA hm hpc (k0 := 18) (σ := σT0) (p := 5) (lim := []) hokE
+  refine .done _ (.inr ⟨3, _, by decide, At2.nextF (B := tab) (P' := Pt B c) (H' := NoH) hA hm hpc (k0 := 18) (σ := σT0) (p := 5) (lim := []) hokE
     (by
       refine tab_fresh he hj hP.rows (by rw [hg 17 (by decide) (by decide), h17])
         (by rw [hg 5 (by decide) (by decide), h5]) (by rw [hg 18 (by decide) (by decide), h18])
@@ -231,7 +231,7 @@ theorem zeroed_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       by rw [hg 21 (by decide) (by decide), hg 23 (by decide) (by decide), hdm]; exact hP.tabs,
       by rw [hg 24 (by decide) (by decide), hg 23 (by decide) (by decide)]; exact hP.g24,
       by rw [hg25, hg 21 (by decide) (by decide), hg 23 (by decide) (by decide)],
-      by rw [hg40]; simp, by rw [hg40]; simp, fun kk hkk i hi => ?_⟩
+      by rw [hg40]; simp, by rw [hg40]; simp, fun kk hkk i hi => ?_, by rw [hg 21 (by decide) (by decide)]; exact hP.inT⟩
     rw [toBytes_get]
     have h1 : (gOf σT0 (zeroed.envAt k g st.data) 40).toNat = 1 := by rw [hg40]; simp
     rw [h1, stabEntry_one, eWord_zero, hdm, addr_add]
@@ -247,8 +247,8 @@ theorem zeroed_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
     omega
 
 /-- The dirty ranges of `tab`: the frame and table `j`'s place in the block. -/
-theorem tab_dirty {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt c) g st (rtRel c.σ.own)) :
+theorem tab_dirty {B : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt B c) g st (rtRel c.σ.own)) :
     ∀ q ∈ tab.dirty, ∀ b n, (tab.envAt k g st.data).regions[q.1]? = some (b, n) → q.2.2 ≤ n ∧
       ((b = c.base ∧ n = frameSize + 8) ∨ ∀ i < n, Heapish c (b + BitVec.ofNat 64 i)) := by
   have hP := hA.p
@@ -266,8 +266,8 @@ theorem tab_dirty {g : Nat → BitVec 64} {st : MachineState}
     exact hblk _ (by simp only [tabsLen, tableBytes] at *; omega)
 
 /-- **A step of the subset-sum loop**: entry `v + 1`, or `memcpy` of table `j` into the block. -/
-theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt c) g st (rtRel c.σ.own)) : Goal k c 3 g st := by
+theorem tab_step {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) (hcpy : X64.MemcpyR K c.S) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH tab (Pt B c) g st (rtRel c.σ.own)) : Goal K B k AtStop c 3 g st := by
   obtain ⟨hokE, hcvE, hW0, hsl0, hsl1, hokC, hcvC, hW1, hrsp1, hrdi1, hrsi1, hrdx1⟩ :=
     ok_tab
   have hP := hA.p
@@ -296,14 +296,17 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
     cases hbn
     exact ⟨by decide, he.frame_clean⟩
   have hfsafe : ∀ q ∈ lim0, ∀ b n, (tab.envAt k g st.data).regions[q.1]? = some (b, n) →
-      q.2.2 ≤ n ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hbn => by
+      q.2.2 ≤ n ∧ ∀ i < n, Safe c σ' (b + BitVec.ofNat 64 i) := fun q hq b n hbn => by
     obtain ⟨hle, -⟩ := hframe q hq b n hbn
     simp only [lim0, List.mem_singleton] at hq
     subst hq
     rw [hreg0] at hbn
     cases hbn
     exact ⟨hle, fun i hi => safe_frame he hrt.own hi⟩
-  refine At2.walk hp hA wTab ⟨trivial, rfl, trivial⟩
+  have hB6 : ∀ i < 6216, B (g 25 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [hP.g25, addr_add]
+    exact hP.inT _ (inRange_of_lt _ (by rw [e1, e2]; omega))
+  refine At2.walkR K.lift hp hA (chunk_in he hI rfl tab_labels rfl hA hP.jlt hP.rows hP.g24 hB6) wTab ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next entry
     have hv1 : (g 40).toNat + 1 < 256 := by
@@ -336,7 +339,7 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
     obtain ⟨-, -, htz, hlow, -, -⟩ := idx_table ((g 40).toNat + 1) hv1 (by omega)
     have hg40' : gOf σTT (tab.envAt k g st.data) 40 = BitVec.ofNat 64 ((g 40).toNat + 1) := by
       apply BitVec.eq_of_toNat_eq; rw [hg40, BitVec.toNat_ofNat]; omega
-    refine .done _ (.inr ⟨3, _, At2.nextF (B := tab) (P' := Pt c) (H' := NoH) hA hm hpc (k0 := 18)
+    refine .done _ (.inr ⟨3, _, by decide, At2.nextF (B := tab) (P' := Pt B c) (H' := NoH) hA hm hpc (k0 := 18)
       (σ := σTT) (p := 7) (lim := lim0) hokE (fresh2_none (Nat.le_refl _)) (fun q hq => by cases hq)
       (fun q hq => ?_) (covered_cov (fun _ _ => rfl) hcvE fun a h => h) ?_, ?_⟩)
     · simp only [tab, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -353,7 +356,7 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
         by rw [hg 23 (by decide)]; exact hj, by rw [hg 21 (by decide), hg 23 (by decide)]; exact htabs,
         by rw [hg 24 (by decide), hg 23 (by decide)]; exact hP.g24,
         by rw [hg 25 (by decide), hg 21 (by decide), hg 23 (by decide)]; exact hP.g25,
-        by rw [hg40]; omega, by rw [hg40]; exact hv1, ?_⟩
+        by rw [hg40]; omega, by rw [hg40]; exact hv1, ?_, by rw [hg 21 (by decide)]; exact hP.inT⟩
       rw [hg 23 (by decide), hg40]
       exact hstab
     · show 1000000 + 1000 * ((gOf σTT (tab.envAt k g st.data) 22).toNat -
@@ -403,9 +406,22 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
     have hc8 : Clean c c.base 8 := by
       have := he.frame_clean.sub (o := 0) (n' := 8) (by omega) (by decide)
       rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
-    have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false := by
+    have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false ∧
+        (∀ q, InRange (reg st1.data .rsi) (reg st1.data .rdx).toNat q ∨ scratchRet st1.data c.S q → K.Rd q) ∧
+        ∀ q, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat q ∨ scratch st1.data c.S q → K.Wr q := by
       refine ⟨⟨⟨Nat.zero_le _, by rw [hb]; omega, fun i hi => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩,
-        (he.rtPre_call hrt1 hb hk1).1, hm.df.trans hP.df⟩
+        he.stack_call hb hk1, hm.df.trans hP.df, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+      rotate_left 7
+      · rcases hq with hq | hq
+        · rw [hsrc, hn] at hq
+          obtain ⟨t, -, ht, rfl⟩ := frame_byte_of hfnw (by omega) (by omega) hq
+          exact (hI.frame _ (frame_in he (by omega))).1
+        · exact (hI.frame q (he.scratch_sub hb hq)).1
+      · rcases hq with hq | hq
+        · rw [hdst, hn] at hq
+          obtain ⟨t, ht, rfl⟩ := inRange_idx hnw25 hq
+          exact (hI.blk _ (hB6 t ht)).2
+        · exact (hI.frame q (he.scratch_sub hb (scratchRet_of_scratch hq))).2
       · rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
         exact hmapF i (by omega)
       · rw [hdst, hn]
@@ -421,10 +437,10 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
         exact apart_of_heapish (by decide) (by decide) hdh (he.frame_clean.sub (by omega) (by decide))
       · rw [hdst, hn, hb]
         exact apart_of_heapish (by decide) (by decide) hdh hc8
-    refine (At2.call hA hm hpc hcpy hPc rfl (σ := []) (res := []) (resM := []) (p := 5)
+    refine Eventually.monoR (At2.callR (P' := Pc B c) hA hm hpc hcpy hPc rfl (σ := []) (res := []) (resM := []) (p := 5)
       (lim := lim0) (clim := climC) (cp := []) (Rc := scratch st1.data c.S) hokC
-      fun st2 ⟨⟨⟨dm, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ => ?_).mono
-        fun st2 h => .inr ⟨4, _, h, ?_⟩
+      fun st2 ⟨⟨⟨dm, ⟨_, hbytes, hso, hsaved⟩, hsc⟩, hkept⟩, hdf2⟩ => ?_)
+        fun st2 h => .inr ⟨4, _, by decide, h, ?_⟩
     · rw [hdst, hn] at hbytes hso
       rw [hsrc] at hbytes
       have hsame : SameOutside st1.data.dmem st2.data.dmem
@@ -474,13 +490,13 @@ theorem tab_step (hp : Placed code k) (he : Entry c) (hcpy : MemcpySpec c.S) {g 
         · exact h.elim
       · -- the facts after `memcpy`
         refine ⟨hP.rows, by rw [hg]; exact hP.g22, hdf2, by rw [hg]; exact hP.t0, ⟨σ', ?_⟩,
-          by rw [hg]; exact hj, ?_⟩
+          by rw [hg]; exact hj, ?_, by rw [hg]; exact hP.inT⟩
         · rw [hg]
           refine hrt1.keep hsame hkept fun a h => ?_
           rcases h with h | h
           · obtain ⟨t, ht, rfl⟩ := inRange_idx hnw25 h
             rw [hg25, addr_add]
-            exact safe_live hrt1.at' (b := (g 21, tabsLen c)) (by rw [hrt1.live]; simp) (by
+            exact safe_live hrt1 (b := (g 21, tabsLen c)) (by simp) (by
               show 6216 * J + t < tabsLen c; omega)
           · exact he.safe_scratch hrt1.own hb (scratchRet_of_scratch h)
         · rw [hg, hg]

@@ -60,13 +60,14 @@ def SetUpMem (σ σ' : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 �
 
 /-- **The process after `POOL`'s setup** with `T` threads, the `Pool` at `p` and the workers' array at `wp`:
 
-- `ready`: the pool is ready for each dispatch;
+- `ready`, `places`: the pool is ready for each dispatch, and where it is;
 - `warm`: it is between two dispatches, its memory in `SetUpMem`;
 - `main`: the dispatcher's block is the same;
 - the rest: what `LeftReady` states of the runtime, the image and the hole, and what the setup keeps. -/
 structure SetUp (I : Image) (rt : Runtime) (S : Nat) (σ σ' : RtState) (tb : BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (T : Nat) (p wp : BitVec 64) (m m' : MachineData) : Prop where
   ready : PoolReady σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
+  places : PoolPlaces σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
   warm : PoolWarm σ' tb (tb + addrOf workerIdDtpoffLabel) off (SetUpMem σ σ' tb off line m) m'.dmem
   main : σ'.tls 0 = tb
   run : RtAt rt σ' m'.dmem
@@ -509,6 +510,105 @@ theorem poolPre_of_cold (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
 
 end
 
+/-- **`PoolPlaces` after the setup.** -/
+theorem PoolPlaces.of_setup [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat}
+    {m m' : MachineData} (hc : ColdPool S σ T tb cell off line m) (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hst : StartApart σ' T σ'.tls) :
+    PoolPlaces σ' T p wp cell (setUpScratches σ' off line) m'.dmem where
+  start := hst
+  lines i hi q hq := by
+    have hq : InRange (lineBlock (if i = 0 then line else scratchEmpty)).1 (lineBlock (if i = 0 then line else scratchEmpty)).2 q := hq
+    rcases Nat.eq_zero_or_pos i with rfl | h0
+    · have hq : InRange (lineBlock line).1 (lineBlock line).2 q := hq
+      have hl : 0 < line.2 := Nat.pos_of_ne_zero fun h0 ↦ by simp [InRange, lineBlock, h0] at hq
+      have hb := (hc.scratch 0 Nat.one_pos).2.1 hl
+      have e : (lineBlock line).1 + BitVec.ofNat 64 (q - (lineBlock line).1).toNat = q := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      have h1 := hc.live.1 _ hb _ hq
+      have h2 := (hc.live.2.2 _ hb).1 _ hq
+      rw [e] at h1 h2
+      exact ⟨fun hx => not_taken h2 h1 (h.fresh q (.inl hx)).1, fun j j0 hj hx => not_taken h2 h1 (h.fresh q (.inr ⟨j, j0, hj, hx⟩)).1⟩
+    · rw [ite_eq_right (by omega)] at hq
+      exact absurd hq (no_line q)
+  cells i h0 hi q hq hp := by
+    have hp : PoolProg (σ'.tls 0) cell q := hp
+    rw [h.main] at hp
+    obtain ⟨h1, h2⟩ := hc.prog q hp
+    exact not_taken h1 h2 ((h.workers i h0 hi).2.1 q hq).1
+
+/-- **What `POOL`'s setup leaves** in a process with no pool, `TOPOLOGY` detected with two threads or more: the pool ready for each dispatch. -/
+theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
+    {p wp : BitVec 64} {m m' : MachineData} (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs : SetupStack I S σ tb line m)
+    (hI : setupImage.Sub I) (h2 : 2 ≤ T) (ht : TopologyAt T m.dmem) (hq : PoolInitPost rt S off σ T m m' σ' p wp) :
+    SetUp I rt S σ σ' tb off line T p wp m m' := by
+  obtain rfl := h.main
+  have hc := coldPool_of h hl hs hI ht
+  obtain ⟨hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨hsta, hthr⟩, hh, hn⟩ := hq
+  have su : PoolSetUp rt S σ σ' T (σ.tls 0) p wp off m m' :=
+    ⟨hpost, hmain, hk, hn, hpool, hal, hcl, hfr, hlive, hw, hthr⟩
+  have hready := poolReady_of_init hc su
+  have hsub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupObjs := by decide +kernel
+  have k : SetupKept S σ σ' (σ.tls 0) (.static (poolLabel, 16) :: spawnObjs) m m' :=
+    .of_post hpost rfl (fun q hq => hq.elim (fun hq => ⟨_, List.mem_cons_self, hq⟩) fun hq => by
+      obtain ⟨o, ho, hin⟩ := inStatics_objs (spawnStatics_eq (tb := σ.tls 0) ▸ hq.2)
+      exact ⟨o, List.mem_cons_of_mem _ ho, hin⟩) hg hn hk hh
+  have hrnd : RandomStatics m'.dmem := by
+    have w0 : ∀ {o : Obj}, o ∈ setupObjs → o ∉ Obj.static (poolLabel, 16) :: spawnObjs → ∀ {n v : Nat},
+        n ≤ (o.at (σ.tls 0)).2 → ProverAsm.Runtime.WordAt m.dmem (o.at (σ.tls 0)).1 n v →
+          ProverAsm.Runtime.WordAt m'.dmem (o.at (σ.tls 0)).1 n v := fun hm hn' _ _ hle hw' =>
+      hw'.of_agree fun i hi => k.obj h hl hs hI hsub hm hn' (ProverAsm.Runtime.inRange_add (by omega))
+    obtain ⟨⟨a, ha, r1⟩, ⟨b, hb, r2⟩, r3⟩ := h.random
+    have o5 : Obj.static (hrkDevice, 8) ∈ setupObjs := by decide +kernel
+    have o6 : Obj.static (hrkAvail, 1) ∈ setupObjs := by decide +kernel
+    have o7 : Obj.static (hrkInsecure, 1) ∈ setupObjs := by decide +kernel
+    exact ⟨⟨a, ha, w0 o6 (by decide +kernel) (Nat.le_refl 1) r1⟩, ⟨b, hb, w0 o7 (by decide +kernel) (Nat.le_refl 1) r2⟩,
+      r3.imp (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide)) (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide))⟩
+  refine {
+    ready := hready
+    places := .of_setup hc su hsta
+    warm := ⟨T, p, wp, setUpScratches σ' off line, hmain, rfl, hready, fun _ => .of_setup hc su hsta, fun q hq => ?_⟩
+    main := hmain
+    run := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩
+    file := h.file.of_same (k.fixed h hl hs hI hsub)
+    loader := h.loader.of_same (k.fixed h hl hs hI hsub)
+    image := k.image h
+    hole := k.hole' h
+    std := hstd h2
+    random := hrnd
+    saved := hpost.1.1
+    kept := k }
+  have word : ∀ i < T, ThreadWord σ'.tls i q → SetUpMem σ σ' (σ.tls 0) off line m q := fun i hi hx => by
+    rcases Nat.eq_zero_or_pos i with rfl | h0
+    · have hx := hx.resolve_right fun hx => absurd hx.1 (Nat.lt_irrefl 0)
+      rw [hmain] at hx
+      exact .inl (.inr (.inl hx))
+    · have := (hw i h0 hi).2.2.1 q hx
+      exact .inr (.inr ⟨this.1, this.2.2.1⟩)
+  rcases hq with hq | hq | ⟨i, hi, hq⟩ | ⟨-, hq⟩
+  · exact .inr (.inr ⟨(hfr q (.inl hq)).1, (hfr q (.inl hq)).2.1⟩)
+  · obtain ⟨r, hr, hin⟩ := hq
+    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+    have hi := List.mem_range.mp hi
+    rcases List.mem_cons.mp hr with rfl | hr
+    · have hin : InRange (scratchCell (σ'.tls i) off) scratchCellBytes q := hin
+      rcases Nat.eq_zero_or_pos i with rfl | h0
+      · rw [hmain] at hin
+        exact .inl (.inl hin)
+      · have := (hw i h0 hi).2.1 q hin
+        exact .inr (.inr ⟨this.1, this.2.1⟩)
+    · obtain rfl := List.mem_singleton.mp hr
+      rcases Nat.eq_zero_or_pos i with rfl | h0
+      · exact .inr (.inl hin)
+      · have hin : InRange (lineBlock (if i = 0 then line else scratchEmpty)).1
+          (lineBlock (if i = 0 then line else scratchEmpty)).2 q := hin
+        rw [ite_eq_right (by omega)] at hin
+        exact absurd hin (no_line q)
+  · exact word i hi hq
+  · rcases hq with ⟨i, h0, hi, hq | ⟨l, hl', hq⟩⟩ | ⟨i, h0, hi, hq⟩
+    · have := hfr q (.inr ⟨i, h0, hi, hq⟩)
+      exact .inr (.inr ⟨this.1, this.2.1⟩)
+    · exact word i hi (.inr ⟨h0, l, hl', hq⟩)
+    · exact word i hi (.inl hq)
+
 /-! ## The two setups on a host -/
 
 section
@@ -542,75 +642,8 @@ theorem pool_setup (hspec : PoolInitSpec rt S tb off) (hl : ImageLink I tb) (hI 
       (fun m ↦ ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧ TopologyAt T m.dmem)
       (fun m m' ↦ ∃ σ' p wp, SetUp I rt S σ σ' tb off line T p wp m m') := by
   rintro m ⟨h, hs, ht⟩
-  obtain rfl := h.main
-  have hc := coldPool_of h hl hs hI ht
   refine (hspec σ T m (poolPre_of_cold h hl hs hI ht hT)).mono fun st hst =>
-    hst.imp_left fun ⟨h1, h2', hq⟩ => ⟨h1, h2', ?_⟩
-  obtain ⟨σ', p, wp, hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨-, hthr⟩, hh, hn⟩ := hq
-  have su : PoolSetUp rt S σ σ' T (σ.tls 0) p wp off m st.data :=
-    ⟨hpost, hmain, hk, hn, hpool, hal, hcl, hfr, hlive, hw, hthr⟩
-  have hready := poolReady_of_init hc su
-  have hsub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupObjs := by decide +kernel
-  have k : SetupKept S σ σ' (σ.tls 0) (.static (poolLabel, 16) :: spawnObjs) m st.data :=
-    .of_post hpost rfl (fun q hq => hq.elim (fun hq => ⟨_, List.mem_cons_self, hq⟩) fun hq => by
-      obtain ⟨o, ho, hin⟩ := inStatics_objs (spawnStatics_eq (tb := σ.tls 0) ▸ hq.2)
-      exact ⟨o, List.mem_cons_of_mem _ ho, hin⟩) hg hn hk hh
-  have hrnd : RandomStatics st.data.dmem := by
-    have w0 : ∀ {o : Obj}, o ∈ setupObjs → o ∉ Obj.static (poolLabel, 16) :: spawnObjs → ∀ {n v : Nat},
-        n ≤ (o.at (σ.tls 0)).2 → ProverAsm.Runtime.WordAt m.dmem (o.at (σ.tls 0)).1 n v →
-          ProverAsm.Runtime.WordAt st.data.dmem (o.at (σ.tls 0)).1 n v := fun hm hn' _ _ hle hw' =>
-      hw'.of_agree fun i hi => k.obj h hl hs hI hsub hm hn' (ProverAsm.Runtime.inRange_add (by omega))
-    obtain ⟨⟨a, ha, r1⟩, ⟨b, hb, r2⟩, r3⟩ := h.random
-    have o5 : Obj.static (hrkDevice, 8) ∈ setupObjs := by decide +kernel
-    have o6 : Obj.static (hrkAvail, 1) ∈ setupObjs := by decide +kernel
-    have o7 : Obj.static (hrkInsecure, 1) ∈ setupObjs := by decide +kernel
-    exact ⟨⟨a, ha, w0 o6 (by decide +kernel) (Nat.le_refl 1) r1⟩, ⟨b, hb, w0 o7 (by decide +kernel) (Nat.le_refl 1) r2⟩,
-      r3.imp (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide)) (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide))⟩
-  refine ⟨σ', p, wp, {
-    ready := hready
-    warm := ⟨T, p, wp, setUpScratches σ' off line, hmain, rfl, hready, fun q hq => ?_⟩
-    main := hmain
-    run := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩
-    file := h.file.of_same (k.fixed h hl hs hI hsub)
-    loader := h.loader.of_same (k.fixed h hl hs hI hsub)
-    image := k.image h
-    hole := k.hole' h
-    std := hstd h2
-    random := hrnd
-    saved := hpost.1.1
-    kept := k }⟩
-  have word : ∀ i < T, ThreadWord σ'.tls i q → SetUpMem σ σ' (σ.tls 0) off line m q := fun i hi hx => by
-    rcases Nat.eq_zero_or_pos i with rfl | h0
-    · have hx := hx.resolve_right fun hx => absurd hx.1 (Nat.lt_irrefl 0)
-      rw [hmain] at hx
-      exact .inl (.inr (.inl hx))
-    · have := (hw i h0 hi).2.2.1 q hx
-      exact .inr (.inr ⟨this.1, this.2.2.1⟩)
-  rcases hq with hq | hq | ⟨i, hi, hq⟩ | ⟨-, hq⟩
-  · exact .inr (.inr ⟨(hfr q (.inl hq)).1, (hfr q (.inl hq)).2.1⟩)
-  · obtain ⟨r, hr, hin⟩ := hq
-    obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-    have hi := List.mem_range.mp hi
-    rcases List.mem_cons.mp hr with rfl | hr
-    · have hin : InRange (scratchCell (σ'.tls i) off) scratchCellBytes q := hin
-      rcases Nat.eq_zero_or_pos i with rfl | h0
-      · rw [hmain] at hin
-        exact .inl (.inl hin)
-      · have := (hw i h0 hi).2.1 q hin
-        exact .inr (.inr ⟨this.1, this.2.1⟩)
-    · obtain rfl := List.mem_singleton.mp hr
-      rcases Nat.eq_zero_or_pos i with rfl | h0
-      · exact .inr (.inl hin)
-      · have hin : InRange (lineBlock (if i = 0 then line else scratchEmpty)).1
-          (lineBlock (if i = 0 then line else scratchEmpty)).2 q := hin
-        rw [ite_eq_right (by omega)] at hin
-        exact absurd hin (no_line q)
-  · exact word i hi hq
-  · rcases hq with ⟨i, h0, hi, hq | ⟨l, hl', hq⟩⟩ | ⟨i, h0, hi, hq⟩
-    · have := hfr q (.inr ⟨i, h0, hi, hq⟩)
-      exact .inr (.inr ⟨this.1, this.2.1⟩)
-    · exact word i hi (.inr ⟨h0, l, hl', hq⟩)
-    · exact word i hi (.inl hq)
+    hst.imp_left fun ⟨h1, h2', σ', p, wp, hq⟩ => ⟨h1, h2', σ', p, wp, .of_post h hl hs hI h2 ht hq⟩
 
 end
 

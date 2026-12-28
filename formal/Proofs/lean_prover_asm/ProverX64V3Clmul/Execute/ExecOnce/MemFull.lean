@@ -110,7 +110,8 @@ private theorem links_at (hw : MemW c d) (hg : BytesAt d (addrOf anon14) (List.r
 /-- **The `Mem` before the walk**, as the walk asks for it. `hg`: the static empty group's bytes, from the image. -/
 theorem memFull (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v1) d) (hn : 2 ≤ n)
     (hu : u < ProverAsm.Model.Hints.maxIndex) (hcap : 8 * pt.cap.toNat < 2 ^ 63)
-    (hg : BytesAt d (addrOf anon14) (List.replicate 16 HashTable.ctrlEmpty)) (hal : (addrOf anon14).toNat % 16 = 0) :
+    (hg : BytesAt d (addrOf anon14) (List.replicate 16 HashTable.ctrlEmpty)) (hal : (addrOf anon14).toNat % 16 = 0)
+    (hpt : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0) :
     MemFullAt d (memA c) (pubHdrs pt pg h) (pubMem u n v0 v1) where
   mem :=
     { pages := hs.pages
@@ -164,6 +165,7 @@ theorem memFull (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v1) 
       show [] = _
       simp [linkBlocks, pubHdrs, noLink, HashTable.ctrlEmpty],
     fun i _ hf ↦ absurd hf (noLink_nf i)⟩
+  ptForm := hpt
 
 /-- **The `Mem`'s blocks** are the page table's, the pages and the g-power table's (`memBlk`). -/
 theorem pubHdrs_blocks : (pubHdrs pt pg h).blocks (pubMem u n v0 v1) = memBlk pt pg ((n - 1) / 65536 + 1) h u := by

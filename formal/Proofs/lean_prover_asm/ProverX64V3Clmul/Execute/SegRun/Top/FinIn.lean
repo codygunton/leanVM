@@ -308,7 +308,7 @@ theorem reads (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N
     (finG c P σ l d obl fx z).Firm q ∧ ¬ (finG c P σ l d obl fx z).PassW q := by
   have V := K.lay.vals
   have ro : ∀ {r}, r ∈ segRunRoRegions → InRange r.1 r.2 q → (finG c P σ l d obl fx z).Firm q ∧ ¬ (finG c P σ l d obl fx z).PassW q := fun hr hq ↦
-    K.firm_off (K.site.ro q ⟨_, hr, hq⟩) (K.ro_live hr hq) (K.ro_obj hr hq (la_obj c))
+    K.firm_off (K.site.ro q ⟨_, hr, hq⟩).1 (K.ro_live hr hq) (K.ro_obj hr hq (la_obj c))
   have stat : Statics q ∨ InRange P.cell 8 q → ¬ InLive σ q → (finG c P σ l d obl fx z).Firm q ∧ ¬ (finG c P σ l d obl fx z).PassW q := fun h1 h2 ↦
     ⟨⟨K.site.ctx.stat h1, fun ⟨b, hb, hin⟩ ↦ h2 ⟨b, by
       have hb : b ∈ (hdrAt d c.la).block 200 := hb
@@ -318,7 +318,7 @@ theorem reads (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N
         exact h1.elim this.2.1 this.2.2.1⟩, fun hw ↦ h2 (K.pass_live hw)⟩
   rcases hq with hq | ⟨t, i, hi, hq⟩ | ⟨t, hq⟩ | hq | hq | hq | ⟨t, j, hj, i, hi, hq⟩ | hq
   · have hr := rows_ra hq
-    exact K.firm_off (K.site.objs q ⟨_, ra_obj c, hr⟩) (K.obj_live (ra_obj c) hr) (K.ra_la hr)
+    exact K.firm_off (K.site.objs q ⟨_, ra_obj c, hr⟩).1 (K.obj_live (ra_obj c) hr) (K.ra_la hr)
   · have hi : i < (srcOf d (c.ra + 48#64) (ptrAt d (c.R + 24#64)) (wordOf d (c.R + 16#64) 8) obl).c0 t := hi
     have hq : InRange (centry ((srcOf d (c.ra + 48#64) (ptrAt d (c.R + 24#64)) (wordOf d (c.R + 16#64) 8) obl).hc0 t).ptr i + 8#64) 8 q := hq
     rw [V.c0] at hi
@@ -417,17 +417,18 @@ theorem finPre (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X 
 
 /-- **`PassOff`**: `IN_TASK`'s address in the frame, and what the passes read outside the outputs. -/
 theorem passOff (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) : PassOff (finG c P σ l d obl fx z) c.ra := by
-  have Q : ∀ q, PassFixed (finG c P σ l d obl fx z) c.ra q → Quiet (Top.site c P σ l d) q := by
+  have Q : ∀ q, PassFixed (finG c P σ l d obl fx z) c.ra q → QuietRo (Top.site c P σ l d) q := by
+    have k : ∀ {q}, Quiet (Top.site c P σ l d) q → QuietRo (Top.site c P σ l d) q := fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
     rintro q (hq | hq | hq | hq | hq)
     · exact K.site.ro q ⟨_, ro_jt, hq⟩
     · exact K.site.ro q ⟨_, ro_fixVt, hq⟩
     · exact K.site.ro q ⟨_, ro_cntVt, hq⟩
-    · exact K.site.objs q ⟨_, ra_obj c, inRange_of_add (N := runBytes) (o := 32) hq (by decide) (by decide)⟩
+    · exact k (K.site.objs q ⟨_, ra_obj c, inRange_of_add (N := runBytes) (o := 32) hq (by decide) (by decide)⟩)
     · obtain ⟨m, h1, h2, -⟩ := K.tot
       have hq : InRange (ptrAt d (c.ra + 32#64)) (4 * wordOf d (c.ra + 40#64) 8) q := hq
       rw [K.psize] at hq
-      exact K.site.blk_quiet K.so (List.mem_append_left _ h1) (Nat.lt_of_lt_of_le hq h2)
-  exact ⟨K.site.inTask, fun q hq ↦ (Q q hq).1, fun _ q hq ↦ K.site.quiet_pool (Q q hq), fun q hq hs ↦ (Q q hq).1.stk ((stk_iff c d q).2 hs)⟩
+      exact k (K.site.blk_quiet K.so (List.mem_append_left _ h1) (Nat.lt_of_lt_of_le hq h2))
+  exact ⟨K.site.inTask, fun q hq ↦ (Q q hq).1, fun _ q hq ↦ K.site.quietRo_pool (Q q hq), fun q hq hs ↦ (Q q hq).1.stk ((stk_iff c d q).2 hs)⟩
 
 /-- **`OutsHeap`**: the outputs' blocks as their drops free them. -/
 theorem outsHeap (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) : (finG c P σ l d obl fx z).OutsHeap obl := by

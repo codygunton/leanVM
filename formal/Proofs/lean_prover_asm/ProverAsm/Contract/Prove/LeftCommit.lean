@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.ImageConst
+public import ProverAsm.Contract.Prove.LateStart
 public import ProverAsm.Contract.Prove.LeftHeld
 import ProverAsm.Heavy
 
@@ -103,6 +104,71 @@ theorem warmMem_kind (hP : PoolReady σ T pool wp cell sc d) (hT : GPowTablesAt 
   · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImage_statics.hooks, rfl⟩, h⟩)
   · exact .inl ⟨b, gPow_live hT hb, h⟩
 
+/-- **The memory fixes a pool's names**: two ready pools of one runtime in one memory have the same number of threads,
+the same blocks (with two threads or more), and the same scratches. -/
+theorem poolReady_names {T' : Nat} {pool' wp' : BitVec 64} {sc' : Scratches} (h : PoolReady σ T pool wp cell sc d)
+    (h' : PoolReady σ T' pool' wp' cell sc' d) (ho : sc'.off = sc.off) :
+    T' = T ∧ (2 ≤ T → pool' = pool ∧ wp' = wp) ∧ ∀ i < T, sc'.tbs i = sc.tbs i ∧ sc'.lines i = sc.lines i := by
+  have word : ∀ {a : BitVec 64} {u v : BitVec 64}, WordAt d a 8 u.toNat → WordAt d a 8 v.toNat → u = v := fun h1 h2 ↦
+    BitVec.eq_of_toNat_eq (h1.2.symm.trans h2.2)
+  have hT : T' = T := by
+    obtain ⟨a, b, h1, h3, -, h5, -⟩ := h.1.1
+    obtain ⟨a', b', h1', h3', -, h5', -⟩ := h'.1.1
+    have ea : a = a' := h1.2.symm.trans h1'.2
+    have eb : b = b' := h3.2.symm.trans h3'.2
+    omega
+  subst hT
+  refine ⟨rfl, fun h2 ↦ ?_, fun i hi ↦ ?_⟩
+  · have hp := (h.1.2.1 h2).pool
+    have hp' := (h'.1.2.1 h2).pool
+    obtain rfl := word hp.1 hp'.1
+    exact ⟨rfl, word hp'.2.2.2.2.2.2.2.1 hp.2.2.2.2.2.2.2.1⟩
+  · have hs := h.1.2.2.2.1 i hi
+    have hs' := h'.1.2.2.2.1 i hi
+    have ht : sc'.tbs i = sc.tbs i := hs'.2.2.2.2.1.symm.trans hs.2.2.2.2.1
+    have hc' := hs'.1
+    rw [ht, ho] at hc'
+    exact ⟨ht, Prod.ext (word hc'.2.2.1 hs.1.2.2.1) (hc'.2.1.2.symm.trans hs.1.2.1.2)⟩
+
+/-- **`PoolPlaces` of a warm pool**, at any names of it. -/
+theorem PoolWarm.places {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} (h : PoolWarm σ tb cell off M d)
+    (hP : PoolReady σ T pool wp cell sc d) (ho : sc.off = off) (h2 : 2 ≤ T) : PoolPlaces σ T pool wp cell sc d := by
+  obtain ⟨T', pool', wp', sc', -, h0, h3, hpl, -⟩ := h
+  have ho := ho.trans h0.symm
+  obtain ⟨rfl, hb, hs⟩ := poolReady_names h3 hP ho
+  obtain ⟨rfl, rfl⟩ := hb h2
+  obtain ⟨⟨s1, s2⟩, hl, hc⟩ := hpl h2
+  refine ⟨⟨fun q hq w hw => ?_, fun w h0 hw => ?_⟩, fun i hi q hq => ?_, fun i h0 hi q hq => ?_⟩
+  · rw [(hs w hw).1]
+    refine s1 q (hq.imp_left ?_) w hw
+    rintro ⟨i, h0, hi, hq⟩
+    exact ⟨i, h0, hi, by rwa [(hs i hi).1] at hq⟩
+  · rw [(hs w hw).1]
+    exact s2 w h0 hw
+  · rw [(hs i hi).2] at hq
+    exact hl i hi q hq
+  · rw [(hs i hi).1, ho] at hq
+    rw [(hs 0 (by omega)).1]
+    exact hc i h0 hi q hq
+
+/-- What a dispatch and the pool's threads use is of `WarmMem` or in a static of the image. -/
+theorem shared_warm (hP : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (h : Shared σ T pool wp cell sc d q) :
+    WarmMem σ T pool wp sc cell d q ∨ ∃ l ∈ proveImage.statics, InRange (addrOf l.1) l.2 q := by
+  have hst : ∀ {l : Label × Nat}, l ∈ readyStatics → ∀ {k}, k ≤ l.2 → InRange (addrOf l.1) k q →
+      ∃ l ∈ proveImage.statics, InRange (addrOf l.1) l.2 q := fun hl _ hk hx =>
+    ⟨_, proveImage_statics.statics _ hl, Nat.lt_of_lt_of_le hx hk⟩
+  rcases h with (hx | hx | hx | hx | hx) | ⟨i, hi, ⟨hT, h0, ho, hx⟩ | hx⟩ | ⟨hT, ⟨i, h0, hi, hx⟩ | ⟨l, hl, hx⟩⟩
+  · exact .inl (.inl (.inl hx))
+  · exact .inr (hst (l := (topologyLabel, 24)) (by decide +kernel) (show topoBytes ≤ 24 by decide) hx)
+  · exact .inr (hst (l := (poolLabel, 16)) (by decide +kernel) (show poolStaticBytes ≤ 16 by decide) hx)
+  · exact .inl (.inr (.inl (.inr (.inl hx))))
+  · exact .inr (hst (l := (globalPanicCountLabel, 8)) (by decide +kernel) (Nat.le_refl _) hx)
+  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hx
+    exact .inl (.inl (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl hx⟩⟩))))
+  · exact .inl (.inl (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))
+  · exact .inl (.inl (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, hx⟩⟩))))
+  · exact .inr ⟨l, proveImage_statics.starts l hl, hx⟩
+
 /-- No byte is in a static that a call reads and in one that the pool's threads write. -/
 theorem ready_start (hl : LinkOk proveImage) {q : BitVec 64} (h1 : ReadyByte q) (h2 : StartStatic q) : False := by
   obtain ⟨a, ha, h1⟩ := h1
@@ -173,7 +239,8 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines m m')
     (hk : KeptOff (fun q => RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem fun q => DispatchMem S σ pool wp T sc m q ∨ InRegions freed q ∨ CodeByte S m q)
-    (hfl : ∀ b ∈ freed, b ∈ σ.live) (hcode : ∀ q, KeepByte sc m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q)
+    (hfl : ∀ b ∈ freed, b ∈ σ.live) (hfw : ∀ q, InRegions freed q → ¬ Shared σ T pool wp cell sc m.dmem q)
+    (hcode : ∀ q, KeepByte sc m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q)
     (hoff : ∀ q, KeepByte sc m.dmem q → PoolOff σ T pool wp sc m.dmem q ∧ ¬ InRegions freed q) :
     HeapSeg (StageZ S m σ T sc) σ m σ' m' ∧
       ReadyOff σ' (sc.tbs 0) cell sc.off (WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem) m' ∧
@@ -262,7 +329,9 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
     · have := himg r (List.mem_append_right _ hr)
       exact ⟨BarFix.mapped this.1 hx, (this.2 p hx).1⟩
   have hw : PoolWarm σ' (sc.tbs 0) cell sc.off (WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem)
-      m'.dmem := PoolWarm.of_dispatchRt hD fun p hp => .inl hp
+      m'.dmem := PoolWarm.of_dispatchRt hD (fun h2 => (h.warm.places hP rfl h2).of_dispatchRt h2 h.live hP hD
+        fun q hq => ⟨fun hx => hfw q hq (.inl (.inl hx)), fun j j0 hj hx =>
+          hfw q hq (.inr (.inr ⟨h2, .inl ⟨j, j0, hj, .inl hx⟩⟩))⟩) fun p hp => .inl hp
   have hR := h.ready
   refine ⟨hseg, ⟨?_, hw, fun p hp => ⟨(hkind p hp).2, ?_⟩, fun p hp => (hkind p hp).1, himg, hla'⟩, fun q hq => ?_,
     fun q hq => ?_⟩
@@ -387,10 +456,15 @@ theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
   rw [← hM3] at hR3
   have hcb3 : CodeByte S m3 = CodeByte S m := codeByte_rsp hr
   have hP3 := hc.2.2.2.2.1
+  have hpvM : ∀ q, InRegions (pv.block 1) q → ¬ WarmMem σ T pool wp sc cell m.dmem q := fun q hy hxM => by
+    rcases hpv q hy with hy | hy | hy
+    · exact (hR.safe q hxM).1 hy
+    · exact isNone_not_some hy (hR.map q hxM)
+    · exact hbs q hy hxM
   have hK3 : ∀ q, KeepByte sc m3.dmem q → PoolOff σ3 T pool wp sc m3.dmem q ∧ ¬ InRegions (pv.block 1) q := by
     intro q hx
     have hxM : WarmMem σ T pool wp sc cell m.dmem q := hM3 ▸ hx.warm
-    refine ⟨?_, fun hy => ?_⟩
+    refine ⟨?_, fun hy => hpvM q hy hxM⟩
     · rcases hx with hx | hx
       · obtain ⟨h1, h2, h3⟩ := hto q (hgs ▸ hx)
         exact ⟨fun hy => h1 ((ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hq =>
@@ -400,10 +474,6 @@ theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
         have h1 := reg_off hc.2.2.2.1.1 hS ho hmem hx
         have h2 := held_reg hc ho hmem hx
         exact ⟨fun hy => h1.2.1 (.inl hy), fun hy => h1.2.1 (.inr hy), h2.2⟩
-    · rcases hpv q hy with hy | hy | hy
-      · exact (hR.safe q hxM).1 hy
-      · exact isNone_not_some hy (hR.map q hxM)
-      · exact hbs q hy hxM
   have hco3 : ∀ q, KeepByte sc m3.dmem q ∨ ReadyByte q → ¬ CodeByte S m3 q := fun q hx => by
     rw [hcb3]
     exact hco q (hx.imp_left fun hx => hM3 ▸ hx.warm)
@@ -412,7 +482,10 @@ theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
   rw [proofHdr_eq ho] at hway
   obtain ⟨haRt, haKept, haSame, haLive, haFresh⟩ := hway
   obtain ⟨hseg2, hR1, hK1, hsrc1⟩ := hR3.dispatch hl hP3 haRt haKept
-    (haSame.mono fun q hx => hx.imp_right fun hx => hx.imp_right .inr) (fun b hb => (ho.block hb).1) hco3 hK3
+    (haSame.mono fun q hx => hx.imp_right fun hx => hx.imp_right .inr) (fun b hb => (ho.block hb).1)
+    (fun q hy hx => (shared_warm hP3 hx).elim (fun hx => hpvM q hy (hM3 ▸ hx)) fun ⟨l, hl', hx⟩ => by
+      obtain ⟨b, hb, hy⟩ := hy
+      exact ((hR3.image _ (static_image hl')).2 q hx).2 b (ho.block hb).1 hy) hco3 hK3
   -- 3677 to 3748: `ood_sample`
   obtain ⟨_, _, _, _, -, -, -, hk2, hs2, -⟩ := hpost
   have hfresh : ∀ q, InRange buf cap q → σ3.own q ∨ (m3.dmem.get? q).isNone ∨
@@ -440,6 +513,11 @@ theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
         have hall : ∀ s ∈ [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)], s.1 + s.2 ≤ 2888 := by decide
         exact .inr (.inr (hfrag (hall s hs) q hx)))
     (fun b hb => List.mem_singleton.mp hb ▸ haLive)
+    (fun q ⟨b, hb, hy⟩ hx => (hpre.2.2.1.sharedApart.2.2.2.1 q hx).2.2.2 ⟨b, by
+      obtain rfl := List.mem_singleton.mp hb
+      refine List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ?_)))))))
+      exact List.mem_cons_of_mem _ List.mem_cons_self, hy⟩)
     (fun q hx => by
       rw [hcb1]
       exact hco3 q (hx.imp_left fun hx => (hK1 q hx).1))

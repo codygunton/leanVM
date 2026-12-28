@@ -51,7 +51,7 @@ theorem usize_of {d : DataMem} {a x : BitVec 64} {n : Nat}
   rw [this]
   exact h
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {B : BitVec 64 → Prop}
 
 omit [Host] in
 theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {i : Nat}
@@ -118,12 +118,12 @@ theorem nib_conds [Kraken.Labels] {env : Env} {e jj nc : Nat} {w : BitVec 64}
     simp only [decide_eq_decide]
     omega
 
-/-- **The return**: after the last entry, `NewPost`. -/
+/-- **The return**: after the last entry, `Ret`. -/
 theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own))
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn B c) g st (rtRel c.σ.own))
     (hm : Match (nib.envAt k g st.data) wNib.S0 st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (nib.envAt k g st.data)))
-    (hlast : (g 28).toNat + 1 = 24 * c.nc) : Q c st' := by
+    (hlast : (g 28).toNat + 1 = 24 * c.nc) : Ret c st' := by
   obtain ⟨hokR, hnR, -, -, -, -, -, -, hWR, -, -, hout⟩ := ok_nib
   have hP := hA.p
   have hN := nib_at (k := k) he hA
@@ -144,9 +144,7 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   have g22 : (g 22).toNat = c.nc := by rw [hP.g22, BitVec.toNat_ofNat]; omega
   have w22 := hwords 0 (.var 22) (by simp [outWords])
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w22
-  refine .inl ⟨h1, h2, hP.rows.1, hP.rows.2, σ', g 21, g 26,
-    ⟨rtPost_saved h3 fun _ h => h, hrt.at'.1, hrt.at'.2.1, h4.mono fun q h => ?_, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h),
-      hrt.at'.2.2, hrt.threads⟩, hrt.handed (g 21, tabsLen c) (by simp), hrt.handed (g 26, nibsLen c) (by simp), hrt.live,
+  refine ⟨h1, h2, hP.rows, hm.df.trans hP.df, σ', g 21, g 26, rtPost_saved h3 fun _ h => h, h4.mono fun q h => ?_, hrt,
     usize_of w22 g22, usize_of (hwords 8 (.var 21) (by simp [outWords])) rfl,
     usize_of (hwords 16 (.var 22) (by simp [outWords])) g22,
     usize_of (hwords 24 (.var 34) (by simp [outWords]))
@@ -196,14 +194,23 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     · refine .inr (.inl ?_)
       unfold scratch
       unfold InRange at h ⊢
-      change (q - (rspOf c.m0 - BitVec.ofNat 64 c.n)).toNat < c.n
       have : c.S ≤ c.n := by simp only [Call.n, newStack]; omega
       omega
   · exact .inr (.inr (.inr h))
 
+omit [Host] in
+/-- **The return gives the contract's post**, the runtime's state being the real one. -/
+theorem Ret.post [Kraken.Labels] {st : MachineState} (h : Ret c st) (hr : c.real) :
+    st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ NewPost c.rt c.S c.σ c.ws c.m0 st.data := by
+  obtain ⟨h1, h2, hrows, -, σ', T, N, h3, h4, hrt, w0, w8, w16, w24, w32, w40, w48, ht, hn⟩ := h
+  have hat := hrt.at' hr
+  exact ⟨h1, h2, hrows.1, hrows.2, σ', T, N,
+    ⟨h3, hat.1, hat.2.1, h4, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h), hat.2.2, hrt.threads⟩,
+    hrt.handed (T, tabsLen c) (by simp), hrt.handed (N, nibsLen c) (by simp), hrt.live, w0, w8, w16, w24, w32, w40, w48, ht, hn⟩
+
 /-- **A pass of the nibble loop.** -/
-theorem nib_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own)) : Goal k c 7 g st := by
+theorem nib_step {K : X64.Conf} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn B c) g st (rtRel c.σ.own)) : Goal K B k (Ret c) c 7 g st := by
   obtain ⟨hokR, hnR, hokJ, hcvJ, hnJ, hokO, hcvO, hnO, hWR, hWJ, hWO, hout⟩ := ok_nib
   have hP := hA.p
   have hN := nib_at (k := k) he hA
@@ -216,7 +223,9 @@ theorem nib_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
   have hconds := nib_conds (env := nib.envAt k g st.data) (e := e) (jj := e / 24) (w := c.w)
     hnc hel rfl hwnw rfl hN.h30 hP.g32 hP.g34 hP.g35
   obtain ⟨c28, c30, c32⟩ := hconds
-  refine At2.walk hp hA wNib ⟨trivial, trivial, trivial, rfl, trivial⟩
+  refine At2.walkR K.lift hp hA (chunk_in he hI rfl nib_labels rfl hA hP.jlt hP.rows hP.g24 fun i hi ↦ by
+    rw [hP.g29, addr_add]
+    exact hP.inN _ (inRange_of_lt _ (by show 64 * e + i < 64 * (24 * c.nc); omega))) wNib ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨_, hc, _⟩ => ?_, trivial⟩
   · have ho : e % 24 = 23 := by have := hc.2.1; dsimp only at this; rw [c30] at this; simpa using this
@@ -244,7 +253,7 @@ theorem nib_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
         simp only [BinOp.apply, low_W64, ext_W64]
         rw [hP.g32, hdiv, BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
         congr 2)
-    exact .done _ (.inr ⟨7, _, hnext, hμ⟩)
+    exact .done _ (.inr ⟨7, _, by decide, hnext, hμ⟩)
   · -- the next entry of the chunk
     have ho : e % 24 ≠ 23 := by have := hc.1; dsimp only at this; rw [c30] at this; simpa using this
     have he1 : e + 1 < 24 * c.nc := by omega
@@ -275,7 +284,7 @@ theorem nib_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
           simp only [σNo, List.mem_cons, List.not_mem_nil, or_false] at hq
           rcases hq with rfl | rfl | rfl <;> simp at h)]
         show g 32 = _; rw [hP.g32, hdiv])
-    exact .done _ (.inr ⟨7, _, hnext, hμ⟩)
+    exact .done _ (.inr ⟨7, _, by decide, hnext, hμ⟩)
   · -- `grow_one`: the length is below the capacity
     exfalso
     have := hc.1

@@ -33,12 +33,13 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 def H1 (g : Nat → BitVec 64) (a : BitVec 64) : Prop := InRange (g 21) (tableBytes * (g 22).toNat) a
 
 /-- **After the first `malloc`**: the rows, `n_chunks` (ghost 22), the block (ghost 21) handed out
-or a null pointer, the direction flag clear. -/
-structure Pa1 [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+or a null pointer, the direction flag clear; the block is among the bytes `B` of blocks that the segment may touch. -/
+structure Pa1 [Kraken.Labels] (B : BitVec 64 → Prop) (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rows : Rows c
   g22 : g 22 = BitVec.ofNat 64 c.nc
   rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, tableBytes * c.nc)] d)
   df : d.df = false
+  inB : g 21 ≠ 0 → ∀ q, InRange (g 21) (tableBytes * c.nc) q → B q
 
 /-- The ghost of `n_chunks` the call's edge gives. -/
 def σE : List (Nat × Sym) := [(22, .bin .shr .W64 (.var 3) (.lit 3))]
@@ -74,15 +75,16 @@ theorem frame_byte {b a : BitVec 64} {n : Nat} (h : b.toNat ≤ a.toNat) (h2 : a
 /-- **The runtime after no new block**: as `RtNow.alloc`, the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : KeptOff c.σ.own c.m0.dmem d1.dmem)
-    (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live) :
+    (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live)
+    (ht : c.tie σ'' bl) :
     RtNow c σ'' bl d2 := by
   have hown : ∀ q, σ''.own q → Heapish c q := fun q hq => by
     rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
     · exact heapish_of_none hk h
     · exact h.elim
-  refine ⟨hpost.rtAt, hown, ⟨hpost.2.2.2.2.2.2.1.trans hrt.threads.1, hpost.2.2.2.2.2.2.2.trans hrt.threads.2⟩,
-    by rw [hlive, hrt.live], fun b hb => ?_⟩
+  refine ⟨fun _ ↦ hpost.rtAt, hown, ⟨hpost.2.2.2.2.2.2.1.trans hrt.threads.1, hpost.2.2.2.2.2.2.2.trans hrt.threads.2⟩,
+    by rw [hlive, hrt.live], fun b hb => ?_, hrt.apart, ht⟩
   obtain ⟨-, h2, h3⟩ := hrt.handed b hb
   have hbl : b ∈ σ''.live := by rw [hlive, hrt.live]; exact List.mem_append_left _ hb
   exact ⟨(hpost.2.2.1.2.2 b hbl).1, h2, fun i hi => ⟨(h3 i hi).1, hpost.2.2.1.1 b hbl i hi, (h3 i hi).2.2⟩⟩

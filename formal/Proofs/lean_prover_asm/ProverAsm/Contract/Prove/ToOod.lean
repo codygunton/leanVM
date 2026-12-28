@@ -88,8 +88,6 @@ theorem prove_execution_to_ood_shared
     (h : SharedEntry (runRepr Block) rt tb cell off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
     (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem)
-    (hthr : ∀ T, TopologyAt T mx.dmem → ∀ i, 0 < i → i < T →
-      ¬ InRange (scratchCell (σ.tls i) off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel))
     (hP0 : ∀ T pool wp sc, PoolReady σ T pool wp cell sc mx.dmem → PoolPlaced σ T pool wp cell sc mx.dmem)
     (hb : TablesBuilt mx.dmem) (hP : CodePlaced commitCode)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
@@ -107,7 +105,7 @@ theorem prove_execution_to_ood_shared
           (publicInputDigest x.input) st.data) ∨
         FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
         ⟨mx, Host.addrOf k⟩ := by
-  obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm hthr
+  obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm
   exact ⟨T, pool, wp, sc, hW, prove_execution_to_ood_warm (C := C) hP hW (hP0 T pool wp sc hW.poolReady) hT hb
     hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hSl hlo (hbuild T pool wp sc) hc hbl hw hR hSw hS hbc hpre hL hM hC hrun⟩
 
