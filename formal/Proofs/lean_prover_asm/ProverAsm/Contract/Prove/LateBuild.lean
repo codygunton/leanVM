@@ -30,9 +30,15 @@ variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σe σ1 σ2 : RtState} {poo
   {lines' : Nat → BitVec 64 × Nat}
 
 theorem BuildEnd.post (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
-    BuildPost rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2 := by
-  obtain ⟨chunk, h1, h2, h3, h4, h5, h6, h7⟩ := h
-  exact ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6⟩, h7⟩
+    BuildPostRt rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2 := by
+  obtain ⟨chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := h
+  exact ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩
+
+/-- `BuildPostRt` is `BuildEnd` at some end state and lines. -/
+theorem BuildPostRt.toEnd (h : BuildPostRt rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2) :
+    ∃ σ2 lines', BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 := by
+  obtain ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩ := h
+  exact ⟨σ2, lines', chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
 
 /-- A slot that the build leaves with a value, at its end. -/
 theorem BuildEnd.slot (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) {k v : Nat}
@@ -49,7 +55,7 @@ theorem build_stack (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a
   refine ⟨⟨?_, hRt.2.2.2.1 q hq⟩, hF.stackScratch hq, fun ⟨b, hb, hx⟩ ↦ ?_⟩
   · obtain ⟨i, hi, rfl⟩ := range_offset hq
     exact hRt.1.2.2 i hi
-  · exact Fragment.not_scratchRet_of_offStack hRt.1 (hrs.1 b (List.mem_append_left _ (List.mem_append_left _
+  · exact Fragment.not_scratchRet_of_offStack hRt.1 (hrs.1.1 b (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ hb)))).1 hx hq
 
 /-- **The frame at 2656.** -/
@@ -60,9 +66,22 @@ theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1
     FragmentFrame σ2 pool wp cell T { sc with lines := lines' } S 2888 [] m2 := by
   obtain ⟨_, -, hr, -, -, -, hD, hk, -⟩ := hE
   have hst : ∀ q, InRegions a.taken q → ¬ scratchRet m1 S q := fun q hq hx ↦ (build_stack hB hx).2.2 hq
-  obtain ⟨-, -, hF, hRt, hP, -, -, -, -, -, -, -, hlv, -⟩ := hB
-  exact frame_dispatch hF hRt hS hP hD hk hr (fun b hb ↦ hlv b (List.mem_append_left _ hb))
-    (fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))))
+  obtain ⟨-, -, hF, hRt, hP, -, -, -, -, -, -, -, hlv, hrs, -⟩ := hB
+  have hix : ∀ r ∈ ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel], r ∉ a.taken ∧
+      r ≠ (Fragment.fragBase m1, 2888 + 8) := fun r hr ↦ by
+    have h16 : r.2 = 16 := by
+      obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr
+      rfl
+    refine ⟨fun hb ↦ ?_, fun he ↦ by
+      rw [he] at h16
+      exact absurd h16 (show ¬ 2888 + 8 = 16 by decide)⟩
+    have := (List.pairwise_append.mp hrs.1.2).2.2 r (List.mem_append_left _ (List.mem_append_right _ hb)) r
+      (List.mem_append_left _ (List.mem_append_right _ hr))
+    unfold Apart at this
+    omega
+  exact frame_dispatch hF hix hRt hS hP hD hk hr (fun b hb ↦ hlv b (List.mem_append_left _ hb))
+    (fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ hb)))))
     hst fun q hq ↦ (hR.same q (threadRo_fixed hq)).trans (hb.image.same q (threadRo_fixed hq)).symm
 
 /-- **The runtime at 2656.** -/
@@ -77,7 +96,7 @@ theorem build_rt (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
   refine ⟨⟨by rw [hr]; exact hRt.1.1, by rw [hr]; exact hRt.1.2.1, fun i hi ↦ ?_⟩, hD.1.1, hD.1.2.1,
     fun q hq ↦ (hst q (hs q hq)).1.2, hD.1.2.2, fun l hl i hi hq ↦ hRt.2.2.2.2.2 l hl i hi (hs _ hq)⟩
   rw [hr]
-  exact hk _ (hRt.1.2.2 i hi)
+  exact (hst _ (ProverAsm.Runtime.inRange_add hi)).1.1
 
 /-- **The `IN_TASK` byte at 2656.** -/
 theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
@@ -120,7 +139,7 @@ theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
     refine (hF.sharedApart.2.2.2.1 _ (shared_back hD hx)).2.2.2 ⟨(tb + addrOf inTaskDtpoffLabel, 1), ?_,
       inRange_self (show 0 < 1 by decide)⟩
     exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_right _ (List.mem_singleton_self _)))))
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))))
   have hnf : ¬ Fragment.InFrag m2 2888 (tb + addrOf inTaskDtpoffLabel) := by
     unfold Fragment.InFrag Fragment.fragBase at c4 ⊢
     rwa [hr]

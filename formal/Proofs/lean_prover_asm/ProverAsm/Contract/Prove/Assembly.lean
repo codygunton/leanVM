@@ -102,12 +102,15 @@ structure At118 (rt : Runtime) (H : HoldSet) (m : MachineData) (S : Nat) (σ : R
   late : ∀ q, InRegions (lateObjs mx) q → m1.dmem.get? q = mx.dmem.get? q ∧
     ProverAsm.Commit.X64.Keep.OffHeap σ1 q ∧ ¬ scratch m1 S q ∧ ¬ Fragment.InFrag m1 2888 q ∧ ¬ H.F q
 
-/-- `BuildPost` for `prove_execution`, with its state `σ'` and the scratches' new lines `lines'` named. -/
+/-- `BuildPostRt` for `prove_execution`, with its state `σ'` and the scratches' new lines `lines'` named
+    (`BuildPostRt.toEnd`,
+`BuildEnd.post`). -/
 def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (lines' : Nat → BitVec 64 × Nat) (a : BuildArgs) (m m' : MachineData) : Prop :=
   let loc := proveBuildLoc
   ∃ chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧ Kept m.dmem m'.dmem ∧
+    DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧
+    KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧
@@ -115,11 +118,14 @@ def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
     (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
     Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧
-    ∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
+    (∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
       ProverAsm.Statement.WitnessAt (fun _ ↦ True) m'.dmem (loc.witness m) w.q.toList
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList)) (fun d p ↦ LayoutAt d p a.layout)
         a.mem.len.log2 (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size)
-        LeanVM.Protocol.Verifier.keccakDepth a.trace.keccak.size
+        LeanVM.Protocol.Verifier.keccakDepth a.trace.keccak.size) ∧
+    (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), ∀ i < T, b ≠ lineBlock (lines' i)) ∧
+    traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
+    ∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)
 
 /-- **The state at 2656**, where `commit_chain` starts, with its premises on the state but for the image's: the
 commitment's and `ood_sample`'s preconditions but for what the transcript's start gives, the trace that the code is
@@ -195,8 +201,8 @@ section
 variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
 
 /-- **`layout::build`'s contract** as this file takes it: `BuildSpec`'s conclusion for one pool. `BuildPre` asks
-`PoolReady`, so it is the warm pool's. A build that also sets a cold pool up can replace it. `HoleKept` and `More`, on
-the end's state and lines, are asked beside `BuildPost`, which does not have them. -/
+`PoolReady`, so it is the warm pool's. A build that also sets a cold pool up can replace it. `More` is asked beside it,
+on the end's state and lines. -/
 def BuildStage (rt : Runtime) (S T k : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (More : RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop) : Prop :=
   ∀ σ a, FragmentOrStop (Host.addrOf (k + 118)) (Host.addrOf (k + 2656))
