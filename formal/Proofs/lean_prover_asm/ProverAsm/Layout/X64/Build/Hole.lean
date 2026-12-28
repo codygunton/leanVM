@@ -73,7 +73,7 @@ theorem trace_sub {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {b
     (ht : TraceAt d a tr bc n) : TraceAt d' a tr bc n := by
   have hx : ∀ a r, XrowAt d a r → XrowAt d' a r := fun _ _ ⟨a1, a2, a3, a4, a5, a6⟩ ↦
     ⟨word_sub h a1, word_sub h a2, word_sub h a3, word_sub h a4, word_sub h a5, word_sub h a6⟩
-  obtain ⟨h0, h1, h2, h3, h4, h5, ⟨p, h6, h7⟩, h8⟩ := ht
+  obtain ⟨h0, h1, h2, h3, h4, h5, ⟨p, ⟨cap, c0, c1, c2, c3⟩, h7⟩, h8⟩ := ht
   exact ⟨rows_sub h hx h0, rows_sub h hx h1,
     rows_sub h (fun _ _ ⟨a1, a2, a3, a4⟩ ↦ ⟨word_sub h a1, word_sub h a2, word_sub h a3, word_sub h a4⟩) h2,
     rows_sub h (fun _ _ ⟨a1, a2, a3, a4, a5, a6⟩ ↦
@@ -82,7 +82,7 @@ theorem trace_sub {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {b
       ⟨word_sub h a1, word_sub h a2, word_sub h a3, word_sub h a4, word_sub h a5, word_sub h a6⟩) h4,
     rows_sub h (fun _ _ ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ ↦ ⟨a1, fun j hj ↦ word_sub h (a2 j hj), a3,
       fun j hj ↦ word_sub h (a4 j hj), word_sub h a5, word_sub h a6, word_sub h a7, word_sub h a8⟩) h5,
-    ⟨p, vec_sub h h6, fun i hi ↦ word_sub h (h7 i hi)⟩, usize_sub h h8⟩
+    ⟨p, ⟨cap, usize_sub h c0, usize_sub h c1, usize_sub h c2, c3⟩, fun i hi ↦ word_sub h (h7 i hi)⟩, usize_sub h h8⟩
 
 theorem op_sub {a : BitVec 64} {op : ProverAsm.Model.Witness.Tables.Op} (ho : OpAt d a op) : OpAt d' a op := by
   obtain ⟨h1, h2, h3⟩ := ho

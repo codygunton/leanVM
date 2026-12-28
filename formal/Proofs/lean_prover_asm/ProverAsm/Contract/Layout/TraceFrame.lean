@@ -208,7 +208,9 @@ theorem TraceAt.congr {d d' : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Wit
   obtain ⟨cap, h0, h1, h2, hrest⟩ := hv
   have hbcb : ownedBlock d' (off a 192) 4 = ownedBlock d (off a 192) 4 :=
     ownedBlock_agree (he.sub (by omega)) 4
-  refine ⟨⟨rx.1, rm.1, rs.1, rd.1, rj.1, rk.1, ⟨p, vecAt_agree ⟨cap, h0, h1, h2, hrest⟩ (he.sub (by omega)),
+  refine ⟨⟨rx.1, rm.1, rs.1, rd.1, rj.1, rk.1, ⟨p, ⟨cap, Agree.usizeAt h0 (he.sub (by omega)),
+    Agree.usizeAt h1 ((he.sub (o := 192) (k := 24) (by omega)).sub (by omega)),
+    Agree.usizeAt h2 ((he.sub (o := 192) (k := 24) (by omega)).sub (by omega)), hrest⟩,
     fun i hi ↦ Agree.wordAt (hbc i hi) fun j hj ↦ ?_⟩, Agree.usizeAt hn (he.sub (by omega))⟩, ?_⟩
   · rw [addr_add]
     exact sub m7 _ (mem_ownedBlock h0 h1 (by omega) (by omega))
