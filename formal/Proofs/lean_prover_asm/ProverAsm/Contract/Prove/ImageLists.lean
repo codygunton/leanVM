@@ -86,12 +86,28 @@ def setupImage : Image where
 /-- `bounded_dlog`'s static `TABLE` (`cpu/hints.rs`), an `OnceLock` of 664 bytes: its `Once` word is at `656`. -/
 def dlogTableLabel : Label := "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
 
+/-- **The vtables of the executor's dispatches, whole**: `Plan::new`'s, the segments', the fixups',
+    the counts' and the six of `RowSet::append`. The contracts ask that each
+does not wrap around; the code reads only their `call` words, which are in `slots`. -/
+def runVtableReads : List (Label × Nat) :=
+  [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.16", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.13", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.21", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.22", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.23", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.24", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.25", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.26", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.27", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.28", vtableCall + 8)]
+
 /-- **What the executor reads**: the tables of `F64::inv` (`FROBENIUS`
 and `.LCPI747_0`), which the `Inverse` hint needs, `Cell::UNWRITTEN`, and the fixups' jump table; and the objects that
 no other list names and that both entries read (`ImageObjects.lean`). -/
 def runImage : Image where
   tables := Commit.X64.frobeniusTables ++ [(".LCPI747_0", Commit.X64.nibbleReduceBytes)] ++
     Build.X64.unwrittenCellTables ++ runTables
+  reads := runVtableReads
   aligns := runAligns
   slots := runSlots
   parts := runParts
