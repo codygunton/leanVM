@@ -103,11 +103,14 @@ it. -/
 def FromEntry (σ0 : RtState) (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop :=
   KeptOff σ0.own m0.dmem m.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ (m0.dmem.get? a).isNone
 
-/-- `execute_with`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry`. -/
-def ExecuteWithFrom [Host] (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block))
-    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl, SpecOrAlloc (Kraken.label! executeWithLabel)
-    (fun m ↦ ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m) (ExecuteWithPostM C XR rt S σ x program)
+/-- `execute_with`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry`. The run
+may also end in `Stp`. -/
+def ExecuteWithFrom [Host] (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ExecuteWithPostM C XR rt S σ x program m st.data) ∨ Stp st)
+    ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- The model's run of `execute_with` on the program. -/
 def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
@@ -754,9 +757,9 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
 
 /-- **The entry's walk**: a rate outside `1..=4` returns `InvalidRate`; else the call of
 `execute_with`. -/
-theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt Sc x)
+theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k) (hex : ExecuteWithFrom Stp σ0 m0 PR C XR rt Sc x)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨ AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨ Stp st' ∨
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP XR C rt σ0 m0 x program 384) g' st' (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS1 : frameSize ≤ S := by omega
@@ -921,7 +924,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
             rfl
           rw [e]
           decide
-    refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
+    refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
       (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m)
       (Qc := ExecuteWithPostM C XR rt Sc σ0 x program) (hex σ0 program bl)
       ⟨hPre, hk1r.off, fun _ h ↦ .inl h⟩ rfl

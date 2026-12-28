@@ -130,16 +130,16 @@ def ExecuteWithSharedPost [Kraken.Labels] {Trace Block : Type} (V : ExecVocab) (
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
 /-- **`execute_with`'s contract for its call in `cpu::prove`'s run from `m0`**: at the entry `SegCall`, so the read-only
-data of `m0` is there. -/
-def ExecuteWithShared [Host] {Trace Block : Type} (V : ExecVocab) (PR : ProgramRepr)
+data of `m0` is there. The run may also end in `Stp`. -/
+def ExecuteWithShared [Host] {Trace Block : Type} (Stp : MachineState → Prop) (V : ExecVocab) (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input)
     (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop :=
-  ∀ σ H program bl, SpecOrAlloc (Kraken.label! executeWithLabel)
-    (fun m ↦ ExecuteWithPre PR rt S σ x program bl m ∧
+  ∀ σ H program bl m, ExecuteWithPre PR rt S σ x program bl m ∧
       SharedAt V S σ H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48), (reg m .r9, 24)] m ∧
       InputsOff PR H (InRange (reg m .r9) 24) S σ program bl m ∧
-      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧ HeldIn Z σ0 m0 σ H)
-    (ExecuteWithSharedPost V C XR rt S σ H x program)
+      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧ HeldIn Z σ0 m0 σ H →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ExecuteWithSharedPost V C XR rt S σ H x program m st.data) ∨ Stp st) ⟨m, Kraken.label! executeWithLabel⟩
 
 /-! ## `prove_execution` -/
 
@@ -350,10 +350,10 @@ variable [Host] {Trace Block : Type} {V : ExecVocab} {PR : ProgramRepr} {C : Cal
   {m0 : MachineData} {S Sc : Nat} {x : Input}
 
 /-- **`execute_with`'s contract gives the plain one with the two clauses, at `sharedRt`.** -/
-theorem ExecuteWithShared.seg
-    (h : ExecuteWithShared V PR C XR rt S x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) :
-    ExecuteWithSeg Z (view σ0 H0 (outKept σ0 m0 H0)) m0 PR C XR (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0))
-        S x := by
+theorem ExecuteWithShared.seg {Stp : MachineState → Prop}
+    (h : ExecuteWithShared Stp V PR C XR rt S x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) :
+    ExecuteWithSeg Stp Z (view σ0 H0 (outKept σ0 m0 H0)) m0 PR C XR
+      (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S x := by
   rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, h14⟩
   obtain ⟨r, H, rfl, hr, hs, hx, hst⟩ := rtPre_unview h1
   obtain ⟨hc, hL⟩ := callerObjs_unview h12
@@ -435,7 +435,7 @@ theorem ProveExecutionShared.seg
 them. `prove_execution` is called with `RunSeg` from `cpu::prove`'s entry (in `ProveExecutionShared`), and the return
 has it too. `Z` holds the call's stack and its three objects. The result's blocks `bl'` come from what the runtime
 owned, unmapped memory or the shared memory. The run may also end in `Stp`,
-    where `prove_execution`'s contract may end. -/
+    where the contracts of `execute_with` and `prove_execution` may end. -/
 theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
@@ -443,8 +443,7 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem)
         (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
-    (hex : ExecuteWithShared V PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
-    {Stp : MachineState → Prop} (hStp : ∀ st, AtAllocFailure st → Stp st)
+    {Stp : MachineState → Prop} (hex : ExecuteWithShared Stp V PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpe : GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem →
       CpuProve.ProveExecutionFrom Stp (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0)))
           m0 PR C
@@ -472,7 +471,7 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
           h10,
       callerObjs_view h11 fun p hp ↦ (hsh.2 p (hp.elim id fun hp ↦ .inl hp.1)).2, h12⟩
   have hg := hv.2.2.2.2.1
-  refine (cpu_prove_seg hp hpre' hu hZ hO (hex.seg.spec hu hg) hStp (hpe hg) hmc (hfree.shared V.Sh _ _) hS).mono fun _
+  refine (cpu_prove_seg hp hpre' hu hZ hO (hex.seg.spec hu hg) (hpe hg) hmc (hfree.shared V.Sh _ _) hS).mono fun _
       ht ↦
     ht.imp_left fun ⟨a, b, σ', ⟨hr, e1, e2, e3⟩, hs⟩ ↦ ?_
   obtain ⟨r', H', rfl, hc, hs', hx'⟩ := rtPostRel_unview hr.1
@@ -483,7 +482,8 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
   exact ⟨a, b, r', H', hc, e1, fun b hb hm ↦ mem_view.mp
     (e2 b (mem_view.mpr ⟨hb, hm⟩) (h1.2.2.1.2.2 b hb).2.2.2.2.1), hs', hs.unview hx', e3⟩
 
-/-- **`cpu_prove_shared_or`** from `prove_execution`'s contract, where the only other end is a failed allocation. -/
+/-- **`cpu_prove_shared_or`** from `prove_execution`'s contract, whose only other end is a failed allocation. The run
+may also end in `Stp`, where `execute_with`'s contract may end. -/
 theorem cpu_prove_shared {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
@@ -491,7 +491,8 @@ theorem cpu_prove_shared {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem)
         (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
-    (hex : ExecuteWithShared V PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
+    {Stp : MachineState → Prop} (hStp : ∀ st, AtAllocFailure st → Stp st)
+    (hex : ExecuteWithShared Stp V PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpe : ProveExecutionShared V.whole (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR C XR rt Sc x)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -500,9 +501,10 @@ theorem cpu_prove_shared {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.
         (∀ b ∈ σ0.live, ¬ Meets H0 b → b ∈ σ'.live ∧ ¬ Meets H' b) ∧ V.Sh.At σ' st.data.dmem H' ∧
         RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 σ' st.data ∧
         CpuProvePost C x program ρ (reg m0 .rdi) (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ' H' (outKept σ0 m0 H0))
-            st.data.dmem) ∨ AtAllocFailure st)
+            st.data.dmem) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
-  cpu_prove_shared_or hp hpre hsh hin hu hZ hO hex (fun _ h ↦ h) (hpe.seg.spec hu) hmc hfree hS
+  cpu_prove_shared_or hp hpre hsh hin hu hZ hO hex (fun hg σ e ks ebl kbl hr m h ↦
+    (hpe.seg.spec hu hg σ e ks ebl kbl hr m h).mono fun _ h ↦ h.imp_right (hStp _)) hmc hfree hS
 
 end
 

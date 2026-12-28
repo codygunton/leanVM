@@ -25,7 +25,8 @@ public section
 
 /-- **A call of `cpu::prove` from the ready state.** At its return the state is ready again (`readyVocab_at`: `IN_TASK`
 clear, and a pool that was set up is set up, with the same threads), memory changed only in the result, the shared
-memory and what `CallPost` allows, and the result is `cpu::prove`'s. -/
+memory and what `CallPost` allows, and the result is `cpu::prove`'s. The run may also end in `Stp`, where
+`execute_once`'s contract may end. -/
 theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') {tb cell : BitVec 64} {off : Nat}
     {σs : RtState} {ms : MachineData} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
@@ -38,7 +39,9 @@ theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed Pr
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hrun : ∀ program, OnceRuns C R x program)
-    (hone : ExecuteOnceShared (readyVocab tb cell off σs ms) PR R XR rt So x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
+    {Stp : MachineState → Prop} (hStp : ∀ st, AtAllocFailure st → Stp st)
+    (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) PR R XR rt So x
+      (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpe : ProveExecutionShared (readyVocab tb cell off σs ms).whole (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR C XR rt
       Sc x)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
@@ -49,9 +52,9 @@ theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed Pr
         (readyVocab tb cell off σs ms).Sh.At σ' st.data.dmem H' ∧
         RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 σ' st.data ∧
         CpuProvePost C x program ρ (reg m0 .rdi) (view σ0 H0 (outKept σ0 m0 H0)) m0
-          (view σ' H' (outKept σ0 m0 H0)) st.data.dmem) ∨ AtAllocFailure st)
+          (view σ' H' (outKept σ0 m0 H0)) st.data.dmem) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
-  cpu_prove_shared hp hpre hsh hin hu hZ hO (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo)
+  cpu_prove_shared hp hpre hsh hin hu hZ hO hStp (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo)
     hpe hmc hfree hS
 
 end

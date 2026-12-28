@@ -86,13 +86,14 @@ theorem sharedEntry_of_seg {Z : BitVec 64 → Prop} {σ : RtState} {m : MachineD
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
   rcases ho with rfl | rfl <;> simp
 
-/-- **From `cpu::prove`'s entry `m0` to `prove_execution`'s.** Else `cpu::prove` returns, or an allocation fails. -/
-theorem cpu_prove_to_execution {k k' So : Nat} {R : OnceRel Trace Block}
+/-- **From `cpu::prove`'s entry `m0` to `prove_execution`'s.** Else `cpu::prove` returns, or the run ends in
+`Stp`, where `execute_once`'s contract may end. -/
+theorem cpu_prove_to_execution {Stp : MachineState → Prop} {k k' So : Nat} {R : OnceRel Trace Block}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     (hpre : CpuProvePre shimRepr rt S σ0 x program bl ρ m0)
     (hsh : SharedCall shimRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
-    (hone : ExecuteOnceShared (readyVocab tb cell off σs ms) shimRepr R XR rt So x
+    (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) shimRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -104,11 +105,12 @@ theorem cpu_prove_to_execution {k k' So : Nat} {R : OnceRel Trace Block}
         (readyVocab tb cell off σs ms).Sh.At σ' st.data.dmem H' ∧
         RunSeg (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 σ' st.data ∧
         CpuProvePost C x program ρ (reg m0 .rdi) (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ' H' (outKept σ0 m0 H0))
-          st.data.dmem) ∨ AtAllocFailure st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
+          st.data.dmem) ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   refine (cpu_prove_shared_or (Z := callMine S m0) (Stp := fun st ↦
-      AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨ AtAllocFailure st) hp hpre hsh.shared
+      AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨ Stp st) hp hpre hsh.shared
     hsh.inputs hsh.hole (fun _ ↦ .inl) (fun _ ↦ .inr)
-    (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo) (fun _ ↦ .inr)
+    (fun σ H p b m h ↦ (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo σ H p b m h).mono
+      fun _ h ↦ h.imp_right .inr)
     (fun hg σ e ks ebl kbl hr m h ↦ .done _ (.inr (.inl ⟨rfl, ?_⟩))) hmc hfree hS).mono fun _ h ↦
       h.elim (fun h ↦ .inr (.inl h)) (Or.imp_right .inr)
   obtain ⟨r, H, h'⟩ := sharedEntry_of_seg hsh.hole hg h.1 h.2
@@ -123,13 +125,14 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 
 - `prove_execution`'s entry (`AtExecution`), in a call of `cpu::prove` from `m` with `SharedCall`;
 - `cpu::prove`'s return from that call, which is Prove's code after its call (`execute_with` gave an error);
-- `Final`: Prove returned an error of the input, or an allocation failed.
+- `Final`: Prove returned an error of the input, or an allocation failed;
+- `Stp`, where `execute_once`'s contract may end.
 
 `he` to `hcall` are `prove_to_cpu_prove`'s premises. `hone` is `execute_once`'s contract in each such call of
 `cpu::prove`. -/
-theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
-    {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off k k' So Sc : Nat} {M : BitVec 64 → Prop}
-    {t : Option GPowHdr} (he : EntryHyp b x R)
+theorem prove_to_execution {Trace Block : Type} {Stp : MachineState → Prop} {C : Callees (EntryTypes Trace Block)}
+    {XR : ExecRepr Trace Block} {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off k k' So Sc : Nat}
+    {M : BitVec 64 → Prop} {t : Option GPowHdr} (he : EntryHyp b x R)
     (himg : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
     (hr : ReadyCall b.σ₀ tb cell off M t b.m0.dmem) (hs : MemSafe proveImage b.σ₀ M)
     (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
@@ -140,7 +143,7 @@ theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace B
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (hstart : StartSpecLive shimRepr b.rt b.S)
     (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec shimRepr b.rt b.S) (hrun : ∀ program, OnceRuns C Rel x program)
     (hone : ∀ σ program bl m, SharedCall shimRepr tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl m →
-      ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel XR b.rt So x
+      ExecuteOnceSharedIn Stp (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel XR b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb M t) p) σ m)
     (hmc : MemcpySpec Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ b.S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ σ program bl m, StartProgram x program ∧
@@ -149,7 +152,7 @@ theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace B
           st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' H',
             CallPost b.rt b.S σ σ' (fun p ↦ InRange (reg m .rdi) 296 p ∨ HeldMem σ (sharedMem tb M t) p)
               (fun p ↦ False ∨ HeldMem σ (sharedMem tb M t) p) m st.data ∧ st.data.df = false ∧
-            (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st)
+            (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st ∨ Stp st)
       ⟨b.m0, Host.addrOf b.k⟩ := by
   refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm hcw hR hcall hp hstart hfree hdrop).bind fun st h ↦ ?_
   rcases h with ⟨hpc, σ, program, bl, h1, h2, h3⟩ | h
@@ -160,7 +163,7 @@ theorem prove_to_execution {Trace Block : Type} {C : Callees (EntryTypes Trace B
     · exact .inl ⟨σ, program, bl, st.data, h1, h3, .inl h⟩
     · exact .inl ⟨σ, program, bl, st.data, h1, h3, .inr ⟨a, c, σ', H', h4, h5, h6⟩⟩
     · exact .inr (.inr h)
-  · exact .done _ (.inr h)
+  · exact .done _ (.inr (.inl h))
 
 end
 
