@@ -20,31 +20,6 @@ open ProverX64V3Clmul.Hints (inRange_off inRange_off0 inRange_sub)
 
 public section
 
-/-! ## Two members of a list pairwise apart -/
-
-/-- Two members of a pairwise list, `x` before `y`, are related. -/
-theorem pairwise_of_sublist {α : Type} {R : α → α → Prop} {l : List α} (h : l.Pairwise R)
-    {x y : α} (hs : [x, y].Sublist l) : R x y := by
-  have := h.sublist hs
-  simpa using this
-
-/-- `x` of the first list and `y` of the second, in order in their concatenation. -/
-theorem sublist_pair_append {α : Type} {l1 l2 : List α} {x y : α} (hx : x ∈ l1) (hy : y ∈ l2) :
-    [x, y].Sublist (l1 ++ l2) :=
-  (List.singleton_sublist.mpr hx).append (List.singleton_sublist.mpr hy)
-
-/-- `x` from the `i`th list and `y` from the `j`th, `i < j`, in order in the lists' `flatMap`. -/
-theorem sublist_pair_flatMap {α β : Type} (f : α → List β) {l : List α} {i j : Nat}
-    (hij : i < j) (hj : j < l.length) {x y : β} (hx : x ∈ f (l[i]'(by omega))) (hy : y ∈ f l[j]) :
-    [x, y].Sublist (l.flatMap f) := by
-  have e : l = l.take j ++ l.drop j := (List.take_append_drop j l).symm
-  rw [e, List.flatMap_append]
-  refine sublist_pair_append ?_ ?_
-  · exact List.mem_flatMap.mpr ⟨l[i]'(by omega), List.mem_iff_getElem.mpr
-      ⟨i, by simp [List.length_take]; omega, by simp [List.getElem_take]⟩, hx⟩
-  · exact List.mem_flatMap.mpr ⟨l[j], List.mem_iff_getElem.mpr
-      ⟨0, by simp [List.length_drop]; omega, by simp [List.getElem_drop]⟩, hy⟩
-
 /-! ## The `RowSet`'s chunks -/
 
 theorem rowAddr_eq {h : RowsHdr} {size i : Nat} (hi : i / chunkRows < h.chunks.length) :
