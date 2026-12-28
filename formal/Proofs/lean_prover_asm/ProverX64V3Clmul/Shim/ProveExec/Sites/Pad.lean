@@ -247,18 +247,18 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
     (h16 : (rspOf st.data).toNat % 16 = 0) (hdf : st.data.df = false)
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 1352#64) 8 65536)
     (hn : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 1360#64) 8 n) (hn' : n < 2 ^ 64)
-    (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 2208#64) 8 (rspOf st.data + 1344#64).toNat)
-    (h14 : reg st.data .r14 = rspOf st.data + 2200#64) (h15 : reg st.data .r15 = BitVec.ofNat 64 t)
+    (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 2200#64) 8 (rspOf st.data + 1344#64).toNat)
+    (h14 : reg st.data .r14 = rspOf st.data + 2192#64) (h15 : reg st.data .r15 = BitVec.ofNat 64 t)
     (hbp : reg st.data .rbp = addrOf "memset") :
     Eventually (step1 Host.exe) (fun s => PadS st.data n t s.data ∧
       (s.pc = Host.addrOf (k + 1196) ∨ n < 2 ^ 32 ∧ s.pc = Host.addrOf (k + 1204))) st := by
-  have l0 : ∀ {vars ret}, (Env.ofMachine st.data [(rspOf st.data + 2208#64, 8), (rspOf st.data + 1352#64, 8)] vars
+  have l0 : ∀ {vars ret}, (Env.ofMachine st.data [(rspOf st.data + 2200#64, 8), (rspOf st.data + 1352#64, 8)] vars
       ret).load 0 0 8 = rspOf st.data + 1344#64 := fun {_ _} =>
     (load_word rfl hs).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
-  have l1 : ∀ {vars ret}, (Env.ofMachine st.data [(rspOf st.data + 2208#64, 8), (rspOf st.data + 1352#64, 8)] vars
+  have l1 : ∀ {vars ret}, (Env.ofMachine st.data [(rspOf st.data + 2200#64, 8), (rspOf st.data + 1352#64, 8)] vars
       ret).load 1 0 8 = BitVec.ofNat 64 65536 := fun {_ _} => load_word rfl hw
   obtain ⟨S1, x1, hx1, rfl, hm1, hk1, h8, hcx⟩ := b1
-  refine blk (st := st) (vars := fun _ => 0) (rs := [(rspOf st.data + 2208#64, 8), (rspOf st.data + 1352#64, 8)]) hp hx1
+  refine blk (st := st) (vars := fun _ => 0) (rs := [(rspOf st.data + 2200#64, 8), (rspOf st.data + 1352#64, 8)]) hp hx1
     (by decide) (by decide) nofun (wf_of_list (fun x hx => ?_) (List.pairwise_pair.mpr
       (word_apart (by decide) (by decide) (by decide) (by decide) (by decide))))
     (match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial ⟨?_, ?_, trivial⟩) hm1 hpc
@@ -268,7 +268,7 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
     · exact ⟨hs.1, word_noWrap h16 (by decide)⟩
     · exact ⟨hw.1, word_noWrap h16 (by decide)⟩
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [show st.data.regs.get64 .r14 = rspOf st.data + 2200#64 from h14, BitVec.add_assoc]
+    rw [show st.data.regs.get64 .r14 = rspOf st.data + 2192#64 from h14, BitVec.add_assoc]
     exact (BitVec.add_zero _).symm
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [l0, BitVec.add_assoc]
@@ -278,7 +278,7 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
   have kp : ∀ r ∈ [Reg64.rsp, .rbp, .r15], s1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
     M1.regs _ _ (hk1 r hr)
   have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 0 8) (.load 1 0 8)) (.lit 0)).eval (Env.ofMachine st.data
-      [(rspOf st.data + 2208#64, 8), (rspOf st.data + 1352#64, 8)] (fun _ => 0) 0) = false := by
+      [(rspOf st.data + 2200#64, 8), (rspOf st.data + 1352#64, 8)] (fun _ => 0) 0) = false := by
     simp only [SBool.eval, Sym.eval]
     rw [l1]
     decide
