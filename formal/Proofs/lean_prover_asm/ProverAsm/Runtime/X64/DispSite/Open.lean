@@ -31,17 +31,19 @@ def ReadOnly [Kraken.Labels] (cell : BitVec 64) (vt : Label) (q : BitVec 64) : P
 /-- A byte of the frame's words that the publication writes. -/
 def FrW (C : SiteC) (F : BitVec 64) (q : BitVec 64) : Prop := ∃ s ∈ C.frW, InRange (F + BitVec.ofNat 64 s.1) s.2 q
 
-/-- **Before the publication**, at the state `s` of a function entered at `mE` with `S` bytes of stack: the frame is at `F`, `drain` gets `Sd` bytes. -/
+/-- **Before the publication**, at the state `s` of a function entered at `mE` with `S` bytes of stack: the frame is at `F`, `drain` gets `Sd` bytes,
+and the function gives back the blocks `rs` of its entry. -/
 structure Pt [Kraken.Labels] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (mE : MachineData) (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (s : MachineData) : Prop where
+    (mE : MachineData) (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (s : MachineData)
+    (rs : List (BitVec 64 × Nat) := []) : Prop where
   two : 2 ≤ T
-  entry : EntryOk rt S σ0 T pool wp cell sc [] (addrOf C.vt) mE
+  entry : EntryOk rt S σ0 T pool wp cell sc rs (addrOf C.vt) mE
   top : F.toNat + C.N ≤ 2 ^ 64
   low : Sd + drainFrame + 8 ≤ F.toNat
   align : F.toNat % 16 = 0
   stk : ∀ q, F.toNat - (Sd + drainFrame + 8) ≤ q.toNat → q.toNat < F.toNat + C.N → scratchRet mE S q
-  since : CallSince T pool wp [] σ0 sc.lines mE.dmem σ l s.dmem
-  live : ∀ b ∈ σ0.live, (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∈ σ.live
+  since : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l s.dmem
+  live : ∀ b ∈ σ0.live, (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∉ rs → b ∈ σ.live
   rt : RtAt rt σ s.dmem
   tls : TlsScratch σ T sc.tbs sc.off l s.dmem
   idle : PoolIdle pool wp T s.dmem
@@ -52,11 +54,11 @@ structure Pt [Kraken.Labels] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState
 
 /-- **At the store that opens the dispatch**, from the state `s` before the publication. -/
 structure AtOpen [Host] (C : SiteC) (k : Nat) (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (mE : MachineData) (F : BitVec 64) (l : Nat → BitVec 64 × Nat) (σ : RtState) (s : MachineData) (o : MachineState) : Prop where
+    (mE : MachineData) (rs : List (BitVec 64 × Nat)) (F : BitVec 64) (l : Nat → BitVec 64 × Nat) (σ : RtState) (s : MachineData) (o : MachineState) : Prop where
   pub : PubEnd C k pool F s o
   rt : RtAt rt σ o.data.dmem
   tls : TlsScratch σ T sc.tbs sc.off l o.data.dmem
-  since : CallSince T pool wp [] σ0 sc.lines mE.dmem σ l o.data.dmem
+  since : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l o.data.dmem
   fixed : ∀ q, ReadOnly cell C.vt q → o.data.dmem.get? q = mE.dmem.get? q
   workers : WordAt o.data.dmem (pool + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
   len : WordAt o.data.dmem (pool + BitVec.ofNat 64 poolWorkersLen) 8 T
@@ -82,21 +84,18 @@ theorem apart_of {x y : BitVec 64} {u v : Nat} (h1 : 0 < u) (h2 : 0 < v) (h : �
 
 section
 variable [Kraken.Labels] {C : SiteC} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell F : BitVec 64} {sc : Scratches}
-  {mE s : MachineData} {l : Nat → BitVec 64 × Nat} {q : BitVec 64}
-
-theorem Pt.liveT (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) : ∀ b ∈ σ0.live, (∀ i < T, b ≠ lineBlock (sc.lines i)) →
-    b ∉ ([] : List (BitVec 64 × Nat)) → b ∈ σ.live := fun b h1 h2 _ ↦ P.live b h1 h2
+  {mE s : MachineData} {rs : List (BitVec 64 × Nat)} {l : Nat → BitVec 64 × Nat} {q : BitVec 64}
 
 /-- **The stack's bytes** stay data memory off the runtime, as long as `CallSince` holds. -/
-theorem Pt.stk_byte (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) {d : MachineData}
-    (L : CallSince T pool wp [] σ0 sc.lines mE.dmem σ l d.dmem) (hq : scratchRet mE S q) :
+theorem Pt.stk_byte (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) {d : MachineData}
+    (L : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l d.dmem) (hq : scratchRet mE S q) :
     (d.dmem.get? q).isSome ∧ OffRt σ T sc.tbs sc.off l q := stack_since (md := d) P.entry L hq
 
 /-- **The pool's bytes** stay data memory off the runtime and off the stack. -/
-theorem Pt.pool_byte (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) {d : MachineData}
-    (L : CallSince T pool wp [] σ0 sc.lines mE.dmem σ l d.dmem) (hq : PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q) :
+theorem Pt.pool_byte (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) {d : MachineData}
+    (L : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l d.dmem) (hq : PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q) :
     ¬ scratchRet mE S q ∧ OffRt σ T sc.tbs sc.off l q ∧ (d.dmem.get? q).isSome := by
-  have := (since_facts P.two P.entry L P.liveT).shared q hq (P.entry.poolBytes_mapped P.two hq)
+  have := (since_facts P.two P.entry L P.live).shared q hq (P.entry.poolBytes_mapped P.two hq)
   exact ⟨this.2.1, this.1, this.2.2⟩
 
 /-- A static of the pool's code is one of the pool's bytes. -/
@@ -109,7 +108,7 @@ theorem static_byte (hq : DispatchStatics cell q ∨ InRange (addrOf globalPanic
     · exact .inr (.inr (.inr hq))))
 
 /-- What a dispatch only reads is none of the pool's memory. -/
-theorem Pt.ro_pool (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) (hq : ReadOnly cell C.vt q) : ¬ PoolMem pool wp T mE.dmem q := by
+theorem Pt.ro_pool (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) (hq : ReadOnly cell C.vt q) : ¬ PoolMem pool wp T mE.dmem q := by
   have PP := P.entry.ready.1.2.1 P.two
   intro hin
   rcases hq with hq | hq | hq | hq
@@ -119,21 +118,21 @@ theorem Pt.ro_pool (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) (hq : Re
   · exact (PP.statics q hin).2 hq
 
 /-- What a dispatch only reads is not on the function's stack. -/
-theorem Pt.ro_stk (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) (hq : ReadOnly cell C.vt q) : ¬ scratchRet mE S q := by
+theorem Pt.ro_stk (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) (hq : ReadOnly cell C.vt q) : ¬ scratchRet mE S q := by
   rcases hq with hq | hq | hq | hq
   · exact (P.pool_byte P.since (static_byte (.inl hq))).1
   · exact (P.entry.shared.2.2.2.2.1 P.two q hq).1
   · exact (P.entry.vt q hq).2.2.1
   · exact (P.pool_byte P.since (static_byte (.inr hq))).1
 
-theorem Pt.pool_in (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) (hq : InRange pool poolBytes q) :
+theorem Pt.pool_in (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) (hq : InRange pool poolBytes q) :
     PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q := .inl (.inl ⟨P.two, .inl hq⟩)
 
-theorem Pt.arr_in (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) (hq : InRange wp (workerBytes * T) q) :
+theorem Pt.arr_in (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) (hq : InRange wp (workerBytes * T) q) :
     PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q := .inl (.inl ⟨P.two, .inr (.inl hq)⟩)
 
 /-- A byte of the frame is on the function's stack. -/
-theorem Pt.frame (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s) (hq : InRange F C.N q) :
+theorem Pt.frame (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs) (hq : InRange F C.N q) :
     scratchRet mE S q ∧ F.toNat ≤ q.toNat ∧ q.toNat < F.toNat + C.N := by
   have := (Sym.inRange_iff P.top).1 hq
   exact ⟨P.stk q (by omega) this.2, this⟩
@@ -147,12 +146,12 @@ end
 
 section
 variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell F : BitVec 64} {sc : Scratches}
-  {mE : MachineData} {l : Nat → BitVec 64 × Nat} {s : MachineState}
+  {mE : MachineData} {rs : List (BitVec 64 × Nat)} {l : Nat → BitVec 64 × Nat} {s : MachineState}
 
 /-- **The publication reaches the opening**, with two threads or more. -/
-theorem at_open (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
+theorem at_open (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data rs)
     (hpc : s.pc = Host.addrOf (k + C.start)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) :
-    Eventually (step1 Host.exe) (AtOpen C k rt σ0 T pool wp cell sc mE F l σ s.data) s := by
+    Eventually (step1 Host.exe) (AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s.data) s := by
   have hT := P.two
   have PP := P.entry.ready.1.2.1 hT
   have hpnw : NoWrap pool 640 := PP.pool.2.2.2.1

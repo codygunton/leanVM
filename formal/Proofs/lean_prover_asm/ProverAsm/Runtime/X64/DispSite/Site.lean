@@ -123,7 +123,7 @@ theorem lookup_mem {r : Reg64} {n : Nat} : ∀ {kn : List (Reg64 × Nat)}, kn.lo
 
 section
 variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell F : BitVec 64} {sc : Scratches}
-  {mE : MachineData} {l : Nat → BitVec 64 × Nat} {s : MachineData} {o : MachineState}
+  {mE : MachineData} {rs : List (BitVec 64 × Nat)} {l : Nat → BitVec 64 × Nat} {s : MachineData} {o : MachineState}
 
 /-- **At the locks' release**: the wait over, the registers as the site keeps them. -/
 theorem wait_out (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {m : MachineData} {st : MachineState} (h : Quiet.Inv (waitCtx C pool m) (k + C.ret) C.table st)
@@ -156,8 +156,8 @@ theorem wait_out (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {m : MachineD
     exact h
 
 /-- **From the opening to the end of the wait**, or to a stop. -/
-theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s)
-    (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o) (hbud : rt.budget ≤ Sd + drainFrame)
+theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs)
+    (O : AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s o) (hbud : rt.budget ≤ Sd + drainFrame)
     {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop)
@@ -170,7 +170,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have h16 := P.align
   have L := O.since
   have hd128 : drainFrame = 128 := rfl
-  have hlv := P.liveT
+  have hlv := P.live
   have PF := since_facts hT E L hlv
   have PP := E.ready.1.2.1 hT
   have hpnw : pool.toNat + 640 ≤ 2 ^ 64 := (O.rt.2.1.2.2 _ PF.live.1).2.1
@@ -290,8 +290,8 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hSO : SiteOn mE m (S) Sd pool K.Slot (fun _ ↦ False) := ⟨hrdi, hstkm, hsub, fun q hq ↦ by
     have hq := hKs q (hq.elim id False.elim)
     exact ⟨hq.1, fun hs ↦ by rw [hsm] at hs; omega⟩⟩
-  have E' : EntryOk rt (S) σ0 T pool wp cell sc [] job.vtable mE := by rw [hJ.vtable]; exact E
-  have Lm : CallSince T pool wp [] σ0 sc.lines mE.dmem σ l m.dmem := L.trans (CallSince.write hk1 hanw fun q hq ↦ by
+  have E' : EntryOk rt (S) σ0 T pool wp cell sc rs job.vtable mE := by rw [hJ.vtable]; exact E
+  have Lm : CallSince T pool wp rs σ0 sc.lines mE.dmem σ l m.dmem := L.trans (CallSince.write hk1 hanw fun q hq ↦ by
     rcases hq with hq | hq
     · have e := hpw (c := poolWorkers) (w := 8) (by decide) (by decide) (by decide) O.workers
       have hb := O.workers

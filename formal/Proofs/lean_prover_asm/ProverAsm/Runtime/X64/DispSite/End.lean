@@ -98,10 +98,10 @@ end
 public section
 
 variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell F : BitVec 64} {sc : Scratches}
-  {mE : MachineData} {l : Nat → BitVec 64 × Nat} {s : MachineData} {o st : MachineState}
+  {mE : MachineData} {rs : List (BitVec 64 × Nat)} {l : Nat → BitVec 64 × Nat} {s : MachineData} {o st : MachineState}
 
 /-- The publication maps no byte and unmaps none. -/
-theorem AtOpen.map (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o) (hC : C.Ok) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s)
+theorem AtOpen.map (O : AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s o) (hC : C.Ok) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs)
     (q : BitVec 64) : (o.data.dmem.get? q).isSome = (s.dmem.get? q).isSome := by
   by_cases h1 : InRange pool poolBytes q
   · rw [(P.pool_byte O.since (P.pool_in h1)).2.2, (P.pool_byte P.since (P.pool_in h1)).2.2]
@@ -110,13 +110,13 @@ theorem AtOpen.map (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o) (hC :
       rw [(P.stk_byte O.since h3).1, (P.stk_byte P.since h3).1]
     · rw [O.keep q h1 h2]
 
-theorem AtOpen.unm (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o) (hC : C.Ok) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s)
+theorem AtOpen.unm (O : AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s o) (hC : C.Ok) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs)
     {q : BitVec 64} (h : (o.data.dmem.get? q).isNone) : (s.dmem.get? q).isNone := by
   rwa [← Option.not_isSome, O.map hC P, Option.not_isSome] at h
 
 /-- **From the wait's end to the site's end.** -/
-theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s)
-    (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o)
+theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s rs)
+    (O : AtOpen C k rt σ0 T pool wp cell sc mE rs F l σ s o)
     {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {Wr : BitVec 64 → Prop} {stop : MachineState → Prop} (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s) {m : MachineData}
     (hq : WaitEnd C k rt T pool wp sc F l σ Sd J End Wr s o.data.dmem m st) :
@@ -129,7 +129,7 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hSd := P.low
   have L := O.since
   have hd128 : drainFrame = 128 := rfl
-  have hlv := P.liveT
+  have hlv := P.live
   have PF := since_facts hT E L hlv
   have PP := E.ready.1.2.1 hT
   have hlo := E.ready.2.2.1 hT
@@ -405,7 +405,7 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     · exact nrt q (O.pub.kept q hb.mapped) hb.off ((hrm q).1 hx)
 
 /-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims: any job. -/
-theorem site_to (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
+theorem site_to (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data rs)
     (hpc : s.pc = Host.addrOf (k + C.start)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame)
     {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {Wr : BitVec 64 → Prop} {stop : MachineState → Prop} (hst : StopsOk stop) (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s.data) :
@@ -415,7 +415,7 @@ theorem site_to (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineSt
       (rel_core hC hp P O hJ hq).mono fun _ hx ↦ .inr hx
 
 /-- **A whole site of a job of effects**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
-theorem site_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
+theorem site_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data rs)
     (hpc : s.pc = Host.addrOf (k + C.start)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame)
     {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop) (hJ : JobAt C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W eff Wr stop s.data) :

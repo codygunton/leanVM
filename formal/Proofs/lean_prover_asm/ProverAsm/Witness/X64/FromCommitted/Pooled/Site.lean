@@ -131,7 +131,7 @@ theorem pt (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hT : 2 ≤ c.T) (hS : Sd +
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hPF, -⟩ := hc
     exact hPF.1.1
   refine ⟨hT, entryOk hc, by omega, by omega, by omega, fun q h1 h2 ↦ ?_, .of_agree (fun q hn hm ↦ ?_) (fun q ho ↦ .inl (h.past.own ho))
-    (fun i hi q hx ↦ .inl (.inr (.inr ⟨i, hi, hx⟩))) h.past.rt.2.2.2.2.2.2.2 hanw arr, fun b hb hn ↦ ?_, h.past.rt.1, hP'.1.2.2.2.1,
+    (fun i hi q hx ↦ .inl (.inr (.inr ⟨i, hi, hx⟩))) h.past.rt.2.2.2.2.2.2.2 hanw arr, fun b hb hn _ ↦ ?_, h.past.rt.1, hP'.1.2.2.2.1,
     ⟨W.1, W.2.1, W.2.2.1, W.2.2.2.2.2, W.2.2.2.1, W.2.2.2.2.1⟩, fun q hq ↦ ro_same h hc hT hq, fun q hq ↦ (hc.reg vt_mem (vt_in hq)).2.2.2.2,
     hgp, fun x hx ↦ ?_⟩
   · exact (Fn.stk_iff hc.2.2.1.1 (by omega)).2.2.1.2 (by omega)
