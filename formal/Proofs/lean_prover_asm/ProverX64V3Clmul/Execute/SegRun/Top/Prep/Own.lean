@@ -112,5 +112,61 @@ theorem frame_notCallee {d : DataMem} (h : Sofar c σ lv tb d) {m : MachineData}
   rw [hrsp, c.callStk_base] at hs
   rw [ProverX64V3Clmul.Runtime.inRange_iff hw, hsb, ownToNat_add hr, hR] at hs
   omega
+
+/-- **The base regions but the writable ones** are neither the runtime's nor on the call's stack
+(as `Merge.cHead_ro`). -/
+theorem base_ro (hL : Layout c) {d : DataMem} (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+    {r : Nat} {b : BitVec 64} {n : Nat} (hr : (baseRegions c)[r]? = some (b, n)) (hw : r ∉ wIdx)
+    {i : Nat} (hi : i < n) :
+    ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := by
+  have hlt : r < 13 := by
+    have := (List.getElem?_eq_some_iff.mp hr).1
+    simpa [baseRegions] using this
+  have hgot : ∀ l ∈ runtimeSyms, (b, n) = (gotAddr l, 8) →
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := fun l hl he ↦ by
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    exact ⟨(h.got.1 l hl).2.2 i hi, h.rtPre.2.2.2.2.2 l hl i hi⟩
+  have hro : ∀ q ∈ runRoData, (b, n) = (addrOf q.1, 16) →
+      ¬ σ.own (b + BitVec.ofNat 64 i) ∧
+        ¬ scratchRet c.m0 (c.S + segRunFrame) (b + BitVec.ofNat 64 i) := fun q hq he ↦ by
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    obtain ⟨-, -, hs, ho⟩ := (henv.runRo q hq).1
+    exact ⟨ho i hi, hs i hi⟩
+  have e : ∀ x, (baseRegions c)[r]? = some x → x = (b, n) :=
+    fun x hx ↦ Option.some.inj (hx.symm.trans hr)
+  interval_cases r
+  · exact absurd (by decide) hw
+  · exact absurd (by decide) hw
+  · -- the plan's header
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+    refine ⟨Merge.entry0_not_own hL h ⟨_, List.mem_cons_self, inRange_base_add hi⟩, ?_⟩
+    by_cases h8 : i < 8
+    · exact hL.planHeadOff i h8
+    · obtain ⟨ph, hsh, -⟩ := henv.shared
+      have hrd := (c.K.shared_hdr _ _ _ _ _ hsh).2 (i - 8) (by omega)
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at hrd
+      exact (henv.readsOk _ hrd).2.2.1
+  · exact absurd (by decide) hw
+  · exact absurd (by decide) hw
+  · exact absurd (by decide) hw
+  · exact hgot "malloc" (by decide) (e _ rfl).symm
+  · exact hgot "free" (by decide) (e _ rfl).symm
+  · exact hgot "calloc" (by decide) (e _ rfl).symm
+  · exact hgot "bcmp" (by decide) (e _ rfl).symm
+  · exact hro _ List.mem_cons_self (e _ rfl).symm
+  · exact hro _ (List.mem_cons_of_mem _ List.mem_cons_self) (e _ rfl).symm
+  · -- `TOPOLOGY`
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (e _ rfl).symm
+    obtain ⟨h1, h2, -⟩ := h.reads _ (c.E.topoReads σ (c.virt d) c.threads h.pool i hi)
+    exact ⟨h1, h2⟩
+
+/-- **A runtime symbol's GOT slot** is neither the runtime's nor on the call's stack. -/
+theorem got_ro {d : DataMem} (h : Sofar c σ lv tb d) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
+    (hi : i < 8) : ¬ σ.own (gotAddr l + BitVec.ofNat 64 i) ∧
+      ¬ scratchRet c.m0 (c.S + segRunFrame) (gotAddr l + BitVec.ofNat 64 i) :=
+  ⟨(h.got.1 l hl).2.2 i hi, h.rtPre.2.2.2.2.2 l hl i hi⟩
+
 end
 end ProverX64V3Clmul.Execute.SegRun.Top.Prep

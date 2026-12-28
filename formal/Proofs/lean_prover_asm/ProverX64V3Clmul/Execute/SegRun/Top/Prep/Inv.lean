@@ -17,7 +17,6 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.AllocCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
-public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.CallTail
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Go
 public import ProverX64V3Clmul.Execute.SegRun.Top.Safe
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Base

@@ -88,15 +88,21 @@ theorem Ctx.callStk_of_CS (c : Ctx) {p : BitVec 64} (hp : Ends.CS c.R (c.S + Wal
   rw [e] at hp
   exact hp
 
-/-- `TABLE`'s memory is off the call's scratch stack (`RunEnv.table`). -/
-theorem RunEnv.table_off (henv : RunEnv c σ tb d) (h : Sofar c σ lv tb d) {p : BitVec 64}
+/-- **`TABLE`'s memory is off the call's stack**, from the three facts on `TABLE` (`RunEnv.table`, `SegRunPre.table`). -/
+theorem table_off_stk (ht : DlogTableAt σ d tb ∧ TableOffStack (c.virt d) (c.S + segRunFrame) ∧
+    TableBlocksOffStack tb (c.virt d) (c.S + segRunFrame)) (h : Sofar c σ lv tb d) {p : BitVec 64}
     (hp : TableMem tb p) : ¬ scratchRet c.m0 (c.S + segRunFrame) p := by
-  obtain ⟨ht, hoff, hboff⟩ := henv.table
+  obtain ⟨ht, hoff, hboff⟩ := ht
   have hnws := h.stack_noWrap
   rcases hp with hp | ⟨hb, hbe, x, hx, hpx⟩
   · exact not_inRange_of_apart' hoff ht.2.1 hnws hp
   · subst hbe
     exact not_inRange_of_apart' (hboff hb rfl x hx) (tableBlocks_live ht x hx).2.2 hnws hpx
+
+/-- **`TABLE`'s memory is off the call's stack**, in the callees' environment. -/
+theorem RunEnv.table_off (henv : RunEnv c σ tb d) (h : Sofar c σ lv tb d) {p : BitVec 64}
+    (hp : TableMem tb p) : ¬ scratchRet c.m0 (c.S + segRunFrame) p :=
+  table_off_stk henv.table h hp
 
 /-! ## A cut's frees, as an exit's (`Ends.Drop`) -/
 

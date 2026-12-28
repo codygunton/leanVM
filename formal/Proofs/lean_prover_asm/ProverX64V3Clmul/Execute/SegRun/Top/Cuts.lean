@@ -114,6 +114,111 @@ def ArgsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
 
 /-! ## The cuts -/
 
+/-- **`Ready` (1873, `.LBB485_256`)**: the dispatch of `p` next (`Pass`), the objects holding
+`D.prepare v (reach p n)` (`yp`) with the steps `es0 ++ es'`, owning `bl`; the prediction at
+`R + 328` (`PredAt`, its cursors' `Vec`s `hc`, `hd`, its arguments `ArgsAt` at `R + 384`); the
+bounds' `Vec<usize>` (pointer at `112`, length at `80`: `bounds n segs`), the segment count at `72`,
+`reach` at `256`; the function's own live blocks `own` (the prediction's three `Vec`s, the bounds',
+`frame1`'s buffer, and no other: `blocks`); `Head`'s slots and precondition for `yp` (`SegRunPre`). -/
+structure Ready [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
+    (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 1873 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  passE : PassE c p n yp es'
+  env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
+  pre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads yp (c.es0 ++ es') bl tb
+    (c.virt st.data.dmem)
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  pred : ∃ hc hd ha, PredAt st.data.dmem (c.R + 328#64) hc hd p ∧
+    ArgsAt st.data.dmem (c.R + 384#64) ha p.args ∧
+    hc.block 8 ⊆ own ∧ hd.block 8 ⊆ own ∧ ha.block 48 ⊆ own
+  bounds : ∃ bp : BitVec 64,
+    WordAt st.data.dmem (c.R + 112#64) 8 bp.toNat ∧
+    WordAt st.data.dmem (c.R + 80#64) 8 (segmentCount n c.threads + 1) ∧
+    (∀ j < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * j)) 8
+      ((Pass.bs n c.threads).getD j 0)) ∧
+    (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧ reg st.data .rbx = bp
+  segs : WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
+  reach : WordAt st.data.dmem (c.R + 256#64) 8 (reach p n)
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  ownApart : Disjoint (bl ++ own)
+  /-- `own` exactly: the prediction's three `Vec`s, the bounds' and `frame1`'s buffer `fb`, a block
+  exactly when the flag at `R + 7` is `0`, its pointer at `R + 48`. (`predict` takes `at1` by value and
+  frees its cursors.) -/
+  blocks : ∃ (hc hd ha : VecHdr) (bp : BitVec 64) (fb : List Region),
+    PredAt st.data.dmem (c.R + 328#64) hc hd p ∧ ArgsAt st.data.dmem (c.R + 384#64) ha p.args ∧
+    WordAt st.data.dmem (c.R + 112#64) 8 bp.toNat ∧
+    own.Perm (hc.block 8 ++ hd.block 8 ++ ha.block 48 ++ fb ++
+      [(bp, 8 * (segmentCount n c.threads + 1))]) ∧
+    ∃ f, WordAt st.data.dmem (c.R + 7#64) 1 f ∧
+      (f = 0 → ∃ b : Region, fb = [b] ∧ WordAt st.data.dmem (c.R + 48#64) 8 b.1.toNat) ∧
+      (f ≠ 0 → fb = [])
+
+/-- **The segment worker's environment at `Launch`** (the job's closure, directives 1960-2005): the
+closure at `R + 448` points to `R + 1704`, which holds `R + 704` (the outputs' pointer `ob`) and
+`R + 1024`, the captures: the bounds' pointer `bp` and length (`80`), the prediction at `R + 328`, the
+pages' `Vec` at `R + 776`, `par_lo` at `R + 768`, the g-power table at `R + 1744`, the `Run` (`120`),
+its counts at `Run + 24` (`1000`), the plan (`440`). -/
+def launchEnv [Kraken.Labels] (c : Ctx) (ob bp : BitVec 64) : WorkerEnv where
+  env := c.R + 448#64
+  mc := c.R + 1704#64
+  op := c.R + 704#64
+  base := ob
+  dc := c.R + 1024#64
+  bp := bp
+  pr := c.R + 328#64
+  pv := c.R + 776#64
+  plo := c.R + 768#64
+  ga := c.R + 1744#64
+  sv := c.ra
+  cv := c.ra + 24#64
+  pl := c.pl
+
+/-- **`Launch` (2006)**: `Ready`'s facts but the frame's dispatch words, after `par_lo`, the pages'
+pointers (`m.page_ptrs()`, a `Vec<SendPtr<Cell>>` at `776` (capacity) and `784` (pointer), `pg`'s
+pages), the g-power table taken (its 648 bytes at `R + 1744`, `GPow::new(0)` in the `Mem`), the
+outputs' `Vec<Option<Out>>` (`segs` slots of `outBytes` at `ob`), the job's closure environment
+(`R + 1704`, `R + 1712`, `448`). The `Mem` at `ma` holds `yp`'s but its table (`MemAt`). The
+callees' environment as at `Ready` (`env`; `segments::run`'s precondition no longer holds for `yp`:
+the `Mem` holds `GPow::new(0)`); the job's closure the segment worker's environment (`launchEnv`, `WorkerEnvAt`) over the outputs at `ob`
+and the bounds at `bp`, both the function's own. -/
+structure Launch [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
+    (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
+    (tb : Option GPowHdr) (st : MachineState) : Prop where
+  base : Base c 2006 σ (bl ++ own) tb st
+  pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
+  passE : PassE c p n yp es'
+  slots : ∃ it, HeadSlots c it st.data.dmem
+  pred : ∃ hc hd ha, PredAt st.data.dmem (c.R + 328#64) hc hd p ∧
+    ArgsAt st.data.dmem (c.R + 384#64) ha p.args
+  mem : ∃ h pg ctrl tt, MemAt st.data.dmem c.ma h pg ctrl tt yp.1 ∧
+    WordAt st.data.dmem (c.R + 776#64) 8 yp.1.pages ∧
+    ∃ pp : BitVec 64, WordAt st.data.dmem (c.R + 784#64) 8 pp.toNat ∧
+      ∀ i < yp.1.pages, WordAt st.data.dmem (pp + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
+  table : ∃ hg, GPowAt st.data.dmem (c.R + 1744#64) hg yp.1.g
+  outs : ∃ ob : BitVec 64, Mapped st.data.dmem ob (outBytes * segmentCount n c.threads) ∧
+    (ob, outBytes * segmentCount n c.threads) ∈ own
+  segs : WordAt st.data.dmem (c.R + 72#64) 8 (segmentCount n c.threads)
+  ownLive : ∀ b ∈ own, b ∈ σ.live ∧ 0 < b.2
+  ownApart : Disjoint (bl ++ own)
+  env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
+  wenv : ∃ ob bp : BitVec 64,
+    WorkerEnvAt st.data.dmem (launchEnv c ob bp) (segmentCount n c.threads + 1) ∧
+    (ob, outBytes * segmentCount n c.threads) ∈ own ∧ (bp, 8 * (segmentCount n c.threads + 1)) ∈ own ∧
+    ∀ j < segmentCount n c.threads + 1, WordAt st.data.dmem (bp + BitVec.ofNat 64 (8 * j)) 8
+      ((Pass.bs n c.threads).getD j 0)
+  /-- The run's streams' names on the call's shared reads, for the streams' `Vec` `hs` at the `Run`:
+  what `WorkerPre.names` asks (`Launch.launch_names`). Producer: part (b), from `Ready.pre.objs`
+  (`WalkMem.ObjsAt.names`), the `Run` and its streams' block kept to here. -/
+  names : ∀ (hs : VecHdr) (len : Nat), VecHdrAt st.data.dmem c.ra hs len →
+    ∀ i < yp.2.1.streams.size,
+      SegWalk.StreamNameIn c.K.reads st.data.dmem (hs.ptr + BitVec.ofNat 64 (40 * i))
+  /-- `TABLE` and its blocks apart from `walk::<Segment>`'s jump tables, for `WorkerPre.jt`
+  (`Launch.launch_workerJt`). A fact about `tb` alone, so it is `Ready`'s: producer part (b), by
+  `Launch.segJtTable_of_pre` from `Ready.pre`. -/
+  segJtTable : OffTable tb SegRun.segJtRegions
+
 /-- **`Ran` (2131)**: the segments ran: output `j` of the `segs` at `ob` (the function's own) holds
 segment `j`'s result (`SegRan`, from `yp` with the pages `pg`), owning the blocks `obl j` (the
 function's own), and its fixups (`SegRanFix`, read in its slot and blocks); the outputs and their

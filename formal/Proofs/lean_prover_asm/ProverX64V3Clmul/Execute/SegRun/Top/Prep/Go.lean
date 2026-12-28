@@ -42,10 +42,31 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame SegRunPre segRunRoRegions ru
 open ProverX64V3Clmul.Execute.SegRun (PredAt ArgsAt)
 open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 public section
+
+/-- **The frame's bytes part (b) writes in no walk and no callee**: `R + o` outside the closure's
+environment (`448`, `704`, `1704` to `1719`), the outputs' `Vec` (`528`), `par_lo` (`768`), the
+pages' `Vec` (`776`), the captures and `GPow::new`'s table (`1024` to `1671`) and the table's copy
+(`1744` to `2391`). -/
+@[expose] def KeepO (o : Nat) : Prop :=
+  o < 448 ∨ (456 ≤ o ∧ o < 528) ∨ (552 ≤ o ∧ o < 704) ∨ (712 ≤ o ∧ o < 768) ∨
+    (800 ≤ o ∧ o < 1024) ∨ (2392 ≤ o ∧ o < 2448)
+
 /-- The `Mem`'s g-power table's bytes, which the part replaces. -/
 @[expose] def InTab [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := InRange (c.ma + 48#64) 648 p
 variable [Host] {c : Ctx} {σ σ1 σ' : RtState} {lv : List Region} {tb : Option GPowHdr}
   {d d1 d' : DataMem}
+
+/-- **From `Ready`'s runtime `σ` and memory `d`** to `σ'`, `d'` along part (b). -/
+structure Go [Host] (c : Ctx) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem) :
+    Prop where
+  kept : Kept d d'
+  safe : ∀ p, Safe c σ d p → ¬ InTab c p → d'.get? p = d.get? p
+  own : ∀ p, σ'.own p → σ.own p ∨ (d.get? p).isNone
+  live : ∀ x ∈ σ.live, x ∈ σ'.live
+  fresh : ∀ x ∈ σ'.live, x ∉ σ.live →
+    0 < x.2 ∧ ∀ p, InRange x.1 x.2 p → σ.own p ∨ (d.get? p).isNone
+  frame : ∀ o, KeepO o → d'.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)
+
 /-- **The frame's byte `R + o` across a callee** from RSP `R - 8` that writes `G` for its caller:
 unchanged off `G` (above the callee's stack, mapped, not the runtime's). -/
 theorem call_frame (hso : Sofar c σ1 lv tb d1) {m m' : MachineData} (hd : m.dmem = d1)

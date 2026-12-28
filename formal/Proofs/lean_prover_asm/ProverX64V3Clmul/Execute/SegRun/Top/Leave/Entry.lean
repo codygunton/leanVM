@@ -13,7 +13,6 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Cut
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Back
-public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.BackTail
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Call
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Write
 public import ProverX64V3Clmul.Execute.SegWalk.Loop.State
