@@ -51,13 +51,13 @@ def CellsOk (fp a b c' : Nat) : Prop := fp + a < maxCells ∧ fp + b < maxCells 
 
 /-- **`cells`' contract**, the code placed at `k`: from the handler's entry (4510), `back`'s
 entry with the cells, an error exit with `OutOfMemory`, or a stop entry. -/
-def CellsSpec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) (a b c' : Nat) : Prop :=
-  Eventually (step1 Host.exe)
+def CellsSpec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) (a b c' : Nat) : Prop :=
+  Eventually ρ.tr
     (fun st ↦
       (st.pc = Host.addrOf (k + 4567) ∧ CellsOk c.fp a b c' ∧
         BackPre c isXor (c.fp + a) (c.fp + b) (c.fp + c') st.data) ∨
       (∃ e ∈ cellsErrExits, st.pc = Host.addrOf (k + e) ∧ ¬ CellsOk c.fp a b c' ∧
-        OpErrOut c (fw c) (faultTag .outOfMemory) e st.data) ∨ AtStop st)
+        OpErrOut c (fw c) (faultTag .outOfMemory) e st.data) ∨ ρ.Stp st)
     ⟨c.m0, Host.addrOf (k + 4510)⟩
 
 end

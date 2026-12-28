@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Trace.Counts
 public import ProverX64V3Clmul.Execute.SegWalk.Op
+public import ProverX64V3Clmul.Execute.SegWalk.RunIn
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Model
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 
@@ -73,8 +74,8 @@ def pieceAt : List Nat := [4510, 4567, 8895, 9167, 9257, 9534]
 /-- **`Xor`/`Mul`'s contract**, its code placed at `k`: from the entry (directive 4510), the
 model's step at the back edge (its row's fields the pc, `fp`, the three cells' counts and the
 bytecode count before the step), its fault at an error exit, or a stop entry. -/
-def Spec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) (r : Run) (a b c' : Nat) : Prop :=
-  Eventually (step1 Host.exe)
+def Spec [Host] (ρ : RunCfg) (k : Nat) (c : OpCtx) (isXor : Bool) (r : Run) (a b c' : Nat) : Prop :=
+  Eventually ρ.tr
     (fun st ↦
       (st.pc = Host.addrOf (k + 9534) ∧ ∃ r' s',
         runArithS (M := SegMem GPow) isXor r a b c' c.s = .ok (r', s') ∧
@@ -83,7 +84,7 @@ def Spec [Host] (k : Nat) (c : OpCtx) (isXor : Bool) (r : Run) (a b c' : Nat) : 
             (ProverAsm.Model.Segments.segCnt c.s)) c.cnt) st.data) ∨
       (∃ e ∈ errExits, st.pc = Host.addrOf (k + e) ∧ ∃ f,
         runArithS (M := SegMem GPow) isXor r a b c' c.s = .error f ∧
-        OpErrOut c (fw c) (faultTag f) e st.data) ∨ AtStop st)
+        OpErrOut c (fw c) (faultTag f) e st.data) ∨ ρ.Stp st)
     ⟨c.m0, Host.addrOf (k + 4510)⟩
 
 end

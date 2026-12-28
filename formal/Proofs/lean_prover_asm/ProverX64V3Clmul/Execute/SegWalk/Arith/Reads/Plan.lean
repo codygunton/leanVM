@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Arith
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Product
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Reads.Model
-public import ProverX64V3Clmul.Execute.SegWalk.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.RunCallees
 public import ProverX64V3Clmul.Execute.SegWalk.Arith.Bump
 
 /-!
@@ -213,22 +213,25 @@ theorem lbK_keep {g g' : Nat → BitVec 64}
 /-! ## The goal -/
 
 /-- `ReadsSpec`'s end: `put`'s entry under `PutPre`, or a stop entry. -/
-def Goal [Host] (k : Nat) (st : MachineState) : Prop :=
+def Goal [Host] (ρ : RunCfg) (k : Nat) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 9167) ∧ PutPre r.c r.isXor r.ac (cnts2 r.s r.aa r.ab)
     (readsOut r.s r.aa r.ab).2.2
-    (arithVal r.isXor (readsOut r.s r.aa r.ab).1 (readsOut r.s r.aa r.ab).2.1) st.data) ∨ AtStop st
+    (arithVal r.isXor (readsOut r.s r.aa r.ab).1 (readsOut r.s r.aa r.ab).2.1) st.data) ∨ ρ.Stp st
 
 /-- `grow_one`'s copy for the pending counts' `Vec<(u8, u32)>`. -/
 def pendGrowLabel : Label :=
   "_RNvMs4_NtCsgFX3jaOk65H_5alloc7raw_vecINtB5_6RawVecThmEE8grow_oneCsfRVUItdVKpH_23lean_vm_core_x86v3clmul"
 
-/-- **What the steps assume**: the code placed at `k`, the piece's precondition, the callees'
+/-- **What the steps assume**: the run `ρ` and the bytes that it holds for the piece, the code placed at `k`, the piece's precondition, the callees'
 contracts (`over`, the pending counts' `grow_one`). -/
-structure Hyp [Host] (k : Nat) (r : RC) : Prop where
+structure Hyp [Host] (ρ : RunCfg) (k : Nat) (r : RC) : Prop where
+  ok : ρ.Ok
+  full : ρ.Full
+  hin : HIn ρ r.ctx
   placed : Placed ProverX64V3Clmul.Execute.SegmentsSegment.code k
   pre : r.Pre
-  over : OverSpec r.c.rt r.c.S
-  grow : ProverAsm.Statement.RawVec.GrowOneSpecFor pendGrowLabel 8 4 r.c.rt r.c.S
+  over : OverE ρ r.c.rt r.c.S
+  grow : GrowOneE ρ pendGrowLabel 8 4 r.c.rt r.c.S
 
 end RC
 
