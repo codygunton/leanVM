@@ -197,6 +197,10 @@ section
 variable [Kraken.Labels] {V : ExecVocab} {hV : VStable V} {σ0 r r' : RtState} {H0 H H' Hq W : BitVec 64 → Prop} {m0 d d' : MachineData}
   {F0 : HeapBlock → Prop} {h0 : HistPre V σ0 H0 m0 F0} {F : List HeapBlock} {rt : Runtime} {S : Nat}
 
+/-- **The wide names are stable**, of any vocabulary. -/
+theorem whole_stable (V : ExecVocab) : VStable V.whole where
+  sets _ _ _ _ _ _ _ hn := ⟨fun _ hp ↦ heldMem_sub hn hp, fun b hb ↦ ⟨(hn b hb.1).resolve_right fun hx ↦ hx hb.2, hb.2⟩⟩
+
 /-- **A byte that the walk sees as heap** (`own` of the entry's view, or unmapped there) and that is not held now is one that the function may get. -/
 theorem src0_of_heap (h : Since V σ0 H0 m0 F0 r d.dmem H Hq) {p : BitVec 64}
     (hp : (view σ0 (HeldMem σ0 H0) fun _ ↦ False).own p ∨ (m0.dmem.get? p).isNone) (h0 : LiveApart σ0 m0.dmem) (hn : ¬ Hq p) : Src0 V σ0 H0 m0 F0 p := by
@@ -221,7 +225,8 @@ theorem hist_step (h1 : V.Sh.At r d.dmem H) (h2 : LiveApart r d.dmem) (h3 : ∀ 
     (hown : ∀ p, r.own p → Src0 V σ0 H0 m0 F0 p) (hnone : ∀ p, (d.dmem.get? p).isNone → Src0 V σ0 H0 m0 F0 p)
     (hF : ∀ b ∈ F, b ∈ r.live ∧ ∀ i < b.2, Src0 V σ0 H0 m0 F0 (b.1 + BitVec.ofNat 64 i)) (hW : ∀ p, W p → ¬ Hq p)
     (hsc : ∀ p, Hq p → ¬ scratch d S p) :
-    ∃ Hq', HistAt V σ0 H0 m0 F0 r' d'.dmem Hq' ∧ (∀ p, H' p → Hq' p) ∧
+    ∃ Hq', HistAt V σ0 H0 m0 F0 r' d'.dmem Hq' ∧ (∀ p, Hq' p ↔ HeldMem r' H' p ∨ Limbo V σ0 H0 m0 F0 p) ∧
+      (∀ p, Limbo V σ0 H0 m0 F0 p → Hq p ∧ ¬ Source r d (fun b ↦ b ∈ F ∨ V.frees r d.dmem H b) p) ∧
       SharedStep (histVocab V hV σ0 H0 m0 F0 h0) rt S r r' Hq Hq' W
         (fun b ↦ b ∈ F ∨ (histVocab V hV σ0 H0 m0 F0 h0).frees r d.dmem Hq b) d d' := by
   -- what the call may take, the function may get
@@ -319,7 +324,7 @@ theorem hist_step (h1 : V.Sh.At r d.dmem H) (h2 : LiveApart r d.dmem) (h3 : ∀ 
         · exact .inr (hF b hx).2
         · exact h4.frees b hx
         · exact .inr fun i hi ↦ src _ (hx i hi) }⟩
-  refine ⟨Hq', hat, fun p hp ↦ .inl (.inl hp), {
+  refine ⟨Hq', hat, fun _ ↦ Iff.rfl, fun p hp ↦ ⟨lim p hp, fun hx ↦ hp.2 (src p hx)⟩, {
     post := ⟨⟨hs.post.1.1, fun p hp ↦ hs.post.1.2 p fun hx ↦ hp (hx.imp_right fun ⟨b, hb, hin⟩ ↦
         ⟨b, hfree b hb (Nat.zero_lt_of_lt hin), hin⟩)⟩, hs.post.2.1, hla, hs.post.2.2.2.1.mono fun p hp ↦ ?_, fun p hp ↦ ?_, hgot⟩
     own := fun p hp ↦ srcq p (hs.own p hp)
