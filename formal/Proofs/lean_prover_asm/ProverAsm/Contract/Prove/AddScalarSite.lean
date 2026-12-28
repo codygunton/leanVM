@@ -40,7 +40,7 @@ structure Site.Ok (s : Site) : Prop where
   spill : (s.spill, 24) ∈ s.writes
   writes : ∀ w ∈ s.writes, w.1 + w.2 ≤ s.frame
   psSlot : s.psSlot + 8 ≤ s.frame
-  off : ∀ w ∈ s.writes, w.1 + w.2 ≤ s.psSlot
+  off : ∀ w ∈ s.writes, w.1 + w.2 ≤ s.psSlot ∨ s.psSlot + 8 ≤ w.1
   keep : ∀ r ∈ s.keep, calleeSaved r = true
 
 /-- **The entry state**, with `S` bytes of stack below RSP and the runtime at `σ`: the `ProverState` at `ps` with no
