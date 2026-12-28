@@ -52,7 +52,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd t : Nat}
   {m0 d d1 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs}
       {ba : BufAddrs}
@@ -193,14 +194,14 @@ theorem ctx_frame (_ : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **A byte of a block of the witness**: a job may use it; it was the runtime's or not data memory at the start. -/
 theorem SG.job (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat} (hx : x ∈ blocksE g ba
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat} (hx : x ∈ blocksE g ba
     bP) (hq : InRange x.1 x.2 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q ∧ (σ0.own q ∨ Unm m0 q) := by
   obtain ⟨b1, b2, -⟩ := H.byte hx hq
   exact ⟨(JobByte.block h hS8 H.past b1 (H.line x hx) hq b2).1, b2⟩
 
 /-- A window's byte is of a buffer's block. -/
-theorem SG.win (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {i : Nat}
+theorem SG.win (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {i : Nat}
     (hq : WinQ ba (tableWin (winsB a wins) t i) q) :
     ∃ x ∈ ba.blocks bP, InRange x.1 x.2 q :=
   let ⟨_, h2, h3⟩ := win_block (b := bP) (H.link.fits _) hq
@@ -213,7 +214,7 @@ theorem blocks_mem {x : BitVec 64 × Nat} (hx : x ∈ ba.blocks bP) : x ∈ bloc
 
 /-- **What a fill writes, the build may give.** -/
 theorem ws_ok (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (hq : WsB tb m0 ba (winsB a wins) t q) :
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (hq : WsB tb m0 ba (winsB a wins) t q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q ∧ (2 ≤ T → ¬ ThreadRo q) := by
   rcases hq with ⟨i, -, hq⟩ | hq | hq
   · obtain ⟨x, hx, hin⟩ := H.win hq
@@ -261,7 +262,8 @@ theorem not_ws (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
   · exact h3 hx
 
 /-- A byte that was neither the runtime's nor unmapped at the start is in no window. -/
-theorem SG.not_win (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (hq : ¬ (σ0.own q ∨ Unm m0 q))
+theorem SG.not_win (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d)
+    (hq : ¬ (σ0.own q ∨ Unm m0 q))
     (i : Nat) :
     ¬ WinQ ba (tableWin (winsB a wins) t i) q := fun hw ↦
   let ⟨_, hx, hin⟩ := H.win hw
@@ -296,7 +298,7 @@ structure ReadB (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell
   gt : ¬ TabB q ∧ ¬ InRegions (gPowBlocks m0.dmem) q
 
 /-- What the build reads and does not write. -/
-theorem read_src (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG rt S σ0 T pool wp cell sc a cd
+theorem read_src (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG Q rt S σ0 T pool wp cell sc a cd
     tb m0 t fr wins bP l ba σ g d)
     (K : SrcByte S σ0 T pool wp cell tb sc m0 l σ d q) (hr : InRegions (buildRs tb a m0) q) :
     ReadB rt S σ0 T pool wp cell tb sc a m0 l σ d ba (winsB a wins) t q :=
@@ -310,7 +312,7 @@ theorem read_loose (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   ⟨hj, not_ws h hw (loose_nf h hS8 hl).1 (loose_nf h hS8 hl).2, gt_loose h hl⟩
 
 /-- **A byte of one of the first four blocks** (`gpow`, the arrays of `Vec`s, the windows' slices) is in no window. -/
-theorem SG.head_win (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
+theorem SG.head_win (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
     (hx : x ∈ [gbOf g, (g 98, 864), (g 99, 648), (g 173, 16 * nCols)]) (hq : InRange x.1 x.2 q) (i : Nat) :
     ¬ WinQ ba (tableWin (winsB a wins) t i) q :=
   fun hw ↦ by
@@ -362,7 +364,8 @@ theorem arg_src (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **`fa4`'s bytes.** -/
 theorem reads_cls (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (ht : t < 6)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l ba
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
+    ba
     bP σ g d)
     (hq : (fa4 a (winsB a wins) t m0 g d.dmem).reads q) :
     ReadB rt S σ0 T pool wp cell tb sc a m0 l σ d ba (winsB a wins) t q := by

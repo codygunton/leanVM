@@ -39,7 +39,8 @@ theorem start_ok : ∀ t < 2, edgeT (c2581 t) [] { e := { B := c2581F t } } (c25
       by decide +kernel
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {A B : Cut2}
       {st st1 : MachineState}
@@ -47,8 +48,8 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool w
 
 /-- **The end's start**: after the bytecode counters, the blocks but the steps' still to give back. -/
 theorem end_start {t : Nat} (ht : t < 2)
-    (hA : AtT cd m0 (c2581 t) (BackF rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a)) g st) :
-    ∃ g', AtT cd m0 (c2581F t) (EndG rt S σ0 T pool wp cell sc a cd tb m0 ownL) g' st := by
+    (hA : AtT cd m0 (c2581 t) (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a)) g st) :
+    ∃ g', AtT cd m0 (c2581F t) (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 ownL) g' st := by
   obtain ⟨o1, o2, o3⟩ := start_ok t ht
   have he : ∀ j < 264, gOf (σB { B := c2581F t } (c2581 t).S) ((c2581 t).envAt cd g st.data) j = g j := fun j hj ↦ by
     have hl := beq_iff_eq.1 (List.all_eq_true.1 o3 j (List.mem_range.2 hj))
@@ -60,9 +61,9 @@ theorem end_start {t : Nat} (ht : t < 2)
   refine ⟨_, hA.edge (t := { e := { B := c2581F t } }) hA.m hA.pc o1 (fresh2_none o2) (fun _ hq ↦
       absurd hq List.not_mem_nil)
     (fun _ hq ↦ absurd hq List.not_mem_nil) fun _ _ _ ↦ ?_⟩
-  obtain ⟨hB, hr, wins, b, l, σ, ba, hM, P, hln, hb⟩ := hA.p
-  have H : EndF rt S σ0 T pool wp cell sc a cd tb m0 (ownL g) (freed1 a) l σ g st.data :=
-    ⟨hB.base, hB.con0, hB.con1, hB.mlog, hr, hB.pub, hB.qlen, hB.addrs, P, wins, b, ba, hM,
+  obtain ⟨hB, hQ, hr, wins, b, l, σ, ba, hM, P, hln, hb⟩ := hA.p
+  have H : EndF Q rt S σ0 T pool wp cell sc a cd tb m0 (ownL g) (freed1 a) l σ g st.data :=
+    ⟨hB.base, hB.con0, hB.con1, hB.mlog, hQ, hr, hB.pub, hB.qlen, hB.addrs, P, wins, b, ba, hM,
       fun x hx ↦ hln x (by
         rw [← blocksE_same ((SameLen.refl b).bcF a (winsB a wins))]
         exact (blocksE_perm g ba _).mem_iff.2 hx), hb.wit⟩
@@ -77,7 +78,7 @@ theorem end_start {t : Nat} (ht : t < 2)
 /-- **`free` of the first of the build's own blocks.** -/
 theorem own_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
-    {y : BitVec 64 × Nat} {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG rt S σ0 T pool wp cell sc a cd tb m0
+    {y : BitVec 64 × Nat} {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG Q rt S σ0 T pool wp cell sc a cd tb m0
     fun _ ↦ y :: ys) g st)
     (hAr : A.rs = rsF) (hAl : A.labels = labs1) {lf : Leaf} (hstop : lf.stop = .call "free" B.i ∨
     lf.stop = .callAt (.label "free") B.i)
@@ -85,7 +86,7 @@ theorem own_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hrs : B.rs.length ≤ pB (σB { B := B, call := some "free" } lf.S) [] A B)
     (ho : ∀ p ∈ σB { B := B, call := some "free" } lf.S, 264 ≤ p.1)
     (hl : lf.Holds (A.envAt cd g st.data) cd st1) (hrdi : reg st1.data .rdi = y.1) (hy0 : 0 < y.2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndG rt S σ0 T pool wp cell sc a cd tb m0
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndG Q rt S σ0 T pool wp cell sc a cd tb m0
         (fun _ ↦ ys) g' d ∧
       ∀ j < 264, g' j = g j) g' st2) st1 := by
   have hS8 : 8 ≤ S := by omega
@@ -146,13 +147,13 @@ theorem own_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
 
 /-- **An edge** that drops an empty block. -/
 theorem own_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {y : BitVec 64 × Nat}
-    {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ y :: ys) g st)
+    {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ y :: ys) g st)
     (hAr : A.rs = rsF)
     {lf : Leaf} {t : Tgt} (hna : t.na = []) (hnb : t.nb = []) (hstop : lf.stop = .at t.e.B.i) (hok : edgeT A limF t lf.S
     = true)
     (hrs : t.e.B.rs.length ≤ pB (σB t.e lf.S) [] A t.e.B) (ho : ∀ p ∈ σB t.e lf.S, 264 ≤ p.1)
     (hl : lf.Holds (A.envAt cd g st.data) cd st1) :
-    ∃ g', AtT cd m0 t.e.B (EndG rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ ys) g' st1 := by
+    ∃ g', AtT cd m0 t.e.B (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ ys) g' st1 := by
   have h0 : A.rs[0]? = some (17, 2888 + 8) := by rw [hAr]; rfl
   have h4 : A.rs[4]? = some (56, 1) := by rw [hAr]; rfl
   obtain ⟨hm, -, hpc⟩ := hl

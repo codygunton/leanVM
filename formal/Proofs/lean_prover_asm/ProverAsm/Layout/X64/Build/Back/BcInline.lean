@@ -104,7 +104,8 @@ theorem bytes_eval [Kraken.Labels] {E : Env} {n w t : Nat} (h2 : E.vars 276 = Bi
   · rw [decide_eq_false hx, ite_eq_right Bool.false_ne_true, Nat.min_eq_right (Nat.le_of_not_lt hx)]
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
       {σ : RtState} {ba : BufAddrs}
@@ -143,7 +144,7 @@ theorem gOf_same [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {E : Env} (h
 
 /-- `bytecode_count`'s length, as the inline loop reads it. -/
 theorem count_eval (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {m : Nat}
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {m : Nat}
     (hA : AtT cd m0 c2693 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st) :
     (Sym.load 1 264 8).eval (c2693.envAt cd g st.data) = BitVec.ofNat 64 a.bytecodeCount.size := by
   refine ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' ?_
@@ -156,7 +157,7 @@ theorem count_eval (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
 
 /-- **A task's chunk** (2693 to 2743). -/
 theorem head_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w t g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Mid5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         t st') st := by
@@ -223,7 +224,7 @@ theorem bc_ptr [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc prove
 
 /-- **To task `t`'s first slot** (2743 to 2745). -/
 theorem slot0_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Mid5 rt S σ0 T pool wp cell sc a cd tb m0
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Mid5 rt S σ0 T pool wp cell sc a cd tb m0
     g0 dS wins b l σ ba w t st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         t 0 st') st := by
@@ -257,7 +258,8 @@ theorem slot0_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 
 /-- **A slot is written** (2745 to 2756). -/
 theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Slot5 rt S σ0 T pool wp cell sc a cd tb m0
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Slot5 rt S σ0 T pool wp cell sc a cd tb
+    m0
     g0 dS wins b l σ ba w t j st)
       :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Wrote5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
@@ -330,7 +332,8 @@ theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 
 /-- **After a slot** (2756): the next slot, the next task, or the end. -/
 theorem next5_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote5 rt S σ0 T pool wp cell sc a cd tb m0
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote5 rt S σ0 T pool wp cell sc a cd tb
+    m0
     g0 dS wins b l σ ba w t j st)
       :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
@@ -432,7 +435,7 @@ theorem next5_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 
 /-- **The inline loop from a slot on.** -/
 theorem slots_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : ∀ (k t j : Nat) {st : MachineState},
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : ∀ (k t j : Nat) {st : MachineState},
     lenOf wins 4 ≤ w * t + j + k →
       Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w t j st →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ End5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
@@ -463,7 +466,7 @@ theorem slots_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 
 /-- **The inline loop writes all slots.** -/
 theorem loop5_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {g : Nat → BitVec 64}
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {g : Nat → BitVec 64}
     (H : Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w 0 g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ End5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         st') st := by
@@ -478,7 +481,7 @@ theorem loop5_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 /-- **S5 with the inline path of D5** (2382): to the end with all slots written, to a stop, or to the publication. -/
 theorem s5_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} (hA : AtT cd m0 c2382 P g st)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (∃ w, Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b
         l σ ba w st') ∨
       End5 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba st') st := by

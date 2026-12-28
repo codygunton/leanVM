@@ -44,7 +44,8 @@ theorem shl_fifty : ∀ s < 64, BinOp.apply .shl .W64 (BitVec.ofNat 64 50) (BitV
     (50 * 2 ^ s) := by decide +kernel
 
 section
-variable [Host] {rt : Runtime} {S Sf : Nat} {σ0 σ σ2 : RtState} {T : Nat} {pool wp cell tb it : BitVec 64}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ σ2 : RtState} {T : Nat}
+    {pool wp cell tb it : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {cd t : Nat}
   {m0 d d2 : MachineData} {l : Nat → BitVec 64 × Nat} {wins : Array Win} {bP : Bufs} {ba : BufAddrs}
       {fr : List (BitVec 64 × Nat)}
@@ -96,7 +97,7 @@ theorem prog_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
 /-- **A leaf at the call of table `t`'s fill** that passes `fillOk`: its arguments, the `FillCtx`, `IN_TASK`. -/
 theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (ht : t < 6) {P : (Nat → BitVec 64) →
     MachineData → Prop}
-    (hA : AtT cd m0 (cPd t) P g st) (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data)
+    (hA : AtT cd m0 (cPd t) P g st) (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data)
     (h223 : g 223 = BitVec.ofNat 64 (kindOf t).padding.size) (h225 : g 225 = BitVec.ofNat 64 (kindOf t).padding.size)
     {lf : Leaf}
     (hm : Match ((cPd t).envAt cd g st.data) lf.S st1.data) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
@@ -179,12 +180,13 @@ theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **The state after table `t`'s fill**, from its postcondition. -/
 theorem sg_fill (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l ba
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
+    ba
     bP σ g d)
     (C : FillRegs tb a m0 (winsB a wins) t g d)
     (hQ : TableFill.FillPost (callOf rt Sf σ T pool wp cell tb sc a m0 (winsB a wins) t l g d) d2) (hdf : d2.df = d.df)
     (he : ∀ j < 226, g' j = g j) :
-    ∃ σ2, SG rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a) wins bP l ba σ2 g' d2 ∧
+    ∃ σ2, SG Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a) wins bP l ba σ2 g' d2 ∧
       DoneS σ0 T sc m0 t (freed1 a) l ba bP σ2 g' d2 := by
   have hS8 : 8 ≤ S := by omega
   have E := fill_entry h hSf ht H R C
@@ -278,7 +280,9 @@ theorem sg_fill (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
         (by rw [hb]; omega) (by rw [hb]; omega)
   have hbl : ∀ x, x ∈ blocksE g ba (fillsTo bP (winsB a wins) a.fill t) ↔ x ∈ blocksE g ba bP := fun x ↦
       by rw [blocks_fills]
-  refine ⟨σ2, ⟨H.base.keep he2 hdf hgb, (he 214 (by omega)).trans H.rows, ?_, by rw [he 94 (by omega)]; exact H.link,
+  refine ⟨σ2, ⟨H.base.keep he2 hdf hgb,
+    by rw [he 94 (by omega), he 95 (by omega)]; exact H.sbuf, (he 214 (by omega)).trans H.rows, ?_,
+         by rw [he 94 (by omega)]; exact H.link,
       P2,
     fun x hx ↦ H.line x (by rw [blocks_ghosts he2] at hx; exact hx), ?_⟩, (he 221 (by omega)).trans R.prog, ?_⟩
   · rw [he 204 (by omega), he 95 (by omega)]
@@ -294,9 +298,10 @@ theorem sg_fill (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 theorem fill_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSf : Sf + 8 ≤ S)
     (hfs : TableFill.FillsSpec rt Sf cell tb sc.off) (ht : t < 6)
-    (hA : AtT cd m0 (cPd t) (PS4 rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (RowS σ0 T sc m0 t (freed1 a))) g st)
+    (hA : AtT cd m0 (cPd t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (RowS σ0 T sc m0 t (freed1 a))) g
+    st)
     :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cFl t) (PS4 rt S σ0 T pool wp cell sc a cd tb m0 (t + 1)
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cFl t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1)
         (freed1 a)
       (DoneS σ0 T sc m0 t (freed1 a))) g' s) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
@@ -330,7 +335,7 @@ theorem fill_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   have hF := h.frame
   have hsp := hfs v (kindOf t) hv σ T pool wp { sc with lines := l } (fa4 a (winsB a wins) t m0 g s.data.dmem) rfl
   rw [← hf (·.fill)] at hsp
-  refine (hA.callS (Stp := AtStop) (P' := PS4 rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a)
+  refine (hA.callS (Stp := AtStop) (P' := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) (freed1 a)
       (DoneS σ0 T sc m0 t (freed1 a)))
     (t := { e := { B := cFl t, call := some (methodOf t (·.fill)), resM := [(0, 1448, 226)], clim :=
               [(0, 1448, 1456)] } }) C.hl.1 C.ok C.pc rfl hsp E

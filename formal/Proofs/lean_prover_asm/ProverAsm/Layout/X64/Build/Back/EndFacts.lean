@@ -45,7 +45,8 @@ structure WitMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildAr
   bufs : BufsAt d.dmem ba b
 
 /-- **The facts of the end**: the blocks `fr` given back, `xs` still to give back besides the start's. -/
-structure EndF [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure EndF [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64)
     (m0 : MachineData) (xs fr : List (BitVec 64 × Nat)) (l : Nat → BitVec 64 × Nat) (σ : RtState) (g : Nat → BitVec 64)
@@ -54,6 +55,8 @@ structure EndF [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool w
   con0 : g 87 = addrOf ".LCPI325_0"
   con1 : g 165 = addrOf ".LCPI325_1"
   mlog : g 100 = UnOp.apply .ctz .W64 (g 24)
+  /-- The stack's length and address are those of `Q`, so the buffer is the one of 1856. -/
+  sbuf : (g 94, g 95) = Q
   rows : g 214 = BitVec.ofNat 64 (nStepsLog a.trace.keccak.size)
   pub : g 91 = pubW m0
   qlen : committedLen a.stackLayout.mu a.stackLayout.nLanes = some (g 94).toNat

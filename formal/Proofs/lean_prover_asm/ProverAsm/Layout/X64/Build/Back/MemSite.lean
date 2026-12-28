@@ -43,7 +43,8 @@ theorem cols4_get {ba : BufAddrs} {wins : Array Win} {c : Nat} (hc : c < 4) : ((
   rcases (show c = 0 ∨ c = 1 ∨ c = 2 ∨ c = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
 
 section
-variable [Host] {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
     {cd kc κ : Nat}
   {m0 dS d : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
@@ -72,7 +73,7 @@ theorem reads4 {F gb : BitVec 64} {gpow : Array K}
 /-- **The bytes that the closure reads**: in the frame above the words that the site writes, of the memory's cells, or
 of `g_powers`' buffer; none is of the windows. -/
 theorem read4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0 g d)
     (hq : InRegions (memoryImageReads (env4 a ba wins (rspOf m0) (proveBuildLoc.exec m0) (g0 22)) a.mem
     (gPowers a.run.span)) q) :
@@ -107,7 +108,7 @@ theorem read4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
 
 /-- Such a byte is data memory and off the stack below the frame. -/
 theorem read4_mem (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0 g d)
     (hq : MemoryImageJ (env4 a ba wins (rspOf m0) (proveBuildLoc.exec m0) (g0 22)) a.mem (gPowers a.run.span) a.mem.len
     q) :
@@ -136,7 +137,7 @@ theorem read4_mem (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **The closure's invariant** at a cut that knows its environment's words. -/
 theorem inv4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 A (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st)
     (h0 : A.rs[0]? = some (17, 2888 + 8))
       (h1 : A.rs[1]? = some (18, 296))
@@ -270,7 +271,7 @@ theorem bound4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
 
 /-- A byte of the closure's columns is of the windows. -/
 theorem col_win
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hq : InColumns ((List.range 4).map (colOf ba wins)) a.mem.len q) : WinB ba wins (· < 4) q := by
   obtain ⟨c0, hc0, hq⟩ := hq
   obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hc0
@@ -281,7 +282,7 @@ theorem col_win
 theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
     (hcpy : MemcpySpec Sm)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb
     m0 g0 dS wins b l σ ba c2331
       st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2336 (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ
@@ -443,7 +444,7 @@ theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clo
 theorem job4 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc) (h : BuildPre rt S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hd : DrainSpecMachine rt Sd cell sc.off) (hSd : rt.budget + 480 ≤ Sd)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2191 (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G4 wins ba g)
     (h76 : g 276 = BitVec.ofNat 64 (a.mem.len / 1024)) (hle : 1024 ≤ a.mem.len) :
     Disp.JobAt site4 rt S σ0 T pool wp cell sc m0 l (freed1 a) σ Sd (memoryImageJob (rspOf m0 + BitVec.ofNat 64 1344)
@@ -523,11 +524,12 @@ theorem job4 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc) (h
 theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
-    (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hT : 2 ≤ T) (C : C4 rt S σ0 T pool wp cell sc
+    (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hT : 2 ≤ T) (C : C4 Q rt S σ0 T pool wp cell
+    sc
     a cd tb m0 κ g0 dS wins b l σ
       ba)
     (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba c2191 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
         m0 κ g d wins b l σ ba) g st')
       st := by
   obtain ⟨hle, g, hA, G, h76⟩ := H
@@ -567,7 +569,7 @@ theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
     refine (hx fun j hj ↦ hho _ (hin j hj)).of_agree fun j hj ↦ ?_
     rw [add_ofNat_add]
     exact hst _ (hin j hj)
-  have hPB : ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g e.data wins b l σ ba :=
+  have hPB : ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g e.data wins b l σ ba :=
     ⟨l1, σ1, C.done I.old E.df E.past (fun x hx hx0 ↦ E.live x (C.bufs.fresh x hx hx0).1 (C.lines x hx))
       (fun x hx i hi ↦ by rw [hl1 i hi]; exact C.lines x hx i hi)
       (fun x hx q hq hn ↦ (E.same q (hbB hx hq).1 hn (hbB hx hq).2).trans (I.same x hx q hq hn)) hw⟩
@@ -606,10 +608,11 @@ theorem d4_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clos
     (hSd480 : rt.budget + 480 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
     (hcpy : MemcpySpec Sm)
-    (hκ : a.mem.len = 2 ^ κ) (hA : AtT cd m0 c2126 (BackF rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a))
+    (hκ : a.mem.len = 2 ^ κ) (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b)
+    (freed1 a))
     g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ,
-      C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st') st := by
+      C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st') st := by
   have hS8 : 8 ≤ S := by omega
   refine (len_step hp h hS8 hκ hA).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨wins, b, l, σ, ba, C, h1⟩
@@ -617,17 +620,17 @@ theorem d4_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clos
   -- a small memory's loop
   have loop : ∀ {s2}, Small4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba s2 →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
+      ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
           st') s2 := fun {s2} h2 ↦ by
     refine (loop_step hp h hS8 C h2).bind fun s3 h3 ↦ ?_
     refine (cells_run hp h hS8 C h2.1 a.mem.len 0 (by omega) h3).mono fun s4 h4 ↦ h4.imp_right fun ⟨g', hB⟩ ↦
         ⟨wins, b, ba, g', hB.imp
       (let I := hB.p; ⟨l, σ, C.done I.old I.df I.past (fun x hx hx0 ↦ (C.bufs.fresh x hx hx0).1) C.lines I.same
           I.done⟩)⟩
-  have fin : ∀ {s2 g2}, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba)
+  have fin : ∀ {s2 g2}, AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba)
       g2 s2 →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
+      ∃ wins b ba g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g
           st') s2 := fun h2 ↦
     (blocks_end hp h hS8 h2).mono fun _ ⟨g', h3⟩ ↦ .inr ⟨wins, b, ba, g', h3⟩
   rcases h1 with h1 | h1 | h1 | ⟨hT, h1⟩

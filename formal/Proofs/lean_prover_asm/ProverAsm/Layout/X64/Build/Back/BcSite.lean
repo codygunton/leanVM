@@ -75,7 +75,8 @@ theorem reads5 {F col gb tr p q : BitVec 64} {gpow : Array K} {bc : Array Nat}
   · exact .inr (.inr (.inr hq))
 
 section
-variable [Host] {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd kc κ : Nat}
   {m0 dS : MachineData} {g0 g : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat} {σ : RtState}
       {ba : BufAddrs} {w : Nat}
@@ -83,7 +84,8 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {T : Nat} {pool wp c
 
 /-- The bytes that the job reads: they are ones that a job may use, off the site's own writes and off the window. -/
 theorem byte5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0
+    dS
     wins b l σ ba 0 g st.data)
     (hp0 : UsizeAt m0.dmem (off (off (proveBuildLoc.exec m0) 56) 200) p.toNat)
     (hq : InRegions (countersReads (env5 (rspOf m0) (colOf ba wins 4) (g 22) (off (proveBuildLoc.exec m0) 56) p)
@@ -153,7 +155,7 @@ theorem byte5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
 
 /-- **The job's invariant** at the publication's start. -/
 theorem inv5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2468 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hn0 : lenOf wins 4 ≠ 0)
     (hp0 : UsizeAt m0.dmem (off (off (proveBuildLoc.exec m0) 56) 200) p.toNat) :
@@ -280,7 +282,7 @@ theorem word_sub {c : BitVec 64} {n w : Nat} {t : Claim} (hq : wordsW [c] w n t 
 theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPre rt S σ0 T pool wp
     cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hd : DrainSpecMachine rt Sd cell sc.off) (hSd : 48 ≤ Sd)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2468 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hn0 : lenOf wins 4 ≠ 0)
     (hN : g 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)) (hp0 : UsizeAt m0.dmem (off (off (proveBuildLoc.exec m0) 56)
@@ -342,10 +344,11 @@ theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.cod
 theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
-    (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ
+    (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0
+    κ
     g0 dS wins b l σ ba)
     (H : Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF rt S σ0 T pool wp cell sc a cd tb m0 (bcF a)
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a)
         (freed1 a)) g st') st := by
   obtain ⟨hT, hN2, g, hA, G, hN⟩ := H
   have hS8 : 8 ≤ S := by omega
@@ -384,7 +387,7 @@ theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
     refine ((Counters.counters_end hm hend).1 i hi fun j hj ↦ hho _ (hin j hj)).of_agree fun j hj ↦ ?_
     rw [add_ofNat_add]
     exact hst _ (hin j hj)
-  have hPB : BackF rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a) g e.data := by
+  have hPB : BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a) g e.data := by
     refine C.done I.old E.df E.past (fun x hx hx0 ↦ ?_) (fun x hx i hi ↦ by rw [hl1 i hi]; exact C.lines x hx i hi)
       (fun x hx q hq hn ↦ (E.same q (hbB hx hq).1 hn (hbB hx hq).2).trans (I.same x hx q hq hn)) hw
     exact E.live x (C.bufs.fresh x (C.blocks ▸ hx) hx0).1 (C.lines x hx)
@@ -418,8 +421,8 @@ theorem d5_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clos
     (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : AtT cd m0 c2382 P g st) (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g, AtT cd m0 c2581J (BackF rt S σ0 T pool wp cell sc a cd tb
+    (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb
         m0 (bcF a) (freed1 a)) g st')
       st := by
   have hS8 : 8 ≤ S := by omega

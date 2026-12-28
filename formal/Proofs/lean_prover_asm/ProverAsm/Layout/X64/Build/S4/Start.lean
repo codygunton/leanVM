@@ -184,7 +184,8 @@ end
 /-! ## The machine's state -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ1 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ σ1 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {cd : Nat} {m0 d : MachineData} {l1 : Nat → BitVec 64 × Nat} {ba : BufAddrs} {b bP : Bufs}
   {wins : Array Win} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
@@ -256,9 +257,9 @@ theorem padV_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **From D3's end to S4's first cut**, or a stop. -/
 theorem start_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
-    (hx : At2009 rt S σ0 T pool wp cell sc a cd tb m0 st) :
-    AtStop st ∨ ∃ g, AtT cd m0 c2009 (PS4 rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
-  rcases hx with hx | ⟨g, s, L, σ, σ1, l1, hA, hR, hV, h3, E⟩
+    (hx : At2009 Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    AtStop st ∨ ∃ g, AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
+  rcases hx with hx | ⟨g, s, hQ, L, σ, σ1, l1, hA, hR, hV, h3, E⟩
   · exact .inl hx
   refine .inr ⟨g, ?_⟩
   obtain ⟨hB, b, wins, w1, w2, w3, w4, σ', ba, P, hb, rfl, hpad⟩ := hV
@@ -319,8 +320,9 @@ theorem start_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       (List.mem_cons_of_mem _ (List.mem_append_left _ List.mem_cons_self)))) _ hq ?_
     rw [w4, ← hb.q, add_ofNat_add]
     exact inR _ (by omega)
-  have hSG : SG rt S σ0 T pool wp cell sc a cd tb m0 0 [] wins bP l1 ba σ1 g st.data :=
+  have hSG : SG Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] wins bP l1 ba σ1 g st.data :=
     { base := hB.keep (fun _ _ ↦ rfl) (E.df.trans hB.base.1.symm) hgb
+      sbuf := hQ
       rows := by rw [hR.lg, ← hR.log, hR.size]
       states := w4
       link := ⟨⟨b, w1, hpl⟩, w2, w3⟩
@@ -340,7 +342,7 @@ theorem start_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       have := D1.word_at hA hw r0 rfl
       rw [Fragment.fragBase_add m0 hc] at this
       rw [this.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine AtT.addWords (at_later (PB := PS4 rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) (i := 2009)
+  refine AtT.addWords (at_later (PB := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) (i := 2009)
     (ret := 2022) (regs := [(.rsp, .ptr 0 8), (.r13, .var 211), (.r14, progS), (.r15, .var 206)]) h hS8 hA rfl rfl hB
     P E.past (fun _ _ ↦ ⟨id, id⟩) (fun x hx ↦ ?_) c1856_ro c1856_move E.pc (fun p hp ↦ ?_)
     ⟨wins, bP, l1, ba, σ1, hSG, padV_of h hpad hbl E.live⟩) fun w hw i hi ↦ ?_

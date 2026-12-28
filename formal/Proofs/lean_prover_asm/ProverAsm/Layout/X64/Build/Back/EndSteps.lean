@@ -40,11 +40,12 @@ structure ExW (a : BuildArgs) (g : Nat → BitVec 64) : Prop where
   used : g 271 = BitVec.ofNat 64 a.memUsed
 
 /-- **The facts after the execution's move**, the blocks `rem` still to give back. -/
-def EndM [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def EndM [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64)
     (m0 : MachineData) (rem : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ fr l σ, (fr ++ rem).Perm a.taken ∧ EndF rt S σ0 T pool wp cell sc a cd tb m0 [] fr l σ g d ∧ ExW a g ∧
+  ∃ fr l σ, (fr ++ rem).Perm a.taken ∧ EndF Q rt S σ0 T pool wp cell sc a cd tb m0 [] fr l σ g d ∧ ExW a g ∧
     ∀ i < 296, d.dmem.get? (rspOf m0 + BitVec.ofNat 64 (480 + i)) = m0.dmem.get? (proveBuildLoc.exec m0 +
         BitVec.ofNat 64 i)
 
@@ -53,7 +54,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr rem : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {st st1 : MachineState} {q : BitVec 64}
@@ -150,7 +152,8 @@ theorem ExW.congr {g' : Nat → BitVec 64} (hw : ExW a g) (he : ∀ j < 272, g' 
 theorem rem_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) {y : BitVec 64 × Nat}
     (hA : AtT cd m0 A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsF ++ rest) (hAl : A.labels = labs1)
-    (H : EndM rt S σ0 T pool wp cell sc a cd tb m0 (y :: rem) g st.data) {lf : Leaf} (hstop : lf.stop = .call "free" B.i
+    (H : EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (y :: rem) g st.data) {lf : Leaf} (hstop : lf.stop = .call "free"
+    B.i
     ∨ lf.stop = .callAt
       (.label "free") B.i)
     (hok : callT A limZ { e := { B := B, call := some "free" } } lf.S = true) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
@@ -159,7 +162,7 @@ theorem rem_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hl : lf.Holds (A.envAt cd g st.data) cd st1) (hrdi : reg st1.data .rdi = y.1)
     (hrest : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt cd g st.data).regions[r]? = some (b, n) → 23 ≤ r → ∀ i < n,
       ∃ x ∈ rem, InRange x.1 x.2 (b + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndM rt S σ0 T pool wp cell sc a cd tb m0 rem
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem
         g' d ∧
       g' = gOf (σB { B := B, call := some "free" } lf.S) (A.envAt cd g st.data)) g' st2) st1 := by
   have hS8 : 8 ≤ S := by omega
@@ -232,7 +235,7 @@ theorem rem_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
 
 /-- **An edge between two cuts of the end** that writes only the return slot. -/
 theorem end_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT cd m0 A P g st)
-    (h0 : A.rs[0]? = some (17, 2888 + 8)) (H : EndM rt S σ0 T pool wp cell sc a cd tb m0 rem g st.data) {lf : Leaf}
+    (h0 : A.rs[0]? = some (17, 2888 + 8)) (H : EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem g st.data) {lf : Leaf}
     {t : Tgt} (hn : t.nb = [])
     (hstop : lf.stop = .at t.e.B.i) (hok : edgeT A limZ t lf.S = true) (ho : ∀ p ∈ σB t.e lf.S, 272 ≤ p.1)
       (hl : lf.Holds (A.envAt cd g st.data) cd st1)
@@ -241,7 +244,8 @@ theorem end_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       (pB (σB t.e lf.S) [] A t.e.B))
     (hna : ∀ q ∈ t.na, q.1.eval (t.e.B.envAt cd (gOf (σB t.e lf.S) (A.envAt cd g st.data)) st1.data) =
       (t.e.B.envAt cd (gOf (σB t.e lf.S) (A.envAt cd g st.data)) st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2) :
-    AtT cd m0 t.e.B (EndM rt S σ0 T pool wp cell sc a cd tb m0 rem) (gOf (σB t.e lf.S) (A.envAt cd g st.data)) st1 := by
+    AtT cd m0 t.e.B (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem) (gOf (σB t.e lf.S) (A.envAt cd g st.data)) st1 :=
+        by
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hstop] at hpc
   obtain ⟨fr, l, σ, hp, HE, hw, hmv⟩ := H

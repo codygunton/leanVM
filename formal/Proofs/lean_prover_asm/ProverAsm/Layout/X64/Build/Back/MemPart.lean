@@ -53,7 +53,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
     {cd kc κ : Nat}
   {m0 dS d : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
@@ -77,7 +78,7 @@ theorem win_words {F : Array Win → Bufs → Bufs} {n : Nat} (hM : ModelAt a n 
 
 /-- **The edge to a small memory's page**: the first page's address becomes a region. -/
 theorem page_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsz : a.mem.pages.size ≠ 0) {lf : Leaf}
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsz : a.mem.pages.size ≠ 0) {lf : Leaf}
     (hA : AtT cd m0 c2126 (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (h77 : g 277 = a.pagesBuf)
     (hs : lf.stop = .at 2164)
     (hok : edgeT c2126 limF { e := { B := c2164 }, na := [(.load 1 8 8, 24, 0)] } lf.S = true) (hw : writesWithin lf.S
@@ -132,14 +133,14 @@ theorem page_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 fill by blocks. -/
 theorem len_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hκ : a.mem.len = 2 ^ κ)
-    (hA : AtT cd m0 c2126 (BackF rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ wins b l σ ba, C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g
+    (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ wins b l σ ba, C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g
         st.data wins b l σ ba ∧
       (Page4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba st' ∨ Small4 rt S σ0 T pool wp cell sc a cd tb
           m0 g st.data wins b l σ ba
         st' ∨ Blocks4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba c2331 st' ∨ (2 ≤ T ∧
         Blocks4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba c2191 st'))) st := by
-  obtain ⟨hB, hrows, wins, b, l, σ, ba, hM, P, hln, hbm⟩ := hA.p
+  obtain ⟨hB, hQ, hrows, wins, b, l, σ, ba, hM, P, hln, hbm⟩ := hA.p
   obtain ⟨h24, hlt⟩ := len_ghost h hB
   obtain ⟨g1, hA1, f1, f2⟩ := sets (I := fun _ _ ↦ True) (fun _ _ _ _ _ ↦ trivial) (fun _ ↦ a.pagesBuf) [277]
       (hA.imp trivial) (by decide +kernel)
@@ -185,7 +186,7 @@ theorem len_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
     · exact ⟨2191, hx.1.1.1.1, by decide⟩
   rw [Bool.and_eq_true, Bool.and_eq_true] at hx
   obtain ⟨⟨c0, hw⟩, hx⟩ := hx
-  have C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba := ⟨hκ, hB, hrows, hM, fun c hc ↦ by
+  have C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba := ⟨hκ, hB, hQ, hrows, hM, fun c hc ↦ by
     have := co (List.all_eq_true.1 c0 c (List.mem_range.2 hc))
     rw [hlen c hc] at this
     simpa using this, P, hln, hbm⟩
@@ -242,7 +243,7 @@ theorem len_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
 
 /-- **To the loop's head from a page** (2164 to 2341). -/
 theorem page_small (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Page4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
       (fun st' ↦ Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st') st := by
   obtain ⟨hsm, hsz, g, hA, G⟩ := H
@@ -281,7 +282,7 @@ theorem page_small (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 
 /-- **To the loop's head** (2341 to 2348). -/
 theorem loop_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
       (fun st' ↦ Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba 0 st') st := by
   obtain ⟨hsm, g, hA, G, h64⟩ := H
@@ -314,8 +315,8 @@ theorem loop_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 
 /-- **The end of the fill by blocks** (2336 to 2382). -/
 theorem blocks_end (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 rt S σ0 T pool wp cell sc a cd tb
+    (hA : AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
         m0 κ g d wins b l σ ba) g st')
       st := by
   obtain ⟨l, σ, C⟩ := hA.p

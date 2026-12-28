@@ -167,7 +167,8 @@ theorem tgt5_plain {i : Nat} {t : Tgt} (h : tgt5 i = some t) : stopSites.contain
   split at h <;> cases h <;> exact ⟨by decide, rfl⟩
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
       {σ : RtState} {ba : BufAddrs}
@@ -207,7 +208,7 @@ theorem I5.ghost {d : MachineData} (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0
   ⟨fun j hj ↦ (he j hj).trans (I.old j hj), I.df, I.past, I.same, I.done⟩
 
 /-- **An edge of S5 and D5.** -/
-theorem edge5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 rt S σ0 T pool wp
+theorem edge5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
     (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st)
@@ -246,7 +247,7 @@ theorem set2 (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins
 
 /-- **The chunk is chosen** (2382 to 2421). -/
 theorem choose_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c2382 P g st) (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
+    (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ w g', AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g
         st.data wins b l σ ba 0) g'
       st' ∧
@@ -312,7 +313,7 @@ theorem G5.keep (G : G5 wins ba w g) (h1 : g' 274 = g 274) (h2 : g' 275 = g 275)
 
 /-- **The tasks are counted** (2421 to 2447). -/
 theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2421 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0
         dS wins b l σ ba 0) g' st' ∧
@@ -383,7 +384,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 
 /-- **To the publication, to the first task, or to the end** (2447). -/
 theorem part_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
+    (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2447 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hN : g 277 = BitVec.ofNat 64 (nTsk (lenOf wins 4) w)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w

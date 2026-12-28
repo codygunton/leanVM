@@ -49,11 +49,14 @@ structure ModelAt (a : BuildArgs) (qLen : Nat) (wins : Array Win) (b : Bufs) : P
   states : qkeccakSlots * stepsOf a ≤ (wins.getD 5 Win.empty).len
 
 /-- **The facts of the back part's cuts**, with the fills `F` done after the tables', the blocks `fr` given back. -/
-structure BackF [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure BackF [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (F : Array Win → Bufs → Bufs) (fr : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
   base : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d
+  /-- The stack's length and address are those of `Q`, so the buffer is the one of 1856. -/
+  sbuf : (g 94, g 95) = Q
   rows : g 214 = BitVec.ofNat 64 (nStepsLog a.trace.keccak.size)
   ex : ∃ wins b l σ ba, ModelAt a (g 94).toNat wins b ∧
     PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d ∧

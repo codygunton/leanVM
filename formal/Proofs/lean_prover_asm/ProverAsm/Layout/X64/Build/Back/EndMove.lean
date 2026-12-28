@@ -26,12 +26,13 @@ set_option Elab.async false
 def remL (a : BuildArgs) : List (BitVec 64 × Nat) := pagesL a ++ vecL a ++ urL a
 
 /-- **The facts after `g_powers`' `free`** (2624). -/
-def EndG [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def EndG [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64)
     (m0 : MachineData) (xs : (Nat → BitVec 64) → List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  ∃ fr l σ, (fr ++ remL a).Perm a.taken ∧ EndF rt S σ0 T pool wp cell sc a cd tb m0 (xs g) fr l σ g d
+  ∃ fr l σ, (fr ++ remL a).Perm a.taken ∧ EndF Q rt S σ0 T pool wp cell sc a cd tb m0 (xs g) fr l σ g d
 
 /-- The `memcpy`'s target. -/
 def tgtM : Tgt := { e := { B := c2632, call := some "memcpy", resM := resEx, clim := [(0, 488, 784)] } }
@@ -41,7 +42,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
       {st st1 : MachineState} {q : BitVec 64}
@@ -99,7 +101,7 @@ theorem exec_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 /-- **The execution's `memcpy`.** -/
 theorem move_call (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hcpy : MemcpySpec Sr)
-    (hA : AtT cd m0 c2624 (EndG rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) {lf : Leaf}
+    (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) {lf : Leaf}
     (hstop : lf.stop = .call "memcpy" 2632)
     (hok : callT c2624 limF tgtM lf.S = true) (rsp : lf.S.reg .rsp = some (.ptr 0 0)) (rdi : lf.S.reg .rdi = some
     (.ptr 0 488))
@@ -108,7 +110,8 @@ theorem move_call (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
       true)
     (ho : ∀ p ∈ σB tgtM.e lf.S, 271 ≤ p.1) (hrs : c2632.rs.length ≤ pB (σB tgtM.e lf.S) (exOf [] resEx) c2624 c2632)
     (hl : lf.Holds (c2624.envAt cd g st.data) cd st1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 c2632 (EndM rt S σ0 T pool wp cell sc a cd tb m0 (remL a)) g'
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
+        g'
         st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨fr, l, σ, hp, HE⟩ := hA.p
@@ -180,7 +183,8 @@ theorem move_call (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
       gC (σB tgtM.e lf.S) [] resEx (c2624.envAt cd g st.data) d2 q = gOf (σB tgtM.e lf.S) (c2624.envAt cd g st.data)
           q := fun {q} hq d2 ↦
     gC_gok _ _ _ _ d2 q hq
-  refine (hA.call (t := tgtM) (P' := EndM rt S σ0 T pool wp cell sc a cd tb m0 (remL a)) hm hok hpc rfl hcpy hPc fun st2
+  refine (hA.call (t := tgtM) (P' := EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a)) hm hok hpc rfl hcpy hPc
+      fun st2
       hq ↦ ?_).mono
     fun _ ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩
   obtain ⟨⟨⟨dm, hpost, hsc⟩, hk12⟩, hdf2⟩ := hq

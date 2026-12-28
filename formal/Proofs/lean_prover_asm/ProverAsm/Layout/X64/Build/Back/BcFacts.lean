@@ -35,7 +35,8 @@ noncomputable def valB (a : BuildArgs) (i : Nat) : BitVec 64 :=
     kWord ((gPowers a.run.span).getD (a.bytecodeCount.getD i 0) 0)
 
 /-- **What holds at 2382 and stays**: the ghosts `g0`, the memory `dS`. -/
-structure C5 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure C5 [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
+    64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64)
     (m0 : MachineData) (κ : Nat) (g0 : Nat → BitVec 64) (dS : MachineData) (wins : Array Win) (b : Bufs) (l : Nat →
@@ -43,6 +44,7 @@ structure C5 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp 
     (ba : BufAddrs) : Prop where
   κ : a.mem.len = 2 ^ κ
   base : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g0 dS
+  sbuf : (g0 94, g0 95) = Q
   rows : g0 214 = BitVec.ofNat 64 (nStepsLog a.trace.keccak.size)
   model : ModelAt a (g0 94).toNat wins b
   lens : ∀ c < 4, lenOf wins c = a.mem.len
@@ -134,18 +136,19 @@ theorem win4_le {a : BuildArgs} {n : Nat} {wins : Array Win} {b : Bufs} (hM : Mo
   · cases h1
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS d d' : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
       {σ : RtState} {ba : BufAddrs}
     {m w : Nat}
   {q : BitVec 64}
 
-theorem C5.blocks (_C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
+theorem C5.blocks (_C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
     blocksE g0 ba (memF a (winsB a wins) b) = blocksE g0 ba b := blocksE_same ((SameLen.refl b).memF a _) g0 ba
 
 /-- **The window is in the stack `q`**, a block of the build. -/
-theorem C5.col (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
+theorem C5.col (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
     (lenOf wins 4 ≠ 0 → (ba.q, 8 * (g0 94).toNat) ∈ ba.blocks (memF a (winsB a wins) b) ∧
     ba.q.toNat + 8 * (g0 94).toNat ≤ 2 ^ 64 ∧
         (colOf ba wins 4).toNat + 8 * lenOf wins 4 ≤ 2 ^ 64 ∧ (colOf ba wins 4).toNat = ba.q.toNat + 8 *
@@ -174,7 +177,7 @@ theorem C5.col (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l �
     exact inR _ (by omega)
 
 /-- The window's length is small. -/
-theorem C5.small (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : lenOf wins 4 ≤ 2 ^ 60 := by
+theorem C5.small (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : lenOf wins 4 ≤ 2 ^ 60 := by
   by_cases h : lenOf wins 4 = 0
   · omega
   · obtain ⟨hm, hq, hc, he⟩ := C.col.1 h
@@ -188,7 +191,7 @@ theorem C5.small (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l
     omega
 
 /-- A byte of the window: in the block of `q`, loose. -/
-theorem C5.colByte (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : InRange (colOf ba wins 4)
+theorem C5.colByte (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : InRange (colOf ba wins 4)
     (8 * lenOf wins 4) q) :
     ∃ x ∈ ba.blocks (memF a (winsB a wins) b), x ∈ blocksE g0 ba (memF a (winsB a wins) b) ∧ x ∈ σ.live ∧
         InRange x.1 x.2 q ∧ (σ0.own q ∨ Unm m0 q) :=
@@ -201,14 +204,14 @@ theorem C5.colByte (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b
   exact ⟨_, hm, hE, (C.bufs.byte hE this).1, this, (C.bufs.byte hE this).2.1⟩
 
 /-- **The window's bytes were the runtime's.** -/
-theorem C5.loose (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : InRange (colOf ba wins 4)
+theorem C5.loose (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : InRange (colOf ba wins 4)
     (8 * lenOf wins 4) q)
     {fr : List (BitVec 64 × Nat)} : LooseF σ0 T sc fr m0 q := by
   obtain ⟨-, -, -, -, -, ho⟩ := C.colByte hq
   exact looseF_own ho
 
 /-- A block of the build but `q`'s holds no byte of the window. -/
-theorem C5.off (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {x : BitVec 64 × Nat}
+theorem C5.off (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {x : BitVec 64 × Nat}
     (hx : x ∈ [gbOf g0, (g0 98, 864), (g0 99, 648), (g0 173, 16 * nCols)]) (hq : InRange x.1 x.2 q) :
     ¬ InRange (colOf ba wins 4)
       (8 * lenOf wins 4) q :=
@@ -220,7 +223,8 @@ theorem C5.off (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l �
       from C.bufs.apart)).2.2 x hx y hy q hq hin
 
 /-- The four blocks stay. -/
-theorem I5.keep4 (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc a
+theorem I5.keep4 (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc
+    a
     tb m0 g0 dS wins b l σ ba m g
     d)
     {x : BitVec 64 × Nat} (hx : x ∈ [gbOf g0, (g0 98, 864), (g0 99, 648), (g0 173, 16 * nCols)])
@@ -229,20 +233,22 @@ theorem I5.keep4 (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l
   I.same x (List.mem_append_left (ba.blocks (memF a (winsB a wins) b)) hx) q hq (C.off hx hq)
 
 /-- The start's facts at a later memory. -/
-theorem I5.base (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc a
+theorem I5.base (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc
+    a
     tb m0 g0 dS wins b l σ ba m g
     d) :
     BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d :=
   C.base.keep (fun j hj ↦ I.old j (by omega)) (I.df.trans C.base.base.1.symm) fun _ hq ↦ I.keep4 C (by simp) hq
 
 /-- **The facts at the start.** -/
-theorem C5.start (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : I5 rt S σ0 T pool wp cell sc a tb
+theorem C5.start (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : I5 rt S σ0 T pool wp cell sc a
+    tb
     m0 g0 dS wins b l σ ba 0 g0
     dS :=
   ⟨fun _ _ ↦ rfl, C.base.base.1, C.past, fun _ _ _ _ _ ↦ rfl, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **Across writes** of the frame, of `IN_TASK` and of slots from `m` on. -/
-theorem I5.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 rt S σ0 T pool wp
+theorem I5.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
     (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m g d) (hm : m ≤ lenOf wins 4) (he : ∀ j < 264, g' j =
@@ -287,12 +293,14 @@ theorem I5.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     omega
 
 /-- **A new start** at a later memory with no slot written. -/
-theorem C5.restart (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc
+theorem C5.restart (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell
+    sc
     a tb m0 g0 dS wins b l σ ba 0
     g d) :
-    C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba := by
+    C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba := by
   obtain ⟨hq, hcl⟩ := memF_clear C.κ C.model C.lens
-  refine ⟨C.κ, I.base C, (I.old 214 (by decide)).trans C.rows,
+  refine ⟨C.κ, I.base C, by rw [I.old 94 (by decide), I.old 95 (by decide)]; exact C.sbuf,
+    (I.old 214 (by decide)).trans C.rows,
     by rw [I.old 94 (by decide)]; exact C.model, C.lens, I.past, fun x hx ↦ C.lines x ?_, ?_⟩
   · unfold blocksE gbOf at hx ⊢
     rwa [I.old 22 (by decide), I.old 26 (by decide), I.old 98 (by decide), I.old 99 (by decide), I.old 173 (by decide)]
@@ -303,7 +311,7 @@ theorem C5.restart (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b
       fun x hx q hq hn ↦ I.same x hx q hq fun h ↦ hn ⟨4, rfl, h⟩
 
 /-- **All slots written**: the facts after the bytecode counters, for a later runtime `σ'` with the lines `l'`. -/
-theorem C5.done (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (he : ∀ j < 264, g j = g0 j)
+theorem C5.done (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (he : ∀ j < 264, g j = g0 j)
     (hdf : d.df = false) {σ' : RtState}
     {l' : Nat → BitVec 64 × Nat} (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' (freed1 a)
     (fun _ ↦ False) σ' d)
@@ -312,13 +320,14 @@ theorem C5.done (C : C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l 
     (8 * lenOf wins 4) q →
       d.dmem.get? q = dS.dmem.get? q)
     (hw : ∀ i < lenOf wins 4, WordAt d.dmem (colOf ba wins 4 + BitVec.ofNat 64 (8 * i)) 8 (valB a i).toNat) :
-    BackF rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a) g d := by
+    BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a) g d := by
   have hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d := C.base.keep (fun j hj ↦ he j (by omega))
       (hdf.trans C.base.base.1.symm)
     fun q hq ↦ hs _ (List.mem_append_left (ba.blocks (memF a (winsB a wins) b)) (show gbOf g0 ∈
       [gbOf g0, (g0 98, 864), (g0 99, 648), (g0 173, 16 * nCols)] by simp)) q hq
       (C.off (by simp) hq)
-  refine ⟨hB, (he 214 (by decide)).trans C.rows, wins, b, l', σ', ba, by rw [he 94 (by decide)]; exact C.model, P,
+  refine ⟨hB, by rw [he 94 (by decide), he 95 (by decide)]; exact C.sbuf,
+    (he 214 (by decide)).trans C.rows, wins, b, l', σ', ba, by rw [he 94 (by decide)]; exact C.model, P,
       fun x hx ↦ hln x ?_, ?_⟩
   · unfold blocksE gbOf at hx ⊢
     rwa [he 22 (by decide), he 26 (by decide), he 98 (by decide), he 99 (by decide), he 173 (by decide)] at hx

@@ -36,7 +36,8 @@ def valM (a : BuildArgs) (c i : Nat) : BitVec 64 := MemoryImage.memVal a.mem (gP
 def slotM (ba : BufAddrs) (wins : Array Win) (c i : Nat) : BitVec 64 := colOf ba wins c + BitVec.ofNat 64 (8 * i)
 
 /-- **What holds at 2126 and stays**: the ghosts `g0`, the memory `dS`. -/
-structure C4 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure C4 [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
+    64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64)
     (m0 : MachineData) (κ : Nat) (g0 : Nat → BitVec 64) (dS : MachineData) (wins : Array Win) (b : Bufs) (l : Nat →
@@ -44,6 +45,7 @@ structure C4 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp 
     (ba : BufAddrs) : Prop where
   κ : a.mem.len = 2 ^ κ
   base : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g0 dS
+  sbuf : (g0 94, g0 95) = Q
   rows : g0 214 = BitVec.ofNat 64 (nStepsLog a.trace.keccak.size)
   model : ModelAt a (g0 94).toNat wins b
   lens : ∀ c < 4, lenOf wins c = a.mem.len
@@ -69,7 +71,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS d d' : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
       {σ : RtState} {ba : BufAddrs}
@@ -77,11 +80,11 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell
   {q : BitVec 64}
 
 /-- The memory has a cell. -/
-theorem C4.pos (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : 0 < a.mem.len := by
+theorem C4.pos (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : 0 < a.mem.len := by
   rw [C.κ]; exact Nat.two_pow_pos κ
 
 /-- **The windows are pieces of the stack `q`**, a block of the build. -/
-theorem C4.stack (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
+theorem C4.stack (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
     (ba.q, 8 * (g0 94).toNat) ∈ ba.blocks b ∧ ba.q.toNat + 8 * (g0 94).toNat ≤ 2 ^ 64 ∧ 8 * (g0 94).toNat < 2 ^ 63 ∧
       ∀ c < 4, (wins.getD c Win.empty).off + a.mem.len ≤ (g0 94).toNat := by
   have h4 : ∀ c < 4, (wins.getD c Win.empty).off + a.mem.len ≤ (g0 94).toNat := fun c hc ↦
@@ -94,7 +97,7 @@ theorem C4.stack (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l
   exact ⟨hm, hf.2.2.2.1, (C.past.rt.1.2.1.2.2 _ hf.1).2.2.2.1, h4⟩
 
 /-- A slot's place in the stack. -/
-theorem C4.slot (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c i : Nat} (hc : c < 4)
+theorem C4.slot (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c i : Nat} (hc : c < 4)
     (hi : i < a.mem.len) :
     (slotM ba wins c i).toNat = ba.q.toNat + 8 * ((wins.getD c Win.empty).off + i) ∧ (slotM ba wins c i).toNat + 8 ≤ 2 ^
     64 := by
@@ -106,7 +109,7 @@ theorem C4.slot (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l 
   exact ⟨e, by omega⟩
 
 /-- **Different slots share no byte.** -/
-theorem C4.slot_ne (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c c' i i' : Nat} (hc : c < 4)
+theorem C4.slot_ne (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c c' i i' : Nat} (hc : c < 4)
     (hc' : c' < 4)
     (hi : i < a.mem.len)
     (hi' : i' < a.mem.len) (hne : c ≠ c' ∨ i ≠ i') (hq : InRange (slotM ba wins c i) 8 q) :
@@ -134,7 +137,7 @@ theorem col_slot {c n : Nat} (hq : InRange (colOf ba wins c) (8 * n) q) : ∃ i 
   rwa [add_ofNat_add, Nat.div_add_mod] at this
 
 /-- **Two windows share no byte.** -/
-theorem C4.win_ne (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c c' : Nat} (hc : c < 4)
+theorem C4.win_ne (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c c' : Nat} (hc : c < 4)
     (hc' : c' < 4) (hne : c ≠ c')
     (hq : InRange (colOf ba wins c) (8 * a.mem.len) q) : ¬ InRange (colOf ba wins c') (8 * a.mem.len) q := fun hq' ↦ by
   obtain ⟨i, hi, h1⟩ := col_slot hq
@@ -142,7 +145,7 @@ theorem C4.win_ne (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b 
   exact C.slot_ne hc hc' hi hi' (.inl hne) h1 h2
 
 /-- A byte of the windows is of a slot; a slot is in them. -/
-theorem C4.win_iff (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
+theorem C4.win_iff (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) :
     WinB ba wins (· < 4) q ↔ ∃ c < 4, ∃ i < a.mem.len, InRange (slotM ba wins c i) 8 q := by
   constructor
   · rintro ⟨c, hc, hq⟩
@@ -157,7 +160,7 @@ theorem C4.win_iff (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b
     exact inR _ (by omega)
 
 /-- A byte of the windows: in the block of `q`, loose. -/
-theorem C4.byte (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : WinB ba wins (· < 4) q) :
+theorem C4.byte (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : WinB ba wins (· < 4) q) :
     ∃ x ∈ ba.blocks b, x ∈ blocksE g0 ba b ∧ x ∈ σ.live ∧ InRange x.1 x.2 q ∧ (σ0.own q ∨ Unm m0 q) := by
   obtain ⟨hm, -, -, h4⟩ := C.stack
   obtain ⟨c, hc, hq⟩ := hq
@@ -172,13 +175,13 @@ theorem C4.byte (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l 
   exact ⟨_, hm, hE, (C.bufs.byte hE hin).1, hin, (C.bufs.byte hE hin).2.1⟩
 
 /-- **The windows' bytes were the runtime's.** -/
-theorem C4.loose (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : WinB ba wins (· < 4) q)
+theorem C4.loose (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hq : WinB ba wins (· < 4) q)
     {fr : List (BitVec 64 × Nat)} : LooseF σ0 T sc fr m0 q := by
   obtain ⟨-, -, -, -, -, ho⟩ := C.byte hq
   exact looseF_own ho
 
 /-- A block of the build but those of the buffers holds no byte of the windows. -/
-theorem C4.off (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {x : BitVec 64 × Nat}
+theorem C4.off (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {x : BitVec 64 × Nat}
     (hx : x ∈ [gbOf g0, (g0 98, 864), (g0 99, 648), (g0 173, 16 * nCols)]) (hq : InRange x.1 x.2 q) :
     ¬ WinB ba wins (· < 4) q := fun hc ↦ by
   obtain ⟨y, hy, -, -, hin, -⟩ := C.byte hc
@@ -187,7 +190,8 @@ theorem C4.off (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l �
     from C.bufs.apart)).2.2 x hx y hy q hq hin
 
 /-- The four blocks stay. -/
-theorem I4.keep4 (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I4 rt S σ0 T pool wp cell sc a
+theorem I4.keep4 (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I4 rt S σ0 T pool wp cell sc
+    a
     tb m0 g0 dS wins b l σ ba m g
     d)
     {x : BitVec 64 × Nat} (hx : x ∈ [gbOf g0, (g0 98, 864), (g0 99, 648), (g0 173, 16 * nCols)])
@@ -195,14 +199,16 @@ theorem I4.keep4 (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l
     d.dmem.get? q = dS.dmem.get? q := I.same x (List.mem_append_left (ba.blocks b) hx) q hq (C.off hx hq)
 
 /-- The start's facts at a later memory. -/
-theorem I4.base (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I4 rt S σ0 T pool wp cell sc a
+theorem I4.base (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I4 rt S σ0 T pool wp cell sc
+    a
     tb m0 g0 dS wins b l σ ba m g
     d) :
     BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d :=
   C.base.keep (fun j hj ↦ I.old j (by omega)) (I.df.trans C.base.base.1.symm) fun _ hq ↦ I.keep4 C (by simp) hq
 
 /-- **The facts at the start.** -/
-theorem C4.start (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : I4 rt S σ0 T pool wp cell sc a tb
+theorem C4.start (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : I4 rt S σ0 T pool wp cell sc a
+    tb
     m0 g0 dS wins b l σ ba 0 g0
     dS :=
   ⟨fun _ _ ↦ rfl, C.base.base.1, C.past, fun _ _ _ _ _ ↦ rfl, fun _ _ _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
@@ -213,7 +219,7 @@ theorem I4.ghost (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba
   ⟨fun j hj ↦ (he j hj).trans (I.old j hj), I.df, I.past, I.same, I.done⟩
 
 /-- **Across writes** of the frame, of `IN_TASK`, of slots from `m` on and of the stack below. -/
-theorem I4.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 rt S σ0 T pool wp
+theorem I4.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
     (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m g d) (hm : m ≤ a.mem.len) (he : ∀ j < 264, g' j = g
@@ -250,20 +256,21 @@ theorem I4.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     exact C.slot_ne hc hc' (by omega) h2 (.inr (by omega)) hin hx
 
 /-- **All slots written**: the facts after the memory's fill, for a later runtime `σ'` with the lines `l'`. -/
-theorem C4.done (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (he : ∀ j < 264, g j = g0 j)
+theorem C4.done (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (he : ∀ j < 264, g j = g0 j)
     (hdf : d.df = false) {σ' : RtState}
     {l' : Nat → BitVec 64 × Nat} (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' (freed1 a)
     (fun _ ↦ False) σ' d)
     (hlv : ∀ x ∈ blocksE g0 ba b, 0 < x.2 → x ∈ σ'.live) (hln : ∀ x ∈ blocksE g0 ba b, ∀ i < T, x ≠ lineBlock (l' i))
     (hs : ∀ x ∈ blocksE g0 ba b, ∀ q, InRange x.1 x.2 q → ¬ WinB ba wins (· < 4) q → d.dmem.get? q = dS.dmem.get? q)
     (hw : ∀ c < 4, ∀ i < a.mem.len, WordAt d.dmem (slotM ba wins c i) 8 (valM a c i).toNat) :
-    C5 rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l' σ' ba := by
+    C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l' σ' ba := by
   have hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d := C.base.keep (fun j hj ↦ he j (by omega))
       (hdf.trans C.base.base.1.symm)
     fun q hq ↦ hs _ (List.mem_append_left (ba.blocks b) (show gbOf g0 ∈ [gbOf g0, (g0 98, 864), (g0 99, 648),
         (g0 173, 16 * nCols)] by simp)) q hq
       (C.off (by simp) hq)
-  refine ⟨C.κ, hB, (he 214 (by decide)).trans C.rows, by rw [he 94 (by decide)]; exact C.model, C.lens, P, fun x hx ↦
+  refine ⟨C.κ, hB, by rw [he 94 (by decide), he 95 (by decide)]; exact C.sbuf,
+    (he 214 (by decide)).trans C.rows, by rw [he 94 (by decide)]; exact C.model, C.lens, P, fun x hx ↦
       hln x ?_, ?_⟩
   · unfold blocksE gbOf at hx ⊢
     rwa [he 22 (by decide), he 26 (by decide), he 98 (by decide), he 99 (by decide), he 173 (by decide)] at hx

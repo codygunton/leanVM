@@ -63,7 +63,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd t : Nat}
   {m0 d d1 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs}
       {ba : BufAddrs}
@@ -71,7 +72,7 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool w
 
 /-- **A byte of the witness's blocks** at a call from the frame's base. -/
 theorem SG.firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (hrsp : rspOf d = Fragment.fragBase m0)
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (hrsp : rspOf d = Fragment.fragBase m0)
     {x : BitVec 64 × Nat}
     (hx : x ∈ blocksE g ba bP) (hq : InRange x.1 x.2 q) :
     ¬ σ.own q ∧ (d.dmem.get? q).isSome ∧ ¬ scratch d Sr q ∧ ¬ Fragment.InFrag m0 2888 q := by
@@ -83,9 +84,9 @@ theorem SG.firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **A byte of the cut's regions** at a call from the frame's base. -/
 theorem SG.regs1 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) (hAl : A.labels = labs1)
-    (H1 : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d1) (hrsp : rspOf d1 = Fragment.fragBase m0)
+    (H1 : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d1) (hrsp : rspOf d1 = Fragment.fragBase m0)
     {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : (A.envAt cd g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬ σ.own (b + BitVec.ofNat 64 i) ∧ (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
@@ -159,8 +160,8 @@ theorem call_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hrs : A.rs = 
 /-- **`n_committed_columns`** (2060 to 2068). -/
 theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hnc : NCommittedSpec) (ht : t < 6)
-    (hA : AtT cd m0 (cH t) (PS4 rt S σ0 T pool wp cell sc a cd tb m0 t fr (HeadS m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cN t) (PS4 rt S σ0 T pool wp cell sc a cd tb m0 t fr
+    (hA : AtT cd m0 (cH t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (HeadS m0)) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cN t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (CountS m0 t)) g' s) ∨ AtStop s) st := by
   obtain ⟨wins, bP, l, ba, σ, H, h221⟩ := id hA.p
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
@@ -180,7 +181,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
   have hsp := hnc v (kindOf t) hv 0
   rw [← hf (·.nCommitted)] at hsp
   have he0 : ∀ q, ¬ scratch s.data 0 q := fun q hx ↦ Nat.not_lt_zero _ hx
-  refine (hA.call (P' := PS4 rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t))
+  refine (hA.call (P' := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t))
     (t := { e := { B := cN t, call := some (methodOf t (·.nCommitted)), res := [(.rax, 222)] } }) C.hl.1 C.ok C.pc rfl
     hsp hstk
     fun st2 hq ↦ ?_).mono fun _ ⟨g', _, hA'⟩ ↦ .inl ⟨g', hA'⟩
@@ -196,8 +197,8 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 /-- **`padding`** (2068 to 2076). -/
 theorem pad_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hpad : PaddingSpec rt Sr) (ht : t < 6)
-    (hA : AtT cd m0 (cN t) (PS4 rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 rt S σ0 T pool wp cell sc a cd tb m0 t fr
+    (hA : AtT cd m0 (cN t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (RowS σ0 T sc m0 t fr)) g' s) ∨
       AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
@@ -248,7 +249,7 @@ theorem pad_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
       · exact .inl (.inl (.inr (by unfold tableFillTables; exact List.mem_append_right _ hx)))
   have hsp := hpad v (kindOf t) hv σ
   rw [← hf (·.padding)] at hsp
-  refine (hA.callS (Stp := AtStop) (P' := PS4 rt S σ0 T pool wp cell sc a cd tb m0 t fr (RowS σ0 T sc m0 t fr))
+  refine (hA.callS (Stp := AtStop) (P' := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (RowS σ0 T sc m0 t fr))
     (t := { e := { B := cPd t, call := some (methodOf t (·.padding)), resM := resPd, clim := [(0, 328, 352)] } }) C.hl.1
     C.ok C.pc rfl hsp hpre
     fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) id

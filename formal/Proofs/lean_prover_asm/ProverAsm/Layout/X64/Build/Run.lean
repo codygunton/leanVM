@@ -39,11 +39,11 @@ set_option Elab.async false
 /-- **The tables' fills** (S4, 2009 to 2126), from D3's end to the facts that the back part starts from, or to a stop.
 -/
 def FillsRun [Host] (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
-  ∀ σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
-      At2009 rt S σ0 T pool wp cell sc a cd tb m0
+  ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
+      At2009 Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g, AtT cd m0 c2126 (BackF rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
+      ∃ g, AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
 
 /-- **The code that the build's fragment runs**: `prove_execution`'s at `cd`, and the jobs' closures. -/
 structure BuildCode [Host] (cd kt kj kR kL kLin kc km : Nat) : Prop where
@@ -103,11 +103,12 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
   · obtain ⟨κ, hκ⟩ := hκ
     refine (build_2009 hc.main hc.gPowers hc.padTail hc.run hc.lanes hc.linear h lib sort hl.malloc hl.tls hplt hl.drain
         budget claim job drain linear
-      hl.lone hl.alloc hl.free hl.reserve hl.sort hms hl.blockLanes).bind fun s1 h1 ↦ ?_
-    refine (hl.fills σ0 a m0 s1 ⟨κ, hκ⟩ h h1).bind fun s2 h2 ↦ ?_
+      hl.lone hl.alloc hl.free hl.reserve hl.sort hms hl.blockLanes).bind fun s1 ⟨Q, h1⟩ ↦ ?_
+    refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ h h1).bind fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g, h2⟩
     · exact .done _ (.inl h2)
-    exact back_run hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy hcpyM hκ h2
+    exact (back_run hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy hcpyM hκ h2).mono
+      fun _ hx ↦ hx.imp id fun hx ↦ ⟨hx.1, hx.2.1⟩
   · exact (start_stop hc.main h (by omega) hκ).mono fun _ hx ↦ .inl hx
 
 /-- **The build's fragment leaves the hole alone**: `BuildPost` at `rt`, from the contracts at the runtimes that own the

@@ -20,7 +20,8 @@ set_option Elab.async false
 
 public section
 
-variable [Host] {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
     {cd kc km κ : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
@@ -33,9 +34,10 @@ theorem back_run (hp : Placed code cd) (hpM : Placed ProverX64V3Clmul.Witness.Cl
     (hd : DrainSpecMachine rt Sd cell sc.off) (hSd480 : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
     (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
-    (hA : AtT cd m0 c2126 (BackF rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
+    (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data) st := by
+      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧
+        StackAt Q st'.data) st := by
   refine (d4_run hp hpM h hd hSd480 hSd (by omega) (Sr := S - 8) (by omega) (by omega) hcpyM hκ hA).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨wins, b, ba, g1, h1⟩
   · exact .done _ (.inl h1)

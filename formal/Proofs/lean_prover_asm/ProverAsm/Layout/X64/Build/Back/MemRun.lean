@@ -126,7 +126,8 @@ theorem shr10 {n : Nat} (h : n < 2 ^ 64) : BinOp.apply .shr .W64 (BitVec.ofNat 6
     Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h)]
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS d : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
       {σ : RtState} {ba : BufAddrs}
@@ -177,7 +178,7 @@ theorem leaf4 (hp : Placed code cd) (hA : AtT cd m0 A P g st) (h0 : A.rs[0]? = s
     rcases hs with hs | hs <;> rw [hs] at hi <;> cases hi
 
 /-- The build's own writes of a walk within the frame and `IN_TASK`. -/
-theorem walk4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 rt S σ0 T pool wp
+theorem walk4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
     (hA : AtT cd m0 A (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st)
@@ -191,7 +192,7 @@ theorem walk4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
       (inLimF h hA h0 h4 h56 hq).imp_right .inl
 
 /-- **An edge of D4** with no new region. -/
-theorem edge4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 rt S σ0 T pool wp
+theorem edge4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
     (hA : AtT cd m0 A (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st)
@@ -235,7 +236,7 @@ theorem count_lt (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     ((ctx4 a ba wins m0 (g0 22)).cellOf i).count < a.run.span := h.counts i hi
 
 /-- **The cell and its count's power are regions**, with the cell's slots. -/
-theorem open4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 rt S σ0 T pool wp
+theorem open4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
     (hA : AtT cd m0 A (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba i) g st) (hAr : A.rs = rsE)
@@ -330,7 +331,7 @@ theorem open4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
 
 /-- **To cell `i`** (2348 to 2361). -/
 theorem cell_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024)
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024)
     (H : Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Cell4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i
         st') st := by
@@ -442,7 +443,8 @@ theorem cell_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 
 /-- **Cell `i` is written** (2361 to 2379). -/
 theorem cell_write (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Cell4 rt S σ0 T pool wp cell sc a cd tb m0
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Cell4 rt S σ0 T pool wp cell sc a cd tb
+    m0
     g0 dS wins b l σ ba i st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Wrote4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         i st') st := by
@@ -534,7 +536,8 @@ theorem cell_write (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 
 /-- **After a cell** (2379): the next one, or the end. -/
 theorem cell_next (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote4 rt S σ0 T pool wp cell sc a cd tb m0
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote4 rt S σ0 T pool wp cell sc a cd tb
+    m0
     g0 dS wins b l σ ba i st) :
     Eventually (step1 Host.exe) (fun st' ↦ Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba (i + 1) st' ∨
       End4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st') st := by
@@ -580,7 +583,7 @@ theorem cell_next (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 
 /-- **The loop over a small memory's cells.** -/
 theorem cells_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (C : C4 rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024) :
+    (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024) :
     ∀ (k i : Nat) {st : MachineState},
       a.mem.len ≤ i + k →
       Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st →

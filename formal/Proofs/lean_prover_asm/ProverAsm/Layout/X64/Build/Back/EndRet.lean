@@ -53,7 +53,8 @@ theorem slice_of {d : DataMem} {p : BitVec 64} {xs : Array K} (hp : p ≠ 0 ∧ 
   exact nat8 this
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
       {q : BitVec 64}
@@ -82,7 +83,7 @@ theorem vecs_of {d : DataMem} {x : BitVec 64} {k n : Nat} {ps : Nat → BitVec 6
 /-- **The `Witness`** holds the model's `build`, when that is a witness. -/
 theorem end_witness (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
     (hκ : a.mem.len = 2 ^ κ)
-    (hA : AtT cd m0 c2656 (EndM rt S σ0 T pool wp cell sc a cd tb m0 []) g st) {w : StackWitness}
+    (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) {w : StackWitness}
     (hw : ProverAsm.Model.Witness.Columns.build 1 a.fill a.run a.stackLayout = some w) :
     ProverAsm.Statement.WitnessAt (fun _ ↦ True) st.data.dmem (frameAt m0 1824) w.q.toList
         (w.words.toList.map (·.toList))
@@ -307,7 +308,7 @@ theorem end_gpow (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
 -/
 theorem end_post (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
     (hκ : a.mem.len = 2 ^ κ)
-    (hA : AtT cd m0 c2656 (EndM rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
+    (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st.data := by
   have hrsp : rspOf st.data = rspOf m0 := D2.rsp_cut hA rfl (by decide +kernel)
   obtain ⟨hsl, hrg⟩ := end_slots h hA

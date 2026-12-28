@@ -23,12 +23,12 @@ set_option Elab.async false
 
 public section
 
-/-- **The state after D3's site** (2009): S3's facts `PD` at the state `s` before the site, the witness's
-buffers there at the runtime state `σ` of the site's start, and `End3` from `s`. -/
-@[expose] def At2009 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+/-- **D3's site is done** (`st`, 2009), from the cut `s` at 1856 with the ghosts `g`: S3's facts `PD` at `s`, and `End3`
+from `s`. -/
+@[expose] def JoinedAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (cd : Nat)
-    (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g s L σ σ1 l1, AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
+    (tb : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (s st : MachineState) : Prop :=
+  ∃ L σ σ1 l1, AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
     PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ S3.Pad3 σ0 T sc m0 a L g σ' ba b d) g s.data ∧
     D3.At3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ a.blocksBuf
         (g 204) (g 209)
@@ -37,10 +37,30 @@ buffers there at the runtime state `σ` of the site's start, and `End3` from `s`
         (g 204)
       a.blocks.size L s.data σ1 l1 st
 
+/-- **The state after D3's site** (2009), or a stop. The committed stack's length and address at 1856 are `Q`. -/
+@[expose] def At2009 [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (cd : Nat)
+    (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
+  AtStop st ∨ ∃ g s, (g 94, g 95) = Q ∧ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st
+
 section
-variable [Host] {rt : Runtime} {S Sr Ss Sd S2 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Ss Sd S2 : Nat} {σ0 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {cd kt kj kR kL kLin : Nat} {m0 : MachineData}
+
+/-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`. -/
+theorem site_2009 (hp : Placed code cd) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPre rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
+    (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
+    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s) :
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
+  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
+  exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
+    hy.imp id fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
 
 /-- **118 to 2009**: with D3's site. -/
 theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
@@ -57,14 +77,14 @@ theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     (hfree : FreeSpec rt Sr) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) (hsort : IpnsortHoleSpec rt Ss)
     (hms : MemsetSpec Sr)
     (hbl : BlockLanesIntoSpec rt Sr) :
-    Eventually (step1 Host.exe) (At2009 rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0, Host.addrOf (cd + 118)⟩ :=
+    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 Q rt S σ0 T pool wp cell sc a cd tb m0 st)
+      ⟨m0, Host.addrOf (cd + 118)⟩ :=
   (build_1856 (Stp := AtStop) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree (.of_spec hres)
     (.of_spec hsort) hms (.of_spec hbl)).bind fun s hx ↦ by
     rcases hx with ⟨g, hA⟩ | hx
-    · obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
-      exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).bind fun _ hy ↦
-        .done _ (hy.imp id fun ⟨σ1, l1, he⟩ ↦ ⟨g, s, L, σ, σ1, l1, hA, hR, hV, h3, he⟩)
-    · exact .done _ (.inl hx)
+    · exact (site_2009 hp hpR hpL hpLin h hd hbud hS2 hSd hlin Lo hA).mono fun _ hy ↦
+        ⟨(g 94, g 95), hy.imp id fun hy ↦ ⟨g, s, rfl, hy⟩⟩
+    · exact .done _ ⟨(0, 0), .inl hx⟩
 
 end
 

@@ -24,12 +24,13 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The state of S4 at a cut, the runtime's state and the workers' lines not said. -/
-def PS4 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PS4 [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (t : Nat) (fr : List (BitVec 64 × Nat)) (X : (Nat → BitVec 64 × Nat) → BufAddrs → Bufs →
     RtState → (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ wins bP l ba σ, SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d ∧ X l ba bP σ g d
+  ∃ wins bP l ba σ, SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d ∧ X l ba bP σ g d
 
 /-- No more said. -/
 abbrev noS : (Nat → BitVec 64 × Nat) → BufAddrs → Bufs → RtState → (Nat → BitVec 64) → MachineData → Prop :=
@@ -46,7 +47,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
@@ -68,13 +70,13 @@ theorem edge_sg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     {P : (Nat → BitVec 64) → MachineData → Prop} {n t : Nat}
     (hn : 216 ≤ n) {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs} {l : Nat → BitVec 64 × Nat}
     {ba : BufAddrs} {σ : RtState}
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) {lf : Leaf} {tg : Tgt}
     (hna : tg.na = []) (hnb : tg.nb = []) (hr : tg.e.res = []) (hrM : tg.e.resM = []) {st1 : MachineState}
     (E : EdgeAt n A g st.data cd lf tg st1)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ g', (∀ j < n, g' j = g j) → g' = gOf (σB tg.e lf.S) (A.envAt cd g st.data) →
-      SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g' st1.data →
+      SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g' st1.data →
       (∀ q, σ0.own q ∨ Unm m0 q → st1.data.dmem.get? q = st.data.dmem.get? q) → P' g' st1.data) :
     ∃ g', AtT cd m0 tg.e.B P' g' st1 := by
   have he : ∀ j < n, gOf (σB tg.e lf.S) (A.envAt cd g st.data) j = g j := fun j hj ↦ gOf_low E.old _ hj
@@ -88,8 +90,9 @@ theorem edge_sg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 /-- **The padding block's lanes freed**, if any (2009 to 2022). -/
 theorem start_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
-    (hA : AtT cd m0 c2009 (PS4 rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 cF1 (PS4 rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g' s)
+    (hA : AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g'
+        s)
         ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, hpad⟩ := id hA.p
@@ -136,8 +139,8 @@ theorem blocks_ghost (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
 /-- **The `Blocks`' buffer freed**, if any (2022 to 2027). -/
 theorem f1_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
-    (hA : AtT cd m0 cF1 (PS4 rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 cF2 (PS4 rt S σ0 T pool wp cell sc a cd tb m0 0 (freed1 a)
+    (hA : AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 cF2 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 (freed1 a)
         noS) g' s) ∨ AtStop s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, -⟩ := id hA.p

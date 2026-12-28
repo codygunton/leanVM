@@ -43,7 +43,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
       {σ : RtState} {ba : BufAddrs}
@@ -62,7 +63,7 @@ theorem S5.keep (H : S5 a wins ba w t g) (he : ∀ j, 274 ≤ j → j < 285 ∨ 
     (he _ (by decide) (by decide)).trans h9⟩
 
 /-- The build's own writes of a walk within the frame and `IN_TASK`. -/
-theorem walk5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 rt S σ0 T pool wp
+theorem walk5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
     (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st)
@@ -76,7 +77,8 @@ theorem walk5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
       (inLimF h hA h0 h4 h56 hq).imp_right .inl
 
 /-- The bounds of `bytecode_count` at a slot. -/
-theorem slot_bound (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (C : C5 rt S σ0 T pool wp cell sc a cd
+theorem slot_bound (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (C : C5 Q rt S σ0 T pool wp cell sc a
+    cd
     tb m0 κ g0 dS wins b l σ ba)
     (hi : i < lenOf wins 4) : ∃ hb : i < a.bytecodeCount.size, a.bytecodeCount[i] < a.run.span ∧ a.bytecodeCount.getD i
     0 = a.bytecodeCount[i] := by
@@ -105,7 +107,7 @@ theorem noWrap_in {x : BitVec 64 × Nat} {c : BitVec 64} {n : Nat} (hnw : NoWrap
     omega
 
 /-- **The slot's three regions are fresh**: its count's cell, its power's word, the slot. -/
-theorem fresh5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 rt S σ0 T pool wp
+theorem fresh5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
     {d' : MachineData} (I' : I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba i g' d')
@@ -166,7 +168,7 @@ theorem fresh5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
       · exact absurd rfl hne
 
 /-- **An edge to the slot loop's head** at slot `i`. -/
-theorem open5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 rt S σ0 T pool wp
+theorem open5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
     (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba i) g st) (hAr : A.rs = rsE)

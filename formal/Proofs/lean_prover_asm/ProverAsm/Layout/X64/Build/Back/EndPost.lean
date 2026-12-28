@@ -39,7 +39,8 @@ theorem word_bytes {d d' : DataMem} {x x' : BitVec 64} {v : Nat} (h : WordAt d x
     d.get? (x + BitVec.ofNat 64 i) = d'.get? (x' + BitVec.ofNat 64 i) := (h.byte hi).trans (h'.byte hi).symm
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
       {q : BitVec 64}
@@ -63,7 +64,7 @@ theorem wit_word (hA : AtT cd m0 c2656 P g st) {k : Nat} {v : Sym} (hw : (⟨0, 
 
 /-- **The slots that the caller reads later.** -/
 theorem end_slots (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT cd m0 c2656
-    (EndM rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
+    (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     SlotsAt (proveBuildLoc.slots m0) st.data.dmem ∧ RegsAt proveBuildLoc.regs m0 st.data := by
   obtain ⟨fr, l, σ, -, HE, hw, -⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, e7, e8⟩ := h.args.1
@@ -266,7 +267,7 @@ theorem end_trace (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **The layout moved into the `Witness`.** -/
 theorem end_layout (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c2656 (EndM rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
+    (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     (∀ i < 208, st.data.dmem.get? (off (frameAt m0 1824) (72 + i)) = m0.dmem.get? (off (frameAt m0 2432) i)) ∧
       LayoutAt st.data.dmem (off (frameAt m0 1824) 72) a.layout := by
   obtain ⟨fr, l, σ, hp, HE, -, -⟩ := hA.p

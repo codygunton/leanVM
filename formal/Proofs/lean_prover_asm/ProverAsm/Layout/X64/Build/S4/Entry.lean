@@ -63,7 +63,8 @@ theorem apart_bytes {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (ha 
   · exact h a ((Sym.inRange_iff ha').2 ⟨Nat.le_refl _, by omega⟩) ((Sym.inRange_iff hb').2 ⟨hle, by omega⟩)
 
 section
-variable [Host] {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd t : Nat}
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {wins : Array Win} {bP : Bufs} {ba : BufAddrs}
       {fr : List (BitVec 64 × Nat)}
@@ -140,14 +141,14 @@ theorem rodata_mem [Kraken.Labels] {r : BitVec 64 × Nat} (hr : r ∈ fillRodata
 /-! ## The context -/
 
 /-- A block of the witness does not wrap around. -/
-theorem SG.nw (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
+theorem SG.nw (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
     (hx : x ∈ blocksE g ba bP) (h0 : 0 < x.2) :
     Mapped d.dmem x.1 x.2 ∧ x.1.toNat + x.2 ≤ 2 ^ 64 :=
   have hf := H.bufs.fresh x (by rw [blocks_fills]; exact hx) h0
   ⟨hf.2.2.1, hf.2.2.2.1⟩
 
 /-- **The `KECCAK` input lanes** are in `q_keccak`'s window. -/
-theorem lanes_ks (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) :
+theorem lanes_ks (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) :
     KsAt d.dmem (g 204) (keccakInputsOf a.blocks (stepsOf a)).toList := by
   obtain ⟨b0, h1, -⟩ := H.link.ex
   have hw5 := (split_win h1 5).1
@@ -171,7 +172,8 @@ theorem lanes_ks (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba
 
 /-- **The `FillCtx` and the slices** are read from `fa4`'s bytes. -/
 theorem ctx_det (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (ht : t < 6)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l ba
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
+    ba
     bP σ g d)
     (C : FillRegs tb a m0 (winsB a wins) t g d) {d' : DataMem} (hag : ∀ p, (fa4 a (winsB a wins) t m0 g d.dmem).reads p
     → d'.get? p = d.dmem.get? p) :
@@ -220,7 +222,7 @@ theorem keccak_of (ht : t < 6) (hk : kindOf t = .keccak) : t = opKeccak := by
 
 /-- **The bytes that a fill writes** are in ranges that do not wrap around and are pairwise apart. -/
 theorem ws_layout (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (_ : t < 6)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) :
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) :
     (∀ r ∈ (fa4 a (winsB a wins) t m0 g d.dmem).regions ++ [(off (ctxP m0) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)],
     0 < r.2 → NoWrap r.1 r.2) ∧
       (((fa4 a (winsB a wins) t m0 g d.dmem).regions ++ [(off (ctxP m0) 96, 8),
@@ -306,7 +308,8 @@ theorem ws_layout (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **The precondition of table `t`'s fill.** -/
 theorem fill_entry (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
-    (H : SG rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l ba
+    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
+    ba
     bP σ g d)
     (C : FillRegs tb a m0 (winsB a wins) t g d) :
     TableFill.Entry (callOf rt Sf σ T pool wp cell tb sc a m0 (winsB a wins) t l g d) := by
