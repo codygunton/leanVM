@@ -258,7 +258,11 @@ roots = ["ProverAsm.Bus.X64.Kit"]
 [[lean_lib]]
 name = "ProverAsmBusLayoutOf"
 roots = []
-globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+globs = ["ProverAsm.Bus.X64.LayoutOf.+",
+  "ProverAsm.Bus.X64.BTree.Descent",
+  "ProverAsm.Bus.X64.BTree.Live",
+  "ProverAsm.Bus.X64.BTree.Model",
+  "ProverAsm.Bus.X64.BTree.Tree"]
 
 # `verifier::layout::tables` and the verifier's code it calls against their contracts
 # (`ProverAsm/Bus/X64/LayoutTables*`), through the symbolic executor's cuts.
