@@ -100,7 +100,7 @@ theorem commitArgs_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ �
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)
     (he : ExecAt m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
     (hl : a.layout = proveLayoutOfLoc.layoutRs m0)
-    (h : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) (h1 : 1 ≤ (reg m1 .r13).toNat)
+    (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) (h1 : 1 ≤ (reg m1 .r13).toNat)
     (h4 : (reg m1 .r13).toNat ≤ 4) :
     ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
       ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList

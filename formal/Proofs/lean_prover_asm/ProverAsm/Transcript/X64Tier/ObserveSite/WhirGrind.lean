@@ -138,7 +138,7 @@ theorem grind_step (hp : Placed code k) (hG : GrindSpec rt S' tb cell off) (htb 
         · unfold scratch at ha
           rw [inRange_iff (by rw [n3]; omega), n3] at ha
           omega
-        · have hw1 := whir_ok.off w hw
+        · have hw1 := (by decide : ∀ w ∈ whirSite.writes, w.1 + w.2 ≤ whirSite.psSlot) w hw
           have hP : whirSite.psSlot = 7824 := rfl
           have hwN := h1.slotN (o := w.1) (by omega)
           rw [inRange_iff (by rw [hwN]; omega), hwN] at ha
@@ -248,7 +248,7 @@ theorem grind_step (hp : Placed code k) (hG : GrindSpec rt S' tb cell off) (htb 
     · unfold scratch at ha
       rw [inRange_iff (by rw [n3]; omega), n3] at ha
       exact .inl (hin (by omega) (by omega))
-    · have hw1 := whir_ok.off w hw
+    · have hw1 := (by decide : ∀ w ∈ whirSite.writes, w.1 + w.2 ≤ whirSite.psSlot) w hw
       have hP : whirSite.psSlot = 7824 := rfl
       have hwN := h1.slotN (o := w.1) (by omega)
       rw [inRange_iff (by rw [hwN]; omega), hwN] at ha

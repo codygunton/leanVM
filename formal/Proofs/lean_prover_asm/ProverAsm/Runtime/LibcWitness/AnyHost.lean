@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.LibcWitness.Memalign
 public import ProverAsm.Runtime.LibcWitness.Realloc
 public import NativeRustcX64.Callees
 import ProverAsm.Heavy

@@ -3,15 +3,12 @@ module
 public import ProverAsm.Runtime.LibcWitness.Alloc
 
 /-!
-# `realloc` and `posix_memalign` meet their contracts
+# `realloc` meets its contract
 
 `realloc_spec`: `realloc(p, n)` reads the old block's size `n0` from its header, allocates `n`
 bytes by the core and, on success, copies the old block's first `min n0 n` bytes by a tail call of
 `memcpy`. The old block stays where it was, no longer live; the runtime does not take its bytes
 back.
-
-`posixMemalign_spec`: an alignment above 16 fails with `ENOMEM` (12); otherwise the core's block,
-aligned to 16, is stored at `out`.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -215,166 +212,6 @@ theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     simp only [hdi6, hdx6, hsi6, hd6] at this
     rw [bytesOf_congr' fun i hi => hpsame i (by omega)] at this
     exact this
-
-/-- **`posix_memalign` meets its contract**, for the witness's runtime. -/
-theorem posixMemalign_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : PosixMemalignSpec (wrt B) S := by
-  intro σ
-  refine spec_df' hdf (fun _ h => h.2) fun m hm => ?_
-  obtain ⟨⟨hpre, ⟨ka, hka, ha⟩, hmo, hno, hout, hga, hpos⟩, -⟩ := hm
-  have hstk0 := stackOk_zero hpre.1
-  rw [lbl hp (i := 41) rfl]
-  refine run0 hp rfl (by simp [pm0]) e_pm0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
-  have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
-  have hs1 : Saved m st1.data := Match.saved (match_nil _) hm1 (Env.wf_nil _) rfl (by decide)
-  have hsp1 : reg st1.data .rsp = rspOf m := Match.reg_eq (match_nil _) hm1 rfl rfl
-  have hrax1 : reg st1.data .rax = 12#64 := hm1.regs .rax _ rfl
-  have h12 : (12#64 : BitVec 64).setWidth 32 ≠ 0 := fun h => by
-    have := congrArg BitVec.toNat h
-    simp at this
-  have hpc1 := pc_cond (P := 16 < (reg m .rsi).toNat) hpc1 (by
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, Env.ofMachine_regs]
-    rw [toNat_eq_iff]
-    simp only [BitVec.toNat_ofNat]
-    by_cases h : 16 < (m.regs.get64 .rsi).toNat
-    · simp [h, show ¬ (m.regs.get64 .rsi).toNat < 16 by omega,
-        show (m.regs.get64 .rsi).toNat ≠ 16 by omega]
-    · simp only [h, decide_false]
-      simp
-      omega)
-  by_cases hbig : 16 < (reg m .rsi).toNat
-  · rw [ite_eq_left hbig, lbl hp (i := 46) rfl] at hpc1
-    refine Eventually.mono (ret0 hp (i := 46) rfl (by simp [pm5]) e_pm5 rfl rfl rfl (by decide)
-      hpc1 hstk0 hsp1 hd1) fun st2 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, .inr ⟨(by rw [h4, hrax1]; exact h12), rtPost_same hpre (hs1.trans h5) h3 _, rfl⟩,
-        holeKept_of_eq h3⟩
-  rw [ite_eq_right hbig] at hpc1
-  have hk4 : ka ≤ 4 := by
-    apply Classical.byContradiction
-    intro hk
-    have : 2 ^ 5 ≤ 2 ^ ka := Nat.pow_le_pow_right (by decide) (by omega)
-    omega
-  refine run0 hp rfl (by simp [pm1]) e_pm1 (fun _ h => nomatch h) hpc1 fun st2 hm2 hpc2 => ?_
-  simp only [PcOk] at hpc2
-  rw [lbl hp (i := 23) rfl] at hpc2
-  have hd2 := (hm2.dmem_eq (Env.wf_nil _) rfl).trans hd1
-  have hs2 := hs1.trans (Match.saved (match_nil _) hm2 (Env.wf_nil _) rfl (by decide))
-  have hsp2 : reg st2.data .rsp = rspOf m := (Match.reg_eq (match_nil _) hm2 rfl rfl).trans hsp1
-  have hrdi2 : reg st2.data .rdi = reg m .rdx := by
-    show st2.data.regs.get64 .rdi = _
-    rw [hm2.regs .rdi _ rfl]
-    exact Match.reg_eq (r := .rdx) (match_nil _) hm1 rfl rfl
-  have hr92 : reg st2.data .r9 = reg m .rdi := by
-    show st2.data.regs.get64 .r9 = _
-    rw [hm2.regs .r9 _ rfl]
-    exact Match.reg_eq (r := .rdi) (match_nil _) hm1 rfl rfl
-  have hr82 : (reg st2.data .r8).toNat = 3 := by
-    show (st2.data.regs.get64 .r8).toNat = _
-    rw [hm2.regs .r8 _ rfl]
-    rfl
-  refine Eventually.bind (core hp hpre hpc2 hd2 (by rw [hrdi2]; exact hpos))
-    fun st3 ⟨hpc3, hk3, hres⟩ => ?_
-  rw [hrdi2] at hres
-  refine disp hp hpc3 (by rw [hk3.r8, hr82]) fun st4 hpc4 hk4' ha4 hd4 => ?_
-  have hs4 := hs2.trans (hk3.saved.trans hk4'.saved)
-  have hsp4 : reg st4.data .rsp = rspOf m := hk4'.rsp.trans (hk3.rsp.trans hsp2)
-  refine run0 hp (i := 43) rfl (by simp [pm2]) e_pm2 (fun _ h => nomatch h) hpc4
-    fun st5 hm5 hpc5 => ?_
-  have hd5 := (hm5.dmem_eq (Env.wf_nil _) rfl).trans hd4
-  have hs5 := hs4.trans (Match.saved (match_nil _) hm5 (Env.wf_nil _) rfl (by decide))
-  have hsp5 : reg st5.data .rsp = rspOf m := (Match.reg_eq (match_nil _) hm5 rfl rfl).trans hsp4
-  have ha5 : reg st5.data .rax = reg st3.data .rax :=
-    (Match.reg_eq (match_nil _) hm5 rfl rfl).trans ha4
-  have hpc5 := pc_cond (P := reg st3.data .rax = 0) hpc5 (by
-    rw [eval_test_self]
-    simp only [Sym.eval, Env.ofMachine_regs]
-    rw [show st4.data.regs.get64 .rax = reg st3.data .rax from ha4, Bool.eq_iff_iff, beq_iff_eq,
-      decide_eq_true_iff]
-    rfl)
-  by_cases h0 : reg st3.data .rax = 0
-  · rw [ite_eq_left h0, lbl hp (i := 45) rfl] at hpc5
-    have hd3 : st3.data.dmem = m.dmem := by
-      rcases hres with ⟨_, h⟩ | hA
-      · exact h
-      · exact absurd h0 hA.ne
-    refine run0 hp (i := 45) rfl (by simp [pm4]) e_pm4 (fun _ h => nomatch h) hpc5
-      fun st6 hm6 hpc6 => ?_
-    simp only [PcOk] at hpc6
-    have hrax6 : reg st6.data .rax = 12#64 := hm6.regs .rax _ rfl
-    refine Eventually.mono (ret0 hp (i := 46) rfl (by simp [pm5]) e_pm5 rfl rfl rfl (by decide)
-      hpc6 hstk0 ((Match.reg_eq (match_nil _) hm6 rfl rfl).trans hsp5)
-      ((hm6.dmem_eq (Env.wf_nil _) rfl).trans (hd5.trans hd3)))
-      fun st7 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, σ, .inr ⟨(by rw [h4, hrax6]; exact h12),
-        rtPost_same hpre ((hs5.trans (Match.saved (match_nil _) hm6 (Env.wf_nil _) rfl
-          (by decide))).trans h5) h3 _, rfl⟩, holeKept_of_eq h3⟩
-  rw [ite_eq_right h0] at hpc5
-  obtain ⟨h0', -⟩ | hA := hres
-  · exact absurd h0' h0
-  generalize hqd : reg st3.data .rax = q at hA ha5 h0
-  let out := reg m .rdi
-  have hr95 : reg st5.data .r9 = out := by
-    show st5.data.regs.get64 .r9 = _
-    rw [Match.reg_eq (r := .r9) (match_nil _) hm5 rfl rfl]
-    show reg st4.data .r9 = _
-    rw [hk4'.r9, hk3.r9, hr92]
-  let env := Env.ofMachine st5.data [(out, 8)]
-  have hwf : env.WF := Env.wf_of ⟨⟨fun i hi => by
-      rw [Env.ofMachine_mem0, hd5]
-      exact hA.kept _ (hmo i hi), hno⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match env sOut st5.data := match_ofMachine ⟨rfl, trivial⟩
-    ⟨by simp [Sym.eval, Env.base_ofMachine_eq]; exact hr95, trivial⟩ trivial trivial trivial
-  refine exec_at (blk hp rfl (by simp [pm3])) e_pm3 hwf (fun _ h => nomatch h) hpc5 hm
-    fun st6 hm6 hpc6 => ?_
-  simp only [PcOk] at hpc6
-  rw [lbl hp (i := 46) rfl] at hpc6
-  have hs6 := hs5.trans (Match.saved hm hm6 hwf rfl (by decide))
-  have hsp6 : reg st6.data .rsp = rspOf m := (Match.reg_eq hm hm6 rfl rfl).trans hsp5
-  have hrax6 : reg st6.data .rax = 0 := hm6.regs .rax _ rfl
-  have hw : WordAt st6.data.dmem out 8 q.toNat := by
-    have hb := hm6.bytesAt_write (r := 0) (o := 0) (n := 8) (b := out) (sz := 8) rfl (by omega)
-      (fun i hi' => findWrite_head hi')
-    simp only [BitVec.add_zero] at hb
-    refine (congrArg (WordAt _ _ 8) ?_).mp (wordAt_of_byteOf hb)
-    show (st5.data.regs.get64 .rax).toNat = _
-    rw [show st5.data.regs.get64 .rax = q from ha5]
-  have hno' := hno
-  unfold NoWrap at hno'
-  have hst6 : ∀ p, ¬ InRange out 8 p → st6.data.dmem.get? p = st3.data.dmem.get? p := by
-    intro p hp'
-    rw [hm6.get?_mem0 hwf, Env.ofMachine_mem0, hd5]
-    rintro ⟨w, hw', b, sz, hb, hb1, hb2⟩
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw'
-    subst hw'
-    cases hb
-    exact hp' ((inRange_iff hno').mpr ⟨by simpa using hb1, by simpa using hb2⟩)
-  have houtOwn : ∀ p, InRange out 8 p → ¬ σ.own p ∧ ¬ scratchRet m S p := by
-    intro p hp'
-    have e : p = out + BitVec.ofNat 64 (p - out).toNat := by
-      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      bv_omega
-    rw [e]
-    exact hout _ (by unfold InRange at hp'; omega)
-  have hslot : ∀ i < 8, st6.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
-      m.dmem.get? (rspOf m + BitVec.ofNat 64 i) := fun i hi => by
-    rw [hst6 _ (fun hr => (houtOwn _ hr).2 (slot_scratchRet hpre.1 hi))]
-    exact slot_same hpre hA.same i hi
-  refine Eventually.mono (ret1 hp (i := 46) rfl (by simp [pm5]) e_pm5 rfl rfl rfl (by decide) hpc6
-    hstk0 hsp6 hslot) fun st7 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-  have hs7 := hs6.trans h5
-  have hk37 : Kept st3.data.dmem st7.data.dmem := fun p hp' => by
-    rw [h3]
-    exact hm6.kept hwf p (by rw [Env.ofMachine_mem0, hd5]; exact hp')
-  refine ⟨grant σ q (reg m .rdx).toNat, .inl ⟨(by rw [h4, hrax6]; rfl), q,
-    ⟨savedOff_of_saved hs7, (wrt B).inv_frame _ _ _ hA.inv fun p hp' => by
-      rw [h3, hst6 p (fun hr => (houtOwn p hr).1 hp'.1)], LiveApart.kept hA.apart hk37,
-      fun p hp' => ?_, fun _ h => .inl h.1,
-      GotSlots.frame hA.got fun l hl i hi => by rw [h3, hst6 _ (hga l hl i hi)], rfl, rfl⟩,
-    fun _ h => .inl h.1, by rw [h3]; exact hw, hA.handed hpre _ hk37, ?_, rfl⟩,
-    hA.holeKept fun p hu => by rw [h3, hst6 p (not_inRange_of_unm hmo hu)]⟩
-  · have hno2 : ¬ σ.own p := fun h => hp' (.inl h)
-    have hni : ¬ InRange out 8 p := fun h => hp' (.inr (.inr (.inl h)))
-    rw [h3, hst6 p hni]
-    exact hA.same p hno2
-  · rw [ha]
-    exact aligned16 hA.al hk4
 
 end
 

@@ -131,7 +131,7 @@ variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Arra
 /-- **The commitment's sizes from the build**, for a run at the layout of its sizes whose `mu` passes the check: the
 build's `Witness` at `1824(%rsp)` holds some `w`, and the frame's words are the sizes of its stack. -/
 theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {m1 : MachineData} (h : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    {sc : Scratches} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
     (hr : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
     (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) :
@@ -141,7 +141,7 @@ theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : Rt
         (fun d p => ProverAsm.Contract.Bus.Callees.LayoutAt d p a.layout) a.mem.len.log2
         (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth a.trace.keccak.size ∧
       CommitSizes w.q.toList m := by
-  obtain ⟨_, chunk, hc, hrsp, -, -, -, -, -, -, -, -, -, -, -, -, hW⟩ := h
+  obtain ⟨_, chunk, hc, hrsp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hW⟩ := h
   obtain ⟨L, w, hL, hs, hw, hq⟩ := hr.build hl hc
   have hW := hW w hw
   have hf : proveBuildLoc.witness m1 = frameAt m 1824 := by
@@ -227,7 +227,7 @@ theorem commitSizes_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ 
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)
     (he : ExecAt m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
     (hl : a.layout = proveLayoutOfLoc.layoutRs m0)
-    (h : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) :
+    (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) :
     ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
       ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList))

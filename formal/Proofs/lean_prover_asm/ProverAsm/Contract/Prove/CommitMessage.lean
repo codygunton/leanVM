@@ -72,11 +72,12 @@ theorem witness_msgNe {R : BitVec 64 → Prop} {q : List K} {virtOut virtIn : Li
 /-- **The message's address at the commitment's start `m0`**, from the build's end `m`: the build has a witness, and the
 code between the two keeps the word at `1832(%rsp)`. -/
 theorem build_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a
+        m1 m)
     (hw : ∀ chunk, 0 < chunk →
       (ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout).isSome)
     (hk : frameWord m0 1832 = frameWord m 1832) : proveCommitLoc.msg m0 ≠ 0 := by
-  obtain ⟨_, chunk, hc, hrsp, -, -, -, -, -, -, -, -, -, -, -, -, hW⟩ := h
+  obtain ⟨_, chunk, hc, hrsp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hW⟩ := h
   obtain ⟨w, e⟩ := Option.isSome_iff_exists.mp (hw chunk hc)
   have hW := hW w e
   have hf : proveBuildLoc.witness m1 = frameAt m 1824 := by
@@ -91,7 +92,8 @@ theorem build_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {p
 `acc`, their layout is the verifier's of the rows' sizes, and the code after the build keeps the word at
 `1832(%rsp)`. -/
 theorem run_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a
+        m1 m)
     {κ : Nat} {img : LeanVM.Semantics.MemoryImage κ} {acc : LeanVM.Prover.Rows} {bytecode : List K}
     {L : LeanVM.Protocol.Verifier.Layout}
     (hL : LeanVM.Protocol.Verifier.buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)

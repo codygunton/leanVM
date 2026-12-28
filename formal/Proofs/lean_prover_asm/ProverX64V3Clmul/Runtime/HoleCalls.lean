@@ -319,7 +319,8 @@ theorem topology_init_hole (h : TopologyInitSpec rt S tb) : TopologyInitSpec (ho
   obtain ⟨a, b, c, d, e, f, g, i⟩ := ri
   refine (h σ0 m ⟨hpre0, tl, mp, nw, fun p hp ↦ let ⟨x, y, z⟩ := ns p hp; ⟨x, not_own_of_withHole y, z⟩, ga, w,
     staticsReady_unhole sr, staticsReady_unhole sk, u, onceVtable_unhole ov,
-    ⟨a, b, c, d, e, f, fun r hr ↦ ⟨(g r hr).1, fun j hj ↦ ⟨((g r hr).2 j hj).1, not_own_of_withHole ((g r hr).2 j hj).2⟩⟩, i⟩,
+    ⟨a, b, c, d, e, f, fun r hr ↦ ⟨(g r hr).1, fun j hj ↦ ⟨((g r hr).2 j hj).1,
+        not_own_of_withHole ((g r hr).2 j hj).2⟩⟩, i⟩,
     ⟨fun r hr ↦ let ⟨x, y, z⟩ := ti.1 r hr
       ⟨x, y, fun p hp ↦ let ⟨x, y, z⟩ := z p hp; ⟨x, not_own_of_withHole y, z⟩⟩, ti.2⟩, hrest⟩).mono fun st hst ↦ ?_
   exact hst.imp_left fun ⟨hpc, hrsp, σ1, T, hrt, hng, hkl, ht, hT, hk, hnew, hr⟩ ↦
@@ -361,7 +362,8 @@ theorem pool_init_hole (h : PoolInitSpec rt S tb off) : PoolInitSpec (holeRt rt 
 theorem contracts_hole {cell : BitVec 64} (h : Contracts rt S tb cell off) (hd : DrainSpec (holeRt rt d0) S cell off) :
     Contracts (holeRt rt d0) S tb cell off := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, -, h20⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, malloc_hole h7, calloc_hole h8, realloc_hole h9, posix_memalign_hole h10, free_hole h11,
+  exact ⟨h1, h2, h3, h4, h5, h6, malloc_hole h7, calloc_hole h8, realloc_hole h9, posix_memalign_hole h10,
+      free_hole h11,
     h12, tls_get_addr_hole h13, h14, h15, cxa_thread_atexit_hole h16, topology_init_hole h17, pool_init_hole h18, hd,
     once_call_hole h20⟩
 

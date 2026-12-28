@@ -201,12 +201,13 @@ name = "ProverAsmWitness"
 roots = []
 globs = ["ProverAsm.Witness.+"]
 
-# The host of all pinned functions, on which the premises of Prove's entry hold together: the top module of
-# `ProverAsm/Witness/Place/`, which `scripts/place-gen.py` writes (git ignores them). Run it, after
-# `Bridge/rustc_prover/build.sh`, before a build: this target names the module, so a build without it fails.
+# The host of all pinned functions, on which the premises of Prove's entry hold together (`Entry`), and the same
+# host with stand-ins for the pool's `drain` and setups, on which the runtime's contracts hold too (`Stand`): the
+# top modules of `ProverAsm/Witness/Place/`, which `scripts/place-gen.py` writes (git ignores them). Run it, after
+# `Bridge/rustc_prover/build.sh`, before a build: this target names the modules, so a build without them fails.
 [[lean_lib]]
 name = "ProverAsmWitnessPlace"
-roots = ["ProverAsm.Witness.Place.Entry"]
+roots = ["ProverAsm.Witness.Place.Entry", "ProverAsm.Witness.Place.Stand"]
 
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]

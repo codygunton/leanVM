@@ -40,8 +40,8 @@ every column with a window: `Model.Witness.Tables.Check`). The execution's memor
   directive `271`, which `gPowersTrampoline_spec` proves from its placement; `LanesSpec` and `LinearSpec` (proved: `linear_spec`, `cody/prover-fv/b-kwlinear` `980e4e320a`), from which
   `run_jobSpec` proves the trampoline of `write_committed`'s `run` dispatch at directive `1933` and its serial call at
   `2008`), and `block_lanes_into` (`BlockLanesIntoSpec`, directive `1828`, the padding block's lanes, stated here: no
-  branch states it). The runtime's (`Contracts`) are the end theorem's. The other callees' contracts, and `BuildSpec`,
-  which takes them all, are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
+  branch states it). The other callees' contracts, and `BuildSpec`, which takes them all and the runtime's
+  (`Contracts`), are `Contract.Layout.BuildCallees`'. The inlined dispatches' `Mutex::lock_contended` is not
   called: the pool is set up between two dispatches (`PoolReady`), its locks free.
 -/
 
@@ -52,7 +52,7 @@ namespace ProverAsm.Contract.Layout
 open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Build.X64 LeanVM.Protocol.Verifier
-open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables RodataSafe)
+open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables tlsIndexRegions RodataSafe)
 
 /-! ## The inputs in memory -/
 
@@ -64,13 +64,15 @@ def CellAt (d : DataMem) (a : BitVec 64) (c : ProverAsm.Model.Witness.Columns.Ce
   BytesAt d a c.word.toBytes ∧ U32At d (off a 24) c.count
 
 /-- `cpu::Memory` at `a`, 32 bytes: its pages, a `Vec<Box<[Cell; 2^16]>>`, at `0`, its buffer at `buf` holding the
-pages' addresses `pages`, and its length at `24`. None of its bytes wraps around: the struct's 32, the buffer's
+pages' addresses `pages`, none of them null (a `Box`'s),
+    and its length at `24`. None of its bytes wraps around: the struct's 32, the buffer's
 8-byte words (`movq (%r8,%rdi,8), %rdi`, assembly line 171131) and each page's `2^16` cells of 32 bytes (`movzwl
 %si, %esi; shll $5, %esi`, lines 171138 and 171139, `DerefTable`'s fill). -/
 def CellsAt (d : DataMem) (a : BitVec 64) (mem : ProverAsm.Model.Witness.Columns.Memory) (pages : Nat → BitVec 64)
     (buf : BitVec 64) : Prop :=
   NoWrap a 32 ∧ UsizeAt d (off a 24) mem.len ∧ VecAt d a buf mem.pages.size ∧ NoWrap buf (8 * mem.pages.size) ∧
     ∀ p (h : p < mem.pages.size), mem.pages[p].size = 2 ^ 16 ∧ UsizeAt d (off buf (8 * p)) (pages p).toNat ∧
+      (pages p).toNat ≠ 0 ∧
       NoWrap (pages p) (32 * 2 ^ 16) ∧
       ∀ i < 2 ^ 16, CellAt d (off (pages p) (32 * i)) (mem.pages[p].getD i ProverAsm.Model.Witness.Columns.Cell.unwritten)
 
@@ -239,6 +241,13 @@ def keccakInputsOf (blocks : Array KeccakState) (steps : Nat) : Array K :=
   Array.ofFn (n := qkeccakSlots * steps) fun i ↦
     (ProverAsm.Model.Witness.Columns.stateSlotsAt blocks (i.val % steps)).toArray.getD (i.val / steps) 0
 
+/-- **The `KECCAK` fill's input lanes cover its height**: `keccakInputsOf blocks steps` holds `25` lanes (at least)
+per instance, as the fill's `FillInv` asks (`25 · height ≤ inputs.size`, `height = steps`). -/
+theorem keccakInputsOf_size (blocks : Array KeccakState) (steps : Nat) :
+    25 * steps ≤ (keccakInputsOf blocks steps).size := by
+  simp only [keccakInputsOf, Array.size_ofFn, qkeccakSlots, keccakSegments, keccakDepth]
+  omega
+
 /-- **The tables' columns**, `build`'s `fill` input: column `i` of table `t` as `tables::fill_table` writes it,
 the model's `TableKind.fill` of the table on `FillCtx::new(trace, mem, gpow, prog, keccak_inputs, 2^taus[t],
 padding)` into the windows `build` hands the table: the table's height for every column, but none (`&mut []`, which
@@ -294,11 +303,17 @@ def BlockLanesIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (d
 
 /-- `block_lanes_into`'s return: at the result a `Vec<u64>` of `blockLanesWords depth` words in a fresh heap
 block, word `i` the model's padding block's committed lanes (`blockLanesInto` of no inputs, no slot: slot `s` of
-instance `j` at `512 s + j`); memory changed only in the result and the runtime's; every live block kept. -/
+instance `j` at `512 s + j`); memory changed only in the result and the runtime's; the result's block the only new
+live one (`σ'.live = (ptr, 8 cap) :: σ.live`: on the path to `retq`, assembly line 44108, the function allocates
+the result (`malloc`, line 43480) and two 102400-byte buffers (`calloc`, lines 43493 and 43500), which it frees
+before it returns (`free`, lines 44091 and 44093); its callees, the `block` closure and `linear`, call no allocator);
+the runtime given nothing (`NoGift`: the result's 24 bytes are the caller's); the hole left alone (`HoleKept`: the
+function writes only mapped bytes, and `malloc`, `calloc` and `free` leave it alone, user decision 11). -/
 def BlockLanesIntoPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat) (m m' : MachineData) :
     Prop :=
   let col := (ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] none ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col
-  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
+  ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
+    σ'.live = (ptr, 8 * cap) :: σ.live ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr (blockLanesWords depth) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
     Fresh S σ σ' m m' ptr (8 * cap) ∧
     ∀ i < blockLanesWords depth, ProverAsm.Runtime.WordAt m'.dmem (off ptr (8 * i)) 8 (col i).toNat
@@ -351,10 +366,13 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
   ExecAt d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧ BlocksAt d (loc.blocks m) a.blocksBuf a.blocks ∧
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
-/-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes and the steps'
-`Blocks`' 24. -/
+/-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes, the steps'
+`Blocks`' 24, the program's `Vec<Op>` header's 24 (its buffer word, read by the tables' loop at directive
+`2049`) and its instructions, 48 bytes each at the header's buffer word (the tables' fills read them, after the
+fragment frees the `Blocks`' buffer). -/
 def buildReads (loc : BuildLoc) (m : MachineData) : List (BitVec 64 × Nat) :=
-  [(loc.exec m, 296), (loc.blocks m, 24)]
+  [(loc.exec m, 296), (loc.blocks m, 24), (loc.program m, 24),
+    (BitVec.ofNat 64 (wordOf m.dmem (off (loc.program m) 8) 8), 48 * wordOf m.dmem (off (loc.program m) 16) 8)]
 
 /-- The vtables the fragment and its callees read after a call that allocates or dispatches, with their sizes
 (`vtableRegions`): the jobs' it and the tables' fills publish (`dispatchVtables`, 48 bytes each); the five distinct
@@ -367,66 +385,232 @@ def buildVtables : List (Label × Nat) :=
     [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56) ++
     [(gPowInitVtableLabel, 40)]
 
+/-- **The layout's shifts fit in 64 bits**: Rust's `<<` on `usize` drops the bits shifted out and masks the count
+by `63` without a panic, so the model's powers of two are the machine's only where these hold. `split_stack`'s
+length `n_lanes << (mu - LOG_BATCH)` (`mu < 70`, the length below `2^64`), `build`'s steps
+`1 << taus[KECCAK]` (`cpu/layout.rs:224`) and each placed column's window `1 << p.variables`
+(`witness.rs:76`): their counts below `64`. -/
+def ShiftsFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ L.taus.toList.getD opKeccak 0 < 64 ∧
+    ∀ c p, L.placements.getD c none = some p → p.variableCount < 64
+
+/-- **Each table's placed columns are over its height**: a placed column `i` of table `t` has `taus[t]` variables
+(`stacked_placements` at `column_kappas`), so `split_stack` hands it `2^{taus[t]}` slots, the height its fill
+asserts. -/
+def TableVars (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  ∀ t < 6, ∀ i < tableWidths.getD t 0, ∀ p, L.placements.getD (globalColumnBases.getD t 0 + i) none = some p →
+    p.variableCount = L.taus.toList.getD t 0
+
+/-- **`split_stack` carves the stack**: along the placed columns sorted by index (`placedOrder`) each placement's
+index is the slots placed before it and its `2^variables` slots fit in the committed length (`carve` succeeds), so
+`split_stack`'s `assert_eq!(p.index, placed)` and `split_at_mut` do not panic. -/
+def CarveOk (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  ∃ qLen r, ProverAsm.Model.Witness.Columns.committedLen L.shape.mu L.shape.nLanes = some qLen ∧
+    ProverAsm.Model.Witness.Columns.carve qLen (ProverAsm.Model.Witness.Columns.placedOrder L.placements)
+      (Array.replicate L.placements.length ProverAsm.Model.Witness.Columns.Win.empty) 0 = some r
+
+/-- **Each cell's count is below the powers `build` tabulates**: `values(page, i)` reads `gpow[cell.count]`
+(`g_powers(span)`, `span` at least the run's `counts`), a bounds-checked index that panics past the end. The run's
+cells are read at most `counts` times, which the trace model gives the caller. -/
+def CountsBelowSpan (a : BuildArgs) : Prop :=
+  ∀ i < a.mem.len, (a.mem.cell i).count < a.run.span
+
+/-- **Each bytecode counter is below the run's `counts`**: the counters' fill reads `gpow[tr.bytecode_count[i]]`
+(`g_powers(span)`, `span` at least `counts`), a bounds-checked index that panics past the end. `execute` sets `counts`
+past every counter (`crates/prover/lean_vm_core/src/cpu/execute.rs:918`), which the trace model gives the caller. -/
+def BytecodeCountsBelow (a : BuildArgs) : Prop :=
+  ∀ i (h : i < a.bytecodeCount.size), a.bytecodeCount[i] < a.counts
+
+/-- **The bytecode counters' window is within `bytecode_count`**: `split_stack` hands the column
+`BYTECODE_FINAL_COUNTERS` `2^variables` slots when placed (none when not), and the counters' fill reads
+`tr.bytecode_count[i]` for each slot `i`, a bounds-checked index that panics past the end. `layout_of` sizes the
+column by the bytecode (`Model.Layout.layoutOf`'s `bytecodeBlock logBytecode`), and `execute` keeps a counter per
+`pc` (`crates/prover/lean_vm_core/src/cpu/execute.rs:480`). -/
+def BytecodeWindowFits (a : BuildArgs) : Prop :=
+  ∀ p, a.layout.placements.getD bytecodeFinalCounters none = some p → 2 ^ p.variableCount ≤ a.bytecodeCount.size
+
+/-- A table's trace rows' count. -/
+def fillRows (kind : ProverAsm.Model.Witness.Tables.TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
+  match kind with
+  | .arith isXor => (if isXor then tr.xor else tr.mul).size
+  | .set => tr.set.size
+  | .deref => tr.deref.size
+  | .jump => tr.jump.size
+  | .keccak => tr.keccak.size
+
+/-- **Each table's rows fit its height**: table `t`'s fill asserts its trace rows at most its height `2^{taus[t]}`
+(`assert!(n_rows <= n)`, `crates/prover/lean_vm_core/src/tables.rs:163`), which panics otherwise. `layout_of` sizes
+each table's height from its rows (`taus[t] = max (log2Ceil rows[t]) floor`), so the caller has it from the rows it
+passed. -/
+def RowsFitTaus (a : BuildArgs) : Prop :=
+  ∀ t < 6, fillRows (ProverAsm.Model.Witness.Tables.tables.getD t .set) a.trace ≤ 2 ^ a.layout.taus.toList.getD t 0
+
+/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
+def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+
+/-- **The block `b` is on no worker's scratch line** in `d`, read through each worker's cell (its line's capacity at
+`+8`, its buffer at `+16`), so with no name for the lines: what `T` workers with thread blocks `tbs` hold, `SCRATCH`
+at `@DTPOFF` `off`. -/
+def OffLinesAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (b : BitVec 64 × Nat) : Prop :=
+  ∀ i < T, ∀ (n : Nat) (p : BitVec 64), ProverAsm.Runtime.WordAt d (scratchCell (tbs i) off + 8#64) 8 n →
+    ProverAsm.Runtime.WordAt d (scratchCell (tbs i) off + 16#64) 8 p.toNat →
+    ∀ q, InRange b.1 b.2 q → ¬ InRange p (lineBytes * n) q
+
+/-- **The block `b` is off the workers' scratches** in `d`: on no scratch line (`OffLinesAt`) and apart from every
+worker's cell. -/
+def OffScratchAt (d : DataMem) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (b : BitVec 64 × Nat) : Prop :=
+  OffLinesAt d T tbs off b ∧ ∀ i < T, ∀ q, InRange b.1 b.2 q → ¬ InRange (scratchCell (tbs i) off) scratchCellBytes q
+
+/-- The read-only data a fill's claims read: the fills' tables (`tableFillTables`, `Cell::UNWRITTEN`, the round
+constants' `keccakFTables`), the round constants, `TABLES`' initializer's vtable's `call_mut` slot. -/
+def fillRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+      (addrOf gPowInitVtableLabel, 40)]
+
+/-- **The fills' read-only data as the image places it**: the fill tables, `KECCAK`'s round constants' tables, the
+round constants and `TABLES`' initializer's vtable do not wrap around and are apart from `TABLES`' 56 bytes. A fact of
+the placed image alone (the prover's placement proves it for the concrete image). -/
+def FillRodataPlaced [Kraken.Labels] : Prop :=
+  ∀ r ∈ tableRegions (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+        (addrOf gPowInitVtableLabel, 40)],
+    NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ InRange (addrOf gPowTablesLabel) 56 (r.1 + BitVec.ofNat 64 i)
+
+/-- **What the pool's code and its threads write between and in the dispatches**: the pool's memory (`PoolMem` of the
+    pool at `pool`, its workers'
+array at `wp`, `T` workers, in `d`) and, with two threads or more,
+    what the threads write at a late start or while they wait (`LateMem`). -/
+def PoolLate [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64) (d : DataMem)
+    (q : BitVec 64) : Prop :=
+  PoolMem pool wp T d q ∨ 2 ≤ T ∧ LateMem σ T tbs q
+
+/-- The blocks `bl` hold no byte of the pool's memory and of its threads' (`PoolLate`). Lane B's `prove_execution`
+    discharges it for live blocks
+none of the pool's (the `Pool`, the workers' array, the threads' records,
+    which `PoolReady`'s `PoolLive` makes live) from `LiveApart`. -/
+def BlocksOffPool [Kraken.Labels] (σ : RtState) (pool wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64)
+    (d : DataMem) (bl : List (BitVec 64 × Nat)) : Prop :=
+  ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → ¬ PoolLate σ pool wp T tbs d q
+
+/-- **`g_pow`'s `TABLES` is built** in memory `d`: its `Once` word is `0` (`COMPLETE` of the pinned standard library's
+futex `Once`; the static starts at `3`, `INCOMPLETE`), so that `OnceLock::get_or_init` only reads it. -/
+def TablesBuilt [Kraken.Labels] (d : DataMem) : Prop := wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
-writes: the execution's 296 bytes, the steps' `Blocks` and the vtables (`buildVtables`)); the runtime at `σ`, the pool set up with the workers' scratches `sc`, the
+writes: the execution's 296 bytes, the steps' `Blocks`, the vtables (`buildVtables`),
+    the `tls_index` (which the linker may share with a worker's
+start: the frame's `ro`), and the tables and constants (`rod`: a dispatch's claims read them while the threads run);
+    and from
+`g_pow`'s `TABLES`: its own static, `.data._RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES`
+in the pinned assembly (line 447506, 56 bytes), apart from the `.bss` statics `TOPOLOGY` and `POOL`, from
+`GLOBAL_PANIC_COUNT` and from the thread-local `WORKER_ID`); the runtime at `σ`,
+the pool set up with the workers' scratches `sc`, the
 thread's `tls_index` at `inTaskTlsIndexLabel` (offset `0`, local-dynamic) and its `IN_TASK` at
 `tb + addrOf inTaskDtpoffLabel` clear; the
 live-ins; the arguments, determined by the bytes `inputs` (the same in any memory that agrees on them), which are
 none of the runtime's, the stack's, the frame's (but the `Layout`'s 208 bytes, which the fragment copies out of the
 frame before it writes there), the pool's, a scratch's, the GOT's, the read-only data's or the thread-local word's; the blocks the fragment frees and the execution's
 trace's blocks (`traceBlocks`, which the fragment moves to `loc.trace` and leaves live) live; they, the execution's
-296 bytes and the steps' `Blocks` (`buildReads`), and the vtables (`buildVtables`, read after the fragment's
-allocations and dispatches) pairwise apart, off the stack,
-none of the runtime's (`Regions`), apart from the frame and from the scratches (`ScratchPre`), so that at `stop`
+296 bytes, the steps' `Blocks` and the program's header and instructions (`buildReads`),
+    the vtables (`buildVtables`) and the `tls_index`
+(`tlsIndexRegions`), read after the fragment's allocations and dispatches, the tables and the constants it and its
+callees read (`rod`: the tables, the round constants, `g_powers`' constant), and `IN_TASK`, which it reads and
+writes, off the stack, none of the runtime's and pairwise apart, but the read-only constants (`rot`: the tables and
+`g_powers`' constant) may share bytes with each other (`RegionsRo`: the linker merges equal constants, so
+`.LCPI325_0`, `.LCPI426_0`, `.LCPI747_0` and `g_powers`' `.LCPI766_0` are one object; each table's bytes are still at
+its label, `TablesAt`, and the constant's word, `WordAt`), apart from the frame and, with `TABLES`,
+    from the scratches (`ScratchPre`), so that at `stop`
 the runtime owns none of the trace and its blocks (`DispatchRt`'s bound) and `drop_glue::<Trace>`'s `Regions`
-holds; `buildReads` and the vtables apart from `IN_TASK`; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`, `linear`'s, the
+holds; the read-only data of the fragment and its callees (`buildTables`, `blockLanesTables`, `runRodata`,
+    `linear`'s, the
 round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'s (`tableFillTables`,
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
-jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), off the
-stack and apart from the frame, `buildReads`, the blocks and the vtables; no thread has panicked, and the counter is
-apart from the scratches, the read-only data and `TABLES` (`PanicFree`, `rd`: `ro` but the counter); the read-only
-data, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`, the vtables among them). -/
+jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` in place
+    (`GPowTablesAt`) and built (`TablesBuilt`:
+`Program::new` calls `g_pow` for the program's opcodes), so that the fills' claims only read it; it
+and its buffers (`gPowBlocks`) off the stack and apart from the frame, `buildReads`, the blocks,
+    the vtables and the `tls_index`,
+`TABLES` apart from the runtime's GOT slots,
+`TABLES` and its buffers apart from the workers' scratches; no thread has panicked, and the counter is
+apart from the scratches, the read-only data and `TABLES` (`PanicFree`,
+    `rd`: `ro` but the counter); the read-only data, `TABLES` and
+the counter none of the runtime's or the pool's (`RodataSafe`,
+    the vtables and the `tls_index` among them); the layout has a placement
+for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.rs`), as `layout_of`'s
+(`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`; and no placement for
+the `KECCAK` input lanes (global columns `91` to `115`), which `q_keccak`'s states carry, so that `split_stack`
+hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keeps no column on a slot of
+`q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
+writes no input lane, as `tableFill` says; the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
+length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
+`2^taus[KECCAK]`, `2^variables`); each table's placed columns are over its height (`TableVars`), so that each
+window a table's fill gets is empty or of the table's height; `split_stack` carves the stack along the placed columns
+sorted by index (`CarveOk`), so that its assertions hold; the counters' window is within `bytecode_count`
+(`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic; each cell's count is below `build`'s
+`span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; each bytecode counter is
+below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; the fills'
+read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); each table's trace rows
+at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` does not panic; `KECCAK`'s height at
+    least its floor `2^9`, so that its
+fill has 16 tasks or more and dispatches; `TABLES`' buffers
+and the trace's heap blocks hold no byte of the pool's memory and of its threads' (`BlocksOffPool`); and the layout's
+placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
+frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
     keccakPaddingTables
-  let vt := vtableRegions buildVtables
+  let vt := vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   let ro := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
   let rd := tableRegions ts ++ vt ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
     (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]
+  let rod := tableRegions ts ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
-  let rs := buildReads loc m ++ a.taken ++ tbs ++ vt
+  let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
+  let rw := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++
+    (vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+  let rot := tableRegions ts ++ [(addrOf gPowersConst, 16)]
+  let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
-      vt) m ∧
+      (vt ++ rod) ++ [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     a.At loc m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) ∧
     (∀ p, a.inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
       (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
-      ¬ PoolMem pool wp T m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
+      ¬ PoolLate σ pool wp T sc.tbs m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p) ∧
-    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ Regions σ m S rs ∧
-    RegionsApart [(rspOf m, loc.frameBytes)] rs ∧ RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)] (buildReads loc m ++ vt) ∧
-    ScratchPre T sc rs ∧
+    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ RegionsRo σ m S rw rot ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] rs ∧
+    ScratchPre T sc (rs ++ [(addrOf gPowTablesLabel, 56)] ++ gPowBlocks m.dmem) ∧
     TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
     ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
     VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧
     GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
     RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: rs) ∧
-    PanicFree S (rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro
-
-/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
-def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
-  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+    PanicFree S (rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
+    (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
+    RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
+    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧ RowsFitTaus a ∧
+    BlocksOffPool σ pool wp T sc.tbs m.dmem (gPowBlocks m.dmem) ∧ BlocksOffPool σ pool wp T sc.tbs m.dmem tbs ∧
+    Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ (∀ p,
+        InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p) ∧
+    keccakMinStepsLog ≤ a.layout.taus.toList.getD opKeccak 0 ∧ TablesBuilt m.dmem
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and
 each of their `36` output words' and `27` input words' buffers. -/
@@ -437,7 +621,9 @@ def witnessBlocks (d : DataMem) (w : BitVec 64) : List (BitVec 64 × Nat) :=
     (List.range keccakOutputWords).map (fun k ↦ vecBlock d (off outs (24 * k)) 8) ++
     (List.range keccakInputWords).map (fun k ↦ vecBlock d (off ins (24 * k)) 8)
 
-/-- The build's result: the `Witness` at `loc.witness`, its buffers fresh heap blocks; for some chunk size of the
+/-- The build's result but for the hole (`BuildPost` adds it): the `Witness` at `loc.witness`,
+    its buffers fresh heap blocks, none of them a worker's scratch line at the end (the
+commitment's `ScratchPre` needs that); for some chunk size of the
 memory image's dispatch, if the model's `build` of the run at the layout with the tables' columns of `tableFill`
 is a witness `w` (it is none where the Rust's `assert!`s fail, which panic, and where a slot is left unwritten),
 the `Witness` holds it (`Stages.WitnessAt`: `w`'s stack and words, the
@@ -448,18 +634,26 @@ direction flag clear, the live registers and slots hold their values; the runtim
 `taken` still live, the pool ready for the next dispatch with the scratches' new lines, and the runtime owning
 nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; `g_pow`'s `TABLES` built or not;
 memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's slots, in the freed blocks
-and in `TABLES`; the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
+and in `TABLES`; data memory kept but what the runtime could change at the start and the freed
+blocks (`free` may unmap them); the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
+those of the execution's trace at the start (the fragment moves the 224 bytes and frees none of the blocks),
+    the layout's 208 bytes those of the start (moved into the `Witness`,
+        so its placements' `Vec` has the same block); the trace's blocks
 live, and the trace's 224 bytes and its blocks pairwise apart, off the stack, none of the runtime's (`Regions`),
 for `drop_glue::<Trace>` (`DropTraceSpec`) to free. -/
-def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def BuildPostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
-    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m') ∧ Kept m.dmem m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧
+      ∀ b ∈ witnessBlocks m'.dmem (loc.witness m), ∀ i < T, b ≠ lineBlock (lines' i)) ∧
+    KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+    traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
+    (∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)) ∧
     (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
     Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧
     ∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
@@ -467,6 +661,14 @@ def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList)) (fun d p ↦ LayoutAt d p a.layout)
         a.mem.len.log2 (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth
         a.trace.keccak.size
+
+/-- **The build's result**: `BuildPostRt`,
+    and the hole left alone (`HoleKept`: the fragment writes only mapped bytes, its
+runtime calls and its dispatches map none of the hole). `Layout.X64.Build.Hole` gives the second part from the first
+one at the runtime that owns the hole. -/
+def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
+  BuildPostRt rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
 
 /-- `core::ptr::drop_glue::<cpu::trace::Trace>`. -/
 def dropTraceLabel : Label :=

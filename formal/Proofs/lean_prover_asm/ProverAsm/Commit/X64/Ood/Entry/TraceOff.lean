@@ -137,7 +137,7 @@ theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 
     (hstat : ∀ q, InRegions (traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) q →
       ¬ InRegions (lateStat sc) q ∧ ¬ ThreadRo q) :
     LendOff σ' S T pool wp cell { sc with lines := lines' } msg (traceBlocks m'.dmem (frameAt m' 536)) m' := by
-  obtain ⟨-, -, -, hRt, -, -, -, -, -, -, -, -, hlv, hrs, -, -, hscr, -⟩ := hpre
+  obtain ⟨-, -, -, hRt, -, -, -, -, -, -, -, -, hlv, hrs, -, hscr, -⟩ := hpre
   have hla := hRt.2.2.1
   have hla' : LiveApart σ' m'.dmem := hD.1.2.1
   have hlt : ∀ b ∈ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56), b ∈ σ.live := fun b hb =>
@@ -145,9 +145,9 @@ theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 
   have h0 : TraceOff σ T pool wp sc (traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) m.dmem := by
     refine ⟨hpool, fun q ⟨b, hb, hq⟩ i hi hx => ?_, hstat⟩
     exact hscr q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
-      ⟨b, List.mem_append_left _ (List.mem_append_right _ hb), hq⟩
+      ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))), hq⟩
   have h1 := h0.build hD hla hlt fun q ⟨b, hb, hq⟩ ⟨f, hf, hx⟩ => by
-    have hp := (List.pairwise_append.mp (List.pairwise_append.mp hrs.2).1).2.2 f (List.mem_append_right _ hf) b hb
+    have hp := (List.pairwise_append.mp (List.pairwise_append.mp hrs.1.2).1).2.2 f (List.mem_append_right _ hf) b hb
     exact Fragment.not_apart (hla.2.2 f (hlv f (List.mem_append_left _ hf))).2.1 (hla.2.2 b (hlt b hb)).2.1 hx hq hp
   rw [← hsame] at h1
   refine h1.lendOff hD.2.2.1 hlive fun q ⟨b, hb, hq⟩ hx => ?_

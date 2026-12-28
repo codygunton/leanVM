@@ -57,7 +57,8 @@ theorem sharedApart_hole (h : SharedApart σ S pool wp T cell sc rs m ro) (hp : 
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun hT q hq ↦ ?_, h6⟩
   · obtain ⟨a, b, c⟩ := h4 q hq
-    exact ⟨a, not_own_withHole hn (hq.elim (fun hq ↦ ProverAsm.Runtime.PoolReady.reads_mapped hp (.inl hq)) (workerMem_mapped hp hl h6)) b, c⟩
+    exact ⟨a, not_own_withHole hn (hq.elim (fun hq ↦ ProverAsm.Runtime.PoolReady.reads_mapped hp (.inl hq))
+        (workerMem_mapped hp hl h6)) b, c⟩
   · obtain ⟨a, b, c⟩ := h5 hT q hq
     exact ⟨a, not_own_withHole hn ((h6 hT).1 q (.inr hq)) b, c⟩
 
@@ -126,7 +127,8 @@ theorem dispatchMem_unhole (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone
 
 omit [Kraken.Labels] in
 /-- A block handed out, without the hole. -/
-theorem handed_unhole (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat}
+theorem handed_unhole (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) {G : BitVec 64 → Prop} {p : BitVec 64} {n :
+    Nat}
     (h : Handed S (withHole σ d0) (withHole σ' d0) G m m' p n) : Handed S σ σ' G m m' p n :=
   ⟨h.1, h.2.1, fun i hi ↦ ⟨(h.2.2 i hi).1.elim (fun h ↦ h.elim .inl fun h ↦ .inr (.inl (hn _ h))) .inr,
     not_own_of_withHole (h.2.2 i hi).2.1, (h.2.2 i hi).2.2⟩⟩

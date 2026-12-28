@@ -45,9 +45,10 @@ theorem Calm.not_rt (h : Calm σ m T sc freed q) : ¬ (RtMem σ T sc.lines m.dme
 /-- **A calm byte at the stage's end**: still data memory and none of the runtime's, in no scratch, and each live block
 that has it was live. -/
 theorem Calm.after (h : Calm σ m T sc freed q) (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines' m m')
-    (hk : Kept m.dmem m'.dmem) : Safe σ' m' q ∧ ¬ InRegions ({ sc with lines := lines' }.regions T) q ∧
+    (hk : KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) m.dmem m'.dmem)
+        : Safe σ' m' q ∧ ¬ InRegions ({ sc with lines := lines' }.regions T) q ∧
       ∀ b ∈ σ'.live, InRange b.1 b.2 q → b ∈ σ.live := by
-  refine ⟨⟨hk q h.1.1, fun ho ↦ ?_⟩, fun ⟨r, hr, hx⟩ ↦ ?_, fun b hb hx ↦ ?_⟩
+  refine ⟨⟨hk q h.not_rt h.1.1, fun ho ↦ ?_⟩, fun ⟨r, hr, hx⟩ ↦ ?_, fun b hb hx ↦ ?_⟩
   · rcases hD.2.2.2.2.2.2.1 q ho with hx | hx | ⟨b, hb, hx⟩
     · exact h.1.2 hx
     · exact h.not_rt (.inl (.inr (.inl hx)))
@@ -64,10 +65,13 @@ theorem Calm.after (h : Calm σ m T sc freed q) (hD : DispatchRt rt σ σ' pool 
     exact h.not_rt (hD.2.2.2.2.2.1 b hb hn q hx)
 
 /-- **The enclosing frame after a stage that dispatches** and frees `freed`, blocks that were live, off the stack and
-among the frame's regions. `hro`: what the pool's threads only read is as it was. -/
-theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m) (hRt : RtPre rt S σ m) (hS : 8 ≤ S)
+among the frame's regions. `hix`: the regions `ro` that the threads also read are none of them. `hro`: what the
+    pool's threads only read is as it was. -/
+theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro)
+    (hix : ∀ r ∈ ro, r ∉ freed ∧ r ≠ (Fragment.fragBase m, 2888 + 8)) (hRt : RtPre rt S σ m) (hS : 8 ≤ S)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines' m m')
-    (hk : Kept m.dmem m'.dmem) (hr : rspOf m' = rspOf m) (hlive : ∀ b ∈ freed, b ∈ σ.live)
+    (hk : KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) m.dmem m'.dmem)
+        (hr : rspOf m' = rspOf m) (hlive : ∀ b ∈ freed, b ∈ σ.live)
     (hrs : ∀ b ∈ freed, b ∈ rs) (hst : ∀ q, InRegions freed q → ¬ scratchRet m S q)
     (hro : ∀ q, ThreadRo q → m'.dmem.get? q = m.dmem.get? q) :
     FragmentFrame σ' pool wp cell T { sc with lines := lines' } S 2888 [] m' := by
@@ -94,11 +98,13 @@ theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m) (hR
   have hthC : 2 ≤ T → ∀ q, ThreadRo q → Calm σ m T sc freed q := fun hT q hq ↦ by
     obtain ⟨-, h1, -, h2, h3⟩ := hsh.2.2.2.2.1 hT q hq
     refine ⟨⟨(hsh.2.2.2.2.2 hT).1 q (.inr hq), h1⟩, h2, fun hx ↦ ?_⟩
-    obtain ⟨r, hr, hx⟩ := hrsf hx
-    exact List.not_mem_nil (h3 r hr hx)
+    obtain ⟨b, hb, hx⟩ := hx
+    exact (hix b (h3 b (List.mem_cons_of_mem _ (hrs b hb)) hx)).1 hb
   refine ⟨by rw [hr]; exact hF.1, by rw [hr]; exact hF.2.1, fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, ?_, fun q hq ↦ ?_, ?_⟩
   · rw [hr]
-    exact hk _ (hF.2.2.1 i hi)
+    exact ((hfr _ (hF.inFrag_slot (o := 0) (n := 2888) (Nat.le_refl _) (by
+      rw [show ProverAsm.Statement.Commit.off (rspOf m) 0 = rspOf m from BitVec.add_zero _]
+      exact ProverAsm.Runtime.inRange_add hi))).after hD hk).1.1
   · show ¬ σ'.own (Fragment.fragBase m' + _) ∧ ¬ InRegions _ (Fragment.fragBase m' + _)
     rw [hfb]
     have := (hfr _ (ProverAsm.Runtime.inRange_add hi)).after hD hk
@@ -126,10 +132,11 @@ theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m) (hR
       have hA := (hthC hT q hq).after hD hk
       refine ⟨fun hx ↦ h1 (hsr q hx), hA.1.2, h2, hA.2.1, fun r hr hx ↦ ?_⟩
       obtain rfl := List.mem_singleton.mp hr
-      refine absurd (h4 (Fragment.fragBase m, 2888 + 8) List.mem_cons_self ?_) List.not_mem_nil
+      refine absurd rfl (hix _ (h4 (Fragment.fragBase m, 2888 + 8) List.mem_cons_self ?_)).2
       rw [← hfb]
       exact hx
-    · have hs : StartReady σ T sc.tbs m'.dmem := hsh.2.2.2.2.2.of_agree (fun _ q _ h ↦ hk q h) fun _ q hq ↦ hro q hq
+    · have hs : StartReady σ T sc.tbs m'.dmem := hsh.2.2.2.2.2.of_agree
+        (fun hT q hq h ↦ hk q (hshC q (.inr (.inr ⟨hT, hq⟩))).not_rt h) fun _ q hq ↦ hro q hq
       have hs' : StartReady σ' T sc.tbs m'.dmem := by
         unfold StartReady StartApart StartMem at hs ⊢
         rwa [hD.2.2.2.2.2.2.2.2]

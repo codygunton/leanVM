@@ -14,9 +14,9 @@ public meta import ProverX64V3Clmul.Shim.Start
 /-!
 # From `leanvm_prover_prove`'s entry to `cpu::prove`'s, with bytes of the caller held
 
-`entry_held_spec`: the entry's machine proof (`entry_spec`) for an entry with a set `H` of held bytes and blocks
-(`HoldEntry`), so that `cpu::prove` is called with them held (`CpuProveHeld`). The conclusion is `entry_spec`'s own
-`Final`.
+`entry_held`: the entry's code up to `cpu::prove`'s entry (`AtCpuProve`), for an entry with a set `H` of held bytes and
+blocks (`HoldEntry`), which are held there. A call that does not get there ends in `entry_spec`'s own `Final`. The run
+of `cpu::prove` is not here: it dispatches, so it does not leave `H` alone.
 
 **`start`** is a premise with three more clauses at its return (`StartSpecLive`): each live block stays live, the bytes
 of a new one are the runtime's or were unmapped, and the hole stays unmapped. With them no contract of `start` at
@@ -27,8 +27,8 @@ held through it with `Runtime.hold`.
 the same entry with a runtime whose invariant says it: no live block but those of `H.L` has a byte of `H.F`, those of
 `H.L` are live, and the held bytes of the hole are unmapped. The steps from `start`'s return to the call of `cpu::prove`
 (`started_held`, `startOk_held`: those of `Shim/Started.lean`) run there, and each exit goes back to the entry's runtime
-(`at_base`). The first step (`entry_held`, `Shim/Main.lean`) and the call of `cpu::prove` (`prove_held`,
-`Shim/Prove.lean`) are at the entry's runtime. The steps past it are those of `Shim/Copy.lean`.
+(`at_base`). The first step (`entry_held`, `Shim/Main.lean`) and the call of `cpu::prove` (`prove_call`,
+`Shim/Prove.lean`) are at the entry's runtime.
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -270,18 +270,21 @@ def StartSpecLive (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S (fun _ ↦ False) σ x R buf cap)
     (StartPostLive PR rt S σ x)
 
-/-- **The hypotheses of the entry that holds `H`**: `Hyps`, with `start`'s contract as `StartSpecLive` and
-`cpu::prove`'s as `CpuProveHeld`, and `H`'s place at the entry. -/
-structure HeldHyps (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (b : Ctx) (H : HoldSet) (x : Input)
-    (R : BitVec 64 → Prop) : Prop where
+/-- **The hypotheses of the entry that holds `H`**: `Hyps` without the contracts of the code from
+`cpu::prove` on, with `start`'s as `StartSpecLive`, and `H`'s place at the entry. -/
+structure HeldHyps (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : BitVec 64 → Prop) : Prop where
   he : EntryHyp b x R
   off : HoldEntry b H R
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k
   hstart : StartSpecLive PR b.rt b.S
-  hcpu : CpuProveHeld H PR C b.rt b.S x
   hfree : FreeSpec b.rt b.S
   hdrop : ProgramDropSpec PR b.rt b.S
-  hmemcpy : MemcpySpec b.S
+
+/-- **At the call of `cpu::prove`**, with `H` held: `CpuProveHeldPre`,
+    for a program that `start` made from the input. -/
+def AtCpuProve (H : HoldSet) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, StartProgram x program ∧
+    CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data
 
 /-- `QStarted` with what `H` says of the live blocks and of the hole, at `start`'s call and at its return. -/
 def QStartedLive (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (g : Nat → BitVec 64) (d : MachineData) :
@@ -377,18 +380,16 @@ theorem held_call (K : HoldEntry c H R) (he : EntryHyp c x R) {P : (Nat → BitV
       dsimp only at h3 ⊢
       omega
 
-/-- **`prove_final` with `H` held** at the call of `cpu::prove`. -/
-theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveHeld H PR C c.rt c.S x)
-    {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own))
+/-- **From the cut at the call of `cpu::prove` to `cpu::prove`'s entry**, with `H` held there. -/
+theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
+    (hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (K : HoldEntry c H R) {g : Nat → BitVec 64}
+    {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own))
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hAw : At2 (c.watch H).k (c.watch H).m0 frameSize (c.watch H).Out NoH callProve P g s (rtRel (c.watch H).σ₀.own))
     (hrw : Rt (c.watch H) (r.elems 0 ++ r.wb ++ r.bl) r.dh s.data.dmem) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
-  have he := H'.he
-  have hr := H'.hr
+    Eventually (step1 Host.exe) (AtCpuProve H PR c x) s := by
   have hp := hA.p
-  refine At2.walk H'.hp hA wCallProve ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walk hpl hA wCallProve ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
   have hfs : frameSize = 912 := rfl
   obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
@@ -512,103 +513,27 @@ theorem prove_held (H' : Hyp PR c x R r) (K : HoldEntry c H R) (hcpu : CpuProveH
     rcases (ht1.2 b hb).2.1 0 h1.2.2.2.1 with hx | hx
     · exact K.held.own _ h3 h4 hx
     · exact isNone_not_some hx (K.held.isSome h3 h4)
-  -- The ghosts past the call: the result's words (`70` on), the others the cut's.
-  have hg' : ∀ d j, (j < 70 ∨ 83 ≤ j) → gC [] [] resM13 (callProve.envAt c.k g s.data) d j = g j :=
-    fun d j hj ↦ by
-      simp only [gC, List.find?_nil, resM13_none hj]
-      rfl
-  have hscr : ∀ a, scratch s1.data c.S a → c.Below a := fun a h ↦ by
-    unfold scratch at h
-    rwa [hrsp1] at h
-  refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := CpuProveHeldPre H PR c.rt c.S σ x r.program r.bl x.rho)
-    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
-    (fun m hm ↦ (hcpu σ r.program r.bl x.rho ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
-      hr.encodes, hr.mainFrame, hr.areas, hr.start⟩ m hm).mono fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', h, _⟩ ↦
-        ⟨a, b, σ', h⟩) ⟨hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
+  exact .done _ ⟨hpc.1, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
+    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
-        hfresh b (List.mem_append_left _ hb)⟩⟩ rfl
-    (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
-    (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
-    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
-  · intro s2 hq
-    obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
-    rw [hrdi] at hrp hres
-    -- The slot's bytes are the frame's.
-    have hslot : ∀ a, InRange (c.base + BitVec.ofNat 64 48) 296 a → c.Held a :=
-      fun a h ↦ frame_held he (by decide) h
-    have hto : TodoOk c σ' (r.elems 0 ++ r.wb ++ r.bl) r.dh s2.data.dmem :=
-      todo_post he hn1 ht1 (W := InRange (c.base + BitVec.ofNat 64 48) 296)
-        (hrp.2.2.2.1.mono fun a h ↦ by
-          rcases h with h | h | h | h
-          · exact .inl h
-          · exact .inr (.inl (hscr a h))
-          · exact .inr (.inr (.inl h))
-          · exact .inr (.inr (.inr h)))
-        (fun b hb ↦ hkl b (ht1.2 b hb).1 (ht1.2 b hb).2.2.2)
-        fun b hb i hi h ↦ (hslot _ h).not_fresh ((ht1.2 b hb).2.1 i hi)
-    have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
-      rcases hown' a ha with h | h
-      · exact absurd h hns
-      · rw [Option.isNone_iff_eq_none.mp h] at hsome
-        cases hsome
-    have hk2 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem := hk1.trans_rt hrp.keep (fun _ h ↦ h) hn1.2.2.2
-    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
-        (fun a h ↦ .inl ⟨(0, 48, 344), List.mem_singleton_self _, c.base, frameSize + 8, hb0, ?_⟩)
-        (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
-          show ¬ r' < 6
-          omega)),
-      fun _ hcd ↦ (List.not_mem_nil hcd).elim, fresh2_none (by decide), fun q hq ↦ ?_,
-      fun _ hq ↦ (List.not_mem_nil hq).elim,
-      fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
-        (h.elim id False.elim)),
-      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
-      hp.gw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hp.gw.len)
-        ((hg' _ 67 (by omega)).trans hp.gw.fpc) hp.gw.lt,
-      fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hp.rate, hp.buf, (hg' _ 22 (by omega)).trans hp.outp,
-      resultAt_congr (fun k hk ↦ ?_) hres⟩
-    · have := he.rsp
-      have hbt := Ctx.base_toNat he
-      have hnw : (c.base + BitVec.ofNat 64 48).toNat = c.base.toNat + 48 :=
-        toNat_add_ofNat _ _ (by omega)
-      rw [inRange_iff (by omega), hnw] at h
-      dsimp only
-      omega
-    · simp only [afterProve, mk, List.mem_singleton] at hq
-      subst hq
-      exact alias_outA rfl ((hg' _ 22 (by omega)).trans hp.outp)
-        ((hg' _ _ (by decide)).trans (hA.fixed.regs .rsi))
-    · -- The result's word `k`: ghost `70 + k`, read after the call.
-      have hmap : Mapped s2.data.dmem (c.base + BitVec.ofNat 64 48 + BitVec.ofNat 64 (8 * k)) 8 :=
-        fun i hi ↦ by
-          rw [addr_add, addr_add]
-          exact hk2.getRt (held_frame he (by omega)).2.1 (held_frame he (by omega)).1
-      simp only [resF, gC, List.find?_nil, resM13_find hk, Env.base_eq hb0]
-      rw [show c.base + BitVec.ofNat 64 (48 + 8 * k) = c.base + BitVec.ofNat 64 48 +
-        BitVec.ofNat 64 (8 * k) from (addr_add _ _ _).symm, word_eq hmap, BitVec.toNat_ofNat,
-        Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
-      rfl
-  · rcases h with h | h
-    · obtain ⟨dp, rb, hp2⟩ := h.p
-      exact post_final H' { h with p := hp2 }
-    · exact .done _ (.inr h)
+        hfresh b (List.mem_append_left _ hb)⟩⟩
 
 /-- **At the call of `cpu::prove`**, from the watched entry. -/
-theorem prove_watched (hc : c = b.watch H) (G : HeldHyps PR C b H x R) (hr : RunOk PR b x r) {g : Nat → BitVec 64}
+theorem prove_watched (hc : c = b.watch H) (G : HeldHyps PR b H x R) (hr : RunOk PR b x r) {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C b x) s := by
+    Eventually (step1 Host.exe) (AtCpuProve H PR b x) s := by
   have hq := hA.p
   have hAb := at_base (P' := QCall b x r) hc hA rfl (rt_held G.off hc hq.rt)
     ⟨rt_base G.off hc hq.rt, hq.df, hq.gw, hq.rate, hq.g23, by subst hc; exact hq.buf,
       by subst hc; exact hq.outp,
       hq.pub⟩
   subst hc
-  exact prove_held ⟨G.he, hr, G.hp, G.hfree, G.hdrop, G.hmemcpy⟩ G.off G.hcpu hAb hA hq.rt
+  exact prove_call G.he hr G.hp G.off hAb hA hq.rt
 
 /-- **`startOk_final` with `H` held** at the call of `cpu::prove`. -/
-theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR C b H x R) {g : Nat → BitVec 64} {s : MachineState}
+theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C b x) s := by
+    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
   have he : EntryHyp c x R := by rw [hc]; exact G.off.hyp G.he
   have hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k := by rw [hc]; exact G.hp
@@ -635,28 +560,28 @@ theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR C b H x R) {g : Nat �
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigBad [] startOk (lEntry L2 true)) =
         true →
       r.W C b x = ⟨ProverAsm.Model.Shim.statusBadInput, 0, 0, none⟩ →
-      Eventually (step1 Host.exe) (Final C b x) s1 := by
+      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s1 := by
     intro S s1 hm hpc hok hcv hW
     rw [show c.k = b.k by rw [hc]; rfl] at hm hpc
     obtain ⟨hgw, -, -, -⟩ := start_ghosts G.he hrb (slot_base hc hso) (σ := sigBad)
       (fun _ _ h ↦ lookup_append_of h) rfl rfl hAb hg66 hg67 hd
-    exact ProverX64V3Clmul.Shim.entry2 G.he hrb G.hp G.hfree G.hdrop
+    refine Eventually.mono (ProverX64V3Clmul.Shim.entry2 G.he hrb G.hp G.hfree G.hdrop
       (to_entry G.he rfl hAb (rt_base G.off hc hrt) (fun _ _ _ _ ↦ rfl) hdf hm hpc hok rfl hcv (by rw [hW]; exact hgw)
-        (by rw [hW]; rfl) fun bs h ↦ by rw [hW] at h; cases h)
+        (by rw [hW]; rfl) fun bs h ↦ by rw [hW] at h; cases h)) fun _ ↦ .inr
   -- The call of `cpu::prove`.
   have toCall : ∀ {S : SState} {s1 : MachineState}, Match (startOk.envAt c.k g s.data) S s1.data →
       s1.pc = Host.addrOf (c.k + callProve.i) →
       edgeOk2 sigStart startOk callProve 6 S [(0, 0, frameSize)] = true →
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigStart [] startOk callProve) = true →
       x.rho < 2 ^ 32 → ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0) →
-      Eventually (step1 Host.exe) (Final C b x) s1 := by
+      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s1 := by
     intro S s1 hm hpc hok hcv hrho hbuf
     obtain ⟨hgw, h22, h23, hpub⟩ := start_ghosts he hr hso (σ := sigStart) (fun _ _ h ↦ h) rfl rfl
       hA hg66 hg67 hd
-    refine prove_watched hc G hrb
+    refine Eventually.mono (prove_watched hc G hrb
       (next_edge he rfl hA hrt hdf hm hpc hok rfl hcv
       (fresh2_none (by decide)) (fun q hq ↦ ?_) (fun _ hq ↦ (List.not_mem_nil hq).elim)
-      fun hrt' hdf' _ ↦ ⟨hrt', hdf', hgw, hrho, h23, hbuf, h22, hpub⟩)
+      fun hrt' hdf' _ ↦ ⟨hrt', hdf', hgw, hrho, h23, hbuf, h22, hpub⟩)) fun _ ↦ .inl
     simp only [callProve, mk, List.mem_singleton] at hq
     subst hq
     exact alias_outA rfl h22 ((gOf_notin _ (by decide)).trans (hA.fixed.regs .rsi))
@@ -702,9 +627,9 @@ theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR C b H x R) {g : Nat �
       (by simpa using h3) fun h ↦ (by simpa using h1 : ¬ c.buf.toNat = 0) h.2
 
 /-- **`started_final` with `H` held** at the call of `cpu::prove`. -/
-theorem started_held (hc : c = b.watch H) (G : HeldHyps PR C b H x R) {g : Nat → BitVec 64} {s : MachineState}
+theorem started_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C b x) s := by
+    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s := by
   have he : EntryHyp c x R := by rw [hc]; exact G.off.hyp G.he
   have hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k := by rw [hc]; exact G.hp
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
@@ -739,9 +664,9 @@ theorem started_held (hc : c = b.watch H) (G : HeldHyps PR C b H x R) {g : Nat �
       have hAb := at_base (P' := fun _ _ ↦ True) hc hA rfl (rt_held G.off hc (todo := []) (dh := s.data.dmem)
         ⟨σ', hn2, List.nodup_nil, fun _ h ↦ by cases h⟩) trivial
       rw [show c.k = b.k by rw [hc]; rfl] at hm hpc h4
-      refine .done _ (exit_with G.he hAb rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
+      refine .done _ (.inr (exit_with G.he hAb rfl rfl rfl (by decide) hm hdf hpc (by heavy_decide)
         (L := 0) (F := 0) hg66 hg67 (by decide) fun hout _ ↦ entryPost_err henc hmf
-          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout)
+          ⟨hI, hH, hAr, hNB, hNL, hS, hE, hV⟩ hs ?_ hout))
       show (s1.data.regs.get64 .rax).toNat % 2 ^ 32 = st
       rw [hm.regs .rax (.load 0 56 4) (by heavy_decide), h4]
       show (BitVec.ofNat 64 (fieldOf s.data.dmem c.res 1 % 2 ^ 32)).toNat % 2 ^ 32 = st
@@ -785,9 +710,10 @@ theorem started_held (hc : c = b.watch H) (G : HeldHyps PR C b H x R) {g : Nat �
     rw [gOf_nil] at hstep
     exact startOk_held hc G hstep
 
-/-- **`entry_final` with `H` held** at the call of `cpu::prove`. -/
-theorem entry_held (G : HeldHyps PR C c H x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
+/-- **`leanvm_prover_prove` from its entry to the call of `cpu::prove`, with `H` held there**; or to its return with an
+error of `start` or of the rate and the buffer; or to an allocation failure. -/
+theorem entry_held (G : HeldHyps PR c H x R) :
+    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR c x st ∨ Final C c x st) ⟨c.m0, Host.addrOf c.k⟩ := by
   have he := G.he
   have hA := (entry_at he).toRel (rel := rtRel c.σ₀.own)
   refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -952,28 +878,12 @@ theorem entry_held (G : HeldHyps PR C c H x R) :
           · exact isNone_not_some hx (hk1.getRt (G.off.held.own _ hq hh) (G.off.held.isSome hq hh))
   · rcases h with h | h
     · exact started_held rfl G (at_watch h rfl h.p.hole (h.p.watch G.off))
-    · exact .done _ (.inr h)
-
-/-- **`leanvm_prover_prove`'s machine proof with `H` held** at the call of `cpu::prove`: `entry_spec`'s conclusion. -/
-theorem entry_held_spec (G : HeldHyps PR C b H x R) :
-    Eventually (step1 Host.exe) (Final C b x) ⟨b.m0, Host.addrOf b.k⟩ := entry_held G
-
-/-- **From the entry to `prove_execution`'s, `H` is held**: `entry_held_spec` with `cpu::prove`'s contract from
-`cpu_prove_held`. The premise on `prove_execution` may use `HeldAt` at its entry. -/
-theorem entry_execution_held {XR : ExecRepr Trace Block} {Sc k : Nat} (he : EntryHyp b x R) (hoff : HoldEntry b H R)
-    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hp' : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hstart : StartSpecLive PR b.rt b.S)
-    (hex : ExecuteWithSpec PR C XR (b.rt.hold H) Sc x) (hpe : ProveExecutionHeld H PR C XR b.rt Sc x)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec b.rt Sc) (hS : Sc + 1024 ≤ b.S) (hfree' : FreeSpec b.rt b.S)
-    (hdrop : ProgramDropSpec PR b.rt b.S) (hmemcpy : MemcpySpec b.S) :
-    Eventually (step1 Host.exe) (Final C b x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  entry_held_spec ⟨he, hoff, hp, hstart, cpu_prove_held hp' hex hpe hmc hfree hS, hfree', hdrop, hmemcpy⟩
+    · exact .done _ (.inr (.inr h))
 
 end
 
 end
 
-#guard_axioms entry_held_spec
-#guard_axioms entry_execution_held
+#guard_axioms entry_held
 
 end ProverAsm.Contract.Prove
