@@ -46,7 +46,8 @@ OUTSIDE = [
 # code it takes (`OUTSIDE` names, `rt` for the rest): the functions of that outside code the roots reach by direct
 # calls through that outside code only (and a root in that outside code), unless an earlier closure took them. C13:
 # the verifier's code that `layout_of` calls (`verifier::layout::tables`, `verifier::multilinear::stack_offsets` and
-# their callees). C6: `isa::keccak::keccak_input` and `isa::keccak::place_value`, which `walk` calls for `KECCAK`. C14:
+# their callees), and `verifier::keccak::weights_of`, which `cpu::prove_execution` calls, with the two window
+# functions it is passed. C6: `isa::keccak::keccak_input` and `isa::keccak::place_value`, which `walk` calls for `KECCAK`. C14:
 # the code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
@@ -62,6 +63,8 @@ OUTSIDE = [
 # those are C15's; nor a function of `RUNTIME_OWNED`.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
+    ("C13", 2, ["verifier::keccak::weights_of", "verifier::keccak::output_word_windows",
+                "verifier::keccak::input_word_windows"], ["rt:verifier"]),
     ("C6", 2, ["isa::keccak::place_value", "isa::keccak::keccak_input"], ["rt:isa"]),
     ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove", "__rustc::__rust_alloc_zeroed",
                 "__rustc::__rust_realloc",
