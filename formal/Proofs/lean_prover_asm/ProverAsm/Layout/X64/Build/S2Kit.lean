@@ -178,7 +178,8 @@ theorem PA.move (hP : PA X rt S σs T pool wp cell sc a k tb it m0 g d) (he : �
   have hn : nOf g' = nOf g := by unfold nOf; rw [he 26 (by omega)]
   refine ⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
     by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
-    by rw [he 26 (by omega)]; exact h26⟩, by rw [he 23 (by omega)]; exact h23, by rw [he 84 (by omega), he 85 (by omega)]; exact hT,
+    by rw [he 26 (by omega), he 22 (by omega)]; exact h26⟩, by rw [he 23 (by omega)]; exact h23, by
+                                                                 rw [he 84 (by omega), he 85 (by omega)]; exact hT,
     by rw [he 87 (by omega)]; exact h87⟩, ?_, σ', P, ?_, hX⟩
   · rw [hn]
     intro i hi

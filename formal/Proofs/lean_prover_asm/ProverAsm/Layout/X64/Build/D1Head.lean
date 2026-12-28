@@ -48,7 +48,8 @@ theorem PT.congr (h : PT rt S σs k tb it m0 g d) (he : ∀ j < 57, g' j = g j) 
   obtain ⟨⟨⟨hdf, h18, h19, h56, hσ, h26⟩, σ, hr, hb⟩, h23⟩ := h
   refine ⟨⟨⟨hdf, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
     by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
-    by rw [he 26 (by omega)]; exact h26⟩, σ, hr, by rw [he 22 (by omega), he 26 (by omega)]; exact hb⟩,
+    by rw [he 26 (by omega), he 22 (by omega)]; exact h26⟩, σ, hr, by
+         rw [he 22 (by omega), he 26 (by omega)]; exact hb⟩,
     by rw [he 23 (by omega)]; exact h23⟩
 
 /-- **`PD` across a step to a runtime `σ'`** that keeps the ghosts below `88`. -/
@@ -58,7 +59,7 @@ theorem PD.move (hP : PD rt S σs T k tb it m0 g d) (he : ∀ j < 88, g' j = g j
   obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, -⟩, h23⟩, hT, h87⟩ := hP
   refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
     by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
-    by rw [he 26 (by omega)]; exact h26⟩, σ', hr, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
+    by rw [he 26 (by omega), he 22 (by omega)]; exact h26⟩, σ', hr, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
     by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
   rw [he 22 (by omega), he 26 (by omega)]
   exact hbuf
@@ -428,7 +429,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · rw [hg2 19 (by decide)]; exact hB.2.2.1
     · rw [hg2 56 (by decide)]; exact hit
     · rw [hg2 j (by omega)]; exact hB.2.2.2.2.1 j h1 h2
-    · rw [hg2 26 (by decide)]; exact hB.2.2.2.2.2
+    · rw [hg2 26 (by decide), hg2 22 (by decide)]; exact hB.2.2.2.2.2
     · rw [hg2 22 (by decide), hg2 26 (by decide)]
       rcases hbuf with h0 | hf
       · exact .inl h0.1

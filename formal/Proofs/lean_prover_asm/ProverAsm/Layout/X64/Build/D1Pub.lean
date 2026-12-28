@@ -356,7 +356,7 @@ theorem pub_open (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb s
       AtOpen k rt σ0 T pool wp cell sc a m0 σ' (g 22) (nOf g) o ∧
       ∃ t, PubEnd k pool (rspOf m0) (g 22) t st.data.dmem o) st := by
   obtain ⟨⟨⟨hB, σ', hr, hbuf⟩, -⟩, -, -⟩ := id hA.p
-  have hn61 : (g 26).toNat < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : (g 26).toNat < 2 ^ 61 := hB.2.2.2.2.2.1
   refine (pub_walk hp h hS8 hT hA hr hB.1).mono fun o R ↦ ⟨σ', hr, ?_, _, R⟩
   have hidle := hr.idle h hT
   have hb0 : ∀ o : Nat, 8 ≤ o → (Sym.ptr 0 (o : Int)).eval (cP.envAt k g st.data) = rspOf m0 + BitVec.ofNat 64 (o - 8) := fun o ho ↦ by

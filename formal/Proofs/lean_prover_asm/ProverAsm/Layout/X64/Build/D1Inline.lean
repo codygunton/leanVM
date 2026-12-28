@@ -550,7 +550,7 @@ theorem c479_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, h100, h101, hjr, h103, h96, h104, h105, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have hL4 := lenOf_le (nOf g) t
   have hLn : 4096 * t + lenOf (nOf g) t ≤ nOf g := by
@@ -757,7 +757,7 @@ theorem c501_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, h100, h101, hjL, hjm, h103, h96, h106, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have hL4 := lenOf_le (nOf g) t
   have hLn : 4096 * t + lenOf (nOf g) t ≤ nOf g := by
@@ -907,7 +907,7 @@ theorem c466_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, hcase, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have hg3 : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel := ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
@@ -1479,7 +1479,7 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         (fun g d => PDI rt S σs T k tb m0 g d ∧ Seeded t g d) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, -⟩, -⟩, -⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have h26 : g 26 = BitVec.ofNat 64 (nOf g) := by apply BitVec.eq_of_toNat_eq; simp [nOf]
   -- the `div`'s quotient and remainder as ghosts 94 and 95

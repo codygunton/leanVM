@@ -42,10 +42,11 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 
 /-- The facts every cut of S1 from `cM` on carries, `IN_TASK` at `it`: the direction flag clear; the bases of the
 execution, the `Blocks` and `IN_TASK` as at the start; the edge ghosts (24 to 55) at their values over the start
-(`σ0`); `n` below `2^61`. -/
+(`σ0`); `n` below `2^61`; the buffer (ghost 22) aligned to a word. -/
 def PB (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 18 = startG it m0 18 ∧ g 19 = startG it m0 19 ∧ g 56 = it ∧
-    (∀ j, 24 ≤ j → j < 56 → g j = (sv σ0 j).eval (c0.envAt k (startG it m0) m0)) ∧ (g 26).toNat < 2 ^ 61
+    (∀ j, 24 ≤ j → j < 56 → g j = (sv σ0 j).eval (c0.envAt k (startG it m0) m0)) ∧ (g 26).toNat < 2 ^ 61 ∧
+    (g 22).toNat % 8 = 0
 
 /-- The facts at `cM`: `PB`'s; `Along` at some `σ`; `malloc`'s result (ghost 22) null or a block of `8 n` bytes
 handed out along the fragment. -/
@@ -208,7 +209,8 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           · obtain ⟨q, hq, -⟩ := ha; cases hq
           · exact ha)
       · exact ha.elim
-    · refine ⟨⟨hm.df.trans h.1, rfl, rfl, rfl, fun j h1 h2 => ?_, hb⟩, σs, hrt, .inl ⟨hn0, rfl⟩⟩
+    · refine ⟨⟨hm.df.trans h.1, rfl, rfl, rfl, fun j h1 h2 => ?_, hb, (show (BitVec.ofNat 64 8).toNat % 8 = 0 by
+        decide)⟩, σs, hrt, .inl ⟨hn0, rfl⟩⟩
       show (sv ((22, .lit 8) :: σ0) j).eval (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m0) m0) = _
       simp only [sv, List.lookup_cons, show (j == 22) = false by simp; omega]
   · -- `malloc`'s call, to `cM`
@@ -230,10 +232,14 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       hA hm ⟨hpc, hret⟩ (hmal σs) ⟨hpre, by rw [hrdi]; exact Nat.mul_pos (by decide) hnp, hm.df.trans h.1⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => .inl ⟨_, h⟩
     obtain ⟨⟨σ', hpost, hres, hhk⟩, hdf2⟩ := hq
+    have haln : (reg st2.data .rax).toNat % 8 = 0 := by
+      rcases hres with ⟨h0, -⟩ | ⟨-, -, h0, -⟩
+      · rw [h0]; rfl
+      · exact h0 3 (by decide) (by rw [hrdi]; exact Nat.le_mul_of_pos_right 8 hnp)
     refine ⟨callEffA h hSr hA (fun r b n hr i hi => s1_region hA rfl rfl ⟨rfl, rfl, rfl⟩ hr hi) hm hrsp hrb hpost,
       fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cM] at hq,
       aligned_at (B := cM) (g' := gC σ0 [(.rax, 22)] [] _ st2.data) h hA rfl rfl rfl _, fun a ha => .inl ?_,
-      ⟨hdf2, rfl, rfl, rfl, fun j h1 h2 => ?_, hb⟩, σ', ?_, ?_⟩
+      ⟨hdf2, rfl, rfl, rfl, fun j h1 h2 => ?_, hb, haln⟩, σ', ?_, ?_⟩
     · rcases ha with ha | ha
       · exact covered_all (gC_gok σ0 [(.rax, 22)] [] _ st2.data) hcov (by
           rcases inLim_append.mp ha with ha | ha
@@ -385,7 +391,7 @@ theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   · rw [hgC 19 (by decide)]; exact hB.2.2.1
   · rw [hgC 56 (by decide)]; exact hB.2.2.2.1
   · rw [hgC j (by omega)]; exact hB.2.2.2.2.1 j h1 h2
-  · rw [hgC 26 (by decide)]; exact hB.2.2.2.2.2
+  · rw [hgC 26 (by decide), hgC 22 (by decide)]; exact hB.2.2.2.2.2
   · rw [hgC 22 (by decide), hgC 26 (by decide)]
     rcases hbuf with h0 | hf
     · exact .inl h0
