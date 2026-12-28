@@ -9,8 +9,8 @@ public import ProverAsm.Heavy
 /-!
 # `BitFold::new`, x86v3clmul: the entry's step
 
-`entry_step`: from the entry, a stop (a row of another length, or a length whose tables overflow),
-or the first `malloc`'s return at `alloc1` with `Pa1`.
+`entry_call`: from the entry, a stop (a row of another length, or a length whose tables overflow),
+or the call of the first `malloc`, whose return is at `alloc1` with `Pa1`.
 -/
 
 namespace ProverX64V3Clmul.BitFold
@@ -137,19 +137,20 @@ variable [Host] {k : Nat} {c : Call}
 theorem entry_region0 {g : Nat → BitVec 64} {d : MachineData} :
     (entry.envAt k g d).regions[0]? = some (g 17, frameSize + 8) := rfl
 
-/-- **The entry's step.** -/
-theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
+/-- **The entry's step**: a stop, or the call of the first `malloc`, whose return is the cut `alloc1`. -/
+theorem entry_call {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st (rtRel c.σ.own)) : Goal k c 0 g st := by
-  refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩
+    (hA : At2 k c.m0 frameSize (Out c) NoH entry (Pe c) g st (rtRel c.σ.own)) : Eventually K.tr (fun st1 ↦ AtStop st1 ∨ MalAt c c.σ [] (tabsLen c) st1 ∧
+      ∀ (B' : BitVec 64 → Prop) st2, MalRet c c.σ [] (tabsLen c) st1 st2 →
+        (reg st2.data .rax ≠ 0 → ∀ q, InRange (reg st2.data .rax) (tabsLen c) q → B' q) →
+        ∃ g', At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 B' c) g' st2 (rtRel c.σ.own)) st := by
+  have hfoot := foot_in he hI (b := g 17) hA.fixed.base_eq
+  refine At2.walkR K.lift hp hA (base_in he hI entry_rs entry_labels rfl hA) wEntry ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hA entry_region0 (by decide) hm ok_entry.1 (by decide) hpc).mono
-      fun _ h => .inl (.inr h)
-  · exact (stop_leaf hp hA entry_region0 (by decide) hm ok_entry.2.1 (by decide) hpc).mono
-      fun _ h => .inl (.inr h)
-  · exact (stop_leaf hp hA entry_region0 (by decide) hm ok_entry.2.2.1 (by decide) hpc).mono
-      fun _ h => .inl (.inr h)
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.1 (by decide) hpc) fun _ h => .inl h
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.1 (by decide) hpc) fun _ h => .inl h
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.2.1 (by decide) hpc) fun _ h => .inl h
   · obtain ⟨hrt0, hdf⟩ := hA.p
     obtain ⟨-, -, -, -, hok, hcv, hW, hrsp, hrdi⟩ := ok_entry
     have hk1 : KeptOff c.σ.own c.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
@@ -160,8 +161,6 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       subst hq
       obtain ⟨rfl, h⟩ := frame_safe he hA rfl hrt0.own hbn
       exact ⟨by decide, h⟩
-    have hPc : RtPre c.rt c.S c.σ st'.data ∧ st'.data.df = false :=
-      ⟨he.rtPre_call hrt1 hb hk1, hm.df.trans hdf⟩
     have hg3 : g 3 = reg c.m0 .rdx := hA.fixed.regs .rdx
     have h3 : (g 3).toNat = c.len := by rw [hg3]; exact he.rdx
     have hrows : Rows c := by
@@ -184,11 +183,10 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       have := hrows.2
       simp only [chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at this
       rcases this with h | h | h | h | h <;> omega
-    refine (At2.call hA hm hpc (hmal c.σ)
-      ⟨hPc.1, by rw [hrdi']; exact Nat.mul_pos (by decide) hnc0, hPc.2⟩ rfl (σ := σE) (res := [(.rax, 21)]) (resM := [])
-      (p := 5) (lim := lim0) (clim := []) (cp := []) (Rc := rtFoot c c.σ st'.data) hok
-      fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_).mono fun st2 h => .inr ⟨1, _, h, by simp [μ]⟩
-    rw [hrdi'] at hal
+    refine .done _ (.inr ⟨⟨hpc.1, hb, hrdi', Nat.mul_pos (by decide) hnc0, hm.df.trans hdf, hrt1, hk1⟩, fun B' st2 hret hB' ↦ ?_⟩)
+    refine ⟨_, At2.call_result hA hm (B := alloc1) (P' := Pa1 B' c) (H' := NoH) (Qc := fun _ m' ↦ m' = st2.data) rfl (σ := σE) (res := [(.rax, 21)])
+      (resM := []) (p := 5) (lim := lim0) (clim := []) (cp := []) (Rc := rtFoot c c.σ st'.data) hok (hret.pc.trans hpc.2) hret.rsp rfl fun st2' e => ?_⟩
+    rw [e]
     have hg21 : gC σE [(.rax, 21)] [] (entry.envAt k g st.data) st2.data 21 = reg st2.data .rax := by
       simp [gC]
     have hg22 : gC σE [(.rax, 21)] [] (entry.envAt k g st.data) st2.data 22 =
@@ -198,16 +196,15 @@ theorem entry_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt c
       rw [eval_s3]
       change (g 3).toNat / 8 = _
       rw [h3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    refine ⟨callEff_base he entry_rs entry_labels hA hm hrt1 hb hk1 hal.1, (fun c hc => by cases hc),
+    refine ⟨callEff_base he entry_rs entry_labels hA hm hrt1 hb hk1 hret.eff, (fun c hc => by cases hc),
       fresh2_none (Nat.le_of_eq rfl), (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a h => .inl (covered_all (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)), ?_⟩
-    refine ⟨hrows, hg22, ⟨σ', ?_⟩, hdf2⟩
-    rw [hg21]
-    rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-    · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive⟩
-    · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive⟩
-  · exact (stop_leaf hp hA entry_region0 (by decide) hm ok_entry.2.2.2.1 (by decide) hpc).mono
-      fun _ h => .inl (.inr h)
+    refine ⟨hrows, hg22, ?_, hret.df, fun h ↦ ?_⟩
+    · rw [hg21]
+      exact hret.res
+    · rw [hg21] at h ⊢
+      exact hB' h
+  · exact Eventually.monoR (stop_leaf hp hA entry_region0 (by decide) hfoot hm ok_entry.2.2.2.1 (by decide) hpc) fun _ h => .inl h
 
 end
 
