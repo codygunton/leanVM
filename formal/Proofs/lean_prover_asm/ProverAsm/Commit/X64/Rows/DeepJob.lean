@@ -266,7 +266,7 @@ theorem deepJob_shape (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hso
     omega
   refine ⟨hdN, hW.N_le, hW.dim0, hn0, hW.fits, by show xs.length ≤ _; omega, ?_,
     fun i hi => ?_⟩
-  · exact hcnt57
+  · exact lt_of_le_of_lt hcnt57 (by decide)
   have hi : i < parts.length := hi
   have hm := hr.mem _ (List.getElem_mem hi)
   obtain ⟨h1, -, hb, -⟩ := deep_pos hW hr hi hm.pos
