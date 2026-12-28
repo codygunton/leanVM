@@ -231,7 +231,7 @@ structure Alone [Host] (k : Nat) (D : Disp) (F : BitVec 64 → Prop) (M : DataMe
 
 /-- **A claim's return**, entered at `m0`: the machine is at rest, the next task is `n`, and the bytes `Hd` are as in
 `M`. -/
-structure Back {X : Type} (D : Disp) (F : BitVec 64 → Prop) (Inv : X → Conf → Prop) (M : DataMem) (n : Nat)
+structure LoneBack {X : Type} (D : Disp) (F : BitVec 64 → Prop) (Inv : X → Conf → Prop) (M : DataMem) (n : Nat)
     (m0 : MachineData) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
@@ -253,7 +253,7 @@ theorem claim_run (L : LoneLib D.rt (D.tbs 0)) (hown : OwnFixed D.rt)
     (hp : NativeRustcX64.Placed OnceCall.code k) (hT : 0 < D.T) (hs : Safe D Post Inv fp)
     (hF : ∀ q, F q → D.Local q ∧ ¬ D.Stk 0 q ∧ ¬ InRange (D.idAt 0) 8 q) {M : DataMem} :
     ∀ (n : Nat) (x : X) (C : Conf) (r : Running), Inv x C → Alone k D F M C r → r.left = n →
-      Eventually (step1 Host.exe) (fun st ↦ Back D F Inv M C.next r.m0 st ∨ D.stop st) r.st := by
+      Eventually (step1 Host.exe) (fun st ↦ LoneBack D F Inv M C.next r.m0 st ∨ D.stop st) r.st := by
   intro n
   induction n with
   | zero =>
@@ -336,7 +336,7 @@ theorem next_run (L : LoneLib D.rt (D.tbs 0)) (hown : OwnFixed D.rt)
     (hc : ClaimPre D.S D.job D.cell (fun _ ↦ True) (fun _ ↦ False) (fun _ _ ↦ True) ⟨C.next, n, 0⟩ m0)
     (hst : rspOf m0 = D.stk 0) (hid : D.idsOk → WordAt m0.dmem (D.idAt 0) 8 0)
     (hm : SameOutside d m0.dmem D.Local) (hk : Kept d m0.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ Back D F Inv m0.dmem n m0 st ∨ D.stop st) ⟨m0, D.job.entry⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ LoneBack D F Inv m0.dmem n m0 st ∨ D.stop st) ⟨m0, D.job.entry⟩ := by
   obtain ⟨hI, ht, rfl, hl⟩ := hC
   have hv : D.View C.mem m0.dmem := fun q ↦ ⟨fun hq ↦ hm q hq, fun hq ↦ hk q (hl q (.inl hq)).1⟩
   obtain ⟨j, hj⟩ := hs.start x C ⟨C.next, n, 0⟩ m0 hI (ht 0) ⟨hlt, hle, hT⟩ rfl hc hst hid hv
