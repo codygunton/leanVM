@@ -455,7 +455,7 @@ theorem AtB.bcBlock (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 
     have hlim : ∀ {a}, InLim (A.envAt k g st.data) [(0, H, H + 40)] a ↔ InRange (off (base m0) H) 40 a :=
       AtB.slot_lim C hA hr hH (by decide)
     refine ⟨σ2, [], [(q, 32 * cap)], bx g ++ blks nb A g, ⟨?_, hrel.1.1, hdf, hhole,
-      ⟨σ.live, .rfl, by rw [hlive]; exact .rfl⟩, ?_⟩, (fun _ h ↦ nomatch h), .rfl, ?_, fun hs d' hd' ↦ ?_⟩
+      ⟨σ.live, .rfl, hlive⟩, ?_⟩, (fun _ h ↦ nomatch h), .rfl, ?_, fun hs d' hd' ↦ ?_⟩
     · exact frame_split hrel (fun a h ↦ .inl (hlim.mpr h)) (fun _ h ↦ h.elim) fun a _ ho ↦ hng a ho
     · intro b hb a ha
       rw [List.mem_singleton] at hb
