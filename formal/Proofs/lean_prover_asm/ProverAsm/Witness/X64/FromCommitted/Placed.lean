@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Witness.X64.FromCommitted.Spec
+public import ProverAsm.Witness.X64.FromCommitted.Pooled.Site
 public import ProverAsm.Witness.X64.BlockLanes.Spec
 public import ProverAsm.Witness.X64.Tramp.Fc.Job
 public import ProverAsm.Runtime.Mono
@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 # `from_committed` with its callees placed
 
 `fromCommitted_spec_placed`: `fromCommitted_spec` with the trampoline's claims (`fc_claim`) and `block_lanes_into` (`blockLanes_spec_placed`) from
-their placements, and the allocator's contracts from the C library's (`LoneLib`). What is left: the C library, the placements and the pool's
-dispatch inlined in the function (`DispatchSite`).
+their placements, the allocator's contracts from the C library's (`LoneLib`), and the pool's dispatch (`Pooled.dispatchSite`) from `drain`'s.
+What is left: the C library, the placements and `drain`'s contract (`DrainSpecMachine`).
 -/
 
 namespace ProverAsm.Witness.X64.FromCommitted
@@ -29,19 +29,21 @@ theorem fcClaims {kT kL kLin : Nat} (hpT : Placed ProverX64V3Clmul.KeccakGkr.Wit
     {rt : Runtime} {S1 B : Nat} (hB : rt.budget ≤ B) : FcClaims rt S1 B := fun _ _ _ _ _ _ he hg hs ↦
   Tramp.Fc.fc_claim hpT hpL hpLin he hB hg hs
 
-/-- **`from_committed` meets its contract**, with `B` bytes of stack for a leaf callee and `Sd` for the pool's dispatch. -/
+/-- **`from_committed` meets its contract**, with `B` bytes of stack for a leaf callee, from the contracts of the C library and of the pool's
+`drain`. -/
 theorem fromCommitted_spec_placed {k kT kL kB kBL kLin : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessFromCommitted.code k)
     (hl : Kraken.label! fromCommittedLabel = Host.addrOf k) (hpT : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code kT)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure12.code kL) (hpB : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code kB)
     (hpBL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kBL) (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
-    {rt : Runtime} {S B Sd : Nat} {cell tb : BitVec 64} {off : Nat} (L : LoneLib rt tb) (hB : rt.budget ≤ B) (hBl : Keccak.linearStack ≤ B)
-    (hS : B + 2484 ≤ S) (hSd : Sd + 224 ≤ S) (hd : DispatchSite k Sd) : FromCommittedSpec rt S cell tb off := by
+    {rt : Runtime} {S B : Nat} {cell tb : BitVec 64} {off : Nat} (L : LoneLib rt tb) (hB : rt.budget ≤ B) (hBl : Keccak.linearStack ≤ B)
+    (hS : B + 2484 ≤ S) (hd : DrainSpecMachine rt (B + 1500) cell off) : FromCommittedSpec rt S cell tb off := by
   have h744 : 744 ≤ B := Nat.le_trans (by decide) hBl
   have hB' : rt.budget ≤ B + 1400 := by omega
-  exact fromCommitted_spec (S' := B + 1400) (S1 := B + 1500) (S2 := B) hp hl (by omega) hSd (by omega) (Nat.le_refl _) hBl (by omega)
+  exact fromCommitted_spec (S' := B + 1400) (S1 := B + 1500) (S2 := B) (Sd := B + 1636) hp hl (by omega) (by omega) (by omega) (Nat.le_refl _) hBl (by omega)
     (L.malloc.up hB') (L.free.up hB') (L.tls.up hB') L.plt
     (BlockLanes.Into.blockLanes_spec_placed hpB hpBL hpLin (L.malloc.up hB) (L.calloc.up hB) (L.free.up hB) (L.mem.copy.up hB) (Nat.le_refl _) hBl h744)
-    L (fcClaims hpT hpL hpLin hB) hd
+    L (fcClaims hpT hpL hpLin hB)
+    (Pooled.dispatchSite hp hd (fcClaims hpT hpL hpLin hB) (Nat.le_refl _) hBl (by omega) (by omega))
 
 #guard_axioms fromCommitted_spec_placed
 

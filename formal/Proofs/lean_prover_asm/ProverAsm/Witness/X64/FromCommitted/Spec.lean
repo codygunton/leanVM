@@ -31,9 +31,11 @@ def FcClaims [Host] (rt : Runtime) (S1 S2 : Nat) : Prop :=
     (∀ p, e.J p → GotApart p 1) → (∀ st, AtStop st → stop st) → e.Claims rt S1 T tbs vt cell stop
 
 /-- **The interface of the pool's dispatch**, inlined between directives `213` and `331` of the function placed at `k`: from a state before the
-tasks, with two blocks and two threads or more, the run stops or reaches `331`, the tasks done, with `S1` bytes of stack used. -/
-def DispatchSite [Host] (k : Nat) (S1 : Nat) : Prop :=
-  ∀ (c : Fn) (σ1 : RtState) (ext sv : BitVec 64) (st : MachineState), c.Pre → S1 + 224 ≤ c.S → 2 ≤ c.w → 2 ≤ c.T →
+tasks, with two blocks and two threads or more, the run stops or reaches `331`, the tasks done, with `S1` bytes of stack used. The runtime `rt`,
+`WORKER_ID`'s address `cell` and the scratches' offset `off` are those of the contract of `drain`. -/
+def DispatchSite [Host] (k : Nat) (rt : Runtime) (cell : BitVec 64) (off S1 : Nat) : Prop :=
+  ∀ (c : Fn) (σ1 : RtState) (ext sv : BitVec 64) (st : MachineState), c.rt = rt → c.cell = cell → c.sc.off = off →
+    c.Pre → S1 + 224 ≤ c.S → 2 ≤ c.w → 2 ≤ c.T →
     st.pc = Host.addrOf (k + 213) → AtTasks c σ1 ext sv st.data →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ st'.pc = Host.addrOf (k + 331) ∧
         ∃ σ2 l2, Ran c σ1 σ2 l2 S1 ext st.data st'.data) st
@@ -119,7 +121,7 @@ theorem fromCommitted_spec (hp : Placed code k) (hl : Kraken.label! fromCommitte
     {cell tb : BitVec 64} {off : Nat} (hS' : S' + 224 ≤ S) (hSd : Sd + 224 ≤ S) (hS : S1 + 984 ≤ S) (h1 : S2 + 1500 ≤ S1)
     (h2 : Keccak.linearStack ≤ S2) (h3 : 680 ≤ S2) (hms : MallocSpec rt S') (hfs : FreeSpec rt S') (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr") (hbl : BlockLanesSpec rt S') (L : LoneLib rt tb) (hcl : FcClaims rt S1 S2)
-    (hd : DispatchSite k Sd) : FromCommittedSpec rt S cell tb off := by
+    (hd : DispatchSite k rt cell off Sd) : FromCommittedSpec rt S cell tb off := by
   rintro σ T pool wp sc sh instances col rfl rfl m hpre
   let c : Fn := ⟨rt, S, S', σ, T, pool, wp, cell, sc, sh, instances, col, m⟩
   have hc : c.Pre := hpre
@@ -146,7 +148,7 @@ theorem fromCommitted_spec (hp : Placed code k) (hl : Kraken.label! fromCommitte
     · exact fin (by omega) ha hpc hr
   · obtain ⟨σ1, ha⟩ := head_tasks (i := 213) (ret := 0) hc hy
       ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
-    refine (hd c σ1 _ _ st' hc hSd hA.p.2.1 hA.p.2.2 hA.pc ha).bind fun st'' h ↦ ?_
+    refine (hd c σ1 _ _ st' rfl rfl rfl hc hSd hA.p.2.1 hA.p.2.2 hA.pc ha).bind fun st'' h ↦ ?_
     rcases h with h | ⟨hpc, hr⟩
     · exact .done _ (.inr h)
     · exact fin hSd ha hpc hr
