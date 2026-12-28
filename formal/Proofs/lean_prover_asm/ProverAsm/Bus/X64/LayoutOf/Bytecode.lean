@@ -91,10 +91,10 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.RawVec
 
 /-- `layout_of`'s closure `bytecode_block`. -/
-def blockLabel : Label :=
+@[expose] public def blockLabel : Label :=
   "_RNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu6layout9layout_ofs0_0B7_"
 
-section
+@[expose] public section
 variable [Host]
 
 /-- `bytecode_block(count)`'s entry state, with `S` bytes of stack and the runtime at `σ`: the
@@ -116,14 +116,16 @@ def BlockCoordsAt (d : DataMem) (q : BitVec 64) (cnt : List UInt8) : Prop :=
     ∀ s < 13, UsizeAt d (off q (96 + 32 * s)) 5 ∧ UsizeAt d (off q (104 + 32 * s)) (3 + s)
 
 /-- `bytecode_block(count)`'s return: memory changed only in the `Block`, the runtime's memory, the
-stack and what was unmapped; the `Block` of 40 bytes at RDI holds its coordinates' `Vec` (capacity
+stack and what was unmapped, the runtime given nothing, the hole left alone, the direction flag clear; the `Block` of 40
+bytes at RDI holds its coordinates' `Vec` (capacity
 `cap ≥ 16`, the block `q`, length `16`), `kappa = log_bytecode` and `rows = 2^log_bytecode`; the
 `Vec`'s block, `32 · cap` bytes handed out during the call, is the one new live block. -/
 def BlockPost (rt : Runtime) (S : Nat) (σ : RtState) (lb : Nat) (cnt : List UInt8)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   ∃ (σ' : RtState) (cap : Nat) (q : BitVec 64),
-    RtPost rt S σ σ' (InRange a 40) m m' ∧ σ'.live = (q, 32 * cap) :: σ.live ∧
+    RtPost rt S σ σ' (InRange a 40) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧ m'.df = false ∧
+    σ'.live = (q, 32 * cap) :: σ.live ∧
     Handed S σ σ' (fun _ ↦ False) m m' q (32 * cap) ∧
     UsizeAt m'.dmem a cap ∧ UsizeAt m'.dmem (off a 8) q.toNat ∧ UsizeAt m'.dmem (off a 16) 16 ∧
     16 ≤ cap ∧ 32 * cap < 2 ^ 63 ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧
