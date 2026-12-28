@@ -270,9 +270,10 @@ public theorem region_inp {inp : BitVec 64} (hw : inp.toNat + 102400 ≤ 2 ^ 64)
 /-- **The gather's lanes**: from lane `l`'s start, the machine reaches the gather's end with the
 lanes from `l` gathered, memory outside the inputs as it was, the registers but RAX, RCX, RDX, RSI,
 RDI and R8 to R11 and the direction flag the start's. -/
-public theorem gOuter_spec (hp : Placed code k) : ∀ (c : Nat) {m : MachineData}
+public theorem gOuter_spec {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) : ∀ (c : Nat) {m : MachineData}
     {inp cm : BitVec 64} {n t l : Nat}, l + c + 1 = 25 → GOOk m inp cm n t l →
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + gEnd) ∧
+    (∀ i < 102400, Rd (inp + BitVec.ofNat 64 i) ∧ Wr (inp + BitVec.ofNat 64 i)) → (∀ i < 200 * n, Rd (cm + BitVec.ofNat 64 i)) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + gEnd) ∧
       GCellsFrom st.data.dmem m.dmem inp cm n t l ∧
       SameOutside m.dmem st.data.dmem (GRegion inp l) ∧
       (∀ r ∈ [Reg64.rbx, .rsp, .rbp, .r12, .r13, .r14, .r15],
@@ -283,11 +284,18 @@ public theorem gOuter_spec (hp : Placed code k) : ∀ (c : Nat) {m : MachineData
   | zero => ?_
   | succ c ih => ?_
   all_goals
-    intro m inp cm n t l hc h
+    intro m inp cm n t l hc h hI hC
     have hgi := go_gi h
     have h25 := go_lt h
     have hn : 0 < n := by have := h.t; omega
-    refine Eventually.bind (gInner_spec hp 127 (by omega) hgi)
+    refine Eventually.bindR (gInner_spec hp 127 (by omega) hgi (fun i hi ↦ by
+        rw [add_add_ofNat]; exact hI _ (by have := h.l; unfold giSpan at hi; omega)) fun i hi ↦ by
+          rw [gSrc_sub, add_add_ofNat]
+          refine hC _ ?_
+          have := h.l; have := h.t
+          have : (l + 1) * n ≤ 25 * n := Nat.mul_le_mul_right _ (by omega)
+          rw [Nat.add_mul, Nat.one_mul] at this
+          omega)
       fun st1 ⟨hpc1, hb1, hs1, hr1, hk1, hd1⟩ ↦ ?_
     have hr : ∀ r, r ≠ .r9 → r ≠ .r10 → r ≠ .r11 → st1.data.regs.get64 r = m.regs.get64 r := hr1
     obtain ⟨hcLe, hc25⟩ := ge_conds (m := st1.data) (n := n) (l := l) h.l hn h25
@@ -309,7 +317,7 @@ public theorem gOuter_spec (hp : Placed code k) : ∀ (c : Nat) {m : MachineData
       refine hs1.mono fun a ⟨i, _, hi, hin⟩ ↦ ⟨l, Nat.le_refl _, h.l, i, hi, ?_⟩
       rw [add_add_ofNat] at hin
       rwa [show 8 * (25 * i + l) = 8 * l + 200 * i by omega]
-    refine walk_then hp wGE_leaves (ge_wf st1.data) ⟨trivial, trivial, trivial, trivial⟩ hpc1
+    refine ProverAsm.Runtime.walk_thenIn hp wGE_leaves (ge_wf st1.data) (.of trivial) ⟨trivial, trivial, trivial, trivial⟩ hpc1
       (ge_match st1.data) ⟨fun st hl ↦ ?_, fun st hl ↦ ?_, fun st hl ↦ ?_, trivial⟩
   -- c = 0: lane 24, the last.
   · exfalso
@@ -384,7 +392,7 @@ public theorem gOuter_spec (hp : Placed code k) : ∀ (c : Nat) {m : MachineData
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
-    refine (ih (by omega) h').mono fun st ⟨hpc2, hc2, hs2, hr2, hk2, hd2⟩ ↦ ?_
+    refine (ih (by omega) h' hI hC).monoR fun st ⟨hpc2, hc2, hs2, hr2, hk2, hd2⟩ ↦ ?_
     simp only at hd
     refine ⟨hpc2, fun l' hl1 hl2 i hi b hb ↦ ?_, ?_, fun r hr' ↦ ?_, ?_, ?_⟩
     · by_cases hll : l' = l

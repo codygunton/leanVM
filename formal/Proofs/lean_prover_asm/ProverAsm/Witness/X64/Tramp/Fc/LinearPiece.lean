@@ -10,7 +10,7 @@ public meta import Elf.X64.Sym.WalkCmd
 /-!
 # `from_committed`'s trampoline: `linear` into `u` (`FcLinearSpec`)
 
-`fcLinear_spec`: under `linear`'s contract (`LinearSpec`), `from_committed`'s trampoline placed at
+`fcLinear_spec`: under `linear`'s confined contract (`LinearSpecIn`), `from_committed`'s trampoline placed at
 `k` meets `FcLinearSpec k`. From a round's start (directive `725`), the walk `wL` (template `lT`:
 region 0 the frame from the 8 bytes below RSP, the frame's word `24` `u`, ghost 23) moves the state
 (RBX) into RDI and `u` into RSI and calls `linear`, whose contract writes `linearSliced` of the
@@ -26,7 +26,7 @@ namespace ProverAsm.Witness.X64.Tramp.Fc
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Witness.X64.Lanes ProverAsm.Witness.X64.Tramp.Round
 open ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
-open ProverAsm.Statement.Keccak (LinearSpec LinearPre LinearPost linearStack linearTables
+open ProverAsm.Statement.Keccak (LinearPre LinearPost linearStack linearTables
   positionsBytes FrameDf Frame)
 open ProverAsm.Statement (stackOf)
 open ProverAsm.Model.KeccakGkr.Witness (Buf linearB)
@@ -83,14 +83,16 @@ theorem fc_one_region {regions : List (BitVec 64 × Nat)} (hl : regions.length =
   omega
 
 section
-variable [Host] {k : Nat}
+variable [Host] {rt : ProverAsm.Runtime.Runtime} {k : Nat}
 
 /-- **`linear` into `u`** (`725 → 730`), under `linear`'s contract. -/
-theorem fcLinear_spec (hp : Placed fcCode k) (hlin : LinearSpec) : FcLinearSpec k := by
-  intro m hpre
+theorem fcLinear_spec (hp : Placed fcCode k) (hlin : Linear.LinearSpecIn) : FcLinearSpec rt k := by
+  intro Rd Wr m hin hpre
+  have hist := hin.state; have hiu := hin.u
   simp only [FcLinearPre, StU, stateBytes] at hpre
   generalize hst : fcPtr m 40 = st at hpre
   generalize hu : fcPtr m 24 = u at hpre
+  rw [hst] at hist; rw [hu] at hiu
   obtain ⟨hF, hB, hrbx, ⟨hstM, hstNw, huM, huNw, hap, hFB⟩, hlt, hdf⟩ := hpre
   have hrs : roundStack = 40992 := rfl
   have hls : linearStack = 40984 := rfl
@@ -145,7 +147,13 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : LinearSpec) : FcLinearSpec 
       rw [show 32 + i = 8 + 24 + i by omega, Nat.add_assoc, below_addr, ← addr_add]
       exact (fc_frame_bytes hF (o := 24) (by decide) i hi).trans (by rw [← hu]; rfl)
   obtain ⟨hAsp, hAdi, hAsi, hAkeep, hAw⟩ := wL_facts
-  refine walk_then hp wL hwfA ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  have hiF : ∀ i < lFrame, Rd (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) :=
+    fun i hi ↦ hin.frame _ (by
+      unfold lFrame at hi
+      unfold FcFrameAndBelow
+      rw [inRange_iff (by omega), hBt, toNat_add_ofNat _ _ (by omega), hf8]
+      omega)
+  refine walk_thenRun hp wL hwfA (.of ⟨ProverAsm.Runtime.rwIn hiF, trivial⟩) ⟨rfl, trivial⟩ rfl hmA ⟨fun s ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hsA : SameOutside m.dmem s.data.dmem (InRange (rspOf m - BitVec.ofNat 64 8) 8) :=
     (hm.sameOutside_within hwfA hAw).mono fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
       simp only [List.mem_singleton] at hq
@@ -196,7 +204,24 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : LinearSpec) : FcLinearSpec 
     rw [ProverAsm.Runtime.wordOf_congr fun i hi ↦ (hsA _ fun h ↦ ?_).symm]
     rw [addr_add] at h
     exact (hFB _ (hbelowFB _ (hb8 _ h))).1 (inRange_off hstNw (by omega))
-  refine (Spec.apply hlin (s := s) hpc.1 hpreL).mono fun s2 ⟨hpc2, hsp2, hpost⟩ ↦ .inl ⟨?_, ?_⟩
+  have hWr : ∀ p, Linear.LinWr s.data p → Rd p ∧ Wr p := fun p hp' ↦ by
+    rcases hp' with h | h
+    · rw [hsiA] at h
+      exact hiu p h
+    · change InRange (stackOf s.data linearStack) roundStack p at h
+      rw [hstk] at h
+      exact hin.frame p (hbelowFB p h)
+  have linRun : Eventually (ProverAsm.Runtime.RunStepIn Host.exe rt Rd Wr)
+      (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
+    obtain ⟨ds, ps⟩ := s
+    obtain rfl : ps = _ := hpc.1
+    refine toRun ((hlin ds hpreL).of_imp fun _ _ hab ↦ Kraken.Effects.AllAcc.mono (fun p hp' ↦ ?_) (fun p hp' ↦ (hWr p hp').2) hab)
+    rcases hp' with h | ⟨t, ht, h⟩ | h
+    · rw [hdiA] at h
+      exact hist p h
+    · exact hin.tables t ht p h
+    · exact (hWr p h).1
+  refine linRun.monoR fun s2 ⟨hpc2, hsp2, hpost⟩ ↦ .inl ⟨?_, ?_⟩
   · exact hpc2.trans hpc.2
   simp only [LinearPost, FrameDf, Frame, hdiA, hsiA, show positionsBytes = 102400 from rfl] at hpost
   obtain ⟨hby2, ⟨hs2', hsv2⟩, hdf2⟩ := hpost
@@ -217,8 +242,8 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : LinearSpec) : FcLinearSpec 
 
 /-- **`linear` into `u`**, from the placed code alone. -/
 theorem fcLinear_spec_placed (hp : Placed fcCode k) {kl : Nat}
-    (hpl : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kl) : FcLinearSpec k :=
-  fcLinear_spec hp (Linear.linear_spec hpl)
+    (hpl : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kl) : FcLinearSpec rt k :=
+  fcLinear_spec hp (Linear.linear_in hpl)
 
 end
 

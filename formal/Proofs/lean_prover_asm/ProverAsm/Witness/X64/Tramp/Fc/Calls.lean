@@ -8,8 +8,8 @@ public import ProverAsm.Runtime.X64.AllocCut
 
 The task loop allocates three blocks of `102400` bytes (the inputs, the state, `u`), each by
 `calloc(102400, 1)` through its GOT slot, from a cut with the head's regions to the cut after the
-call. `Ok.heapCall` is the claim at such a call, and `calloc_ret` the cut after it, for every state that the call's
-return allows (`CallocBack`): the runtime and the other claims may have changed all that is not the claim's own.
+call. `Ok.heapCall` is the claim at a call of the allocator, `back_ret` the cut after it, and `calloc_ret` that after `calloc`, for every state
+that the call's return allows (`CallBack`, `CallocBack`): the runtime and the other claims may have changed all that is not the claim's own.
 
 The blocks are no regions of the cuts: they are not the claim's own bytes at its entry, so they are outer memory.
 -/
@@ -100,8 +100,40 @@ theorem base_aliases_bounds (hx : Ok x) {B : Cut2} (hrs : B.rs.take 9 = rs9)
     have := hx.fr_toNat.1
     omega
 
-/-- **The cut `B` after a call of `calloc`** at the call leaf of a walk (`hm`) from a cut `A` whose regions' bytes are fixed (`FixedByte`),
-RAX the ghost `j`: `B`'s facts follow from what the claim knows at the return. -/
+/-- **The cut `B` after a call of the allocator** at the call leaf of a walk (`hm`) from a cut `A` whose regions' bytes are fixed
+(`FixedByte`): `B`'s facts follow from what the claim knows at the return, the base ghosts kept (`he`). -/
+theorem back_ret (hx : Ok x) {A B : Cut2} {σc : List (Nat × Sym)} {res : List (Reg64 × Nat)} {l : Label}
+    {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st1 st2 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth))
+    (hfixA : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      FixedByte x (b + BitVec.ofNat 64 i)) (hb : BaseG x g) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
+    (hrsp : rspOf st1.data = x.fr - 8#64) {bs : List (BitVec 64 × Nat)}
+    (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2 σc res [] A B 9 S lim [] [] = true) (hBrs : B.rs = rs9)
+    (hBal : B.aliases = baseAliases ++ []) (hBbd : B.bounds = [frameAlign])
+    (he : ∀ i ≤ 28, gC σc res [] (A.envAt k g st.data) st2.data i = g i)
+    (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ H g a →
+      InLim (B.envAt k (gC σc res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
+        H' (gC σc res [] (A.envAt k g st.data) st2.data) a ∨ x.Out a ∨ Unm x.m0 a)
+    (hP : P' (gC σc res [] (A.envAt k g st.data) st2.data) st2.data) :
+    At2 k x.m0 48 x.Out H' B P' (gC σc res [] (A.envAt k g st.data) st2.data) st2 (rtRel x.Oth) := by
+  have hb' : BaseG x (gC σc res [] (A.envAt k g st.data) st2.data) := by
+    obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
+    exact ⟨⟨(he 20 (by omega)).trans f20, (he 21 (by omega)).trans f21⟩, (he 26 (by omega)).trans f26,
+      (he 22 (by omega)).trans f22, (he 23 (by omega)).trans f23, (he 24 (by omega)).trans f24,
+      (he 28 (by omega)).trans f28⟩
+  have hab := base_aliases_bounds (k := k) (d := st2.data) hx (by rw [hBrs]; rfl) hBal hBbd hb'
+    (fun q hq ↦ by cases hq)
+  refine At2.call_result (Qc := fun _ d ↦ d = st2.data)
+    (Rc := fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 bs q) hA hm rfl hok (hq.pc.trans hpc.2) hq.rsp rfl fun st3 h3 ↦ ?_
+  rw [h3]
+  exact ⟨hq.callEff (low := InRange x.lo (x.fr - 8#64 - x.lo).toNat) (fun q h ↦ (hx.callee_out hrsp h).2) (fun _ h ↦ h.elim)
+      fun r b n hr i hi ↦ ⟨hx.fixed_rd (hfixA r b n hr i hi) bs, hx.fixed_callee (hfixA r b n hr i hi) hrsp⟩,
+    fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by rw [hBrs]; decide), hab.1, hab.2, hcov, hP⟩
+
+/-- **The cut after a call of `calloc`**, RAX the ghost `j`. -/
 theorem calloc_ret (hx : Ok x) {A B : Cut2} {σc : List (Nat × Sym)}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth))
@@ -118,24 +150,10 @@ theorem calloc_ret (hx : Ok x) {A B : Cut2} {σc : List (Nat × Sym)}
       InLim (B.envAt k (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
         H' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) a ∨ x.Out a ∨ Unm x.m0 a)
     (hP : P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
-    At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel x.Oth) := by
-  have e : ∀ i, i ≤ 28 → gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data i = g i :=
-    fun i hi ↦ by
-      simp only [gC_rax, show i ≠ j by omega, ↓reduceIte, sv, hσ i hi, Option.getD_none]
-      rfl
-  have hb' : BaseG x (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) := by
-    obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hb
-    exact ⟨⟨(e 20 (by omega)).trans f20, (e 21 (by omega)).trans f21⟩, (e 26 (by omega)).trans f26,
-      (e 22 (by omega)).trans f22, (e 23 (by omega)).trans f23, (e 24 (by omega)).trans f24,
-      (e 28 (by omega)).trans f28⟩
-  have hab := base_aliases_bounds (k := k) (d := st2.data) hx (by rw [hBrs]; rfl) hBal hBbd hb'
-    (fun q hq ↦ by cases hq)
-  refine At2.call_result (Qc := fun _ d ↦ d = st2.data)
-    (Rc := fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 bs q) hA hm rfl hok (hq.1.pc.trans hpc.2) hq.1.rsp rfl fun st3 h3 ↦ ?_
-  rw [h3]
-  exact ⟨hq.1.callEff (low := InRange x.lo (x.fr - 8#64 - x.lo).toNat) (fun q h ↦ (hx.callee_out hrsp h).2) (fun _ h ↦ h.elim)
-      fun r b n hr i hi ↦ ⟨hx.fixed_rd (hfixA r b n hr i hi) bs, hx.fixed_callee (hfixA r b n hr i hi) hrsp⟩,
-    fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by rw [hBrs]; decide), hab.1, hab.2, hcov, hP⟩
+    At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel x.Oth) :=
+  back_ret hx hA hfixA hb hm hpc hrsp hq.1 hok hBrs hBal hBbd (fun i hi ↦ by
+    simp only [gC_rax, show i ≠ j by omega, ↓reduceIte, sv, hσ i hi, Option.getD_none]
+    rfl) hcov hP
 
 /-- **The finished blocks survive a call of the allocator.** -/
 theorem Ok.extBack (hx : Ok x) {t : Nat} (ht : t ≤ x.stop) {bs : List (BitVec 64 × Nat)} {st1 st2 : MachineState}
@@ -143,26 +161,8 @@ theorem Ok.extBack (hx : Ok x) {t : Nat} (ht : t ≤ x.stop) {bs : List (BitVec 
     (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) : ExtDone x x.start t st2.data.dmem := fun t' h1 h2 r hr i hi ↦ by
   have ht' : t' < x.written := by have := hx.inside; omega
   refine (h t' h1 h2 r hr i hi).of_agree fun j hj ↦ ?_
-  have hin := extWord_in (x := x) (j := j) ht' hr hi hj
-  refine hq.mem _ (.inr (.inl (hx.extW _ ⟨t', h1, by omega, ?_⟩))) (fun hs ↦ hx.extOff _ hin (hx.callee_out hrsp hs).1) id
-  have hnw : x.ext.toNat + 8 * (25 * (12800 * x.written)) ≤ 2 ^ 64 := hx.extNoWrap
-  unfold Buf.ranges
-  rw [ite_eq_left (show t' < (extBuf x.ext x.written).G from ht')]
-  refine (inRanges_stride (g := t') rfl ht' hnw).2 ⟨r, hr, 8 * i + j, by show 8 * i + j < 8 * 12800; omega, ?_⟩
-  have hv : (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t') * 12800 + i)) + BitVec.ofNat 64 j - x.ext).toNat < 2 ^ 64 :=
-    BitVec.isLt _
-  have e0 : 8 * ((r * x.written + t') * 12800 + i) + j < 2 ^ 64 := by
-    have h1 : r * x.written + t' + 1 ≤ 25 * x.written := by
-      have := Nat.mul_le_mul_right x.written (show r + 1 ≤ 25 by omega)
-      rw [Nat.add_mul, Nat.one_mul] at this
-      omega
-    have := Nat.mul_le_mul_right 12800 h1
-    omega
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt e0]
-  show _ = 8 * (r * (12800 * x.written) + 12800 * t') + (8 * i + j)
-  have e1 : (r * x.written + t') * 12800 = r * (12800 * x.written) + 12800 * t' := by
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm x.written 12800, Nat.mul_comm t' 12800]
-  omega
+  have hin : x.Mine _ := hx.extWord_exts h1 (by omega) ht' hr hi hj
+  exact hq.mem _ (.inr (.inl (hx.extW _ hin))) (fun hs ↦ (hx.mineOff hin).1 (hx.callee_out hrsp hs).1) id
 
 end
 

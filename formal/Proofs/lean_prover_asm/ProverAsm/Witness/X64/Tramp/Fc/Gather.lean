@@ -248,12 +248,31 @@ public theorem single_infix {code' : List Directive} {k' i : Nat} {d : Directive
     (∀ r ∈ [Reg64.rbx, .rsp, .rbp, .r12, .r13, .r14, .r15], st.data.regs.get64 r = m.regs.get64 r) ∧
     Kept m.dmem st.data.dmem ∧ st.data.df = m.df) ∨ AtStop st
 
+/-- **What the gather accesses**: the inputs and the 8 bytes below the frame; it only reads the frame's first 80 bytes, the closure's words,
+`n` and the column. -/
+public structure GatherIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) (c np inp cm : BitVec 64) (n : Nat) : Prop where
+  frame : ∀ i < 80, Rd (rspOf m + BitVec.ofNat 64 i)
+  below : ∀ i < 8, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)
+  closure : ∀ i < 24, Rd (c + BitVec.ofNat 64 i)
+  nw : ∀ i < 8, Rd (np + BitVec.ofNat 64 i)
+  inputs : ∀ i < 102400, Rd (inp + BitVec.ofNat 64 i) ∧ Wr (inp + BitVec.ofNat 64 i)
+  col : ∀ i < 200 * n, Rd (cm + BitVec.ofNat 64 i)
+
+omit [Host] in
+theorem g0_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m : MachineData} {c np inp cm : BitVec 64} {n : Nat}
+    (h : GatherIn Rd Wr m c np inp cm n) : ProverAsm.Runtime.EnvIn Rd Wr (g0Env m c np) :=
+  .of ⟨ProverAsm.Runtime.roIn (show 0 ∈ [0, 1, 2] by decide) h.frame, ProverAsm.Runtime.roIn (show 1 ∈ [0, 1, 2] by decide) h.closure,
+    ProverAsm.Runtime.roIn (show 2 ∈ [0, 1, 2] by decide) h.nw, trivial⟩
+
+variable {Rd Wr : BitVec 64 → Prop}
+
 /-- A leaf at a stop call, RSP the start's and memory kept. -/
 theorem g0_stop (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
     {c np inp cm : BitVec 64} {n len t : Nat} (h : G0Ok m c np inp cm n len t) {S : SState}
     (hrsp : S.reg .rsp = some (.ptr 0 0)) {st : MachineState}
-    (hm : Match (g0Env m c np) S st.data) (hpc : st.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (GatherPost m inp cm n t k) st := by
+    (hm : Match (g0Env m c np) S st.data) (hpc : st.pc = Host.addrOf (k + i))
+    (hin : ∀ i < 8, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (GatherPost m inp cm n t k) st := by
   have hr : rspOf st.data = rspOf m := by
     show st.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hrsp]; show rspOf m + BitVec.ofInt 64 0 = _; simp
@@ -261,7 +280,7 @@ theorem g0_stop (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : Machi
   simp only at hpc hr
   subst hpc
   refine (stop_at hp hi (m := d) (by rw [hr]; exact fun j hj ↦ hm.kept_ro (g0_wf h) _ (h.below j hj))
-    (by rw [hr]; exact h.belowNoWrap)).mono fun st hs ↦ .inr hs
+    (by rw [hr]; exact h.belowNoWrap) (by rw [hr]; exact hin)).monoR fun st hs ↦ .inr hs
 
 /-- The inner loop's head for lane `0`, from a leaf whose state has `At103`. -/
 theorem g0_go {m : MachineData} {c np inp cm : BitVec 64} {n len t : Nat}
@@ -332,8 +351,8 @@ theorem lt32_of_shr {n : Nat} (h25 : 25 * n < 2 ^ 64)
 /-- **The gather**: from directive `52`, the machine reaches the gather's end with the block's
 inputs gathered from the column, or a stop entry. -/
 public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm : BitVec 64}
-    {n len t : Nat} (h : G0Ok m c np inp cm n len t) :
-    Eventually (step1 Host.exe) (GatherPost m inp cm n t k) ⟨m, Host.addrOf (k + gStart)⟩ := by
+    {n len t : Nat} (h : G0Ok m c np inp cm n len t) (hin : GatherIn Rd Wr m c np inp cm n) :
+    Eventually (step1Acc Rd Wr Host.exe) (GatherPost m inp cm n t k) ⟨m, Host.addrOf (k + gStart)⟩ := by
   obtain ⟨-, -, -, -, -, -, l20⟩ := g0_loads h
   have hnS : nS.eval (g0Env m c np) = BitVec.ofNat 64 n := l20
   have hn25 : 25 * n < 2 ^ 64 := by have := h.colNoWrap; have := h.t; omega
@@ -344,13 +363,13 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
   -- At the inner loop's head: the lanes, from lane `0`.
   have h103 : ∀ {S : SState}, At103 S = true → ∀ st : MachineState,
       Match (g0Env m c np) S st.data → st.pc = Host.addrOf (k + giAt) →
-      Eventually (step1 Host.exe) (GatherPost m inp cm n t k) st := by
+      Eventually (step1Acc Rd Wr Host.exe) (GatherPost m inp cm n t k) st := by
     intro S hS st hm hpc
     obtain ⟨hgo, hd, hkeep⟩ := g0_go h hS hm
     obtain ⟨d, pc⟩ := st
     simp only at hpc hd hkeep hgo
     subst hpc
-    refine (gOuter_spec hp 24 (by omega) hgo).mono fun st ⟨hpc2, hc2, hs2, hr2, hk2, hd2⟩ ↦
+    refine (gOuter_spec hp 24 (by omega) hgo hin.inputs hin.col).monoR fun st ⟨hpc2, hc2, hs2, hr2, hk2, hd2⟩ ↦
       .inl ⟨hpc2, by rw [← hd]; exact hc2, fun a ha ↦ ?_, fun r hr ↦ (hr2 r hr).trans (hkeep r hr),
         by rw [← hd]; exact hk2, hd2.trans (hm.df.trans rfl)⟩
     rw [hs2 a fun h' ↦ ha (region_inp h.inpNoWrap h'), hd]
@@ -367,9 +386,9 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     rw [hlt]; rfl
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, hw1, hc3⟩ := wG1_leaves
   subst hc3
-  refine walk_then hp hw1 hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl (g0_match h)
-    ⟨fun st hl ↦ g0_stop hp (by decide) h wG1_stops.1 hl.1 hl.2.2,
-      fun st hl ↦ g0_stop hp (by decide) h wG1_stops.2 hl.1 hl.2.2, fun st hl ↦ ?_,
+  refine ProverAsm.Runtime.walk_thenIn hp hw1 hwf (g0_in hin) ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl (g0_match h)
+    ⟨fun st hl ↦ g0_stop hp (by decide) h wG1_stops.1 hl.1 hl.2.2 hin.below,
+      fun st hl ↦ g0_stop hp (by decide) h wG1_stops.2 hl.1 hl.2.2 hin.below, fun st hl ↦ ?_,
       fun st hl ↦ ?_, trivial⟩
   · -- The 32-bit `div`.
     obtain ⟨hm, ⟨hcs, -⟩, hpc⟩ := hl
@@ -390,7 +409,7 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
       simp only [show Width.W32.bits = 32 from rfl]
       rw [Nat.mod_eq_of_lt hn25, Nat.mod_eq_of_lt h32, Nat.mod_eq_of_lt (by omega)]
     have ercx : d0.regs.get64 .rcx = BitVec.ofNat 64 n := by rw [hm.regs .rcx _ hrcx]; exact hnS
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rcx) (i := 91) (j := 92)
+    refine Eventually.bindR (step_divAcc (Or.inl rfl) (r := .rcx) (i := 91) (j := 92)
       (single_infix hp.1 code_78) hm ?_ ?_ ?_ ?_) fun s hs ↦ ?_
     · rw [hm.regs .rdx _ hrdx]; rfl
     · rw [ercx]
@@ -413,10 +432,10 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     obtain ⟨hps, hms⟩ := hs
     obtain ⟨d1, d2, d3, d4, hw2, hd1⟩ := wG2b_leaves
     subst hd1
-    refine walk_then hp hw2 hwf ⟨trivial, trivial, trivial, trivial, trivial⟩
+    refine ProverAsm.Runtime.walk_thenIn hp hw2 hwf (g0_in hin) ⟨trivial, trivial, trivial, trivial, trivial⟩
       (by rw [hps, Nat.add_assoc]) hms ⟨fun st hl ↦ ?_,
-        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.2.1 hl.1 hl.2.2,
-        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.2.2 hl.1 hl.2.2,
+        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.2.1 hl.1 hl.2.2 hin.below,
+        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.2.2 hl.1 hl.2.2 hin.below,
         fun st hl ↦ h103 wG2_at.2 st hl.1 hl.2.2, trivial⟩
     exfalso
     obtain ⟨-, ⟨hcs, -⟩, -⟩ := hl
@@ -431,7 +450,7 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     have erax : d0.regs.get64 .rax = BitVec.ofNat 64 (25 * n) := by
       rw [hm.regs .rax _ hrax]; exact n25_eval hnS
     have ercx : d0.regs.get64 .rcx = BitVec.ofNat 64 n := by rw [hm.regs .rcx _ hrcx]; exact hnS
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .rcx) (i := 91) (j := 92)
+    refine Eventually.bindR (step_divAcc (Or.inr rfl) (r := .rcx) (i := 91) (j := 92)
       (single_infix hp.1 code_69) hm ?_ ?_ ?_ ?_) fun s hs ↦ ?_
     · rw [hm.regs .rdx _ hrdx]; rfl
     · rw [ercx, low_W64]
@@ -451,10 +470,10 @@ public theorem gather_spec (hp : Placed code k) {m : MachineData} {c np inp cm :
     obtain ⟨hps, hms⟩ := hs
     obtain ⟨d1, d2, d3, d4, hw2, hd4⟩ := wG2a_leaves
     subst hd4
-    refine walk_then hp hw2 hwf ⟨trivial, trivial, trivial, trivial, trivial⟩
+    refine ProverAsm.Runtime.walk_thenIn hp hw2 hwf (g0_in hin) ⟨trivial, trivial, trivial, trivial, trivial⟩
       (by rw [hps, Nat.add_assoc]) hms
-      ⟨fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.1 hl.1 hl.2.2,
-        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.1 hl.1 hl.2.2,
+      ⟨fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.1 hl.1 hl.2.2 hin.below,
+        fun st hl ↦ g0_stop hp (by decide) h wG2_rsp.2.1 hl.1 hl.2.2 hin.below,
         fun st hl ↦ h103 wG2_at.1 st hl.1 hl.2.2, fun st hl ↦ ?_, trivial⟩
     exfalso
     obtain ⟨-, ⟨hcs, -⟩, -⟩ := hl

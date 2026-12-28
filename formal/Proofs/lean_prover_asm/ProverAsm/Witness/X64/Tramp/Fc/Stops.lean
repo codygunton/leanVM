@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.RegsIn
 public import ProverAsm.Witness.X64.Lanes.Tpl
 public meta import ProverAsm.Witness.X64.Lanes.Tpl
 public import Elf.X64.Sym.WalkCmd
@@ -70,10 +71,11 @@ section
 variable [Host] {k : Nat}
 
 /-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
-does not wrap around, the machine reaches the stop entry. -/
-public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
-    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
+does not wrap around, the machine reaches the stop entry, which writes only the return address there. -/
+public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
+    (hin : ∀ i < 8, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
   obtain ⟨l, S', hl, hw⟩ := stop_walk i hi
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + (i + 1))).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
@@ -90,7 +92,7 @@ public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m 
     subst hp
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
-  refine walk_then hp hw hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn hin, trivial⟩) ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
   exact .done _ ⟨l, hl, hl'.2.2.1⟩
 
 end

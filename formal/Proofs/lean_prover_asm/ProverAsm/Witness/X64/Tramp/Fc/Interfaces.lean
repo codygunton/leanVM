@@ -95,6 +95,13 @@ def FcSlicePre (m : MachineData) : Prop :=
     TablesIn m.dmem fcTables ∧
     (∀ p, InTables fcTables p → ¬ InRange st stateBytes p ∧ ¬ InRange f fcFrameBytes p)
 
+/-- **What the slice accesses**: the frame and the state; it only reads the inputs and the transpose's constants. -/
+structure FcSliceIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
+  frame : ∀ i < fcFrameBytes, Rd (rspOf m + BitVec.ofNat 64 i) ∧ Wr (rspOf m + BitVec.ofNat 64 i)
+  state : ∀ i < stateBytes, Rd (fcPtr m 40 + BitVec.ofNat 64 i) ∧ Wr (fcPtr m 40 + BitVec.ofNat 64 i)
+  inputs : ∀ i < stateBytes, Rd (fcPtr m 32 + BitVec.ofNat 64 i)
+  tables : ∀ q, InTables fcTables q → Rd q
+
 /-- **After the slice** (directive `653`): the state is the inputs sliced (`sliceIn` of the `512`
 instances at the inputs, `decodeInputs`); memory changed only in the state and in the frame's bytes
 from `96` to `160` and from `192` (the slice's rows and spills; the task loop's words at `160` and
@@ -113,7 +120,7 @@ def FcSlicePost (m m' : MachineData) : Prop :=
 end
 
 /-- **The slice** (`run`'s `SliceSpec`, in `from_committed`'s trampoline). -/
-def FcSliceSpec [Host] (k : Nat) : Prop := CodeRange k 150 653 FcSlicePre FcSlicePost
+def FcSliceSpec [Host] (rt : Runtime) (k : Nat) : Prop := CodeRangeIn rt k 150 653 FcSliceIn FcSlicePre FcSlicePost
 
 section
 variable [Kraken.Labels]
@@ -137,6 +144,13 @@ def FcLinearPre (m : MachineData) : Prop :=
   FcFrameOk m ∧ BelowOk m roundStack ∧ reg m .rbx = st ∧ StU m roundStack st u ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ m.df = false
 
+/-- **What the call accesses**: `u`, the frame and `linear`'s stack below it; it only reads the state and `linear`'s tables. -/
+structure FcLinearIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
+  state : ∀ q, InRange (fcPtr m 40) stateBytes q → Rd q
+  u : ∀ q, InRange (fcPtr m 24) stateBytes q → Rd q ∧ Wr q
+  frame : ∀ q, FcFrameAndBelow m roundStack q → Rd q ∧ Wr q
+  tables : ∀ t ∈ linearTables, ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → Rd q
+
 /-- **After `linear`** (directive `730`): `u` is `linearB` of the state and `u`; memory changed
 only in `u` and `linear`'s stack below the frame; RSP and the callee-saved registers kept; the
 direction flag clear. -/
@@ -152,7 +166,7 @@ def FcLinearPost (m m' : MachineData) : Prop :=
 end
 
 /-- **`linear` into `u`** (`run`'s `RoundSpec`'s call, in `from_committed`'s trampoline). -/
-def FcLinearSpec [Host] (k : Nat) : Prop := CodeRange k 725 730 FcLinearPre FcLinearPost
+def FcLinearSpec [Host] (rt : Runtime) (k : Nat) : Prop := CodeRangeIn rt k 725 730 FcLinearIn FcLinearPre FcLinearPost
 
 section
 variable [Kraken.Labels]
@@ -168,6 +182,13 @@ def FcChiPre (m : MachineData) : Prop :=
     frameWord m 224 = (st + 32#64).toNat ∧ frameWord m 128 = (u + 32#64).toNat ∧
     StU m 0 st u ∧ TableOff m.dmem (rcLabel, rcBytes) (InRange st stateBytes) ∧ m.df = false
 
+/-- **What χ and ι access**: the state; they only read `u`, the frame and the round constants. -/
+structure FcChiIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop where
+  state : ∀ q, InRange (fcPtr m 40) stateBytes q → Rd q ∧ Wr q
+  u : ∀ q, InRange (fcPtr m 24) stateBytes q → Rd q
+  frame : ∀ i < fcFrameBytes, Rd (rspOf m + BitVec.ofNat 64 i)
+  rc : ∀ q, InRange (Kraken.label! rcLabel).toBitVec rcBytes.length q → Rd q
+
 /-- **After ι** (directive `853`, `.LBB206_69`): the state is `iota r` of χ of `u` and the state;
 memory changed only in the state; RSP, RBP and R14 kept, RBX the state, the swap loops' frame
 pointers; the direction flag clear. -/
@@ -181,7 +202,7 @@ def FcChiPost (m m' : MachineData) : Prop :=
 end
 
 /-- **χ and ι** (`run`'s `RoundSpec`'s, in `from_committed`'s trampoline). -/
-def FcChiSpec [Host] (k : Nat) : Prop := CodeRange k 774 853 FcChiPre FcChiPost
+def FcChiSpec [Host] (rt : Runtime) (k : Nat) : Prop := CodeRangeIn rt k 774 853 FcChiIn FcChiPre FcChiPost
 
 end
 
