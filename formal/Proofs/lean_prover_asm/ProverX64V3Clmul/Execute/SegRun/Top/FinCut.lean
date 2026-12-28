@@ -248,19 +248,11 @@ theorem ra_la (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N
 /-- **A read-only byte of the call is in no live block.** -/
 theorem ro_live (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) {r : Region} (hr : r ∈ segRunRoRegions) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ InLive σ q := fun ⟨b, hb, hin⟩ ↦ by
-  have hB : RoByte c q := roByte_of hr hq
-  rcases (K.so.swap b).1 hb with ⟨h1, -⟩ | h1
-  · have h2 := (K.pre.segRo.2.1 r hr).2.2.2 (q - r.1).toNat hq
-    rw [addr_of_sub'] at h2
-    exact h2.2.2.2.2.2.2 b h1 hin
-  · rcases List.mem_append.1 h1 with h1 | h1
-    · exact K.so.off_block hB h1 hin
-    · refine (K.so.image q hB).2.1 (.inr ?_)
-      revert h1
-      unfold Hints.tableNew
-      split
-      · exact fun h1 ↦ ⟨_, rfl, b, h1, hin⟩
-      · exact fun h1 ↦ absurd h1 List.not_mem_nil
+  obtain ⟨s1, s2, -, s4⟩ := (K.so.image q (roByte_of hr hq)).1
+  have h1 := (K.so.swap.old hb hin s1 s2 fun ⟨x, hx, hq⟩ ↦ s4 ⟨x, List.mem_append_right _ hx, hq⟩).1
+  have h2 := (K.pre.segRo.2.1 r hr).2.2.2 (q - r.1).toNat hq
+  rw [addr_of_sub'] at h2
+  exact h2.2.2.2.2.2.2 b h1 hin
 
 /-- A read-only byte of the call is in none of its objects. -/
 theorem ro_obj (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) {r : Region} (hr : r ∈ segRunRoRegions) {q : BitVec 64}

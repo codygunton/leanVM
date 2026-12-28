@@ -53,7 +53,7 @@ variable [Host] {c : Ctx}
 theorem Sofar.congr {σ : RtState} {lv lv' : List Region} {tb : Option GPowHdr} {d : DataMem}
     (h : Sofar c σ lv tb d) (hlv : ∀ b, b ∈ lv' ↔ b ∈ lv) : Sofar c σ lv' tb d :=
   { h with
-    swap := fun b ↦ (h.swap b).trans (by simp only [List.mem_append, hlv])
+    swap := h.swap.sub fun b hb ↦ by simpa only [List.mem_append, hlv] using hb
     handed := fun b hb ↦ h.handed b ((hlv b).mp hb)
     fresh := fun b hb ↦ h.fresh b ((hlv b).mp hb)
     wOk := fun p hp ↦ h.wOk p (hp.imp_right fun ⟨r, hr, hin⟩ ↦ ⟨r,

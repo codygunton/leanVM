@@ -114,7 +114,7 @@ theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
       ho.elim ((h.got.1 l hl).2.2 i hi) fun ⟨b, hb, hin⟩ ↦
         h.got.2.1 b (hbl b hb) l hl i hi hin⟩,
       fun b hb ↦ h.got.2.1 b (mem_freedOf.mp hb).1, h.got.2.2⟩
-  refine ⟨hinv, hA, h.same, h.kept, h.threads, fun p hp ↦ ?_, hgot, fun x ↦ ?_, fun b hb ↦ ?_,
+  refine ⟨hinv, hA, h.same, h.kept, h.threads, fun p hp ↦ ?_, hgot, ?_, fun b hb ↦ ?_,
     fun t ht ↦ ?_, h.hole, ?_, fun b hb ↦ h.stackLive b (mem_freedOf.mp hb).1,
     ⟨h.rtPre.1, hinv, hA, fun p hp ho ↦ ho.elim (h.rtPre.2.2.2.1 p hp) (stk p hp), hgot,
       h.rtPre.2.2.2.2.2⟩,
@@ -131,20 +131,13 @@ theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
         rw [← he]
         exact (h1.2.2 _ hi).1
   · -- swap
-    show x ∈ (Top.freedOf σ bl).live ↔ _
-    rw [mem_freedOf, h.swap x]
-    simp only [List.mem_append]
-    constructor
-    · rintro ⟨h1 | (h1 | h1) | h1, h2⟩
-      · exact .inl h1
-      · exact absurd h1 h2
-      · exact .inr (.inl h1)
-      · exact .inr (.inr h1)
-    · rintro (h1 | h1 | h1)
-      · exact ⟨.inl h1, fun hx ↦ (h.fresh x (hbL x hx)).1 h1.2 h1.1⟩
-      · exact ⟨.inr (.inl (.inr h1)), hown x h1⟩
-      · obtain ⟨g, e, hx⟩ := of_mem_tableNew h1
-        exact ⟨.inr (.inr h1), tabB g e x hx⟩
+    refine h.swap.step (fr := bl) (fun x hx hn ↦ mem_freedOf.mpr ⟨hx, hn⟩)
+      (fun x hx h0 ↦ Classical.byContradiction fun hn ↦ (h.fresh x (hbL x hx)).1 hn h0) (fun x hx ↦ mem_freedOf.mpr ?_)
+      fun x hx hn ↦ absurd (mem_freedOf.mp hx).1 hn
+    rcases List.mem_append.mp hx with h1 | h1
+    · exact ⟨h.live_of_lv (List.mem_append_right _ h1), hown x h1⟩
+    · obtain ⟨g, e, hx⟩ := of_mem_tableNew h1
+      exact ⟨h.swap.named x (List.mem_append_right _ h1), tabB g e x hx⟩
   · -- handed
     have hb' : b ∈ (Top.freedOf σ bl).live :=
       mem_freedOf.mpr ⟨h.live_of_lv (List.mem_append_right _ hb), hown b hb⟩
@@ -185,13 +178,94 @@ theorem Sofar.freedOf (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d)
         (apart_of_ne h.apart.2.1 hrl (hbl b hb) fun e ↦ hown r hr (e ▸ hb))
         (h.apart.2.2 r hrl).2.1 (hnw b hb) hin hin'
 
-/-- **`Sofar` across a call that swaps the blocks `bl` for `nb` and may build `TABLE`**: the callee
-writes the call's bytes (`Wable`) and `TABLE`'s memory of the table it leaves (`tb'`, a `TableStep`
-from the `tb` at the call, in place after it: `htb'`), and may unmap bytes of `bl` (`Mem::grow` moves the
-pages' `Vec`); the runtime comes to own what it owned, what
-was unmapped and bytes of `bl` only (`hgift`); the live blocks `bl` swapped for `nb` and the blocks
-of the table it built (`hswap`), pairwise apart (`hdisj`), each one of `bl` or handed out (`hnew`).
+/-- **`Sofar` across code that gives back the blocks `bl`, leaves `nb` and may build `TABLE`**: it
+writes the call's bytes (`Wable`), `TABLE`'s memory of the table it leaves (`tb'`, a `TableStep`
+from the `tb` at the start, in place after it: `htb'`) and bytes `Wp` that the pool's environment may write and does not
+read, and may unmap bytes of `bl` (`Mem::grow` moves the pages' `Vec`); the runtime comes to own what it owned, what
+was unmapped and bytes of `bl` only (`hgift`); the other live blocks stay (`hkeep`); `nb` and the blocks
+of the table it built are live (`hnamed`), pairwise apart (`hdisj`), each one of `bl` or handed out (`hnew`), and so is
+each other new live block (`hall`: a dispatch may leave some that the call does not name).
 The function's own live blocks `own`, none of them in `bl`, stay. -/
+theorem Sofar.swapE (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
+    {G : BitVec 64 → Prop} {m m' : MachineData} (hd : m.dmem = d)
+    (hscR : ∀ p, scratchRet m S' p → scratchRet c.m0 (c.S + segRunFrame) p)
+    (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p)
+    {Wp : BitVec 64 → Prop} (hG : ∀ p, G p → Wable c (bl ++ own) p ∨ TableMem tb' p ∨ Wp p)
+    (hWpW : ∀ q, Wp q → c.E.writes c.m0 q) (hWpE : ∀ q, Wp q → ¬ c.E.reads (c.virt d) q) (hWpR : ∀ q, RoByte c q → ¬ Wp q)
+    (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hown : ∀ b ∈ own, b ∉ bl)
+    (hstep : TableStep tb tb') (htb' : DlogTableAt σ' m'.dmem tb')
+    (hEtab : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q)
+    (hpost : RtPostRel c.rt S' σ σ' G (InRegions bl) m m')
+    (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p)
+    (hhole : HoleKept m m') (hdisj : Disjoint (nb ++ tableNew tb tb'))
+    (hnew : ∀ b ∈ nb ++ tableNew tb tb', b ∈ bl ∨
+      Handed S' σ σ' (InRegions bl) m m' b.1 b.2)
+    (hkeep : ∀ b ∈ σ.live, b ∉ bl → b ∈ σ'.live) (hnamed : ∀ b ∈ nb ++ tableNew tb tb', b ∈ σ'.live)
+    (hall : ∀ b ∈ σ'.live, (b ∈ σ.live ∧ b ∉ bl) ∨ b ∈ bl ∨ Handed S' σ σ' (InRegions bl) m m' b.1 b.2) :
+    Sofar c σ' (own ++ nb) tb' m'.dmem := by
+  subst hd
+  obtain ⟨hsv, hinv, hla, hso, -, hgot, hthr⟩ := hpost
+  have hbl : ∀ b ∈ bl, b ∈ σ.live := fun b hb ↦ h.live_of_lv (List.mem_append_left _ hb)
+  have hf := h.freedOf hL htb0 hown
+  have hgift' : ∀ p, σ'.own p → (Top.freedOf σ bl).own p ∨ (m.dmem.get? p).isNone := fun p hp ↦
+    (hgift p hp).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim .inr fun h ↦ .inl (.inr h)
+  -- from the state with `bl` given back, each block after the call is handed out
+  have hand : ∀ b ∈ σ'.live, (b ∈ bl ∨ Handed S' σ σ' (InRegions bl) m m' b.1 b.2) →
+      Handed S' (Top.freedOf σ bl) σ' (fun _ ↦ False) m m' b.1 b.2 := fun b hb' hsrc ↦ by
+    refine ⟨(hla.2.2 b hb').1, (hla.2.2 b hb').2.1, fun i hi ↦ ⟨?_, hla.1 b hb' i hi, ?_⟩⟩
+    · rcases hsrc with h1 | h1
+      · exact .inl (.inr ⟨b, h1, inRange_add hi⟩)
+      · rcases (h1.2.2 i hi).1 with h2 | h2 | h2
+        · exact .inl (.inl h2)
+        · exact .inr (.inl h2)
+        · exact .inl (.inr h2)
+    · rcases hsrc with h1 | h1
+      · exact fun hs ↦ (h.live_safe (hbl b h1) (inRange_add hi)).2 (hscR _ hs)
+      · exact (h1.2.2 i hi).2.2
+  have hpos : ∀ b ∈ nb ++ tableNew tb tb', 0 < b.2 := fun b hb ↦
+    (hla.2.2 b (hnamed b hb)).2.2.2.2.1
+  have hnot : ∀ b ∈ nb ++ tableNew tb tb', b ∉ (Top.freedOf σ bl).live := fun b hb hx ↦ by
+    rcases ((hand b (hnamed b hb) (hnew b hb)).2.2 0 (hpos b hb)).1 with h1 | h1 | h1
+    · exact hf.apart.1 b hx 0 (hpos b hb) h1
+    · exact isSome_isNone ((hf.apart.2.2 b hx).1 0 (hpos b hb)) h1
+    · exact h1
+  have hinv' : (anyRt c.rt c.σ0.tls c.σ0.thr).Inv σ' m'.dmem :=
+    anyRt_inv hinv (hthr.1.trans h.threads.1) (hthr.2.trans h.threads.2)
+  have r : Sofar { c with rt := anyRt c.rt c.σ0.tls c.σ0.thr } σ' (own ++ nb) tb' m'.dmem := by
+    refine hf.callT (S' := S') (G := fun p ↦ Wable c own p ∨ TableMem tb' p ∨ Wp p) rfl hsc
+      (fun _ h ↦ h) hWpW hWpE hWpR htb0 hstep htb' hEtab
+      ⟨⟨hsv.1, fun p hp ↦ hsv.2 p fun h ↦ hp (.inl h)⟩, hinv', hla, fun p hp ↦ hso p fun hR ↦ hp ?_, fun p hp ↦ ?_, hgot, hthr⟩ hgift' hhole
+      (fun b hb hn ↦ ?_) (fun b hb ↦ ⟨hnot b (List.mem_append_left _ hb), fun hb' ↦ ?_⟩)
+      (fun b hb ↦ hnot b (List.mem_append_right _ hb)) fun x hx ↦ ?_
+    · rcases hR with hR | hR | hR | hR
+      · exact .inl (.inl hR)
+      · exact .inr (.inl hR)
+      · rcases hG p hR with (hs | ⟨r, hr, hin⟩) | ht | hw
+        · exact .inr (.inr (.inl (.inl (.inl hs))))
+        · rcases List.mem_append.mp hr with hr | hr
+          · exact .inr (.inr (.inl (.inl (.inr ⟨r, List.mem_append_left _ hr, hin⟩))))
+          · rcases List.mem_append.mp hr with hr | hr
+            · exact .inl (.inr ⟨r, hr, hin⟩)
+            · exact .inr (.inr (.inl (.inl (.inr ⟨r, List.mem_append_right _ hr, hin⟩))))
+        · exact .inr (.inr (.inl (.inr (.inl ht))))
+        · exact .inr (.inr (.inl (.inr (.inr hw))))
+      · exact .inr (.inr (.inr hR))
+    · exact (hgift' p hp).imp_right .inl
+    · exact (hall b hb).elim (fun h1 ↦ absurd (mem_freedOf.mpr h1) hn) (hand b hb)
+    · have h1 := (List.pairwise_append.mp hdisj.2).2.2 b hb b hb'
+      have h2 := hpos b (List.mem_append_left _ hb)
+      unfold Apart at h1
+      omega
+    · rcases hx with hx | hx | hx
+      · exact hnamed x (List.mem_append_left _ hx)
+      · exact hkeep x (mem_freedOf.mp hx).1 (mem_freedOf.mp hx).2
+      · exact hnamed x (List.mem_append_right _ hx)
+  exact ⟨hinv, r.apart, r.same, r.kept, r.threads, r.own, r.got, r.swap, r.handed, r.table, r.hole, r.pool,
+    r.stackLive, ⟨r.rtPre.1, hinv, r.rtPre.2.2⟩, r.fresh, r.objsOff, r.objsLive, r.reads, r.wOk,
+    r.tabReads, r.tabSrc, r.image, r.dispOff⟩
+
+/-- **`Sofar` across a call that swaps the blocks `bl` for `nb` and may build `TABLE`** (`Sofar.swapE`, the pool left alone and the live
+blocks known exactly). -/
 theorem Sofar.swapT (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
     {G : BitVec 64 → Prop} {m m' : MachineData} (hd : m.dmem = d)
     (hscR : ∀ p, scratchRet m S' p → scratchRet c.m0 (c.S + segRunFrame) p)
@@ -206,68 +280,10 @@ theorem Sofar.swapT (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
     (hnew : ∀ b ∈ nb ++ tableNew tb tb', b ∈ bl ∨
       Handed S' σ σ' (InRegions bl) m m' b.1 b.2)
     (hswap : LiveSwap σ σ' bl (nb ++ tableNew tb tb')) :
-    Sofar c σ' (own ++ nb) tb' m'.dmem := by
-  subst hd
-  obtain ⟨hsv, hinv, hla, hso, -, hgot, hthr⟩ := hpost
-  have hbl : ∀ b ∈ bl, b ∈ σ.live := fun b hb ↦ h.live_of_lv (List.mem_append_left _ hb)
-  have hf := h.freedOf hL htb0 hown
-  have hgift' : ∀ p, σ'.own p → (Top.freedOf σ bl).own p ∨ (m.dmem.get? p).isNone := fun p hp ↦
-    (hgift p hp).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim .inr fun h ↦ .inl (.inr h)
-  -- from the state with `bl` given back, each block after the call is handed out
-  have hand : ∀ b ∈ nb ++ tableNew tb tb',
-      Handed S' (Top.freedOf σ bl) σ' (fun _ ↦ False) m m' b.1 b.2 := fun b hb ↦ by
-    have hb' := (hswap b).2 (.inr hb)
-    refine ⟨(hla.2.2 b hb').1, (hla.2.2 b hb').2.1, fun i hi ↦ ⟨?_, hla.1 b hb' i hi, ?_⟩⟩
-    · rcases hnew b hb with h1 | h1
-      · exact .inl (.inr ⟨b, h1, inRange_add hi⟩)
-      · rcases (h1.2.2 i hi).1 with h2 | h2 | h2
-        · exact .inl (.inl h2)
-        · exact .inr (.inl h2)
-        · exact .inl (.inr h2)
-    · rcases hnew b hb with h1 | h1
-      · exact fun hs ↦ (h.live_safe (hbl b h1) (inRange_add hi)).2 (hscR _ hs)
-      · exact (h1.2.2 i hi).2.2
-  have hpos : ∀ b ∈ nb ++ tableNew tb tb', 0 < b.2 := fun b hb ↦
-    (hla.2.2 b ((hswap b).2 (.inr hb))).2.2.2.2.1
-  have hnot : ∀ b ∈ nb ++ tableNew tb tb', b ∉ (Top.freedOf σ bl).live := fun b hb hx ↦ by
-    rcases ((hand b hb).2.2 0 (hpos b hb)).1 with h1 | h1 | h1
-    · exact hf.apart.1 b hx 0 (hpos b hb) h1
-    · exact isSome_isNone ((hf.apart.2.2 b hx).1 0 (hpos b hb)) h1
-    · exact h1
-  have hinv' : (anyRt c.rt c.σ0.tls c.σ0.thr).Inv σ' m'.dmem :=
-    anyRt_inv hinv (hthr.1.trans h.threads.1) (hthr.2.trans h.threads.2)
-  have r : Sofar { c with rt := anyRt c.rt c.σ0.tls c.σ0.thr } σ' (own ++ nb) tb' m'.dmem := by
-    refine hf.callT (S' := S') (G := fun p ↦ Wable c own p ∨ TableMem tb' p) rfl hsc
-      (fun _ h ↦ h) htb0 hstep htb' hEtab
-      ⟨⟨hsv.1, fun p hp ↦ hsv.2 p fun h ↦ hp (.inl h)⟩, hinv', hla, fun p hp ↦ hso p fun hR ↦ hp ?_, fun p hp ↦ ?_, hgot, hthr⟩ hgift' hhole
-      (fun b hb hn ↦ ?_) (fun b hb ↦ ⟨hnot b (List.mem_append_left _ hb), fun hb' ↦ ?_⟩)
-      (fun b hb ↦ hnot b (List.mem_append_right _ hb)) fun x ↦ ?_
-    · rcases hR with hR | hR | hR | hR
-      · exact .inl (.inl hR)
-      · exact .inr (.inl hR)
-      · rcases hG p hR with (hs | ⟨r, hr, hin⟩) | ht
-        · exact .inr (.inr (.inl (.inl (.inl hs))))
-        · rcases List.mem_append.mp hr with hr | hr
-          · exact .inr (.inr (.inl (.inl (.inr ⟨r, List.mem_append_left _ hr, hin⟩))))
-          · rcases List.mem_append.mp hr with hr | hr
-            · exact .inl (.inr ⟨r, hr, hin⟩)
-            · exact .inr (.inr (.inl (.inl (.inr ⟨r, List.mem_append_right _ hr, hin⟩))))
-        · exact .inr (.inr (.inl (.inr ht)))
-      · exact .inr (.inr (.inr hR))
-    · exact (hgift' p hp).imp_right .inl
-    · rcases (hswap b).1 hb with h1 | h1
-      · exact absurd (mem_freedOf.mpr h1) hn
-      · exact hand b h1
-    · have h1 := (List.pairwise_append.mp hdisj.2).2.2 b hb b hb'
-      have h2 := hpos b (List.mem_append_left _ hb)
-      unfold Apart at h1
-      omega
-    · rw [hswap x, mem_freedOf]
-      simp only [List.mem_append]
-      tauto
-  exact ⟨hinv, r.apart, r.same, r.kept, r.threads, r.own, r.got, r.swap, r.handed, r.table, r.hole, r.pool,
-    r.stackLive, ⟨r.rtPre.1, hinv, r.rtPre.2.2⟩, r.fresh, r.objsOff, r.objsLive, r.reads, r.wOk,
-    r.tabReads, r.tabSrc, r.image, r.dispOff⟩
+    Sofar c σ' (own ++ nb) tb' m'.dmem :=
+  h.swapE hL hd hscR hsc (Wp := fun _ ↦ False) (fun p hp ↦ (hG p hp).imp_right .inl) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
+    (fun _ _ h ↦ h) htb0 hown hstep htb' hEtab hpost hgift hhole hdisj hnew (fun b hb hn ↦ (hswap b).2 (.inl ⟨hb, hn⟩))
+    (fun b hb ↦ (hswap b).2 (.inr hb)) fun b hb ↦ ((hswap b).1 hb).imp_right (hnew b)
 
 end
 

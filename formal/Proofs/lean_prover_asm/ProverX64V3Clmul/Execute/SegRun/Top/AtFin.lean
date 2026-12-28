@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Model.Segments.LoopsCounts
 public import ProverX64V3Clmul.Execute.ExecOnce.Contract
+public import ProverX64V3Clmul.Execute.ExecOnce.LiveFrom
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
@@ -189,7 +190,7 @@ structure Sofar [Kraken.Labels] (c : Ctx) (σ : RtState) (lv : List Region) (tb 
   /-- The caller's live blocks `bl0` swapped for the call's `lv` and the blocks of the `TABLE` built
   since the entry (`tableNew c.tb0 tb`), as `SegRunPost`'s swap; `handed` and `fresh` are about
   `lv` only. -/
-  swap : LiveSwap c.σ0 σ c.bl0 (lv ++ tableNew c.tb0 tb)
+  swap : ExecOnce.LiveFrom c.σ0 σ c.m0 c.bl0 (lv ++ tableNew c.tb0 tb)
   handed : ∀ b ∈ lv, b ∈ c.bl0 ∨
     Handed (c.S + segRunFrame) c.σ0 σ (InRegions c.bl0) c.m0 (c.virt d) b.1 b.2
   table : ∀ t, DlogTableAt c.σ0 c.m0.dmem t → DlogTableAt σ d tb ∧ TableStep t tb ∧
@@ -529,7 +530,7 @@ public section
 /-- A block of the call's own is live. -/
 theorem Sofar.live_of_lv [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
     {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) : b ∈ σ.live :=
-  (h.swap b).mpr (.inr (List.mem_append_left _ hb))
+  h.swap.named b (List.mem_append_left _ hb)
 
 /-- **`GoOk` from `segments::run`'s precondition**, for the model's state `x` at the dispatch (`Ready.pre`) or at the
 entry: this is where `InsMatch` comes from (`SegRunPre.ins`). -/

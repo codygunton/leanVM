@@ -150,7 +150,7 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     · exact h.wable_same (hG p hp)
     · exact src (h.unmapped hp)
   refine ⟨hinv, hla, fun p hp ↦ ?_, h.kept_step hk h.own,
-    ⟨hthr.1.trans h.threads.1, hthr.2.trans h.threads.2⟩, fun p hp ↦ ?_, hgot, fun x ↦ ?_,
+    ⟨hthr.1.trans h.threads.1, hthr.2.trans h.threads.2⟩, fun p hp ↦ ?_, hgot, ?_,
     fun b hb ↦ ?_, fun t ht ↦ ?_, h.hole.trans fun p hp hn ↦ hhole p hp hn, ?_, fun x hx ↦ ?_,
     ⟨⟨h.rtPre.1.1, h.rtPre.1.2.1, fun i hi ↦ hk _ (h.rtPre.2.2.2.1 _ (inRange_add hi)) (h.rtPre.1.2.2 i hi)⟩, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
@@ -168,9 +168,10 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     · exact h.own p h1
     · exact h.unmapped h1
   · -- swap
-    rw [hlive, h.swap]
-    simp only [List.mem_append]
-    tauto
+    refine h.swap.step (fr := []) (fun b hb _ ↦ (hlive b).2 (.inr hb)) (fun b hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ ?_)
+      fun b hb hn i hi ↦ (hbadb b (((hlive b).1 hb).resolve_right hn) i hi).elim (h.own _) h.unmapped
+    rw [List.append_assoc] at hb
+    exact (hlive b).2 ((List.mem_append.mp hb).imp_right (h.swap.named b))
   · -- handed
     rcases List.mem_append.mp hb with hb | hb
     · refine .inr ⟨(hnb b hb).1, (hnb b hb).2.1, fun i hi ↦ ⟨?_, (hbad b hb _ (inRange_add hi)).2.1,
@@ -214,7 +215,7 @@ theorem Sofar.call (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     · refine ⟨fun hnot hin ↦ ?_, fun hn ↦ c.E.not_needs σ (c.virt m.dmem) c.threads b h.pool
           h.apart (hpos b hb) (hbadb b hb) (c.E.needs_frame _ _ b hrd hn),
         fun r hr ↦ ?_, fun q hq ↦ fun hin ↦ (hbad b hb q hin).1 (hrg q ((hrf q).mp hq)).1⟩
-      · have hl : b ∈ σ.live := (h.swap b).2 (.inl ⟨hin, hnot⟩)
+      · have hl : b ∈ σ.live := h.swap.keeps b hin hnot
         exact (hbad b hb _ (inRange_add (hpos b hb))).1 (live_good h.apart hl (inRange_add (hpos b hb)))
       · rw [List.mem_singleton] at hr
         subst hr

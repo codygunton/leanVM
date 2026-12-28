@@ -98,9 +98,9 @@ variable [Kraken.Labels] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb'
 call, in place after it: `htb'`) and bytes `Wp` the pool's environment may write (`hWpW`); the pool's
 environment holds after it (`hpool'`), reads no new byte (`hreads`), needs no new block (`hneeds`);
 `Wp` is no read-only byte (`hWpR`), and what a dispatch then writes is off the read-only regions (`hdo'`);
-each block live after it and not before was handed out (`hnew`); the live blocks after it are the
+each block live after it and not before was handed out (`hnew`); live after it are the
 call's `nb` (none live before nor the table's: `hnbN`), the ones live before and the blocks of the
-table it built (none live before: `htN`). `TABLE` at the entry (`htb0`, `SegRunPre.table`). -/
+table it built (none live before: `htN`), and perhaps more. `TABLE` at the entry (`htb0`, `SegRunPre.table`). -/
 theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     {m m' : MachineData} (hd : m.dmem = d)
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p)
@@ -116,7 +116,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
     {nb : List Region} (hnbN : ∀ b ∈ nb, b ∉ σ.live ∧ b ∉ tableNew tb tb')
     (htN : ∀ b ∈ tableNew tb tb', b ∉ σ.live)
-    (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb') :
+    (hlive : ∀ x, x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb' → x ∈ σ'.live) :
     Sofar c σ' (lv ++ nb) tb' m'.dmem := by
   subst hd
   obtain ⟨hsv, hinv, hla, hso, -, hgot, hthr⟩ := hpost
@@ -150,7 +150,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       (∀ p, InRange a l p → Good σ m.dmem p) → Apart b.1 b.2 a l :=
     fun b hb hn a l hl hg ↦ apart_of_inRange (hpos b hb) hl fun p h1 h2 ↦
       (hbad b hb hn p h1).1 (hg p h2)
-  have hnbL : ∀ b ∈ nb, b ∈ σ'.live := fun b hb ↦ (hlive b).2 (.inl hb)
+  have hnbL : ∀ b ∈ nb, b ∈ σ'.live := fun b hb ↦ hlive b (.inl hb)
   -- a block of the table left that was not live at the call is one the callee built
   have htNew : ∀ g, tb' = some g → ∀ x ∈ g.blocks ProverAsm.Model.Hints.babyTable, x ∉ σ.live →
       x ∈ tableNew tb tb' := fun g e x hx hxo ↦ by
@@ -176,7 +176,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       · exact .inr (.inr (.inl (.inr (hWpW p hw))))
     · exact src (h.unmapped hp)
   refine ⟨hinv, hla, fun p hp ↦ ?_, h.kept_step hk h.own,
-    ⟨hthr.1.trans h.threads.1, hthr.2.trans h.threads.2⟩, fun p hp ↦ ?_, hgot, fun x ↦ ?_,
+    ⟨hthr.1.trans h.threads.1, hthr.2.trans h.threads.2⟩, fun p hp ↦ ?_, hgot, ?_,
     fun b hb ↦ ?_, fun t ht ↦ ?_, h.hole.trans fun p hp hn ↦ hhole p hp hn, hpool', fun x hx ↦ ?_,
     ⟨⟨h.rtPre.1.1, h.rtPre.1.2.1, fun i hi ↦ hk _ (h.rtPre.2.2.2.1 _ (inRange_add hi)) (h.rtPre.1.2.2 i hi)⟩, hinv, hla,
       fun p hp ↦ (hgood p (h.stack_good hp)).1, hgot, h.rtPre.2.2.2.2.2⟩,
@@ -193,10 +193,15 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     · exact h.own p h1
     · exact h.unmapped h1
   · -- swap
-    rw [hlive, h.swap]
-    simp only [List.mem_append]
-    rw [← mem_tableNew_trans hs0 hstep]
-    tauto
+    refine h.swap.step (fr := []) (fun b hb _ ↦ hlive b (.inr (.inl hb))) (fun b hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ ?_)
+      fun b hb hn i hi ↦ (hbadb b hb hn i hi).elim (h.own _) h.unmapped
+    rcases List.mem_append.mp hb with hb | hb
+    · rcases List.mem_append.mp hb with hb | hb
+      · exact hlive b (.inr (.inl (h.live_of_lv hb)))
+      · exact hnbL b hb
+    · rcases (mem_tableNew_trans hs0 hstep).mpr hb with hb | hb
+      · exact hlive b (.inr (.inl (h.swap.named b (List.mem_append_right _ hb))))
+      · exact hlive b (.inr (.inr hb))
   · -- handed
     rcases (List.mem_append.mp hb).symm with hb | hb
     · have hbl := hnbL b hb
@@ -228,7 +233,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     rcases (List.mem_append.mp hb).symm with hb | hb
     · have hbl := hnbL b hb
       have hbn := (hnbN b hb).1
-      refine ⟨fun hnot hin ↦ hbn ((h.swap b).2 (.inl ⟨hin, hnot⟩)),
+      refine ⟨fun hnot hin ↦ hbn (h.swap.keeps b hin hnot),
         fun hn ↦ c.E.not_needs σ (c.virt m.dmem) c.threads b h.pool h.apart (hpos b hbl)
           (hbadb b hbl hbn) (hneeds b hn),
         fun r hr ↦ ?_, fun q hq hin ↦ (hbad b hbl hbn q hin).1 (hrg q (hrf q hq)).1⟩
@@ -253,7 +258,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
         have hxo : x ∉ σ.live := htN x (by
           rw [Option.not_isSome_iff_eq_none.mp hs, e]
           exact hx)
-        have := hap x hxl hxo _ _ (hpos r ((hlive r).2 (.inr (.inl hbo))))
+        have := hap x hxl hxo _ _ (hpos r (hlive r (.inr (.inl hbo))))
           fun p hp ↦ live_good h.apart hbo hp
         unfold Apart at this ⊢
         omega
@@ -314,7 +319,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
   · -- tabSrc
     rcases (mem_tableNew_trans hs0 hstep).mpr hb with hb | hb
     · exact h.tabSrc b hb i hi
-    · rcases hbadb b ((hlive b).2 (.inr (.inr hb))) (htN b hb) i hi with h1 | h1
+    · rcases hbadb b (hlive b (.inr (.inr hb))) (htN b hb) i hi with h1 | h1
       · exact h.own _ h1
       · exact h.unmapped h1
   · -- image
@@ -338,13 +343,14 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       · exact hWpR q hq hw
     · exact isSome_isNone k2 hR'
 
-/-- **`Sofar` across a call that may build `TABLE`** (`Sofar.callE` with no `Wp`): the pool's
-environment kept, as the callee writes none of what the pool reads (the pool reads good bytes, off
+/-- **`Sofar` across a call that may build `TABLE`** (`Sofar.callE` where `Wp` is none of what the pool's environment reads,
+`hWpE`): the environment kept, as the callee writes none of what the pool reads (the pool reads good bytes, off
 the call's bytes, apart from `TABLE`: `hEtab`). -/
 theorem Sofar.callT (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     {m m' : MachineData} (hd : m.dmem = d)
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p)
-    (hG : ∀ p, G p → Wable c lv p ∨ TableMem tb' p) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
+    {Wp : BitVec 64 → Prop} (hG : ∀ p, G p → Wable c lv p ∨ TableMem tb' p ∨ Wp p) (hWpW : ∀ q, Wp q → c.E.writes c.m0 q)
+    (hWpE : ∀ q, Wp q → ¬ c.E.reads (c.virt d) q) (hWpR : ∀ q, RoByte c q → ¬ Wp q) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hstep : TableStep tb tb') (htb' : DlogTableAt σ' m'.dmem tb')
     (hEtab : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q)
     (hpost : RtPost c.rt S' σ σ' G m m')
@@ -352,7 +358,7 @@ theorem Sofar.callT (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
     {nb : List Region} (hnbN : ∀ b ∈ nb, b ∉ σ.live ∧ b ∉ tableNew tb tb')
     (htN : ∀ b ∈ tableNew tb tb', b ∉ σ.live)
-    (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb') :
+    (hlive : ∀ x, x ∈ nb ∨ x ∈ σ.live ∨ x ∈ tableNew tb tb' → x ∈ σ'.live) :
     Sofar c σ' (lv ++ nb) tb' m'.dmem := by
   have hpost' := hpost
   subst hd
@@ -383,14 +389,13 @@ theorem Sofar.callT (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       rcases hR with hR | hR | hR | hR
       · exact (hrg q hq).1.1 hR
       · exact (hrg q hq).2 (.inl (hsc q hR))
-      · exact (hG q hR).elim (hrg q hq).2 (hrT q hq)
+      · exact (hG q hR).elim (hrg q hq).2 fun h ↦ h.elim (hrT q hq) fun h ↦ hWpE q h hq
       · exact isSome_isNone (hrg q hq).1.2 hR
-  refine h.callE rfl hsc (Wp := fun _ ↦ False) (fun p hp ↦ (hG p hp).imp_right .inl)
-    (fun _ h ↦ h.elim) htb0 hstep htb' ?_ (fun q hq ↦ (c.E.reads_frame _ _ hrd q).mp hq)
+  refine h.callE rfl hsc hG hWpW htb0 hstep htb' ?_ (fun q hq ↦ (c.E.reads_frame _ _ hrd q).mp hq)
     (fun b hb ↦ c.E.needs_frame _ _ b hrd hb)
-      (fun _ _ h ↦ h) (h.dispOff.agree hrd) hpost' hgift hhole hnew hnbN htN hlive
+      hWpR (h.dispOff.agree hrd) hpost' hgift hhole hnew hnbN htN hlive
   refine c.E.keep σ σ' (c.virt m.dmem) (c.virt m'.dmem) c.threads h.pool hthr hla hrd
-    (fun b hb _ ↦ (hlive b).2 (.inr (.inl hb))) (fun b hb hn ↦ ?_) (fun q _ ho ↦ hgift q ho)
+    (fun b hb _ ↦ hlive b (.inr (.inl hb))) (fun b hb hn ↦ ?_) (fun q _ ho ↦ hgift q ho)
     (fun p hp hn ↦ hhole p hp hn)
   exact c.E.fresh_ok_of σ (c.virt m.dmem) c.threads b h.pool (hla.2.2 b hb).2.2.2.2.1
     (hnew b hb hn).2.1 fun i hi ↦

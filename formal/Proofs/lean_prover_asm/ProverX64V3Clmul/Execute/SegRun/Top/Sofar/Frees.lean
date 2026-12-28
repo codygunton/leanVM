@@ -136,7 +136,7 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
       own := fun p hp ↦ hroot p (hf.2.2.2.2.1 p hp)
       got := hf.2.2.2.2.2.1
       stackLive := fun x hx ↦ h.stackLive x ((hmem' x).mp hx).1
-      swap := fun x ↦ ?_
+      swap := ?_
       handed := fun x hx ↦ ?_
       table := fun t htt ↦ ?_
       hole := h.hole.trans hhole
@@ -168,16 +168,12 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
     · exact .inr (.inl h')
     · exact key (hroot p (.inr (.inr h')))
     · exact key (h.unmapped h')
-  · rw [hmem' x, h.swap x, List.mem_append, List.mem_append, hlv x]
-    constructor
-    · rintro ⟨h1 | h1 | h1, hne⟩
-      · exact .inl h1
-      · exact .inr (.inl ⟨h1, hne⟩)
-      · exact .inr (.inr h1)
-    · rintro (h1 | ⟨h1, hne⟩ | h1)
-      · exact ⟨.inl h1, fun e ↦ (h.fresh x (hb x e)).1 h1.2 h1.1⟩
-      · exact ⟨.inr (.inl h1), hne⟩
-      · exact ⟨.inr (.inr h1), fun e ↦ h.not_tableNew (hb x e) (hbm x e).2.2.2.2.1 h1⟩
+  · refine h.swap.step (fr := bs) (fun x hx hn ↦ (hmem' x).mpr ⟨hx, hn⟩)
+      (fun x hx h0 ↦ Classical.byContradiction fun hn ↦ (h.fresh x (hb x hx)).1 hn h0) (fun x hx ↦ (hmem' x).mpr ?_)
+      fun x hx hn ↦ absurd ((hmem' x).mp hx).1 hn
+    rcases List.mem_append.mp hx with h1 | h1
+    · exact ⟨h.live_of_lv ((hlv x).mp h1).1, ((hlv x).mp h1).2⟩
+    · exact ⟨h.swap.named x (List.mem_append_right _ h1), fun e ↦ h.not_tableNew (hb x e) (hbm x e).2.2.2.2.1 h1⟩
   · obtain ⟨hxl, hne⟩ := (hlv x).mp hx
     rcases h.handed x hxl with h1 | ⟨hm, hnw, hi⟩
     · exact .inl h1
