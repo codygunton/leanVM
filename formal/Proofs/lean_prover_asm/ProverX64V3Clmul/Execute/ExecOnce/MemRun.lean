@@ -78,7 +78,7 @@ theorem hintB_at (he : Entry c) (hro : HintRo c (· = c.m0.dmem)) {A : Cut2} {mo
 block meets the function's frame. -/
 theorem mem_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg Sm : Nat} (hSg : Sg + gpowNewFrame = c.S)
     (hSm : Sm + Grow.growFrame = c.S) (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S)
-    (hgrow : Grow.GrowSpec c.rt Sm) (hcal : CallocSpec c.rt c.S)
+    (hgrow : Grow.GrowHoleSpec c.rt Sm) (hcal : CallocSpec c.rt c.S)
     (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8)) (hro : HintRo c (· = c.m0.dmem))
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) (hM : HeldM c bl M) (hnd : bl.Nodup)
     {mf nc : Nat} (h30 : g 30 = BitVec.ofNat 64 mf) (h31 : g 31 = BitVec.ofNat 64 nc)
