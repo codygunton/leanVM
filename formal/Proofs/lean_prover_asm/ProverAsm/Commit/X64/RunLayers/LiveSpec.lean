@@ -83,7 +83,7 @@ def RunLayersLive [Host] (N0 : Nat) : Prop :=
   ∀ (D : Nat) (ev tb : BitVec 64) (a : RunLayersArgs) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (m : MachineData),
     RunLayersLivePre (rt.budget + N0) D ev tb a m → (∀ q, LiveRd (rt.budget + N0) D ev tb a m q → Rd q) →
     (∀ q, InRange a.bufPtr (8 * a.buf.length) q ∨ scratch m (rt.budget + N0) q → Wr q) →
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st => AtStop st ∨ st.pc = retOf m ∧
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st => st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧ RunLayersLivePost (rt.budget + N0) D a m st.data)
       ⟨m, Kraken.label! runLayersLabel⟩
 

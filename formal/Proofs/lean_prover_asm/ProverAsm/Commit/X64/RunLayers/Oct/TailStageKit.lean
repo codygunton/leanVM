@@ -202,7 +202,7 @@ omit [Host] in
 theorem LaneG.of_none {g g' : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g false i c)
     (he : ∀ j, j < 79 ∨ 93 ≤ j → g' j = g j) : LaneG a g' false i c := by
   obtain ⟨h57, hrow, h76, hs⟩ := hL
-  refine ⟨(he 57 (by omega)).trans h57, fun j hj => (he _ (by omega)).trans (hrow j hj),
+  refine ⟨h57.of_eq fun j _ => he j (by omega), fun j hj => (he _ (by omega)).trans (hrow j hj),
     (he 76 (by omega)).trans h76, ?_⟩
   revert hs
   cases a.src with

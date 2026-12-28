@@ -233,7 +233,7 @@ theorem LaneG.next8 {a : QuadArgs} {g g' : Nat → BitVec 64} {s : Bool} {i c : 
       x + BitVec.ofNat 64 (8 * (c + 8)) := fun x => by
     rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * c + 64 = 8 * (c + 8) by omega]
   obtain ⟨h41, h42, h43, h44, h45, e58, hs⟩ := hL
-  refine ⟨(he 41 (by omega)).trans h41, (he 42 (by omega)).trans h42, (he 43 (by omega)).trans h43,
+  refine ⟨h41.of_eq fun j _ => he j (by omega), (he 42 (by omega)).trans h42, (he 43 (by omega)).trans h43,
     (he 44 (by omega)).trans h44, (he 45 (by omega)).trans h45,
     h58.trans (by rw [e58, ← BitVec.ofNat_add]), ?_⟩
   revert hs

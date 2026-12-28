@@ -52,7 +52,7 @@ theorem c45_step (C : LConf tr Rd Wr S a m0)
     (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c45 (P45 S a m0) g st) :
     Eventually tr (After45 k S a m0) st := by
-  obtain ⟨⟨hb0, hG⟩, h29, h34, -, -, hrows0⟩ := hA.p
+  obtain ⟨⟨hb0, hG⟩, h29, h34, h35, -, hrows0⟩ := hA.p
   have hR := R_of rfl h hA hG
   have hhw : a.half < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
@@ -68,19 +68,15 @@ theorem c45_step (C : LConf tr Rd Wr S a m0)
     show BinOp.apply .add .W64 ((Sym.load 1 40 8).eval E) (BinOp.apply .mul .W64 (g 34)
       ((Sym.lit 8).eval E)) = a.blk
     rw [add64, mul64, V40, h34, eval_lit, ← BitVec.ofNat_mul, LoneArgs.blk, Nat.mul_comm _ 8]
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (After45 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin C h hS hp hA hR hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  obtain ⟨hbe, hbl, h8l, -⟩ := nums a h
+  have hend : a.start + a.be ≤ a.bufLen := hbl
   refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w45
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP355 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val h34 V7) h35 (by omega) hend hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ult V7 (mul_val V10 V9) (by omega) (by omega) hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide), trivial⟩
+    fun _ ⟨_, hc, _⟩ => (dead_addC h34 V7 (by omega) (Bool.not_eq_eq_eq_not.mp hc.1)).elim, trivial⟩
   · -- `half = 0`: the return
     have hc0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 9 0 8).eval E)
         ((Sym.load 9 0 8).eval E)) (BitVec.ofNat 64 0) = true := hc.1

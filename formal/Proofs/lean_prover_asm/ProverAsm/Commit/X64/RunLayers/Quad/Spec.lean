@@ -185,14 +185,12 @@ theorem table_step (C : QConf tr Rd Wr S a m0)
   match X, hA with
   | g193, hA =>
     exact (c193_step C hp h hS hA).monoR fun _ h' => match h' with
-      | .inl hf => .inl hf
-      | .inr (.inl ⟨s, g', hA', hlt⟩) => .inr ⟨l306 s, g', hA', hlt⟩
-      | .inr (.inr ⟨s, g', hA', hlt⟩) => .inr ⟨t229 s, g', hA', hlt⟩
+      | .inl ⟨s, g', hA', hlt⟩ => .inr ⟨l306 s, g', hA', hlt⟩
+      | .inr ⟨s, g', hA', hlt⟩ => .inr ⟨t229 s, g', hA', hlt⟩
   | l306 s, hA =>
     exact (c306_step C hp h hS hA).monoR fun _ h' => match h' with
-      | .inl hf => .inl hf
-      | .inr (.inl ⟨g', hA', hlt⟩) => .inr ⟨l330 false, g', hA', hlt⟩
-      | .inr (.inr ⟨g', hA', hlt⟩) => .inr ⟨l330 true, g', hA', hlt⟩
+      | .inl ⟨g', hA', hlt⟩ => .inr ⟨l330 false, g', hA', hlt⟩
+      | .inr ⟨g', hA', hlt⟩ => .inr ⟨l330 true, g', hA', hlt⟩
   | l330 true, hA =>
     exact (c320_step C hp h hS hA).monoR fun _ h' => match h' with
       | .inl ⟨g', hA', hlt⟩ => .inr ⟨l405 true, g', hA', hlt⟩
@@ -242,7 +240,7 @@ end
 
 /-- **The radix-4 closure from its first label**, under any step relation `tr` that has the steps within the bytes that
 the closure uses (`Conf`), given `twiddle`'s and `memcpy`'s contracts for `tr` and 800 bytes of stack more than `memcpy`
-needs: it returns with `QuadPost`, or it is at a stop entry. -/
+needs: it returns with `QuadPost`. -/
 theorem quad_run [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S Sm : Nat}
     (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k) {quad : Label}
     (hl : ProverX64V3Clmul.Ntt.RunLayersClosure3.code[0]? = some (.label quad)) {a : QuadArgs} {m0 : MachineData}
@@ -255,8 +253,7 @@ theorem quad_run [Host] {tr : MachineState → (MachineState → Prop) → Prop}
     fun _ ⟨_, h11⟩ => (c11_step C hp htw h hS h11).bindR fun _ ⟨_, h24⟩ => (c24_step C hp htw h hS h24).bindR
     fun _ ⟨_, h30⟩ => (c30_step C hp htw h hS h30).bindR fun _ ⟨_, h36⟩ =>
     (setup_step C hp h hS h36).bindR fun _ hsu => ?_
-  rcases hsu with hf | ⟨g, h193⟩ | ⟨g, h1431⟩
-  · exact .done _ hf
+  rcases hsu with ⟨g, h193⟩ | ⟨g, h1431⟩
   · refine Cfg.spec2R (fun n => nodeQ (ofNum n)) (fun _ => HB a) (fun n => factQ S a m0 (ofNum n))
       (fun n g _ => μQ a (ofNum n) g) (Q := Fin S a m0) (fun j g st hA => ?_) (j := 0) h193
     refine (table_step C hp hmc hSm h (ofNum j) g st hA).monoR fun st' h' => ?_

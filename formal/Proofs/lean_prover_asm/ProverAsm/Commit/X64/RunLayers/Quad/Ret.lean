@@ -38,7 +38,7 @@ theorem c1431_step (C : QConf tr Rd Wr S a m0) (h : QuadPre S a m0) (hS : 800 �
   obtain ⟨⟨hb0, hG⟩, hrows⟩ := hA.p
   refine At2.walkR C.lift hp hA (in13A C h hS hA rfl hG (by decide))
     (cuts := cuts) (jt := jt) w1431 ⟨trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc x1431
   have hw : writesWithin w1431.S0 [] = true := by
     have := x1431

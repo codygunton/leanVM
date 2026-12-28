@@ -162,9 +162,7 @@ theorem c125_step (C : LConf tr Rd Wr S a m0)
     (in_two C h hS (m := 4) hRA (by decide) hj (show c + 4 ≤ a.n by omega) (by decide) e50 e51)
     (cuts := cuts) (jt := jumpTable code) w125
     ⟨trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ =>
-      (stop_fin4 C h hS hp hA (by rw [hRA]; rfl) hm wP328 (by simp [stopEntries]) hpc (by decide)).monoR
-        fun _ h => .inl h,
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_eq h40 h49 (by omega) (by omega) (by omega) hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the next four lanes

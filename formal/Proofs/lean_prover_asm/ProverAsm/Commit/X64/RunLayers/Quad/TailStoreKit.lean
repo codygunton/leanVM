@@ -616,7 +616,7 @@ theorem st_step (C : QConf tr Rd Wr S a m0)
   let E := A.envAt k g st.data
   have he1 : ∀ b : Bool, eqS.eval E = b → (i + 1 = a.q ↔ b = true) := fun b hb' => by
     change CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 41) (BitVec.ofNat 64 1)) (g 55) = b at hb'
-    rw [eq64, add64, hL.1, h55, ← BitVec.ofNat_add, Sym.ofNat_beq (by omega) hqw] at hb'
+    rw [eq64, add64, hL.1.1, h55, ← BitVec.ofNat_add, Sym.ofNat_beq (by omega) hqw] at hb'
     subst hb'
     simp
   -- a group's end: every row stored
@@ -684,7 +684,7 @@ theorem st_step (C : QConf tr Rd Wr S a m0)
         (List.mem_range.mpr hu))
     obtain ⟨g', hA', e41⟩ := tail_193 h hS hA ht.1 hL hi1 hR4 hm hpc hok hlim
       (fun x hx => (hcv x hx).imp (covered_all (ex := []) (fun _ _ => rfl) hcov) id) hsw' hrows'
-    exact .done _ (.inr (.inl ⟨g', hA', fun p => grpM_next hL.1 e41 hi hqw p 0⟩))
+    exact .done _ (.inr (.inl ⟨g', hA', fun p => grpM_next hL.1.1 e41 hi hqw p 0⟩))
 
 /-! ## The stores' cuts -/
 

@@ -320,9 +320,9 @@ theorem enter_layers (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem)
 /-- **`run_layers` on a task**: from 157 to its return. -/
 theorem layers_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (ht : γ.tok c.worker = lineTok line)
     (Z : Sized k x m0 i (cellOf D c) line len st) (hi : i < c.stop) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => D.stop s ∨
-      (Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
-        Rowed k D x c m0 i line len s)) st := by
+    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s =>
+      Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
+        Rowed k D x c m0 i line len s) st := by
   have h0 := C.pre.stack
   have hlay := C.at_.roomLay
   have hN : 208 ≤ D.S := Nat.le_trans (Nat.le_add_left _ _) hlay
@@ -462,15 +462,14 @@ theorem layers_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (ht : �
       rw [a1]
     rw [es] at R
     refine Eventually.monoR R fun s hs => ?_
-    rcases hs with hs | ⟨p1, p2, Q⟩
-    · exact .inl (C.at_.stop s hs)
+    obtain ⟨p1, p2, Q⟩ := hs
     have hsame2 : SameOutside s1.data.dmem s.data.dmem fun q =>
         InRange line.1 (8 * xs.length) q ∨ scratch s1.data (D.rt.budget + N0) q := Q.same
     have hw : ∀ q, InRange line.1 (8 * xs.length) q ∨ scratch s1.data (D.rt.budget + N0) q → Wr0 D c m0 γ q :=
       fun q hq => hq.elim (fun hq => jWr_tok (hl q (by rwa [hxl] at hq))) fun hq => jWr_stk (hcs q (BarFix.toRet hq))
     have hk2 : Kept s1.data.dmem s.data.dmem := Q.saved.2
     have hreg : ∀ g, calleeSaved g = true → reg s.data g = reg s1.data g := Q.saved.1
-    refine .inr ⟨fun q hq => hk2 q (a5 q hq), fun q hq => (hsame2 q fun h => hq (hw q h)).trans
+    refine ⟨fun q hq => hk2 q (a5 q hq), fun q hq => (hsame2 q fun h => hq (hw q h)).trans
         (hsame1 q fun h => hq (jWr_stk h)), p1.trans a2, by rw [p2, a3], Q.df,
       a7.move (fun _ hw => bodyW_at hw) fun o _ ho _ => hsame2 _ fun h => ?_,
       scratchF_congr hscr1 (fun q hq => hsame2 q fun h => ?_) fun a ha => hk2 _ (hlmap a ha), hen,

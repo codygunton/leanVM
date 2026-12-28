@@ -154,12 +154,12 @@ theorem enter_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : s
       rw [fr_add, Nat.zero_add, ← fr_add, fr_top] at h
       exact h.trans (hF.ret j hj)
 
-/-- **Segment 0 from the entry**: `RtCallIn` at `__tls_get_addr`, with boundary 1 at each return. -/
+/-- **Segment 0 from the entry**: `QuietIn` at `__tls_get_addr`, with boundary 1 at each return. -/
 theorem seg0_enter (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : st.pc = D.job.entry)
     (hreg : ∀ r, reg st.data r = reg m0 r) (hdf : st.data.df = false) (hF : Frame [] m0 st.data.dmem)
     (hrest : Rested D c (γ.tok c.worker) st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s => RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+      (fun s => QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
         (Post0 D (IpBd k ka kf D x c.start) c m0 0 γ st fun _ => False)) st := by
   have hO := C.at_.entryOk
   have hroom := C.at_.roomRt
@@ -172,7 +172,7 @@ theorem seg0_enter (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : 
   have htls : ∀ j < 16, s.data.dmem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) =
       D.mem.get? (addrOf scratchTlsIndexLabel + BitVec.ofNat 64 j) := fun j hj =>
     (E.same _ ((C.region hin).2 _ (ProverAsm.Runtime.inRange_ofLt hj))).trans (C.glob.region hin j hj)
-  refine hq.tls trivial (fun h => h) (Nat.succ_ne_zero 0) (Nat.le_refl _) E.pc ?_ ?_ (fun q hq' => ?_)
+  refine hq.tlsIn trivial (fun h => h) (Nat.succ_ne_zero 0) (Nat.le_refl _) E.pc ?_ ?_ (fun q hq' => ?_)
     fun σ' st' hp hl h1 h2 h3 h4 => ?_
   · rw [E.rdi]
     exact fun j hj => by rw [htls j hj]; exact C.at_.tls.1 j hj

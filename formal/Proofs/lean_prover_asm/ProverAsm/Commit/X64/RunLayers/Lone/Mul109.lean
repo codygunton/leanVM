@@ -111,17 +111,16 @@ theorem c109_step (C : LConf tr Rd Wr S a m0)
   have hmul : MulG a g := ⟨h29, h31, h32, h33, h39, h40, h41, h42, h43, h44, h45, h46, h47⟩
   have hjn : BinOp.apply .mul .W64 (g 30) (g 31) = BitVec.ofNat 64 (j * a.n) := by
     rw [mul64, hrow.1, h31, ← BitVec.ofNat_mul]
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (After109 k S a m0 (μHead a g)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin C h hS hp hA hR hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  obtain ⟨hbe, hbl, h8l, -⟩ := nums a h
+  have hfit : a.n + j * a.n ≤ a.n * a.half := by
+    rw [Nat.add_comm, ← Nat.succ_mul, Nat.mul_comm]
+    exact Nat.mul_le_mul_left _ hj
+  have hsz : a.n * a.half < 2 ^ 64 := by omega
   refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w109
     ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP335 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP335 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP340 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_addC h31 hjn (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val h31 hjn) h42 hsz hfit hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val h31 hjn) h39 hsz hfit hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `n = 0`, the last row pair: the return

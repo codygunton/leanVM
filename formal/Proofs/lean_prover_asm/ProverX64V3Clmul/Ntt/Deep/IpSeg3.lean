@@ -235,11 +235,11 @@ theorem copy_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.
   · rw [← gbase_fr]
     exact hfr _ (by omega) (by omega) (by omega)
 
-/-- **Segment 3.** -/
+/-- **Segment 3.** It stops only if the allocation failed. -/
 theorem seg3 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (h : At3 k ka kf D x c m0 i (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s => D.stop s ∨ Post0 D (IpBd k ka kf D x i) c m0 3 γ st (fun _ => False) s ∨
+      (fun s => (D.stop s ∧ Refused m0 st) ∨ Post0 D (IpBd k ka kf D x i) c m0 3 γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s (Post0 D (IpBd k ka kf D x i) c m0 3 γ st)) st := by
   -- a state with the lines ready ends the segment
   have fin : ∀ (s : MachineState) (line : BitVec 64 × Nat) (len : Nat), Kept st.data.dmem s.data.dmem →
@@ -257,9 +257,9 @@ theorem seg3 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.star
     · -- no block
       rcases Z.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
       · exact Eventually.monoR (ReservePcsSeg.fail_new C.at_.reserve C.at_.grow hpc Z.rsp hM hax hR hAc) fun s hs =>
-          .inl (stop s hs)
+          .inl ⟨stop s hs, Z.rsp, hax⟩
       · exact Eventually.monoR (ReservePcsSeg.fail_old C.at_.reserve C.at_.grow hpc Z.rsp hM hcap hax hR hAc)
-          fun s hs => .inl (stop s hs)
+          fun s hs => .inl ⟨stop s hs, Z.rsp, hax⟩
     · rcases Z.place with ⟨hz, hpc, hM⟩ | ⟨hz, hpc, hM, hcap⟩
       · -- a block, no old lines
         have ht1 : γ.tok c.worker = [(q, 64 * nc.toNat)] := by rw [ht, lineTok_zero hz]

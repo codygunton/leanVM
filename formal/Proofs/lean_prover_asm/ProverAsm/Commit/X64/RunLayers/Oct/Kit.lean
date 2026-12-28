@@ -62,7 +62,7 @@ instance : Slots 1384 slots := ⟨by decide⟩
 instance [Kraken.Labels] : Layout OctPre ".LCPI635_0" OctArgs.env OctArgs.self OctArgs.blk
     OctArgs.N OctArgs.be OctArgs.b OctArgs.cells OctArgs.cellRegions offs where
   parts h := by
-    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
+    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
     exact ⟨h1, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h21, h22⟩
   env_mem a := by simp [OctArgs.cellRegions]
   tab_al := by decide

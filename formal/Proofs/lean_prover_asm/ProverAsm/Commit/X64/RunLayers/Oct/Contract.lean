@@ -95,7 +95,7 @@ variable [Kraken.Labels]
 /-- The radix-8 closure's entry, with `S` bytes of stack: as `QuadPre`, with layers `layer` to
 `layer + 2` (`radix8` reads rows `N - layer - 2` and `N - layer - 3` of the table's evaluations,
 and calls `twiddle` for each of the three layers) and the shuffle table `.LCPI635_0`; the block, of
-eight slabs of `eighth` rows of `n` words, in the buffer; the source, when there is one, a slice
+eight slabs of `eighth` rows of `n` words, not empty, in the buffer; the source, when there is one, a slice
 that does not wrap (the code tests its block's pointer for zero, not only `src`'s). -/
 def OctPre (S : Nat) (a : OctArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
@@ -108,7 +108,7 @@ def OctPre (S : Nat) (a : OctArgs) (m : MachineData) : Prop :=
   TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI635_0", layersShuffleBytes)]) ∧
   GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
   a.N ≤ 63 ∧ a.layer + 2 < a.N ∧ a.gb < 2 ^ a.layer ∧
-  a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.e < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
+  a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.e < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧ 0 < a.e * a.n ∧
   (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
   Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
   (match a.src with
@@ -134,7 +134,7 @@ def OctPost (S : Nat) (a : OctArgs) (m m' : MachineData) : Prop :=
 
 /-- **The radix-8 closure's contract**, at its label `oct`. -/
 def OctSpec [Host] (oct : Label) (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (Kraken.Labels.label! oct) (OctPre S a) (OctPost S a)
+  ∀ a, Spec (Kraken.Labels.label! oct) (OctPre S a) (OctPost S a)
 
 end
 

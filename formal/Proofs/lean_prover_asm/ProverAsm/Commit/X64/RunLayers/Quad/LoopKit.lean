@@ -72,7 +72,7 @@ rows in the block (`42` to `45`), lane `c` (`58`); with a source, its first row 
 group's (`47`), its other rows (`61` to `63`) and the next group's (`72` to `74`), its rows `2` and
 `3` at lane `c` (`59`, `60`); without, `46` and `47` zero. -/
 def LaneG (a : QuadArgs) (g : Nat → BitVec 64) (s : Bool) (i c : Nat) : Prop :=
-  g 41 = BitVec.ofNat 64 i ∧ g 42 = a.shape.row 0 i ∧ g 43 = a.shape.row 1 i ∧ g 44 = a.shape.row 2 i ∧
+  CtrG a g i (i + 1) ∧ g 42 = a.shape.row 0 i ∧ g 43 = a.shape.row 1 i ∧ g 44 = a.shape.row 2 i ∧
     g 45 = a.shape.row 3 i ∧ g 58 = BitVec.ofNat 64 c ∧
     match a.src with
     | none => s = false ∧ g 46 = 0 ∧ g 47 = 0
@@ -268,7 +268,7 @@ omit [Host] in
 theorem LaneG.of_eq {g g' : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : LaneG a g s i c)
     (he : ∀ j, j < 64 ∨ (72 ≤ j ∧ j < 75) → g' j = g j) : LaneG a g' s i c := by
   obtain ⟨h41, h42, h43, h44, h45, h58, hs⟩ := hL
-  refine ⟨(he 41 (by omega)).trans h41, (he 42 (by omega)).trans h42, (he 43 (by omega)).trans h43,
+  refine ⟨h41.of_eq fun j _ => he j (by omega), (he 42 (by omega)).trans h42, (he 43 (by omega)).trans h43,
     (he 44 (by omega)).trans h44, (he 45 (by omega)).trans h45, (he 58 (by omega)).trans h58, ?_⟩
   revert hs
   cases a.src with

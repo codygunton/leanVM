@@ -158,7 +158,8 @@ theorem cut_div {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
     (hcov : A.dirty.all (covered [] [] A B) = true)
     (hPv : ∀ g', (∀ x, pij i j x = false → g' x = g x) → Q g' st.data)
     (hQ : ∀ (g' : Nat → BitVec 64) (d' : MachineData), CutBase S (blk a) (8 * be a) m0 d' →
-      (∀ x, pij i j x = false → g' x = g x) → Q' g' d') :
+      (∀ x, pij i j x = false → g' x = g x) →
+      g' j = umodW wd (NativeRustcX64.reg st.data .rax) (NativeRustcX64.reg st.data r) → Q' g' d') :
     Eventually tr (fun st => ∃ g', At2 k m0 48 (Out fsz S m0) NoH B Q' g' st) st :=
   div_step hlift hwd hp hA hdir hij hfree hbase (fun _ => rfl) hPv hBi hedge hrdx hr
     (fun _ _ => fresh2_none hpl)
@@ -167,7 +168,7 @@ theorem cut_div {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr 
       rw [hBbd]
       exact bnds_ok h hS (by rw [base_of (hR g' hg') 4, h4]; rfl) (by rw [base_of (hR g' hg') 3, h3]; rfl))
     hcov (fun _ _ h => h) fun d' hsame hdf => hQ _ _ ⟨hdf.trans hb.1, fun x hx => (hsame x).trans (hb.2 x hx)⟩
-      fun x hx => gDiv_eq x hx
+      (fun x hx => gDiv_eq x hx) (by simp [gDiv, Ne.symm hij.2.2])
 
 end
 

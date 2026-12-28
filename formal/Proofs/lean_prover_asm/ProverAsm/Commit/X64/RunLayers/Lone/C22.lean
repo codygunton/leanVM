@@ -315,12 +315,19 @@ theorem c22_step (C : LConf tr Rd Wr S a m0)
       (BinOp.apply .mul .W64 (g 4) ((Sym.load 7 0 8).eval E)) ((Sym.lit 8).eval E)) = a.blk
     rw [add64, mul64, mul64, V40, V7, h4, eval_lit, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul,
       LoneArgs.blk, LoneArgs.start, Nat.mul_comm _ 8]
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code (jumpTable code) [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (After22 k S a m0) st' := fun hw hl _ _ hm hpc hrsp =>
-    (stop_fin C h hS hp hA hR hm hw hl hpc hrsp).monoR fun _ h => .inl h
+  have V48 : (Sym.load 1 48 8).eval E = BitVec.ofNat 64 a.bufLen :=
+    load_cell h hR hb0 (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells])
+  have vst := mul_val h4 V7
+  have hend : a.be + a.b * a.be ≤ a.bufLen := by omega
+  have hout : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 8 0 8).eval E) ((Sym.load 8 0 8).eval E))
+        (BitVec.ofNat 64 0) = false → (Sym.load 8 8 8).eval E = BitVec.ofNat 64 a.bufLen := fun hc => by
+    rw [eq64, and64, V8, BitVec.and_self] at hc
+    obtain ⟨p, len, hs⟩ : ∃ p len, a.src = some (p, len) := by
+      cases hq : a.src with
+      | none => rw [hq] at hc; exact absurd hc (by decide)
+      | some q => exact ⟨q.1, q.2, rfl⟩
+    rw [← (src_some h hs).2.1]
+    exact load_cell h hR hb0 (x := (a.pSrc, 16)) (by simp [offs]) rfl (by omega) (by simp [LoneArgs.cells, hs])
   have hrows : ∀ {st' : MachineState}, a.src = none →
       (∀ i < 8 * a.be, st'.data.dmem.get? (a.blk + BitVec.ofNat 64 i) =
         st.data.dmem.get? (a.blk + BitVec.ofNat 64 i)) → Rows a m0.dmem st'.data.dmem 0 0 :=
@@ -329,14 +336,14 @@ theorem c22_step (C : LConf tr Rd Wr S a m0)
   refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jumpTable code) w22
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl,
       trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP345 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP355 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_addC vst V7 (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val vst V7) V48 (by omega) (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ult V7 (mul_val V10 V9) (by omega) (by omega) hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => hstop wP350 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP350 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP360 (by simp [stopEntries]) hm hpc (by decide),
+    fun _ ⟨_, hc, _⟩ => (dead_addC V7 vst (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val V7 vst) V48 (by omega) hend hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val V7 vst) (hout hc.2.2.2.1) (by omega) hend hc.1).elim,
     fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `half = 0`: the return
     have hc0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((Sym.load 9 0 8).eval E)

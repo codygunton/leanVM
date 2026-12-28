@@ -708,8 +708,7 @@ theorem layers_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (ht : γ.tok 
       rw [a1]
     rw [es] at R
     refine Eventually.monoR R fun s hs => ?_
-    rcases hs with hs | ⟨p1, p2, Q⟩
-    · exact .inl (C.at_.stop s hs)
+    obtain ⟨p1, p2, Q⟩ := hs
     have hsame2 : SameOutside s1.data.dmem s.data.dmem fun q =>
         InRange line.1 (8 * xs.length) q ∨ scratch s1.data (D.rt.budget + N0) q := Q.same
     have hw : ∀ q, InRange line.1 (8 * xs.length) q ∨ scratch s1.data (D.rt.budget + N0) q → Wr0 D c m0 γ q :=

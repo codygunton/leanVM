@@ -165,8 +165,7 @@ theorem lone_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul
   fun a ev tb rt Rd Wr m h hN hR hW => by
     obtain ⟨C, htw⟩ := leaf_conf (pre := LonePre) (tab := ".LCPI637_0") ht (by decide) (start := a.start) (src := a.src)
       (rt := rt) h hN hR hW
-    exact (ProverAsm.Commit.X64.RunLayers.Lone.lone_run hp (lone := loneL) rfl C htw mcR_in (by omega) h).monoR
-      fun _ hf => Or.symm hf
+    exact ProverAsm.Commit.X64.RunLayers.Lone.lone_run hp (lone := loneL) rfl C htw mcR_in (by omega) h
 
 /-- **`s1` within the caller's bytes.** -/
 theorem quad_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code k)
@@ -175,8 +174,7 @@ theorem quad_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul
   fun a ev tb rt Rd Wr m h hN hR hW => by
     obtain ⟨C, htw⟩ := leaf_conf (pre := QuadPre) (tab := ".LCPI636_0") ht (by decide) (start := a.start) (src := a.src)
       (rt := rt) h hN hR hW
-    exact (ProverAsm.Commit.X64.RunLayers.Quad.quad_run hp (quad := quadL) rfl C htw mcR_in (by omega) h).monoR
-      fun _ hf => Or.symm hf
+    exact ProverAsm.Commit.X64.RunLayers.Quad.quad_run hp (quad := quadL) rfl C htw mcR_in (by omega) h
 
 /-- **`s0` within the caller's bytes.** -/
 theorem oct_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k)
@@ -190,8 +188,7 @@ theorem oct_in [Host] {k kt : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.
       obtain ⟨⟨⟨_, -, h8, -⟩, -⟩, -⟩ := hN
       show BitVec.ofNat 64 (wordOf m.dmem (a.self + BitVec.ofNat 64 8) 8) = ev
       rw [ProverAsm.Commit.X64.RunLayers.Oct.wordOf_usize h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    refine (ProverAsm.Commit.X64.RunLayers.Oct.oct_run hp (oct := octL) rfl C (fun q hq => ?_) htw mcR_in
-      (by omega) h).monoR fun _ hf => Or.symm hf
+    refine ProverAsm.Commit.X64.RunLayers.Oct.oct_run hp (oct := octL) rfl C (fun q hq => ?_) htw mcR_in (by omega) h
     rw [hev] at hq
     exact hR q (.inl ⟨(ev, 8 * (nttEvals a.N).length),
       List.mem_append_left _ (List.mem_append_left _ (by simp [nttRegionsL])), hq⟩)

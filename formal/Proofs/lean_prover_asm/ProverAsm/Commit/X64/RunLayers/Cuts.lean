@@ -47,11 +47,6 @@ def pushW : List Write :=
   [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩,
     ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
 
-/-- A panic block's cut at directive `i`, its call returning to `ret`: RSP 8 into region `0`, 48
-bytes of the stack. -/
-def pcut (i ret : Nat) : Cut :=
-  { i, rs := [(0, 48)], regs := [(.rsp, .ptr 0 8)], words := [], ret }
-
 end
 
 end ProverAsm.Commit.X64.RunLayers

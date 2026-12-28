@@ -7,7 +7,8 @@ import ProverAsm.Heavy
 /-!
 # `DeepPass::in_place`'s closure on the pool: the premises of `codeSteps_of_sink`
 
-- `ip_own`, `ip_walk`: the claim's own segments, one after the other.
+- `ip_own_ends`: the claim's own segments, with the names of the calls that end them. `ip_own`, `ip_walk`: the same, as
+  the pool takes them.
 - `ip_frame`: what the sink's call leaves of the claim's state and of what holds between two moves.
 - `ipTrampOk`: `TrampOk` for the deferred closure, from the site (`IpAt`), the places of the sink's bytes (`JobPlace`)
   and the sink's contract (`HoSinkRep`).
@@ -32,32 +33,35 @@ variable [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat} {P : 
   {Q : DataMem × (Claim → Loc) → Prop} {c c' : Claim} {m0 m1 : MachineData} {γ γ' : Ghost} {M M' : DataMem}
   {st : MachineState} {i e : Nat} {s s' : DataMem × (Claim → Loc)}
 
-/-- The ends of an own segment, for a stronger statement about them. -/
-theorem ends_mono {rt : Runtime} {tb : BitVec 64} {rd wr : BitVec 64 → Prop} {st : MachineState}
-    {G G' : (BitVec 64 → Prop) → MachineState → Prop} (hG : ∀ fr st', G fr st' → G' fr st')
-    (h : G (fun _ => False) st ∨ FreeIn rt rd wr st G ∨ ReallocIn rt rd wr st G ∨
-      RtCallIn rt tb rd wr st (G fun _ => False)) :
-    G' (fun _ => False) st ∨ FreeIn rt rd wr st G' ∨ ReallocIn rt rd wr st G' ∨
-      RtCallIn rt tb rd wr st (G' fun _ => False) := by
-  rcases h with h | ⟨S, σ, k, hb, h1, h2, h3, h4, h5⟩ | ⟨S, σ, k, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ | h
-  · exact .inl (hG _ _ h)
-  · exact .inr (.inl ⟨S, σ, k, hb, h1, h2, h3, h4, fun st' h => hG _ _ (h5 st' h)⟩)
-  · exact .inr (.inr (.inl ⟨S, σ, k, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, fun st' h => hG _ _ (h10 st' h)⟩))
-  · exact .inr (.inr (.inr (h.mono fun _ h => hG _ _ h)))
+/-- **The ends of the own segment `e`**, whose calls are named: a boundary, `free`, a function that allocates nothing,
+or `posix_memalign` for at most `askMost x` bytes, which only segment 2 calls. A boundary with no call follows no failed
+allocation (`Refused`). -/
+@[expose] def OwnEnds (rt : Runtime) (tb : BitVec 64) (x : IpArgs) (m0 : MachineData) (e : Nat)
+    (rd wr : BitVec 64 → Prop) (st : MachineState) (G : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
+  (G (fun _ => False) st ∧ (e = 2 → ¬ Refused m0 st)) ∨ (e ≠ 2 ∧ FreeIn rt rd wr st G) ∨
+    (e ≠ 2 ∧ QuietIn rt tb rd wr st (G fun _ => False)) ∨
+      ∃ n ≤ askMost x, AlignedIn rt 6 n rd wr st (G fun _ => False)
 
-/-- **The own segments**, each to a stop, to the next position, or to the call of the runtime that ends it. -/
-theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N0 P Bad)
+/-- The ends of an own segment, for a stronger statement about them. -/
+theorem OwnEnds.mono {rt : Runtime} {tb : BitVec 64} {rd wr : BitVec 64 → Prop} {st : MachineState}
+    {G G' : (BitVec 64 → Prop) → MachineState → Prop} (hG : ∀ fr st', G fr st' → G' fr st')
+    (h : OwnEnds rt tb x m0 e rd wr st G) : OwnEnds rt tb x m0 e rd wr st G' := by
+  rcases h with ⟨h, h'⟩ | ⟨h', S, σ, k, hb, h1, h2, h3, h4, h5⟩ | ⟨h', h⟩ | ⟨n, hn, h⟩
+  · exact .inl ⟨hG _ _ h, h'⟩
+  · exact .inr (.inl ⟨h', S, σ, k, hb, h1, h2, h3, h4, fun st' h => hG _ _ (h5 st' h)⟩)
+  · exact .inr (.inr (.inl ⟨h', h.mono fun _ h => hG _ _ h⟩))
+  · exact .inr (.inr (.inr ⟨n, hn, h.mono fun _ h => hG _ _ h⟩))
+
+/-- **The own segments**, each to the next position, or to the call of the runtime that ends it. The only stops are the
+lines' overflow and a failed allocation. -/
+theorem ip_own_ends (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N0 P Bad)
     (hcl : ClaimOf D.T D.job.tasks c) (hi : (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1))
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s)
     (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
-      OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s (fun _ => False) none st₁ ∨
-      FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
-        (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
-      ReallocIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
-        (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
-      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
-        (OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s (fun _ => False) none)) st := by
+    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ =>
+      (D.stop st₁ ∧ ((e = 2 ∧ 2 ^ 55 ≤ x.need) ∨ (e = 3 ∧ Refused m0 st))) ∨
+      OwnEnds (D.rt.at γ.rt) (D.tbs c.worker) x m0 e (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
+        (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st')) st := by
   have hG := r.ghost _ _ _ hR.1
   have g : IpGlob D x P st.data.dmem γ := hR.2.2.2
   have C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem := ⟨o, hcl, hO.1, g, hG⟩
@@ -69,9 +73,10 @@ theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N
   rcases e with _ | _ | _ | _ | _ | e
   · rcases h with ⟨rfl, h1, h2, h3, h4⟩ | ⟨h1, h2, h3, h4, h5, line, len, h6, h7⟩
     · exact (seg0_enter C h1 h2 hdf h3 h4).monoR fun s1 h =>
-        .inr (ends_mono (own hcl.1 (by decide)) (.inr (.inr (.inr h))))
+        .inr (OwnEnds.mono (own hcl.1 (by decide)) (.inr (.inr (.inl ⟨by decide, h⟩))))
     · have hle : i ≤ c.stop := hi.elim (fun h => Nat.le_of_lt h.1) fun h => Nat.le_of_eq h.1
-      refine (seg0_back C h1 hle h2 h3 hdf h4 h5 h6 h7).monoR fun s1 h => .inr (.inl ?_)
+      refine (seg0_back C h1 hle h2 h3 hdf h4 h5 h6 h7).monoR fun s1 h =>
+        .inr (.inl ⟨?_, fun e => absurd e (by decide)⟩)
       rcases h with ⟨hi, h⟩ | ⟨hi, h⟩
       · exact own hi (by decide) _ _ h
       · refine next_of_post o hG g hcl hrsp h fun γ' hB _ _ => ?_
@@ -84,17 +89,38 @@ theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N
         rw [hN]
         exact hB
   · obtain ⟨hi, h⟩ := h
-    exact (seg1 C hlo hi hdf h).monoR fun s1 h => .inr (ends_mono (own hi (by decide))
-      (h.imp id fun h => .inr (.inr h)))
+    exact (seg1 C hlo hi hdf h).monoR fun s1 h => .inr (OwnEnds.mono (own hi (by decide))
+      (h.imp (fun h => ⟨h, fun e => absurd e (by decide)⟩) fun h => .inr (.inl ⟨by decide, h⟩)))
   · obtain ⟨hi, h⟩ := h
-    exact (seg2 C hlo hi hdf h).monoR fun s1 h => h.imp id fun h => ends_mono (own hi (by decide))
-      (h.imp id fun h => .inr (.inr h))
+    exact (seg2 C hlo hi hdf h).monoR fun s1 h => h.imp (And.imp_right fun h => .inl ⟨rfl, h⟩) fun h =>
+      OwnEnds.mono (own hi (by decide)) (h.imp (And.imp_right fun h _ => h) fun h => .inr (.inr h))
   · obtain ⟨hi, h⟩ := h
-    exact (seg3 C hlo hi h).monoR fun s1 h => h.imp id fun h => ends_mono (own hi (by decide))
-      (h.imp id fun h => .inl h)
+    exact (seg3 C hlo hi h).monoR fun s1 h => h.imp (And.imp_right fun h => .inr ⟨rfl, h⟩) fun h =>
+      OwnEnds.mono (own hi (by decide)) (h.imp (fun h => ⟨h, fun e => absurd e (by decide)⟩) fun h =>
+        .inl ⟨by decide, h⟩)
   · obtain ⟨hi, h⟩ := h
-    exact (seg4 J r C hR hlo hi h).monoR fun s1 h => h.imp id fun h => .inl h
+    exact (seg4 J r C hR hlo hi h).monoR fun s1 h => .inr (.inl ⟨h, fun e => absurd e (by decide)⟩)
   · exact h.elim
+
+/-- The same, with the runtime's calls as a claim on the pool takes them. -/
+theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N0 P Bad)
+    (hcl : ClaimOf D.T D.job.tasks c) (hi : (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1))
+    (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s)
+    (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st) :
+    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
+      OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s (fun _ => False) none st₁ ∨
+      FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
+        (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
+      ReallocIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
+        (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
+      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
+        (OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s (fun _ => False) none)) st := by
+  refine (ip_own_ends J r o hcl hi hR hO).monoR fun s1 h => h.imp And.left fun h => ?_
+  rcases h with ⟨h, -⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨n, -, h⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inr h.call))
+  · exact .inr (.inr (.inr h.call))
 
 /-- **The own segments.** -/
 theorem ip_walk (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N0 P Bad)

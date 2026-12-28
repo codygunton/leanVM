@@ -201,14 +201,12 @@ theorem table_step (C : OConf tr Rd Wr S a m0)
   match X, hA with
   | g302, hA =>
     exact (c302_step C hp h hS hA).monoR fun _ h' => match h' with
-      | .inl hf => .inl hf
-      | .inr (.inl ⟨s, _, hA', hlt⟩) => Next.go (n492 s) hA' hlt
-      | .inr (.inr ⟨s, _, hA', hlt⟩) => Next.go (t367 s) hA' hlt
+      | .inl ⟨s, _, hA', hlt⟩ => Next.go (n492 s) hA' hlt
+      | .inr ⟨s, _, hA', hlt⟩ => Next.go (t367 s) hA' hlt
   | n492 s, hA =>
     exact (c492_step C hp h hS hA).monoR fun _ h' => match h' with
-      | .inl hf => .inl hf
-      | .inr (.inl ⟨_, hA', hlt⟩) => Next.go (n540 false) hA' hlt
-      | .inr (.inr ⟨_, hA', hlt⟩) => Next.go (n540 true) hA' hlt
+      | .inl ⟨_, hA', hlt⟩ => Next.go (n540 false) hA' hlt
+      | .inr ⟨_, hA', hlt⟩ => Next.go (n540 true) hA' hlt
   | n540 true, hA => exact (c515_step C hp h hS hA).monoR fun _ ⟨_, hA', hlt⟩ => Next.go (n569 true) hA' hlt
   | n540 false, hA => exact (c540_step C hp h hS hA).monoR fun _ ⟨_, hA', hlt⟩ => Next.go (n569 false) hA' hlt
   | n569 s, hA =>
@@ -261,40 +259,33 @@ theorem table_step (C : OConf tr Rd Wr S a m0)
     obtain ⟨hk16, hn⟩ := nxtL_le hA.p.1
     exact (cS_walk C hp hmc hSm h hS hA.p.1 (At2.withP hA hA.p.2)).monoR fun _ h' => h'.next hk16 (by omega)
 
-/-- **The closure up to its loop**: from the entry to the loop's head, the return's block or a stop entry. -/
+/-- **The closure up to its loop**: from the entry to the loop's head or the return's block. -/
 theorem setup_run (C : OConf tr Rd Wr S a m0) (hev : ∀ q, InRange (evP a m0) (8 * (nttEvals a.N).length) q → Rd q)
     (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k) (htw : TwR tr S m0 a.blk (8 * a.be) a.self a.N)
     (h : OctPre S a m0) (hS : 1600 ≤ S) : Eventually tr (AfterSu k S a m0) ⟨m0, Host.addrOf k⟩ := by
-  have from182 : ∀ {st : MachineState}, (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c182 (PS S a m0) g st) →
+  have from182 : ∀ {st : MachineState}, (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c182 (P182 S a m0) g st) →
       Eventually tr (AfterSu k S a m0) st := fun ⟨_, hA⟩ =>
     (c182_step C hp h hS hA).monoR fun _ h' => to_loop h hS h'
   have from136 : ∀ {st : MachineState}, After136 k S a m0 st → Eventually tr (AfterSu k S a m0) st := fun h' =>
     match h' with
-    | .inl hs => .done _ (.inl (.inr hs))
-    | .inr (.inl ⟨_, hA⟩) => (c162_step C hp h hS hA).bindR fun _ ⟨_, hA'⟩ =>
+    | .inl ⟨_, hA⟩ => (c162_step C hp h hS hA).bindR fun _ ⟨_, hA'⟩ =>
       (c163_step C hp h hS hA').bindR fun _ h' => from182 h'
-    | .inr (.inr ⟨_, hA⟩) => (c181_step C hp h hS hA).bindR fun _ h' => from182 h'
+    | .inr ⟨_, hA⟩ => (c181_step C hp h hS hA).bindR fun _ h' => from182 h'
   refine (entry_step C hp h hS).bindR fun _ ⟨_, h10⟩ => (c10_step C hp h hS h10).bindR
-    fun _ ⟨_, h11⟩ => (c11_step C hp htw h hS h11).bindR fun _ h' => ?_
-  rcases h' with ⟨_, h66⟩ | hs
-  · refine (c66_step C hp htw h hS h66).bindR fun _ ⟨_, h71⟩ => (c71_step C hp htw h hS h71).bindR
-      fun _ ⟨_, h78⟩ => (c78_step C hp h hS h78).bindR fun _ h' => ?_
-    rcases h' with ⟨_, h98⟩ | hs
-    · refine (c98_step C hev hp h hS h98).bindR fun _ h' => ?_
-      rcases h' with hs | ⟨_, h135⟩ | ⟨_, h167⟩
-      · exact .done _ (.inl (.inr hs))
-      · exact (c135_step C hp h hS h135).bindR fun _ ⟨_, h136⟩ =>
-          (c136_step C hp h hS h136).bindR fun _ h' => from136 h'
-      · exact (c167_step C hp h hS h167).bindR fun _ ⟨_, h168⟩ =>
-          (c168_step C hp h hS h168).bindR fun _ h' => from136 h'
-    · exact .done _ (.inl (.inr hs))
-  · exact .done _ (.inl (.inr hs))
+    fun _ ⟨_, h11⟩ => (c11_step C hp htw h hS h11).bindR fun _ ⟨_, h66⟩ => (c66_step C hp htw h hS h66).bindR
+      fun _ ⟨_, h71⟩ => (c71_step C hp htw h hS h71).bindR fun _ ⟨_, h78⟩ => (c78_step C hp h hS h78).bindR
+        fun _ ⟨_, h98⟩ => (c98_step C hev hp h hS h98).bindR fun _ h' => ?_
+  rcases h' with ⟨_, h135⟩ | ⟨_, h167⟩
+  · exact (c135_step C hp h hS h135).bindR fun _ ⟨_, h136⟩ =>
+      (c136_step C hp h hS h136).bindR fun _ h' => from136 h'
+  · exact (c167_step C hp h hS h167).bindR fun _ ⟨_, h168⟩ =>
+      (c168_step C hp h hS h168).bindR fun _ h' => from136 h'
 
 end
 
 /-- **The radix-8 closure from its first label**, under any step relation `tr` that has the steps within the bytes that
 the closure uses (`Conf`, and the table of `standard(N)`'s evaluations), given `twiddle`'s and `memcpy`'s contracts for
-`tr` and 1600 bytes of stack more than `memcpy` needs: it returns with `OctPost`, or it is at a stop entry. -/
+`tr` and 1600 bytes of stack more than `memcpy` needs: it returns with `OctPost`. -/
 theorem oct_run [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S Sm : Nat}
     (hp : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code k) {oct : Label}
     (hl : ProverX64V3Clmul.Ntt.RunLayersClosure2.code[0]? = some (.label oct)) {a : OctArgs} {m0 : MachineData}
@@ -305,8 +296,7 @@ theorem oct_run [Host] {tr : MachineState → (MachineState → Prop) → Prop} 
   have hS : 1600 ≤ S := by omega
   rw [hp.label hl, Nat.add_zero]
   refine (setup_run C hev hp htw h hS).bindR fun _ hsu => ?_
-  rcases hsu with hf | ⟨g, h302⟩ | ⟨g, h2940⟩
-  · exact .done _ hf
+  rcases hsu with ⟨g, h302⟩ | ⟨g, h2940⟩
   · refine Cfg.spec2R (fun n => nodeO (ofNum n)) (fun _ => HB a) (fun n => factO S a m0 (ofNum n))
       (fun n g _ => μO a (ofNum n) g) (Q := Fin S a m0) (fun j g st hA => ?_) (j := 0) h302
     refine (table_step C hp hmc hSm h (ofNum j) g st hA).monoR fun st' h' => ?_

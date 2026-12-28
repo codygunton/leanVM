@@ -261,6 +261,9 @@ theorem svEnd : sv σEnd 41 = .bin .add .W64 (.var 41) (.lit 1) ∧ sv σEnd 46 
 omit [Host] in
 theorem σEnd_lo : ∀ q ∈ σEnd, 41 ≤ q.1 := by decide
 
+omit [Host] in
+theorem σEnd_hi : ∀ q ∈ σEnd, q.1 < 50 := by decide
+
 /-- **A group's end, at the next group's head**: its lanes done, `i + 1 < q`. -/
 theorem tail_193 (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
@@ -279,7 +282,8 @@ theorem tail_193 (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     ∃ g', At2 k m0 48 (OutB S a m0) (HB a) c193 (P193 S a m0) g' st' ∧
       g' 41 = BitVec.ofNat 64 (i + 1) := by
   obtain ⟨⟨hb0, hG⟩, -, -, h56, -⟩ := id hq
-  obtain ⟨h41, h42, h43, h44, h45, -, hsrc⟩ := hL
+  obtain ⟨hct, h42, h43, h44, h45, -, hsrc⟩ := hL
+  have h41 := hct.1
   let E := A.envAt k g st.data
   have e56 : E.vars 56 = BitVec.ofNat 64 a.n := h56
   have hlow : ∀ j < 41, gOf σEnd E j = g j := fun j hj => gOf_below hj σEnd_lo
@@ -305,7 +309,9 @@ theorem tail_193 (h : QuadPre S a m0) (hS : 800 ≤ S) {A : Cut2}
     rfl
   have hgrp : ∀ d' : MachineData, d' = st'.data → GrpG a m0 (gOf σEnd E) d' (i + 1) := by
     rintro d' rfl
-    refine ⟨g41, hnext 0 (by omega), hnext 1 (by omega), hnext 2 (by omega), hnext 3 (by omega), ?_⟩
+    refine ⟨⟨g41, (gOf_not_mem (by decide)).trans hct.2.1, fun hs j hj =>
+      (gOf_not_mem fun q hq => by have := σEnd_hi q hq; omega).trans (hct.2.2 hs j hj)⟩,
+      hnext 0 (by omega), hnext 1 (by omega), hnext 2 (by omega), hnext 3 (by omega), ?_⟩
     revert hsrc
     cases hs : a.src with
     | none => exact fun ⟨_, _, h47⟩ => g46.trans h47

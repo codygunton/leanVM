@@ -88,11 +88,15 @@ theorem svLs : sv σLs 76 = .lit 0 ∧ sv σLs 93 = plusN (.var 59) ∧ sv σLs 
       sv σLs (86 + j) = plusN (.load 4 (840 + 8 * j) 8) := by decide
 
 /-- What `σNext` sets. -/
+theorem svCnt : ∀ j < 8, sv σLs (68 + j) = subN (68 + j) := by decide
+
 theorem svNext : sv σNext 57 = .bin .add .W64 (.var 57) (.lit 1) ∧ sv σNext 59 = .var 93 ∧
     ∀ j < 8, sv σNext (60 + j) = .bin .add .W64 (.bin .mul .W64 nnS (.lit 8)) (.var (60 + j)) := by
   decide
 
 /-- The next group's source rows the group's end finds in the frame, from its cut's words. -/
+theorem svKeep : ∀ q ∈ σNext, q.1 < 68 := by decide
+
 theorem w287_src : ∀ j < 7, ∀ u < 8,
     findWrite 4 (840 + 8 * j + u) (w287s.S0.mem ++ w287s.S0.known) = some (.var (86 + j), u) := by
   decide
@@ -112,8 +116,7 @@ theorem At2.split' {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
 
 /-- The cuts `c302`'s walk reaches, below the measure `M`. -/
 def After302 (k S : Nat) (a : OctArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨
-    (∃ s g, At2 k m0 48 (OutB S a m0) (HB a) (c492 s) (P492 S a m0 s) g st ∧ μLane 1 a g < M) ∨
+  (∃ s g, At2 k m0 48 (OutB S a m0) (HB a) (c492 s) (P492 S a m0 s) g st ∧ μLane 1 a g < M) ∨
     (∃ s g, At2 k m0 48 (OutB S a m0) (HB a) (c367 s) (P367 S a m0 s) g st ∧ μLane 15 a g < M)
 
 set_option maxHeartbeats 1000000 in
@@ -122,22 +125,36 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutB S a m0) (HB a) c302 (P302 S a m0) g st) :
     Eventually tr (After302 k S a m0 (μ a g 0)) st := by
-  obtain ⟨hPS, i, hi, ⟨h57, hrow, hsrc⟩, hrows⟩ := hA.p
+  obtain ⟨hPS, i, hi, ⟨hct, hrow, hsrc⟩, hrows⟩ := hA.p
   obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -, h47, -, -, -, hen⟩ := id hPS
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hn0 : 0 < a.n := Nat.pos_of_ne_zero fun h0 => by simp [h0] at hen
+  have hlen : a.e * a.n < 2 ^ 64 := by
+    have := nums h
+    omega
+  have hle : (a.e - i) * a.n ≤ a.e * a.n := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+  have hone : a.n ≤ (a.e - i) * a.n := Nat.le_mul_of_pos_left _ (Nat.sub_pos_of_lt hi)
   have hR := su_R h (B := c302.toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
   let E := c302.envAt k g st.data
   have hR4 : E.regions[4]? = some (fBase 1384 m0, 1384) := by
     show (c302.regions g)[4]? = _
     rw [hR]
     rfl
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (After302 k S a m0 (μ a g 0)) st' := fun hw hl _ _ hm hpc hrsp =>
-    (su_stop C h hS hp hA hR4 hm hw hl hpc hrsp).monoR fun _ h => .inl (.inr h)
+  -- a counter has a group's words
+  have hcnt : ∀ {x : BitVec 64}, x = BitVec.ofNat 64 ((a.e - i) * a.n) →
+      CmpOp.apply .ult .W64 x (g 47) = true → False := fun hx => dead_ult hx h47 (by omega) hone
+  have hcs : ∀ (j : Nat), j < 8 → CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 59) (g 59)) (BitVec.ofNat 64 0) =
+      false → CmpOp.apply .ult .W64 (g (68 + j)) (g 47) = true → False := fun j hj h0 => by
+    refine hcnt (hct.2.2 (fun hs => ?_) j hj)
+    rw [hs] at hsrc
+    have hsrc : g 59 = 0 := hsrc
+    rw [hsrc] at h0
+    exact absurd h0 (by decide)
+  have h58 : ∀ σ : List (Nat × Sym), sv σ 58 = subN 58 → gOf σ E 58 = BitVec.ofNat 64 ((a.e - (i + 1)) * a.n) :=
+    fun σ hσ => by
+      show (sv σ 58).eval E = _
+      rw [hσ]
+      exact counter_next hct.2.1 h47 hi hlen
   have hlt : ∀ g' : Nat → BitVec 64, g' 57 = g 57 → g' 76 = BitVec.ofNat 64 0 → ∀ k' ≤ 15,
       0 < k' → μLane k' a g' < μ a g 0 := fun g' e57 e76 k' hk hk0 => by
     unfold μLane
@@ -155,19 +172,21 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     rows_of_scr h hA.wf hm (writes_of_edgeOkF hok)
       (fun x hx => scr_of_inLim h hS (by show (c302.regions g)[0]? = _; rw [hR]; rfl) (.inl hR4)
         (by decide) hx) hrows
+  have hctn : a.src = none → CtrG a (gOf σLn E) i (i + 1) := fun hs =>
+    ⟨(gOf_below (m := 58) (by omega) (by decide)).trans hct.1, h58 σLn (by decide), fun h => absurd hs h⟩
   refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w302
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2998 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (hcnt hct.2.1 hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP2960 (by simp [stopEntries]) hm hpc (by decide),
+    fun _ ⟨_, hc, _⟩ => (hcs 0 (by decide) hc.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 1 (by decide) hc.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 2 (by decide) hc.2.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 3 (by decide) hc.2.2.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 4 (by decide) hc.2.2.2.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 5 (by decide) hc.2.2.2.2.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 6 (by decide) hc.2.2.2.2.2.2.2.1 hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (hcs 7 (by decide) hc.2.2.2.2.2.2.2.2.1 hc.1).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the tail, no source
     obtain ⟨c0, c1, -⟩ := hc
@@ -175,10 +194,10 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     have h59 : g 59 = 0 := (and_zero _ c1).mpr rfl
     have hs := src_none_of h hi hn0 (x := g 59)
       (fun p len hs => by rw [hs] at hsrc; exact hsrc.1) h59
-    refine .done _ (.inr (.inr ⟨false, ?_⟩))
+    refine .done _ (.inr ⟨false, ?_⟩)
     exact At2.split' (to_lp0 h hS hA hR hb0 hG hm hpc e302_367n (by decide) c302_367n rfl rfl rfl
         (fun j hj => gOf_below hj (by decide)) fun hb' _ => ⟨⟨hPS' σLn (by decide) _ hb', i, hi, 0,
-          by omega, by omega, ⟨h57, hrow' σLn (by decide), rfl, by rw [hs]; exact ⟨rfl, h59, rfl⟩⟩,
+          by omega, by omega, ⟨hctn hs, hrow' σLn (by decide), rfl, by rw [hs]; exact ⟨rfl, h59, rfl⟩⟩,
           hscr e302_367n hm⟩, hlt (gOf σLn E) (gOf_below (m := 58) (by omega) (by decide)) rfl 15 (by decide) (by decide)⟩)
   · -- the inner loop, no source
     obtain ⟨c0, c1, -⟩ := hc
@@ -186,10 +205,10 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     have h59 : g 59 = 0 := (and_zero _ c1).mpr rfl
     have hs := src_none_of h hi hn0 (x := g 59)
       (fun p len hs => by rw [hs] at hsrc; exact hsrc.1) h59
-    refine .done _ (.inr (.inl ⟨false, ?_⟩))
+    refine .done _ (.inl ⟨false, ?_⟩)
     exact At2.split' (to_lp0 h hS hA hR hb0 hG hm hpc e302_492n (by decide) c302_492n rfl rfl rfl
         (fun j hj => gOf_below hj (by decide)) fun hb' _ => ⟨⟨hPS' σLn (by decide) _ hb', i, hi, 0,
-          by omega, ⟨h57, hrow' σLn (by decide), rfl, by rw [hs]; exact ⟨rfl, h59, rfl⟩⟩,
+          by omega, ⟨hctn hs, hrow' σLn (by decide), rfl, by rw [hs]; exact ⟨rfl, h59, rfl⟩⟩,
           fun p len hs' => (by rw [hs] at hs'; cases hs'), hscr e302_492n hm⟩,
           hlt (gOf σLn E) (gOf_below (m := 58) (by omega) (by decide)) rfl 1 (by decide) (by decide)⟩)
   all_goals
@@ -205,7 +224,11 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
     have hld : ∀ s, 1 ≤ s → s < 8 → (Sym.load 4 (832 + 8 * s) 8).eval E = a.shape.srow p s i :=
       fun s h1 h8 => frame_load hR4 (hfr s h1 h8)
     have hlane : LaneG a (gOf σLs E) true i 0 := by
-      refine ⟨h57, hrow' σLs (by decide), by show (sv σLs 76).eval E = _; rw [svLs.1]; rfl, ?_⟩
+      refine ⟨⟨(gOf_below (m := 58) (by omega) (by decide)).trans hct.1, h58 σLs (by decide), fun hs j hj => by
+          show (sv σLs (68 + j)).eval E = _
+          rw [svCnt j hj]
+          exact counter_next (hct.2.2 hs j hj) h47 hi hlen⟩, hrow' σLs (by decide),
+          by show (sv σLs 76).eval E = _; rw [svLs.1]; rfl, ?_⟩
       rw [hs]
       refine ⟨rfl, (gOf_not_mem (by decide)).trans e59, ?_, fun j hj => ⟨?_, ?_⟩⟩
       · show (sv σLs 93).eval E = _
@@ -237,7 +260,7 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
       have : (!CmpOp.apply .ult .W64 (g 47) (BitVec.ofNat 64 8)) = true := c0
       simpa using this
     have hn8 := (ult_ofNat h47 hnw (by decide) _ c0').not.mpr (by simp)
-    refine .done _ (.inr (.inl ⟨true, ?_⟩))
+    refine .done _ (.inl ⟨true, ?_⟩)
     exact At2.split' (to_lp0 h hS hA hR hb0 hG hm hpc e302_492s (by decide) c302_492s rfl rfl rfl
         (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hPS' σLs (by decide) _ hb', i, hi, 0,
           by omega, hlane, hsl, hscr e302_492s hm⟩, hlt _ (hlow 57 (by omega)) e76 1 (by decide) (by decide)⟩)
@@ -246,7 +269,7 @@ theorem c302_step (C : OConf tr Rd Wr S a m0)
       have : (!CmpOp.apply .ult .W64 (g 47) (BitVec.ofNat 64 8)) = false := c0
       simpa using this
     have hn8 := (ult_ofNat h47 hnw (by decide) _ c0').mpr rfl
-    refine .done _ (.inr (.inr ⟨true, ?_⟩))
+    refine .done _ (.inr ⟨true, ?_⟩)
     exact At2.split' (to_lp0 h hS hA hR hb0 hG hm hpc e302_367s (by decide) c302_367s rfl rfl rfl
         (fun j hj => hlow j (by omega)) fun hb' _ => ⟨⟨hPS' σLs (by decide) _ hb', i, hi, 0,
           by omega, by omega, hlane, hscr e302_367s hm⟩, hlt _ (hlow 57 (by omega)) e76 15 (by decide) (by decide)⟩)
@@ -263,7 +286,8 @@ theorem c287_step (C : OConf tr Rd Wr S a m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c287 s) (P287 S a m0 s) g st) :
     Eventually tr (After287 k S a m0 (μ a g (Wo a - 2))) st := by
-  obtain ⟨hPS, i, hi, ⟨h57, hrow, -, hsrc⟩, hrows⟩ := hA.p
+  obtain ⟨hPS, i, hi, ⟨hct, hrow, -, hsrc⟩, hrows⟩ := hA.p
+  have h57 := hct.1
   obtain ⟨⟨⟨⟨⟨⟨hb0, hG⟩, -⟩, -⟩, -⟩, -⟩, -, h47, h48, -, -, -⟩ := id hPS
   have hew : a.e < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hR := su_R h (B := (c287 s).toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
@@ -290,6 +314,8 @@ theorem c287_step (C : OConf tr Rd Wr S a m0)
     rw [svNext.1]
     show BinOp.apply .add .W64 (g 57) (BitVec.ofNat 64 1) = _
     rw [add64, h57, hi1]
+  have hct' : CtrG a (gOf σNext E) (i + 1) (i + 1) := ⟨h57', (gOf_not_mem (by decide)).trans hct.2.1, fun hs j hj =>
+    (gOf_not_mem fun q hq => by have := svKeep q hq; omega).trans (hct.2.2 hs j hj)⟩
   have hnext : ∀ j < 8, gOf σNext E (60 + j) = a.shape.row j (i + 1) := fun j hj => by
     have he : gOf σNext E (60 + j) =
         BinOp.apply .add .W64 (BinOp.apply .mul .W64 (E.vars 47) (BitVec.ofNat 64 8)) (g (60 + j)) := by
@@ -339,7 +365,7 @@ theorem c287_step (C : OConf tr Rd Wr S a m0)
       cases c0
     refine .done _ (.inl (At2.split' (to_lp0 h hS hA hR hb0 hG hm hpc e287n_302 (by decide) c287n_302
       rfl rfl rfl (fun j hj => gOf_below hj (by decide)) fun hb' _ =>
-        ⟨⟨hPS' _ hb', i + 1, by omega, ⟨h57', hnext, ?_⟩, hscr e287n_302 hm⟩, hlt _ h57'⟩)))
+        ⟨⟨hPS' _ hb', i + 1, by omega, ⟨hct', hnext, ?_⟩, hscr e287n_302 hm⟩, hlt _ h57'⟩)))
     rw [hs]
     show (sv σNext 59).eval E = _
     rw [svNext.2.1]
@@ -363,7 +389,7 @@ theorem c287_step (C : OConf tr Rd Wr S a m0)
       cases c0
     refine .done _ (.inl (At2.split' (to_lp0 h hS hA hR hb0 hG hm hpc e287s_302 (by decide) c287s_302
       rfl rfl rfl (fun j hj => gOf_below hj (by decide)) fun hb' _ =>
-        ⟨⟨hPS' _ hb', i + 1, by omega, ⟨h57', hnext, ?_⟩, hscr e287s_302 hm⟩, hlt _ h57'⟩)))
+        ⟨⟨hPS' _ hb', i + 1, by omega, ⟨hct', hnext, ?_⟩, hscr e287s_302 hm⟩, hlt _ h57'⟩)))
     rw [hs]
     refine ⟨by show (sv σNext 59).eval E = _; rw [svNext.2.1]; exact h93, fun t h1 h8 => ?_⟩
     obtain ⟨j, rfl⟩ : ∃ j, t = j + 1 := ⟨t - 1, by omega⟩

@@ -223,7 +223,7 @@ def LonePost (S : Nat) (a : LoneArgs) (m m' : MachineData) : Prop :=
 
 /-- **The lone-layer closure's contract**, at its label `lone`. -/
 def LoneSpec [Host] (lone : Label) (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (Kraken.Labels.label! lone) (LonePre S a) (LonePost S a)
+  ∀ a, Spec (Kraken.Labels.label! lone) (LonePre S a) (LonePost S a)
 
 
 /-! ## The radix-4 closure -/
@@ -300,7 +300,7 @@ variable [Kraken.Labels]
 
 /-- The radix-4 closure's entry, with `S` bytes of stack: as `LonePre`, with `twiddle`'s
 preconditions for layers `layer` and `layer + 1` and the shuffle table `.LCPI636_0`; the block, of
-four slabs of `quarter` rows of `n` words, in the buffer; the source, when there is one, a slice that
+four slabs of `quarter` rows of `n` words, not empty, in the buffer; the source, when there is one, a slice that
 does not wrap (the code tests its rows' pointers for zero, not only `src`'s). -/
 def QuadPre (S : Nat) (a : QuadArgs) (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ StackOk m S ∧
@@ -313,7 +313,7 @@ def QuadPre (S : Nat) (a : QuadArgs) (m : MachineData) : Prop :=
   TablesApart a.blk (8 * a.be) (twiddleTablesL ++ [(".LCPI636_0", layersShuffleBytes)]) ∧
   GotAt m S [(a.blk, 8 * a.be)] ["memcpy"] ∧
   a.N ≤ 63 ∧ a.layer + 1 < a.N ∧ a.gb < 2 ^ a.layer ∧
-  a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.q < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧
+  a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧ a.q < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧ 0 < a.q * a.n ∧
   (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 ∧
   Mapped m.dmem a.blk (8 * a.be) ∧ OffStackL m S a.blk (8 * a.be) ∧
   (match a.src with
@@ -339,7 +339,7 @@ def QuadPost (S : Nat) (a : QuadArgs) (m m' : MachineData) : Prop :=
 
 /-- **The radix-4 closure's contract**, at its label `quad`. -/
 def QuadSpec [Host] (quad : Label) (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (Kraken.Labels.label! quad) (QuadPre S a) (QuadPost S a)
+  ∀ a, Spec (Kraken.Labels.label! quad) (QuadPre S a) (QuadPost S a)
 
 end
 
