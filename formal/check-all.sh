@@ -545,6 +545,9 @@ lean_prover_asm() {
   step "lean_prover_asm: the host that the build read is the script's (place-gen.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check ||
     fail "lean_prover_asm: a module of ProverAsm/Witness/Place is missing or stale (place-gen.py)"
+  step "lean_prover_asm: the image's read-only data are the assembly's (image-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/image-gen.py --check ||
+    fail "lean_prover_asm: Contract/Prove/ImageObjects.lean is stale (image-gen.py)"
   step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
   Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
   Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"

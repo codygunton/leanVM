@@ -180,6 +180,7 @@ jobs:
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
           python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check
+          python3 -I Proofs/lean_prover_asm/scripts/image-gen.py --check
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a changed module of the generated host, a flipped byte of the known answers, and a
       # changed statement that still elaborates against its proofs. A hypothesis that no proof uses is listed there as one.
