@@ -37,7 +37,8 @@ theorem kept_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
     (P' : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr' Ex' σ' d')
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) (hfr : ¬ InRegions fr q ∧ ¬ InRegions fr' q)
-    (hEx : ¬ Ex q ∧ ¬ Ex' q) (hf : ¬ Fragment.InFrag m0 2888 q)
+    (hEx : ¬ Ex q ∧ ¬ Ex' q)
+      (hf : ¬ Fragment.InFrag m0 2888 q)
     (hit : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) : d'.dmem.get? q = d.dmem.get? q := by
   have hs : ¬ scratch m0 S q := fun hs ↦ by
     have hb := (keep_off h hS8 hq).2.2
@@ -62,7 +63,7 @@ theorem JobByte.inTask (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by
   obtain ⟨-, h2, h3⟩ := P.inTask h hS8 hq
   have hf := frame_firm h hS8 (.inr hq)
-  refine ⟨h3, fun hb ↦ (pool_byte h hb.bytes).2.2.2.1 hq, P.offRt (fun hx ↦ hf.2 (loose_mono P.sub hx)) h2 fun hr ↦
+  refine ⟨h3, fun hb ↦ (pool_byte h hb).2.2.2.1 hq, P.offRt (fun hx ↦ hf.2 (loose_mono P.sub hx)) h2 fun hr ↦
       ?_, fun hx ↦ ?_⟩
   · exact h.scratchPre q hr ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ List.mem_cons_self))), hq⟩
@@ -121,7 +122,8 @@ theorem site_cut (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     l1 st)
     (hWr : ∀ q, Wr q → LooseF σ0 T sc fr m0 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q)
     (hB : B.i = C.fin ∧ B.rs = A.rs ∧ B.ro = A.ro ∧ B.born = A.born ∧ B.labels = A.labels ∧ B.aliases = A.aliases ∧
-    B.bounds = A.bounds ∧ B.vregs = [] ∧
+    B.bounds = A.bounds ∧ B.vregs =
+      [] ∧
       B.words = A.words) (h0 : A.rs[0]? = some (17, 2888 + 8)) (hro : 0 ∉ A.ro) (hfw : ∀ s ∈ C.frW, s.1 + s.2 ≤ 2888)
           (hok : moveOk A (chgS C) = true)
     (hregs : ∀ p ∈ B.regs, reg st.data p.1 = p.2.eval (B.envAt k g st.data))

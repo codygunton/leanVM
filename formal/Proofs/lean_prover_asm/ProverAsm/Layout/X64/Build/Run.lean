@@ -1,0 +1,130 @@
+module
+
+public import ProverAsm.Layout.X64.Build.D3.Join
+public import ProverAsm.Layout.X64.Build.Back.BackRun
+public import ProverAsm.Layout.X64.Build.Back.StartLen
+public import ProverAsm.Layout.X64.Build.Hole
+import ProverAsm.Heavy
+
+/-!
+# The build's fragment, 118 to 2656 (x86-64)
+
+- `build_run`: from the build's start to its result (`BuildPostRt`) or to a stop. `build_2009` goes to the end of D3's
+site, `FillsRun` over the tables'
+  fills (2009 to 2126), `back_run` to the end. The code itself checks that the memory's length is a power of two
+  (`start_stop`).
+- `BuildLibs`: the contracts that `build_run` takes at one runtime.
+- `build_fragment`: the fragment with `BuildPost`, so with the hole left alone, from `BuildLibs` at the runtimes that
+own the hole's unmapped bytes.
+
+**Open.** `FillsRun`: the walk of the tables' fills, under `Contract.Layout.TableFill.FillsSpec`.
+-/
+
+namespace ProverAsm.Layout.X64.Build
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
+open ProverAsm.Statement.Build.X64
+open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
+open ProverAsm.Contract.Sort (IpnsortHoleSpec)
+open ProverX64V3Clmul.Prove.CpuProveExecution (code)
+open ProverX64V3Clmul.Runtime (holeRt)
+open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.D2 ProverAsm.Layout.X64.Build.S3
+    ProverAsm.Layout.X64.Build.Back
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- **The tables' fills** (S4, 2009 to 2126), from D3's end to the facts that the back part starts from, or to a stop.
+-/
+def FillsRun [Host] (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
+  ∀ σ0 a m0 st, BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 → At2009 rt S σ0 T pool wp cell sc a cd tb m0
+      st →
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      ∃ g, AtT cd m0 c2126 (BackF rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
+
+/-- **The code that the build's fragment runs**: `prove_execution`'s at `cd`, and the jobs' closures. -/
+structure BuildCode [Host] (cd kt kj kR kL kLin kc km : Nat) : Prop where
+  main : Placed code cd
+  gPowers : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt
+  padTail : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj
+  run : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR
+  lanes : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL
+  linear : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin
+  counters : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc
+  memory : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km
+
+/-- **The stacks of the build's callees** within the `S` bytes below its frame: the runtime's functions `Sr`, `ipnsort`
+`Ss`, `drain` `Sd` with a claim's `S2`, the memory's `memcpy` `Sm`. -/
+structure BuildStacks (rt : Runtime) (S Sr Ss Sd S2 Sm : Nat) : Prop where
+  lib : Sr + 8 ≤ S
+  sort : Ss + 8 ≤ S
+  copy : Sm + 488 ≤ S
+  budget : rt.budget ≤ S2
+  claim : S2 + 2728 ≤ Sd
+  drain : Sd + drainFrame + 8 ≤ S
+  job : Sd + 768 ≤ S
+  linear : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328
+
+/-- **The contracts that the build's fragment takes** at the runtime `rt`. -/
+structure BuildLibs [Host] (rt : Runtime) (S Sr Ss Sd : Nat) (cd T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) : Prop where
+  malloc : MallocSpec rt Sr
+  tls : TlsGetAddrSpec rt Sr tb
+  drain : DrainSpecMachine rt Sd cell sc.off
+  lone : LoneLib rt (sc.tbs 0)
+  alloc : RustAllocSpec rt Sr
+  free : FreeSpec rt Sr
+  reserve : ReserveSpecFor coreReserveSym 24 8 true rt Sr
+  sort : IpnsortHoleSpec rt Ss
+  blockLanes : BlockLanesIntoSpec rt Sr
+  fills : FillsRun rt S cd T pool wp cell tb sc
+
+end
+
+public section
+
+variable [Host] {rt : Runtime} {S Sr Ss Sd S2 Sm : Nat} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+  {cd kt kj kR kL kLin kc km : Nat}
+
+/-- **118 to 2656**: the build's fragment, to its result or to a stop. -/
+theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
+    (hl : BuildLibs rt S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr") (hms : MemsetSpec Sr)
+    (hcpy : MemcpySpec Sr)
+    (hcpyM : MemcpySpec Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPre rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data)
+          ⟨m0, Host.addrOf (cd + 118)⟩ := by
+  obtain ⟨lib, sort, copy, budget, claim, drain, job, linear⟩ := hs
+  by_cases hκ : ∃ κ, a.mem.len = 2 ^ κ
+  · obtain ⟨κ, hκ⟩ := hκ
+    refine (build_2009 hc.main hc.gPowers hc.padTail hc.run hc.lanes hc.linear h lib sort hl.malloc hl.tls hplt hl.drain
+        budget claim job drain linear
+      hl.lone hl.alloc hl.free hl.reserve hl.sort hms hl.blockLanes).bind fun s1 h1 ↦ ?_
+    refine (hl.fills σ0 a m0 s1 h h1).bind fun s2 h2 ↦ ?_
+    rcases h2 with h2 | ⟨g, h2⟩
+    · exact .done _ (.inl h2)
+    exact back_run hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy hcpyM hκ h2
+  · exact (start_stop hc.main h (by omega) hκ).mono fun _ hx ↦ .inl hx
+
+/-- **The build's fragment leaves the hole alone**: `BuildPost` at `rt`, from the contracts at the runtimes that own the
+hole's unmapped bytes. -/
+theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
+    (hl : ∀ d0, BuildLibs (holeRt rt d0) S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec Sr)
+    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (σ : RtState) (a : BuildArgs) :
+    FragmentOrStop (Host.addrOf (cd + 118)) (Host.addrOf (cd + 2656)) (BuildPre rt S σ T pool wp cell tb sc
+        proveBuildLoc a)
+      (BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a) :=
+  build_hole (by have := hs.lib; omega)
+    (fun d0 _ _ _ hm ↦ (build_run (rt := holeRt rt d0) hc ⟨hs.lib, hs.sort, hs.copy, hs.budget, hs.claim, hs.drain,
+    hs.job, hs.linear⟩ (hl d0) hplt hms hcpy hcpyM hm).mono fun _ hx ↦ hx.symm) σ a
+
+end
+
+#guard_axioms build_run
+#guard_axioms build_fragment
+
+end ProverAsm.Layout.X64.Build

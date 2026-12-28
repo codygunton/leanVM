@@ -43,7 +43,9 @@ theorem build_1856 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     Eventually (step1 Host.exe) (At1856 rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0, Host.addrOf (cd + 118)⟩ :=
   (build_1038 hp hpT h hSr hSs hmal htls hplt hd (by omega) hSd (by omega) hal hfree hres hsort).bind fun _ hx ↦ by
     rcases hx with ⟨_, hA⟩ | hx
-    · exact (d2_run hp hpJ h hSr hms hd hbud hSd hA).bind fun _ ⟨_, hB⟩ ↦ s3_run hp h hSr hbl hB
+    · refine (d2_run hp hpJ h hSr hms hd hbud hSd hA).bind fun _ hy ↦ ?_
+      obtain ⟨_, hB⟩ := hy
+      exact s3_run hp h hSr hbl hB
     · exact .done _ (.inr hx)
 
 end

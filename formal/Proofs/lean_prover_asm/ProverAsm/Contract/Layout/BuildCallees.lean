@@ -208,7 +208,7 @@ def CountersInv (y : CountersEnv) (w n : Nat) (gpow : Array K) (bc : Array Nat) 
     ProverAsm.Runtime.WordAt d y.h 8 w ∧ ProverAsm.Runtime.WordAt d y.g 8 y.k.toNat ∧
     ProverAsm.Runtime.WordAt d y.k 8 y.gp.toNat ∧ ProverAsm.Runtime.WordAt d (y.k + 8#64) 8 y.tr.toNat ∧
     ChunksAt d y.v y.base w n ∧ 0 < w ∧ VecAt d y.gp y.gb gpow.size ∧ KsAt d y.gb gpow.toList ∧
-    VecAt d (off y.tr 192) y.bb bc.size ∧ (∀ i (h : i < bc.size), U32At d (off y.bb (4 * i)) bc[i]) ∧
+    Vec32At d (off y.tr 192) y.bb bc.size ∧ (∀ i (h : i < bc.size), U32At d (off y.bb (4 * i)) bc[i]) ∧
     ColumnsOut d [y.base] n (countersReads y gpow bc)
 
 /-- The bytecode counters' bytes: the column and what the trampoline reads. -/

@@ -134,7 +134,7 @@ def TraceBody (d : DataMem) (a : BitVec 64) (t : RunTrace) : Prop :=
   RowsBody 24 XrowAt d (off a 0) t.rows.xor ∧ RowsBody 24 XrowAt d (off a 32) t.rows.mul ∧
     RowsBody 16 SrowAt d (off a 64) t.rows.set ∧ RowsBody 24 DrowAt d (off a 96) t.rows.deref ∧
     RowsBody 24 JrowAt d (off a 128) t.rows.jump ∧ RowsBody 176 KrowAt d (off a 160) t.rows.keccak ∧
-    (∃ p, VecAt d (off a 192) p t.bytecodeCount.size ∧
+    (∃ p, Vec32At d (off a 192) p t.bytecodeCount.size ∧
       ∀ i (h : i < t.bytecodeCount.size), U32At d (off p (4 * i)) t.bytecodeCount[i]) ∧
     UsizeAt d (off a 216) t.counts
 
@@ -176,9 +176,11 @@ theorem TraceBody.move (h : TraceBody d a t) (he : Moved d d' a a' 224)
   have rk := hk.move (d' := d') (a' := off a' 160) krowLocal (he.sub (by omega))
     (sub fun b hb ↦ by rw [e0]; simp only [List.mem_append, hb, true_or, or_true])
   have hbcb : ownedBlock d' (off a' 192) 4 = ownedBlock d (off a 192) 4 := (he.sub (by omega)).ownedBlock 4
-  obtain ⟨cap, h0, h1, h2, hrest⟩ := id hv
+  obtain ⟨cap, h0, h1, h2, hrest⟩ := hv
   have hle := hrest.1
-  refine ⟨⟨rx.1, rm.1, rs.1, rd.1, rj.1, rk.1, ⟨p, (he.sub (by omega)).vecAt hv,
+  have h24 := he.sub (o := 192) (k := 24) (by omega)
+  refine ⟨⟨rx.1, rm.1, rs.1, rd.1, rj.1, rk.1, ⟨p, ⟨cap, usizeAt_congr h0 (h24.take (by omega)),
+      usizeAt_congr h1 (h24.sub (by omega)), usizeAt_congr h2 (h24.sub (by omega)), hrest⟩,
     fun i hi ↦ Agree.wordAt (hbc i hi) fun j hj ↦ ?_⟩, usizeAt_congr hn (he.sub (by omega))⟩, ?_⟩
   · rw [addr_add]
     exact sub (bs := ownedBlock d (off a 192) 4)

@@ -74,15 +74,17 @@ variable [Kraken.Labels] {x : Ctx}
 
 /-- **Cell `i`'s bytes**: at `cellAddr i`, in a region the closure reads, its word's `24` bytes and
 its count's `4`. -/
-theorem Ok.cell_at (hx : Ok x) (i : Nat) :
+theorem cell_bytes {d : DataMem} (hcs : CellsAt d x.y.x x.mem x.y.pages x.y.pb)
+    (hz : BytesAt d (addrOf unwrittenCellLabel) (List.replicate 32 0))
+    (i : Nat) :
     (∃ a N o, (a, N) ∈ memoryImageReads x.y x.mem x.gpow ∧ x.cellAddr i = a + BitVec.ofNat 64 o ∧
-      o + 28 ≤ N ∧ Mapped x.m0.dmem (x.cellAddr i) 28) ∧
-    BytesAt x.m0.dmem (x.cellAddr i) (x.cellOf i).word.toBytes ∧
-    WordAt x.m0.dmem (x.cellAddr i + BitVec.ofNat 64 24) 4 (x.cellOf i).count := by
+      o + 28 ≤ N ∧ Mapped d (x.cellAddr i) 28) ∧
+    BytesAt d (x.cellAddr i) (x.cellOf i).word.toBytes ∧
+    WordAt d (x.cellAddr i + BitVec.ofNat 64 24) 4 (x.cellOf i).count := by
   have hlen : ∀ c : Cell, c.word.toBytes.length = 24 := fun c ↦ by
     simp [E.toBytes, LeanVM.Parameters.K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-  have hmap : ∀ {a : BitVec 64} {c : Cell}, BytesAt x.m0.dmem a c.word.toBytes →
-      WordAt x.m0.dmem (a + BitVec.ofNat 64 24) 4 c.count → Mapped x.m0.dmem a 28 := fun hb hw ↦ by
+  have hmap : ∀ {a : BitVec 64} {c : Cell}, BytesAt d a c.word.toBytes →
+      WordAt d (a + BitVec.ofNat 64 24) 4 c.count → Mapped d a 28 := fun hb hw ↦ by
     refine Mapped.join (m := 24) (n := 4) (fun j hj ↦ ?_) hw.1
     rw [hb j (by rw [hlen]; exact hj)]; rfl
   by_cases hp : i / 2 ^ 16 < x.mem.pages.size
@@ -92,12 +94,12 @@ theorem Ok.cell_at (hx : Ok x) (i : Nat) :
       rw [Nat.and_two_pow_sub_one_eq_mod]
     have haddr : x.cellAddr i = x.y.pages (i / 2 ^ 16) + BitVec.ofNat 64 (32 * (i % 2 ^ 16)) := by
       unfold Ctx.cellAddr; exact ite_eq_left hp
-    obtain ⟨-, -, -, -, hpages⟩ := hx.cellsAt
+    obtain ⟨-, -, -, -, hpages⟩ := hcs
     obtain ⟨-, -, -, -, hcl⟩ := hpages _ hp
     obtain ⟨hb, hw⟩ := hcl (i % 2 ^ 16) (Nat.mod_lt _ (by decide))
     rw [← hcell] at hb hw
     rw [haddr]
-    have hw' : WordAt x.m0.dmem (x.y.pages (i / 2 ^ 16) + BitVec.ofNat 64 (32 * (i % 2 ^ 16)) +
+    have hw' : WordAt d (x.y.pages (i / 2 ^ 16) + BitVec.ofNat 64 (32 * (i % 2 ^ 16)) +
         BitVec.ofNat 64 24) 4 (x.cellOf i).count := hw
     refine ⟨⟨_, _, 32 * (i % 2 ^ 16), r_page hp, rfl, ?_, hmap hb hw'⟩, hb, hw'⟩
     have := Nat.mod_lt i (show 0 < 2 ^ 16 by decide)
@@ -109,13 +111,12 @@ theorem Ok.cell_at (hx : Ok x) (i : Nat) :
       rw [Array.getElem?_eq_none (by omega)]
     have haddr : x.cellAddr i = addrOf unwrittenCellLabel := by
       unfold Ctx.cellAddr; exact ite_eq_right hp
-    have hz := hx.unw
-    have hz24 : BytesAt x.m0.dmem (addrOf unwrittenCellLabel) (List.replicate 24 0) := fun j hj ↦ by
+    have hz24 : BytesAt d (addrOf unwrittenCellLabel) (List.replicate 24 0) := fun j hj ↦ by
       have hj' : j < 24 := by simpa using hj
       rw [hz j (by simp; omega), List.getElem_replicate, List.getElem_replicate]
-    have hb : BytesAt x.m0.dmem (addrOf unwrittenCellLabel) (x.cellOf i).word.toBytes := by
+    have hb : BytesAt d (addrOf unwrittenCellLabel) (x.cellOf i).word.toBytes := by
       rw [hcell, unwritten_bytes]; exact hz24
-    have hw : WordAt x.m0.dmem (addrOf unwrittenCellLabel + BitVec.ofNat 64 24) 4 (x.cellOf i).count := by
+    have hw : WordAt d (addrOf unwrittenCellLabel + BitVec.ofNat 64 24) 4 (x.cellOf i).count := by
       rw [hcell]
       refine wordAt_of_digits (by decide) fun j hj ↦ ?_
       rw [addr_add, hz (24 + j) (by simp; omega), List.getElem_replicate]
@@ -123,6 +124,13 @@ theorem Ok.cell_at (hx : Ok x) (i : Nat) :
     rw [haddr]
     refine ⟨⟨_, _, 0, r_unw, by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero], by decide,
       hmap hb hw⟩, hb, hw⟩
+
+/-- **Cell `i`'s bytes** at the entry. -/
+theorem Ok.cell_at (hx : Ok x) (i : Nat) :
+    (∃ a N o, (a, N) ∈ memoryImageReads x.y x.mem x.gpow ∧ x.cellAddr i = a + BitVec.ofNat 64 o ∧
+      o + 28 ≤ N ∧ Mapped x.m0.dmem (x.cellAddr i) 28) ∧
+    BytesAt x.m0.dmem (x.cellAddr i) (x.cellOf i).word.toBytes ∧
+    WordAt x.m0.dmem (x.cellAddr i + BitVec.ofNat 64 24) 4 (x.cellOf i).count := cell_bytes hx.cellsAt hx.unw i
 
 omit [Kraken.Labels] in
 theorem kToBytes_length (a : K) : a.toBytes.length = 8 := by
@@ -500,7 +508,8 @@ theorem l_step (hp : Placed code k) (hx : Ok x) (hW : Runs x tr Rd Wr) (hcs : x.
     unfold cellNo; omega)
   have hin : (cL j).In Rd Wr g := by
     refine hW.rsIn hx hA hl.toBaseG (p := 9) (fun _ hr ↦ List.getElem?_append_left hr) (fun _ hr ↦ (roB_lt hr).imp_right
-        (List.mem_append_left _)) (fun _ ↦ hl.g25) fun r hr b m h ↦ ?_
+        (List.mem_append_left _))
+      (fun _ ↦ hl.g25) fun r hr b m h ↦ ?_
     have hr10 : r < 10 := regions_lt (B := (cL j).toCut) h
     obtain rfl : r = 9 := by omega
     have e : ((cL j).regions g)[9]? = some (g 26, 28) := rfl
@@ -615,7 +624,8 @@ theorem Runs.cMIn (hx : Ok x) (hW : Runs x tr Rd Wr) {j t L : Nat} {g : Nat → 
     (hA : At2 k x.m0 480 x.Out NoH (cM j) (PM x t L j) g st) : (cM j).In Rd Wr g := by
   obtain ⟨hl, -, h26, -, hlt, -, g27, -, -⟩ := hA.p
   refine hW.rsIn hx hA hl.toBaseG (p := 9) (fun _ hr ↦ List.getElem?_append_left hr) (fun _ hr ↦ (roB_lt hr).imp_right
-      (List.mem_append_left _)) (fun _ ↦ hl.g25) fun r hr b m h ↦ ?_
+      (List.mem_append_left _))
+    (fun _ ↦ hl.g25) fun r hr b m h ↦ ?_
   have hr11 : r < 11 := regions_lt (B := (cM j).toCut) h
   rcases (show r = 9 ∨ r = 10 by omega) with rfl | rfl
   · have e : ((cM j).regions g)[9]? = some (g 26, 28) := rfl

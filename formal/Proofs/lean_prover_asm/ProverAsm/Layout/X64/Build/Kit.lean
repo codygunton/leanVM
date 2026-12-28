@@ -69,11 +69,12 @@ theorem rowsAt_mapped {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 �
 /-- A `Trace`'s 224 bytes are data memory. -/
 theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace}
     {bc : Array Nat} {n : Nat} (h : TraceAt d a tr bc n) : Mapped d a 224 := by
-  obtain ⟨h0, h1, h2, h3, h4, h5, ⟨_, hv, -⟩, h216⟩ := h
+  obtain ⟨h0, h1, h2, h3, h4, h5, ⟨_, ⟨_, c0, c8, c16, -⟩, -⟩, h216⟩ := h
   exact mapped_append (n := 216) (mapped_append (n := 192) (mapped_append (n := 160)
     (mapped_append (n := 128) (mapped_append (n := 96) (mapped_append (n := 64) (mapped_append (n := 32)
       (rowsAt_mapped h0) (rowsAt_mapped h1)) (rowsAt_mapped h2)) (rowsAt_mapped h3)) (rowsAt_mapped h4))
-    (rowsAt_mapped h5)) (vecAt_mapped hv)) (usize_mapped h216)
+    (rowsAt_mapped h5)) (mapped_append (n := 16) (mapped_append (n := 8) (usize_mapped c0) (usize_mapped c8))
+      (usize_mapped c16))) (usize_mapped h216)
 
 /-- **The execution's 296 bytes are data memory**: its 37 words. -/
 theorem execAt_mapped {d : DataMem} {e : BitVec 64} {a : BuildArgs} (h : ExecAt d e a) : Mapped d e 296 := by

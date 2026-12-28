@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Layout.X64.Build.Disp.Cfg
+public import ProverAsm.Layout.X64.Build.Disp.Open
+public import ProverAsm.Layout.X64.Build.Cuts
 
 /-!
 # The dispatches D2, D4 and D5 of the build: their code (x86-64)
@@ -18,6 +19,11 @@ open ProverAsm.Statement.Build.X64
 
 /-- **D2's site**: the pad tail. -/
 def site2 : SiteC where
+  code := ProverX64V3Clmul.Prove.CpuProveExecution.code
+  jt := ProverAsm.Layout.X64.Build.jt
+  N := 2888
+  tk := .rbx
+  kn := []
   start := 1066
   openI := 1095
   ret := 1108
@@ -39,6 +45,11 @@ def site2 : SiteC where
 
 /-- **D4's site**: the memory image. -/
 def site4 : SiteC where
+  code := ProverX64V3Clmul.Prove.CpuProveExecution.code
+  jt := ProverAsm.Layout.X64.Build.jt
+  N := 2888
+  tk := .rbx
+  kn := []
   start := 2191
   openI := 2220
   ret := 2232
@@ -46,7 +57,7 @@ def site4 : SiteC where
   fin := 2336
   pR := .rbp
   slots := []
-  regs := [(.r12, .rel 72), (.r14, .rel 128), (.r15, .rel 80)]
+  regs := [(.r12, .rel 72), (.r13, .kept), (.r14, .rel 128), (.r15, .rel 80)]
   lk := none
   lslot := some 112
   frW := [(160, 4), (112, 8)]
@@ -60,6 +71,11 @@ def site4 : SiteC where
 
 /-- **D5's site**: the bytecode's counters. -/
 def site5 : SiteC where
+  code := ProverX64V3Clmul.Prove.CpuProveExecution.code
+  jt := ProverAsm.Layout.X64.Build.jt
+  N := 2888
+  tk := .rbx
+  kn := []
   start := 2468
   openI := 2496
   ret := 2508
@@ -83,11 +99,11 @@ end
 
 public section
 
-theorem site2_ok : site2.Ok := by constructor <;> decide +kernel
+theorem site2_ok : SiteB site2 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
 
-theorem site4_ok : site4.Ok := by constructor <;> decide +kernel
+theorem site4_ok : SiteB site4 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
 
-theorem site5_ok : site5.Ok := by constructor <;> decide +kernel
+theorem site5_ok : SiteB site5 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
 
 end
 

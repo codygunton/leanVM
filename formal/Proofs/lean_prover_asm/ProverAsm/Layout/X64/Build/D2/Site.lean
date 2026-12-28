@@ -56,11 +56,12 @@ theorem padReads_frame (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc
   rcases hs with rfl | rfl <;> rw [Sym.inRange_iff (by rw [e (by decide)]; omega), e (by decide), e h2] at hx <;> omega
 
 /-- **The job's invariant** at the publication's start. -/
-theorem padInv (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT k m0 c1066 (TailT rt S σ0 T pool wp cell sc a k tb m0 0) g st)
+theorem padInv (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT k m0 c1066
+    (TailT rt S σ0 T pool wp cell sc a k tb m0 0) g st)
     (h0 : 0 < (g 183).toNat) :
     PadTailInv (rspOf m0 + BitVec.ofNat 64 320) (rspOf m0 + BitVec.ofNat 64 2192) (rspOf m0 + BitVec.ofNat 64 1344)
-        (g 182) (g 183).toNat st.data.dmem := by
+        (g 182)
+      (g 183).toNat st.data.dmem := by
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have e : ∀ {x}, x < 2888 → (rspOf m0 + BitVec.ofNat 64 x).toNat = (rspOf m0).toNat + x := fun hx ↦
       toNat_add_ofNat _ _ (by omega)
@@ -108,7 +109,8 @@ theorem padInv (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
     rcases hr with rfl | rfl | rfl
     · unfold NoWrap; rw [e (by decide)]; omega
     · unfold NoWrap; rw [show rspOf m0 + BitVec.ofNat 64 2192 + 8#64 = rspOf m0 + BitVec.ofNat 64 2200 from
-        add_ofNat_add _ 2192 8, e (by decide)]; omega
+        add_ofNat_add _ 2192 8, e (by decide)];
+        omega
     · unfold NoWrap; rw [e (by decide)]; omega
 
 /-- `RSP` at a cut whose first register is the frame's. -/
@@ -133,13 +135,15 @@ theorem rest_sub {J : Nat} (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g s
 
 /-- **The job at the generic site.** -/
 theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt) (h : BuildPre rt S σ0 T pool
-    wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
+    wp cell tb sc proveBuildLoc a
+    m0)
+    (hS8 : 8 ≤ S) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hA : AtT k m0 c1066 (TailT rt S σ0 T pool wp cell sc a k tb m0 0) g st) (h0 : 0 < (g 183).toNat)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st.data)
     (hl : (g 95, 8 * (g 94).toNat) ∈ σ.live) (hf : ∃ dc σc, FreshK σ0 σc m0 (g 95, 8 * (g 94).toNat) dc) :
     Disp.JobAt site2 rt S σ0 T pool wp cell sc m0 sc.lines [] σ Sd (padTailJob (rspOf m0 + BitVec.ofNat 64 320)
-        (addrOf splitStackVtableLabel) (g 183).toNat)
+        (addrOf splitStackVtableLabel)
+      (g 183).toNat)
       (PadTailJ (rspOf m0 + BitVec.ofNat 64 320) (rspOf m0 + BitVec.ofNat 64 2192) (rspOf m0 + BitVec.ofNat 64 1344)
           (g 182) (g 183).toNat)
       (fun _ q ↦ InRegions (padReads (rspOf m0)) q ∨ CallGot q) (wordsW [g 182] fillChunk (g 183).toNat)
@@ -150,19 +154,20 @@ theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0
   have hinv := padInv h hS8 hA h0
   obtain ⟨dc, σc, hf⟩ := hf
   have hby : ∀ q, PadTailJ (rspOf m0 + BitVec.ofNat 64 320) (rspOf m0 + BitVec.ofNat 64 2192)
-      (rspOf m0 + BitVec.ofNat 64 1344) (g 182) (g 183).toNat q →
+      (rspOf m0 + BitVec.ofNat 64 1344) (g 182)
+    (g 183).toNat q →
       JobByte S σ0 T pool wp cell sc m0 sc.lines σ st.data q ∧ ¬ FrW site2 (rspOf m0) q := fun q ⟨r, hr, hin⟩ ↦ by
     rcases List.mem_cons.1 hr with rfl | hr
     · obtain ⟨x1, x2⟩ := rest_sub hA.p h0 hin
       have hlo := looseF_own (sc := sc) (T := T) (fr := []) x2
-      refine ⟨JobByte.fresh h hT P hl (fun i hi ↦ fresh_ne h hf h94 hi) x1 hlo, fun hx ↦ ?_⟩
+      refine ⟨JobByte.fresh h P hl (fun i hi ↦ fresh_ne h hf h94 hi) x1 hlo, fun hx ↦ ?_⟩
       refine (loose_off h hS8 (fun _ hb ↦ absurd hb List.not_mem_nil) hlo).1 (h.frame.inFrag_iff.2 ?_)
       have := (frame_iff h).1 (frW_frame site2_ok hx)
       omega
     · have := padReads_frame h ⟨r, hr, hin⟩
       exact ⟨JobByte.frame h hS8 P this.1, this.2⟩
   have hinvm : ∀ {m : MachineData}, (∀ q, PadTailJ (rspOf m0 + BitVec.ofNat 64 320) (rspOf m0 + BitVec.ofNat 64 2192)
-      (rspOf m0 + BitVec.ofNat 64 1344)
+    (rspOf m0 + BitVec.ofNat 64 1344)
       (g 182) (g 183).toNat q → m.dmem.get? q = st.data.dmem.get? q) → PadTailInv (rspOf m0 + BitVec.ofNat 64 320)
           (rspOf m0 + BitVec.ofNat 64 2192)
       (rspOf m0 + BitVec.ofNat 64 1344) (g 182) (g 183).toNat m.dmem := fun hag ↦
@@ -181,7 +186,7 @@ theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0
     { data := rfl
       vtable := rfl
       tasks := by
-        rw [hrbx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        rw [show reg st.data site2.tk = _ from hrbx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
         exact ht
       small := by
         show ((g 183).toNat + fillChunk - 1) / fillChunk < _
@@ -191,7 +196,7 @@ theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0
       reads := fun c q _ hq ↦ hq.imp_left Ctx.readsJ
       writes := fun c q _ hq ↦ ⟨Ctx.colJ (hw c q hq), hw c q hq⟩
       wr := fun q hq ↦ .inl (looseF_own (rest_sub hA.p h0 hq).2)
-      run := fun hDA hag hJ ↦ padTail_dispatch hpT hd hbud hDA (hinvm hag) hJ
+      run := fun hDA hag _ hJ ↦ padTail_dispatch hpT hd hbud hDA (hinvm hag) hJ
       loc := fun hend hag q h1 h2 ↦ (padTail_end (hinvm hag) hend).2 q h1 h2 }
 
 /-- **The publication, the dispatch and the release**, to D2's end. -/
@@ -205,7 +210,7 @@ theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Spl
   obtain ⟨σ, P, hlv, K⟩ := hA.p.open
   have h94 : 0 < 8 * (g 94).toNat := by obtain ⟨_, -, h2, -⟩ := hA.p.word h0; omega
   obtain ⟨hl, hf⟩ := hlv _ (.inr rfl) h94
-  have hJ := padJob hpT h hS8 hT hd hbud hA h0 P hl hf
+  have hJ := padJob hpT h hS8 hd hbud hA h0 P hl hf
   have hinv := padInv h hS8 hA h0
   have hrsp := rsp_cut hA rfl rfl
   have hdf : st.data.df = false := hA.p.base.base.1
@@ -224,8 +229,8 @@ theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Spl
     have hx0 : 0 < x.2 := Nat.pos_of_ne_zero fun hz ↦ by rw [hz] at hq; exact absurd hq (Nat.not_lt_zero _)
     obtain ⟨y1, dc, σc, y2⟩ := hlv x (.inl hx) hx0
     have hlo := looseF_own (sc := sc) (T := T) (fr := []) b1
-    refine ⟨JobByte.fresh h hT P y1 (fun i hi ↦ fresh_ne h y2 hx0 hi) hq hlo, fun hw ↦ b2 (rest_sub hA.p h0 hw).1,
-        fun hw ↦ ?_⟩
+    refine ⟨JobByte.fresh h P y1 (fun i hi ↦ fresh_ne h y2 hx0 hi) hq hlo, fun hw ↦ b2 (rest_sub hA.p h0 hw).1, fun hw ↦
+        ?_⟩
     refine (loose_off h hS8 (fun _ hb ↦ absurd hb List.not_mem_nil) hlo).1 (h.frame.inFrag_iff.2 ?_)
     have := (frame_iff h).1 (frW_frame site2_ok hw)
     omega
@@ -240,7 +245,8 @@ theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Spl
     rw [add_ofNat_add]
     exact hst _ (hin j hj)
   have hN := K (J' := (g 183).toNat) (fun _ _ ↦ rfl) (E.df.trans hdf.symm) ⟨σ1, hP1, fun b hb ⟨dc, σc, hf⟩ hb0 ↦
-      E.live b hb fun i hi ↦ fresh_ne h hf hb0 hi⟩
+      E.live b hb fun i hi ↦
+    fresh_ne h hf hb0 hi⟩
     (fun x hx q hq ↦ E.same q (hkb hx hq).1 (hkb hx hq).2.1 (hkb hx hq).2.2) hz
   refine ⟨g, site_cut h hS8 (B := c1552) (hA.words (ws := c1552.words) (by decide +kernel)) P E hJ.wr ⟨rfl, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl⟩

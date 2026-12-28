@@ -65,8 +65,8 @@ theorem memoryImageInv_of_mapped [Kraken.Labels] {y : MemoryImageEnv} {mem : Mem
   obtain ⟨hxw, hml, hmv, hbw, hpg⟩ := hcells
   have hcells' : CellsAt d' y.x mem y.pages y.pb := by
     refine ⟨hxw, U rX (by decide) hml, V rX (by decide) hmv, hbw, fun p hp ↦ ?_⟩
-    obtain ⟨hsz, hpa, hal, hpn, hcl⟩ := hpg p hp
-    refine ⟨hsz, U rPb (by omega) hpa, hal, hpn, fun i hi ↦ ?_⟩
+    obtain ⟨hsz, hpa, hp0, hpn, hcl⟩ := hpg p hp
+    refine ⟨hsz, U rPb (by omega) hpa, hp0, hpn, fun i hi ↦ ?_⟩
     obtain ⟨hb, hc⟩ := hcl i hi
     have hlen : (mem.pages[p].getD i Cell.unwritten).word.toBytes.length = 24 := by
       simp [E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
