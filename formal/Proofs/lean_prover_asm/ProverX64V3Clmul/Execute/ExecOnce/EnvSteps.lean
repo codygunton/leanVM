@@ -248,7 +248,8 @@ theorem env_call (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (henv : Env
         mem := hMb _ _ hkeep hmem1
         s := hs1.same hfr fun X hX a ha ↦ hkeep a (.inl ⟨X, List.mem_append_left _ hX, ha⟩)
         nd := hP.nd
-        ptCap := hP.ptCap }
+        ptCap := hP.ptCap
+        ptForm := hP.ptForm }
   · rcases hh with ⟨g', hB⟩ | hh
     · obtain ⟨h1, h2, h3, h4⟩ := hB.p
       exact ⟨g', h1, h2, h3, { hB with p := h4 }⟩

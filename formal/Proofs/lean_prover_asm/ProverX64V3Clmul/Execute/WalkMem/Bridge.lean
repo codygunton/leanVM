@@ -296,7 +296,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
   have hsub : ∀ {o N : Nat} {p : BitVec 64}, o + N ≤ 744 → InRange (a + BitVec.ofNat 64 o) N p →
       d'.get? p = d.get? p := fun hN hp ↦ hA _ (inRange_sub hN hp)
   obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinksLt, hgen,
-    hpt, ⟨lvh, hlvh, hlv⟩⟩ := H
+    hpt, ⟨lvh, hlvh, hlv⟩, hform⟩ := H
   have hlv' : ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 → ∃ v : VecHdr,
       VecHdrAt d (linkBucket hm.ctrl i + 8#64) v (hm.t.val i).length ∧ ∀ b ∈ v.block 4, b ∈ hm.lv :=
     fun i hi hf ↦ ⟨lvh i, (hlv i hi hf).1, fun b hb ↦ by
@@ -317,7 +317,7 @@ theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.E
     genTableAt_of_agree hgen (fun p hp ↦ hsub (o := 696) (by decide) hp)
       (fun p hp ↦ hag p (.inr (.inr (.inl hp)))) hbk, hpt,
     ⟨lvh, hlvh, fun i hi hf ↦ ⟨VecHdrAt.of_agree (hlv i hi hf).1 fun p hp ↦ hbk p ⟨i, hi, hf,
-      inRange_sub (o := 8) (by decide) hp⟩, (hlv i hi hf).2⟩⟩⟩
+      inRange_sub (o := 8) (by decide) hp⟩, (hlv i hi hf).2⟩⟩, hform⟩
   · rcases hp with hp | hp | hp
     · exact hA p (inRange_mono (by decide) hp)
     · exact hBl (fun r hr ↦ by simp [MemHdrs.blocks, hr]) p hp

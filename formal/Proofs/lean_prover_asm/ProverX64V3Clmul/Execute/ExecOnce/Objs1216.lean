@@ -105,9 +105,10 @@ variable [Kraken.Labels] {u n : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → B
 
 /-- **The walk's first state in memory**, for the kit with the shared reads `R`. `hR`: they have the program's bytes;
 `hE`: each stream's entries lie in them; `hK`: what the kit says of no row and no lane; `hv`: the caller's `Vec<Lanes>`
-is empty. -/
+is empty; `hpt`, `hvf`: the page table's, the counts' and the caller's buffers as the build reads them. -/
 theorem objs_start (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v1) d) (hn : 2 ≤ n)
     (hu : u < ProverAsm.Model.Hints.maxIndex) (hcap : 8 * pt.cap.toNat < 2 ^ 63)
+    (hpt : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0) (hvf : WalkMem.VecsForm ⟨BitVec.ofNat 64 nc, g 168⟩ hk)
     (hg : BytesAt d (addrOf anon14) (List.replicate 16 HashTable.ctrlEmpty)) (hal : (addrOf anon14).toNat % 16 = 0)
     (hrun : SegRun.RunAt d (runA c) H.s (entAt d H.s.ptr) ⟨BitVec.ofNat 64 nc, g 168⟩ nc (startRun x mf))
     (hprof : RunW c g d) (hrows : WalkMem.RowSetAt d (runA c + 48#64) noRows)
@@ -121,7 +122,7 @@ theorem objs_start (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v
       (memBlk pt pg ((n - 1) / 65536 + 1) h u ++ H.s.block 40 ++ hsBlk nc (g 168) ++ hk.block WalkMem.lanesBytes) where
   objs := by
     refine ⟨pubHdrs pt pg h, H.s, entAt d H.s.ptr, ⟨BitVec.ofNat 64 nc, g 168⟩, nc, noRows, hk,
-      memFull hs hn hu hcap hg hal, hrun, fun i hi ↦ ?_, ?_, hrows, hv, ?_, ?_⟩
+      memFull hs hn hu hcap hg hal hpt, hrun, fun i hi ↦ ?_, ?_, hrows, hv, ?_, ?_⟩
     · have hi' : i < (modelAt x x.T).2.1.length := by simpa [startRun] using hi
       refine ⟨hE i hi', ?_⟩
       obtain ⟨⟨q, ⟨w0, w8, -⟩, hok⟩, -⟩ := hS i (hlen ▸ hi')
@@ -135,7 +136,7 @@ theorem objs_start (hs : MemS c u h pt pg ((n - 1) / 65536 + 1) n (pubCells v0 v
     · rw [noRows_blocks, List.nil_append]
       exact hK
     · rw [pubHdrs_blocks, noRows_blocks, hsBlk_vec hnc, List.append_nil]
-      exact ⟨rfl, noRows_form⟩
+      exact ⟨rfl, noRows_form, hvf⟩
 
 #guard_axioms runAt_start
 #guard_axioms objs_start

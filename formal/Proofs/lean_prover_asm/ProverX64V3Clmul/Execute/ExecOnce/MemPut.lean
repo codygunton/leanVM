@@ -153,7 +153,8 @@ theorem PMem.same (hP : PMem c g0 bl M u h pt pg n used cells g d) (hP' : PAft c
   { toPAft := hP'
     s := hP.s.same hs hb
     nd := hP.nd
-    ptCap := hP.ptCap }
+    ptCap := hP.ptCap
+    ptForm := hP.ptForm }
 
 /-- **The `Mem` across a leaf that writes cell `i0`** (0 or 1), unwritten before. -/
 theorem putCell_mem (hP : PMem c g0 bl M u h pt pg n used cells g d)
@@ -241,7 +242,8 @@ theorem putCell_mem (hP : PMem c g0 bl M u h pt pg n used cells g d)
                 exact List.inj_on_of_nodup_map n3 (List.mem_range.mpr hq) (List.mem_range.mpr hn) e2
           used := hs.word (by decide) (by decide) hP.s.used }
       nd := hP.nd
-      ptCap := hP.ptCap }
+      ptCap := hP.ptCap
+      ptForm := hP.ptForm }
 
 end
 

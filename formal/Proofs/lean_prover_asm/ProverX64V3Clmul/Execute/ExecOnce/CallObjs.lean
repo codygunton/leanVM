@@ -44,11 +44,13 @@ variable [Kraken.Labels] {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps 
 
 /-- **The walk's objects at the call.** `hbl`: the streams' buffer is a block of the function's; `hR`: the kit's shared
 reads have the program's bytes; `hE`: each stream's entries lie in them; `hv`: the caller's `Vec<Lanes>` is empty; `hK`:
-what the kit says of no row and no lane. -/
+what the kit says of no row and no lane; `hpt`, `hvf`: the page table's, the counts' and the lanes' buffers are aligned and
+not null. -/
 theorem objs_call (hro : LoopRo c) (hd : SegIn c d0 d)
     (hC : CallMem c x H ss ps hsv lp L lq ln fs G mf nc v0 v1 g h pt pg d.dmem) (hO : StrOk c H ss ps tm)
     (hP : PSt c x x.T H ss ps hsv) (hG : StrG H ss.length g) (hw : WitOf c x.wit x.we)
     (hrt : c.fr.RtNow σ' bl d) (hbl : ∀ X ∈ H.s.block 40, X ∈ bl) (hcap : 8 * pt.cap.toNat < 2 ^ 63)
+    (hpt : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0) (hvf : WalkMem.VecsForm ⟨BitVec.ofNat 64 nc, g 168⟩ hk)
     (h30 : g 30 = BitVec.ofNat 64 mf) (h31 : g 31 = BitVec.ofNat 64 nc) (hmf : mf < 2 ^ 32)
     (hnc : 4 * (nc + 2) < 2 ^ 64) (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex)
     (hR : ∀ p, ProgIn c p → R p)
@@ -69,7 +71,7 @@ theorem objs_call (hro : LoopRo c) (hd : SegIn c d0 d)
     exact ProverX64V3Clmul.Hints.inRange_off0 (by show _ < 40 * H.s.cap.toNat; omega)
   have hrun := runAt_start hC.run hG hO.sLe hO.lt32 hw hP hstr hm h30 hmf h31 (by omega) hz
   rw [hd.rdx, hd.rcx, hd.r8]
-  exact objs_start hC.s (Nat.le_max_right _ _) hu hcap
+  exact objs_start hC.s (Nat.le_max_right _ _) hu hcap hpt hvf
     (fun i hi ↦ (hsrc.grp i (by rwa [List.length_replicate] at hi)).trans (hro.grpB i hi)) hro.grpAl hrun hC.run hC.rows
     (streamsAt hw hP hstr hm).1 hstr hR (by omega) hE hv hK
 

@@ -95,7 +95,8 @@ theorem MemFull0.update {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Me
     fresh := hfresh
     linksGen := hG
     ptCap := H.ptCap
-    linkVecs := hV }
+    linkVecs := hV
+    ptForm := H.ptForm }
 
 variable [Kraken.Labels] {rt : Runtime} {n n' : Nat} {σ σ' σ1 σ2 : RtState} {ma : BitVec 64}
   {hm hm' h1 h2 : MemHdrs} {x x' x1 x2 : Mem GPow} {tb : Option GPowHdr}

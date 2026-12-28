@@ -382,7 +382,7 @@ def Pass.bs (n threads : Nat) : List Nat := bounds n (segmentCount n threads)
 held with the placeholder table (`MemHeld` of `gless`): the `Run` (`RunAt`, its streams' entries
 and names, its profile `None`, the `RowSet` at `48`), the `Vec<Lanes>`, the steps `es` (`Held`);
 `bl` the objects' blocks; the links' static empty group, if used, off the call's stack and the live
-blocks; the `RowSet`'s `Vec`s aligned (`RhAligned`; producers: `RowSet::new`, an earlier `finish`, the serial
+blocks; the counts' and the steps' buffers as the build reads them (`VecsForm`); the `RowSet`'s `Vec`s aligned (`RhAligned`; producers: `RowSet::new`, an earlier `finish`, the serial
 walk's `Rows::push`). -/
 def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
     (w : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) : Prop :=
@@ -398,7 +398,7 @@ def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
       hk.block lanesBytes ∧
     EmptyGroupOk σ d c.ma
       (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
-        objRegions c) ∧ RhAligned rh
+        objRegions c) ∧ RhAligned rh ∧ WalkMem.VecsForm hc hk
 
 /-- **`frame1`'s buffer**: the byte at `R + 7` is `0` with the block's pointer at `R + 48` (`buf` the
 block), or not `0` and there is none. -/

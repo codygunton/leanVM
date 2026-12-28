@@ -57,6 +57,7 @@ structure MemFull0 (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) : 
     ∀ i ≤ h.t.mask, (h.t.ctrl i).toNat < 0x80 →
       VecHdrAt d (linkBucket h.ctrl i + 8#64) (lvh i) (h.t.val i).length ∧
         4 * (lvh i).cap.toNat < 2 ^ 63
+  ptForm : h.pt.ptr ≠ 0 ∧ h.pt.ptr.toNat % 8 = 0
 
 /-- **A call on the `Mem` `x` at `ma`, its links not bounded by `used`**: what `MemCallPost.of_swap`
 needs of `MemCallPre` and `MemHeld`, whose fields these are, with `MemFull0` for `MemFullAt`. -/
@@ -111,12 +112,12 @@ public section
 
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemFullAt.full0 {d : DataMem} {a : BitVec 64}
     {h : MemHdrs} {x : Mem GPow} (H : MemFullAt d a h x) : MemFull0 d a h x :=
-  ⟨H.mem, H.gpow, H.inv, H.reads, H.fresh, H.linksGen, H.ptCap, H.linkVecs⟩
+  ⟨H.mem, H.gpow, H.inv, H.reads, H.fresh, H.linksGen, H.ptCap, H.linkVecs, H.ptForm⟩
 
 /-- `MemFullAt` from `MemFull0` and the links' bound. -/
 theorem MemFull0.full {d : DataMem} {a : BitVec 64} {h : MemHdrs} {x : Mem GPow}
     (H : MemFull0 d a h x) (hlt : ∀ c, ∀ p ∈ x.links c, p < x.used) : MemFullAt d a h x :=
-  ⟨H.mem, H.gpow, H.inv, H.reads, H.fresh, hlt, H.linksGen, H.ptCap, H.linkVecs⟩
+  ⟨H.mem, H.gpow, H.inv, H.reads, H.fresh, hlt, H.linksGen, H.ptCap, H.linkVecs, H.ptForm⟩
 
 section
 
@@ -563,7 +564,7 @@ theorem MemFull0.regrow {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Me
     (hS : hm.t.mask = 0 → AgreeAt d d' hm.ctrl 16)
     {pt' rd' : VecHdr} {pg' : Nat → BitVec 64} {pages' used' : Nat}
     (hp : PagesAt d' ma pt' pg' pages' x.cells) (hpl : x.pages ≤ pages')
-    (hcap : 8 * pt'.cap.toNat < 2 ^ 63) (hu : WordAt d' (ma + 736#64) 8 used')
+    (hcap : 8 * pt'.cap.toNat < 2 ^ 63) (hform : pt'.ptr ≠ 0 ∧ pt'.ptr.toNat % 8 = 0) (hu : WordAt d' (ma + 736#64) 8 used')
     (hlt : ∀ c, ∀ p ∈ x.links c, p < used') (hul : used' ≤ pageCells * pages')
     (hr : MemReadsAt d' (ma + 24#64) rd' x.unwrittenReads) :
     MemFullAt d' ma { hm with pt := pt', pg := pg', rd := rd' }
@@ -584,7 +585,7 @@ theorem MemFull0.regrow {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Me
     GPowAt.of_agree h.gpow fun p hp ↦ hp.elim
       (fun hp ↦ (agr 48 gpowBytes (by decide) (by decide) (.inl (by decide))).get hp)
       fun ⟨r, hr, hp⟩ ↦ (hG r hr).get hp,
-    h.inv, hr, fun c hc ↦ h.fresh c (le_trans (Nat.mul_le_mul_left _ hpl) hc), hlt, hl2, hcap, hl3⟩
+    h.inv, hr, fun c hc ↦ h.fresh c (le_trans (Nat.mul_le_mul_left _ hpl) hc), hlt, hl2, hcap, hl3, hform⟩
 
 /-- A byte at offset `i` of the `Mem`'s is not one of its bytes `[o, o + k)`, `i` outside them. -/
 theorem struct_not_in {ma : BitVec 64} (hnw : NoWrap ma memBytes) {i o k : Nat} (hi : i < memBytes)

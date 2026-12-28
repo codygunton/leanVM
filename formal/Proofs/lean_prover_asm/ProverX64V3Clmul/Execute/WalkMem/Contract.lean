@@ -129,6 +129,13 @@ structure MemFullAt (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) :
     ∀ i ≤ h.t.mask, (h.t.ctrl i).toNat < 0x80 →
       VecHdrAt d (linkBucket h.ctrl i + 8#64) (lvh i) (h.t.val i).length ∧
         4 * (lvh i).cap.toNat < 2 ^ 63
+  /-- The page table's buffer is not at address `0` and is 8-byte aligned (`Vec::new`'s dangling `8`, or `Mem::grow`'s). -/
+  ptForm : h.pt.ptr ≠ 0 ∧ h.pt.ptr.toNat % 8 = 0
+
+/-- **The buffers of the bytecode counts and of the Keccak steps lie as the build reads them**: not at address `0`; the counts
+(`u32`s) 4-byte aligned, the steps (`u64`s) 8-byte aligned (the allocator's, or `Vec::new`'s dangling pointer). -/
+def VecsForm (hc hk : VecHdr) : Prop :=
+  (hc.ptr ≠ 0 ∧ hc.ptr.toNat % 4 = 0) ∧ hk.ptr ≠ 0 ∧ hk.ptr.toNat % 8 = 0
 
 /-! ## The kit -/
 
@@ -218,7 +225,7 @@ structure MemWalkKit where
 /-- **The objects at `ma`, `ra`, `la` hold the walk's state `x`**, owning the blocks `bl`: the `Mem`
 (`MemFullAt`, blocks `hm`), the `Run` (`RunAt`, its streams' entries `Entries` and names on the
 shared reads, `SegWalk.StreamNameIn`, its profile `None`, the `RowSet` at `48` of the shape `rh`),
-the `Vec<Lanes>` (`hk`), the steps `es` (`Held`); the rows' chunks as the build reads them (`RowSetForm`); `bl` the `Mem`'s, the streams', the bytecode
+the `Vec<Lanes>` (`hk`), the steps `es` (`Held`); the rows' chunks and the counts' and the steps' buffers as the build reads them (`RowSetForm`, `VecsForm`); `bl` the `Mem`'s, the streams', the bytecode
 counts', the rows' and the `Vec`'s blocks. -/
 structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     (x : Mem GPow × Run × Array KeccakState) (es : List ProverAsm.Model.Trace.Emit)
@@ -232,7 +239,7 @@ structure ObjsAt (K : MemWalkKit) (d : DataMem) (ma ra la : BitVec 64)
     VecHdrAt d la hk x.2.2.size ∧
     K.Held d (ra + 48#64) la es x.2.2 (rowSetBlocks rh ++ hk.block lanesBytes) ∧
     bl = hm.blocks x.1 ++ hs.block 40 ++ hc.block 4 ++ rowSetBlocks rh ++ hk.block lanesBytes ∧
-    RowSetForm rh
+    RowSetForm rh ∧ VecsForm hc hk
 
 /-- **The objects' streams' names**: stream `i`'s `&str` on the shared reads, for the streams' `Vec`
 `hs` at the `Run`. -/

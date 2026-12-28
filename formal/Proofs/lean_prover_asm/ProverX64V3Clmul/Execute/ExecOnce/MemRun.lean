@@ -87,7 +87,8 @@ theorem mem_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg Sm : Nat
     (hA : AtD k c D c1026 (PAft c g0 bl M) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g' h pt pg, (∀ j < 163, g' j = g j) ∧
       AtD k c D c1153 (PMem c g0 (hsBlk nc (g' 168) ++ bl) (CntM (fun d ↦ M d ∧ HintB d) (g' 168) nc)
-        (max (nc + 2) mf) h pt pg ((max mf 2 - 1) / 65536 + 1) (max mf 2) (pubCells v0 v1)) g' st') st := by
+        (max (nc + 2) mf) h pt pg ((max mf 2 - 1) / 65536 + 1) (max mf 2) (pubCells v0 v1)) g' st' ∧
+        g' 168 ≠ 0 ∧ (g' 168).toNat % 4 = 0) st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   have hB := hintB_at he hro (more := [(52, 32), (156, 16)]) rfl rfl hA hD
   have hM1 : HeldM c bl fun d ↦ M d ∧ HintB d := fun d d' hs hd ↦ ⟨hM d d' hs hd.1, hintB_held hro d d' hs hd.2⟩

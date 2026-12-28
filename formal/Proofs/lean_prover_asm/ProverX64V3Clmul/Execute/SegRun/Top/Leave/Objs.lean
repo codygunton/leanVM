@@ -128,7 +128,7 @@ def HeldAt [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) (
     rest = hs.block 40 ++ (hc.block 4 ++ (rowSetBlocks rh ++ hk.block lanesBytes)) ∧
     EmptyGroupOk σ d c.ma
       (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
-        objRegions c) ∧ RhAligned rh
+        objRegions c) ∧ RhAligned rh ∧ WalkMem.VecsForm hc hk
 /-- **A byte the tail's run leaves alone**: safe, none of the tail's own writes, in no block given
 back. -/
 def Quiet [Host] (c : Ctx) (σ : RtState) (d : DataMem) (ds : List Region) (p : BitVec 64) : Prop :=
@@ -344,7 +344,7 @@ theorem objs_end (hpre : EntryPre c) (hL : Layout c) (hso : Sofar c σ lv tb me.
       exact List.mem_append_left _ hx⟩
     simp [hrs]
   refine ⟨⟨{ hm with gh := hg }, hs, ent, hc, pcs, rh, hk, hfull, ?_, ?_, ?_, hRS', ?_, ?_, ?_⟩,
-    ?_, ?_, fun ctrl h1 h2 ↦ ?_, fun _ h' ↦ rhAligned_of hRS' hal h'⟩
+    ?_, ?_, fun ctrl h1 h2 ↦ ?_, fun _ h' ↦ rhAligned_of hRS' hal.1 h'⟩
   · refine hR.agree (AgreeAt.of_inRange hraE) (fun i hi j hj ↦ ?_) (fun i hi j hj ↦ ?_)
     · exact hinB (hs.block 40) (fun x hx ↦ by simp [hx]) _ (vec_elem_in hR.streams hi hj)
     · exact hinB (hc.block 4) (fun x hx ↦ by simp [hx]) _ (vec_elem_in hR.counts hi hj)
@@ -358,7 +358,7 @@ theorem objs_end (hpre : EntryPre c) (hL : Layout c) (hso : Sofar c σ lv tb me.
     · exact hlaE p hp
     · exact hinB _ (fun x hx ↦ by
         rcases List.mem_append.mp hx with hx | hx <;> simp [hx]) p hp
-  · refine ⟨?_, rowSetForm_of hso.apart hRS hal fun x hx ↦ hlive x (by simp [hx])⟩
+  · refine ⟨?_, rowSetForm_of hso.apart hRS hal.1 fun x hx ↦ hlive x (by simp [hx]), hal.2⟩
     show _ = hm.base w.1 ++ hg.blocks t ++ hs.block 40 ++ hc.block 4 ++
       rowSetBlocks rh ++ hk.block lanesBytes
     simp only [List.append_assoc]

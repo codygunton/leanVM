@@ -300,7 +300,7 @@ theorem AtFin.parts (h : AtFin c s t yp p n es' bl own σ tb st) :
       wEnd := h104
       wCap := h192
       pos := hpos
-      runAl := rowsAligned hrs hral
+      runAl := rowsAligned hrs hral.1
       outAl := fun i hi ↦ ?_ }⟩
   · -- two outputs' blocks
     have hp := (List.pairwise_flatMap.1 hobl.apart.2).2

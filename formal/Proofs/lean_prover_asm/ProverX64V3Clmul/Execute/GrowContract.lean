@@ -73,7 +73,7 @@ the old ones less the old table block, the new table block and the pages; every 
 the runtime's, unmapped, or the old table block; the `Mem`'s bytes stay apart from the runtime's
 memory and the nonempty live blocks; the new pages are distinct, none of them the new table block,
 and each byte of the new table block and of the new pages was the runtime's, unmapped, or the old
-table block's; the hole left alone. -/
+table block's; the page table's buffer is the old one or 8-byte aligned; the hole left alone. -/
 def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let idx := (reg m .rsi).toNat; let L := pagesTo len idx
@@ -94,8 +94,8 @@ def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr
       (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions (h.block 8) (b.1 + BitVec.ofNat 64 i)) ∧
     NotOwned σ' [(a, memBytes)] ∧ (∀ b ∈ σ'.live, 0 < b.2 → Apart b.1 b.2 a memBytes) ∧
     m'.df = false ∧ HoleKept m m' ∧ ps.Nodup ∧ (∀ p ∈ ps, (p, pageBytes) ∉ h'.block 8) ∧
-    ∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
-      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q
+    (∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
+      σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q) ∧ (h' = h ∨ h'.ptr.toNat % 8 = 0)
 
 /-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s: it stops only on an allocation failure. -/
 def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

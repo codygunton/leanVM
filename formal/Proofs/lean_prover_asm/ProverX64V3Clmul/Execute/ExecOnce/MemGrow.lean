@@ -41,6 +41,7 @@ structure PMem [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Re
   s : MemS c u h pt pg n used cells d.dmem
   nd : (memBlk pt pg n h u ++ bl).Nodup
   ptCap : 8 * pt.cap.toNat < 2 ^ 63
+  ptForm : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0
 
 end
 
@@ -137,6 +138,7 @@ theorem memGrow_ret (he : Entry c) (hS : Sm + Grow.growFrame = c.S) (hrt : c.fr.
     (hq : Grow.GrowPost c.rt Sm σ' ⟨0, 8⟩ 0 d1 d2) :
     ∃ (σ'' : RtState) (pt : VecHdr) (pg : Nat → BitVec 64),
       RtPost c.rt c.S σ' σ'' (InRange (memA c) 768) d1 d2 ∧ d2.df = false ∧ 8 * pt.cap.toNat < 2 ^ 63 ∧
+      (pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0) ∧
       c.fr.RtNow σ'' ((pt.block 8 ++ pageRegs pg ((n0 - 1) / 65536 + 1)) ++ bl) d2 ∧
       ((pt.block 8 ++ pageRegs pg ((n0 - 1) / 65536 + 1)) ++ bl).Nodup ∧
       MemS c u h pt pg ((n0 - 1) / 65536 + 1) n0 (fun _ ↦ Cell.unwritten) d2.dmem := by
@@ -147,7 +149,7 @@ theorem memGrow_ret (he : Entry c) (hS : Sm + Grow.growFrame = c.S) (hrt : c.fr.
   have hb0 : (⟨0, 8⟩ : VecHdr).block 8 = [] := rfl
   rw [hL, hb0] at hq
   obtain ⟨σ'', pt, ps, hpost, hused, hhdr, hlen, hle, hcap, hbl, hps, -, hpg, hlive, -, hno, -, hdf, hhole,
-    hpn, hpt, hsrc⟩ := hq
+    hpn, hpt, hsrc, hal⟩ := hq
   rw [Nat.sub_zero] at hps
   have hG : ∀ p, InRange (memA c) 24 p ∨ InRange (memA c + 736#64) 8 p ∨ InRegions [] p → InRange (memA c) 768 p :=
     fun p hp ↦ by
@@ -232,7 +234,19 @@ theorem memGrow_ret (he : Entry c) (hS : Sm + Grow.growFrame = c.S) (hrt : c.fr.
     · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hb
       exact hpt p hp (e ▸ ha)
     · exact handed_new hrt (hnew a ha) (rtNow_pos hrt2 (List.mem_append_left _ ha)) (e ▸ hb)
-  refine ⟨σ'', pt, fun i ↦ ps.getD i 0, hpost', hdf, hcap, by rw [hpreg]; exact hrt2, by rw [hpreg]; exact hnd2, ?_⟩
+  have hform : pt.ptr ≠ 0 ∧ pt.ptr.toNat % 8 = 0 := by
+    have h0 : pt.cap ≠ 0 := fun e ↦ by
+      rw [e] at hle
+      exact absurd hle (by simp)
+    have hin : (pt.ptr, 8 * pt.cap.toNat) ∈ pt.block 8 := by
+      unfold VecHdr.block
+      rw [ite_eq_right h0]
+      exact List.mem_singleton_self _
+    refine ⟨(hpost.2.2.1.2.2 (pt.ptr, 8 * pt.cap.toNat) (hbl _ hin).1).2.2.1, ?_⟩
+    rcases hal with e | e
+    · rw [e]; decide
+    · exact e
+  refine ⟨σ'', pt, fun i ↦ ps.getD i 0, hpost', hdf, hcap, hform, by rw [hpreg]; exact hrt2, by rw [hpreg]; exact hnd2, ?_⟩
   have hused' : WordAt d2.dmem (c.fr.base + BitVec.ofNat 64 2232) 8 n0 := by
     have : memA c + 736#64 = c.fr.base + BitVec.ofNat 64 2232 := addr_add _ 1496 736
     rw [this, show n0 - 1 + 1 = n0 by omega] at hused
@@ -341,7 +355,7 @@ theorem c1070_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sm : Nat
   · have hr' : (c1070.regions g)[r]? = some (b, sz) := hr
     rw [Cut.regions_get, List.getElem?_eq_none (show c1070.rs.length ≤ r from h12)] at hr'
     cases hr'
-  · obtain ⟨σ'', pt, pg, hpost, hdf2, hcap, hrt2, hnd2, hs⟩ := memGrow_ret he hS hrt1 hrsp1 hkm hdi h0 hsi'
+  · obtain ⟨σ'', pt, pg, hpost, hdf2, hcap, hform, hrt2, hnd2, hs⟩ := memGrow_ret he hS hrt1 hrsp1 hkm hdi h0 hsi'
       (mw.same hfs) hg1 (fun X hX ↦ List.mem_append_left _ hX) hnd1 hq
     refine ⟨⟨σ'', hpost.1.imp_right fun hk a ha ↦ hk a fun h ↦ ha (.inl (h.elim id False.elim)), hpost.2.1, hpost.2.2.1,
       hpost.2.2.2.1.mono fun a h ↦ h.imp_right (Or.imp_right (Or.imp_left .inl)),
@@ -374,7 +388,8 @@ theorem c1070_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sm : Nat
           unfold memBlk
           rw [List.append_assoc]
           exact hnd2
-        ptCap := hcap }
+        ptCap := hcap
+        ptForm := hform }
   · rcases hh with ⟨g', hB⟩ | hh
     · obtain ⟨hk, pt, pg, h1, h2⟩ := hB.p
       exact .inr ⟨g', pt, pg, hk, h1, { hB with p := h2 }⟩
