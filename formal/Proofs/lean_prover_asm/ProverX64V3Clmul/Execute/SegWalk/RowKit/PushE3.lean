@@ -127,7 +127,8 @@ theorem pushed_hdrS (P : r.Loc) (hTr : r.T = T) (W : DW T)
       by rw [show gOf (σHdrS T) ((pushedCut T).envAt k g st.data) 48 = g 48 from h48]; exact N.p0,
       N.room, ProverX64V3Clmul.Hints.VecHdrAt.of_agree N.outer fun p _ ↦ hsame p,
       fun i hi ↦ ProverX64V3Clmul.Hints.VecHdrAt.of_agree (N.old i hi) fun p _ ↦ hsame p,
-      N.count.of_agree fun i _ ↦ hsame _, N.cap⟩, h49', h53, h28⟩
+      N.count.of_agree fun i _ ↦ hsame _, N.cap, N.align.1,
+      by rw [show gOf (σHdrS T) ((pushedCut T).envAt k g st.data) 48 = g 48 from h48]; exact N.align.2⟩, h49', h53, h28⟩
   intro q hq
   simp only [hdrStore, mkCut, List.mem_singleton] at hq
   subst hq
@@ -283,7 +284,7 @@ theorem hdrS_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     refine N.count.of_agree fun j hj ↦ ?_
     rw [e24, add_lit_ofNat]
     exact hkeep _ (tA16 _ (by omega) (by omega)) (tA_out _ (by omega))
-  have pre := preRow_new RT hcnt0 hmod hout hold hnew hcnt hcap8
+  have pre := preRow_new RT hcnt0 hmod hout hold hnew hcnt hcap8 N.align.1 N.align.2
   -- the ghosts
   set g' := gOf σHdrN E with hg'
   have hg2 : r.Gh g' := RC.gh_of (k := k) (A := hdrStore T) (d := st.data) (by decide) hg

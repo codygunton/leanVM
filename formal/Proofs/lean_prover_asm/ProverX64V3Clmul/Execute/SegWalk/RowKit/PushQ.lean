@@ -61,7 +61,7 @@ variable [Kraken.Labels]
 /-- After `malloc`. -/
 def qMret (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.nR % chunkRows = 0 ∧ (g 48 ≠ 0 → ∃ b σc, r.BaseOk b ∧
-    r.Push b σc (r.ob ++ [(g 48, r.cb)]) d ∧ RowTableAt d.dmem r.tA r.xT)
+    r.Push b σc (r.ob ++ [(g 48, r.cb)]) d ∧ RowTableAt d.dmem r.tA r.xT ∧ (g 48).toNat % 8 = 0)
 
 /-- The chunks' `Vec` `o'` with room for the new chunk at `g 48`, the old chunks' headers in it. -/
 structure NewOk (g : Nat → BitVec 64) (d : MachineData) (b : PB) (σc : RtState) (o' : VecHdr) :
@@ -75,6 +75,7 @@ structure NewOk (g : Nat → BitVec 64) (d : MachineData) (b : PB) (σc : RtStat
     VecHdrAt d.dmem (o'.ptr + BitVec.ofNat 64 (24 * i)) r.xT.chunks[i].1 r.xT.chunks[i].2
   count : WordAt d.dmem (r.tA + 24#64) 8 r.nR
   cap : 24 * o'.cap.toNat < 2 ^ 63
+  align : (o'.ptr ≠ 0 ∧ o'.ptr.toNat % 8 = 0) ∧ (g 48).toNat % 8 = 0
 
 /-- The new chunk's room. -/
 def qPushed (g : Nat → BitVec 64) (d : MachineData) : Prop :=

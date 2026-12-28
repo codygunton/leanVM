@@ -28,6 +28,14 @@ public section
 
 variable [Host] {k : Nat} {r : DC}
 
+omit [Host] in
+/-- The block of a `Vec` with a capacity. -/
+private theorem block_of_cap {v : VecHdr} {size : Nat} (h : 0 < v.cap.toNat) : (v.ptr, size * v.cap.toNat) ∈ v.block size := by
+  unfold VecHdr.block
+  split
+  · next h0 => rw [h0] at h; simp at h
+  · exact List.mem_singleton_self _
+
 namespace DC
 
 variable {T : DT} {g : Nat → BitVec 64} {st : MachineState} {b : PB} {σc : RtState}
@@ -142,7 +150,7 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hok, hcov⟩, -⟩ := hchk
   have hp0 : g 48 ≠ 0 := nullC_eval hc.2.1
-  obtain ⟨b, σc, hb, H, hTa⟩ := hnn hp0
+  obtain ⟨b, σc, hb, H, hTa, h48a⟩ := hnn hp0
   obtain ⟨hk, hso⟩ := RC.leaf_same hA hm hok
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
     fun a ↦ hso a fun ⟨q, hq, _⟩ ↦ by cases hq
@@ -168,7 +176,7 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
   refine RC.next hA hm hpc hok (by simpa using hcov) W.hb_mret (by rfl) (fresh2_none (by simp [pushedCut, mkCut, rs0]))
     (fun q hq ↦ by simp [pushedCut, mkCut] at hq) rfl
     ⟨hmod, b, σc, r.xT.outer, ⟨hb, by rw [h48, ← e]; exact H', by rw [h48]; exact hp0,
-      by omega, hTa'.outer, hTa'.chunks, hcnt ▸ hTa'.count, hTa'.cap⟩, h49⟩
+      by omega, hTa'.outer, hTa'.chunks, hcnt ▸ hTa'.count, hTa'.cap, hTa'.align.1, by rw [h48]; exact h48a⟩, h49⟩
 
 /-- **The chunks' `Vec` full**: the chunks' `grow_one`, to the new chunk's room, or a stop
 entry in it. -/
@@ -191,7 +199,7 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
     Bool.and_eq_true, beq_iff_eq] at hchk
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨⟨⟨⟨hcall, hwl⟩, hcov⟩, hrdi⟩, hrsp1⟩, -⟩ := hchk
   have hp0 : g 48 ≠ 0 := nullC_eval hc.2.1
-  obtain ⟨b, σc, hb, H, hTa⟩ := hnn hp0
+  obtain ⟨b, σc, hb, H, hTa, h48a⟩ := hnn hp0
   have hk1 := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf hwl
   have hret : ∀ a, InLim V [(0, 0, 8)] a → InRange (r.c.R - 8#64) 8 a := fun a ha ↦ by
@@ -301,7 +309,7 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
       have e8 : (r.c.R - 8#64).toNat = r.c.R.toNat - 8 :=
         ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 8) (by omega)
       dsimp only; rw [e8]; omega
-  · obtain ⟨σ', h', hrt, hraw, hcapP, hcapB, -, -, hbytes, hlive, hmv, hno, -, hhk2, -⟩ := hq
+  · obtain ⟨σ', h', hrt, hraw, hcapP, hcapB, hal8, hblL, hbytes, hlive, hmv, hno, -, hhk2, -⟩ := hq
     have hcapP' : h'.cap.toNat = max (2 * r.xT.outer.cap.toNat) 4 := hcapP
     have H2 := Push.grow P hb H1 hr1 (a := reg st1.data .rdi)
       (fun q hq ↦ by rw [hrdi1] at hq; exact inR_mono (by decide) hq) hrt (hkg hrt) hno hlive hmv hhk2
@@ -316,7 +324,8 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
       hmod, b, σ', h', ⟨hb, by rw [h48]; exact H2, by rw [h48]; exact hp0, by omega,
         ⟨by rw [← hrdi1]; exact hraw.1, by rw [← hrdi1]; exact hraw.2,
           wl.of_agree fun i hi ↦ ?_, by omega⟩,
-        fun i hi ↦ vecHdr_moved hbytes (by omega) (hTa1.chunks i hi), ?_, hcapB⟩, h49⟩
+        fun i hi ↦ vecHdr_moved hbytes (by omega) (hTa1.chunks i hi), ?_, hcapB,
+        ⟨(hrt.2.2.1.2.2 _ (hblL _ (block_of_cap (by omega))).1).2.2.1, hal8⟩, by rw [h48]; exact h48a⟩, h49⟩
     · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_lit_ofNat]
       exact hkeep hrt _ (by omega) (by omega)
     · obtain ⟨RA, -⟩ := hb.rows P

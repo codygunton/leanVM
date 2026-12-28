@@ -73,6 +73,10 @@ structure RowTable where
 def RowTable.blocks (t : Nat) (x : RowTable) : List Region :=
   x.outer.block 24 ++ x.chunks.flatMap fun ch ↦ ch.1.block (rowBytes t)
 
+/-- **A table's `Vec`s are aligned**: the chunks' `Vec` is at an address that is not `0` and a multiple of 8 (its own, or `Vec::new`'s dangling one), and so is
+each chunk's. The allocator gives it. -/
+def RowTable.Aligned (x : RowTable) : Prop := (x.outer.ptr ≠ 0 ∧ x.outer.ptr.toNat % 8 = 0) ∧ ∀ ch ∈ x.chunks, ch.1.ptr.toNat % 8 = 0
+
 /-- **Table `t` at `a`**: the chunks' `Vec`, each chunk a `Vec` in it of `2^14` rows' capacity,
 all full but the last, the count at `24` the rows' number. -/
 structure RowTableAt (d : DataMem) (a : BitVec 64) (x : RowTable) : Prop where
@@ -85,6 +89,7 @@ structure RowTableAt (d : DataMem) (a : BitVec 64) (x : RowTable) : Prop where
   nChunks : x.chunks.length = (x.count + chunkRows - 1) / chunkRows
   /-- The chunks' `Vec` below `2^63` bytes, as `RawVec` keeps it. -/
   cap : 24 * x.outer.cap.toNat < 2 ^ 63
+  align : x.Aligned
 
 /-- The six tables' blocks. -/
 def rowBlocks (rs : Nat → RowTable) : List Region :=

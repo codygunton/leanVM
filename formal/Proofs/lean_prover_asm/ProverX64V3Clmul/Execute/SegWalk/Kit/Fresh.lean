@@ -276,7 +276,7 @@ theorem heapAt_init {ro : List Region} {ra sa la e : BitVec 64} {r : Run} {g : S
       rwa [add_ofNat_add]
     refine ⟨⟨w0, m (k := 8) ?_, m (k := 16) ?_, Nat.zero_le _⟩, fun i hi ↦ absurd hi (by simp),
       m (k := 24) ?_, fun i hi ↦ absurd hi (by simp), fun i hi ↦ absurd hi (by simp), by decide,
-      by decide⟩
+      by decide, by decide, fun _ h ↦ absurd h List.not_mem_nil⟩
     · rw [show 48 + 32 * t + 8 = 56 + 32 * t by omega]; exact w8
     · rw [show 48 + 32 * t + 16 = 64 + 32 * t by omega]; exact w16
     · rw [show 48 + 32 * t + 24 = 72 + 32 * t by omega]; exact w24

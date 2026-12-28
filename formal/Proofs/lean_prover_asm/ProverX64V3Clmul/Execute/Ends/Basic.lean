@@ -1,14 +1,15 @@
 module
 
-public import Elf.X64.Sym.Cfg.Frame
-public import Elf.X64.Sym.WalkCmd
-public import ProverX64V3Clmul.Execute.LoopEnv
-public import ProverX64V3Clmul.Execute.SegRun.WordMove
+public import ProverX64V3Clmul.Execute.Ends.BasicTail
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+public import ProverX64V3Clmul.Execute.LoopEnv
 public import ProverX64V3Clmul.Execute.SegWalk.Step
-public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.Blocks
+public import ProverX64V3Clmul.Hints.Words
+public import ProverX64V3Clmul.Execute.SegRun.WordMove
 public import ProverX64V3Clmul.Pool.Basic
+public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.Cfg.Frame
 
 /-!
 # A walk's ends: leaves by their shape, words written, blocks given back (x86-64)
@@ -27,9 +28,7 @@ walk in it:
 namespace ProverX64V3Clmul.Execute.Ends
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll)
-
 open ProverX64V3Clmul.Execute.SegRun (walkResBytes ErrAt)
 
 @[expose] public section
@@ -66,6 +65,22 @@ def cZ (x : Sym) : SBool := .cmp .eq .W64 x (.lit 0)
 
 /-- `x = 0`, as `test x, x` tests it. -/
 def cT (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
+
+/-- `R14 - 1 = 0`. -/
+def cDec : SBool := cZ (.bin .sub .W64 (.reg .r14) (.lit 1))
+
+/-- A walk's write ranges `lim` (region, from, to) lie in their regions, of sizes `sizes`. -/
+def limFits (sizes : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
+  lim.all fun q ↦ decide (q.2.2 ≤ (sizes[q.1]?).getD 0)
+
+/-- A walk's write ranges `lim` miss bytes `[lo, hi)` of region `j`. -/
+def limMisses (lim : List (Nat × Nat × Nat)) (j lo hi : Nat) : Bool :=
+  lim.all fun q ↦ q.1 != j || decide (q.2.2 ≤ lo) || decide (hi ≤ q.2.1)
+
+/-- The bytes a walk writes in the ranges `lim` of the environment's regions. -/
+def LimW [Kraken.Labels] (env : Env) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
+  ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ b.toNat + q.2.1 ≤ p.toNat ∧
+    p.toNat < b.toNat + q.2.2
 
 /-- **A walk wrote the words `ws`** (region, offset, bytes, value). -/
 def writesWords (mem : List Write) (ws : List (Nat × Nat × Nat × Sym)) : Bool :=
@@ -141,6 +156,14 @@ theorem cond1 [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs
   rw [hsp] at this
   exact this.1
 
+/-- A shape's two conditions. -/
+theorem cond2 [Kraken.Labels] {env : Env} {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
+    (hc : CondsOk env lf.conds) {b b' : SBool} {v v' : Bool} (hsp : sp.conds = [(b, v), (b', v')]) :
+    b.eval env = v ∧ b'.eval env = v' := by
+  have := his.conds hc
+  rw [hsp] at this
+  exact ⟨this.1, this.2.1⟩
+
 theorem cZ_eval [Kraken.Labels] (env : Env) (x : Sym) : (cZ x).eval env = decide (x.eval env = 0) := by
   simp only [cZ, SBool.eval, CmpOp.apply, Sym.eval, low_W64]
   exact beq_eq_decide _ _
@@ -160,8 +183,60 @@ theorem ofNat_eq_zero {v : Nat} (hv : v < 2 ^ 64) : BitVec.ofNat 64 v = 0 ↔ v 
 /-! ## Write ranges -/
 
 section
-
 variable [Kraken.Labels] {m : MachineData} {fixed : List Region} {ro : List Nat} {ret : BitVec 64}
+
+/-- A region of the environment of the regions `fixed` alone. -/
+theorem env_regions {j : Nat} {x : Region} (h : (LoopEnv.env m fixed [] ro ret).regions[j]? = some x) :
+    fixed[j]? = some x := by
+  change (fixed ++ [])[j]? = _ at h
+  simpa using h
+
+/-- **A written byte of region `j`** at offset `t` is in one of `lim`'s ranges of region `j`, the
+regions not wrapping and pairwise apart. -/
+theorem lim_off (hnw : ∀ r ∈ fixed, NoWrap r.1 r.2)
+    (hap : ∀ (i j : Nat) (a b : Region), i ≠ j → fixed[i]? = some a → fixed[j]? = some b →
+      Apart a.1 a.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limFits (fixed.map (·.2)) lim = true) {j t : Nat}
+    {r : Region} (hj : fixed[j]? = some r) (ht : t < r.2)
+    (hp : LimW (LoopEnv.env m fixed [] ro ret) lim (r.1 + BitVec.ofNat 64 t)) :
+    ∃ q ∈ lim, q.1 = j ∧ q.2.1 ≤ t ∧ t < q.2.2 := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := hp
+  have hf := env_regions hb
+  have hnwr : NoWrap r.1 r.2 := hnw r (List.mem_of_getElem? hj)
+  have hpt : (r.1 + BitVec.ofNat 64 t).toNat = r.1.toNat + t :=
+    KeccakGkr.toNat_add_of_lt (by unfold NoWrap at hnwr; omega)
+  by_cases hq1 : q.1 = j
+  · rw [hq1, hj, Option.some.injEq, Prod.mk.injEq] at hf
+    obtain ⟨rfl, rfl⟩ := hf
+    exact ⟨q, hq, hq1, by omega, by omega⟩
+  · exfalso
+    have hsz : q.2.2 ≤ sz := by
+      have := List.all_eq_true.mp hlim q hq
+      simp only [decide_eq_true_eq] at this
+      rw [List.getElem?_map, hf] at this
+      simpa using this
+    have hnwb : NoWrap b sz := hnw _ (List.mem_of_getElem? hf)
+    have hin : InRange b sz (r.1 + BitVec.ofNat 64 t) := by
+      unfold NoWrap at hnwb
+      rw [ProverX64V3Clmul.Runtime.inRange_iff hnwb]
+      omega
+    have hin' : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 t) := ProverX64V3Clmul.Hints.inRange_off0 ht
+    exact KeccakGkr.not_inRange_of_apart' hnwb hnwr (hap _ _ _ _ hq1 hf hj) hin hin'
+
+/-- **A walk that writes only `lim` keeps** bytes `[lo, hi)` of region `j` that `lim` misses. -/
+theorem lim_keeps (hnw : ∀ r ∈ fixed, NoWrap r.1 r.2)
+    (hap : ∀ (i j : Nat) (a b : Region), i ≠ j → fixed[i]? = some a → fixed[j]? = some b →
+      Apart a.1 a.2 b.1 b.2)
+    {lim : List (Nat × Nat × Nat)} (hlim : limFits (fixed.map (·.2)) lim = true) {m' : MachineData}
+    (hs : SameOutside m.dmem m'.dmem (LimW (LoopEnv.env m fixed [] ro ret) lim)) {j lo hi : Nat}
+    {r : Region} (hj : fixed[j]? = some r) (hmiss : limMisses lim j lo hi = true) (hhi : hi ≤ r.2)
+    {t : Nat} (h1 : lo ≤ t) (h2 : t < hi) :
+    m'.dmem.get? (r.1 + BitVec.ofNat 64 t) = m.dmem.get? (r.1 + BitVec.ofNat 64 t) :=
+  hs _ fun hp ↦ by
+    obtain ⟨q, hq, hqj, hq1, hq2⟩ := lim_off hnw hap hlim hj (by omega) hp
+    have := List.all_eq_true.mp hmiss q hq
+    simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at this
+    omega
 
 end
 
@@ -203,6 +278,33 @@ theorem Match.word_written [Kraken.Labels] {env : Env} {S : SState} {m' : Machin
     WordAt m'.dmem (b + BitVec.ofNat 64 o) n ((v.eval env).toNat % 256 ^ n) :=
   wordAt_written (hm.bytesAt_write hb hle (writesWords_spec hws hq))
 
+/-- An address of a range, as its base plus an offset. -/
+theorem inRange_shift {a p : BitVec 64} {o n : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) :
+    ∃ i < n, p = a + BitVec.ofNat 64 (o + i) := by
+  refine ⟨(p - (a + BitVec.ofNat 64 o)).toNat, h, ?_⟩
+  rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  symm
+  rw [BitVec.add_comm]
+  exact BitVec.sub_add_cancel _ _
+
+/-- A word at an offset of a place, moved with its bytes. -/
+theorem wordAt_moveOff {d d' : DataMem} {a a' : BitVec 64} {o n v : Nat}
+    (h : WordAt d (a + BitVec.ofNat 64 o) n v)
+    (hc : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 (o + i)) = d.get? (a + BitVec.ofNat 64 (o + i))) :
+    WordAt d' (a' + BitVec.ofNat 64 o) n v :=
+  h.move fun i hi ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]; exact hc i hi
+
+/-- A `Vec`'s header moves with its 24 bytes. -/
+theorem vecHdrAt_move {d d' : DataMem} {a a' : BitVec 64} {h : VecHdr} {len : Nat}
+    (H : VecHdrAt d a h len)
+    (hc : ∀ i < 24, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    VecHdrAt d' a' h len := by
+  obtain ⟨h0, h8, h16, hl⟩ := H
+  refine ⟨h0.move fun i hi ↦ hc i (by omega),
+    wordAt_moveOff (o := 8) h8 fun i hi ↦ hc _ (by omega),
+    wordAt_moveOff (o := 16) h16 fun i hi ↦ hc _ (by omega), hl⟩
+
 /-- **Two ranges that share no byte are apart**, neither wrapping. -/
 theorem apart_of_forall {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : NoWrap b k)
     (hn : 0 < n) (hk : 0 < k) (h : ∀ j < n, ¬ InRange b k (a + BitVec.ofNat 64 j)) : Apart a n b k := by
@@ -220,6 +322,52 @@ theorem apart_of_forall {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hb : No
     apply hj
     rw [ProverX64V3Clmul.Runtime.inRange_iff hb, KeccakGkr.toNat_add_of_lt (by omega)]
     omega
+
+/-- The error's bytes where memory agrees on its 104. -/
+theorem errAt_of_agree {d d' : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt d a eb)
+    (hag : ∀ p, InRange a walkResBytes p → d'.get? p = d.get? p) : ErrAt d' a eb := by
+  obtain ⟨cap, ptr, tag, cap', ptr', h0, hlt, h8, h24, h5, heb⟩ := h
+  have hw : walkResBytes = 104 := rfl
+  have h0' : WordAt d' (a + BitVec.ofNat 64 0) 8 cap :=
+    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 0) (by rwa [BitVec.add_zero]) (by omega) hag
+  refine ⟨cap, ptr, tag, cap', ptr', by rwa [BitVec.add_zero] at h0', hlt,
+    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 8) h8 (by omega) hag,
+    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 24) h24 (by omega) hag, fun ht ↦ ?_, heb⟩
+  obtain ⟨h32, h40⟩ := h5 ht
+  exact ⟨ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 32) h32 (by omega) hag,
+    ProverX64V3Clmul.Hints.WordAt.of_agreeIn (o := 40) h40 (by omega) hag⟩
+
+/-! ## Frames -/
+
+/-- **Writes after a run, apart from what the runtime came to own**, extend its frame. -/
+theorem frame_extend [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {W G Y : BitVec 64 → Prop}
+    {m0 m m' : MachineData} (F : Frame rt σ0 σ W G m0 m) (hk : Kept m.dmem m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem Y)
+    (hY : ∀ p, Y p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ G p)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ Y (gotAddr l + BitVec.ofNat 64 i)) :
+    Frame rt σ0 σ (fun p ↦ W p ∨ Y p) G m0 m' := by
+  obtain ⟨hk0, hinv, hla, hs0, ho, hgs⟩ := F
+  have hno : ∀ p, Y p → ¬ σ.own p := fun p hy hown ↦ by
+    obtain ⟨h1, h2, h3⟩ := hY p hy
+    rcases ho p hown with h' | h' | h'
+    · exact h1 h'
+    · exact KeccakGkr.not_isNone_of_isSome h2 h'
+    · exact h3 h'
+  refine ⟨fun p hR hp ↦ hk p (hk0 p hR hp), rt.inv_frame σ _ _ hinv fun p hp ↦ hs p fun hy ↦ hno p hy hp,
+    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun p hp ↦ ?_, ho,
+    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot, hgs.2⟩
+  refine (hs p fun hy ↦ hp (.inr (.inl (.inr hy)))).trans (hs0 p fun h' ↦ hp ?_)
+  rcases h' with h' | h' | h' | h'
+  · exact .inl h'
+  · exact .inr (.inl (.inl h'))
+  · exact .inr (.inr (.inl h'))
+  · exact .inr (.inr (.inr h'))
+
+/-- **A frame whose gifts were the runtime's, unmapped or `G`** is one with the gifts `G`. -/
+theorem frame_absorb [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G G' : BitVec 64 → Prop}
+    {m m' : MachineData} (h : Frame rt σ σ' W (fun p ↦ G p ∨ G' p) m m')
+    (hG : ∀ p, G' p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) : Frame rt σ σ' W G m m' := by
+  exact h.shrink fun p hp ↦ hp.elim .inl fun hp ↦ Or.comm.1 (or_assoc.2 (hG p hp))
 
 /-! ## Blocks given back -/
 
@@ -278,6 +426,33 @@ theorem nodup_of_apart {l : List Region} (hl : l.Pairwise fun x y ↦ Apart x.1 
   subst e
   unfold Apart at hap
   omega
+
+/-- **An error's blocks have no repeats** (`ErrAt`'s two `String`s at distinct addresses). -/
+theorem ErrAt.nodup {d : DataMem} {a : BitVec 64} {eb : List Region} (h : ErrAt d a eb) : eb.Nodup := by
+  obtain ⟨cap, ptr, tag, cap', ptr', -, -, h8, -, h5, hne, rfl⟩ := h
+  rw [List.nodup_append]
+  refine ⟨by split <;> simp, by split <;> simp, fun x hx y hy e ↦ ?_⟩
+  subst e
+  split at hx
+  · cases hx
+  rename_i hc
+  split at hy
+  · rename_i ht
+    simp only [List.mem_singleton] at hx hy
+    rw [hx, Prod.mk.injEq] at hy
+    have h1 := LoopEnv.lt_of_wordAt h8
+    have h2 := LoopEnv.lt_of_wordAt (h5 ht.1).2
+    have e := congrArg BitVec.toNat hy.1
+    rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by simpa using h1),
+      Nat.mod_eq_of_lt (by simpa using h2)] at e
+    exact hne hc ht.1 ht.2 e
+  · cases hy
+
+/-- **Live blocks without repeats are pairwise apart**, none wrapping. -/
+theorem disjoint_of_live [Kraken.Labels] {σ : RtState} {d : DataMem} (hla : LiveApart σ d)
+    {l : List Region} (hl : ∀ b ∈ l, b ∈ σ.live) (hnd : l.Nodup) : Disjoint l :=
+  ⟨fun r hr ↦ (hla.2.2 r (hl r hr)).2.1, hnd.pairwise_of_forall_ne fun a ha b hb hne ↦
+    KeccakGkr.apart_of_pairwise hla.2.1 (hl a ha) (hl b hb) hne⟩
 
 /-- In a list without repeats, a block after a prefix is not in it. -/
 theorem not_mem_of_prefix {F d e : List Region} (hF : F.Nodup) (h : d ++ e <+: F) {x : Region}
