@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Calib.Frobenius.Contract
 public import ProverX64V3Clmul.Calib.Frobenius.Index
+public import ProverX64V3Clmul.Calib.RunIn
 
 /-!
 # `frobenius` on x86-64
@@ -12,6 +13,9 @@ frame, region 1 the table. The lookups' chain (`b0` to `b15`) falls through ever
 as each index is below 256 (`toNat_idxS`); `b16`, with the indices bounded, loads nibble `p`'s
 word `flat[16 p + nibble v p]` (`eval_wordS`) and returns their XOR, the model's
 (`eval_raxS`, by `frobenius_eq`).
+
+`frobenius_specR` is the contract under any step relation that takes the steps within the function's stack and its
+table (`FrobeniusIn`); `frobenius_spec`, under the plain steps.
 -/
 
 namespace ProverX64V3Clmul.Calib.Frobenius
@@ -64,18 +68,39 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`frobenius` meets its contract.** -/
-theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64 256) :
-    Spec (Kraken.label! entryLabel) (FrobeniusPre flat) (FrobeniusPost flat) := by
-  intro m ⟨hst, htab, hnw, hap⟩
+variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+
+/-- What `frobenius` accesses lies in `Rd` and `Wr`: its stack and return address in both, its table in `Rd`. -/
+@[expose] def FrobeniusIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  (∀ i < frobeniusStack + 8, Rd (stackBelow m frobeniusStack + BitVec.ofNat 64 i) ∧
+    Wr (stackBelow m frobeniusStack + BitVec.ofNat 64 i)) ∧ ∀ i < 2048, Rd (reg m .rsi + BitVec.ofNat 64 i)
+
+/-- **`frobenius` meets its contract under any step relation** that takes the steps within `Rd` and `Wr`. -/
+theorem frobenius_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64 256) :
+    Cfg.SpecR tr (Kraken.label! entryLabel) (fun m => FrobeniusPre flat m ∧ FrobeniusIn Rd Wr m)
+      (FrobeniusPost flat) := by
+  intro m ⟨⟨hst, htab, hnw, hap⟩, hin⟩
   have hentry : Kraken.label! entryLabel = Host.addrOf (k + entryOffset) := hp.label entry_at
   rw [hentry]
-  let env := frameEnv m m frobeniusStack [(reg m .rsi, 2048)]
+  let env : Env := { frameEnv m m frobeniusStack [(reg m .rsi, 2048)] with roRegions := [1] }
   have hwf : env.WF :=
     Env.wf_of ⟨⟨hst.2.2, frame_noWrap hst⟩, ⟨mapped_of_tableAt htab, hnw⟩, trivial⟩
       (List.pairwise_pair.mpr hap)
+  have hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i) := by
+    intro r b n hr i hi
+    match r, hr with
+    | 0, hr => cases hr; exact (hin.1 i hi).1
+    | 1, hr => cases hr; exact hin.2 i hi
+  have hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → r ∉ env.roRegions →
+      ∀ i < n, Wr (b + BitVec.ofNat 64 i) := by
+    intro r b n hr hn i hi
+    match r, hr with
+    | 0, hr => cases hr; exact (hin.1 i hi).2
+    | 1, hr => exact absurd (List.mem_singleton_self 1) hn
   have hm0 : Match env entryS m := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · exact ((frame_rsp (m := m) 88 0).trans (BitVec.add_zero _)).symm
     · exact (BitVec.add_zero _).symm
   have hlt : ∀ p ∈ List.range 16, ((idxS p).eval env).toNat < 256 :=
@@ -99,14 +124,21 @@ theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64
     exact condsB_eval_of fun p hp ↦ by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
       exact hc (condS q) (List.mem_map_of_mem hq))
-  refine path_then hwf.toWFRo (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
+  refine path_thenR (fun s P h => hlift s P (Kraken.Effects.AllAcc.mono (Env.rd_sub hRd) (Env.wr_sub hWr) h)) hwf.toWFRo (chain lookups) (chainAt lookups k) (linked_chain lookups hk) hx hcs hm0 rfl
     fun st1 hm1 hpc1 ↦ ?_
-  refine exec_at hb16 finish.run hwf (fun _ h ↦ by rw [finish_exit] at h; cases h) hpc1
-    (Match.withBounds hm1 hlt) fun st2 hm2 hpc2 ↦ .done _ ?_
+  refine Eventually.bindR ((exec_atAcc (R := fun st => Match env finish.out st.data ∧ PcOk env finish.exit _ st)
+    hb16 finish.run hwf.toWFRo (fun _ h ↦ by rw [finish_exit] at h; cases h) hpc1 (Match.withBounds hm1 hlt) hRd hWr
+    fun st2 h1 h2 ↦ .done _ ⟨h1, h2⟩).of_imp hlift) fun st2 ⟨hm2, hpc2⟩ ↦ .done _ ?_
   rw [finish_exit] at hpc2
   obtain ⟨hpc, hsp, hso, hsv⟩ :=
-    leaf_done hst hwf hm0 hm2 hpc2 finish_rsp finish_keeps finish_mem
+    leaf_done_ro hst hwf hm0 hm2 hpc2 finish_rsp finish_keeps finish_mem
   exact ⟨hpc, hsp, (hm2.regs .rax _ finish_rax).trans (eval_raxS env htab), hso, hsv, hm2.df⟩
+
+/-- **`frobenius` meets its contract.** -/
+theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64 256) :
+    Spec (Kraken.label! entryLabel) (FrobeniusPre flat) (FrobeniusPost flat) := fun m hm =>
+  frobenius_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
+    (fun _ _ h => Kraken.Effects.AllAcc.all h) hp flat m ⟨hm, fun _ _ => ⟨trivial, trivial⟩, fun _ _ => trivial⟩
 
 end
 

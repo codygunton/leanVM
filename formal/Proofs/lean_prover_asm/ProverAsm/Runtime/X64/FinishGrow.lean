@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.ReplaceLow
 public import Elf.X64.Sym.Relabel
@@ -353,6 +354,25 @@ theorem FgPre.al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m
 
 theorem FgPreAl.args [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m : MachineData}
     (h : FgPreAl rt S size σ m) : FgArgs size m := ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
+
+/-- `malloc`'s precondition and postcondition, as `MallocSpec` states them. -/
+@[expose] def MallocP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false
+
+@[expose] def MallocQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false
+
+/-- `realloc`'s precondition and postcondition for the old size `n0`, as `ReallocSpec` states them. -/
+@[expose] def ReallocP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧ NoWrap (reg m .rdi) n0 ∧
+    (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg m .rsi).toNat ∧ m.df = false
+
+@[expose] def ReallocQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
+  let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
+  (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+    (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
+      MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
+      σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false
 
 /-- **`FgSpec` from `FgSpecAl`.** -/
 theorem fgSpec_of_al [Host] {sym : Label} {rt : Runtime} {S size : Nat}
@@ -1127,7 +1147,9 @@ theorem entry_mal {ret i r : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
 
 /-- **The entry's call of `realloc`**, capacity not `0`: the old block regrown, at `postR`. -/
 theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
-    (hre : ReallocSpec rt Sr) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+    {tr : MachineState → (MachineState → Prop) → Prop} {Pa : MachineData → Prop}
+    (hre : SpecR tr (Kraken.label! "realloc") Pa (ReallocQ rt Sr σ0 (size * (reg m0 .rsi).toNat)))
+    (hPa : ∀ m, ReallocP rt Sr σ0 (size * (reg m0 .rsi).toNat) m → rspOf m = rspOf m0 - BitVec.ofNat 64 F → Pa m) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgEntry F ret) (fun _ d => d.df = false) (g0 F m0)
       ⟨m0, Host.addrOf k⟩)
     {S' : SState} {st1 : MachineState}
@@ -1141,7 +1163,7 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
       4 S' [(0, 0, F)] [] [] = true)
     (hcov : ((fgEntry F ret).dirty ++ [(0, 0, F)] ++ []).all (covered [] (exOf [(.rax, 20)] [])
       (fgEntry F ret) (fgMid F regs words ret 0 [(.rax, .var 20)])) = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
+    Eventually tr (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
       (fgMid F regs words ret 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g' st2 (rtRel (Rls σ0 size m0))) st1 := by
   have hSF : F ≤ S := by omega
   have hreg : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 :=
@@ -1173,12 +1195,12 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
   have hG : ∀ a, InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a →
       InRegions (old size m0) a := fun a h =>
     ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩
-  refine Eventually.mono (At2.call hA.toRel hm hpc (hre σ0 (size * (reg m0 .rsi).toNat))
-    ⟨hPc, by rw [hrdi1]; exact hl.1, by rw [hrdi1]; exact fun i hi => hk1 _ (hl.2.1 i hi),
+  refine Eventually.monoR (At2.callR hA.toRel hm hpc hre
+    (hPa _ ⟨hPc, by rw [hrdi1]; exact hl.1, by rw [hrdi1]; exact fun i hi => hk1 _ (hl.2.1 i hi),
       by rw [hrdi1]; exact hl.2.2,
       by rw [hrdi1]; exact old_not_scratch hpre hS hrsp1 (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
       by rw [hrsi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega,
-      hm.df.trans hA.p⟩ rfl (σ := [])
+      hm.df.trans hA.p⟩ hrsp1) rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨
@@ -1214,7 +1236,9 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
 
 /-- **The call of `malloc`**, capacity `0`: a new block, at `postM`. -/
 theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
-    (hmal : MallocSpec rt Sr) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+    {tr : MachineState → (MachineState → Prop) → Prop} {Pa : MachineData → Prop}
+    (hmal : SpecR tr (Kraken.label! "malloc") Pa (MallocQ rt Sr σ0))
+    (hPa : ∀ m, MallocP rt Sr σ0 m → rspOf m = rspOf m0 - BitVec.ofNat 64 F → Pa m) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgMid F regs words i r []) (MalP rt σ0 size m0) g st)
     {S' : SState} {st1 : MachineState}
@@ -1227,7 +1251,7 @@ theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     (hcov : ((fgMid F regs words i r []).dirty ++ [(0, 0, F)] ++ []).all
       (covered [] (exOf [(.rax, 20)] []) (fgMid F regs words i r [])
         (fgMid F regs words r 0 [(.rax, .var 20)])) = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
+    Eventually tr (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
       (fgMid F regs words r 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g' st2 (rtRel (Rls σ0 size m0))) st1 := by
   have hSF : F ≤ S := by omega
   have hreg : ((fgMid F regs words i r []).envAt k g st.data).regions = frameRs F m0 :=
@@ -1250,8 +1274,8 @@ theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi nbytes hrdi]
     exact nbytes_toNat rfl hpre.args hA.fixed hb
-  refine Eventually.mono (At2.call hA.toRel hm hpc (hmal σ0) ⟨hPc, by
-      rw [hrdi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.monoR (At2.callR hA.toRel hm hpc hmal (hPa _ ⟨hPc, by
+      rw [hrdi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hm.df.trans hdf⟩ hrsp1) rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     hcall ?_) fun st2 h => ⟨_, h⟩
@@ -1434,7 +1458,7 @@ theorem entry_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hre :
   · intro _ ⟨_, hc, _⟩
     exact (no_posix hpre.args hA.fixed rfl hc.1 hc.2.2.2.1).elim
   · intro st1 ⟨hm, hc, hpc⟩
-    exact (entry_realloc (regs := midRegs) (words := frameWords) hre hS hpre hA hm hpc hc.2.1
+    exact (entry_realloc (regs := midRegs) (words := frameWords) (hre σ0 _) (fun _ h _ => h) hS hpre hA hm hpc hc.2.1
       hc.2.2.1 rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)).mono
       fun _ h => .inr (.inr h)
   · intro _ ⟨_, hc, _⟩
@@ -1452,7 +1476,7 @@ theorem mal_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hmal : 
       st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
     (run_relabel (jtDirect_jumpTable code noJmpVal_code) wMal rfl) ⟨rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ => mal_call hmal hS hpre hA hm hpc rfl rfl (by decide +kernel)
+  refine ⟨fun st1 ⟨hm, _, hpc⟩ => mal_call (hmal σ0) (fun _ h _ => h) hS hpre hA hm hpc rfl rfl (by decide +kernel)
     (by decide +kernel) (by decide +kernel), trivial⟩
 
 /-- **After `realloc`.** -/

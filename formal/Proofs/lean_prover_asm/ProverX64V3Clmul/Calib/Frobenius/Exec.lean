@@ -24,8 +24,8 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field ProverX64V3Clmul.F
 
 @[expose] public section
 
-/-- At the entry: RSP at the frame's offset 88, RSI the table. -/
-def entryS : SState := init [96, 2048] [(.rsp, .ptr 0 88), (.rsi, .ptr 1 0)]
+/-- At the entry: RSP at the frame's offset 88, RSI the table, read-only. -/
+def entryS : SState := initRo [1] [96, 2048] [(.rsp, .ptr 0 88), (.rsi, .ptr 1 0)]
 
 /-- The low 32 bits of `v` (RDI). -/
 def low32 : Sym := .un .trunc .W32 (.reg .rdi)
