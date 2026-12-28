@@ -27,7 +27,6 @@ writes no sign and no prefix (`write_prefix`), then calls `write_str` on the dig
 namespace ProverAsm.Runtime.X64.Fmt.Disp
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Runtime.X64.Fmt.WStr (WStrPre)
 open ProverAsm.Runtime.X64.FinishGrow (cZero cZero_spec)
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
@@ -45,7 +44,7 @@ def prefixSym : Label := "_RNvNvMsa_NtCskADBYZwJmSU_4core3fmtNtB7_9Formatter12pa
 
 /-- **The `Formatter` at `f`** and what its users read: the writer `a`, `String`'s table, no options; the table's word
 of `write_str` and the decimal digits. -/
-structure FCtx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure FCtx [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (f : BitVec 64) (m : MachineData) : Prop where
   w : WPre rt S σ L a b m
   f0 : WordAt m.dmem f 8 a.toNat
@@ -57,7 +56,7 @@ structure FCtx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List
   drd : RdN S σ a b m (addrOf fmtDigitsLabel) 200
 
 /-- **A `Display::fmt`'s precondition**: RDI the value of the argument `x`, whose text is `t`, RSI the `Formatter`. -/
-structure DispPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure DispPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (x : FmtArg) (t : List UInt8) (m : MachineData) : Prop where
   c : FCtx rt S σ L a b (reg m .rsi) m
   rdi : reg m .rdi = BitVec.ofNat 64 x.val
@@ -67,10 +66,10 @@ structure DispPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : L
 /-- **A writer's contract** at the symbol `l`: from `P`, `bs` appended and `Ok`, or a stop. -/
 def WSpec [Host] (tr : Steps) (l : Label) (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
     (a : BitVec 64) (b : SBuf) (bs : List UInt8) (P : MachineData → Prop) : Prop :=
-  SpecOrAllocR tr (Kraken.label! l) P fun m m' ↦ WPost rt S σ L a b bs m m' ∧ OkRet m'
+  SpecOr tr (WStop b (b.text.length + bs.length)) (Kraken.label! l) P fun m m' ↦ WPost rt S σ L a b bs m m' ∧ OkRet m'
 
 /-- `pad`'s precondition: RDI the `Formatter`, the `bs` at RSI, RDX of them. -/
-structure PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure PadPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop where
   c : FCtx rt S σ L a b (reg m .rdi) m
   len : (reg m .rdx).toNat = bs.length
@@ -78,13 +77,13 @@ structure PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Li
   rd : RdN S σ a b m (reg m .rsi) bs.length
 
 /-- `write_prefix`'s precondition with no sign (EDX `-1`) and no prefix (RCX `0`). -/
-def PrefixPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+def PrefixPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m : MachineData) : Prop :=
   WPre rt S σ L a b m ∧ reg m .rdx = 4294967295#64 ∧ reg m .rcx = 0#64
 
 /-- `pad_integral`'s precondition: RDI the `Formatter`, a number that is not negative (RSI `1`), the digits `bs` at R8,
 R9 of them. -/
-structure PadIntPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
+structure PadIntPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
     (a : BitVec 64) (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop where
   c : FCtx rt S σ L a b (reg m .rdi) m
   rsi : reg m .rsi = 1#64
@@ -154,10 +153,9 @@ public section
 /-! ## The `Formatter` for a callee -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sf F : Nat} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)}
+variable [Kraken.Labels] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)}
   {a f : BitVec 64} {b0 b : SBuf} {m0 d1 : MachineData}
 
-omit [Kraken.Labels] in
 /-- Words and bytes that the function reads, where they are as at the entry. -/
 theorem word_rd {n o v : Nat} {q : BitVec 64} (hq : RdN S σ0 a b0 m0 q n) (ho : o + 8 ≤ n)
     (hs : ∀ p, Rd S σ0 a b0 m0 p → d1.dmem.get? p = m0.dmem.get? p)
@@ -166,8 +164,6 @@ theorem word_rd {n o v : Nat} {q : BitVec 64} (hq : RdN S σ0 a b0 m0 q n) (ho :
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hq.2 _ (by omega))
 
-
-omit [Kraken.Labels] in
 /-- Bytes that the function reads, where they are as at the entry. -/
 theorem bytes_rd {q : BitVec 64} {bs : List UInt8} (hq : RdN S σ0 a b0 m0 q bs.length)
     (hs : ∀ p, Rd S σ0 a b0 m0 p → d1.dmem.get? p = m0.dmem.get? p) (h : BytesAt m0.dmem q bs) :
@@ -197,10 +193,10 @@ theorem FCtx.move (h : FCtx rt S σ0 L a b0 f m0) (hr : Run rt σ0 L a b0 m0 σ 
 
 /-- Bytes that the function reads are a region of its own. -/
 theorem rd_own (hw : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) {q : BitVec 64} {n : Nat} (hn : 0 < n)
-    (h : RdN S σ0 a b0 m0 q n) : Own σ0 S F (GX a b0) m0 (q, n) :=
-  ⟨hn, h.1, fun i hi ↦ ⟨(h.2 i hi).not_out hw.rt.1 hF, (h.2 i hi).2.2.1⟩⟩
+    (h : RdN S σ0 a b0 m0 q n) : OwnV σ0 S F (GX a b0) m0 (q, n) :=
+  ⟨⟨hn, h.1, fun i hi ↦ ⟨(h.2 i hi).not_out hw.rt.1 hF, (h.2 i hi).2.2.1⟩⟩, fun i hi ↦ (h.2 i hi).2.2.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Kraken.Labels] [View] in
 /-- The entry's RSP, as a callee entered at the same one has it. -/
 theorem rsp0 (h : rspOf d1 = rspOf m0) : rspOf d1 = rspOf m0 - BitVec.ofNat 64 0 := by
   rw [h]
@@ -211,9 +207,10 @@ end
 /-! ## The entries whose regions are only read -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sf F : Nat} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {a : BitVec 64}
+variable [Host] [View] {k : Nat} {rt : Runtime} {S Sf F : Nat} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {a : BitVec 64}
   {b0 : SBuf} {bs : List UInt8} {m0 : MachineData}
 
+omit [View] in
 /-- The object at RDI is region 1 of an entry. -/
 theorem rdi_regs (F n : Nat) : (Cut2.entry F [(5, n)] [] [] 0 [1]).regions (entryG m0 F []) =
     (rspOf m0 - BitVec.ofNat 64 F, F + 8) :: [(reg m0 .rdi, n)] :=
@@ -223,6 +220,7 @@ theorem rdi_regs (F n : Nat) : (Cut2.entry F [(5, n)] [] [] 0 [1]).regions (entr
     show 5 < 18
     decide
 
+omit [View] in
 @[inherit_doc rdi_regs]
 theorem rdi_base (F n : Nat) : ((Cut2.entry F [(5, n)] [] [] 0 [1]).envAt k (entryG m0 F []) m0).base 1 =
     reg m0 .rdi :=
@@ -231,10 +229,10 @@ theorem rdi_base (F n : Nat) : ((Cut2.entry F [(5, n)] [] [] 0 [1]).envAt k (ent
 /-- The entry of a function that only reads the object at RDI. -/
 theorem ent_rdi (hw : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) {n : Nat} (hn : 0 < n)
     (h : RdN S σ0 a b0 m0 (reg m0 .rdi) n) :
-    At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH (Cut2.entry F [(5, n)] [] [] 0 [1]) (fun _ d ↦ d.df = false)
+    AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH (Cut2.entry F [(5, n)] [] [] 0 [1]) (fun _ d ↦ d.df = false)
       (entryG m0 F []) ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b0.In)) := by
-  refine entry1 (rest := [(5, n)]) (labs := []) (lw := []) (ret := 0) (ro := [1]) (rs0 := [(reg m0 .rdi, n)])
-    hw.rt hF hw.off (rdi_regs F n) ?_ ?_ (fun _ h ↦ by cases h) hw.df
+  refine entryV (rest := [(5, n)]) (labs := []) (lw := []) (ret := 0) (ro := [1]) (rs0 := [(reg m0 .rdi, n)])
+    hw.rt hF hw.off hw.stk (rdi_regs F n) ?_ ?_ ?_ (fun _ h ↦ by cases h) hw.df
   · intro x hx
     rw [List.mem_singleton] at hx
     subst hx
@@ -243,23 +241,31 @@ theorem ent_rdi (hw : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) {n : Nat} (hn : 0 
     have h1 : r < 1 := (List.getElem?_eq_some_iff.mp h).1
     have h2 : r' < 1 := (List.getElem?_eq_some_iff.mp h').1
     omega
+  · intro r x hro h
+    have h1 : r < 1 := (List.getElem?_eq_some_iff.mp h).1
+    rw [List.mem_singleton] at hro
+    omega
 
 /-- The entry of a function given a `Formatter` at RDI: its words and the table's. -/
 theorem ent_fmt (hc : FCtx rt S σ0 L a b0 (reg m0 .rdi) m0) (hF : F ≤ S) (ret : Nat) :
-    At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH
+    AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH
       (Cut2.entry F [(5, 24)] [(strWriteVtLabel, 32)] fmtWords ret [1, 2]) (fun _ d ↦ d.df = false)
       (entryG m0 F [(strWriteVtLabel, 32)]) ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b0.In)) := by
   have hw := hc.w
   have hrs := entry_regs (m0 := m0) (F := F) (rest := [(5, 24)]) (labs := [(strWriteVtLabel, 32)]) (lw := fmtWords)
     (ret := ret) (ro := [1, 2]) (by decide)
-  refine entry1 (rest := [(5, 24)]) (labs := [(strWriteVtLabel, 32)]) (lw := fmtWords) (ret := ret) (ro := [1, 2])
-    (rs0 := [(reg m0 .rdi, 24), (addrOf strWriteVtLabel, 32)]) hw.rt hF hw.off hrs ?_ ?_ ?_ hw.df
+  refine entryV (rest := [(5, 24)]) (labs := [(strWriteVtLabel, 32)]) (lw := fmtWords) (ret := ret) (ro := [1, 2])
+    (rs0 := [(reg m0 .rdi, 24), (addrOf strWriteVtLabel, 32)]) hw.rt hF hw.off hw.stk hrs ?_ ?_ ?_ ?_ hw.df
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
     · exact rd_own hw hF (Nat.succ_pos 23) hc.frd
     · exact rd_own hw hF (Nat.succ_pos 31) hc.vrd
   · intro r r' x x' hro _ h _
+    have h1 : r < 2 := (List.getElem?_eq_some_iff.mp h).1
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hro
+    omega
+  · intro r x hro h
     have h1 : r < 2 := (List.getElem?_eq_some_iff.mp h).1
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hro
     omega
@@ -282,7 +288,7 @@ theorem ent_fmt (hc : FCtx rt S σ0 L a b0 (reg m0 .rdi) m0) (hF : F ≤ S) (ret
 /-! ## `pad` -/
 
 /-- **`pad` meets its contract**, given `write_str`'s. -/
-theorem pad_spec {tr : Steps} [Takes rt tr]
+theorem pad_spec {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPad.code k) (hF : 88 ≤ S)
     (hws : ∀ σ b, WSpec tr writeStrLabel rt S σ L a b bs (WStrPre rt S σ L a b bs)) :
     WSpec tr padSym rt S σ0 L a b0 bs (PadPre rt S σ0 L a b0 bs) := by
@@ -291,12 +297,12 @@ theorem pad_spec {tr : Steps} [Takes rt tr]
   have hw := hc.w
   rw [show Kraken.label! padSym = Host.addrOf k from hp.label (j := 0) rfl]
   have hA := ent_fmt (k := k) hc hF 0
-  refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtPad.code) wPad ⟨trivial, trivial⟩
+  refine walkV hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtPad.code) wPad ⟨trivial, trivial⟩
     ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hr1 := wleaf hw hF hA rfl hm (by decide +kernel) hw.run
   have hsame := fun p hp ↦ rd_leaf (p := p) hw hF hA rfl rfl hm (by decide +kernel) hp
-  have hrsp := (ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm (lim := [(0, 0, 88)]) (by decide +kernel)).1
+  have hrsp := (ProverAsm.Commit.X64.Finish.At2.tail_rt hA.toAt2 hm (lim := [(0, 0, 88)]) (by decide +kernel)).1
   have hd := rsp0 hrsp
   have hb1 : (padEnt.envAt k (entryG m0 88 [(strWriteVtLabel, 32)]) m0).base 1 = reg m0 .rdi := base_of (r := 0)
     (entry_regs (m0 := m0) (F := 88) (rest := [(5, 24)]) (labs := [(strWriteVtLabel, 32)])
@@ -313,14 +319,14 @@ theorem pad_spec {tr : Steps} [Takes rt tr]
       rdi := hdi
       len := by rw [hdx]; exact hpre.len
       bytes := by rw [hsi]; exact bytes_rd hpre.rd hsame hpre.bytes
-      rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hpre.rd } rfl
+      rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hpre.rd } rfl (Nat.le_max_left _ _)
 
 /-! ## The strings -/
 
 /-- A `Display::fmt` that tail-calls `pad` with no frame of its own: the leaf, whichever of the three. -/
-theorem to_pad {tr : Steps} [Takes rt tr]
+theorem to_pad {tr : Steps} [TakesV tr]
     (hw : WPre rt S σ0 L a b0 m0) {x : FmtArg} (hpre : DispPre rt S σ0 L a b0 x bs m0) {n : Nat}
-    (hA : At2 k m0 0 (Out σ0 S 0 (GX a b0) m0) NoH (Cut2.entry 0 [(5, n)] [] [] 0 [1]) (fun _ d ↦ d.df = false)
+    (hA : AtF k m0 0 (Out σ0 S 0 (GX a b0) m0) NoH (Cut2.entry 0 [(5, n)] [] [] 0 [1]) (fun _ d ↦ d.df = false)
       (entryG m0 0 []) ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b0.In))) {Sy : SState} {st1 : MachineState}
     (hm : Match ((Cut2.entry 0 [(5, n)] [] [] 0 [1]).envAt k (entryG m0 0 []) m0) Sy st1.data)
     (hpc : st1.pc = Kraken.label! padSym) (hmem : Sy.mem = []) (hdi : Sy.reg .rdi = some (.var 4))
@@ -329,20 +335,20 @@ theorem to_pad {tr : Steps} [Takes rt tr]
     (hby : BytesAt m0.dmem q bs) (hrd : RdN S σ0 a b0 m0 q bs.length)
     (hpad : ∀ σ b, WSpec tr padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) :
     Eventually tr (fun st2 ↦ (st2.pc = retOf m0 ∧ rspOf st2.data = rspOf m0 + 8#64 ∧
-      WPost rt S σ0 L a b0 bs m0 st2.data ∧ OkRet st2.data) ∨ AtAllocFailure st2) st1 := by
+      WPost rt S σ0 L a b0 bs m0 st2.data ∧ OkRet st2.data) ∨ WStop b0 (b0.text.length + bs.length) st2) st1 := by
   have hwr : writesWithin Sy [(0, 0, 0)] = true := by unfold writesWithin; rw [hmem]; rfl
   have hr1 := wleaf hw (Nat.zero_le S) hA rfl hm hwr hw.run
   have hsame := fun p hp ↦ rd_leaf (p := p) hw (Nat.zero_le S) hA rfl rfl hm hwr hp
-  have hd := rsp0 (ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm hok).1
+  have hd := rsp0 (ProverAsm.Commit.X64.Finish.At2.tail_rt hA.toAt2 hm hok).1
   have hdi' : reg st1.data .rdi = reg m0 .rsi := (hm.regs .rdi (.var 4) hdi).trans (hA.fixed.regs .rsi)
   exact wtail hw (Nat.zero_le S) (Nat.le_refl S) hA rfl hm hok rfl hw.run hpc (hpad σ0 b0)
     { c := by rw [hdi']; exact hpre.c.move hr1 (F := 0) (by omega) hd hsame
       len := hdx
       bytes := by rw [hsi]; exact bytes_rd hrd hsame hby
-      rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hrd } rfl
+      rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hrd } rfl (Nat.le_max_left _ _)
 
 /-- **`<&str as Display>::fmt`**, both copies: the same code, so the same walk. -/
-private theorem str_spec {tr : Steps} [Takes rt tr]
+private theorem str_spec {tr : Steps} [TakesV tr]
     {code : List Directive} {l : Label} (hp : NativeRustcX64.Placed code k) (hl : Kraken.label! l = Host.addrOf k)
     (hwalk : run code (jumpTable code) [] strEnt.i strEnt.S = some [⟨[], wStrV.S0, .out padSym⟩])
     (hpad : ∀ σ b, WSpec tr padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
@@ -357,7 +363,7 @@ private theorem str_spec {tr : Steps} [Takes rt tr]
     exact hpre.rd (BitVec.ofNat 64 q, n) (List.mem_cons_of_mem _ List.mem_cons_self)
   rw [hl]
   have hA := ent_rdi (k := k) hw (Nat.zero_le S) (by decide) r1
-  refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable code) hwalk ⟨trivial, trivial⟩ ⟨?_, trivial⟩
+  refine walkV hp hA (cuts := []) (jt := jumpTable code) hwalk ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hb1 : (strEnt.envAt k (entryG m0 0 []) m0).base 1 = BitVec.ofNat 64 p :=
     (rdi_base 0 16).trans hrdi
@@ -373,7 +379,7 @@ private theorem str_spec {tr : Steps} [Takes rt tr]
     exact load_word (hb1 ▸ h8) hv
 
 /-- `<&str as Display>::fmt`, `verifier`'s copy. -/
-theorem strVerifier_spec {tr : Steps} [Takes rt tr]
+theorem strVerifier_spec {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtStrVerifier.code k)
     (hpad : ∀ σ b, WSpec tr padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec tr "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier" rt S σ0 L a b0 bs
@@ -381,7 +387,7 @@ theorem strVerifier_spec {tr : Steps} [Takes rt tr]
   str_spec hp (hp.label (j := 0) rfl) (by decide +kernel) hpad
 
 /-- `<&str as Display>::fmt`, `lean_vm_core`'s copy. -/
-theorem strCore_spec {tr : Steps} [Takes rt tr]
+theorem strCore_spec {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtStrCore.code k)
     (hpad : ∀ σ b, WSpec tr padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec tr "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul" rt S σ0 L a
@@ -393,7 +399,7 @@ theorem strCore_spec {tr : Steps} [Takes rt tr]
   "_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294"
 
 /-- **`<String as Display>::fmt`.** -/
-theorem string_spec {tr : Steps} [Takes rt tr]
+theorem string_spec {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtString.code k)
     (hpad : ∀ σ b, WSpec tr padSym rt S σ L a b bs (PadPre rt S σ L a b bs)) {p q n : Nat} :
     WSpec tr stringSym rt S σ0 L a b0 bs (DispPre rt S σ0 L a b0 (.string p q n) bs) := by
@@ -407,7 +413,7 @@ theorem string_spec {tr : Steps} [Takes rt tr]
     exact hpre.rd (BitVec.ofNat 64 q, n) (List.mem_cons_of_mem _ List.mem_cons_self)
   rw [show Kraken.label! stringSym = Host.addrOf k from hp.label (j := 0) rfl]
   have hA := ent_rdi (k := k) hw (Nat.zero_le S) (by decide) r1
-  refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtString.code) wString
+  refine walkV hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtString.code) wString
     ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   have hb1 : (stringEnt.envAt k (entryG m0 0 []) m0).base 1 = BitVec.ofNat 64 p :=
@@ -426,15 +432,16 @@ theorem string_spec {tr : Steps} [Takes rt tr]
 /-! ## `write_prefix` and `pad_integral` -/
 
 /-- **`write_prefix` without a sign and a prefix** writes nothing. -/
-theorem prefix_spec {tr : Steps} [Takes rt tr]
+theorem prefix_spec {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k) (hF : 48 ≤ S) :
     WSpec tr prefixSym rt S σ0 L a b0 [] (PrefixPre rt S σ0 L a b0) := by
   intro m0 ⟨hw, hdx, hcx⟩
   rw [show Kraken.label! prefixSym = Host.addrOf k from hp.label (j := 0) rfl]
-  have hA : At2 k m0 48 (Out σ0 S 48 (GX a b0) m0) NoH prefixEnt (fun _ d ↦ d.df = false) (entryG m0 48 [])
+  have hA : AtF k m0 48 (Out σ0 S 48 (GX a b0) m0) NoH prefixEnt (fun _ d ↦ d.df = false) (entryG m0 48 [])
       ⟨m0, Host.addrOf k⟩ (rtRel (Rl σ0 b0.In)) :=
-    entry1 (rest := []) (labs := []) (lw := []) (ret := 17) (ro := []) (rs0 := []) hw.rt hF hw.off
-      (entry_regs (by decide)) (fun _ h ↦ by cases h) (fun _ _ _ _ _ _ h ↦ by cases h) (fun _ h ↦ by cases h) hw.df
+    entryV (rest := []) (labs := []) (lw := []) (ret := 17) (ro := []) (rs0 := []) hw.rt hF hw.off
+      hw.stk (entry_regs (by decide)) (fun _ h ↦ by cases h) (fun _ _ _ _ _ _ h ↦ by cases h)
+      (fun _ _ _ h ↦ by cases h) (fun _ h ↦ by cases h) hw.df
   have hv3 : (prefixEnt.envAt k (entryG m0 48 []) m0).vars 3 = 4294967295#64 := (hA.fixed.regs .rdx).trans hdx
   have hv2 : (prefixEnt.envAt k (entryG m0 48 []) m0).vars 2 = 0#64 := (hA.fixed.regs .rcx).trans hcx
   have h2 : (cZero (.var 2)).eval (prefixEnt.envAt k (entryG m0 48 []) m0) = true := by
@@ -444,11 +451,11 @@ theorem prefix_spec {tr : Steps} [Takes rt tr]
       true := by
     simp only [SBool.eval, Sym.eval, hv3]
     decide
-  refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtWritePrefix.code) wPrefix
+  refine walkV hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtWritePrefix.code) wPrefix
     ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · intro st1 ⟨hm, _, hpc⟩
     obtain ⟨h1, h2, h3⟩ := wret hw hF hA rfl hm hpc (by decide +kernel) rfl hw.run (bs := [])
-      (List.append_nil _).symm
+      (List.append_nil _).symm (Nat.le_max_left _ _)
     refine .done _ (.inl ⟨h1, h2, h3, ?_⟩)
     show (reg st1.data .rax).setWidth 8 = 0#8
     rw [show reg st1.data .rax = _ from hm.regs .rax (.lit 0) rfl]
@@ -458,6 +465,7 @@ theorem prefix_spec {tr : Steps} [Takes rt tr]
   · intro st1 ⟨_, hc, _⟩
     exact absurd (h3.symm.trans hc.1) (by decide)
 
+omit [View] in
 /-- A result whose low byte is `0` passes `test cl, cl`. -/
 theorem al_test {env : Env} {j : Nat} (h : (env.vars j).setWidth 8 = 0#8) :
     (SBool.not (.cmp .eq .W8 (.bin .and .W8 (.un .trunc .W32 (.var j)) (.un .trunc .W32 (.var j))) (.lit 0))).eval env =
@@ -471,7 +479,7 @@ theorem al_test {env : Env} {j : Nat} (h : (env.vars j).setWidth 8 = 0#8) :
   decide
 
 /-- **`pad_integral` meets its contract**: the digits, no sign and no prefix. -/
-theorem padInt_spec {tr : Steps} [Takes rt tr]
+theorem padInt_spec {tr : Steps} [TakesV tr]
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPadIntegral.code k) (hS : Sf + 128 ≤ S)
     (hpx : ∀ σ b, WSpec tr prefixSym rt Sf σ L a b [] (PrefixPre rt Sf σ L a b))
     (hws : ∀ σ b, WSpec tr writeStrLabel rt S σ L a b bs (WStrPre rt S σ L a b bs)) :
@@ -495,23 +503,23 @@ theorem padInt_spec {tr : Steps} [Takes rt tr]
     BitVec.eq_of_toNat_eq (load_word (by rw [BitVec.add_zero]; exact hb1 ▸ hc.f0) a.isLt)
   -- after `write_prefix`
   let P' : (Nat → BitVec 64) → MachineData → Prop := fun g d ↦ ∃ σ b, b.text = b0.text ++ [] ∧
-    Run rt σ0 L a b0 m0 σ b d ∧ (g 30).setWidth 8 = 0#8 ∧ g 31 = a
+    Run rt σ0 L a b0 m0 σ b d ∧ (g 30).setWidth 8 = 0#8 ∧ g 31 = a ∧ CapLe b0 b (b0.text.length + bs.length)
   suffices h : Eventually tr (fun st2 ↦
-      (∃ g', At2 k m0 128 (Out σ0 S 128 (GX a b0) m0) NoH padIntPost P' g' st2 (rtRel (Rl σ0 b0.In))) ∨ AtAllocFailure st2)
+      (∃ g', AtF k m0 128 (Out σ0 S 128 (GX a b0) m0) NoH padIntPost P' g' st2 (rtRel (Rl σ0 b0.In))) ∨ WStop b0 (b0.text.length + bs.length) st2)
         ⟨m0, Host.addrOf k⟩ by
     refine Eventually.bindR h fun st h ↦ ?_
     rcases h with ⟨g, hA⟩ | h
     swap
     · exact .done _ (.inr h)
-    obtain ⟨σ, b, htx, hr, hal, hg31⟩ := hA.p
-    refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtPadIntegral.code) wPadIntPost
+    obtain ⟨σ, b, htx, hr, hal, hg31, hcl⟩ := hA.p
+    refine walkV hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtPadIntegral.code) wPadIntPost
       ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
     · intro st1 ⟨_, hc, _⟩
       exact absurd (((al_test (env := padIntPost.envAt k g st.data) (j := 30) hal).symm.trans hc.1)) (by decide)
     · intro st1 ⟨hm, _, hpc⟩
       have hr1 := wleaf hw hF hA rfl hm (by decide +kernel) hr
       have hsame := fun p hp ↦ rd_leaf (p := p) hw hF hA rfl rfl hm (by decide +kernel) hp
-      have hd := rsp0 (ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm (lim := [(0, 0, 128)]) (by decide +kernel)).1
+      have hd := rsp0 (ProverAsm.Commit.X64.Finish.At2.tail_rt hA.toAt2 hm (lim := [(0, 0, 128)]) (by decide +kernel)).1
       have hsi : reg st1.data .rsi = reg m0 .r8 := (hm.regs .rsi (.var 8) rfl).trans (hA.fixed.regs .r8)
       have hdx : reg st1.data .rdx = reg m0 .r9 := (hm.regs .rdx (.var 9) rfl).trans (hA.fixed.regs .r9)
       exact wtail hw hF (Nat.le_refl S) hA rfl hm (by decide +kernel) rfl hr hpc (hws σ b)
@@ -519,8 +527,8 @@ theorem padInt_spec {tr : Steps} [Takes rt tr]
           rdi := (hm.regs .rdi (.var 31) rfl).trans hg31
           len := by rw [hdx]; exact hpre.len
           bytes := by rw [hsi]; exact bytes_rd hpre.rd hsame hpre.bytes
-          rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hpre.rd } (by rw [htx, List.append_nil])
-  refine walkO hw.rt hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtPadIntegral.code) wPadInt
+          rd := by rw [hsi]; exact hr1.rdN hw (F := 0) (by omega) hd hpre.rd } (by rw [htx, List.append_nil]) hcl
+  refine walkV hp hA (cuts := []) (jt := jumpTable ProverX64V3Clmul.Runtime.FmtPadIntegral.code) wPadInt
     ⟨rfl, trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
     exact absurd (h4.symm.trans hc.2.1) (by decide)
@@ -528,11 +536,12 @@ theorem padInt_spec {tr : Steps} [Takes rt tr]
     exact absurd (h4.symm.trans hc.2.1) (by decide)
   · intro st1 ⟨hm, _, hpc⟩
     have hr1 := wleaf hw hF hA rfl hm (by decide +kernel) hw.run
-    have hd := rsp_leaf hA rfl hm rfl
+    have hd := rsp_leaf hA.toAt2 rfl hm rfl
     refine wcall (B := padIntPost) hw hS hA rfl rfl hm (by decide +kernel) rfl hw.run hpc (hpx σ0 b0)
+      (n := b0.text.length + bs.length) (Nat.le_add_right _ _) (Nat.le_max_left _ _)
       ⟨hr1.pre hw hS hd, hm.regs .rdx (.lit 4294967295) rfl, hm.regs .rcx (.lit 0) rfl⟩ rfl
       (σs := [(31, .load 1 0 8)]) (res := [(.rax, 30)]) (by decide +kernel) rfl rfl (by decide +kernel)
-      fun d2 σ' b' ht hr hok ↦ ⟨σ', b', ht, hr, hok, ha⟩
+      fun d2 σ' b' ht hc hr hok ↦ ⟨σ', b', ht, hr, hok, ha, hc⟩
   · intro st1 ⟨_, hc, _⟩
     have h := hc.1
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.ult,

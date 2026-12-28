@@ -228,10 +228,73 @@ theorem fmt_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
       · obtain ⟨hnw, hro⟩ := errConst_facts hpre strWriteVt_mem
         rw [strWriteVtBytes_length] at hnw hro
         exact ro_readOk hpre hS hrsp (fun i hi ↦ RoByte.mapped hA hm (hro i hi)) hnw hro
+  -- the bytes of the run
+  have h1 := hst.1
+  have h2 := hst.2.1
+  have hfrE : ∀ {o n : Nat}, o + n ≤ 152 → o < 152 → Owns E (InRange (rspOf m0 - BitVec.ofNat 64 144 + BitVec.ofNat 64 o) n) :=
+    fun hon ho d q hq ↦ hE.stk d q (hpre.acc.stk q (by
+      rw [frame_range hpre hS0 hon ho] at hq
+      exact (scratchRet_iff hst).mpr (by omega)))
+  have hrd : ∀ r, SiteReg st1.data r → Reads E (InRange r.1 r.2) := by
+    rintro r ⟨ps, pn, q, sl, r1, r2, r3, r4, hr⟩
+    rw [hrdx] at r1 r2 hr
+    rw [hrsi] at hr
+    have u1 := w64
+    have u2 := w80
+    rw [e48] at u1
+    rw [e20] at u2
+    rw [addr_add2] at r2
+    obtain rfl := LoopEnv.wordAt_unique r1 u1
+    obtain rfl := LoopEnv.wordAt_unique r2 u2
+    rw [ofNat_toNat'] at r3 r4
+    rw [addr_add2] at r4
+    obtain rfl := LoopEnv.wordAt_unique r3 w48
+    obtain rfl := LoopEnv.wordAt_unique r4 w56
+    intro d p hp
+    have hro : ∀ {b : BitVec 64} {n : Nat}, (∀ j < n, RoByte E σ0 S m0 (b + BitVec.ofNat 64 j)) → InRange b n p → E.Rd d p := fun h hp ↦ by
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hp
+      exact (h i hi).2.2.2 d
+    simp only [fmtConstRegions, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false, ofNat_toNat'] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact hro (tmpl_facts hpre).2 hp
+    · exact (hfrE (n := 32) (by decide) (by decide) d p hp).1
+    · exact (hfrE (n := 16) (by decide) (by decide) d p hp).1
+    · exact hro hnro hp
+    · exact (hfrE (n := 4) (by decide) (by decide) d p hp).1
+    · have h := (errConst_facts hpre fmtDigits_mem).2
+      rw [fmtDigits_length] at h
+      exact hro h hp
+    · have h := (errConst_facts hpre strWriteVt_mem).2
+      rw [strWriteVtBytes_length] at h
+      exact hro h hp
+  have hscr : ∀ {q : BitVec 64}, (rspOf m0).toNat - S ≤ q.toNat → q.toNat < (rspOf m0).toNat → scratch m0 S q := fun h h' ↦ by
+    unfold scratch
+    rw [X64.FinishGrow.inRange_nat (by unfold NoWrap; rw [rsp_sub hst.1]; omega), rsp_sub hst.1]
+    omega
+  have hT : Thaw E σ0 S' st1.data fun q ↦ InRange (reg st1.data .rdi) 24 q ∨ scratchRet st1.data S' q := by
+    refine hpre.acc.thaw.call ((hA.frame.trans (hm.sameOutside_within hA.wf (lim := [(0, 0, 96)]) (by decide +kernel))).mono
+      fun q hq ↦ ?_) fun q hq ↦ ?_
+    · rcases hq with (hq | hq | (hq | hq) | hq) | hq
+      · exact .inr (.inl (inLim_scr hpre hS0 h0 (by decide) hq))
+      · exact hq.elim
+      · exact .inl hq
+      · refine .inr (.inl ?_)
+        rw [X64.FinishGrow.inRange_nat (by unfold NoWrap; rw [rsp_sub hst.1]; omega), rsp_sub hst.1] at hq
+        exact hscr hq.1 (by omega)
+      · exact .inr (.inr (.inr hq))
+      · exact .inr (.inl (inLim_scr hpre hS0 h0 (by decide) hq))
+    · have hcal : ∀ {q : BitVec 64}, scratchRet st1.data S' q → scratch m0 S q := fun h ↦ by
+        rw [scr_callee_iff hpre hS hrsp] at h
+        exact hscr (by omega) (by omega)
+      rcases hq with hq | hq | (hq | hq) | hq
+      · exact .inl hq
+      · exact .inr (.inl (hcal (scratch_ret hq)))
+      · rw [hrdi, frame_range hpre hS0 (o := 24) (n := 24) (by decide) (by decide)] at hq
+        exact .inr (.inl (hscr (by omega) (by omega)))
+      · exact .inr (.inl (hcal hq))
+      · exact (hk1.isNoneRt hq).elim .inl fun h ↦ .inr (.inr (.inr h))
   refine Eventually.bindR (At2.callSR (Stp := Stp) hA hm hpc (hfmt σ0)
-    ⟨⟨hpre1, fun d q hq ↦ hE.stk d q (hpre.acc.stk q (by
-      rw [hrdi, frame_range hpre hS0 (o := 24) (n := 24) (by decide) (by decide)] at hq
-      exact (scratchRet_iff hst).mpr (by have := hst.1; omega)))⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
+    ⟨⟨hpre1, ⟨by rw [hrdi]; exact hfrE (by decide) (by decide), hrd, hT⟩⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
     (res := []) (resM := [(0, 24, 27), (0, 32, 28), (0, 40, 29)]) (p := 4) (lim := [(0, 0, 96)])
     (clim := [(0, 24, 48)]) (cp := [])
     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)

@@ -1149,7 +1149,8 @@ theorem entry_mal {ret i r : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
 theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     {tr : MachineState → (MachineState → Prop) → Prop} {Pa : MachineData → Prop}
     (hre : SpecR tr (Kraken.label! "realloc") Pa (ReallocQ rt Sr σ0 (size * (reg m0 .rsi).toNat)))
-    (hPa : ∀ m, ReallocP rt Sr σ0 (size * (reg m0 .rsi).toNat) m → rspOf m = rspOf m0 - BitVec.ofNat 64 F → Pa m) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+    (hPa : ∀ m, ReallocP rt Sr σ0 (size * (reg m0 .rsi).toNat) m → rspOf m = rspOf m0 - BitVec.ofNat 64 F →
+      reg m .rdi = reg m0 .rdx → SameOutside m0.dmem m.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F) → Pa m) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgEntry F ret) (fun _ d => d.df = false) (g0 F m0)
       ⟨m0, Host.addrOf k⟩)
     {S' : SState} {st1 : MachineState}
@@ -1195,12 +1196,22 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
   have hG : ∀ a, InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a →
       InRegions (old size m0) a := fun a h =>
     ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩
+  have hF0 : F ≤ (rspOf m0).toNat := Nat.le_trans hSF hpre.2.1.1.1
+  have hsoF : SameOutside m0.dmem st1.data.dmem (InRange (rspOf m0 - BitVec.ofNat 64 F) F) := fun a ha => hso1 a fun ⟨q, hq, b, n, hb, h1, h2⟩ => ha (by
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [hreg] at hb
+    simp only [frameRs, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, -⟩ := hb
+    rw [inRange_iff (by have := (rspOf m0).isLt; rw [rsp_sub hF0]; omega)]
+    simp only at h1 h2
+    omega)
   refine Eventually.monoR (At2.callR hA.toRel hm hpc hre
     (hPa _ ⟨hPc, by rw [hrdi1]; exact hl.1, by rw [hrdi1]; exact fun i hi => hk1 _ (hl.2.1 i hi),
       by rw [hrdi1]; exact hl.2.2,
       by rw [hrdi1]; exact old_not_scratch hpre hS hrsp1 (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
       by rw [hrsi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega,
-      hm.df.trans hA.p⟩ hrsp1) rfl (σ := [])
+      hm.df.trans hA.p⟩ hrsp1 hrdi1 hsoF) rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨
@@ -1458,7 +1469,7 @@ theorem entry_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (hre :
   · intro _ ⟨_, hc, _⟩
     exact (no_posix hpre.args hA.fixed rfl hc.1 hc.2.2.2.1).elim
   · intro st1 ⟨hm, hc, hpc⟩
-    exact (entry_realloc (regs := midRegs) (words := frameWords) (hre σ0 _) (fun _ h _ => h) hS hpre hA hm hpc hc.2.1
+    exact (entry_realloc (regs := midRegs) (words := frameWords) (hre σ0 _) (fun _ h _ _ _ => h) hS hpre hA hm hpc hc.2.1
       hc.2.2.1 rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)).mono
       fun _ h => .inr (.inr h)
   · intro _ ⟨_, hc, _⟩

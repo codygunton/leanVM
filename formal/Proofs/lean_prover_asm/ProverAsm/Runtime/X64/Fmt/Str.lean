@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.X64.Fmt.Kit
+public import ProverAsm.Runtime.X64.Fmt.View
 
 /-!
 # The `String` that `format!`'s functions write
@@ -73,31 +73,43 @@ structure Run [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 6
   hole : HoleKept m0 m
 
 /-- **A writer's precondition**: the runtime at `σ` with `S` bytes of stack, the `String` `b` at `a` off that stack
-and the return address. -/
-structure WPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+and the return address; the stack, the header, and what the runtime owns or takes with the buffer, in the view. -/
+structure WPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m : MachineData) : Prop where
   df : m.df = false
   rt : RtPre rt S σ m
   str : StrAt σ L a b m.dmem
   off : ∀ p, GX a b p → ¬scratchRet m S p
+  stk : ∀ p, scratchRet m S p → View.stk p
+  hdr : ∀ p, InRange a 24 p → View.wr p
+  fr : ∀ p, σ.own p ∨ Unm m p ∨ b.In p → View.fr p
+
+/-- The capacity along a function that started with the buffer `b0` and appends up to `n` bytes in all: `b0`'s, or at
+most twice the bytes and `8`. -/
+abbrev CapLe (b0 b : SBuf) (n : Nat) : Prop := b.cap ≤ max b0.cap (2 * n + 8)
 
 /-- **A writer's postcondition**: `bs` appended. -/
 structure WPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (bs : List UInt8) (m m' : MachineData) : Prop where
   saved : SavedOff (Rl σ b.In) m m'
   same : SameOutside m.dmem m'.dmem fun p ↦ σ.own p ∨ scratch m S p ∨ GX a b p ∨ (m.dmem.get? p).isNone
-  run : ∃ σ' b', b'.text = b.text ++ bs ∧ Run rt σ L a b m σ' b' m'
+  run : ∃ σ' b', b'.text = b.text ++ bs ∧ CapLe b b' (b.text.length + bs.length) ∧ Run rt σ L a b m σ' b' m'
+
+/-- **A writer's stop**, for the buffer `b` and a text of `n` bytes at the return: an allocation failure's entry; with a
+capacity below `2 ^ 62` and `n` at most `2 ^ 60`, a failed allocation and not a capacity overflow. -/
+def WStop [Kraken.Labels] (b : SBuf) (n : Nat) (st : MachineState) : Prop :=
+  AtAllocFailure st ∧ (b.cap < 2 ^ 62 ∧ n ≤ 2 ^ 60 → AllocStop st)
 
 /-- `fmt::Result` is `Ok`: AL is `0`. -/
 def OkRet (m : MachineData) : Prop := (reg m .rax).setWidth 8 = 0#8
 
-/-- A byte that a writer reads: data memory, none of the runtime's, off the stack and the return address, and none of
-the header's or the buffer's. -/
-def Rd (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (p : BitVec 64) : Prop :=
-  (m.dmem.get? p).isSome ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ ¬GX a b p
+/-- A byte that a writer reads: data memory, none of the runtime's, off the stack and the return address, none of
+the header's or the buffer's, and in the view. -/
+def Rd [Kraken.Labels] [View] (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (p : BitVec 64) : Prop :=
+  (m.dmem.get? p).isSome ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ ¬GX a b p ∧ View.rd p
 
 /-- `n` bytes that a writer reads. -/
-def RdN (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (q : BitVec 64) (n : Nat) : Prop :=
+def RdN [Kraken.Labels] [View] (S : Nat) (σ : RtState) (a : BitVec 64) (b : SBuf) (m : MachineData) (q : BitVec 64) (n : Nat) : Prop :=
   NoWrap q n ∧ ∀ i < n, Rd S σ a b m (q + BitVec.ofNat 64 i)
 
 end
@@ -107,9 +119,26 @@ public section
 /-! ## The buffer -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sf F : Nat} {σ0 σ σ1 σ2 : RtState} {L : List (BitVec 64 × Nat)}
+variable [Kraken.Labels] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ σ1 σ2 : RtState} {L : List (BitVec 64 × Nat)}
   {a : BitVec 64} {b0 b b1 b2 : SBuf} {m0 m m1 m2 d1 : MachineData}
 
+omit [Kraken.Labels] in
+/-- The capacity's bound along two parts of a function. -/
+theorem CapLe.trans {n n' : Nat} (h : CapLe b0 b n) (h' : CapLe b b1 n') (hn : n' ≤ n) : CapLe b0 b1 n := by
+  have h1 : b.cap ≤ max b0.cap (2 * n + 8) := h
+  have h2 : b1.cap ≤ max b.cap (2 * n' + 8) := h'
+  show b1.cap ≤ max b0.cap (2 * n + 8)
+  omega
+
+omit [View] in
+/-- A callee's stop is the function's. -/
+theorem WStop.up {n n' : Nat} {st : MachineState} (h : WStop b n' st) (hn : n' ≤ n) (hc : CapLe b0 b n) :
+    WStop b0 n st := by
+  refine ⟨h.1, fun ⟨h1, h2⟩ ↦ h.2 ⟨?_, by omega⟩⟩
+  have h3 : b.cap ≤ max b0.cap (2 * n + 8) := hc
+  omega
+
+omit [View] in
 /-- A byte of the buffer is a byte of the live block. -/
 theorem StrAt.in_live {d : DataMem} (h : StrAt σ L a b d) {p : BitVec 64} (hp : b.In p) :
     (b.ptr, b.cap) ∈ σ.live ∧ ∃ i < b.cap, b.ptr + BitVec.ofNat 64 i = p := by
@@ -118,6 +147,7 @@ theorem StrAt.in_live {d : DataMem} (h : StrAt σ L a b d) {p : BitVec 64} (hp :
   rw [h.live, SBuf.blk, ite_eq_right (by omega)]
   exact List.mem_cons_self
 
+omit [View] in
 /-- The buffer is data memory, not the runtime's and off its GOT slots. -/
 theorem StrAt.buf_ok {d : DataMem} (h : StrAt σ L a b d) (hrt : RtAt rt σ d) {p : BitVec 64} (hp : b.In p) :
     (d.get? p).isSome ∧ ¬σ.own p ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i := by
@@ -125,6 +155,7 @@ theorem StrAt.buf_ok {d : DataMem} (h : StrAt σ L a b d) (hrt : RtAt rt σ d) {
   exact ⟨(hrt.2.1.2.2 _ hl).1 i hi, hrt.2.1.1 _ hl i hi,
     fun l hl' t ht he ↦ hrt.2.2.2.1 _ hl l hl' t ht (he ▸ hp)⟩
 
+omit [View] in
 /-- The header is data memory. -/
 theorem StrAt.hdr_mapped {d : DataMem} (h : StrAt σ L a b d) : Mapped d a 24 := by
   have e : ∀ (n i : Nat), a + BitVec.ofNat 64 n + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (n + i) := fun n i ↦ by
@@ -137,6 +168,7 @@ theorem StrAt.hdr_mapped {d : DataMem} (h : StrAt σ L a b d) : Mapped d a 24 :=
   · have := h.lenW.1 (i - 16) (by omega)
     rwa [show a + 16#64 = a + BitVec.ofNat 64 16 from rfl, e, show 16 + (i - 16) = i by omega] at this
 
+omit [View] in
 /-- **The `String` where its header and text are as they were.** -/
 theorem StrAt.of_same {d d' : DataMem} (h : StrAt σ L a b d)
     (hh : ∀ p, InRange a 24 p → d'.get? p = d.get? p) (hb : ∀ p, b.In p → d'.get? p = d.get? p) :
@@ -205,6 +237,7 @@ theorem Run.set (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b m)
     obtain ⟨i, hi, rfl⟩ := InRange.offset hg
     exact hr.str.hdr_mapped i hi
 
+omit [View] in
 /-- **Across a call.** -/
 theorem Run.trans (h1 : Run rt σ0 L a b0 m0 σ1 b1 m1) (h2 : Run rt σ1 L a b1 m1 σ2 b2 m2) :
     Run rt σ0 L a b0 m0 σ2 b2 m2 := by
@@ -225,6 +258,9 @@ theorem Run.pre (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1
   off := fun p hp hs ↦ by
     have hs' := (rtPre_callee_stack h.rt hSf hd hs).1
     exact hp.elim (fun hp ↦ h.off p (.inl hp) hs') fun hp ↦ h.old_off (hr.buf p hp) hs'
+  stk := fun p hs ↦ h.stk p (rtPre_callee_stack h.rt hSf hd hs).1
+  hdr := h.hdr
+  fr := fun p hp ↦ h.fr p (hp.elim (hr.rt.2 p) fun hp ↦ hp.elim (old_of_none hr.kept) (hr.buf p))
 
 /-! ## The bytes a writer reads -/
 
@@ -232,7 +268,7 @@ theorem Run.pre (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1
 theorem Run.rd (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1) (hSf : Sf + F ≤ S)
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) {p : BitVec 64} (hp : Rd S σ0 a b0 m0 p) :
     Rd Sf σ a b d1 p := by
-  obtain ⟨h1, h2, h3, h4⟩ := hp
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hp
   have hold : ¬(σ0.own p ∨ Unm m0 p ∨ b0.In p) := fun hp ↦ by
     rcases hp with hp | hp | hp
     · exact h2 hp
@@ -241,7 +277,7 @@ theorem Run.rd (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1)
       cases h1
     · exact h4 (.inr hp)
   exact ⟨hr.kept.getRt (fun h ↦ hold (old_of_rl h)) h1, fun ho ↦ hold (hr.rt.2 p ho), fun hs ↦ h3 (rtPre_callee_stack h.rt hSf hd hs).1,
-    fun hg ↦ hg.elim (fun hg ↦ h4 (.inl hg)) fun hg ↦ hold (hr.buf p hg)⟩
+    fun hg ↦ hg.elim (fun hg ↦ h4 (.inl hg)) fun hg ↦ hold (hr.buf p hg), h5⟩
 
 theorem Run.rdN (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ b d1) (hSf : Sf + F ≤ S)
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) {q : BitVec 64} {n : Nat} (hp : RdN S σ0 a b0 m0 q n) :
@@ -257,13 +293,13 @@ theorem Run.rd_frame (h : WPre rt S σ0 L a b0 m0) (hr : Run rt σ0 L a b0 m0 σ
     (scratchRet_iff h.rt.1).mpr (by omega)
   exact ⟨h.stk_kept hr.kept hs, fun ho ↦ h.old_off (hr.rt.2 _ ho) hs,
     fun hs' ↦ by have := (rtPre_callee_stack h.rt hSf hd hs').2; omega,
-    fun hg ↦ hg.elim (fun hg ↦ h.off _ (.inl hg) hs) fun hg ↦ h.old_off (hr.buf _ hg) hs⟩
+    fun hg ↦ hg.elim (fun hg ↦ h.off _ (.inl hg) hs) fun hg ↦ h.old_off (hr.buf _ hg) hs,
+    View.wr_rd _ (View.stk_wr _ (h.stk _ hs))⟩
 
-omit [Kraken.Labels] in
 /-- A byte the function reads is off what it leaves to its callees. -/
 theorem Rd.not_out (hs : StackOk m0 S) (hF : F ≤ S) {p : BitVec 64} (hp : Rd S σ0 a b0 m0 p) :
     ¬Out σ0 S F (GX a b0) m0 p := by
-  obtain ⟨h1, h2, h3, h4⟩ := hp
+  obtain ⟨h1, h2, h3, h4, -⟩ := hp
   rintro (h | h | h | h)
   · exact h2 h
   · rw [below_iff hs hF] at h
@@ -276,7 +312,7 @@ theorem Rd.not_out (hs : StackOk m0 S) (hF : F ≤ S) {p : BitVec 64} (hp : Rd S
 /-- What a function changed is no byte it reads. -/
 theorem WPost.rd_same {bs : List UInt8} (hs : StackOk m0 S) (h : WPost rt S σ0 L a b0 bs m0 m) {p : BitVec 64}
     (hp : Rd S σ0 a b0 m0 p) : m.dmem.get? p = m0.dmem.get? p := h.same p fun hw ↦ by
-  obtain ⟨h1, h2, h3, h4⟩ := hp
+  obtain ⟨h1, h2, h3, h4, -⟩ := hp
   rcases hw with hw | hw | hw | hw
   · exact h2 hw
   · exact h3 (scratch_ret hs hw)
@@ -301,12 +337,12 @@ end
 /-! ## A writer's walks -/
 
 section
-variable [Host] {k S Sf F : Nat} {rt : Runtime} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)} {a : BitVec 64}
+variable [Host] [View] {k S Sf F : Nat} {rt : Runtime} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)} {a : BitVec 64}
   {b0 b : SBuf} {m0 : MachineData} {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st st1 : MachineState} {Sy : SState}
 
 /-- **A walk's writes on the frame** keep the runtime and the `String`. -/
-theorem wleaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In)))
+theorem wleaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In)))
     (h0 : A.rs[0]? = some (17, F + 8)) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hw : writesWithin Sy [(0, 0, F)] = true) (hr : Run rt σ0 L a b0 m0 σ b st.data) :
     Run rt σ0 L a b0 m0 σ b st1.data := by
@@ -314,7 +350,7 @@ theorem wleaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out
   obtain ⟨q, hq, q0, n, hb, h1, h2⟩ := hp
   rw [List.mem_singleton] at hq
   subst hq
-  rw [reg0 hA h0, Option.some.injEq, Prod.mk.injEq] at hb
+  rw [reg0 hA.toAt2 h0, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
   have h5 := h.rt.1.1
   have h6 := rsp_sub (x := rspOf m0) (n := F) (by omega)
@@ -322,7 +358,7 @@ theorem wleaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out
   exact (scratchRet_iff h.rt.1).mpr (by omega)
 
 /-- **A byte the function reads, after a walk** whose writes are on the frame, as the cut's are: as at the entry. -/
-theorem rd_leaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In)))
+theorem rd_leaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In)))
     (h0 : A.rs[0]? = some (17, F + 8)) (hd : A.dirty.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ F)) = true)
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy [(0, 0, F)] = true) {p : BitVec 64}
     (hp : Rd S σ0 a b0 m0 p) : st1.data.dmem.get? p = m0.dmem.get? p := by
@@ -330,7 +366,7 @@ theorem rd_leaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (O
       ¬InLim (A.envAt k g st.data) lim p := by
     rintro lim hl ⟨q, hq, q0, n, hb, hlo, hhi⟩
     obtain ⟨hz, hle⟩ := hl q hq
-    rw [hz, reg0 hA h0, Option.some.injEq, Prod.mk.injEq] at hb
+    rw [hz, reg0 hA.toAt2 h0, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     have h5 := h.rt.1.1
     have h6 := rsp_sub (x := rspOf m0) (n := F) (by omega)
@@ -347,66 +383,72 @@ theorem rd_leaf (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (O
   · exact hp.not_out h.rt.1 hF (.inr (.inr (.inr hf)))
 
 /-- **A writer's call** at a walk's leaf, to a cut with the same regions. -/
-theorem wcall {tr : Steps} [Takes rt tr]
+theorem wcall {tr : Steps} [TakesV tr]
     (h : WPre rt S σ0 L a b0 m0) (hSf : Sf + F ≤ S)
-    (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, F + 8)) (hb : A.born = [])
+    (hA : AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, F + 8)) (hb : A.born = [])
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy [(0, 0, F)] = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hr : Run rt σ0 L a b0 m0 σ b st.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop} {bs : List UInt8}
-    (hspec : SpecOrAllocR tr (Kraken.label! l) Pc fun m m' ↦ WPost rt Sf σ L a b bs m m' ∧ OkRet m') (hPc : Pc st1.data)
+    (hspec : SpecOr tr (WStop b (b.text.length + bs.length)) (Kraken.label! l) Pc fun m m' ↦
+      WPost rt Sf σ L a b bs m m' ∧ OkRet m') {n : Nat} (hn : b.text.length + bs.length ≤ n) (hc : CapLe b0 b n)
+    (hPc : Pc st1.data)
     (hi : B.i = i) {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     (hok : callOk2 σs res [] A B B.rs.length Sy [(0, 0, F)] [] [] = true) (hal : B.aliases = []) (hbd : B.bounds = [])
     (hcov : (A.dirty ++ [(0, 0, F)]).all (covered σs (exOf res []) A B) = true)
-    (hP : ∀ d2 σ' b', b'.text = b.text ++ bs → Run rt σ0 L a b0 m0 σ' b' d2 → OkRet d2 →
+    (hP : ∀ d2 σ' b', b'.text = b.text ++ bs → CapLe b0 b' n → Run rt σ0 L a b0 m0 σ' b' d2 → OkRet d2 →
       P' (gC σs res [] (A.envAt k g st.data) d2) d2) :
-    Eventually tr (fun st2 ↦ (∃ g', At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH B P' g' st2 (rtRel (Rl σ0 b0.In))) ∨ AtAllocFailure st2)
-      st1 := by
+    Eventually tr (fun st2 ↦ (∃ g', AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH B P' g' st2 (rtRel (Rl σ0 b0.In))) ∨
+      WStop b0 n st2) st1 := by
   have hr1 := wleaf h (by omega) hA h0 hm hw hr
-  have hd := rsp_leaf hA h0 hm hrsp
-  refine Eventually.monoR (call1 (fun _ ↦ .inr) hA hb hm hpc hspec hPc hi hok hal hbd (by rw [List.append_nil]; exact hcov)
+  have hd := rsp_leaf hA.toAt2 h0 hm hrsp
+  refine Eventually.monoR (callV (fun _ ↦ .inr) hA hb hm hpc hspec hPc hi hok hal hbd (by rw [List.append_nil]; exact hcov)
     (fun d2 hq ↦ ⟨hq.1.saved.1, fun p hp ↦ hq.1.saved.2 p fun h ↦ hp (h.elim (hr1.rt.2 p) (hr1.buf p)),
       (hq.1.out h hr1 hSf hd).mono fun _ h ↦ .inr h⟩) fun d2 hq ↦ ?_)
-    fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩
-  obtain ⟨σ', b', ht, hr2⟩ := hq.1.run
-  exact hP d2 σ' b' ht (hr1.trans hr2) hq.2
+    fun _ h ↦ h.imp (fun h ↦ ⟨_, h⟩) fun h ↦ h.up hn hc
+  obtain ⟨σ', b', ht, hc', hr2⟩ := hq.1.run
+  exact hP d2 σ' b' ht (hc.trans hc' hn) (hr1.trans hr2) hq.2
 
 /-- **A writer's return.** -/
-theorem wret (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In)))
+theorem wret (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hA : AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In)))
     (h0 : A.rs[0]? = some (17, F + 8)) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : st1.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
     (hok : exitOk F A.toCut Sy (.var 16) [(0, 0, F)] = true)
     (hd : A.dirty.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ F)) = true)
-    (hr : Run rt σ0 L a b0 m0 σ b st.data) {bs : List UInt8} (ht : b.text = b0.text ++ bs) :
+    (hr : Run rt σ0 L a b0 m0 σ b st.data) {bs : List UInt8} (ht : b.text = b0.text ++ bs)
+    (hc : CapLe b0 b (b0.text.length + bs.length)) :
     st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧ WPost rt S σ0 L a b0 bs m0 st1.data := by
   have hw : writesWithin Sy [(0, 0, F)] = true := by
     simp only [exitOk, Bool.and_eq_true] at hok
     exact hok.2
-  obtain ⟨h1, h2, h3, h4⟩ := exit1 h.rt hF hA h0 hm hpc hok (w := fun _ ↦ False) fun q hq ↦ .inl (by
+  obtain ⟨h1, h2, h3, h4⟩ := exit1 h.rt hF hA.toAt2 h0 hm hpc hok (w := fun _ ↦ False) fun q hq ↦ .inl (by
     rcases List.mem_append.mp hq with hq | hq
     · simpa using List.all_eq_true.mp hd q hq
     · rw [List.mem_singleton] at hq
       subst hq
       exact ⟨rfl, Nat.le_refl _⟩)
   exact ⟨h1, h2, h3, h4.mono fun p hp ↦ hp.imp_right fun hp ↦ hp.imp_right fun hp ↦
-    hp.imp_left fun hp ↦ hp.resolve_left not_false, σ, b, ht, wleaf h hF hA h0 hm hw hr⟩
+    hp.imp_left fun hp ↦ hp.resolve_left not_false, σ, b, ht, hc, wleaf h hF hA h0 hm hw hr⟩
 
 /-- **A writer's tail call**: the frame popped, the callee's postcondition is the function's. -/
-theorem wtail {tr : Steps} [Takes rt tr]
+theorem wtail {tr : Steps} [TakesV tr]
     (h : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) (hSf : Sf ≤ S)
-    (hA : At2 k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, F + 8))
+    (hA : AtF k m0 F (Out σ0 S F (GX a b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, F + 8))
     (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hok : ProverAsm.Commit.X64.Finish.tailOk F A.toCut Sy [(0, 0, F)] = true)
     (hd : A.dirty.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ F)) = true)
     (hr : Run rt σ0 L a b0 m0 σ b st.data) {l : Label} (hpc : st1.pc = Kraken.label! l) {Pc : MachineData → Prop}
-    {bs bs' : List UInt8} (hspec : SpecOrAllocR tr (Kraken.label! l) Pc
+    {bs bs' : List UInt8} (hspec : SpecOr tr (WStop b (b.text.length + bs.length)) (Kraken.label! l) Pc
       fun m m' ↦ WPost rt Sf σ L a b bs m m' ∧ OkRet m')
-    (hPc : Pc st1.data) (ht : b.text ++ bs = b0.text ++ bs') :
+    (hPc : Pc st1.data) (ht : b.text ++ bs = b0.text ++ bs')
+    (hc : CapLe b0 b (b0.text.length + bs'.length)) :
     Eventually tr (fun st2 ↦ (st2.pc = retOf m0 ∧ rspOf st2.data = rspOf m0 + 8#64 ∧
-      WPost rt S σ0 L a b0 bs' m0 st2.data ∧ OkRet st2.data) ∨ AtAllocFailure st2) st1 := by
+      WPost rt S σ0 L a b0 bs' m0 st2.data ∧ OkRet st2.data) ∨ WStop b0 (b0.text.length + bs'.length) st2) st1 := by
+  have hln : b.text.length + bs.length = b0.text.length + bs'.length := by
+    simpa only [List.length_append] using congrArg List.length ht
   have hw : writesWithin Sy [(0, 0, F)] = true := by
     simp only [ProverAsm.Commit.X64.Finish.tailOk, Bool.and_eq_true] at hok
     exact hok.1.2
-  obtain ⟨t1, t2, t3, t4⟩ := ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm hok
+  obtain ⟨t1, t2, t3, t4⟩ := ProverAsm.Commit.X64.Finish.At2.tail_rt hA.toAt2 hm hok
   have hr1 := wleaf h hF hA h0 hm hw hr
   have hs := h.rt.1
   have hold : ∀ p, σ0.own p ∨ Unm m0 p ∨ b0.In p →
@@ -420,13 +462,14 @@ theorem wtail {tr : Steps} [Takes rt tr]
       exact ⟨rfl, Nat.le_refl _⟩
   obtain ⟨m1, pc1⟩ := st1
   obtain rfl : pc1 = Kraken.label! l := hpc
-  refine Eventually.monoR (hspec m1 hPc) fun st2 hst ↦ hst.imp_left fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans t2, by
+  refine Eventually.monoR (hspec m1 hPc) fun st2 hst ↦ hst.imp (fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1.trans t2, by
     rw [h2, t1], ⟨⟨fun r hr ↦ (h3.saved.1 r hr).trans (t3.regs r hr), (t3.kept.trans_rt h3.saved.2.rel (fun _ h ↦ h) fun p hp ↦
-      rl_of_old (hp.elim (hr1.rt.2 p) (hr1.buf p))).off⟩, ?_, ?_⟩, h4⟩
+      rl_of_old (hp.elim (hr1.rt.2 p) (hr1.buf p))).off⟩, ?_, ?_⟩, h4⟩) fun h ↦
+        h.up (Nat.le_of_eq hln) hc
   · refine (t4.trans h3.same).mono fun p hp ↦ ?_
     rcases hp with (⟨q, hq, q0, n, hb, hlo, hhi⟩ | hp | hp | hp) | hp | hp | (hp | hp) | hp
     · obtain ⟨hz, hle⟩ := hfr q hq
-      rw [hz, reg0 hA h0, Option.some.injEq, Prod.mk.injEq] at hb
+      rw [hz, reg0 hA.toAt2 h0, Option.some.injEq, Prod.mk.injEq] at hb
       obtain ⟨rfl, rfl⟩ := hb
       have h5 := hs.1
       have h6 := rsp_sub (x := rspOf m0) (n := F) (by omega)
@@ -449,8 +492,8 @@ theorem wtail {tr : Steps} [Takes rt tr]
     · exact .inr (.inr (.inl (.inl hp)))
     · exact hold p (hr1.buf p hp)
     · exact hold p (old_of_none t3.kept hp)
-  · obtain ⟨σ', b', ht', hr2⟩ := h3.run
-    exact ⟨σ', b', ht'.trans ht, hr1.trans hr2⟩
+  · obtain ⟨σ', b', ht', hc', hr2⟩ := h3.run
+    exact ⟨σ', b', ht'.trans ht, hc.trans hc' (Nat.le_of_eq hln), hr1.trans hr2⟩
 
 end
 

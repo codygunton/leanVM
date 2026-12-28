@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RunIn
+public import ProverX64V3Clmul.Execute.FormatFn
 public import ProverX64V3Clmul.Execute.SegWalk.Op
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.FormatContract
@@ -16,8 +17,7 @@ call it: `walk::<Mem>` in the program's own run, `walk::<Segment>` in a claim's.
   `Vec`'s length word, not the model's entry, with `len`), the stream's name (`StreamNameIn`), the three templates (`PopTemplatesAt`).
   `PopFailPre.entryLen`: the length word is the model entry's length;
 - `PopFailPost`, `PopFailHolePost`: the return, a fault with tag `5` that owns its message, and the hole left alone;
-- `PopFailE`: the contract under a run `E`, whose bytes `PopIn` gives; `PopFailHoleOk`: in the program's own run;
-- `FormatInnerFn`: `format_inner`'s contract under `E`, which `PopFailE` takes.
+- `PopFailE`: the contract under a run `E`, whose bytes `PopIn` gives; `PopFailHoleOk`: in the program's own run.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -80,14 +80,15 @@ def PopFailHolePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f :
     (m m' : MachineData) : Prop :=
   PopFailPost rt S σ f m m' ∧ HoleKept m m'
 
-/-- **A byte that the run may read**: at any time, or while the runtime's block that holds it is live. -/
-def RdLive (E : RunCfg) (σ : RtState) (q : BitVec 64) : Prop := (∀ d, E.Rd d q) ∨ InWords σ.live q
-
-/-- **The bytes of the run `E` that the failing call takes**, the runtime in `σ`: its stack, the result's 72 bytes, the reads `rd`. -/
+/-- **The bytes of the run `E` that the failing call takes**, the runtime in `σ`: its stack, the result's 72 bytes, the reads `rd`, the
+templates. -/
 structure PopIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (rd : BitVec 64 → Prop) (m : MachineData) : Prop where
   stk : E.OnStk S m
   out : Owns E (InRange (reg m .rdi) faultBytes)
   rd : ∀ q, rd q → RdLive E σ q
+  consts : Reads E (InRegions errConstRegions)
+  /-- No byte that the allocator may hand out is frozen. -/
+  thaw : Thaw E σ S m fun _ ↦ False
 
 /-- **The pop's failure under the run `E`**: called on a stream whose model pop fails with `f`, it returns that fault, or stops. -/
 def PopFailE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
@@ -99,20 +100,9 @@ def PopFailHoleOk [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
     SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailHolePost rt S σ f)
 
-/-- **`format_inner`'s contract under the run `E`**, for any template: beside its stack it takes the 24 bytes of its result. What it reads is none of the
-runtime's (`FormatInnerPre`). -/
-def FormatInnerFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ps args ts, E.SpecStop (Kraken.label! fmtInnerLabel)
-    (fun m ↦ FormatInnerPre rt S σ ps args ts m ∧ Owns E (InRange (reg m .rdi) 24) ∧ E.OnStk S m)
-    (FormatInnerPost rt S σ (fmtText ps ts))
-
 end
 
 public section
-
-/-- Such a byte is the run's to read at a memory where the runtime is in `σ`. -/
-theorem RdLive.at [Host] {E : RunCfg} (hE : E.Ok) {σ : RtState} {q : BitVec 64} (h : RdLive E σ q) {d : DataMem} (hinv : E.rt.Inv σ d) (hla : LiveApart σ d) :
-    E.Rd d q := h.elim (fun h ↦ h d) fun h ↦ (hE.live σ d hinv hla q h).1
 
 /-- **A stream's pop fails with a `Witness` fault.** -/
 theorem faultTag_pop {s : Stream} {len : Nat} {f : Fault} (h : s.pop len = .error f) : faultTag f = 5 := by
@@ -135,10 +125,6 @@ theorem popStream_err {streams : Array Stream} {sid len : Nat} {f : Fault}
   cases hp : streams[sid].pop len with
   | error e => rw [hp] at h; cases h; rfl
   | ok p => rw [hp] at h; cases h
-
-/-- `format_inner`'s contract, in the program's own run, which may stop at any stop entry. -/
-theorem FormatInnerFn.of_seq [Host] {rt : Runtime} {S : Nat} (h : FormatInnerSpec rt S) : FormatInnerFn (seqStopCfg rt) rt S :=
-  fun σ ps args ts m hm ↦ ProverX64V3Clmul.Shim.SpecOrAlloc.orStop (h σ ps args ts) m hm.1
 
 end
 

@@ -220,7 +220,8 @@ theorem pop_fail (hp : WOn ρ k c rd sp) (hfail : PopFailE ρ c.rt c.S) (H : Wit
   have hIn : PopIn ρ c.S σ0 (fun p ↦ rd p ∨ InRange (blk sp c.sid) 40 p) st1.data :=
     ⟨hp.hin.onStk hr1, fun d q hq ↦ hp.ok.stk d q (hp.hin.frame q (inO q (hrdi ▸ hq))),
       fun q hq ↦ hq.elim (fun h ↦ .inl fun d ↦ hp.shared d q h) fun h ↦
-        .inr (hp.stream_live (fun b hb hn ↦ (hsB.live b).2 (.inl ⟨hb, hn⟩)) h)⟩
+        .inr (hp.stream_live (fun b hb hn ↦ (hsB.live b).2 (.inl ⟨hb, hn⟩)) h),
+      hp.hin.errConsts, SegOn.thaw (hsB.g ▸ hp.hin.frozen) hP.toSegOn fun _ h ↦ h.elim⟩
   refine Eventually.bindR (At2.callSR hA (Stp := ρ.Stp) (B := Q.popRet) (σ := []) (res := [])
     (resM := resPopAt Q.ro) (p := 3) (cp := []) (H' := NoH)
     (P' := PFail c r sp b len Q.ro s0)

@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.FormatContract
 public import ProverX64V3Clmul.Execute.ExecOnce.Format
-public import ProverX64V3Clmul.Execute.SegWalk.Callees
+public import ProverX64V3Clmul.Execute.FormatFn
 import ProverAsm.Heavy
 
 /-!
@@ -21,7 +21,7 @@ namespace ProverX64V3Clmul.Execute
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (LiveSwap)
-open ProverX64V3Clmul.Execute.SegWalk (SiteFormatPre SiteFormatPost SiteFormatSpec)
+open ProverX64V3Clmul.Execute.SegWalk (SiteFormatPre SiteFormatPost SiteFormatSpec SiteReg)
 open ProverX64V3Clmul.Execute.ExecOnce (TwiceFormatPre TwiceFormatSpec twiceTemplateBytes)
 
 public section
@@ -52,7 +52,7 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
 
 theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
-    ∃ args ts, FormatInnerPre rt S σ linePieces args ts m := by
+    ∃ args ts, FormatInnerPre rt S σ linePieces args ts m ∧ ∀ r ∈ fmtRegs linePieces args m, SiteReg m r := by
   unfold SiteFormatPre at h
   dsimp only at h
   obtain ⟨ps, pn, q, sl, hrt, hdf, -, hev, hsi, heb, w0, w8, w16, w24, hq, hsl, -,
@@ -67,11 +67,14 @@ theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
   -- The arguments' texts: whatever memory holds.
   obtain ⟨t0, hl0, hb0⟩ := exists_bytesAt (hr (BitVec.ofNat 64 q, sl) (by simp)).1
   obtain ⟨t1, h1⟩ := FmtArg.exists_textAt_u32 (hr (BitVec.ofNat 64 pn, 4) (by simp)).1
-  refine ⟨[.str ps q sl, .u32 pn], [t0, t1], hrt, hdf, hev, linePieces_ok, by rw [fmtTemplate_line]; decide, rfl, ht,
+  refine ⟨[.str ps q sl, .u32 pn], [t0, t1], ⟨hrt, hdf, hev, linePieces_ok, by rw [fmtTemplate_line]; decide, rfl, ht,
     ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, w16, ⟨_, List.mem_cons_self, w24'⟩, h1, trivial⟩,
-    heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩
-  rw [fmtTemplate_line]
-  exact fun r hm ↦ hr r hm
+    heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩, fun r h ↦ ?_⟩
+  · rw [fmtTemplate_line]
+    exact fun r hm ↦ hr r hm
+  · unfold fmtRegs at h
+    rw [fmtTemplate_line] at h
+    exact ⟨ps, pn, q, sl, w0, w16, hq, hsl, h⟩
 
 theorem formatInnerPre_of_twice (h : TwiceFormatPre rt S σ m) :
     ∃ args ts, FormatInnerPre rt S σ twicePieces args ts m := by
@@ -113,7 +116,7 @@ variable [Host] {rt : Runtime} {S0 S : Nat}
 /-- **`SiteFormatSpec`** (`ExecError::new`'s call) from the one contract at a budget `S0 ≤ S`. -/
 theorem siteFormatSpec_of_inner (h : FormatInnerSpec rt S0) (hle : S0 ≤ S) : SiteFormatSpec rt S :=
   fun σ m hm ↦ by
-    obtain ⟨args, ts, hp⟩ := formatInnerPre_of_site hm
+    obtain ⟨args, ts, hp, -⟩ := formatInnerPre_of_site hm
     exact Eventually.mono (h.up hle σ _ args ts m hp) fun _ hs ↦
       hs.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, siteFormatPost_of_inner h3⟩
 

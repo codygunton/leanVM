@@ -14,7 +14,6 @@ The proof of `NumCode`'s cuts, for both functions at once: `Fn.Sem` is what a fu
 namespace ProverAsm.Runtime.X64.Fmt.Num
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Runtime.X64.Fmt.Disp
 
 set_option Elab.async false
@@ -473,7 +472,7 @@ structure TP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64
     BytesAt d.dmem (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 (12 + a)) t ∧ ds ++ t = text n
 
 /-- **The precondition** for the number `n` at RDI, the `Formatter` at RSI. -/
-structure NumPre [Kraken.Labels] (f : Fn) (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
+structure NumPre [Kraken.Labels] [View] (f : Fn) (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
     (p : BitVec 64) (b : SBuf) (n : Nat) (m : MachineData) : Prop where
   c : FCtx rt S σ L p b (reg m .rsi) m
   num : WordAt m.dmem (reg m .rdi) f.lo n
@@ -528,15 +527,17 @@ private theorem wrote_spec {o n : Nat} {v : Sym} {l : Leaf} (h : wrote o n v l =
 end
 
 section
-variable [Host] {k S : Nat} {rt : Runtime} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {p : BitVec 64} {b0 : SBuf}
+variable [Host] [View] {k S : Nat} {rt : Runtime} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {p : BitVec 64} {b0 : SBuf}
   {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st st1 : MachineState} {Sy : SState} {f : Fn} {n a : Nat}
 
+omit [View] in
 /-- A leaf at a cut. -/
 private theorem ret_at {env : Env} {l : Leaf} {i : Nat} (h : l.stop = .at i) : Stop.RetOk env k l.stop := by
   rw [h]
   trivial
 
+omit [View] in
 /-- An alias to a region's base. -/
 private theorem alias_ok {env : Env} {r s : Nat} {x : Sym} {b : BitVec 64} (h : env.regions[r]? = some (b, s))
     (hx : x.eval env = b) : x.eval env = env.base r + BitVec.ofInt 64 0 := by
@@ -544,7 +545,7 @@ private theorem alias_ok {env : Env} {r s : Nat} {x : Sym} {b : BitVec 64} (h : 
   exact (BitVec.add_zero _).symm
 
 /-- The frame's bytes that a walk did not write. -/
-private theorem frame_old (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
+private theorem frame_old (hA : AtF k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
     (hs : StackOk m0 S) (hF : 48 ≤ S) (hm : Match (A.envAt k g st.data) Sy st1.data) {lo hi : Nat}
     (hw : writesWithin Sy [(0, lo, hi)] = true) {o : Nat} (ho : o < 56) (hn : ¬(lo ≤ o ∧ o < hi)) :
     st1.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 o) =
@@ -553,7 +554,7 @@ private theorem frame_old (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P 
   rintro ⟨q, hq, q0, s, hb, h1, h2⟩
   rw [List.mem_singleton] at hq
   subst hq
-  rw [reg0 hA h0, Option.some.injEq, Prod.mk.injEq] at hb
+  rw [reg0 hA.toAt2 h0, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
   have h5 := hs.1
   have h6 := ProverAsm.Bus.X64.LayoutTables.rsp_sub (x := rspOf m0) (n := 48) (by omega)
@@ -562,17 +563,17 @@ private theorem frame_old (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P 
   omega
 
 /-- A byte of the frame that a walk wrote. -/
-private theorem frame_new (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
+private theorem frame_new (hA : AtF k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
     (hm : Match (A.envAt k g st.data) Sy st1.data) {o t : Nat} {v : Sym} (ho : o < 56)
     (h : findWrite 0 o Sy.mem = some (v, t)) :
     st1.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 o) =
       some (byteOf (v.eval (A.envAt k g st.data)) t) := by
-  rw [hm.mem 0 _ _ (reg0 hA h0) o ho]
+  rw [hm.mem 0 _ _ (reg0 hA.toAt2 h0) o ho]
   unfold memByte
   rw [h]
 
 /-- The buffer after a walk that did not write into it. -/
-private theorem buf_keep (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
+private theorem buf_keep (hA : AtF k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
     (hs : StackOk m0 S) (hF : 48 ≤ S) (hm : Match (A.envAt k g st.data) Sy st1.data) {hi : Nat}
     (hw : writesWithin Sy [(0, 0, hi)] = true) (hhi : hi ≤ 12) {t : List UInt8} (ht : t.length = 20 - a)
     (h : BytesAt st.data.dmem (rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 (12 + a)) t) :
@@ -585,7 +586,7 @@ private theorem buf_keep (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g
 /-- The table at a cut, where it was at the entry. -/
 private theorem table_here (hw : WPre rt S σ0 L p b0 m0) (hF : 48 ≤ S)
     (hrd : RdN S σ0 p b0 m0 (addrOf fmtDigitsLabel) 200) (hc : BytesAt m0.dmem (addrOf fmtDigitsLabel) fmtDigits)
-    (hA : At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
+    (hA : AtF k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))) (h0 : A.rs[0]? = some (17, 56))
     (hd : A.dirty.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 48)) = true) :
     BytesAt st.data.dmem (addrOf fmtDigitsLabel) fmtDigits :=
   bytes_rd (by rw [fmtDigits_length]; exact hrd) (fun _ h ↦ rd_leaf hw hF hA h0 hd hA.m rfl h) hc
@@ -593,7 +594,7 @@ private theorem table_here (hw : WPre rt S σ0 L p b0 m0) (hF : 48 ≤ S)
 /-- The region of the pair `i`. -/
 private theorem pair_own (hw : WPre rt S σ0 L p b0 m0) (hF : 48 ≤ S)
     (hrd : RdN S σ0 p b0 m0 (addrOf fmtDigitsLabel) 200) {i : Nat} (hi : i < 100) :
-    Own σ0 S 48 (GX p b0) m0 (addrOf fmtDigitsLabel + BitVec.ofNat 64 (2 * i), 2) := by
+    OwnV σ0 S 48 (GX p b0) m0 (addrOf fmtDigitsLabel + BitVec.ofNat 64 (2 * i), 2) := by
   refine rd_own hw hF (by decide) ⟨?_, fun j hj ↦ ?_⟩
   · have h := hrd.1
     unfold NoWrap at h ⊢
@@ -616,10 +617,10 @@ private structure Env0 (f : Fn) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtStat
 /-- A cut of the function reached, `P` there. -/
 private abbrev AtC (k : Nat) (m0 : MachineData) (σ0 : RtState) (S : Nat) (p : BitVec 64) (b0 : SBuf) (A : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))
+  AtF k m0 48 (Out σ0 S 48 (GX p b0) m0) NoH A P g st (rtRel (Rl σ0 b0.In))
 
 /-- The loop's division by 10000. -/
-private theorem stepL {tr : Steps} [Takes rt tr]
+private theorem stepL {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cL f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st) :
@@ -633,17 +634,17 @@ private theorem stepL {tr : Steps} [Takes rt tr]
     show (g 21).toNat < _
     rw [h21]
     exact hn.lt
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   obtain ⟨t, ht, hby, hd⟩ := hn.buf
-  exact .done _ ⟨_, next1 (B := cQ f a) hA hm hpc hok rfl rfl hcov ⟨v, hv, h21,
+  exact .done _ ⟨_, nextV (B := cQ f a) hA hm hpc hok rfl rfl hcov ⟨v, hv, h21,
     (r_eval e.sem hlt).trans (congrArg (· % 10000) h21), (e.sem.q hlt).trans (congrArg (· / 10000) h21),
     wleaf e.w e.F hA rfl hm (edge_writes hok) hn.run, hn.n20, hn.nlt, hn.lt, hn.pow, t, ht,
     buf_keep hA rfl e.w.rt.1 e.F hm hwr (by decide) ht hby, hd⟩⟩
 
 /-- The split of the four digits into two pairs. -/
-private theorem stepQ {tr : Steps} [Takes rt tr]
+private theorem stepQ {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cQ f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
       (g 21).toNat = v ∧ (g 23).toNat = v % 10000 ∧ (g 24).toNat = v / 10000 ∧
@@ -663,11 +664,11 @@ private theorem stepQ {tr : Steps} [Takes rt tr]
     (i2_eval hlt).trans (congrArg (· % 100) h23)
   have p1 := pair_eval h1
   have p2 := pair_eval ((z16_eval (by omega)).trans h2)
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   obtain ⟨t, ht, hby, hd⟩ := hn.buf
-  refine .done _ ⟨_, nextRd (B := cM f a) e.w.rt e.F (fun _ ↦ .inr) hA hm hpc (p := 1) (Nat.le_refl 1) hok rfl rfl rfl ?_
+  refine .done _ ⟨_, nextRdV (B := cM f a) e.w.rt e.F (fun _ ↦ .inr) hA hm hpc (p := 1) (Nat.le_refl 1) hok rfl rfl rfl ?_
     (fun _ h ↦ by cases h) hcov ?_ ⟨v, hv, h21, h24, p1, p2, wleaf e.w e.F hA rfl hm (edge_writes hok) hn.run,
       hn.n20, hn.nlt, hn.lt, hn.pow, t, ht, buf_keep hA rfl e.w.rt.1 e.F hm hwr (by decide) ht hby, hd⟩⟩
   · intro q hq
@@ -688,7 +689,7 @@ private theorem stepQ {tr : Steps} [Takes rt tr]
     · cases hx
 
 /-- **The loop's two pairs**: again the loop's head, or after the loop. -/
-private theorem stepM {tr : Steps} [Takes rt tr]
+private theorem stepM {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 4 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cM f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧
       (g 21).toNat = v ∧ (g 24).toNat = v / 10000 ∧ Pair g 25 (v % 10000 / 100) ∧ Pair g 26 (v % 10000 % 100) ∧
@@ -756,22 +757,22 @@ private theorem stepM {tr : Steps} [Takes rt tr]
       · exact c3
       · omega
     · rw [← List.append_assoc, ← dig_four hv, hd]
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst] at hpc
     rw [hcs] at hc
     have h7 := of_decide_eq_true (hloop.symm.trans hc.1)
-    exact .done _ (.inl ⟨_, next1 (B := cL f (a - 4)) hA hm hpc hok rfl rfl hcov ⟨v / 10000, by omega,
+    exact .done _ (.inl ⟨_, nextV (B := cL f (a - 4)) hA hm hpc hok rfl rfl hcov ⟨v / 10000, by omega,
       (congrArg BitVec.toNat (e.sem.mv _ hlt4)).trans h24, key l st1 hl1.2 hwr (edge_writes hok) hm _ hn.n20⟩⟩)
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst'] at hpc
     rw [hcs'] at hc
     have h7 := of_decide_eq_false (hloop.symm.trans hc.1)
-    exact .done _ (.inr ⟨_, next1 (B := cT f (a - 4)) hA hm hpc hok' rfl rfl hcov' ⟨v / 10000, by omega, h24,
+    exact .done _ (.inr ⟨_, nextV (B := cT f (a - 4)) hA hm hpc hok' rfl rfl hcov' ⟨v / 10000, by omega, h24,
       key l' st1 hl2.2 hwr' (edge_writes hok') hm _ hn.n20⟩⟩)
 
 /-- **The loop.** -/
-private theorem loop {tr : Steps} [Takes rt tr]
+private theorem loop {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (a : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState},
     a < 21 → AtC k m0 σ0 S p b0 (cL f a) (fun g d ↦ ∃ v, 1000 ≤ v ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st →
@@ -792,7 +793,7 @@ private theorem loop {tr : Steps} [Takes rt tr]
     · exact .done _ ⟨a - 4, g', by omega, by omega, h⟩
 
 /-- After the loop: the test for a last pair. -/
-private theorem stepT {tr : Steps} [Takes rt tr]
+private theorem stepT {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cT f a) (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st) :
@@ -811,18 +812,18 @@ private theorem stepT {tr : Steps} [Takes rt tr]
   have p1 := pair_eval ((iU_eval e.sem hlt).trans (congrArg (· % 100) h21'))
   rw [h21'] at ht
   obtain ⟨t, htl, hby, hd⟩ := hn.buf
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst] at hpc
     rw [hcs] at hc
-    exact .done _ (.inl ⟨_, next1 (B := cV f a) hA hm hpc hok rfl rfl hcov ⟨v,
+    exact .done _ (.inl ⟨_, nextV (B := cV f a) hA hm hpc hok rfl rfl hcov ⟨v,
       of_decide_eq_true (ht.symm.trans hc.1), h21, wleaf e.w e.F hA rfl hm (edge_writes hok) hn.run, hn.n20, hn.nlt,
       hn.lt, hn.pow, t, htl, buf_keep hA rfl e.w.rt.1 e.F hm hwr (by decide) htl hby, hd⟩⟩)
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst'] at hpc
     rw [hcs'] at hc
     have h10 := of_decide_eq_false (ht.symm.trans hc.1)
-    refine .done _ (.inr ⟨_, nextRd (B := cU f a) e.w.rt e.F (fun _ ↦ .inr) hA hm hpc (p := 1) (Nat.le_refl 1) hok' rfl rfl rfl ?_
+    refine .done _ (.inr ⟨_, nextRdV (B := cU f a) e.w.rt e.F (fun _ ↦ .inr) hA hm hpc (p := 1) (Nat.le_refl 1) hok' rfl rfl rfl ?_
       (fun _ h ↦ by cases h) hcov' ?_ ⟨v, by omega, hv, (e.sem.u hlt).trans (congrArg (· / 100) h21'), p1,
         wleaf e.w e.F hA rfl hm (edge_writes hok') hn.run, hn.n20, hn.nlt, hn.lt, hn.pow, t, htl,
         buf_keep hA rfl e.w.rt.1 e.F hm hwr' (by decide) htl hby, hd⟩⟩)
@@ -838,7 +839,7 @@ private theorem stepT {tr : Steps} [Takes rt tr]
       · cases hx
 
 /-- The last pair. -/
-private theorem stepU {tr : Steps} [Takes rt tr]
+private theorem stepU {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 2 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cU f a) (fun g d ↦ ∃ v, 10 ≤ v ∧ v < 1000 ∧ (g 21).toNat = v / 100 ∧
         Pair g 25 (v % 100) ∧ NP f rt σ0 L p b0 m0 n v a g d) g st) :
@@ -858,10 +859,10 @@ private theorem stepU {tr : Steps} [Takes rt tr]
   have b1 := pair_bytes (env := (cU f a).envAt k g st.data) (r := 1)
     ((Env.base_eq (env := (cU f a).envAt k g st.data) (r := 1) (b := g 25) (n := 2) rfl).trans p1) (by omega) htab
   obtain ⟨t, ht, hby, hd⟩ := hn.buf
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
-  refine .done _ ⟨_, next1 (B := cV f (a - 2)) hA hm hpc hok rfl rfl hcov ⟨v / 100, by omega,
+  refine .done _ ⟨_, nextV (B := cV f (a - 2)) hA hm hpc hok rfl rfl hcov ⟨v / 100, by omega,
     (congrArg BitVec.toNat (e.sem.mv _ hlt)).trans h21, wleaf e.w e.F hA rfl hm (edge_writes hok) hn.run, hn.n20,
     hn.nlt, Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn.lt, ?_,
     [UInt8.ofNat (48 + v % 100 / 10), UInt8.ofNat (48 + v % 100 % 10)] ++ t, ?_, ?_, ?_⟩⟩
@@ -885,7 +886,7 @@ private theorem stepU {tr : Steps} [Takes rt tr]
   · rw [← List.append_assoc, ← dig_two h10, hd]
 
 /-- **The last digit's tests**: a last digit `c`, that `0` has too, or the text is written. -/
-private theorem stepV {tr : Steps} [Takes rt tr]
+private theorem stepV {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cV f a) (fun g d ↦ ∃ v, v < 10 ∧ (g 21).toNat = v ∧
       NP f rt σ0 L p b0 m0 n v a g d) g st) :
@@ -913,7 +914,7 @@ private theorem stepV {tr : Steps} [Takes rt tr]
       ∃ g', AtC k m0 σ0 S p b0 (cW f a) (fun g d ↦ ∃ c, c < 10 ∧ Pair g 25 c ∧
         TP rt σ0 L p b0 m0 n a [UInt8.ofNat (48 + c)] d) g' st1 := by
     intro l st1 hok hcov hwr hm hpc htx
-    refine ⟨_, nextRd (B := cW f a) e.w.rt e.F (fun _ ↦ .inr) hA hm hpc (p := 1) (Nat.le_refl 1) hok rfl rfl rfl ?_
+    refine ⟨_, nextRdV (B := cW f a) e.w.rt e.F (fun _ ↦ .inr) hA hm hpc (p := 1) (Nat.le_refl 1) hok rfl rfl rfl ?_
       (fun _ h ↦ by cases h) hcov ?_ ⟨v, hv, p1, wleaf e.w e.F hA rfl hm (edge_writes hok) hn.run, t, ht,
         buf_keep hA rfl e.w.rt.1 e.F hm hwr (by decide) ht hby, htx⟩⟩
     · intro q hq
@@ -942,7 +943,7 @@ private theorem stepV {tr : Steps} [Takes rt tr]
       · exact h
       · rw [dig_pos h, text_lt hv] at hv0
         cases hv0
-    refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
+    refine walkV e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
       ⟨?_, ?_, ?_, trivial⟩
     · intro st1 ⟨hm, _, hpc⟩
       rw [hst] at hpc
@@ -956,7 +957,7 @@ private theorem stepV {tr : Steps} [Takes rt tr]
       rw [hcs''] at hc
       exact absurd (show true = false from (decide_eq_true h0).symm.trans (z0.symm.trans hc.2.1)) (by decide)
   · have htx : dig v ++ t = text n := by rw [hd, dig_pos (by omega)]
-    refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
+    refine walkV e.hp hA hw ⟨ret_at hst, ret_at hst', ret_at hst'', trivial⟩
       ⟨?_, ?_, ?_, trivial⟩
     · intro st1 ⟨_, hc, _⟩
       rw [hcs] at hc
@@ -966,7 +967,7 @@ private theorem stepV {tr : Steps} [Takes rt tr]
       rw [hcs'] at hc
       have hvz := of_decide_eq_true (z1.symm.trans hc.1)
       rw [hvz, dig_zero] at htx
-      exact .done _ (.inr ⟨_, next1 (B := cX f a) hA hm hpc hok' rfl rfl hcov'
+      exact .done _ (.inr ⟨_, nextV (B := cX f a) hA hm hpc hok' rfl rfl hcov'
         ⟨wleaf e.w e.F hA rfl hm (edge_writes hok') hn.run, t, ht,
           buf_keep hA rfl e.w.rt.1 e.F hm hwr' (by decide) ht hby, htx⟩⟩)
     · intro st1 ⟨hm, hc, hpc⟩
@@ -978,7 +979,7 @@ private theorem stepV {tr : Steps} [Takes rt tr]
       exact .done _ (.inl ⟨by omega, toW l'' st1 hok'' hcov'' hwr'' hm hpc htx⟩)
 
 /-- The last digit. -/
-private theorem stepW {tr : Steps} [Takes rt tr]
+private theorem stepW {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (ha : a < 21) (hl : f.off + 1 ≤ a)
     (hA : AtC k m0 σ0 S p b0 (cW f a) (fun g d ↦ ∃ c, c < 10 ∧ Pair g 25 c ∧
       TP rt σ0 L p b0 m0 n a [UInt8.ofNat (48 + c)] d) g st) :
@@ -992,10 +993,10 @@ private theorem stepW {tr : Steps} [Takes rt tr]
   have htab := table_here e.w e.F e.rd e.tab hA rfl rfl
   have b1 := digit_byte (env := (cW f a).envAt k g st.data)
     ((Env.base_eq (env := (cW f a).envAt k g st.data) (r := 1) (b := g 25) (n := 2) rfl).trans p1) hc htab
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
-  refine .done _ ⟨_, next1 (B := cX f (a - 1)) hA hm hpc hok rfl rfl hcov
+  refine .done _ ⟨_, nextV (B := cX f (a - 1)) hA hm hpc hok rfl rfl hcov
     ⟨wleaf e.w e.F hA rfl hm (edge_writes hok) hr, [UInt8.ofNat (48 + c)] ++ t, ?_, ?_, htx⟩⟩
   · rw [List.length_append, ht]
     show 1 + (20 - a) = _
@@ -1011,13 +1012,13 @@ private theorem stepW {tr : Steps} [Takes rt tr]
     · omega
 
 /-- **The call of `pad_integral` and the return.** -/
-private theorem stepX {tr : Steps} [Takes rt tr]
+private theorem stepX {tr : Steps} [TakesV tr]
     {Sf : Nat} (e : Env0 f k rt S σ0 L p b0 m0) (hS : Sf + 48 ≤ S) (ha : a < 21) (hl : f.off ≤ a)
     (hc : FCtx rt S σ0 L p b0 (reg m0 .rsi) m0)
     (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n)))
     (hA : AtC k m0 σ0 S p b0 (cX f a) (fun _ d ↦ TP rt σ0 L p b0 m0 n a [] d) g st) :
     Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ AtAllocFailure st') st := by
+      WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ WStop b0 (b0.text.length + (text n).length) st') st := by
   obtain ⟨l, hw, hl1⟩ := one_spec (e.ok.x a ha hl)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hl1
   obtain ⟨-, hst, hok, hcov, hwr, hrsp, hrdi, hrsi, hr8, hr9⟩ := hl1
@@ -1028,8 +1029,9 @@ private theorem stepX {tr : Steps} [Takes rt tr]
     simp only [callOk2, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.2
   suffices h : Eventually tr (fun st2 ↦ (∃ g', AtC k m0 σ0 S p b0 (cY f)
-      (fun g d ↦ ∃ σ b, b.text = b0.text ++ text n ∧ Run rt σ0 L p b0 m0 σ b d ∧ (g 30).setWidth 8 = 0#8) g' st2) ∨
-        AtAllocFailure st2) st by
+      (fun g d ↦ ∃ σ b, b.text = b0.text ++ text n ∧ Run rt σ0 L p b0 m0 σ b d ∧ (g 30).setWidth 8 = 0#8 ∧
+        CapLe b0 b (b0.text.length + (text n).length)) g' st2) ∨
+        WStop b0 (b0.text.length + (text n).length) st2) st by
     refine Eventually.bindR h fun st h ↦ ?_
     rcases h with ⟨g, hA⟩ | h
     swap
@@ -1037,25 +1039,25 @@ private theorem stepX {tr : Steps} [Takes rt tr]
     obtain ⟨l, hw, hl1⟩ := one_spec e.ok.y
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hl1
     obtain ⟨-, hst, hok, hax⟩ := hl1
-    obtain ⟨σ, b, htx, hr, hal⟩ := hA.p
-    refine walkO e.w.rt e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; trivial, trivial⟩ ⟨?_, trivial⟩
+    obtain ⟨σ, b, htx, hr, hal, hcl⟩ := hA.p
+    refine walkV e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; trivial, trivial⟩ ⟨?_, trivial⟩
     intro st1 ⟨hm, _, hpc⟩
     rw [hst] at hpc
-    obtain ⟨h1, h2, h3⟩ := wret e.w e.F hA rfl hm hpc hok rfl hr htx
+    obtain ⟨h1, h2, h3⟩ := wret e.w e.F hA rfl hm hpc hok rfl hr htx hcl
     refine .done _ (.inl ⟨h1, h2, h3, ?_⟩)
     show (reg st1.data .rax).setWidth 8 = 0#8
     rw [show reg st1.data .rax = _ from hm.regs .rax _ hax]
     exact hal
-  refine walkO e.w.rt e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; exact rfl, trivial⟩ ⟨?_, trivial⟩
+  refine walkV e.hp hA hw ⟨by show Stop.RetOk _ _ l.stop; rw [hst]; exact rfl, trivial⟩ ⟨?_, trivial⟩
   intro st1 ⟨hm, _, hpc⟩
   rw [hst] at hpc
   have hr1 := wleaf e.w e.F hA rfl hm hw48 hr
-  have hd := rsp_leaf hA rfl hm hrsp
+  have hd := rsp_leaf hA.toAt2 rfl hm hrsp
   have hdi : reg st1.data .rdi = reg m0 .rsi := (hm.regs .rdi _ hrdi).trans (hA.fixed.regs .rsi)
   have h8 : reg st1.data .r8 = rspOf m0 - BitVec.ofNat 64 48 + BitVec.ofNat 64 (12 + a) :=
-    (hm.regs .r8 _ hr8).trans (ptr0 hA rfl (12 + a))
+    (hm.regs .r8 _ hr8).trans (ptr0 hA.toAt2 rfl (12 + a))
   have hs := e.w.rt.1
-  refine wcall (B := cY f) e.w hS hA rfl rfl hm hw48 hrsp hr hpc (hpad σ0 b0)
+  refine wcall (B := cY f) e.w hS hA rfl rfl hm hw48 hrsp hr hpc (hpad σ0 b0) (Nat.le_refl _) (Nat.le_max_left _ _)
     { c := by
         rw [hdi]
         exact hc.move hr1 hS hd fun q hq ↦ rd_leaf e.w e.F hA rfl rfl hm hw48 hq
@@ -1079,10 +1081,10 @@ private theorem stepX {tr : Steps} [Takes rt tr]
           omega
         · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
           exact hr1.rd_frame e.w hS hd (by omega) (by omega) } rfl (σs := []) hok rfl rfl hcov
-    fun d2 σ' b' ht hr hok ↦ ⟨σ', b', ht, hr, hok⟩
+    fun d2 σ' b' ht hc hr hok ↦ ⟨σ', b', ht, hr, hok, hc⟩
 
 /-- **The entry.** -/
-private theorem stepE {tr : Steps} [Takes rt tr]
+private theorem stepE {tr : Steps} [TakesV tr]
     (e : Env0 f k rt S σ0 L p b0 m0) (hn : n < f.max) (hnum : WordAt m0.dmem (reg m0 .rdi) f.lo n)
     (hrd : RdN S σ0 p b0 m0 (reg m0 .rdi) f.lo) :
     Eventually tr (fun st' ↦
@@ -1105,23 +1107,23 @@ private theorem stepE {tr : Steps} [Takes rt tr]
       NP f rt σ0 L p b0 m0 n n 20 g' d := fun g' d h20 hr ↦
     ⟨hr, h20, hn, hn, Nat.lt_of_lt_of_le hn e.sem.dec, [], rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i),
       List.append_nil _⟩
-  refine walkO e.w.rt e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
+  refine walkV e.hp hA hw ⟨ret_at hst, ret_at hst', trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst] at hpc
     rw [hcs] at hc
-    exact .done _ (.inl ⟨_, next1 (B := cT f 20) hA hm hpc hok rfl rfl hcov ⟨n, of_decide_eq_true (hk.symm.trans hc.1),
+    exact .done _ (.inl ⟨_, nextV (B := cT f 20) hA hm hpc hok rfl rfl hcov ⟨n, of_decide_eq_true (hk.symm.trans hc.1),
       hv, hnp _ _ hv (wleaf e.w e.F hA rfl hm (edge_writes hok) e.w.run)⟩⟩)
   · intro st1 ⟨hm, hc, hpc⟩
     rw [hst'] at hpc
     rw [hcs'] at hc
-    exact .done _ (.inr ⟨_, next1 (B := cL f 20) hA hm hpc hok' rfl rfl hcov' ⟨n,
+    exact .done _ (.inr ⟨_, nextV (B := cL f 20) hA hm hpc hok' rfl rfl hcov' ⟨n,
       Nat.le_of_not_lt (of_decide_eq_false (hk.symm.trans hc.1)), hv,
       hnp _ _ hv (wleaf e.w e.F hA rfl hm (edge_writes hok') e.w.run)⟩⟩)
 
 /-! ## The contract -/
 
 /-- **A number's `Display::fmt` appends its decimal text**, given `pad_integral`'s contract. -/
-public theorem num_spec {tr : Steps} [Takes rt tr]
+public theorem num_spec {tr : Steps} [TakesV tr]
     {Sf : Nat} (hp : NativeRustcX64.Placed f.code k) (hl : Kraken.label! f.label = Host.addrOf k) (ok : f.Ok)
     (sem : f.Sem) (hS : Sf + 48 ≤ S)
     (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b (text n) (PadIntPre rt Sf σ L p b (text n))) :
@@ -1136,13 +1138,13 @@ public theorem num_spec {tr : Steps} [Takes rt tr]
       AtC k m0 σ0 S p b0 (cT f a) (fun g d ↦ ∃ v, v < 1000 ∧ (g 21).toNat = v ∧
         NP f rt σ0 L p b0 m0 n v a g d) g st →
       Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-        WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ AtAllocFailure st') st := by
+        WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ WStop b0 (b0.text.length + (text n).length) st') st := by
     intro a g st ha hoff hA
     have last : ∀ {a : Nat} {g : Nat → BitVec 64} {st : MachineState}, a < 21 → f.off ≤ a →
         AtC k m0 σ0 S p b0 (cV f a) (fun g d ↦ ∃ v, v < 10 ∧ (g 21).toNat = v ∧
           NP f rt σ0 L p b0 m0 n v a g d) g st →
         Eventually tr (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-          WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ AtAllocFailure st') st := by
+          WPost rt S σ0 L p b0 (text n) m0 st'.data ∧ OkRet st'.data) ∨ WStop b0 (b0.text.length + (text n).length) st') st := by
       intro a g st ha hoff hA
       refine Eventually.bindR (stepV e ha hoff hA) fun _ h ↦ ?_
       rcases h with ⟨h1, _, h⟩ | ⟨_, h⟩
@@ -1163,7 +1165,7 @@ public theorem num_spec {tr : Steps} [Takes rt tr]
   · exact Eventually.bindR (loop e 20 (by decide) h) fun _ ⟨_, _, h1, h2, h⟩ ↦ tail h1 h2 h
 
 /-- **`<usize as Display>::fmt`.** -/
-public theorem usize_spec {tr : Steps} [Takes rt tr]
+public theorem usize_spec {tr : Steps} [TakesV tr]
     {Sf q : Nat} {bs : List UInt8} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtUsize.code k)
     (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
     WSpec tr fUsize.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.usize q) bs) := by
@@ -1174,7 +1176,7 @@ public theorem usize_spec {tr : Steps} [Takes rt tr]
     ⟨hpre.c, by rw [hdi]; exact hv, by rw [hdi]; exact hpre.rd (BitVec.ofNat 64 q, 8) List.mem_cons_self⟩
 
 /-- **`<u32 as Display>::fmt`.** -/
-public theorem u32_spec {tr : Steps} [Takes rt tr]
+public theorem u32_spec {tr : Steps} [TakesV tr]
     {Sf q : Nat} {bs : List UInt8} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtU32.code k)
     (hS : Sf + 48 ≤ S) (hpad : ∀ σ b, WSpec tr padIntSym rt Sf σ L p b bs (PadIntPre rt Sf σ L p b bs)) :
     WSpec tr fU32.label rt S σ0 L p b0 bs (DispPre rt S σ0 L p b0 (.u32 q) bs) := by

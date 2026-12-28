@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ErrNew.Frame
 public import ProverAsm.Runtime.X64.Reserve
-public import ProverX64V3Clmul.Runtime.Ghost.Fns
+public import ProverX64V3Clmul.Execute.FormatFn
 
 /-!
 # `ExecError::new`'s kit (x86-64)
@@ -248,10 +248,10 @@ variable [Host]
     ErrNewPost rt S σ0 (fun i ↦ m0.dmem.get? (reg m0 .rcx + BitVec.ofNat 64 i)) m0 st.data) ∨
     Stp st
 
-/-- **`format_inner` on the site's template under the run `E`** (`SiteFormatSpec`), its stops in `Stp`: beside its stack it takes the 24 bytes of its result.
-What it reads is none of the runtime's (`ReadOk`). -/
+/-- **`format_inner` on the site's template under the run `E`** (`SiteFormatSpec`), its stops in `Stp`; `SiteIn`: the bytes of the run that it takes
+beside its stack. -/
 @[expose] def SiteFormatFn (Stp : MachineState → Prop) (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) : Prop :=
-  E.FnOr Stp S (Kraken.label! formatInnerLabel) (fun m ↦ SiteFormatPre rt S σ m ∧ Owns E (InRange (reg m .rdi) 24)) (SiteFormatPost rt S σ)
+  E.FnOr Stp S (Kraken.label! formatInnerLabel) (fun m ↦ SiteFormatPre rt S σ m ∧ SiteIn E S σ m) (SiteFormatPost rt S σ)
 
 /-- **Cut `c` with facts `P` reaches the end.** -/
 @[expose] def Reach (Stp : MachineState → Prop) (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat) (c : Cut2)

@@ -173,8 +173,7 @@ theorem next_call (hp : KOn ρ k q.r.c q.la) (H : OpPre q.r.c)
   have hfr : ∀ {x n : Nat}, 0 < n → x + n ≤ 2800 → Owns ρ (InRange (q.r.c.R + BitVec.ofNat 64 x) n) := fun hn hx ↦ hp.frame_range H hx hn
   have hIn : ShuntIn ρ σ1 q.r.c.S (q.r.c.R + 128#64) (q.r.c.R + 1396#64) (q.r.c.R + 528#64) (BitVec.ofNat 64 q.r.c.prog) st1.data :=
     { stk := hp.hin.onStk hr1
-      iter := by rw [hrdi]; exact fun d a ha ↦ (hfr (by decide) (by omega) d a ha).1
-      start := by rw [hr16]; exact hfr (by decide) (by omega)
+      iter := by rw [hrdi]; exact hfr (by decide) (by omega)
       resOwn := hfr (x := 528) (n := 104) (by decide) (by decide)
       env := fun d a ha ↦ (hfr (x := 128) (n := 12) (by decide) (by decide) d a ha).1
       bp := fun d a ha ↦ (hfr (x := 1396) (n := 4) (by decide) (by decide) d a ha).1

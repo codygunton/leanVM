@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
+public import ProverX64V3Clmul.Runtime.Ghost.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Execute.WalkNext
@@ -30,6 +32,8 @@ namespace ProverX64V3Clmul.Execute.WalkMem.Closure20
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Calib
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.MemClosure20 ProverX64V3Clmul.Execute.SegWalk
+open ProverX64V3Clmul.Execute.SegWalk.Keccak (KeccakFaultE)
+open NativeRustcX64.Sym.Cfg (call_leafSR)
 open ProverX64V3Clmul.KeccakGkr
 
 @[expose] public section
@@ -159,10 +163,10 @@ public theorem errNew_frame80 [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : M
 section
 variable [Host] {k : Nat}
 
-/-- **`{closure#20}` meets `KeccakFaultSpec`**, from `ExecError::new`'s contract. -/
-public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (he : ExecErrorNewSpec rt S) : KeccakFaultSpec rt (S + 80) := by
-  intro σ cell m hpre
+/-- **`{closure#20}` meets `KeccakFaultE`** on any run `E`, from `ExecError::new`'s contract on it. -/
+public theorem keccakFault_E {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat}
+    (he : ExecErrorNewE E E.rt S) : KeccakFaultE E E.rt (S + 80) := by
+  intro σ cell m ⟨hpre, hI⟩
   obtain ⟨hrt, hdf, hal, hout, hr8, hcw, hcnw, hcst, hsites, hsoff, hec⟩ := hpre
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
   rw [hp.label entry_at, entry_zero]
@@ -176,6 +180,9 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     unfold Apart at this
     rw [KeccakGkr.toNat_sub_of_le hT] at this
     omega
+  -- The frame's bytes are the run's stack.
+  have hstkI : ∀ d, ∀ i < 88, E.Rd d (stackBelow m 80 + BitVec.ofNat 64 i) ∧ E.Wr d (stackBelow m 80 + BitVec.ofNat 64 i) := fun d i hi ↦
+    hE.stk d _ (hI.stk _ (by rw [scratchRet_iff hT htop, KeccakGkr.toNat_add_of_lt (by omega), hbN]; omega))
   let env : Env := { Env.ofMachine m [(stackBelow m 80, 88), (ca, 4)] (fun _ ↦ 0)
     (Host.addrOf (k + 9)).toBitVec with roRegions := [1] }
   have hwf : env.WFRo := by
@@ -208,7 +215,21 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, Width.bits]
         omega
       rw [Word.add_ofInt_zero', hca, h4]
-  refine walk_then hp wEnt hwf ⟨trivial, rfl, trivial⟩ rfl hm0 ⟨?_, ?_, trivial⟩
+  refine hE.walk hp wEnt hwf ⟨trivial, rfl, trivial⟩ (fun r b n hb i hi ↦ ?_) (fun r b n hb hr i hi ↦ ?_) rfl hm0 ⟨?_, ?_, trivial⟩
+  · match r with
+    | 0 =>
+      obtain ⟨rfl, rfl⟩ : _ ∧ _ := by simpa [env, Env.ofMachine] using hb
+      exact (hstkI _ i hi).1
+    | 1 =>
+      obtain ⟨rfl, rfl⟩ : _ ∧ _ := by simpa [env, Env.ofMachine] using hb
+      exact hI.cell _ _ (ProverAsm.Runtime.inRange_at _ hi)
+    | _ + 2 => simp [env, Env.ofMachine] at hb
+  · match r with
+    | 0 =>
+      obtain ⟨rfl, rfl⟩ : _ ∧ _ := by simpa [env, Env.ofMachine] using hb
+      exact (hstkI _ i hi).2
+    | 1 => simp [env] at hr
+    | _ + 2 => simp [env, Env.ofMachine] at hb
   · -- `c > 16`: refuted.
     rintro st ⟨-, ⟨hc, -⟩, -⟩
     exfalso
@@ -261,7 +282,7 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     have hk1 : Kept m.dmem st1.data.dmem := hm1.kept_ro hwf
     have hs1 : SameOutside m.dmem st1.data.dmem (InRange (stackBelow m 80) 80) :=
       fun p hp ↦ hm1.get?_mem0_ro hwf fun h ↦ hp (hW p h)
-    have hrt1 : RtPre rt S σ st1.data := RtPre.of_push hrt hr1 hk1 hs1
+    have hrt1 : RtPre E.rt S σ st1.data := RtPre.of_push hrt hr1 hk1 hs1
     obtain ⟨hom, honw, hoown, hogot, hoap⟩ := hout
     have hr1N : (rspOf st1.data).toNat = (rspOf m).toNat - 80 := by
       rw [hr1, KeccakGkr.toNat_sub_of_le (by omega)]
@@ -271,7 +292,7 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       rw [KeccakGkr.toNat_sub_of_le hT] at hoap
       omega
     obtain ⟨hfc, hsoff1, hec1⟩ := errNew_frame80 hT htop hrt.2.2.2.1 hr1 hs1 hsoff hec
-    have hpre1 : ErrNewPre rt S σ st1.data := by
+    have hpre1 : ErrNewPre E.rt S σ st1.data := by
       refine ⟨hrt1, hm1.df.trans hdf, by rw [hr1N]; omega, ?_, ?_, by rw [hrcx]; exact hfc, ?_,
         ?_, by rw [hrsi]; exact hsoff1, hec1⟩
       · rw [hrdi]
@@ -291,7 +312,32 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         omega
       · rw [hrsi]
         exact hsites _ fun q hq ↦ hs1 q fun h ↦ hq (hin q h)
-    refine call_leafS (env := env) (Stp := AtStop) hpc1 (he σ) hpre1
+    have hsc : ∀ q, scratch st1.data S q → scratch m (S + 80) q := fun q hq ↦ by
+      rw [scratch_iff (by omega), hr1N] at hq
+      rw [scratch_iff hT]
+      omega
+    have hErr : ErrIn E σ S st1.data :=
+      { stk := fun q hq ↦ hI.stk q (by
+          rw [scratchRet_iff (by omega) (by omega), hr1N] at hq
+          rw [scratchRet_iff hT htop]
+          omega)
+        out := by rw [hrdi]; exact hI.out
+        fault := fun d q hq ↦ (hE.stk d q (hI.stk q (by
+          rw [hrcx, Sym.inRange_iff (by rw [KeccakGkr.toNat_add_of_lt (by omega), hbN]; unfold faultBytes; omega),
+            KeccakGkr.toNat_add_of_lt (by omega), hbN] at hq
+          unfold faultBytes at hq
+          rw [scratchRet_iff hT htop]
+          omega))).1
+        sites := fun d q hq ↦ hI.sites d q (by
+          rw [hrsi] at hq
+          exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦ (hsoff p hp).2 (hin p h)) hq)
+        consts := hI.consts
+        thaw := hI.thaw.call (hs1.mono fun q hq ↦ .inr (.inl (by
+          rw [Sym.inRange_iff (by omega), hbN] at hq
+          rw [scratch_iff hT]
+          omega))) fun q hq ↦ hq.imp_right fun h ↦ h.elim (fun h ↦ .inl (hsc q h)) fun h ↦
+            .inr (h.imp_right (isNone_of_kept hk1)) }
+    refine call_leafSR (env := env) (Stp := E.Stp) hpc1 (he σ) ⟨hpre1, hErr⟩
       (fun st2 hpc2 hrsp2 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
     obtain ⟨hdf2, σ', eb, hpost, hno', hnew, hswap, hhand, hhk⟩ := hQ
     let env2 : Env := frameEnv m st2.data 80 []
@@ -327,7 +373,15 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
           unfold errBytes at *
           omega
         · exact not_isNone_of_isSome (hk1 _ hmap) h
-    refine walk_then hp wRet hwf2.toWFRo ⟨trivial, trivial⟩ hpc2 hm2 ⟨?_, trivial⟩
+    have hA2 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env2.regions[r]? = some (b, n) → ∀ i < n,
+        E.Rd st2.data.dmem (b + BitVec.ofNat 64 i) ∧ E.Wr st2.data.dmem (b + BitVec.ofNat 64 i) := fun r b n hb i hi ↦ by
+      match r with
+      | 0 =>
+        obtain ⟨rfl, rfl⟩ : _ ∧ _ := by simpa [env2, Env.ofMachine] using hb
+        exact hstkI _ i hi
+      | _ + 1 => simp [env2, Env.ofMachine] at hb
+    refine hE.walk hp wRet hwf2.toWFRo ⟨trivial, trivial⟩ (fun r b n hb i hi ↦ (hA2 r b n hb i hi).1)
+      (fun r b n hb _ i hi ↦ (hA2 r b n hb i hi).2) hpc2 hm2 ⟨?_, trivial⟩
     rintro st3 ⟨hm3, -, hpc3⟩
     obtain ⟨hmem3, hrsp3⟩ := ret_leaf
     have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq hwf2 hmem3
@@ -368,9 +422,9 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         rw [Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), pow_mul]
         norm_num
     -- The run's effect: the frame's writes, then the call's.
-    have hF1 : Frame rt σ σ (InRange (stackBelow m 80) 80) (fun _ ↦ False) m st1.data :=
+    have hF1 : Frame E.rt σ σ (InRange (stackBelow m 80) 80) (fun _ ↦ False) m st1.data :=
       Frame.of_writes hrt hk1 hs1 hin
-    have hF : Frame rt σ σ' (scratch m (S + 80)) (InRange (reg m .rdi) errBytes) m st3.data :=
+    have hF : Frame E.rt σ σ' (scratch m (S + 80)) (InRange (reg m .rdi) errBytes) m st3.data :=
       ((hF1.trans (Frame.of_post hpost)).congr hd3).mono
         (fun p h ↦ by
           rw [scratch_iff hT]
@@ -410,8 +464,15 @@ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
         Mapped.isSome_of_inRange (fun i hi ↦ hst.2.2 i (by omega)) h
       exact fun p hp hn ↦ by rw [hd3]; exact hhk p hp (hhk1 p hp hn)
 
+/-- **`{closure#20}`'s sequential contract** (`KeccakFaultSpec`): the program's own run, which may stop at any stop entry. -/
+public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
+    (he : ExecErrorNewSpec rt S) : KeccakFaultSpec rt (S + 80) := fun σ cell m hpre ↦
+  keccakFault_E (seqStop_walks rt) hp (fun σ m h ↦ he σ m h.1) σ cell m ⟨hpre, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
+    fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩
+
 end
 
+#guard_axioms keccakFault_E
 #guard_axioms keccakFault_spec
 
 end ProverX64V3Clmul.Execute.WalkMem.Closure20

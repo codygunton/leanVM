@@ -116,12 +116,11 @@ def PlaceValueE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
         (placeFillsOf prior (2 * c.val))[i].toNat) ∧
       LiveSwap σ σ' [] (hv.block 16) ∧ HandedAll S σ σ' m m' (hv.block 16) ∧ HoleKept m m')
 
-/-- **What `next` takes**: its stack, the iterator's 32 bytes and in them `start`, the residual, the program's pointer and the pc at `env`, `base`
+/-- **What `next` takes**: its stack, the iterator's 32 bytes, the residual, the program's pointer and the pc at `env`, `base`
 at `bp`, the program's sites, `ExecError::new`'s strings. -/
 structure ShuntIn [Kraken.Labels] (ρ : RunCfg) (σ : RtState) (S : Nat) (env bp res prog : BitVec 64) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
-  iter : Reads ρ (InRange (reg m .rdi) 32)
-  start : Owns ρ (InRange (reg m .rdi + 16#64) 4)
+  iter : Owns ρ (InRange (reg m .rdi) 32)
   resOwn : Owns ρ (InRange res errBytes)
   env : Reads ρ (InRange env 12)
   bp : Reads ρ (InRange bp 4)
