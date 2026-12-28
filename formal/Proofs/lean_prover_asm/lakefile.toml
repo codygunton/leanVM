@@ -873,12 +873,13 @@ name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
 
-# `field::powers`, which `cpu::prove_execution` calls for the table sumcheck's inputs, against its contract
-# (`ProverAsm/Contract/Bus/TableInputs`).
+# The callees of `cpu::prove_execution` that form the table sumcheck's inputs against their contracts
+# (`ProverAsm/Contract/Bus/TableInputs`), on one cut kit for functions that allocate their result
+# (`ProverAsm/Bus/X64/Sret`).
 [[lean_lib]]
 name = "ProverAsmBusTableInputs"
 roots = []
-globs = ["ProverAsm.Bus.X64.TableInputs.+"]
+globs = ["ProverAsm.Bus.X64.TableInputs.+", "ProverAsm.Bus.X64.Sret.+"]
 
 # hashbrown's table on its values (`ProverAsm/Model/HashTable`): the probe sequence covers the table,
 # `find_insert_slot` and insert, `reserve_rehash`'s resize and in-place rehash; and SipHash-1-3, the hash of
