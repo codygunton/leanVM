@@ -131,7 +131,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, j + 1, hj, ⟨hpos.1, hg20⟩, ?_⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)
+      ⟨hdf.leaf hA.wf hm, j + 1, hj, ⟨hpos.1, hg20⟩, ?_⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)
     have hv' := hv.frame hpre.base (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
       fun a ha => (not_inLim_nil ha).elim
     have hout : outOf ones (j + 1) = outOf ones j := by
@@ -168,7 +168,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       (fun q hq => ?_) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, j, hj, ⟨hpos.1, hg20⟩,
+      ⟨hdf.leaf hA.wf hm, j, hj, ⟨hpos.1, hg20⟩,
         ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt26, ?_, e32⟩, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩))
     · simp only [t, List.mem_singleton] at hq
       subst hq
@@ -264,7 +264,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         rw [hrsp, add_ofNat_sub]
         omega)).1
     have hPre : ReservePreFor 16 8 true rt Sr σ ⟨g 27, g 25⟩ st1.data := by
-      refine ⟨(df_leaf hm).trans hdf, callee_rtPre_rt hpre.base hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
+      refine ⟨(hdf.leaf hA.wf hm).1, callee_rtPre_rt hpre.base hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
         fun _ => ⟨by rw [hrcx]; rfl, by rw [hr8]; rfl⟩, ?_, ?_, ?_⟩
       · show WordAt st1.data.dmem (reg st1.data .rdi) 8 (g 27).toNat
         rw [hrdi]; exact wordAt_of_usizeAt w27
@@ -320,7 +320,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)))
         fun h => .inr (.inr (.inr h))
-    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hno, _, _, hdf2⟩
+    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hno, _, hhole, hdf2⟩
     rw [hG] at hpost
     have hgv := hpost.keepGive.mono_rt (Rel := fun p => σ.own p ∨ InRange (g 25) (16 * (g 27).toNat) p)
       fun p h => h.imp_right fun h => by
@@ -436,7 +436,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
       have e26 : gC σR [] [(0, 16, 30), (0, 24, 31)] (l2.envAt k g st.data) st2.data 26 = g 26 := rfl
       have hold : ∀ {x : BitVec 64}, InRange (g 25) (16 * (g 27).toNat) x → σ0.own x ∨ Unm m0 x :=
         fun {x} hx => by obtain ⟨i, hi, rfl⟩ := hblk hx; exact (hnb.2.2 i hi).1
-      refine ⟨hdf2, j, hj, ⟨hpos.1, hg20⟩,
+      refine ⟨⟨hdf2, (hdf.leaf hA.wf hm).2.trans hhole⟩, j, hj, ⟨hpos.1, hg20⟩,
         ⟨σ', ⟨hinv, ⟨hapart, hgot, hpost.threads.1.trans hrt.2.1.2.2.1, hpost.threads.2.trans hrt.2.1.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, ?_, hlen, ?_, ?_,
           ?_, ?_, ?_⟩, ?_, ?_⟩
       · rcases hpost.owns a h with h' | h' | h' | h'

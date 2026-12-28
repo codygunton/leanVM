@@ -70,7 +70,7 @@ theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨hm.df.trans hdf, hrt, 0, Nat.zero_le _, ⟨?_, ?_⟩, ?_, by simp [outOf, ProverAsm.Model.Gkr.coarsen]⟩⟩
+    ⟨Quiet.leaf ⟨hdf, .refl _⟩ hA.wf hm, hrt, 0, Nat.zero_le _, ⟨?_, ?_⟩, ?_, by simp [outOf, ProverAsm.Model.Gkr.coarsen]⟩⟩
   · show (Sym.bin .add .W64 (.var 4) (.bin .shl .W64 (.var 3) (.lit 4))).eval _ = _
     simp only [Sym.eval, add64, shl4, h3, h4]
     rw [shl4_eq, hlen]
@@ -134,7 +134,7 @@ theorem run_words (hpre : CoarsenPre rt S σ0 ones m0) {j : Nat} (hj : j < ones.
 
 /-- The empty result, for a run that states what it keeps with `rtRel`. -/
 theorem nil_post_rt (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : MachineData}
-    (hsv : SavedRel (rtRel σ0.own) m0 d) (hdf : d.df = false)
+    (hsv : SavedRel (rtRel σ0.own) m0 d) (hdf : Quiet m0 d)
     (hso : SameOutside m0.dmem d.dmem (fun a => InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨
       InRange (reg m0 .rdi) 24 a ∨ σ0.own a ∨ Unm m0 a ∨ Out σ0 S m0 a))
     (hrt : RtAt rt σ0 m0 σ0 d) (hc : UsizeAt d.dmem (reg m0 .rdi) 0)
@@ -173,7 +173,7 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     have w8 := usize_leaf (off := 8) (v := .lit 8) hm hb1 (by decide) (by decide +kernel)
     have w16 := usize_leaf (off := 16) (v := .lit 0) hm hb1 (by decide) (by decide +kernel)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
-    refine .done _ (.inl (.inl ⟨e1, e2, nil_post_rt hpre hS e3 ((df_leaf hm).trans hdf)
+    refine .done _ (.inl (.inl ⟨e1, e2, nil_post_rt hpre hS e3 (hdf.leaf hA.wf hm)
       (exit_frame hpre.base hS hA rfl rfl (by decide +kernel) e4) hrt' w0 w8 w16 ?_⟩))
     simpa only [outOf, List.take_length] using hout
   · -- a run left
@@ -192,7 +192,7 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre.base hS hA rfl rfl hm (by decide +kernel)
+      ⟨hdf.leaf hA.wf hm, rtAt_leaf (lim := []) hpre.base hS hA rfl rfl hm (by decide +kernel)
         (by decide +kernel) hrt, j, hjn, hpos, h21, hout⟩))
     intro r hr b n hb
     have hr3 : r = 3 := by
@@ -467,7 +467,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre.base hS hA rfl rfl hm (by decide +kernel)
+      ⟨hdf.leaf hA.wf hm, rtAt_leaf (lim := []) hpre.base hS hA rfl rfl hm (by decide +kernel)
         (by decide +kernel) hrt, j + 1, hj, ⟨hpos.1, hg20⟩, ?_, ?_⟩,
       by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le h20]⟩)
     · show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (g 21)).toNat = _
@@ -497,7 +497,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       rtAt_leaf (lim := [(0, 0, 96)]) hpre.base hS hA rfl rfl hm (by decide +kernel) (by decide +kernel) hrt
     have hPc := callee_rtPre_rt hpre.base hSr hrsp hk0 hrt1
     have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (df_leaf hm).trans hdf⟩ rfl
+    refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (hdf.leaf hA.wf hm).1⟩ rfl
       (σ := σM) (res := [(.rax, 22)]) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [])
       (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -567,7 +567,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       have e24 : (gC σM [(.rax, 22)] [] (l1.envAt k g st.data) st2.data 24).toNat =
           ones[j].2 / 2 := by rw [← (hg 24).resolve_right (by decide)]; exact hfloor
       have e22 : gC σM [(.rax, 22)] [] (l1.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
-      refine ⟨hdf2, ⟨j + 1, hj, ⟨e19 ▸ hpos.1, e20⟩, ?_⟩, σ1,
+      refine ⟨⟨hdf2, (hdf.leaf hA.wf hm).2.trans hal.2.2⟩, ⟨j + 1, hj, ⟨e19 ▸ hpos.1, e20⟩, ?_⟩, σ1,
         ⟨hinv, ⟨hapart, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = _
         rw [hstep, show ProverAsm.Model.Gkr.coarsen (ones.take j) 1 = [] from hout, e23, e24]
@@ -577,7 +577,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
         · exact (hk0.isNoneRt h).elim (fun h => .inl h) .inr
         · exact h.elim
       · rw [e22]
-        rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
+        rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
         · exact .inl ⟨h0, hl⟩
         · have h64 : (reg st1.data .rdi).toNat = 64 := by rw [hrdi]; rfl
           rw [h64] at hl hH hal16

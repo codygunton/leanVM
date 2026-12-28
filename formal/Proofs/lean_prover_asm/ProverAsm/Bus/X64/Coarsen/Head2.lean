@@ -125,7 +125,7 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     have hout : outOf ones ones.length = ProverAsm.Model.Gkr.coarsen ones 1 := by
       simp only [outOf, List.take_length]
     refine .done _ (.inl (.inl ⟨e1, e2, post_of_rt hpre hS (σ := σ) (p := g 25) (cap := (g 27).toNat)
-      (len := (g 26).toNat) e3 ((df_leaf hm).trans hdf)
+      (len := (g 26).toNat) e3 (hdf.leaf hA.wf hm)
       (exit_frame hpre.base hS hA rfl rfl (by decide +kernel) e4) hrt
       (fun b hb => by rw [hl]; exact List.mem_cons_of_mem _ hb) w0 w8 w16
       (by rw [← hlen, hout]) hle (by omega) h0 h8.1 (hout ▸ hr)
@@ -145,7 +145,7 @@ theorem h2_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, j, hjn, hpos,
+      ⟨hdf.leaf hA.wf hm, j, hjn, hpos,
         hv.frame hpre.base (hm.sameOutside_within hA.wf (lim := []) (by decide +kernel)) hk
           fun a ha => (not_inLim_nil ha).elim⟩))
     intro r hr b n hb

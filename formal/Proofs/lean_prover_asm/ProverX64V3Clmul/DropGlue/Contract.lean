@@ -320,6 +320,9 @@ def VecVec2DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264F64Vec2.entryLabel 4
   (FieldsOk 24 2) (vecVecsFree 2) (vecVecsReads 2)
 def VecVec3DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec3.entryLabel 72
   (FieldsOk 24 3) (vecVecsFree 3) (vecVecsReads 3)
+/-- `VecVec3DropSpec` with the hole left alone, for a caller that states it. -/
+def VecVec3DropSpecH := GlueSpecH ProverX64V3Clmul.Field.Gf264x3F192Vec3.entryLabel 72
+  (FieldsOk 24 3) (vecVecsFree 3) (vecVecsReads 3)
 def Vec2DropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Vec2.entryLabel 40
   (fun _ _ ↦ True) vec2Free fun _ _ ↦ []
 def EnumerateDropSpec := GlueSpec ProverX64V3Clmul.Field.Gf264x3F192Enumerate.entryLabel 280

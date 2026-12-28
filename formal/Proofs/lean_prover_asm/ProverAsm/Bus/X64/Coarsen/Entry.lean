@@ -110,7 +110,7 @@ theorem entry_wf (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
 
 /-- **At the entry.** -/
 theorem entry_at (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
-    At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) entry (fun _ d => d.df = false) (g0 m0)
+    At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) entry (fun _ d => Quiet m0 d) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hdf, -, -, -, -, -, hgot, -⟩ := pre_parts hpre
   have hgot' : GotAt m0 S [(reg m0 .rdi, 24)] ["malloc"] := hgot
@@ -121,7 +121,7 @@ theorem entry_at (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
       obtain ⟨h1, -⟩ := entry_facts hpre hS
       have hr' : (entry.envAt k (g0 m0) m0).regions[r]? = some (b, n) := hr
       rw [entry_regions] at hr'
-      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) hdf
+      exact (h1 _ (List.mem_of_getElem? hr')).2.2 i hi) ⟨hdf, .refl _⟩
 
 end
 

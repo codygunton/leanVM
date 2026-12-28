@@ -22,7 +22,7 @@ last (`outer_spec`), the last's (`end_spec`), the rows after the first (`rest_sp
 assembles them. `drop_spec_one` restates it for `K = 1`, a `Vec<Vec<T>>` alone.
 
 `vecVecDrop_spec`, `vecVec2Drop_spec` and `vecVec3Drop_spec` are `VecVecDropSpec`,
-`VecVec2DropSpec` and `VecVec3DropSpec`.
+`VecVec2DropSpec` and `VecVec3DropSpec`; `vecVec3DropH_spec` is `VecVec3DropSpecH`.
 -/
 
 namespace ProverX64V3Clmul.DropGlue.VecVec
@@ -714,11 +714,11 @@ theorem pre_of {S : Nat} (hS : 48 ≤ S)
   subst ho
   exact ⟨hmap, hnw, fun i hi ↦ by rw [eS]; exact hown i hi, hga _ List.mem_cons_self⟩
 
-/-- **A drop of `K` `Vec<Vec<T>>`s meets its contract**, placed at `k`, using `free`'s contract with
+/-- **A drop of `K` `Vec<Vec<T>>`s meets its contract and leaves the hole alone**, placed at `k`, using `free`'s contract with
 `Sf ≤ S - 48` bytes of stack. -/
-theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+theorem dropH_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
     (hS : Sf + 48 ≤ S) :
-    GlueSpec sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S := by
+    GlueSpecH sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S := by
   intro σ bl m0 ⟨hok, hpre⟩
   have V := pre_of (by omega) hpre
   have hB : BlOk sh m0 bl :=
@@ -733,7 +733,7 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
   refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
-      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost⟩
+      exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost, hd.hole⟩
   -- The prologue (`0` to `11`): the pushes, the value in `rT`, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrT1, hrbp1, h14', h15'⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, (reg m0 .rdi, sh.size)] (fun _ ↦ 0) 0
@@ -782,6 +782,12 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte]
     rw [show k + 0 + 11 = k + (rs 0 + 5) by unfold rs; omega]
 
+/-- **A drop of `K` `Vec<Vec<T>>`s meets its contract** (`dropH_spec`). -/
+theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 48 ≤ S) :
+    GlueSpec sh.entry sh.size (FieldsOk 24 sh.K) (vecVecsFree sh.K) (vecVecsReads sh.K) rt S :=
+  (dropH_spec hsh hp hdk hfree hS).glue
+
 /-- **A drop of one `Vec<Vec<T>>` meets its contract** (`drop_spec`, `K = 1`). -/
 theorem drop_spec_one (hsh : sh.Ok) (hK : sh.K = 1) (hp : Placed sh.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) :
@@ -808,6 +814,11 @@ theorem vecVec2Drop_spec (hp : Placed ProverX64V3Clmul.Field.Gf264F64Vec2.code k
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : VecVec2DropSpec rt S :=
   drop_spec (sh := vv2) vv2_ok hp hdk hfree hS
 
+/-- **`drop_glue::<[Vec<Vec<F192>>; 3]>` meets `VecVec3DropSpecH`.** -/
+theorem vecVec3DropH_spec (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec3.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : VecVec3DropSpecH rt S :=
+  dropH_spec (sh := vv3) vv3_ok hp hdk hfree hS
+
 /-- **`drop_glue::<[Vec<Vec<F192>>; 3]>` meets `VecVec3DropSpec`.** -/
 theorem vecVec3Drop_spec (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec3.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : VecVec3DropSpec rt S :=
@@ -818,6 +829,7 @@ end
 #guard_axioms drop_spec
 #guard_axioms vecVecDrop_spec
 #guard_axioms vecVec2Drop_spec
+#guard_axioms vecVec3DropH_spec
 #guard_axioms vecVec3Drop_spec
 
 end ProverX64V3Clmul.DropGlue.VecVec

@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.X64.GotSlots
 public import Bridge.ProverAsm.Statement.RawVec
 public import ProverAsm.Contract.Bus.Balance
+public import ProverAsm.Commit.X64.HoleWalk
 
 /-!
 # `gkr::coarsen`: the facts its cuts carry
@@ -102,7 +103,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {ones : List (Nat × Na
 theorem pre_parts (hpre : CoarsenPre rt S σ0 ones m0) :
     m0.df = false ∧ RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧
       (reg m0 .rdx).toNat = ones.length ∧ RangesAt m0.dmem (reg m0 .rsi) ones ∧
-      Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] ∧
+      Regions σ0 m0 S ((reg m0 .rdi, 24) :: if ones.length = 0 then [] else [(reg m0 .rsi, 16 * ones.length)]) ∧
       GotAt m0 S [(reg m0 .rdi, 24)] coarsenGot ∧
       ∀ l ∈ coarsenGot, ∀ i < 8, ¬ σ0.own (off (gotAddr l) i) := by
   obtain ⟨hdf, hrt, hmap, hlen, hr, hreg⟩ := hpre
@@ -122,9 +123,10 @@ theorem _root_.ProverAsm.Contract.Bus.Balance.CoarsenPre.base (hpre : CoarsenPre
     List.pairwise_singleton _ _⟩
 
 /-- The entry's regions with a run: the result's and the runs'. -/
-theorem pre_runs (hpre : CoarsenPre rt S σ0 ones m0) (_ : ones.length ≠ 0) :
+theorem pre_runs (hpre : CoarsenPre rt S σ0 ones m0) (h0 : ones.length ≠ 0) :
     Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 16 * ones.length)] := by
-  exact (pre_parts hpre).2.2.2.2.2.1
+  have h := (pre_parts hpre).2.2.2.2.2.1
+  simpa only [h0, ↓reduceIte] using h
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hB : Base rt S σ0 m0) :
@@ -342,23 +344,31 @@ def VecInv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (on
     (outOf ones j).length = (g 26).toNat ∧ (g 26).toNat ≤ (g cp).toNat ∧
     16 * (g cp).toNat < 2 ^ 63 ∧ g pp ≠ 0 ∧ (g pp).toNat % 8 = 0 ∧ 0 < (g cp).toNat
 
+/-- **What every cut carries besides its own facts**: the direction flag clear, the hole left alone since the entry. -/
+def Quiet (m0 d : MachineData) : Prop := d.df = false ∧ HoleKept m0 d
+
+/-- A leaf keeps `Quiet`: it writes only its cut's regions. -/
+theorem Quiet.leaf [Host] {m0 d d' : MachineData} {c : Cut2} {k : Nat} {g : Nat → BitVec 64} {Sy : SState}
+    (h : Quiet m0 d) (hwf : (c.envAt k g d).WFRo) (hm : Match (c.envAt k g d) Sy d') : Quiet m0 d' :=
+  ⟨hm.df.trans h.1, ProverAsm.Commit.X64.hole_walk h.2 hwf rfl hm⟩
+
 /-- At `h1`: no run so far coarsens to anything; RDX the bytes left. -/
 def PH1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧
+  Quiet m0 d ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧
     (g 21).toNat = 16 * (ones.length - j) ∧ outOf ones j = []
 
 /-- At `l1`: as `h1`, a run left. -/
 def PL1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j < ones.length, Pos ones m0 g j ∧
+  Quiet m0 d ∧ RtAt rt σ0 m0 σ0 d ∧ ∃ j < ones.length, Pos ones m0 g j ∧
     (g 21).toNat = 16 * (ones.length - j) ∧ outOf ones j = []
 
 /-- After `malloc`: the first run (ghosts 23, 24), and RAX (ghost 22) null with the live blocks as
 they were, or a new live block of 64 bytes. -/
 def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
+  Quiet m0 d ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
     ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 22 = 0 ∧ σ1.live = σ0.live) ∨
       (g 22 ≠ 0 ∧ σ1.live = (g 22, 64) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 22) 64 ∧
         (g 22).toNat % 16 = 0))
@@ -366,31 +376,31 @@ def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones 
 /-- At `blk`: the new block of 64 bytes at ghost 22. -/
 def PBlk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
+  Quiet m0 d ∧ (∃ j ≤ ones.length, Pos ones m0 g j ∧ outOf ones j = [((g 23).toNat, (g 24).toNat)]) ∧
     ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ g 22 ≠ 0 ∧ σ1.live = (g 22, 64) :: σ0.live ∧
       NewBlk σ0 m0 σ1 d (g 22) 64 ∧ (g 22).toNat % 16 = 0
 
 /-- At `h2`: the `Vec` of the runs read so far. -/
 def PH2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
+  Quiet m0 d ∧ ∃ j ≤ ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
 
 /-- At `l2`: as `h2`, a run left. -/
 def PL2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ j < ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
+  Quiet m0 d ∧ ∃ j < ones.length, Pos ones m0 g j ∧ VecInv rt σ0 m0 ones j 27 25 g d
 
 /-- At `rv`: run `j` read, nonempty coarsened (ghosts 28, 29), the `Vec` regrown (capacity 30,
 pointer 31) with room for it. -/
 def PRv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 30 31 g d ∧
+  Quiet m0 d ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 30 31 g d ∧
     (g 26).toNat < (g 30).toNat ∧ outOf ones (j + 1) = outOf ones j ++ [((g 28).toNat, (g 29).toNat)]
 
 /-- At `t`: as `rv` with the `Vec` at ghosts 27 and 25, the slot (ghost 32) after its runs. -/
 def PT [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ones : List (Nat × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 27 25 g d ∧
+  Quiet m0 d ∧ ∃ j < ones.length, Pos ones m0 g (j + 1) ∧ VecInv rt σ0 m0 ones j 27 25 g d ∧
     (g 26).toNat < (g 27).toNat ∧ outOf ones (j + 1) = outOf ones j ++ [((g 28).toNat, (g 29).toNat)] ∧
     g 32 = g 25 + BitVec.ofNat 64 (16 * (g 26).toNat)
 

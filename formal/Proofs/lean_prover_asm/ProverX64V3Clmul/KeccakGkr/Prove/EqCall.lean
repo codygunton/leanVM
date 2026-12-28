@@ -340,7 +340,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (σ := []) (res := []) (resM := eqRes) (p := 8) (lim := lim0) (clim := [cstk, (0, 512, 536)])
     (cp := []) (Rc := RcOf c env) e244 fun st2 hq ↦ ?_).mono
     fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
-  obtain ⟨hsv, hdf2, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
+  obtain ⟨hsv, hdf2, -, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
     hnew, hnb, harr, -⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   set N := 2 ^ c.output.instance.length with hN

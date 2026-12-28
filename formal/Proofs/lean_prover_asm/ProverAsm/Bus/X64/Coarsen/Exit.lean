@@ -121,7 +121,7 @@ theorem live_of_newBlk (hB : Base rt S σ0 m0) {b : BitVec 64} {cap : Nat} (hc0 
 
 /-- `post_of` for a run that states what it keeps with `rtRel`. -/
 theorem post_of_rt (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : BitVec 64} {cap len : Nat}
-    (hsv : SavedRel (NativeRustcX64.Sym.Cfg.rtRel σ0.own) m0 m') (hdf : m'.df = false)
+    (hsv : SavedRel (NativeRustcX64.Sym.Cfg.rtRel σ0.own) m0 m') (hdf : Quiet m0 m')
     (hso : SameOutside m0.dmem m'.dmem (fun a => InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨
       InRange (reg m0 .rdi) 24 a ∨ σ0.own a ∨ Unm m0 a ∨ Out σ0 S m0 a))
     (hrt : RtAt rt σ0 m0 σ m') (hkl : KeepsLive σ0 σ)
@@ -131,12 +131,12 @@ theorem post_of_rt (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {p : Bit
     (hcap : cap < 2 ^ 63) (hp0 : p ≠ 0) (hp8 : p.toNat % 8 = 0)
     (hr : RangesAt m'.dmem p (ProverAsm.Model.Gkr.coarsen ones 1))
     (how : Owned S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap))
-    (_hlv : (cap = 0 ∧ σ.live = σ0.live) ∨
+    (hlv : (cap = 0 ∧ σ.live = σ0.live) ∨
       (cap ≠ 0 ∧ Handed S σ0 σ (fun _ ↦ False) m0 m' p (16 * cap) ∧ σ.live = (p, 16 * cap) :: σ0.live)) :
     CoarsenPost rt S σ0 ones m0 m' := by
   subst hlen
-  refine ⟨σ, p, cap, hdf, ⟨NativeRustcX64.Sym.Cfg.rtPost_saved hsv fun _ h => h, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, fun a h => ?_, hkl,
-    ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how⟩
+  refine ⟨σ, p, cap, hdf.1, ⟨NativeRustcX64.Sym.Cfg.rtPost_saved hsv fun _ h => h, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩, fun a h => ?_, hkl,
+    ⟨cap, hc, hpw, hl, hle, hcap, hp0, hp8⟩, hr, hc, how, hlv, hdf.2⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (frame_scratch hpre.base hS h))
     · exact .inr (.inr (.inl h))

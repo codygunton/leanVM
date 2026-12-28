@@ -64,7 +64,7 @@ theorem rv_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (by decide) (by decide) rfl hslot)
     (fun q hq => ?_) (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨(df_leaf hm).trans hdf, j, hj, hpos, ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt, hout,
+    ⟨hdf.leaf hA.wf hm, j, hj, hpos, ⟨σ, hrt, hl, hnb, hr, hlen, hle, hcap, h0, h8⟩, hlt, hout,
       e32⟩, rfl⟩
   simp only [t, List.mem_singleton] at hq
   subst hq
@@ -131,7 +131,7 @@ theorem t_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 9
     (fun a h => h.elim (fun h => cov_blk (σ := σU) (ex := []) (B := h2) (r := 2) (fun _ _ => rfl)
       (by decide +kernel) (by decide +kernel) hb2 (Hb := Hp σ0 m0 (gOf σU (t.envAt k g st.data)))
       (fun i hi => (hslot.2.2 i hi).1) h) .inr)
-    ⟨(df_leaf hm).trans hdf, j + 1, hj, hpos, σ, hrt', hl, hnb.kept hk, ?_, ?_, ?_, hcap, h0, h8⟩, rfl⟩
+    ⟨hdf.leaf hA.wf hm, j + 1, hj, hpos, σ, hrt', hl, hnb.kept hk, ?_, ?_, ?_, hcap, h0, h8⟩, rfl⟩
   · show RangesAt st'.data.dmem (g 25) (outOf ones (j + 1))
     rw [hout]
     refine RangesAt.push (RangesAt.move hr hr.1 fun i hi => hso _ fun ha => ?_)
