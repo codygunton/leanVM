@@ -9,7 +9,10 @@ bytes describe, and `I d`: the value is built. A claim is in one of three modes 
 
 - `closed`: it knows nothing of the cell and touches it only by an atomic load of the word or by a call of `Once::call`;
 - `run o`: its call `o` of `Once::call` is open and its code is the initializer: the bytes `V` are its own to read and write;
-- `seen hs`: it saw the word COMPLETE, or published it: the word, `V` and the blocks `hs` are its own to read, and nobody writes them any more. -/
+- `seen hs`: it saw the word COMPLETE, or published it: the word, `V` and the blocks `hs` are its own to read, and nobody writes them any more.
+
+`Z` names bytes of the job that a claim knows not to be the runtime's or a block's, though it has no right to use them: another claim may write them. No mode gives
+them (`Rd`, `Wr`). -/
 
 namespace ProverAsm.Runtime
 
@@ -23,6 +26,8 @@ structure OnceCell where
   V : BitVec 64 → Prop
   H : DataMem → List (BitVec 64 × Nat)
   I : DataMem → Prop
+  /-- Bytes of the job off the cell, the runtime's memory and each claim's blocks. A claim may use such a byte only if it is among its own bytes. -/
+  Z : BitVec 64 → Prop := fun _ ↦ False
 
 /-- What a claim knows of the cell. -/
 inductive OnceMode where

@@ -83,13 +83,14 @@ structure OncePub [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → 
   built : O.Built hs st'.data.dmem
 
 /-- **The published blocks `hs` are apart from what is the claim's own**, its blocks `bs` among it: data memory in `d`, off the hole
-and the runtime's GOT slots. The cell's bytes are data memory too. -/
+and the runtime's GOT slots, and none of the job's bytes `O.Z`. The cell's bytes are data memory too. -/
 structure SeenOk [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   off : ∀ q, InWords hs q → ¬ AllocRd S R W m bs q
   hole : ∀ q, InWords hs q → ¬ InHole q
   mapped : ∀ q, InWords hs q → (d.get? q).isSome
   got : ∀ b ∈ hs, GotApart b.1 b.2
   cell : ∀ q, O.A q → (d.get? q).isSome
+  other : ∀ q, InWords hs q → ¬ O.Z q
 
 /-- **The end of a segment at the cell**, at `st`, of a claim that holds the blocks `bs`, in the mode `md`: the atomic load of the word, the call of
 `Once::call`, or the initializer's return; each way on reaches `G` with the blocks and the mode that the claim then has. `R` and `W` are the claim's own bytes
@@ -114,11 +115,11 @@ inductive CellCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (R W : BitVec 
       (h : OnceRet O rt S m bs hs o st)
       (back : ∀ st', OncePub O S R W m bs hs o st st' → G (bs.filter fun b ↦ decide (b ∉ hs)) (.seen hs) st') : CellCall O rt S R W m bs (.run o) st G
 
-/-- The blocks `bs` are off the cell. -/
-def OnceCell.Off (O : OnceCell) (bs : List (BitVec 64 × Nat)) : Prop := ∀ q, InWords bs q → ¬ O.A q
+/-- The blocks `bs` are off the cell and the job's bytes `O.Z`. -/
+def OnceCell.Off (O : OnceCell) (bs : List (BitVec 64 × Nat)) : Prop := ∀ q, InWords bs q → ¬ O.B q
 
 /-- **The end of a segment**: an allocator call or a pause, in any mode (the cell's bytes that the mode gives are then the claim's), or an end at the cell. The
-blocks that the claim holds after an allocator call are off the cell. -/
+blocks that the claim holds after an allocator call are off the cell and the job's bytes `O.Z`. -/
 inductive OnceCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
     (bs : List (BitVec 64 × Nat)) (md : OnceMode) (st : MachineState) (G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop) : Prop where
   | alloc (h : AllocCall rt S tb (O.Rd md R) (O.Wr md W) m bs st fun bs' st' ↦ O.Off bs' → G bs' md st')
@@ -141,12 +142,12 @@ def OnceEnd [Kraken.Labels] (Q : Claim → List (BitVec 64 × Nat) → DataMem �
     st.data.df = false ∧ Q c bs st.data.dmem
 
 /-- **The confined walk of each claim of the job**, with `N c` segment ends before the last, or to a stop. Its bytes are as in the memory `e` at the dispatch's
-start; of the cell it knows nothing at its entry. -/
+start; of the cell it knows nothing at its entry. No byte of the hole is data memory there. -/
 def ClaimRunOnce [Host] (O : OnceCell) (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (ids : Prop) (job : Job) (cell : BitVec 64)
     (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (N : Claim → Nat)
     (stop : MachineState → Prop) (e : DataMem) : Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ m, ClaimPre S job cell (fun _ ↦ True) J (fun _ _ ↦ True) c m → GotSeen m S →
-    (ids → NumSeen S J (tbs c.worker) c.worker m) → (∀ q, J q → (m.dmem.get? q).isSome) → (∀ q, R c q ∨ W c q → m.dmem.get? q = e.get? q) →
+    (ids → NumSeen S J (tbs c.worker) c.worker m) → (∀ q, J q → (m.dmem.get? q).isSome) → HoleUnmapped m.dmem → (∀ q, R c q ∨ W c q → m.dmem.get? q = e.get? q) →
     OnceGo O rt S (tbs c.worker) (RdNum ids (tbs c.worker) (R c)) (W c) m stop (OnceEnd Q c m) (N c) [] .closed ⟨m, job.entry⟩
 
 /-- What such a job shows of its bytes and of the cell (`OnceShape`'s fields that do not follow from the pool's facts), `e` the memory at the dispatch's start: the
@@ -163,6 +164,8 @@ structure OnceUse [Kraken.Labels] (T n : Nat) (J : BitVec 64 → Prop) (O : Once
   read : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')
   entry : WordAt e O.a 4 3 ∨ O.Built (O.H e) e ∧ ∀ q, InWords (O.H e) q → J q ∧ GotApart q 1 ∧
     ∀ c, ClaimOf T n c → ¬ W c q ∧ ¬ R c q
+  other : ∀ q, O.Z q → J q
+  valueOff : O.Built (O.H e) e → ∀ q, InWords (O.H e) q → ¬ O.Z q
 
 /-- **The boundaries of such a claim**: its entry; the end of each segment but the last, with the rest of the walk; and its return. -/
 structure OnceB [Host] (D : Disp) (U ids : Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
@@ -272,7 +275,7 @@ theorem CellCall.at (hJ : OnceUse D.T D.job.tasks J O R W Q D.m.dmem) {c : Claim
     ⟨fun q hq h ↦ (hseen _ hs).off q hq h, (hseen _ hs).hole, fun q hq ↦ by rw [he q (.inl (.inr (.inr (.inr hq))))]; exact hk q (hran.2 q ((hseen _ hs).mapped q hq)),
       (hseen _ hs).got, fun q hq ↦ by
         rw [he q (.inl (.inr (hq.imp_right .inl)))]
-        exact hk q (hran.2 q ((hseen _ hs).cell q hq))⟩
+        exact hk q (hran.2 q ((hseen _ hs).cell q hq)), (hseen _ hs).other⟩
   -- The claim's own bytes are among those that it may touch in each mode.
   have sub : ∀ md' bs' q, AllocRd D.S Rn Wn m0 bs' q → AllocRd D.S (O.Rd md' Rn) (O.Wr md' Wn) m0 bs' q := fun md' bs' q hq ↦
     hq.imp .inl (Or.imp_left .inl)
@@ -377,6 +380,15 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
     obtain ⟨a1, a2, a3⟩ := h4 q (e1 ▸ hq)
     refine ⟨(hJ.job q a1).2, a2, fun c hc ↦ ⟨(a3 c hc).1, fun h ↦ h.elim (a3 c hc).2 fun ⟨l, hl, _, h⟩ ↦ ?_⟩⟩
     exact a2 l hl (q - gotAddr l).toNat h (by rw [BarFix.at_off]; exact BarFix.self q)
+  other q hq := (hJ.job q (hU.other q hq)).2
+  entryOff hb q hq := by
+    have eq : ∀ q, J q → D.mem.get? q = D.m.dmem.get? q := fun q hq ↦ (hJ.job q hq).1
+    rcases hU.entry with h | ⟨h1, h4⟩
+    · have h' : WordAt D.mem O.a 4 3 := LocalJob.wordAt_congr h fun i hi ↦ eq _ (hU.cell _ (.inl (inRange_ofNat hi (by decide))))
+      have := h'.2.symm.trans hb.1.2
+      omega
+    · obtain ⟨e1, -⟩ := hU.read D.m.dmem D.mem fun q hq ↦ eq q (hq.elim (fun hq ↦ hU.cell q (.inr hq)) fun hq ↦ (h4 q hq).1)
+      exact hU.valueOff h1 q (e1 ▸ hq)
   start c m0 tk hco hcp hsp hid ho _ hline := by
     obtain ⟨line, hl, ht⟩ := hline
     exact ⟨hsp, hcp, fun h ↦ hid (hids h).1, fun q hq ↦ ho q (hq.imp_left .inl), [], line,
@@ -466,10 +478,10 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
             exact ⟨LocalJob.wordAt_congr hn fun j hj ↦ h _ (.inl (.inr (.inl (num_loc _ ⟨hid, inRange_ofNat hj (by decide)⟩)))), h2,
               fun q h3 h4 ↦ E.cell q (num_loc q ⟨hid, h3⟩) (.inl ⟨_, hw, LocalJob.scratch_stk hstk h4⟩),
               fun q h3 h4 ↦ (hJ.job q h4).2.1 (.inr (.inl (num_loc q ⟨hid, h3⟩)))⟩)
-          (fun q hq ↦ (hpl q (hJ.job q hq).2.2.1 (hJ.job q hq).2.2.2.1).1)
+          (fun q hq ↦ (hpl q (hJ.job q hq).2.2.1 (hJ.job q hq).2.2.2.1).1) (fun p hp ↦ hhole p hp (hhu p hp))
           (fun q hq ↦ ((h q (.inr hq)).trans (hout q hq)).trans (hJ.use c q hco hq).1)⟩
       · exact ⟨d, h1, h2 _ (fun _ _ ↦ rfl) fun q ⟨b, hb, hq⟩ hA ↦
-          (hJ.job q (hU.cell q hA)).2.2.2.1 (hsrc q ⟨b, hh.tok ▸ List.mem_append_left _ hb, hq⟩)⟩
+          (hJ.job q (hA.elim (hU.cell q) (hU.other q))).2.2.2.1 (hsrc q ⟨b, hh.tok ▸ List.mem_append_left _ hb, hq⟩)⟩
       · omega
     have hhu' : ∀ p, InHole p → (st.data.dmem.get? p).isNone := fun p hp ↦ hhole p hp (hhu p hp)
     obtain ⟨k, hk⟩ : ∃ k, k = N c - i := ⟨_, rfl⟩
@@ -522,8 +534,8 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
         refine .inl ⟨⟨fun q hq ↦ hran.1 q fun h' ↦ hq ⟨wrJ q h', wrId q h'⟩, hran.2⟩, by show i + 1 < N c + 1; omega,
           hcall.at hU hran hh (fun q hq ↦ ?_) (fun q hq ↦ .inr (.inl hq)) (fun q hq ↦ wrJ q (hq.imp_left .inl)) (fun q hq ↦ ?_) (fun q hq hA ↦ ?_)
             (fun q hq hc ↦ ?_) live (fun bs' tk' md' st' hh' hn ↦ hnext k rfl bs' tk' md' st' hh' fun d' hd' _ ↦ hn d' hd') fun hs hsn ↦ ⟨fun q hq h ↦ ?_, fun q hq h ↦ ?_, fun q hq ↦ (hsn q hq).1,
-              fun b hb l hl j hj hin ↦ (hsn _ ⟨b, hb, hin⟩).2.2.2.2.2 l hl j hj (BarFix.self _),
-              fun q hq ↦ (hpl q (hJ.job q (hU.cell q hq)).2.2.1 (hJ.job q (hU.cell q hq)).2.2.2.1).1⟩⟩
+              fun b hb l hl j hj hin ↦ (hsn _ ⟨b, hb, hin⟩).2.2.2.2.2.1 l hl j hj (BarFix.self _),
+              fun q hq ↦ (hpl q (hJ.job q (hU.cell q hq)).2.2.1 (hJ.job q (hU.cell q hq)).2.2.2.1).1, fun q hq ↦ (hsn q hq).2.2.2.2.2.2⟩⟩
         · rcases hq with h | h | h | h | ⟨b, h, h'⟩
           · exact hown.jrd q (.inl (.inl h))
           · exact hown.jrd q (.inr (.inl (.inl h)))

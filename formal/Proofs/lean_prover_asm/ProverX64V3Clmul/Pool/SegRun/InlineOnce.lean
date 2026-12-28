@@ -58,7 +58,7 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     rcases hj.at_ q hq with hin | hS
     · obtain ⟨o, ho, rfl⟩ := range_exists hin
       rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
-      obtain ⟨e, hs⟩ := h.frame_byte (o := 448 + o) (by omega)
+      obtain ⟨e, hs⟩ := h.frame_byte (o := 24 + o) (by omega)
       exact ⟨near (h.stk_off hs).1, (h.stk_off hs).2, fun hx ↦ by have := (hstk hx).2; omega⟩
     · exact ⟨near hS.m, hS.off, fun hx ↦ hS.stk (hstk hx).1⟩
   have hWJ : ∀ {q}, W c q ∨ O.A q → J q := fun hq ↦ (hj.wrJ _ (hj.wr c _ hq)).1
@@ -80,10 +80,11 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
       exact Nat.mod_eq_of_lt (by omega)
     · omega
   have hgo := hwalk c hc m hcp hgs (fun hi ↦ ⟨by rw [← hcw]; exact hcellw, hnw hi, fun q hq hs ↦ (hnum hq).2.2 (hstk hs).1, hnj hi⟩)
-    (fun q hq ↦ (hJ hq).1) fun _ _ ↦ rfl
+    (fun q hq ↦ (hJ hq).1) (near_hole h N hhu) fun _ _ ↦ rfl
   have h0 : OnceLonePre O rt F.Sd F.σ (RdNum ids (F.tbs 0) Rd) (W c) m := by
     refine ⟨⟨hso, hrt.1, hrt.2.1, fun q hq ↦ (h.stk_off (hstk hq).1).2.1, hrt.2.2, fun l hl i hi hs ↦ ?_⟩, fun p hp ↦ ?_, fun l hl i hi hp ↦ ?_, fun q hq ha ↦ ?_,
-      hU.word, hU.noWrap, hU.read, near_hole h N hhu, ⟨hew, fun q hq ↦ ?_⟩, hU.entry.imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b hb ↦ ⟨fun l hl i hi hin ↦ ?_, fun q hq ↦ ?_⟩⟩⟩
+      hU.word, hU.noWrap, hU.read, near_hole h N hhu, ⟨hew, fun q hq ↦ ?_⟩, hU.entry.imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b hb ↦ ⟨fun l hl i hi hin ↦ ?_, fun q hq ↦ ?_⟩⟩,
+      fun q hq ↦ have h' := hJ (hU.other q hq); ⟨h'.1, h'.2.1.1⟩, hU.valueOff⟩
     · exact (hgs.2 _ hs) l hl i hi (BarFix.self _)
     · rcases hp with (hp | ⟨-, hp⟩) | hp | hp
       · have := hJ (hj.rd p hp); exact ⟨this.1, this.2.1.1⟩

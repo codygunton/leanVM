@@ -277,7 +277,7 @@ theorem Mid.job (hc : F.CntIn rs) (h : F.PassCtx rt) : (F.move σa F.lines da).J
   have mv : ∀ {q}, F.Still q → (F.move σa F.lines da).Still q := fun hq ↦ hq.move M.reach
   have hL8 : 8 * F.L < 2 ^ 64 := by have := hc.outNw; omega
   have hF := h.stack.frame
-  have rd : ∀ q, (F.cntL b).Reads q → InRange (F.R + BitVec.ofNat 64 448) 2000 q ∨ InRange b (8 * F.L) q := fun q hq ↦ by
+  have rd : ∀ q, (F.cntL b).Reads q → InRange (F.R + BitVec.ofNat 64 24) 2424 q ∨ InRange b (8 * F.L) q := fun q hq ↦ by
     rcases Cnt.cntReads hL8 hq with ⟨o, h1, h2, hin⟩ | hq
     · refine .inl ?_
       have hhi := hF.hi

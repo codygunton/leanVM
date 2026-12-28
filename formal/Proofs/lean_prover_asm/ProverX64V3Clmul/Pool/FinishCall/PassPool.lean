@@ -57,11 +57,11 @@ variable [Kraken.Labels] (F : SiteG)
 /-- The job that the site publishes: its data are the frame's words from `ed`. -/
 abbrev jobOf (j : PassJob) : Job := ⟨F.R + BitVec.ofNat 64 j.ed, addrOf j.vt, j.n, Kraken.label! j.entry⟩
 
-/-- **The job's bytes, against the memory where the pass starts**: the environment is in `run`'s frame, from `448` on; all else is `Still` and none
+/-- **The job's bytes, against the memory where the pass starts**: the environment is in `run`'s frame, from `24` on; all else is `Still` and none
 of the pool's bytes; what the job writes is none of the statics' or the threads' words; the vtable's `call` slot holds the trampoline; fewer than `2 ^ 55`
 tasks. -/
 structure JobPre (j : PassJob) : Prop where
-  at_ : ∀ q, j.J q → InRange (F.R + BitVec.ofNat 64 448) 2000 q ∨ F.Still q
+  at_ : ∀ q, j.J q → InRange (F.R + BitVec.ofNat 64 24) 2424 q ∨ F.Still q
   free : 2 ≤ F.T → ∀ q, j.J q → F.Still q → ¬ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q
   rd : ∀ q, j.Rd q → j.J q
   wr : ∀ c q, j.W c q → j.Wr q
@@ -165,8 +165,8 @@ theorem Pub.of_lock (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hlo8 : lo + 8 ≤ 448) 
   omega
 
 /-- A byte of the environment's window is above the calls' stack and the return slot. -/
-theorem PassCtx.win_above (h : F.PassCtx rt) {q : BitVec 64} (hq : InRange (F.R + BitVec.ofNat 64 448) 2000 q) :
-    F.R.toNat + 448 ≤ q.toNat ∧ q.toNat < F.R.toNat + 2448 := by
+theorem PassCtx.win_above (h : F.PassCtx rt) {q : BitVec 64} (hq : InRange (F.R + BitVec.ofNat 64 24) 2424 q) :
+    F.R.toNat + 24 ≤ q.toNat ∧ q.toNat < F.R.toNat + 2448 := by
   have hh := h.stack.frame.hi
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [h.stack.frame.off_toNat (by decide)]; omega), h.stack.frame.off_toNat (by decide)] at hq
   omega

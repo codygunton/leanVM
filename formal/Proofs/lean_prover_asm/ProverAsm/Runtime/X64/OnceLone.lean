@@ -42,6 +42,8 @@ structure OnceLonePre [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (�
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ InRange O.a 4 q
   entry : WordAt m0.dmem O.a 4 3 ∨ O.Built (O.H m0.dmem) m0.dmem ∧ ∀ b ∈ O.H m0.dmem, GotApart b.1 b.2 ∧
     ∀ q, InRange b.1 b.2 q → ((m0.dmem.get? q).isSome ∧ ¬ σ0.own q) ∧ ¬ R q ∧ ¬ W q ∧ ¬ scratchRet m0 S q
+  other : ∀ q, O.Z q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q
+  valueOff : O.Built (O.H m0.dmem) m0.dmem → ∀ q, InWords (O.H m0.dmem) q → ¬ O.Z q
 
 /-- What the claim writes outside its blocks: its bytes, the cell's and its stack. -/
 abbrev OnceWr (O : OnceCell) (S : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (q : BitVec 64) : Prop := (W q ∨ O.A q) ∨ scratchRet m0 S q
@@ -60,6 +62,7 @@ structure CellSeen [Kraken.Labels] (O : OnceCell) (S : Nat) (σ0 : RtState) (R W
   blocks : ∀ b ∈ hs, (b ∈ pub ∨ GotApart b.1 b.2 ∧ ∀ q, InRange b.1 b.2 q → (m0.dmem.get? q).isSome ∧ ¬ Zone σ0 [] m0 q) ∧
     ∀ q, InRange b.1 b.2 q → ¬ R q ∧ ¬ W q ∧ ¬ scratchRet m0 S q
   origin : (pub = [] ∧ O.Built hs m0.dmem) ∨ WordAt m0.dmem O.a 4 3 ∧ ∀ b, b ∈ pub ↔ b ∈ hs
+  other : ∀ q, InWords hs q → ¬ O.Z q
 
 /-- The cell is not built, and as at the entry. -/
 structure CellCold [Kraken.Labels] (O : OnceCell) (m0 : MachineData) (pub : List Blk) (m : MachineData) : Prop where
@@ -143,6 +146,10 @@ theorem OnceLonePre.out (h0 : OnceLonePre O rt S σ0 R W m0) (hp : R p ∨ W p �
   · exact key (h0.use p (.inr (.inl hp))).1 (h0.use p (.inr (.inl hp))).2
   · exact key (h0.use p (.inr (.inr hp))).1 (h0.use p (.inr (.inr hp))).2
   · exact key (stackOk_mapped h0.rt.1 hp) (h0.rt.2.2.2.1 p hp)
+
+/-- The job's bytes `O.Z`, the same. -/
+theorem OnceLonePre.outZ (h0 : OnceLonePre O rt S σ0 R W m0) (hp : O.Z p) : (m0.dmem.get? p).isSome ∧ ¬ Zone σ0 [] m0 p :=
+  ⟨(h0.other p hp).1, fun hz ↦ hz.elim (h0.other p hp).2 fun hz ↦ hz.elim (not_isNone_of_isSome (h0.other p hp).1) fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil⟩
 
 theorem OnceLonePre.wr (h0 : OnceLonePre O rt S σ0 R W m0) : WrOk σ0 [] m0 (OnceWr O S W m0) :=
   ⟨fun _ hp ↦ h0.out (hp.elim (fun hp ↦ hp.elim (fun hp ↦ .inr (.inl hp)) fun hp ↦ .inr (.inr (.inl hp))) fun hp ↦ .inr (.inr (.inr hp))),
@@ -237,7 +244,7 @@ theorem OnceHere.next (h : OnceHere O rt S σ0 W m0 σ bs pub m) (h0 : OnceLoneP
       · exact (h.seenByte hc hb hq).2 hx
       · exact (h2 q hq).2.1 hx
       · rw [ho] at hx; simp at hx
-      · exact (h2 q hq).2.2 hx, hc.blocks, hc.origin⟩
+      · exact (h2 q hq).2.2 hx, hc.blocks, hc.origin, hc.other⟩
   cases md with
   | closed =>
     refine Or.imp (fun hc ↦ ?_) (fun ⟨hs, hc⟩ ↦ ⟨hs, seen rfl hc⟩) hc
@@ -253,7 +260,7 @@ theorem OnceHere.seenOk (h : OnceHere O rt S σ0 W m0 σ bs pub m) (h0 : OnceLon
     (hc : CellSeen O S σ0 R W m0 hs pub m) : SeenOk O S R W m0 bs hs m.dmem := by
   have got : ∀ b ∈ hs, GotApart b.1 b.2 := fun b hb ↦ (hc.blocks b hb).1.elim
     (fun hp ↦ h.body.at_.2.2.2.1 b (h.live.mem_iff.mpr (List.mem_append_right _ (List.mem_append_left _ hp)))) And.left
-  refine ⟨fun q ⟨b, hb, hq⟩ hr ↦ ?_, fun q ⟨b, hb, hq⟩ hh ↦ ?_, fun q ⟨b, hb, hq⟩ ↦ (h.seenByte hc hb hq).1, got, fun q hq ↦ (h.out (h0.out (.inr (.inr (.inl hq))))).1⟩
+  refine ⟨fun q ⟨b, hb, hq⟩ hr ↦ ?_, fun q ⟨b, hb, hq⟩ hh ↦ ?_, fun q ⟨b, hb, hq⟩ ↦ (h.seenByte hc hb hq).1, got, fun q hq ↦ (h.out (h0.out (.inr (.inr (.inl hq))))).1, hc.other⟩
   · obtain ⟨h1, h2, h4⟩ := (hc.blocks b hb).2 q hq
     rcases hr with hr | hr | hr | ⟨l, hl, -, hin⟩ | hr
     · exact h1 hr
@@ -302,7 +309,7 @@ theorem OnceHere.oncePre (h : OnceHere O rt S σ0 W m0 σ bs pub st.data) (h0 : 
 
 /-- **The claim at its entry.** -/
 theorem OnceLonePre.start (h0 : OnceLonePre O rt S σ0 R W m0) : OnceHere O rt S σ0 W m0 σ0 [] [] m0 ∧ CellOk O k rt S σ0 R W m0 [] .closed m0 := by
-  refine ⟨⟨Body.start h0.rt (.refl _), .refl _⟩, h0.entry.imp (fun h ↦ ⟨h, h, fun _ _ ↦ rfl, rfl⟩) fun ⟨h1, h2⟩ ↦ ⟨_, h1, fun b hb ↦ ?_, .inl ⟨rfl, h1⟩⟩⟩
+  refine ⟨⟨Body.start h0.rt (.refl _), .refl _⟩, h0.entry.imp (fun h ↦ ⟨h, h, fun _ _ ↦ rfl, rfl⟩) fun ⟨h1, h2⟩ ↦ ⟨_, h1, fun b hb ↦ ?_, .inl ⟨rfl, h1⟩, h0.valueOff h1⟩⟩
   obtain ⟨h3, h4⟩ := h2 b hb
   refine ⟨.inr ⟨h3, fun q hq ↦ ⟨(h4 q hq).1.1, fun hz ↦ ?_⟩⟩, fun q hq ↦ (h4 q hq).2⟩
   exact hz.elim (h4 q hq).1.2 fun hz ↦ hz.elim (not_isNone_of_isSome (h4 q hq).1.1) fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
@@ -321,7 +328,7 @@ theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLon
     rcases hc with hc | ⟨hs, hc⟩
     · refine ⟨bs, pub, .closed, h', .inl ⟨hc.start, by rw [hd]; exact hc.word, fun q hq ↦ by rw [hd]; exact hc.value q hq, hc.pub⟩, ?_⟩
       exact h2 3 (.inl rfl) hc.word s1.data.dmem fun q _ ↦ by rw [hd]
-    · have hc' : CellSeen O S σ0 R W m0 hs pub s1.data := ⟨by rw [hd]; exact hc.built, hc.blocks, hc.origin⟩
+    · have hc' : CellSeen O S σ0 R W m0 hs pub s1.data := ⟨by rw [hd]; exact hc.built, hc.blocks, hc.origin, hc.other⟩
       exact ⟨bs, pub, .seen hs, h', hc', h3 hs hc.built s1.data.dmem (fun q _ ↦ by rw [hd]) hc'.built (h'.seenOk h0 hc')⟩
   | @call _ _ S' f he hbegin hdone =>
     have hsc : ∀ q, scratch st.data (S' + onceFrame) q → scratchRet m0 S q := fun q hq ↦ he.sub q (by
@@ -374,7 +381,7 @@ theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLon
       have hc' : CellSeen O S σ0 R W m0 hs pub t.data := ⟨h0.keepBuilt hc.built fun q hq ↦ z2 q fun hx ↦ by
         rcases hq with hq | ⟨b, hb, hq⟩
         · exact h0.off q (.inr (.inr (hsc q hx))) hq
-        · exact ((hc.blocks b hb).2 q hq).2.2 (hsc q hx), hc.blocks, hc.origin⟩
+        · exact ((hc.blocks b hb).2 q hq).2.2 (hsc q hx), hc.blocks, hc.origin, hc.other⟩
       exact ⟨bs, pub, .seen hs, h', hc', hdone hs t ⟨h1, h2, hsv.1, hdf, fun q _ hn _ ↦ z2 q hn, fun q _ hq ↦ z1 q hq⟩ hc'.built (h'.seenOk h0 hc')⟩
   | @publish o st G hs hr hback =>
     obtain ⟨hw0, rfl, hw1, hopen, hrdi, hsub⟩ := hc
@@ -401,7 +408,8 @@ theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLon
         · obtain ⟨-, -, o3, o4⟩ := own (hr.blocks ▸ hb) hq
           exact hx.elim (fun hx ↦ o3 (.inl hx)) fun hx ↦ o4 (hsc q hx)
       exact ⟨h7, e1.trans hr.blocks, e2 hr.value⟩
-    refine ⟨_, bs.filter (fun b ↦ decide (b ∈ hs)), .seen hs, ⟨hW.body.leak hperm, ?_⟩, ⟨hbuilt, fun b hb ↦ ⟨?_, fun q hq ↦ have o := own hb hq; ⟨o.1, o.2.1, o.2.2.2⟩⟩, .inr ⟨hw0, fun b ↦ ?_⟩⟩,
+    refine ⟨_, bs.filter (fun b ↦ decide (b ∈ hs)), .seen hs, ⟨hW.body.leak hperm, ?_⟩, ⟨hbuilt, fun b hb ↦ ⟨?_, fun q hq ↦ have o := own hb hq; ⟨o.1, o.2.1, o.2.2.2⟩⟩, .inr ⟨hw0, fun b ↦ ?_⟩,
+        fun q ⟨b, hb, hq⟩ hx ↦ (h0.outZ hx).2 (h.body.zone _ ⟨b, hr.mine b hb, hq⟩)⟩,
       hback st' ⟨h1, h2, h3, h4, fun q hq hn ↦ h8 q fun hx ↦ hx.elim (fun hx ↦ ?_) hn, fun q _ hq ↦ h5 q hq, hbuilt⟩⟩
     · refine h.live.trans ((hperm.append_right _).trans ?_)
       rw [List.append_assoc]
@@ -433,7 +441,7 @@ theorem OnceGo.lone {End : List Blk → MachineState → Prop} (L : LoneLib rt t
     | alloc ha =>
       refine (AllocCall.lone L H hl (AllocCall.entry (m := m0) (m' := { m0 with dmem := st.data.dmem }) rfl ha)).bindR fun st2 ⟨σ', bs', h2, h3⟩ ↦ ?_
       obtain ⟨h', hc'⟩ := h.next h0 hc h2
-      exact OnceGo.lone L hp h0 n bs' pub md σ' st2 h' hc' (h3 fun q hq ha ↦ (h0.out (.inr (.inr (.inl ha)))).2 (h'.body.zone q hq))
+      exact OnceGo.lone L hp h0 n bs' pub md σ' st2 h' hc' (h3 fun q hq ha ↦ (ha.elim (fun ha ↦ h0.out (.inr (.inr (.inl ha)))) h0.outZ).2 (h'.body.zone q hq))
     | cell hcell =>
       obtain ⟨h', hc'⟩ := h.next h0 hc hl
       exact (CellCall.lone hp h0 h' hc' hcell).bindR fun st2 ⟨bs', pub', md', h2, h3, h4⟩ ↦ OnceGo.lone L hp h0 n bs' pub' md' σ st2 h2 h3 h4

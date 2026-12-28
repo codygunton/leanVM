@@ -40,6 +40,9 @@ def tableCell [Kraken.Labels] : OnceCell where
     GPowAt d (addrOf tableLabel) h babyTable ∧ WordAt d (addrOf tableLabel + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
       (Disjoint ((addrOf tableLabel, tableBytes) :: h.blocks babyTable) ∧ ConstsOff (h.blocks babyTable)) ∧ ∀ b ∈ h.blocks babyTable, BlockOk b
 
+/-- `TABLE` in a job whose bytes `Z` are no claim's to use but its own: the segments' pages (`OnceCell.Z`). -/
+abbrev tableCellZ [Kraken.Labels] (Z : BitVec 64 → Prop) : OnceCell := { tableCell with Z := Z }
+
 end
 
 public section
