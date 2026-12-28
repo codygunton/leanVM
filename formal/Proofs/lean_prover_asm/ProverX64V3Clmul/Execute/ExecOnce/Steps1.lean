@@ -83,12 +83,14 @@ def IdxOk (nc : Nat) (g : Nat → BitVec 64) (d : DataMem) (bl : List Region) : 
 section
 variable [Kraken.Labels]
 
-/-- Every P1 cut's facts. -/
+/-- Every P1 cut's facts; ghost 30 is `main_frame`, ghost 36 the first pages' cells `max(main_frame, 2)`. -/
 structure P1Base (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   mf : c.mf < maxCells
   none : ¬ c.GivenTwice
   g31 : g 31 = BitVec.ofNat 64 nc
+  g30 : g 30 = BitVec.ofNat 64 c.mf
+  g36 : g 36 = BitVec.ofNat 64 (max c.mf 2)
 
 /-- After `calloc` (`calRet`). -/
 structure PCal (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
@@ -151,6 +153,30 @@ theorem zE {E : Env} {j : Nat} :
       decide (E.vars j = 0#64) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+
+/-- **The clamp of `main_frame`** (`cmp $3; mov $2; cmovae`) is `max(main_frame, 2)`. -/
+theorem clamp_eval {E : Env} {mf : Nat} (h30 : E.vars 30 = BitVec.ofNat 64 mf) (hlt : mf < maxCells) :
+    clampS.eval E = BitVec.ofNat 64 (max mf 2) := by
+  have hm : mf < 2 ^ 32 := Nat.lt_trans hlt (by decide)
+  have ht : (BitVec.ofNat 64 mf).setWidth 32 = BitVec.ofNat 32 mf := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : mf < 2 ^ 64)]
+  have hw : ((BitVec.ofNat 32 mf).setWidth 64) = BitVec.ofNat 64 mf := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_setWidth, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm]
+  have hc : (SBool.cmp .ult .W32 (.var 30) (.lit 3)).eval E = decide (mf < 3) := by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, h30]
+    show ((BitVec.ofNat 64 mf).setWidth 32).ult ((BitVec.ofNat 64 3).setWidth 32) = _
+    rw [ht, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm]
+    rfl
+  have he : clampS.eval E = if (!(SBool.cmp .ult .W32 (.var 30) (.lit 3)).eval E) = true then
+      ((E.vars 30).setWidth 32).setWidth 64 else BitVec.ofNat 64 2 := rfl
+  rw [he, hc]
+  by_cases h : mf < 3
+  · rw [decide_eq_true h, show max mf 2 = 2 by omega]
+    rfl
+  · rw [decide_eq_false h, show max mf 2 = mf by omega, h30, ht, hw]
+    rfl
 
 omit [Host] in
 /-- `shl $5` of `h` is `32 h`. -/
@@ -350,6 +376,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
   have hn : E.load 2 16 8 = BitVec.ofNat 64 nc := n_load he he1 (more := []) rfl rfl hA
   have hnlt : nc < 2 ^ 64 := by have := he1.codeLt; omega
   have hz := nzE (E := E) (x := .load 2 16 8) hn hnlt
+  have h36 : clampS.eval E = BitVec.ofNat 64 (max c.mf 2) := clamp_eval hO.g30 hO.mf
   refine At2.walk hp hA wOk1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `n = 0`: the dangling index table `4`, to `sz`
@@ -360,7 +387,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (frame_cov (A := ok) (B := sz) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-      ⟨⟨hm.df.trans hO.df, hO.mf, hO.none, hn⟩, c.σ, [], hrt1, .inl ⟨h0, rfl, rfl⟩⟩⟩)
+      ⟨⟨hm.df.trans hO.df, hO.mf, hO.none, hn, hO.g30, h36⟩, c.σ, [], hrt1, .inl ⟨h0, rfl, rfl⟩⟩⟩)
   · -- `calloc(4 n, 1)`
     have hnz : nc ≠ 0 := of_decide_eq_false (hz.symm.trans hc.1)
     have hW := callOk2_within hk1
@@ -406,7 +433,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       exact (frame_cov (A := ok) (B := calRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a ha).elim
         .inl fun h => .inr (.inl h)
     · have h32 : gC σOk [(.rax, 32)] [] E st2.data 32 = reg st2.data .rax := rfl
-      refine ⟨⟨hdf2, hO.mf, hO.none, hn⟩, hnz, fun hne => ?_⟩
+      refine ⟨⟨hdf2, hO.mf, hO.none, hn, hO.g30, h36⟩, hnz, fun hne => ?_⟩
       rw [h32] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
@@ -435,7 +462,7 @@ theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
   refine .done _ (.inl ⟨_, At2.next hA hm hpc' ok_calRet (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := calRet) (B := sz) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-    ⟨⟨hm.df.trans hC.df, hC.mf, hC.none, hC.g31⟩, σ',
+    ⟨⟨hm.df.trans hC.df, hC.mf, hC.none, hC.g31, hC.g30, hC.g36⟩, σ',
       [(g 32, 4 * nc)], rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       .inr ⟨hC.nz, rfl, zeros_leaf he (more := []) rfl hA hm hW hrt (List.mem_singleton_self _)
         hzr⟩⟩⟩)
@@ -458,7 +485,7 @@ theorem sz_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h) {g : N
   exact .done _ ⟨_, At2.next hA hm hpc' ok_sz (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := sz) (B := mal) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-    ⟨⟨⟨hm.df.trans hS.df, hS.mf, hS.none, hS.g31⟩, σ', bl,
+    ⟨⟨⟨hm.df.trans hS.df, hS.mf, hS.none, hS.g31, hS.g30, hS.g36⟩, σ', bl,
       rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI⟩, hh⟩⟩
 
@@ -486,7 +513,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
     exact .done _ (.inl ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (frame_cov (A := mal) (B := hloop) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-      ⟨⟨hm.df.trans hM.df, hM.mf, hM.none, hM.g31⟩, hM.g33, σ', bl, [], hrt1,
+      ⟨⟨hm.df.trans hM.df, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩, hM.g33, σ', bl, [], hrt1,
         idx_leaf he (more := []) rfl hA hm hW hrt (fun _ h => h) (by rfl) hI,
         .inl ⟨by omega, rfl, rfl, rfl⟩⟩⟩)
   · -- `malloc(32 h)`
@@ -529,7 +556,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
         rcases hI1 with hI1 | ⟨h0, rfl, hzr⟩
         · exact .inl hI1
         · exact .inr ⟨h0, rfl, zeros_call he hrt1 hrsp1 hpost (List.mem_singleton_self _) hzr⟩
-      refine ⟨⟨hdf2, hM.mf, hM.none, hM.g31⟩, hM.g33, by omega, fun hne => ?_⟩
+      refine ⟨⟨hdf2, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩, hM.g33, by omega, fun hne => ?_⟩
       rw [h34] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
@@ -562,7 +589,7 @@ theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
   refine .done _ (.inl ⟨_, At2.next hA hm hpc' ok_malRet (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := malRet) (B := hloop) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-    ⟨⟨hm.df.trans hR.df, hR.mf, hR.none, hR.g31⟩, hR.g33, σ', bl, [(g 34, 32 * h)],
+    ⟨⟨hm.df.trans hR.df, hR.mf, hR.none, hR.g31, hR.g30, hR.g36⟩, hR.g33, σ', bl, [(g 34, 32 * h)],
       rtNow_leaf hA hrt hm hW (frame_writes he (more := []) rfl hA hrt),
       idx_leaf he (more := []) rfl hA hm hW hrt (fun b hb => List.mem_cons_of_mem _ hb) (by rfl) hI,
       .inr ⟨hR.hnz, hR.g33, rfl, hap⟩⟩⟩)

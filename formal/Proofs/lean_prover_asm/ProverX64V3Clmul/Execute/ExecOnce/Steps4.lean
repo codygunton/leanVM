@@ -285,7 +285,7 @@ theorem bkt_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
           obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hb'.symm.trans hreg11))
           obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
           rw [h39]; exact hsheap i hi)
-      { toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
+      { toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31, hL.g30, hL.g36⟩
         ne := hL.ne
         g33 := hL.g33
         tLt := htl
@@ -464,7 +464,7 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
           obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
           rw [hP.g46, addr_add]
           exact hheapT _ (by omega))
-      ⟨{ toP1Base := ⟨hm.df.trans hP.df, hP.mf, hP.none, hP.g31⟩
+      ⟨{ toP1Base := ⟨hm.df.trans hP.df, hP.mf, hP.none, hP.g31, hP.g30, hP.g36⟩
          ne := hP.ne
          g33 := hP.g33
          tLe := by omega
@@ -587,7 +587,7 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       have hagT : ∀ j < 4 * nc, st2.data.dmem.get? (g 32 + BitVec.ofNat 64 j) =
           st1.data.dmem.get? (g 32 + BitVec.ofNat 64 j) := hkeepB _ hXT
       refine
-        { toP1Base := ⟨hdf2, hP.mf, hP.none, hP.g31⟩
+        { toP1Base := ⟨hdf2, hP.mf, hP.none, hP.g31, hP.g30, hP.g36⟩
           g33 := hP.g33
           g43 := by show kS.eval E = _; rw [hkv, hlast]
           g45 := by show g 45 = _; rw [hP.g45, hlast]
@@ -636,7 +636,7 @@ theorem mr2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
   exact .done _ (.inl ⟨_, At2.next hA hm hpc' ok_mr2 (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := mr2) (B := p231) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-    { toP1Base := ⟨hm.df.trans hM.df, hM.mf, hM.none, hM.g31⟩
+    { toP1Base := ⟨hm.df.trans hM.df, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩
       g33 := hM.g33
       g43 := hM.g43
       g45 := hM.g45

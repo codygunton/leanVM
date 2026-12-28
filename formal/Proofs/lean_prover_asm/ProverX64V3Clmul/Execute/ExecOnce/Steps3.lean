@@ -489,7 +489,7 @@ theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
       (fun q hq => by cases hq)
       (frame_cov (A := item) (B := bkt) (mA := []) (mB := [(38, 32), (39, 32)]) rfl rfl rfl rfl
         (by rfl))
-      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
+      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31, hL.g30, hL.g36⟩
          ne := hL.ne
          g33 := hL.g33
          tLe := hL.tLe
@@ -546,7 +546,7 @@ theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
       (fun q hq => by cases hq)
       (align10 hreg10 (al16 (he2.al hL.ne) (G + 1)))
       (frame_cov (A := item) (B := grp) (mA := []) (mB := [(42, 16)]) rfl rfl rfl rfl (by rfl))
-      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
+      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31, hL.g30, hL.g36⟩
          ne := hL.ne
          g33 := hL.g33
          tLe := hL.tLe
@@ -634,7 +634,7 @@ theorem grp_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       (fun q hq => by cases hq)
       (align10 hreg10' (al16 (he2.al hL.ne) (G + 1 + 1)))
       (frame_cov (A := grp) (B := grp) (mA := [(42, 16)]) (mB := [(42, 16)]) rfl rfl rfl rfl (by rfl))
-      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
+      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31, hL.g30, hL.g36⟩
          ne := hL.ne
          g33 := hL.g33
          tLe := hL.tLe
@@ -735,7 +735,7 @@ theorem grp_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
       (fun q hq => by cases hq)
       (frame_cov (A := grp) (B := bkt) (mA := [(42, 16)]) (mB := [(38, 32), (39, 32)]) rfl rfl
         rfl rfl (by rfl))
-      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31⟩
+      ⟨{ toP1Base := ⟨hm.df.trans hL.df, hL.mf, hL.none, hL.g31, hL.g30, hL.g36⟩
          ne := hL.ne
          g33 := hL.g33
          tLe := hL.tLe

@@ -143,7 +143,7 @@ theorem tls_step (hp : Placed code k) (he : Entry c) {tb : BitVec 64}
     obtain ⟨hev2, hat2⟩ := p231_mem hT (fun X hX j hj => (hkeepB X hX j hj).trans (hsame X hX j hj))
       hP.ev hP.at'
     exact
-      { toP1Base := ⟨hdf2, hP.mf, hP.none, hP.g31⟩
+      { toP1Base := ⟨hdf2, hP.mf, hP.none, hP.g31, hP.g30, hP.g36⟩
         g33 := hP.g33
         g43 := hP.g43
         g45 := hP.g45

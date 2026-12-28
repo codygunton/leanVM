@@ -152,7 +152,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (covered_cov (fun _ _ => rfl) hcv1 fun _ h => h)
       ⟨hm.df.trans hdf, hrt1, by have := of_decide_eq_false hc1; simp only [maxCells] at this ⊢; omega,
-        ?_⟩⟩))
+        ?_, hmf⟩⟩))
     rintro ⟨i, hi, j, hj, -⟩
     omega
   · -- on to stream `i = 1`
@@ -209,7 +209,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {
     have hPI : PI c (gOf (σMf ++ σI1) E) st'.data :=
       ⟨hm.df.trans hdf, hrt1, by have := of_decide_eq_false hc1; simp only [maxCells] at this ⊢; omega,
         by rw [h23n], by rw [h23n]; exact hn2, by rw [h24, h23n], by rw [h25, h23n],
-        fun i hi ⟨j, hj, _⟩ => by rw [h23n] at hi; omega⟩
+        fun i hi ⟨j, hj, _⟩ => by rw [h23n] at hi; omega, hmf⟩
     exact .done _ (.inr (.inr ⟨_, At2.next hA hm hpc' hok2 hfr hal (fun q hq => by cases hq)
       (covered_cov (fun _ _ => rfl) hcv2 fun _ h => h) hPI, h23n⟩))
 
@@ -303,7 +303,7 @@ theorem headI_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {
         exact (BitVec.add_zero _).symm
     have hPJ : PJ c (gOf σJ0 E) st'.data :=
       { df := hm.df.trans hI.df, rt := hrt1, mf := hI.mf, ge := hI.ge, lt := hI.lt, g24 := hI.g24,
-        g25 := hI.g25, none := hI.none
+        g25 := hI.g25, none := hI.none, g30 := hI.g30
         j48 := by rw [h26]; rfl
         jlt := by rw [h26, h23]; have := hI.ge; show 0 < _; omega
         g27 := by rw [h27, h26]; rfl
@@ -414,7 +414,7 @@ theorem to_ok (he : Entry c) {A : Cut2} (hrsA : A.rs = baseRs ++ winRs 25 ++ win
     (frame_cov (B := ok) (g := g) (g' := gOf [] (A.envAt k g st.data)) (mA := winRs 25 ++ winRs 27)
       (mB := []) (by rw [hrsA, List.append_assoc]) rfl hdA rfl rfl)
     ⟨hm.df.trans hJ.df, rtNow_leaf hA hJ.rt hm (edgeOk2_within hok)
-      (frame_writes he (by rw [hrsA, List.append_assoc]) hA hJ.rt), hJ.mf, ?_⟩
+      (frame_writes he (by rw [hrsA, List.append_assoc]) hA hJ.rt), hJ.mf, ?_, hJ.g30⟩
   rintro ⟨i', hi', htw⟩
   have := none_succ hJ hne hl i' (by omega)
   exact this htw
@@ -459,7 +459,7 @@ theorem to_headI (he : Entry c) {A : Cut2} (hrsA : A.rs = baseRs ++ winRs 25 ++ 
     ⟨hm.df.trans hJ.df, rtNow_leaf hA hJ.rt hm (edgeOk2_within hok)
       (frame_writes he (by rw [hrsA, List.append_assoc]) hA hJ.rt), hJ.mf,
       by rw [h23]; omega, by rw [h23]; omega, by rw [h24, h23], by rw [h25, h23],
-      by rw [h23]; exact none_succ hJ hne hl⟩, h23⟩
+      by rw [h23]; exact none_succ hJ hne hl, hJ.g30⟩, h23⟩
   · refine fresh_win he (B := headI) (g' := gOf σINext E) (p := 10) rfl (fun j hj => ?_) rfl le_rfl
       (hA.fixed.base_eq.trans rfl) (hA.fixed.regs .rdi) (hA.fixed.regs .r9) (fun r hr b n hb => ?_)
       (hA.kept.trans (hm.kept_ro hA.wf))
@@ -527,6 +527,7 @@ theorem to_headJ (he : Entry c) {A : Cut2} (hrsA : A.rs = baseRs ++ winRs 25 ++ 
       rt := rtNow_leaf hA hJ.rt hm (edgeOk2_within hok)
         (frame_writes he (by rw [hrsA, List.append_assoc]) hA hJ.rt)
       mf := hJ.mf, ge := hJ.ge, lt := hJ.lt, g24 := hJ.g24, g25 := hJ.g25, none := hJ.none
+      g30 := hJ.g30
       j48 := by rw [h26]; omega
       jlt := by rw [h26]; show (g 26).toNat + 48 < 48 * (g 23).toNat; omega
       g27 := h27
