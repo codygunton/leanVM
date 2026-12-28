@@ -193,14 +193,13 @@ theorem start_seg {iv pi : LeanVM.Protocol.Digest256} {pv : ProverAsm.Statement.
       omega
 
 /-- **`layout::build`**, from its contract. `hpool`: what a dispatch may write is `HeapByte` of the start. `hold`: the
-workers' old lines are `SrcByte`. `hframe`, `hstat`: the frame's slots, the dispatcher's `IN_TASK` and `g_pow`'s table
-are in `Z`. The blocks that the stage frees are live by `BuildPre`. -/
+workers' old lines are `SrcByte`. `hframe`, `hstat`: the frame's slots and the dispatcher's `IN_TASK` are in `Z`. The
+blocks that the stage frees are live by `BuildPre`. -/
 theorem build_seg {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs}
     (hlive : ∀ b ∈ a.taken, b ∈ σ.live) (hh : HoleKept m m') (h : BuildPostRt rt S σ T pool wp cell tb sc loc a m m')
     (hpool : ∀ q, DispatchMem S σ pool wp T sc m q → HeapByte Z σ m q)
     (hold : ∀ q, RtMem σ T sc.lines m.dmem q → SrcByte σ m q) (hframe : ∀ q, InRegions (loc.frame m) q → Z q)
-    (hstat : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
-      InRange (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel) 56 q → Z q) :
+    (hstat : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → Z q) :
     ∃ σ', RunSeg Z σ m σ' m' ∧ ∃ lines', ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' pool wp cell T sc a.taken
       lines' m m' := by
   obtain ⟨σ', _, _, -, -, -, -, ⟨lines', hrt, -⟩, hk, -, -, hs, -⟩ := h
@@ -224,12 +223,11 @@ theorem build_seg {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {loc 
         rw [Option.isNone_iff_eq_none.mp hq] at this
         cases this
     · exact .inr (.inl (by simpa using hx))
-  · rcases hq with hq | hq | hq | hq | hq
+  · rcases hq with hq | hq | hq | hq
     · exact hpool q hq
-    · exact .inr (.inr (.inr (hstat q (.inl hq))))
+    · exact .inr (.inr (.inr (hstat q hq)))
     · exact .inr (.inr (.inr (hframe q hq)))
     · exact (hF q hq).heap
-    · exact .inr (.inr (.inr (hstat q (.inr hq))))
 
 end
 

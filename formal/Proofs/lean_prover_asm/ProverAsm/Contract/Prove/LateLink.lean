@@ -85,7 +85,7 @@ theorem At118.quiet (h : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1)
   obtain ⟨⟨-, a2⟩, -, a4⟩ := hC.after hD hk
   refine ⟨hsame q ?_, a2, fun b hb hx ↦ ho.2 b (a4 b hb hx) hx⟩
   have hnone : ¬ (m1.dmem.get? q).isNone := ProverAsm.Runtime.not_none_of_some hm
-  rintro ((hx | hx | hx | (hx | ⟨-, hx⟩) | (⟨i, hi, hx⟩ | hx | hx)) | hx | hx | hx | hx)
+  rintro ((hx | hx | hx | (hx | ⟨-, hx⟩) | (⟨i, hi, hx⟩ | hx | hx)) | hx | hx | hx)
   · exact hs hx
   · exact ho.1 hx
   · exact hnone hx
@@ -103,7 +103,6 @@ theorem At118.quiet (h : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1)
   · exact hF (h.flat _ (.inr (.inr (.inl hx))))
   · exact hfr hx
   · exact htk hx
-  · exact hstat (gPowTablesLabel, 56) (by simp [warmStatics]) hx
 
 /-- The static data that `LendOff` speaks of is held. -/
 theorem lateStat_flat (ht : sc.tbs 0 = tb) (hq : InRegions (lateStat sc) q ∨ ThreadRo q) : WarmFlat tb T sc q := by

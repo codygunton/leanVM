@@ -367,7 +367,7 @@ theorem end_post (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       · exact hq (.inl h1)
       · exact hf h1
       · exact hq (.inr (.inl h1))
-      · exact hq (.inr (.inr (.inr (.inl ⟨b, f1 b hb, h1⟩))))
+      · exact hq (.inr (.inr (.inr ⟨b, f1 b hb, h1⟩)))
       · exact h1
 
 end

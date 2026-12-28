@@ -661,10 +661,10 @@ rows). RSP is as at the start, the
 direction flag clear, the live registers and slots hold their values; the runtime after the dispatches
 (`DispatchRt`, the blocks the fragment frees `taken`): its invariant, every live block but the scratches' lines and
 `taken` still live, the pool ready for the next dispatch with the scratches' new lines, and the runtime owning
-nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; `g_pow`'s `TABLES` built or not;
-memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's slots, in the freed blocks
-and in `TABLES`; data memory kept but what the runtime could change at the start and the freed
-blocks (`free` may unmap them); the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
+nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; `g_pow`'s `TABLES` in place;
+memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's slots and in the freed blocks,
+so not in `TABLES`, which is built at the start; data memory kept but what the runtime could change at the start and the
+freed blocks (`free` may unmap them); the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
 those of the execution's trace at the start (the fragment moves the 224 bytes and frees none of the blocks),
     the layout's 208 bytes those of the start (moved into the `Witness`,
         so its placements' `Vec` has the same block); the trace's blocks
@@ -679,7 +679,7 @@ def BuildPostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
-      InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧
+      InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
     traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧

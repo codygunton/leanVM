@@ -115,7 +115,7 @@ def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell
     KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
-      InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧
+      InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
     (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
@@ -178,10 +178,10 @@ theorem HeldTo.buildEnd {σ0 : RtState} {off n unit : Nat} {R : BitVec 64 → Pr
     (hB : BuildEnd rt S σ σ' T pool wp cell tb sc lines' a m0 m1) : HeldTo m S σ' T { sc with lines := lines' } m1 := by
   obtain ⟨chunk, -, hr, -, -, -, hrt, -, -, -, hs, -⟩ := hB
   refine hR.build h hP ht (W := fun q ↦ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
-    InRegions (proveBuildLoc.frame m0) q ∨ InRange (addrOf gPowTablesLabel) 56 q) (fun q hq hx ↦ ?_) hrt
+    InRegions (proveBuildLoc.frame m0) q) (fun q hq hx ↦ ?_) hrt
     (hs.mono fun q hx ↦ ?_) hr
   · obtain ⟨r, hr, hin⟩ := id hq
-    rcases hx with hx | ⟨s, hs, hx⟩ | hx
+    rcases hx with hx | ⟨s, hs, hx⟩
     · exact h.held.cellsOff r (List.mem_append_left _ hr) _
         (List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), (by decide +kernel), rfl⟩) q hin hx
     · obtain ⟨i, hi, rfl⟩ := range_offset hx
@@ -190,14 +190,11 @@ theorem HeldTo.buildEnd {σ0 : RtState} {off n unit : Nat} {R : BitVec 64 → Pr
       rcases hs with rfl | rfl
       · exact inFrag_slot (o := 0) (n := 472) (by decide) hi
       · exact inFrag_slot (o := 480) (n := 2408) (by decide) hi
-    · exact h.link.off r hr (addrOf gPowTablesLabel, 56)
-        (List.mem_map.mpr ⟨(gPowTablesLabel, 56), (by decide +kernel), rfl⟩) q hin hx
-  · rcases hx with hx | hx | hx | hx | hx
+  · rcases hx with hx | hx | hx | hx
     · exact .inl hx
     · exact .inr (.inr (.inl hx))
-    · exact .inr (.inr (.inr (.inl hx)))
+    · exact .inr (.inr (.inr hx))
     · exact .inr (.inl hx)
-    · exact .inr (.inr (.inr (.inr hx)))
 
 end
 
