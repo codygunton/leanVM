@@ -263,7 +263,7 @@ def groups : List (List Ent) := [
   [(aOut, 248, z 248), (aWts, 4608, z 4608), (aStates, 24, z 24), (aQ, 8, w 0), (aRB, 24, z 24),
     (off aRB 24, 8, w 0)],
   -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim,
-      `μ` and `ρ`; its point; the
+  -- `μ` and `ρ`; its point; the
   -- codeword's unused words.
   [(off aData 168, 8, w 16), (off (off aData 168) 8, 8, w aZ.toNat), (off (off aData 168) 16, 8, w 16),
     (off (off aData 168) 24, 8, w 0), (off (off aData 168) 32, 24, (0 : E).toBytes), (off aData 224, 8, w 16),
