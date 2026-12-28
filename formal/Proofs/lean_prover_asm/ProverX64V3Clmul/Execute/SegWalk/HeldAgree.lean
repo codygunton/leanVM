@@ -201,7 +201,9 @@ theorem static_ctrl {c : BitVec 64} {mask : Nat} {ctrlB : Nat → UInt8}
 /-- **The machine where memory agrees on its footprint but the scalars and `TABLE`**, with a
 segment alike but for its scalars, which memory holds, and `bounded_dlog`'s table `tb'`, held in
 `d'` and off the machine's regions, its static groups and the vtable's word. -/
-theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
+theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb)
+    (hk : ∀ p, (InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p ∨
+      ∃ c ∈ emptyCtrls h, InRange c 16 p) → (d.get? p).isSome → (d'.get? p).isSome)
     (hag : ∀ p, (InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p ∨
       ∃ c ∈ emptyCtrls h, InRange c 16 p) → ¬ scalarsAt sa p → d'.get? p = d.get? p)
     (hmem : s'.mem = s.mem) (hb : SameBody s.seg s'.seg) (hsc : Scalars d' sa s'.seg)
@@ -352,7 +354,8 @@ theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
     pageCount := H.pageCount
     page := fun i hi ↦ wAgreeOff (o := 8 * i) (H.page i hi) (agR _ hpgt (hapS _ (by simp)))
       (by omega)
-    mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
+    mapped := fun r hr i hi ↦ hk _ (.inl ⟨r, by
+      simp only [segRegions, List.mem_cons, List.mem_append] at hr ⊢; tauto, ProverX64V3Clmul.Hints.inRange_off0 hi⟩) (H.mapped r hr i hi)
     cells := fun k hk' hr ↦ by
       rw [hreads] at hr
       have hpk : k / pageCells < n := by
@@ -364,7 +367,8 @@ theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
       exact CellAt.agree (H.cells k hk' hr) (hag'.sub (o := cellBytes * (k % pageCells)) (k := 32) (by
           unfold cellBytes pageCells
           have := Nat.mod_lt k (show 0 < 65536 by decide); omega))
-    live := fun b hb' ↦ ⟨(H.live b hb').1, fun i hi ↦ hk _ ((H.live b hb').2.1 i hi),
+    live := fun b hb' ↦ ⟨(H.live b hb').1, fun i hi ↦ hk _ (.inl ⟨b, by
+      simp only [segRegions, List.mem_cons, List.mem_append]; tauto, ProverX64V3Clmul.Hints.inRange_off0 hi⟩) ((H.live b hb').2.1 i hi),
       (H.live b hb').2.2⟩
     gpow := GPowAt.of_agree H.gpow fun p hp ↦ by
       rcases hp with hp | hp
@@ -372,7 +376,8 @@ theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
       · obtain ⟨r, hr, hp⟩ := hp
         exact (agT r (by simp [hr])).get hp
     inv := H.inv
-    gLive := fun b hb' ↦ ⟨(H.gLive b hb').1, fun i hi ↦ hk _ ((H.gLive b hb').2.1 i hi),
+    gLive := fun b hb' ↦ ⟨(H.gLive b hb').1, fun i hi ↦ hk _ (.inl ⟨b, by
+      simp only [segRegions, List.mem_cons, List.mem_append]; tauto, ProverX64V3Clmul.Hints.inRange_off0 hi⟩) ((H.gLive b hb').2.1 i hi),
       (H.gLive b hb').2.2⟩
     table := htab
     disj := H.disj
@@ -381,7 +386,7 @@ theorem SegHeld.scalarsT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept 
     offTable := hoff
     empty := fun c hc ↦ by
       obtain ⟨hnw, hm, ho, hgt, hap, -, hby⟩ := H.empty c hc
-      exact ⟨hnw, fun i hi ↦ hk _ (hm i hi), ho, hgt, hap, hoffE c hc,
+      exact ⟨hnw, fun i hi ↦ hk _ (.inr ⟨c, hc, ProverX64V3Clmul.Hints.inRange_off0 hi⟩) (hm i hi), ho, hgt, hap, hoffE c hc,
         BytesAt.agree hby (by simpa using agE c hc)⟩
     pos := H.pos
     caps := H.caps
@@ -400,7 +405,7 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
   have notSc : ∀ {b : BitVec 64} {k : Nat} {p : BitVec 64}, NoWrap b k → Apart sa segBytes b k →
       InRange b k p → ¬ scalarsAt sa p := fun hnw hap hp hs ↦
     not_inRange_of_apart' hnwS hnw hap (inRange_of_off (o := 248) (k := 18) hnwS (by decide) hs) hp
-  refine H.scalarsT hk (fun p hp ↦ hag p (hp.elim .inl fun h ↦ .inr (.inr h))) hmem hb hsc
+  refine H.scalarsT (fun p _ ↦ hk p) (fun p hp ↦ hag p (hp.elim .inl fun h ↦ .inr (.inr h))) hmem hb hsc
     (DlogTableAt.of_agree H.table fun p hp ↦ hag p (.inr (.inl hp)) fun hs ↦ ?_) H.offTable
     (fun c hc ↦ (H.empty c hc).2.2.2.2.2.1) H.vtableOff
   have hT := H.table
@@ -470,7 +475,7 @@ theorem SegHeld.agree (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d
 
 /-- **The machine where memory agrees on its footprint but `TABLE`**, with `bounded_dlog`'s table
 `tb'`, held in `d'` and off the machine's regions, its static groups and the vtable's word. -/
-theorem SegHeld.agreeT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
+theorem SegHeld.agreeT (H : SegHeld σ d sa h s pg pgt ga n gh tb)
     (hag : ∀ p, (InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p ∨
       ∃ c ∈ emptyCtrls h, InRange c 16 p) → d'.get? p = d.get? p)
     {tb' : Option GPowHdr} (htab : DlogTableAt σ d' tb')
@@ -482,7 +487,7 @@ theorem SegHeld.agreeT (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d 
   have hsc : ∀ o k, o + k ≤ segBytes → AgreeAt d d' (sa + BitVec.ofNat 64 o) k := fun o k hok ↦
     AgreeAt.of_inRange fun p hp ↦ hag p (.inl ⟨_, List.mem_cons_self, inRange_of_off hnwS hok hp⟩)
   have sc := Scalars.of_full H.full
-  exact H.scalarsT hk (fun p hp _ ↦ hag p hp) rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact H.scalarsT (fun p hp hm ↦ (hag p hp).symm ▸ hm) (fun p hp _ ↦ hag p hp) rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     ⟨WordAt.of_agree sc.used (hsc 248 8 (by decide)),
       WordAt.of_agree sc.parLo (hsc 256 4 (by decide)),
       WordAt.of_agree sc.counts (hsc 260 4 (by decide)),

@@ -647,6 +647,7 @@ theorem FrameOk.of_opStep (O : SegOn rt S σ sa h s pg pgt ga n gh tb m0) {R : B
     table := OffTable.of_opStep hs hnwF hpos hmF hownF hblkF hF.table
     lookups := hF.lookups
     frob := hF.frob
+    errno := hF.errno
     vtable := hF.vtable
     pools := hF.pools
     segConsts := hF.segConsts }, fun l hl ↦ ?_⟩
