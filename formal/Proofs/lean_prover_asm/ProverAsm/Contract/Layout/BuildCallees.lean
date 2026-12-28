@@ -348,7 +348,8 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     FillCtxAt m.dmem ctx kind a ∧ WindowsAt m.dmem (reg m .rdx) a.windows ∧
     (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
       FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
-    (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧ ¬ PoolMem pool wp T m.dmem p ∧
+    (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧
+      ¬ (DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p) ∧
       ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∧ ¬ InRange gt 56 p ∧
       ¬ InRegions (gPowBlocks m.dmem) p) ∧
     Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧

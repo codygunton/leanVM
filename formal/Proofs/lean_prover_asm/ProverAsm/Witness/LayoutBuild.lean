@@ -825,6 +825,57 @@ theorem blocks_sB : proveBuildLoc.blocks sB = bk := rfl
 
 theorem program_sB : proveBuildLoc.program sB = pg := rfl
 
+/-- The layout holds at each address `a0` with its 26 words, where its placements' buffer holds their words. -/
+theorem layoutAt_of {d : DataMem} {a0 : BitVec 64} (hly : HoldsAt d a0 (layWs.flatMap w))
+    (hpl : HoldsAt d pl (plWs.flatMap w)) :
+    LayoutAt d a0 argsB.layout := by
+  unfold ProverAsm.Contract.Bus.Callees.LayoutAt LBlocksVecAt Words6At
+  refine ⟨⟨8, vecEmpty hly 0 (by decide) (by bv_omega) (by decide) (by decide) (by decide),
+      fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+    ⟨8, vecEmpty hly 3 (by decide) rfl (by decide) (by decide) (by decide),
+      fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+    ⟨8, vecEmpty hly 6 (by decide) rfl (by decide) (by decide) (by decide),
+      fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
+    ⟨pl, ⟨210, usz_ws hly 9 _ (by decide) rfl (by decide) (by decide),
+        usz_ws hly 10 _ (by decide) (by simp only [off]; bv_omega) (by decide) (by decide),
+        usz_ws hly 11 _ (by decide) (by simp only [off]; bv_omega)
+          (by decide) (by decide),
+        by decide, by decide, by decide, by decide⟩,
+      fun i hi ↦ ?_⟩,
+    usz_ws hly 12 _ (by decide) rfl (by decide) (by decide),
+    usz_ws hly 13 _ (by decide) rfl (by decide) (by decide), fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+  · have hi' : i < 210 := hi
+    have hb : ∀ j, off (off pl (24 * i)) (8 * j) = pl + BitVec.ofNat 64 (8 * (3 * i + j)) := fun j ↦ by
+      rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * i + 8 * j = 8 * (3 * i + j) by omega]
+    have hw := plWs_ok i hi'
+    have hl : 3 * i + 2 < plWs.length := by simp [plWs]; omega
+    have u : ∀ j < 3, UsizeAt d (off (off pl (24 * i)) (8 * j)) plWs[3 * i + j]! := fun j hj ↦
+      usz_ws hpl (3 * i + j) _ (by omega) (hb j) (getElem!_pos plWs _ (by omega)).symm
+        (by have := (plWs_ok i hi' j hj).2.2.2; omega)
+    show OptPlacementAt d (off pl (24 * i)) (pls[i]'hi)
+    rw [← getElem!_pos pls i hi]
+    cases hp : pls[i]! with
+    | none =>
+      have := u 0 (by decide); rw [(hw 0 (by decide)).1 rfl, hp] at this
+      simpa [OptPlacementAt] using this
+    | some p =>
+      simp only [OptPlacementAt]
+      refine ⟨?_, ?_, ?_⟩
+      · have := u 0 (by decide); rw [(hw 0 (by decide)).1 rfl, hp] at this; simpa using this
+      · have := u 1 (by decide); rw [(hw 1 (by decide)).2.1 rfl p hp] at this; simpa using this
+      · have := u 2 (by decide); rw [(hw 2 (by decide)).2.2.1 rfl p hp] at this; simpa using this
+  · rw [show argsB.layout.taus[i] = [0, 0, 0, 0, 0, 9].getD i 0 by interval_cases i <;> rfl]
+    refine usz_ws hly (14 + i) ([0, 0, 0, 0, 0, 9].getD i 0) (by simp [layWs]; omega) ?_ (by interval_cases i <;> rfl)
+      (by interval_cases i <;> decide)
+    show off (off a0 112) (8 * i) = _
+    simp only [off]
+    bv_omega
+  · rw [show argsB.layout.rows[i] = 0 by interval_cases i <;> rfl]
+    refine usz_ws hly (20 + i) 0 (by simp [layWs]; omega) ?_ (by interval_cases i <;> rfl) (by decide)
+    show off (off a0 160) (8 * i) = _
+    simp only [off]
+    bv_omega
+
 /-- The arguments hold in a memory holding the input regions' bytes. -/
 theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsAt d ins (z 48))
     (hex : HoldsAt d ex (execWs.flatMap w)) (hbc : HoldsAt d bc (z 8)) (hbk : HoldsAt d bk (bkWs.flatMap w))
@@ -870,52 +921,7 @@ theorem at_of (d : DataMem) (hpg : HoldsAt d pg (pgWs.flatMap w)) (hins : HoldsA
       wordAt_z hins 8 4 (by decide) (by decide), wordAt_z hins 12 4 (by decide) (by decide)⟩
   · exact ⟨vecEmpty hbk 0 (by decide) (by decide) (by decide) (by decide) (by decide),
       fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
-  · unfold ProverAsm.Contract.Bus.Callees.LayoutAt LBlocksVecAt Words6At
-    refine ⟨⟨8, vecEmpty hly 0 (by decide) (by decide) (by decide) (by decide) (by decide),
-        fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-      ⟨8, vecEmpty hly 3 (by decide) (by decide) (by decide) (by decide) (by decide),
-        fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-      ⟨8, vecEmpty hly 6 (by decide) (by decide) (by decide) (by decide) (by decide),
-        fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩,
-      ⟨pl, ⟨210, usz_ws hly 9 _ (by decide) (by decide) (by decide) (by decide),
-          usz_ws hly 10 _ (by decide) (by decide) (by decide) (by decide),
-          usz_ws hly 11 _ (by decide) (by decide)
-            (by decide) (by decide),
-          by decide, by decide, by decide, by decide⟩,
-        fun i hi ↦ ?_⟩,
-      usz_ws hly 12 _ (by decide) (by decide) (by decide) (by decide),
-      usz_ws hly 13 _ (by decide) (by decide) (by decide) (by decide), fun i hi ↦ ?_, fun i hi ↦ ?_⟩
-    · have hi' : i < 210 := hi
-      have hb : ∀ j, off (off pl (24 * i)) (8 * j) = pl + BitVec.ofNat 64 (8 * (3 * i + j)) := fun j ↦ by
-        rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add, show 24 * i + 8 * j = 8 * (3 * i + j) by omega]
-      have hw := plWs_ok i hi'
-      have hl : 3 * i + 2 < plWs.length := by simp [plWs]; omega
-      have u : ∀ j < 3, UsizeAt d (off (off pl (24 * i)) (8 * j)) plWs[3 * i + j]! := fun j hj ↦
-        usz_ws hpl (3 * i + j) _ (by omega) (hb j) (getElem!_pos plWs _ (by omega)).symm
-          (by have := (plWs_ok i hi' j hj).2.2.2; omega)
-      show OptPlacementAt d (off pl (24 * i)) (pls[i]'hi)
-      rw [← getElem!_pos pls i hi]
-      cases hp : pls[i]! with
-      | none =>
-        have := u 0 (by decide); rw [(hw 0 (by decide)).1 rfl, hp] at this
-        simpa [OptPlacementAt] using this
-      | some p =>
-        simp only [OptPlacementAt]
-        refine ⟨?_, ?_, ?_⟩
-        · have := u 0 (by decide); rw [(hw 0 (by decide)).1 rfl, hp] at this; simpa using this
-        · have := u 1 (by decide); rw [(hw 1 (by decide)).2.1 rfl p hp] at this; simpa using this
-        · have := u 2 (by decide); rw [(hw 2 (by decide)).2.2.1 rfl p hp] at this; simpa using this
-    · rw [show argsB.layout.taus[i] = [0, 0, 0, 0, 0, 9].getD i 0 by interval_cases i <;> rfl]
-      refine usz_ws hly (14 + i) ([0, 0, 0, 0, 0, 9].getD i 0) (by simp [layWs]; omega) ?_ (by interval_cases i <;> rfl)
-        (by interval_cases i <;> decide)
-      show off (off (rsp + BitVec.ofNat 64 2432) 112) (8 * i) = _
-      simp only [off]
-      bv_omega
-    · rw [show argsB.layout.rows[i] = 0 by interval_cases i <;> rfl]
-      refine usz_ws hly (20 + i) 0 (by simp [layWs]; omega) ?_ (by interval_cases i <;> rfl) (by decide)
-      show off (off (rsp + BitVec.ofNat 64 2432) 160) (8 * i) = _
-      simp only [off]
-      bv_omega
+  · exact layoutAt_of hly hpl
 
 /-- A region of the arguments holds in any memory that agrees with `dmB` on the inputs. -/
 theorem agreeB {d : DataMem} (hd : ∀ p, argsB.inputs p → d.get? p = dmB.get? p) {a : BitVec 64}
@@ -965,69 +971,6 @@ theorem buildReadsB : buildReads proveBuildLoc sB = [(ex, 296), (bk, 24), (pg, 2
   rw [buildReads, exec_sB, blocks_sB, program_sB, h8, h16]
   rfl
 
-/-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
-while it writes (`buildReadsB`). -/
-theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-    buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000] ++ (tableRegions
-        allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
-        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++
-      [(addrOf gPowTablesLabel, 56)] =
-    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24), (pg, 24), (ins, 48)] ++
-      (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
-        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++ [(0x7000, 56)] := by
-  have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
-  rw [ht, buildReadsB, vt_B, addr_gpt]
-  exact congrArg (fun l ↦ l ++ (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
-        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++ [(0x7000, 56)]) (by decide)
-
-theorem stackB : StackOk sB stackBytes := by
-  refine ⟨by decide, by decide, ?_⟩
-  show Mapped dmB (rsp - BitVec.ofNat 64 stackBytes) (stackBytes + 8)
-  refine mapped_append (mapped_of h_st stackBytes (List.length_replicate ..).ge) ?_
-  rw [show rsp - BitVec.ofNat 64 stackBytes + BitVec.ofNat 64 stackBytes = rsp by decide]
-  exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
-
-theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr stackBytes 2888
-    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000] ++ (tableRegions
-          allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
-        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++
-      [(addrOf gPowTablesLabel, 56)]) sB (tlsIndexRegions [0x38000]) := by
-  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
-    gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
-    fun p hs hin ↦ ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackB
-      (by unfold OffStack NoWrap Apart; decide) p hin hs, fun b hb ↦ ?_⟩
-  · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
-    exact ⟨fun h ↦ h, notScB (by omega)⟩
-  · rw [writesB]
-    exact sharedApart_regions poolLay (staticsLay 0x6000 0x1000) (fun _ ↦ poolMemB_in)
-      (fun _ ↦ statics_in addr_topology addr_pool (gp := 0x1000) (by decide +kernel)) (fun _ h ↦ workerMemB_in h)
-      (fun h ↦ absurd h (by decide)) (fun h ↦ absurd h (by decide))
-      (by rw [addr_topology]; exact noWrap_of (by decide))
-      (by rw [addr_pool]; exact noWrap_of (by decide))
-      (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide +kernel))
-      (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
-  · simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
-    unfold Apart
-    rw [rsp8]
-    rcases hb with rfl | rfl | rfl | rfl | rfl <;> decide
-
-theorem liveInB : proveBuildLoc.liveIn sB := by
-  show wordOf dmB (off rsp 112) 8 = wordOf dmB (off pg 16) 8
-  rw [wordOf_ws (b := off rsp 112) h_fr1 14 1 (by decide) (by decide) (by decide) (by decide),
-    wordOf_ws (b := off pg 16) h_pg 2 1 (by decide) (by decide) (by decide) (by decide)]
-
-theorem panicB : PanicFree stackBytes (rdB ++ scr.regions 1) sB := by
-  rw [PanicFree, addr_panic]
-  refine ⟨by unfold OffStack NoWrap Apart; decide, fun p ⟨r, hr, hin⟩ ⟨r', hr', hin'⟩ ↦ ?_⟩
-  obtain rfl := List.mem_singleton.1 hr
-  have := inRange_bound (by decide : (0x1000 : BitVec 64).toNat = 0x1000) hin (by decide)
-  rcases List.mem_append.1 hr' with hr' | hr'
-  · obtain ⟨hw, hb⟩ := rd_bound r' hr'
-    have := inRange_bound rfl hin' hw
-    omega
-  · exact notScB (by omega) ⟨r', hr', hin'⟩
-
 theorem rowsBlocks_nil {d : DataMem} {a : BitVec 64} {size : Nat} (h0 : wordOf d a 8 = 0)
     (h2 : wordOf d (off a 16) 8 = 0) : rowsBlocks d a size = [] := by
   simp only [rowsBlocks, ownedBlock, h0, h2, ↓reduceIte, List.range_zero, List.flatMap_nil, List.append_nil]
@@ -1059,6 +1002,70 @@ theorem traceBlocksB : traceBlocks sB.dmem (off (proveBuildLoc.exec sB) 56) = [(
     ownedBlock, e 31 (by decide) (off (off ex 56) 192) (by decide),
     e 32 (by decide) (off (off (off ex 56) 192) 8) (by decide)]
   decide
+
+/-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
+while it writes (`buildReadsB`). -/
+theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
+    buildReads proveBuildLoc sB ++ [(bc, 4)] ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000] ++ (tableRegions
+        allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++
+      [(addrOf gPowTablesLabel, 56)] =
+    [(0x100000, 472), (0x1001E0, 2408), (0x39000, 1), (ex, 296), (bk, 24), (pg, 24), (ins, 48), (bc, 4)] ++
+      (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++ [(0x7000, 56)] := by
+  have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
+  rw [ht, buildReadsB, vt_B, addr_gpt]
+  exact congrArg (fun l ↦ l ++ (vtB ++ (tableRegions allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++ [(0x7000, 56)]) (by decide)
+
+theorem stackB : StackOk sB stackBytes := by
+  refine ⟨by decide, by decide, ?_⟩
+  show Mapped dmB (rsp - BitVec.ofNat 64 stackBytes) (stackBytes + 8)
+  refine mapped_append (mapped_of h_st stackBytes (List.length_replicate ..).ge) ?_
+  rw [show rsp - BitVec.ofNat 64 stackBytes + BitVec.ofNat 64 stackBytes = rsp by decide]
+  exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
+
+theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr stackBytes 2888
+    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
+      buildReads proveBuildLoc sB ++ traceBlocks sB.dmem (off (proveBuildLoc.exec sB) 56) ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [0x38000] ++ (tableRegions
+          allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+        ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++
+      [(addrOf gPowTablesLabel, 56)]) sB (tlsIndexRegions [0x38000]) := by
+  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
+    gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
+    fun p hs hin ↦ ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackB
+      (by unfold OffStack NoWrap Apart; decide) p hin hs, fun b hb ↦ ?_⟩
+  · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
+    exact ⟨fun h ↦ h, notScB (by omega)⟩
+  · rw [traceBlocksB, writesB]
+    exact sharedApart_regions poolLay (staticsLay 0x6000 0x1000) (fun _ ↦ poolMemB_in)
+      (fun _ ↦ statics_in addr_topology addr_pool (gp := 0x1000) (by decide +kernel)) (fun _ h ↦ workerMemB_in h)
+      (fun h ↦ absurd h (by decide)) (fun h ↦ absurd h (by decide))
+      (by rw [addr_topology]; exact noWrap_of (by decide))
+      (by rw [addr_pool]; exact noWrap_of (by decide))
+      (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide +kernel))
+      (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
+  · simp only [σB, List.mem_cons, List.not_mem_nil, or_false] at hb
+    unfold Apart
+    rw [rsp8]
+    rcases hb with rfl | rfl | rfl | rfl | rfl <;> decide
+
+theorem liveInB : proveBuildLoc.liveIn sB := by
+  show wordOf dmB (off rsp 112) 8 = wordOf dmB (off pg 16) 8
+  rw [wordOf_ws (b := off rsp 112) h_fr1 14 1 (by decide) (by decide) (by decide) (by decide),
+    wordOf_ws (b := off pg 16) h_pg 2 1 (by decide) (by decide) (by decide) (by decide)]
+
+theorem panicB : PanicFree stackBytes (rdB ++ scr.regions 1) sB := by
+  rw [PanicFree, addr_panic]
+  refine ⟨by unfold OffStack NoWrap Apart; decide, fun p ⟨r, hr, hin⟩ ⟨r', hr', hin'⟩ ↦ ?_⟩
+  obtain rfl := List.mem_singleton.1 hr
+  have := inRange_bound (by decide : (0x1000 : BitVec 64).toNat = 0x1000) hin (by decide)
+  rcases List.mem_append.1 hr' with hr' | hr'
+  · obtain ⟨hw, hb⟩ := rd_bound r' hr'
+    have := inRange_bound rfl hin' hw
+    omega
+  · exact notScB (by omega) ⟨r', hr', hin'⟩
 
 theorem regionsB (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h1 : ∀ r ∈ rs, OffStackD m S r.1 r.2)
@@ -1188,6 +1195,56 @@ theorem rowsFitB : RowsFitTaus argsB := fun t _ => by
   generalize ProverAsm.Model.Witness.Tables.tables.getD t .set = k
   cases k <;> simp [fillRows, trace0]
 
+/-- **The hole is unmapped**: every region ends below `2 ^ 62`. -/
+theorem holeB : HoleUnmapped dmB := fun q hq ↦ by
+  have hl : ∀ r ∈ (entsB ++ bufEnts).map fun e ↦ (e.1, e.2.1), r.1.toNat + r.2 ≤ 2 ^ 62 := by
+    rw [List.map_append, show bufEnts.map (fun e ↦ (e.1, e.2.1)) =
+      [((0x1000000 : BitVec 64), 8 * 2 ^ 16), (0x2000000, 8 * 2 ^ 16)] from rfl]
+    decide +kernel
+  unfold dmB
+  rw [ProverAsm.Witness.Commit.get?_storeAll_out q (entsB ++ bufEnts) {} fun e he i hi he' ↦ ?_]
+  · simp
+  have hr := hl _ (List.mem_map.mpr ⟨e, he, rfl⟩)
+  rw [(List.mem_append.mp he).elim (entsB_len e) (bufEnts_len e)] at hi
+  simp only at hr
+  have e1 : (e.1 + BitVec.ofNat 64 i).toNat = e.1.toNat + i := toNat_off rfl i (by omega)
+  have := hq.1
+  rw [← he', e1] at this
+  omega
+
+/-- **The layout's heap bytes**, the placements' buffer, are off the frame, and the fragment frees nothing. -/
+theorem layoutOffB : LayoutOff proveBuildLoc argsB sB := by
+  intro d a0 hd hw
+  have ht : argsB.taken = [] := by simp [BuildArgs.taken, argsB]
+  have hL : proveBuildLoc.layout sB = rsp + 2432#64 := by decide
+  rw [hL] at hw
+  have h208 : (layWs.flatMap w).length = 208 := by rw [length_ws]; decide
+  have h5040 : (plWs.flatMap w).length = 5040 := by rw [length_ws]; rfl
+  have h1 : HoldsAt d a0 (layWs.flatMap w) := by
+    intro i hi
+    have e1 := hw i (Nat.lt_of_lt_of_eq hi h208)
+    have e2 := h_lay i hi
+    exact e1.trans e2
+  have h2 : HoldsAt d pl (plWs.flatMap w) := by
+    intro i hi
+    have hi' : i < 5040 := Nat.lt_of_lt_of_eq hi h5040
+    have hv := h_pl i hi
+    have hin : InRange pl 5040 (pl + BitVec.ofNat 64 i) := inRange_add hi'
+    have hb := inRange_bound (by decide : pl.toNat = 0x214000) hin (by decide)
+    have hi1 : argsB.inputs (pl + BitVec.ofNat 64 i) := ⟨(pl, 5040), by decide, hin⟩
+    have hf : ¬ InRange (rspOf sB) proveBuildLoc.frameBytes (pl + BitVec.ofNat 64 i) := by
+      rw [show proveBuildLoc.frameBytes = 2888 from rfl]
+      exact notIn (by decide : (rspOf sB).toNat = 0x100000) (by decide) (by omega)
+    have ht' : ¬ InRegions argsB.taken (pl + BitVec.ofNat 64 i) := by
+      rw [ht]
+      rintro ⟨_, h, _⟩
+      exact absurd h List.not_mem_nil
+    have hm : (sB.dmem.get? (pl + BitVec.ofNat 64 i)).isSome := by
+      rw [show sB.dmem = dmB from rfl, hv]
+      rfl
+    exact (hd _ hi1 hm hf ht').trans hv
+  exact layoutAt_of h1 h2
+
 /-- **The build fragment's preconditions hold** at `prove_execution`'s location, with `stackBytes` of stack, on one
 started thread. -/
 theorem build_pre :
@@ -1239,7 +1296,7 @@ theorem build_pre :
         subst hb
         have hb := (inRange_bound (A := 0x212000) rfl hq (by decide)).1
         exact fun hx ↦ hx.elim (notPoolB (.inr (by omega))) fun hx ↦ absurd hx.1 (by decide),
-      placementsB.1, placementsB.2.1, placementsB.2.2, by decide, tablesBuiltB⟩
+      placementsB.1, placementsB.2.1, placementsB.2.2, by decide, tablesBuiltB, layoutOffB, holeB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]

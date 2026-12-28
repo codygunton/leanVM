@@ -125,7 +125,8 @@ def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell
         LeanVM.Protocol.Verifier.keccakDepth a.trace.keccak.size) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), ∀ i < T, b ≠ lineBlock (lines' i)) ∧
     traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
-    ∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)
+    (∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)) ∧
+    TablesApart S T wp { sc with lines := lines' } (traceBlocks m'.dmem (loc.trace m)) m'
 
 /-- **The state at 2656**, where `commit_chain` starts, with its premises on the state but for the image's: the
 commitment's and `ood_sample`'s preconditions but for what the transcript's start gives, the trace that the code is

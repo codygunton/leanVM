@@ -134,8 +134,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.frame
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     FragmentFrame σ pool wp cell T sc S 2888 (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++
-      buildReads proveBuildLoc m ++ (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-          buildRod) ++
+      buildReads proveBuildLoc m ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
       [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
   h.2.2.1
 
@@ -245,7 +245,17 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.keccakTau
 /-- `g_pow`'s `TABLES` is built. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.tablesBuilt
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : TablesBuilt m.dmem :=
-  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).2.2.2.2
+  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).2.2.2.2.1
+
+/-- The layout's heap bytes are off the frame and off the blocks that the build frees. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.layoutOff
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : LayoutOff proveBuildLoc a m :=
+  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).2.2.2.2.2.1
+
+/-- No byte of the hole is data memory. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.hole
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : HoleUnmapped m.dmem :=
+  (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre
@@ -431,8 +441,8 @@ theorem lab_static (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
   rcases hq with rfl | rfl
   · exact List.mem_append_right _ List.mem_cons_self
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _
-      (List.mem_append_right _ List.mem_cons_self)))))
+      (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_right _ List.mem_cons_self))))))
 
 /-- **`.LCPI325_0`**, the first of `buildTables`: its bytes `nibbleReduceBytes` at its label, apart from the stack,
 16-byte aligned. -/
