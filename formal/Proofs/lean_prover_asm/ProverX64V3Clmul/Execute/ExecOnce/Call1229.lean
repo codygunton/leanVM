@@ -88,10 +88,12 @@ theorem ok_call : writesWithin wv1216.S2 [(0, 0, 8)] = true ∧ writesWithin wv1
 variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 g : Nat → BitVec 64} {st : MachineState}
   {P : (Nat → BitVec 64) → MachineData → Prop}
 
-/-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`). -/
-theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
+/-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`), with the walk's leaf for the
+return. -/
+theorem to_call_leaf (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
     (hA : AtD k c D c1216 P g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data ∧
+      Match (c1216.envAt k g st.data) wv1216.S2 st'.data ∧ retOf st'.data = Host.addrOf (k + 1230)) st := by
   have hrs : c1216.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   refine At2.walk hp hA wv1216 ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_,
     fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -115,7 +117,7 @@ theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 :
       keeps := hA.kept.trans (hm.kept_ro hA.wf)
       frame := fun j h1 h2 ↦ ?_
       rt := fun σ' bl hrt ↦ ⟨rtNow_leaf hA hrt hm ok_call.2 (frame_writes he hrs hA hrt), fun a ha ↦
-        held_leaf he hrs hA hm ok_call.2 hrt ha⟩ }⟩
+        held_leaf he hrs hA hm ok_call.2 hrt ha⟩ }, hm, hpc.2⟩
   · rw [show reg st'.data .r8 = _ from hm.regs .r8 _ r6]
     show (c1216.envAt k g st.data).base 4 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (show (c1216.envAt k g st.data).regions[4]? = some (g Reg64.r9.idx, 24) from rfl),
@@ -127,6 +129,12 @@ theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 :
     rw [frame_off he (o := j) (by omega)] at h3 h4
     dsimp only at h3 h4
     omega
+
+/-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`). -/
+theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
+    (hA : AtD k c D c1216 P g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data) st :=
+  (to_call_leaf hp he h175 h67 hA).mono fun _ h ↦ ⟨h.1, h.2.1⟩
 
 #guard_axioms to_call
 
