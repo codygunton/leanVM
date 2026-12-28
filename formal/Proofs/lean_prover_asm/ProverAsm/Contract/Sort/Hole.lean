@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Sort.Specs
 public import ProverAsm.Bus.X64.Sort.Move
+public import ProverAsm.Bus.X64.Sort.Stop
 public import ProverAsm.Runtime.BarFix
 
 /-!
@@ -10,7 +11,8 @@ public import ProverAsm.Runtime.BarFix
 A sort's contract (`SortPost`) lets the callee change every byte that was no data memory. A caller that must keep the runtime's hole unmapped
 (`HoleKept`) needs more. `IpnsortHoleSpec` is the contract with it, and `ipnsort_hole` gives it from the contract for EVERY runtime, as the sort's own
 proof has it (`Bus.X64.Sort.IpnP.ipnsort_spec` is for each `rt`): read the contract at the runtime that also owns the unmapped bytes of the hole and
-whose invariant says that they are unmapped (`holeRt`).
+whose invariant says that they are unmapped (`holeRt`). `ipnsort_holeS` is the step for a run that ends at its return or
+at `Stp`.
 -/
 
 namespace ProverAsm.Contract.Sort
@@ -56,9 +58,12 @@ def holeRt (rt : Runtime) (σ : RtState) : Runtime where
 
 end
 
-/-- **`ipnsort` leaves the hole alone**, from its contract for each runtime. -/
-theorem ipnsort_hole [Host] {S : Nat} (h : ∀ rt, IpnsortSpec rt S) (rt : Runtime) : IpnsortHoleSpec rt S := by
-  intro σ xs m hpre
+/-- **`ipnsort` leaves the hole alone**, from its contract for each runtime, a run ending at its return or at `Stp`. -/
+theorem ipnsort_holeS [Host] {Stp : MachineState → Prop} {S : Nat}
+    (h : ∀ rt, ProverAsm.Bus.X64.Sort.IpnsortS Stp rt S) (rt : Runtime) (σ : RtState) (xs : List (Nat × Nat × Nat)) :
+    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! ipnsortLabel) (SortPre rt S σ TripleAt 24 21 xs) (fun m m' =>
+      SortPost rt S σ TripleAt 24 (List.Pairwise fun x y ↦ x.2.2 ≤ y.2.2) xs m m' ∧ HoleKept m m') := by
+  intro m hpre
   let U : BitVec 64 → Prop := fun p => InHole p ∧ m.dmem.get? p = none
   have hU : ∀ p, U p → (m.dmem.get? p).isSome → False := fun p hp hs => by rw [hp.2] at hs; cases hs
   have own : ∀ {p}, (m.dmem.get? p).isSome → ¬ σ.own p → ¬ (withU U σ).own p := fun hs hn ho => ho.elim hn fun hp => hU _ hp hs
@@ -86,6 +91,10 @@ theorem ipnsort_hole [Host] {S : Nat} (h : ∀ rt, IpnsortSpec rt S) (rt : Runti
       · exact .inr ho
   · rw [(hpost.2.1.2 p ⟨hp, Option.isNone_iff_eq_none.mp hn⟩).2]
     rfl
+
+/-- **`ipnsort` leaves the hole alone**, from its contract for each runtime. -/
+theorem ipnsort_hole [Host] {S : Nat} (h : ∀ rt, IpnsortSpec rt S) (rt : Runtime) : IpnsortHoleSpec rt S :=
+  ipnsort_holeS h rt
 
 end
 

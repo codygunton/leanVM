@@ -128,10 +128,10 @@ structure Hyp (C : Code s At le) (rt : Runtime) (S : Nat) (σ : RtState) (xs : L
   mov : Moves At s.sz
   sorted : (heapsort le xs).Pairwise le
 
-/-- Where a run ends. -/
+/-- Where a run ends: at its return, the code calling no stop entry. -/
 abbrev DoneH (s : Shape) (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop)
     (le : α → α → Prop) (xs : List α) (m0 : MachineData) : MachineState → Prop :=
-  Done rt S σ At s.sz (List.Pairwise le) xs m0
+  DoneS NoStop rt S σ At s.sz (List.Pairwise le) xs m0
 
 /-- A step's end: the return, or a cut of smaller measure. -/
 abbrev Next (s : Shape) (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop)

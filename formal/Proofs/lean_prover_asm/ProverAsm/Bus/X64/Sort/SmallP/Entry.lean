@@ -169,9 +169,10 @@ theorem pairwise_short {L : List T} (h : L.length < 2) : L.Pairwise Le := by
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
-/-- Where a run ends. -/
+/-- Where a run ends: at its return. The one stop entry the code calls, `panic_on_ord_violation`, is never reached
+(`od_step`). -/
 abbrev DoneP (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : MachineState → Prop :=
-  Done rt S σ TripleAt 24 (List.Pairwise Le) xs m0
+  DoneS NoStop rt S σ TripleAt 24 (List.Pairwise Le) xs m0
 
 /-- The length, as the entry has it. -/
 theorem rsi_eq (hpre : Pre rt S σ xs m0) : reg m0 .rsi = BitVec.ofNat 64 xs.length := by
