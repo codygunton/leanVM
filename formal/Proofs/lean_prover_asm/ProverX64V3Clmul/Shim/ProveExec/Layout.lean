@@ -11,7 +11,8 @@ starts from, at the runtime's state of the entry. `LayoutPre` is what that takes
 `8` modulo `16`, as at any call; the live blocks off the call's stack; the program's length data memory apart from the
 stack, the runtime, the GOT slots, the result and the execution; and the sizes that a run and a program have. The bound
 on the program's length (`progLe`) comes from `Program::new`, which refuses a program of more than `2^MAX_LOG_BYTECODE`
-instructions, the verifier's `30`.
+instructions, the verifier's `30`: its producer is `StartProgram.len` (`Shim/StartLen.lean`, with the proof of
+`Program::new`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
