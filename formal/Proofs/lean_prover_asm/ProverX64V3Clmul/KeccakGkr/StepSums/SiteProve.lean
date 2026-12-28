@@ -12,7 +12,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 - The window from the opening (directive 1059, the store to `Pool::entry`) to `drain`'s call (1071), with the wake loop (its cut, the read of a worker's
   flag, 1323): the pool in R15, no slot of the frame (`QuietOpen` by `Open.quietOpen_view`).
 - The wait from the call's return (1072) to 1091: `Pool::entry` closed, then `Pool::exited` read until all that joined have left (`sums_quiet`).
-- `AtOpen.dispatchAt`, `AtOpen.sums`: from the site's state at the opening (`AtOpen`), the pool's one contract and the trampoline's proof, the whole
+- `AtOpen.dispatchAt`, `AtOpen.sums`: from the site's state at the opening (`AtOpen`), the pool's dispatches (`ClaimDrains`) and the trampoline's proof, the whole
   dispatch: the buffer holds the model's `stepSums`.
 -/
 
@@ -245,7 +245,7 @@ theorem AtOpen.dispatchAt (h : AtOpen k rt S T tbs off cell σ lines p wp F y o)
 /-- **The sums' dispatch at the site in `Witness::prove`**: from the opening, the machine stops, or it is past the wait (directive 1091) with the frame, the
 pool's register and the buffer the model's `stepSums`; memory and the pool are as `DrainEnd` and `Woken` say. -/
 theorem AtOpen.sums (h : AtOpen k rt S T tbs off cell σ lines p wp F y o) (hp : Placed code k) {kT : Nat}
-    (hpT : Placed OpenStepSumsClosure04.code kT) (hF : FoldsPlaced) (hd : DrainSpecMachine rt S cell off) (hS : stackRoom L2 rt.budget S) (hK : y.K = 2)
+    (hpT : Placed OpenStepSumsClosure04.code kT) (hF : FoldsPlaced) (hd : ClaimDrains rt S cell off) (hS : stackRoom L2 rt.budget S) (hK : y.K = 2)
     (htr : OpenStepSumsClosure04.code[0]? = some (.label y.tramp)) :
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = Host.addrOf (k + 1091) ∧ reg st.data .rsp = F ∧ reg st.data .r15 = p ∧
       st.data.df = false ∧ (∃ j, Waited p j st.data.dmem) ∧

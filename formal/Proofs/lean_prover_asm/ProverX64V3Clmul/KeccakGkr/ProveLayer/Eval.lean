@@ -36,20 +36,15 @@ theorem polyEval_hole (hp : Placed PolyEvalNew.code k) (hpp : Placed ProverX64V3
     Shim.SpecOrAlloc (Kraken.Labels.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre rt S σ s)
       (fun m m' ↦ PolyEval.PolyEvalPost rt S σ s m m' ∧ HoleKept m m') := by
   intro m hm
-  let H : BitVec 64 → Prop := fun p ↦ InHole p ∧ (m.dmem.get? p).isNone
-  have hh : ∀ p, H p → InHole p := fun p h ↦ h.1
-  have hu : Unmapped H m.dmem := fun p h ↦ h.2
-  have hA : ∀ {a : BitVec 64} {n T : Nat}, Area T σ m a n → Area T (RtHoles σ H) m a n := fun h ↦
-    ⟨h.1, h.2.1, h.2.2.1, fun i hi ho ↦ ho.elim (h.2.2.2 i hi) (hu.not (h.1 i hi))⟩
-  refine (PolyEval.polyEval_spec_placed hp hpp hdk (hmal.holes hh) hset hmove (hfree.holes hh) (RtHoles σ H) s m
-    { rt := hm.rt.holes hu, df := hm.df, rsp16 := hm.rsp16, n := hm.n, got := hm.got, out := hA hm.out, outGot := hm.outGot,
-      xp := hA hm.xp, x := hm.x, one := hA hm.one, oneBytes := hm.oneBytes, spill := hA hm.spill, spillBytes := hm.spillBytes,
-      spill16 := hm.spill16, outX := hm.outX, outOne := hm.outOne, outSpill := hm.outSpill }).mono fun st h ↦
+  have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
+  have hA : ∀ {a : BitVec 64} {n T : Nat}, Area T σ m a n → Area T (withHole σ m.dmem) m a n := fun h ↦
+    ⟨h.1, h.2.1, h.2.2.1, fun i hi ↦ not_own_withHole hn (h.1 i hi) (h.2.2.2 i hi)⟩
+  refine (PolyEval.polyEval_spec_placed hp hpp hdk (malloc_hole hmal) hset hmove (free_hole hfree) (withHole σ m.dmem) s m
+    { hm with rt := rtPre_withHole hm.rt, out := hA hm.out, xp := hA hm.xp, one := hA hm.one, spill := hA hm.spill }).mono fun st h ↦
     h.imp_left fun ⟨h1, h2, hsv, hdf, τ, cap, buf, c1, c2, c3, htb, hF, hl⟩ ↦ ⟨h1, h2, ?_⟩
-  obtain ⟨σ', rfl, hF', hu'⟩ := hF.unhole hu
-  refine ⟨⟨⟨hsv.1, fun p hp hm' ↦ hsv.2 p (fun ho ↦ ho.elim hp (hu.not hm')) hm'⟩, hdf, σ', cap, buf, c1, c2, c3, htb, hF',
-    hl.imp_right fun ⟨a, b, c, d⟩ ↦ ⟨a, b, c, fun i hi ↦ (d i hi).elim (fun h ↦ h.imp_right (hu _)) .inr⟩⟩,
-    fun p hp hn ↦ hu' p ⟨hp, hn⟩⟩
+  obtain ⟨σ', rfl, hF', hn'⟩ := hF.unholed hn
+  exact ⟨⟨⟨hsv.1, fun p hp hm' ↦ hsv.2 p (not_own_withHole hn hm' hp) hm'⟩, hdf, σ', cap, buf, c1, c2, c3, htb, hF',
+    hl.imp_right fun ⟨a, b, c, d⟩ ↦ ⟨a, b, c, fun i hi ↦ (d i hi).elim (fun h ↦ h.imp_right (hn _)) .inr⟩⟩, fun p hp hu ↦ hn' p ⟨hp, hu⟩⟩
 
 end
 
