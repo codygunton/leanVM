@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 
 `pool_dispatch`: from the store that opens the dispatch (95, `AtOpen`) to the locks' release (127, `AtWait`), under the
 pool's one contract
-(`DrainSpecMachine`): the window to `drain`'s call by its check (`open_check`), the job's claims by `repl_dispatch`, the
+(`TaskDrains`): the window to `drain`'s call by its check (`open_check`), the job's claims by `repl_dispatch`, the
 wait by
 `repl_quiet`. There the window's bytes are the tasks', the `Pool`'s words are as the lock left them, and the run's
 invariant holds with the runtime at `drain`'s `σ'` (`RInv.drain`).
@@ -129,7 +129,7 @@ theorem Pub.word {σ1 : RtState} {d : DataMem} (hP : Pub rt X σ1 d) {o n v : Na
 /-- **The dispatch**: from the store that opens it (95) to the end of the site's wait (127). -/
 theorem pool_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kt)
     (h : X.Pre rt) (hT : 2 ≤ X.T) (hN : 2 ≤ ntask X.cap) {Smc : Nat}
-    (hd : DrainSpecMachine rt (replStack Smc) X.cell X.sc.off) (hbud : rt.budget ≤ Smc)
+    (hd : TaskDrains rt (replStack Smc) X.cell X.sc.off) (hbud : rt.budget ≤ Smc)
     (hSd : replStack Smc + drainFrame + 176 ≤ X.S) {σ1 : RtState} {st0 : MachineState} (h0 : AtOpen k rt X σ1 st0) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ σ' lc, AtWait k rt X σ' lc st) st0 := by
   have hS : 176 ≤ X.S := by omega
@@ -285,7 +285,7 @@ theorem pool_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Re
     stops := ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
     pool := fun _ _ ↦ barFix_of_since (sc := X.sc) hT E hL hSO }
-  refine Eventually.bind (repl_dispatch hpT hd hbud hDA hinv (fun i hi ↦ h.cell_off hS hi hR)
+  refine Eventually.bind (repl_dispatch hpT hd hbud hDA (by omega) hinv (fun i hi ↦ h.cell_off hS hi hR)
     fun stk mem ↦ repl_jobOk h hT hR hSd hrspm hP1 hL hSO hKS (fun _ h ↦ h) _ stk mem) fun st3 h3 ↦ ?_
   rcases h3 with hstop | ⟨hpc3, hI3, ⟨_, hwait⟩, ⟨σ', lines', hend⟩, hwoken⟩
   · exact hstop.elim

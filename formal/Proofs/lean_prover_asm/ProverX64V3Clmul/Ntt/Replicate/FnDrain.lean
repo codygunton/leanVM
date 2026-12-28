@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `pool_dispatch`: from the store that opens the dispatch (95, `AtOpen`) to the end of the site's wait (127, `AtWait`)
 under the pool's
-one contract (`DrainSpecMachine`, `repl_dispatch`), the window up to `drain`'s call by its check (`open_check`), the
+dispatches (`TaskDrains`, `repl_dispatch`), the window up to `drain`'s call by its check (`open_check`), the
 wait by
 `repl_quiet`. `RInv.drain` carries the run's invariant across it; a worker may start late, so the workers' array is as
 `Woken` says.

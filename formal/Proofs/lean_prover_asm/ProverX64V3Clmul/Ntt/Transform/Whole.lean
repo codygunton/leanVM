@@ -135,14 +135,15 @@ theorem Call.Parts.mid (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
     obtain ⟨_, h2⟩ := H.replTask
     have h3 := H.replTls
     have h4 := H.replBound
-    exact ⟨c.S - 624, by omega, fn_spec h1 h2 H.tls H.plt (by omega) H.memcpy H.replRoom H.drainRepl (by omega)⟩
+    exact ⟨c.S - 624, by omega, fn_spec h1 h2 H.tls H.plt (by omega) H.memcpy H.replRoom
+      H.drainRepl.claims.tasks (by omega)⟩
   refine ((H.env E he).transpose_land hkt H.tlm H.tlmStack H.tlsStack H.tls E.tp h).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1 | ⟨hds, h1⟩
   · exact .done _ (.inl h1)
   · exact (Call.s820r_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool
       (h1.atM E.pre E.itOk E.inl E.pub E.caller E.callerPool)).mono fun _ => .inr
   · exact (Call.s820_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool E.mid hS hF he hds
-      h1).mono fun _ => Or.symm
+      h1).mono fun _ => .inr
 
 /-- **`hand_over`**, from 1160 with every layer done, to the return, or a stop. -/
 theorem Call.Parts.hand {Bad : BitVec 64 → Prop} (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)

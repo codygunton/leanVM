@@ -152,7 +152,7 @@ theorem release (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 �
 /-- **The pool's path**: from `POOL`'s test (68) with two tasks and two threads, to `IN_TASK`'s clear (351). -/
 theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kt)
     (h : X.Pre rt)
-    (hT : 2 ≤ X.T) (hN : 2 ≤ ntask X.cap) {Smc : Nat} (hd : DrainSpecMachine rt (replStack Smc) X.cell X.sc.off)
+    (hT : 2 ≤ X.T) (hN : 2 ≤ ntask X.cap) {Smc : Nat} (hd : TaskDrains rt (replStack Smc) X.cell X.sc.off)
     (hbud : rt.budget ≤ Smc) (hSd : replStack Smc + drainFrame + 176 ≤ X.S) {σ1 : RtState} {st : MachineState}
     (hA : AtGo 68 k rt X σ1 st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' lc, AtDone k rt X σ' lc st') st :=

@@ -153,14 +153,14 @@ theorem w820t_w : writesWithin w820t.S0 [(0, 0, 8)] = true ∧ writesWithin w820
   decide +kernel
 
 /-- **From 820 to 841 through `replicate`**, after a transpose with no gathered pass, under `replicate`'s contract for
-`Sr` bytes of stack. The run may stop inside the callee. -/
+`Sr` bytes of stack. -/
 theorem Call.s820t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
     (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hv : c.MidRo it)
     (hS : Sr + 624 ≤ c.S) (hF : FnSpec c.rt Sr c.cell (c.sc.tbs 0) c.sc.off)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
     (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820t k it s) :
-    Eventually (step1 Host.exe) (fun s' => c.AtM k it c841 (fun _ => True) s' ∨ AtStop s') s := by
+    Eventually (step1 Host.exe) (c.AtM k it c841 (fun _ => True)) s := by
   obtain ⟨g, σ, ls, hA0, hL⟩ := h
   have hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c820c (c.TiledAt it) g s (rtRel c.RtGone) :=
     ⟨hA0.pc, hA0.fixed, ⟨hA0.wf.noWrap, hA0.wf.mapped, hA0.wf.disjointOf⟩, Match.ret hA0.m c820c_free, hA0.kept,
@@ -249,13 +249,14 @@ theorem Call.s820t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
       ¬ (FnW Sr σ c.T c.pool c.wp { c.sc with lines := ls } st1.data q ∨
         InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) := fun hq hx =>
     hx.elim (hp.regs_fnW hit harg hsh hin hs hc hcp hS hsp L hq) (hp.regs_free hit hin hs hc hq).1
-  refine (At2.callS (Stp := AtStop) (B := c841) (H' := fun _ _ => False)
+  refine (At2.callS (Stp := fun _ => False) (B := c841) (H' := fun _ _ => False)
     (P' := fun g d => (c.MidAt it g d ∧ True) ∧ ∃ σ2 ls2, c.LateM it σ2 ls2 d.dmem ∧ c.RowsD d.dmem) hA hm hpc
-    (hF σ c.T c.pool c.wp { c.sc with lines := ls } c.a.numNtts 0 c.a.windowRows (2 ^ (c.a.N - c.a.start)) [] rfl rfl)
+    (fun m hm => (hF σ c.T c.pool c.wp { c.sc with lines := ls } c.a.numNtts 0 c.a.windowRows (2 ^ (c.a.N - c.a.start))
+      [] rfl rfl m hm).mono fun _ => .inl)
     hpre rfl (Rc := fun q => FnW Sr σ c.T c.pool c.wp { c.sc with lines := ls } st1.data q ∨
       InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) hok fun st2 hpost => ?_).mono
-    fun s2 hB => hB.imp_left fun hB => ⟨_, hB.p.2.choose, hB.p.2.choose_spec.choose, { hB with p := hB.p.1 },
-      hB.p.2.choose_spec.choose_spec⟩
+    fun s2 hB => hB.elim (fun hB => ⟨_, hB.p.2.choose, hB.p.2.choose_spec.choose, { hB with p := hB.p.1 },
+      hB.p.2.choose_spec.choose_spec⟩) False.elim
   have eg : gC [] [] [] (c820c.envAt k g s.data) st2.data = g := funext fun _ => rfl
   have hrowsD := Call.fnRows L hp hrl hds hS hsp hdi hdx hL1.core.out hpost
   obtain ⟨σ2, ls2, hM2⟩ := hM.fnPost hp hS hsp hdi hpost

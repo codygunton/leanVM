@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Replicate.FnBasic
 public import ProverX64V3Clmul.Ntt.Replicate.Spec
+public import ProverAsm.Runtime.ClaimDrains
 public import ProverAsm.Runtime.RegsIn
 public import ProverAsm.Runtime.X64.ClaimConf
 import ProverAsm.Heavy
@@ -18,8 +19,8 @@ tasks' regions.
 
 `repl_run`: the task closure is a confined walk (`ClaimRunIn`), from its proof under any step relation
 (`Run.repl_main`), with the effect
-of `replicate`'s tasks (`regionsEff`, `task`). `repl_dispatch`: the job's dispatch under the pool's one contract
-(`DrainSpecMachine`).
+of `replicate`'s tasks (`regionsEff`, `task`). `repl_dispatch`: the job's dispatch from the pool's
+dispatches of such claims (`TaskDrains`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.ReplicateFn
@@ -278,15 +279,15 @@ theorem repl_run (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosu
   refine hrun.monoR fun st ⟨hpc, hrsp, hpo⟩ ↦
     .inl ⟨hpc, hrsp, fun p hp' ↦ heff st hpo p hp', hpo.2.2.1, hpo.2.2.2.trans hdf⟩
 
-/-- **`replicate`'s dispatch from the pool's one contract**, from the opening of the dispatch to the end of the site's
-wait. -/
+/-- **`replicate`'s dispatch from the pool's dispatches of such claims**, from the opening of the dispatch to the end of
+the site's wait. -/
 theorem repl_dispatch (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code k) {rt : Runtime}
-    {Smc T off : Nat} {cell wp : BitVec 64} (hd : DrainSpecMachine rt (replStack Smc) cell off) (hbud : rt.budget ≤ Smc)
+    {Smc T off : Nat} {cell wp : BitVec 64} (hd : TaskDrains rt (replStack Smc) cell off) (hbud : rt.budget ≤ Smc)
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {env : BitVec 64} {c : Capture}
         {B : Nat → UInt8}
     {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
     (hA : DispatchAt rt (replStack Smc) T tbs off (replJob env c) cell σ lines wp o m slot priv out J₀ I stop)
-    (hinv : ReplInv env c B m.dmem)
+    (hn : 0 < ntask c) (hinv : ReplInv env c B m.dmem)
     (hcell : ∀ i < 8, ¬ InRange c.dst c.winBytes (cell + BitVec.ofNat 64 i) ∧ ¬ replR env c (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt (replStack Smc) T tbs off (replJob env c) cell σ lines 0 m slot priv stop stk mem)
       (replJ env c) (fun _ ↦ replR env c) (regionsW (taskReg c) (ntask c))) :
@@ -295,7 +296,7 @@ theorem repl_dispatch (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Replicate
           (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have hTR := taskRegions (c := c) (cell := cell) B hinv.pos hinv.winNw fun i hi ↦ (hcell i hi).1
-  exact (repl_run hp rt hbud env c B cell (fun i hi ↦ (hcell i hi).1) stop).dispatch hd hA
+  exact hd hn hA (repl_run hp rt hbud env c B cell (fun i hi ↦ (hcell i hi).1) stop)
     (regions_confinedR hTR fun _ i hi ↦ (hcell i hi).2)
     (fun _ _ _ _ hra q hw ↦ regions_apartR hTR (fun _ t ht p hr ↦ hinv.apart ht hr) hra q hw) hJ
     fun _ _ _ hag hm ↦ hinv.of_mapped (fun q hq ↦ hag q (.inl hq)) hm
