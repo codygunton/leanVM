@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutTables.Linked
 public import ProverAsm.Contract.Prove.LayoutWarm
 public import ProverX64V3Clmul.Execute.FormatContract
 import ProverAsm.Heavy
@@ -9,7 +10,8 @@ import ProverAsm.Heavy
 
 `layout_of` calls `verifier::layout::tables`, which calls `format_inner`. That function reads two constants of the
 program that `layoutImage` does not list: the decimal digits, and the word of `write_str` in `String`'s table of
-`fmt::Write` functions. `formatImage` lists them.
+`fmt::Write` functions. `formatImage` lists them, and the templates of the `format!` calls of `tables`
+(`fmtTemplates`), which `layoutImage` does not list either.
 
 - `LayoutOfFormatSpec`: the text of `LayoutOfImageSpec` with `ImageRead formatImage` besides. This is the contract that
   the proof from the code of `layout_of` gives. It is internal to that proof.
@@ -22,13 +24,14 @@ namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Bus.X64.LayoutTables (fmtTemplates)
 
 @[expose] public section
 
-/-- **What `format_inner` reads of the program**: the digits, and the first 32 bytes of `String`'s `fmt::Write` table.
--/
+/-- **What `format_inner` reads of the program**: the digits, the first 32 bytes of `String`'s `fmt::Write` table, and
+the templates of `tables`' calls. -/
 def formatImage : Image where
-  tables := [(fmtDigitsLabel, fmtDigits)]
+  tables := (fmtDigitsLabel, fmtDigits) :: fmtTemplates
   parts := [(strWriteVtLabel, 8, [24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0])]
   slots := [(strWriteVtLabel, 0, stringDropLabel), (strWriteVtLabel, 24, writeStrLabel)]
 
@@ -49,8 +52,11 @@ public section
 /-- **`proveImage` lists the constants of `format_inner`.** -/
 theorem format_sub_prove : formatImage.Sub proveImage where
   tables t ht := by
-    have key : ∀ t ∈ formatImage.tables, t ∈ runImage.tables := by decide +kernel
-    exact List.mem_append_left _ (List.mem_append_right _ (key t ht))
+    have key : ∀ t ∈ formatImage.tables, t ∈ runImage.tables ∨ t ∈ proveTables := by decide +kernel
+    exact (key t ht).elim (fun h ↦ List.mem_append_left _ (List.mem_append_right _ h)) fun h ↦
+      List.mem_append_right _ (show t ∈ proveOnly.tables by
+        unfold proveOnly
+        simp only [List.mem_append, h, true_or, or_true])
   parts t ht := by
     have key : ∀ t ∈ formatImage.parts, t ∈ runImage.parts := by decide +kernel
     exact List.mem_append_left _ (List.mem_append_right _ (key t ht))
@@ -73,7 +79,7 @@ variable [Kraken.Labels] {σ : RtState} {S : Nat} {areas : List (BitVec 64 × Na
 
 /-- `format_inner`'s constants, from the image. -/
 theorem ImageRead.fmtConsts (h : ImageRead formatImage σ S areas m) : FmtConstsAt m.dmem :=
-  ⟨(h.file.table _ (List.mem_singleton_self _)).1, h.file.slot (strWriteVtLabel, 24, writeStrLabel)
+  ⟨(h.file.table _ List.mem_cons_self).1, h.file.slot (strWriteVtLabel, 24, writeStrLabel)
     (List.mem_cons_of_mem _ (List.mem_singleton_self _))⟩
 
 end
