@@ -13,13 +13,13 @@ RDI the `ProverState`, RSI the `Committed` (240 bytes, moved: the caller's copy)
 `2^μ` words, derives the `WhirConfig` of `(μ, ρ)` (`verifier::derive_config`, inlined: the ladder
 and the query counts from the read-only `WHIR_QUERIES`), clones the claims with the out-of-domain
 claim last (`[points, &[c.ood]].concat()`), drops `c.ood`, calls `open_batch_mixed_whir_stacked`
-(`ProverAsm.Statement.Whir.X64.OpenSpec`), then frees the clones and the configuration.
+(`OpenSpecOff`, which `ProverAsm.Statement.Whir.X64.OpenSpec` gives), then frees the clones and the configuration.
 
 The contract allows a stop (`SpecOrStop`), as the opening's does. By reading, `PcsOpenPre` leaves only an allocation
 failure and the opening's own stops: the two assertions hold by `1 ≤ nLanes ≤ 64` with `q.len = nLanes · 2^(μ-6)`, and
 `derive_config` does not fail on an admissible `(μ, ρ)` (`PcsOpen.ladder_eq`).
 
-The return is `OpenPost`'s on the claims `rest ++ [.ood z v]`, with the buffer of the `Committed`'s point freed too.
+The return is `OpenPostOff`'s on the claims `rest ++ [.ood z v]`, with the buffer of the `Committed`'s point freed too.
 -/
 
 @[expose] public section
@@ -111,11 +111,61 @@ abbrev committedBytes : Nat := 240
 
 /-- **The `Committed` at `c`** of the stack `stack` of `2^μ` cells at the rate `2^-ρ`: its
 `ProverData` (buffers `b`), the out-of-domain claim on the whole stack at the point `z` with the
-value `v` (the point in the buffer at `zBuf`), `μ` and `ρ`. -/
+value `v` (the point in the buffer at `zBuf`), `μ` and `ρ`. All its bytes are data memory, the codeword's unused ones
+too. -/
 def CommittedAt (d : DataMem) (c : BitVec 64) (b : DataBufs) (μ ρ : Nat) (stack : List K)
     (zBuf : BitVec 64) (z : List E) (v : E) : Prop :=
-  ProverDataAt d c b μ ρ stack ∧ StackClaimAt d (off c proverDataBytes) zBuf ⟨0, z, v⟩ ∧
+  Mapped d c committedBytes ∧ ProverDataAt d c b μ ρ stack ∧ StackClaimAt d (off c proverDataBytes) zBuf ⟨0, z, v⟩ ∧
     UsizeAt d (off c 224) μ ∧ UsizeAt d (off c 232) ρ
+
+/-! ## The opening's contract -/
+
+/-- **`OpenPost` where the opening may unmap what it frees**: it takes the stack's and the `ProverData`'s blocks and
+frees them, and `free` may unmap a block and the runtime's own pages (`FreePost`). `OpenPost` asks that every byte of
+data memory stays data memory. -/
+def OpenPostOff [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
+  ∃ σ' sponge' proof' openings' bufs',
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions (a.owned ++ a.psBufs.blocks) p) m m' ∧
+    m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
+      InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes)
+          :: a.owned ++ a.psBufs.blocks) p) ∧
+    ProverStateAt m'.dmem a.ps sponge' proof' openings' bufs' ∧
+    (Accepts a.program (some a.script) a.sponge a.trees →
+      match runBytes a.program a.script a.sponge a.trees with
+      | some r => (reg m' .rax).toNat % 256 = 0 ∧
+          intoProofBytes proof' openings' = a.proof ++ r ++ a.openings.reverse.flatten
+      | none => (reg m' .rax).toNat % 256 = 1)
+
+/-- **The opening's contract with `OpenPostOff`**, which `OpenSpec` gives (`OpenSpecOff.of_openSpec`). -/
+def OpenSpecOff [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off → SpecOrStop (Kraken.label! openLabel)
+    (OpenPre rt S σ T pool wp tb cell sc a)
+    (OpenPostOff rt S σ T pool wp cell tb sc a)
+
+section
+attribute [local irreducible] runBytes
+
+theorem OpenPostOff.of_openPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {a : OpenArgs} {m m' : MachineData}
+    (h : OpenPost rt S σ T pool wp cell tb sc a m m') : OpenPostOff rt S σ T pool wp cell tb sc a m m' := by
+  unfold OpenPost at h
+  unfold OpenPostOff
+  obtain ⟨σ', sp, pf, op, bf, hd, hs, h1, h2, h3, h4, h5, hr⟩ := h
+  refine ⟨σ', sp, pf, op, bf, hd, ⟨hs.1, fun p _ hp => hs.2 p hp⟩, h1, h2, h3, h4, h5, fun hacc => ?_⟩
+  replace hr := hr hacc
+  revert hr
+  generalize runBytes a.program a.script a.sponge a.trees = r
+  cases r <;> exact fun h => h
+
+end
+
+theorem OpenSpecOff.of_openSpec [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+    (h : OpenSpec rt S cell tb off) : OpenSpecOff rt S cell tb off := fun σ T pool wp sc a htb hoff m hm =>
+  (h σ T pool wp sc a htb hoff m hm).mono fun _ h' => h'.imp_left fun h' => ⟨h'.1, h'.2.1, .of_openPost h'.2.2⟩
 
 /-! ## `pcs::open` -/
 
@@ -249,14 +299,15 @@ def PcsOpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     ScratchPre T sc (rs ++ tableRegions (ts ++ calleeTables)) ∧
     SharedApart σ S pool wp T cell sc rs m
 
-/-- `pcs::open`'s return: `OpenPost` on the claims `rest ++ [ood]`, the out-of-domain point's block freed with the
+/-- `pcs::open`'s return: `OpenPostOff` on the claims `rest ++ [ood]`, the out-of-domain point's block freed with the
 taken ones. -/
 def PcsOpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m m' : MachineData) : Prop :=
   let given := a.owned ++ [a.oodBlock m.dmem] ++ a.psBufs.blocks
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc given lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions given p) m m' ∧
+    m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: given) p) ∧

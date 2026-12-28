@@ -150,11 +150,48 @@ theorem arrayPre : QueryArrayPre σ0 1 0x4000 0x5000 tbW 0x6000 scW pa dm := by
 
 /-! ## The `Committed` -/
 
+/-- The entries that hold the `Committed`, in order: the group and the index. -/
+def committedEnts : List (Nat × Nat) :=
+  (List.range 7).map (4, ·) ++ [(18, 8)] ++ (List.range 12).map (4, 7 + ·) ++ (List.range 7).map (18, ·)
+
+/-- An entry's address and length. -/
+def entAt (q : Nat × Nat) : BitVec 64 × Nat := ((layGroups.getD q.1 []).getD q.2 (0, 0))
+
+/-- The ranges `l` follow each other from `a`. -/
+def Follow : BitVec 64 → List (BitVec 64 × Nat) → Bool
+  | _, [] => true
+  | a, r :: l => r.1 == a && Follow (off a r.2) l
+
+theorem mapped_follow : ∀ (l : List (BitVec 64 × Nat)) (a : BitVec 64), Follow a l = true →
+    (∀ r ∈ l, Mapped dm r.1 r.2) → Mapped dm a (l.map (·.2)).sum
+  | [], _, _, _ => fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
+  | r :: l, a, hf, hm => by
+    simp only [Follow, Bool.and_eq_true, beq_iff_eq] at hf
+    exact mapped_two (hf.1 ▸ hm r List.mem_cons_self)
+      (mapped_follow l _ hf.2 fun x hx ↦ hm x (List.mem_cons_of_mem _ hx))
+
+theorem committed_mapped : Mapped dm aData committedBytes := by
+  have h : ∀ q ∈ committedEnts, ∃ hk : q.1 < groups.length, ∃ hi : q.2 < groups[q.1].length,
+      (groups[q.1][q.2].1, groups[q.1][q.2].2.1) = entAt q := by
+    intro q hq
+    simp only [committedEnts, List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hq
+    rcases hq with ((⟨i, hi, rfl⟩ | rfl) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
+    · exact ⟨show 4 < groups.length by decide, by change i < 19; omega, by interval_cases i <;> rfl⟩
+    · exact ⟨by decide, by decide, rfl⟩
+    · exact ⟨show 4 < groups.length by decide, by change 7 + i < 19; omega, by interval_cases i <;> rfl⟩
+    · exact ⟨show 18 < groups.length by decide, by change i < 9; omega, by interval_cases i <;> rfl⟩
+  exact mapped_follow (committedEnts.map entAt) aData (by decide +kernel) fun r hr ↦ by
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨hk, hi, he⟩ := h q hq
+    rw [← he]
+    exact mapped_ent q.1 hk q.2 hi
+
 theorem committedAt : CommittedAt dm aData ⟨aEv, aTb, aNodes⟩ 16 1 stackW aZ zW 0 := by
   have u : ∀ i (hi : i < groups[18].length) {a : BitVec 64} {n : Nat}, groups[18][i].1 = a →
       groups[18][i].2.2 = w n → n < 2 ^ 64 → UsizeAt dm a n :=
     fun i hi _ _ ha hb hn ↦ usz 18 (by decide) i hi ha hb hn
-  exact ⟨dataAt, ⟨⟨vecAt_of (u 0 (by decide) rfl rfl (by decide)) (u 1 (by decide) rfl rfl (by decide))
+  exact ⟨committed_mapped, dataAt, ⟨⟨vecAt_of (u 0 (by decide) rfl rfl (by decide))
+      (u 1 (by decide) rfl rfl (by decide))
       (u 2 (by decide) rfl (by decide) (by decide)) (by decide) (by decide) (by decide) (by decide),
       noWrap_of (by decide), hold 18 (by decide) 7 (by decide)⟩, u 3 (by decide) rfl rfl (by decide),
       hold 18 (by decide) 4 (by decide)⟩, u 5 (by decide) rfl rfl (by decide), u 6 (by decide) rfl rfl (by decide)⟩
