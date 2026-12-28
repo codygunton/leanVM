@@ -52,8 +52,8 @@ calling thread is not a pool task (`IN_TASK` `0`) and no thread panics; `writes 
 dispatch writes (the pool's memory, its statics); `reads m` the bytes `Ok` reads, `needs m b` a live
 block `Ok` needs kept (one holding bytes it reads, a worker's scratch line), `fresh_ok b` what `Ok`
 asks of a block that becomes live (apart from the read-only data it reads). `keep`: the threads
-the same, memory that keeps the bytes `Ok` reads or a dispatch writes mapped (the C library may unmap other
-pages, `RtPostRel`) and the bytes `Ok` reads, the blocks it needs live, new blocks
+the same, every live block mapped (`LiveApart`, as the runtime keeps them), the bytes `Ok` reads the
+same, the blocks it needs live, new blocks
 `fresh_ok`, the runtime owning none of what it reads that it did not own or was unmapped, the hole
 left alone, keeps `Ok`; `reads_frame`, `writes_frame`: what `Ok` reads and what a dispatch writes are fixed by
 those bytes. -/
@@ -65,7 +65,7 @@ structure DispatchEnv [Kraken.Labels] where
   fresh_ok : BitVec 64 × Nat → Prop
   one_le : ∀ σ m T, Ok σ m T → 1 ≤ T
   keep : ∀ σ σ' m m' T, Ok σ m T → SameThreads σ σ' →
-    KeptOff (fun p ↦ ¬ reads m p ∧ ¬ writes m p) m.dmem m'.dmem →
+    LiveApart σ' m'.dmem →
     (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
     (∀ b ∈ σ.live, needs m b → b ∈ σ'.live) →
     (∀ b ∈ σ'.live, b ∉ σ.live → fresh_ok b) →
@@ -255,7 +255,7 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     TableBlocksOffStack tb m (S + segRunFrame)
   /-- What the run writes (`WalkW`): none of the runtime's, off the stack, none of the shared
   reads, of a live block not its own, of `TABLE`'s memory, of the walk's read-only data
-  (`roData`), the lookups, `FROBENIUS`, the vtable's word, or the segment workers' pools
+  (`roData`), the lookups, `FROBENIUS`, the vtable's word, `Once::call`'s GOT slot, or the segment workers' pools
   (`SegWalk.segPoolRegions`, which their kit's read-only data `walkConsts` holds; the `Run`'s
   bytes off them for `Layout.runOff`). Producer: `SegRunCaller.wOk` and, for the pools,
   `SegRunPlaced.pools` (`ExecOnceStatics`' placement of `segRunImageRegions`). -/
@@ -263,7 +263,7 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
     (∀ b ∈ σ.live, b ∉ bl → ¬ InRange b.1 b.2 p) ∧ ¬ TableMem tb p ∧
     (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ (∀ l ∈ lookupLabels, ¬ InRange (addrOf l) 16 p) ∧
     ¬ InRange (addrOf Field.Inv.frobLabel) 6144 p ∧ ¬ InRange (addrOf vtableLabel + 32#64) 8 p ∧
-    ∀ r ∈ SegWalk.segPoolRegions, ¬ InRange r.1 r.2 p
+    ¬ InRange errnoSlot 8 p ∧ ∀ r ∈ SegWalk.segPoolRegions, ¬ InRange r.1 r.2 p
   wGot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ WalkW m bl (gotAddr l + BitVec.ofNat 64 i)
   errConsts : ErrConstsAt σ m (S + segRunFrame) ∧ OffTable tb errConstRegions ∧
     ∀ p, InRegions errConstRegions p → ¬ WalkW m bl p ∧ ¬ K.reads p
@@ -302,6 +302,11 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   /-- The segment workers' constant pools: their bytes and where they lie, for
   `SegRun.WorkerPre.pools` and `segConsts`. Producer: `SegRunImage.segPools`, `SegRunPlaced.pools`. -/
   segPools : SegWalk.SegPoolsAt m.dmem ∧ RoPlaced E S σ bl tb m SegWalk.segPoolRegions
+  /-- The `RowSet`'s `Vec`s are aligned. Producer: `Run::new`, six empty tables whose chunks' `Vec` is at `8`. -/
+  rowsAligned : ∀ rh, RowSetAt m.dmem (reg m .rcx + 48#64) rh → SegRun.RhAligned rh
+  /-- No byte of the hole is data memory: `Prediction::args`' table (`SegRun.Args.ArgsPre.hole`). Producer: `execute_once`'s
+  caller, from the process's start by `HoleKept`. -/
+  hole : HoleUnmapped m.dmem
 
 end
 

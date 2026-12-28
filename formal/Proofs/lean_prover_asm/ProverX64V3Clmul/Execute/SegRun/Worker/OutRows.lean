@@ -46,12 +46,17 @@ def OutRows (d : DataMem) (rw : BitVec 64) (rh : List RowsHdr) (rs : List PassRo
       ∀ i fs, (passRows j rs)[i]? = some fs → ∀ f ∈ fs,
         WordAt d (rowAddr (tableHdr rh j) (rowBytes.getD j 0) i + BitVec.ofNat 64 f.1) f.2.1 f.2.2
 
-/-- **The `RowSet` at `rw` holds the rows of the walk to `stop` from `x`**, its blocks among `bl` in order, for
+/-- **A `RowSet`'s `Vec`s are aligned**, by its headers: each table's chunks' `Vec` is at an address that is not `0`
+and a multiple of 8 (its own, or `Vec::new`'s dangling one), and so is each chunk's. The allocator gives it. -/
+def RhAligned (rh : List RowsHdr) : Prop :=
+  ∀ r ∈ rh, (r.outer.ptr ≠ 0 ∧ r.outer.ptr.toNat % 8 = 0) ∧ ∀ v ∈ r.chunks, v.ptr.toNat % 8 = 0
+
+/-- **The `RowSet` at `rw` holds the rows of the walk to `stop` from `x`**, its blocks among `bl` in order and aligned, for
 every program the plan is compiled from (`InsMatch`). -/
 def RowsRan {T : Type} [GPowTable T] [SharedGPowTable T] (plan : Plan) (stop : Stop)
     (x : WalkState T × SegOut) (rw : BitVec 64) (bl : List Region) (d : DataMem) : Prop :=
   ∀ prog : LeanIsaProgram, InsMatch plan prog → ∃ rs rh,
-    SegRows plan prog stop x rs ∧ OutRows d rw rh rs ∧ (rowSetBlocks rh).Sublist bl
+    SegRows plan prog stop x rs ∧ OutRows d rw rh rs ∧ (rowSetBlocks rh).Sublist bl ∧ RhAligned rh
 
 /-- **Segment `c`'s output, at `o`, holds its walk's rows** (`RowsRan`): from the state `s` at the
 segment's start, the bounds `bs`. -/

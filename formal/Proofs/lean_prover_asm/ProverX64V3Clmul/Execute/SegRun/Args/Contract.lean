@@ -39,7 +39,7 @@ control bytes the static empty group) and the live blocks unchanged. `SeedTableA
 
 The contract is a `SpecOrStop`: `capacity_overflow` (more than `2 ^ 60` cursors) and a failed
 allocation in `reserve_rehash` stop. The callee is the seeds' `reserve_rehash`
-(`SeedsRehashSpec`: `RehashSpecFor` over `seedEntryAt`, `add` its RSI).
+(`SeedsReserveSpec`, `Seeds/Contract.lean`: the only table that it grows is the static empty one).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args
@@ -115,16 +115,6 @@ def argsConsts : List (Label × List UInt8) :=
 def seedsRehashLabel : Label :=
   "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4CellEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_INtNtCskADBYZwJmSU_4core4hash18BuildHasherDefaultNtBT_4FoldEE0EBX_"
 
-/-- **The seeds' `reserve_rehash` contract**: room for `add` (RSI) more entries, for the 40-byte
-entries of `(u32, Cell)` (`seedEntryAt`) hashed by `Fold`; `HashTable.RehashSpecFor`'s pre and
-post, the hole left alone (`HoleKept`, as `ExecOnce.StrRehashSpec`). -/
-def SeedsRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ add σ ctrl (t : RawTable Nat Cell) mp, SpecOrStop (Kraken.label! seedsRehashLabel)
-    (HashTable.TablePre 40 seedEntryAt foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = add) rt S
-      σ ctrl t mp)
-    (fun m m' ↦ HashTable.TablePost 40 seedEntryAt foldHash add rt S σ ctrl t mp m m' ∧
-      HoleKept m m')
-
 /-- `n` bytes at `a` that `Prediction::args` reads, for a call with `S` bytes of stack below its
 frame: data memory, not wrapping, apart from the stack and none of them the runtime's. -/
 def ArgsArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
@@ -160,6 +150,8 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
   k2 : 2 ≤ (reg m .rdx).toNat
   nodup : (p.args.map (·.1)).Nodup
   fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
+  /-- No byte of the hole is data memory (`SeedsReserveSpec`). -/
+  hole : HoleUnmapped m.dmem
 
 /-- **`Prediction::args`' postcondition**: the result a `RawTable<(u32, Cell)>` holding iteration
 `k`'s arguments (`SeedTableAt`), its control bytes 16-aligned, its block handed out (none of it
@@ -178,7 +170,7 @@ def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Predic
         Handed (S + argsFrame) σ σ' (fun _ ↦ False) m m' (cellTableBlock ctrl t.mask).1
           (cellTableBlock ctrl t.mask).2))
 
-/-- **The contract of `Prediction::args`** (`SeedsRehashSpec` its callee's). -/
+/-- **The contract of `Prediction::args`** (`SeedsReserveSpec` its callee's). -/
 def ArgsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (p : Prediction Arg) hc hd ha, SpecOrStop (Kraken.label! PredictionArgs.entryLabel)
     (ArgsPre rt S σ p hc hd ha) (ArgsPost rt S σ p)

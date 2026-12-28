@@ -381,7 +381,8 @@ def Pass.bs (n threads : Nat) : List Nat := bounds n (segmentCount n threads)
 held with the placeholder table (`MemHeld` of `gless`): the `Run` (`RunAt`, its streams' entries
 and names, its profile `None`, the `RowSet` at `48`), the `Vec<Lanes>`, the steps `es` (`Held`);
 `bl` the objects' blocks; the links' static empty group, if used, off the call's stack and the live
-blocks. -/
+blocks; the `RowSet`'s `Vec`s aligned (`RhAligned`; producers: `RowSet::new`, an earlier `finish`, the serial
+walk's `Rows::push`). -/
 def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
     (w : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) : Prop :=
   ∃ (hm : MemHdrs) (hs : VecHdr) (ent : Nat → BitVec 64 × Nat) (hc : VecHdr) (pcs : Nat)
@@ -396,7 +397,7 @@ def ObjsHeld [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : DataMem)
       hk.block lanesBytes ∧
     EmptyGroupOk σ d c.ma
       (((rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame), c.S + segRunFrame + 8) :: σ.live) ++
-        objRegions c)
+        objRegions c) ∧ RhAligned rh
 
 /-- **`frame1`'s buffer**: the byte at `R + 7` is `0` with the block's pointer at `R + 48` (`buf` the
 block), or not `0` and there is none. -/
@@ -524,6 +525,11 @@ structure AtFin [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) 
 end
 
 public section
+
+/-- A block of the call's own is live. -/
+theorem Sofar.live_of_lv [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+    {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) : b ∈ σ.live :=
+  (h.swap b).mpr (.inr (List.mem_append_left _ hb))
 
 /-- **`GoOk` from `segments::run`'s precondition**, for the model's state `x` at the dispatch (`Ready.pre`) or at the
 entry: this is where `InsMatch` comes from (`SegRunPre.ins`). -/

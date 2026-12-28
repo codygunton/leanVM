@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Pool.FinishCall.Entry
+public import ProverX64V3Clmul.Execute.SegWalk.Kit.Heap
 
 /-!
 # What `finish`'s two passes need, from the segments' run (x86-64)
@@ -169,9 +170,6 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Na
 
 /-! ## The call's blocks -/
 
-theorem Sofar.live_of_lv {lv : List Region} {d : DataMem} (h : Sofar c σ lv tb d) {b : Region} (hb : b ∈ lv) : b ∈ σ.live :=
-  (h.swap b).mpr (.inr (List.mem_append_left _ hb))
-
 /-- **A read-only byte is in no block of the call**: a block is one of the entry's, or was the runtime's or unmapped there. -/
 theorem Sofar.off_block {lv : List Region} {d : DataMem} (h : Sofar c σ lv tb d) {q : BitVec 64} (hq : RoByte c q) {b : Region} (hb : b ∈ lv) :
     ¬ InRange b.1 b.2 q := fun hin ↦ by
@@ -232,6 +230,45 @@ structure Parts (c : Ctx) (d : DataMem) (bl own : List Region) (ob : BitVec 64) 
   wBase : WordAt d (c.R + 24#64) 8 ob.toNat
   wL : WordAt d (c.R + 16#64) 8 L
 
+/-- **The six tables of the `RowSet` at `a` are aligned** (`RhAligned`), whatever headers the memory is read by. -/
+@[expose] def RowsAligned (d : DataMem) (a : BitVec 64) : Prop :=
+  ∀ t < 6, ∀ h n, RowsAt d (a + BitVec.ofNat 64 (32 * t)) h n →
+    (h.outer.ptr ≠ 0 ∧ h.outer.ptr.toNat % 8 = 0) ∧ ∀ v ∈ h.chunks, v.ptr.toNat % 8 = 0
+
+omit [Host] in
+/-- The words of a `RowSet` fix its headers' addresses, so one set of aligned headers is enough. -/
+theorem rowsAligned {d : DataMem} {a : BitVec 64} {rh : List RowsHdr} (h : RowSetAt d a rh) (al : RhAligned rh) : RowsAligned d a := fun t ht x n hx ↦ by
+  have ht' : t < rh.length := by rw [h.1]; exact ht
+  obtain ⟨N, hN⟩ := h.2 t ht'
+  obtain ⟨a1, a2⟩ := al _ (List.getElem_mem ht')
+  have e1 : x.outer = rh[t].outer := hdr_eq hx.1.1 hx.1.2.1 hN.1.1 hN.1.2.1
+  have e2 : x.chunks.length = rh[t].chunks.length := hx.1.2.2.1.2.symm.trans hN.1.2.2.1.2
+  refine ⟨e1 ▸ a1, fun v hv ↦ ?_⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+  have h1 := (hx.2.2.2 i hi).2.2.1
+  have h2 := (hN.2.2.2 i (e2 ▸ hi)).2.2.1
+  rw [e1] at h1
+  rw [BitVec.eq_of_toNat_eq (h1.2.symm.trans h2.2)]
+  exact a2 _ (List.getElem_mem _)
+
+/-- **The rest of what `finish` takes of `AtFin`**: each output's heap, its blocks `obl i` apart from the others' and from the outputs' array; the
+program's `P` instructions; the steps' `Vec` at `la`; the objects' blocks by place (`steps`): the run's counts among the first, then the rows', then
+the steps'; the outputs' array's end and capacity in the frame. -/
+structure PartsHeap (c : Ctx) (d : DataMem) (bl : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (tot : BitVec 64) (P : Nat)
+    (rh : List RowsHdr) : Prop where
+  heap : ∀ i < L, ∃ ro r g ks, SegWalk.Kit.HeapAt ro d (outA ob i) (outA ob i + 288#64) (outA ob i + 560#64) r g ks (obl i)
+  pcs : ∀ i < L, WordAt d (outA ob i + 40#64) 8 P
+  size : P = c.plan.prog.size
+  apart : Disjoint (outsBlocks obl L)
+  fresh : ∀ i < L, ∀ x ∈ obl i, x ≠ (ob, 584 * L)
+  steps : ∃ pre hk nk, VecHdrAt d c.la hk nk ∧ bl = pre ++ rowSetBlocks rh ++ hk.block 200 ∧ (P ≠ 0 → ∃ m, (tot, m) ∈ pre ∧ 4 * P ≤ m)
+  wEnd : WordAt d (c.R + 104#64) 8 (outA ob L).toNat
+  wCap : WordAt d (c.R + 192#64) 8 L
+  pos : 0 < L
+  /-- The run's rows and the outputs' are aligned. -/
+  runAl : RowsAligned d (c.ra + 48#64)
+  outAl : ∀ i < L, RowsAligned d (outA ob i + 48#64)
+
 omit [Host] in
 /-- Blocks at two places of a list of blocks that are apart are not one. -/
 theorem not_mem_of_pairwise {xs ys : List Region} (h : (xs ++ ys).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) {a : Region} (ha : a ∈ xs)
@@ -241,9 +278,9 @@ theorem AtFin.pos (h : AtFin c s t yp p n es' bl own σ tb st) {b : Region} (hb 
   (h.base.sofar.apart.2.2 b (h.base.sofar.live_of_lv hb)).2.2.2.2.1
 
 theorem AtFin.parts (h : AtFin c s t yp p n es' bl own σ tb st) :
-    ∃ ob obl L fx sb tot P rh, Parts c st.data.dmem bl own ob obl L fx sb tot P rh := by
-  obtain ⟨_, gs, w, ob, obl, -, -, -, -, hobj, hout, harr, hobl, h24, -, h16, -, it, fx, sb, hcut, hsb⟩ := h.model
-  obtain ⟨_, _, _, hc, pcs, rh, _, -, hrun, -, -, hrs, -, -, hbl, -⟩ := hobj
+    ∃ ob obl L fx sb tot P rh, Parts c st.data.dmem bl own ob obl L fx sb tot P rh ∧ PartsHeap c st.data.dmem bl ob obl L tot P rh := by
+  obtain ⟨_, gs, w, ob, obl, -, -, hpos, -, hobj, hout, harr, hobl, h24, h104, h16, h192, it, fx, sb, hcut, hsb⟩ := h.model
+  obtain ⟨_, _, _, hc, pcs, rh, hk, -, hrun, -, -, hrs, hkv, -, hbl, -, hral⟩ := hobj
   have hdis := h.disj.2
   have hsub := hobl.sub
   have hpc : pcs = c.plan.prog.size := by
@@ -253,7 +290,18 @@ theorem AtFin.parts (h : AtFin c s t yp p n es' bl own σ tb st) :
     exact e.2.symm.trans hown.len.2
   refine ⟨ob, obl, gs.length, fx, sb, hc.ptr, pcs, rh,
     { outs := hcut.outs, segIn := hsb, arr := harr, sub := hsub, ne := fun i hi j hj hij a ha ha' ↦ ?_, fix := fun k hk q hq ↦ ?_
-      cnt := fun j hj hP ↦ ?_, totW := ⟨?_, ?_⟩, tot := fun hP ↦ ?_, rows := hrs, wBase := h24, wL := h16 }⟩
+      cnt := fun j hj hP ↦ ?_, totW := ⟨?_, ?_⟩, tot := fun hP ↦ ?_, rows := hrs, wBase := h24, wL := h16 },
+    { heap := fun i hi ↦ ⟨_, _, _, _, (hout i gs[i] (List.getElem?_eq_getElem hi)).2.1⟩
+      pcs := fun i hi ↦ ?_
+      size := hpc
+      apart := hobl.apart
+      fresh := hobl.fresh
+      steps := ⟨_, hk, _, hkv, hbl, fun hP ↦ ?_⟩
+      wEnd := h104
+      wCap := h192
+      pos := hpos
+      runAl := rowsAligned hrs hral
+      outAl := fun i hi ↦ ?_ }⟩
   · -- two outputs' blocks
     have hp := (List.pairwise_flatMap.1 hobl.apart.2).2
     have hpos := h.pos (List.mem_append_right _ (hsub i hi ha))
@@ -267,7 +315,7 @@ theorem AtFin.parts (h : AtFin c s t yp p n es' bl own σ tb st) :
   · -- a fixup's count
     obtain ⟨_, _, _, _, _, _, _, hS, -⟩ := hcut.outs.segs k hk
     obtain ⟨x, hx, hin⟩ := hq
-    obtain ⟨rs, rk, -, hro, hsl⟩ := hobl.rows k hk c.prog h.ins
+    obtain ⟨rs, rk, -, hro, hsl, -⟩ := hobl.rows k hk c.prog h.ins
     obtain ⟨b, hb, hq⟩ := fix_in hro.1 (fun j hj ↦ ⟨_, (hro.2 j hj).1⟩) hS hx hin
     exact ⟨b, hsl.subset hb, hq⟩
   · -- output `j`'s counts
@@ -306,6 +354,22 @@ theorem AtFin.parts (h : AtFin c s t yp p n es' bl own σ tb st) :
     have hpb := (List.pairwise_append.1 hdis).1
     rw [hbl] at hpb
     exact not_mem_of_pairwise (List.pairwise_append.1 hpb).1 (List.mem_append_right _ hm) (h.pos (List.mem_append_left _ hmbl))
+  · obtain ⟨m, hm0, hmj⟩ := hobl.counts
+    have e := hrun.counts.2.2.1
+    rw [show c.ra + 24#64 + 16#64 = c.ra + 40#64 by rw [BitVec.add_assoc]; rfl] at e
+    have em : pcs = m := e.2.symm.trans hm0.2
+    exact em ▸ hmj i hi
+  · have hle := hrun.counts.2.2.2
+    have h0 : hc.cap ≠ 0 := fun h0 ↦ by
+      rw [h0] at hle
+      exact hP (Nat.eq_zero_of_le_zero hle)
+    exact ⟨_, List.mem_append_right _ (mem_vecBlock hc 4 h0), Nat.mul_le_mul_left 4 hle⟩
+  · obtain ⟨rs, rk, -, hro, -, al⟩ := hobl.rows i hi c.prog h.ins
+    refine rowsAligned ⟨hro.1, fun t ht ↦ ?_⟩ al
+    have h1 := (hro.2 t (hro.1 ▸ ht)).1
+    unfold WalkMem.tableHdr at h1
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht] at h1
+    exact ⟨_, h1⟩
 
 /-! ## `finish`'s premises -/
 
@@ -358,18 +422,13 @@ theorem word_eq {a q : BitVec 64} {P i j : Nat} (ha : a.toNat + 4 * P < 2 ^ 64) 
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e2] at h2
   omega
 
-/-- **What `finish`'s passes need, from `AtFin`** and the call's precondition at its entry: `finish`'s values `F` that are the cut's (`FinIs`)
+/-- **What `finish`'s passes need, from `AtFin`** and the call's precondition at its entry: `finish`'s values `F` that are the cut's (`Parts`, `FinIs`)
 have `FinEntry`, `FixPre` and `CntPre`, given `FinPre` and what `AtFin` does not say (`PassOff`). -/
 theorem AtFin.passPre (h : AtFin c s t yp p n es' bl own σ tb st)
-    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) :
-    ∃ obl fx sb tot P, (∀ i, i < P ↔ i < c.plan.prog.size) ∧ ∀ (F : FinG) (rt : Runtime), FinIs c σ st.data.dmem obl fx tot P F →
-      F.FinPre rt → PassOff F c.ra → F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra := by
-  obtain ⟨ob, obl, L, fx, sb, tot, P, rh, hP⟩ := h.parts
-  have hsz : P = c.plan.prog.size := by
-    obtain ⟨_, _, _, _, _, -, -, -, -, -, -, -, hobl, -⟩ := h.model
-    obtain ⟨_, _, hown, -⟩ := hobl.held
-    exact hP.totW.2.2.symm.trans hown.len.2
-  refine ⟨obl, fx, sb, tot, P, fun i ↦ by rw [hsz], fun F rt I hF O ↦ ?_⟩
+    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) {ob : BitVec 64} {obl : Nat → List Region} {L : Nat}
+    {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop} {tot : BitVec 64} {P : Nat} {rh : List RowsHdr}
+    (hP : Parts c st.data.dmem bl own ob obl L fx sb tot P rh) {F : FinG} {rt : Runtime} (I : FinIs c σ st.data.dmem obl fx tot P F)
+    (hF : F.FinPre rt) (O : PassOff F c.ra) : F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra := by
   have so := h.base.sofar
   have hro := h.finRo h0
   have hslot : ∃ it, HeadSlots c it st.data.dmem := h.slots

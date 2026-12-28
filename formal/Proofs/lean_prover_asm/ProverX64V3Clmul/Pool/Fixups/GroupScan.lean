@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Pool.Fixups.ProbeValues
+public import ProverX64V3Clmul.Pool.Fixups.Mask
+public import ProverX64V3Clmul.Pool.Fixups.ProbeModel
 
 /-!
 # The scan of a hashbrown group's matching bytes, generic in the registers (x86-64)
@@ -11,8 +13,11 @@ position `p` and masked by the table's mask `m` (`bucketIdxOf p b m`), and the m
 bit cleared (`lea -1(%b), %t; andw %b, %t`: `subOne b`, `andLowOf b`, `clrLowOf b`), whose 16 bits
 `zBOf b` tests. Their values on numbers, for any registers:
 
+- `ctz_spec`: `tzcnt` of a nonzero mask of 16 bits is its lowest set bit;
 - `eval_bucketIdxOf`: the bucket of the lowest matching byte;
 - `eval_subOne`, `eval_andLowOf`, `eval_zBOf`, `eval_clrLowOf`: `R - 1` and `R & (R - 1)`.
+
+The probes' value modules (`Pool.Fixups.ProbeValues`, `SegWalk.GLog`) instantiate them.
 -/
 
 namespace ProverX64V3Clmul.Pool.Fixups
