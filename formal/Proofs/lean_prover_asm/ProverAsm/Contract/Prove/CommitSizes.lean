@@ -157,11 +157,11 @@ theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : Rt
     (by rw [en]; exact h64)⟩
   rw [Array.length_toList, hq, emu, en, Nat.shiftLeft_eq]
 
-/-- **`LayoutOfFragOk`'s layout is the layout of the run's sizes**: the state `m` at the fragment's start holds the
-run's execution and program. -/
-theorem layoutRs_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (execAt m) a)
+/-- **The sizes that `layout_of` reads are the run's**: the state `m` at the fragment's start holds the run's execution and program. -/
+theorem layoutWords_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (execAt m) a)
     (hp : ProgAt m.dmem (reg m .rsi) a.prog) :
-    proveLayoutOfLoc.layoutRs m = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps) := by
+    proveLayoutOfLoc.progLen m = 2 ^ prog.logSize ∧ proveLayoutOfLoc.memLen m = 2 ^ κ ∧
+      proveLayoutOfLoc.rows m = rowCounts prog img steps := by
   obtain ⟨⟨-, hlen, -⟩, -, -, -, -, ht, -⟩ := he
   obtain ⟨p, ⟨_, -, -, hpl, -⟩, -⟩ := hp
   have e1 : proveLayoutOfLoc.progLen m = 2 ^ prog.logSize :=
@@ -217,6 +217,14 @@ theorem layoutRs_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (ex
     show (Vector.ofFn _)[i] = (Vector.ofFn _)[i]
     rw [Vector.getElem_ofFn, Vector.getElem_ofFn]
     exact key i hi
+  exact ⟨e1, e2, e3⟩
+
+/-- **`LayoutOfFragOk`'s layout is the layout of the run's sizes**: the state `m` at the fragment's start holds the
+run's execution and program. -/
+theorem layoutRs_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (execAt m) a)
+    (hp : ProgAt m.dmem (reg m .rsi) a.prog) :
+    proveLayoutOfLoc.layoutRs m = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps) := by
+  obtain ⟨e1, e2, e3⟩ := layoutWords_of_args hr he hp
   unfold LayoutOfLoc.layoutRs
   rw [e1, e2, e3, Nat.log2_two_pow, Nat.log2_two_pow]
 

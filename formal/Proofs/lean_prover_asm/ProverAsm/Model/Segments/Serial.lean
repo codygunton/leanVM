@@ -180,22 +180,38 @@ theorem executeAs_fallback {D : Driver S E C A} {M : SegMachine S E A G} {thread
   show ExecuteOnce D M threads false s0 (r.map some)
   exact ⟨r.map (false, ·), h, by rcases r with e | t <;> rfl⟩
 
+/-- **A chain of pieces**: from `t` at segment `c`, `k` pieces, each from the state the previous one
+ended in, the one of segment `c + i` related by `P (c + i)`, end in `t''`. -/
+inductive PChain {S : Type} (P : Nat → S → S → Prop) : Nat → S → S → Nat → Prop
+  | nil {c : Nat} {t : S} : PChain P c t t 0
+  | cons {c : Nat} {t t' t'' : S} {k : Nat} : P c t t' → PChain P (c + 1) t' t'' k →
+      PChain P c t t'' (k + 1)
+
+/-- A link of the merges' chain, from the merged and serial states `a` to `b` at segment `c`: the
+merge of segment `c`'s out `g` takes `a.1` to `b.1`, and `P` relates the serial piece from `a.2` to
+`b.2`, from the merged state `a.1`. -/
+def MergeLink (M : SegMachine S E A G) (p : Prediction A) (n segs : Nat)
+    (gs : List G) (P : Nat → S → S → S → Prop) (c : Nat) (a b : S × S) : Prop :=
+  P c a.1 a.2 b.2 ∧ ∃ g, gs[c]? = some g ∧
+    M.merge a.1 g p (bound n segs (c + 1)) (Nat.beq (c + 1) segs) = some b.1
+
 /-- The merges of the outs `gs`, from segment `c`, as the serial run sees them, given an
-obligation per segment. -/
+obligation per segment, with each segment's piece related by `P` from the merged state. -/
 private theorem mergeAll_serial {D : Driver S E C A} {M : SegMachine S E A G} {p : Prediction A}
-    {n segs : Nat} {gs : List G} (Inv : Nat → S → S → Prop)
+    {n segs : Nat} {gs : List G} (Inv : Nat → S → S → Prop) (P : Nat → S → S → S → Prop)
     (step : ∀ c m t g m', Inv c m t → gs[c]? = some g →
       M.merge m g p (bound n segs (c + 1)) (Nat.beq (c + 1) segs) = some m' →
       ∃ t', Walk D.toInterp (p.stop (bound n segs (c + 1))) t (.ok (true, t')) ∧
-        Inv (c + 1) m' t')
+        Inv (c + 1) m' t' ∧ P c m t t')
     (hlen : gs.length = segs) :
     ∀ (rest : List G) (c : Nat) (m t m'' : S), Inv c m t → gs.drop c = rest →
       mergeAll M p (bounds n segs) segs c m rest = some m'' →
-      ∃ t'', Reaches D.toInterp t t'' ∧ Inv (c + rest.length) m'' t''
+      ∃ t'', Reaches D.toInterp t t'' ∧ Inv (c + rest.length) m'' t'' ∧
+        PChain (MergeLink M p n segs gs P) c (m, t) (m'', t'') rest.length
   | [], c, m, t, m'', hi, _, hm => by
     simp only [mergeAll, Option.some.injEq] at hm
     subst hm
-    exact ⟨t, .refl t, hi⟩
+    exact ⟨t, .refl t, hi, .nil⟩
   | g :: rest, c, m, t, m'', hi, hd, hm => by
     simp only [mergeAll, Option.bind_eq_some_iff] at hm
     obtain ⟨m', hm', hrest⟩ := hm
@@ -210,16 +226,16 @@ private theorem mergeAll_serial {D : Driver S E C A} {M : SegMachine S E A G} {p
       simp only [bounds, List.getD_eq_getElem?_getD, List.getElem?_map,
         List.getElem?_range (by omega : c + 1 < segs + 1), Option.map_some, Option.getD_some]
     rw [hb] at hm'
-    obtain ⟨t', hw, hi'⟩ := step c m t g m' hi hg hm'
+    obtain ⟨t', hw, hi', hP⟩ := step c m t g m' hi hg hm'
     have hd' : gs.drop (c + 1) = rest := by
       rw [← List.tail_drop, hd, List.tail_cons]
-    obtain ⟨t'', hr, hi''⟩ := mergeAll_serial Inv step hlen rest (c + 1) m' t' m'' hi' hd' hrest
+    obtain ⟨t'', hr, hi'', hch⟩ :=
+      mergeAll_serial Inv P step hlen rest (c + 1) m' t' m'' hi' hd' hrest
     have hl : c + (g :: rest).length = c + 1 + rest.length := by
       simp only [List.length_cons]; omega
     rw [hl]
-    exact ⟨t'', hw.reaches.trans hr, hi''⟩
+    exact ⟨t'', hw.reaches.trans hr, hi'', .cons (t := (m, t)) (t' := (m', t')) ⟨hP, g, hg, hm'⟩ hch⟩
 
-/-- The segments' outs number the bounds' gaps. -/
 theorem RunSegs.length {M : SegMachine S E A G} {p : Prediction A} {bs : List Nat}
     {c : Nat} {s s' : S} {gs : List G} (h : RunSegs M p bs c s (some (s', gs))) :
     gs.length = bs.length - (c + 1) := by
@@ -243,6 +259,51 @@ theorem RunSegs.length {M : SegMachine S E A G} {p : Prediction A} {bs : List Na
 theorem bounds_length (n segs : Nat) : (bounds n segs).length = segs + 1 := by
   simp only [bounds, List.length_map, List.length_range]
 
+/-- **The merges, segment by segment, with each segment's piece.** As
+`dispatchSound_of_merges_of`, where each merge also relates the serial piece through segment
+`c`'s iterations by `P` from the merged state (`step`): a merged dispatch from a good start `v` has
+segments' runs to outs `gs` and state `s'`, and the serial run from `v` goes through a chain of such
+pieces, with the merges from `s'`, to a state `t` with `R v w t`. -/
+theorem dispatchSound_of_merges_chain {D : Driver S E C A} {M : SegMachine S E A G}
+    {threads : Nat} {R : S → S → S → Prop} (Good : S → Prop)
+    (Inv : S → Prediction A → Nat → List G → Nat → S → S → Prop)
+    (P : S → Prediction A → Nat → List G → Nat → S → S → S → Prop)
+    (start : ∀ s p n v s' gs, Good v → prep D threads s (.ready p n v) →
+      RunSegs M p (bounds n (segmentCount n threads)) 0 (D.prepare v (reach p n))
+        (some (s', gs)) → Inv v p n gs 0 s' v)
+    (step : ∀ v p n gs c m t g m', Good v → Inv v p n gs c m t → gs[c]? = some g →
+      M.merge m g p (bound n (segmentCount n threads) (c + 1))
+        (Nat.beq (c + 1) (segmentCount n threads)) = some m' →
+      ∃ t', Walk D.toInterp (p.stop (bound n (segmentCount n threads) (c + 1))) t
+        (.ok (true, t')) ∧ Inv v p n gs (c + 1) m' t' ∧ P v p n gs c m t t')
+    (fin : ∀ v p n gs m t, Good v → Inv v p n gs gs.length m t → R v (M.finish m gs) t) :
+    ∀ s p n v w, Good v → prep D threads s (.ready p n v) →
+      Dispatch M p (bounds n (segmentCount n threads)) (D.prepare v (reach p n)) (some w) →
+      ∃ s' gs t m'', RunSegs M p (bounds n (segmentCount n threads)) 0 (D.prepare v (reach p n))
+          (some (s', gs)) ∧ gs.length = segmentCount n threads ∧
+        Reaches D.toInterp v t ∧ R v w t ∧ w = M.finish m'' gs ∧
+        PChain (MergeLink M p n (segmentCount n threads) gs (P v p n gs)) 0 (s', v) (m'', t)
+          gs.length := by
+  intro s p n v w hg hq hd
+  generalize hw : (some w : Option S) = d at hd
+  cases hd with
+  | failed => cases hw
+  | @ran s' gs hrs =>
+    have hlen : gs.length = segmentCount n threads := by
+      rw [hrs.length, bounds_length]; omega
+    rw [bounds_length, Nat.add_sub_cancel] at hw
+    cases hm : mergeAll M p (bounds n (segmentCount n threads)) (segmentCount n threads) 0 s' gs
+      with
+    | none => rw [hm] at hw; cases hw
+    | some m'' =>
+      rw [hm, Option.map_some, Option.some.injEq] at hw
+      subst hw
+      obtain ⟨t'', hr, hi, hch⟩ := mergeAll_serial (Inv v p n gs) (P v p n gs)
+        (step v p n gs · · · · · hg) hlen gs 0 s' v m'' (start s p n v s' gs hg hq hrs)
+        (List.drop_zero) hm
+      rw [Nat.zero_add] at hi
+      exact ⟨s', gs, t'', m'', hrs, hlen, hr, fin v p n gs m'' t'' hg hi, rfl, hch⟩
+
 /-- **The merge's claim, segment by segment.** `Inv v p n gs c m t` relates the state `m` that the
 merges of the first `c` of the outs `gs` reached to the serial state `t` at segment `c`'s first
 iteration, for the dispatch from `v`. If the segments' runs relate their memory to the state they
@@ -263,23 +324,13 @@ theorem dispatchSound_of_merges {D : Driver S E C A} {M : SegMachine S E A G} {t
     (fin : ∀ v p n gs m t, Inv v p n gs gs.length m t → R v (M.finish m gs) t) :
     DispatchSound D M threads R := by
   intro s p n v w hq hd
-  generalize hw : (some w : Option S) = d at hd
-  cases hd with
-  | failed => cases hw
-  | @ran s' gs hrs =>
-    have hlen : gs.length = segmentCount n threads := by
-      rw [hrs.length, bounds_length]; omega
-    rw [bounds_length, Nat.add_sub_cancel] at hw
-    cases hm : mergeAll M p (bounds n (segmentCount n threads)) (segmentCount n threads) 0 s' gs
-      with
-    | none => rw [hm] at hw; cases hw
-    | some m'' =>
-      rw [hm, Option.map_some, Option.some.injEq] at hw
-      subst hw
-      obtain ⟨t'', hr, hi⟩ := mergeAll_serial (Inv v p n gs) (step v p n gs) hlen gs 0 s' v m''
-        (start s p n v s' gs hq hrs) (List.drop_zero) hm
-      rw [Nat.zero_add] at hi
-      exact ⟨t'', hr, fin v p n gs m'' t'' hi⟩
+  obtain ⟨-, -, t, -, -, -, hr, hR, -⟩ := dispatchSound_of_merges_chain (fun _ ↦ True)
+    (fun v p n gs c m t ↦ Inv v p n gs c m t) (fun _ _ _ _ _ _ _ _ ↦ True)
+    (fun s p n v s' gs _ ↦ start s p n v s' gs)
+    (fun v p n gs c m t g m' _ hi hg hm ↦
+      (step v p n gs c m t g m' hi hg hm).imp fun _ h ↦ ⟨h.1, h.2, trivial⟩)
+    (fun v p n gs m t _ ↦ fin v p n gs m t) s p n v w trivial hq hd
+  exact ⟨t, hr, hR⟩
 
 /-- **`dispatchSound_of_merges` from good starts**: where the merges follow the serial run from
 dispatch starts `v` with `Good v`, a merged dispatch is sound at good starts. -/
@@ -299,23 +350,12 @@ theorem dispatchSound_of_merges_of {D : Driver S E C A} {M : SegMachine S E A G}
   intro s p n v w hq hd
   by_cases hg : Good v
   case neg => exact ⟨v, .refl v, fun h ↦ absurd h hg⟩
-  generalize hw : (some w : Option S) = d at hd
-  cases hd with
-  | failed => cases hw
-  | @ran s' gs hrs =>
-    have hlen : gs.length = segmentCount n threads := by
-      rw [hrs.length, bounds_length]; omega
-    rw [bounds_length, Nat.add_sub_cancel] at hw
-    cases hm : mergeAll M p (bounds n (segmentCount n threads)) (segmentCount n threads) 0 s' gs
-      with
-    | none => rw [hm] at hw; cases hw
-    | some m'' =>
-      rw [hm, Option.map_some, Option.some.injEq] at hw
-      subst hw
-      obtain ⟨t'', hr, hi⟩ := mergeAll_serial (Inv v p n gs) (step v p n gs · · · · · hg) hlen gs
-        0 s' v m'' (start s p n v s' gs hg hq hrs) (List.drop_zero) hm
-      rw [Nat.zero_add] at hi
-      exact ⟨t'', hr, fun _ ↦ fin v p n gs m'' t'' hg hi⟩
+  obtain ⟨-, -, t, -, -, -, hr, hR, -⟩ := dispatchSound_of_merges_chain Good Inv
+    (fun _ _ _ _ _ _ _ _ ↦ True) start
+    (fun v p n gs c m t g m' hgv hi hg' hm ↦
+      (step v p n gs c m t g m' hgv hi hg' hm).imp fun _ h ↦ ⟨h.1, h.2, trivial⟩)
+    fin s p n v w hg hq hd
+  exact ⟨t, hr, fun _ ↦ hR⟩
 
 end
 

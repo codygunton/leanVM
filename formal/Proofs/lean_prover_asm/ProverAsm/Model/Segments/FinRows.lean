@@ -65,29 +65,8 @@ theorem segsCountRows_of {plan : Plan} {prog : LeanIsaProgram} {p : Prediction A
     rw [show c + (i + 1) = c + 1 + i by omega] at this
     exact this
 
-/-- **Segment `i`'s out is the `i`-th**: a segment's run from its start, whose out is `(s1, g)`,
-gives the `i`-th of the segments' outs. -/
-theorem runSegs_out {plan : Plan} {p : Prediction Arg} {bs : List Nat} {s s' si s1 : WalkState T}
-    {gs : List SegOut} (h : RunSegs (segMachine (T := T) plan) p bs 0 s (some (s', gs))) {i : Nat}
-    (hat : RunSegsAt (segMachine plan) p bs 0 s i si) (hi : i + 1 < bs.length)
-    {r : Except ExecError (Bool × (WalkState T × SegOut))} {g : SegOut}
-    (hw : Walk (segInterp plan) (p.stop (bs.getD (i + 1) 0)) (segInit si p bs i) r)
-    (ho : segOut (segMachine plan) r = some (s1, g)) : gs[i]? = some g := by
-  have hlen := RunSegs.length h
-  obtain ⟨g', hg'⟩ : ∃ g', gs[i]? = some g' :=
-    ⟨gs[i]'(by omega), List.getElem?_eq_getElem (by omega)⟩
-  obtain ⟨si2, si', hw2, -, -, -, -, -, -, hat2⟩ := runSegs_getAt h i g' hg'
-  obtain rfl := RunSegsAt.unique hat hat2
-  simp only [Nat.zero_add] at hw2
-  rw [Walk.det hw hw2] at ho
-  obtain ⟨he, -⟩ := segOut_some ho
-  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at he
-  rw [← he.2]
-  exact hg'
-
 end
 
-#guard_axioms runSegs_out
 #guard_axioms segsCountRows_of
 
 end ProverAsm.Model.Segments
