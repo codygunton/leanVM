@@ -21,8 +21,8 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The entry with the stack argument, the next callee's return at 53. -/
-def arg1 : Cut2 := { arg with ret := 53 }
+/-- The entry of the arm for a codeword kept before its deep layers. -/
+abbrev arg1 : Cut2 := argR 53
 
 /-- `pm`, as the call of `malloc` gives it. -/
 def pm0 : Cut2 := { pm with aliases := [] }
@@ -58,15 +58,17 @@ theorem no8 (hrs : c.rs.length = 7) {r : Nat} (hr : 7 ≤ r) {b : BitVec 64} {z 
   have := regions_lt (B := c.toCut) h
   omega
 
-theorem arg1_at (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
-    ∃ g, g 20 = off (rspOf m0) 8 ∧ At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) arg1
+theorem argR_at (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {r : Nat} (hr : r = 53 ∨ r = 101) :
+    ∃ g, g 20 = off (rspOf m0) 8 ∧ At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) (argR r)
       (Allocd rt σ0 m0 [] [] []) g ⟨m0, Host.addrOf k⟩ (rtRel σ0.own) := by
   have hA := arg_at (k := k) hW hS
   obtain ⟨hdf, hkx, -, σ, hrt, hlive, -⟩ := hA.p
   have h20 := gA_arg (k := k) hW hS
-  refine ⟨_, h20, hA.next (B := arg1) hA.m hA.pc (σ := []) (p := 7) (lim := []) (by decide +kernel)
-    (fresh2_none (by decide)) (fun q hq => ?_) (fun q hq => by cases hq)
-    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
+  refine ⟨_, h20, hA.next (B := argR r) hA.m hA.pc (σ := []) (p := 7) (lim := [])
+    (by rcases hr with rfl | rfl <;> decide +kernel) (fresh2_none (by show 7 ≤ 7; decide)) (fun q hq => ?_)
+    (fun q hq => by cases hq)
+    (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl)
+      (by rcases hr with rfl | rfl <;> decide +kernel) h)) .inr)
     ⟨hdf, hkx, nofun, σ, hrt, hlive, nofun⟩⟩
   obtain rfl := List.mem_singleton.mp hq
   show gA k m0 17 + BitVec.ofInt 64 616 = gA k m0 20 + BitVec.ofInt 64 0
@@ -91,7 +93,7 @@ theorem cap_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 
   have hS : 608 ≤ S := by omega
   have hW1 := hW.toArmPre
   have hC := hW1.ctx hS
-  obtain ⟨g, h20, hA⟩ := arg1_at (k := k) hW1 hS
+  obtain ⟨g, h20, hA⟩ := argR_at (k := k) hW1 hS (.inl rfl)
   have hc : Std1 arg1 = true := by decide +kernel
   have hstd := std7 hW1 hS hA hc rfl
   have hcl := hW1.cnt_lt

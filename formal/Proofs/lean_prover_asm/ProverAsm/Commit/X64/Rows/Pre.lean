@@ -51,6 +51,7 @@ end
 - `argByte`, `inTask`, `itArg`, `itArgs`, `itRo`, `ro`: the bytes that the code reads around a dispatch are off all that
   the dispatch may write: the stack argument, the dispatcher's `IN_TASK`, which is in none of the arguments' regions and
   none of the words that a worker's start only reads, and `rowsRo`;
+- `record`: the codeword's record is data memory, with the bytes that its kind does not use;
 - `inTaskIndex`, `scratchIndex`, `dtpoff`, `cxa`: the two `tls_index`es, `SCRATCH`'s linked offset, and
   `__cxa_thread_atexit_impl` is linked;
 - `size`: the result's bytes are at most `isize::MAX`. The code multiplies the positions by `num_ntts` with no test of
@@ -73,6 +74,7 @@ structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp :
   itRo : 2 ≤ T → ¬ ThreadRo (sc.tbs 0 + addrOf inTaskDtpoffLabel)
   ro : ∀ r ∈ rowsRo, ∀ q, InRange r.1 r.2 q →
     RowsByte S σ T pool wp sc m q ∧ q ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel
+  record : Mapped m.dmem (reg m .rdx) codewordBytes
   inTaskIndex : ProverAsm.Statement.TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel)
   scratchIndex : ProverAsm.Statement.TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel)
   dtpoff : ScratchDtpoff sc.off

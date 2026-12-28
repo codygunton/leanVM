@@ -157,14 +157,23 @@ theorem std1_cut (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
 /-! ## The places -/
 
 omit [Host] in
+/-- The words `f 0` to `f (i - 1)` are in the block at `p`. -/
+def LowF (f : Nat → Nat) (p : BitVec 64) (i : Nat) (d : DataMem) : Prop := ∀ j < i, UsizeAt d (off p (8 * j)) (f j)
+
+/-- A block of `cnt` words, live, with its first `i` words. -/
+def PlacesF (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (cnt : Nat) (f : Nat → Nat) (i : Nat) (p : BitVec 64)
+    (d : MachineData) : Prop :=
+  Buf1 rt σ0 m0 cnt p d ∧ LowF f p i d.dmem
+
+omit [Host] in
 /-- The first `i` places, `ls` low bits of each position, are in the block at `p`. -/
-def Low (ps : List Nat) (ls : Nat) (p : BitVec 64) (i : Nat) (d : DataMem) : Prop :=
-  ∀ j < i, UsizeAt d (off p (8 * j)) (ps.getD j 0 % 2 ^ ls)
+abbrev Low (ps : List Nat) (ls : Nat) (p : BitVec 64) (i : Nat) (d : DataMem) : Prop :=
+  LowF (fun j => ps.getD j 0 % 2 ^ ls) p i d
 
 /-- The block of the places, live, with its first `i` words. -/
-def PlacesAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ps : List Nat) (ls i : Nat) (p : BitVec 64)
+abbrev PlacesAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ps : List Nat) (ls i : Nat) (p : BitVec 64)
     (d : MachineData) : Prop :=
-  Buf1 rt σ0 m0 ps.length p d ∧ Low ps ls p i d.dmem
+  PlacesF rt σ0 m0 ps.length (fun j => ps.getD j 0 % 2 ^ ls) i p d
 
 /-- A cut of a loop of `s` words a turn. -/
 def TurnOk (s : Nat) (c : Cut2) : Bool := Std1 c && c.rs == rs1 ++ [(32, 8 * s), (33, 8 * s)] &&
@@ -248,16 +257,17 @@ theorem gotApart_sub {b : BitVec 64} {z o z' : Nat} (h : GotApart b z) (hz : z �
   rw [addr_add] at he
   exact blk_not_got h hz (by omega : o + j < z) hl hi he.symm
 
-/-- **One turn**: `s` more places. `v t` is the word that the turn writes at place `t` of region 8. -/
-theorem turn_leaf (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {s i ls : Nat} (hs : 0 < s)
+/-- **One turn**: `s` more words. `v t` is the word that the turn writes at place `t` of region 8. -/
+theorem turn_leafF (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {s i : Nat} {f : Nat → Nat}
+    (hf : ∀ j < ps.length, f j < 2 ^ 64) (hs : 0 < s)
     (hc : TurnOk s c = true) (hT : TurnAt m0 ps.length s i g)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
-    (hp : PlacesAt rt σ0 m0 ps ls i (g 24) st.data) {Sy : SState} {st1 : MachineState}
+    (hp : PlacesF rt σ0 m0 ps.length f i (g 24) st.data) {Sy : SState} {st1 : MachineState}
     (hm : Match (c.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
     (hl : WriteOk 8 [1] c lim = true) {v : Nat → Sym}
     (hv : ∀ t < s, (∀ u < 8, findWrite 8 (8 * t + u) Sy.mem = some (v t, u)) ∧
-      (v t).eval (c.envAt k g st.data) = BitVec.ofNat 64 (ps.getD (i + t) 0 % 2 ^ ls)) :
-    PlacesAt rt σ0 m0 ps ls (i + s) (g 24) st1.data := by
+      (v t).eval (c.envAt k g st.data) = BitVec.ofNat 64 (f (i + t))) :
+    PlacesF rt σ0 m0 ps.length f (i + s) (g 24) st1.data := by
   have hC := hW.ctx hS
   have hstd := turn_std hW hS hs hc hT hA
   have hcl := hW.cnt_lt
@@ -293,11 +303,23 @@ theorem turn_leaf (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {s i ls
     have ht : t < s := by omega
     obtain ⟨hfw, hev⟩ := hv t ht
     have hu := usize_leaf (off := 8 * t) (v := v t) hm hreg8 (by omega) hfw
-    have hq : ps.getD (i + t) 0 % 2 ^ ls < 2 ^ 64 := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
-      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (hW.pos (i + t) (by omega)).1
+    have hq : f (i + t) < 2 ^ 64 := hf _ (by omega)
     rw [hev, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq, h33, addr_add, ← Nat.mul_add] at hu
     exact hu
+
+/-- **One turn of the places' loops.** -/
+theorem turn_leaf (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {s i ls : Nat} (hs : 0 < s)
+    (hc : TurnOk s c = true) (hT : TurnAt m0 ps.length s i g)
+    (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
+    (hp : PlacesAt rt σ0 m0 ps ls i (g 24) st.data) {Sy : SState} {st1 : MachineState}
+    (hm : Match (c.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
+    (hl : WriteOk 8 [1] c lim = true) {v : Nat → Sym}
+    (hv : ∀ t < s, (∀ u < 8, findWrite 8 (8 * t + u) Sy.mem = some (v t, u)) ∧
+      (v t).eval (c.envAt k g st.data) = BitVec.ofNat 64 (ps.getD (i + t) 0 % 2 ^ ls)) :
+    PlacesAt rt σ0 m0 ps ls (i + s) (g 24) st1.data := by
+  refine turn_leafF (f := fun j => ps.getD j 0 % 2 ^ ls) hW hS (fun j hj => ?_) hs hc hT hA hp hm hw hl hv
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (hW.pos j hj).1
 
 /-! ## The edges -/
 
@@ -333,10 +355,11 @@ theorem turn_cov (hc : Std1 c = true)
 
 /-- **The regions of a turn, new at its head.** -/
 theorem turn_fresh (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
-    {d : MachineData} {s i ls : Nat} (hs : 0 < s) (hB : TurnOk s B = true) (hT : TurnAt m0 ps.length s i g')
+    {d : MachineData} {s i : Nat} {f : Nat → Nat} (hs : 0 < s) (hB : TurnOk s B = true)
+    (hT : TurnAt m0 ps.length s i g')
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 608) (h5 : g' 5 = reg m0 .rdi) (h4 : g' 4 = reg m0 .rsi)
     (h3 : g' 3 = reg m0 .rdx) (h18 : g' 18 = gotAddr "malloc") (h19 : g' 19 = gotAddr "memcpy")
-    (h20 : g' 20 = off (rspOf m0) 8) (hp : PlacesAt rt σ0 m0 ps ls i (g' 24) d)
+    (h20 : g' 20 = off (rspOf m0) 8) (hp : PlacesF rt σ0 m0 ps.length f i (g' 24) d)
     (hk : ∀ a, Mine [] σ0 S m0 a → d.dmem.get? a = m0.dmem.get? a) :
     Fresh2 m0 d (Out 608 [] σ0 S m0) B g' 7 := by
   have hC := hW.ctx hS

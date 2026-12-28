@@ -40,6 +40,9 @@ def cutsP : List Nat := [892, 63, 79, 53, 127, 219, 243, 1167, 1174]
 /-- The regions of every cut of the arm: with the stack argument. -/
 def rs1 : List (Nat × Nat) := rs0 ++ [(20, 8)]
 
+/-- The entry with the stack argument, the next callee's return at `r`. -/
+def argR (r : Nat) : Cut2 := { arg with ret := r }
+
 /-- The captures on the frame: the closures' environments at 248, 376 and 408 bytes, and what they point to. -/
 def capW : List Write :=
   [⟨0, 104, 8, .var 22⟩, ⟨0, 144, 8, .var 23⟩, ⟨0, 240, 8, .var 25⟩, ⟨0, 248, 8, .ptr 3 48⟩, ⟨0, 256, 8, .ptr 0 352⟩,

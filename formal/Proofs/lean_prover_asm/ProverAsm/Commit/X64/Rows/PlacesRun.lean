@@ -130,8 +130,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr N start deep n : Nat} {σ0 : RtSt
 /-! ## The edges -/
 
 /-- The words that a turn writes are in the new block. -/
-theorem turn_new {s i ls : Nat} (hc : TurnOk s c = true) (hT : TurnAt m0 ps.length s i g) {d : MachineData}
-    (hp : PlacesAt rt σ0 m0 ps ls i (g 24) d) : ∀ r, 8 ≤ r → ∀ b z, (c.regions g)[r]? = some (b, z) →
+theorem turn_new {s i : Nat} {f : Nat → Nat} (hc : TurnOk s c = true) (hT : TurnAt m0 ps.length s i g)
+    {d : MachineData} (hp : PlacesF rt σ0 m0 ps.length f i (g 24) d) :
+    ∀ r, 8 ≤ r → ∀ b z, (c.regions g)[r]? = some (b, z) →
       ∀ j < z, σ0.own (b + BitVec.ofNat 64 j) ∨ Unm m0 (b + BitVec.ofNat 64 j) := fun r hr b z hb j hj => by
   obtain ⟨-, rfl, rfl⟩ := (turn_region hc (by omega) hb).resolve_left fun h => by omega
   obtain ⟨⟨-, -, σ, -, -, hnb⟩, -⟩ := hp
@@ -154,13 +155,14 @@ theorem to_turn (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S)
       ∀ j < z, σ0.own (b + BitVec.ofNat 64 j) ∨ Unm m0 (b + BitVec.ofNat 64 j))
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {B : Cut2}
     (hpc : st1.pc = Host.addrOf (k + B.i)) {σs : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)}
-    (hok : edgeOk2 σs c B 7 Sy lim = true) (hl : LimOk c lim = true) (ht : LimT c lim = true) {s i ls : Nat}
-    (hs : 0 < s) (hB : TurnOk s B = true) (hd : B.dirty = [(0, 0, 608)]) (hbd : B.bounds = []) {e : Sym}
+    (hok : edgeOk2 σs c B 7 Sy lim = true) (hl : LimOk c lim = true) (ht : LimT c lim = true) {s i : Nat}
+    {f : Nat → Nat} (hs : 0 < s) (hB : TurnOk s B = true) (hd : B.dirty = [(0, 0, 608)]) (hbd : B.bounds = [])
+    {e : Sym}
     (hal : B.aliases = [(.ptr 0 616, 6, 0), (.bin .add .W64 (.var 9) e, 7, 0), (.bin .add .W64 (.var 24) e, 8, 0)])
     (hgk : GhostsKept σs [] keepG = true)
     (he : e.eval (B.envAt k (gOf σs (c.envAt k g st.data)) st1.data) = BitVec.ofNat 64 (8 * i))
     (hT : TurnAt m0 ps.length s i (gOf σs (c.envAt k g st.data)))
-    (hp : PlacesAt rt σ0 m0 ps ls i (gOf σs (c.envAt k g st.data) 24) st1.data)
+    (hp : PlacesF rt σ0 m0 ps.length f i (gOf σs (c.envAt k g st.data) 24) st1.data)
     {P' : (Nat → BitVec 64) → MachineData → Prop} (hP : P' (gOf σs (c.envAt k g st.data)) st1.data) :
     At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' (gOf σs (c.envAt k g st.data)) st1 (rtRel σ0.own) := by
   have hC := hW.ctx hS
