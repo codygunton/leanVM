@@ -698,6 +698,14 @@ theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (star
       rw [h2] at h1
       exact absurd h1 (by decide)
 
+/-- **The premises on the linked file hold together on the host**: the objects that the commitment and the build read
+are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
+theorem host_links : @CommitLink (@instLabelsOfHost host) ∧ @BuildLink (@instLabelsOfHost host) ∧
+    NoWrap (@addrOf (@instLabelsOfHost host) claimOnceVtableLabel) (vtableCallMut + 8) :=
+  ⟨@EntryProve.commit_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
+    @EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
+    @EntryProve.claim_wrap (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts⟩
+
 /-- **All clauses at Prove's entry hold together on the host of all pinned functions**, with the 14 contracts of the C
 library and with no premise. -/
 theorem prove_entry : @EntryProve.EntryClauses host proveImage (wrt 64) σ0 EntryProve.tbP
@@ -867,12 +875,13 @@ def entry_text(mods, inside, tls, commit):
         "    fun _ h => absurd h List.not_mem_nil" + "⟩" * len(fns) for fns in commit) + "⟩\n\n"
     body += COMMITMENT
     return module(
-        "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.EntryProve", "ProverAsm.Witness.WarmProve",
+        "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.LinkPlaced", "ProverAsm.Witness.WarmProve",
                   "ProverAsm.Witness.CommitHost", "ProverAsm.Witness.BcmpDf", "ProverAsm.Witness.ColdHost"],
         """# Prove's entry on the host of all pinned functions
 
 - `host_facts`: the host has the addresses that `EntryProve` needs. The kernel finds each target of a jump table in the
   code of its function, by the index that the ingestion gives.
+- `host_links`: the premises on the linked file (`CommitLink`, `BuildLink`) hold there.
 - `prove_entry`: all clauses at the entry hold together there.
 - `prove_warm`: so do those between two calls, with a pool of two threads.
 - `prove_cold`: so do the premises of a dispatch with no pool.
@@ -885,10 +894,10 @@ functions that this host does not have. Written by a script.""",
         "open ProverAsm.Runtime.LibcWitness (wrt wrtR σ0 CContracts bcmpDf_anyHost)\n"
         "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
         "open ProverAsm.Commit.X64.Keep (commitCode CommitCode TransformCall transformStack sinkStack)\n"
-        "open ProverAsm.Statement.Commit.X64 (transformLabel)\n"
+        "open ProverAsm.Statement.Commit.X64 (transformLabel claimOnceVtableLabel vtableCallMut)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.LibHost "
         "ProverAsm.Witness.Place.All",
-        body, ["host_facts", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
+        body, ["host_facts", "host_links", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
                "prove_cold"])
 
 
@@ -973,6 +982,14 @@ theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf
       have h3 : PlaceHost.dataAt ≤ (@addrOf (@instLabelsOfHost hostS) "__cxa_thread_atexit_impl").toNat := h1
       rw [h2] at h3
       exact absurd h3 (by decide)
+
+/-- **The premises on the linked file hold together on the host**: the objects that the commitment and the build read
+are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
+theorem linksS : @CommitLink (@instLabelsOfHost hostS) ∧ @BuildLink (@instLabelsOfHost hostS) ∧
+    NoWrap (@addrOf (@instLabelsOfHost hostS) claimOnceVtableLabel) (vtableCallMut + 8) :=
+  ⟨@EntryProve.commit_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
+    @EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
+    @EntryProve.claim_wrap (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS⟩
 
 theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
   @WarmProve.ThreadFacts.mk (@instLabelsOfHost hostS) (startOf cellsAt)
@@ -1135,11 +1152,11 @@ the pinned `drain`. Written by a script.""",
         "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
         "open ProverAsm.Commit.X64.Keep (commitCode jobStack TransformCall TransformReturn transformStack "
         "sinkStack)\n"
-        "open ProverAsm.Statement.Commit.X64 (transformLabel)\n"
+        "open ProverAsm.Statement.Commit.X64 (transformLabel claimOnceVtableLabel vtableCallMut)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.PlaceCells "
         "ProverAsm.Witness.LibHost\n"
         "open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Entry",
-        body, ["labelsS", "factsS", "commit_placedS", "stand_contracts", "prove_stand", "prove_stand_call",
+        body, ["labelsS", "factsS", "linksS", "commit_placedS", "stand_contracts", "prove_stand", "prove_stand_call",
                "prove_stand_transform"])
 
 
