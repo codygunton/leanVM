@@ -12,11 +12,9 @@ hole's bytes that are unmapped in `d0`. Here are the others of `Contracts` but `
 `__tls_get_addr`, `__cxa_thread_atexit_impl`, `Once::call` and the setups of `TOPOLOGY` and `POOL`; and the
 trampolines' contracts (`JobSpec`, `JobSpecIn`), whose post states `HoleKept`. `contracts_hole` puts them together.
 
-`drain`'s contract is not here. On the pool's machine a claim's library call starts from the ghost state's own
-runtime state (`Runtime.at`). `holeRt`'s invariant gives a state of `rt` only up to the hole's bytes, which a call
-may add to the runtime's memory without mapping them (`HoleKept` speaks of data memory only). So a job that is safe at
-`holeRt` is not safe at `rt` by projection. A dispatch site takes `drain` at `rt` and comes back with its `HoleKept`
-(`rtStep_hole`).
+`drain`'s contract is in `HoleDrain`: a claim's library call starts from the machine's own ghost state (`Runtime.at`), and `holeRt`'s invariant gives a
+state of `rt` only up to the hole's bytes, so that proof follows the machine's two runs side by side. `rtStep_hole` is the step of a dispatch that was
+proved at `rt`, with its `HoleKept`.
 -/
 
 namespace ProverX64V3Clmul.Runtime
