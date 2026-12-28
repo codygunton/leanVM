@@ -66,8 +66,10 @@ def jobMem (lo ed : Nat) (vt : Label) (nS : Sym) : List Write :=
   [⟨3, 384, 8, .lit 0⟩, ⟨3, 128, 8, .lit 0⟩, ⟨3, 528, 8, nS⟩, ⟨3, 520, 8, .label vt⟩,
     ⟨3, 512, 8, .ptr 0 ((ed + 8 : Nat) : Int)⟩, ⟨3, 536, 4, .lit 1⟩, ⟨0, lo + 8, 8, .bin .add .W64 (.load 1 0 8) (.lit 536)⟩]
 
-/-- **A dispatch's lock**: from `POOL`'s test at `start` to the store that opens the dispatch, at `opn`. The slow paths are the walk's other ends. -/
+/-- **A dispatch's lock**: from `POOL`'s test at `start` to the store that opens the dispatch, at `opn`. The slow paths are the walk's other ends.
+With `test` false, `start` is after the test, where the return of `POOL`'s setup jumps to. -/
 structure LockCode where
+  test : Bool := true
   jt : List (Nat × Nat)
   cuts : List Nat
   start : Nat
@@ -85,12 +87,17 @@ structure LockCode where
   s2 : SState
   s3 : SState
   s4 : SState
-  eq : run code jt cuts start lockS = some
+  eq : run code jt cuts start lockS = some (if test then
     [⟨[(cPool, true)], s0, .at sPool⟩,
      ⟨[(cGpc, true), (cLock, true), (cPool, false)], s1, .at sGpc⟩,
      ⟨[(cPoison, true), (cGpc, false), (cLock, true), (cPool, false)], s2, .at sPoison⟩,
      ⟨[(cPoison, false), (cGpc, false), (cLock, true), (cPool, false)], s3, .at opn⟩,
      ⟨[(cLock, false), (cPool, false)], s4, .at sLock⟩]
+   else
+    [⟨[(cGpc, true), (cLock, true)], s1, .at sGpc⟩,
+     ⟨[(cPoison, true), (cGpc, false), (cLock, true)], s2, .at sPoison⟩,
+     ⟨[(cPoison, false), (cGpc, false), (cLock, true)], s3, .at opn⟩,
+     ⟨[(cLock, false)], s4, .at sLock⟩])
   /-- At the opening: the job published but for `Pool::entry`; RBP the pool, R13 the dispatch lock's flag, `0`; RBX as at the start. -/
   out : s3.reg .rsp = some (.ptr 0 8) ∧ s3.reg .rbp = some (.load 1 0 8) ∧ s3.reg .r13 = some (.lit 0) ∧
     s3.mem = jobMem lo ed vt nS ∧ writesIn [0, 3] s3 = true ∧ s3.reg .rbx = some (.reg .rbx)

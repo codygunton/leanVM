@@ -102,7 +102,7 @@ theorem and64_self (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
 
 variable [Host] {k : Nat}
 
-/-- **The dispatch lock and the job's words**: from `POOL`'s test to the store that opens the dispatch. -/
+/-- **The dispatch lock and the job's words**: from `POOL`'s test, or from after it (`LockCode.test`), to the store that opens the dispatch. -/
 theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat} {R it cell p wp : BitVec 64} {T : Nat} {σ : RtState} (hF : SitePlace S R p)
     {n : Nat} (hn : n < 2 ^ 64) {st : MachineState} (hpp : PoolPre p wp T it cell σ st.data.dmem)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hpc : st.pc = Host.addrOf (k + W.start)) (hrsp : reg st.data .rsp = R)
@@ -170,14 +170,8 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
     · rw [e]
       exact renv_word (st := st.data) (rs := [(addrOf poolLabel, poolStaticBytes), (addrOf globalPanicCountLabel, 8), (p, poolBytes)]) (ro := [1, 2])
         (vars := fun _ ↦ 0) (ret := 0) h
-  refine walk_then hp W.eq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_pool] at hc1; cases hc1
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_gpc] at hc1; cases hc1
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_poison] at hc1; cases hc1
-  · rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩
+  have key : ∀ (d' : MachineData) (pc : Int64), Match env W.s3 d' → pc = Host.addrOf (k + W.opn) → Eventually (step1 Host.exe) (fun st' ↦
+      st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧ reg st'.data .rbx = reg st.data .rbx) ⟨d', pc⟩ := fun d' pc hm' hpc' ↦ by
     have hb0 : env.regions[0]? = some (R - 8#64, 2456) := rfl
     have hb3 : env.regions[3]? = some (p, poolBytes) := rfl
     have hw : ∀ {o n x : Nat} {v : Sym}, o + n ≤ poolBytes → wroteAt 3 o n v W.s3.mem = true → v.eval env = BitVec.ofNat 64 x → x < 256 ^ n →
@@ -213,8 +207,19 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
         (by show BinOp.apply .add .W64 (env.load 1 0 8) (BitVec.ofNat 64 536) = _
             rw [hLp, ofNat_toNat', ProverX64V3Clmul.Trace.add_apply]; rfl) (BitVec.isLt _) (by decide)
       rwa [fr_add] at h
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_lock] at hc1; cases hc1
+  have e := W.eq
+  cases ht : W.test <;> rw [ht] at e
+  · refine walk_then hp e hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_gpc] at hc1; cases hc1
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_poison] at hc1; cases hc1
+    · rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩; exact key d' pc hm' hpc'
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_lock] at hc1; cases hc1
+  · refine walk_then hp e hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_pool] at hc1; cases hc1
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_gpc] at hc1; cases hc1
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_poison] at hc1; cases hc1
+    · rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩; exact key d' pc hm' hpc'
+    · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_lock] at hc1; cases hc1
 
 /-- **The locks' release** : under `JoinAt` but for the two counts, both locks free and no payload after; memory changed only
 in the `Pool`, at the two locks' futex words and the payload's first word. -/
