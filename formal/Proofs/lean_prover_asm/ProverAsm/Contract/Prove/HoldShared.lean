@@ -420,8 +420,19 @@ theorem sharedHold_entry {V : ExecVocab} {H : BitVec 64 → Prop} {tb : BitVec 6
       have hm := (he.output.2.2.2.2 hcap).2.2.1 i (by rw [Nat.one_mul]; exact hi)
       exact hc _ hm hq (.inr (.inr (.inl (by rw [Nat.one_mul]; exact inRange_offset hi))))
 
+omit [Host] in
+/-- No block live at the entry is on its stack: the caller's premise that the live blocks are off the call's bytes. -/
+theorem offStack_of_callByte
+    (h : ∀ q, CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q → ∀ l ∈ b.σ₀.live, ¬ InRange l.1 l.2 q) :
+    b.OffStack b.σ₀ := fun l hl q hq hs ↦ by
+  refine h q (.inr (.inr (.inr ?_))) l hl hq
+  have hb : rspOf b.m0 - BitVec.ofNat 64 (frameSize + b.S) = b.base - BitVec.ofNat 64 b.S := by
+    rw [ProverX64V3Clmul.Shim.Ctx.base, BitVec.ofNat_add, BitVec.sub_sub]
+  rwa [scratchRet, hb, Nat.add_comm frameSize]
+
 /-- **From Prove's entry to `cpu::prove`'s**, with the shared memory's state there: `cpu_prove_ready`'s premises on the
-state (`CpuProvePre`, `SharedCall`). Else the call returns with an error of the input, or an allocation fails (`Final`).
+state (`CpuProvePre`, `SharedCall`), and the place of the program's 216 bytes (`ProgramApart`, and off each live block if
+the caller's are off the stack). Else the call returns with an error of the input, or an allocation fails (`Final`).
 
 `he` to `ht` are the legal call's: `EntryHyp`; the loaded image; the ready state that the process or an earlier call
     left;
@@ -439,14 +450,16 @@ theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees 
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧
       ∃ σ program bl, ProverX64V3Clmul.Shim.StartProgram x program ∧
         ProverX64V3Clmul.Shim.CpuProvePre PR b.rt b.S σ x program bl x.rho st.data ∧
-        SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl st.data) ∨
+        SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl st.data ∧
+        ProverX64V3Clmul.Shim.ProgramApart bl st.data ∧
+        (b.OffStack b.σ₀ → ∀ q, InRange (reg st.data .rsi) 216 q → ∀ l ∈ σ.live, ¬ InRange l.1 l.2 q)) ∨
       ProverX64V3Clmul.Shim.Final C b x st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have hla := he.rt.2.2.1
   have ht := hr.table
   have hA := readyVocab_entry himg hr hs hm hla he.rt.2.2.2.2.1 hcw
   refine (entry_held (C := C) ⟨he, sharedHold_entry himg hA hh he hR hcall, hp, hstart, hfree, hdrop⟩).mono fun st hs' ↦
-    hs'.imp_left fun ⟨hpc, σ, program, bl, h1, h2⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
-      sharedCall_of_held himg hA hh (fun q hq ↦ shared_fixed himg hs ht hq) h2⟩
+    hs'.imp_left fun ⟨hpc, σ, program, bl, h1, ha, ho, h2⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
+      sharedCall_of_held himg hA hh (fun q hq ↦ shared_fixed himg hs ht hq) h2, ha, ho⟩
 
 end
 
@@ -455,6 +468,7 @@ end
 #guard_axioms readyVocab_entry
 #guard_axioms ReadyCall.first
 #guard_axioms sharedCall_of_held
+#guard_axioms offStack_of_callByte
 #guard_axioms prove_to_cpu_prove
 
 end ProverAsm.Contract.Prove.EntryImage

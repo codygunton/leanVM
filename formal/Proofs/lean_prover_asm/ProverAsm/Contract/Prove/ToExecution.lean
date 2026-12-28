@@ -155,7 +155,7 @@ theorem prove_to_execution {Trace Block : Type} {Stp : MachineState → Prop} {C
             (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st ∨ Stp st)
       ⟨b.m0, Host.addrOf b.k⟩ := by
   refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm hcw hR hcall hp hstart hfree hdrop).bind fun st h ↦ ?_
-  rcases h with ⟨hpc, σ, program, bl, h1, h2, h3⟩ | h
+  rcases h with ⟨hpc, σ, program, bl, h1, h2, h3, -⟩ | h
   · rw [show st = ⟨st.data, Kraken.label! cpuProveLabel⟩ from by rw [← hpc]]
     refine (cpu_prove_to_execution (C := C) (XR := XR) hp' hpw h2 h3 hrun (hone σ program bl st.data h3) hmc hfree' hSo
       hS).mono fun st' h ↦ ?_
