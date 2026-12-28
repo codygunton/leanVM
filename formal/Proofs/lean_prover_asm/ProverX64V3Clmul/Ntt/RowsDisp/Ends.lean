@@ -292,7 +292,7 @@ theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : Nativ
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) →
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
-  have hS0 : PoolSite X c ls σ st.data := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro q hq, hr.vt q hq⟩) hT R.rsp
+  have hS0 : PoolSite X c ls σ st.data := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro hT q hq, hr.vt q hq⟩) hT R.rsp
     R.df R.tasks
   refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hW hQ (hJ hS0)).bind fun s2 h2 => ?_
   rcases h2 with h2 | h2

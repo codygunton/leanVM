@@ -108,7 +108,7 @@ theorem DrainEntry.brAt (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c 
     outNw := J.outNw
     outOff := fun i hi q hq => by
       have hq : x.Out q := ⟨i, hi, hq⟩
-      refine ⟨?_, by rw [hD]; exact E.fixed hp hO hr hsl hq⟩
+      refine ⟨?_, by rw [hD]; exact E.fixed hp h.two hO hr hsl hq⟩
       rintro (hx | ⟨l, hl, hx⟩)
       · exact (J.reads q hx).out hp hO hq
       · refine hr.got q hq l ?_ (q - gotAddr l).toNat hx ?_

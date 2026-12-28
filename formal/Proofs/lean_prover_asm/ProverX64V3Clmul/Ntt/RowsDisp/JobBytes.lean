@@ -46,7 +46,7 @@ def Call.Reads (c : Call) (X : PubSite) (O : BitVec 64 → Prop) (q : BitVec 64)
 /-- **The output's bytes** are none that the pool's code reads. -/
 structure OutRo (c : Call) (X : PubSite) (O : BitVec 64 → Prop) : Prop where
   got : ∀ q, O q → GotApart q 1
-  ro : ∀ q, O q → ¬ ThreadRo q
+  ro : 2 ≤ c.T → ∀ q, O q → ¬ ThreadRo q
   vt : ∀ q, O q → ¬ InRange (addrOf X.vtl + BitVec.ofNat 64 vtableCall) 8 q
 
 /-- **A byte that the job may use** at `drain`'s entry `m`, a claim's stack of `S` bytes, the lines `ls`: as at the
@@ -162,12 +162,12 @@ theorem got (E : DrainEntry X c k S ls σ m0 o m) {slot : BitVec 64 → Prop} {s
   exact ⟨fun hx => hng ((EA.ok P).loc q hx).1.2.1, P.mapped hm, fun hr => g2 (P.rtMem hr), hB.got l h1 h2 q hq, g3⟩
 
 /-- **No claim writes a byte that the pool's code reads**, `slot` the words of the frame that the wait loads. -/
-theorem fixed (E : DrainEntry X c k S ls σ m0 o m) (hp : Pre X c) (hO : OutOk c O) (hr : OutRo c X O)
-    {slot : BitVec 64 → Prop} (hsl : ∀ q, slot q → scratchRet c.m0 c.S q) {stk : Nat → BitVec 64} {mem : DataMem}
-    (hq : O q) : ¬ Disp.Fixed (c.disp X S σ ls m slot stk mem) q := by
+theorem fixed (E : DrainEntry X c k S ls σ m0 o m) (hp : Pre X c) (hT : 2 ≤ c.T) (hO : OutOk c O)
+    (hr : OutRo c X O) {slot : BitVec 64 → Prop} (hsl : ∀ q, slot q → scratchRet c.m0 c.S q) {stk : Nat → BitVec 64}
+    {mem : DataMem} (hq : O q) : ¬ Disp.Fixed (c.disp X S σ ls m slot stk mem) q := by
   refine free_write (rt := c.rt) (S' := S) (σ0 := c.σ) (σ := σ) (sc := c.sc) (md := m) (m := c.m0) (job := X.job c)
     (lines := ls) (c0 := 0) (stk := stk) (mem := mem) (priv := fun _ => False) (stop := AtStop) (hO.pool q hq)
-    (hr.got q hq) (hr.vt q hq) (fun hx => ?_) (fun hx => hO.stack q hq (hsl q hx)) (hr.ro q hq)
+    (hr.got q hq) (hr.vt q hq) (fun hx => ?_) (fun hx => hO.stack q hq (hsl q hx)) (hr.ro hT q hq)
   rw [show rspOf m = c.fbase from E.rsp] at hx
   exact hO.stack q hq (hp.fr_stk (Nat.lt_of_lt_of_le hx (by decide)))
 

@@ -129,7 +129,7 @@ def psh : Cut2 := mk 1250 0 [(33, 48)]
     7, 0)] [7]
 
 def dn : Cut2 := mk 1368 0 [] [(.rbp, .var 55), (.r12, .var 49), (.r13, .var 38), (.r14, .var 41), (.r15, .var 24)]
-  [⟨0, 16, 8, .var 24⟩, ⟨0, 72, 8, .var 40⟩, ⟨0, 48, 4, .var 54⟩] [] []
+  (outW ++ [⟨0, 48, 4, .var 54⟩]) [] []
 
 /-- The words of the job, by region offset: `rows`' captures (496), the word with their address (96), the view of the
 parts (152), the closure's environment (112), and the word with its address (224). -/
@@ -140,7 +140,7 @@ def jobW : List Write :=
 
 /-- Before the dispatch. -/
 def dq : Cut2 := mk 1386 1388 [] [(.rbp, .var 55), (.r12, .var 49), (.r13, .var 38), (.r14, .var 41), (.r15, .var 24)]
-  ([⟨0, 16, 8, .var 24⟩, ⟨0, 72, 8, .var 40⟩, ⟨0, 48, 4, .var 54⟩] ++ jobW) [] []
+  (outW ++ [⟨0, 48, 4, .var 54⟩] ++ jobW) [] []
 
 end
 
