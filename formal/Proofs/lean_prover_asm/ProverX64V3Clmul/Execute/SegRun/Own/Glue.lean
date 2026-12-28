@@ -65,7 +65,7 @@ variable [Host] {k : Nat} {c : Call A}
 theorem cut_ghosts {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     (hlab : B.labels = baseLabels) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) :
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) :
     g 17 = c.base ∧ g Reg64.rdi.idx = c.out ∧ g Reg64.rsi.idx = c.pr ∧
       g 18 = gotAddr "malloc" ∧ g 19 = gotAddr "free" ∧ g 20 = addrOf ownLowLabel := by
   have hreg : ∀ r, r < 6 → (B.envAt k g st.data).regions[r]? =
@@ -92,7 +92,7 @@ theorem cut_ghosts {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++
 theorem base_clean (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     (hlab : B.labels = baseLabels) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
     (hb : (B.envAt k g st.data).regions[r]? = some (b, n)) : Clean c b n := by
   obtain ⟨h17, h5, h4, h18, h19, h20⟩ := cut_ghosts hrs hlab hA
   have hb' : (B.regions g)[r]? = some (b, n) := hb
@@ -108,7 +108,7 @@ theorem base_clean (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B
 /-- Region 0 of a cut: the frame. -/
 theorem region0 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) :
     (B.envAt k g st.data).regions[0]? = some (c.base, frameSize + 8) := by
   show (B.regions g)[0]? = _
   rw [Cut.regions_get, hrs]
@@ -118,7 +118,7 @@ theorem region0 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mo
 /-- Region 1 of a cut: the result. -/
 theorem region1 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) :
     (B.envAt k g st.data).regions[1]? = some (c.out, 16) := by
   show (B.regions g)[1]? = _
   rw [Cut.regions_get, hrs]
@@ -128,7 +128,7 @@ theorem region1 {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mo
 /-- **RSP at a leaf** pointing `o` bytes into the frame. -/
 theorem rsp_of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel)
     {S : SState} {d' : MachineData} (hm : Match (B.envAt k g st.data) S d') {o : Nat}
     (hs : S.reg .rsp = some (.ptr 0 o)) : rspOf d' = c.base + BitVec.ofNat 64 o := by
   rw [show rspOf d' = _ from hm.regs .rsp _ hs, eval_ptr (region0 hrs hA)]
@@ -156,7 +156,7 @@ theorem align_ok [Kraken.Labels] (he : Entry c) {env : Env} {n : Nat}
 are safe. -/
 theorem RtNow.leaf {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     (hrt : RtNow c σ' bl st.data) {S : SState} {d' : MachineData}
     (hm : Match (B.envAt k g st.data) S d') {lim : List (Nat × Nat × Nat)}
     (hW : writesWithin S lim = true)
@@ -174,7 +174,7 @@ theorem RtNow.leaf {B : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
 theorem writes_safe (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
     (hrs : B.rs = baseRs ++ more) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     {d : MachineData} (hrt : RtNow c σ' bl d) {r : Nat}
     (hr : r = 0 ∨ r = 1 ∨ ∀ b n, (B.envAt k g st.data).regions[r]? = some (b, n) →
       ∃ q ∈ bl, Within b n q) {b : BitVec 64} {n : Nat}
@@ -193,14 +193,14 @@ theorem writes_safe (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
 /-- **A call into the runtime** from a cut whose regions are `RegsOk`: a `CallEff`. -/
 theorem callEff_regs (he : Entry c) {E : Env} {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hd : rspOf d1 = c.base)
-    (hk0 : Kept c.m0.dmem d1.dmem) {G R : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a)
+    (hk0 : c.fr.Keeps d1) {G R : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a)
     (hGb : ∀ q ∈ bl, ∀ b n, Within b n q → ∀ i < n, ¬G (b + BitVec.ofNat 64 i))
-    (hpost : RtPostRel c.rt c.S σ' σ'' G R d1 d2) (hk : Kept d1.dmem d2.dmem) (hregs : RegsOk c bl E)
+    (hR : ∀ a, R a → G a) (hpost : RtPostRel c.rt c.S σ' σ'' G R d1 d2) (hregs : RegsOk c bl E)
     (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)} :
-    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1 G) d1 d2 :=
-  callEff_rt he hrt hd hk0 hG hpost hk hmapped fun r b n hr i hi => by
+    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1 G) d1 d2 c.fr.rel :=
+  callEff_rt he hrt hd hk0 hG hR hpost hmapped fun r b n hr i hi => by
     rcases hregs r b n hr with hc | ⟨q, hq, hw⟩
     · exact ⟨not_own_clean hrt.own hc hi, he.not_scratch_clean hd hc hi,
         fun h => heapish_not_clean (hG _ h) hc hi rfl⟩
@@ -215,7 +215,7 @@ theorem callEff_regs (he : Entry c) {E : Env} {σ' σ'' : RtState} {bl : List (B
 theorem regsOk_base (he : Entry c) {B : Cut2} (hrs : B.rs = baseRs ++ [])
     (hlab : B.labels = baseLabels) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) (bl : List (BitVec 64 × Nat)) :
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) (bl : List (BitVec 64 × Nat)) :
     RegsOk c bl (B.envAt k g st.data) := fun r b n hb => by
   have hr : r < 6 := by
     have := regions_lt (B := B.toCut) (g' := g) hb

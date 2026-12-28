@@ -96,7 +96,7 @@ theorem reg0_of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mo
 theorem frame_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
     (hrs : B.rs = baseRs ++ more) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     {d : MachineData} (hrt : RtNow c σ' bl d) :
     ∀ q ∈ lim0, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
       q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
@@ -110,7 +110,7 @@ theorem frame_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
 /-- **The entry's step.** -/
 theorem entry_step (hp : Placed code k) (he : Entry c) {ρ : RunCfg} (hρ : On ρ c)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) g st) : Goal ρ k c 0 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) g st c.fr.rel) : Goal ρ k c 0 g st := by
   have hd : st.data = c.m0 := hA.p
   obtain ⟨hokF, hcvF, hok, hcv, hW, hrsp, hrdi, hW0⟩ := ok_ent
   obtain ⟨h17, -, h4, -, -, -⟩ := cut_ghosts entry_rs entry_labels hA
@@ -133,7 +133,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {ρ : RunCfg} (hρ : On �
     have hpc0 : st'.pc = Host.addrOf (k + fin.i) := hpc
     have hrt1 : RtNow c c.σ [] st'.data :=
       RtNow.leaf hA hrt0 hm0 hW0 (frame_writes he entry_rs hA hrt0)
-    have hA7 : At2 k c.m0 frameSize (Out c) (heap c 7) fin (Pf c) (gOf σEntFin E) st' :=
+    have hA7 : At2 k c.m0 frameSize (Out c) (heap c 7) fin (Pf c) (gOf σEntFin E) st' c.fr.rel :=
       At2.next hA hm0 hpc0 hokF (fresh2_none (by decide))
         (fun q hq => by cases hq) (align_ok he (reg0_of rfl (by exact h17)))
         (covered_cov (fun _ _ => rfl) hcvF fun _ h => h)
@@ -146,7 +146,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {ρ : RunCfg} (hρ : On �
       simpa using hz
     have hb : rspOf st1.data = c.base := by
       rw [rsp_of entry_rs hA hm hrsp]; exact BitVec.add_zero _
-    have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk1 : c.fr.Keeps st1.data := hA.kept.trans (hm.kept_ro hA.wf)
     have hrt1 : RtNow c c.σ [] st1.data := RtNow.leaf hA hrt0 hm hW (frame_writes he entry_rs hA hrt0)
     have hrdi' : (reg st1.data .rdi).toNat = c.blk := by
       show (st1.data.regs.get64 .rdi).toNat = _
@@ -166,7 +166,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {ρ : RunCfg} (hρ : On �
       (Rc := rtFoot c c.σ st1.data (fun _ ↦ False)) hok
       fun st2 ⟨⟨σ', hal⟩, hdf2⟩ => ?_).monoR fun st2 h => .inr ⟨1, _, h, by simp [μ]⟩
     rw [hrdi'] at hal
-    refine ⟨callEff_regs he hrt1 hb hk1 (fun _ h => h.elim) (fun _ _ _ _ _ _ _ h => h) hal.1 (hρ.kept hrt1.at'.1 hal.1)
+    refine ⟨callEff_regs he hrt1 hb hk1 (fun _ h => h.elim) (fun _ _ _ _ _ _ _ h => h) (fun _ h => h) hal.1
         (regsOk_base he entry_rs entry_labels hA [])
         (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),

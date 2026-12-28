@@ -147,6 +147,10 @@ theorem ok_oneB :
   decide +kernel
 
 
+/-- The two stops are `handle_error` with the alignment `8`. -/
+theorem ok_stops : wAllocA.S0.reg .rdi = some (.lit 8) ∧ wAllocB.S0.reg .rdi = some (.lit 8) := by
+  decide +kernel
+
 theorem ok_fin :
     exitOk frameSize fin.toCut wFin.S0 (.var 16) limF = true ∧
     callOk2 σRes [] [] fin tail 6 wFin.S1 limF [] [] = true ∧

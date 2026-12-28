@@ -45,14 +45,14 @@ theorem fin_of_loop (he : Entry c) {A0 : Cut2} {w sz j : Nat}
     (hrs : A0.rs = baseRs ++ winRs w sz) (hlab : A0.labels = baseLabels)
     (hdirty : A0.dirty = [(0, 0, frameSize)]) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c j) A0 P g st) (hbase : Base c g st.data)
+    (hA : At2 k c.m0 frameSize (Out c) (heap c j) A0 P g st c.fr.rel) (hbase : Base c g st.data)
     (hpos : 0 < c.nn) (ha0 : g 21 ≠ 0) (hb0 : g 35 ≠ 0) {σ' : RtState}
     (hrt : RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] st.data) {o : Nat}
     (hw : WinAt c g w sz (g 35) o) {S : SState} (hm : Match (A0.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + fin.i))
     (hok : edgeOk2 [] A0 fin 6 S [(0, 0, frameSize), (8, 0, sz)] = true)
     (hcv : [(0, 0, frameSize)].all (covered [] [] A0 fin) = true) :
-    At2 k c.m0 frameSize (Out c) (heap c 7) fin (Pf c) (gOf [] (A0.envAt k g st.data)) st' := by
+    At2 k c.m0 frameSize (Out c) (heap c 7) fin (Pf c) (gOf [] (A0.envAt k g st.data)) st' c.fr.rel := by
   have hbg : BaseG c g := BaseG.of hrs hlab hA
   have hq : (g 35, c.blk) ∈ [(g 35, c.blk), (g 21, c.blk)] := List.mem_cons_self ..
   have hrt1 : RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] st'.data :=
@@ -70,7 +70,7 @@ theorem fin_of_loop (he : Entry c) {A0 : Cut2} {w sz j : Nat}
 /-- **After the second `malloc`**: a stop on a null pointer; else `B`'s vector loop from its start
 with eight entries or more, its scalar loop with fewer. -/
 theorem allocB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c 4) allocB (Pb c) g st) (hp : Placed code k) :
+    (hA : At2 k c.m0 frameSize (Out c) (heap c 4) allocB (Pb c) g st c.fr.rel) (hp : Placed code k) :
     Goal ρ k c 4 g st := by
   obtain ⟨-, hokV, hcvV, hokO, hcvO⟩ := ok_allocB
   have hP := hA.p
@@ -80,7 +80,7 @@ theorem allocB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
   have hnn64 : c.nn < 2 ^ 64 := Nat.lt_trans hnn (by decide)
   have hpos := hP.pos
   refine At2.walkE hρ.ok hp hA (hρ.cut0 he allocB_rs allocB_labels (fun _ h => h) hA) wAllocB ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (.inr (hρ.ok.stop _ (handle_stop hpc)))),
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (.inr (hρ.abort _ (handle_abort hm ok_stops.2 hpc)))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     have hB0 : g 35 ≠ 0 := fun h0 => absurd ((cond_nz hc.2.1).mp h0) (by decide)
@@ -109,7 +109,7 @@ theorem allocB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
     have hwin : WinAt c (gOf σ E) 38 64 (g 35) (8 * (gOf σ E 36).toNat) :=
       ⟨⟨by rw [g38, h8', hbase.g24], by rw [g39, h8', hbase.g23], by rw [g40, h8']⟩, by decide,
         by rw [g36, show (0#64 : BitVec 64).toNat = 0 from rfl]; simp only [Call.blk]; omega⟩
-    have hB : At2 k c.m0 frameSize (Out c) (heap c 5) vecB (Pvb c) (gOf σ E) st' :=
+    have hB : At2 k c.m0 frameSize (Out c) (heap c 5) vecB (Pvb c) (gOf σ E) st' c.fr.rel :=
       At2.next_win (A0 := allocB) (B := vecB) (S := wAllocB.S1) (σ := σ) (lim := lim0)
         (H' := heap c 5) (P' := Pvb c) he hA hm hpc hokV vecB_rs vecB_ro vecB_born vecB_bounds
         hbg' hwin hrt1 hq (hA.kept.trans (hm.kept_ro hA.wf))
@@ -139,7 +139,7 @@ theorem allocB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
     have hwin : WinAt c (gOf σ E) 41 8 (g 35) (8 * (gOf σ E 37).toNat) :=
       ⟨⟨by rw [g41, h8', hbase.g24], by rw [g42, h8', hbase.g23], by rw [g43, h8']⟩, by decide,
         by rw [g37, show (0#64 : BitVec 64).toNat = 0 from rfl]; simp only [Call.blk]; omega⟩
-    have hB : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) (gOf σ E) st' :=
+    have hB : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) (gOf σ E) st' c.fr.rel :=
       At2.next_win (A0 := allocB) (B := oneB) (S := wAllocB.S2) (σ := σ) (lim := lim0)
         (H' := heap c 6) (P' := Pob c) he hA hm hpc hokO oneB_rs oneB_ro oneB_born oneB_bounds
         hbg' hwin hrt1 hq (hA.kept.trans (hm.kept_ro hA.wf))
@@ -158,7 +158,7 @@ theorem allocB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
 
 /-- **`B`'s vector loop**: the next eight entries, the scalar loop for the rest, or the result. -/
 theorem vecB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c 5) vecB (Pvb c) g st) (hp : Placed code k) :
+    (hA : At2 k c.m0 frameSize (Out c) (heap c 5) vecB (Pvb c) g st c.fr.rel) (hp : Placed code k) :
     Goal ρ k c 5 g st := by
   obtain ⟨hok0, hcv0, hokF, hcvF, hok1, hcv1⟩ := ok_vecB
   have hP := hA.p
@@ -209,7 +209,7 @@ theorem vecB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitV
         by rw [h36]; simp only [Call.blk]; omega⟩
     have hrt1 : RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] st'.data :=
       RtNow.leaf_win he vecB_rs hA hrt hwin hq hm (edgeOk2_within hok0)
-    have hB : At2 k c.m0 frameSize (Out c) (heap c 5) vecB (Pvb c) (gOf σ E) st' :=
+    have hB : At2 k c.m0 frameSize (Out c) (heap c 5) vecB (Pvb c) (gOf σ E) st' c.fr.rel :=
       At2.next_win (A0 := vecB) (B := vecB) (S := wVecB.S0) (σ := σ) (lim := limV)
         (H' := heap c 5) (P' := Pvb c) he hA hm hpc hok0 vecB_rs vecB_ro vecB_born vecB_bounds
         hbg' hwin' hrt1 hq (hA.kept.trans (hm.kept_ro hA.wf))
@@ -255,7 +255,7 @@ theorem vecB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitV
         by simp only [Call.blk]; omega⟩
     have hrt1 : RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] st'.data :=
       RtNow.leaf_win he vecB_rs hA hrt hwin hq hm (edgeOk2_within hok1)
-    have hB : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) (gOf σ E) st' :=
+    have hB : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) (gOf σ E) st' c.fr.rel :=
       At2.next_win (A0 := vecB) (B := oneB) (S := wVecB.S1) (σ := σ) (lim := limV)
         (H' := heap c 6) (P' := Pob c) he hA hm hpc hok1 oneB_rs oneB_ro oneB_born oneB_bounds
         hbg' hwin' hrt1 hq (hA.kept.trans (hm.kept_ro hA.wf))
@@ -272,7 +272,7 @@ theorem vecB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitV
 
 /-- **`B`'s scalar loop**: the next entry, or the result. -/
 theorem oneB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) g st) (hp : Placed code k) :
+    (hA : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) g st c.fr.rel) (hp : Placed code k) :
     Goal ρ k c 6 g st := by
   obtain ⟨hok0, hcv0, hokF, hcvF⟩ := ok_oneB
   have hP := hA.p
@@ -316,7 +316,7 @@ theorem oneB_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitV
         by simp only [Call.blk]; omega⟩
     have hrt1 : RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] st'.data :=
       RtNow.leaf_win he oneB_rs hA hrt hwin hq hm (edgeOk2_within hok0)
-    have hB : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) (gOf σ E) st' :=
+    have hB : At2 k c.m0 frameSize (Out c) (heap c 6) oneB (Pob c) (gOf σ E) st' c.fr.rel :=
       At2.next_win (A0 := oneB) (B := oneB) (S := wOneB.S0) (σ := σ) (lim := limO)
         (H' := heap c 6) (P' := Pob c) he hA hm hpc hok0 oneB_rs oneB_ro oneB_born oneB_bounds
         hbg' hwin' hrt1 hq (hA.kept.trans (hm.kept_ro hA.wf))

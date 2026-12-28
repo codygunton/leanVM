@@ -112,7 +112,7 @@ theorem fresh_win {B : Cut2} {w sz : Nat} (hrs : B.rs = baseRs ++ winRs w sz)
     (hro : B.ro = baseRo ++ [6, 7]) (hborn : B.born = [8]) {g' : Nat → BitVec 64}
     (hb : BaseG c g') {blk : BitVec 64} {o : Nat} (hw : WinAt c g' w sz blk o) {σ' : RtState}
     {bl : List (BitVec 64 × Nat)} {d : MachineData} (hrt : RtNow c σ' bl d)
-    (hq : (blk, c.blk) ∈ bl) (hk : Kept c.m0.dmem d.dmem) : Fresh2 c.m0 d (Out c) B g' 6 := by
+    (hq : (blk, c.blk) ∈ bl) (hk : c.fr.Keeps d) : Fresh2 c.m0 d (Out c) B g' 6 := by
   have hreg := win_regions hrs hb
   have cD := hw.dcur he
   have cC := hw.curs he
@@ -162,7 +162,7 @@ theorem fresh_win {B : Cut2} {w sz : Nat} (hrs : B.rs = baseRs ++ winRs w sz)
     cases hbn
     have hd := dcur_apart he hw.le hpos
     rw [← hw.win.1] at hd
-    refine ⟨fun i hi => hk _ (cD.2.1 i hi), cD.1, fun r2 b2 n2 hne hb2 hro2 => ?_,
+    refine ⟨fun i hi => cD.mapped hk i hi, cD.1, fun r2 b2 n2 hne hb2 hro2 => ?_,
       fun _ => cD.2.2, fun h => absurd h (hnb 6 (by decide))⟩
     have hro2 : r2 ∉ B.ro := hro2.resolve_left (by rw [hro']; decide)
     rcases other r2 b2 n2 hb2 hro2 with h | h | rfl
@@ -174,7 +174,7 @@ theorem fresh_win {B : Cut2} {w sz : Nat} (hrs : B.rs = baseRs ++ winRs w sz)
     cases hbn
     have hd := curs_apart he hw.le hpos
     rw [← hw.win.2.1] at hd
-    refine ⟨fun i hi => hk _ (cC.2.1 i hi), cC.1, fun r2 b2 n2 hne hb2 hro2 => ?_,
+    refine ⟨fun i hi => cC.mapped hk i hi, cC.1, fun r2 b2 n2 hne hb2 hro2 => ?_,
       fun _ => cC.2.2, fun h => absurd h (hnb 7 (by decide))⟩
     have hro2 : r2 ∉ B.ro := hro2.resolve_left (by rw [hro']; decide)
     rcases other r2 b2 n2 hb2 hro2 with h | h | rfl
@@ -467,7 +467,7 @@ variable [Host] {k : Nat}
 theorem BaseG.of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
     (hlab : B.labels = baseLabels) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) : BaseG c g :=
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) : BaseG c g :=
   let ⟨h1, h2, h3, h4, h5, h6⟩ := cut_ghosts hrs hlab hA
   ⟨h1, h2, h3, h4, h5, h6⟩
 
@@ -481,7 +481,7 @@ theorem BaseG.gOf [Kraken.Labels] {g : Nat → BitVec 64} (hb : BaseG c g) {σ :
 /-- **The runtime after a loop's leaf**: its writes are in the frame and the block's window. -/
 theorem RtNow.leaf_win (he : Entry c) {B : Cut2} {w sz : Nat} (hrs : B.rs = baseRs ++ winRs w sz)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel)
     {σ' : RtState} {bl : List (BitVec 64 × Nat)} (hrt : RtNow c σ' bl st.data) {blk : BitVec 64}
     {o : Nat} (hw : WinAt c g w sz blk o) (hq : (blk, c.blk) ∈ bl) {S : SState} {d' : MachineData}
     (hm : Match (B.envAt k g st.data) S d')
@@ -502,7 +502,7 @@ theorem RtNow.leaf_win (he : Entry c) {B : Cut2} {w sz : Nat} (hrs : B.rs = base
 alignment. -/
 theorem At2.next_win (he : Entry c) {A0 B : Cut2} {H H' : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A0 P g st) {S : SState}
+    (hA : At2 k c.m0 frameSize (Out c) H A0 P g st c.fr.rel) {S : SState}
     (hm : Match (A0.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A0 B 6 S lim = true)
     {w sz : Nat} (hrs : B.rs = baseRs ++ winRs w sz) (hro : B.ro = baseRo ++ [6, 7])
@@ -510,14 +510,14 @@ theorem At2.next_win (he : Entry c) {A0 B : Cut2} {H H' : (Nat → BitVec 64) �
     (hbg : BaseG c (gOf σ (A0.envAt k g st.data))) {blk : BitVec 64} {o : Nat}
     (hw : WinAt c (gOf σ (A0.envAt k g st.data)) w sz blk o) {σ' : RtState}
     {bl : List (BitVec 64 × Nat)} (hrt : RtNow c σ' bl st'.data) (hq : (blk, c.blk) ∈ bl)
-    (hk : Kept c.m0.dmem st'.data.dmem)
+    (hk : c.fr.Keeps st'.data)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A0.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A0.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hcov : ∀ a, InLim (A0.envAt k g st.data) (A0.dirty ++ lim) a ∨ H g a →
       InLim (B.envAt k (gOf σ (A0.envAt k g st.data)) st'.data) B.dirty a ∨
         H' (gOf σ (A0.envAt k g st.data)) a)
     (hP : P' (gOf σ (A0.envAt k g st.data)) st'.data) :
-    At2 k c.m0 frameSize (Out c) H' B P' (gOf σ (A0.envAt k g st.data)) st' :=
+    At2 k c.m0 frameSize (Out c) H' B P' (gOf σ (A0.envAt k g st.data)) st' c.fr.rel :=
   At2.next hA hm hpc hok (fresh_win he hrs hro hborn hbg hw hrt hq hk) hal
     (by rw [hbd]; exact align_ok he (reg0_of hrs hbg.g17)) hcov hP
 
@@ -525,7 +525,7 @@ theorem At2.next_win (he : Entry c) {A0 B : Cut2} {H H' : (Nat → BitVec 64) �
 theorem On.cut_win {ρ : RunCfg} (hρ : On ρ c) (he : Entry c) {B : Cut2} {w sz j : Nat} (hrs : B.rs = baseRs ++ winRs w sz)
     (hlab : B.labels = baseLabels) (hro : B.ro = baseRo ++ [6, 7]) (hdirty : B.dirty = [(0, 0, frameSize)])
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c j) B P g st) {blk : BitVec 64} {o : Nat} (hw : WinAt c g w sz blk o)
+    (hA : At2 k c.m0 frameSize (Out c) (heap c j) B P g st c.fr.rel) {blk : BitVec 64} {o : Nat} (hw : WinAt c g w sz blk o)
     {σ' : RtState} {bl : List (BitVec 64 × Nat)} (hrt : RtNow c σ' bl st.data) (hq : (blk, c.blk) ∈ bl) :
     B.In (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) g := by
   refine hρ.cut he hrs hlab (fun r h => by rw [hro]; exact List.mem_append_left _ h) hA fun r h6 b n hb i hi => ?_

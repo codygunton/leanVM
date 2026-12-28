@@ -171,11 +171,13 @@ theorem entry_at0 (he : Entry c) :
 
 /-- **The entry's cut holds at the entry**, with the spills' alignment. -/
 theorem entry_at (he : Entry c) :
-    At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ := by
+    At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ c.fr.rel := by
   have h := entry_at0 (k := k) he
-  exact { h with
-    m := { h.m with
-      bounds := fun x n hx => align_ok he (n := frameSize + 8) rfl (x, n) hx } }
+  have h' : At2 k c.m0 frameSize (Out c) (heap c 0) entry (Pe c) (gE c) ⟨c.m0, Host.addrOf k⟩ :=
+    { h with
+      m := { h.m with
+        bounds := fun x n hx => align_ok he (n := frameSize + 8) rfl (x, n) hx } }
+  exact h'.toRel
 
 end
 
