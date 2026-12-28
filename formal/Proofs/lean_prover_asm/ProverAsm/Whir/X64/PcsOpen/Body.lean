@@ -45,10 +45,11 @@ theorem sub_nat {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) : (x - BitVec.ofNa
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := n) (by omega)]
   omega
 
-/-- The heap in a cut's facts: the call holds the blocks `new`, which hold the strings `txt`. -/
+/-- The heap in a cut's facts: the call holds the blocks `new`, pairwise apart, which hold the strings `txt`. -/
 def HeapAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (old new : List (BitVec 64 × Nat))
     (txt : List (BitVec 64 × List UInt8)) (d : MachineData) : Prop :=
-  (∃ σ, Heap rt σ0 m0 (scratchRet m0 S) old new txt σ d) ∧ d.df = false
+  (∃ σ, Heap rt σ0 m0 (scratchRet m0 S) old new txt σ d) ∧ d.df = false ∧
+    new.Pairwise fun x y => Apart x.1 x.2 y.1 y.2
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp tb cell : BitVec 64}
@@ -67,12 +68,20 @@ structure Entry (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 :
   cls : StackClaimsAt m0.dmem a.claims a.claimPtrs (a.rest.map (pointOf a.μ))
   ood : a.oodBlock m0.dmem ∈ σ0.live
   regs : Regions σ0 m0 S (a.regions ++ a.owned ++ [a.oodBlock m0.dmem] ++ a.psBufs.blocks)
+  qs : QueriesAt m0.dmem
+  qo : OffStack m0 S queriesRegion.1 queriesRegion.2
+  adm : Whir.Admissible a.μ a.ρ
+  rdx : reg m0 .rdx = a.stackVec
+  len : a.stack.length = a.nLanes * 2 ^ (a.μ - 6)
+  lanes : a.nLanes ≤ 64
+  rcx : reg m0 .rcx = a.claims
+  r8 : (reg m0 .r8).toNat = a.rest.length
 
 theorem entryOf (h : PcsOpenPre rt S σ0 T pool wp tb cell sc a m0) : Entry rt S σ0 a m0 := by
-  obtain ⟨h1, -, h2, h3, -, -, -, -, -, -, -, -, -, -, h4, h5, -, -, -, h6, -, -, -, -, -, h7, -, -, -, -, -, -, -,
-      -, -,
-    h8, -, -, h9, -⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+  obtain ⟨h1, -, h2, h3, -, -, h10, h11, -, -, -, -, -, -, h4, h5, h12, -, h13, h6, h14, -, h15, h16, h17, h7, -, -, -,
+      -,
+    -, -, -, -, -, h8, -, -, h9, -⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
 
 variable (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S)
 include hE
@@ -304,9 +313,9 @@ theorem heap_leaf (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) (ho : ∀ b ∈ ol
     (hH : HeapAt rt S σ0 m0 old new txt st.data) {txt' : List (BitVec 64 × List UInt8)}
     (ht : ∀ t ∈ txt', (t ∈ txt ∧ ∀ i < t.2.length, ¬InLim (A.envAt k g st.data) lim (t.1 + BitVec.ofNat 64 i)) ∨
       (∃ b ∈ new, TxtIn t b) ∧ BytesAt st1.data.dmem t.1 t.2) : HeapAt rt S σ0 m0 old new txt' st1.data := by
-  obtain ⟨⟨σ, h⟩, hdf⟩ := hH
+  obtain ⟨⟨σ, h⟩, hdf, hpw⟩ := hH
   exact ⟨⟨σ, h.write (stOk hE ho) (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
-    (fun q hq => range_ok hE hS hA.fixed hl hq) ht⟩, hm.df.trans hdf⟩
+    (fun q hq => range_ok hE hS hA.fixed hl hq) ht⟩, hm.df.trans hdf, hpw⟩
 
 /-- RSP at a call's leaf. -/
 theorem leaf_rsp (hA : At2 k m0 336 (Out a m0) NoH A P g st rel) {Sy : SState}

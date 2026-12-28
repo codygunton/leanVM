@@ -70,13 +70,22 @@ theorem e341 : edgeOk2 [] c59 (stopC 341 345 []) 1 w59.S0 [] = true := by decide
 
 theorem e61 : edgeOk2 [] c59 c61 7 w59.S0 [] = true := by decide +kernel
 
-theorem e73 : callOk2 [] [] [(0, 88, 27), (0, 96, 28)] c61 (c73 (.var 27) [.var 22]) 7 w61.S0 [dF, (7, 0, 8)]
-    [(0, 88, 104)] [(7, 7, 8)] = true := by decide +kernel
+/-- The ghosts at the first call of `grow_one`: the full block. -/
+def σ72 : List (Nat × Sym) := [(27, .ptr 7 0)]
 
-def σ83 : List (Nat × Sym) := [(35, mkAdd64 (.var 22) (.lit 3))]
+theorem e72 : edgeOk2 σ72 c61 d72 7 w61.S0 [dF, (7, 0, 8)] = true := by decide +kernel
 
-theorem e83 : callOk2 σ83 [] [(0, 24, 29), (0, 32, 30)] (c73 (.lit 4) [.var 22]) (c83 (.var 29) [.lit 6]) 7 w73.S0
-    [dF, (7, 0, 32)] [(0, 24, 40)] [(7, 6, 8)] = true := by decide +kernel
+theorem e73 : callOk2 [] [] [(0, 88, 29), (0, 96, 28)] d72 b73 7 d72.S [] [(0, 88, 104)] [] = true := by decide +kernel
+
+theorem f73 : edgeOk2 [] b73 n73 7 b73.S [] = true := by decide +kernel
+
+def σ82 : List (Nat × Sym) := [(35, mkAdd64 (.var 22) (.lit 3)), (31, .ptr 6 0)]
+
+theorem e82 : edgeOk2 σ82 (c73 (.lit 4) [.var 22]) d82 7 w73.S0 [dF, (7, 0, 32)] = true := by decide +kernel
+
+theorem e83 : callOk2 [] [] [(0, 24, 29), (0, 32, 30)] d82 b83 7 d82.S [] [(0, 24, 40)] [] = true := by decide +kernel
+
+theorem f83 : edgeOk2 [] b83 n83 7 b83.S [] = true := by decide +kernel
 
 /-- The ghosts at the ladder's end: `n` levels, capacities `c`. -/
 def σ123 (n c : Nat) : List (Nat × Sym) :=
@@ -88,15 +97,25 @@ theorem e123a : edgeOk2 (σ123 3 4) (c83 (.lit 4) [.lit 6]) c123 6 w83.S0 [dF, (
 theorem e123b : edgeOk2 (σ123 4 4) (c83 (.lit 4) [.lit 6]) c123 6 w83.S1 [dF, (6, 0, 32), (7, 0, 32)] = true := by
   decide +kernel
 
-def σ112 : List (Nat × Sym) := [(33, rv w83.S2 .rbx), (34, rv w83.S2 .r13), (36, rv w83.S1 .r13)]
+def σ111 : List (Nat × Sym) :=
+  [(33, rv w83.S2 .rbx), (34, rv w83.S2 .r13), (36, rv w83.S1 .r13), (39, .ptr 6 0)]
 
-theorem e112 : callOk2 σ112 [] [(0, 88, 31), (0, 96, 32)] (c83 (.lit 4) [.lit 6]) (c112 (.var 31) rates4) 7 w83.S2
-    [dF, (6, 0, 32), (7, 0, 32)] [(0, 88, 104)] [(7, 6, 32)] = true := by decide +kernel
+theorem e111 : edgeOk2 σ111 (c83 (.lit 4) [.lit 6]) d111 7 w83.S2 [dF, (6, 0, 32), (7, 0, 32)] = true := by
+  decide +kernel
 
-def σ122 : List (Nat × Sym) := [(37, rv w112.S0 .rax)]
+theorem e112 : callOk2 [] [] [(0, 88, 31), (0, 96, 32)] d111 b112 7 d111.S [] [(0, 88, 104)] [] = true := by
+  decide +kernel
 
-theorem e122 : callOk2 σ122 [] [(0, 24, 39), (0, 32, 38)] (c112 (.lit 8) rates4) (c122 (.var 39) folds4) 7 w112.S0
-    [dF, (7, 0, 64)] [(0, 24, 40)] [(7, 6, 32)] = true := by decide +kernel
+theorem f112 : edgeOk2 [] b112 n112 7 b112.S [] = true := by decide +kernel
+
+def σ121 : List (Nat × Sym) := [(37, rv w112.S0 .rax), (31, .ptr 6 0)]
+
+theorem e121 : edgeOk2 σ121 (c112 (.lit 8) rates4) d121 7 w112.S0 [dF, (7, 0, 64)] = true := by decide +kernel
+
+theorem e122 : callOk2 [] [] [(0, 24, 39), (0, 32, 38)] d121 b122 7 d121.S [] [(0, 24, 40)] [] = true := by
+  decide +kernel
+
+theorem f122 : edgeOk2 [] b122 n122 7 b122.S [] = true := by decide +kernel
 
 theorem e123c : edgeOk2 (σ123 5 8) (c122 (.lit 8) folds4) c123 6 w122.S0 [dF, (6, 0, 64), (7, 0, 64)] = true := by
   decide +kernel

@@ -240,6 +240,74 @@ def c122 (cap : Sym) (folds : List Sym) : Cut2 where
   ro := [1, 2, 3, 4, 5]
   ret := 112
 
+/-! ### Around `grow_one`
+
+The block that `grow_one` moves is no region of the cuts at the call: `realloc` may unmap it. `d72` is the state at the
+call, with the other block as region 6. `b73` is the return, and `n73` is `b73` with the new block as region 7. -/
+
+/-- The dirty ranges of the blocks `rs`, the regions from `j` on. -/
+def dirtyFrom (j : Nat) : List (Nat × Nat) → List (Nat × Nat × Nat)
+  | [] => []
+  | q :: qs => (j, 0, q.2) :: dirtyFrom (j + 1) qs
+
+/-- A cut around a call of `grow_one`, the blocks `rs` its regions from 6 on. -/
+def gCut (i : Nat) (rs : List (Nat × Nat)) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat) : Cut2 where
+  i := i
+  rs := baseRs ++ rs
+  regs := regs
+  words := words
+  dirty := dF :: dirtyFrom 6 rs
+  labels := gotL
+  bounds := alB
+  born := List.range' 6 rs.length
+  ro := [1, 2, 3, 4, 5]
+  ret := ret
+
+/-- The registers at the call: RDI the `Vec` at `x(%rsp)`. -/
+def callR (x : Nat) (rs : List (Reg64 × Sym)) : List (Reg64 × Sym) := [(.rsp, .ptr 0 0), (.rdi, .ptr 0 (x + 8 : Nat))]
+    ++ rs
+
+def r73 : List (Reg64 × Sym) := [(.r14, .var 22), (.rbx, .lit 6), (.r15, .var 9)]
+
+/-- The words at the first call: the rates' `Vec` has the capacity `cap` and the block `p`. -/
+def w73' (cap p : Sym) : List Write :=
+  cfgW ++ vecW 16 (.lit 1) (.ptr 6 0) (.lit 1) ++ usW 6 [.lit 6] ++ vecW 80 cap p (.lit 1)
+
+def d72 : Cut2 := gCut 72 [(25, 8)] (callR 80 r73) (w73' (.lit 1) (.var 27)) 73
+def b73 : Cut2 := gCut 73 [(25, 8)] (sp :: r73) (w73' (.var 29) (.var 28)) 83
+def n73 : Cut2 := gCut 73 [(25, 8), (28, 32)] (sp :: r73) (w73' (.var 29) (.ptr 7 0)) 83
+
+def r83 : List (Reg64 × Sym) := [(.rbp, .ptr 6 0), (.r15, .var 9)]
+
+/-- The words at the second call. -/
+def w83' (cap p : Sym) : List Write :=
+  cfgW ++ vecW 80 (.lit 4) (.ptr 6 0) (.lit 2) ++ usW 6 [.var 22, .var 35] ++ vecW 16 cap p (.lit 1)
+
+def d82 : Cut2 := gCut 82 [(28, 32)] (callR 16 r83) (w83' (.lit 1) (.var 31)) 83
+def b83 : Cut2 := gCut 83 [(28, 32)] (sp :: r83) (w83' (.var 29) (.var 30)) 112
+def n83 : Cut2 := gCut 83 [(28, 32), (30, 32)] (sp :: r83) (w83' (.var 29) (.ptr 7 0)) 112
+
+def r112 : List (Reg64 × Sym) :=
+  [(.rbx, .var 33), (.r12, .lit 4), (.r14, .lit 5), (.r13, .var 34), (.r15, .lit 4)]
+
+/-- The words at the third call. -/
+def w112' (cap p : Sym) : List Write :=
+  loopW ++ vecW 16 (.lit 4) (.ptr 6 0) (.lit 4) ++ usW 6 [.lit 6, .lit 4, .lit 4, .lit 4] ++ vecW 80 cap p (.lit 4)
+
+def d111 : Cut2 := gCut 111 [(30, 32)] (callR 80 r112) (w112' (.lit 4) (.var 39)) 112
+def b112 : Cut2 := gCut 112 [(30, 32)] (sp :: r112) (w112' (.var 31) (.var 32)) 122
+def n112 : Cut2 := gCut 112 [(30, 32), (32, 64)] (sp :: r112) (w112' (.var 31) (.ptr 7 0)) 122
+
+def r122 : List (Reg64 × Sym) := [(.rbx, .var 33), (.r14, .lit 5), (.rbp, .ptr 6 0)]
+
+/-- The words at the fourth call. -/
+def w122' (cap p : Sym) : List Write :=
+  loopW ++ vecW 80 (.lit 8) (.ptr 6 0) (.lit 5) ++ usW 6 (rates4 ++ [.var 37]) ++ vecW 16 cap p (.lit 4)
+
+def d121 : Cut2 := gCut 121 [(32, 64)] (callR 16 r122) (w122' (.lit 4) (.var 31)) 122
+def b122 : Cut2 := gCut 122 [(32, 64)] (sp :: r122) (w122' (.var 39) (.var 38)) 112
+def n122 : Cut2 := gCut 122 [(32, 64), (38, 64)] (sp :: r122) (w122' (.var 39) (.ptr 7 0)) 112
+
 /-- The ladder is built. -/
 def c123 : Cut2 where
   i := 123
