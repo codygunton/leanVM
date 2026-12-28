@@ -22,7 +22,8 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
   the bump word moves to `h + 16 + n` rounded up to 16. `malloc`, `calloc`, `realloc` and
   `posix_memalign` share this core (`core`), entered with a mode in R8 that picks the tail run
   after it: `calloc` zeroes the block by a tail call of `memset`, `realloc` copies the old block's
-  first `min n0 n` bytes by a tail call of `memcpy`, `posix_memalign` stores the block at `out`.
+  first `min n0 n` bytes by a tail call of `memcpy`, `posix_memalign` stores the block at `out`. For an alignment above
+  16 `posix_memalign` puts a filler block before its block, so that the block has the alignment (`pn0`);
   `free` is `ret`: the block goes back to the runtime's ghost state, the code keeps no free list.
 
 `memcpy` and `memset` are rustc's (`NativeRustcX64.Common.Memcpy`, `Common.Memset`), which the
@@ -269,13 +270,12 @@ def re3 : List Directive := ⸨prog|
 libcw_rret:
   retq ⸩
 
-/-- `posix_memalign(out, a, n)`: `ENOMEM` for an alignment above 16, else the core with mode `3`
-and `out` in R9. -/
+/-- `posix_memalign(out, a, n)`: for an alignment above 16 `pn0`, else the core with mode `3` and `out` in R9. -/
 def pm0 : List Directive := ⸨prog|
 posix_memalign:
   movl $12, %eax
   cmpq $16, %rsi
-  ja libcw_pret ⸩
+  ja libcw_pal ⸩
 
 def pm1 : List Directive := ⸨prog|
   movq %rdi, %r9
@@ -551,6 +551,50 @@ def mb4 : List Directive := ⸨prog|
 def mb5 : List Directive := ⸨prog|
   retq ⸩
 
+/-! ## `posix_memalign` with an alignment above 16
+
+The alignment is a power of two. The code takes a filler block at the bump word, whose bytes nobody gets, and the block
+of the caller after it, at a multiple of the alignment. It fails for an alignment above 4096, and unless
+`n + 4128 ≤ heapEnd - 32 - h`. -/
+
+def pn0 : List Directive := ⸨prog|
+libcw_pal:
+  movq %rdi, %r9
+  movq $0x10000000, %rcx
+  movq (%rcx), %rax
+  movq $0x1fffefc0, %r8
+  subq %rax, %r8
+  jb libcw_pfail ⸩
+
+def pn1 : List Directive := ⸨prog|
+  cmpq $4096, %rsi
+  ja libcw_pfail ⸩
+
+def pn2 : List Directive := ⸨prog|
+  cmpq %rdx, %r8
+  jb libcw_pfail ⸩
+
+/-- The block `q`, the first multiple of the alignment from `h + 48` on, in R8; the filler's size `q - h - 32` in R10;
+the new bump word in RSI. -/
+def pn3 : List Directive := ⸨prog|
+  leaq 47(%rax, %rsi), %r8
+  leaq -1(%rsi), %r10
+  andq %r8, %r10
+  subq %r10, %r8
+  leaq -32(%r8), %r10
+  subq %rax, %r10
+  leaq 15(%r8, %rdx), %rsi
+  shrq $4, %rsi
+  shlq $4, %rsi ⸩
+
+/-- The two headers and the bump word. Then the tail of `posix_memalign` stores the block at `out`. -/
+def pn4 : List Directive := ⸨prog|
+  movq %r10, 8(%rax)
+  movq %rdx, -8(%r8)
+  movq %rsi, (%rcx)
+  movq %r8, %rax
+  jmp libcw_ptail ⸩
+
 /-! ## The program -/
 
 /-- Other labels for the entries of the four stand-ins: `Once::call`, `drain`, and the setups of `TOPOLOGY` and `POOL`.
@@ -577,7 +621,7 @@ def blocksOf (N : Names) : List (List Directive) :=
     named N.topology topo, topor, ma0, co0, co1, co2, di0, di1, di2, di3, fa0, ca0, ca1, ca2, ca3, ca4, ca5, re0,
     re1, re2, re3, pm0, pm1, pm2, pm3, pm4, pm5, fr, pl, pl1, plr, named N.drain dr0, dr1, dr2, drj, dr4, cxa,
     named N.once oc0, oc1, oc2, oc3, oc4, tlsp, ab, drc, drt, dra, drr, pt2, pl2, plr, named N.pool pa, pb, mb0, mb1,
-    mb2, mb3, mb4, mb5]
+    mb2, mb3, mb4, mb5, pn0, pn1, pn2, pn3, pn4]
 
 /-- The blocks at the pinned functions' labels. -/
 abbrev blocks : List (List Directive) := blocksOf pinned
