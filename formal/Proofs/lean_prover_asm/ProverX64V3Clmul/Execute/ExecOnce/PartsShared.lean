@@ -44,12 +44,12 @@ structure LoopConsts [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m
   hole : HoleUnmapped m0.dmem
 
 /-- **`Plan::new`'s dispatch as the parts' loop needs it** (244 to 381), a named interface: a stop in `Stp`, or 381 with
-the parts in the function's blocks, their names' bytes among `R`, beside other blocks that hold `F g'`. -/
+the parts in the function's blocks, their names' bytes among `R`, beside other blocks `E` that hold `F g' E`. -/
 def PlanDispatchP [Host] (Stp : MachineState → Prop) (R : BitVec 64 → Prop) (k : Nat) (c : Call) (nc : Nat)
     (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat) (tb : BitVec 64)
-    (F : (Nat → BitVec 64) → DataMem → Prop) : Prop :=
+    (F : (Nat → BitVec 64) → List Region → DataMem → Prop) : Prop :=
   ∀ g st, AtC k c tlsC (PTls c nc hs ctrl N tb) g st → Eventually (step1 Host.exe) (fun st' ↦
-    Stp st' ∨ ∃ D M bl g' E ph, PlanParts R c nc hs M D bl g' E (F g') ph ∧ PlanDone k c nc hs M D bl g' st') st
+    Stp st' ∨ ∃ D M bl g' E ph, PlanParts R c nc hs M D bl g' E (F g' E) ph ∧ PlanDone k c nc hs M D bl g' st') st
 
 end
 
@@ -113,7 +113,7 @@ theorem namesOk_of_shared (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) �
 
 end
 
-variable [Host] {Stp : MachineState → Prop} {k : Nat} {tb : BitVec 64} {F : (Nat → BitVec 64) → DataMem → Prop}
+variable [Host] {Stp : MachineState → Prop} {k : Nat} {tb : BitVec 64} {F : (Nat → BitVec 64) → List Region → DataMem → Prop}
 
 /-- **The two `grow_one` copies of the loop** at the runtime that owns the shared memory, with 128 bytes more of stack than
 the allocator. -/
@@ -148,7 +148,7 @@ theorem to_931_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState
     Eventually (step1 Host.exe) (fun st ↦
       (∃ D g E ph pn hp, At931 k (onceCall V rt S σ H program m) D g
         (planPCx (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints
-          program.decoded.witness g E (F g) ph pn hp) E st) ∨
+          program.decoded.witness g E (F g E) ph pn hp) E st) ∨
         EarlyErr (onceCall V rt S σ H program m) st ∨ Stp st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨he, he1, hidx, ctrl, N, he2⟩ := entry_of_shared h hsp hv hC hP hN
   have hF := hsp.fits hv

@@ -52,7 +52,7 @@ structure SetupHead (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 6
   fresh : ∀ q, PoolMem p wp c.X.T d'.dmem q → σ.own q ∨ (d0.dmem.get? q).isNone
   own : ∀ q, σ'.own q → σ.own q ∨ (d0.dmem.get? q).isNone
   live : KeepsLive σ σ'
-  post : ∃ S m m', Kept d0.dmem m.dmem ∧ SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it) ∧
+  post : ∃ S m m', S + 8 ≤ c.S ∧ rspOf m = c.base + 8#64 ∧ m.df = false ∧ Kept d0.dmem m.dmem ∧ SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it) ∧
     PoolInitPost c.rt S c.X.off σ c.X.T m m' σ' p wp ∧ ∀ q, q ≠ c.X.it → d'.dmem.get? q = m'.dmem.get? q
 
 end
@@ -154,7 +154,7 @@ theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : 
     · rw [hd1 q hi]; exact hpost.1.keptOff q ho (hkm q hq)
   refine .done _ (.inr ⟨σ', p, wp, { d0 with dmem := dd }, ⟨rfl, rfl, hInv, hkd, fun q hq ↦ ?_,
     fun q hq ↦ ?_, fun q hq ↦ (hpost.2.2.1 q hq).imp_right (hnoneO q), hpost.2.2.2.1,
-    ⟨S, m, m', hkm, hsm, hpost, hd1⟩⟩, ?_⟩)
+    ⟨S, m, m', hS, hA.rsp, hA.df.trans h.df, hkm, hsm, hpost, hd1⟩⟩, ?_⟩)
   · -- memory since the head
     by_cases hi : q = c.X.it
     · subst hi
