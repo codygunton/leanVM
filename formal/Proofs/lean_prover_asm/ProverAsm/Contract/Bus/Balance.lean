@@ -64,7 +64,7 @@ def CoordAt (d : DataMem) : BitVec 64 → Coord → Prop
     UsizeAt d a 3 ∧ UsizeAt d (off a 8) i ∧ UsizeAt d (off a 16) j ∧ BytesAt d (off a 24) k.toBytes
   | a, .index => UsizeAt d a 4
   | a, .publicCol s => UsizeAt d a 5 ∧ UsizeAt d (off a 8) s
-  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ CoordsAt d p cs
+  | a, .sum cs => UsizeAt d a 6 ∧ ∃ p, VecAt d (off a 8) p cs.length ∧ NoWrap p (32 * cs.length) ∧ CoordsAt d p cs
 
 /-- The `Coord`s `cs` from `p`, 32 bytes each. -/
 def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
@@ -73,10 +73,10 @@ def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
 
 end
 
-/-- **The `Block` at `a`** is `b`. -/
+/-- **The `Block` at `a`** is `b`, its coordinates' buffer not wrapping. -/
 def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
-  (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
-    UsizeAt d (off a 32) b.rows
+  (∃ p, VecAt d a p b.coords.length ∧ NoWrap p (32 * b.coords.length) ∧ CoordsAt d p b.coords) ∧
+    UsizeAt d (off a 24) b.kappa ∧ UsizeAt d (off a 32) b.rows
 
 /-- The `Block`s `bs` from `p`, 40 bytes each. -/
 def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
