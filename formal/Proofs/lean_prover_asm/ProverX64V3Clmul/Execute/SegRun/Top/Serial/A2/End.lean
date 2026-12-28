@@ -1,0 +1,241 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Last
+
+/-!
+# `segments::run`'s part a2 (x86-64): the checked iterations, `reserve`, `grow_to`
+
+**`checks_ready`**: a pass that dispatches goes from the check of iteration 3 (1123) to the dispatch (1873, `Ready`, with the
+pool's state), or the process ends at a failed allocation.
+
+- `PassRows.passE`: the rows of the pass, for the dispatch;
+- `ready_of`: the facts at 1873 give the cut's;
+- `one_iter`: one checked iteration before `FIRST`; `end_iter`: iteration `FIRST` and the dispatch's preparation.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2
+
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverAsm.Statement.TranscriptTier
+open ProverAsm.Model.Execute (WalkState walkEmits)
+open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Segments
+open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Hints (GPowHdr inRange_off0 inRange_off)
+open ProverX64V3Clmul.Execute.SegRun (PredAt ArgsAt)
+open ProverX64V3Clmul.Execute.SegWalk (AgreeAt)
+
+public section
+
+section
+variable [Kraken.Labels] {c : Ctx} {s t w : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} {p : Prediction
+    Arg} {n : Nat}
+
+/-- **The rows of a pass that dispatches** `p` from `w`. -/
+theorem passE_of (h : PassRows c s t w es') (hP : Pass c s t p n w)
+    (hgo : GoOk c ((execDriver c.plan).prepare w (reach p n)) (c.es0 ++ es')) :
+    PassE c p n ((execDriver c.plan).prepare w (reach p n)) es' := by
+  obtain ⟨rs, rs1, rs2, rfl, hE, h1, h2⟩ := h
+  refine ⟨hgo, rs ++ rs1 ++ rs2, rfl, fun w' y s' gs rows rs'' hD hR hS hL ↦ ?_⟩
+  have := hE y _ (.dispatch hP.walk h1 hP.prep h2 hD hR hS hL)
+  simpa only [List.append_assoc] using this
+
+/-- A walk that stopped at the stream's count has streams. -/
+theorem streams_pos {k : Nat} (h : ((execInterp (T := GPow) c.plan).cursors w)[p.stream]? = some k) : 0 <
+    w.2.1.streams.size := by
+  have h1 := (List.getElem?_eq_some_iff.mp h).1
+  have h2 : ((execInterp (T := GPow) c.plan).cursors w).length = w.2.1.streams.size := by
+    show ((w.2.1.streams.map (·.next)).toList).length = _
+    simp
+  omega
+
+omit [Kraken.Labels] in
+/-- The dispatch's bounds. -/
+theorem bs_getD {q j : Nat} (hj : j < q + 1) : (bounds n q).getD j 0 = bd n q j := by
+  unfold bounds
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj]
+  rfl
+
+end
+
+variable [Host] {c : Ctx} {X : Px a2Fx} {p : Prediction Arg} {n q k : Nat} {hc hd ha : VecHdr} {fb : List Region}
+  {s t u w : WalkState GPow} {es es' : List ProverAsm.Model.Trace.Emit} {g g0 gS : Nat → BitVec 64} {dS : DataMem}
+  {st st0 : MachineState} {R : MachineState → Prop} {b : BitVec 64}
+
+/-- **The dispatch's cut** (1873), with the pool's state. -/
+theorem ready_of (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es') g0 st0) (hq : q = segmentCount n
+    X.c.threads)
+    (hP : Pass X.c s t p n w) (hrows : PassRows X.c s t w es') (hR : RdyI X p n q hc hd ha b w (X.c.es0 ++ es') gS dS g st) :
+    ∃ yp bl own σ tb, Ready X.c s t yp p n es' bl own σ tb st ∧ PoolAt X.c σ tb (bl ++ own) st.data.dmem := by
+  have hA := hR.atR
+  have hG := H.gs
+  obtain ⟨hgs, h280, hdf, σ, bl, tb, ML⟩ := hA.p
+  have hg : ∀ j, a2Fx j = true → g j = X.g0 j := fun j hj ↦ (hgs j hj).trans (hR.gs j hj)
+  have hgb : BaseG X.c X.it g := Merge.baseG_of_low H.ok.g fun j hj ↦ hg j (decide_eq_true (.inl (by omega)))
+  have hRg : (ready.regions g)[0]? = some (X.c.R - 8#64, 2456) := by
+    rw [show ready.regions g = baseRegions X.c from
+      (hgb.regions 1873 _ _ [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)]
+    rfl
+  -- the frame's words
+  have hw : ∀ {o j : Nat}, (⟨0, o + 8, 8, .var j⟩ : Write) ∈ ready.words →
+      WordAt st.data.dmem (X.c.R + BitVec.ofNat 64 o) 8 (g j).toNat := fun h ↦ by
+    have h' := word_at hA h hRg
+    rwa [Merge.frame_add] at h'
+  have hfr : ∀ {o k v : Nat}, o + k ≤ 2448 → WordAt dS (X.c.R + BitVec.ofNat 64 o) k v →
+      WordAt st.data.dmem (X.c.R + BitVec.ofNat 64 o) k v := fun ho h ↦
+    h.of_agree fun i hi ↦ ML.frame _ (inRange_off (by omega))
+  have h280' : g 280 = b := h280.trans hR.g280
+  obtain ⟨p1, p2⟩ := pred_move (fb := fb) hR.pred hR.args (d' := st.data.dmem)
+    (fun i hi ↦ ML.frame _ (inRange_off (o := 328) (by omega)))
+    fun r ⟨y, hy, hin⟩ ↦ ML.own_same r ⟨y, List.mem_append_right _ (H.own.symm ▸ hy), hin⟩
+  have hlt : q + 1 < 2 ^ 64 := by
+    have := hR.len.2
+    rw [← this]
+    exact wordOf_lt_pow _ _ 8
+  have h72 : WordAt st.data.dmem (X.c.R + 72#64) 8 (segmentCount n X.c.threads) := by
+    have h := hw (o := 72) (j := 201) (by decide)
+    rwa [hg 201 rfl, hG.g201, ← hq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hq] at h
+  have h256 : WordAt st.data.dmem (X.c.R + 256#64) 8 (reach p n) := by
+    have h := hw (o := 256) (j := 204) (by decide)
+    have hr : reach p n < 2 ^ 64 := Nat.lt_trans (fits_of_ready hP.prep).reach (by decide)
+    rwa [hg 204 rfl, hG.g204, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr] at h
+  have h112 : WordAt st.data.dmem (X.c.R + 112#64) 8 b.toNat := by
+    have h := hw (o := 112) (j := 280) (by decide)
+    rwa [h280'] at h
+  have env := ML.pre.env G.kit G.align ML.sofar
+  have hdis : Disjoint (bl ++ ([(b, 8 * (q + 1))] ++ X.own)) := by
+    refine LoopEntry.disjoint_append_iff.mpr ⟨(LoopEntry.disjoint_append_iff.mp ML.pre.disj).2.1, hR.own, fun x hx y hy ↦ ?_⟩
+    exact ProverX64V3Clmul.KeccakGkr.apart_of_pairwise ML.sofar.apart.2.1 (ML.sofar.live_of_lv (List.mem_append_left _ hx))
+      (ML.sofar.live_of_lv (List.mem_append_right _ hy)) fun e ↦ ML.own_off y hy (e ▸ hx)
+  have hsub : ∀ {r : Region}, r ∈ chkOwn hc hd ha fb → r ∈ [(b, 8 * (q + 1))] ++ X.own := fun hr ↦
+    List.mem_append_right _ (H.own.symm ▸ hr)
+  refine ⟨(execDriver X.c.plan).prepare w (reach p n), bl, [(b, 8 * (q + 1))] ++ X.own, σ, tb, ?_, ML.pool⟩
+  exact {
+    base := base_of_at2 hA (C := ready) rfl G.layout hdf ML.sofar
+    pass := ⟨w, hP, rfl⟩
+    passE := passE_of hrows hP ML.pre.goOk
+    env := env
+    pre := ML.pre
+    slots := ⟨X.it, sc_headSlots hA (C := ready) rfl hgb⟩
+    pred := ⟨hc, hd, ha, p1, p2, fun _ h ↦ hsub (chkOwn_sub.1 h),
+      fun _ h ↦ hsub (chkOwn_sub.2.1 h), fun _ h ↦ hsub (chkOwn_sub.2.2 h)⟩
+    bounds := ⟨b, h112, hq ▸ hfr (o := 80) (by decide) hR.len, fun j hj ↦ by
+        rw [← hq] at hj
+        rw [show Pass.bs n X.c.threads = bounds n q by rw [hq]; rfl, bs_getD hj]
+        refine (hR.fill j hj).of_agree fun i hi ↦ ML.own_same _ ⟨_, List.mem_cons_self, inRange_off (by omega)⟩,
+      hq ▸ List.mem_cons_self, (hA.m.regs .rbx (.var 280) rfl).trans h280'⟩
+    segs := h72
+    reach := h256
+    ownLive := fun y hy ↦ have hl := ML.sofar.live_of_lv (List.mem_append_right bl hy); ⟨hl, (ML.sofar.apart.2.2 y
+        hl).2.2.2.2.1⟩
+    ownApart := hdis
+    blocks := ⟨hc, hd, ha, b, fb, p1, p2, h112, by
+        rw [H.own, ← hq]
+        exact List.perm_append_comm,
+      (g 205).toNat % 256, by
+        have h := sc_known hA (w := ⟨0, 15, 1, .var 205⟩) (by decide) (j := 0) (by decide)
+        rw [show (ready.envAt X.c.k g st.data).base 0 = X.c.R - 8#64 from Env.base_eq (n := 2456) hRg] at h
+        refine wordAt_of_digits (Nat.mod_lt _ (by decide)) fun i hi ↦ ?_
+        obtain rfl : i = 0 := by omega
+        have e : X.c.R + 7#64 + BitVec.ofNat 64 0 = X.c.R - 8#64 + BitVec.ofNat 64 (15 + 0) := by
+          rw [Merge.frame_add X.c 7]
+          exact BitVec.add_zero _
+        rw [e, h, ProverX64V3Clmul.Hints.byteOf_eq']
+        congr 1
+        rw [Nat.pow_zero, Nat.div_one, Nat.div_one]
+        exact UInt8.toNat_inj.mp (by simp [show Sym.eval (ready.envAt X.c.k g st.data) (.var 205) = g 205 from rfl]),
+      fun e ↦ by
+        rw [hg 205 rfl] at e
+        obtain ⟨y, h1, h2⟩ := hG.flag0 e
+        refine ⟨y, h1, ?_⟩
+        have h := hw (o := 48) (j := 206) (by decide)
+        rwa [hg 206 rfl, h2] at h,
+      fun e ↦ hG.flag1 (by rwa [hg 205 rfl] at e)⟩ }
+
+/-- **What stays the same in the checked iterations.** -/
+structure ItK [Host] (c : Ctx) (t : WalkState GPow) (p : Prediction Arg) (n q : Nat) : Prop where
+  fits : Fits p n q
+  segs : q = segmentCount n c.threads
+  stride : 0 < p.stride
+  curs : min p.at2.cursors.length p.dcur.length < 2 ^ 60
+  args : ArgsFit p (Pass.bs n c.threads)
+
+/-- **An iteration's walk and tests** (1123 to 1451), the steps `es'` pushed since the entry. -/
+theorem one_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k ≤ 5) (hr : Rest c t p n k u)
+    (hstop : ∀ st', AllocAbort st' → R st')
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
+    (hrows : PassRows c s t u es')
+    (kF : ∀ (X : Px a2Fx) w es2 g1 st1 g' st', X.c = c → AwI X X.c p n hc hd ha fb k w (X.c.es0 ++ es2) g1 st1 →
+      Rest c t p n (k + 1) w → (3 < k → 0 < w.1.used) → PassRows c s t w es2 → X.At fe [] (fun _ _ ↦ True) g' st' →
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+  obtain ⟨w, hw, hs, har, hr', htc⟩ := hr.step h5
+  have h22 : 22 ≤ n := by have := I.fits.two; have := I.fits.le; omega
+  have hcl : u.1.Clean := by
+    obtain ⟨-, -, -, bl, σ, tb, hC, -⟩ := hA.p
+    exact hC.going.go.counts.2
+  refine check_walk G hstop hA (by omega) hw fun X g1 st1 H ↦ ?_
+  obtain ⟨es2, he⟩ : ∃ es2, es2 = es' ++ walkEmits c.plan c.prog (toExecStop (p.stop k)) u.2.2 u.1 u.2.1 := ⟨_, rfl⟩
+  have hrows' : PassRows c s t w es2 := he ▸ hrows.next hcl hw
+  rw [List.append_assoc, ← he] at H
+  have hXc := H.ctx
+  subst hXc
+  refine iter_walk G L H I.fits (I.fits.n32 I.stride) (by omega) (by omega)
+    (streams_pos (c := X.c) (p := p) (k := k) (hr'.cur (by omega))) I.curs I.args.1 (fun a ha ↦ ?_) hs har hstop
+    fun g' st' h ↦ kF X w es2 g1 st1 g' st' rfl H hr' (fun hk ↦ used_pos H.core.going.go.counts.2 (htc hk)) hrows' h
+  have h1 := I.args.2 5 (List.mem_map.mpr ⟨0, List.mem_range.mpr (Nat.succ_pos _), by
+    show 5 + 0 * (n - 1 - 5) / _ = 5
+    rw [Nat.zero_mul, Nat.zero_div]⟩) a ha
+  have h2 := p.start_fp_mono h5
+  omega
+
+/-- **An iteration before `FIRST`** (1123 to 1123). -/
+theorem mid_iter (G : Lib c) (L : A2Lib c) (I : ItK c t p n q) (h3 : 3 ≤ k) (h5 : k < 5) (hr : Rest c t p n k u)
+    (hstop : ∀ st', AllocAbort st' → R st')
+    (hA : At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb k u (c.es0 ++ es')) g st c.rel)
+    (hrows : PassRows c s t u es')
+    (kN : ∀ w es2 g' st', Rest c t p n (k + 1) w → PassRows c s t w es2 →
+      At2 c.k c.m0 frameSize (Out c) NoH chk (ChkI c p n hc hd ha fb (k + 1) w (c.es0 ++ es2)) g' st' c.rel →
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
+  one_iter G L I h3 (Nat.le_of_lt h5) hr hstop hA hrows fun X w es2 g1 st1 g' st' e H hr' _ hrows' h ↦ by
+    subst e
+    exact next_check G H h5 h fun g2 st2 h2 ↦ kN w es2 g2 st2 hr' hrows' h2
+
+/-- **`LOW` in the program's data**, from the entry's precondition. -/
+theorem lowOk_of (h : Leave.EntryPre c) : LowOk c where
+  bytes := h.segRo.1.2.2.2.1
+  noWrap := (h.segRo.2.1 _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))).2.1
+
+/-- **The part a2**: from the check of iteration 3 (1123), in a pass that dispatches, to the dispatch (1873) with the pool's
+state, or the process ends at a failed allocation. -/
+theorem checks_ready (G : Lib c) (L : A2Lib c)
+    (hdsp : ∃ (y : WalkState GPow) (p : Prediction Arg) (n : Nat) (v : WalkState GPow),
+      Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v))
+    {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} (h : Checks c 3 s t u p n es' bl own σ tb st) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
+      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ AllocAbort st') st := by
+  obtain ⟨y, p', n', v, hw, hp⟩ := hdsp
+  cases Walk.det hw h.walk
+  have hr : Rest c t p n 3 u := ⟨h.rest, ⟨p', n', v, hp⟩, fun h ↦ absurd h (by decide)⟩
+  -- the model's pass: its dispatch
+  have hF : Fits p n (segmentCount n c.threads) := by
+    obtain ⟨_, -, -, -, r4, -⟩ := hr.step (by decide)
+    obtain ⟨_, -, -, -, r5, -⟩ := r4.step (by decide)
+    obtain ⟨_, -, -, -, r6, -⟩ := r5.step (by decide)
+    exact fits_of_ready r6.last.2
+  have I : ItK c t p n (segmentCount n c.threads) := ⟨hF, rfl, h.stride, h.curs, h.argsFit⟩
+  obtain ⟨hc, hd, ha, fb, g, hA⟩ := chk_of_checks G.layout h
+  have hstop : ∀ st', AllocAbort st' → (∃ t yp p n es' bl own σ tb, Ready c s t yp p n es' bl own σ tb st' ∧
+      PoolAt c σ tb (bl ++ own) st'.data.dmem) ∨ AllocAbort st' := fun _ h ↦ .inr h
+  refine mid_iter G L I (by decide) (by decide) hr hstop hA h.rows fun w3 es3 g3 st3 r4 rows3 h3 ↦ ?_
+  refine mid_iter G L I (by decide) (by decide) r4 hstop h3 rows3 fun w4 es4 g4 st4 r5 rows4 h4 ↦ ?_
+  refine one_iter G L I (by decide) (by decide) r5 hstop h4 rows4 fun X w5 es5 g5 st5 g6 st6 e H r6 hpos rows5 h6 ↦ ?_
+  subst e
+  obtain ⟨hun, hpr⟩ := r6.last
+  exact last_walk G L (lowOk_of G.pre) H hF rfl h.stride h.curs hun (hpos (by decide)) hstop h6 fun b gS dS g7 st7 hR ↦
+    .done _ (.inl (by
+      obtain ⟨yp, bl, own, σ, tb, h1, h2⟩ := ready_of G H rfl ⟨h.walk, hpr, h.cont⟩ rows5 hR
+      exact ⟨t, yp, p, n, es5, bl, own, σ, tb, h1, h2⟩))
+
+end
+
+end ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2

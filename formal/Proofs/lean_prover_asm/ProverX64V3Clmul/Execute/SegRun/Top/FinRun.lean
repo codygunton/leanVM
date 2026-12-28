@@ -58,7 +58,8 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
     hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨es2, bl', own', σ', tb', D, -⟩
   · exact .done _ (.inl h1)
-  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre)).mono fun _ h2 ↦ .inr h2
+  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre)).mono fun _ h2 ↦ .inr
+    (h2.imp_left fun ⟨w, hw, i, es, bl, buf, σ, tb, hA, _⟩ ↦ ⟨w, hw, i, es, bl, buf, σ, tb, hA⟩)
 
 end
 

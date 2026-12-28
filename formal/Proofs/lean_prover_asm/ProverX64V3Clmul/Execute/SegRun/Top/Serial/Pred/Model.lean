@@ -153,11 +153,6 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.PredM.checks {a : List
       (List.range' 3 (firstIter + 1 - 3)) X.u q → prep (execDriver c.plan) c.threads X.y q :=
   fun q hc ↦ h.rest q (kAt2_checks (by rw [h.predict_eq, ha]; rfl) hq hc)
 
-/-- **Back to the loop's head from iteration 2.** -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.PredM.back (hp : prep (execDriver c.plan) c.threads X.y (.exit (.cont X.u))) :
-    Cont c X.u ∧ ContE c X.u X.es' :=
-  ⟨cont_of_prep c h.cont h.walk hp, h.rows.contE h.walk hp⟩
-
 end
 
 end

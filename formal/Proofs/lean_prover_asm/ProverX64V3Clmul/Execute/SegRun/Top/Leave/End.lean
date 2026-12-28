@@ -23,7 +23,8 @@ open ProverX64V3Clmul.Execute.ExecOnce (SegRunPost)
 
 public section
 
-/-- **From the outputs' last drop**: the next pass at the dispatch's result, or `segments::run`'s return with its postcondition. -/
+/-- **From the outputs' last drop**: the next pass at the dispatch's result, or `segments::run`'s return with its postcondition.
+The pool's state at the drops' end is there at the next pass too. -/
 theorem DropsDone.run [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState}
     (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
@@ -32,12 +33,15 @@ theorem DropsDone.run [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction
     (h : DropsDone c s t yp p n es' bl own σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
-        ∃ i es' bl buf σ tb, AgainAt c i w es' bl buf σ tb st') ∨
+        ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧
+          (PoolAt c σ tb (bl ++ own) st.data.dmem → PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem)) ∨
       (st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧
-        SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.m0 st'.data)) st :=
-  (h.to_tail hp).bind fun _ ⟨_, hT⟩ ↦ (tail_run hp hL hpre hfree hcpy hdrop hdc hT).bind fun _ h2 ↦
-    h2.elim (fun h2 ↦ .done _ (.inl h2)) fun ⟨_, _, _, _, hR⟩ ↦
-      (ret_run hp hL hpre.toSegRunPre hR).mono fun _ h3 ↦ .inr h3
+        SegRunPost c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.m0 st'.data)) st := by
+  refine (h.to_tail hp).bind fun _ ⟨hd, _, hT⟩ ↦ ?_
+  have h1 := tail_run hp hL hpre hfree hcpy hdrop hdc hT
+  rw [hd] at h1
+  exact h1.bind fun _ h2 ↦ h2.elim (fun h2 ↦ .done _ (.inl h2)) fun ⟨_, _, _, _, hR, _⟩ ↦
+    (ret_run hp hL hpre.toSegRunPre hR).mono fun _ h3 ↦ .inr h3
 
 end
 

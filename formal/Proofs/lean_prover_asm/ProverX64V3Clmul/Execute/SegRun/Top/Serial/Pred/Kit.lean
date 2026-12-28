@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Core
 public import ProverX64V3Clmul.KeccakGkr.Frame
-public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A1
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Cuts2
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsWin
@@ -365,7 +364,8 @@ theorem PHeld.free (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c
     rw [List.mem_singleton] at hr; subst hr; exact hp
   refine (h.call hpre hL (bs := [(x, n)]) (own' := fun _ ↦ L1 ++ L2) hra (fun b hb ↦ by
     rw [List.mem_singleton] at hb; subst hb; simp) hm hrsp hlim h64 hpc (Stp := fun _ ↦ False)
-    (spec_orNever (hfree σ n)) hPc hi hBr hBa hBb (resM := []) (clim := []) hσ rfl hok
+    (Qc := fun m m' ↦ FreePost c.rt (c.S + walkFrame) σ n m m' ∧ m'.df = false)
+    (fun m hm ↦ (hfree σ n m hm).mono fun _ h' ↦ .inl h') hPc hi hBr hBa hBb (resM := []) (clim := []) hσ rfl hok
     (by rw [List.append_nil]; exact hcv) (G := InRegions [(x, n)]) (fun _ ha ↦ .inr ha)
     fun st2 hpost ↦ ?_).mono fun st2 h' ↦ h'.elim (fun ⟨σ', h1, _, h2⟩ ↦ ⟨σ', h1, h2⟩) False.elim
   obtain ⟨⟨σ', hcase, hhole⟩, hdf2⟩ := hpost
