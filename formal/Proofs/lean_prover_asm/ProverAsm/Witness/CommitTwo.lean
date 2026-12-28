@@ -13,8 +13,9 @@ import ProverAsm.Heavy
 on each host with the facts of `HostFacts` and `ThreadFacts`, for each stack of at most `65536` bytes. The model state
 of `Witness/Commit.lean` has one thread and no byte of stack.
 
-The frame is `prove_execution`'s 2888 bytes, with the live-ins. The message is one lane block of `2 ^ 7` words
-(`log_n = 13`), at the rate `1/2`. So the code has `2 ^ 8` rows, and `transform` starts at layer `1`.
+The frame is `prove_execution`'s 2888 bytes, with the live-ins. The message is one lane block of `2 ^ 10` words
+(`log_n = 16`, the least that `commit_keeping` takes), at the rate `1/2`. So the code has `2 ^ 11` rows, and `transform`
+starts at layer `1`.
 
 `stacks_two`: with a budget of 64 bytes for the runtime, the commitment's stack and `transform`'s are in that bound.
 -/
@@ -35,18 +36,18 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 /-- The message, and the words of `prove_execution`'s frame that the fragment reads. -/
 def esC : List Ent := [
-  (0x20003000#64, 1024, (zs 128).flatMap K.toBytes), (off 0x20100000#64 136, 8, w 1),
+  (0x20003000#64, 8192, (zs 1024).flatMap K.toBytes), (off 0x20100000#64 136, 8, w 1),
   (off 0x20100000#64 920, 8, w (2 ^ 63 - 8)), (off 0x20100000#64 1832, 8, w 0x20003000),
-  (off 0x20100000#64 1840, 8, w 128), (off 0x20100000#64 1992, 8, w 13), (off 0x20100000#64 2000, 8, w 1)]
+  (off 0x20100000#64 1840, 8, w 1024), (off 0x20100000#64 1992, 8, w 16), (off 0x20100000#64 2000, 8, w 1)]
 
 /-- Their places. -/
 def layC : List (BitVec 64 × Nat) := [
-  (0x20003000#64, 1024), (off 0x20100000#64 136, 8), (off 0x20100000#64 920, 8), (off 0x20100000#64 1832, 8),
+  (0x20003000#64, 8192), (off 0x20100000#64 136, 8), (off 0x20100000#64 920, 8), (off 0x20100000#64 1832, 8),
   (off 0x20100000#64 1840, 8), (off 0x20100000#64 1992, 8), (off 0x20100000#64 2000, 8)]
 
 /-- The message and the results. -/
 def rsC : List (BitVec 64 × Nat) := [
-  (0x20003000#64, 1024), (off 0x20100000#64 2688, 32), (off 0x20100000#64 2792, 48), (off 0x20100000#64 2720, 72),
+  (0x20003000#64, 8192), (off 0x20100000#64 2688, 32), (off 0x20100000#64 2792, 48), (off 0x20100000#64 2720, 72),
   (off 0x20100000#64 2880, 8), (off 0x20100000#64 2840, 40)]
 
 /-- The frame's slots that the fragment writes. -/
@@ -223,22 +224,22 @@ theorem msg_commit : proveCommitLoc.msg (mC G C) = 0x20003000#64 :=
 
 /-- **`commit_keeping`'s precondition at `prove_execution`'s site**, with two threads and `S` bytes of stack. -/
 theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
-    CommitPre (wrt 64) S sT 2 pE wE cellW (scW C) proveCommitLoc (zs 128) (mC G C) := by
+    CommitPre (wrt 64) S sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) (mC G C) := by
   have hD := data_commit
   have hs : StackAt (mC G C) S 0x200F0000 0x20100000 := stack_commit hS
   have hR := regs_commit hF
   have w136 : frameWord (mC G C) 136 = 1 := word_commit (hold_commit 1 (by decide))
   have w920 : frameWord (mC G C) 920 = 2 ^ 63 - 8 := word_commit (hold_commit 2 (by decide))
-  have w1840 : frameWord (mC G C) 1840 = 128 := word_commit (hold_commit 4 (by decide))
-  have w1992 : frameWord (mC G C) 1992 = 13 := word_commit (hold_commit 5 (by decide))
+  have w1840 : frameWord (mC G C) 1840 = 1024 := word_commit (hold_commit 4 (by decide))
+  have w1992 : frameWord (mC G C) 1992 = 16 := word_commit (hold_commit 5 (by decide))
   have w2000 : frameWord (mC G C) 2000 = 1 := word_commit (hold_commit 6 (by decide))
   have hmsg : proveCommitLoc.msg (mC G C) = 0x20003000#64 := msg_commit
-  have hlen : proveCommitLoc.msgLen (mC G C) = 128 := w1840
-  have hlog : proveCommitLoc.logN (mC G C) = 13 := w1992
+  have hlen : proveCommitLoc.msgLen (mC G C) = 1024 := w1840
+  have hlog : proveCommitLoc.logN (mC G C) = 16 := w1992
   have hrate : proveCommitLoc.rate (mC G C) = 1 := w136
-  have hlm : (zs 128).length = 128 := List.length_replicate
+  have hlm : (zs 1024).length = 1024 := List.length_replicate
   have hframe : proveCommitLoc.frame (mC G C) = frC := rfl
-  have hrs : (proveCommitLoc.msg (mC G C), 8 * (zs 128).length) :: proveCommitLoc.results (mC G C) ++
+  have hrs : (proveCommitLoc.msg (mC G C), 8 * (zs 1024).length) :: proveCommitLoc.results (mC G C) ++
       tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] =
         rsC ++ partsC.map partOf := by
@@ -297,6 +298,12 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
       · have := panic_at hF hq
         omega
       · exact low r (List.mem_append_right _ hr) hq
+
+/-- **The sizes there**: one lane, `2 ^ 11` rows of 8 words. No size check of the code fails (`Sized`). -/
+theorem commit_sizes : proveCommitLoc.logN (mC G C) = 16 ∧ proveCommitLoc.rate (mC G C) = 1 ∧
+    proveCommitLoc.msgLen (mC G C) = 1024 :=
+  ⟨word_commit (hold_commit 5 (by decide)), word_commit (hold_commit 1 (by decide)),
+    word_commit (hold_commit 4 (by decide))⟩
 
 end
 

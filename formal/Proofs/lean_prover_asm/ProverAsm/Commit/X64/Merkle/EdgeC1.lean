@@ -17,6 +17,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Model.Merkle ProverX64V3Clmul.Commit.MerkleBuilderNew
 
 -- One declaration at a time, to bound the memory of this module's kernel checks.
@@ -80,7 +81,7 @@ theorem pairwise_map_range {α : Type} {R : α → α → Prop} {f : Nat → α}
     rintro _ ⟨i, hi, rfl⟩ _ rfl
     exact h i n hi (by omega)
 
-variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
   {nl rw dw lw : Nat}
 
 /-- The callees' stack below the frame is in `new`'s scratch stack. -/
@@ -100,8 +101,8 @@ theorem out_scratch (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
 /-- **From `cC1`**: a stop entry or `new`'s end. -/
 theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC1 (fact rt σ0 m0 nl rw dw lw 7) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S lanes nl rw dw lw σ0 m0) st := by
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC1 (fact rt F σ0 m0 nl rw dw lw 7) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (Done rt F S lanes nl rw dw lw σ0 m0) st := by
   obtain ⟨σr, hbase, hbox, h40, h42, hsl, hun, hcal0, hmf⟩ := hA.p
   have h0 : (cC1.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have h1r : (cC1.envAt k g st.data).regions[1]? = some (g 5, 328) := by
@@ -158,7 +159,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
       rw [not_eval, andSelf_eval] at h
       have h' : ¬(Sym.var 43).eval (cC1.envAt k g st.data) = 0 := by simpa using h
       exact h'
-    obtain ⟨hblk43, hz43, hap43, hnp43, hpr43⟩ := hcal0.resolve_left hne
+    obtain ⟨hblk43, hz43, hap43, hnp43, hpr43⟩ := hcal0.2.resolve_left hne
     obtain ⟨hr1, hr2, hsaved, hso⟩ := hA.exit hm hpc (lim := limX) (by decide +kernel)
     have hrtf' : RtF rt σ0 m0 σr st'.data.dmem :=
       rtf_walk hbase.cm.rtf hA.wf hm (lim := limX) (by decide +kernel) (fun q hq b sz hbq => by
@@ -339,8 +340,15 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         (.cmp .eq .W64 (.var 32) (.bin .add .W64 (.var 40) (.lit 1)))).eval (cC1.envAt k g st.data) = false := hc.2.1
     rw [hfull] at h1
     exact absurd h1 (by decide)
-  · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS195 (by simp [stopEntries])).mono fun _ h => .inr h
+  · -- the top level's `calloc` failed
+    rintro st' ⟨hm, hc, hpc⟩
+    have h43' : g 43 = 0 := by
+      have h : (cC1.envAt k g st.data).vars 43 = 0#64 := by
+        have := hc.1
+        simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
+      exact h
+    exact (alloc_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
+      (by decide +kernel) (by decide) hpc).mono fun _ h => .inr ⟨h.1, .inl ⟨hcal0.1 h43', h.2⟩⟩
 
 end
 

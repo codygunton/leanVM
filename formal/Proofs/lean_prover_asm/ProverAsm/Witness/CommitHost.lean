@@ -3,7 +3,7 @@ module
 public import ProverAsm.Witness.CommitTwo
 public import ProverAsm.Witness.TransformTwoOnce
 public import ProverAsm.Commit.X64.Keep.CommitField
-public import ProverAsm.Runtime.LibcWitness.AnyHost
+public import ProverAsm.Runtime.LibcWitness.Room
 import ProverAsm.Heavy
 
 /-!
@@ -13,8 +13,11 @@ import ProverAsm.Heavy
 more: `KeepTls` and `ImageSource` (`Commit/X64/Keep/CommitField.lean`). `keep_tls_two` and `image_source_two` prove
 them there, and `commit_premises_two` joins the three.
 
-`commit_call_two` is the run from there to the entry of `transform`. All premises of `transform`'s contract hold in the
-state there, with the real Merkle sink. It has no open premise.
+`commit_call_two` is the run from there to the entry of `transform`, called at 3567. The run reaches it: no size check
+fails there (`sized_two`), and the heap has room for each allocation on the path (`room_two`, `Rooms` with `Full`
+false).
+All premises of `transform`'s contract hold in the state there, with the real Merkle sink. Its premises are the host's:
+the placed code, the C library's contracts, and the room in the heap of its `malloc`.
 
 `Witness/Place/Entry.lean` has the host.
 -/
@@ -22,7 +25,7 @@ state there, with the real Merkle sink. It has no open premise.
 namespace ProverAsm.Witness.TwoState
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime XmssAsm.Witness
-open ProverAsm.Runtime.LibcWitness (wrt rgN rgN' CContracts)
+open ProverAsm.Runtime.LibcWitness (wrt rgN rgN' CContracts wrtR bumpW)
 open ProverAsm.Runtime.LibcWitness.Two (End tbE pE wE)
 open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.WarmProve
@@ -31,6 +34,7 @@ open ProverAsm.Witness.Commit (zs)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Keep
 open ProverAsm.Commit.X64.Absorb (CodePlaced)
+open ProverAsm.Contract.Commit.Room (Rooms)
 
 @[expose] public section
 
@@ -38,8 +42,8 @@ open ProverAsm.Commit.X64.Absorb (CodePlaced)
 with two threads: the trusted precondition and the two clauses that it misses. `C` has the offsets of the
 thread-locals. -/
 def CommitPremises [Kraken.Labels] [End] (C : Label → Nat) (m : MachineData) : Prop :=
-  CommitPre (wrt 64) (commitStack 64) sT 2 pE wE cellW (scW C) proveCommitLoc (zs 128) m ∧
-    KeepTls (commitStack 64) sT 2 pE wE cellW (scW C) (zs 128) m ∧
+  CommitPre (wrt 64) (commitStack 64) sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) m ∧
+    KeepTls (commitStack 64) sT 2 pE wE cellW (scW C) (zs 1024) m ∧
     ImageSource (commitStack 64) sT 2 cellW (scW C) m
 
 end
@@ -75,7 +79,7 @@ theorem start_byte (hF : HostFacts G C) (hS : S ≤ 65536) {q : BitVec 64} (h1 :
 
 /-- **`KeepTls`.** -/
 theorem keep_tls_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
-    KeepTls S sT 2 pE wE cellW (scW C) (zs 128) (mC G C) := by
+    KeepTls S sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) := by
   have hi : 0x30000000 ≤ ((scW C).tbs 0 + addrOf inTaskDtpoffLabel).toNat ∧
       ((scW C).tbs 0 + addrOf inTaskDtpoffLabel).toNat < 0x30000098 := it_at hT
   refine ⟨?_, it_clear hF hT data_commit, start_byte hF hS (by omega) (by omega) (by unfold Area; omega) (fun ho => ?_)
@@ -87,8 +91,8 @@ theorem keep_tls_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536
     omega
   · have := ro_low hF (.inl ⟨Nat.le_refl 2, h⟩)
     omega
-  · rw [msg_commit, show (zs 128).length = 128 from List.length_replicate] at h
-    have := rgN (A := 0x20003000) (n := 1024) h (by decide)
+  · rw [msg_commit, show (zs 1024).length = 1024 from List.length_replicate] at h
+    have := rgN (A := 0x20003000) (n := 8192) h (by decide)
     omega
   · exact index_at hF data_commit inTask_index
   · have hw := win_of0 hF (tls_label inTask_index) (n := 16) (by decide) hq
@@ -197,22 +201,59 @@ attribute [local instance high] instLabelsOfHost
 section
 variable [Host] [End] {G C : Label → Nat}
 
+/-- The bump word of the heap in the state. -/
+theorem bump_two (hF : HostFacts G C) : ProverAsm.Runtime.WordAt (mC G C).dmem bumpW 8 0x10000510 :=
+  (alloc_ok hF).2.bump.of_agree fun i hi => dT_heap data_commit fun ha => by
+    have e : (bumpW + BitVec.ofNat 64 i).toNat = 0x10000000 + i :=
+      nat_add (A := 0x10000000) (by omega)
+    unfold Area at ha
+    omega
+
+/-- The sizes of the state: `n_lanes = 1`, `2 ^ 11` rows of 8 words. -/
+theorem shape_two : codeLogOf (mC G C) = 11 ∧ nLanesOf (mC G C) = 1 := by
+  obtain ⟨h1, h2, h3⟩ := commit_sizes (G := G) (C := C)
+  unfold codeLogOf nLanesOf
+  rw [h1, h2, h3]
+  decide
+
+/-- **No size check of the commitment's code fails in that state.** -/
+theorem sized_two : Sized (mC G C) := by
+  unfold Sized
+  rw [shape_two.1, shape_two.2, commit_sizes.1]
+  decide
+
+/-- What the commitment takes of the heap up to its first call of `transform`. -/
+theorem room_two : commitRoom (mC G C) ≤ 0x100000 := by
+  unfold commitRoom winWords rwOf
+  rw [shape_two.1, shape_two.2]
+  decide +kernel
+
 /-- **The commitment's first call of `transform` from that state**, on a host with the pinned code and the C library:
-the
-run goes from 3267 to the entry of `transform`, and the state there has all premises of `transform`'s contract together,
-with two threads and the real Merkle sink (`TransformCall`), or the run stops. No contract of a pinned function is a
-premise. -/
+the run goes from 3267 to the entry of `transform`, and does not stop on the way. The state there has all premises of
+`transform`'s contract together, with two threads and the real Merkle sink (`TransformCall`), and its heap has room for
+`0x1000000` more bytes.
+
+`hroom` is a fact of the host's own `malloc` and `calloc` (`rooms_host`): with room, they do not fail. The theorem on
+the code, `commit_to_transformAt`, does not take it: there an allocation can fail, and then the run stops. -/
 theorem commit_call_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlaced commitCode)
-    (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP) :
+    (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP)
+    (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
     ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! transformLabel ∧
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
         retOf st.data = Host.addrOf (k + 3568) ∧
-          TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 128) (mC G C)
-            st.data) ∨ AtStop st) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
+          TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C)
+            st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove
   obtain ⟨h1, h2, h3⟩ := commit_premises_two hF hT
-  exact ⟨k, hp, commit_to_transform hP hp hfit.1 hL.memcpy hL.memset hL.malloc hL.calloc hL.free (Nat.le_refl _) h1 h2
-    h3⟩
+  have hi : (wrtR 64 (commitRoom (mC G C) + 0x1000000)).Inv sT (mC G C).dmem := by
+    obtain ⟨h, hi⟩ := (rtAt hF data_commit).1
+    refine ⟨h, hi, ?_⟩
+    have := hi.bump.2.symm.trans (bump_two hF).2
+    have := room_two (G := G) (C := C)
+    omega
+  exact ⟨k, hp, (commit_to_transformAt (a := 0x1000000) hP hp hroom.1 (LibcWitness.wrtR_wrt _ _) hfit.1
+    hL.memcpy hL.memset hL.calloc hroom.2 (Nat.le_refl _) (h1.of_inv hi) h2 h3).mono fun _ h => h.resolve_right
+      fun h => h.2.elim (fun h => h.1) fun h => h sized_two⟩
 
 end
 

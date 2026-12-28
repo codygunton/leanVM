@@ -1142,7 +1142,7 @@ theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     rw [off_frame]
     have := U (jj := 344) rfl (by decide) w344
     change UsizeAt _ _ (g 33).toNat at this
-    rwa [hG.2.2.2, BitVec.toNat_ofNat,
+    rwa [hG.2.2.2.1, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (show X64.rowWordsOf (nLanesOf m0) < 2 ^ 64 from Nat.lt_of_le_of_lt hrw64 (by decide))] at this
   case w4 =>
     -- the first row, `2^(N - b) · (w - 1)`

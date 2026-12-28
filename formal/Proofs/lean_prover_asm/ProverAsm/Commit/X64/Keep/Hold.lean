@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Keep.Call
 public import ProverAsm.Commit.X64.Keep.Builder
 public import ProverAsm.Contract.Commit.Layout
 public import ProverAsm.Commit.X64.StandardCaps
+public import ProverAsm.Contract.Commit.Room
 
 /-!
 # What the fragment holds across its steps
@@ -22,6 +23,7 @@ frame region apart from a slot (`LimApart`), are such writes (`writes_lim`).
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
@@ -35,7 +37,34 @@ variable [Kraken.Labels]
 `row_words` (33). -/
 def GhostN (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
   (∀ j, 18 ≤ j → j < 29 → g j = startG m0 j) ∧ g 29 = BitVec.ofNat 64 (codeLogOf m0) ∧
-    g 32 = BitVec.ofNat 64 (nLanesOf m0) ∧ g 33 = BitVec.ofNat 64 (rowWordsOf (nLanesOf m0))
+    g 32 = BitVec.ofNat 64 (nLanesOf m0) ∧ g 33 = BitVec.ofNat 64 (rowWordsOf (nLanesOf m0)) ∧
+    g 30 = BitVec.ofNat 64 (nLanesOf m0 - 1)
+
+/-- **The sizes at which the code does not panic**: `log_n` at least `16`, the least that `commit_keeping` takes, and
+the largest window's bytes below `2^63`, the largest block of `malloc`. -/
+def Sized (m0 : MachineData) : Prop :=
+  16 ≤ proveCommitLoc.logN m0 ∧ 8 * (2 ^ codeLogOf m0 * rowWordsOf (nLanesOf m0)) < 2 ^ 63
+
+/-- **A stop between 3267 and 3567**: a failed allocation, if `F` holds, or a start whose sizes make the code panic. -/
+def KeepStop (F : Prop) (m0 : MachineData) (st : MachineState) : Prop :=
+  AtStop st ∧ ((F ∧ AllocStop st) ∨ ¬ Sized m0)
+
+theorem _root_.ProverAsm.Statement.Commit.X64.CommitPre.weak {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat}
+    {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {loc : CommitLoc} {msg : List K} {m : MachineData}
+    (h : CommitPre rt S σ T pool wp cell sc loc msg m) : CommitPre rt' S σ T pool wp cell sc loc msg m :=
+  ⟨h.1, h.2.1, h.2.2.1, RtPre.weak hw h.2.2.2.1, h.2.2.2.2⟩
+
+/-- `CommitPre` at a runtime whose invariant the start meets too. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.CommitPre.of_inv {rt rt' : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell : BitVec 64}
+    {sc : Scratches} {loc : CommitLoc} {msg : List K} {m : MachineData} (hi : rt'.Inv σ m.dmem)
+    (h : CommitPre rt S σ T pool wp cell sc loc msg m) : CommitPre rt' S σ T pool wp cell sc loc msg m :=
+  ⟨h.1, h.2.1, h.2.2.1, ⟨h.2.2.2.1.1, hi, h.2.2.2.1.2.2⟩, h.2.2.2.2⟩
+
+theorem RtK.weak {rt rt' : Runtime} (hw : Weaker rt rt') {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {m0 d : MachineData} (h : RtK rt σ0 T pool wp cell sc m0 σ d) :
+    RtK rt' σ0 T pool wp cell sc m0 σ d := ⟨hw _ _ h.1, h.2⟩
 
 /-- The builder's heap blocks: its nodes' buffer and its counters' boxes, `new`'s builder at `1344(%rsp)`. -/
 abbrev builderBlocks (lanes : Nat) (m0 : MachineData) (np up : BitVec 64) (ups : List (BitVec 64)) :

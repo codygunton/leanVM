@@ -38,6 +38,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverAsm.Contract.Commit (TransformSpecOnce TransformPreOnce)
 open ProverX64V3Clmul.Prove.CpuProveExecution
+open ProverAsm.Contract.Commit.Room
 
 @[expose] public section
 
@@ -161,7 +162,8 @@ Merkle sink's context (`exists_keepCtx`): at the pins' entry (`keepModel_start`)
 `transform`'s run with it is `TransformRun.of_once`. -/
 theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn lanes nl) (hSd : Sd + 8 ≤ S)
+    (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
@@ -206,20 +208,24 @@ def TransformCall (rt : Runtime) (Sr Ss lanes : Nat) (σ0 : RtState) (T : Nat) (
 
 /-- **The run from the commitment's start to its first call of `transform`** (3567, its return address 3568): the state
 at the entry of `transform` has all premises of the contract `TransformSpecOnce`, with the Merkle sink
-(`TransformCall`), or the run stops. The callees on the path are `new`, `standard` and `malloc`. Neither `transform`'s
+(`TransformCall`), or the run stops (`KeepStop`). The callees on the path are `new`, `standard` and `malloc`, from the
+runtime `rt1` at the start to `rt2` at the call (`KeepCallees`), whose invariant holds there too. Neither `transform`'s
 contract nor `drain`'s is a premise. -/
-theorem transform_premises_at_commit (hp : NativeRustcX64.Placed code k) {cell : BitVec 64} {lanes Sn Sd Sa Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
-    (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSr : Sr + 8 ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
+theorem transform_premises_at_commit (hp : NativeRustcX64.Placed code k) {cell : BitVec 64} {lanes Sr Ss : Nat}
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
+    {rt1 rt2 : Runtime} {F : Prop} (hw : Weaker rt2 rt) (hc : KeepCallees rt1 rt2 F S lanes m0) (hSr : Sr + 8 ≤ S)
+      (hl0 : 0 < lanes)
+    (hl : lanes ≤ 512) (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0)
+      (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
-      retOf s.data = Host.addrOf (k + 3568) ∧ TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data) ∨
-        AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
+      retOf s.data = Host.addrOf (k + 3568) ∧ TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data ∧
+        ∃ σ, rt2.Inv σ s.data.dmem) ∨ KeepStop F m0 s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega
+  have h1 := h
+  replace h := (h.weak hc.weaker).weak hw
   obtain ⟨cx, hcx⟩ := exists_keepCtx h hl0 hl
-  refine keep_to_call hp h hSn hnew hSd hstd hSa hmal hSr (Ss := 2 ^ 64)
+  refine keep_to_call hp hw h1 hc hSr (Ss := 2 ^ 64)
     (J := fun pin => JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin)
     (jStart fun _ _ _ hps => keepModel_start h hS hcx hps) (fun _ ⟨_, _, hps⟩ => jFrame (keepModel_frame hps))
     fun pin hps => ?_
@@ -237,7 +243,8 @@ The premises are the placed `code`, the contracts of the callees with their stac
 `keep_spec_placed` (`Keep/KeepPlaced.lean`) has no `hopen`, and lists what is left. -/
 theorem keep_spec (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {off : Nat} {E : Bool → Prop}
     {lanes Sn Sd Sa Sf Sm Sx Sr Ss : Nat}
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn lanes) (hSd : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn lanes nl) (hSd : Sd + 8 ≤ S)
+    (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)

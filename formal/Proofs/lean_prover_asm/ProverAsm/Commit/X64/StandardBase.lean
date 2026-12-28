@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.StandardStatement
+public import ProverAsm.Contract.Commit.Room
 public import Elf.X64.Sym
 public import Elf.X64.Sym.Cfg.RtPost
 public import Elf.X64.Sym.Cfg.RtKeep
@@ -26,6 +27,7 @@ blocks kept.
 namespace ProverAsm.Commit.X64.Standard
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
+open ProverAsm.Contract.Commit.Room
 
 @[expose] public section
 
@@ -57,6 +59,12 @@ structure Entry (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Pr
   out : OffStack m0 S (reg m0 .rdi) nttBytes ∧ (∀ i < nttBytes, ¬ σ0.own (off (reg m0 .rdi) i)) ∧
     GotApart (reg m0 .rdi) nttBytes
   outMapped : Mapped m0.dmem (reg m0 .rdi) nttBytes
+
+theorem Traj.weak {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} {σ0 σ : RtState} {m0 : MachineData} {d : DataMem}
+    (h : Traj rt S σ0 m0 σ d) : Traj rt' S σ0 m0 σ d := { h with inv := hw _ _ h.inv }
+
+theorem Entry.weak {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} {σ0 : RtState} {m0 : MachineData}
+    (h : Entry rt S σ0 m0) : Entry rt' S σ0 m0 := { h with pre := RtPre.weak hw h.pre }
 
 end
 

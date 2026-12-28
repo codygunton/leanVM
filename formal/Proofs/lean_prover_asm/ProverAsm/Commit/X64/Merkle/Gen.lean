@@ -18,6 +18,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 
 @[expose] public section
 
@@ -29,11 +30,12 @@ def ROk [Kraken.Labels] (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtS
 def NotGot [Kraken.Labels] (a : BitVec 64) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ j < 8, gotAddr l + BitVec.ofNat 64 j ≠ a
 
-/-- What a step from cut `j` reaches: `new`'s end, or a cut of smaller measure. -/
-def Next [Host] (k : Nat) (rt : Runtime) (S Srt lanes : Nat) (σ0 : RtState) (m0 : MachineData)
+/-- What a step from cut `j` reaches: `new`'s end, or a cut of smaller measure. `R r` is the runtime with room for `r`
+bytes: each cut has the room that the run still takes (`left`). -/
+def Next [Host] (k : Nat) (R : Nat → Runtime) (F : Prop) (S Srt lanes : Nat) (σ0 : RtState) (m0 : MachineData)
     (nl rw dw lw : Nat) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) (st' : MachineState) : Prop :=
-  Done rt S lanes nl rw dw lw σ0 m0 st' ∨ ∃ j' g', At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j')
-    (fact rt σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) ∧ μ j' g' st'.data < μ j g d
+  Done (R 0) F S lanes nl rw dw lw σ0 m0 st' ∨ ∃ j' g', At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j')
+    (fact (R (left nl j' g')) F σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) ∧ μ j' g' st'.data < μ j g d
 
 end
 

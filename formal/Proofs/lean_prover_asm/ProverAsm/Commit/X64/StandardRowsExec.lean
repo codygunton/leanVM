@@ -84,6 +84,7 @@ theorem r25_out : r25.out.reg .rbx = some (.reg .r8) ∧ r25.out.reg .rdx = some
     r25.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 
 theorem stop2_exit : stop2.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
+theorem stop2_rdi : stop2.out.reg .rdi = some (.lit 8) := by decide +kernel
 theorem stop2_out : stop2.out.reg .rsp = some (.ptr 0 0) ∧ stop2.out.mem = [⟨0, 0, 8, .retAddr⟩] := by decide +kernel
 
 end

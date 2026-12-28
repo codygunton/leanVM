@@ -3,7 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.Cfg.RtPost
 public import Elf.X64.Sym.Cfg.RtKeep
-public import ProverAsm.Contract.Commit.Merkle
+public import ProverAsm.Contract.Commit.Room
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.Hole
 
@@ -25,7 +25,7 @@ bytes was the runtime's or not data memory at the entry.
 namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle ProverAsm.Contract.Commit.Room
 
 @[expose] public section
 
@@ -51,6 +51,9 @@ structure RtF (σ : RtState) (d : DataMem) : Prop where
   threads : SameThreads σ0 σ
 
 variable {rt σ0 m0}
+
+theorem RtF.weak {rt' : Runtime} (hw : Weaker rt rt') {σ : RtState} {d : DataMem} (h : RtF rt σ0 m0 σ d) :
+    RtF rt' σ0 m0 σ d := { h with inv := hw _ _ h.inv }
 
 /-- The live blocks are data memory (`LiveMapped`). -/
 theorem RtF.mapped {σ : RtState} {d : DataMem} (h : RtF rt σ0 m0 σ d) :

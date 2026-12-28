@@ -3,8 +3,8 @@ module
 public import ProverAsm.Commit.X64.Keep.KeepPlaced
 public import ProverAsm.Commit.X64.Keep.TransformCode
 import ProverAsm.Commit.X64.Keep.FinishPlaced
-import ProverAsm.Commit.X64.Merkle.Spec
-import ProverAsm.Commit.X64.StandardSpec
+public import ProverAsm.Commit.X64.Merkle.Spec
+public import ProverAsm.Commit.X64.StandardSpec
 import ProverAsm.Keccak.X64.Scalar
 import ProverX64V3Clmul.Field.Inv
 import ProverAsm.Heavy
@@ -19,7 +19,8 @@ It is `CommitSpec` with two more clauses in the precondition, `KeepTls` and `Ima
 `IN_TASK`, of the message's null address, and of the loaded image. It takes `BcmpSpecDf`: `BcmpSpec` does not say that
 the direction flag is clear at the return.
 
-`commit_to_transform` is the part of the run up to the first call of `transform`. It asks less of the runtime.
+`commit_to_transformAt` is the part of the run up to the first call of `transform`, with its exact stops. It asks less
+of the runtime. `commit_to_transform` is its form at one runtime.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -27,6 +28,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Absorb (CodePlaced)
 open ProverX64V3Clmul.Field.Inv (invStack)
+open ProverAsm.Contract.Commit.Room
 
 @[expose] public section
 
@@ -57,26 +59,39 @@ theorem commit_field_budget (hP : CodePlaced commitCode) {k : Nat}
   have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _
   have hs1 := he.standard
   exact keep_spec_placed (hP.mono (List.subset_append_left _ _)) hp he.new
-    (Merkle.new_spec hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK))
-    (by omega) (Standard.standard_specC hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
+    (Merkle.new_specT hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK))
+    (by omega) (Standard.standard_specT hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega)))
     he.runtime hmal he.runtime hfree he.runtime hmc he.finish (finishSpecH_placed hpF hpD hrea hfree) he.transform htr
     hcal hms hmc hb hs.absorb
 
-/-- **The commitment's run to its first call of `transform`**, for the placed code: from `commit_field`'s start to the
-entry
-of `transform`, called at 3567, where all premises of `transform`'s contract hold with the Merkle sink's placed code and
-the stacks of `StackBudget.lean` (`TransformCall`), or to a stop. The premises on the runtime are contracts of the C
+/-- **The room that the commitment takes from its start to its first call of `transform`**: `new`'s blocks, `standard`'s
+tables and the first window. -/
+def commitRoom (m : MachineData) : Nat :=
+  Merkle.newRoom (2 ^ codeLogOf m) + (Standard.stdRoom (codeLogOf m) + blockRoom (8 * winWords m 0))
+
+/-- **The commitment's run to its first call of `transform`, with its exact stops**, for the placed code: from
+`commit_field`'s start to the entry of `transform`, called at 3567, where all premises of `transform`'s contract hold
+with the Merkle sink's placed code and the stacks of `StackBudget.lean` (`TransformCall`).
+
+The heap has `commitRoom` more room at the start than at the call (`Rooms`). The facts at the call are at a runtime `rt`
+that need not say how much room there is, and the invariant of `R a` holds there too. The run stops only if an
+allocation fails,
+where `F` lets it, or if the start's sizes are not `Sized`: `log_n < 16`, or a window of `2^63` bytes or more
+(`KeepStop`). So with `F` false and `Sized`, the call is reached. The premises on the runtime are contracts of the C
 library. `drain` and the pool's initializers are not among them. -/
-theorem commit_to_transform (hP : CodePlaced commitCode) {k : Nat}
-    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hb : rt.budget ≤ S0)
-    (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hmal : MallocSpec rt S0) (hcal : CallocSpec rt S0)
-    (hfree : FreeSpec rt S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
-    {sc : Scratches} {msg : List K} {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m)
+theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {F : Prop}
+      {a : Nat}
+    (hR : Rooms R F S0) (hw : Weaker (R a) rt) (hb : rt.budget ≤ S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0)
+    (hcal : CallocSpec rt S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState}
+    {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m : MachineData}
+    (h : CommitPre (R (commitRoom m + a)) S σ0 T pool wp cell sc proveCommitLoc msg m)
     (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧
-        TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data) ∨ AtStop s)
+        TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data ∧
+          ∃ σ, (R a).Inv σ s.data.dmem) ∨ KeepStop F m s)
       ⟨m, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP
   obtain ⟨hs, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
@@ -88,12 +103,37 @@ theorem commit_to_transform (hP : CodePlaced commitCode) {k : Nat}
   have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _
   have hs1 := he.standard
   have hr1 := he.runtime
-  exact transform_premises_at_commit hp he.new
-    (Merkle.new_spec hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK))
-    (by omega) (Standard.standard_specC hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
-      (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega)))
-    hr1 hmal he.transform (by decide) (by decide) h ho
-    (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb h (by omega) hI)
+  have hwin : ∀ b, winWords m b ≤ winWords m 0 := fun b =>
+    Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le_sub_left (Nat.zero_le _) _))
+  have hc : KeepCallees (R (commitRoom m + a)) (R a) F S 4 m := by
+    rw [show commitRoom m + a = Merkle.newRoom (2 ^ codeLogOf m) + (Standard.stdRoom (codeLogOf m) +
+      (blockRoom (8 * winWords m 0) + a)) by unfold commitRoom; omega]
+    exact ⟨_, _, _, _, _, hR.weak (Nat.le_add_left _ _), hR.weak (Nat.le_add_left _ _), hR.weak (Nat.le_add_left _ _),
+      ⟨he.new, Merkle.new_specAt hpN (hpN.label (j := 0) rfl) le_rfl hR
+        (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK) _⟩,
+      ⟨by omega, Standard.standard_specAt hpS le_rfl (Nat.le_max_right _ _) hR.weak
+        (fun n a hn => (hR.malloc n a hn).up hi) (hmc.up hi) (hms.up hi)
+        (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) _ ((hfree _).up (by omega)) _⟩,
+      hr1, fun b _ => (hR.malloc _ a (winWords_pos h b)).of_weak
+        (hR.weak (by unfold blockRoom; have := hwin b; omega))⟩
+  exact transform_premises_at_commit hp hw hc he.transform (by decide) (by decide) h ho
+    (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb ((h.weak hc.weaker).weak hw)
+      (by omega) hI)
+
+/-- **The commitment's run to its first call of `transform`** at one runtime, whose allocations can always fail
+(`commit_to_transformAt`): `transform`'s entry with `TransformCall`, or a stop. -/
+theorem commit_to_transform (hP : CodePlaced commitCode) {k : Nat}
+    (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hb : rt.budget ≤ S0)
+    (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hmal : MallocSpec rt S0) (hcal : CallocSpec rt S0)
+    (hfree : FreeSpec rt S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
+    {sc : Scratches} {msg : List K} {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m)
+    (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧
+        TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data) ∨ AtStop s)
+      ⟨m, Host.addrOf (k + 3267)⟩ :=
+  (commit_to_transformAt (a := 0) hP hp (Rooms.const hmal hcal) .rfl hb hmc hms hcal (fun _ => hfree) hS h ho hI).mono
+    fun _ => Or.imp (fun ⟨h1, h2, h3, _⟩ => ⟨h1, h2, h3⟩) fun h => h.1
 
 /-- **`commit_keeping`'s field**, `prove_execution` placed at `k`, with the two clauses that `CommitPre` misses. -/
 theorem commit_field (hP : CodePlaced commitCode) {k : Nat}
@@ -111,6 +151,7 @@ end
 
 end
 
+#guard_axioms commit_to_transformAt
 #guard_axioms commit_to_transform
 #guard_axioms commit_field
 

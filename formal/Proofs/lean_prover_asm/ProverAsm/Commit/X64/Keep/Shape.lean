@@ -16,6 +16,7 @@ ghosts 40 and 41 before the walk (`At2.update`), `step_div` steps over the divis
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -36,9 +37,10 @@ def PQ (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
 /-- `GhostN` sees the ghosts below 34. -/
 theorem GhostN.of_low {m0 : MachineData} {g g' : Nat → BitVec 64} (h : GhostN m0 g)
     (he : ∀ j, j < 34 → g' j = g j) : GhostN m0 g' := by
-  obtain ⟨h1, h29, h32, h33⟩ := h
+  obtain ⟨h1, h29, h32, h33, h30⟩ := h
   exact ⟨fun j a b => (he j (by omega)).trans (h1 j a b), (he 29 (by omega)).trans h29,
-    (he 32 (by omega)).trans h32, (he 33 (by omega)).trans h33⟩
+    (he 32 (by omega)).trans h32, (he 33 (by omega)).trans h33,
+    (he 30 (by omega)).trans h30⟩
 
 /-- `PS` sees the ghosts below 34. -/
 theorem PS.of_low {rt : Runtime} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
@@ -52,13 +54,13 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
-/-- **From `cS` to `cQ`**: the block's division by `n_lanes`, or a panic. -/
-theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+/-- **From `cS` to `cQ`**: the block's division by `n_lanes`, for `n_lanes` at most `row_words` no panic. -/
+theorem cS_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS (PS rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
-      (PQ rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ AtStop s) st := by
+      (PQ rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st := by
   have hG := hA.p.2.1
   obtain ⟨-, -, h24, -, -, hnl1, hnl64⟩ := start_vals h
   generalize hB : 2 ^ (proveCommitLoc.logN m0 - 6) = B at h24
@@ -81,7 +83,7 @@ theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have e40 : g1 40 = BitVec.ofNat 64 B := by rw [← hg1, setG_ne (by decide), setG_eq]
   have e41 : g1 41 = BitVec.ofNat 64 0 := by rw [← hg1, setG_eq]
   have hrs : cS.rs[0]? = some (17, 2888 + 8) := rfl
-  obtain ⟨r0, rax1, rdx1, rsi1, rax2, rdx2, rsi2⟩ := wS_regs
+  obtain ⟨-, rax1, rdx1, rsi1, rax2, rdx2, rsi2⟩ := wS_regs
   obtain ⟨ok1, cov1, ok2, cov2⟩ := wSd_ok
   -- the ghosts below 34 at `cQ`, which sets only 34
   have look : ∀ (s : Sym) (j : Nat), j < 34 → gOf [(34, s)] (cS.envAt k g1 st.data) j = g j := fun s j hj => by
@@ -96,15 +98,22 @@ theorem cS_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (cS.dirty ++ [(0, 304, 312)]).all (covered [(34, s34)] [] cS cQ) = true →
       writesWithin Sy [(0, 304, 312)] = true → gOf [(34, s34)] (cS.envAt k g1 st.data) 34 = BitVec.ofNat 64 B →
       Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
-        (PQ rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ AtStop s) s := by
+        (PQ rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) s := by
     intro s34 Sy s hm hpc hok hcov hw h34
     refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cQ] at hq)
       (fun q hq => by simp [cQ] at hq)
       (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) fun h => h.elim)
       ⟨PS.walk h hS hA1 hrs hm (by decide) hw (by decide) (by decide) (by decide) (hG.of_low (look s34)), ?_⟩⟩)
     rw [h34, ← hB]
+  have hrow : (SBool.not (.cmp .ult .W64 (.var 30) (.var 33))).eval (cS.envAt k g1 st.data) = false := by
+    show (!CmpOp.apply .ult .W64 (g1 30) (g1 33)) = false
+    rw [elow 30 (by omega), elow 33 (by omega), hG.2.2.2.2, hG.2.2.2.1, hnl]
+    have hle : rowWordsOf nl ≤ 64 := Nat.min_le_right _ _
+    have hlt : nl - 1 < rowWordsOf nl := by have := row_ge hnl64; omega
+    rw [ult_nat (by omega) (by omega), decide_eq_true hlt]
+    rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA1 wS ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s hs => (stop_leaf hp hA1 rfl hs.1 r0 (by decide) hs.2.2).mono fun _ h => .inr h,
+    ⟨fun s hs => (dead hs.2.1.1 hrow).elim,
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`
     obtain ⟨d, pc⟩ := s

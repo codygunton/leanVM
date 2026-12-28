@@ -20,6 +20,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Model.Merkle LeanVM.Protocol.KeccakHash LeanVM.Semantics
 open ProverAsm.Statement.Transcript (lanesBytes)
 open ProverAsm.Statement.Keccak (lanesOf)
@@ -49,7 +50,7 @@ def GotG [Kraken.Labels] (g : Nat → BitVec 64) : Prop :=
   g 18 = gotAddr "malloc" ∧ g 19 = gotAddr "calloc" ∧ g 20 = gotAddr "realloc" ∧ g 21 = gotAddr "free"
 
 section
-variable [Kraken.Labels] (rt : Runtime) (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (nl rw dw lw : Nat)
+variable [Kraken.Labels] (rt : Runtime) (F : Prop) (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (nl rw dw lw : Nat)
 
 /-- What every cut after the entry knows. -/
 structure Cm (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -106,15 +107,16 @@ def Slots (σ : RtState) (d : MachineData) (box np : BitVec 64) (j : Nat) : Prop
   ∃ u : Nat → BitVec 64, (∀ i < j, SlotOk σ0 m0 nl σ d box np i (u i)) ∧
     ∀ i < j, ∀ i' < i, Apart (u i) (8 * unitsOf nl i) (u i') (8 * unitsOf nl i')
 
-/-- `calloc`'s block of level `j` (ghost `43`): zero, or a zero block the run allocated, apart from the
+/-- `calloc`'s block of level `j` (ghost `43`): zero, if an allocation can fail (`F`), or a zero block the run
+allocated, apart from the
 box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
 def Cal (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop :=
-  g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧
+  (g 43 = 0 → F) ∧ (g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧
     BytesAt d.dmem (g 43) (List.replicate (8 * unitsOf nl j) 0) ∧
     Apart (g 43) (8 * unitsOf nl j) (g 30) (16 * (kOf nl + 1)) ∧
     Apart (g 43) (8 * unitsOf nl j) (g 25) (32 * lenOf nl) ∧
     ∀ i < j, Apart (g 43) (8 * unitsOf nl j) (NativeRustcX64.word d.dmem (g 30 + BitVec.ofNat 64 (16 * i)))
-      (8 * unitsOf nl i))
+      (8 * unitsOf nl i)))
 
 /-- The units of level `j` (`44`) and their bytes (`45`). -/
 def Un (g : Nat → BitVec 64) (j : Nat) : Prop :=
@@ -130,20 +132,20 @@ structure Base (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop w
   args : Args rw dw lw
   lh : LH rw dw lw g d
 
-/-- The facts at each cut. -/
+/-- The facts at each cut. A null block is one of a failed allocation (`F`). -/
 def fact : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => fun _ d => RtF rt σ0 m0 σ0 d.dmem ∧ d.df = false
-  | 1 => fun g d => ∃ σ, Cm rt σ0 m0 nl σ g d ∧ (g 25 = 0 ∨ Nodes σ0 m0 nl σ g)
+  | 1 => fun g d => ∃ σ, Cm rt σ0 m0 nl σ g d ∧ ((g 25 = 0 ∧ F) ∨ Nodes σ0 m0 nl σ g)
   | 2 => fun g d => ∃ σ, Cm rt σ0 m0 nl σ g d ∧ Nodes σ0 m0 nl σ g ∧ KF rw dw lw g d
   | 3 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g
-  | 4 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g ∧ (g 30 = 0 ∨ Box σ0 m0 nl σ g)
+  | 4 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g ∧ ((g 30 = 0 ∧ F) ∨ Box σ0 m0 nl σ g)
   | 5 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
       (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ MF nl g
   | 6 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
       (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ Un nl g (g 40).toNat ∧
-      Cal σ0 m0 nl σ g d (g 40).toNat ∧ MF nl g
+      Cal F σ0 m0 nl σ g d (g 40).toNat ∧ MF nl g
   | _ => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 40).toNat = kOf nl ∧
-      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
+      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal F σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
 
 end
 
@@ -157,6 +159,23 @@ def node : Nat → Cut2
   | 5 => cL
   | 6 => cC2
   | _ => cC1
+
+/-- The room that the counters of the levels from `i` on take. -/
+def restRoom (nl i : Nat) : Nat := ((List.range' i (kOf nl + 1 - i)).map fun j => blockRoom (8 * unitsOf nl j)).sum
+
+/-- **The room that `new` takes** for `nl` leaves: the nodes, the counters' outer box, and each level's counters. -/
+def newRoom (nl : Nat) : Nat := blockRoom (32 * lenOf nl) + (blockRoom (16 * (kOf nl + 1)) + restRoom nl 0)
+
+/-- The room that the run still takes from cut `j` on. -/
+def left (nl : Nat) : Nat → (Nat → BitVec 64) → Nat
+  | 0, _ => blockRoom (32 * lenOf nl) + (blockRoom (16 * (kOf nl + 1)) + restRoom nl 0)
+  | 1, _ => blockRoom (16 * (kOf nl + 1)) + restRoom nl 0
+  | 2, _ => blockRoom (16 * (kOf nl + 1)) + restRoom nl 0
+  | 3, _ => blockRoom (16 * (kOf nl + 1)) + restRoom nl 0
+  | 4, _ => restRoom nl 0
+  | 5, g => restRoom nl (g 40).toNat
+  | 6, g => restRoom nl ((g 40).toNat + 1)
+  | _, _ => 0
 
 /-- The phases' weight, above twice `2 ^ 64`. Irreducible: a unification that unfolds its product would
 count in unary; proofs use `W_big`. -/
@@ -174,6 +193,36 @@ def μ (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
 end
 
 public section
+
+/-- Level `i`'s counters, and the levels past it. -/
+theorem rest_step {nl i : Nat} (h : i ≤ kOf nl) :
+    restRoom nl i = blockRoom (8 * unitsOf nl i) + restRoom nl (i + 1) := by
+  unfold restRoom
+  rw [show kOf nl + 1 - i = kOf nl + 1 - (i + 1) + 1 by omega, List.range'_succ, List.map_cons, List.sum_cons]
+
+theorem rest_top {nl i : Nat} (h : kOf nl < i) : restRoom nl i = 0 := by
+  unfold restRoom
+  rw [show kOf nl + 1 - i = 0 by omega]
+  rfl
+
+theorem rest_le (nl : Nat) : ∀ i, restRoom nl i ≤ restRoom nl 0
+  | 0 => Nat.le_refl _
+  | i + 1 => by
+    refine Nat.le_trans ?_ (rest_le nl i)
+    rcases Nat.lt_or_ge (kOf nl) i with h | h
+    · rw [rest_top (by omega)]
+      exact Nat.zero_le _
+    · rw [rest_step h]
+      omega
+
+/-- The run takes at most `newRoom` from each cut on. -/
+theorem left_le (nl j : Nat) (g : Nat → BitVec 64) : left nl j g ≤ newRoom nl := by
+  have h5 := rest_le nl (g 40).toNat
+  have h6 := rest_le nl ((g 40).toNat + 1)
+  unfold newRoom
+  match j with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 => simp only [left]; omega
+  | _ + 7 => exact Nat.zero_le _
 
 theorem W_big : 2 ^ 66 ≤ W := by unfold W; exact Nat.le_refl _
 
