@@ -233,7 +233,7 @@ theorem Sofar.swapE (hL : Layout c) (h : Sofar c σ (bl ++ own) tb d) {S' : Nat}
     anyRt_inv hinv (hthr.1.trans h.threads.1) (hthr.2.trans h.threads.2)
   have r : Sofar { c with rt := anyRt c.rt c.σ0.tls c.σ0.thr } σ' (own ++ nb) tb' m'.dmem := by
     refine hf.callT (S' := S') (G := fun p ↦ Wable c own p ∨ TableMem tb' p ∨ Wp p) rfl hsc
-      (fun _ h ↦ h) hWpW hWpE hWpR htb0 hstep htb' hEtab
+      (fun _ h ↦ h) (fun q hq ↦ .inl (hWpW q hq)) hWpE hWpR htb0 hstep htb' hEtab
       ⟨⟨hsv.1, fun p hp ↦ hsv.2 p fun h ↦ hp (.inl h)⟩, hinv', hla, fun p hp ↦ hso p fun hR ↦ hp ?_, fun p hp ↦ ?_, hgot, hthr⟩ hgift' hhole
       (fun b hb hn ↦ ?_) (fun b hb ↦ ⟨hnot b (List.mem_append_left _ hb), fun hb' ↦ ?_⟩)
       (fun b hb ↦ hnot b (List.mem_append_right _ hb)) fun x hx ↦ ?_

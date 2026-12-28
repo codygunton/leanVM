@@ -127,14 +127,14 @@ def PoolOut (rt : Runtime) (j : PassJob) (lo : Nat) (e : DataMem) (kb : Bool) (b
 end
 
 /-- **The job's dispatch theorem** at a memory with the job published: from the pool's one contract and the trampoline's confined walk, to an end as `End`
-says. -/
+says, or to a stop `stop` of a claim. -/
 def JobRuns [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : DataMem)
-    (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) : Prop :=
+    (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (stop : MachineState → Prop := AtStop) : Prop :=
   ∀ {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}, F.Pub j lo e m.dmem →
     rspOf m = F.R - 8#64 → reg m .rdi = F.p →
-    DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I AtStop →
-    (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv AtStop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
+    DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I stop →
+    (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv stop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
       (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
 
 end SiteG
@@ -381,9 +381,9 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     (hlo8 : lo + 8 ≤ 448)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + W.opn)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (P0 : F.Pub j lo e st.data.dmem)
-    (hrun : F.JobRuns rt j lo e End)
-    (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
+    {stop : MachineState → Prop} (hrun : F.JobRuns rt j lo e End stop)
+    (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
       reg st'.data .r13 = 0#64 ∧ (W.kb = true → reg st'.data .rbx = reg st.data .rbx) ∧ st'.data.df = false ∧ ∃ m : MachineData, F.Pub j lo e m.dmem ∧ rspOf m = F.R - 8#64 ∧ reg m .rdi = F.p ∧
         (∃ j, Waited F.p j st'.data.dmem) ∧ Woken F.T F.wp F.σ.thr m.dmem st'.data.dmem ∧
         ∃ σ' lines', F.JobStep rt j m st'.data.dmem σ' lines' ∧ End m st'.data.dmem σ' lines')) st := by
@@ -490,7 +490,7 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     · rw [Nat.max_eq_right hle]; omega
     · rw [Nat.max_eq_left hle]; omega
   have hDA : DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp st m K.Slot (fun _ ↦ False)
-      (Host.addrOf (k + (W.ret + 17))) JO (Quiet.Inv K (k + W.ret) (waitTable W.ret)) AtStop := {
+      (Host.addrOf (k + (W.ret + 17))) JO (Quiet.Inv K (k + W.ret) (waitTable W.ret)) stop := {
     pre := hDP
     cellEq := E.ready.1.2.2.2.2.1
     rtAt := hP1.near.rtAt h
@@ -510,10 +510,10 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
         exact hpp.align
       rw [hm]
       exact Open.saved_of (K := KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) hal hvr.1 hvr.2.1
-    stops := atStop_ok
+    stops := hst
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
     pool := fun _ _ ↦ barFix_of_since (sc := F.sc) hT E hL hSO }
-  refine (hrun hP1 hrspm hrdi hDA fun stk' mem ↦ hP1.jobOk h hx hT rfl hrspm hrdi hKS AtStop stk' mem).mono fun st3 h3 ↦ ?_
+  refine (hrun hP1 hrspm hrdi hDA fun stk' mem ↦ hP1.jobOk h hx hT rfl hrspm hrdi hKS stop stk' mem).mono fun st3 h3 ↦ ?_
   rcases h3 with hstop | ⟨hpc3, hI3, hwait, hend, hwoken⟩
   · exact .inl hstop
   obtain ⟨hrsp3, hrbp3, hr133, hrbx3, hdf3⟩ := W.out hp hI3 hpc3
@@ -663,8 +663,8 @@ theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.e
     (hdf : st.data.df = false) (hcount : (C.lock.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 j.n) ∨
       ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)
     (hpool : ∀ i < poolBytes, st.data.dmem.get? (F.p + BitVec.ofNat 64 i) = F.d.get? (F.p + BitVec.ofNat 64 i))
-    (hrun : F.JobRuns rt j C.lock.lo st.data.dmem End) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
+    {stop : MachineState → Prop} (hrun : F.JobRuns rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
       F.PoolOut rt j C.lock.lo st.data.dmem C.win.kb (reg st.data .rbx) End st'.data)) st := by
   have hlow := C.lock.low
   have hpp : PoolPre F.p F.wp F.T F.it F.cell F.σ st.data.dmem := by
@@ -683,7 +683,7 @@ theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.e
     refine ⟨v, hv, hw.of_agree fun i hi ↦ ?_⟩
     rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
     exact L1.pool _ (by unfold poolEntry poolBytes; omega) (.inr (by unfold poolEntry; omega))
-  refine (pool_run C.win hp hbud h hx hT hlow (by rw [hpc1, C.opn]) L1.rsp L1.df L1.rbp L1.r13 P hrun hshut).bind fun st2 h2 ↦ ?_
+  refine (pool_run C.win hp hbud h hx hT hlow (by rw [hpc1, C.opn]) L1.rsp L1.df L1.rbp L1.r13 P hrun hshut hst).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hrsp2, hrbp2, hr132, hrbx2, hdf2, m, hPm, hrspm, -, hwait, hwoken, σ', l', hE, hend⟩
   · exact .done _ (.inl h2)
   · exact (pool_release C.unlock C.lo hp h hx hT (by rw [hpc2, C.fin]) hrsp2 hrbp2 hr132 hdf2 hPm hrspm hwait hwoken hE hend).mono

@@ -33,9 +33,9 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     (hem : ∀ q, InRange (gotAddr "__errno_location") 8 q → (F.d.get? q).isSome ∧ ¬ F.σ.own q ∧ ¬ stk F.R F.S q ∧ ¬ InRange F.it 1 q ∧ ¬ InRange O.a 4 q)
     (hnw : ids → NoWrap (F.tbs 0 + addrOf workerIdDtpoffLabel) 8) (hcw : F.cell = F.tbs 0 + addrOf workerIdDtpoffLabel)
     (hnj : ids → ∀ q, Num (F.tbs 0) q → ¬ J q)
-    (hrun : ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N AtStop m.dmem ∧
+    {stop : MachineState → Prop} (hrun : ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
       OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) {m : MachineData} (I : InlIn F k n m) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ InlOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) m st) ⟨m, Kraken.label! segTrampoline⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ InlOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) m st) ⟨m, Kraken.label! segTrampoline⟩ := by
   obtain ⟨hwalk, hU⟩ := hrun m I
   have hF := h.stack.frame
   have hsd := h.stack.sd
@@ -124,6 +124,12 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     have hpos := (hB.at_.2.1.2.2 b hl).2.2.2.2.1
     unfold Apart at ha
     omega
+  have off : ∀ {b}, b ∈ bs → b ∉ pub := fun {b} hb hb' ↦ by
+    have hl : b ∈ σ'.live := hH.live.mem_iff.mpr (List.mem_append_left _ hb)
+    have hp := (hH.live.pairwise_iff fun {_ _} h ↦ Or.symm h).mp hB.at_.2.1.2.1
+    have ha := (List.pairwise_append.mp hp).2.2 b hb b (List.mem_append_left _ hb')
+    have hpos := (hB.at_.2.1.2.2 b hl).2.2.2.2.1
+    omega
   have notLine : ∀ {b}, b ∉ F.σ.live → ∀ w < F.T, b ∉ lineTok (F.lines w) := fun hb w hw hx ↦ by
     obtain ⟨rfl, hpos⟩ := mem_lineTok.1 hx
     exact hb ((htl w hw).2.1 hpos)
@@ -169,7 +175,7 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
   have fin : ∀ new, (∀ b, b ∈ new ↔ b ∈ pub) → ((new = [] ∧ (WordAt m.dmem O.a 4 3 ∧ WordAt st.data.dmem O.a 4 3 ∧
         (∀ q, O.V q → st.data.dmem.get? q = m.dmem.get? q) ∨ ∃ hs, O.Built hs st.data.dmem ∧ O.Built hs m.dmem)) ∨
       WordAt m.dmem O.a 4 3 ∧ O.Built new st.data.dmem) → CellOut F n O Q m st.data.dmem σ' F.lines := fun new hnew hv ↦ by
-    refine ⟨[c], fun _ ↦ bs, new, ⟨rfl, hn0, Nat.le_refl _, hc.2.2, Nat.le_refl _⟩, fun x hx ↦ ?_, fun b hb ↦ ?_, fun x hx y hy hne ↦ ?_, fun b hb hn ↦ ?_,
+    refine ⟨[c], fun _ ↦ bs, new, ⟨rfl, hn0, Nat.le_refl _, hc.2.2, Nat.le_refl _⟩, fun x hx ↦ ?_, fun b hb ↦ ?_, fun x hx y hy hne ↦ ?_, fun _ _ b hb h' ↦ off hb ((hnew b).1 h'), fun b hb hn ↦ ?_,
       fun p hp hh ↦ hB.hole p hp hh, fun _ _ ↦ rfl, hv⟩
     · rw [List.mem_singleton.mp hx]; exact p5
     · have hb' : b ∈ bs ∨ b ∈ pub := hb.imp (fun ⟨_, _, hb⟩ ↦ hb) (hnew b).1

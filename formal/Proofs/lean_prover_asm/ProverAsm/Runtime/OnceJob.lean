@@ -58,9 +58,9 @@ def kept (g : OncePh) (c : Claim) : List (BitVec 64 × Nat) :=
 /-- The bytes that count as written by claim `c`. -/
 def W (g : OncePh) (O : OnceCell) (W : Claim → BitVec 64 → Prop) (c : Claim) (q : BitVec 64) : Prop := W c q ∨ g.owner = some c ∧ O.A q
 
-/-- What claim `c` leaves at its return with the blocks `bs`, those of the value that it published among them. -/
+/-- What claim `c` leaves at its return with the blocks `bs`, those of the value that it published among them and none of its own `bs'`. -/
 def Q (g : OncePh) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (bs : List (BitVec 64 × Nat)) (M : DataMem) : Prop :=
-  ∃ bs', bs = bs' ++ g.kept c ∧ Q c bs' M
+  ∃ bs', bs = bs' ++ g.kept c ∧ (∀ b ∈ bs', b ∉ g.kept c) ∧ Q c bs' M
 
 /-- What claim `c` may read besides its stack, its worker's number and its blocks. -/
 def rd (g : OncePh) (O : OnceCell) (R : Claim → BitVec 64 → Prop) (c : Claim) (q : BitVec 64) : Prop :=
@@ -186,8 +186,8 @@ theorem OnceShape.at (J : OnceShape D O R W Q n) (g : OncePh) : SlotShape D .non
   slot _ _ _ h := h.elim
   fixed c q hc h := h.elim (J.fixed c q hc) fun h ↦ J.cellFixed q h.2
   frame c bs d d' hc h he := by
-    obtain ⟨bs', rfl, h⟩ := h
-    refine ⟨bs', rfl, J.frame c bs' d d' hc h fun q hq ↦ he q ?_⟩
+    obtain ⟨bs', rfl, hn, h⟩ := h
+    refine ⟨bs', rfl, hn, J.frame c bs' d d' hc h fun q hq ↦ he q ?_⟩
     rcases hq with ⟨hq, hv⟩ | ⟨b, hb, hb', hq⟩
     · exact .inl ⟨hq.imp_right .inl, hv⟩
     · exact .inr ⟨b, List.mem_append_left _ hb, hb', hq⟩
@@ -481,7 +481,7 @@ theorem OAt.adv (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h : OA
       · cases h1
       · exact h1
   have hr := h.rep.rep.phase (Q' := g'.Q Q) hgW fun x bs hx ⟨bs', e, h1⟩ ↦ (⟨bs', by
-    rw [OncePh.kept_other hmv (c := x) fun e ↦ by rw [e, h.cnt] at hx; omega]; exact e, h1⟩ : g'.Q Q x bs st.data.dmem)
+    rw [OncePh.kept_other hmv (c := x) fun e ↦ by rw [e, h.cnt] at hx; omega]; exact ⟨e, h1⟩⟩ : g'.Q Q x bs st.data.dmem)
   have hh : SlotJob.Held D .none c m0 γ := fun _ hb ↦ absurd hb List.not_mem_nil
   have hH : ∀ b ∈ Slots.none.H c.worker m0.dmem, b ∈ Slots.none.H c.worker st.data.dmem := fun _ hb ↦ hb
   have hsame' : SameOutside st.data.dmem st'.data.dmem
@@ -685,7 +685,7 @@ theorem OAt.lift (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h : O
       exact ⟨hKl1 b h1, by rw [tokc, (e1 h2).1, List.append_nil]; exact hK1 b h1, .inr (hK b h1)⟩
   · by_cases e : i + 1 = n c
     · rw [ite_eq_left e] at hQ ⊢
-      exact ⟨bs, by rw [(e1 e).2], hQ⟩
+      exact ⟨bs, by rw [(e1 e).2], fun b hb h' ↦ (hbs b hb).2.2.elim (fun h ↦ h (hKl b h')) (hKn b h'), hQ⟩
     · rw [ite_eq_right e] at hQ ⊢
       rw [hQ, (e2 e).2]; rfl
 

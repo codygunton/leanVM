@@ -23,14 +23,15 @@ abbrev cellJob (n : Nat) (J Rd Wr : BitVec 64 → Prop) (W : Claim → BitVec 64
   segJob n J Rd Wr fun c q ↦ W c q ∨ O.A q
 
 /-- **What the segments' dispatch leaves**, from a view `m` of `drain`'s call to the memory `d` at the end of the wait, the runtime at `σ'`, the scratches' lines
-`l'`: a tiling `cs` of the tasks; for each claim its fact `Q` of the blocks `gs c` that it kept, which are live, in no scratch and no other claim's; the new live
+`l'`: a tiling `cs` of the tasks; for each claim its fact `Q` of the blocks `gs c` that it kept, which are live, in no scratch, no other claim's and none of the value's; the new live
 blocks are those, the value's and the lines; the lines are the same as at the start; and the cell: as in `m`, with the word INCOMPLETE; or built with the blocks `hs`, in `m` already or by one of the
 claims, whose blocks are then live and none of the `gs`. -/
 def CellOut [Kraken.Labels] (F : SiteG) (n : Nat) (O : OnceCell) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (m : MachineData) (d : DataMem)
     (σ' : RtState) (l' : Nat → BitVec 64 × Nat) : Prop :=
   ∃ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (new : List (BitVec 64 × Nat)), Tiles F.T 0 n cs ∧ (∀ c ∈ cs, Q c (gs c) d) ∧
     (∀ b, (∃ c ∈ cs, b ∈ gs c) ∨ b ∈ new → b ∈ σ'.live ∧ (∀ w < F.T, b ∉ lineTok (l' w)) ∧ (b ∉ F.σ.live ∨ ∃ w < F.T, b ∈ lineTok (F.lines w))) ∧
-    (∀ c ∈ cs, ∀ c' ∈ cs, c ≠ c' → ∀ b ∈ gs c, b ∉ gs c') ∧ NewLiveIn F.σ σ' F.T F.lines l' (cs.flatMap gs ++ new) ∧
+    (∀ c ∈ cs, ∀ c' ∈ cs, c ≠ c' → ∀ b ∈ gs c, b ∉ gs c') ∧ (∀ c ∈ cs, ∀ b ∈ gs c, b ∉ new) ∧
+    NewLiveIn F.σ σ' F.T F.lines l' (cs.flatMap gs ++ new) ∧
     HoleKept m { m with dmem := d } ∧ (∀ w < F.T, l' w = F.lines w) ∧
     ((new = [] ∧ (WordAt m.dmem O.a 4 3 ∧ WordAt d O.a 4 3 ∧ (∀ q, O.V q → d.get? q = m.dmem.get? q) ∨ ∃ hs, O.Built hs d ∧ O.Built hs m.dmem)) ∨
       WordAt m.dmem O.a 4 3 ∧ O.Built new d)
@@ -55,10 +56,10 @@ theorem near_hole (h : F.PassCtx rt) {d : DataMem} (hd : F.Near d) (hh : HoleUnm
 published. -/
 theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt) (hj : F.JobPre (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hT : 2 ≤ F.T)
     (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8) {ids : Prop} (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8)
-    (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
-      ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N AtStop m.dmem ∧
+    {stop : MachineState → Prop} (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
+      ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
         OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) :
-    F.JobRuns rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
+    F.JobRuns rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) stop := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
   obtain ⟨hwalk, hU⟩ := hrun m P hrsp hrdi
   have hc0 : ClaimOf F.T n ⟨0, 1, 0⟩ := ⟨Nat.zero_lt_one, hn0, by show 0 < F.T; omega⟩
   have key := ClaimRunOnce.dispatch hd hA hwalk hU (fun stk mem ↦ ⟨(hJ stk mem).mapped, (hJ stk mem).off, (hJ stk mem).reads, fun c q hc hq ↦
@@ -86,9 +87,9 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
     have plain : (∀ c ∈ cs', g.kept c = []) → ((WordAt m.dmem O.a 4 3 ∧ WordAt st.data.dmem O.a 4 3 ∧ (∀ q, O.V q → st.data.dmem.get? q = m.dmem.get? q)) ∨
         ∃ hs, O.Built hs st.data.dmem ∧ O.Built hs m.dmem) → CellOut F n O Q m st.data.dmem γ.rt l' := fun hk hc ↦
       ⟨cs', gs, [], h1, fun c hc ↦ by
-          obtain ⟨⟨⟨bs', e, hq⟩, -⟩, -⟩ := h2 c hc
+          obtain ⟨⟨⟨bs', e, -, hq⟩, -⟩, -⟩ := h2 c hc
           rw [hk c hc, List.append_nil] at e
-          exact e ▸ hq, fun b hb ↦ hb.elim (fun ⟨c, hc, hb⟩ ↦ (h2 c hc).2 b hb) fun hb ↦ (nomatch hb), h3, by rw [List.append_nil]; exact h6, h7, (h4 id).1, .inl ⟨rfl, hc⟩⟩
+          exact e ▸ hq, fun b hb ↦ hb.elim (fun ⟨c, hc, hb⟩ ↦ (h2 c hc).2 b hb) fun hb ↦ (nomatch hb), h3, fun _ _ _ _ ↦ List.not_mem_nil, by rw [List.append_nil]; exact h6, h7, (h4 id).1, .inl ⟨rfl, hc⟩⟩
     cases g with
     | cold => exact plain (fun _ _ ↦ rfl) (.inl ⟨hnw3 fun _ e ↦ (nomatch e), hg⟩)
     | run c => exact hg.elim
@@ -98,23 +99,27 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
       | some c0 =>
         have hc0 : c0 ∈ cs' := hcs c0 rfl
         have hk : ∀ c, c ≠ c0 → (OncePh.built (some c0) hs).kept c = [] := fun c hne ↦ by simp [OncePh.kept, Ne.symm hne]
-        obtain ⟨⟨⟨bs', e0, hq0⟩, -⟩, hb0⟩ := h2 c0 hc0
-        rw [OncePh.kept_self] at e0
+        obtain ⟨⟨⟨bs', e0, hn0, hq0⟩, -⟩, hb0⟩ := h2 c0 hc0
+        rw [OncePh.kept_self] at e0 hn0
         have sub : ∀ c, ∀ b ∈ (if c = c0 then bs' else gs c), b ∈ gs c := fun c b hb ↦ by
           by_cases e : c = c0
           · subst e; rw [ite_eq_left rfl] at hb; rw [e0]; exact List.mem_append_left _ hb
           · rwa [ite_eq_right e] at hb
         refine ⟨cs', fun c ↦ if c = c0 then bs' else gs c, hs, h1, fun c hc ↦ ?_, fun b hb ↦ ?_, fun c hc c' hc' hne b hb hb' ↦
-          h3 c hc c' hc' hne b (sub c b hb) (sub c' b hb'), fun b hb hn ↦ (h6 b hb hn).imp_left fun hb ↦ ?_, h7, (h4 id).1, .inr ⟨hnw3 fun _ e ↦ (nomatch e), hg.1⟩⟩
+          h3 c hc c' hc' hne b (sub c b hb) (sub c' b hb'), fun c hc b hb h' ↦ ?_, fun b hb hn ↦ (h6 b hb hn).imp_left fun hb ↦ ?_, h7, (h4 id).1, .inr ⟨hnw3 fun _ e ↦ (nomatch e), hg.1⟩⟩
         · by_cases e : c = c0
           · subst e; simp only; exact hq0
-          · obtain ⟨⟨⟨bs, e', hq⟩, -⟩, -⟩ := h2 c hc
+          · obtain ⟨⟨⟨bs, e', -, hq⟩, -⟩, -⟩ := h2 c hc
             rw [hk c e, List.append_nil] at e'
             simp only [ite_eq_right e]
             exact e' ▸ hq
         · rcases hb with ⟨c, hc, hb⟩ | hb
           · exact (h2 c hc).2 b (sub c b hb)
           · exact hb0 b (by rw [e0]; exact List.mem_append_right _ hb)
+        · by_cases e : c = c0
+          · subst e; simp only [ite_true] at hb; exact hn0 b hb h'
+          · simp only [ite_eq_right e] at hb
+            exact h3 c hc c0 hc0 e b hb (by rw [e0]; exact List.mem_append_right _ h')
         · obtain ⟨c, hc, hb⟩ := List.mem_flatMap.1 hb
           by_cases e : c = c0
           · subst e

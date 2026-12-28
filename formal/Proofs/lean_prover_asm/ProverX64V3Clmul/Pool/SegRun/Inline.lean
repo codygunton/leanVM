@@ -129,11 +129,11 @@ with `SegOut`. `hrun`: the claim from the worker's entry. -/
 theorem seg_inline (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hT : F.T < 2) (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat)
     {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop} (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n)
     (hj : F.JobPre (segJob n J Rd Wr W)) {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
-    (hrun : ∀ m, InlIn F k n m → Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ InlOut F rt (segJob n J Rd Wr W) End m st)
+    {stop : MachineState → Prop} (hrun : ∀ m, InlIn F k n m → Eventually (step1 Host.exe) (fun st ↦ stop st ∨ InlOut F rt (segJob n J Rd Wr W) End m st)
       ⟨m, Kraken.label! segTrampoline⟩)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2019)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hk1 : Kept F.d st.data.dmem) (hs1 : SameOutside F.d st.data.dmem (InRange F.it 1)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st := by
   have hF := h.stack.frame
   have hlo := hF.lo

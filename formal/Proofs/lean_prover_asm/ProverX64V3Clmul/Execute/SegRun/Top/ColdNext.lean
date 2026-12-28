@@ -59,7 +59,8 @@ theorem ColdHeld.of_off (h : ColdSite I c σ tb off line d) (hoff : ColdOff I c 
     exact (hoff b.1 (.inr (e ▸ hin))).1 ⟨b, List.mem_append_right _ hb, hin⟩
 
 /-- **After the setup the call has the pool**, seen from the runtime with the pool. `src`: where the pool's bytes come from (`cold_setup`). `hW`, `hWoff`:
-the statics that the setup writes are among what the pool's environment writes, and none of what the environment and the call read. -/
+the statics that the setup writes are among what the pool's environment writes, and none of what the environment and the call read. A byte of the call's in no
+object of the setups (`Plain`) is then none of the pool's. -/
 theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d').CtxStack)
     (H : SetupStep c W σ d σ' d') (home : PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') (main : σ'.tls 0 = tb)
     (fresh : ∀ q, PoolMem p wp c.threads d' q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone)
@@ -69,7 +70,8 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
     (hWoff : ∀ q, W q → ¬ TableMem tbl q ∧ ¬ c.E.reads (c.virt d) q ∧ ¬ RoByte c q) (hO : ∀ r ∈ objRegions c, 0 < r.2 ∧ NoWrap r.1 r.2)
     (hok : c.E.Ok σ' (c.virt d') c.threads) :
     ∃ pn, (∀ b ∈ pn, b ∈ σ'.live ∧ b ∉ σ.live) ∧ Sofar (c.rebase σ' pn) σ' lv tbl d' ∧
-      PoolSite (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) tbl lv d' := by
+      PoolSite (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) tbl lv d' ∧
+      ∀ q, Plain c σ tb line d q → QuietRo (site (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') q := by
   obtain ⟨pn, h1, so'⟩ := so.setup H hT hW hWoff (fun q hq ↦ (held.objs q (.inr hq)).1.2.2.2.1) hO hok
   have away : ∀ {q}, Plain c σ tb line d q → Away c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d' q := fun {q} ⟨k1, k2, k3, k4, k5, k6⟩ ↦ by
     have nf : ¬ (σ.own q ∨ (d.get? q).isNone) := fun h ↦ h.elim k2 (not_none k1)
@@ -82,7 +84,7 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
   have home' : PoolHome (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d' :=
     ⟨home.ready, home.start, home.tlt, home.nw, home.bytes, home.scr, home.image, home.itOff⟩
   refine ⟨pn, h1, so', home'.site so' ⟨hs.frame, hs.align, hs.sd, hs.low⟩ (fun q hq ↦ away (held.ro q hq)) (fun q hq ↦ ⟨away (held.objs q hq).1, fun _ ↦ (held.objs q hq).2⟩)
-    fun b hb hn ↦ ?_⟩
+    fun b hb hn ↦ ?_, fun q hq ↦ (away hq : Away (c.rebase σ' pn) _ _ _ _ q).quietRo⟩
   have hl := so.live_of_lv hb
   have hp : 0 < b.2 := (so.apart.2.2 b hl).2.2.2.2.1
   -- a byte of the block is none that the setup could take
@@ -139,14 +141,14 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
           ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
             (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st := by
   refine (cold_setup (Sd := Sd) hp hdk hpool h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, H⟩
+  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, -, H⟩
   · exact .done _ (.inl h1)
   have word : ∀ {o v : Nat}, o + 8 ≤ 2448 → WordAt d (c.R + BitVec.ofNat 64 o) 8 v → WordAt st1.data.dmem (c.R + BitVec.ofNat 64 o) 8 v :=
     fun ho hw ↦ hw.of_agree fun i hi ↦ by
       rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
       exact hfr1 _ (by omega)
   have hs : (site c (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem).CtxStack := ⟨hF, hal, hsd, fun q hq ↦ (stk_iff c _ q).1 hq⟩
-  obtain ⟨pn, hpn, so1, S1⟩ := cold_next so hs H home main fresh src held hT (fun q hq ↦ (hW q hq).1) (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
+  obtain ⟨pn, hpn, so1, S1, -⟩ := cold_next so hs H home main fresh src held hT (fun q hq ↦ (hW q hq).1) (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
   obtain ⟨hj, hrun⟩ := job pn _ _ _ _ so1 S1
   have hwit1 : WordAt st1.data.dmem (c.R + BitVec.ofNat 64 64) 8
       (site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem).it.toNat := by

@@ -133,6 +133,7 @@ theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) 
           (∀ q, PoolMem p wp c.threads st'.data.dmem q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone) ∧
           (∀ q, PoolBytes σ' c.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
             ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
+          (∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q) ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st := by
   have hm := h.cold.main
   have hlo := hF.lo
@@ -235,7 +236,7 @@ theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) 
     omega
   rw [em]
   refine ⟨hpc2, hrsp2.trans e16, hdf2.trans hdf', ?_, fun o ho ↦ ?_, σ', p, wp, ?_, hpost.2.1.trans hm, fun q hq ↦ (fresh_of_post hpost hq).imp_right mapM, fun q hq ↦
-    (coldSrc_of_post c1 hpost hq).imp_left (Or.imp_right mapM), ?_⟩
+    (coldSrc_of_post c1 hpost hq).imp_left (Or.imp_right mapM), fun q hq ↦ (scrSrc_of_post c1 hpost hq).imp_left (Or.imp_right mapM), ?_⟩
   · exact (hregs2 .rbx (by simp)).trans ((hpost.1.1.1 .rbx (by decide)).trans ((hA.regs .rbx (by simp)).trans hbx1))
   · have ho' := hF.off_toNat ho
     have hs : scratchRet c.m0 (c.S + segRunFrame) (c.R + BitVec.ofNat 64 o) := (stk_iff c d _).1 (hF.win_stk (lo := o) (n := 1) (by omega) (by decide)

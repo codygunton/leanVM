@@ -95,7 +95,7 @@ variable [Kraken.Labels] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb'
 
 /-- **`Sofar` across a dispatch that may build `TABLE`**: the callee writes the call's bytes
 (`Wable`), `TABLE`'s memory of the table it leaves (`tb'`, a `TableStep` from the `tb` at the
-call, in place after it: `htb'`) and bytes `Wp` the pool's environment may write (`hWpW`); the pool's
+call, in place after it: `htb'`) and bytes `Wp` that the pool's environment may write or that were the runtime's, unmapped or the caller's blocks' at the entry (`hWpW`); the pool's
 environment holds after it (`hpool'`), reads no new byte (`hreads`), needs no new block (`hneeds`);
 `Wp` is no read-only byte (`hWpR`), and what a dispatch then writes is off the read-only regions (`hdo'`);
 each block live after it and not before was handed out (`hnew`); live after it are the
@@ -105,7 +105,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     {m m' : MachineData} (hd : m.dmem = d)
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p)
     {Wp : BitVec 64 → Prop} (hG : ∀ p, G p → Wable c lv p ∨ TableMem tb' p ∨ Wp p)
-    (hWpW : ∀ q, Wp q → c.E.writes c.m0 q) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
+    (hWpW : ∀ q, Wp q → c.E.writes c.m0 q ∨ c.σ0.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.bl0 q) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hstep : TableStep tb tb') (htb' : DlogTableAt σ' m'.dmem tb')
     (hpool' : c.E.Ok σ' (c.virt m'.dmem) c.threads)
     (hreads : ∀ q, c.E.reads (c.virt m'.dmem) q → c.E.reads (c.virt d) q)
@@ -173,7 +173,7 @@ theorem Sofar.callE (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
       · exact (h.wable_same hw).imp_right
           (Or.imp_right (Or.imp_right (Or.imp_left (tableMem_mono hstep))))
       · exact .inr (.inr (.inr (.inl ht)))
-      · exact .inr (.inr (.inl (.inr (hWpW p hw))))
+      · exact (hWpW p hw).elim (fun h ↦ .inr (.inr (.inl (.inr h)))) src
     · exact src (h.unmapped hp)
   refine ⟨hinv, hla, fun p hp ↦ ?_, h.kept_step hk h.own,
     ⟨hthr.1.trans h.threads.1, hthr.2.trans h.threads.2⟩, fun p hp ↦ ?_, hgot, ?_,
@@ -349,7 +349,8 @@ the call's bytes, apart from `TABLE`: `hEtab`). -/
 theorem Sofar.callT (h : Sofar c σ lv tb d) {S' : Nat} {G : BitVec 64 → Prop}
     {m m' : MachineData} (hd : m.dmem = d)
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p)
-    {Wp : BitVec 64 → Prop} (hG : ∀ p, G p → Wable c lv p ∨ TableMem tb' p ∨ Wp p) (hWpW : ∀ q, Wp q → c.E.writes c.m0 q)
+    {Wp : BitVec 64 → Prop} (hG : ∀ p, G p → Wable c lv p ∨ TableMem tb' p ∨ Wp p)
+    (hWpW : ∀ q, Wp q → c.E.writes c.m0 q ∨ c.σ0.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.bl0 q)
     (hWpE : ∀ q, Wp q → ¬ c.E.reads (c.virt d) q) (hWpR : ∀ q, RoByte c q → ¬ Wp q) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hstep : TableStep tb tb') (htb' : DlogTableAt σ' m'.dmem tb')
     (hEtab : ∀ q, c.E.reads (c.virt d) q → ¬ TableMem tb q)
