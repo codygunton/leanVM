@@ -141,7 +141,8 @@ theorem CntIn.mid (hc : F.CntIn rs) (h : F.PassCtx rt) {st0 st : MachineState}
   have hnb := hH.notBuf
   have hkept : KeptOff (F.σ.own ·) F.d m.dmem := fun q hn hq ↦ hO.kept q (hH.kept q hn hq)
   have hfrm : FWords F.R F.d m.dmem := fun o ho ↦ by
-    have hc' : ((o < 80 ∨ (88 ≤ o ∧ o < 448) ∨ 1048 ≤ o) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024)) ∧ o < 2448 := by omega
+    have hc' : ((o < 80 ∨ (88 ≤ o ∧ o < 448) ∨ 1048 ≤ o) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024) ∨
+        (656 ≤ o ∧ o < 664)) ∧ o < 2448 := by omega
     obtain ⟨e, hst⟩ := h.frame_byte hc'.2
     have hit : ¬ InRange F.it 1 (F.R + BitVec.ofNat 64 o) := fun hin ↦ h.itStk (BarFix.one hin ▸ hst)
     refine Eq.trans ?_ (hH.same _ (h.stk_off hst).1 (h.stk_off hst).2.1 hit (fun hw ↦ ?_) fun hw ↦ ?_).2
@@ -153,11 +154,14 @@ theorem CntIn.mid (hc : F.CntIn rs) (h : F.PassCtx rt) {st0 st : MachineState}
         · have := hF.win_ge (lo := 448) (n := 600) (by decide) (by decide) hq
           omega
       · refine hO.rm _ ?_
-        refine hc'.imp (fun hc' ↦ ?_) fun hc' ↦ ?_
+        refine hc'.imp (fun hc' ↦ ?_) (Or.imp (fun hc' ↦ ?_) fun hc' ↦ ?_)
         · show InRange (F.R + BitVec.ofNat 64 712) 88 _
           rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
           omega
         · show InRange (F.R + BitVec.ofNat 64 816) 208 _
+          rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
+          omega
+        · show InRange (F.R + BitVec.ofNat 64 656) 8 _
           rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
           omega
     · have := Cnt.wakeSt_lt hF hsa hw

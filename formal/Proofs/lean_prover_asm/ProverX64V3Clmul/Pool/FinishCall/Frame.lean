@@ -31,14 +31,15 @@ abbrev renv (R : BitVec 64) (st : MachineData) (rs : List (BitVec 64 × Nat)) (r
 words that `finish` reads, and what `run` reads after it: the saved registers, the callers' objects and the headers it frees. -/
 abbrev FinKept (o : Nat) : Prop :=
   o < 80 ∨ (88 ≤ o ∧ o < 128) ∨ (136 ≤ o ∧ o < 312) ∨ (320 ≤ o ∧ o < 448) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024) ∨
-    (1048 ≤ o ∧ o < 2448)
+    (1048 ≤ o ∧ o < 2448) ∨ (656 ≤ o ∧ o < 664)
 
 /-- The bytes `FinKept` of the frame hold in `d'` what they held in `d`. -/
 def FWords (R : BitVec 64) (d d' : DataMem) : Prop :=
   ∀ o, FinKept o → d'.get? (R + BitVec.ofNat 64 o) = d.get? (R + BitVec.ofNat 64 o)
 
-/-- The two kept windows of the frame among the bytes `448` to `1048` that the environments' chains are in. -/
-def chainKept (R q : BitVec 64) : Prop := InRange (R + 712#64) 88 q ∨ InRange (R + 816#64) 208 q
+/-- The three kept windows of the frame among the bytes `448` to `1048` that the environments' chains are in. -/
+def chainKept (R q : BitVec 64) : Prop :=
+  InRange (R + 712#64) 88 q ∨ InRange (R + 816#64) 208 q ∨ InRange (R + 656#64) 8 q
 
 /-- `run`'s frame at `R` (RSP): its 2456 bytes from the return slot at `R - 8` and the calls' stack
 of `S` bytes below the slot. -/

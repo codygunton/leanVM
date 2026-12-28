@@ -193,18 +193,21 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
   have N1 : F.Near st1.data.dmem := ⟨hkept1, fun q hq ↦
     hout q (fun hin ↦ hq (.inl (hF.win_stk (lo := 448) (n := 600) (by decide) (by decide) hin))) fun hin ↦ hq (.inr (.inl hin))⟩
   have hW1 : FWords F.R F.d st1.data.dmem := fun o ho ↦ by
-    have hc : o < 2448 ∧ ((o < 448 ∨ 1048 ≤ o) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024)) := by omega
+    have hc : o < 2448 ∧ ((o < 448 ∨ 1048 ≤ o) ∨ (712 ≤ o ∧ o < 800) ∨ (816 ≤ o ∧ o < 1024) ∨ (656 ≤ o ∧ o < 664)) := by omega
     obtain ⟨e, hst⟩ := h.ctx.frame_byte hc.1
     rcases hc.2 with hc' | hc'
     · refine hout _ (fun hin ↦ ?_) fun hin ↦ h.it_stk (BarFix.one hin ▸ hst)
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)] at hin
       omega
     · refine (H.rm _ ?_).trans (by rw [hmem])
-      refine hc'.imp (fun hc' ↦ ?_) fun hc' ↦ ?_
+      refine hc'.imp (fun hc' ↦ ?_) (Or.imp (fun hc' ↦ ?_) fun hc' ↦ ?_)
       · show InRange (F.R + BitVec.ofNat 64 712) 88 _
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
         omega
       · show InRange (F.R + BitVec.ofNat 64 816) 208 _
+        rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
+        omega
+      · show InRange (F.R + BitVec.ofNat 64 656) 8 _
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hF.off_toNat (by decide)]; omega), e, hF.off_toNat (by decide)]
         omega
   have hpool1 : 2 ≤ F.T → ∀ q, PoolMem F.p F.wp F.T F.d q → st1.data.dmem.get? q = F.d.get? q := fun hT q hq ↦ by

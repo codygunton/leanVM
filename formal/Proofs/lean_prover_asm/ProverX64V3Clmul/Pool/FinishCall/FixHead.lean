@@ -201,7 +201,7 @@ theorem frame_hole [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (h
 
 /-- A byte of the frame's kept windows (`chainKept`) as a number, the window `[lo, hi)` by offsets in region 0. -/
 theorem rm_toNat {R q : BitVec 64} (hnw : NoWrap (R - 8#64) 2456) (hq : chainKept R q) :
-    ∃ lo hi, ((lo = 720 ∧ hi = 808) ∨ (lo = 824 ∧ hi = 1032)) ∧ (R - 8#64).toNat + lo ≤ q.toNat ∧
+    ∃ lo hi, ((lo = 720 ∧ hi = 808) ∨ (lo = 824 ∧ hi = 1032) ∨ (lo = 664 ∧ hi = 672)) ∧ (R - 8#64).toNat + lo ≤ q.toNat ∧
       q.toNat < (R - 8#64).toNat + hi := by
   unfold NoWrap at hnw
   have key : ∀ {o n : Nat}, 0 < n ∧ o + 8 + n ≤ 2456 → InRange (R + BitVec.ofNat 64 o) n q →
@@ -210,15 +210,16 @@ theorem rm_toNat {R q : BitVec 64} (hnw : NoWrap (R - 8#64) 2456) (hq : chainKep
       rw [← fr_add R o, toNat_add_ofNat _ _ (by omega)]
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e] at hin
     omega
-  rcases hq with hq | hq
+  rcases hq with hq | hq | hq
   · exact ⟨720, 808, .inl ⟨rfl, rfl⟩, key (o := 712) (n := 88) (by decide) hq⟩
-  · exact ⟨824, 1032, .inr ⟨rfl, rfl⟩, key (o := 816) (n := 208) (by decide) hq⟩
+  · exact ⟨824, 1032, .inr (.inl ⟨rfl, rfl⟩), key (o := 816) (n := 208) (by decide) hq⟩
+  · exact ⟨664, 672, .inr (.inr ⟨rfl, rfl⟩), key (o := 656) (n := 8) (by decide) hq⟩
 
-/-- A write off both windows is off the one at hand. -/
-theorem off_window {lo hi a b : Nat} (hl : (lo = 720 ∧ hi = 808) ∨ (lo = 824 ∧ hi = 1032))
-    (h : (a ≤ 720 ∨ 808 ≤ b) ∧ (a ≤ 824 ∨ 1032 ≤ b)) : a ≤ lo ∨ hi ≤ b := by
-  rcases hl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  exacts [h.1, h.2]
+/-- A write off the three windows is off the one at hand. -/
+theorem off_window {lo hi a b : Nat} (hl : (lo = 720 ∧ hi = 808) ∨ (lo = 824 ∧ hi = 1032) ∨ (lo = 664 ∧ hi = 672))
+    (h : (a ≤ 720 ∨ 808 ≤ b) ∧ (a ≤ 824 ∨ 1032 ≤ b) ∧ (a ≤ 664 ∨ 672 ≤ b)) : a ≤ lo ∨ hi ≤ b := by
+  rcases hl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  exacts [h.1, h.2.1, h.2.2]
 
 variable [Kraken.Labels]
 
@@ -482,11 +483,13 @@ theorem chainA_r0 : ∀ w ∈ chainA, w.r = 0 := by decide
 
 omit [Host] in
 /-- The chain's first words miss the frame's kept windows. -/
-theorem chainA_rm : ∀ w ∈ chainA, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) := by decide
+theorem chainA_rm : ∀ w ∈ chainA, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) ∧
+    (w.off + w.n ≤ 664 ∨ 672 ≤ w.off) := by decide
 
 omit [Host] in
 /-- The chain's last words miss the frame's kept windows. -/
-theorem chainB_rm : ∀ w ∈ chainB, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) := by decide
+theorem chainB_rm : ∀ w ∈ chainB, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) ∧
+    (w.off + w.n ≤ 664 ∨ 672 ≤ w.off) := by decide
 
 omit [Host] in
 theorem chainA_ws : ∀ w ∈ chainA, (w.r = 0 ∧ 448 + 8 ≤ w.off ∧ w.off + w.n ≤ 1048 + 8) ∨

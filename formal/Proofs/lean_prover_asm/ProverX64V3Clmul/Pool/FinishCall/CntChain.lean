@@ -71,7 +71,8 @@ end
 public section
 
 /-- The chain misses the frame's kept windows. -/
-theorem chain_rm : ∀ w ∈ chainMem, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) := by
+theorem chain_rm : ∀ w ∈ chainMem, w.r = 0 → (w.off + w.n ≤ 720 ∨ 808 ≤ w.off) ∧ (w.off + w.n ≤ 824 ∨ 1032 ≤ w.off) ∧
+    (w.off + w.n ≤ 664 ∨ 672 ≤ w.off) := by
   decide
 
 theorem chain_ws : ∀ w ∈ chainMem, (w.r = 0 ∧ 80 + 8 ≤ w.off ∧ w.off + w.n ≤ 88 + 8) ∨
@@ -397,7 +398,8 @@ theorem cnt_chain (hp : Placed code k) {rt : Runtime} {S Sa : Nat}
       obtain ⟨rfl, rfl⟩ := hb'
       have e : q = it := BitVec.eq_of_toNat_eq (by omega)
       exact h.itLow (e ▸ hq.elim (hF.win_stk (lo := 712) (n := 88) (by decide) (by decide))
-        (hF.win_stk (lo := 816) (n := 208) (by decide) (by decide)))
+        (·.elim (hF.win_stk (lo := 816) (n := 208) (by decide) (by decide))
+          (hF.win_stk (lo := 656) (n := 8) (by decide) (by decide))))
   obtain ⟨hs2, hr2, hmem2, -, hs3, hr3, hmem3, -⟩ := kC_S
   refine walk_then hp kC_eq hwf (by walk_ret) hpc hm
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans c_it) (by decide),
