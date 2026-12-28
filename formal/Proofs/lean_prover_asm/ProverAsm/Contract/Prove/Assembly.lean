@@ -89,10 +89,12 @@ def LateCaller (σ : RtState) (mx : MachineData) : Prop :=
 
 /-- **The state at 118**: `d` is the state at 69 and `m1` the state here, `mx` the entry of `prove_execution` with the
 runtime at `σ`, and the runtime here at `σ1`. The set `H` is held, no byte of the frame is in it, and it has the pool's
-memory. `late`: the bytes `lateObjs` are as at `mx`, and no code until 2656 may write them. -/
+memory. `reads`: the run has no unconstrained read. `late`: the bytes `lateObjs` are as at `mx`,
+    and no code until 2656 may write them. -/
 structure At118 (rt : Runtime) (H : HoldSet) (m : MachineData) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (mx d : MachineData) (σ1 : RtState) (m1 : MachineData) : Prop where
   head : At69 mx d
+  reads : wordOf mx.dmem (ProverAsm.Statement.Commit.off (reg mx .rdx) 48) 8 = 0
   layout : LayoutOfFragOkAt rt S σ σ1 d m1
   warm : WarmAt m S σ1 T pool wp cell tb sc m1
   held : ProverAsm.Runtime.Held H σ1 m1.dmem
@@ -328,7 +330,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨hpre, hH, hO, -⟩ := h
-  obtain ⟨a, B, hh, -, -⟩ := headPre_of hX hpre
+  obtain ⟨a, B, hh, hun, -⟩ := headPre_of hX hpre
   -- the bytes read again after the build are held too
   have hcall : ∀ r ∈ lateObjs mx, ∃ r' ∈ [(reg mx .rsi, 216), (reg mx .r8, 48)], ∀ q, InRange r.1 r.2 q →
       InRange r'.1 r'.2 q := fun r hr ↦ by
@@ -361,7 +363,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
     fun l hl i hi ⟨r, hr, hq⟩ ↦ (hM r hr).2.1 l hl i hi hq
   refine Eventually.bind (prove_head hp hp2 hdk hSf hfree C hX hpre) fun st hs ↦ ?_
   obtain ⟨d, pc⟩ := st
-  rcases hs with ⟨-, hpc, hA⟩ | hs
+  rcases hs with ⟨hu, hpc, hA⟩ | hs
   swap
   · exact .done _ (.inr (.inl (.inl hs)))
   obtain rfl : pc = _ := hpc
@@ -408,6 +410,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
         fun q hq ↦ hA.stack hh hrt.1 (Nat.le_refl _) hq
       exact .inl ⟨hpc, d, σ1, {
         head := hA
+        reads := by rw [hh.at_.urLen, hun, hu]; rfl
         layout := hok
         warm := W.at hT hla hH hH1 hrt.2.1.2.1 hs
         held := hH1
