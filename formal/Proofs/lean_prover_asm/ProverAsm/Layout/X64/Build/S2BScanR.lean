@@ -2,13 +2,13 @@ module
 
 public import ProverAsm.Layout.X64.Build.S2BScanD
 public import ProverAsm.Layout.X64.Build.S2BChkR
-public import Bridge.ProverAsm.Statement.RawVec
+public import ProverAsm.Layout.X64.Build.Callees
 
 /-!
 # `split_stack` (S2), its placements' scan: the pairs' `Vec` grown
 
 At `cB k` with placement `k` stacked and the pairs' block full, `split_stack` calls `do_reserve_and_handle` on the
-pairs' `Vec` (its `RawVecInner` at `1352(%rsp)`, `fBR`) by one: its contract (`ReserveSpecFor`) moves the pairs to
+pairs' `Vec` (its `RawVecInner` at `1352(%rsp)`, `fBR`) by one: its contract (`ReserveS`) moves the pairs to
 a block of a larger capacity, handed out along the fragment, the runtime's invariant kept (`callP`). The
 scan goes on at `cRv (k + 1)` (`XRv`).
 
@@ -103,6 +103,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop}
 
 /-- **A byte of a callee's stack** (its `Sr` bytes and return address, entered at the frame's base) is below the
 frame or a frame byte. -/
@@ -186,7 +187,7 @@ theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 /-- **`do_reserve_and_handle` on the pairs' `Vec`** from `cB n`, placement `n` stacked and the block full: the
 pairs move to a block of a larger capacity, handed out along the fragment, to `cRv (n + 1)`; or a stop. -/
 theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) {n : Nat} (hn : n < 210)
+    (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat} (hn : n < 210)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) {lf : Leaf} {st1 : MachineState}
     (hm : Match ((cB n).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cB n).envAt k g st.data) lf.conds)
@@ -205,7 +206,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         (exOf [] [(0, 1352, 167), (0, 1360, 166)]) (cB n) (cRv (n + 1))) = true)
     (hw1 : wordsIn lf.S 0 1352 (.var 167) = true) (hw2 : wordsIn lf.S 0 1360 (.var 166) = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ AtStop st2)
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ Stp st2)
       st1 := by
   set env := (cB n).envAt k g st.data with henv
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
@@ -373,6 +374,12 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · intro l hl i hi hin
       rw [hrdiV] at hin
       exact h.frame.gotApart l hl i hi (hR1F _ hin)
+  have hfit : PairsFit ⟨g 167, g 166⟩ st1.data := by
+    unfold PairsFit
+    rw [hrsiV, hrdxV, h168]
+    show 24 * max (len + 1) (max (2 * (g 167).toNat) 4) + 8 ≤ 2 ^ 63
+    have hlen210 : len ≤ 210 := by rw [hlenDef]; exact Nat.le_trans (pairsUpTo_len _ _) (Nat.le_of_lt hn)
+    omega
   have hblkIn : ∀ {q : BitVec 64}, InRange (g 166) (24 * (g 167).toNat) q → σs.own q ∨ Unm m0 q := fun {q} hq => by
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     exact hblk1.1.1.2.2.2.2 j hj
@@ -380,7 +387,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       gC (σB (eR (n + 1)) lf.S) [] [(0, 1352, 167), (0, 1360, 166)] env d2 j = g j := fun {d2} j hj =>
     (gC_gok _ _ _ _ d2 j (by simp [exOf]; omega)).trans
       (gOf_low (σB_ge (e := eR (n + 1)) fun _ h => absurd h List.not_mem_nil) _ hj)
-  refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 167, g 166⟩) hPre rfl
+  refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 167, g 166⟩) ⟨hPre, hfit⟩ rfl
       (σ := σB (eR (n + 1)) lf.S) (res := []) (resM := [(0, 1352, 167), (0, 1360, 166)])
       (lim := limS2 (cB n)) (clim := [(0, 1352, 1368)]) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange (g 166) (24 * (g 167).toNat) q ∨

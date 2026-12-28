@@ -56,7 +56,8 @@ theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     (hms : MemsetSpec Sr)
     (hbl : BlockLanesIntoSpec rt Sr) :
     Eventually (step1 Host.exe) (At2009 rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0, Host.addrOf (cd + 118)⟩ :=
-  (build_1856 hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree hres hsort hms hbl).bind fun s hx ↦ by
+  (build_1856 (Stp := AtStop) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree (.of_spec hres)
+    (.of_spec hsort) hms (.of_spec hbl)).bind fun s hx ↦ by
     rcases hx with ⟨g, hA⟩ | hx
     · obtain ⟨L, σ, hR, h3⟩ := at3_of h (by omega) hA
       exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).bind fun _ hy ↦

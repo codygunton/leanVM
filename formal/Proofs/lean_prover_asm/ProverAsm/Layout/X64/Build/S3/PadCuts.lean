@@ -75,6 +75,24 @@ def eqE : SBool := .not (.cmp .eq .W64 (.var 29) (.load 1 240 8))
 /-- A block past the inputs. -/
 def pastR : SBool := .not (.cmp .ult .W64 nBlk blkR)
 
+/-- `x` is above `y` (`ja`). -/
+def gtC (x y : Sym) : SBool := .and (.not (.cmp .ult .W64 x y)) (.not (.cmp .eq .W64 x y))
+
+/-- `1 << (x - c)`, the count in the low byte of `x`: the `64` slots a row of `x = 6` and the rounded rows. -/
+def slotsS (x c : Sym) : Sym := .bin .shl .W64 (.lit 1) (.bin .merge .W8 x (.bin .sub .W8 x c))
+
+/-- The panics' conditions at the leaves from 1790: the `Blocks` are not the execution's rows, the states' length is not
+the rounded rows', or the rows or the states are past the slots. -/
+def panicP (c : List (SBool × Bool)) : Bool :=
+  c.contains (eqE, true) || c.contains (eqR, true) || c.contains (gtC (.var 29) rowsR, true) ||
+    c.contains (gtC (.bin .shl .W64 (.lit 50) (.var 93)) (slotsS (.lit 6) clzR), true)
+
+/-- The panics' conditions at the leaves from 1829. -/
+def panicQ (c : List (SBool × Bool)) : Bool :=
+  c.contains (gtC (.var 29) (.var 212), true) ||
+    c.contains (gtC (.bin .shl .W64 (.lit 50) (.var 93)) (slotsS (.bin .merge .W8 (.var 208) (.lit 6)) (.var 215)),
+        true)
+
 /-- The numbers' ghosts of an edge from 1790. -/
 def nums (σ : List (Nat × Sym)) : Bool :=
   (σ.lookup 204).isNone && σ.lookup 205 == some (.load 1 240 8) && σ.lookup 212 == some rowsR && σ.lookup 213 == some
@@ -82,7 +100,8 @@ def nums (σ : List (Nat × Sym)) : Bool :=
 
 /-- A leaf of the walk from 1790. -/
 def chkP (lf : Leaf) : Bool :=
-  oldTo 200 c1790 tgtE lf && (isStop lf || lf.conds.contains (eqR, false) && lf.conds.contains (eqE, false) &&
+  oldTo 200 c1790 tgtE lf && (isStop lf && panicP lf.conds || lf.conds.contains (eqR, false) && lf.conds.contains
+      (eqE, false) &&
     (lf.stop == .call blockLanes 1829 && lf.conds.contains (pastR, false) && nums
     (σB { B := c1829, call := some blockLanes, resM := resBL } lf.S) &&
         (σB { B := c1829, call := some blockLanes, resM := resBL } lf.S).lookup 215 == some clzR &&
@@ -98,7 +117,8 @@ def ptrP : Sym := .ite (.not (.cmp .eq .W64 (.var 206) (.lit 1844674407370955161
 /-- A leaf of the walk from 1829. -/
 def chkQ (lf : Leaf) : Bool :=
   let σ := σB { B := c1856 } lf.S
-  oldTo 209 c1829 tgtE lf && (isStop lf || lf.stop == .at 1856 && σ.lookup 209 == some ptrP && (σ.lookup 212).isNone &&
+  oldTo 209 c1829 tgtE lf && (isStop lf && panicQ lf.conds || lf.stop == .at 1856 && σ.lookup 209 == some ptrP &&
+      (σ.lookup 212).isNone &&
       (σ.lookup 213).isNone &&
     (σ.lookup 214).isNone && writesWithin lf.S limF && σ.lookup 211 == some (.var 207))
 

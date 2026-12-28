@@ -106,15 +106,18 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **A walk of stops and one edge** to `B`, its leaves `leafA`'s. -/
 theorem edgeStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A B : Cut2}
     {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
     (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
     (hw : walkOkS A tgt res = true) (htgt : tgt B.i = some B)
-    {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} (hf : walkA A (leafA (.at B.i) B [] chk) = true)
+    {rf : List (SBool × Bool) → Bool} {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool}
+    (hf : walkA A (leafP rf (.at B.i) B [] chk) = true) (hBi : stopSites.contains B.i = false)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
     (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
     (hfr : ∀ (lf : Leaf) (st1 : MachineState) σ, chk (σOfX [] B lf.S) lf.conds lf.S = true →
       CondsOk (A.envAt k g st.data) lf.conds → Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
@@ -126,26 +129,28 @@ theorem edgeStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
       X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ AtStop st2) st := by
-  refine walkS2 hp hA hw hf fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
-  rcases leafOkS_cases hl with ⟨i, hs, hi, hrsp⟩ | ⟨i, B', hs, hi, hB', hok, hcov⟩ | ⟨B', hs, -, -, -⟩
-  · rw [hs] at hpc
-    exact (stop_leaf hp hA (by rw [hAr]; exact rsS2_0 _ _) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono
-      fun _ h => .inr h
-  · rcases leafA_cases hf with ⟨j, hj, hj'⟩ | ⟨hj, hchk⟩ <;> rw [hs] at hj
-    · cases Stop.at.inj hj
-      rw [hi] at hj'
-      cases hj'
-    · cases Stop.at.inj hj
-      rw [htgt] at hB'
-      cases hB'
-      rw [hs] at hpc
-      obtain ⟨hB0, hD, σ, hr, hbuf, hx⟩ := id hA.p
-      obtain ⟨hr1, hkb, hk⟩ :=
-        runS2_walk h hS8 hA hAr hAd hB0.1.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
-      exact .done _ (.inl ⟨_, edgeS2 h hS8 hAr hAd hAa hBr hBb hBa hA hb hm hpc hok hcov
-        (hfr lf st1 σ hchk hc hr1 hx hkb hk) fun σ' hr' hx' hkb' hk' => hX lf st1 σ' hchk hc hr' hx' hkb' hk'⟩)
-  · rcases leafA_cases hf with ⟨j, hj, -⟩ | ⟨hj, -⟩ <;> rw [hs] at hj <;> cases hj
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st := by
+  refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
+  rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
+  · exact (stop_leafA (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl hst hrf hh).mono fun _ h => .inr h
+  obtain ⟨hm, hc, hpc⟩ := hh
+  rcases leafOkS_cases hl with ⟨i, hs, hi, -⟩ | ⟨i, B', hs, hi, hB', hok, hcov⟩ | ⟨B', hs, -, -, -⟩
+  · rw [hstop] at hs
+    cases Stop.at.inj hs
+    rw [hBi] at hi
+    cases hi
+  · have hj := hs.symm.trans hstop
+    cases Stop.at.inj hj
+    rw [htgt] at hB'
+    cases hB'
+    rw [hs] at hpc
+    obtain ⟨hB0, hD, σ, hr, hbuf, hx⟩ := id hA.p
+    obtain ⟨hr1, hkb, hk⟩ :=
+      runS2_walk h hS8 hA hAr hAd hB0.1.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
+    exact .done _ (.inl ⟨_, edgeS2 h hS8 hAr hAd hAa hBr hBb hBa hA hb hm hpc hok hcov
+      (hfr lf st1 σ hchk hc hr1 hx hkb hk) fun σ' hr' hx' hkb' hk' => hX lf st1 σ' hchk hc hr' hx' hkb' hk'⟩)
+  · rw [hstop] at hs
+    cases hs
 
 /-- **A walk of stops and one call of `malloc`** of `n > 0` bytes, returning at `B`, its leaves `leafA`'s. -/
 theorem mallocStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
@@ -154,11 +159,12 @@ theorem mallocStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
     (hAl : A.labels = labs1) (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD)
     (hBa : B.aliases = aliasD) (hBi : B.i = A.ret) (hlen : B.rs.length ≤ A.rs.length) (hres : 93 ≤ res)
     (hw : walkOkS A tgt res = true) (htgt : tgt A.ret = some B)
-    {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} {rdi : Sym}
-    (hf : walkA A (leafA (.call "malloc" A.ret) B [res] chk) = true)
+    {rf : List (SBool × Bool) → Bool} {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} {rdi : Sym}
+    (hf : walkA A (leafP rf (.call "malloc" A.ret) B [res] chk) = true)
     (hchk : ∀ σ cs S, chk σ cs S = true → σ = [] ∧ mallocA rdi S = true)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
     (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
     {n : Nat} (hn : (rdi.eval (A.envAt k g st.data)).toNat = n) (hn0 : 0 < n)
     (hX : ∀ (lf : Leaf), chk (σOfX [res] B lf.S) lf.conds lf.S = true →
@@ -169,20 +175,18 @@ theorem mallocStep (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ AtStop st2) st := by
-  refine walkS2 hp hA hw hf fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
-  rcases leafOkS_cases hl with ⟨i, hs, hi, hrsp⟩ | ⟨i, B', hs, hi, -, -, -⟩ | ⟨B', hs, hB', hok, hcov⟩
-  · rw [hs] at hpc
-    exact (stop_leaf hp hA (by rw [hAr]; exact rsS2_0 _ _) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono
-      fun _ h => .inr h
-  · rcases leafA_cases hf with ⟨j, hj, hj'⟩ | ⟨hj, -⟩ <;> rw [hs] at hj <;> cases hj
-    rw [hi] at hj'
-    cases hj'
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st := by
+  refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
+  rcases leafA_cases hf with hst | ⟨hstop, hch⟩
+  · exact (stop_leafA (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl hst hrf hh).mono fun _ h => .inr h
+  obtain ⟨hm, hc, hpc⟩ := hh
+  rcases leafOkS_cases hl with ⟨i, hs, -⟩ | ⟨i, B', hs, -⟩ | ⟨B', hs, hB', hok, hcov⟩
+  · rw [hstop] at hs
+    cases hs
+  · rw [hstop] at hs
+    cases hs
   · rw [htgt] at hB'
     cases hB'
-    rcases leafA_cases hf with ⟨j, hj, -⟩ | ⟨-, hch⟩
-    · rw [hs] at hj
-      cases hj
     obtain ⟨hσ, hma⟩ := hchk _ _ _ hch
     obtain ⟨hrdi, hrsp⟩ := mallocA_regs hm hma
     rw [hs] at hpc
@@ -208,6 +212,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **A cut's new `Vec` buffer** (its last region `p`, past the dispatch's) is `Fresh2`: a block handed out along
 the fragment, apart from the dispatch's regions and from the live blocks the others are. -/
@@ -253,15 +258,17 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The output words' `Vec` buffer's null check** (`c578`): a stop, or `c580`. -/
 theorem c578_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   refine edgeStep (A := c578) (B := c580) hp h hS8 (o := false) (i := false) (o' := true) (i' := false) rfl rfl rfl rfl rfl rfl
-    w578_ok rfl gx578 hA (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) ?_ ?_
+    w578_ok rfl gx578 rfl hA (fun _ h => Bool.noConfusion h)
+        (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) ?_ ?_
   · intro lf st1 σ hchk hc hr1 ⟨hq, hbs, hn, hla⟩ hkb hk
     simp only [Bool.and_eq_true] at hchk
     rw [gOf_eq_of_id hchk.1]
@@ -286,12 +293,13 @@ theorem c578_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
 theorem c580_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cL 0) (XL σs m0 a 0) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cL 0) (XL σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have h49 := start_taus h hB
   have hs64 : stepsLog a < 64 := h.shape.2.2.1
   refine edgeStep (A := c580) (B := cL 0) hp h hS8 (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl rfl rfl rfl
-    w580_ok rfl gx580 hA (fun _ hx => ⟨fun _ => hx.2.1 _ (by simp [L1]) (by simp),
+    w580_ok rfl gx580 rfl hA (fun _ h hc hf => cond580_ge hf.heightLt h49 (allOf_mem hc (List.contains_iff_mem.mp h)))
+    (fun _ hx => ⟨fun _ => hx.2.1 _ (by simp [L1]) (by simp),
       fun h => absurd h (by decide)⟩) (fun _ _ _ _ _ _ _ _ _ => fresh2_none (by decide)) ?_
   intro lf st1 σ hchk hc hr1 ⟨hq, hbs⟩ hkb hk
   simp only [Bool.and_eq_true, beq_iff_eq] at hchk
@@ -342,11 +350,11 @@ theorem cL_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 (cL j) (XL σs m0 a j) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cR j) (XR σs m0 a j) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cR j) (XR σs m0 a j) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
   refine mallocStep (A := cL j) (B := cR j) (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S) (rdi := .var 97) hp h hSr hmal (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) (wL_ok ⟨j, hj⟩) rfl (gxL j hj)
-    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA
+    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.2.2.1 _ (by simp [LO, L1]) (by simp), fun h => absurd h (by decide)⟩)
     (n := 8 * stepsOf a) (g97_toNat hx0.2.1) stepsOf_pos ?_
   intro lf _ _ σ σ' st2 ⟨hq, hst, hbs⟩ hR' hkb hla hkl hnew
@@ -363,9 +371,11 @@ theorem cR_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 (cR j) (XR σs m0 a j) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cL (j + 1)) (XL σs m0 a (j + 1)) g st2) ∨ AtStop st2) st := by
-  refine edgeStep (A := cR j) (B := cL (j + 1)) hp h hS8 (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl rfl
-    rfl rfl (wR_ok ⟨j, by omega⟩) rfl (gxR j hj) hA
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cL (j + 1)) (XL σs m0 a (j + 1)) g st2) ∨ Stp st2) st := by
+  refine edgeStep (A := cR j) (B := cL (j + 1)) (rf := noPanic)
+    (chk := fun σ c _ => σId σ && c.contains (nullC (101 + j), false)) hp h hS8 (o := true) (i := false) (o' := true)
+      (i' := false) rfl rfl rfl rfl
+    rfl rfl (wR_ok ⟨j, by omega⟩) rfl (gxR j hj) rfl hA (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ (by simp [LO, L1]) (by simp), fun h => absurd h (by decide)⟩)
     (fun _ _ _ _ _ _ _ _ _ => fresh2_none (by unfold pOf; exact Nat.le_of_eq (Nat.min_self (rsS2 true false).length).symm)) ?_
   intro lf st1 σ hchk hc hr1 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hkb hk
@@ -385,13 +395,13 @@ theorem cR35_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 (cR 35) (XR σs m0 a 35) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st2) ∨ Stp st2) st := by
   refine mallocStep (A := cR 35) (B := c622)
     (chk := fun σ c S => σ.isEmpty && c.contains (nullC 136, false) && mallocA (.lit 648) S) (rdi := .lit 648) hp h hSr hmal (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) (wR_ok ⟨35, by omega⟩) rfl gxR_35
     (fun _ _ _ h => by
       simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-      exact ⟨h.1.1, h.2⟩) hA
+      exact ⟨h.1.1, h.2⟩) hA (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ (by simp [LO, L1]) (by simp), fun h => absurd h (by decide)⟩)
     (n := 648) rfl (by decide) ?_
   intro lf hch hc σ σ' st2 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hR' hkb hla' hkl hnew
@@ -414,11 +424,12 @@ theorem cR35_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
 theorem c622_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   have m98 : ∀ {g : Nat → BitVec 64}, (g 98, 864) ∈ LO a g 36 := by simp [LO, L1]
   refine edgeStep (A := c622) (B := c625) hp h hS8 (o := true) (i := false) (o' := true) (i' := true) rfl rfl rfl rfl rfl rfl
-    w622_ok rfl gx622 hA (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ m98 (by simp), fun h => absurd h (by decide)⟩) ?_ ?_
+    w622_ok rfl gx622 rfl hA (fun _ h => Bool.noConfusion h)
+        (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ m98 (by simp), fun h => absurd h (by decide)⟩) ?_ ?_
   · intro lf st1 σ hchk hc hr1 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hkb hk
     simp only [Bool.and_eq_true] at hchk
     rw [gOf_eq_of_id hchk.1]
@@ -449,11 +460,12 @@ theorem c625_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cU 0) (XU σs m0 a 0) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cU 0) (XU σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
   refine mallocStep (A := c625) (B := cU 0) (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S) (rdi := .var 97) hp h hSr hmal (o := true) (i := true) (o' := true) (i' := true) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) w625_ok rfl gx625
     (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA
+    (fun _ h hc hf => cond625_ge hf.heightLt hx0.2.1.1 (allOf_mem hc (List.contains_iff_mem.mp h)))
     (fun _ hx => ⟨fun _ => hx.2.2.1 _ (by simp [LU, LO, L1]) (by simp),
       fun _ => hx.2.2.1 _ (by simp [LU]) (by simp)⟩)
     (n := 8 * stepsOf a) (g97_toNat hx0.2.1) stepsOf_pos ?_
@@ -477,7 +489,7 @@ theorem cU_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 (cU j) (XU σs m0 a j) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cU (j + 1)) (XU σs m0 a (j + 1)) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cU (j + 1)) (XU σs m0 a (j + 1)) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
   refine mallocStep (A := cU j) (B := cU (j + 1))
     (chk := fun σ c S => σ.isEmpty && c.contains (nullC (137 + j), false) && mallocA (.var 97) S) (rdi := .var 97) hp h hSr hmal (o := true) (i := true) (o' := true) (i' := true) rfl rfl
@@ -488,7 +500,7 @@ theorem cU_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       rw [ite_eq_right_of_eq_false _ _ (eq_false (retsU_ne j hj)), ite_eq_left_of_eq_true _ _ (eq_true rfl)]) (gxU j hj)
     (fun _ _ _ h => by
       simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-      exact ⟨h.1.1, h.2⟩) hA
+      exact ⟨h.1.1, h.2⟩) hA (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.2.2.1.1 _ (by simp [LU, LO, L1]) (by simp),
       fun _ => hx.2.2.1.1 _ (by simp [LU]) (by simp)⟩)
     (n := 8 * stepsOf a) (g97_toNat hx0.2.1) stepsOf_pos ?_
@@ -510,9 +522,11 @@ theorem cU_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 theorem cU26_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 (cU 26) (XU σs m0 a 26) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ AtStop st2) st := by
-  refine edgeStep (A := cU 26) (B := c829) hp h hS8 (o := true) (i := true) (o' := true) (i' := true) rfl rfl rfl rfl rfl rfl
-    (wU_ok ⟨26, by omega⟩) rfl gxU_26 hA
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2) st := by
+  refine edgeStep (A := cU 26) (B := c829) (rf := noPanic)
+    (chk := fun σ c _ => σId σ && c.contains (nullC 163, false)) hp h hS8 (o := true) (i := true) (o' := true)
+      (i' := true) rfl rfl rfl rfl rfl rfl
+    (wU_ok ⟨26, by omega⟩) rfl gxU_26 rfl hA (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.2.2.1.1 _ (by simp [LU, LO, L1]) (by simp),
       fun _ => hx.2.2.1.1 _ (by simp [LU]) (by simp)⟩)
     (fun _ _ _ _ _ _ _ _ _ => fresh2_none (by unfold pOf; exact Nat.le_of_eq (Nat.min_self (rsS2 true true).length).symm)) ?_
@@ -530,9 +544,9 @@ theorem cU26_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
 
 /-- A step to `Q` or a stop, then from `Q` to `Q'` or a stop. -/
 theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
-    (h : Eventually (step1 Host.exe) (fun s => P s ∨ AtStop s) st)
-    (k : ∀ s, P s → Eventually (step1 Host.exe) (fun s => Q s ∨ AtStop s) s) :
-    Eventually (step1 Host.exe) (fun s => Q s ∨ AtStop s) st :=
+    (h : Eventually (step1 Host.exe) (fun s => P s ∨ Stp s) st)
+    (k : ∀ s, P s → Eventually (step1 Host.exe) (fun s => Q s ∨ Stp s) s) :
+    Eventually (step1 Host.exe) (fun s => Q s ∨ Stp s) st :=
   h.bind fun s hs => hs.elim (k s) fun h => .done _ (.inr h)
 
 /-- **The output loop** from `cL j`: to `c622` or a stop. -/
@@ -541,7 +555,7 @@ theorem cL_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
     ∀ n j, j + n = 35 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtP rt S σs T pool wp cell sc a k tb m0 (cL j) (XL σs m0 a j) g st →
       Eventually (step1 Host.exe) (fun st2 =>
-        (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st2) ∨ AtStop st2) st := by
+        (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st2) ∨ Stp st2) st := by
   intro n
   induction n with
   | zero =>
@@ -560,7 +574,7 @@ theorem cU_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
     ∀ n j, j + n = 26 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtP rt S σs T pool wp cell sc a k tb m0 (cU j) (XU σs m0 a j) g st →
       Eventually (step1 Host.exe) (fun st2 =>
-        (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ AtStop st2) st := by
+        (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2) st := by
   intro n
   induction n with
   | zero =>
@@ -576,7 +590,7 @@ theorem c574_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ AtStop st2) st :=
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2) st :=
   ev_then (c574_step hp h hSr hmal hA) fun _ ⟨_, hA⟩ =>
     ev_then (c578_step hp h hS8 hA) fun _ ⟨_, hA⟩ =>
     ev_then (c580_step hp h hS8 hA) fun _ ⟨_, hA⟩ =>

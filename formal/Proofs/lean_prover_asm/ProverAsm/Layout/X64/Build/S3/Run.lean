@@ -26,12 +26,14 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **D3's start** with its facts, or a stop. -/
-@[expose] def At1856 (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+@[expose] def At1856 (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
-  (∃ g, AtT cd m0 c1856 (PD rt S σ0 T pool wp cell sc a cd tb m0) g st) ∨ AtStop st
+  (∃ g, AtT cd m0 c1856 (PD rt S σ0 T pool wp cell sc a cd tb m0) g st) ∨ Stp st
 
 omit [Host] in
 theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
@@ -45,8 +47,8 @@ theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
 /-- **From `block_lanes_into`'s return** to D3's start. -/
 theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1829 (PL rt S σ0 T pool wp cell sc a cd tb m0) g st) :
-    Eventually (step1 Host.exe) (At1856 rt S σ0 T pool wp cell sc a cd tb m0) st := by
-  obtain ⟨L, hR, hpast, hV⟩ := hA.p
+    Eventually (step1 Host.exe) (At1856 Stp rt S σ0 T pool wp cell sc a cd tb m0) st := by
+  obtain ⟨L, hR, h215, hpast, hV⟩ := hA.p
   refine AtT.walk hp hA padr_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkQ at hc
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc
@@ -54,8 +56,16 @@ theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    exact (stop_leaf hp hA rfl hl.1 hr hi hpc).mono fun _ hx ↦ .inr hx
-  · rcases hc with hc | ⟨⟨⟨⟨⟨⟨hs1, g9⟩, n2⟩, n3⟩, n4⟩, hw⟩, g11⟩
+    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun _ ↦ ?_).mono fun _ hx ↦ .inr hx
+    rcases hc with ⟨-, hc⟩ | ⟨⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩
+    · obtain ⟨hB, b, wins, -, -, -, -, σ, ba, -, -, hx⟩ := id hV
+      refine panicQ_dead hR.nine hR.small hR.le ?_ hR.n hR.rows h215 hx.len hl.2.1 hc
+      rw [show (c1829.envAt cd g st.data).vars 93 = g 93 from rfl, hB.log]
+      exact congrArg _ (Nat.pow_right_injective (Nat.le_refl 2) hR.steps)
+    · rw [hs1] at hs
+      cases hs
+      exact absurd hi (by decide)
+  · rcases hc with ⟨hc, -⟩ | ⟨⟨⟨⟨⟨⟨hs1, g9⟩, n2⟩, n3⟩, n4⟩, hw⟩, g11⟩
     · unfold isStop at hc
       rw [hs] at hc
       rcases tgtE_cases ht with ⟨hi, -⟩ | ⟨hi, -⟩ <;> rw [hi] at hc <;> exact absurd hc (by decide)
@@ -101,7 +111,7 @@ theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
       refine (x7 i hi).of_agree fun j hj ↦ hl _ (x5 _ ?_)
       rw [add_ofNat_add]
       exact inR _ (by have := x2.1; omega)
-  · rcases hc with hc | ⟨⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩
+  · rcases hc with ⟨hc, -⟩ | ⟨⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩
     · unfold isStop at hc
       rcases hs with hs | hs <;> rw [hs] at hc <;> cases hc
     · rw [hs1] at hs
@@ -109,9 +119,9 @@ theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 
 /-- **From the windows' end** to D3's start. -/
 theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hbl : BlockLanesIntoSpec rt Sr)
+    (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
-    Eventually (step1 Host.exe) (At1856 rt S σ0 T pool wp cell sc a cd tb m0) st := by
+    Eventually (step1 Host.exe) (At1856 Stp rt S σ0 T pool wp cell sc a cd tb m0) st := by
   have hS8 : 8 ≤ S := by omega
   refine AtT.walk hp hA pad_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkP at hc
@@ -120,8 +130,20 @@ theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, hret, ht, hcall, hok⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    exact (stop_leaf hp hA rfl hl.1 hr hi hpc).mono fun _ hx ↦ .inr hx
-  · rcases hc with hc | ⟨⟨c1, c2⟩, hc⟩
+    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr hx
+    rcases hc with ⟨-, hc⟩ | ⟨-, ⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩⟩
+    · obtain ⟨hB, -, -, -, -, -, -, σ, ba, hP, -, -⟩ := id hA.p
+      obtain ⟨hn, hs⟩ := blocks_len h hB.base
+      refine panicP_dead hs hn ?_ ?_ hl.2.1 hc
+      · exact hB.log.trans (congrArg _ hf.height)
+      · rw [hf.rows]
+        exact keccak_len h hS8 hB.base.2.1 hP
+    · rw [hs1] at hs
+      cases hs
+    · rw [hs1] at hs
+      cases hs
+      exact absurd hi (by decide)
+  · rcases hc with ⟨hc, -⟩ | ⟨⟨c1, c2⟩, hc⟩
     · unfold isStop at hc
       rw [hs] at hc
       rcases tgtE_cases ht with ⟨hi, -⟩ | ⟨hi, -⟩ <;> rw [hi] at hc <;> exact absurd hc (by decide)
@@ -149,26 +171,28 @@ theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
     have h204 : gOf (σB { B := c1856 } lf.S) (c1790.envAt cd g st.data) 204 = g 204 :=
         gOf_none (Option.isNone_iff_eq_none.1 n204)
     exact hV.keep h hS8 hA rfl hm hw he h204 fun _ _ _ _ _ ↦ trivial
-  · rcases hc with hc | ⟨⟨c1, c2⟩, hc⟩
+  · rcases hc with ⟨hc, -⟩ | ⟨⟨c1, c2⟩, hc⟩
     · unfold isStop at hc
       rcases hs with hs | hs <;> rw [hs] at hc <;> cases hc
-    rcases hc with ⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, c3⟩, hnum⟩, -⟩, r1⟩, r2⟩, r3⟩, r4⟩, hsl⟩, hw⟩ | ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩
+    rcases hc with ⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, c3⟩, hnum⟩, n215⟩, r1⟩, r2⟩, r3⟩, r4⟩, hsl⟩, hw⟩ | ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩
     swap
     · rw [hs1] at hs; rcases hs with hs | hs <;> cases hs
     have hi : t.e.B.i = 1829 := hret
     rw [hi] at ht
     have ht' := ht
     obtain rfl := Option.some.inj ht'
-    exact (lanes_step h hSr hbl hA ht hs1 hok ho hw hnum r1 r2 r3 r4 hsl c1 c2 c3 hl).bind fun st2 hx ↦
+    exact (lanes_step (Stp := Stp) h hSr hbl hA ht hs1 hok ho hw hnum n215 r1 r2 r3 r4 hsl c1 c2 c3 hl).bind fun st2
+        hx ↦
       hx.elim (fun ⟨g', hA'⟩ ↦ padr_step hp h hS8 hA') fun hx ↦ .done _ (.inr hx)
 
 /-- **S3: from D2's end (1552) to D3's start (1856)**, or a stop: `build`'s windows, the rows' numbers, the padding
 block's lanes. -/
 theorem s3_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hbl : BlockLanesIntoSpec rt Sr)
+    (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (At1856 rt S σ0 T pool wp cell sc a cd tb m0) st :=
-  Eventually.bind (wins_run hp h (by omega) hA) fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ end_step hp h hSr hbl hA) fun hx ↦
+    Eventually (step1 Host.exe) (At1856 Stp rt S σ0 T pool wp cell sc a cd tb m0) st :=
+  Eventually.bind (wins_run (Stp := Stp) hp h (by omega) hA) fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ end_step hp h hSr hbl hA)
+      fun hx ↦
       .done _ (.inr hx)
 
 end

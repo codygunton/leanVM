@@ -444,7 +444,7 @@ public theorem blRound_spec (hp : Placed code k) (hlin : LinearSpec) : BlRoundSp
   refine (blRound_tail hp (X := fun _ ↦ False) hr1 hr24 hstM hstNw huNw hap ⟨hrby, hrnw, hral,
     fun i hi hw ↦ hrnot i hi ?_⟩ hs3 hk3 hhead hU3 ((hkeepB .r14 (by simp)).trans h2.r14)
     ((hkeepB .r13 (by simp)).trans h2.r13) (hm3.df.trans h2.df)).mono
-    fun s7 ⟨hpc7, h14', hkeep, hdf7, hbu, hbs, hs7, hk7, _⟩ ↦ .inl ⟨hpc7, ?_⟩
+    fun s7 ⟨hpc7, h14', hkeep, hdf7, hbu, hbs, hs7, hk7, _⟩ ↦ ⟨hpc7, ?_⟩
   · rcases hw with (h | h | h) | h
     · exact .inl h
     · exact .inr (.inl h)

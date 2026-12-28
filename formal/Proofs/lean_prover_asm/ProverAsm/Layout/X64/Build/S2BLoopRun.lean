@@ -34,6 +34,7 @@ theorem loop_born : rD + 3 ∈ cW.born ∧ rD + 3 ∈ cL2.born ∧ rD + 4 ∈ cL
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 /-- The pairs' count and capacity at a cut of the loop. -/
@@ -404,8 +405,10 @@ theorem cWinV12_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell 
 /-- **From the join to `c1038`**, or a stop (the windows' allocation failed). -/
 theorem wins_end (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) ∨ AtStop st2) st :=
-  (join_wins hp h hS8 hSr hal hA).bind fun _ h1 => h1.elim (fun ⟨_, h1⟩ => (cWinV12_step hp h hS8 hSr hfree h1).mono fun _ h => .inl h)
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) ∨
+        Stp st2) st :=
+  (join_wins (Stp := Stp) hp h hS8 hSr hal hA).bind fun _ h1 => h1.elim
+    (fun ⟨_, h1⟩ => (cWinV12_step hp h hS8 hSr hfree h1).mono fun _ h => .inl h)
     fun h => .done _ (.inr h)
 
 end

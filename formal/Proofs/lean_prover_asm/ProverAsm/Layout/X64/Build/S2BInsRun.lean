@@ -15,7 +15,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Contract.Sort (IpnsortHoleSpec ElemsAt TripleAt)
+open ProverAsm.Contract.Sort (ElemsAt TripleAt)
 open ProverAsm.Model.Sort
 open ProverAsm.Model.Witness.Columns (placedCols placedOrder)
 open ProverAsm.Commit.X64.Keep (FreshK)
@@ -48,6 +48,7 @@ theorem ins_born : rD + 2 ∈ cO.born ∧ rD + 2 ∈ cI.born ∧ rD + 2 ∈ cI2.
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
+  {Stp : MachineState → Prop}
 
 /-- After pair `i`: the outer loop at `i + 1`, or the join. -/
 def InsNext (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (k : Nat) (tb : BitVec 64)
@@ -483,8 +484,9 @@ theorem ins_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 
 /-- **The sort** (`cSort`): `ipnsort` from `21` pairs on, else the insertion sort; to the join, or a stop. -/
 theorem sort_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
-    (hsort : IpnsortHoleSpec rt Sr) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ AtStop st2) st := by
+    (hsort : SortS Stp rt Sr) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨
+        Stp st2) st := by
   refine walkStepB hp hA wSortG_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   unfold fSort at hf
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hf
@@ -510,7 +512,8 @@ theorem sort_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       unfold pAt at hpB
       rw [hs] at hσ hpB hpc
       simp only [tgtSort, Option.map_some, Option.getD_some] at hσ hpB
-      exact (cSort_ipn h hS8 hSr hsort hA hm hc hpc (by simpa using hrsp) hC hrdi hrsi hσ hpB hok hcov).bind fun st2 h2 =>
+      exact (cSort_ipn (Stp := Stp) h hS8 hSr hsort hA hm hc hpc (by simpa using hrsp) hC hrdi hrsi hσ hpB hok
+          hcov).bind fun st2 h2 =>
         h2.elim (fun ⟨_, h2⟩ => (c7873_step hp h hS8 w7873G_ok h2).mono fun _ h => .inl h) fun h2 => .done _ (.inr h2)
   · obtain ⟨hst, hσ, hpB, hok, hcov⟩ := edge_parts (e := eO) rfl hl hE (by decide)
     rw [hst] at hpc

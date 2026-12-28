@@ -9,6 +9,7 @@ public import ProverAsm.Layout.X64.Build.T.Tables
 # S3's end (x86-64): from 1790 to D3's start (1856)
 
 - `RowsAt`: the rows' numbers. `PadAt`: the padding block's lanes. `PD`: the facts at D3's start.
+- `keccak_len`: the execution's `KECCAK` rows' count.
 - `PV.keep`: the facts across a walk that writes the frame and `IN_TASK`.
 - `lanes_step`: `block_lanes_into`. `end_step`, `padr_step`: the walks. `s3_run`: **S3 from D2's end to D3's start**, or
 a stop.
@@ -166,6 +167,55 @@ theorem past_cmp {n r : Nat} {x y : BitVec 64} {v : Bool} (hx : x = BitVec.ofNat
   rw [hx, hy, ProverAsm.Commit.X64.Keep.ult_nat (small1 hn) (small2 hr)] at h
   rw [← h]
   simp
+
+omit [Host] in
+/-- The execution is one of the regions of the build's cuts. -/
+theorem kept_exec [Kraken.Labels] {it : BitVec 64} : (proveBuildLoc.exec m0, 296) ∈ keptRegions it m0 := by
+  unfold keptRegions buildRegions
+  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
+
+/-- **The execution's `KECCAK` rows' count** (`240` into it) is the trace's, as at the start. -/
+theorem keccak_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+    {l : Nat → BitVec 64 × Nat} {σ : RtState} (h18 : g 18 = proveBuildLoc.exec m0)
+    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l [] (fun _ ↦ False) σ d) :
+    (Sym.load 1 240 8).eval (c1790.envAt cd g d) = BitVec.ofNat 64 a.trace.keccak.size := by
+  have hu : UsizeAt m0.dmem (off (off (off (proveBuildLoc.exec m0) 56) 160) 24) a.trace.keccak.size :=
+    h.args.1.2.2.2.2.2.1.2.2.2.2.2.1.2.1
+  have e : off (off (off (proveBuildLoc.exec m0) 56) 160) 24 = proveBuildLoc.exec m0 + BitVec.ofNat 64 240 := by
+    rw [off, off, off, add_ofNat_add, add_ofNat_add]
+  rw [e] at hu
+  have hw : WordAt d.dmem (g 18 + BitVec.ofNat 64 240) 8 a.trace.keccak.size := by
+    rw [h18]
+    refine (ProverAsm.Bus.X64.wordAt_of_usizeAt hu).of_agree fun i hi ↦ ?_
+    rw [add_ofNat_add]
+    have hin : InRange (proveBuildLoc.exec m0) 296 (proveBuildLoc.exec m0 + BitVec.ofNat 64 (240 + i)) :=
+        inR _ (by omega)
+    have hrb : (proveBuildLoc.exec m0, 296) ∈ buildReads proveBuildLoc m0 := by
+      unfold buildReads
+      exact List.mem_cons_self
+    have hr : (proveBuildLoc.exec m0, 296) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
+      List.mem_append_left _ hrb
+    have hk : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0)
+        (proveBuildLoc.exec m0 + BitVec.ofNat 64 (240 + i)) := ⟨_, kept_exec, hin⟩
+    have hoff := (region_off h (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr))) hin).1
+    rw [entry_scratch h] at hoff
+    refine P.same _ ?_
+    rintro (hx | hx | hx | ⟨b, hb, -⟩ | hx)
+    · refine keep_dispatch h hS8 hk (fun hs ↦ hoff ?_) hx
+      have h1 := h.rtPre.1.1
+      have hs : InRange (rspOf m0 - BitVec.ofNat 64 S) S (proveBuildLoc.exec m0 + BitVec.ofNat 64 (240 + i)) := hs
+      rw [Sym.inRange_iff (by rw [Fragment.sub_toNat h1]; omega), Fragment.sub_toNat h1] at hs
+      omega
+    · have := h.frame.inFrag_iff.1 hx
+      have h1 := h.rtPre.1.1
+      omega
+    · have hpw := List.pairwise_append.1 (List.pairwise_append.1 (List.pairwise_append.1 h.front_pw).1).1
+      exact Fragment.not_apart (h.read hr).1.1 (h.read (List.mem_append_right _ (List.mem_singleton_self _))).1.1 hin hx
+        (hpw.2.2 _ hrb _ (List.mem_singleton_self _))
+    · exact absurd hb List.not_mem_nil
+    · exact hx
+  exact ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' hw
 
 /-- The rows' numbers' ghosts from a leaf's. -/
 theorem rowsAt_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}

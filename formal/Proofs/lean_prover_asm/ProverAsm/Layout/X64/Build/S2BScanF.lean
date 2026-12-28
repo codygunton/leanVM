@@ -36,29 +36,21 @@ theorem cPush_alookup (n : Nat) : (cPush n).aliases.lookup inTaskS = some (4, 0)
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **From `do_reserve_and_handle`'s return** (`cRv n`): to the push `cPush n`. -/
 theorem cRv_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cRv n) (tgtRv n) (fRv n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cRv n) (XRv σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   obtain ⟨-, -, hn0, hn, h168, -, -, ⟨p, hpn, h169, h170⟩⟩ := hx0
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fRv at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hE
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · unfold edgeTo atI at hE
     simp only [Bool.and_eq_true, beq_iff_eq] at hE
     obtain ⟨⟨hs, hσ⟩, hpB⟩ := hE
@@ -108,7 +100,7 @@ theorem cPush_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
     (hw : walkOkBG (cPush n) (tgtP n) (fP n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   obtain ⟨-, -, hn0, hn, h168, hlt, hpb0, ⟨p, hpn, h169, h170⟩, h172⟩ := hx0
   have hb : ∀ σ, XP σs m0 a n g σ st.data →
@@ -127,16 +119,7 @@ theorem cPush_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fP at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hpair⟩ := hf
     unfold edgeTo atI at hE

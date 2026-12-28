@@ -111,14 +111,16 @@ def next0 : Sym := .bin .add .W64 (.load rWin 80 8) (.bin .mul .W64 (.bin .shl .
 /-- A leaf that stops. -/
 def isStop (lf : Leaf) : Bool := match lf.stop with | .at i => stopSites.contains i | _ => false
 
+/-- `q_keccak`'s window is shorter than the states. -/
+def shortC : SBool := .cmp .ult .W64 (.load rWin 88 8) (.bin .shl .W64 (.lit 50) (.var 93))
+
 /-- The ghost `j` at a leaf that goes to the loop at slot `k`. -/
 def at1781 (k : Nat) (lf : Leaf) (j : Nat) (v : Sym) : Bool := (σB { B := c1781 k } lf.S).lookup j == some v
 
 /-- A leaf of the walk from S3's start. -/
 def chkA (lf : Leaf) : Bool :=
-  oldTo 200 c1552 (tgtW 0) lf && (isStop lf ||
-    winsLeaf lf.S first3 && lf.conds.contains (.cmp .ult .W64 (.load rWin 88 8) (.bin .shl .W64 (.lit 50) (.var 93)),
-        false) &&
+  oldTo 200 c1552 (tgtW 0) lf && (isStop lf && lf.conds.contains (shortC, true) ||
+    winsLeaf lf.S first3 && lf.conds.contains (shortC, false) &&
       (lf.stop == .at 1781 && leCond lf rest0 true && at1781 0 lf 202 rest0 && at1781 0 lf 203 next0 && at1781 0 lf 204
           (.load rWin 80 8) ||
       lf.stop == .at 1790 && leCond lf rest0 false && (σB { B := c1790 } lf.S).lookup 204 == some (.load rWin 80 8)))
@@ -129,9 +131,10 @@ def rest1 : Sym := .bin .sub .W64 (.var 202) (.var 96)
 /-- The next slot's address. -/
 def next1 : Sym := .bin .add .W64 (.bin .mul .W64 (.var 96) (.lit 8)) (.var 203)
 
-/-- A leaf of the walk from the loop at slot `k`. -/
+/-- A leaf of the walk from the loop at slot `k`: past the columns the code stops, with whole slots left. -/
 def chkL (k : Nat) (lf : Leaf) : Bool :=
-  oldTo 200 (c1781 k) (tgtW (k + 1)) lf && (isStop lf || winsLeaf lf.S (slot3 k) &&
+  oldTo 200 (c1781 k) (tgtW (k + 1)) lf && (isStop lf && leCond lf rest1 true && decide (14 ≤ k + 1) ||
+      winsLeaf lf.S (slot3 k) &&
       (lf.stop == .at 1781 && decide (k + 1 < 49) && leCond lf rest1 true && at1781 (k + 1) lf 202 rest1 && at1781
           (k + 1) lf 203 next1 &&
           ((σB { B := c1781 (k + 1) } lf.S).lookup 204).isNone ||

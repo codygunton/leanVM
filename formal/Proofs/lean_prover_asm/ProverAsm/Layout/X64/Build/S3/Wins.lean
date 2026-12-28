@@ -113,6 +113,71 @@ theorem split_win {b b' : Bufs} {pl : List (Option Placement)} {wins : Array Win
     split <;> exact ⟨rfl, Nat.zero_le _⟩
   · cases h
 
+/-- `carve` keeps the windows of the columns that it does not place. -/
+theorem carve_other {n c : Nat} : ∀ {l : List (Nat × Placement)} {wins wins' : Array Win} {p p' : Nat}, carve n l wins p
+    =
+    some (wins', p') → (∀ q, (c, q) ∉ l) → wins'.getD c Win.empty = wins.getD c Win.empty
+  | [], _, _, _, _, h, _ => by obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h); rfl
+  | (i, q) :: l, wins, wins', p, p', h, hn => by
+    unfold carve at h
+    split at h
+    · rw [carve_other h fun q' hq ↦ hn q' (List.mem_cons_of_mem _ hq), Array.set!_eq_setIfInBounds,
+        Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_ne]
+      rintro rfl
+      exact hn q List.mem_cons_self
+    · cases h
+
+/-- **A placed column's window is as long as its placement says.** -/
+theorem carve_placed {n c v : Nat} : ∀ {l : List (Nat × Placement)} {wins wins' : Array Win} {p p' : Nat}, carve n l
+    wins p =
+    some (wins', p') → c < wins.size → (∃ q, (c, q) ∈ l) → (∀ q, (c, q) ∈ l → q.variableCount = v) →
+    (wins'.getD c Win.empty).len = 2 ^ v
+  | [], _, _, _, _, _, _, hq, _ => by obtain ⟨_, hq⟩ := hq; cases hq
+  | (i, q) :: l, wins, wins', p, p', h, hc, hq, hv => by
+    unfold carve at h
+    split at h
+    · by_cases hl : ∃ q', (c, q') ∈ l
+      · exact carve_placed h (by simpa using hc) hl fun q' hq' ↦ hv q' (List.mem_cons_of_mem _ hq')
+      · obtain ⟨q', hq'⟩ := hq
+        rcases List.mem_cons.1 hq' with he | he
+        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+          rw [carve_other h fun q'' hq'' ↦ hl ⟨q'', hq''⟩, getD_set hc, ite_eq_left_of_eq_true _ _ (eq_true rfl),
+            ← hv _ List.mem_cons_self]
+        · exact absurd ⟨q', he⟩ hl
+    · cases h
+
+/-- **A column's window** as `split_stack` leaves it, `2^variables` long. -/
+theorem split_len {b b' : Bufs} {pl : List (Option Placement)} {wins : Array Win} (h : splitStack b pl = some
+    (b', wins)) {c : Nat} {q : Placement} (hq : pl.getD c none = some q) :
+    (wins.getD c Win.empty).len = 2 ^ q.variableCount := by
+  have hc : c < pl.length := by
+    by_contra hx
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.le_of_not_lt hx)] at hq
+    cases hq
+  have hm : ∀ q', (c, q') ∈ placedOrder pl ↔ pl.getD c none = some q' := fun q' ↦ by
+    unfold placedOrder
+    rw [List.mem_mergeSort, List.mem_filterMap]
+    constructor
+    · rintro ⟨⟨p, i⟩, h1, h2⟩
+      obtain ⟨-, h3, h4⟩ := List.mem_zipIdx h1
+      cases p with
+      | none => cases h2
+      | some p =>
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2)
+        simp only [Nat.sub_zero, Nat.zero_add] at h3 h4
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h3, ← h4]
+        rfl
+    · intro hp
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc, Option.getD_some] at hp
+      exact ⟨(some q', c), List.mem_iff_getElem.2 ⟨c, by simpa using hc, by simp [hp]⟩, rfl⟩
+  unfold splitStack at h
+  split at h
+  · rename_i w p hcv
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+    exact carve_placed hcv (by simpa using hc) ⟨q, (hm q).2 hq⟩ fun q' hq' ↦
+      congrArg _ (Option.some.inj (((hm q').1 hq').symm.trans hq))
+  · cases h
+
 /-- `split_stack` keeps the stack's length. -/
 theorem split_size {n steps : Nat} {b' : Bufs} {pl : List (Option Placement)} {wins : Array Win}
     (h : splitStack (bufs0 n steps) pl = some (b', wins)) :

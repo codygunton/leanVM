@@ -48,6 +48,7 @@ theorem shl_W64 (x y : BitVec 64) : BinOp.apply .shl .W64 x y = x <<< shiftCount
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The `Layout`'s `mu` and `n_lanes`** (ghosts 42, 43), the start's words. -/
 theorem start_shape (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
@@ -77,23 +78,31 @@ theorem start_shape (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     rw [h104]
     exact hn.2
 
+/-- **`q`'s length** in numbers: `n_lanes · 2^(mu - 6)`. -/
+theorem qLenV_nat (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h6 : 6 ≤ a.layout.shape.mu) :
+    (qLenV g).toNat = a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) := by
+  obtain ⟨h42, h43⟩ := start_shape h hB
+  obtain ⟨hmu, hlen, -⟩ := h.shape
+  have hn : a.layout.shape.nLanes < 2 ^ 64 :=
+    lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)) hlen
+  unfold qLenV
+  rw [shl_W64, h42, h43, qShift_eq _ hmu h6, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt hn, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlen]
+
 /-- **`q`'s length is `committed_len`**: `w339`'s `qLenV` over the start's `mu` and `n_lanes`, `log_n_rows`
 above `5`. -/
 theorem qLenV_committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h5 : 5 < (g 42).toNat) :
     ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (qLenV g).toNat := by
-  obtain ⟨h42, h43⟩ := start_shape h hB
-  obtain ⟨hmu, hlen, -⟩ := h.shape
+  obtain ⟨h42, -⟩ := start_shape h hB
+  obtain ⟨hmu, -⟩ := h.shape
   have hm : (g 42).toNat = a.layout.shape.mu := by
     rw [h42, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hmu (by decide))
-  have hn : a.layout.shape.nLanes < 2 ^ 64 :=
-    lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)) hlen
   show (if 6 ≤ a.layout.shape.mu then some (a.layout.shape.nLanes <<< (a.layout.shape.mu - 6)) else none) = _
   simp only [show 6 ≤ a.layout.shape.mu by omega, ↓reduceIte]
-  unfold qLenV
-  rw [shl_W64, h42, h43, qShift_eq _ hmu (by omega), BitVec.toNat_shiftLeft, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt hn, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlen]
+  rw [qLenV_nat h hB (by omega), Nat.shiftLeft_eq]
 
 /-- **`q`'s length (ghost 94) is `committed_len`** wherever S2 carries `QLen`. -/
 theorem QLen.committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
@@ -130,6 +139,18 @@ theorem mu_gt (h : ((SBool.cmp .ult .W64 (.var 42) (.lit 5)).or (SBool.cmp .eq .
   · exact h1 (by simpa using h4)
   · exact h2 (BitVec.eq_of_toNat_eq (by simpa using h4))
 
+/-- **`panic_fmt`'s branch** needs `log_n_rows` of at most `5`. -/
+theorem mu_le (h6 : 6 ≤ (env.vars 42).toNat)
+    (h : ((SBool.cmp .ult .W64 (.var 42) (.lit 5)).or (SBool.cmp .eq .W64 (.var 42) (.lit 5))).eval env = true) :
+    False := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Bool.or_eq_true, BitVec.ult, decide_eq_true_eq,
+    beq_iff_eq] at h
+  rcases h with h | h
+  · have : (env.vars 42).toNat < 5 := h
+    omega
+  · rw [h] at h6
+    exact absurd h6 (by decide)
+
 /-- **A block not null** on `handle_error`'s other branch. -/
 theorem ne_zero_of {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not.eval env = true) : env.vars j ≠ 0 := by
@@ -144,6 +165,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s bytes, its contract (with
 `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
@@ -152,15 +174,29 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (hA : AtP rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st2) ∨
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp st2) st := by
   have hS8 : 8 ≤ S := by omega
   have hrs : c339.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cutsS2) (jt := jt) hp hA w339 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
   obtain ⟨r0, r3, -⟩ := stopsA_rsp
   obtain ⟨-, -, h94c, h94, h95⟩ := w339_ghosts
-  refine ⟨fun s hl => (stop_leaf hp hA hrs hl.1 r0 (by decide) hl.2.2).mono fun _ h => .inr (.inr h),
+  obtain ⟨g42, g43⟩ := start_shape h hA.p.1.1
+  obtain ⟨hmu, hlen, -⟩ := h.shape
+  have h6 : 6 ≤ a.layout.shape.mu := by
+    obtain ⟨q, r, hq, -⟩ := h.carveOk
+    unfold ProverAsm.Model.Witness.Columns.committedLen at hq
+    split at hq
+    · assumption
+    · cases hq
+  refine ⟨fun s hl => (panic_leaf (a := a) hp hA hrs hl.1 r0 (by decide) hl.2.2 fun _ => ?_).mono fun _ h => .inr
+      (.inr h),
     fun st1 hl => ?_, fun st1 hl => ?_,
-    fun s hl => (stop_leaf hp hA hrs hl.1 r3 (by decide) hl.2.2).mono fun _ h => .inr (.inr h), trivial⟩
+    fun s hl => (panic_leaf (a := a) hp hA hrs hl.1 r3 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr (.inr h),
+    trivial⟩
+  · -- `log_n_rows` is above `5`
+    obtain ⟨-, ⟨hx, -⟩, -⟩ := hl
+    exact mu_le (by rw [show (c339.envAt k g st.data).vars 42 = g 42 from rfl, g42, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hmu (by decide))]; exact h6) hx
   · -- size `0`: the dangling `q`, to `c574`
     obtain ⟨hm, ⟨hz, hov, h5, -⟩, hpc⟩ := hl
     have hb := n_lt (x := qLenS) hov
@@ -220,15 +256,24 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       exact hnp
     · rw [e95, e94, gbOf_lt he (by omega)]
       exact hres.imp_right (·.1)
+  · -- `q`'s length is below the largest allocation
+    obtain ⟨-, ⟨hx, -⟩, -⟩ := hl
+    have hge := n_ge (x := qLenS) hx
+    have hq := qLenV_nat h hA.p.1.1 h6
+    have hl' := hf.len
+    rw [show qLenS.eval (c339.envAt k g st.data) = qLenV g from rfl, hq] at hge
+    omega
 
 /-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/
 theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ AtStop st2) st := by
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp
+        st2) st := by
   have hrs : c534.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cutsS2) (jt := jt) hp hA w534 ⟨trivial, trivial, trivial⟩ ?_
   obtain ⟨-, -, r1⟩ := stopsA_rsp
-  refine ⟨fun st1 hl => ?_, fun s hl => (stop_leaf hp hA hrs hl.1 r1 (by decide) hl.2.2).mono fun _ h => .inr h, trivial⟩
+  refine ⟨fun st1 hl => ?_, fun s hl => (fail_leaf (lf := ⟨[], w534.S1, _⟩) a hp hA hrs hl.1 r1 w534_fail rfl
+      hl.2.2).mono fun _ h => .inr h, trivial⟩
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := w534_ok
   have h95 : g 95 ≠ 0 := ne_zero_of hc

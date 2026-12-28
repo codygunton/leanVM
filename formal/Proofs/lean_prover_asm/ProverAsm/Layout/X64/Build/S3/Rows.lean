@@ -111,6 +111,99 @@ theorem rows_eval (h : E.vars 29 = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 57) (hl : 
     rw [hc]
     exact k3
 
+/-- `ja`'s condition. -/
+theorem gtC_eval {x y : Sym} (h : (gtC x y).eval E = true) : (y.eval E).toNat < (x.eval E).toNat := by
+  have : (!CmpOp.apply .ult .W64 (x.eval E) (y.eval E) && !CmpOp.apply .eq .W64 (x.eval E) (y.eval E)) = true := h
+  simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+    beq_eq_false_iff_ne, Width.bits] at this
+  have h2 : (x.eval E).toNat ≠ (y.eval E).toNat := fun e ↦ this.2 (BitVec.eq_of_toNat_eq e)
+  omega
+
+omit [Kraken.Labels] in
+/-- The slots' count: `6 + l`, for a count's register that holds `6` in its low byte. -/
+theorem slots_count : ∀ l < 58, 9 ≤ l →
+    shiftCount .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 6) (BinOp.apply .sub .W8 (BitVec.ofNat 64 6)
+      (BitVec.ofNat 64 (64 - l)))) = l + 6 ∧
+    shiftCount .W64 (BinOp.apply .merge .W8 (BinOp.apply .merge .W8 (BitVec.ofNat 64 25600) (BitVec.ofNat 64 6))
+      (BinOp.apply .sub .W8 (BinOp.apply .merge .W8 (BitVec.ofNat 64 25600) (BitVec.ofNat 64 6))
+        (BitVec.ofNat 64 (64 - l)))) = l + 6 := by
+  decide +kernel
+
+/-- **The states fit in the slots**: `50` lanes a row, `64` slots. -/
+theorem states_fit (h93 : E.vars 93 = BitVec.ofNat 64 l) (h9 : 9 ≤ l) (hl : l ≤ 57) {x c : Sym}
+    (hx : x.eval E = BitVec.ofNat 64 6 ∨ x.eval E = BinOp.apply .merge .W8 (BitVec.ofNat 64 25600) (BitVec.ofNat 64 6))
+    (hc : c.eval E = BitVec.ofNat 64 (64 - l))
+    (h : (gtC (.bin .shl .W64 (.lit 50) (.var 93)) (slotsS x c)).eval E = true) : False := by
+  have h1 := gtC_eval h
+  have p57 : 2 ^ l ≤ 2 ^ 57 := Nat.pow_le_pow_right (by decide) hl
+  have hs : shiftCount .W64 (BinOp.apply .merge .W8 (x.eval E) (BinOp.apply .sub .W8 (x.eval E) (c.eval E))) =
+      l + 6 := by
+    rw [hc]
+    obtain ⟨k1, k2⟩ := slots_count l (by omega) h9
+    rcases hx with hx | hx <;> rw [hx]
+    · exact k1
+    · exact k2
+  have e2 : ((slotsS x c).eval E).toNat = 64 * 2 ^ l := by
+    show (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .merge .W8 (x.eval E)
+      (BinOp.apply .sub .W8 (x.eval E) (c.eval E)))).toNat = _
+    simp only [BinOp.apply, low_W64, ext_W64] at hs ⊢
+    rw [hs, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.pow_add,
+      Nat.mod_eq_of_lt (by decide : 1 < 2 ^ 64),
+      Nat.one_mul, Nat.mul_comm]
+    exact Nat.mod_eq_of_lt (by omega)
+  rw [fifty_eval h93 (by omega), e2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
+  omega
+
+omit [Kraken.Labels] in
+theorem ofNat_lt {x y : Nat} (hx : x < 2 ^ 64) (h : (BitVec.ofNat 64 y).toNat < (BitVec.ofNat 64 x).toNat)
+    (hy : y < 2 ^ 64) :
+    y < x := by
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at h
+
+/-- **No panic from 1829**: the rows are at most the rounded rows and the states fit in the slots. -/
+theorem panicQ_dead {cs : List (SBool × Bool)} (h9 : 9 ≤ l) (h57 : l ≤ 57) (hle : n ≤ 2 ^ l)
+    (h93 : E.vars 93 = BitVec.ofNat 64 l) (h29 : E.vars 29 = BitVec.ofNat 64 n)
+      (h212 : E.vars 212 = BitVec.ofNat 64 (2 ^ l))
+    (h215 : E.vars 215 = BitVec.ofNat 64 (64 - l)) (h208 : E.vars 208 = BitVec.ofNat 64 25600)
+    (hc : AllOf (fun p : SBool × Bool ↦ p.1.eval E = p.2) cs) (h : panicQ cs = true) : False := by
+  have p57 : 2 ^ l ≤ 2 ^ 57 := Nat.pow_le_pow_right (by decide) h57
+  unfold panicQ at h
+  rw [Bool.or_eq_true] at h
+  rcases h with h | h
+  · have := gtC_eval (mem_of_allOf hc (List.contains_iff_mem.1 h))
+    rw [show (Sym.var 29).eval E = E.vars 29 from rfl, show (Sym.var 212).eval E = E.vars 212 from rfl, h29,
+      h212] at this
+    have := ofNat_lt (by omega) this (by omega)
+    omega
+  · refine states_fit (x := .bin .merge .W8 (.var 208) (.lit 6)) (c := .var 215) h93 h9 h57 (.inr ?_) h215
+      (mem_of_allOf hc (List.contains_iff_mem.1 h))
+    rw [← h208]
+    rfl
+
+/-- **No panic from 1790**: the `Blocks` are the execution's rows, the states' length is the rounded rows', and both
+fit. -/
+theorem panicP_dead {cs : List (SBool × Bool)} (hn : n ≤ 2 ^ 57) (h29 : E.vars 29 = BitVec.ofNat 64 n)
+    (h93 : E.vars 93 = BitVec.ofNat 64 (nStepsLog n)) (h240 : (Sym.load 1 240 8).eval E = BitVec.ofNat 64 n)
+    (hc : AllOf (fun p : SBool × Bool ↦ p.1.eval E = p.2) cs) (h : panicP cs = true) : False := by
+  obtain ⟨-, h9, h57, hle⟩ := nStepsLog_val hn
+  obtain ⟨e1, -, e3, -, -, e6⟩ := rows_eval h29 hn rfl
+  have p57 : 2 ^ nStepsLog n ≤ 2 ^ 57 := Nat.pow_le_pow_right (by decide) h57
+  have ne : ∀ {x y : Sym}, x.eval E = y.eval E → (SBool.not (.cmp .eq .W64 x y)).eval E = true → False := fun e hx ↦ by
+    have : (!CmpOp.apply .eq .W64 (Sym.eval E _) (Sym.eval E _)) = true := hx
+    rw [e] at this
+    simp [CmpOp.apply] at this
+  unfold panicP at h
+  rw [Bool.or_eq_true, Bool.or_eq_true, Bool.or_eq_true] at h
+  rcases h with ((h | h) | h) | h
+  · exact ne (x := .var 29) (y := .load 1 240 8) (h29.trans h240.symm) (mem_of_allOf hc (List.contains_iff_mem.1 h))
+  · exact ne (x := .bin .shl .W64 (.lit 50) (.var 93)) (y := .bin .shl .W64 (.lit 50) (.un .neg .W64 clzR))
+      ((fifty_eval h93 (by omega)).trans e6.symm) (mem_of_allOf hc (List.contains_iff_mem.1 h))
+  · have := gtC_eval (mem_of_allOf hc (List.contains_iff_mem.1 h))
+    rw [show (Sym.var 29).eval E = E.vars 29 from rfl, h29, e3] at this
+    have := ofNat_lt (by omega) this (by omega)
+    omega
+  · exact states_fit (x := .lit 6) (c := clzR) h93 h9 h57 (.inl rfl) e1 (mem_of_allOf hc (List.contains_iff_mem.1 h))
+
 /-- A `not (x == y)` that is false: the values are equal. -/
 theorem eq_of_cond {lf : Leaf} {x y : Sym} (hc : AllOf (fun p : SBool × Bool ↦ p.1.eval E = p.2) lf.conds)
     (h : lf.conds.contains (.not (.cmp .eq .W64 x y), false) = true) : x.eval E = y.eval E := by

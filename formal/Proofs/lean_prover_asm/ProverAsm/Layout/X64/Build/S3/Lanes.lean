@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S3.PadRun
+public import ProverAsm.Layout.X64.Build.Callees
 
 /-!
 # S3's call (x86-64): `block_lanes_into`, 1828 to 1829
@@ -22,22 +23,25 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
+  {Stp : MachineState → Prop}
 
 /-- **The facts after `block_lanes_into`** (1829). -/
 @[expose] def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ L, RowsAt a L g ∧ Past3 a L ∧ PV rt S σ0 T pool wp cell sc a cd tb m0 (PadAt σ0 T sc m0 g) g d
+  ∃ L, RowsAt a L g ∧ g 215 = BitVec.ofNat 64 (64 - L) ∧ Past3 a L ∧ PV rt S σ0 T pool wp cell sc a cd tb m0
+    (PadAt σ0 T sc m0 g) g d
 
 /-- **`block_lanes_into`'s call**, from the leaf that calls it. -/
 theorem lanes_step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hbl : BlockLanesIntoSpec rt Sr)
+    (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) {lf : Leaf} {t : Tgt}
     (ht : tgtE 1829 = some t)
     (hstop : lf.stop = .call blockLanes 1829) (hok : callT c1790 lim3 t lf.S = true) (ho : oldTo 200 c1790 tgtE lf =
     true)
     (hw : writesWithin lf.S limF = true)
-    (hnum : nums (σB t.e lf.S) = true) (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrdi : lf.S.reg .rdi = some
+    (hnum : nums (σB t.e lf.S) = true) (hn215 : (σB t.e lf.S).lookup 215 = some clzR)
+      (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrdi : lf.S.reg .rdi = some
     (.ptr 0 2200))
     (hrsi : lf.S.reg .rsi = some (.lit 12)) (hrdx : lf.S.reg .rdx = some (.ptr 0 1352)) (hslot : wordS lf.S 0 1352 =
     .lit 0)
@@ -45,7 +49,7 @@ theorem lanes_step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
     (pastR, false) = true)
     (hl : lf.Holds (c1790.envAt cd g st.data) cd st1) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT cd m0 c1829 (PL rt S σ0 T pool wp cell sc a cd tb m0) g' st2) ∨
-        AtStop st2) st1 := by
+        Stp st2) st1 := by
   obtain rfl := Option.some.inj ht
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hm, hcs, hpc⟩ := hl
@@ -117,7 +121,7 @@ theorem lanes_step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
       · unfold Apart
         rw [toN _ (by decide), toN _ (by decide)]
         omega
-  refine (hA.callS (Stp := AtStop) (P' := PL rt S σ0 T pool wp cell sc a cd tb m0) (l := blockLanes)
+  refine (hA.callS (Stp := Stp) (P' := PL rt S σ0 T pool wp cell sc a cd tb m0) (l := blockLanes)
     (t := { e := { B := c1829, call := some blockLanes, resM := resBL, clim := [(0, 2200, 2224)] } }) hm hok hpc rfl
     (hbl σ 12) hpreB
     fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) id
@@ -235,7 +239,12 @@ theorem lanes_step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
     have hbl' : blocksE g' ba b = blocksE g ba b := by
       unfold blocksE gbOf
       rw [he 22 (by omega), he 26 (by omega), he 98 (by omega), he 99 (by omega), he 173 (by omega)]
-    refine ⟨L, hR, (hpast false c3).1 rfl, hB.keep he (hdf2.trans hB.base.1.symm) fun q hq ↦ hsame _ (by simp [blocksE])
+    have h215 : g' 215 = BitVec.ofNat 64 (64 - L) := by
+      obtain ⟨hn, hs⟩ := blocks_len h hB.base
+      exact ((gl 215 (by decide)).trans (gOf_some (beq_iff_eq.2 hn215))).trans
+        (rows_eval (E := c1790.envAt cd g st.data) hn hs hR.log).1
+    refine ⟨L, hR, h215, (hpast false c3).1 rfl, hB.keep he (hdf2.trans hB.base.1.symm) fun q hq ↦ hsame _
+        (by simp [blocksE])
         q hq, b, wins,
       by rw [he 94 (by omega)]; exact w1, w2, w3, by rw [h204, he 95 (by omega)]; exact w4, σ', ba, P2,
       hb.keep he (fun x hx h0 ↦ ⟨hkl _ (hb.fresh x hx h0).1, (P2.rt.1.2.1.2.2 x (hkl _ (hb.fresh x hx h0).1)).1⟩)

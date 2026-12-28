@@ -8,7 +8,7 @@ public import ProverAsm.Contract.Sort.Hole
 # `split_stack` (S2), its placements' sort: `ipnsort`
 
 At `cSort` (`XSort`, two pairs or more) from `21` pairs on `split_stack` calls `ipnsort` on them
-(`Contract.Sort.IpnsortHoleSpec`): they come back a permutation sorted by `Placement::index`. A carve succeeds along
+(`SortS`): they come back a permutation sorted by `Placement::index`. A carve succeeds along
 `placedOrder` (`BuildPre`'s `CarveOk`), so the indices are distinct and the sorted pairs are `placedOrder`
 (`sorted_eq_placedOrder`). On to `c7873` (`X7873`) and the join (`c7873_step`).
 
@@ -22,7 +22,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Contract.Sort (IpnsortHoleSpec SortPre SortPost ElemsAt TripleAt)
+open ProverAsm.Contract.Sort (SortPre SortPost ElemsAt TripleAt)
 open ProverAsm.Model.Witness.Columns (placedCols placedOrder placedOrder_perm eq_placedOrder_of_sorted)
 open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -102,6 +102,7 @@ theorem sortEnd_eval {b : BitVec 64} {n : Nat} :
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop}
 
 /-- **A byte of a cut of the placements with no extra region is none of the pairs' block's** (`regB_notPairs` without
 the placements' region). -/
@@ -138,7 +139,7 @@ theorem regS_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 /-- **`ipnsort` on the pairs** from `cSort`, `21` or more: they come back sorted, `placedOrder`, to `c7873`; or a
 stop. -/
 theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hsort : IpnsortHoleSpec rt Sr)
+    (hSr : Sr + 8 ≤ S) (hsort : SortS Stp rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) {lf : Leaf} {st1 : MachineState}
     (hm : Match (cSort.envAt k g st.data) lf.S st1.data) (hc : CondsOk (cSort.envAt k g st.data) lf.conds)
@@ -153,7 +154,7 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       (cSort.dirty ++ [])).all (covered (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873)
         = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st2) ∨ AtStop st2) st1 := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st2) ∨ Stp st2) st1 := by
   set env := cSort.envAt k g st.data with henv
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1

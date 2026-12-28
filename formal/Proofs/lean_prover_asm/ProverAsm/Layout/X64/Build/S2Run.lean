@@ -30,8 +30,6 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
-open ProverAsm.Contract.Sort (IpnsortHoleSpec)
 open ProverAsm.Model.Witness.Columns (Win Buf Bufs carve placedOrder committedLen)
 open LeanVM.Protocol.Verifier (Placement keccakOutputWords keccakInputWords)
 open ProverAsm.Commit.X64.Keep (FreshK)
@@ -118,6 +116,7 @@ theorem c1038_words : ((List.range 36).all fun w => wordsIn c1038.S rD (24 * w) 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Ss : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **S2's facts at `c1038`** are `PE`. -/
 theorem XEnd.pe (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st) :
@@ -211,17 +210,17 @@ theorem XEnd.pe (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **`split_stack` from `c339` to `c1038`** (the pad tail's dispatch), or a stop. -/
 theorem s2_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
-    (hmal : MallocSpec rt Sr) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr)
-    (hsort : IpnsortHoleSpec rt Ss)
+    (hmal : MallocSpec rt Sr) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr)
+    (hsort : SortS Stp rt Ss)
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339 (PF rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
-      (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) st := by
+      (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := by
   have hS8 : 8 ≤ S := by omega
   have hA0 : AtP rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st := { hA with p := PA.of_front hA.p }
   -- the placements' part, from the allocations' end
   have fin : ∀ {g st}, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st →
       Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
-        (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) st := fun hA =>
+        (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA =>
     ev_then (wins_end hp h hS8 hSr hal hfree hA) fun s ⟨g, hE⟩ => .done _ (.inl ⟨g, by
       have hpe := XEnd.pe h hE
       obtain ⟨⟨hB, -, -, h87⟩, -, σ, -, -, -, h165, -⟩ := id hE.p
@@ -240,7 +239,7 @@ theorem s2_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
           cases hr⟩)
   have from574 : ∀ {g st}, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st →
       Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
-        (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) st := fun hA =>
+        (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA =>
     ev_then (c574_run hp h hS8 hSr hmal { hA with p := hA.p.imp fun _ hx => X574.of_qAt hx }) fun s ⟨g, hE⟩ => by
       have hQ := hE.toQ h hS8 fun σ hx r hr b n hrb => by
         have hv := (X829.blks (env := c829.envAt k g s.data) hx).1
@@ -249,12 +248,13 @@ theorem s2_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc 
           exact (hv.1 rfl).1.1
         · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hrb.symm.trans rfl : some (b, n) = some (g 99, 648)))
           exact (hv.2 rfl).1.1
-      refine (scan_run hp h hS8 hSr hmal hres scan_walks (at2_c829P hQ (start_g41 h hE.p.1.1))).bind fun s1 h1 => ?_
+      refine (scan_run (Stp := Stp) hp h hS8 hSr hmal hres scan_walks (at2_c829P hQ (start_g41 h hE.p.1.1))).bind fun s1
+          h1 => ?_
       rcases h1 with ⟨_, h1⟩ | ⟨_, h1⟩ | h1
       · exact ev_then (sort_run hp h hS8 hSs hsort h1) fun _ ⟨_, h2⟩ => fin h2
       · exact fin h1
       · exact .done _ (.inr h1)
-  refine (c339_step hp h hSr hmal hA0).bind fun s hs => ?_
+  refine (c339_step (Stp := Stp) hp h hSr hmal hA0).bind fun s hs => ?_
   rcases hs with ⟨_, hs⟩ | ⟨_, hs⟩ | hs
   · exact ev_then (c534_step hp h hS8 hs) fun _ ⟨_, h1⟩ => from574 h1
   · exact from574 hs
@@ -265,9 +265,10 @@ theorem build_1038 {kt : Nat} (hp : Placed code k) (hpT : Placed ProverX64V3Clmu
     (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hmal : MallocSpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) (hsort : IpnsortHoleSpec rt Ss) :
+    (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss) :
     Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
-      (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) ⟨m0, Host.addrOf (k + 118)⟩ :=
+      (PE rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) ⟨m0, Host.addrOf (k + 118)⟩
+        :=
   ev_then (front_run hp hpT h hSr hmal htls hplt hd h40 hSd hbud) fun _ ⟨_, hA⟩ => s2_run hp h hSr hSs hmal hal hfree hres hsort hA
 
 end

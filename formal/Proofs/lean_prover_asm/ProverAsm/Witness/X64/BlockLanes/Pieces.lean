@@ -119,6 +119,13 @@ def BlRoundPost (m m' : MachineData) : Prop :=
 
 end
 
+/-- **A piece of the code**: from directive `i` of the code placed at `k`, in any state `m` with
+`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`. -/
+def CodeRange [Host] (k i j : Nat) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
+    Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
+
 /-- **The slice** of `block_lanes_into`, the code placed at `k`. -/
 def BlSliceSpec [Host] (k : Nat) : Prop := ∀ st, CodeRange k 62 372 (BlSlicePre st) (BlSlicePost st)
 

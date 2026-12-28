@@ -4,6 +4,8 @@ public import ProverAsm.Layout.X64.Build.Along
 public import ProverAsm.Layout.X64.Build.Walks1
 public import ProverAsm.Layout.X64.Build.Stops
 public import ProverAsm.Commit.X64.Keep.Hold
+public import ProverAsm.Commit.X64.Keep.Asserts
+public import ProverX64V3Clmul.Mle.EqEval.Facts
 public import ProverX64V3Clmul.Runtime.Common
 public meta import ProverAsm.Layout.X64.Build.Walks1
 
@@ -128,6 +130,54 @@ theorem n_lt {x u v : Sym} (h : (ovfC x u v).eval env = true) : (x.eval env).toN
   simp only [ovfC, SBool.eval, Sym.eval, CmpOp.apply, hor, low8_merge, hN]
   cases SBool.eval env (ovf8 x) <;> decide
 
+/-- `cmova`'s larger of two. -/
+theorem bigger_eval (E : Env) (x y : Sym) :
+    ((Sym.ite (.and (.not (.cmp .ult .W64 x y)) (.not (.cmp .eq .W64 x y))) x y).eval E).toNat = max
+    (x.eval E).toNat (y.eval E).toNat := by
+  show (if (!CmpOp.apply .ult .W64 (x.eval E) (y.eval E) && !CmpOp.apply .eq .W64 (x.eval E) (y.eval E)) = true then
+      x.eval E else y.eval E).toNat = _
+  simp only [CmpOp.apply, low_W64, BitVec.ult]
+  by_cases h1 : (x.eval E).toNat < (y.eval E).toNat
+  · simp [h1]
+    omega
+  · by_cases h2 : x.eval E = y.eval E
+    · simp [h2]
+    · have : (x.eval E).toNat ≠ (y.eval E).toNat := fun h ↦ h2 (BitVec.eq_of_toNat_eq h)
+      simp [h1, h2]
+      omega
+
+/-- **`capacity_overflow`'s branch** needs `2^60` words or more. -/
+theorem n_ge {x u v : Sym} (h : (ovfC x u v).eval env = false) : 2 ^ 60 ≤ (x.eval env).toNat := by
+  by_contra hx
+  have hx' : (x.eval env).toNat < 2 ^ 60 := Nat.lt_of_not_le hx
+  have hm : (BinOp.apply .mul .W64 (x.eval env) (BitVec.ofNat 64 8)).toNat = 8 * (x.eval env).toNat := by
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (by decide : 8 < 2 ^ 64), Nat.mod_eq_of_lt (by omega)]
+    exact Nat.mul_comm _ _
+  have h8 : (ovf8 x).eval env = false := by
+    have key : ∀ v : BitVec 64, v.toNat ≤ 9223372036854775800 →
+        (!v.ult (BitVec.ofNat 64 9223372036854775800) && !(v == BitVec.ofNat 64 9223372036854775800)) = false := by
+      intro v hv
+      rcases Nat.lt_or_eq_of_le hv with hv | hv
+      · rw [show v.ult (BitVec.ofNat 64 9223372036854775800) = true from decide_eq_true hv]
+        rfl
+      · rw [show v = BitVec.ofNat 64 9223372036854775800 from BitVec.eq_of_toNat_eq hv]
+        decide
+    simp only [ovf8, SBool.eval, Sym.eval, CmpOp.apply, low_W64]
+    exact key _ (by rw [hm]; omega)
+  have hN : (ovfN x).eval env = false := by
+    have : (x.eval env).ult (BitVec.ofNat 64 2305843009213693951) = true := by
+      refine decide_eq_true ?_
+      show (x.eval env).toNat < 2305843009213693951
+      omega
+    simp only [ovfN, SBool.eval, Sym.eval, CmpOp.apply, low_W64, this]
+    rfl
+  have hor : ∀ x y : BitVec 64, low .W8 (BinOp.apply .or .W8 x y) = low .W8 x ||| low .W8 y :=
+    fun _ _ => low_ext _ _
+  revert h
+  simp only [ovfC, SBool.eval, Sym.eval, CmpOp.apply, hor, low8_merge, hN, h8]
+  decide
+
 omit [Kraken.Labels] in
 /-- The buffer's size `8 n`, `n` below `2^61`. -/
 theorem size_eq {x : BitVec 64} (hx : x.toNat < 2 ^ 61) :
@@ -164,6 +214,36 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
+
+omit [StopOk Stp a] in
+/-- **`g_powers`' length at the start is the model's `span`.** -/
+theorem nS_span (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {cd : Nat} {it : BitVec 64} :
+    (nS.eval (c0.envAt cd (startG it m0) m0)).toNat = a.run.span := by
+  obtain ⟨⟨-, -, -, -, -, ⟨-, -, -, -, -, -, -, e6⟩, -, e8⟩, ⟨pb, ⟨cap, -, -, p3, -⟩, -⟩, -⟩ := h.args
+  have hin : frameWord m0 112 = wordOf m0.dmem (off (reg m0 .r12) 16) 8 := h.2.2.2.2.2.1
+  have w : ∀ {o v : Nat}, UsizeAt m0.dmem (off (proveBuildLoc.exec m0) o) v →
+      (Sym.load 1 o 8).eval (c0.envAt cd (startG it m0) m0) = BitVec.ofNat 64 v := fun hv ↦
+    ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.wordAt_of_usizeAt hv)
+  have v21 : (Sym.var 21).eval (c0.envAt cd (startG it m0) m0) = BitVec.ofNat 64 a.prog.size := by
+    show word m0.dmem (frameAt m0 112) = _
+    have h1 : wordOf m0.dmem (frameAt m0 112) 8 = a.prog.size := hin.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt p3).2
+    have h2 : WordAt m0.dmem (frameAt m0 112) 8 a.prog.size := by
+      refine ⟨fun i hi ↦ ?_, h1⟩
+      rw [frameAt, off, add_ofNat_add]
+      exact h.frame.2.2.1 _ (by omega)
+    exact ProverAsm.Bus.X64.word_of_usizeAt (ProverAsm.Bus.X64.usizeAt_of_wordAt h2 p3.1)
+  have w6 := w (o := 272) (v := a.counts) (by
+    have := e6
+    rw [off, off, add_ofNat_add] at this
+    exact this)
+  have w8 := w (o := 288) e8
+  rw [nS, bigger_eval, maxPS, bigger_eval, w6, w8,
+    v21,
+    BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt e6.1, Nat.mod_eq_of_lt e8.1,
+        Nat.mod_eq_of_lt p3.1]
+  show max a.counts (max a.prog.size a.memUsed) = max (max a.memUsed a.prog.size) a.counts
+  omega
 
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
@@ -175,7 +255,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cM
         (PM rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ
-        (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ Stp st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -187,9 +267,25 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   have h0 := Fragment.region0 hA hrs m0
   refine At2.walk (cuts := cuts1) (jt := jt) hp hA w0 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
   obtain ⟨r0, r3, r1⟩ := stops1_rsp
-  refine ⟨fun s hl => (stop_leaf hp hA hrs hl.1 r0 (by decide) hl.2.2).mono fun _ h => .inr (.inr h),
+  refine ⟨fun s hl => (panic_leaf (a := a) hp hA hrs hl.1 r0 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr
+      (.inr h),
     fun st1 hl => ?_, fun st1 hl => ?_,
-    fun s hl => (stop_leaf hp hA hrs hl.1 r3 (by decide) hl.2.2).mono fun _ h => .inr (.inr h), trivial⟩
+    fun s hl => (panic_leaf (a := a) hp hA hrs hl.1 r3 (by decide) hl.2.2 fun hf => ?_).mono fun _ h => .inr (.inr h),
+    trivial⟩
+  · -- the memory's length is a power of two
+    obtain ⟨-, ⟨hx, -⟩, -⟩ := hl
+    obtain ⟨κ, hκ⟩ := hf.memLen
+    have hlt : 2 ^ κ < 2 ^ 64 := hκ ▸ h.args.1.1.2.1.1
+    have hv : (Sym.load 1 24 8).eval (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m0) m0) = BitVec.ofNat 64
+        (2 ^ κ) :=
+      (ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.wordAt_of_usizeAt h.args.1.1.2.1)).trans
+        (by rw [hκ])
+    have hp1 := ProverAsm.Commit.X64.Keep.popcnt_pow κ ((Nat.pow_lt_pow_iff_right (by decide)).mp hlt)
+    rw [← hv] at hp1
+    have hx' : (!CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 ((Sym.load 1 24 8).eval
+      (c0.envAt k (startG (tb + addrOf inTaskDtpoffLabel) m0) m0))) (BitVec.ofNat 64 1)) = true := hx
+    rw [hp1] at hx'
+    cases hx'
   · -- `n = 0`: the dangling buffer, to `cZ`
     obtain ⟨hm, ⟨hz, hov, -⟩, hpc⟩ := hl
     have hb := n_lt (x := nS) (u := .lit 9223372036854775800) (v := .load 1 272 8) hov
@@ -265,6 +361,12 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         rw [hrdi] at hH hl
         exact freshK_handed hRt.2.2.1 hrb hH (by rw [hl]; exact List.mem_cons_self)
           (Nat.mul_pos (by decide) hnp)
+  · -- `g_powers`' span is below the largest allocation
+    obtain ⟨-, hc, -⟩ := hl
+    have hge := n_ge (x := nS) (u := .lit 9223372036854775800) (v := .load 1 272 8) hc.1
+    have hsp := hf.span
+    rw [nS_span h] at hge
+    omega
 
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
 theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
@@ -274,12 +376,12 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       (PM rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ
-        (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ AtStop st2) st := by
+        (PZ rt S σs k (tb + addrOf inTaskDtpoffLabel) m0) g st2) ∨ Stp st2) st := by
   have hrs : cM.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨hB, σ, hrb, hbuf⟩ := hA.p
   refine At2.walk (cuts := cuts1) (jt := jt) hp hA wM ⟨trivial, trivial, trivial⟩ ?_
   obtain ⟨-, -, r1⟩ := stops1_rsp
-  refine ⟨fun s hl => (stop_leaf hp hA hrs hl.1 r1 (by decide) hl.2.2).mono fun _ h => .inr h,
+  refine ⟨fun s hl => (fail_leaf (lf := ⟨[], wM.S0, _⟩) a hp hA hrs hl.1 r1 wM_fail rfl hl.2.2).mono fun _ h => .inr h,
     fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wM_z_ok

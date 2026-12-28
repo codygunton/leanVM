@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Stops
 public import ProverAsm.Layout.X64.Build.Cuts
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -37,6 +38,10 @@ sym_walk wZ := run code jt cuts1 cZ.i cZ.S
 start. -/
 theorem stops1_rsp : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S3.reg .rsp = some (.ptr 0 8) ∧
     wM.S0.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- A null block's leaf is a failed allocation's. -/
+theorem wM_fail : failLf ⟨[], wM.S0, .at 7571⟩ = true := by
   decide +kernel
 
 /-- **`n = 0` to `cZ`**: the dangling buffer `8` (ghost 22), the words loaded (`σ0`); the walk's writes in `dirtyB`. -/

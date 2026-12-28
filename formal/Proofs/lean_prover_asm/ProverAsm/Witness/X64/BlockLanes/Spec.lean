@@ -15,7 +15,7 @@ meets `BlockLanesSpec` (either slot) with `S` bytes of stack, given the runtime'
 `memcpy` and `positions::linear` (`LinearSpec`), each callee with `S'` bytes, `1400` fewer. The body's cut proof
 is `bl_run`; its pieces are `bl_slice_spec`, the rounds (`blRound_spec`, `slotRound_spec`) and the closure's
 `blLanes_spec`. `blockLanesInto_spec` is the contract without a slot (`BlockLanesIntoSpec`), which needs no
-`memcpy`.
+`memcpy`; `blockLanesInto_alloc` says that its only stop is a failed allocation.
 
 `blRound_spec_placed` and `blockLanesInto_spec_placed`: the round (it calls `linear`) and the function
 with `linear`'s proof (`linear_spec`) in place of its contract, from its placed code; `blockLanes_spec_placed` the same
@@ -31,15 +31,17 @@ open ProverAsm.Statement.Keccak (LinearSpec linearStack)
 
 @[expose] public section
 
-/-- **The body from a precondition**, with either slot; `memcpy` only for a slot. -/
+/-- **The body from a precondition**, with either slot; `memcpy` only for a slot. It stops only at a failed allocation.
+-/
 theorem blockLanes_run [Host] {k kL : Nat}
     (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
     (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
     (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') {slot : Option (BitVec 64)}
     (hcpy : slot.isSome = true → MemcpySpec S') (σ : RtState) (depth : Nat) :
-    SpecOrStop (Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel) (BlockLanesPre rt S σ depth slot)
-      (BlockLanesPost rt S σ depth slot) := by
+    ∀ m, BlockLanesPre rt S σ depth slot m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
+      rspOf st.data = rspOf m + 8#64 ∧ BlockLanesPost rt S σ depth slot m st.data) ∨ FailStop st)
+      ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ := by
   intro m hpre
   have hx := ok_of_pre hpre hS hl hc
   have hentry : Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel = Host.addrOf (k + 0) :=
@@ -54,8 +56,9 @@ theorem blockLanes_spec [Host] {k kL : Nat}
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
     (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hcpy : MemcpySpec S')
     (hlin : LinearSpec) (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') :
-    BlockLanesSpec rt S := fun σ depth _ ↦
-  blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (fun _ ↦ hcpy) σ depth
+    BlockLanesSpec rt S := fun σ depth _ m hpre ↦
+  (blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (fun _ ↦ hcpy) σ depth m hpre).mono fun _ h ↦
+    h.imp_right (·.atStop)
 
 /-- Without a slot the entry states are the same. -/
 theorem blockLanesPre_none [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {depth : Nat}
@@ -75,6 +78,19 @@ theorem blockLanesIntoPost_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtS
   rw [e] at hrt
   exact ⟨σ', ptr, cap, hrt, hng, hhole, hlive, hdf, hv, hcap, hfr, hcol⟩
 
+/-- **`block_lanes_into` without a slot returns or stops at a failed allocation**, from its placement and its callees'.
+-/
+theorem blockLanesInto_alloc [Host] {k kL : Nat}
+    (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
+    (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
+    (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') (σ : RtState) (depth : Nat) :
+    ∀ m, BlockLanesIntoPre rt S σ depth m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
+      rspOf st.data = rspOf m + 8#64 ∧ BlockLanesIntoPost rt S σ depth m st.data) ∨ FailStop st)
+      ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ := fun m hpre ↦
+  (blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (slot := none) (fun h ↦ by cases h) σ depth m
+    (blockLanesPre_none hpre)).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, blockLanesIntoPost_of h3⟩
+
 /-- **`block_lanes_into`'s contract without a slot**, from its placement and its callees'. -/
 theorem blockLanesInto_spec [Host] {k kL : Nat}
     (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
@@ -82,8 +98,7 @@ theorem blockLanesInto_spec [Host] {k kL : Nat}
     (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
     (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') :
     BlockLanesIntoSpec rt S := fun σ depth m hpre ↦
-  (blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (slot := none) (fun h ↦ by cases h) σ depth m
-    (blockLanesPre_none hpre)).mono fun _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, blockLanesIntoPost_of h3⟩) id
+  (blockLanesInto_alloc hp hpL hms hcs hfs hlin hS hl hc σ depth m hpre).mono fun _ h ↦ h.imp_right (·.atStop)
 
 /-- **A round, its call of `linear` included**, from the placed code of the two functions alone. -/
 theorem blRound_spec_placed [Host] {k kLin : Nat}
@@ -126,6 +141,7 @@ end ProverAsm.Witness.X64.BlockLanes.Into
 
 #guard_axioms ProverAsm.Witness.X64.BlockLanes.Into.blockLanes_spec
 #guard_axioms ProverAsm.Witness.X64.BlockLanes.Into.blockLanes_spec_placed
+#guard_axioms ProverAsm.Witness.X64.BlockLanes.Into.blockLanesInto_alloc
 #guard_axioms ProverAsm.Witness.X64.BlockLanes.Into.blockLanesInto_spec
 #guard_axioms ProverAsm.Witness.X64.BlockLanes.Into.blRound_spec_placed
 #guard_axioms ProverAsm.Witness.X64.BlockLanes.Into.blockLanesInto_spec_placed

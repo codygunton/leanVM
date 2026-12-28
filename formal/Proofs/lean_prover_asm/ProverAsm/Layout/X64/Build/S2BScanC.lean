@@ -77,6 +77,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 /-- What a cut of the placements with no extra dirty range asks of its blocks, from the allocations' (`X829`). -/
@@ -118,7 +119,7 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XM1 σs m0 a n g σ st.data → BlksB σs m0 ((cM1 n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1
@@ -129,16 +130,7 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fM1 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -248,7 +240,7 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (hw : walkOkBG (cM1b n) (tgtM1b n) (fM1b n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨ AtStop st2)
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨ Stp st2)
       st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XM1b σs m0 a n g σ st.data →
@@ -263,16 +255,7 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fM1b at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hpair⟩ := hf
     unfold edgeTo atI at hE

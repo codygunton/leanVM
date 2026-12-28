@@ -85,14 +85,16 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **After the windows' walk**: the loop at slot `k`, its end, or a stop. -/
-@[expose] def AfterW (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+@[expose] def AfterW (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=
   (k < 49 ∧ ∃ g, AtT cd m0 (c1781 k) (PW rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) ∨
     (∃ g, AtT cd m0 c1790 (PW rt S σ0 T pool wp cell sc a cd tb m0 (fun _ qk ↦ k = nSp (stepsOf a) qk) k) g st) ∨
-    AtStop st
+    Stp st
 
 omit [Host] in
 theorem tgtW_plain {i : Nat} {t : Tgt} (h : tgtW k i = some t) : t.na = [] ∧ t.nb = [] ∧ t.e.res = [] ∧ t.e.resM = [] :=

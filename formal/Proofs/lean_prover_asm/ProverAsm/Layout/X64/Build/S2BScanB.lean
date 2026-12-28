@@ -46,6 +46,10 @@ theorem pairsUpTo_succ (pl : List (Option Placement)) (k : Nat) :
   rw [List.range_succ, List.filterMap_append, List.filterMap_cons, List.filterMap_nil]
   cases pl.getD k none <;> rfl
 
+/-- At most `k` pairs among the first `k` placements. -/
+theorem pairsUpTo_len (pl : List (Option Placement)) (k : Nat) : (pairsUpTo pl k).length ≤ k :=
+  (List.length_filterMap_le _ _).trans_eq List.length_range
+
 /-- No placed column among the first `k`: no pairs. -/
 theorem pairsUpTo_nil {pl : List (Option Placement)} {k : Nat} (h : ∀ i < k, pl.getD i none = none) :
     pairsUpTo pl k = [] := by
@@ -108,6 +112,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **`.LCPI325_1`, a region of a cut of the placements** (`rD + 2`, read-only, not born) is `Fresh2`. -/
 theorem fresh2_lcpi1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
@@ -177,6 +182,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The placements' bytes are none of the runtime's and off the callees' stack** (`ExtraOff` of a cut whose only
 region past the allocations' is the placements). -/
@@ -198,7 +204,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g st2) ∨
       (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XA σs m0 a n g σ st.data → BlksB σs m0 ((cA n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => XA_blks hx
@@ -218,16 +224,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   simp only [Bool.or_eq_true] at hf
   rcases hf with ((hs | hN) | hM) | hX
   · -- a stop
-    rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr (.inr (.inr h))
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+    exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr (.inr h))
   · -- placement `n` `None`
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hN
     obtain ⟨⟨hn, hE⟩, hC⟩ := hN

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Stops
 public import ProverAsm.Layout.X64.Build.S2ACuts
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -44,6 +45,10 @@ def qLenS : Sym :=
 /-- The stop calls' leaves (`panic_fmt` at 1307, `handle_error` at 361): RSP as at the start. -/
 theorem stopsA_rsp : w339.S0.reg .rsp = some (.ptr 0 8) ∧ w339.S3.reg .rsp = some (.ptr 0 8) ∧
     w534.S1.reg .rsp = some (.ptr 0 8) := by
+  decide +kernel
+
+/-- A null block's leaf is a failed allocation's. -/
+theorem w534_fail : failLf ⟨[], w534.S1, .at 361⟩ = true := by
   decide +kernel
 
 /-- **Size `0`, to `c574`**: `q` the dangling `8` (ghost 95), its length (94). -/

@@ -50,7 +50,7 @@ def f907 (lf : Leaf) : Bool :=
 
 /-- `c916`: the windows null, a stop; else on to `c919`. -/
 def f916 (lf : Leaf) : Bool :=
-  stopLf lf || (edgeTo c916 tgt916 lf 919 [] (rD + 3) && hasC lf.conds [(zeroC 173, false)])
+  failLf lf || (edgeTo c916 tgt916 lf 919 [] (rD + 3) && hasC lf.conds [(zeroC 173, false)])
 
 /-- `c919`: on to `vbroadcasti128` (`c940`). -/
 def f919 (lf : Leaf) : Bool := edgeTo c919 tgt919 lf 940 [] (rD + 4)

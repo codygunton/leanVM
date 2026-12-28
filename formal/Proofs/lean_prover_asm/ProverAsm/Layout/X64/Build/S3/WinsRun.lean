@@ -28,6 +28,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 theorem ofNat_inj {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : x.toNat = n := by
@@ -44,10 +45,20 @@ theorem vec_ghost (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb 
   rw [off, off, add_ofNat_add] at h2
   exact BitVec.eq_of_toNat_eq (h1.2.symm.trans h2.2)
 
+omit [Host] [StopOk Stp a] in
+/-- `q_keccak`'s window has `64` slots a row. -/
+theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
+    (hsp : splitStack (bufs0 n (stepsOf a)) a.stackLayout.placements = some (b, wins)) :
+    (wins.getD 5 Win.empty).len = 64 * stepsOf a := by
+  obtain ⟨p, hp, hv⟩ := hf.window
+  refine (split_len hsp hp).trans ?_
+  rw [hv, Nat.pow_add, Nat.mul_comm]
+  rfl
+
 /-- **From D2's end**: the words' windows redirected, `q_keccak`'s taken. -/
 theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (AfterW rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
+    Eventually (step1 Host.exe) (AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
   obtain ⟨⟨hB0, b, wins, hsp, σ, ba, P0, hb⟩, h91⟩ := hA.p
   have hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data := ⟨hB0, h91⟩
   have hP := P0.toL h
@@ -75,7 +86,22 @@ theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    exact (stop_leaf hp hA rfl hl.1 hr hi hpc).mono fun _ hx ↦ .inr (.inr hx)
+    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr (.inr hx)
+    rcases hc with ⟨-, hcl⟩ | ⟨-, ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
+    · -- the window holds the states
+      have hx : CmpOp.apply .ult .W64 ((Sym.load rWin 88 8).eval (c1552.envAt cd g st.data))
+          ((Sym.bin .shl .W64 (.lit 50) (.var 93)).eval (c1552.envAt cd g st.data)) = true :=
+        mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hcl)
+      have v2' := v2
+      rw [win5_len hf hsp] at v2'
+      rw [e88, h50, win5_len hf hsp] at hx
+      simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq, BitVec.toNat_ofNat, Width.bits] at hx
+      rw [Nat.mod_eq_of_lt v2', Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (by decide)) v2')] at hx
+      omega
+    all_goals
+      rw [hs1] at hs
+      cases hs
+      exact absurd hi (by decide)
   · have hns : isStop lf = false := by
       unfold isStop
       rw [hs]
@@ -87,7 +113,7 @@ theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
         · cases ht
       rcases this with e | e <;> rw [e] <;> decide
     rw [hns] at hc
-    obtain ⟨⟨hf, hcl⟩, hc⟩ := hc.resolve_left (by decide)
+    obtain ⟨⟨hf, hcl⟩, hc⟩ := hc.resolve_left fun hx ↦ Bool.noConfusion hx.1
     -- the window holds the states
     have hle : qkeccakSlots * stepsOf a ≤ (wins.getD 5 Win.empty).len := by
       have := mem_of_allOf hl.2.1 (List.contains_iff_mem.1 hcl)
@@ -183,7 +209,7 @@ theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
         · exact absurd (Nat.le_mul_of_pos_left _ hx) hv
       exact .done _ (.inr (.inl ⟨_, wins_to h hS8 hA rfl hB hsp hsz hle hP hb hl ht hs hok ho hf key (Nat.zero_le _)
           ((gOf_some (beq_iff_eq.2 g4)).trans e80) hz.symm⟩))
-  · rcases hc with hc | ⟨-, ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
+  · rcases hc with ⟨hc, -⟩ | ⟨-, ⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
     · unfold isStop at hc
       rcases hs with hs | hs <;> rw [hs] at hc <;> cases hc
     all_goals rw [hs1] at hs; rcases hs with hs | hs <;> cases hs
@@ -192,7 +218,7 @@ theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hk : k < 49)
     (hA : AtT cd m0 (c1781 k) (PW rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
-    Eventually (step1 Host.exe) (AfterW rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
+    Eventually (step1 Host.exe) (AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
   obtain ⟨hB, b, wins, hsp, hsz, hle, -, h204, ⟨hkn, h202, h203⟩, σ, ba, hP, hb⟩ := hA.p
   obtain ⟨h96, h61⟩ := hB.steps
   have hs0 : 0 < stepsOf a := Nat.two_pow_pos _
@@ -220,7 +246,20 @@ theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   rcases hlf with ⟨i, hs, hi, -, hr⟩ | ⟨t, hs, ht, hok⟩ | ⟨t, l, hs, -⟩
   · have hpc := hl.2.2
     rw [hs] at hpc
-    exact (stop_leaf hp hA rfl hl.1 hr hi hpc).mono fun _ hx ↦ .inr (.inr hx)
+    refine (panic_leaf (a := a) hp hA rfl hl.1 hr hi hpc fun hf ↦ ?_).mono fun _ hx ↦ .inr (.inr hx)
+    rcases hc with ⟨⟨-, hle0⟩, hk14⟩ | ⟨-, ⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
+    · -- there are `14` spare slots
+      have hv := (@leCond_eval _ ((c1781 k).envAt cd g st.data) lf rest1 _ hl.2.1 hle0).2 rfl
+      have hz : nSp (stepsOf a) (wins.getD 5 Win.empty) - (k + 1) = 0 := by
+        unfold nSp
+        rw [win5_len hf hsp, qkeccakSlots_eq, ← Nat.sub_mul, Nat.mul_div_cancel _ hs0]
+        omega
+      rw [hr1, hz, show (((c1781 k).envAt cd g st.data).vars 96).toNat = stepsOf a from h96n] at hv
+      omega
+    all_goals
+      rw [hs1] at hs
+      cases hs
+      exact absurd hi (by decide)
   · have hns : isStop lf = false := by
       unfold isStop
       rw [hs]
@@ -232,7 +271,7 @@ theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
         · cases ht
       rcases this with e | e <;> rw [e] <;> decide
     rw [hns] at hc
-    obtain ⟨hf, hc⟩ := hc.resolve_left (by decide)
+    obtain ⟨hf, hc⟩ := hc.resolve_left fun hx ↦ Bool.noConfusion hx.1.1
     have key : ∀ c < nCols, match slot3 k c with
         | some (p, n) => (n.eval ((c1781 k).envAt cd g st.data)).toNat =
             ((winsK (stepsOf a) (wins.getD 5 Win.empty) (winsV (stepsOf a) wins) (k + 1)).getD c Win.empty).len ∧
@@ -293,7 +332,7 @@ theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
         · omega
       exact .done _ (.inr (.inl ⟨_, wins_to h hS8 hA rfl hB hsp hsz hle hP hb hl ht hs hok ho hf key (Nat.le_of_eq hz)
           (h204' g4) hz⟩))
-  · rcases hc with hc | ⟨-, ⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
+  · rcases hc with ⟨⟨hc, -⟩, -⟩ | ⟨-, ⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
     · unfold isStop at hc
       rcases hs with hs | hs <;> rw [hs] at hc <;> cases hc
     all_goals rw [hs1] at hs; rcases hs with hs | hs <;> cases hs
@@ -315,15 +354,15 @@ states; `X` says more. -/
 abbrev noX : RtState → BufAddrs → Bufs → MachineData → Prop := fun _ _ _ _ ↦ True
 
 theorem loop_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
-    ∀ n k st, 49 - k < n → AfterW rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe) (fun st ↦
-      (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ AtStop st) st := by
+    ∀ n k st, 49 - k < n → AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe) (fun st ↦
+      (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ Stp st) st := by
   intro n
   induction n with
   | zero => intro k st hn; omega
   | succ n ih =>
     intro k st hn hx
     rcases hx with ⟨hk, g, hA⟩ | ⟨g, hA⟩ | hx
-    · exact Eventually.bind (slot_step hp h hS8 hk hA) fun st1 h1 ↦ ih (k + 1) st1 (by omega) h1
+    · exact Eventually.bind (slot_step (Stp := Stp) hp h hS8 hk hA) fun st1 h1 ↦ ih (k + 1) st1 (by omega) h1
     · refine .done _ (.inl ⟨g, hA.imp ?_⟩)
       obtain ⟨hB, b, wins, h1, h2, h3, -, h5, rfl, σ, ba, h7, h8⟩ := hA.p
       exact ⟨hB, b, wins, h1, h2, h3, h5, σ, ba, h7, h8, trivial⟩
@@ -333,8 +372,8 @@ theorem loop_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
 theorem wins_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨
-        AtStop st) st :=
-  Eventually.bind (first_step hp h hS8 hA) fun st1 h1 ↦ loop_run hp h hS8 _ 0 st1 (Nat.lt_succ_self _) h1
+        Stp st) st :=
+  Eventually.bind (first_step (Stp := Stp) hp h hS8 hA) fun st1 h1 ↦ loop_run hp h hS8 _ 0 st1 (Nat.lt_succ_self _) h1
 
 end
 

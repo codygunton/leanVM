@@ -46,6 +46,7 @@ public section
 section
 variable [Host] {k kt : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ' σ1 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64} {st o e : MachineState} {t : BitVec 64} {lines1 : Nat → BitVec 64 × Nat}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- The inline path's end has the facts. -/
 theorem inline_front (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
@@ -345,11 +346,12 @@ theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     (hplt : PltJmp "__tls_get_addr") {Sd : Nat} (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hbud : rt.budget ≤ Sd + drainFrame) :
     Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-      (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) ⟨m0, Host.addrOf (k + 118)⟩ := by
+      (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) ⟨m0, Host.addrOf (k + 118)⟩
+        := by
   have hS8 : 8 ≤ S := by omega
   have fromD : ∀ {g st}, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σ0 k tb (tb + addrOf inTaskDtpoffLabel) m0) g st →
       Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-        (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) st := fun hA ↦
+        (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA ↦
     (cT_step hp h hS8 hA).bind fun s ⟨g, hA⟩ ↦ (cD_step hp h hS8 hA).bind fun s hs ↦ by
       rcases hs with ⟨g, hA⟩ | ⟨hT, g, hA⟩
       · exact (inline_run hp h hS8 hA).mono fun e ⟨g, hA⟩ ↦ .inl ⟨g, { hA with p := inline_front h hA.p }⟩
@@ -357,13 +359,13 @@ theorem front_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
           (d1_run hp hpT h hd h40 hSd hbud hT ho).mono fun e ⟨σ1, lines1, D⟩ ↦ .inl ⟨g, done_front h hS8 hT hr R D hA⟩
   have fromZ : ∀ {g st}, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ (PZ rt S σ0 k (tb + addrOf inTaskDtpoffLabel) m0) g st →
       Eventually (step1 Host.exe) (fun e ↦ (∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-        (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ AtStop e) st := fun hA ↦
+        (PF rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA ↦
     (cZ_step hp h hSr htls hplt hA).bind fun s ⟨g, hA⟩ ↦ fromD hA
   have hst : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0) ⟨m0, Host.addrOf (k + c0.i)⟩ :=
     (start_at h hS8 (fun q hq hx ↦ hq (let ⟨r, hr, hin⟩ := hx; ⟨r, List.mem_append_left _ hr, hin⟩)) rfl).toRel
-  refine (c0_step hp h hSr hmal hst).bind fun s hs ↦ ?_
+  refine (c0_step (Stp := Stp) hp h hSr hmal hst).bind fun s hs ↦ ?_
   rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩ | hs
-  · refine (cM_step hp h hS8 hA).bind fun s hs ↦ ?_
+  · refine (cM_step (Stp := Stp) hp h hS8 hA).bind fun s hs ↦ ?_
     rcases hs with ⟨g, hA⟩ | hs
     · exact fromZ hA
     · exact .done _ (.inr hs)

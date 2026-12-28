@@ -11,7 +11,7 @@ public meta import ProverAsm.Witness.X64.BlockLanes.Walks
 
 `c460_step`: from a round's start, `BlRoundSpec` takes the machine to the round's end (`c590`), the
 state and `u` after the round, the ghosts `40` and `41` the round's quotient and remainder by
-`depth`; or to a stop entry.
+`depth`.
 -/
 
 namespace ProverAsm.Witness.X64.BlockLanes.Into
@@ -297,8 +297,8 @@ theorem Ok.roundIn (hx : Ok x) {t : Bool} {g : Nat → BitVec 64} {st : MachineS
 theorem c460_stepN (hx : Ok x) (hspec : BlRoundSpec k) (ht : x.tag = false) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c460 false) (P460 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 false) (P590 x) g' st' (rtRel x.σ0.own) ∧
-        (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) ∨ AtStop st') st := by
+      ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 false) (P590 x) g' st' (rtRel x.σ0.own) ∧
+        (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) st := by
   obtain ⟨hF, hBle, hBm, h16, h13, hstM, hstW, huM, huW, hap, hFB, hlt, hdf⟩ := hx.roundIn hA
   obtain ⟨⟨hbuf, -, -, -, hrt⟩, hr1, hrl, -⟩ := hA.p
   have hB := hbuf.1.1
@@ -339,7 +339,7 @@ theorem c460_stepN (hx : Ok x) (hspec : BlRoundSpec k) (ht : x.tag = false) {g :
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  refine (hspec st.data hpre).mono fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+  refine (hspec st.data hpre).mono fun st' ⟨hpc, hpost⟩ ↦ ?_
   simp only [BlRoundPost, hst0, hu0, hrsp, hr12, stateBytes] at hpost
   obtain ⟨hrsp', hrbp', hrbx', hr13', hr15', hr14', hr12', hdf', hbu, hbs, hso, hkept⟩ := hpost
   refine hx.roundEnd hA hpc hrsp' (fun r hr ↦ ?_) hr14' hr12' hdf' hbu hbs (X := fun _ ↦ False) (L := [])
@@ -529,13 +529,13 @@ theorem c460_stepS (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.
       rw [hi]
       exact hw
 
-/-- **A round**: the state and `u` after it, the slot's round stored if there is a slot; or a stop entry. -/
+/-- **A round**: the state and `u` after it, the slot's round stored if there is a slot. -/
 theorem c460_step (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
     (hcpy : x.tag = true → MemcpySpec x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 x.tag) (P590 x) g' st' (rtRel x.σ0.own) ∧
-        (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) ∨ AtStop st') st := by
+      ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 x.tag) (P590 x) g' st' (rtRel x.σ0.own) ∧
+        (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) st := by
   cases ht : x.tag with
   | false =>
     rw [ht] at hA
@@ -543,7 +543,7 @@ theorem c460_step (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.K
   | true =>
     rw [ht] at hA
     obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp ht
-    exact (c460_stepS hp hx hlin (hcpy ht) hb hA).mono fun _ h ↦ .inl h
+    exact c460_stepS hp hx hlin (hcpy ht) hb hA
 
 end
 

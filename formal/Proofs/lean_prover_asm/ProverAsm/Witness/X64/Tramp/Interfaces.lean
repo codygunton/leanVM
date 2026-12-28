@@ -13,8 +13,8 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 each task `t` of its claim, `block` on block `t` of the inputs (`t < written`), or copies the
 padding block's lanes into the column (`t ≥ written`). The proof is split along the code: each
 piece below is a contract on a range of the code's directives, from the piece's first directive
-`i` to its last `j` (`CodeRangeIn`, its accesses confined; `CodeRange` without), with what holds at `i` and what follows at `j`. A run of a piece
-may also end at a stop entry (a panic, a failed allocation): the trampolines' contract allows it.
+`i` to its last `j` (`CodeRangeIn`, its accesses confined), with what holds at `i` and what follows at `j`. A run of a
+piece may also end at a stop entry (a panic, a failed allocation): the trampolines' contract allows it.
 
 The trampoline's frame: after `andq $-32, %rsp; subq $1312, %rsp`, RSP is `f`, `32`-aligned, and
 the 1312 bytes from `f` are the frame (`FrameOk`). Its words (offsets from `f`): `0` the state,
@@ -50,13 +50,6 @@ open ProverAsm.Statement (tableAlign)
 
 /-- `run`'s trampoline's code. -/
 abbrev runCode : List Directive := ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code
-
-/-- **A piece of the code**: from directive `i` of the code placed at `k`, in any state `m` with
-`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`, or a stop entry. -/
-def CodeRange [Host] (k i j : Nat) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
-    Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = Host.addrOf (k + j) ∧ Q m st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + i)⟩
 
 /-- **A piece of the code, its accesses confined**: from directive `i` of the code placed at `k`, in any state `m` with
 `P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`, or a stop entry; it reads only `Rd` and writes only `Wr`, any sets

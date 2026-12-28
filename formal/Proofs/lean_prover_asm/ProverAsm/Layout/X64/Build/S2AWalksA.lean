@@ -1,11 +1,13 @@
 module
 
 public import ProverAsm.Layout.X64.Build.WalkFast
+public import ProverAsm.Layout.X64.Build.Stops
 
 /-!
 # `split_stack` (S2), its allocations: the leaves' checks
 
-A walk's leaves, besides `walkOkS`'s check, pass `leafA`: a stop call, or the one way on, its ghosts kept (`σId`) or
+A walk's leaves, besides `walkOkS`'s check, pass `leafA`: a failed allocation, a panic, or the one way on, its ghosts
+kept (`σId`) or
 the expected ones, the failed null check of the last block and `malloc`'s size (RDI). The single cuts' checks
 (`gx574` to `gx625`) and the families' (`fL`, `fR`, `fU`, checked in `S2AWalksLA`, `S2AWalksUA`).
 -/
@@ -25,12 +27,19 @@ def nullC (j : Nat) : SBool := .cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) 
 /-- An edge's ghosts keep their values: each entry is the ghost itself. -/
 def σId (σ : List (Nat × Sym)) : Bool := σ.all fun q => q.2 == .var q.1
 
-/-- **A leaf of the allocations**: a stop call, or the one way on (`stop`) to `B`, its ghosts (but `ex`), its
-conditions and state passing `chk`. -/
-def leafA (stop : Stop) (B : Cut2) (ex : List Nat)
+/-- No condition of a panic. -/
+def noPanic : List (SBool × Bool) → Bool := fun _ => false
+
+/-- **A leaf of the allocations**: a failed allocation's call, a panic's call with the conditions `rf`, or the one way
+on (`stop`) to `B`, its ghosts (but `ex`), its conditions and state passing `chk`. -/
+def leafP (rf : List (SBool × Bool) → Bool) (stop : Stop) (B : Cut2) (ex : List Nat)
     (chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool) (lf : Leaf) : Bool :=
-  (match lf.stop with | .at i => stopSites.contains i | _ => false) ||
+  failLf lf || (match lf.stop with | .at i => stopSites.contains i && rf lf.conds | _ => false) ||
     (lf.stop == stop && chk (σOfX ex B lf.S) lf.conds lf.S)
+
+/-- `leafP` with no panic. -/
+abbrev leafA : Stop → Cut2 → List Nat → (List (Nat × Sym) → List (SBool × Bool) → SState → Bool) → Leaf → Bool :=
+  leafP noPanic
 
 /-- `malloc`'s call of `n` bytes (RDI), RSP the callees' return slot. -/
 def mallocA (rdi : Sym) (S : SState) : Bool := S.reg .rdi == some rdi && S.reg .rsp == some (.ptr 0 0)
@@ -55,6 +64,17 @@ def cond580 : SBool :=
     (.lit 9223372036854775800)).not.and (SBool.cmp .eq .W64 (.bin .shl .W64 (.lit 8) s49)
     (.lit 9223372036854775800)).not) (.lit 1) (.lit 0)))
     (.bin .merge .W8 (.lit 8) (.ite (SBool.cmp .ult .W64 s49 (.lit 61)).not (.lit 1) (.lit 0)))) (.lit 0)
+
+/-- `w625`'s condition into `cU 0`: `steps` is at most `59`. -/
+def cond625 : SBool :=
+  (SBool.cmp .ult .W32 (.un (.bytes 0 4) .W64 (.var 93)) (.lit 59)).or
+    (.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 93)) (.lit 59))
+
+/-- The panic of `w580`: the output blocks' size overflows. -/
+def rf580 (c : List (SBool × Bool)) : Bool := c.contains (cond580, false)
+
+/-- The panic of `w625`: the input blocks' size overflows. -/
+def rf625 (c : List (SBool × Bool)) : Bool := c.contains (cond625, false)
 
 /-- `cL k`'s leaf: `malloc` of a block's `8 · 2^steps` bytes (ghost 97), returning at `cR k`. -/
 def fL (k : Nat) : Leaf → Bool :=
@@ -85,15 +105,15 @@ theorem gx574 : walkA c574 (leafA (.call "malloc" 578) c578 [98] fun σ _ S => �
 theorem gx578 : walkA c578 (leafA (.at 580) c580 [] fun σ c _ => σId σ && c.contains (nullC 98, false)) = true := by
   decide +kernel
 
-theorem gx580 : walkA c580 (leafA (.at 607) (cL 0) [] fun σ c _ => σ == σ580 && c.contains (cond580, true)) =
+theorem gx580 : walkA c580 (leafP rf580 (.at 607) (cL 0) [] fun σ c _ => σ == σ580 && c.contains (cond580, true)) =
     true := by
   decide +kernel
 
 theorem gx622 : walkA c622 (leafA (.at 625) c625 [] fun σ c _ => σId σ && c.contains (nullC 99, false)) = true := by
   decide +kernel
 
-theorem gx625 : walkA c625 (leafA (.call "malloc" 640) (cU 0) [137] fun σ _ S => σ.isEmpty && mallocA (.var 97) S) =
-    true := by
+theorem gx625 : walkA c625 (leafP rf625 (.call "malloc" 640) (cU 0) [137] fun σ _ S =>
+    σ.isEmpty && mallocA (.var 97) S) = true := by
   decide +kernel
 
 end

@@ -42,6 +42,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The start's ghost 41 is the placements' count `210`**: the length word of the layout's `Vec` at `72`. -/
 theorem start_g41 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
@@ -118,6 +119,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 /-- What `cA k` asks of its blocks: the allocations' `Vec` buffers. -/
@@ -169,7 +171,7 @@ theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
     (hw : walkOkBG c829P tgt829 f829 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cA 0) (XA σs m0 a 0) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cA 0) (XA σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X829 σs m0 a g σ st.data → BlksB σs m0 (c829P.envAt k g st.data) [] g σ st.data :=
     fun σ hx => ⟨⟨fun _ => hx.2.2.1 _ (by simp [LU, LO, L1]) (by simp), fun _ => hx.2.2.1 _ (by simp [LU]) (by simp)⟩,
@@ -180,16 +182,7 @@ theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
   obtain ⟨hm, -, hpc⟩ := hh
   unfold f829 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · unfold edgeTo atI at hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hf
     obtain ⟨⟨hs, hσ⟩, hpB⟩ := hf

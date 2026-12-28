@@ -161,7 +161,7 @@ theorem c62_words : ∀ t, ∀ w ∈ (c62 t).words, w.off + w.n ≤ sizeAt (c62 
 theorem c62_step (hx : Ok x) (hspec : BlSliceSpec k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c62 x.tag) (P62 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hs x) (c372 x.tag) (P62 x) g st' (rtRel x.σ0.own) ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hs x) (c372 x.tag) (P62 x) g st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, h23, h24, h27, hrt⟩, hstu⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2
   have hfr := hx.fr_toNat
@@ -195,7 +195,7 @@ theorem c62_step (hx : Ok x) (hspec : BlSliceSpec k) {g : Nat → BitVec 64} {st
     obtain ⟨d, pc⟩ := st
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
-  refine (hspec (g 23) st.data hpre).mono fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+  refine (hspec (g 23) st.data hpre).mono fun st' ⟨hpc, hpost⟩ ↦ ?_
   obtain ⟨hrsp', hrbp', hdf', hbuf, hso, hkept⟩ := hpost
   rw [hrsp] at hso hrsp'
   let W : BitVec 64 → Prop := fun p ↦

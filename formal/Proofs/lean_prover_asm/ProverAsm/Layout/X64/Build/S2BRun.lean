@@ -30,6 +30,7 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The windows' turns**: from turn `j` (`cWinV j`, the first `16 j` windows empty) to the last (`cWinV 12`). -/
 theorem wins_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
@@ -54,9 +55,9 @@ theorem join_wins (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st2) ∨ Stp st2) st := by
   refine (c907_step hp h hS8 hSr hal w907G_ok (atB_c907 h hS8 hA)).bind fun s1 ⟨g1, hA1⟩ => ?_
-  refine (c916_step hp h hS8 w916G_ok hA1).bind fun s2 h2 => ?_
+  refine (c916_step (Stp := Stp) hp h hS8 w916G_ok hA1).bind fun s2 h2 => ?_
   rcases h2 with ⟨g2, hA2⟩ | hs
   swap
   · exact .done _ (.inr hs)

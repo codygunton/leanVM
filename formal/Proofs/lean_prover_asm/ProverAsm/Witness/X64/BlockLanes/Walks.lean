@@ -107,7 +107,7 @@ theorem walk_D19 (t : Bool) : ∃ S0 S1, run code jt cuts 20 (afterDiv 25 26 (c1
 theorem walk_36 (t : Bool) : ∃ S0 S1, run code jt cuts (c36 t).i (c36 t).S =
       some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 22) (.var 22)) (.lit 0), true)], S0, .at 692⟩,
         ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 22) (.var 22)) (.lit 0), false)], S1, .at 39⟩] ∧
-    S0.reg .rsp = some (.ptr 6 8) ∧ writesWithin S1 L6 = true ∧
+    (S0.reg .rsp = some (.ptr 6 8) ∧ S0.reg .rdi = some (.lit 8)) ∧ writesWithin S1 L6 = true ∧
       edgeOk2 [] (c36 t) (c39 t) 7 S1 L6 = true := by
   cases t
   · exact ⟨_, _, v36N, by decide +kernel⟩
@@ -125,7 +125,7 @@ theorem walk_39 (t : Bool) : ∃ S0, run code jt cuts (c39 t).i (c39 t).S =
 theorem walk_49 (t : Bool) : ∃ S0 S1, run code jt cuts (c49 t).i (c49 t).S =
       some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 23) (.var 23)) (.lit 0), true)], S0, .at 681⟩,
         ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 23) (.var 23)) (.lit 0), false)], S1, .call "calloc" 56⟩] ∧
-    S0.reg .rsp = some (.ptr 6 8) ∧ writesWithin S1 L6 = true ∧
+    (S0.reg .rsp = some (.ptr 6 8) ∧ S0.reg .rdi = some (.lit 8)) ∧ writesWithin S1 L6 = true ∧
       S1.reg .rsp = some (.ptr 6 0) ∧ S1.reg .rdi = some (.lit 102400) ∧ S1.reg .rsi = some (.lit 1) ∧
       callOk2 [] [(.rax, 24)] [] (c49 t) (c56 t) 7 S1 L6 [] [] = true := by
   cases t
@@ -135,7 +135,7 @@ theorem walk_49 (t : Bool) : ∃ S0 S1, run code jt cuts (c49 t).i (c49 t).S =
 theorem walk_56 (t : Bool) : ∃ S0 S1, run code jt cuts (c56 t).i (c56 t).S =
       some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 24) (.var 24)) (.lit 0), true)], S0, .at 686⟩,
         ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 24) (.var 24)) (.lit 0), false)], S1, .at 62⟩] ∧
-    S0.reg .rsp = some (.ptr 6 8) ∧ writesWithin S1 L6 = true ∧
+    (S0.reg .rsp = some (.ptr 6 8) ∧ S0.reg .rdi = some (.lit 8)) ∧ writesWithin S1 L6 = true ∧
       edgeOk2 σ62 (c56 t) (c62 t) 7 S1 L6 = true := by
   cases t
   · exact ⟨_, _, v56N, by decide +kernel⟩
