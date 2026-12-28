@@ -26,7 +26,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 /-- **The `SET` table's dispatch, from its tasks' loop's start to the next table's entry** (x86-64), on its inline path or the
 pooled one: from `SetStartAt` at `m0`, `σL` and `l`, with two threads or more the dispatch lock free, `Pool::entry` closed and the
 result mutex free at `m0`, to `NextAt .set .deref` for the frees' last runtime and the lines there; or a stop. -/
-theorem set_start_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem set_start_next (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpS : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KS) (h56 : 56 ≤ Sd)
@@ -44,7 +44,7 @@ theorem set_start_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCal
 
 /-- **From the pooled `XOR` publication's opening through the `MUL` and `SET` tables to the next table's entry** (x86-64), or a
 stop. -/
-theorem xor_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_next (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpD : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KD)
@@ -60,7 +60,7 @@ theorem xor_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite 
 
 /-- **From the `XOR` table's inline path's frees through the `MUL` and `SET` tables to the next table's entry** (x86-64), or a
 stop. -/
-theorem xdropped_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xdropped_next (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpD : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KD)

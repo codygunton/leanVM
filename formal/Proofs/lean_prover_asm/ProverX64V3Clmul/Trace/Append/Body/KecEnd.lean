@@ -194,7 +194,7 @@ theorem kec_end (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hf
 `AppendCallSite`, the pinned code placed, under the callees' contracts and the pool's: the tasks' loop, the resize, the copy and the job;
 then the inline path or the pooled one; the end's writes, the two frees and the return. It ends at the entry's return address with
 `AppendRet`, or at a stop entry (`AtStop`; nothing is said of why). -/
-theorem kec_finish {KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
+theorem kec_finish {KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)

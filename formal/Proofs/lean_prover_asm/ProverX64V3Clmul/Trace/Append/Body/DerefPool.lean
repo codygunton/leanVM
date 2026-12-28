@@ -142,7 +142,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The `DEREF` table's pooled path** (x86-64): `DPool.next` at the `DEREF` table's code, from its `POOL` test to the next
 table's entry (block 521). -/
-theorem deref_poolNext {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem deref_poolNext {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState}
     {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt .deref (tabKr .deref C m) rt S C m σT d0 m0 σL hv l)

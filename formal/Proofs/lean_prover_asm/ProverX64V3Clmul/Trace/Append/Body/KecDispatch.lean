@@ -60,7 +60,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 
 /-- **The `KECCAK` table's pooled dispatch** (x86-64): from `POOL`'s test with the job there, two threads or more and the pool between two
 dispatches at the tasks' loop's start, under the pool's contract, to `.LRowSetAppend_634` with `KDispatched`. No other end. -/
-theorem kec_dispatch (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
+theorem kec_dispatch (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ C.T) (hE : JobLoop .kec (tabKr .kec C m) rt S C m σT dT m0 σL hv l)
     (hle : (C.Q .kec).idx (C.Q .kec).P 0 ≤ hv.cap.toNat) (hwf : PoolWayFree rt C m σL l m0.dmem) {st : MachineState}
@@ -101,7 +101,7 @@ theorem kec_dispatch (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallS
   obtain ⟨J1, J2⟩ := job_viewJob h hT hE r.a r.dst J hK hag hrspV O
   have hA := O.dispatchAt h hT
   have hcf := job_confinedR h hT hE r.a r.dst J
-  refine (ClaimRunIn.dispatch hd hA
+  refine (ClaimRunIn.drained hd hA
     (Krow.trampoline_in hpT rt h56 (tLayout .kec C hv dp cp) (Parts.tpos_consecutive (C.Q .kec) (C.start .kec)) (Tbl.vt .kec) C.cell)
     hcf (job_hap h hT hE r.a r.dst J) J1 J2).bind fun s hs ↦ ?_
   rcases hs with hs | ⟨hpcS, hI, hWt, hDE, hwk⟩

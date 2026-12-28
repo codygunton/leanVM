@@ -25,7 +25,7 @@ variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C
 `st`), a state at the dispatch's end (`D.lEnd`) with the release's writes (`XRelW`) from a state `s` at the wait's `out`
 (`DOut`), the pool contract's `DrainEnd` of the view `P.view K0 C Sd o` to `s`'s memory, the workers' array as `Woken` says
 from the view to `s`, and `Pool::entry` closed at `s` (`Waited`), all from the one dispatch. -/
-theorem AtDOpen.release (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtDOpen.release (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtDOpen P K0 rt S C m o) (hrf : ResultFree C o.data.dmem) :
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)

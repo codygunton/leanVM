@@ -18,7 +18,7 @@ pass's words in both tasks' outputs. `inline_premises_hold`: the same with `L = 
 In both the program has ONE pc, so the count pass scans in place. The count pass's dispatch, for `4097` pcs and two threads or more, HAS NO WITNESS.
 
 This is a STATIC witness: three states that meet the premises. It is not a run through the two passes. It shows that the premises can hold together; it
-does not show that the code can be placed so, that a real run reaches these states, or that `DrainSpecMachine` holds.
+does not show that the code can be placed so, that a real run reaches these states, or that `ClaimDrains` holds.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall.WitnessTwo

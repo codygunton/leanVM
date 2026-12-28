@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.ClaimDrains
 public import ProverX64V3Clmul.Pool.FinishCounts.Trampoline
 public import ProverAsm.Runtime.RegsIn
 public import ProverAsm.Heavy
@@ -11,7 +12,7 @@ public import ProverAsm.Heavy
   (`CountsLayout.Reads`), its own pcs' counts (`countsW`) and its stack, and writes its counts and its stack; it never
   stops;
 - `counts_confined`, `counts_apart`: a claim's effect depends on these bytes alone, and claims apart share no count;
-- `counts_dispatch`: the dispatch of the count pass's job under `DrainSpecMachine`, from that walk.
+- `counts_dispatch`: the dispatch of the count pass's job under `ClaimDrains`, from that walk.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCounts
@@ -86,7 +87,7 @@ theorem counts_run (hp : NativeRustcX64.Placed code k) (rt : ProverAsm.Runtime.R
 /-- **The count pass's dispatch from the pool's one contract**, from the opening of the dispatch to the end of the site's wait: the site is at `out`,
 the wait over, and memory is as `DrainEnd` says. (`stop` is the site's; no claim stops.) -/
 theorem counts_dispatch (hp : NativeRustcX64.Placed code k) {rt : ProverAsm.Runtime.Runtime} {S T off : Nat} {cell wp : BitVec 64}
-    (hd : DrainSpecMachine rt S cell off) (hS : 56 ≤ S) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
+    (hd : ClaimDrains rt S cell off) (hS : 56 ≤ S) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {vt : BitVec 64} {C : CountsLayout} {o : MachineState} {m : MachineData}
     {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
     (hA : DispatchAt rt S T tbs off (finishCountsJob C.data vt C.P) cell σ lines wp o m slot priv out J₀ I stop)
@@ -97,7 +98,7 @@ theorem counts_dispatch (hp : NativeRustcX64.Placed code k) {rt : ProverAsm.Runt
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (finishCountsJob C.data vt C.P) 0 (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096))
         (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
-  (counts_run hp rt hS C hc hnw vt).dispatch hd hA (counts_confined hc hcell)
+  (counts_run hp rt hS C hc hnw vt).drained hd hA (counts_confined hc hcell)
     (fun _ _ _ _ hra q hw ↦ counts_apart hc hinv hra q hw) hJ
     fun _ _ _ hag hm ↦ countsInv_of_mapped hinv (fun q hq ↦ hag q (.inl hq)) hm
 

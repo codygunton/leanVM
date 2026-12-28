@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.ClaimDrains
 public import ProverX64V3Clmul.Pool.Fixups.Trampoline
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Heavy
@@ -9,7 +10,7 @@ public import ProverAsm.Heavy
 
 - `fixups_run`: the trampoline is a confined walk (`ClaimRunIn`): each step of its code reads only `F.Reads`, the words of the segments
   of the claim's tasks and its stack, and writes only those words and its stack; it returns with the claim's tasks run, or it panics;
-- `fixups_dispatch`: the dispatch of the fixups' job under `DrainSpecMachine`, from that walk.
+- `fixups_dispatch`: the dispatch of the fixups' job under `ClaimDrains`, from that walk.
 -/
 
 namespace ProverX64V3Clmul.Pool.Fixups
@@ -61,7 +62,7 @@ theorem fixups_run (hp : NativeRustcX64.Placed code k) (rt : ProverAsm.Runtime.R
 /-- **The fixups' dispatch from the pool's one contract**, from the opening of the dispatch to the end of the site's wait: a claim panicked
 (`stop`), or the site is at `out`, the wait over, and memory is as `DrainEnd` says. -/
 theorem fixups_dispatch (hp : NativeRustcX64.Placed code k) {rt : ProverAsm.Runtime.Runtime} {S T off : Nat} {cell wp : BitVec 64}
-    (hd : DrainSpecMachine rt S cell off) (hS : 208 ≤ S) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
+    (hd : ClaimDrains rt S cell off) (hS : 208 ≤ S) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {vt : BitVec 64} {F : FixupsLayout} {fx : Nat → List (BitVec 64 × Nat)} {o : MachineState} {m : MachineData}
     {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop} (hstop : ∀ st, AtStop st → stop st)
     (hA : DispatchAt rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell σ lines wp o m slot priv out J₀ I stop)
@@ -72,7 +73,7 @@ theorem fixups_dispatch (hp : NativeRustcX64.Placed code k) {rt : ProverAsm.Runt
       (∃ σ' lines', DrainEnd S T (finishFixupsJob F.data vt F.w F.L) 0 (regionsEff (fixupsTask fx F.w F.L) (nTasks F)) (LateFree σ wp T tbs) rt σ
         tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have ht := (segs_taskRegions hf).ranges (chunks_disjoint F.w F.L) (nTasks F)
-  refine (fixups_run hp rt hS F vt fx cell hstop).dispatch hd hA (regions_confinedR ht fun _ ↦ hcell)
+  refine (fixups_run hp rt hS F vt fx cell hstop).drained hd hA (regions_confinedR ht fun _ ↦ hcell)
     (fun c c' _ _ hra q hw ↦ regions_apartR (R := fun _ ↦ F.Reads) ht (fun _ t _ p hr hR ↦ ?_) hra q hw) hJ
     fun c d _ hag hm ↦ fixupsInv_of_mapped hinv (fun q hq ↦ hag q (.inl hq)) hm
   obtain ⟨e, -, -, he, hr⟩ := hr

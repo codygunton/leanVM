@@ -10,7 +10,7 @@ public import ProverAsm.Runtime.TaskRegions
 # A dispatch of `segments::run`, from the lock to the release (x86-64)
 
 All three sites dispatch by the same proof. A site gives its code (`PassCode`), its job (`PassJob`, with `JobPre`: the job's bytes against the memory where
-the site starts), and `JobRuns`: the job's dispatch theorem, from `DrainSpecMachine` and its trampoline's confined walk, to an end `End` that the site names:
+the site starts), and `JobRuns`: the job's dispatch theorem, from `ClaimDrains` and its trampoline's confined walk, to an end `End` that the site names:
 `SiteG.Effect` for the passes of `finish`, whose tasks are effects on memory (`Pub.effect`, `PoolOut.effect`).
 
 - `SiteG.Pub`: the memory with the job published, from the store that opens the dispatch to `drain`'s call;

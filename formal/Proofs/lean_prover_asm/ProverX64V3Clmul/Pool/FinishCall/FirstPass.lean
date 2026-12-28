@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.FixSite
 
 `FinG.first_pass`: from `L567` (directive `3625`) the pinned code reaches a stop entry, or `L608` (`3847`) with `FixOut`: the state after the fixups
 that `append_call_of_passes` takes. Two paths:
-- two tasks and two threads or more: the pool's dispatch (`pool_pass`, under `DrainSpecMachine`);
+- two tasks and two threads or more: the pool's dispatch (`pool_pass`, under `ClaimDrains`);
 - else the trampoline in place on the range `0 … nT` (`pass_inline`); without a segment the code calls nothing.
 
 `FinPre` and `FixPre` are INPUT facts about `L567`'s memory, not a proved real entry.
@@ -176,7 +176,7 @@ Premises:
 - `h208`, `hbud`: that stack holds the trampoline's 208 bytes, and a call of the runtime;
 - `h`, `hx`: INPUT facts about `L567`'s memory; their docstrings name the suppliers, or say that there is none on this base. -/
 theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
-    (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.FinPre rt) (hx : F.FixPre sb)
+    (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.FinPre rt) (hx : F.FixPre sb)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
   have hF := h.stack.frame

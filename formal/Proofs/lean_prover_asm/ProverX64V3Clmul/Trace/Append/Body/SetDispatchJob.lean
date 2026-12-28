@@ -123,7 +123,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 /-- **The `SET` table's dispatch from its opening `o`**, under the pool's contract: with `SPool`'s own job witnesses
 (`SOpened`), the site is at the wait's `out` with the one dispatch's result (`SDispatched`) and the bytes that the release tests
 (`XVals`, the view's). -/
-theorem AtSOpen.dispatch {KT : Nat} (hdr : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtSOpen.dispatch {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtSOpen K0 rt S C m o) :
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
@@ -149,7 +149,7 @@ theorem AtSOpen.dispatch {KT : Nat} (hdr : DrainSpecMachine rt Sd C.cell C.off) 
   have hvals := sview_vals (Sw := Sw) (Sd := Sd) (K0 := K0) h hT wf hd x hrspL hdfL
   refine ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, ⟨hE, hs, r, hK, sview_st hd x, O.way, hrsp, hrdi,
     wf.free.poison.of_agree (sview_pool h hT hd x (by omega) (by omega)), hvals.mutex, hvals.payload⟩, ?_⟩
-  refine (ClaimRunIn.dispatch hdr (O.dispatchAt h hT)
+  refine (ClaimRunIn.drained hdr (O.dispatchAt h hT)
     (Srow.trampoline_in hpT rt h56 (tLayout .set C hv dp cp) (Parts.tpos_consecutive (C.Q .set) (C.start .set))
       (Tbl.vt .set) C.cell)
     hcf (job_hap h hT hE.jobLoop hA hD J) J1 J2).mono fun s hst ↦ ?_

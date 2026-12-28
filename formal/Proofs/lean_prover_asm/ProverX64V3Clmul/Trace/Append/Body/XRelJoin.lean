@@ -43,7 +43,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 state at `.LBB507_95` with the release's writes (`XRelW`) from a state `st` at the wait's `out` (`XOut`), and the pool contract's
 `DrainEnd` of the view to `st`'s memory (the one the release starts from), the workers' array as `Woken` says from the view to
 `st`, and `Pool::entry` closed at `st` (`Waited`, from the same dispatch). -/
-theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_release' {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
@@ -90,7 +90,7 @@ theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
   have hgnw : (addrOf globalPanicCountLabel).toNat + 8 ≤ 2 ^ 64 := h.pub.panicNw
   -- The release from `out`, with `p` the view's RDI.
   have e : C.p = reg (xview K0 C Sd o.data) .rdi := hrdi.symm
-  refine Eventually.bind (ClaimRunIn.dispatch hd hA
+  refine Eventually.bind (ClaimRunIn.drained hd hA
     (Drow.trampoline_in hpT rt h56 (xLayout C hv dp cp) (Parts.tpos_consecutive (C.Q .xor) (C.start .xor)) (Tbl.vt .xor) C.cell)
     hc (XHead.hap hP r C.T) J1 J2) fun st hst ↦ ?_
   rcases hst with hst | ⟨hpc, hI, hWt, hE, hwk⟩
@@ -134,7 +134,7 @@ theorem xor_release' {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
 
 /-- **The `XOR` table's dispatch and release from its opening `o`**, for the caller's lock state: a state at `.LBB507_95` with the
 release's writes (`XRelW`) from a state at the wait's `out` (`XOut`). -/
-theorem xor_release {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_release {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)

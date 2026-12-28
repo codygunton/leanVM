@@ -24,7 +24,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 /-- **The `SET` table's dispatch and release from its opening `o`** (x86-64): with `SPool`'s own job witnesses (`SOpened`), a
 state at `.LRowSetAppend_311` with the release's writes (`XRelW`) from a state `s` at the wait's `out` with the one dispatch's
 result (`SDispatched`). -/
-theorem AtSOpen.release {KT : Nat} (hdr : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtSOpen.release {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtSOpen K0 rt S C m o) :
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)

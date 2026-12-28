@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.ClaimDrains
 public import ProverX64V3Clmul.Trace.Append.Body.Prologue
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Runtime.ThereOf

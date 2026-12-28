@@ -198,7 +198,7 @@ theorem xdropped_mulOpen (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventG
 /-- **The pooled `XOR` publication from its opening `o` to the `MUL` table's opening** (x86-64): as `xor_mulPoolWin`, with
 `mul_pool_open` from `POOL`'s test: the `MUL` table's opening store (`AtMOpen`: `OpenG`, `Pool::entry` closed, for its task
 count); or the `MUL` inline path, or a stop. -/
-theorem xor_mulOpen {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_mulOpen {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
@@ -227,7 +227,7 @@ reaches `.LBB507_213` for the frees' last runtime `σF` and the lines `l2` that 
 there (`mul_poolWay`), the lines none of the `SET` table's blocks or a later table's nor the parts' (`mul_linesOff`), the
 dispatch lock free, `Pool::entry` closed and the result mutex free (`mul_lockOut`), and what the `SET` table's entry takes
 (`TabIn .mul`, `mul_tabIn`). -/
-theorem AtMOpen.setReady {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtMOpen.setReady {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtMOpen K0 rt S C m o)
     (hrf : ResultFree C o.data.dmem) (hpz : WordAt o.data.dmem (C.p + BitVec.ofNat 64 540) 1 0) :

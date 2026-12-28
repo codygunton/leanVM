@@ -26,7 +26,7 @@ the result mutex free at the opening: with `MPubAt`'s own job witnesses (`JRaw` 
 end in a state of the wait's invariant, the wait over, memory as `DrainEnd` says of the view `P.view K0 C Sd o` (but for what the
 pool's threads may write), the workers' entries as `Woken` says, all from the one dispatch; and there the release's start
 (`DOut`) with the bytes it tests (`XVals`, `xpost_vals` from the view's). -/
-theorem AtDOpen.dispatch (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtDOpen.dispatch (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtDOpen P K0 rt S C m o) (hrf : ResultFree C o.data.dmem) :
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
@@ -78,7 +78,7 @@ theorem AtDOpen.dispatch (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd 
     omega
   have e : C.p = reg (P.view K0 C Sd o.data) .rdi := O.site.rdi.symm
   refine ⟨σT, d0, m0, σL, hv, l, st, σ, hc, cp, dp, dJ, hE, hs, r, hKv, hst, hW, hrsp, e.symm, ?_⟩
-  refine (ClaimRunIn.dispatch hd hA
+  refine (ClaimRunIn.drained hd hA
     (Drow.trampoline_in hpT rt h56 (tLayout D.t C hv dp cp) (Parts.tpos_consecutive (C.Q D.t) (C.start D.t)) (Tbl.vt D.t)
       C.cell)
     hcf hap J1 J2).mono fun s hst ↦ ?_

@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Pool.FinishCounts.Local
 `FinG.count_pass`: from `L608` (directive `3847`), the pinned code reaches a stop entry, or `L731` (`4567`) with `CntOut`: the state after the count
 pass that `append_call_of_passes` takes. The code clears `IN_TASK`, allocates the buffer of the count arrays' addresses and fills it, writes the
 environment and sets `IN_TASK`; then, by one of two paths:
-- `4097` pcs and two threads or more: the pool's dispatch (`pool_pass`, under `DrainSpecMachine`), the claims by the trampoline's confined walk
+- `4097` pcs and two threads or more: the pool's dispatch (`pool_pass`, under `ClaimDrains`), the claims by the trampoline's confined walk
   (`counts_dispatch`);
 - else the scan in place (`Cnt.cnt_inline`).
 
@@ -396,7 +396,7 @@ variable [Host] {k kc : Nat} {F : FinG} {rt : Runtime} {rs : BitVec 64}
 
 /-- **The count pass's dispatch**, at a memory where its environment holds. -/
 theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σa b da)
-    (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd)
+    (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd)
     (hc : F.CntIn rs) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hinv : CountsInv (F.cntL b) da) (hnw : CountsNoWrap (F.cntL b)) :
     (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) :=
     fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
@@ -453,7 +453,7 @@ Premises:
 - `h56`, `hbud`: that stack holds the trampoline's 56 bytes, and a call of the runtime;
 - `h`, `hc`: `L608`'s memory. -/
 theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept)
-    (halloc : RustAllocSpec rt F.Sa) (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
+    (halloc : RustAllocSpec rt F.Sa) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hc : F.CntIn rs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3847)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hmem : st.data.dmem = F.d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧

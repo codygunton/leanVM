@@ -25,7 +25,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 /-- **A table's dispatch, from its entry to the next table's** (x86-64), on its inline path or the pooled one: from `NextAt tb D.t`,
 for a call with `AppendCallSite`, the pinned code placed at `K0` and the 24-byte rows' trampoline at `KT`, under the pool's and the
 allocator's contracts, to `NextAt D.t nx` for the frees' last runtime and the workers' lines there; or a stop. -/
-theorem DrowPool.Ok.next {D : DrowTab} {P : DrowPool D} (hX : P.Ok) (hd : DrainSpecMachine rt Sd C.cell C.off)
+theorem DrowPool.Ok.next {D : DrowTab} {P : DrowPool D} (hX : P.Ok) (hd : ClaimDrains rt Sd C.cell C.off)
     (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
@@ -44,7 +44,7 @@ theorem DrowPool.Ok.next {D : DrowTab} {P : DrowPool D} (hX : P.Ok) (hd : DrainS
 
 /-- **The `DEREF` table's dispatch** (x86-64): from its entry `.LBB507_321` to the `JUMP` table's `.LBB507_429`, or a stop
 (`DrowPool.Ok.next`). -/
-theorem deref_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
+theorem deref_next (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
@@ -56,7 +56,7 @@ theorem deref_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSit
 
 /-- **The `JUMP` table's dispatch** (x86-64): from its entry `.LBB507_429` to the `KECCAK` table's `.LBB507_537`, or a stop
 (`DrowPool.Ok.next`). -/
-theorem jump_next (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
+theorem jump_next (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)

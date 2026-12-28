@@ -93,7 +93,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 `PoolWay` for the frees' last runtime and the lines `l2` that the pool contract's `DrainEnd` returns (`XHead.poolWay`), and those
 lines none of the blocks of the `MUL` table on (`XHead.linesOff`), from the same witnesses (`AtXOpen.winW`, the view of `o`,
 `xor_release'`'s `DrainEnd` and `Woken`). -/
-theorem xor_dropW {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_dropW {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)

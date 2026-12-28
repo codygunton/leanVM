@@ -130,7 +130,7 @@ result mutex free and the dispatch lock's poison byte `0` at the opening, `AtDOp
 the fix-up and the frees) reaches the next table's entry (`NextAt D.t nx`) for the frees' last runtime `σF` and the lines
 `l2` that the dispatch's `DrainEnd` returns: `PoolWayFree` (`drow_poolWay`, `drow_lockOut`), the lines none of the blocks of
 the tables from `nx` on nor the parts' (`drow_linesOff`), and what the next table's entry takes (`drow_tabIn`). -/
-theorem AtDOpen.next (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtDOpen.next (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtDOpen P K0 rt S C m o)
     (hrf : ResultFree C o.data.dmem) (hpz : WordAt o.data.dmem (C.p + BitVec.ofNat 64 540) 1 0)
@@ -172,7 +172,7 @@ theorem AtDOpen.next (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.ce
 /-- **A `.drow` table's pooled path** (x86-64): from `POOL`'s test (`DPool`, two tasks and two threads at least) after the table's
 tasks' loop from `m0` (`TLoopEndAt`), with the dispatch lock free, `Pool::entry` closed and the result mutex free at `m0`, to the
 next table's entry (`NextAt D.t nx`): `drow_pool_open`, then `AtDOpen.next`. -/
-theorem DPool.next (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem DPool.next (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {σT : RtState} {d0 : DataMem} {m0 : MachineData} {σL : RtState}
     {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)

@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Pool.Fixups.Local
 # The first pass of `finish`: its job for the pool (x86-64)
 
 The fixups' instance of the passes' dispatch (`PassPool`): `Fix.passCode`, `FinG.fixJob`, its bytes (`FixPre.job`), and its dispatch theorem (`FixPre.runs`),
-from `DrainSpecMachine` and the trampoline's confined walk (`fixups_dispatch`).
+from `ClaimDrains` and the trampoline's confined walk (`fixups_dispatch`).
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -80,7 +80,7 @@ end
 
 /-- **The fixups' dispatch.** -/
 theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {kt : Nat} {e : DataMem}
-    (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
+    (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
     (hx : F.FixPre sb) (h : F.FinPre rt) (hT : 2 ≤ F.T) (henv : FinishFixupsEnvAt (F.fixF sb) e) :
     F.JobRuns rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) := fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
   have henv1 : FinishFixupsEnvAt (F.fixF sb) m.dmem := env_keep henv fun q hq ↦ by

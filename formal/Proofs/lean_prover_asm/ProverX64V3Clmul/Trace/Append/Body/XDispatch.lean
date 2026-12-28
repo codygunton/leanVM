@@ -26,7 +26,7 @@ have no stop). The claims' side is the `XOR` trampoline's: `ClaimRunIn` (`Drow.t
 claims apart (`XHead.hap`), `JobOk` and the invariant (`XHead.viewJob`).
 
 The premises that remain, each named with its supplier:
-- `hd : DrainSpecMachine …`: the pool's contract (the runtime's premise, as in `FinishCall`);
+- `hd : ClaimDrains …`: the pool's contract (the runtime's premise, as in `FinishCall`);
 - `hcode : Placed code K0`, `hpT : Placed TraceRowsClosure0.code KT`: the two functions' placement in the linked image (as
   `FinishCall`'s `hp` and `hpC`);
 - `h56 : 56 ≤ Sd`: the trampoline's stack within `drain`'s budget for a claim (as `FinishCall`'s `h56`);
@@ -162,7 +162,7 @@ theorem xor_opening {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : Plac
 /-- **The `XOR` table's dispatch from its opening `o`**, under the pool's contract, for the caller's lock state: the site is at the
 wait's end (`.LBB507_55`) in a state of the wait's invariant, the wait over, memory as `DrainEnd` says of the view (but for what the
 pool's threads may write), the workers' entries as `Woken` says. -/
-theorem xor_dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_dispatch {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
@@ -180,7 +180,7 @@ theorem xor_dispatch {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h
     exact hT
   have hP := h.toAppendCallPre
   obtain ⟨O, J1, J2⟩ := xor_opening h hcode hbud ho r x
-  refine (ClaimRunIn.dispatch hd (O.dispatchAt h hT)
+  refine (ClaimRunIn.drained hd (O.dispatchAt h hT)
     (Drow.trampoline_in hpT rt h56 (xLayout C hv dp cp) (Parts.tpos_consecutive (C.Q .xor) (C.start .xor)) (Tbl.vt .xor) C.cell)
     (XHead.confinedR hP r) (XHead.hap hP r C.T) J1 J2).mono fun st hst ↦ ?_
   rcases hst with hst | hst

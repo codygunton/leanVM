@@ -104,7 +104,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 the release, the fix-up and the frees) reaches `.LRowSetAppend_321` (`NextAt .set .deref`) for the frees' last runtime `σF` and the
 lines `l2` that the dispatch's `DrainEnd` returns: `PoolWayFree` (`set_poolWay`, `set_lockOut`), the lines none of the later
 tables' blocks nor the parts' (`set_linesOff`), and what the next table's entry takes (`set_tabIn`). -/
-theorem AtSOpen.next {KT : Nat} (hdr : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtSOpen.next {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtSOpen K0 rt S C m o) :
     Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),

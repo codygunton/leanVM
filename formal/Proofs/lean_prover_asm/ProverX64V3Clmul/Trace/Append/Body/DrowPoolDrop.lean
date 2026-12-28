@@ -348,7 +348,7 @@ variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C
 /-- **The pooled dispatch from its opening `o` to its frees' end** (`xor_drop` for the table): `AtDOpen.release`
 (the one dispatch and the release to the dispatch's end (`D.lEnd`), its `Woken`, `Waited` and `DrainEnd` to `σ2` and `l2`), then
 `drow_poolDrop` (the fix-up, `dst`'s and the tasks' frees from `σ2`) to the next table's entry. -/
-theorem AtDOpen.dropped (hX : P.Ok) {K0 KT : Nat} (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtDOpen.dropped (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtDOpen P K0 rt S C m o)
     (hrf : ResultFree C o.data.dmem) :

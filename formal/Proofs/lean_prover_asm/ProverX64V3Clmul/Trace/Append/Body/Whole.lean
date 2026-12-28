@@ -32,7 +32,7 @@ reaches the entry's return address with `AppendRet` for the call's last runtime 
 theorem append_whole [Host] {rt : Runtime} {S Sw Sd K0 KD KS KT : Nat} {C : CallG} {st : MachineState}
     (hcode : Placed code K0) (hpD : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KD)
     (hpS : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KS)
-    (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (hd : DrainSpecMachine rt Sd C.cell C.off)
+    (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (hd : ClaimDrains rt Sd C.cell C.off)
     (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (htls : TlsGetAddrSpec rt S C.tbk) (hplt : PltJmp "__tls_get_addr")
     (hfree : FreeSpec rt S) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) (h : AppendCallSite rt S Sw Sd C st.data)

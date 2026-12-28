@@ -364,7 +364,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 `AtSOpen.release` (the one dispatch, its `Woken`, `Waited` and `DrainEnd` to `σ2` and `l2`, and the release to
 `.LRowSetAppend_311`), then `set_poolDrop` (the fix-up, `dst`'s and the tasks' frees from `σ2`) to `.LRowSetAppend_321`. The rows done
 at `s'` are `set_poolEnd`'s. -/
-theorem AtSOpen.dropped {KT : Nat} (hdr : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtSOpen.dropped {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtSOpen K0 rt S C m o) :
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)

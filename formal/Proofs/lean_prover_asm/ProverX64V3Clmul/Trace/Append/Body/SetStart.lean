@@ -32,7 +32,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 /-- **The pooled `MUL` publication from its opening `o` to the `SET` table's tasks' loop's start** (x86-64): `AtMOpen.setReady` to
 the frees' end `stD`, then `set_start_of`: `SetStartAt` at `stD` (so `IN_TASK` `0` there) for the frees' last runtime `σL` and the
 lines `l2` that `DrainEnd` returns, with the dispatch lock free, `Pool::entry` closed and the result mutex free at `stD`. -/
-theorem AtMOpen.setStart (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem AtMOpen.setStart (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtMOpen K0 rt S C m o)
     (hrf : ResultFree C o.data.dmem) (hpz : WordAt o.data.dmem (C.p + BitVec.ofNat 64 540) 1 0) :
@@ -61,7 +61,7 @@ theorem MInline.setStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd
 /-- **The pooled `XOR` publication from its opening `o` to the `SET` table's tasks' loop's start** (x86-64): `xor_mulOpen`, then
 `AtMOpen.setStart` or `MInline.setStart` for the lines that the `XOR` dispatch returned; or a stop. With two threads or more the
 dispatch lock is free, `Pool::entry` closed and the result mutex free at the loop's start `stD`. -/
-theorem xor_setStart (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xor_setStart (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
@@ -82,7 +82,7 @@ theorem xor_setStart (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallS
 /-- **The `XOR` table's inline path to the `SET` table's tasks' loop's start** (x86-64): from `.LBB507_105` (`AtXDropped`),
 `xdropped_mulOpen`, then `AtMOpen.setStart` or `MInline.setStart` for the entry's lines (the lock's facts from
 `AtXDropped.free`); or a stop. -/
-theorem xdropped_setStart (hd : DrainSpecMachine rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
+theorem xdropped_setStart (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
     (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT) (h56 : 56 ≤ Sd)
