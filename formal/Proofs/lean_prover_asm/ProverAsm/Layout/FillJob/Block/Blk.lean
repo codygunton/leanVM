@@ -56,7 +56,7 @@ abbrev Pre [Kraken.Labels] : Prop :=
   FillBlockPre B.S sh.frameSize sh.bufOff sh.kind sh.FrameAt B.y B.a B.tb B.t B.m0
 
 /-- The block's outer memory. -/
-abbrev Out [Kraken.Labels] : BitVec 64 → Prop := OutB sh.frameSize sh.kind B.y B.a B.tb B.m0
+abbrev Out [Kraken.Labels] : BitVec 64 → Prop := OutB B.S sh.frameSize sh.kind B.y B.a B.tb B.m0
 
 /-- What a step of the block reads: what a claim reads, and the block's stack. -/
 def Rd [Kraken.Labels] (p : BitVec 64) : Prop :=

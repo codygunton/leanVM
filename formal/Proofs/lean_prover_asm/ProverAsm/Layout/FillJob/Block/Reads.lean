@@ -154,16 +154,16 @@ theorem not_fillJ_of_frame (h : FillBlockPre S frameSize bufOff kind FrameAt y a
     (hp : InFrameB m0 frameSize p) : ¬ FillJ kind y a p := fun hJ => not_bytes_of_frame h hS8 hp (.inl hJ)
 
 /-- **A byte the claims read is no outer memory.** -/
-theorem not_outB_of_fillReads (hp : FillReads kind y a p) : ¬ OutB frameSize kind y a tb m0 p := fun h => h.2.1 hp
+theorem not_outB_of_fillReads (hp : FillReads kind y a p) : ¬ OutB S frameSize kind y a tb m0 p := fun h => h.2.1 hp
 
 /-- **A byte of a callee's stack is outer memory**: of the block's stack, off its frame region. -/
 theorem scratch_outB (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t m0) {Sc : Nat} {d1 : MachineData}
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hSc : Sc + 8 ≤ S) (hp : scratch d1 Sc p) :
-    OutB frameSize kind y a tb m0 p := by
+    OutB S frameSize kind y a tb m0 p := by
   obtain ⟨-, -, -, -, hstk, -, hnf, -, hnw, -⟩ := h
   obtain ⟨h1, h2⟩ := scratch_below hrsp hSc hstk.1 hnw hp
   have hb := hnf p (.inl (scratchRet_of_scratch h1))
-  exact ⟨h2, fun hr => hb (.inl (fillJ_of_reads hr)), fun ht => hb (.inr ht)⟩
+  exact ⟨h2, fun hr => hb (.inl (fillJ_of_reads hr)), fun ht => hb (.inr ht), fun hg => hg.2 h1⟩
 
 end
 

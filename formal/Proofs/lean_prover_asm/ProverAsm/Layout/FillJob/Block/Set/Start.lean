@@ -97,7 +97,7 @@ variable [Host] {S : Nat} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × 
 /-- **The piece's start is at `hd`**, ghosts `startG y m0`, for any heap part and facts that hold at the start. -/
 theorem hd_at (h : FillBlockPre S FillJobSet.frameSize FillJobSet.bufOff .set FrameAt y a tb t m0) (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
-    At2 k m0 8 (OutB FillJobSet.frameSize .set y a tb m0) H hd P (startG y m0) ⟨m0, Host.addrOf (k + hd.i)⟩ := by
+    At2 k m0 8 (OutB S FillJobSet.frameSize .set y a tb m0) H hd P (startG y m0) ⟨m0, Host.addrOf (k + hd.i)⟩ := by
   have hinv : FillInv .set y a tb m0.dmem := h.2.1
   obtain ⟨hrbx, hrdx, -, h8, h16, h24, h64, h168, h104⟩ := h.1
   obtain ⟨hc1, hc2, hc3⟩ := hinv.1.2.2.2.2.2.2.2.2.1

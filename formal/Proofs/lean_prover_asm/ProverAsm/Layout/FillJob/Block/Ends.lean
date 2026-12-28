@@ -83,6 +83,68 @@ variable [Host] {S frameSize bufOff : Nat} {kind : TableKind}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 : MachineData}
 
 /-- **The piece's start is at its first cut** `c`, ghosts `g` (below 18 the fixed ones): region 0 the frame region,
+every other region read-only, nonempty, not wrapping, mapped, off the frame and no outer memory; the cut's registers, words, labels,
+aliases, vector registers and bounds; no born region; the facts. -/
+theorem start_of_preG (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t m0)
+    (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    (hg : ∀ j < 18, g j = fixedG m0 8 j) (h0 : c.rs[0]? = some (17, frameSize + 8))
+    (hro : ∀ r < c.rs.length, r ∉ c.ro → r = 0)
+    (hrd : ∀ r b n, 0 < r → (c.regions g)[r]? = some (b, n) →
+      0 < n ∧ NoWrap b n ∧ ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
+        ¬ InFrameB m0 frameSize (b + BitVec.ofNat 64 i) ∧
+        ¬ OutB S frameSize kind y a tb m0 (b + BitVec.ofNat 64 i))
+    (hr : ∀ p ∈ c.regs, m0.regs.get64 p.1 = p.2.eval (c.envAt k g m0))
+    (hk : ∀ w ∈ c.words, ∀ i < w.n,
+      m0.dmem.get? ((c.envAt k g m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
+        some (Sym.byteOf (w.v.eval (c.envAt k g m0)) i))
+    (hl : ∀ p ∈ c.labels, (c.envAt k g m0).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (ha : ∀ p ∈ c.aliases,
+      p.1.eval (c.envAt k g m0) = (c.envAt k g m0).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hv : ∀ p ∈ c.vregs, VecOk (c.envAt k g m0) p.2 (m0.zmms.get512 p.1))
+    (hb : ∀ p ∈ c.bounds, (p.1.eval (c.envAt k g m0)).toNat < p.2)
+    (hborn : c.born = []) (hP : P g m0) :
+    At2 k m0 8 (OutB S frameSize kind y a tb m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ := by
+  have hstk : StackOk m0 S := h.2.2.2.2.1
+  have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.1
+  have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.1
+  have hr0 : (c.regions g)[0]? = some (Fragment.fragBase m0, frameSize + 8) := by
+    rw [Cut.regions_get, h0]
+    simp only [Option.map_some, hg 17 (by decide)]
+    rfl
+  -- a region is the frame (`0`) or one of the others
+  have hcase : ∀ r b n, (c.regions g)[r]? = some (b, n) →
+      (r = 0 ∧ b = Fragment.fragBase m0 ∧ n = frameSize + 8) ∨
+        (0 < r ∧ 0 < n ∧ NoWrap b n ∧ ∀ i < n, (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
+          ¬ InFrameB m0 frameSize (b + BitVec.ofNat 64 i) ∧
+          ¬ OutB S frameSize kind y a tb m0 (b + BitVec.ofNat 64 i)) := by
+    intro r b n hrb
+    rcases Nat.eq_zero_or_pos r with rfl | hpos
+    · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hrb
+      exact .inl ⟨rfl, hrb.1.symm, hrb.2.symm⟩
+    · exact .inr ⟨hpos, hrd r b n hpos hrb⟩
+  have hwf : (c.envAt k g m0).WFRo := by
+    refine ⟨fun r b n hrb => ?_, fun r b n hrb i hi => ?_, fun r r' b b' n n' hnro hne hrb hrb' => ?_⟩
+    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, hw, -⟩
+      · exact frame_noWrap hstk hS8 hnw
+      · exact hw
+    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
+      · exact frame_isSome hS8 hstk hnw hmap (inRange_off _ hi)
+      · exact (hrd' i hi).1
+    · -- the frame region is apart from every other
+      obtain rfl : r = 0 := hro r (regions_lt (B := c.toCut) hrb) hnro
+      rcases hcase 0 b n hrb with ⟨-, rfl, rfl⟩ | ⟨h0, -⟩
+      · obtain ⟨hn, hw, hrd'⟩ := hrd r' b' n' (Nat.pos_of_ne_zero (Ne.symm hne)) hrb'
+        exact Fragment.apart_of_disjoint (by omega) hn (frame_noWrap hstk hS8 hnw) hw fun p hf hp => by
+          obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hw hp
+          exact (hrd' i hi).2.1 hf
+      · exact absurd h0 (Nat.lt_irrefl 0)
+  refine start_at hg hwf hr hk hl ha hv hb (fun r b n hrb i hi => ?_) hborn hP
+  rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
+  · exact not_outB.mpr (.inl (inRange_off _ hi))
+  · exact (hrd' i hi).2.2
+
+/-- **The piece's start is at its first cut** `c`, ghosts `g` (below 18 the fixed ones): region 0 the frame region,
 every other region read-only, nonempty, not wrapping and of bytes the claims read; the cut's registers, words, labels,
 aliases, vector registers and bounds; no born region; the facts. -/
 theorem start_of_pre (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t m0)
@@ -102,42 +164,12 @@ theorem start_of_pre (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t 
     (hv : ∀ p ∈ c.vregs, VecOk (c.envAt k g m0) p.2 (m0.zmms.get512 p.1))
     (hb : ∀ p ∈ c.bounds, (p.1.eval (c.envAt k g m0)).toNat < p.2)
     (hborn : c.born = []) (hP : P g m0) :
-    At2 k m0 8 (OutB frameSize kind y a tb m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ := by
-  have hstk : StackOk m0 S := h.2.2.2.2.1
-  have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.1
-  have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.1
-  have hinv : FillInv kind y a tb m0.dmem := h.2.1
-  have hr0 : (c.regions g)[0]? = some (Fragment.fragBase m0, frameSize + 8) := by
-    rw [Cut.regions_get, h0]
-    simp only [Option.map_some, hg 17 (by decide)]
-    rfl
-  -- a region is the frame (`0`) or bytes the claims read
-  have hcase : ∀ r b n, (c.regions g)[r]? = some (b, n) →
-      (r = 0 ∧ b = Fragment.fragBase m0 ∧ n = frameSize + 8) ∨
-        (0 < r ∧ 0 < n ∧ NoWrap b n ∧ ∀ i < n, FillReads kind y a (b + BitVec.ofNat 64 i)) := by
-    intro r b n hrb
-    rcases Nat.eq_zero_or_pos r with rfl | hpos
-    · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hrb
-      exact .inl ⟨rfl, hrb.1.symm, hrb.2.symm⟩
-    · exact .inr ⟨hpos, hrd r b n hpos hrb⟩
-  have hwf : (c.envAt k g m0).WFRo := by
-    refine ⟨fun r b n hrb => ?_, fun r b n hrb i hi => ?_, fun r r' b b' n n' hnro hne hrb hrb' => ?_⟩
-    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, hw, -⟩
-      · exact frame_noWrap hstk hS8 hnw
-      · exact hw
-    · rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
-      · exact frame_isSome hS8 hstk hnw hmap (inRange_off _ hi)
-      · exact FillInv.isSome hinv (hrd' i hi)
-    · -- the frame region is apart from every other
-      obtain rfl : r = 0 := hro r (regions_lt (B := c.toCut) hrb) hnro
-      rcases hcase 0 b n hrb with ⟨-, rfl, rfl⟩ | ⟨h0, -⟩
-      · obtain ⟨hn, hw, hrd'⟩ := hrd r' b' n' (Nat.pos_of_ne_zero (Ne.symm hne)) hrb'
-        exact frame_apart_bytes h hS8 hn hw fun i hi => .inl (fillJ_of_reads (hrd' i hi))
-      · exact absurd h0 (Nat.lt_irrefl 0)
-  refine start_at hg hwf hr hk hl ha hv hb (fun r b n hrb i hi => ?_) hborn hP
-  rcases hcase r b n hrb with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hrd'⟩
-  · exact not_outB.mpr (.inl (inRange_off _ hi))
-  · exact not_outB_of_fillReads (hrd' i hi)
+    At2 k m0 8 (OutB S frameSize kind y a tb m0) H c P g ⟨m0, Host.addrOf (k + c.i)⟩ :=
+  start_of_preG h hS8 hg h0 hro (fun r b n hr0 hrb => by
+    obtain ⟨hn, hw, hR⟩ := hrd r b n hr0 hrb
+    exact ⟨hn, hw, fun i hi => ⟨FillInv.isSome h.2.1 (hR i hi),
+      fun hf => not_fillJ_of_frame h hS8 hf (fillJ_of_reads (hR i hi)), not_outB_of_fillReads (hR i hi)⟩⟩)
+    hr hk hl ha hv hb hborn hP
 
 end
 

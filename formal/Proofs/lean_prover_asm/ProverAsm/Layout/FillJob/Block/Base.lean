@@ -13,7 +13,7 @@ ghost 17 is RSP − 8 (`Fragment.fragBase`), region 0 is the trampoline's frame 
 that the frame slot `o(%rsp)` is offset `o + 8` of region 0, and the callees' return slot is offset `0`.
 
 - `OutB`: the block's outer memory: every byte that is not of the frame region, not one the claims read at a fixed
-  place (`FillReads`) and not one of `TABLES`' buffers. A cut's region holds no outer byte (`At2.outer`), so each byte
+  place (`FillReads`), not one of `TABLES`' buffers and not one of a GOT slot off the block's stack. A cut's region holds no outer byte (`At2.outer`), so each byte
   of a region is one a step of the block may read, with no work at the edges.
 - `start_at`: the state at the piece's start is at a cut whose ghosts below 18 are the fixed ones.
 - `scratch_below`, `scratchRet_below`: the stack of a callee entered at the frame's base.
@@ -32,15 +32,18 @@ abbrev InFrameB (m0 : MachineData) (frameSize : Nat) (a : BitVec 64) : Prop :=
   InRange (Fragment.fragBase m0) (frameSize + 8) a
 
 /-- **The block's outer memory**: the bytes that are not of the frame region, that the claims do not read at a fixed
-place, and that are not of `TABLES`' buffers `tb`. -/
-def OutB [Kraken.Labels] (frameSize : Nat) (kind : TableKind) (y : FillEnv) (a : FillArgs)
+place, that are not of `TABLES`' buffers `tb`, and that are not of a GOT slot off the block's stack, `S` bytes below
+RSP. -/
+def OutB [Kraken.Labels] (S frameSize : Nat) (kind : TableKind) (y : FillEnv) (a : FillArgs)
     (tb : List (BitVec 64 × Nat)) (m0 : MachineData) (p : BitVec 64) : Prop :=
-  ¬ InFrameB m0 frameSize p ∧ ¬ FillReads kind y a p ∧ ¬ InRegions tb p
+  ¬ InFrameB m0 frameSize p ∧ ¬ FillReads kind y a p ∧ ¬ InRegions tb p ∧ ¬ (CallGot p ∧ ¬ scratch m0 S p)
 
-/-- **A byte that is no outer memory** is a frame byte, one the claims read or one of `TABLES`' buffers. -/
-theorem not_outB [Kraken.Labels] {frameSize : Nat} {kind : TableKind} {y : FillEnv} {a : FillArgs}
+/-- **A byte that is no outer memory** is a frame byte, one the claims read, one of `TABLES`' buffers or one of
+a GOT slot off the stack. -/
+theorem not_outB [Kraken.Labels] {S frameSize : Nat} {kind : TableKind} {y : FillEnv} {a : FillArgs}
     {tb : List (BitVec 64 × Nat)} {m0 : MachineData} {p : BitVec 64} :
-    ¬ OutB frameSize kind y a tb m0 p ↔ InFrameB m0 frameSize p ∨ FillReads kind y a p ∨ InRegions tb p := by
+    ¬ OutB S frameSize kind y a tb m0 p ↔ InFrameB m0 frameSize p ∨ FillReads kind y a p ∨ InRegions tb p ∨
+      CallGot p ∧ ¬ scratch m0 S p := by
   unfold OutB
   tauto
 

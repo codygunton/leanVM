@@ -121,7 +121,7 @@ variable [Host] {S : Nat} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × 
 theorem c0_at (h : FillBlockPre S frameSize bufOff .jump FrameAt y a tb t m0)
     (hS8 : 8 ≤ S) {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (startG y m0) m0) :
-    At2 k m0 8 (OutB frameSize .jump y a tb m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
+    At2 k m0 8 (OutB S frameSize .jump y a tb m0) H c0 P (startG y m0) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hinv : FillInv .jump y a tb m0.dmem := h.2.1
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.1
   obtain ⟨-, -, hrdx, -, -, -, -, -, -, -, h152, h240, h248⟩ := h.1

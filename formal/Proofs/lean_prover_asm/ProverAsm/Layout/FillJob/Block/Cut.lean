@@ -116,10 +116,11 @@ theorem cut_in (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
   have hstk : ∀ p, InFrameB B.m0 sh.frameSize p → B.Wr sh p := fun _ h => frame_wr hpre hS8 h
   intro r b n hb i hi
   refine ⟨?_, fun hro => ?_⟩
-  · rcases not_outB.mp (hA.outer r b n hb (by rw [isCut_born hc]; exact List.not_mem_nil) i hi) with h | h | h
+  · rcases not_outB.mp (hA.outer r b n hb (by rw [isCut_born hc]; exact List.not_mem_nil) i hi) with h | h | h | h
     · exact .inr (hstk _ h)
     · exact .inl (.inl h)
     · exact .inl (.inr (.inl h))
+    · exact .inl (.inr (.inr h.1))
   · obtain rfl := isCut_ro hc (regions_lt (B := c.toCut) hb) hro
     have h0 : (c.regions g)[0]? = some (Fragment.fragBase B.m0, sh.fs) := frame_region hc hA st.data
     rw [h0, Option.some.injEq, Prod.mk.injEq] at hb
@@ -223,7 +224,7 @@ theorem fresh_bytesN (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} (hc' : sh.I
     have := isCut_ro hc' (regions_lt (B := Bc.toCut) hb) h
     omega
   obtain ⟨hn, hnw, hmap, hF⟩ := hrd r hr b n hb
-  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ i hi => not_outB.mpr (.inr (hF i hi)),
+  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ i hi => not_outB.mpr (.inr ((hF i hi).imp_right .inl)),
     fun h => absurd h (by rw [isCut_born hc']; exact List.not_mem_nil)⟩
   obtain rfl := isCut_ro hc' (regions_lt (B := Bc.toCut) hb2) (hro2.resolve_left (not_not.mpr hro'))
   rw [Cut.regions_get, isCut_rs hc' (by decide)] at hb2

@@ -178,7 +178,7 @@ theorem fresh_tables (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} (hc' : sh.I
       simp only [Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact key 1 (by decide) _ h41
-  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ i hi => not_outB.mpr (.inr (.inr (hin i hi))),
+  refine ⟨hmap, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ i hi => not_outB.mpr (.inr (.inr (.inl (hin i hi)))),
     fun h => absurd h (by rw [isCut_born hc']; exact List.not_mem_nil)⟩
   obtain rfl := isCut_ro hc' (regions_lt (B := Bc.toCut) hb2) (hro2.resolve_left (not_not.mpr hro'))
   rw [Cut.regions_get, isCut_rs hc' (by decide)] at hb2
