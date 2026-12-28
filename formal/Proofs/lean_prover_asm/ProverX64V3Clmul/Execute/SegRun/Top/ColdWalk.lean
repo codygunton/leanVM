@@ -170,7 +170,7 @@ theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) 
     exact Nat.lt_of_lt_of_le this (by decide)
   refine (init_step (Stp := ColdStop) (P := PoolInitPre c.rt Si σ c.threads tb off)
     (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt Si off σ c.threads m m' σ' p wp) ∧ m'.df = false) hp
-    sI_run sI_ok sJ_run sJ_ok (poolInit_cold hdk hpool σ c.threads)
+    sIc_run sIc_ok sJc_run sJc_ok (poolInit_cold hdk hpool σ c.threads)
     (fun m m' hq q hin hqm ↦ by
       obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq
       exact hq.1.keptOff q (h.stack (fr hin)).2.1 hqm) (by decide) fnw hpc1 (by rw [e16]; exact hrsp1)
