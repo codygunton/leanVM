@@ -461,7 +461,47 @@ globs = ["ProverAsm.Layout.X64.Frag.+"]
 [[lean_lib]]
 name = "ProverAsmLayoutBuildX64"
 roots = []
-globs = ["ProverAsm.Layout.X64.Build.+"]
+globs = ["ProverAsm.Layout.X64.Build.+",
+  "ProverAsm.Layout.FillJob.Arith",
+  "ProverAsm.Layout.FillJob.ArithFill",
+  "ProverAsm.Layout.FillJob.Block.Arith.Cells",
+  "ProverAsm.Layout.FillJob.Block.Arith.Cuts",
+  "ProverAsm.Layout.FillJob.Block.Arith.Facts",
+  "ProverAsm.Layout.FillJob.Block.Arith.Hd",
+  "ProverAsm.Layout.FillJob.Block.Arith.Loop",
+  "ProverAsm.Layout.FillJob.Block.Arith.OpStep",
+  "ProverAsm.Layout.FillJob.Block.Arith.Row",
+  "ProverAsm.Layout.FillJob.Block.Arith.Sites",
+  "ProverAsm.Layout.FillJob.Block.Arith.Spec",
+  "ProverAsm.Layout.FillJob.Block.Arith.Start",
+  "ProverAsm.Layout.FillJob.Block.Arith.Steps",
+  "ProverAsm.Layout.FillJob.Block.Arith.Walks",
+  "ProverAsm.Layout.FillJob.Block.Base",
+  "ProverAsm.Layout.FillJob.Block.Blk",
+  "ProverAsm.Layout.FillJob.Block.Buf",
+  "ProverAsm.Layout.FillJob.Block.BufFast",
+  "ProverAsm.Layout.FillJob.Block.Cell",
+  "ProverAsm.Layout.FillJob.Block.ClmulLeaf",
+  "ProverAsm.Layout.FillJob.Block.Cut",
+  "ProverAsm.Layout.FillJob.Block.Deref.Cells",
+  "ProverAsm.Layout.FillJob.Block.Deref.Cuts",
+  "ProverAsm.Layout.FillJob.Block.Deref.Facts",
+  "ProverAsm.Layout.FillJob.Block.Deref.Hd",
+  "ProverAsm.Layout.FillJob.Block.Deref.Loop",
+  "ProverAsm.Layout.FillJob.Block.Deref.OpStep",
+  "ProverAsm.Layout.FillJob.Block.Deref.Row",
+  "ProverAsm.Layout.FillJob.Block.Deref.RowEnd",
+  "ProverAsm.Layout.FillJob.Block.Deref.Sites",
+  "ProverAsm.Layout.FillJob.Block.Deref.Spec",
+  "ProverAsm.Layout.FillJob.Block.Deref.Start",
+  "ProverAsm.Layout.FillJob.Block.Deref.Walks",
+  "ProverAsm.Layout.FillJob.Block.Deref.Walks9",
+  "ProverAsm.Layout.FillJob.Block.Edge",
+  "ProverAsm.Layout.FillJob.Block.Ends",
+  "ProverAsm.Layout.FillJob.Block.Ghosts",
+  "ProverAsm.Layout.FillJob.Block.Mul",
+  "ProverAsm.Layout.FillJob.Block.Op",
+  "ProverAsm.Layout.FillJob.Block.Reads"]
 
 # The tables' `n_committed_columns` and `padding` (`Contract.Layout.NCommittedSpec`, `PaddingSpec`), the build
 # fragment's leaf callees.

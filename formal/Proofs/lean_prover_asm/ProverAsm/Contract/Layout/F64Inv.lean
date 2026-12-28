@@ -19,6 +19,7 @@ the scratch stack.
 - `invPre_of`: `InvTablesPre` gives `InvPre`; `FROBENIUS`' bytes are its words by `frobeniusAt_of_bytes`.
 - `invTablesSpec_of`: `inv_spec`'s contract is `InvTablesSpec S`.
 - `inv_tables_spec`: `F64::inv` and `frobenius` placed, `InvTablesSpec S`.
+- `inv_tables_specR`: the same under any step relation that takes the steps within its stack and its tables.
 - `TablesAt.invTables`: the fills' tables hold `invTables`.
 -/
 
@@ -95,6 +96,34 @@ theorem invTablesPost_of {S : Nat} {m m' : MachineData} (hs : StackOk m S) (hle 
 
 variable [Host]
 
+/-- **`F64::inv`'s contract under a step relation `tr`** (`SpecR`), with `S` bytes of stack: its stack and return address
+within `Rd` and `Wr`, its tables within `Rd`. -/
+@[expose] def InvTablesSpecR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat) :
+    Prop :=
+  NativeRustcX64.Sym.Cfg.SpecR tr (Kraken.label! F64Inv.entryLabel) (fun m => InvTablesPre S m ∧
+    (∀ q, ProverAsm.Runtime.scratchRet m S q → Rd q ∧ Wr q) ∧
+    ∀ t ∈ invTables, ∀ i < t.2.length, Rd (addrOf t.1 + BitVec.ofNat 64 i)) (InvTablesPost S)
+
+/-- **`F64::inv` meets its contract on the statement's tables under any step relation** that takes the steps within `Rd`
+and `Wr`, placed with `frobenius`. -/
+theorem inv_tables_specR {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → tr s P) {k kf S : Nat}
+    (hp : Placed F64Inv.code k) (hpF : Placed Gf264Frobenius.code kf) : InvTablesSpecR tr Rd Wr S := by
+  intro m ⟨hm, hstk, hro⟩
+  have hl := ProverAsm.Contract.Commit.Standard.length_frobeniusBytes
+  have hin : InvIn Rd Wr m := by
+    refine ⟨fun i hi => hstk _ ?_, fun i hi => ?_, fun i hi => ?_⟩
+    · have h0 := hm.1.1
+      have h1 := hm.2.1
+      have := (rspOf m).isLt
+      unfold ProverAsm.Runtime.scratchRet InRange stackBelow
+      simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    · exact hro _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) i (by rw [hl]; exact hi)
+    · exact hro _ (List.mem_cons_self ..) i hi
+  exact Eventually.monoR (inv_specR hlift hp hpF m ⟨invPre_of hm, hin⟩)
+    fun _ ⟨hpc, hrsp, hq⟩ ↦ ⟨hpc, hrsp, invTablesPost_of hm.1 hm.2.1 hq⟩
+
 /-- **`F64::inv`'s contract on the statement's tables**, from `inv_spec`'s. -/
 theorem invTablesSpec_of {S : Nat} (h : Spec (Kraken.label! F64Inv.entryLabel) InvPre InvPost) :
     InvTablesSpec S := fun m hm ↦
@@ -108,6 +137,7 @@ theorem inv_tables_spec {k kf S : Nat} (hp : Placed F64Inv.code k) (hpF : Placed
 end
 
 #guard_axioms inv_tables_spec
+#guard_axioms inv_tables_specR
 
 /-- **The fills' tables hold `F64::inv`'s.** -/
 theorem TablesAt.invTables [Kraken.Labels] {m : MachineData} {S : Nat} (h : TablesAt m S tableFillTables) :
