@@ -3,6 +3,7 @@ module
 import ProverAsm.Heavy
 public import ProverAsm.Model.Segments.E3Links
 public import ProverAsm.Model.Segments.SegAt
+public import ProverAsm.Model.Segments.EmitSim
 public import ProverAsm.Model.Segments.SegEmits
 public import ProverAsm.Model.Segments.SegEmitsMore
 
@@ -559,6 +560,75 @@ theorem segWalk_same {plan : Plan} (hsz : plan.prog.size ≤ maxIndex) {stop : S
         rw [h2, h3, hm1]
         rfl
 
+/-- **The rows of such a walk are the same from every machine that agrees on `A`.** -/
+theorem segRows_same {plan : Plan} {prog : LeanIsaProgram} (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
+    {x y : WalkState T × SegOut} (hw : Walk (segInterp (T := T) plan) stop x (.ok (true, y)))
+    (hy : y.2.2.1.abandoned = false) {rs : List Execute.PassRow} (hrs : SegRows plan prog stop x rs) :
+    ∀ {x' : WalkState T × SegOut}, Same A (toSegMem x') (toSegMem x) → x'.2.1 = x.2.1 →
+      x'.2.2.2 = x.2.2.2 → SegRows plan prog stop x' rs := by
+  have hrch : ∀ {x x' : WalkState T × SegOut}, x'.2.1 = x.2.1 →
+      reached (segInterp (T := T) plan) stop x' = reached (segInterp (T := T) plan) stop x := by
+    intro x x' h
+    cases stop <;> simp only [reached, segInterp, h]
+  generalize hr : (Except.ok (true, y) : Except ExecError (Bool × (WalkState T × SegOut))) = r
+    at hw
+  induction hw generalizing rs with
+  | halt => cases hr
+  | fault => cases hr
+  | fail => cases hr
+  | @stopped x hh hrc =>
+    intro x' _ h2 _
+    cases hrs with
+    | done => exact .done (.inr (.inl ((hrch h2).trans hrc)))
+    | next _ hr' _ _ => rw [hrc] at hr'; cases hr'
+  | @next x z res hh hrc hst hwz ih =>
+    subst hr
+    intro x' hs h2 h3
+    cases hrs with
+    | done hd =>
+      rcases hd with hd | hd | ⟨e, he⟩
+      · exact absurd hh hd
+      · rw [hrc] at hd; cases hd
+      · rw [hst] at he; cases he
+    | @next _ z' rs' _ _ hst' hrs' =>
+      rw [hst] at hst'; cases hst'
+      have hx : x.2.2.1.abandoned = false := by
+        cases e : x.2.2.1.abandoned with
+        | false => rfl
+        | true =>
+          rw [segWalk_abandoned (.next hh hrc hst hwz) e] at hy
+          cases hy
+      obtain ⟨z1, hw1, hz, -⟩ := segStep_eq hst
+      have hlt : 0 + x.2.1.steps < maxSteps := by
+        have := (walkStepM_steps hw1).2
+        omega
+      have hE := Execute.walkStepE_of_M (prog := prog) hw1
+      rcases Execute.walkStepE_sim (same_simulates (A := A)) (d := 0) (bc := fun _ ↦ 0) (pre := #[]) hsz
+        ⟨hs, hx⟩ hE hlt with he | ⟨m1, hm1, hr1⟩
+      · subst hz
+        rw [segWalk_abandoned hwz he] at hy
+        cases hy
+      · subst hz
+        rw [shift_zero, shift_zero, Array.empty_append, Array.empty_append] at hm1
+        have hemit : Execute.passEmit plan prog x'.2.2.2 (toSegMem x') x'.2.1 =
+            Execute.passEmit plan prog x.2.2.2 (toSegMem x) x.2.1 := by
+          unfold Execute.passEmit
+          rw [h2, h3, hm1, hE]
+        have hcnt : segCnt (toSegMem x') = segCnt (toSegMem x) :=
+          funext fun c ↦ congrArg Cell.count (hs.slot c).1
+        have hrow : segPassRow plan prog x' = segPassRow plan prog x := by
+          unfold segPassRow
+          rw [hemit, hcnt, h2]
+        rw [← hrow]
+        refine .next ?_ ((hrch h2).trans hrc) ?_ (ih hrs' rfl
+          (x' := ((m1.mem, x'.1.2), (z.2.1, m1.seg, z.2.2.2))) hr1.1 rfl rfl)
+        · show Execute.walkHead plan x'.2.1 = _
+          rw [h2]
+          exact hh
+        · show Except.map _ (walkStepM plan x'.2.2.2 (toSegMem x') x'.2.1) = _
+          rw [h2, h3, ← Execute.walkStepE_fst plan prog, hm1]
+          rfl
+
 /-- **Every segment's walk ends**: a pass counts a step, and past `maxSteps` it is an error. -/
 theorem segWalk_total (plan : Plan) (stop : Stop) (x : WalkState T × SegOut) :
     ∃ r, Walk (segInterp (T := T) plan) stop x r := by
@@ -733,6 +803,29 @@ public theorem runSegs_walk (Ar : Arms T) (hq : prep (execDriver plan) threads s
   rw [bounds_length] at hle
   have hj' : j' < segmentCount n threads := by omega
   exact absurd (owns_unique Ar hq hj hj' hk (segCells_owns hq hj' hc)) (by omega)
+
+/-- **A segment's rows from the dispatch's memory are its rows from the runs in order**, whose `j`th
+segment starts at `si`. -/
+public theorem runSegs_rows (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+    (hsz : plan.prog.size ≤ maxIndex) {s' : WalkState T} {gs : List SegOut}
+    (h : RunSegs (segMachine (T := T) plan) p (bounds n (segmentCount n threads)) 0 yp
+      (some (s', gs))) {j : Nat} (hj : j < segmentCount n threads) {si : WalkState T}
+    (hat : RunSegsAt (segMachine (T := T) plan) p (bounds n (segmentCount n threads)) 0 yp j si)
+    {prog : LeanIsaProgram} {rs : List Execute.PassRow}
+    (hrs : SegRows plan prog (p.stop ((bounds n (segmentCount n threads)).getD (j + 1) 0))
+      (segInit yp p (bounds n (segmentCount n threads)) j) rs) :
+    SegRows plan prog (p.stop ((bounds n (segmentCount n threads)).getD (j + 1) 0))
+      (segInit si p (bounds n (segmentCount n threads)) j) rs := by
+  have hlen := RunSegs.length h
+  rw [bounds_length] at hlen
+  obtain ⟨g, hg⟩ : ∃ g, gs[j]? = some g := ⟨gs[j], List.getElem?_eq_getElem (by omega)⟩
+  obtain ⟨si2, si', hwi, hab, h2, hoff, -, -, -, hat2⟩ := runSegs_getAt h j g hg
+  obtain rfl := RunSegsAt.unique hat hat2
+  rw [Nat.zero_add] at hwi hoff
+  have hs := segInit_same Ar hq hj (hoff.mono fun k ⟨j', _, hj', hc⟩ ↦ ⟨j', hj', hc⟩)
+  have hrun := segInit_run h2 p (bounds n (segmentCount n threads)) j
+  obtain ⟨y', hwy, -, e⟩ := segWalk_same hsz hwi hab hs.symm hrun.symm rfl
+  exact segRows_same hsz hwy (by rw [e]; exact hab) hrs hs hrun rfl
 
 /-- **The segments all ran**: every walk from the dispatch's memory gives an out. -/
 public theorem runSegs_some (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
