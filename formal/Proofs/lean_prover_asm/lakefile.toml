@@ -467,7 +467,20 @@ globs = ["ProverAsm.Layout.X64.Build.+"]
 [[lean_lib]]
 name = "ProverAsmLayoutTablesX64"
 roots = []
-globs = ["ProverAsm.Layout.X64.Tables.+"]
+globs = ["ProverAsm.Layout.X64.Tables.+",
+  "ProverAsm.Layout.X64.GPowInit.Closure",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Blk",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Calls",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Cuts",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Entry",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Facts",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Grow",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Loop",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Spec",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Start",
+  "ProverAsm.Layout.X64.GPowInit.Init",
+  "ProverAsm.Layout.X64.GPowInit.OfContracts",
+  "ProverAsm.Layout.X64.GPowInit.Spec"]
 # `cpu::prove`'s callees: `execute_with` and `prove_execution` (`ProverAsm/Contract/Prove/`).
 [[lean_lib]]
 name = "ProverAsmContractProve"
