@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.ExecOnce (SegRunPre)
 open ProverX64V3Clmul.Execute.Links (LinksRehashKept)
 open ProverX64V3Clmul.Execute.SegRun.Args (ArgsSpec argsFrame)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
-open ProverX64V3Clmul.Execute.WalkMem (MemGrowHoleSpec MemLinkHoleSpec MemSpreadHoleSpec InsMatch walkFrame)
+open ProverX64V3Clmul.Execute.WalkMem (MemGrowHoleSpec MemLinkHoleSpec MemConflictHoleSpec MemSpreadHoleSpec InsMatch walkFrame)
 open ProverX64V3Clmul.Execute.SegRun.Top.Merge
 open ProverX64V3Clmul.Hints (GPowHdr)
 
@@ -47,7 +47,8 @@ structure MergeLib [Host] (rt : Runtime) (S : Nat) : Prop where
   args : ArgsSpec rt (S - argsFrame)
   grow : MemGrowHoleSpec rt S
   link : MemLinkHoleSpec rt S
-  spread : MemSpreadHoleSpec False rt S
+  conflict : MemConflictHoleSpec rt S
+  spread : MemSpreadHoleSpec rt S
   outDrop : ProverX64V3Clmul.DropGlue.RunVec2.RunVec2DropSpecH rt S
   errDrop : ProverX64V3Clmul.DropGlue.GlueSpecH ProverX64V3Clmul.Execute.ExecuteExecErrorResult2.entryLabel 48 (fun _ _ ↦ True)
     ProverX64V3Clmul.DropGlue.execResultFree (fun _ _ ↦ []) rt S
@@ -74,8 +75,8 @@ theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustc
   table0 := E.held.table
   kit := E.kit
 
-theorem MergeLib.writes (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c) : MergeWrites c False :=
-  mergeWrites (L.callees hp E) ⟨L.grow, L.link, False.elim, L.spread, E.held.table⟩ ⟨L.free, L.errDrop⟩ L.rehash L.reserve L.memcpy
+theorem MergeLib.writes (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c) : MergeWrites c :=
+  mergeWrites (L.callees hp E) ⟨L.grow, L.link, L.conflict, L.spread, E.held.table⟩ ⟨L.free, L.errDrop⟩ L.rehash L.reserve L.memcpy
 
 /-- **The pool at a cut with another stack for `drain`**, which only has to fit (`hs`). -/
 theorem AtSite.withSd (h : AtSite c P σ l tb lv d) (hs : Sd + drainFrame + 232 ≤ c.S + walkFrame) : AtSite c { P with Sd := Sd } σ l tb lv d := by
@@ -131,9 +132,9 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
     · cases hr.det hx
     · cases hr.det hx
       cases hm.symm.trans hy
-  refine (ran_atFin (L'.callees hp E') (L'.writes hp E') hok h.pinned hlk fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)).mono fun fin h1 ↦ ?_
+  refine (ran_atFin (L'.callees hp E') (L'.writes hp E') h.pinned hlk fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)).mono fun fin h1 ↦ ?_
   rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1⟩, hpin⟩
-  · exact .inl h1
+  · exact .inl (h1.abort hok)
   · exact absurd hF.failed hok
   replace hA := hA.unpin
   have S := S1.unpin.withSd (Sd := P0.Sd) S0.ctx.stack.sd

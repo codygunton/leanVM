@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.BcmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountsOff
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaLoop
@@ -27,7 +27,7 @@ pool's (`SiteAt`).
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort FailStop)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
@@ -74,10 +74,11 @@ structure Callees [Host] (c : Ctx) : Prop where
   table0 : DlogTableAt c.σ0 c.m0.dmem c.tb0
   kit : KitImage c
 
-/-- **The failed merge or a stop** (`Fail` at 4355: the outputs' blocks given back). -/
+/-- **The failed merge or a stop** (`Fail` at 4355: the outputs' blocks given back). The stop is a failed allocation; only
+where the model's dispatch fails it may be a capacity overflow, of a conflict's message. -/
 def FailOrStop [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (st : MachineState) : Prop :=
-  AllocAbort st ∨ ∃ bl own σ tb, Fail c s t yp p n es' bl own σ tb st
+  FailStop (Failed c p n yp) st ∨ ∃ bl own σ tb, Fail c s t yp p n es' bl own σ tb st
 
 /-- **The segments' run returned** (2131): what the join of the workers hands to the merge: `Ran`, the outputs' bytes in
 RBX, what the outputs hold (`RanSegs`, `RanKeep`, `RanCounts`) and the counts of the serial state at the pass's head
@@ -95,11 +96,11 @@ structure AtRan [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) 
 
 /-- **The second half of output `j`'s merge**, from `MidAt` (2767) to `OutDone` (3620): the segment's links moved, its
 events replayed, its counts made serial, the run set to the stop. The links' blocks of output `j` are given back (`own' ⊆ own`). The counts and the links fit by `HeadBy`
-(`fits_of_countsBy`). `X`: a merge may fail. -/
-def MergeWrites [Host] (c : Ctx) (X : Prop) : Prop :=
+(`fits_of_countsBy`). -/
+def MergeWrites [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit}
     {bl own ab : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState},
-    j < segmentCount n c.threads → HeadBy s → (Failed c p n yp → X) → MidAt c s t yp p n j es' bl own ab σ tb st →
+    j < segmentCount n c.threads → HeadBy s → MidAt c s t yp p n j es' bl own ab σ tb st →
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ OutDone c s t yp p n j es' bl' own' σ' tb' st') st
 
@@ -131,11 +132,11 @@ theorem mergeHead_mid (C : Callees c) (hM : MergeHead c s t yp p n j es' bl own 
   have hKR := C.kit.roOff hM.base.sofar
   obtain ⟨lines, hlo, hlines⟩ := hM.site.lines
   have stop : ∀ {st'}, AllocAbort st' → FailOrStop c s t yp p n es' st' ∨
-      ∃ bl' ab σ' tb', MidAt c s t yp p n j es' bl' own ab σ' tb' st' := fun h ↦ .inl (.inl h)
+      ∃ bl' ab σ' tb', MidAt c s t yp p n j es' bl' own ab σ' tb' st' := fun h ↦ .inl (.inl (.inl h))
   have fin : ∀ {tb0 : Option GPowHdr} {st'}, (AllocAbort st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb0 st') → FailOrStop c s t yp p n es' st' ∨
       ∃ bl' ab σ' tb', MidAt c s t yp p n j es' bl' own ab σ' tb' st' := fun h ↦
-    .inl (h.imp id fun ⟨own', σ', _, h⟩ ↦ ⟨bl, own', σ', _, h⟩)
+    .inl (h.imp .inl fun ⟨own', σ', _, h⟩ ↦ ⟨bl, own', σ', _, h⟩)
   have kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
       FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) _ st' := fun σ1 ab st' h ↦
     (h.next hp hL C.free C.drop).mono fun _ ↦ fin
@@ -154,7 +155,7 @@ theorem mergeHead_mid (C : Callees c) (hM : MergeHead c s t yp p n j es' bl own 
         .done _ (.inr ⟨bl', ab, σ', tb', hMid, hHW, hNx, hk, it, g5, hg5, hT⟩)
 
 /-- **Every output merged**, from `MergeHead j`. -/
-theorem merge_loop {X : Prop} (C : Callees c) (hW : MergeWrites c X) (hcb : HeadBy s) (hX : Failed c p n yp → X) : ∀ (k j : Nat) {bl own : List Region} {σ : RtState}
+theorem merge_loop (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s) : ∀ (k j : Nat) {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState}, j + k = segmentCount n c.threads → 0 < k →
     MergeHead c s t yp p n j es' bl own σ tb st →
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
@@ -166,18 +167,18 @@ theorem merge_loop {X : Prop} (C : Callees c) (hW : MergeWrites c X) (hcb : Head
     refine (mergeHead_mid C hM).bind fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨bl1, ab, σ1, tb1, h1⟩
     · exact .done _ (.inl h1)
-    refine (hW (by omega) hcb hX h1).bind fun st2 h2 ↦ ?_
+    refine (hW (by omega) hcb h1).bind fun st2 h2 ↦ ?_
     rcases h2 with h2 | ⟨bl2, own2, σ2, tb2, hsub, h2⟩
     · exact .done _ (.inl h2)
     refine (outDone_next C.code C.layout h2 (countsSpec c)).bind fun st3 h3 ↦ ?_
     rcases h3 with ⟨hj, -, h3⟩ | ⟨-, h3⟩
-    · refine (merge_loop C hW hcb hX k (j + 1) (by omega) (by omega) h3).mono fun _ h ↦ h.imp_right ?_
+    · refine (merge_loop C hW hcb k (j + 1) (by omega) (by omega) h3).mono fun _ h ↦ h.imp_right ?_
       exact fun ⟨bl', own', σ', tb', hs, h⟩ ↦ ⟨bl', own', σ', tb', fun _ hb ↦ hsub (hs hb), h⟩
     · exact .done _ (.inr ⟨bl2, own2, σ2, tb2, hsub, h3⟩)
 
 /-- **From the segments' run to `finish`** (`AtRan` at 2131 to `AtFin` at 3625, with the pool's site), or the failed merge,
 or a stop. -/
-theorem ran_atFin {X : Prop} (C : Callees c) (hW : MergeWrites c X) (hX : Failed c p n yp → X) (h : AtRan c s t yp p n es' bl own σ tb st)
+theorem ran_atFin (C : Callees c) (hW : MergeWrites c) (h : AtRan c s t yp p n es' bl own σ tb st)
     (hlk : ProverAsm.Model.Segments.LinksBy s)
     (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → c.pin ob) :
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
@@ -192,10 +193,10 @@ theorem ran_atFin {X : Prop} (C : Callees c) (hW : MergeWrites c X) (hX : Failed
     (hpin ob hK.keep.outVec.2)).bind
     fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨-, h1⟩ | ⟨own', σ', -, h1⟩
-  · exact .done _ (.inl (.inl h1))
+  · exact .done _ (.inl (.inl (.inl h1)))
   · obtain ⟨v, hv, -⟩ := hR.pass
     have h2 := (ProverAsm.Model.Segments.prep_segs hv.prep).1
-    exact merge_loop C hW ⟨h.counts, hlk⟩ hX (segmentCount n c.threads) 0 (Nat.zero_add _) (by omega) h1
+    exact merge_loop C hW ⟨h.counts, hlk⟩ (segmentCount n c.threads) 0 (Nat.zero_add _) (by omega) h1
   · exact .done _ (.inl (.inr ⟨bl, own', σ', tb, h1⟩))
 
 end

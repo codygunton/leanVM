@@ -14,7 +14,7 @@ walk:
 
 - `MemCallPre.holed`, `LinkPoolsOk.holed`, `ErrArgs.holed`: a call's precondition at `rt.holed H`, `H` unmapped;
 - `MemCallPost.unholed`: its return there is one at `rt`, `H` unmapped still;
-- `memGrowHole_of_holed`, `memLinkHole_of_holed`, `memSpreadHole_of_holed` (where the model's `spread` succeeds).
+- `memGrowHole_of_holed`, `memLinkHole_of_holed`, `memConflictHole_of_holed`, `memSpreadHole_of_holed`.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -165,15 +165,28 @@ theorem ErrArgs.holed [Kraken.Labels] {H : BitVec 64 → Prop} {σ : RtState} {S
 section
 variable [Host] {rt : Runtime} {S : Nat}
 
+/-- **`Mem::conflict` leaves the hole alone**, from its contract at the runtimes that also own bytes of
+the hole. -/
+theorem memConflictHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → MemConflictSpec (rt.holed H) S) :
+    MemConflictHoleSpec rt S := by
+  intro σ hm x tb v m ⟨P, ha, hlt⟩
+  have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
+  refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ hm x tb v m
+    ⟨P.holed hH, ha.holed hH, hlt⟩).mono fun st hst ↦ hst.imp_left fun ⟨hpc, hsp, hr⟩ ↦
+      ⟨hpc, hsp, ?_⟩
+  obtain ⟨eb, hr⟩ := hr
+  obtain ⟨hr, hH'⟩ := hr.unholed hH
+  exact ⟨⟨eb, hr⟩, holeKept_of_unmapped hH'⟩
+
 /-- **`Mem::spread` leaves the hole alone**, from its contract at the runtimes that also own bytes of
 the hole. -/
 theorem memSpreadHole_of_holed (h : ∀ H, (∀ p, H p → InHole p) → Spread.MemSpreadKeepSpec (rt.holed H) S) :
-    MemSpreadHoleSpec False rt S := by
-  intro σ hm x tb v m ⟨P, ha, hok⟩
+    MemSpreadHoleSpec rt S := by
+  intro σ hm x tb v m ⟨P, ha⟩
   have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
-  refine ((h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ hm x tb v).abort m
-    ⟨⟨P.holed hH, ha.holed hH⟩, fun ⟨e, he⟩ ↦ hok.resolve_left id (by rw [he]; rfl)⟩).mono fun st hst ↦ hst.imp_left fun ⟨hpc, hsp, hr⟩ ↦
-      ⟨hpc, hsp, ?_⟩
+  refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ hm x tb v m
+    ⟨P.holed hH, ha.holed hH⟩).mono fun st hst ↦
+      hst.imp (fun ⟨hpc, hsp, hr⟩ ↦ ⟨hpc, hsp, ?_⟩) (·.imp fun ⟨e, he⟩ ↦ by beta_reduce; rw [he]; rfl)
   cases he : x.spread (u32Arg m .rdx) v with
   | ok x' =>
     simp only [he] at hr ⊢
@@ -191,6 +204,7 @@ end
 
 #guard_axioms memGrowHole_of_holed
 #guard_axioms memLinkHole_of_holed
+#guard_axioms memConflictHole_of_holed
 #guard_axioms memSpreadHole_of_holed
 
 end ProverX64V3Clmul.Execute.WalkMem

@@ -33,7 +33,7 @@ The runtime `rt` is any: a caller that must leave the hole alone takes them at `
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.X64
-open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
+open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 
 public section
 
@@ -68,7 +68,7 @@ theorem memLink_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 248 
 
 /-- **`ExecError::new`.** -/
 theorem execErrorNew_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 576 ≤ S) :
-    ExecErrorNewSpec rt S := by
+    ExecErrorNewAllocSpec rt S := by
   obtain ⟨_, he⟩ := hp.execErrorNew
   obtain ⟨S', rfl⟩ : ∃ S', S = S' + 144 := ⟨S - 144, by omega⟩
   have hc := hc.up (Nat.le_add_right S0 32)
@@ -76,7 +76,7 @@ theorem execErrorNew_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 +
     (Fmt.formatInner_spec (S := S0 + 32 + 400) hp.format hc.malloc hc.realloc hc.memcpy (Nat.le_refl _) (by omega))
     (by omega)
   exact fun σ ↦ (ErrNew.execErrorNew_spec (rt := rt.withBudget (S0 + 32)) he hc.seqOk
-    (show S0 + 32 ≤ S' by omega) hfmt σ).orStop
+    (show S0 + 32 ≤ S' by omega) hfmt σ)
 
 /-- **`Mem::conflict`.** -/
 theorem memConflict_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :

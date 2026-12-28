@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountsStage
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EventsStage
 
@@ -55,19 +55,19 @@ public section
 variable [Host] {c : Ctx}
 
 /-- **The second half of an output's merge** from its stages. -/
-theorem mergeWrites_of_links {X : Prop} (C : Callees c) (E : EvCallees c X) (D : EvDrops c) (hLk : LinksStage c) :
-    MergeWrites c X := by
-  intro s t yp p n j es' bl own ab σ tb st _ hcb hX hM
+theorem mergeWrites_of_links (C : Callees c) (E : EvCallees c) (D : EvDrops c) (hLk : LinksStage c) :
+    MergeWrites c := by
+  intro s t yp p n j es' bl own ab σ tb st _ hcb hM
   refine (hLk hM).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨bl1, own1, σ1, tb1, l, m, it, g, hs, hg, hE, hA, hall⟩
-  · exact .done _ (.inl (.inl h1))
-  refine (events_stage (E.imp hX) D C.code C.layout C.kit hg hE hA hall).bind fun st2 h2 ↦ ?_
+  · exact .done _ (.inl (.inl (.inl h1)))
+  refine (events_stage E D C.code C.layout C.kit hg hE hA hall).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨bl2, σ2, tb2, m2, g2, hg2, hE2, hA2⟩ | ⟨bl2, σ2, tb2, hF⟩
   · exact .done _ (.inl (.inl h2))
-  · exact (counts_stage C hcb hg2 hE2 hA2).mono fun _ h ↦ h.elim (fun h ↦ .inl (.inl h))
+  · exact (counts_stage C hcb hg2 hE2 hA2).mono fun _ h ↦ h.elim (fun h ↦ .inl (.inl (.inl h)))
       fun ⟨bl', σ', tb', h⟩ ↦ .inr ⟨bl', own1, σ', tb', hs, h⟩
   · exact (hF.next C.code C.layout C.free C.drop).mono fun _ h ↦
-      .inl (h.imp id fun ⟨own', σ', _, h⟩ ↦ ⟨bl2, own', σ', tb2, h⟩)
+      .inl (h.imp .inl fun ⟨own', σ', _, h⟩ ↦ ⟨bl2, own', σ', tb2, h⟩)
 
 end
 

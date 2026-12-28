@@ -207,7 +207,7 @@ block `eb` new, none of the `Mem`'s blocks; the `Mem` unchanged; `TABLE`'s `Once
 `onceOff`) unchanged, so that a table not built stays not built and the error's block is none of
 its blocks (`MemCallPost` alone would let the call build it). -/
 def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memConflictLabel)
+  ∀ σ hm (x : Mem GPow) tb (v : E), Shim.SpecOrAlloc (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
       u32Arg m .rdx < x.used)
     (fun m m' ↦ let out := reg m .rdi

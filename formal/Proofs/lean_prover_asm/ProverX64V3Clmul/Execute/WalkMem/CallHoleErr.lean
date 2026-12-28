@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.WalkMem.CallHole
 
 /-!
@@ -13,7 +13,7 @@ keeps the g-power table of the `Mem` it leaves.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open ProverX64V3Clmul.Runtime (SpecOrAbort)
+open ProverX64V3Clmul.Runtime (SpecOrAbort SpecOrFail)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters (E)
 open ProverAsm.Model.Execute (Mem)
@@ -33,7 +33,7 @@ def MemLinkHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`Mem::conflict`** (`MemConflictSpec`), the hole left alone. -/
 def MemConflictHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrAbort (Kraken.label! memConflictLabel)
+  ∀ σ hm (x : Mem GPow) tb (v : E), Shim.SpecOrAlloc (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
       u32Arg m .rdx < x.used)
     (fun m m' ↦ (∃ eb, MemCallPost rt S σ (reg m .rsi) hm x tb x (InRange (reg m .rdi) errBytes) eb
@@ -44,10 +44,10 @@ def MemConflictHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
             WordAt m'.dmem (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 w) m m') ∧ HoleKept m m')
 
 /-- **`Mem::spread`** (`Spread.MemSpreadKeepSpec`), the hole left alone. -/
-def MemSpreadHoleSpec [Host] (X : Prop) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrAbort (Kraken.label! memSpreadLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
-      (X ∨ (x.spread (u32Arg m .rdx) v).toOption ≠ none))
+def MemSpreadHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memSpreadLabel)
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
+    (fun m ↦ (x.spread (u32Arg m .rdx) v).toOption = none)
     (fun m m' ↦ (match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) errBytes) []
           (fun _ m' ↦ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1)) m m'

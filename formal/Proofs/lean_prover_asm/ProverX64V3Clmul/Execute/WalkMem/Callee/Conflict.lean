@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
+public import ProverX64V3Clmul.Execute.SegWalk.ErrCallees
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Closure20
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
@@ -25,6 +26,7 @@ is a stop); `wMid` from there to the call, the cell (a region at the `cmov`'s va
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Conflict
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Calib
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.MemConflict ProverX64V3Clmul.Execute.SegWalk
@@ -142,7 +144,7 @@ variable [Host] {k : Nat}
 
 /-- **`Mem::conflict` meets `MemConflictSpec`**, from `ExecError::new`'s contract. -/
 public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (he : ExecErrorNewSpec rt S) : MemConflictSpec rt (S + 80) := by
+    (he : ExecErrorNewAllocSpec rt S) : MemConflictSpec rt (S + 80) := by
   intro σ hm x tb v m hpre
   obtain ⟨P, hargs, hc⟩ := hpre
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
@@ -305,10 +307,20 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hused64,
         Nat.mod_eq_of_lt (by omega)] at this
       omega
-  · -- The bounds check's panic: a stop.
-    rintro st ⟨-, -, hpc⟩
-    exact .done _ (.inr ⟨"_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check",
-      by simp [stopEntries], hpc.1⟩)
+  · -- The bounds check's panic: refuted, the page `i` is below the pages' count.
+    rintro st ⟨-, hcs, -⟩
+    exfalso
+    have hc0 := hcs.1
+    have hpagesW : WordAt m.dmem (ma + 16#64) 8 x.pages := hpt.len
+    have hL16 : env.load 1 16 8 = BitVec.ofNat 64 x.pages := by
+      rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
+      show BitVec.ofNat 64 (wordOf m.dmem (ma + BitVec.ofNat 64 16) 8) = _
+      rw [hpagesW.2]
+    have hpages64 : x.pages < 2 ^ 64 := hpagesW.2 ▸ ProverAsm.Runtime.LibcWitness.wordOf_lt _ _
+    have hi' : c / 65536 < x.pages := hi
+    simp only [SBool.eval, Sym.eval, hL16, hC, page_eval c hc32, CmpOp.apply, BitVec.ult, low_W64, Bool.not_eq_true',
+      decide_eq_false_iff_not, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hpages64, Nat.mod_eq_of_lt (hi'.trans hpages64)] at hc0
+    exact hc0 hi'
   rintro st1 ⟨hm1, -, hpc1⟩
   obtain ⟨hr81, hrsp1, hrsi1, hrcx1, hrdi1, hrdx1, hmem1⟩ := ent_leaves
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq_ro hwf hmem1
@@ -455,7 +467,7 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
       omega
     · rw [hrsi']
       exact (hppS _ fun q hq ↦ hs2 q fun h ↦ (hR q hq).2.2.2.2.1 (hin q h)).1
-  refine call_leafS (env := env2) (Stp := AtStop) hpc2 (he σ) hpre2
+  refine call_leafS (env := env2) (Stp := AtAllocFailure) hpc2 (he σ) hpre2
     (fun st3 hpc3 hrsp3 hQ ↦ ?_) (fun st h ↦ .done _ (.inr h))
   obtain ⟨hdf3, σ', eb, hpost, hno', hnew, hswap, hhand, -⟩ := hQ
   /- The return. -/

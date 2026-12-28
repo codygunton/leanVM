@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.X64
 open ProverX64V3Clmul.Execute.SegRun.Args (argsFrame)
-open ProverX64V3Clmul.Execute.WalkMem (MemGrowHoleSpec MemLinkHoleSpec MemSpreadHoleSpec)
+open ProverX64V3Clmul.Execute.WalkMem (MemGrowHoleSpec MemLinkHoleSpec MemConflictHoleSpec MemSpreadHoleSpec)
 open ProverX64V3Clmul.Execute.SegRun.Top.Merge (MergePlaced)
 
 public section
@@ -32,7 +32,7 @@ variable [Host] {rt : Runtime} {S0 S Sw off : Nat} {tb cell : BitVec 64}
 /-- **The functions that the merge calls.** -/
 theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 176 + argsFrame ≤ S)
     (hp : MergePlaced) (hdk : DfKept) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
-    (hspread : MemSpreadHoleSpec False rt S) :
+    (hconf : MemConflictHoleSpec rt S) (hspread : MemSpreadHoleSpec rt S) :
     MergeLib rt S := by
   obtain ⟨_, hra⟩ := hp.rustAlloc
   obtain ⟨_, har⟩ := hp.args
@@ -60,6 +60,7 @@ theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS :
       args := Args.args_spec har hre
       grow := hgrow
       link := hlink
+      conflict := hconf
       spread := hspread
       outDrop := DropGlue.RunVec2.runVec2DropH_placed hod hrd hsd hdk hc.free (by omega)
       errDrop := DropGlue.ExecResult.execResultDropH_spec hed hdk hc.free (by omega)

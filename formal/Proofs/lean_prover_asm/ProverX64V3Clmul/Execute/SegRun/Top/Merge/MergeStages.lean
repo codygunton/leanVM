@@ -28,10 +28,10 @@ public section
 /-- **The second half of an output's merge**: links, events, counts and end. Beside the merge's callees (`C`, `E`,
 `D`), the
 links' `reserve_rehash` (`hr`), `Vec<u32>`'s `do_reserve_and_handle` (`hrs`) and `memcpy` (`hcp`). -/
-theorem mergeWrites [Host] {c : Ctx} {X : Prop} (C : Callees c) (E : EvCallees c X) (D : EvDrops c)
+theorem mergeWrites [Host] {c : Ctx} (C : Callees c) (E : EvCallees c) (D : EvDrops c)
     (hr : LinksRehashKept c.rt (c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 c.rt (c.S + walkFrame)) (hcp : MemcpySpec (c.S + walkFrame)) :
-    MergeWrites c X :=
+    MergeWrites c :=
   mergeWrites_of_links C E D fun h ↦ links_stage C hr hrs hcp h
 
 end

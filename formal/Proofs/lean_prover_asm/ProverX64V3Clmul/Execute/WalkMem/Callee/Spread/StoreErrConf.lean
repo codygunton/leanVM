@@ -18,6 +18,7 @@ frame; the error's block none of the `Mem`'s.
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Hints
 open NativeRustcX64.Sym (addr_add)
 open ProverX64V3Clmul.Execute.MemSpread
@@ -57,7 +58,7 @@ stop. -/
 theorem conf_step (hP : c.Pre) (hconf : MemConflictSpec c.rt c.S) {x : Mem GPow} {todo : List Nat}
     {p : Nat} {ps0 : List Nat} {st : MachineState} (h : ConfAt c k x todo p ps0 st)
     (hlt : p < x.used) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtConf c k st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtConf c k st' ∨ AtAllocFailure st') st := by
   obtain ⟨hpc, hret, s, th, mh, ps, i, m0, rfl, hrest, E, h14, I, hrsp, hr12, hr15, hA, hT, hrdi,
     hrsi, hrdx, hrcx, hkr⟩ := h
   have hF0 := hP.F_toNat

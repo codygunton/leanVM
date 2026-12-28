@@ -1,6 +1,5 @@
 module
 
-public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvBack
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvVals
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
@@ -18,7 +17,6 @@ public import ProverX64V3Clmul.Execute.WalkMem.CallHole
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
-open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Mem)
@@ -182,12 +180,12 @@ theorem EvM.memCall (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : Ev
     (hcov : ((evB i r).dirty ++ Serial.writable ++ clim).all
       (covered [] (exOf [] memRes) (evB i r) (evB r r')) = true)
     {ret : Mem GPow → List Region → MachineData → Prop}
-    (hcall : ∀ {σ : RtState} {hm0 : MemHdrs} {tb : Option GPowHdr} {rest : List Region},
+    {Stp : MachineState → Prop} (hcall : ∀ {σ : RtState} {hm0 : MemHdrs} {tb : Option GPowHdr} {rest : List Region},
       AtCall F.c σ hm0 (gless mo) tb rest st1.data → Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ ∃ (mo' : Mem GPow) (eb : List Region),
-          CallBack F.c σ hm0 (gless mo) (gless mo') tb rest eb W st1.data st'.data ∧ ret mo' eb st'.data) ∨ AllocAbort st')
+          CallBack F.c σ hm0 (gless mo) (gless mo') tb rest eb W st1.data st'.data ∧ ret mo' eb st'.data) ∨ Stp st')
         ⟨st1.data, Kraken.Labels.label! lab⟩)
-    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', Stp st' → R st')
     (kB : ∀ (mo' : Mem GPow) (eb : List Region) (g' : Nat → BitVec 64) (st' : MachineState),
       EvM F (evB r r') eb l m mo' g' st' → ret mo' eb st'.data →
       (∀ q, calleeSaved q = true → S.reg q = some (.reg q) → reg st'.data q = reg st.data q) →
@@ -233,7 +231,7 @@ theorem EvM.memCall (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : Ev
     have hin := List.mem_append_left F.ab hO.blocks.1
     exact quiet_live hL hso1 (b := (ob, outBytes * gs.length)) (List.mem_append_right _ hin)
       (hrest _ (List.mem_append_right _ hin)) (by rw [h45]; exact slot_in hj hx)
-  refine (At2.callS (Stp := AllocAbort) (B := evB r r') (H' := NoH) (Pc := fun m1 ↦ m1 = st1.data)
+  refine (At2.callS (Stp := Stp) (B := evB r r') (H' := NoH) (Pc := fun m1 ↦ m1 = st1.data)
     (Qc := fun m1 m' ↦ ∃ (mo' : Mem GPow) (eb : List Region),
       CallBack F.c σ hm0 (gless mo) (gless mo') tb (rs ++ (F.own ++ F.ab)) eb W m1 m' ∧ ret mo' eb m')
     (P' := fun g' m' ↦ BaseG F.c F.it g' ∧ g' 45 = g 45 ∧
