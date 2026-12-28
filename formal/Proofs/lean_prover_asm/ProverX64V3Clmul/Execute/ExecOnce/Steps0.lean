@@ -18,7 +18,7 @@ From each cut of part P0, the run reaches the next cut with its facts (`Facts0`)
 - `ret_step`: the return, as the contract asks.
 
 Open: `cmp`'s step (its `format_inner` call, `TwiceFormatSpec`) and `errNew`'s
-(`ExecError::new`'s call, `ExecErrorNewSpec`).
+(`ExecError::new`'s call, `ExecErrorNewAllocSpec`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -26,7 +26,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
-open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
+open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverAsm.Model.Execute (maxCells)
 

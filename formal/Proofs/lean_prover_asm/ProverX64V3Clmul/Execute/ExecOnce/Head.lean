@@ -20,7 +20,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
-open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec)
+open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverAsm.Model.Execute (RHint)
 open ProverAsm.Statement (AtAllocFailure)
@@ -100,7 +100,7 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
   · exact outer _ g' s1 h le_rfl
 
 /-- **An early error**: `ExecError::new`, the error's word, the return. -/
-theorem err_run (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec c.rt c.S) {g : Nat → BitVec 64}
+theorem err_run (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpec c.rt c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ EarlyErr c st' ∨ AtAllocFailure st') st := by
   refine (errNew_step hp he hnew hA).bind fun s1 h ↦ ?_
@@ -183,7 +183,7 @@ theorem hints_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.leng
 /-- **From the entry to `Plan::new`'s dispatch** (`tlsC`), or an early error's return, or an allocation failure. -/
 theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length) (he2 : Entry2 c nc hs ctrl N)
     (hidx : TlsIdx c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hfmt : TwiceFormatSpec c.rt c.S)
-    (hnew : ExecErrorNewSpec c.rt c.S) (hcal : CallocSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) {tb : BitVec 64}
+    (hnew : ExecErrorNewAllocSpec c.rt c.S) (hcal : CallocSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) {tb : BitVec 64}
     (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
       AtAllocFailure st) ⟨c.m0, Host.addrOf k⟩ := by

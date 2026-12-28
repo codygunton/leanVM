@@ -19,7 +19,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region InRegions LiveSwap NotOwned)
 open ProverX64V3Clmul.Execute.SegRun (Fr)
-open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewSpec ErrNewPre ErrNewPost NewErrAt OutOk
+open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec ErrNewPre ErrNewPost NewErrAt OutOk
   NewStringAt errBytes faultBytes u32Arg SitesAt sitesFoot sitesFoot_of_agree faultTag)
 open ProverX64V3Clmul.Hints (HandedAll ConstArea)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
@@ -117,7 +117,7 @@ theorem outOk_res (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → c.
 
 /-- **`errNew`'s step**: `ExecError::new`'s return at `errRet`, the error (`OutOfMemory`, or
 `Witness` with its message) one word into the result, or a stop. -/
-theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewSpec c.rt c.S)
+theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c errRet (PR c) g' st') ∨ ProverAsm.Statement.AtAllocFailure st')
       st := by

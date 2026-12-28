@@ -538,7 +538,8 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.OnceCell",
   "ProverAsm.Runtime.OnceJob",
   "ProverAsm.Runtime.AllocWalk",
-  "ProverAsm.Runtime.ClaimDrains"]
+  "ProverAsm.Runtime.ClaimDrains",
+  "ProverAsm.Runtime.SharedRealloc"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.
