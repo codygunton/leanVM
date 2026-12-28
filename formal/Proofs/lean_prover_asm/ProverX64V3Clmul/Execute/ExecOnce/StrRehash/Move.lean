@@ -102,7 +102,7 @@ variable [Host] {rt : Runtime} {S j k' : Nat} {tb : BitVec 64} {N R W : BitVec 6
   {mp mu : String → Option Nat} {m0 : MachineData} {b G i s : Nat} {stop : MachineState → Prop} {st : MachineState}
 
 /-- **The slot `s` of the new table gets the entry of the old bucket `i`.** -/
-theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at133 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Got S N R W ctrl t mp m0 nb b G i s u mu st.data) (hpc : st.pc = Host.addrOf (k' + 133))
     (cont : ∀ st1 u' mu' c, Lp S N R W ctrl t mp m0 nb b G (i + 1) u' mu' st1.data → 16 * G + c = i + 1 → c ≤ 16 →
       Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st1.data .rbp) → st1.pc = Host.addrOf (k' + 53) →
@@ -123,7 +123,7 @@ theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
     omega
   obtain ⟨-, hom, how, -⟩ := pre_held he h0
   -- The control byte.
-  refine goWalk (Ws := [(nb + BitVec.ofNat 64 (24 * b + s), 1)]) (Rs := []) (j := 0) hp w133 he.fn.stack hS h.mid.base.frm.stk
+  refine goWalk (Ws := [(nb + BitVec.ofNat 64 (24 * b + s), 1)]) (Rs := []) (j := 0) hp w133 he.stack hS h.mid.base.frm.stk
     (fun w hw ↦ by rw [List.mem_singleton] at hw; rw [hw]; exact h.mid.newWr hn (Nat.succ_pos _) (by omega)) (fun _ h ↦ nomatch h)
     (List.pairwise_singleton _ _) (fun _ _ _ h ↦ nomatch h) hpc (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩
     ⟨h.mid.base.frm.fm.rsp, trivial⟩ trivial (fun _ h ↦ nomatch h) ⟨al0 rfl (add64.trans (by
@@ -134,7 +134,7 @@ theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
   subst hlf
   obtain ⟨hm1, -, hpc1⟩ := hh
   have hW1 := (h.mid.newWr hn (o := 24 * b + s) (k := 1) (Nat.succ_pos _) (by omega) (bs := oldBlk ctrl t)).win
-  have hf1 := h.mid.base.frm.next (Ws := [(nb + BitVec.ofNat 64 (24 * b + s), 1)]) he.fn.stack hS
+  have hf1 := h.mid.base.frm.next (Ws := [(nb + BitVec.ofNat 64 (24 * b + s), 1)]) he.stack hS
     (fun w hw ↦ by rw [List.mem_singleton] at hw; rw [hw]; exact hW1) hm1 hk1 hs1 (b := 8) rfl rfl rfl
   have hB1 := h.mid.base.put hn hf1 hoff1 fun w hw q hq ↦ by
     rw [List.mem_singleton] at hw
@@ -147,7 +147,7 @@ theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
   have hmir : ∀ {bs : List (BitVec 64 × Nat)}, Rng S m0 st1.data (AllocWr S W m0 (tabBlk nb b :: bs))
       (nb + BitVec.ofNat 64 (24 * b + RawTable.mirrorPos (b - 1) s), 1) := fun {bs} ↦
     rng_part hM1 hn.noWrap (fun _ hq ↦ .inr (.inr ⟨_, List.mem_cons_self, hq⟩)) (fun _ hi ↦ hn.safe hi) (Nat.succ_pos _) (by omega)
-  refine goWalk (Ws := [(nb + BitVec.ofNat 64 (24 * b + RawTable.mirrorPos (b - 1) s), 1)]) (Rs := []) (j := 0) hp w134 he.fn.stack hS
+  refine goWalk (Ws := [(nb + BitVec.ofNat 64 (24 * b + RawTable.mirrorPos (b - 1) s), 1)]) (Rs := []) (j := 0) hp w134 he.stack hS
     hf1.stk (fun w hw ↦ by rw [List.mem_singleton] at hw; rw [hw]; exact hmir) (fun _ h ↦ nomatch h)
     (List.pairwise_singleton _ _) (fun _ _ _ h ↦ nomatch h) hpc1 (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩
     ⟨hf1.fm.rsp, trivial⟩ trivial (fun _ h ↦ nomatch h) ⟨?_, trivial⟩ trivial [(1, 0, 1)] (b := 8) (by decide +kernel) rfl (by decide)
@@ -161,7 +161,7 @@ theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨hm2, -, hpc2⟩ := hh
-  have hf2 := hf1.next (Ws := [(nb + BitVec.ofNat 64 (24 * b + RawTable.mirrorPos (b - 1) s), 1)]) he.fn.stack hS
+  have hf2 := hf1.next (Ws := [(nb + BitVec.ofNat 64 (24 * b + RawTable.mirrorPos (b - 1) s), 1)]) he.stack hS
     (fun w hw ↦ by rw [List.mem_singleton] at hw; rw [hw]; exact (hmir (bs := [])).win) hm2 hk2 hs2 (b := 8) rfl rfl rfl
   have hB2 := hB1.put hn hf2 hoff2 fun w hw q hq ↦ by
     rw [List.mem_singleton] at hw
@@ -183,7 +183,7 @@ theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
     rng_part hM2 hn.noWrap (fun _ hq ↦ .inr (.inr ⟨_, List.mem_cons_self, hq⟩)) (fun _ hi ↦ hn.safe hi) (Nat.succ_pos _) (by omega)
   have hold := hB2.oldRng (nb := nb) (b := b) he h0 (o := 24 * (t.mask + 1 - 1 - i)) (k := 24) (Nat.succ_pos _) (by omega)
   refine goWalk (Ws := [(nb + BitVec.ofNat 64 (24 * (b - 1 - s)), 24)])
-    (Rs := [(oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i)), 24)]) (j := 0) hp w140 he.fn.stack hS
+    (Rs := [(oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i)), 24)]) (j := 0) hp w140 he.stack hS
     hf2.stk (fun w hw ↦ by rw [List.mem_singleton] at hw; rw [hw]; exact hnew)
     (fun r hr ↦ by rw [List.mem_singleton] at hr; rw [hr]; exact hold) (List.pairwise_singleton _ _) (fun w hw r hr ↦ ?_) hpc2
     (by decide +kernel) rfl ⟨rfl, rfl, rfl, trivial⟩ ⟨hf2.fm.rsp, trivial⟩ trivial (fun _ h ↦ nomatch h)
@@ -203,7 +203,7 @@ theorem at133 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
       (∀ j < 8, findWrite 1 (8 + j) S1.mem = some (.load 2 8 8, j)) → (∀ j < 8, findWrite 1 (16 + j) S1.mem = some (.load 2 16 8, j)) →
       Mid S N R W ctrl t m0 nb b (exD t m0 b) (u.setSlot s (t.key i) (t.val i) (h2 (strFoldHash (t.key i)))) st3.data := by
     intro S1 hm hsp g0 g8 g16
-    have hf3 := hf2.next (Ws := [(nb + BitVec.ofNat 64 (24 * (b - 1 - s)), 24)]) he.fn.stack hS
+    have hf3 := hf2.next (Ws := [(nb + BitVec.ofNat 64 (24 * (b - 1 - s)), 24)]) he.stack hS
       (fun w hw ↦ by rw [List.mem_singleton] at hw; rw [hw]; exact (hnew (bs := [])).win) hm hk3 hs3 (b := 8) rfl rfl hsp
     have hB3 := hB2.put hn hf3 hoff3 fun w hw q hq ↦ by
       rw [List.mem_singleton] at hw

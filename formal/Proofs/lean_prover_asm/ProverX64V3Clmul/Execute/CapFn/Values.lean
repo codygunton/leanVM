@@ -16,6 +16,7 @@ The code's sizes for `x` entries of `s` bytes, as terms of the registers that ho
   power by `lzcnt` of the quotient less one and a shift of all ones. `BkOk x b`: `b` buckets are a power of two of at least 4 and at
   most `2^62` that holds `x` entries.
 - the block of `b` buckets: `xS` the entries' bytes rounded up to 16, `tS` with the control bytes (`nbN`), `capS` the new `growth_left`.
+- `halfB`, `needB`: what `reserve_rehash` computes from its table before the call.
 - the checks: `mulGt` the entries' bytes, `layC` the layout.
 -/
 
@@ -90,6 +91,25 @@ def smallB (x : BitVec 64) : BitVec 64 :=
     BinOp.apply .add .W64 (BitVec.ofNat 64 8)
       (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 8))
   else BitVec.ofNat 64 4
+
+/-! ## What `reserve_rehash` asks for -/
+
+/-- The capacity of a table of more than 8 buckets, as `reserve_rehash` computes it from the mask. -/
+def bigB (M : BitVec 64) : BitVec 64 :=
+  BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 M (BitVec.ofNat 64 1)) (BitVec.ofNat 64 18446744073709551608))
+    (BinOp.apply .shr .W64 (BinOp.apply .add .W64 M (BitVec.ofNat 64 1)) (BitVec.ofNat 64 3))
+
+/-- Whether half the capacity of the mask `M` holds `A` more entries than `I`. -/
+def halfB (M I A : BitVec 64) : Bool :=
+  let c := BinOp.apply .shr .W64 (if CmpOp.apply .ult .W64 M (BitVec.ofNat 64 8) = true then M else bigB M) (BitVec.ofNat 64 1)
+  CmpOp.apply .ult .W64 (BinOp.apply .add .W64 I A) c || CmpOp.apply .eq .W64 (BinOp.apply .add .W64 I A) c
+
+/-- The capacity to ask for: one more than the old one, or `A` more entries. -/
+def needB (M I A : BitVec 64) : BitVec 64 :=
+  let c := if CmpOp.apply .ult .W64 M (BitVec.ofNat 64 8) = true then BinOp.apply .add .W64 M (BitVec.ofNat 64 1)
+    else BinOp.apply .add .W64 (bigB M) (BitVec.ofNat 64 1)
+  let i := BinOp.apply .add .W64 I A
+  if (CmpOp.apply .ult .W64 c i || CmpOp.apply .eq .W64 c i) = true then i else c
 
 end
 
@@ -270,6 +290,28 @@ theorem addC_of {x y : BitVec 64} (h : x.toNat + y.toNat < 2 ^ 64) : CmpOp.apply
   simp only [CmpOp.apply, low_W64, bne_eq_false_iff_eq, BitVec.unsigned]
   have h1 : (x + y).toNat = x.toNat + y.toNat := by rw [BitVec.toNat_add, Nat.mod_eq_of_lt h]
   exact_mod_cast h1
+
+/-- **The empty table** always gets a new block, for the entries that are asked for. -/
+theorem need_empty {A : BitVec 64} (h : A ≠ 0) : halfB 0 0 A = false ∧ needB 0 0 A = A := by
+  have hA := BitVec.toNat_pos_of_ne_zero h
+  have h1 : BinOp.apply .add .W64 (0 : BitVec 64) A = A := add64.trans (BitVec.zero_add A)
+  have h2 : BinOp.apply .shr .W64 (if CmpOp.apply .ult .W64 (0 : BitVec 64) (BitVec.ofNat 64 8) = true then (0 : BitVec 64) else bigB 0)
+      (BitVec.ofNat 64 1) = 0#64 := by decide +kernel
+  have h3 : (if CmpOp.apply .ult .W64 (0 : BitVec 64) (BitVec.ofNat 64 8) = true then BinOp.apply .add .W64 (0 : BitVec 64) (BitVec.ofNat 64 1)
+      else BinOp.apply .add .W64 (bigB 0) (BitVec.ofNat 64 1)) = 1#64 := by decide +kernel
+  have h4 : (1#64).toNat = 1 := rfl
+  have h5 : (0#64).toNat = 0 := rfl
+  refine ⟨?_, ?_⟩
+  · unfold halfB
+    dsimp only
+    rw [h1, h2, ult_toNat, eq_toNat, h5, decide_eq_false (by omega), decide_eq_false (by omega)]
+    rfl
+  · unfold needB
+    dsimp only
+    rw [h1, h3, ult_toNat, eq_toNat, h4]
+    refine ite_eq_left ?_
+    rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq]
+    omega
 
 /-- **The bucket count for `1 ≤ x < 15`** holds `x` entries. -/
 theorem small_ok {x : BitVec 64} (h1 : 1 ≤ x.toNat) (h15 : x.toNat < 15) :

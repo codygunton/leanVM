@@ -37,6 +37,10 @@ structure Frm (S F d : Nat) (ex : List (Nat × BitVec 64)) (pu : List (Reg64 × 
   fm : Fr F d ex pu [] m0 m
   stk : StackAt S m0 m
 
+/-- The word that holds the return address is as at the entry `m0`. -/
+def RetSame (m0 m : MachineData) : Prop :=
+  ∀ i < 8, m.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 i)
+
 /-- Memory `d'` is as `d` off the stack of the call entered at `m0` and off the ranges `Ws`. -/
 def Off (S : Nat) (m0 : MachineData) (Ws : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop :=
   ∀ q, ¬ scratchRet m0 S q → (∀ w ∈ Ws, ¬ InRange w.1 w.2 q) → d'.get? q = d.get? q
@@ -219,6 +223,17 @@ theorem Frm.next {ret : BitVec 64} {m m1 : MachineData} {S1 : SState} {lim : Lis
     (hs : SameOutside m.dmem m1.dmem (InLim (wenv F m0 Ws Rs m ret) lim)) (hl : limOk b (Ws.map (·.2)) lim = true)
     (hab : aboveOk b F ex pu = true) (h1 : S1.reg .rsp = some (.ptr 0 (d' : Int))) : Frm S F d' ex pu m0 m1 :=
   ⟨h.fm.next h0 hF hWs hm hs hl hab h1 rfl, fun p hp ↦ hk p (h.stk p hp)⟩
+
+omit [Host] in
+/-- **The word of the return address is as at the entry**: the frame holds it. -/
+theorem Frm.retSame {m : MachineData} (h : Frm S F d ex pu m0 m) (h0 : StackOk m0 S) (hF : F ≤ S) : RetSame m0 m := fun i hi ↦ by
+  have h1 := h.fm.saved (F, (retOf m0).toBitVec) (List.mem_append_right _ (by simp [svOf]))
+  have e : fr F m0 + BitVec.ofNat 64 F = rspOf m0 := BitVec.sub_add_cancel _ _
+  have h2 := ProverAsm.Runtime.Topo.wordAt_ret (m := m0) fun i hi ↦ ProverX64V3Clmul.KeccakGkr.stackOk_mapped h0 (by
+    rw [← e, addr_add]
+    exact frame_scr h0 hF (by omega))
+  rw [e] at h1
+  exact (ProverAsm.Runtime.WordAt.get? h1 hi).trans (ProverAsm.Runtime.WordAt.get? h2 hi).symm
 
 /-- **A call of `memset`** from the frame's base, as a step of a segment: it fills a range of the function's. -/
 theorem memsetStep {S' : Nat} {st : MachineState} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S')

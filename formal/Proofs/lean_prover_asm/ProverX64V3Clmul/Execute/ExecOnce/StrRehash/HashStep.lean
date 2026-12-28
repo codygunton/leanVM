@@ -65,13 +65,13 @@ variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb p : Bit
   {m0 m : MachineData} {ex : List (Nat × BitVec 64)} {b G i : Nat} {s : String}
 
 /-- A byte of a name, in a state of the body. -/
-theorem Base.byte (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : Base S R W ctrl t m0 ex m) (hs : Name N m0.dmem p s)
+theorem Base.byte (he : Ent S N ctrl t mp R W m0) (h : Base S R W ctrl t m0 ex m) (hs : Name N m0.dmem p s)
     {j : Nat} (hj : j < s.utf8ByteSize) : ∃ c, s.toUTF8.toList[j]? = some c ∧ m.dmem.get? (p + BitVec.ofNat 64 j) = some c := by
   have hj' : j < s.toUTF8.toList.length := by rwa [name_len]
   exact ⟨_, List.getElem?_eq_getElem hj', (h.at he (.inl (he.names _ (hs.names j hj)))).trans (hs.bytes j hj')⟩
 
 /-- **The bucket's name.** -/
-theorem Cur.name (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : Cur S N R W ctrl t mp m0 nb b G i u mu m) :
+theorem Cur.name (he : Ent S N ctrl t mp R W m0) (h : Cur S N R W ctrl t mp m0 nb b G i u mu m) :
     ∃ p, WordAt m.dmem (oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i))) 8 p.toNat ∧
       WordAt m.dmem (oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i)) + BitVec.ofNat 64 8) 8 (t.key i).utf8ByteSize ∧
       Name N m0.dmem p (t.key i) := by
@@ -97,14 +97,14 @@ variable [Host] {rt : Runtime} {S j k' : Nat} {tb : BitVec 64} {N R W : BitVec 6
   {mp mu : String → Option Nat} {m0 : MachineData} {b G i : Nat} {stop : MachineState → Prop} {st : MachineState}
 
 /-- **The last byte of an odd length.** -/
-theorem at104 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at104 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Cur S N R W ctrl t mp m0 nb b G i u mu st.data) (h15 : reg st.data .r15 = BitVec.ofNat 64 t.mask)
     (hs : Name N m0.dmem p (t.key i)) {c : Nat} (hc : c + 1 = (t.key i).utf8ByteSize) (h8 : reg st.data .r8 = p + BitVec.ofNat 64 c)
     (hdx : (reg st.data .rdx).toNat = part (t.key i) c) (hpc : st.pc = Host.addrOf (k' + 104))
     (cont : ∀ st1, Cur S N R W ctrl t mp m0 nb b G i u mu st1.data → Hashed t b i st1.data → st1.pc = Host.addrOf (k' + 117) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st1) :
     Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st := by
-  refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := [(p + BitVec.ofNat 64 c, 1)])
+  refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := [(p + BitVec.ofNat 64 c, 1)])
     (h.mid.base.nameRng he hs.names hs.noWrap (by decide) (by omega)) rfl w104 hpc (by decide +kernel) trivial trivial
     (fun _ h ↦ nomatch h) ⟨al0 rfl h8, trivial⟩ trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
   rw [List.mem_singleton] at hlf
@@ -119,7 +119,7 @@ theorem at104 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
       (hm.regs .rdx _ (by decide +kernel))) hpc1
 
 /-- **Two bytes a turn**, `c` bytes done, `r + 1` turns left. -/
-theorem at88 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at88 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (hs : Name N m0.dmem p (t.key i))
     (cont : ∀ st1, Cur S N R W ctrl t mp m0 nb b G i u mu st1.data → Hashed t b i st1.data → st1.pc = Host.addrOf (k' + 117) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st1) : ∀ (f r : Nat) {c : Nat} {st : MachineState}, r < f →
@@ -130,7 +130,7 @@ theorem at88 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
   | 0, _, _, _, hf, _, _, _, _, _, _, _ => absurd hf (Nat.not_lt_zero _)
   | f + 1, r, c, st, hf, h, hc, h15, hbx, h8, hdx, hpc => by
     have hlen : (t.key i).utf8ByteSize ≤ 2 ^ 64 := by have := hs.noWrap; unfold NoWrap at this; omega
-    refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := [(p + BitVec.ofNat 64 c, 2)])
+    refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := [(p + BitVec.ofNat 64 c, 2)])
       (h.mid.base.nameRng he hs.names hs.noWrap (by decide) (by omega)) rfl w88 hpc (by decide +kernel) trivial trivial
       (fun _ h ↦ nomatch h) ⟨al0 rfl h8, trivial⟩ trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
     obtain ⟨y, hy1, hy2⟩ := h.mid.base.byte he hs (j := c) (by omega)
@@ -191,7 +191,7 @@ theorem at88 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
         (c := c + 2) (by omega) (e8 hm rfl) ((congrArg BitVec.toNat (hm.regs .rdx (fS in2S) (by decide +kernel))).trans hx) hpc1 cont
 
 /-- **The bucket's name is hashed.** -/
-theorem at70 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at70 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Cur S N R W ctrl t mp m0 nb b G i u mu st.data)
     (hcx : reg st.data .rcx = -BitVec.ofNat 64 (3 * i)) (h15 : reg st.data .r15 = BitVec.ofNat 64 t.mask)
     (hpc : st.pc = Host.addrOf (k' + 70))
@@ -202,7 +202,7 @@ theorem at70 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
   have h0 := pre_ne he hi h.hf
   have hw := h.mid.base.oldRng (nb := nb) (b := b) he h0 (o := 24 * (t.mask + 1 - 1 - i)) (k := 24) (by decide) (by omega)
   obtain ⟨p, w0, w8, hs⟩ := h.name he
-  refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := [(oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i)), 24)])
+  refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := [(oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i)), 24)])
     (fun r hr ↦ by rw [List.mem_singleton] at hr; rw [hr]; exact hw) rfl w70 hpc (by decide +kernel) trivial trivial
     (fun _ h ↦ nomatch h) ⟨?_, trivial⟩ trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
   · refine Eq.trans ?_ (congrArg (· + BitVec.ofInt 64 24) (Env.base_eq (n := 24) rfl).symm)

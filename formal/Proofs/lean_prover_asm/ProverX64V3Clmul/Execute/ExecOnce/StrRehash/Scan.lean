@@ -49,7 +49,7 @@ theorem next_len_lt : (next t n).length ≤ t.mask + 1 := by
   exact Nat.le_refl _
 
 /-- **`Lp` through a walk** that writes nothing off the stack and keeps its registers. -/
-theorem Lp.walk (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hn : New S R W ctrl t m0 nb b)
+theorem Lp.walk (he : Ent S N ctrl t mp R W m0) (hn : New S R W ctrl t m0 nb b)
     (h : Lp S N R W ctrl t mp m0 nb b G n u mu m) (hf : Frm S 128 8 (exD t m0 b) pu m0 m1)
     (hs : ∀ q, ¬ scratchRet m0 S q → m1.dmem.get? q = m.dmem.get? q) {env : Env} {S1 : SState} (hm : Match env S1 m1)
     (hv : ∀ r, env.regs r = reg m r) (hk : (keepsAll [.rdi, .rsi, .rax, .r10, .r9, .r11, .r14, .r15] S1) = true) :
@@ -87,7 +87,7 @@ variable [Host] {rt : Runtime} {S j k' : Nat} {tb : BitVec 64} {N R W : BitVec 6
   {mp mu : String → Option Nat} {m0 : MachineData} {b G n : Nat} {stop : MachineState → Prop} {st : MachineState}
 
 /-- **A bucket is found.** -/
-theorem at64 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at64 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Lp S N R W ctrl t mp m0 nb b G n u mu st.data) {c : Nat} (hc : 16 * G + c = n)
     (hx : Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .rbp)) (h0 : (reg st.data .rbp).toNat % 2 ^ 16 ≠ 0)
     (hpc : st.pc = Host.addrOf (k' + 64))
@@ -95,7 +95,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
       reg st1.data .r15 = BitVec.ofNat 64 t.mask → (next t (i + 1)).length < (next t n).length → st1.pc = Host.addrOf (k' + 70) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st1) :
     Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st := by
-  refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := []) (fun _ h ↦ nomatch h) rfl w64 hpc (by decide +kernel) trivial trivial
+  refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := []) (fun _ h ↦ nomatch h) rfl w64 hpc (by decide +kernel) trivial trivial
     (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
@@ -135,7 +135,7 @@ theorem old_grp (hold : TabAt N st.data.dmem (oldAt ctrl t) (t.mask + 1) t) (hG 
   exact hold.ctrlB _ (by omega)
 
 /-- **The next groups**, until one has a full bucket. The buckets left start after the group `G`. -/
-theorem at57 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at57 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) : ∀ (f : Nat) {G : Nat} {st : MachineState},
     Lp S N R W ctrl t mp m0 nb b G (16 * (G + 1)) u mu st.data → t.mask < 16 * G + 16 * f → st.pc = Host.addrOf (k' + 57) →
     (∀ st1 G', Lp S N R W ctrl t mp m0 nb b G' (16 * G') u mu st1.data → next t (16 * G') = next t (16 * (G + 1)) →
@@ -154,7 +154,7 @@ theorem at57 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
       have := he.tbl.align
       rw [ctrl_at, BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
-    refine goRead hp he.fn.stack hS h.mid.base.frm rfl
+    refine goRead hp he.stack hS h.mid.base.frm rfl
       (Rs := [(oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1) + 16 * (G + 1)), 16)])
       (fun r hr ↦ by rw [List.mem_singleton] at hr; rw [hr]; exact hw) rfl w57 hpc
       (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h) ⟨?_, trivial⟩ ⟨al16_ok (r := 1) rfl hal, trivial⟩
@@ -203,14 +203,14 @@ theorem at57 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
         (by rw [hbp]; exact hz) hpc1
 
 /-- **The loop's head.** -/
-theorem at53 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at53 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Lp S N R W ctrl t mp m0 nb b G n u mu st.data) {c : Nat} (hc : 16 * G + c = n)
     (hc16 : c ≤ 16) (hx : Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .rbp)) (hpc : st.pc = Host.addrOf (k' + 53))
     (cont : ∀ st1 G i, Cur S N R W ctrl t mp m0 nb b G i u mu st1.data → reg st1.data .rcx = -BitVec.ofNat 64 (3 * i) →
       reg st1.data .r15 = BitVec.ofNat 64 t.mask → (next t (i + 1)).length < (next t n).length → st1.pc = Host.addrOf (k' + 70) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st1) :
     Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st := by
-  refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := []) (fun _ h ↦ nomatch h) rfl w53 hpc (by decide +kernel) trivial trivial
+  refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := []) (fun _ h ↦ nomatch h) rfl w53 hpc (by decide +kernel) trivial trivial
     (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
   rcases List.mem_cons.mp hlf with rfl | hlf
   · obtain ⟨hm, hc1, hpc1⟩ := hh

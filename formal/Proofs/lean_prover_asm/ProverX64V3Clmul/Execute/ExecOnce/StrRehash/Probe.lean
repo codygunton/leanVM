@@ -39,7 +39,7 @@ theorem Mid.grp (h : Mid S N R W ctrl t m0 nb b ex u m) (hb : 1 ≤ b) {q : Nat}
   exact h.mem.ctrlB _ (by omega)
 
 /-- **`Got`**, from the slot's register in a walk's leaf. -/
-theorem got_of (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hn : New S R W ctrl t m0 nb b)
+theorem got_of (he : Ent S N ctrl t mp R W m0) (hn : New S R W ctrl t m0 nb b)
     (h : Cur S N R W ctrl t mp m0 nb b G i u mu m) (h15 : reg m .r15 = BitVec.ofNat 64 t.mask)
     (hcx : reg m .rcx = BitVec.ofNat 64 (strFoldHash (t.key i))) (hsl : u.findInsertSlot (strFoldHash (t.key i)) = some s)
     (hf : Frm S 128 8 (exD t m0 b) pu m0 m1) (hs : ∀ q, ¬ scratchRet m0 S q → m1.dmem.get? q = m.dmem.get? q) {env : Env} {S1 : SState}
@@ -105,7 +105,7 @@ abbrev envN (k' : Nat) (nb : BitVec 64) (m0 : MachineData) (b q : Nat) (st : Mac
   envR m0 st.data [(nb + BitVec.ofNat 64 (24 * b + q), 16)] (Host.addrOf (k' + 0)).toBitVec
 
 /-- **The slot's bucket is not full, or the table is small** and the first group has the slot. -/
-theorem at125 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at125 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Cur S N R W ctrl t mp m0 nb b G i u mu st.data)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 t.mask) (hcx : reg st.data .rcx = BitVec.ofNat 64 (strFoldHash (t.key i)))
     {q o : Nat} (hq : q ≤ b - 1) (ho : o < 16) (hsp : 0x80 ≤ (u.ctrl (q + o)).toNat)
@@ -120,7 +120,7 @@ theorem at125 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
   have hs : (q + o) &&& (b - 1) ≤ b - 1 := Nat.and_le_right
   have hsb : st.data.dmem.get? (nb + BitVec.ofNat 64 (24 * b + ((q + o) &&& (b - 1)))) = some (u.ctrl ((q + o) &&& (b - 1))) :=
     h.mid.mem.ctrlB _ (by omega)
-  refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + ((q + o) &&& (b - 1))), 1)])
+  refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + ((q + o) &&& (b - 1))), 1)])
     (h.mid.newRd hn (by decide) (by omega)) rfl w125 hpc (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h)
     ⟨al0 rfl (add64.trans ?_), trivial⟩ trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
   · show reg st.data .rsi + reg st.data .r8 = _
@@ -140,7 +140,7 @@ theorem at125 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
       have := hn.align
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
-    refine goRead hp he.fn.stack hS h1.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + 0), 16)])
+    refine goRead hp he.stack hS h1.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + 0), 16)])
       (h1.mid.newRd hn (by decide) (by omega)) rfl w159 hpc1 (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h)
       ⟨al0 rfl h1.fix.rsi, trivial⟩ ⟨al16_ok (r := 1) rfl hal, trivial⟩ (by decide +kernel) (by decide +kernel)
       fun lf hlf st2 hh hf2 hoff2 ↦ ?_
@@ -184,7 +184,7 @@ theorem slot_val (hb : b ≤ 2 ^ 40) {env : Env} {q o : Nat} {y : Sym} (hq : q �
   rw [add64, hdx, hax, eq_ofNat hy, ← BitVec.ofNat_add, and_ofNat (by omega) (by omega)]
 
 /-- **The probe's next groups**, as `slotFrom` goes on. -/
-theorem at152 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at152 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) {s0 : Nat} (hsl : u.findInsertSlot (strFoldHash (t.key i)) = some (u.fixup s0))
     (cont : ∀ st1 s, Got S N R W ctrl t mp m0 nb b G i s u mu st1.data → st1.pc = Host.addrOf (k' + 133) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st1) : ∀ (f : Nat) {q r : Nat} {st : MachineState},
@@ -197,7 +197,7 @@ theorem at152 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
     have hble := hn.le
     have hum := h.fill.mask_eq
     obtain ⟨x, hx, hx0⟩ := hn.pow.four
-    refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + q), 16)])
+    refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + q), 16)])
       (h.mid.newRd hn (by decide) (by omega)) rfl w152 hpc (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h)
       ⟨al0 rfl (add64.trans ?_), trivial⟩ trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
     · show reg st.data .rsi + reg st.data .rdx = _
@@ -231,7 +231,7 @@ theorem at152 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
         rw [hbx, ← BitVec.ofNat_add, Nat.add_comm]
 
 /-- **The probe**, from the hash. -/
-theorem at117 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem at117 (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b) (h : Cur S N R W ctrl t mp m0 nb b G i u mu st.data) (hh1 : Hashed t b i st.data)
     (hpc : st.pc = Host.addrOf (k' + 117))
     (cont : ∀ st1 s, Got S N R W ctrl t mp m0 nb b G i s u mu st1.data → st1.pc = Host.addrOf (k' + 133) →
@@ -246,7 +246,7 @@ theorem at117 (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp
   rw [hum] at hs
   have hq : strFoldHash (t.key i) &&& (b - 1) ≤ b - 1 := Nat.and_le_right
   generalize strFoldHash (t.key i) &&& (b - 1) = q at hs hq hdx
-  refine goRead hp he.fn.stack hS h.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + q), 16)])
+  refine goRead hp he.stack hS h.mid.base.frm rfl (Rs := [(nb + BitVec.ofNat 64 (24 * b + q), 16)])
     (h.mid.newRd hn (by decide) (by omega)) rfl w117 hpc (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h)
     ⟨al0 rfl (add64.trans ?_), trivial⟩ trivial (by decide +kernel) (by decide +kernel) fun lf hlf st1 hh hf1 hoff ↦ ?_
   · show reg st.data .rsi + reg st.data .rdx = _

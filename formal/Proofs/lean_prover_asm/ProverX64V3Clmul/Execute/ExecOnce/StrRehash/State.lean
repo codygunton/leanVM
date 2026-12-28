@@ -33,6 +33,25 @@ def pu : List (Reg64 × Nat) := [(.rbx, 80), (.r12, 88), (.r13, 96), (.r14, 104)
 /-- The old table's block. -/
 abbrev oldBlk (ctrl : BitVec 64) (t : Tab) : List (BitVec 64 × Nat) := HashTable.block 24 ctrl t.mask
 
+/-- **The entry**, for all that the proof takes from it: `RehashPre` without the constants, which only the dead rehash in place reads, and
+without the stack's alignment. -/
+structure Ent [Kraken.Labels] (S : Nat) (N : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
+    (R W : BitVec 64 → Prop) (m : MachineData) : Prop where
+  stack : StackOk m S
+  df : m.df = false
+  got : HeapSeen m S
+  own : ∀ q, R q ∨ W q → (m.dmem.get? q).isSome ∧ ¬ scratchRet m S q
+  sep : ∀ q, W q → ¬ R q ∧ GotApart q 1
+  held : HeldOk S R W m (oldBlk ctrl t)
+  tbl : RawTableAtBy 24 (strEntryIn N) m.dmem (reg m .rdi) ctrl t
+  rep : t.Rep strFoldHash mp
+  full : t.growth = 0
+  noDel : NoDeleted t
+  few : t.items < 2 ^ 32
+  noWrap : NoWrap (reg m .rdi) 32
+  wr : ∀ q, InRange (reg m .rdi) 32 q → W q
+  names : ∀ q, N q → R q
+
 /-- **A state of the body**: `ex` are the frame's spilled words. -/
 structure Base [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData)
     (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
@@ -132,7 +151,7 @@ structure Done [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : Bi
 abbrev End [Kraken.Labels] (N : BitVec 64 → Prop) (mp : String → Option Nat) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ RehashPost N mp m0 cs' st.data
+    (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ RehashPost N mp m0 cs' st.data ∧ RetSame m0 st.data
 
 /-- The rest of the walk. -/
 abbrev Go [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (N R W : BitVec 64 → Prop) (mp : String → Option Nat) (m0 : MachineData)
@@ -150,10 +169,14 @@ section
 variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {ex ex' : List (Nat × BitVec 64)} {b G n i : Nat} {q : BitVec 64}
 
+/-- `RehashPre` gives such an entry. -/
+theorem Ent.of (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) : Ent S N ctrl t mp R W m0 :=
+  ⟨he.fn.stack, he.fn.df, he.fn.got, he.fn.own, he.fn.sep, he.fn.held, he.tbl, he.rep, he.full, he.noDel, he.few, he.noWrap, he.wr, he.names⟩
+
 /-! ## The entry -/
 
 section
-variable (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0)
+variable (he : Ent S N ctrl t mp R W m0)
 include he
 
 theorem pre_items : t.items = capOf t.mask := by
@@ -182,7 +205,7 @@ theorem pre_blk (h0 : t.mask ≠ 0) : oldBlk ctrl t = [tabBlk (oldAt ctrl t) (t.
 theorem pre_held (h0 : t.mask ≠ 0) : oldAt ctrl t ≠ 0 ∧ Mapped m0.dmem (oldAt ctrl t) (25 * (t.mask + 1) + 16) ∧
     NoWrap (oldAt ctrl t) (25 * (t.mask + 1) + 16) ∧
     ∀ q, InRange (oldAt ctrl t) (25 * (t.mask + 1) + 16) q → ¬ AllocRd S R W m0 [] q := by
-  have h := he.fn.held.each (tabBlk (oldAt ctrl t) (t.mask + 1)) (by rw [pre_blk he h0]; exact List.mem_singleton_self _)
+  have h := he.held.each (tabBlk (oldAt ctrl t) (t.mask + 1)) (by rw [pre_blk he h0]; exact List.mem_singleton_self _)
   exact ⟨h.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.2⟩
 
 /-- A byte of the old table's block. -/
@@ -192,10 +215,10 @@ theorem pre_in (h0 : t.mask ≠ 0) (hq : InRange (oldAt ctrl t) (25 * (t.mask + 
 /-- The caller's bytes are off the function's stack. -/
 theorem pre_off (hq : R q ∨ W q ∨ HeapGot q ∨ InWords (oldBlk ctrl t) q) : ¬ scratchRet m0 S q := fun hs ↦ by
   rcases hq with hq | hq | ⟨l, hl, hne, hq⟩ | ⟨x, hx, hq⟩
-  · exact (he.fn.own q (.inl hq)).2 hs
-  · exact (he.fn.own q (.inr hq)).2 hs
-  · exact (he.fn.got l hl hne).2.2 q hq hs
-  · exact (he.fn.held.each x hx).2.2.2.2.2 q hq (allocRd_stk hs)
+  · exact (he.own q (.inl hq)).2 hs
+  · exact (he.own q (.inr hq)).2 hs
+  · exact (he.got l hl hne).2.2 q hq hs
+  · exact (he.held.each x hx).2.2.2.2.2 q hq (allocRd_stk hs)
 
 theorem pre_hdr {j : Nat} (hj : j < 32) : W (reg m0 .rdi + BitVec.ofNat 64 j) := he.wr _ (inRange_at he.noWrap hj)
 
@@ -210,7 +233,7 @@ end
 
 /-! ## States -/
 
-theorem Base.at (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : Base S R W ctrl t m0 ex m)
+theorem Base.at (he : Ent S N ctrl t mp R W m0) (h : Base S R W ctrl t m0 ex m)
     (hq : R q ∨ W q ∨ HeapGot q ∨ InWords (oldBlk ctrl t) q) : m.dmem.get? q = m0.dmem.get? q :=
   h.same q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr h))) (pre_off he hq)
 
@@ -225,7 +248,7 @@ theorem New.noWrap (hn : New S R W ctrl t m0 nb b) : NoWrap nb (25 * b + 16) := 
   omega
 
 /-- The new block is off the old one. -/
-theorem New.apart (hn : New S R W ctrl t m0 nb b) (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h0 : t.mask ≠ 0) :
+theorem New.apart (hn : New S R W ctrl t m0 nb b) (he : Ent S N ctrl t mp R W m0) (h0 : t.mask ≠ 0) :
     Apart nb (25 * b + 16) (oldAt ctrl t) (25 * (t.mask + 1) + 16) :=
   apart_of_off (by omega) (by omega) hn.noWrap (pre_held he h0).2.2.1 fun i hi hq ↦
     hn.off _ (inRange_at hn.noWrap hi) (.inr (.inr (.inr (.inr (pre_in he h0 hq)))))
@@ -235,7 +258,7 @@ theorem Base.keep (h : Base S R W ctrl t m0 ex m) (hf : Frm S 128 8 ex' pu m0 m1
     (hs : ∀ q, ¬ scratchRet m0 S q → m1.dmem.get? q = m.dmem.get? q) : Base S R W ctrl t m0 ex' m1 :=
   ⟨hf, fun q hq h1 ↦ (hs q h1).trans (h.same q hq h1)⟩
 
-theorem Mid.keep (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hn : New S R W ctrl t m0 nb b)
+theorem Mid.keep (he : Ent S N ctrl t mp R W m0) (hn : New S R W ctrl t m0 nb b)
     (h : Mid S N R W ctrl t m0 nb b ex u m) (hf : Frm S 128 8 ex' pu m0 m1)
     (hs : ∀ q, ¬ scratchRet m0 S q → m1.dmem.get? q = m.dmem.get? q) : Mid S N R W ctrl t m0 nb b ex' u m1 where
   base := h.base.keep hf hs
@@ -245,7 +268,7 @@ theorem Mid.keep (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hn : New
   mem := h.mem.agree (fun o ho ↦ hs _ (hn.safe ho)) fun q hq ↦ hs q (pre_off he (.inl (he.names q hq)))
 
 /-- The old table is still there. -/
-theorem Base.old (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : Base S R W ctrl t m0 ex m) (h0 : t.mask ≠ 0) :
+theorem Base.old (he : Ent S N ctrl t mp R W m0) (h : Base S R W ctrl t m0 ex m) (h0 : t.mask ≠ 0) :
     TabAt N m.dmem (oldAt ctrl t) (t.mask + 1) t :=
   (TabAt.of he.tbl).agree (fun _ ho ↦ h.at he (.inr (.inr (.inr (pre_in he h0 (inRange_at (pre_held he h0).2.2.1 ho))))))
     fun q hq ↦ h.at he (.inl (he.names q hq))
@@ -282,7 +305,7 @@ theorem rng_part {A : BitVec 64 → Prop} {a : BitVec 64} {n o k : Nat} (hm : Ma
     exact hA _ (inRange_at hw (by omega))
 
 /-- **A part of the old table's block**, to read. -/
-theorem Base.oldRng (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : Base S R W ctrl t m0 ex m) (h0 : t.mask ≠ 0)
+theorem Base.oldRng (he : Ent S N ctrl t mp R W m0) (h : Base S R W ctrl t m0 ex m) (h0 : t.mask ≠ 0)
     {o k : Nat} (hk : 0 < k) (ho : o + k ≤ 25 * (t.mask + 1) + 16) :
     Rng S m0 m (AllocRd S R W m0 (tabBlk nb b :: oldBlk ctrl t)) (oldAt ctrl t + BitVec.ofNat 64 o, k) := by
   obtain ⟨-, h1, h2, h3⟩ := pre_held he h0
@@ -308,7 +331,7 @@ theorem Mid.newRd (hn : New S R W ctrl t m0 nb b) (h : Mid S N R W ctrl t m0 nb 
   exact (h.newWr hn hk ho).mono fun _ ↦ AllocWr.rd
 
 /-- **A part of a name**, to read. -/
-theorem Base.nameRng (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : Base S R W ctrl t m0 ex m) {p : BitVec 64}
+theorem Base.nameRng (he : Ent S N ctrl t mp R W m0) (h : Base S R W ctrl t m0 ex m) {p : BitVec 64}
     {n o k : Nat} (hN : ∀ j < n, N (p + BitVec.ofNat 64 j)) (hw : NoWrap p n) (hk : 0 < k) (ho : o + k ≤ n)
     {bs : List (BitVec 64 × Nat)} :
     ∀ r ∈ [(p + BitVec.ofNat 64 o, k)], Rng S m0 m (AllocRd S R W m0 bs) r := fun r hr ↦ by
@@ -316,7 +339,7 @@ theorem Base.nameRng (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (h : 
   subst hr
   refine rng_part (n := n) (fun i hi ↦ ?_) hw (fun q hq ↦ ?_) (fun i hi ↦ pre_off he (.inl (he.names _ (hN i hi)))) hk ho
   · rw [h.at he (.inl (he.names _ (hN i hi)))]
-    exact (he.fn.own _ (.inl (he.names _ (hN i hi)))).1
+    exact (he.own _ (.inl (he.names _ (hN i hi)))).1
   · obtain ⟨i, hi, rfl⟩ := inRange_off hq
     exact .inl (he.names _ (hN i hi))
 
@@ -338,7 +361,7 @@ theorem kept_regs {env : Env} {S1 : SState} (hm : Match env S1 m1) (hv : ∀ r, 
   (hm.regs r (.reg r) (of_decide_eq_true (List.all_eq_true.mp hk r hr))).trans (hv r)
 
 /-- **`Cur` through a walk** that writes nothing off the stack and keeps its registers. -/
-theorem Cur.walk (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hn : New S R W ctrl t m0 nb b)
+theorem Cur.walk (he : Ent S N ctrl t mp R W m0) (hn : New S R W ctrl t m0 nb b)
     (h : Cur S N R W ctrl t mp m0 nb b G i u mu m) (hf : Frm S 128 8 (exD t m0 b) pu m0 m1)
     (hs : ∀ q, ¬ scratchRet m0 S q → m1.dmem.get? q = m.dmem.get? q) {env : Env} {S1 : SState} (hm : Match env S1 m1)
     (hv : ∀ r, env.regs r = reg m r)

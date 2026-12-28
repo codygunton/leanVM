@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The names' `reserve_rehash` in a claim, x86v3clmul
 
-`strRehashFn`: the contract `StrRehashFn`, with `rt.budget + 192` bytes of stack. `loop`: every full bucket of the old table is moved.
+`goRehash`: the walk from its entry (`Ent`). `strRehashFn`: the contract `StrRehashFn`, with `rt.budget + 192` bytes of stack. `loop`: every full bucket of the old table is moved.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.StrRehash
@@ -30,7 +30,7 @@ variable [Host] {rt : Runtime} {S j k' k'' : Nat} {tb : BitVec 64} {N R W : BitV
   {mp : String → Option Nat} {m0 : MachineData} {b : Nat} {stop : MachineState → Prop}
 
 /-- **The loop**, from its head: every full bucket left is moved, then the end. -/
-theorem loop (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp R W (oldBlk ctrl t) m0) (hS : 128 ≤ S)
+theorem loop (hp : NativeRustcX64.Placed code k') (he : Ent S N ctrl t mp R W m0) (hS : 128 ≤ S)
     (hn : New S R W ctrl t m0 nb b)
     (fin : ∀ st u, Done S N R W ctrl t mp m0 nb b u st.data → st.pc = Host.addrOf (k' + 177) →
       Go rt S tb N R W mp m0 stop j (tabBlk nb b :: oldBlk ctrl t) st) : ∀ (f : Nat) {G n c : Nat} {u : Tab} {mu : String → Option Nat}
@@ -44,11 +44,10 @@ theorem loop (hp : NativeRustcX64.Placed code k') (he : RehashPre S N ctrl t mp 
     at117 hp he hS hn h2 hh2 hpc2 fun _ _ h3 hpc3 ↦
     at133 hp he hS hn h3 hpc3 (fun _ _ _ _ h4 hc4 h16 hx4 hpc4 ↦ loop hp he hS hn fin f h4 (by omega) hc4 h16 hx4 hpc4) fin
 
-/-- **The names' `reserve_rehash` in a claim**, with two segment ends, the calls of `malloc` and of `free`. -/
-theorem strRehashFn (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) : StrRehashFn rt S tb stop := by
-  intro N ctrl t mp R W cs m0 he
-  obtain rfl := he.block
+/-- **The whole walk**, with two segment ends, the calls of `malloc` and of `free`. -/
+theorem goRehash (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
+    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) (he : Ent S N ctrl t mp R W m0) :
+    Go rt S tb N R W mp m0 stop 2 (oldBlk ctrl t) ⟨m0, Kraken.label! strRehashLabel⟩ := by
   have hS' : 128 ≤ S := by omega
   refine at0 (j := 1) hp hpc' hstop he (by omega) fun st1 nb b hn h1 hpc1 ↦ at34 hp he hS' hn h1 hpc1 (fun st2 h2 h0 hpc2 ↦ ?_)
     fun st2 h2 h0 hpc2 ↦ ?_
@@ -58,6 +57,13 @@ theorem strRehashFn (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.
     have hnil : next t 0 = [] := List.length_eq_zero_iff.mp ((Nat.zero_add _).symm.trans (hfill.count.trans ((items_zero he).mpr h0)))
     rw [hnil] at hfill
     exact end_ret hp he hS' hn (hfill.fin h2.mid h2.rdi h2.rsi h2.rax h2.r15) hpc2 h0
+
+/-- **The names' `reserve_rehash` in a claim.** -/
+theorem strRehashFn (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
+    (hS : rt.budget + 192 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) : StrRehashFn rt S tb stop := by
+  intro N ctrl t mp R W cs m0 he
+  obtain rfl := he.block
+  exact AllocGo.mono (fun _ _ h ↦ h) (fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩) _ _ _ (goRehash hp hpc' hS hstop (.of he))
 
 #guard_axioms strRehashFn
 
