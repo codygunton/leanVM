@@ -17,7 +17,7 @@ flag, and the run from boundary `1` to it.
   claim's step. The call's registers and stack are as the `xchgb` left them (`ClaimXs`). It does not say that the nodes
   and the counters are as at the entry: another claim can write them.
 - `sinkAt2_rep`: the field `rep`. `sinkAt2_stable`: the field `stable`.
-- `sinkAt1_run`: from boundary `1` to a stop or to the `xchgb`, for a warm and for a cold call.
+- `sinkAt1_run`: from boundary `1` to the `xchgb`, for a warm and for a cold call.
 - `claim_sinkAt2`: the `xchgb` is one step into boundary `2`.
 
 Not here: the later boundaries, and the final access sets and flags' words. `Rd`, `Wr` and `L` are parameters.
@@ -177,7 +177,7 @@ theorem sinkAt2_rep {ka : Nat} (c : Claim) (i : Nat) (m : MachineData) (st : Mac
 
 /-! ## The segment -/
 
-/-- **From boundary `1` to the claim's `xchgb`**, or a stop. A warm call runs from the closure's entry
+/-- **From boundary `1` to the claim's `xchgb`**. A warm call runs from the closure's entry
 (`claim_warm`), and a cold call from the return of its `Once::call` (`sinkCut_claim`). Both give the same facts, of
 the memory of `st`: those of boundary `0`, the flags allocated, the configuration `x` that it represents, and
 `absorb`'s precondition for it. -/
@@ -206,7 +206,7 @@ theorem sinkAt1_run {kc ka ki Sc : Nat}
           (flagsOf (frameAt m0 1344) st.data.dmem) (flagsDone (frameAt m0 1344) st.data.dmem)
           (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1) ∧
         Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-          (fun s' ↦ AtStop s' ∨
+          (fun s' ↦
             (ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
                 (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
                 { m with dmem := st.data.dmem } s' ∧
@@ -226,10 +226,11 @@ theorem sinkAt1_run {kc ka ki Sc : Nat}
     have hdnw : NoWrap (reg m .rdi) 8 := by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)
     have hwarm : OnceDone (word st.data.dmem (reg m .rdi)) st.data.dmem := by rw [hword]; exact ho
     have hrun : Eventually (step1Acc (prefixRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-        (fun s' ↦ AtStop s' ∨ ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
+        (fun s' ↦ ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
           (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
           { m with dmem := st.data.dmem } s') ⟨{ m with dmem := st.data.dmem }, (keepSink m0).entry⟩ :=
-      claim_warm (m := { m with dmem := st.data.dmem }) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hdm hdnw hA hSs hwarm
+      (claim_warm (m := { m with dmem := st.data.dmem }) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hdm hdnw hA hSs
+        hwarm).monoR fun _ hs' ↦ hs'.resolve_left fun hs' ↦ hs'.2 (whole_of_sinkAt0 h hS hps hcx h0.here hR)
     have hrun' : Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe) _
         ⟨{ m with dmem := st.data.dmem }, (keepSink m0).entry⟩ :=
       (eventually_accFrame hrun).of_imp fun _ _ h' ↦
@@ -239,11 +240,11 @@ theorem sinkAt1_run {kc ka ki Sc : Nat}
       exact e _ _ h0.data h0.pc
     refine ⟨h0.here, ho, h0.kept, word_same fun _ hi ↦
       h0.stack _ (Or.inl (scratchRet_ret (ProverAsm.Runtime.inRange_add hi))), d0, x, hR, hst, hA,
-      (congrArg (Eventually _ _) he).mpr (hrun'.monoR fun s' ⟨hs', hk⟩ ↦ hs'.imp_right fun hs' ↦ ⟨hs', ?_⟩)⟩
+      (congrArg (Eventually _ _) he).mpr (hrun'.monoR fun s' ⟨hs', hk⟩ ↦ ⟨hs', ?_⟩)⟩
     exact claimAt_repP (m := { m with dmem := st.data.dmem }) h hS hps hcx hpa hword hxs hsJ hR h0.rep hk hs'
   · obtain ⟨d0, x, hR, hst, -, hA, hrun⟩ := sinkCut_claim hpa hpi h hS hRI hps hcx hfa hSs hs hsees
     exact ⟨hs.entry, hs.once, hs.kept, hs.ret, d0, x, hR, hst, hA,
-      hrun.monoR fun _ hs' ↦ hs'.imp_right fun hs' ↦ ⟨hs'.1, hs'.2.1⟩⟩
+      hrun.monoR fun _ hs' ↦ ⟨hs'.1, hs'.2.1⟩⟩
 
 /-- **The frame at `cXs` holds the call's return address.** -/
 theorem cXs_ret {ka : Nat} {σ₀ : RtState} {X : BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}

@@ -69,7 +69,7 @@ theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually tr (fun s ↦ AtStop s ∨
+    Eventually tr (fun s ↦ (AtStop s ∧ done (g 27).toNat = true) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
@@ -80,8 +80,14 @@ theorem cXs_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
   have hin := headGap_in (k := k) (A := cXs) (d := s0.data) hrt hS hreg
   refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wXsGap.trans wXs)
     ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ ↦ (panic_walkGap hlift hp hA.wf wXs_noRet hfit (wXsP303Gap.trans wXsP303) hpc hm
-    hin).monoR fun _ h ↦ .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine ⟨fun s ⟨hm, hc, hpc⟩ ↦ (panic_walkGap hlift hp hA.wf wXs_noRet hfit (wXsP303Gap.trans wXsP303) hpc hm
+    hin).monoR fun _ h ↦ .inl ⟨⟨_, by simp [stopEntries], h⟩, ?_⟩, fun s ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the old flag was set
+    have hc1 : (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 48) (g 48)) (BitVec.ofNat 64 0)) = true := hc.1
+    rw [flag_test, hlow] at hc1
+    cases hdi : done (g 27).toNat
+    · rw [hdi] at hc1; exact absurd hc1 (by decide)
+    · rfl
   -- the old flag was clear
   have hc1 := hc.1
   simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hc1
@@ -358,7 +364,7 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
     (fun q hq ↦ hRd q (.inr (.inr (Absorb.leadRd_block hq)))) (fun q hq ↦ hWr q (.inl hq)) hs))).bindR
     fun s ⟨hs, hso⟩ ↦ ?_
   rcases hs with hs | ⟨g1, hA1⟩
-  · exact .done _ (.inl hs)
+  · exact .done _ (.inl hs.1)
   obtain ⟨-, -, -, hsh, hbk, ⟨_, ⟨f, nf⟩, -, -, hol, -, hfl, -⟩, hkx⟩ := hA1.p
   -- the memory at `s0`, from the facts at `cS`: the steps between write only the stack
   have hx : ∀ q, Xn m0 st np up ups q → s0.data.dmem.get? q = m0.dmem.get? q := fun q hq ↦
@@ -374,22 +380,19 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
     rwa [← eq_add_of_inRange hq] at h3
   have h3 : Eventually (step0In Host.exe (noAlloc rt') (segRdN S m0 st np up ups first xs Nd)
       (segWrN S m0 Nd))
-      (fun s ↦ AtStop s ∨
+      (fun s ↦
         (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
         AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
     refine (Absorb.cS_to_intoIn_any (rt' := noAlloc rt') (Rd := segRdN S m0 st np up ups first xs Nd)
       (Wr := segWrN S m0 Nd) hpa h hC hS hbl hleaf hSl hb hHM (by omega) hSc
       (fun q hq ↦ .inr (.inr hq)) (fun q hq ↦ blockWr_segN h hsh hbk hNd hq) hA1).bindR fun s2 hs2 ↦ ?_
-    rcases hs2 with hs2 | hs2
-    · exact .done _ (.inl hs2)
-    · exact into_to_xaddN (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hHM hS0 hNd (fun _ h ↦ h) (fun _ h ↦ h) hs2
+    exact into_to_xaddN (rt' := noAlloc rt') hpq (Absorb.apre_rt h) hSc hb hHM hS0 hNd (fun _ h ↦ h) (fun _ h ↦ h) hs2
   have h2 := eventually_callFrame h3
   refine (h2.of_imp fun _ _ hs ↦ step0In_alloc (ProverAsm.Keccak.X64.step0In_mono hRd hWr hs)).monoR
     fun s' ⟨hs', hso'⟩ ↦ ?_
   have hfr : SameOutside s0.data.dmem s'.data.dmem (segWrN S m0 Nd) :=
     fun q hq ↦ (hso' q hq).trans (hso q fun h ↦ hq (.inl h))
-  rcases hs' with hs' | hs' | ⟨c, hc⟩
-  · exact .inl hs'
+  rcases hs' with hs' | ⟨c, hc⟩
   · exact .inr ⟨.inl hs', hfr, hx, hh, g1, hsh, hbk⟩
   · exact .inr ⟨.inr ⟨c, hc, hc.repMem h hsh hbk hrep huptr⟩, hfr, hx, hh, g1, hsh, hbk⟩
 

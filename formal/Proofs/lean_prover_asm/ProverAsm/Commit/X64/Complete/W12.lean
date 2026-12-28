@@ -13,9 +13,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 /-!
 # `MerkleBuilder::complete`: the unit's walks
 
-The walk from `c12` (`w12`): the width at `level + h`, its zero's panic (`w12P`), the unit `min(width, 1024)`,
+The walk from `c12` (`w12`): the width at `level + h`, its zero's panic (never taken), the unit `min(width, 1024)`,
 and the division of `first >> h` by it, 64-bit (`wD64`) or, below `2^32`, 32-bit (`wD32`), each continued from
-the state `step_div` leaves to `c15` or the bounds check's panic (`wD64P`, `wD32P`); the edges' checks.
+the state `step_div` leaves to `c15` or the bounds check's panic (never taken); the edges' checks.
 -/
 
 namespace ProverAsm.Commit.X64.Complete
@@ -30,15 +30,6 @@ set_option Elab.async false
 sym_walk w12 := run code (jumpTable code) cuts c12.i c12.S
 sym_walk wD32 := run code (jumpTable code) cuts 108 (afterDiv 40 41 w12.S1)
 sym_walk wD64 := run code (jumpTable code) cuts 99 (afterDiv 40 41 w12.S2)
-sym_walk w12P := run code (jumpTable code) cuts 188 w12.S0
-sym_walk wD32P := run code (jumpTable code) cuts 184 wD32.S0
-sym_walk wD64P := run code (jumpTable code) cuts 184 wD64.S1
-
-/-- The panics' states do not read the return address. -/
-theorem w12_noRet : stFree none w12.S0 = true ∧
-    stFree none wD32.S0 = true ∧
-    stFree none wD64.S1 = true := by
-  decide +kernel
 
 /-- The divisions. -/
 theorem code98 : code[98]? = some (divDir .W64 .rsi) := by decide +kernel

@@ -12,7 +12,7 @@ in `Keep/SegCutTree.lean`, which has the join of the two trees.
 
 - `Absorb.BlockCalls`: the contracts of `absorb`'s callees before `complete`, each called within `blockRd` and
   `blockWr`. `Absorb.BlockCalls.confined`, `Absorb.liftO_confined`: the confined steps have them.
-- `Absorb.cS_to_intoR`: from `cS` to a stop or to `complete`'s entry.
+- `Absorb.cS_to_intoR`: from `cS` to `complete`'s entry.
 
 Not here: `complete` itself, and the model's state.
 -/
@@ -70,7 +70,7 @@ theorem liftO_confined {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q
     (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (leadRd_block hq)) (fun q hq ↦ hWr q (.inl hq)) hs))
 
 /-- **From the claimed block to `complete`'s entry in an uncut tree**, under any step relation that takes `absorb`'s own
-steps and has its callees' contracts: the machine gets to a stop or to `complete`'s entry, every return of `complete` in
+steps and has its callees' contracts: the machine gets to `complete`'s entry, every return of `complete` in
 its contract at `cC`. `HashedOk` is the premise of `cS_into`. -/
 theorem cS_to_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
     (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
@@ -78,7 +78,7 @@ theorem cS_to_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hL
     (hS : fsz ≤ S) (hSl : leafHashStack Sl + fsz ≤ S) (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually tr (fun s ↦ AtStop s ∨ IntoTree Sc 4 m0 st np up ups first xs (fun s ↦ ∃ g',
+    Eventually tr (fun s ↦ IntoTree Sc 4 m0 st np up ups first xs (fun s ↦ ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by
@@ -93,9 +93,8 @@ theorem cS_to_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hL
       ⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8⟩
     exact ⟨hP, hR, hW⟩
   refine (cS_stepR hL hp h hS hSl hB.leaf (fun _ ↦ hargs) hA).bindR fun s hs ↦ ?_
-  rcases hs with hs | ⟨g', hA' | hA'⟩
-  · exact .done _ (.inl hs)
-  · exact (cU_intoR hL hp h hC hS hSc hA').monoR fun _ h ↦ .inr h
+  rcases hs with ⟨g', hA' | hA'⟩
+  · exact cU_intoR hL hp h hC hS hSc hA'
   · exact (hA'.p.2.1 hcut).elim
 
 end

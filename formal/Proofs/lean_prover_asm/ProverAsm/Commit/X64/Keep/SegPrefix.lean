@@ -37,8 +37,8 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
 
-/-- **The run to `c8`**, under any step relation that takes the program's steps within `Rd` and `Wr`.
--/
+/-- **The run to `c8`**, or a panic for a block that is not `Whole`, under any step relation that takes the program's
+steps within `Rd` and `Wr`. -/
 theorem claim_prefixR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
     (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka lanes : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
@@ -47,7 +47,7 @@ theorem claim_prefixR {tr : MachineState → (MachineState → Prop) → Prop} {
     (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1) (hS : Absorb.fsz ≤ S)
     (hRd : ∀ q, prefixRd S m q → Rd q) (hWr : ∀ q, scratchRet m S q → Wr q) :
-    Eventually tr (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
+    Eventually tr (fun s ↦ (AtStop s ∧ ¬ Absorb.Whole st first xs fp) ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.c8 (P8 rt σ0 m1 (Xa m1 st np up ups fp) st xs) g s
         (rtRel σ0.own))
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
@@ -70,9 +70,7 @@ theorem claim_prefixR {tr : MachineState → (MachineState → Prop) → Prop} {
       · exact .inl (hsr q hq)
       · rw [ht.2.2.1] at hq; exact .inr (.inr (.inl hq))
       · exact .inr (.inr (.inr hq)))) (fun q hq ↦ hWr q (hsr q hq)) h)
-  refine (Absorb.aentry_stepR hL hpa (hpre m1 ht) hS).bindR fun s hs ↦ ?_
-  rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs)
+  refine (Absorb.aentry_stepR hL hpa (hpre m1 ht) hS).bindR fun s ⟨g, hA⟩ ↦ ?_
   exact (Absorb.c4_stepR hL hpa (hpre m1 ht) hS hA).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨m1, ht, h⟩
 
 end

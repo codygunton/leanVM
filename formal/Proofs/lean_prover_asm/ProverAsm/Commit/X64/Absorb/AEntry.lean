@@ -183,7 +183,7 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
 (`AbsorbPreL`): the word can have any value. -/
 theorem aentry_stepG {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
     (h : AbsorbPreL rt S σ0 st np up ups fp first xs m0) (hS : fsz ≤ S) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := h.run
@@ -259,11 +259,15 @@ theorem aentry_stepG {tr : MachineState → (MachineState → Prop) → Prop} (h
   have hin := headGap_in (k := k) (A := entry) (d := m0) hrt hS hreg
   refine At2.walkGap hlift hp hA hfit hin (cuts := cuts) (jt := jumpTable code) (wEntryGap.trans wEntry)
     ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ =>
-      (panic_walkGap hlift hp hA.wf wEntry_noRet hfit (wEPGap.trans wEP) hpc hm hin).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  refine ⟨fun s ⟨_, hc, _⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · -- the row's bytes are not zero
+    have hz : CmpOp.apply .eq .W64 (BinOp.apply .and .W64
+        ((entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0).load 1 8 8)
+        ((entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0).load 1 8 8)) (BitVec.ofNat 64 0) = true := hc.1
+    rw [l8, and_self_apply, eq_apply, decide_eq_true_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb64] at hz
+    exact absurd hz (Nat.ne_of_gt hb0)
   · -- the 32-bit `div`: both below `2^32`
     obtain ⟨d, pc⟩ := s
     change pc = Host.addrOf (k + 33) at hpc
@@ -291,7 +295,7 @@ theorem aentry_stepG {tr : MachineState → (MachineState → Prop) → Prop} (h
       show (UnOp.apply .trunc .W32 (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40)).toNat = _
       rw [v40, trunc32_apply (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h32.1), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha64)]
-    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ33) (p := 3) (lim := limF)
+    exact .done _ (⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ33) (p := 3) (lim := limF)
       e33_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e33_cov h)) .inr)
       (hP4 hm' e33_ww (g22 σ33 rfl) (g21 σ33 rfl) h20)⟩)
@@ -315,32 +319,32 @@ theorem aentry_stepG {tr : MachineState → (MachineState → Prop) → Prop} (h
         8 * xs.length / st.leaves.rowBytes := by
       show (ag1 m0 (8 * xs.length) st.leaves.rowBytes 40).toNat = _
       rw [v40, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) ha64)]
-    exact .done _ (.inr ⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ27) (p := 3) (lim := limF)
+    exact .done _ (⟨_, hA.nextF (B := c4) hm' hpc' (k0 := 18) (σ := σ27) (p := 3) (lim := limF)
       e27_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e27_cov h)) .inr)
       (hP4 hm' e27_ww (g22 σ27 rfl) (g21 σ27 rfl) h20)⟩)
 
-/-- **From the entry to `c4`**, or a panic, under any step relation that takes `absorb`'s own steps there, none of which
+/-- **From the entry to `c4`**, under any step relation that takes `absorb`'s own steps there, none of which
 reads the header's `OnceLock` (`LiftO`). -/
 theorem aentry_stepO {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftO S m0 tr) (hp : Placed code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ :=
   aentry_stepG hlift hp h.lead hS
 
-/-- **From the entry to `c4`**, or a panic, under any step relation that takes `absorb`'s own steps there (`LiftL`). -/
+/-- **From the entry to `c4`**, under any step relation that takes `absorb`'s own steps there (`LiftL`). -/
 theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : LiftL S m0 tr) (hp : Placed code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ :=
   aentry_stepO (liftO_of hlift) hp h hS
 
-/-- **From the entry to `c4`**, or a panic (`aentry_stepR`). -/
+/-- **From the entry to `c4`** (`aentry_stepR`). -/
 theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s =>
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ :=
   aentry_stepR liftL_step1 hp h hS

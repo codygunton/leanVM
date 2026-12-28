@@ -13,7 +13,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderAbsorb
 # `MerkleBuilder::absorb`: the claim
 
 The walks from `cO` (`wO`, to `c13`) and from `c13` (`w13`): the flags' count the blocks' and the block's
-index below it, to the swap of its flag (`cX`); the panics' blocks (`w13P*`); the edges' checks.
+index below it, to the swap of its flag (`cX`); the panic of the flags' count (`w13P296`); the edges' checks.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -28,7 +28,6 @@ set_option Elab.async false
 sym_walk wO := run code (jumpTable code) cuts cO.i cO.S
 sym_walk w13 := run code (jumpTable code) cuts c13.i c13.S
 sym_walk w13P296 := run code (jumpTable code) cuts 296 w13.S0
-sym_walk w13P321 := run code (jumpTable code) cuts 321 w13.S1
 
 /-- The walks re-run with the builder and `memcpy`'s slot read-only have the same leaves: they store to neither. -/
 theorem wORo : runRo code (jumpTable code) cuts cO.i cO.S [1, 2] =
@@ -40,11 +39,8 @@ theorem w13Ro : runRo code (jumpTable code) cuts c13.i c13.S [1, 2] =
 theorem w13P296Ro : runRo code (jumpTable code) cuts 296 w13.S0 [1, 2] =
     run code (jumpTable code) cuts 296 w13.S0 := by
   rw [w13P296]; decide +kernel
-theorem w13P321Ro : runRo code (jumpTable code) cuts 321 w13.S1 [1, 2] =
-    run code (jumpTable code) cuts 321 w13.S1 := by
-  rw [w13P321]; decide +kernel
 
-theorem w13_noRet : stFree none w13.S0 = true ∧ stFree none w13.S1 = true := by decide +kernel
+theorem w13_noRet : stFree none w13.S0 = true := by decide +kernel
 
 theorem eO13_ok : edgeOkF 18 [] cO c13 3 wO.S0 limF = true := by decide +kernel
 theorem eO13_ww : writesWithin wO.S0 limF = true := by decide +kernel

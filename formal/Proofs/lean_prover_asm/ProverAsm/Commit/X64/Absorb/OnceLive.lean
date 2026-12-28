@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Commit.Room
 public import ProverAsm.Commit.X64.Absorb.OnceInit
 import ProverAsm.Heavy
 
@@ -20,7 +21,8 @@ namespace ProverAsm.Commit.X64.OnceInit
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
-open ProverAsm.Commit.X64.Once (closureFrame ClosurePost ClosureSpec)
+open ProverAsm.Contract.Commit
+open ProverAsm.Commit.X64.Once (closureFrame ClosurePost ClosureAt)
 
 @[expose] public section
 
@@ -71,20 +73,27 @@ theorem callRet_live (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 st3 :
       · exact absurd hf hfr.2.2
   exact ⟨σ', f, ⟨r1, r2, r4⟩, hno, hlive, hlock, hfr, hhole⟩
 
-/-- **`Once::call`, by the program's own steps**, from its entry (`AtCall`) to its return or a stop, from its contract
-and the closure's. -/
-theorem once_call_run (honce : OnceCallSpec rt (Sc + closureFrame)) (hcl : ClosureSpec rt Sc)
-    (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState} (a : AtCall m0 st2.data)
-    (hpc : st2.pc = Kraken.label! onceCallLabel) :
-    Eventually (step1 Host.exe) (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ AtStop st) st2 := by
-  refine eventually_at hpc ((honce AtStop σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
+/-- `Once::call`'s return at a runtime with a weaker invariant. -/
+theorem CallRet.weak {rt rt' : Runtime} (hw : Room.Weaker rt' rt) {Sc n : Nat} {σ : RtState}
+    {m0 m m' : MachineData} (h : CallRet rt' Sc n σ m0 m m') : CallRet rt Sc n σ m0 m m' := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨h1, h2, fun hc ↦ ?_, h4⟩
+  obtain ⟨m1, m2, ⟨c1, c2, c3, c4, c5, c6, ⟨c7, c8, c9⟩⟩, hr, ⟨e1, σ1, p, ⟨q1, q2, q3⟩, q4⟩, h5⟩ := h3 hc
+  exact ⟨m1, m2, ⟨c1, c2, c3, c4, c5, c6, ⟨c7, hw _ _ c8, c9⟩⟩, hr, ⟨e1, σ1, p, ⟨q1, hw _ _ q2, q3⟩, q4⟩, h5⟩
+
+/-- **`Once::call`, by the program's own steps**, from its entry (`AtCall`) to its return, from its contract and the
+closure's at the state `σ`. It stops only if `Full` holds. -/
+theorem once_call_run {Full : Prop} (honce : OnceCallSpec rt (Sc + closureFrame)) (hcl : ClosureAt rt Sc σ n Full)
+    (hz : reg m0 .rsi ≠ 0) (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState}
+    (a : AtCall m0 st2.data) (hpc : st2.pc = Kraken.label! onceCallLabel) :
+    Eventually (step1 Host.exe) (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ (AtStop st ∧ Full)) st2 := by
+  refine eventually_at hpc (honce (fun _ ↦ Full) σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data
     (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := once_pre h a
-        exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9⟩)).mono
-      fun _ h' ↦ h'.imp_right And.left)
+        exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9⟩))
   rintro m rfl m1 hcb1
-  exact (hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).mono fun st h' ↦
-    h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) fun h ↦ ⟨h, h⟩
+  exact (hcl (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) m1 hz (closure_pre h a hcb1)).mono fun st h' ↦
+    h'.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩
 
 end
 

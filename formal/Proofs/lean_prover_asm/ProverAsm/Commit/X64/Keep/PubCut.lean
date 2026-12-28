@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.PubBound
+public import ProverAsm.Commit.X64.Keep.PubFlag
 import ProverAsm.Heavy
 
 /-!
@@ -10,7 +11,8 @@ The call waited at the return of its `Once::call` (`SinkCut`), and other claims'
 module runs the program's own instructions from there.
 
 - `scratchRet_frame`: the bytes of a frame below RSP are the call's stack.
-- `sinkCut_claim`: from `SinkCut` to a stop or to the claim's `xchgb`, the block's flag clear.
+- `sinkCut_claim`: from `SinkCut` to the claim's `xchgb`, the block's flag clear. `whole_of_sinkAt0`: the block passes
+the checks of `absorb`, so the call makes no stop.
 
 The route: `initialize` returns in the memory now (`back_here`), so `absorb` is at its cut `cO`. The call's precondition
 holds of the memory now, so `absorb`'s does, for the configuration that this memory represents (`apreW_of_sinkCallP`).
@@ -42,7 +44,39 @@ section
 variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **A cold call from boundary `1` to its claim's `xchgb`**, or a stop. The call is at `SinkCut` in the state `st`, its
+/-- **The call's block passes the checks of `absorb`**, for the builder of each configuration that the memory
+represents: the job's clause `fits` says so of the model's memory. -/
+theorem whole_of_sinkAt0 (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
+    {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
+    (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s) {d0 : DataMem} {x : MerkleConf}
+    (hR : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
+      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x) :
+    Absorb.Whole x.1 (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+      (flagsOf (frameAt m0 1344) st.data.dmem) := by
+  obtain ⟨hxl, hxc, hxn⟩ := repP_shape hR
+  obtain ⟨⟨hi, -⟩, -⟩ := id h0.rep
+  obtain ⟨f1, f2, f3, -, f5⟩ : MerkleFits (frameAt m0 1344) cx.sh.b (callRow cx m0 msg pin w i)
+    (callRows cx m0 msg pin w i).length s.1 := h0.fits
+  rw [inv_rows hi] at f1
+  rw [inv_leaves hi] at f3
+  rw [inv_cut hi] at f5
+  have hbh : cx.sh.b ≤ cx.sh.h := by
+    rw [hcx.hb, hcx.hh]; exact Nat.le_trans (Nat.le_add_right _ _) (b_of_pin h hps).2
+  refine ⟨cx.sh.b, by rw [hxl, hcx.hlh]; exact f1, f2, by rw [hxn, hcx.hh]; exact f3, ?_, fun f hf ↦ ?_⟩
+  · rw [hxc, hcx.hc]
+    by_cases hc : (builder0 lanes m0).cut = 0
+    · rw [hc]; exact Nat.zero_le _
+    · exact f5 hc
+  · by_cases ho : OnceDone (frameAt m0 1344) st.data.dmem
+    · rw [flagsOf_done ho] at hf
+      rw [← Option.some.inj hf, hxn]
+      exact (samePRep_flags (layout_of_pin h hS hps) h0.rep ho).2.trans (Nat.pow_div hbh (by decide)).symm
+    · unfold flagsOf at hf
+      rw [ite_eq_right ho] at hf
+      cases hf
+
+/-- **A cold call from boundary `1` to its claim's `xchgb`**. The call is at `SinkCut` in the state `st`, its
 memory representing the model's state `s`, and `σ₀` is a runtime state that the pool's machine can be in (`SinkSees`).
 Each step is one instruction. It reads within `callRd` and writes only the call's stack.
 
@@ -69,7 +103,7 @@ theorem sinkCut_claim {ka ki Sc : Nat}
         (flagsOf (frameAt m0 1344) st.data.dmem) (flagsDone (frameAt m0 1344) st.data.dmem)
         (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1) ∧
       Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-        (fun s' ↦ AtStop s' ∨
+        (fun s' ↦
           (ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
               (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
               { m with dmem := st.data.dmem } s' ∧
@@ -122,9 +156,10 @@ theorem sinkCut_claim {ka ki Sc : Nat}
   have hL : Absorb.LiftL Ss { m1 with dmem := st.data.dmem }
       (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe) := fun s P h' ↦
     Kraken.Effects.AllAcc.mono (fun q hq ↦ .inr (.inl hq)) (fun _ h ↦ h) (liftL_call (S := Ss) hT s P h')
+  have hwh := whole_of_sinkAt0 h hS hps hcx hs.entry hR
   -- to the `xchgb`, writing only the stack
   have hrun : Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-      (fun s' ↦ AtStop s' ∨ ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
+      (fun s' ↦ ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
         (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
         { m with dmem := st.data.dmem } s') st := by
     refine hback.thenR (fun _ _ h' ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h')
@@ -139,12 +174,11 @@ theorem sinkCut_claim {ka ki Sc : Nat}
       have hF := hO.to_cO hSs ⟨hxl.trans hbl.symm, hxc.trans hbc.symm, hxn.trans hbn.symm⟩ hA3
       rw [hd] at hF
       obtain ⟨g, hF⟩ := hF
-      exact (Absorb.claim_tailR hL hpa hA2 hSs (.inl hF)).monoR fun _ h' ↦ h'.imp_right fun h' ↦
-        ⟨_, hT, by rw [hf]; exact h'⟩
+      exact (Absorb.claim_tailR hL hpa hA2 hSs (.inl hF)).monoR fun _ h' ↦
+        ⟨_, hT, by rw [hf]; exact h'.resolve_left fun h' ↦ h'.2 (hf ▸ hwh)⟩
   have hret : retOf { m with dmem := st.data.dmem } = retOf m := by
     rw [retOf_eq_word, retOf_eq_word]; exact congrArg Int64.ofBitVec hs.ret
-  refine ⟨d0, x, hR, hst, hret, hA, (eventually_accFrame hrun).monoR fun s' ⟨hs', hk⟩ ↦
-    hs'.imp_right fun hs' ↦ ?_⟩
+  refine ⟨d0, x, hR, hst, hret, hA, (eventually_accFrame hrun).monoR fun s' ⟨hs', hk⟩ ↦ ?_⟩
   -- memory represents the model's state, in which the block is at its first step
   obtain ⟨⟨-, d1, y, hRy, -⟩, -⟩ := id hs.entry.rep
   obtain ⟨hxs, d2, z, hRz, hz, -⟩ := id hs.entry.pre

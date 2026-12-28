@@ -107,10 +107,10 @@ theorem AbsorbCode.leafHash_spec {S0 : Nat} (hms : MemsetSpec S0) (hmc : MemcpyS
   exact LeafHash.leaf_hash_correct hp ⟨h.hashMany_spec hmc, hms, hmc⟩
 
 /-- `complete`'s contract at the batch width `4`, from `memcpy`'s. -/
-theorem AbsorbCode.complete_spec {S0 S : Nat} (hmc : MemcpySpec S0) (hS : Complete.fsz + hashManyStack S0 ≤ S) :
-    CompleteSpec S 4 := by
+theorem AbsorbCode.complete_runs {S0 S : Nat} (hmc : MemcpySpec S0) (hS : Complete.fsz + hashManyStack S0 ≤ S) :
+    Complete.CompleteRuns S 4 := by
   obtain ⟨_, hp⟩ := h.complete
-  exact Complete.complete_spec hp (h.hashMany_spec hmc) hS
+  exact Complete.complete_runs hp (h.hashMany_spec hmc) hS
 
 /-- `hash_many_from_state_uninit`'s confined contract. -/
 theorem AbsorbCode.hashManyIn (S0 : Nat) : ProverAsm.Keccak.X64.HashManySpecIn S0 := by

@@ -29,7 +29,7 @@ The sets, for `absorb` entered at `m0` with `S` bytes of stack, a block of `n` r
 
 The run:
 
-- `into_to_xaddN`: from `complete`'s entry (`Absorb.IntoTree`) to a stop, to the return of `complete`, or to the
+- `into_to_xaddN`: from `complete`'s entry (`Absorb.IntoTree`) to the return of `complete`, or to the
   `lock xadd` (`AtXadd`), within `segRdN` and `segWrN`. The run returns without a `lock xadd` only if the block's group
   is the whole level.
 - `complete_counts`: a group that is not the whole level changes a counter in the model. So the machine's climb of a
@@ -311,7 +311,7 @@ variable [Host] {rt rt' : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np 
   {ups : List (BitVec 64)} {first : Nat} {xs : List K} {m0 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **From `complete`'s entry to its first `lock xadd`, confined**: each step within `Rd` and `Wr`, which hold
-`segRdN` and `segWrN`, the machine gets to a stop, to a return of `complete` (`Ret`), or to the `lock xadd`, which it
+`segRdN` and `segWrN`, the machine gets to a return of `complete` (`Ret`) or to the `lock xadd`, which it
 has not run. It returns without a `lock xadd` only if the block's nodes of the cut are the whole level. `complete`'s
 cut for the climb of a whole level names no group (`Call.P2`), so this is a proof in the model: that climb changes no
 counter, and the call's result has a changed one if the group is not the level (`complete_counts`).
@@ -324,7 +324,7 @@ theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
     (hNd : ∀ q, blockSet st np first xs q → Nd q)
     (hRd : ∀ q, segRdN S m0 st np up ups first xs Nd q → Rd q) (hWr : ∀ q, segWrN S m0 Nd q → Wr q)
     {Ret : MachineState → Prop} {s : MachineState} (hs : Absorb.IntoTree Sc 4 m0 st np up ups first xs Ret s) :
-    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦ AtStop s ∨
+    Eventually (step0In Host.exe rt' Rd Wr) (fun s ↦
       (Ret s ∧ (rowsOf st.leaves.rowBytes xs).length >>> st.cut = st.numLeaves >>> st.cut) ∨
       AtXadd kq Sc S0 m0 st np up ups first xs Ret s) s := by
   obtain ⟨m, pc⟩ := s
@@ -371,10 +371,9 @@ theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
       (fun _ _ _ hK _ q hq ↦ hset _ (climbHeight_set hn0) q (by
         obtain ⟨k20, k21, -, k22⟩ := hK
         rwa [k20, k21, k22, e20, e21, e22] at hq)) fun _ _ _ _ h6 ↦ absurd h6 (by decide)).monoR fun s h ↦ ?_
-    rcases h with ⟨h6, -⟩ | h | ⟨g', hX, -, h20, h21, -, h22⟩
+    rcases h with ⟨h6, -⟩ | ⟨g', hX, -, h20, h21, -, h22⟩
     · exact absurd h6 (by decide)
-    · exact .inl h
-    · exact .inr (.inr ⟨c, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hrdi, rfl, rfl, rfl, hrsp, hkeep, hp.toPreC, hdone,
+    · exact .inr (⟨c, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hrdi, rfl, rfl, rfl, hrsp, hkeep, hp.toPreC, hdone,
         g', hX, by rw [h20]; exact e20, by rw [h21]; exact e21, by rw [h22]; exact e22⟩)
   · -- the climb of a whole level: the call's group is that level
     have hwh : c.n = c.st.width c.level := Classical.byContradiction fun hne ↦ by
@@ -410,10 +409,9 @@ theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
         rw [k20, k21, e20, e21] at hq
         rw [hf0]
         exact hq).monoR fun s h ↦ ?_
-    rcases h with ⟨-, h⟩ | h | ⟨-, -, h4, -⟩
-    · exact .inr (.inl ⟨hdone s h,
-        hwh.trans (congrArg (· >>> st.cut) (Absorb.hashedSt_numLeaves st first xs))⟩)
-    · exact .inl h
+    rcases h with ⟨-, h⟩ | ⟨-, -, h4, -⟩
+    · exact .inl ⟨hdone s h,
+        hwh.trans (congrArg (· >>> st.cut) (Absorb.hashedSt_numLeaves st first xs))⟩
     · exact absurd h4 (by decide)
 
 end

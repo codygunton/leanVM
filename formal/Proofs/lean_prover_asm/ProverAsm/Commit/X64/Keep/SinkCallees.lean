@@ -24,7 +24,7 @@ builder. `absorb`'s whole-call precondition does not hold there (`not_absorbPre_
   confined accesses. `complete` runs from its placed code, cut at each `lock xadd`. A call of `memcpy`, `memset`,
   `calloc` or `Once::call` is a step of the pool's machine here, so no contract of these four is used.
 - `sinkSpec_callees`: the sink's contract (`SinkSpec`), which `transform`'s contract also takes. It is from
-  `leaf_hash_correct`, `hash_many_spec_placed`, `complete_spec` and `Once::call`'s contract, all from the placed code,
+  `leaf_hash_correct`, `hash_many_spec_placed`, `complete_runs` and `Once::call`'s contract, all from the placed code,
   and the contracts of the other three. This is the run of one thread. `Once::call`'s contract is for that run only: a
   thread that waits for another thread's initializer is not in it.
 
@@ -116,7 +116,7 @@ theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcal : CallocSpec rt S0) (hms
   obtain ⟨_, hpi⟩ := hk.onceInit
   obtain ⟨_, hpf⟩ := hk.onceClosure
   have h4 : S0 ≤ leafHashStack S0 := by unfold leafHashStack; omega
-  exact sinkSpec_call hpc hpa hpi hpf (hk.onceCall_spec _) hcal (hk.complete_spec hmc (Nat.le_refl _))
+  exact sinkSpec_call hpc hpa hpi hpf (hk.onceCall_spec _) hcal (hk.complete_runs hmc (Nat.le_refl _))
     (hk.leafHash_spec hms hmc) (hk.hashMany_spec hmc) hmc h.pre h.stack h.image hps h.ctx (flags_of_pin hps hg) h1 h3
     (by omega) (by omega) h2
 
