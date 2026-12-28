@@ -44,14 +44,14 @@ def copyOk (S : SState) (lo n : Nat) : Bool :=
       (findWrite 2 (lo + i) S.mem).map (fun q => (whole q.1, q.2)) ==
         some (.load 1 (24 * (i / 16) + 8 + 8 * (i % 16 / 8)) 8, i % 8)
 
-theorem wO_copy : copyOk wO.S0 1856 25 = true := by decide +kernel
+theorem wO_copy : copyOk wO.S0 1856 36 = true := by decide +kernel
 
-theorem wO2_copy : (copyOk wO2.S0 1856 25 && copyOk wO2.S1 1856 25 && copyOk wO2.S2 1856 25) = true := by
+theorem wO2_copy : (copyOk wO2.S0 1856 36 && copyOk wO2.S1 1856 36 && copyOk wO2.S2 1856 36) = true := by
   decide +kernel
 
-theorem wI_copy : copyOk wI.S0 2432 17 = true := by decide +kernel
+theorem wI_copy : copyOk wI.S0 2432 27 = true := by decide +kernel
 
-theorem wI2_copy : (copyOk wI2.S0 2432 17 && copyOk wI2.S1 2432 17 && copyOk wI2.S2 2432 17) = true := by
+theorem wI2_copy : (copyOk wI2.S0 2432 27 && copyOk wI2.S1 2432 27 && copyOk wI2.S2 2432 27) = true := by
   decide +kernel
 
 /-- `n` cut to 61 bits, as the code computes it. -/
@@ -67,9 +67,9 @@ def midOk (S : SState) (lo n r : Nat) : Bool :=
     (.rax, .ptr 1 0), (.rcx, .lit (3 * n)), (.rsi, .ptr 1 0), (.r8, .lit N), (.r9, minS (bzS N) r), (.r10, .lit r),
     (.rdx, bzS N), (.rdi, .ptr 2 lo)].all (fun q => S.reg q.1 == some q.2) && S.mem.isEmpty
 
-theorem wO_mid : midOk wO.S1 1856 25 94 = true := by decide +kernel
+theorem wO_mid : midOk wO.S1 1856 36 94 = true := by decide +kernel
 
-theorem wI_mid : midOk wI.S1 2432 17 58 = true := by decide +kernel
+theorem wI_mid : midOk wI.S1 2432 27 58 = true := by decide +kernel
 
 /-! ## The loop over the placements -/
 

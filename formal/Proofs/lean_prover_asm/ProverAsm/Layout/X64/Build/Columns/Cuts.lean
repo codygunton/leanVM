@@ -10,8 +10,8 @@ From directive 4599 to 4831, after the allocation of the result. The code writes
 210 columns:
 
 - the loop at 4625: a slice of the stack at the column's placement, a slot of `q_keccak`, or the empty slice;
-- 4661 to 4748: the 25 output words of `KECCAK` go to the columns from 116;
-- 4748 to 4831: the 17 input words go to the columns from 152.
+- 4661 to 4748: the 36 output words of `KECCAK` go to the columns from 116;
+- 4748 to 4831: the 27 input words go to the columns from 152.
 
 The two copies have constant lengths, so one walk runs each of them to its end. The count of a copy goes through
 `bzhi` with a register of which the code sets the low byte only. So each copy has a second cut, where the proof knows
@@ -58,40 +58,40 @@ def cR : Cut2 where
   words := [⟨0, 144, 8, .lit 210⟩, ⟨1, 0, 8, .var 21⟩, ⟨1, 8, 8, .var 22⟩, ⟨1, 16, 8, .var 23⟩]
   ro := [1]
 
-/-- **The output words.** Region 1 is the headers of their 25 `Vec`s, region 2 the result. -/
+/-- **The output words.** Region 1 is the headers of their 36 `Vec`s, region 2 the result. -/
 def cO : Cut2 where
   i := 4661
-  rs := [(18, 2888), (19, 600), (20, 3360)]
+  rs := [(18, 2888), (19, 864), (20, 3360)]
   regs := [(.rsp, .ptr 0 0)]
   words := [⟨0, 144, 8, .lit 210⟩, ⟨0, 120, 8, .ptr 2 0⟩, ⟨0, 224, 8, .var 21⟩, ⟨0, 1856, 8, .ptr 1 0⟩,
-    ⟨0, 1864, 8, .lit 25⟩]
+    ⟨0, 1864, 8, .lit 36⟩]
   ro := [1]
 
 /-- The output words, after the test of their count: the code compares the two blocks' addresses next. -/
 def cO2 : Cut2 where
   i := 4685
-  rs := [(18, 2888), (19, 600), (20, 3360)]
+  rs := [(18, 2888), (19, 864), (20, 3360)]
   regs := [(.rsp, .ptr 0 0), (.r12, .ptr 2 0), (.r14, .var 21), (.r15, .ptr 0 1264), (.rbx, .lit 2305843009213693951),
-    (.rax, .ptr 1 0), (.rcx, .lit 75), (.rsi, .ptr 1 0), (.r8, .lit 2305843009213693976), (.r9, .lit 24),
-    (.r10, .lit 94), (.rdx, .lit 24), (.rdi, .ptr 2 1856)]
+    (.rax, .ptr 1 0), (.rcx, .lit 108), (.rsi, .ptr 1 0), (.r8, .lit 2305843009213693987), (.r9, .lit 35),
+    (.r10, .lit 94), (.rdx, .lit 35), (.rdi, .ptr 2 1856)]
   words := [⟨0, 144, 8, .lit 210⟩]
   ro := [1]
 
-/-- **The input words.** Region 1 is the headers of their 17 `Vec`s, region 2 the result. -/
+/-- **The input words.** Region 1 is the headers of their 27 `Vec`s, region 2 the result. -/
 def cI : Cut2 where
   i := 4748
-  rs := [(18, 2888), (19, 408), (20, 3360)]
+  rs := [(18, 2888), (19, 648), (20, 3360)]
   regs := [(.rsp, .ptr 0 0), (.r12, .ptr 2 0), (.r14, .var 21), (.r15, .ptr 0 1264), (.rbx, .lit 2305843009213693951)]
-  words := [⟨0, 144, 8, .lit 210⟩, ⟨0, 1880, 8, .ptr 1 0⟩, ⟨0, 1888, 8, .lit 17⟩]
+  words := [⟨0, 144, 8, .lit 210⟩, ⟨0, 1880, 8, .ptr 1 0⟩, ⟨0, 1888, 8, .lit 27⟩]
   ro := [1]
 
 /-- The input words, after the test of their count. -/
 def cI2 : Cut2 where
   i := 4768
-  rs := [(18, 2888), (19, 408), (20, 3360)]
+  rs := [(18, 2888), (19, 648), (20, 3360)]
   regs := [(.rsp, .ptr 0 0), (.r12, .ptr 2 0), (.r14, .var 21), (.r15, .ptr 0 1264), (.rbx, .lit 2305843009213693951),
-    (.rax, .ptr 1 0), (.rcx, .lit 51), (.rsi, .ptr 1 0), (.r8, .lit 2305843009213693968), (.r9, .lit 16),
-    (.r10, .lit 58), (.rdx, .lit 16), (.rdi, .ptr 2 2432)]
+    (.rax, .ptr 1 0), (.rcx, .lit 81), (.rsi, .ptr 1 0), (.r8, .lit 2305843009213693978), (.r9, .lit 26),
+    (.r10, .lit 58), (.rdx, .lit 26), (.rdi, .ptr 2 2432)]
   words := [⟨0, 144, 8, .lit 210⟩]
   ro := [1]
 

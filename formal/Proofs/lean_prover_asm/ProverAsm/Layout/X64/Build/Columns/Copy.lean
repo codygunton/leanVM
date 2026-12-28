@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # `Witness::columns` inlined into `cpu::prove_execution`: the two copies
 
-**`copies_run`**: from 4661 to 4831 the code writes the slices of `KECCAK`'s 25 output words and 17 input words over the
+**`copies_run`**: from 4661 to 4831 the code writes the slices of `KECCAK`'s 36 output words and 27 input words over the
 result's columns from 116 and from 152. It writes nothing else (`Copied`), and calls nothing.
 -/
 
@@ -305,9 +305,9 @@ structure CopyWords (V1 V2 B x : BitVec 64) (d : MachineData) : Prop where
   count : WordAt d.dmem (frameAt d 144) 8 210
   keep : WordAt d.dmem (frameAt d 224) 8 x.toNat
   outPtr : WordAt d.dmem (frameAt d 1856) 8 V1.toNat
-  outLen : WordAt d.dmem (frameAt d 1864) 8 25
+  outLen : WordAt d.dmem (frameAt d 1864) 8 36
   inPtr : WordAt d.dmem (frameAt d 1880) 8 V2.toNat
-  inLen : WordAt d.dmem (frameAt d 1888) 8 17
+  inLen : WordAt d.dmem (frameAt d 1888) 8 27
 
 /-- A known word of the frame at a cut. -/
 theorem frame_word {c : Cut2} (hr : c.rs = [(18, 2888), (19, 24 * n), (20, 3360)]) {o v : Nat} {s : Sym}
@@ -333,11 +333,11 @@ theorem base_word {c : Cut2} (hr : c.rs = [(18, 2888), (19, 24 * n), (20, 3360)]
   refine ⟨?_, ?_, ?_⟩ <;> show Env.base _ _ + BitVec.ofInt 64 0 = _ <;> simp [Env.base, he]
 
 /-- **The output words' copy.** -/
-theorem copyO_run (hp : Placed code k) {V2 : BitVec 64} (h : CopyMem V B 25 d) (hw : CopyWords V V2 B x d) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4748) ∧ Copied V B 1856 25 x d st.data)
+theorem copyO_run (hp : Placed code k) {V2 : BitVec 64} (h : CopyMem V B 36 d) (hw : CopyWords V V2 B x d) :
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4748) ∧ Copied V B 1856 36 x d st.data)
       ⟨d, Host.addrOf (k + 4661)⟩ := by
-  have hr : cO.rs = [(18, 2888), (19, 24 * 25), (20, 3360)] := rfl
-  have hr2 : cO2.rs = [(18, 2888), (19, 24 * 25), (20, 3360)] := rfl
+  have hr : cO.rs = [(18, 2888), (19, 24 * 36), (20, 3360)] := rfl
+  have hr2 : cO2.rs = [(18, 2888), (19, 24 * 36), (20, 3360)] := rfl
   obtain ⟨e1, e2, e0⟩ := base_word (k := k) (V := V) (B := B) (x := x) (y := 0) (z := 0) (d := d) hr
   have hM : Match (cO.envAt k (gC d V B x 0 0) d) cO.S d := by
     refine Cut2.match_of (fun q hq => ?_) (fun q hq => ?_) (fun _ hq => (by cases hq)) (fun _ hq => (by cases hq))
@@ -356,7 +356,7 @@ theorem copyO_run (hp : Placed code k) {V2 : BitVec 64} (h : CopyMem V B 25 d) (
       fun st ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h', hsp, hdf, hq, hM2⟩ := copy_mid (c2 := cO2) h hr rfl rfl (by decide) (by decide) (by decide) wO_mid hm
     rfl rfl rfl rfl rfl rfl hw.count
-  have back : ∀ {d2 : MachineData}, Copied V B 1856 25 x st.data d2 → Copied V B 1856 25 x d d2 := fun c =>
+  have back : ∀ {d2 : MachineData}, Copied V B 1856 36 x st.data d2 → Copied V B 1856 36 x d d2 := fun c =>
     ⟨c.df.trans hdf, c.rsp.trans hsp, c.r12, c.r14, by rw [c.r15]; unfold frameAt; rw [hsp], c.rbx,
       fun q hs => c.kept q (by rw [hq]; exact hs), fun q hn => (c.same q hn).trans (hq q),
       fun i hi => (c.bytes i hi).trans (hq _)⟩
@@ -368,14 +368,14 @@ theorem copyO_run (hp : Placed code k) {V2 : BitVec 64} (h : CopyMem V B 25 d) (
       fun st' ⟨hm, _, hpc⟩ => .done _ ⟨hpc, back (copy_leaf h' hr2 rfl (by decide) hc.2 hm)⟩, trivial⟩
 
 /-- **The input words' copy.** -/
-theorem copyI_run (hp : Placed code k) (h : CopyMem V B 17 d) (h12 : reg d .r12 = B) (h14 : reg d .r14 = x)
+theorem copyI_run (hp : Placed code k) (h : CopyMem V B 27 d) (h12 : reg d .r12 = B) (h14 : reg d .r14 = x)
     (h15 : reg d .r15 = frameAt d 1264) (hbx : reg d .rbx = BitVec.ofNat 64 2305843009213693951)
     (h210 : WordAt d.dmem (frameAt d 144) 8 210) (hvp : WordAt d.dmem (frameAt d 1880) 8 V.toNat)
-    (hvl : WordAt d.dmem (frameAt d 1888) 8 17) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4831) ∧ Copied V B 2432 17 x d st.data)
+    (hvl : WordAt d.dmem (frameAt d 1888) 8 27) :
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4831) ∧ Copied V B 2432 27 x d st.data)
       ⟨d, Host.addrOf (k + 4748)⟩ := by
-  have hr : cI.rs = [(18, 2888), (19, 24 * 17), (20, 3360)] := rfl
-  have hr2 : cI2.rs = [(18, 2888), (19, 24 * 17), (20, 3360)] := rfl
+  have hr : cI.rs = [(18, 2888), (19, 24 * 27), (20, 3360)] := rfl
+  have hr2 : cI2.rs = [(18, 2888), (19, 24 * 27), (20, 3360)] := rfl
   obtain ⟨e1, e2, e0⟩ := base_word (k := k) (V := V) (B := B) (x := x) (y := 0) (z := 0) (d := d) hr
   have hM : Match (cI.envAt k (gC d V B x 0 0) d) cI.S d := by
     refine Cut2.match_of (fun q hq => ?_) (fun q hq => ?_) (fun _ hq => (by cases hq)) (fun _ hq => (by cases hq))
@@ -397,7 +397,7 @@ theorem copyI_run (hp : Placed code k) (h : CopyMem V B 17 d) (h12 : reg d .r12 
       fun st ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h', hsp, hdf, hq, hM2⟩ := copy_mid (c2 := cI2) h hr rfl rfl (by decide) (by decide) (by decide) wI_mid hm
     rfl rfl rfl rfl rfl rfl h210
-  have back : ∀ {d2 : MachineData}, Copied V B 2432 17 x st.data d2 → Copied V B 2432 17 x d d2 := fun c =>
+  have back : ∀ {d2 : MachineData}, Copied V B 2432 27 x st.data d2 → Copied V B 2432 27 x d d2 := fun c =>
     ⟨c.df.trans hdf, c.rsp.trans hsp, c.r12, c.r14, by rw [c.r15]; unfold frameAt; rw [hsp], c.rbx,
       fun q hs => c.kept q (by rw [hq]; exact hs), fun q hn => (c.same q hn).trans (hq q),
       fun i hi => (c.bytes i hi).trans (hq _)⟩

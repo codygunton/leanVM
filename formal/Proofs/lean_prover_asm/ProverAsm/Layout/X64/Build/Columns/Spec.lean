@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.Columns.Loop
+public import ProverAsm.Model.Witness.Columns.Facts
 import ProverAsm.Heavy
 
 /-!
@@ -23,7 +24,16 @@ open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 /-- **Column `i`'s slice in the result**: `o1` and `o2` are the slices of `KECCAK`'s output and input words. -/
 def colOf (a : LoopArgs) (o1 o2 : Nat → BitVec 64 × Nat) (i : Nat) : BitVec 64 × Nat :=
-  if 116 ≤ i ∧ i < 141 then o1 (i - 116) else if 152 ≤ i ∧ i < 169 then o2 (i - 152) else sliceOf a i
+  if 116 ≤ i ∧ i < 152 then o1 (i - 116) else if 152 ≤ i ∧ i < 179 then o2 (i - 152) else sliceOf a i
+
+/-- **The virtual columns that `colOf` gives are the specification's**, and the counts of the two copies are those of
+`KECCAK`'s output and input words. -/
+theorem virtual_counts : LeanVM.Protocol.Verifier.keccakOutputWords = 36 ∧
+    LeanVM.Protocol.Verifier.keccakInputWords = 27 ∧
+    ∀ c, c ∈ LeanVM.Protocol.Verifier.keccakVirtualColumns ↔ (116 ≤ c ∧ c < 152) ∨ (152 ≤ c ∧ c < 179) :=
+  ⟨by decide, by decide, fun c => by
+    rw [ProverAsm.Model.Witness.Columns.mem_keccakVirtualColumns]
+    omega⟩
 
 /-- The headers at `V` of `n` `Vec`s hold the slices `o`: the address at `8`, the length at `16`. -/
 def HeadersAt (d : DataMem) (V : BitVec 64) (n : Nat) (o : Nat → BitVec 64 × Nat) : Prop :=
@@ -35,10 +45,10 @@ R15, the logarithm of a slot in R12, and the words of the frame that the code re
 structure ColsPre (a : LoopArgs) (P V1 V2 B x : BitVec 64) (o1 o2 : Nat → BitVec 64 × Nat) (m : MachineData) :
     Prop where
   loop : LoopMem a P B m
-  out : CopyMem V1 B 25 m
-  inp : CopyMem V2 B 17 m
-  outAt : HeadersAt m.dmem V1 25 o1
-  inpAt : HeadersAt m.dmem V2 17 o2
+  out : CopyMem V1 B 36 m
+  inp : CopyMem V2 B 27 m
+  outAt : HeadersAt m.dmem V1 36 o1
+  inpAt : HeadersAt m.dmem V2 27 o2
   rax : reg m .rax = B
   r12 : reg m .r12 = BitVec.ofNat 64 a.tau
   r14 : reg m .r14 = P
@@ -48,9 +58,9 @@ structure ColsPre (a : LoopArgs) (P V1 V2 B x : BitVec 64) (o1 o2 : Nat → BitV
   qLen : WordAt m.dmem (frameAt m 1840) 8 a.len
   keep : WordAt m.dmem (frameAt m 224) 8 x.toNat
   outPtr : WordAt m.dmem (frameAt m 1856) 8 V1.toNat
-  outLen : WordAt m.dmem (frameAt m 1864) 8 25
+  outLen : WordAt m.dmem (frameAt m 1864) 8 36
   inPtr : WordAt m.dmem (frameAt m 1880) 8 V2.toNat
-  inLen : WordAt m.dmem (frameAt m 1888) 8 17
+  inLen : WordAt m.dmem (frameAt m 1888) 8 27
 
 /-- **The state at 4831.** -/
 structure ColsEnd (a : LoopArgs) (B x : BitVec 64) (o1 o2 : Nat → BitVec 64 × Nat) (m d : MachineData) : Prop where
@@ -268,7 +278,7 @@ theorem columns_run (hp : Placed code k) (h : ColsPre a P V1 V2 B x o1 o2 m) :
       exact hb))
     exact (((hin4 q hb).trans (hin3 q hb)).trans (hin2 q hb)).trans (hs1 q fun hx => hq (.inl hx))
   · unfold colOf
-    by_cases h1 : 116 ≤ i ∧ i < 141
+    by_cases h1 : 116 ≤ i ∧ i < 152
     · rw [ite_eq_left h1]
       obtain ⟨w1, w2⟩ := h.outAt (i - 116) (by omega)
       have go : ∀ (e v : Nat), e + 8 ≤ 16 → e % 8 = 0 →
@@ -281,7 +291,7 @@ theorem columns_run (hp : Placed code k) (h : ColsPre a P V1 V2 B x o1 o2 m) :
         exact hD.off hB (by omega) (by omega) this
       exact ⟨go 0 _ (by decide) rfl w1, go 8 _ (by decide) rfl w2⟩
     rw [ite_eq_right_of_eq_false _ _ (eq_false h1)]
-    by_cases h2 : 152 ≤ i ∧ i < 169
+    by_cases h2 : 152 ≤ i ∧ i < 179
     · rw [ite_eq_left h2]
       obtain ⟨w1, w2⟩ := h.inpAt (i - 152) (by omega)
       have go : ∀ (e v : Nat), e + 8 ≤ 16 → e % 8 = 0 →
