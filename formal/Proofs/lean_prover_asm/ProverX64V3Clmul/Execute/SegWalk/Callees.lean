@@ -185,7 +185,7 @@ def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m'
 `String`; its content is not assumed. A failed allocation ends at a stop entry. An instance of
 `FormatInnerSpec` (`Execute/FormatOf.lean`). -/
 def SiteFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
+  ∀ σ, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
 
 /-- **The program's sites' bytes are a call's to read**: none of the runtime's, none of the call's
 stack or its return address. -/

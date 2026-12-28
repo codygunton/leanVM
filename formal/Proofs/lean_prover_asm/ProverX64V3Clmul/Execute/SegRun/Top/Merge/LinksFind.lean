@@ -22,7 +22,7 @@ open ProverAsm.Runtime.HashTable (foldHash32)
 
 open ProverX64V3Clmul.Execute.SegmentsRun
 
-open ProverX64V3Clmul.Execute.Links
+open ProverX64V3Clmul.Execute.Links hiding grpL zeroOf eval_zeroOf toNat_ofNat_toNat
 
 open ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get (load_of eq64)
 

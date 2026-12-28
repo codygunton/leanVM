@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Handler
 public import ProverX64V3Clmul.Execute.WalkMem.Callees
+public import ProverX64V3Clmul.Execute.WalkMem.CellStore
 public import ProverAsm.Runtime.Bytes
 public import Elf.X64.Sym.Cfg.Frame
 
@@ -11,15 +12,16 @@ public import Elf.X64.Sym.Cfg.Frame
 A handler that fails calls `ExecError::new` (or `Mem::conflict`, `Mem::spread`) into a frame
 buffer (`NewErrAt`), then copies its 104 bytes to the walk's result (`.LBB484_1029`,
 `.LBB484_1031`) and jumps to the error exit (`.LBB484_1099`, 7658), where `HintPost`/`OpPost` ask
-`ErrAt` at the result. `ErrAt.of_copy`: the copy of a `NewErrAt` whose fault's tag is not `5` is
-an `ErrAt`. `Match.copy_bytes`: a walk's copy of frame bytes.
+`ErrAt` at the result. `ErrAt.of_copyF`: the copy of a `NewErrAt` is an `ErrAt` that owns the site's block and
+the fault's (`FaultOwns`); `ErrAt.of_copy`: for a fault's tag that is not `5`, the site's alone. `ErrIs.of_copy`: it is the model's error, given its fault's tag and its pc. `ErrFor` carries
+both words from an exit to the handler's end, where `ErrFor.errIs` names the error.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun (ErrAt ErrIs)
-open ProverX64V3Clmul.Execute.SegWalk (NewErrAt errBytes)
+open ProverX64V3Clmul.Execute.SegWalk (NewErrAt NewStringAt errBytes)
 
 @[expose] public section
 
@@ -37,13 +39,33 @@ theorem wordAt_copy {d d' : DataMem} {a a' : BitVec 64} {o n v : Nat}
   congr 1
   exact List.map_congr_left fun i hi ↦ by rw [he i (List.mem_range.mp hi)]
 
-/-- **The error copied**: memory whose 104 bytes at `res` are those of a `NewErrAt` at `out`, its
-fault's tag `t` not `5`, holds the `ErrAt` at `res`, owning the same block. -/
-theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option UInt8}
-    {pc t : Nat} {eb : List Region} (h : NewErrAt d out f pc eb)
-    (ht : WordAt d (out + 24#64) 4 t) (h5 : t ≠ 5)
+/-- **The fault at `a`, of the tag `t`, owns the blocks `ef`**: the message's `String` (at `8`) of a `Witness` (tag `5`), else none. -/
+def FaultOwns (d : DataMem) (a : BitVec 64) (t : Nat) (ef : List Region) : Prop :=
+  WordAt d a 4 t ∧ ((t ≠ 5 ∧ ef = []) ∨ (t = 5 ∧ NewStringAt d (a + 8#64) ef))
+
+/-- **A fault copied** owns the same blocks. -/
+theorem FaultOwns.of_copy {d d' : DataMem} {a a' : BitVec 64} {t : Nat} {ef : List Region} (h : FaultOwns d a t ef)
+    (hc : ∀ i < 72, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : FaultOwns d' a' t ef := by
+  have cp : ∀ {o n v : Nat}, o + n ≤ 72 → WordAt d (a + BitVec.ofNat 64 o) n v → WordAt d' (a' + BitVec.ofNat 64 o) n v :=
+    fun hle hw ↦ wordAt_copy (fun i hi ↦ hc _ (by omega)) hw
+  have e16 : ∀ x : BitVec 64, x + 8#64 + 8#64 = x + BitVec.ofNat 64 16 := fun x ↦ by rw [BitVec.add_assoc]; rfl
+  obtain ⟨ht, hs⟩ := h
+  have hs' : (t ≠ 5 ∧ ef = []) ∨ (t = 5 ∧ NewStringAt d' (a' + 8#64) ef) := by
+    rcases hs with h5 | ⟨h5, cap, ptr, h1, h2, h3, h4⟩
+    · exact .inl h5
+    · rw [e16] at h3
+      exact .inr ⟨h5, cap, ptr, cp (by decide) h1, h2, by rw [e16]; exact cp (by decide) h3, h4⟩
+  refine ⟨?_, hs'⟩
+  have := cp (o := 0) (n := 4) (v := t) (by decide) (by rwa [BitVec.add_zero])
+  rwa [BitVec.add_zero] at this
+
+/-- **The error copied**: memory whose 104 bytes at `res` are those of a `NewErrAt` at `out` owning `eb`, its fault owning
+`ef` at other addresses, holds the `ErrAt` at `res`, owning both. -/
+theorem ErrAt.of_copyF {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb ef : List Region} (h : NewErrAt d out f pc eb) (hF : FaultOwns d (out + 24#64) t ef)
+    (hne : ∀ b ∈ eb, ∀ x ∈ ef, b.1 ≠ x.1)
     (hc : ∀ i < errBytes, d'.get? (res + BitVec.ofNat 64 i) = d.get? (out + BitVec.ofNat 64 i)) :
-    ErrAt d' res eb := by
+    ErrAt d' res (eb ++ ef) := by
   obtain ⟨cap, ptr, hcap, hlt, hptr, heb, -, -⟩ := h
   have cp : ∀ {o n v : Nat}, o + n ≤ errBytes → WordAt d (out + BitVec.ofNat 64 o) n v →
       WordAt d' (res + BitVec.ofNat 64 o) n v := fun hle hw ↦
@@ -51,24 +73,34 @@ theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option
   have h0 : ∀ a : BitVec 64, a + BitVec.ofNat 64 0 = a := fun a ↦ BitVec.add_zero a
   have hcap' := cp (o := 0) (n := 8) (v := cap) (by decide) (by rw [h0]; exact hcap)
   rw [h0] at hcap'
-  refine ⟨cap, ptr, t, 0, 0, hcap', hlt, cp (o := 8) (n := 8) (v := ptr) (by decide) hptr,
-    cp (o := 24) (n := 4) (v := t) (by decide) ht, fun h ↦ absurd h h5,
-    fun _ h ↦ absurd h h5, ?_⟩
-  rcases heb with ⟨rfl, rfl⟩ | ⟨hc, rfl⟩
-  · simp
-  · simp [hc]
+  have h8 := cp (o := 8) (n := 8) (v := ptr) (by decide) hptr
+  have h24 := cp (o := 24) (n := 4) (v := t) (by decide) hF.1
+  rcases hF.2 with ⟨h5, rfl⟩ | ⟨rfl, cap', ptr', h32, -, h40, hef⟩
+  · refine ⟨cap, ptr, t, 0, 0, hcap', hlt, h8, h24, fun h ↦ absurd h h5, fun _ h ↦ absurd h h5, ?_⟩
+    rcases heb with ⟨rfl, rfl⟩ | ⟨hc, rfl⟩
+    · simp
+    · simp [hc]
+  · have e32 : out + 24#64 + 8#64 = out + BitVec.ofNat 64 32 := by rw [BitVec.add_assoc]; rfl
+    have e40 : out + BitVec.ofNat 64 32 + 8#64 = out + BitVec.ofNat 64 40 := by rw [BitVec.add_assoc]; rfl
+    rw [e32] at h32 h40
+    rw [e40] at h40
+    refine ⟨cap, ptr, 5, cap', ptr', hcap', hlt, h8, h24, fun _ ↦ ⟨cp (by decide) h32, cp (by decide) h40⟩, fun hc1 _ hc2 he ↦ ?_, ?_⟩
+    · rcases heb with ⟨h, -⟩ | ⟨-, rfl⟩
+      · exact hc1 h
+      rcases hef with ⟨h, -⟩ | ⟨-, rfl⟩
+      · exact hc2 h
+      exact hne _ (List.mem_singleton_self _) _ (List.mem_singleton_self _) (congrArg (BitVec.ofNat 64) he)
+    · rcases heb with ⟨rfl, rfl⟩ | ⟨hc1, rfl⟩ <;> rcases hef with ⟨rfl, rfl⟩ | ⟨hc2, rfl⟩ <;> simp [*]
 
-/-- A word's low four bytes. -/
-theorem wordOf_eight_mod (d : DataMem) (a : BitVec 64) : wordOf d a 8 % 2 ^ 32 = wordOf d a 4 := by
-  have h : wordOf d a (4 + 4) = wordOf d a 4 + 256 ^ 4 * wordOf d (a + BitVec.ofNat 64 4) 4 := by
-    unfold wordOf
-    rw [List.range_add, List.map_append, List.sum_append, List.map_map, ← List.sum_map_mul_left]
-    congr 2
-    refine List.map_congr_left fun i _ ↦ ?_
-    simp only [Function.comp, BitVec.ofNat_add, BitVec.add_assoc, pow_add]
-    ring
-  rw [show (8 : Nat) = 4 + 4 from rfl, h, show (2 : Nat) ^ 32 = 256 ^ 4 from rfl,
-    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (ProverX64V3Clmul.Trace.wordOf_lt' _ _ _)]
+/-- **The error copied**: memory whose 104 bytes at `res` are those of a `NewErrAt` at `out`, its
+fault's tag `t` not `5`, holds the `ErrAt` at `res`, owning the same block. -/
+theorem ErrAt.of_copy {d d' : DataMem} {out res : BitVec 64} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb : List Region} (h : NewErrAt d out f pc eb)
+    (ht : WordAt d (out + 24#64) 4 t) (h5 : t ≠ 5)
+    (hc : ∀ i < errBytes, d'.get? (res + BitVec.ofNat 64 i) = d.get? (out + BitVec.ofNat 64 i)) :
+    ErrAt d' res eb := by
+  have := ErrAt.of_copyF h ⟨ht, .inl ⟨h5, rfl⟩⟩ (fun _ _ _ h ↦ absurd h List.not_mem_nil) hc
+  rwa [List.append_nil] at this
 
 /-- **Which error was copied**: memory whose 104 bytes at `res` are those of a `NewErrAt` at `out`
 of the `pc` `e.pc`, its fault's tag `t` the variant of `e`'s fault, holds `e` at `res`. -/
@@ -107,6 +139,133 @@ theorem ErrIs.of_agree {d d' : DataMem} {a : BitVec 64} {e : ProverAsm.Model.Exe
   unfold ErrIs at h ⊢
   rw [wordOf_of_agree hag (o := 8 * 3) (by decide), wordOf_of_agree hag (o := 8 * 12) (by decide)]
   exact h
+
+/-- **`pc` is the pass's pc**, where its words are in place. -/
+def Ctx.PcIs (c : Ctx) (pc : Nat) : Prop := ∀ q, c.pc = some q → pc = q
+
+/-- **The error is the model's**, the pass's pc `pc` and the tag `t` the fault `f`'s. -/
+theorem ErrFor.errIs {c : Ctx} {d : DataMem} {eb : List Region} {t : Nat} (h : ErrFor c d eb t)
+    {pc : Nat} (hpc : c.pc = some pc) {f : ProverAsm.Model.Execute.Fault}
+    (ht : t = SegWalk.faultTag f) : ErrIs d c.res ⟨pc, f⟩ :=
+  ⟨(h.2 pc hpc).1.trans ht, (h.2 pc hpc).2⟩
+
+/-- The same error under an equal tag. -/
+theorem ErrFor.congr {c : Ctx} {d : DataMem} {eb : List Region} {t t' : Nat} (h : ErrFor c d eb t)
+    (e : t = t') : ErrFor c d eb t' := e ▸ h
+
+/-- **The named error where memory agrees on its bytes** (`hA`: the error itself, moved). -/
+theorem ErrFor.of_agree {c : Ctx} {d d' : DataMem} {eb : List Region} {t : Nat}
+    (h : ErrFor c d eb t) (hA : ErrAt d' c.res eb)
+    (hag : ∀ p, InRange c.res errBytes p → d'.get? p = d.get? p) : ErrFor c d' eb t :=
+  ⟨hA, fun q hq ↦ by
+    rw [wordOf_of_agree hag (o := 8 * 3) (by decide), wordOf_of_agree hag (o := 8 * 12) (by decide)]
+    exact h.2 q hq⟩
+
+section
+open ProverAsm.Model.Execute (Mem Fault)
+open ProverAsm.Model.Hints (GPow)
+variable {x x' : Mem GPow} {a : Nat} {v : LeanVM.Parameters.E} {e : Fault}
+
+/-- **A store fails with a conflict**, tag `0`. -/
+theorem store_tag (h : x.store a v = .error e) : 0 = SegWalk.faultTag e := by
+  unfold Mem.store at h
+  simp only at h
+  by_cases hn : ((x.ensure a).cells a).state = .written ∧ ((x.ensure a).cells a).word ≠ v
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true hn)] at h
+    cases h
+    rfl
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false hn)] at h
+    cases h
+
+theorem spreadTo_tag (ps : List Nat) : ∀ {todo : List Nat} {x : Mem GPow},
+    Mem.spreadTo v ps (todo, x) = .error e → 0 = SegWalk.faultTag e := by
+  induction ps with
+  | nil => intro todo x h; cases h
+  | cons p ps ih =>
+    intro todo x h
+    cases hs : x.store p v with
+    | error f =>
+      have h' : (Except.error f : Except Fault (List Nat × Mem GPow)) = .error e := by
+        rw [← h, Mem.spreadTo, hs]; rfl
+      cases h'
+      exact store_tag hs
+    | ok q =>
+      obtain ⟨l, x'⟩ := q
+      refine ih (todo := if l then p :: todo else todo) (x := x') ?_
+      rw [← h, Mem.spreadTo, hs]
+      rfl
+
+theorem spreadLoop_tag (n : Nat) : ∀ {todo : List Nat} {x : Mem GPow},
+    Mem.spreadLoop v n todo x = .error e → 0 = SegWalk.faultTag e := by
+  induction n with
+  | zero => intro todo x h; cases h
+  | succ n ih =>
+    intro todo x h
+    cases todo with
+    | nil => cases h
+    | cons c todo =>
+      cases hs : Mem.spreadTo v (x.links c) (todo, x.setLinks c []) with
+      | error f =>
+        have h' : (Except.error f : Except Fault (Mem GPow)) = .error e := by
+          rw [← h, Mem.spreadLoop, hs]; rfl
+        cases h'
+        exact spreadTo_tag _ hs
+      | ok q =>
+        obtain ⟨todo', x'⟩ := q
+        refine ih (todo := todo') (x := x') ?_
+        rw [← h, Mem.spreadLoop, hs]
+        rfl
+
+/-- **A spread fails with a conflict**, tag `0`. -/
+theorem spread_tag (h : x.spread a v = .error e) : 0 = SegWalk.faultTag e :=
+  spreadLoop_tag _ (by unfold Mem.spread at h; exact h)
+
+/-- **A put fails with a conflict**, tag `0`. -/
+theorem put_tag (h : x.put a v = .error e) : 0 = SegWalk.faultTag e := by
+  cases hs : x.store a v with
+  | error f =>
+    have h' : (Except.error f : Except Fault (Mem GPow)) = .error e := by
+      rw [← h, Mem.put, hs]; rfl
+    cases h'
+    exact store_tag hs
+  | ok q =>
+    obtain ⟨l, x'⟩ := q
+    cases l with
+    | true =>
+      refine spread_tag (x := x') (a := a) (v := v) ?_
+      rw [← h, Mem.put, hs]
+      rfl
+    | false =>
+      have h' : (Except.ok x' : Except Fault (Mem GPow)) = .error e := by
+        rw [← h, Mem.put, hs]; rfl
+      cases h'
+
+end
+
+/-- **The error copied to the result** (`ErrAt.of_copyF`), named: its tag `t`, its pc the pass's. -/
+theorem ErrFor.of_copyF {c : Ctx} {d d' : DataMem} {out : BitVec 64} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb ef : List Region} (h : NewErrAt d out f pc eb)
+    (hF : FaultOwns d (out + 24#64) t ef) (hne : ∀ b ∈ eb, ∀ x ∈ ef, b.1 ≠ x.1) (hpc : c.PcIs pc)
+    (hc : ∀ i < errBytes, d'.get? (c.res + BitVec.ofNat 64 i) = d.get? (out + BitVec.ofNat 64 i)) :
+    ErrFor c d' (eb ++ ef) t := by
+  refine ⟨ErrAt.of_copyF h hF hne hc, fun q hq ↦ ?_⟩
+  obtain ⟨-, -, -, -, -, -, -, h96⟩ := h
+  have cp : ∀ {o v : Nat}, o + 4 ≤ errBytes → WordAt d (out + BitVec.ofNat 64 o) 4 v →
+      WordAt d' (c.res + BitVec.ofNat 64 o) 4 v := fun hle hw ↦
+    wordAt_copy (fun i hi ↦ hc _ (by omega)) hw
+  rw [show 8 * 3 = 24 from rfl, show 8 * 12 = 96 from rfl]
+  refine ⟨?_, ?_⟩
+  · rw [wordOf_eight_mod, (cp (o := 24) (by decide) hF.1).2]
+  · rw [wordOf_eight_mod, (cp (o := 96) (by decide) h96).2, hpc q hq]
+
+/-- **`ErrFor.of_copyF`** for a fault that owns nothing (its tag not `5`). -/
+theorem ErrFor.of_copy {c : Ctx} {d d' : DataMem} {out : BitVec 64} {f : Nat → Option UInt8}
+    {pc t : Nat} {eb : List Region} (h : NewErrAt d out f pc eb)
+    (ht : WordAt d (out + 24#64) 4 t) (h5 : t ≠ 5) (hpc : c.PcIs pc)
+    (hc : ∀ i < errBytes, d'.get? (c.res + BitVec.ofNat 64 i) = d.get? (out + BitVec.ofNat 64 i)) :
+    ErrFor c d' eb t := by
+  have := ErrFor.of_copyF h ⟨ht, .inl ⟨h5, rfl⟩⟩ (fun _ _ _ h ↦ absurd h List.not_mem_nil) hpc hc
+  rwa [List.append_nil] at this
 
 /-! ## A walk's copy of frame bytes -/
 

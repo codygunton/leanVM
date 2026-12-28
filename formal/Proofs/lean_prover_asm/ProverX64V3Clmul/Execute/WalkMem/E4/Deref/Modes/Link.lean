@@ -1,9 +1,9 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.Callee.HeldLk
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 public import ProverX64V3Clmul.Execute.WalkMem.E1.Arith
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
-public import ProverX64V3Clmul.Execute.WalkMem.MemCallLk
+public import ProverX64V3Clmul.Execute.WalkMem.MemCall
 public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Field.Inv.Ops
 

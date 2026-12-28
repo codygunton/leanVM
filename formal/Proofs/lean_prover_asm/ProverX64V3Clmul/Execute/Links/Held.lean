@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.Links.Slot
 public import ProverX64V3Clmul.Execute.Links.TableMem
-public import ProverX64V3Clmul.Execute.WalkMem.Callee.HeldLk
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Held
 
 /-!
 # `link` (x86-64): the links held, and a run on them
