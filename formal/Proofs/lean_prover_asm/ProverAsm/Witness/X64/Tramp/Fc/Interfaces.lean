@@ -28,7 +28,7 @@ the state (each `calloc`'d, 102400 bytes), `48` the slot's base, `56` a panic's 
 `160` the claim's end, `168` `t + 1`; in the rounds `96` the slot's round's address plus `63`, `128`
 `u + 32`, `176` and `184` minus and plus the stride in bytes, `192` `u` minus the round's address,
 `224` the state plus `32`, `256` the next round. The slice's rows and spills are the bytes from
-`96`.
+`96` to `160` and from `192`.
 
 The pieces (directive indices of `fcCode`):
 
@@ -66,10 +66,10 @@ def fcPtr (m : MachineData) (o : Nat) : BitVec 64 := BitVec.ofNat 64 (frameWord 
 def fcTables : List Table :=
   [(".LCPI206_4", [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28,
       29, 22, 23, 30, 31, 22, 23, 30, 31], 32),
-    (".LCPI206_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI206_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI206_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI206_5", [255, 0], 2)]
+    (".LCPI206_1", qwordBytes 1085102592571150095, 1),
+    (".LCPI206_2", qwordBytes 3689348814741910323, 1),
+    (".LCPI206_3", qwordBytes 6148914691236517205, 1),
+    (".LCPI206_5", [255, 0], 1)]
 
 /-- The slice's three frame pointers: R15, R12 and R13 at the frame's offsets `992`, `928` and
 `896` (the swap loops' starts). -/
@@ -97,15 +97,17 @@ def FcSlicePre (m : MachineData) : Prop :=
 
 /-- **After the slice** (directive `653`): the state is the inputs sliced (`sliceIn` of the `512`
 instances at the inputs, `decodeInputs`); memory changed only in the state and in the frame's bytes
-from `96`; RSP and RBP kept, RBX the state, R10 the task plus one (RBX at the start), the direction
-flag kept. -/
+from `96` to `160` and from `192` (the slice's rows and spills; the task loop's words at `160` and
+`168` kept); RSP and RBP kept, RBX the state, R10 the task plus one (RBX at the start), the
+direction flag kept. -/
 def FcSlicePost (m m' : MachineData) : Prop :=
   let f := rspOf m; let st := fcPtr m 40
   rspOf m' = f ∧ reg m' .rbp = reg m .rbp ∧ reg m' .rbx = st ∧ reg m' .r10 = reg m .rbx + 1#64 ∧
     m'.df = m.df ∧
     BufIs m'.dmem st 12800 (sliceIn (decodeInputs (fcPtr m 32) 512 m.dmem)) ∧
     SameOutside m.dmem m'.dmem
-      (fun p ↦ InRange st stateBytes p ∨ InRange (f + 96#64) (fcFrameBytes - 96) p) ∧
+      (fun p ↦ InRange st stateBytes p ∨ InRange (f + 96#64) 64 p ∨
+        InRange (f + 192#64) (fcFrameBytes - 192) p) ∧
     Kept m.dmem m'.dmem
 
 end

@@ -148,16 +148,15 @@ theorem Loop.of_same [Host] {S : Nat} {ws : List E} {cs : List K} {n : Nat} {slo
   r15 := (hregs .r15 (by simp)).trans h.r15
   rsi := (hregs .rsi (by simp)).trans h.rsi
 
-variable [Host] {k S S' : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat}
 
 /-! ## To the loop -/
 
 /-- **From the entry to the slot loop's head**: the prologue, the spills, the `memset` of the
 columns (`wA`), the length reloaded (`wR`). -/
-theorem stepA (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset : MemsetSpec S')
-    {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64}
-    {m0 : MachineData} (hpre : FoldGroupPre 32 S ws cs n slots start out m0) :
-    Eventually (step1 Host.exe) (fun st ↦ AtHead k S ws cs n slots start out m0 0 st)
+theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (hpre : FoldGroupPre 32 S ws cs n slots start out m0) :
+    Eventually tr (fun st ↦ AtHead k S ws cs n slots start out m0 0 st)
       ⟨m0, Kraken.label! (label 32)⟩ := by
   have hpre' := hpre
   obtain ⟨nib, hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
@@ -203,7 +202,10 @@ theorem stepA (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
     exact this
   have hpc0 : Kraken.label! (label 32) = Host.addrOf (k + 0) :=
     hp.label (l := label 32) (j := 0) (by decide)
-  refine Eventually.bind (walk_df hp hdk wA hwf (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) (show ∀ i < 3824, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 3808) hbase (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [1]) (by decide) (fun i hi ↦ hcf.data nib _ hbf.1 (.inl (.inr (.inr (.inr (.inr (inRange_off (by decide) hi))))))), trivial⟩
+  refine Eventually.bindR (walk_dfR hp hcf.lift wA hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     subst hlf
     exact (rfl : (Host.addrOf (k + 20)).toBitVec = _)) hpc0 hm)
@@ -244,7 +246,7 @@ theorem stepA (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
     exact fun i hi ↦ hkept1 _ (this i hi)
   refine memset_leaf (env := env) hset hpc1 hrspB (by rw [reg_ptr0 hm1 hrdi1, hb0]; rfl)
     (by rw [reg_lit hm1 hrdx1]; rfl) (by rw [reg_lit hm1 hrsi1]; rfl) (by decide) (by omega)
-    (by omega) hS'M (hdf1.trans hdf) fun st2 hpc2 hrsp2 _ hso2 hsv2 hkept2 hdf2 ↦ ?_
+    (by omega) hS'M (hdf1.trans hdf) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp2 _ hso2 hsv2 hkept2 hdf2 ↦ ?_
   have h21 : ∀ x, x < 1712 ∨ (3760 ≤ x ∧ x ≤ 3824) →
       st2.data.dmem.get? (base m0 + BitVec.ofNat 64 x) =
         st1.data.dmem.get? (base m0 + BitVec.ofNat 64 x) := fun x hx ↦
@@ -273,9 +275,11 @@ theorem stepA (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
     show rspOf st2.data = base m0 + BitVec.ofInt 64 8
     rw [hrsp2]
     rfl
-  refine (walk_df hp hdk wR hwf2 (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env2 := EnvIn.of ⟨rwIn (ro := []) (show ∀ i < 3824, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 3808) hbase (by omega) hrspS htop24 (by omega)), trivial⟩
+  refine (walk_dfR hp hcf.lift wR hwf2 hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    subst hlf; trivial) hpc2 hm2).mono fun st3 ⟨lf, hlf, hh, hdf3⟩ ↦ ?_
+    subst hlf; trivial) hpc2 hm2).monoR fun st3 ⟨lf, hlf, hh, hdf3⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   subst hlf
   obtain ⟨hm3, -, hpc3⟩ := hh
@@ -341,10 +345,9 @@ theorem idx_eval [Kraken.Labels] {env : Env} {sl nn st0 : Nat}
 
 /-- **The slot's bounds checks** (`wL1`): a stop, or the slot's first load with its 64 words inside
 `committed`. -/
-theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
-    {i : Nat} {st : MachineState} (h : AtHead k S ws cs n slots start out m0 i st) :
-    Eventually (step1 Host.exe)
+theorem stepL1 {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {i : Nat} {st : MachineState}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (h : AtHead k S ws cs n slots start out m0 i st) :
+    Eventually tr
       (fun st' ↦ AtStop st' ∨ AtLoad k S ws cs n slots start out m0 i st') st := by
   obtain ⟨hL, hpc⟩ := h
   have hpre' := hL.pre
@@ -406,7 +409,11 @@ theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws :
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt hslLt]
     exact hslotW
-  refine Eventually.bind (walk_df hp hdk wL1 hwf (fun lf hlf ↦ by
+  have hfi := show ∀ i < 200, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 3808) hbase (by omega) hrspS htop24 (by omega)
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) hfi,
+    roIn (ro := [1]) (by decide) fun j hj ↦ hcf.data nib _ hbf.1 (.inr (hslotArg j hj)), trivial⟩
+  refine Eventually.bindR (walk_dfR hp hcf.lift wL1 hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm)
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
@@ -414,11 +421,11 @@ theorem stepL1 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws :
   obtain ⟨hA, hB⟩ := wL1_states
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, hc, hpc1⟩ := hh
   · obtain ⟨-, hrsp1, -⟩ := hA
-    exact Eventually.mono (stopAt hp wP15 (by simp [stopEntries]) (by decide) hBN hpc1
+    exact Eventually.monoR (stopAt hcf.lift hfi hp wP15 (by simp [stopEntries]) (by decide) hBN hpc1
       ((rsp_ptr8 hm1 hrsp1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
       fun _ h ↦ .inl h
   · obtain ⟨-, hrsp1, -⟩ := hB
-    exact Eventually.mono (stopAt hp wP18 (by simp [stopEntries]) (by decide) hBN hpc1
+    exact Eventually.monoR (stopAt hcf.lift hfi hp wP18 (by simp [stopEntries]) (by decide) hBN hpc1
       ((rsp_ptr8 hm1 hrsp1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
       fun _ h ↦ .inl h
   · obtain ⟨hmem1, hrsp1, hrdi1, hkeep1⟩ := hB

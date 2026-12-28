@@ -219,7 +219,9 @@ variable {Block : Type}
 
 /-- **The `cpu::Execution` at `a`**, 296 bytes, holds `e`, its heap at `g`: the memory at `0` (its pages' `Vec`, then
 its
-length), the unconstrained reads at `32` (a `Vec<u32>`), the trace at `56`, `cycles` at `280`, `mem_used` at `288`. -/
+length), the unconstrained reads at `32` (a `Vec<u32>`), the trace at `56`, `cycles` at `280`, `mem_used` at `288`. No
+page's pointer is null (a `Box`'s): `Mem::grow` stops where `calloc` fails, and the build reads a null page as an absent
+one. -/
 structure RunAt (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes RunTrace Block)) (g : RunPtrs) : Prop where
   pagesCap : UsizeAt d a g.pagesCap
   pagesBuf : UsizeAt d (off a 8) g.pagesBuf.toNat
@@ -228,8 +230,8 @@ structure RunAt (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes RunTrac
   cap63 : g.pagesCap < 2 ^ 63
   bufOk : g.pagesBuf ≠ 0 ∧ g.pagesBuf.toNat % 8 = 0 ∧ NoWrap g.pagesBuf (8 * e.mem.pages)
   memLen : UsizeAt d (off a 24) e.mem.len
-  page : ∀ p < e.mem.pages, UsizeAt d (off g.pagesBuf (8 * p)) (g.pages p).toNat ∧ NoWrap (g.pages p) (32 * 2 ^ 16) ∧
-    ∀ i < 2 ^ 16, CellAt d (off (g.pages p) (32 * i))
+  page : ∀ p < e.mem.pages, UsizeAt d (off g.pagesBuf (8 * p)) (g.pages p).toNat ∧ g.pages p ≠ 0 ∧
+    NoWrap (g.pages p) (32 * 2 ^ 16) ∧ ∀ i < 2 ^ 16, CellAt d (off (g.pages p) (32 * i))
       ⟨(e.mem.cells (2 ^ 16 * p + i)).word, (e.mem.cells (2 ^ 16 * p + i)).count⟩
   urCap : UsizeAt d (off a 32) g.urCap
   urBuf : UsizeAt d (off a 40) g.urBuf.toNat
@@ -277,8 +279,8 @@ theorem RunAt.move {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryType
             trace := ht.1
             cycles := usizeAt_congr h.cycles (he.sub (by omega))
             memUsed := usizeAt_congr h.memUsed (he.sub (by omega)) }, ?_⟩
-  · obtain ⟨h1, h2, h3⟩ := h.page p hp
-    refine ⟨usizeAt_congr h1 fun i hi ↦ ?_, h2, fun i hi ↦ ?_⟩
+  · obtain ⟨h1, h0, h2, h3⟩ := h.page p hp
+    refine ⟨usizeAt_congr h1 fun i hi ↦ ?_, h0, h2, fun i hi ↦ ?_⟩
     · rw [addr_add]
       exact hb _ (hbuf (by omega)) _ (by show _ < 8 * g.pagesCap; omega)
     · have hc : Agree d d' (off (g.pages p) (32 * i)) 32 := fun j hj ↦ by

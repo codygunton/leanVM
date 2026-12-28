@@ -69,6 +69,14 @@ variable [Kraken.Labels]
 /-- What the closure may change: the destination runs and the scratch stack. -/
 def Changes (p : BitVec 64) : Prop := LanesDsts c.col c.n c.g c.mm p ∨ scratch c.m0 c.S p
 
+/-- **The bytes that the closure writes**: the destination runs, its stack and the return address. -/
+def Wr (p : BitVec 64) : Prop := LanesDsts c.col c.n c.g c.mm p ∨ scratchRet c.m0 c.S p
+
+/-- **The bytes that it reads**: the state, the column's two words, the block index, the constants, `memcpy`'s GOT slot, and those that it
+writes. -/
+def Rd (p : BitVec 64) : Prop :=
+  InRange c.st 102400 p ∨ InRange c.cp 16 p ∨ InRange c.gp 8 p ∨ InTables lanesTables p ∨ InRange (gotAddr "memcpy") 8 p ∨ c.Wr p
+
 /-- **A run written**: the run of lane `l` and word `w` in `d` holds the transpose of the rows, bit
 `b` of word `z` bit `z` of the state's word `8·(64·l + b) + w` at the entry. -/
 def RunOk (d : DataMem) (l w : Nat) : Prop :=
@@ -89,7 +97,7 @@ structure Ok : Prop where
   gpNW : NoWrap c.gp 8
   stM : Mapped c.m0.dmem c.st 102400
   stNW : NoWrap c.st 102400
-  colM : Mapped c.m0.dmem c.col c.colSize
+  colM : ∀ p, LanesDsts c.col c.n c.g c.mm p → (c.m0.dmem.get? p).isSome
   colNW : NoWrap c.col c.colSize
   gn : 512 * (c.g + 1) ≤ c.n
   got : GotAt c.m0 c.S [(c.st, 102400), (c.cp, 16), (c.gp, 8), (c.col, c.colSize)] ["memcpy"]
@@ -225,6 +233,14 @@ theorem apart_table {a : BitVec 64} {n : Nat} (h1 : c.rsp0.toNat - c.S ≤ a.toN
   refine apart_of_pointwise (by unfold NoWrap; omega) hnw hn hlen fun p hp hq ↦ ?_
   rw [inRange_iff (by omega)] at hp
   exact (h.stack p (h.scratchRet_of (by omega) (by omega))).2.2.2 ⟨t, ht, hq⟩
+
+/-- A range of the stack is read and written. -/
+theorem stack_in {a : BitVec 64} {n : Nat} (h1 : c.rsp0.toNat - c.S ≤ a.toNat) (h2 : a.toNat + n ≤ c.rsp0.toNat + 8) :
+    ∀ i < n, c.Rd (a + BitVec.ofNat 64 i) ∧ c.Wr (a + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have := h.rsp0_top
+  have hw : c.Wr (a + BitVec.ofNat 64 i) := .inr (h.scratchRet_of (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+    (by rw [toNat_add_ofNat _ _ (by omega)]; omega))
+  exact ⟨.inr (.inr (.inr (.inr (.inr hw)))), hw⟩
 
 /-- An address of the stack below the entry's RSP may change. -/
 theorem changes_of {p : BitVec 64} (h1 : c.rsp0.toNat - c.S ≤ p.toNat) (h2 : p.toNat < c.rsp0.toNat) :

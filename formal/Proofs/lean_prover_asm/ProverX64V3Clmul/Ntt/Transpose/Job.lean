@@ -272,7 +272,7 @@ theorem tlm_local (hp : NativeRustcX64.Placed code k)
   frame _ _ _ _ _ hQ hd := hQ.frame fun q hq => hd q (.inr (.inl hq))
   start _ _ _ _ hpre hstk _ hm _ hl := bd_start hpre hstk hm hl
   stable _ _ _ _ _ _ hc hb hm _ hag := bd_stay h hc hb hm hag
-  walk _ _ _ _ _ hc hi hb hg _ hpl hh hf _ _ := bd_walk hp hkr hka hkf h hd hi ⟨hc, hg, hpl, hh, hf⟩ hb
+  walk _ _ _ _ _ hc hi hb hg _ hpl hh hf _ _ _ := bd_walk hp hkr hka hkf h hd hi ⟨hc, hg, hpl, hh, hf⟩ hb
   done _ _ _ _ hc hb := by
     obtain ⟨b, h1, h2, h3⟩ := bd_last hc hb
     exact ⟨h1, h2, h3, b.df, b.line⟩

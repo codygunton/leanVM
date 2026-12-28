@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Hints.Contract
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Runtime.OnceSlot
 
 /-!
@@ -18,8 +19,10 @@ bytes). This module converts between them and gives what several proofs of the m
 - `apart_symm`, `apart_of_notIn`: ranges apart.
 - `mem_erase_iff`: an erased live block, the live blocks pairwise apart, is no longer live and the
   others stay.
+- `mapped_of_agree`: data memory stays data memory where memory agrees.
 - `IndexAt.of_agree`, `GPowAt.of_agree`, `DlogTableAt.of_agree`: a table stays where memory agrees
   on its structure and its blocks.
+- `frame_shift`: a `Frame`'s gifts moved to its writes.
 -/
 
 namespace ProverX64V3Clmul.Hints
@@ -234,8 +237,7 @@ theorem GPowAt.of_agree {d d' : DataMem} {a : BitVec 64} {hd : GPowHdr} {t : GPo
   have hsub : ∀ (o : Nat) (p : BitVec 64) (N : Nat), o + N ≤ gpowBytes →
       InRange (a + BitVec.ofNat 64 o) N p → InRange a gpowBytes p := fun o p N hN hp ↦
     inRange_sub hN hp
-  refine ⟨VecHdrAt.of_agree hv fun p hp ↦ hA p (by unfold InRange at hp ⊢; simp only [gpowBytes]; omega), hc,
-      fun j hj ↦ ?_,
+  refine ⟨VecHdrAt.of_agree hv fun p hp ↦ hA p (by unfold InRange at hp ⊢; simp only [gpowBytes]; omega), hc, fun j hj ↦ ?_,
     IndexAt.of_agree hi fun p hp ↦ ?_, IndexAt.of_agree hco fun p hp ↦ ?_, hf, fun i hi ↦ ?_⟩
   · have hlc := hv.2.2.2
     simp only at hlc
@@ -278,44 +280,75 @@ theorem ConstArea.of_stack [Kraken.Labels] {σ : RtState} {m m' : MachineData} {
 
 /-- A byte of the module's constants. -/
 @[expose] def ConstByte [Kraken.Labels] (p : BitVec 64) : Prop :=
-  (∃ l ∈ lookupLabels, InRange (addrOf l) 16 p) ∨ InRange (addrOf Field.Inv.frobLabel) 6144 p
+  (∃ l ∈ lookupLabels, InRange (addrOf l) 16 p) ∨ InRange (addrOf Field.Inv.frobLabel) 6144 p ∨ InRange errnoSlot 8 p
 
-/-- **The constants stay** where memory agrees on them and none is unmapped, for a stack inside the one
-they were apart from. -/
+/-- `n` bytes stay data memory where memory agrees on them. -/
+theorem mapped_of_agree {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n)
+    (hag : ∀ p, InRange a n p → d'.get? p = d.get? p) : Mapped d' a n :=
+  fun i hi ↦ by rw [hag _ (inRange_off0 hi)]; exact h i hi
+
+/-- **The constants stay** where memory agrees on them, for a stack inside the one they were apart from. -/
 theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
-    (h : HintsConsts σ m n) (hk : Kept m.dmem m'.dmem)
-    (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
+    (h : HintsConsts σ m n) (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
     (hn : n ≤ (rspOf m).toNat) (hn' : n' ≤ (rspOf m').toNat)
     (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) :
     HintsConsts σ m' n' := by
   obtain ⟨hl, ⟨hf, he, het⟩, hfa⟩ := h
-  refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, he.of_stack hk hn hn' h1 h2, het⟩, hfa.of_stack hn hn' h1 h2⟩
+  refine ⟨fun l hlm ↦ ?_, ⟨fun j hj i hi ↦ ?_, ⟨mapped_of_agree he.1 fun p hp ↦ hag p (.inr (.inr hp)),
+    he.2.of_stack hn hn' h1 h2⟩, het⟩, hfa.of_stack hn hn' h1 h2⟩
   · obtain ⟨hb, hal, hca⟩ := hl l hlm
-    exact ⟨BytesAt.of_agree hb fun i hi ↦
-        hag _ (.inl ⟨l, hlm, inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩),
+    exact ⟨BytesAt.of_agree hb fun i hi ↦ hag _ (.inl ⟨l, hlm, inRange_off0 (by simpa [Field.Inv.spillBytes] using hi)⟩),
       hal, hca.of_stack hn hn' h1 h2⟩
-  · refine kword_of_agree (hf j hj i hi) fun t ht ↦ hag _ (.inr ?_)
+  · refine kword_of_agree (hf j hj i hi) fun t ht ↦ hag _ (.inr (.inl ?_))
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_off0 (by omega)
 
-/-- **`bounded_dlog`'s table stays** where memory agrees on `TABLE` and its blocks, none unmapped. -/
+/-- **`bounded_dlog`'s table stays** where memory agrees on `TABLE` and its blocks. -/
 theorem DlogTableAt.of_agree [Kraken.Labels] {σ : RtState} {d d' : DataMem} {tb : Option GPowHdr}
-    (h : DlogTableAt σ d tb) (hk : Kept d d') (hag : ∀ p, TableMem tb p → d'.get? p = d.get? p) :
+    (h : DlogTableAt σ d tb) (hag : ∀ p, TableMem tb p → d'.get? p = d.get? p) :
     DlogTableAt σ d' tb := by
   obtain ⟨hmap, hnw, hown, hgot, hw⟩ := h
   have hT : ∀ p, InRange (addrOf tableLabel) tableBytes p → d'.get? p = d.get? p :=
     fun p hp ↦ hag p (.inl hp)
-  refine ⟨fun i hi ↦ hk _ (hmap i hi), hnw, hown, hgot, ?_⟩
+  refine ⟨mapped_of_agree hmap hT, hnw, hown, hgot, ?_⟩
   cases tb with
   | none => exact WordAt.of_agreeIn hw (by decide) hT
   | some g =>
     obtain ⟨hw0, hg, hgi, hbl, hdj⟩ := hw
     refine ⟨WordAt.of_agreeIn hw0 (by decide) hT, hg.of_agree fun p hp ↦ ?_,
       WordAt.of_agreeIn hgi (by decide) hT,
-      fun b hb ↦ ⟨(hbl b hb).1, fun i hi ↦ hk _ ((hbl b hb).2.1 i hi), (hbl b hb).2.2⟩, hdj⟩
+      fun b hb ↦ ⟨(hbl b hb).1, mapped_of_agree (hbl b hb).2.1 fun p hp ↦ hag p (.inr ⟨g, rfl, b, hb, hp⟩),
+        (hbl b hb).2.2⟩, hdj⟩
     rcases hp with hp | hp
     · exact hT p (by unfold InRange at hp ⊢; simp only [gpowBytes, tableBytes] at hp ⊢; omega)
     · exact hag p (.inr ⟨g, rfl, hp⟩)
+
+/-- A `Frame` whose gifts move to the writes `W'` (bytes the runtime does not own after it, still mapped:
+the `Frame` lets a gift go) or to the gifts `G'`. -/
+theorem frame_shift [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
+    {W G W' G' : BitVec 64 → Prop} {m m' : MachineData} (h : KeccakGkr.Frame rt σ σ' W G m m')
+    (hW : ∀ p, W p → W' p) (hG : ∀ p, G p → (¬ σ'.own p ∧ W' p ∧ ((m.dmem.get? p).isSome → (m'.dmem.get? p).isSome)) ∨ G' p) :
+    KeccakGkr.Frame rt σ σ' W' G' m m' := by
+  obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := h
+  refine ⟨fun p hp hm ↦ ?_, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  · by_cases hg : G p
+    · rcases hG p hg with ⟨-, -, h⟩ | h
+      · exact h hm
+      · exact absurd (.inr h) hp
+    · exact hk p (fun h ↦ h.elim (fun h ↦ hp (.inl h)) hg) hm
+  · rcases h with h | h | h | h
+    · exact .inl h
+    · exact .inr (.inl (hW p h))
+    · rcases hG p h with ⟨-, h, -⟩ | h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr h))
+  · rcases ho p hp with h | h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+    · rcases hG p h with ⟨h', -⟩ | h
+      · exact absurd hp h'
+      · exact .inr (.inr h)
 
 /-- The blocks of a sound `GPow` hold bytes: the strides' capacity is not zero, and both indices'
 slot counts are powers of two. -/

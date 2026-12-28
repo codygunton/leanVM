@@ -32,7 +32,8 @@ list of addresses its drop frees (`…Free`), read from memory, and the bytes it
 names the blocks with the sizes its allocations gave them. The layouts are read off the pinned
 assembly; a `Vec` is `(cap, ptr, len)` and owns a block only if its capacity is not zero; a hash
 table (hashbrown) of `mask + 1` entries of `e` bytes owns, unless `mask` is `0` (the empty
-singleton), the block from `ctrl` less the entries' bytes rounded up to `16`.
+singleton), the block from `ctrl` less the entries' bytes rounded up to `16`. A drop that another
+drop calls has the contract with the hole left alone (`GlueSpecH`), which its caller's run needs.
 
 `ExecuteRunVec` (the `Vec<Option<Out>>` of `segments::run`) calls the out's drop, whose contract is
 `OutDropSpec` (the segment worker's, `b-segwout`); its contract is stated there. `Trace`'s two
@@ -81,6 +82,23 @@ def GlueSpec [Host] (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 →
     (fun m ↦ ok m.dmem (reg m .rdi) ∧
       GluePre rt S σ [(reg m .rdi, size)] (free m.dmem (reg m .rdi)) (reads m.dmem (reg m .rdi)) bl m)
     (GluePost rt S σ bl)
+
+/-- **`GlueSpec` with the hole left alone** (`HoleKept`): what a drop needs of a drop it calls
+(`Shim.Drop.Tail.callDrop`). -/
+def GlueSpecH [Host] (entry : Label) (size : Nat) (ok : DataMem → BitVec 64 → Prop)
+    (free : DataMem → BitVec 64 → List (BitVec 64)) (reads : DataMem → BitVec 64 → List HeapBlock)
+    (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ bl, Spec (Kraken.label! entry)
+    (fun m ↦ ok m.dmem (reg m .rdi) ∧
+      GluePre rt S σ [(reg m .rdi, size)] (free m.dmem (reg m .rdi)) (reads m.dmem (reg m .rdi)) bl m)
+    (fun m m' ↦ GluePost rt S σ bl m m' ∧ HoleKept m m')
+
+/-- `GlueSpecH` gives `GlueSpec`. -/
+theorem GlueSpecH.glue [Host] {entry : Label} {size : Nat} {ok : DataMem → BitVec 64 → Prop}
+    {free : DataMem → BitVec 64 → List (BitVec 64)} {reads : DataMem → BitVec 64 → List HeapBlock}
+    {rt : Runtime} {S : Nat} (h : GlueSpecH entry size ok free reads rt S) :
+    GlueSpec entry size ok free reads rt S :=
+  fun σ bl m hm ↦ Eventually.mono (h σ bl m hm) fun _ ⟨hpc, hrsp, hpost, _⟩ ↦ ⟨hpc, hrsp, hpost⟩
 
 /-! ## Layouts: the addresses a drop frees, and what it reads -/
 
@@ -179,15 +197,14 @@ def linksFree (d : DataMem) (h : BitVec 64) : List (BitVec 64) :=
         (fun i ↦ vecFree d (ctrl - BitVec.ofNat 64 (32 * (i + 1)) + 8#64)) ++
       tableFree 32 ctrl mask
 
-/-- What `links`' drop reads in its table: the control bytes, sixteen past the last bucket's, and
-the full buckets. -/
+/-- What `links`' drop reads: in its table's block, from the block's start, the buckets and the
+control bytes, sixteen past the last bucket's. One area from the block's start: the block that holds
+it is then the table's, which the drop frees after it reads it. -/
 def linksReads (d : DataMem) (h : BitVec 64) : List HeapBlock :=
   let ctrl := ptrOf d h 0
   let mask := fieldOf d h 1
   if mask = 0 then [] else
-    (ctrl, mask + 1 + 16) ::
-      ((List.range (mask + 1)).filter (full d ctrl)).map
-        fun i ↦ (ctrl - BitVec.ofNat 64 (32 * (i + 1)), 32)
+    [(ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 33 * (mask + 1) + 16)]
 
 /-- **`links` is well formed**: unless empty, `mask + 1` a power of two, the control bytes
 16-aligned (the drop scans them with `vmovdqa`), exactly `items` (word `3`) full buckets, the
@@ -279,6 +296,9 @@ variable [Host]
 def RowsDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceRowsRows.entryLabel 24
   VecOk rowsFree vecVecReads
 def RowSetDropSpec := GlueSpec ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel 184
+  RowSetOk rowSetFree rowSetReads
+/-- `RowSetDropSpec` with the hole left alone, for a drop that calls it. -/
+def RowSetDropSpecH := GlueSpecH ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel 184
   RowSetOk rowSetFree rowSetReads
 def RunDropSpec := GlueSpec ProverX64V3Clmul.Execute.ExecuteRunRun.entryLabel 256
   (fun d a ↦ RowSetOk d (a + 48#64)) runFree fun d a ↦ rowSetReads d (a + 48#64)

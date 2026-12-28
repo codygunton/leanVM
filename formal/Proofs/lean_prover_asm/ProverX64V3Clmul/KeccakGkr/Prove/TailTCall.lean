@@ -104,7 +104,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     {nb : List Region} {sp' : Sponge} {pf' : List UInt8} {σ2 : RtState}
     (hpost : TCallPost c.rt N σc c.X lines (reg c.m0 .rdx) c.os (hT c pv) W F nb sp' pf' σ2 d d') :
     ∃ lines' pv', RunT c lines' (nb ++ bl') sp' pf' pv' σ2 d' := by
-  obtain ⟨hrp, -, hown, hkeep, harr, pv', hps, hpvG, lines', hdisp, hlinesG, hpsX, hnb⟩ := hpost
+  obtain ⟨hrp, -, hown, hkeep, -, pv', hps, hpvG, lines', hdisp, hsi, hlinesG, hpsX, hnb⟩ := hpost
   have hla := h.frame.2.2.1
   have hGv : ∀ p, Gv σc c.X lines (hT c pv) F d p → Prov c p := fun p hp ↦ h.gv_prov hF hp
   have hProv : ∀ p, Prov c p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨ (oldLine c p ∨ ProofB c p) :=
@@ -165,17 +165,19 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
       · exact hPW p (h.linesFrom i hi p hin)
     · obtain ⟨b, hb, hin⟩ := hp
       exact hPW p ((h.blocks b (hF b hb)).2 p hin)
-  -- The fixed shared bytes are the same; a new line's byte is one the call handed out.
-  have hfix : ∀ q, c.X.Fixed d'.dmem q ↔ c.X.Fixed d.dmem q :=
-    Disp.fixed_congr fun hT q hq ↦ harr hT q hq
+  -- A fixed shared byte was one at the call; a new line's byte is one the call handed out.
+  have hfix : ∀ q, c.X.Fixed d'.dmem q → c.X.Fixed d.dmem q := fun _ ↦
+    Disp.fixed_since fun hT ↦ .of_since (hsi hT) h.disp.thr
   have hsh' : ∀ q, c.X.Shared lines' d'.dmem q → c.X.Shared lines d.dmem q ∨
       Gv σc c.X lines (hT c pv) F d q := fun q hq ↦ by
     rcases Disp.shared_iff.mp hq with hq | ⟨i, hi, hin⟩
-    · exact .inl (Disp.shared_iff.mpr (.inl ((hfix q).mp hq)))
+    · exact .inl (Disp.shared_iff.mpr (.inl (hfix q hq)))
     · exact .inr (hlinesG i hi q hin)
   refine ⟨lines', pv', hframe, fun b hb hpos' hpf hnl ↦ ?_, fun b hb ↦ ?_, fun b hb p hp ↦ ?_,
     hdisp, fun i hi p hp ↦ hGv p (hlinesG i hi p hp), fun q hq ↦ ?_, hps,
-    fun p hp ↦ hGv p (hpvG p hp), fun hT ↦ started_trans (h.started hT) (.of_eq (harr hT))⟩
+    fun p hp ↦ hGv p (hpvG p hp), fun hT ↦ since_trans_give (h.since hT) (hsi hT) fun q ⟨b, hb, hin⟩ ↦
+      (hGv q ((List.mem_append.mp hb).elim (fun hb ↦ .inr (.inr (.inl ⟨b, hb, hin⟩)))
+        fun hb ↦ .inr (.inr (.inr (.inr ⟨b, hb, hin⟩))))).loose⟩
   · -- The entry's live blocks: none of their bytes the call may hand out.
     have hnp := he.live_not_prov hb hpos' hpf hnl
     have h0 := inRange_first hpos'

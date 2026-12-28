@@ -257,8 +257,8 @@ theorem RunAt.execAt {d : DataMem} {ea : BitVec 64} {e : Execution (EntryTypes R
     rw [hsz]
     exact h.bufOk.2.2
   · have hq' : q < e.mem.pages := hsz ▸ hq
-    obtain ⟨h1, h2, h3⟩ := h.page q hq'
-    refine ⟨by simp [argsOf, imageOf], h1, h2, fun i hi ↦ ?_⟩
+    obtain ⟨h1, h0, h2, h3⟩ := h.page q hq'
+    refine ⟨by simp [argsOf, imageOf], h1, fun e ↦ h0 (BitVec.eq_of_toNat_eq e), h2, fun i hi ↦ ?_⟩
     have := h3 i hi
     simpa [argsOf, imageOf, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, show i < 65536 from hi] using this
   · unfold NoWrap at hn ⊢

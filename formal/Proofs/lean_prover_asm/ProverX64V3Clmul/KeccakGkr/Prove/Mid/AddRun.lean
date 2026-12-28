@@ -239,7 +239,7 @@ theorem RunAt.toRunT (h : RunAt c lines bl sp σc d) : RunT c lines bl sp c.pf c
   stackX := fun q hq ↦ h.stackX q (hq.elim .inl fun h' ↦ .inr (h'.elim .inl .inr))
   ps := h.ps
   pvFrom := fun _ hp ↦ .inr (.inr (.inr hp))
-  started := h.started
+  since := fun hT ↦ since_trans_give .refl (h.since hT) fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
 
 end
 

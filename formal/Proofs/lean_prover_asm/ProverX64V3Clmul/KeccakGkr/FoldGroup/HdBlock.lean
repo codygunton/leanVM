@@ -12,6 +12,8 @@ the limb's nibble entries (`movq nibR, %rax`) and RCX to zero, and falls into th
 
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
+open ProverAsm.Runtime (EnvIn roIn rwIn)
+
 open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
@@ -33,13 +35,13 @@ def hdOk (blk : List Directive) (nibR : Reg64) : Bool :=
 end
 
 public section
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The limb loop's head**, checked by `hdOk`. -/
-theorem hd_block {blk : List Directive} {off : Nat} {nibR : Reg64}
+theorem hd_block (hl : Lift tr Rd Wr) {blk : List Directive} {off : Nat} {nibR : Reg64}
     (hk : blk.IsInfixAt Host.prog off) (hok : hdOk blk nibR = true) (st : MachineState)
     (hpc : st.pc = Host.addrOf off) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
       reg st'.data .rax = reg st.data nibR ∧ reg st'.data .rcx = 0#64 ∧
       (∀ r, r ≠ .rax → r ≠ .rcx → reg st'.data r = reg st.data r) ∧
       st'.data.zmms.get512 .mm0 = st.data.zmms.get512 .mm0 ∧
@@ -58,7 +60,7 @@ theorem hd_block {blk : List Directive} {off : Nat} {nibR : Reg64}
     have hwf : env.WFRo := Env.wf_of_ro trivial fun r _ _ _ _ _ _ _ h1 _ ↦ by simp [env, Env.ofMachine] at h1
     have hm : Match env (withAtoms (initRo [] []) [.mm0]) m :=
       Match.withAtoms rfl _ (match_ofMachine_ro trivial trivial trivial trivial trivial)
-    refine ProverX64V3Clmul.Pool.exec_at_ro hk hres hwf (fun l hl ↦ by cases hl) hpc hm
+    refine exec_atR hl hk hres hwf (EnvIn.of trivial) (fun l hl ↦ by cases hl) hpc hm
       fun st' hm' hpc' ↦ .done _ ⟨hpc', hm'.regs _ _ hax, hm'.regs _ _ hcx, fun r h1 h2 ↦ ?_,
         eq_of_vecOk_atoms (hm'.vregs .mm0 _ h0),
         fun i hi ↦ eq_zero_of_vecOk_zeroL (hm'.vregs _ _ (hz i hi)),

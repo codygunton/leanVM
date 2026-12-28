@@ -353,7 +353,7 @@ theorem localJob (h : BrAt D x k ka kf kr N0) :
           | 2, h4 => exact h4.1
           | e + 3, h4 => exact h4.1
         omega
-  walk c m0 n γ st hco hn hb hg _ hpl htok _ _ _ :=
+  walk c m0 n γ st hco hn hb hg _ hpl htok _ _ _ _ :=
     walk_seg ⟨h, hco, hb.1.1, hb.2.1, hpl, htok, hg⟩ hn hb
   done c m0 tk st hco hb := by
     obtain ⟨⟨-, hdf, h1⟩, -, -⟩ := hb

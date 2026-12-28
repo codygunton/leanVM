@@ -15,6 +15,8 @@ model's words), every other byte kept; then the next half or limb set up.
 
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
+open ProverAsm.Runtime (EnvIn roIn rwIn)
+
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Mle
 
 @[expose] public section
@@ -147,17 +149,18 @@ theorem eq_zero_of_vecOk_zeroL [Kraken.Labels] {env : Env} {y : BitVec 512}
 end
 
 public section
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The transpose block of half `h`**, checked by `trOk`. -/
-theorem tr_block {blk : List Directive} {off h wordsOff : Nat} {limbR halfR nibR : Reg64}
+theorem tr_block (hl : Lift tr Rd Wr) {blk : List Directive} {off h wordsOff : Nat} {limbR halfR nibR : Reg64}
     {lbl : Label} (hk : blk.IsInfixAt Host.prog off)
     (hok : trOk blk h wordsOff limbR halfR nibR lbl = true) (st : MachineState)
     (hpc : st.pc = Host.addrOf off) {A : Nat → BitVec 256}
     (hnw : NoWrap (trWin h wordsOff limbR st.data) 256)
     (hmap : Mapped st.data.dmem (trWin h wordsOff limbR st.data) 256)
-    (hacc : ∀ i < 8, st.data.zmms.get512 (accReg i) = (A i).setWidth 512) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hacc : ∀ i < 8, st.data.zmms.get512 (accReg i) = (A i).setWidth 512)
+    (hRW : ∀ i < 256, Rd (trWin h wordsOff limbR st.data + BitVec.ofNat 64 i) ∧ Wr (trWin h wordsOff limbR st.data + BitVec.ofNat 64 i)) :
+    Eventually tr (fun st' ↦
       (h = 0 → st'.pc = Host.addrOf (off + blk.length) ∧ reg st'.data .rcx = reg st.data halfR ∧
         reg st'.data .rax = 0#64 ∧ (∀ r, r ≠ .rcx → r ≠ .rax → reg st'.data r = reg st.data r) ∧
         ∀ i < 8, st'.data.zmms.get512 (accReg i) = 0#512) ∧
@@ -195,7 +198,7 @@ theorem tr_block {blk : List Directive} {off h wordsOff : Nat} {limbR halfR nibR
       show BitVec.setWidth 256 (m.zmms.get512 (accReg i)) = A i
       rw [hacc i hi, BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq])
       (vecOk_vreg (accReg i))
-  refine ProverX64V3Clmul.Pool.exec_at_ro hk hx hwf ?_ hpc hm fun st' hm' hpc' ↦ .done _
+  refine exec_atR hl hk hx hwf (EnvIn.of ⟨rwIn (ro := []) hRW, trivial⟩) ?_ hpc hm fun st' hm' hpc' ↦ .done _
     ⟨fun hz ↦ ?_, fun hz ↦ ?_, eq_of_vecOk_atoms (hm'.vregs .mm0 _ h0), fun a ↦ ?_, hm'.df⟩
   · intro l hl
     by_cases hz : h = 0

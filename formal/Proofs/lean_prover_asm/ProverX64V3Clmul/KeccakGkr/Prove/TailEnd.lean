@@ -73,7 +73,7 @@ public section
 variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
 
-open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_gift) in
+open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_gift since_give) in
 /-- **The run across a call that writes only its stack**, gives nothing and keeps the runtime's
 state. -/
 theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
@@ -99,7 +99,8 @@ theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
       (fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos') fun _ hb ↦ .inl hb,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
     psAt_keep h.ps hsame (fun p hp ↦ ⟨fun hin ↦ ?_, fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
-    fun hT ↦ started_trans (h.started hT) (.of_eq fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq))⟩
+    fun hT ↦ since_give (h.since hT) hf (fun _ h ↦ h.elim) (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT).pool).2
+      fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq)⟩
   · rcases hp with hp | hp | hp | hp
     · exact he.ps_not_prov hin (h.born (.inl hp))
     · exact (he.psBytes_off (.inl hin)).1 (he.scratch_call hr hp)

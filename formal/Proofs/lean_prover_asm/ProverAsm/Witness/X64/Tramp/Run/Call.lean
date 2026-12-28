@@ -10,9 +10,9 @@ At every call of the trampoline (`calloc`, `free`, the `lanes` closure) RSP is t
 the callee's stack is the claim's stack below the frame's region, part of the outer memory.
 
 - `Ok.regionMapped`: the bytes of a cut's regions were data memory at the entry;
-- `Ok.callEff`: what a callee does, from its frame (its footprint the runtime's memory, its stack,
-  the claim's blocks or what was not data memory), as `At2.call` asks for it (`CallEff`);
-- `Ok.rtPre`: the runtime's precondition at a call, from the runtime now.
+- `Ok.callEff`: what the `lanes` closure does, from its frame (its footprint its stack and the claim's blocks), as `At2.call` asks for it
+  (`CallEff`); `Ok.backEff`: what an allocator's call and the other claims did until its return;
+- `Ok.heapCall`: the claim at a call into the allocator; `ColDone.back`: the finished blocks after it.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **The bytes of a cut's regions from the head on were data memory at the entry.** -/
 theorem Ok.regionMapped (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9) (hl : c.labels = labs)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9) (hl : c.labels = labs)
     (hB : BaseG x g) {r : Nat} {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) : (x.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
   obtain ⟨⟨f20, f21⟩, -, f22, f23, f24, -⟩ := hB
@@ -47,8 +47,8 @@ theorem Ok.regionMapped (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → P
       ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
   · rw [h17]; exact hx.stackMapped (hx.pushByte hi).2
   · rw [h5]; exact (hx.words _ data_mem).1 i hi
-  · rw [h18]; exact (hx.rtAt.2.2.1 _ calloc_mem).1.1 i hi
-  · rw [h19]; exact (hx.rtAt.2.2.1 _ free_mem).1.1 i hi
+  · rw [h18]; exact (hx.got.1 _ calloc_mem).1.1 i hi
+  · rw [h19]; exact (hx.got.1 _ free_mem).1.1 i hi
   · rw [f20]; exact hx.stackMapped (hx.frameByte hi).2.1
   · rw [f21]
     obtain ⟨q, hq, j, hj, e⟩ := closureByte (x := x) hi
@@ -78,36 +78,37 @@ theorem Ok.calleeStack (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#
   simp only [Ctx.rsp0] at *
   omega
 
-/-- **What a callee does, from the trampoline's call**: memory changed in its footprint `Rc`, the
-runtime's memory at the entry, what was not data memory, the claim's blocks or the callee's stack;
-the mapped memory and the callee-saved registers kept. -/
+/-- **What the `lanes` closure does, from the trampoline's call**: memory changed in its footprint `Rc`, the claim's blocks or the
+callee's stack; the mapped memory and the callee-saved registers kept. -/
 theorem Ok.callEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9) (hl : A.labels = labs)
-    (hborn : A.born = []) (hB : BaseG x g) {S : SState} {st1 st2 : MachineState}
-    (hm : Match (A.envAt k g st.data) S st1.data) (hr : rspOf st1.data = x.fr - 8#64)
-    {Rc : BitVec 64 → Prop} (hframe : SameOutside st1.data.dmem st2.data.dmem Rc)
-    {K : BitVec 64 → Prop} (hsv : SavedOff K st1.data st2.data)
-    (hK : ∀ a, K a → Rc a ∧ (x.σ0.own a ∨ Unm x.m0 a))
-    (hRc : ∀ a, Rc a → x.σ0.own a ∨ Unm x.m0 a ∨ x.Cols x.start x.stop a ∨
-      (st1.data.dmem.get? a).isNone ∨ scratch st1.data x.S' a)
-    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] Rc st1.data st2.data (rtRel x.σ0.own) := by
-  have hk1 : KeptOff x.σ0.own x.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
-  have rc : ∀ a, Rc a → x.Out a ∨ Unm x.m0 a := fun a h ↦ by
-    rcases hRc a h with h | h | h | h | h
-    · exact .inl (.inr (.inl h))
-    · exact .inr h
-    · exact .inl (.inr (.inr h))
-    · exact (own_or_unm hk1 h).imp_left fun h ↦ .inr (.inl h)
-    · exact .inl (.inl (hx.calleeStack hr h))
-  refine ⟨hframe.mono fun a h ↦ .inr (.inl h), rc, fun r b n hb i hi hrc ↦ ?_, hsv.2.map_rt hK, hsv.1⟩
-  have hout := hA.outer r b n hb (by rw [hborn]; exact List.not_mem_nil)
-  rcases rc _ hrc with h | h
-  · exact hout i hi h
-  · unfold Unm at h
-    have := hx.regionMapped hA hrs hl hB hb hi
-    rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth)) (hborn : A.born = []) {st1 st2 : MachineState}
+    (hr : rspOf st1.data = x.fr - 8#64) {Rc : BitVec 64 → Prop} (hframe : SameOutside st1.data.dmem st2.data.dmem Rc)
+    {K : BitVec 64 → Prop} (hsv : SavedOff K st1.data st2.data) (hK : ∀ a, ¬ K a)
+    (hRc : ∀ a, Rc a → x.Mine a ∨ scratch st1.data x.S' a) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] Rc st1.data st2.data (rtRel x.Oth) := by
+  have rc : ∀ a, Rc a → x.Out a := fun a h ↦ (hRc a h).elim (fun h ↦ .inr (.inr h)) fun h ↦ .inl (hx.calleeStack hr h)
+  exact ⟨hframe.mono fun a h ↦ .inr (.inl h), fun a h ↦ .inl (rc a h),
+    fun r b n hb i hi hrc ↦ hA.outer r b n hb (by rw [hborn]; exact List.not_mem_nil) i hi (rc _ hrc),
+    hsv.2.map_rt fun a h ↦ (hK a h).elim, hsv.1⟩
+
+/-- **What a call of the allocator did**, the other claims' steps until its return included, as `At2.call_result` asks for it. -/
+theorem Ok.backEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.Oth)) (hborn : A.born = []) {st1 st2 : MachineState}
+    (hr : rspOf st1.data = x.fr - 8#64) {bs : List (BitVec 64 × Nat)}
+    (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] (fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 bs q)
+      st1.data st2.data (rtRel x.Oth) := by
+  have out : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬ x.Out (b + BitVec.ofNat 64 i) := fun r b n hb ↦ hA.outer r b n hb (by rw [hborn]; exact List.not_mem_nil)
+  have e : x.Out = AllocOut x.S x.R x.W x.m0 fun q ↦ InRange x.lo (x.fr - 8#64 - x.lo).toNat q ∨ x.Mine q := by
+    funext q
+    exact propext ⟨fun h ↦ h.elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim .inr fun h ↦ .inl (.inr h),
+      fun h ↦ h.elim (fun h ↦ h.elim .inl fun h ↦ .inr (.inr h)) fun h ↦ .inr (.inl h)⟩
+  rw [e]
+  exact hq.callEff (fun q h ↦ .inl (hx.calleeStack hr h)) (fun _ h ↦ h.elim) fun r b n hb i hi ↦
+    ⟨(Classical.not_not.1 fun ho ↦ out r b n hb i hi (.inr (.inl ho))).nil, fun hs ↦ out r b n hb i hi (.inl (hx.calleeStack hr hs))⟩
 
 /-- A byte of the callee's stack, or its return address, is on the claim's stack. -/
 theorem Ok.calleeRet (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64) {a : BitVec 64}
@@ -123,38 +124,31 @@ theorem Ok.calleeRet (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64
   have := a.isLt
   refine hx.stackOf ?_ ?_ <;> simp only [Ctx.rsp0] at * <;> omega
 
-/-- **The runtime's precondition at a call**: from the runtime at `σ` in memory, owning only what
-it owned at the entry or what was not data memory then, with RSP the frame less `8`. -/
-theorem Ok.rtPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
-    (hk : KeptOff x.σ0.own x.m0.dmem m1.dmem) {σ : RtState} (hrt : RtAt x.rt σ m1.dmem)
-    (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) : RtPre x.rt x.S' σ m1 := by
+/-- The callee's stack at a call: data memory that does not wrap. -/
+theorem Ok.calleeOk (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64) (hk : KeptOff x.Oth x.m0.dmem m1.dmem) :
+    StackOk m1 x.S' := by
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hst := hx.stack
   unfold StackOk at hst
-  refine ⟨⟨by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; simp only [Ctx.rsp0] at *; omega,
-      by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; simp only [Ctx.rsp0] at *; omega,
-      fun i hi ↦ hk _ (hx.stackOff (hx.calleeRet hr (by
-        simp only [scratchRet, InRange]
-        rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-        exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi))).1 (hx.stackMapped (hx.calleeRet hr (by
-        simp only [scratchRet, InRange]
-        rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-        exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)))⟩,
-    hrt.1, hrt.2.1, fun p hp ho ↦ ?_, hrt.2.2, fun l hl i hi h ↦
-      hx.gotOffStack hl hi (hx.calleeRet hr h) rfl⟩
-  have hs := hx.calleeRet hr hp
-  rcases hown p ho with h | h
-  · exact (hx.stackOff hs).1 h
-  · exact (hx.stackOff hs).2.1 h
+  have hR : (rspOf m1).toNat = x.fr.toNat - 8 := by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  refine ⟨by omega, by simp only [Ctx.rsp0] at *; omega, fun i hi ↦ ?_⟩
+  have hs := hx.calleeRet hr (inRange_ofNat hi (by have := hst.2.1; simp only [Ctx.rsp0] at *; omega))
+  exact hk _ (hx.stackOff hs).1 (hx.stackMapped hs)
 
-/-- A byte of a worker's `SCRATCH` cell is not on a callee's stack. -/
-theorem Ok.cellOff (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64) :
-    ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
-      ¬ scratch m1 x.S' p := fun i hi p hp hs ↦ by
-  have h : scratchRet m1 x.S' p := by
+/-- **The claim at a call into the allocator**, RSP the frame less `8`. -/
+theorem Ok.heapCall (hx : Ok x) {st : MachineState} (hr : rspOf st.data = x.fr - 8#64)
+    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : st.data.df = false) : HeapCall x.rt x.S x.S' x.m0 st := by
+  refine ⟨by have := hx.budget; omega, hx.calleeOk hr hk, fun q hq ↦ hx.calleeRet hr hq, hdf⟩
+
+/-- **The finished blocks stay through a call of the allocator.** -/
+theorem ColDone.back (hx : Ok x) {t : Nat} (ht : t ≤ x.stop) {bs : List (BitVec 64 × Nat)} {st1 st2 : MachineState}
+    (h : ColDone x x.start t st1.data.dmem) (hr : rspOf st1.data = x.fr - 8#64)
+    (hq : CallBack x.S x.S' x.R x.W x.m0 bs (fun _ ↦ False) st1 st2) : ColDone x x.start t st2.data.dmem :=
+  fun t' h1 h2 s hs i hi ↦ (h t' h1 h2 s hs i hi).of_agree fun j hj ↦ by
+    have hm : x.Mine _ := ⟨t', h1, by omega, colWord_block hs hi hj⟩
+    refine hq.mem _ (.inr (.inl (hx.mineW _ hm))) (fun hs ↦ (hx.mineOff hm).1 (hx.calleeRet hr ?_)) id
     simp only [scratch, scratchRet, InRange] at hs ⊢; omega
-  exact (hx.offStack p (hx.calleeRet hr h)).2.2 i hi (.inl hp)
 
 end
 

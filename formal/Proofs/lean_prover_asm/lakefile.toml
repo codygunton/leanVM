@@ -260,7 +260,11 @@ roots = ["ProverAsm.Bus.X64.Kit"]
 [[lean_lib]]
 name = "ProverAsmBusLayoutOf"
 roots = []
-globs = ["ProverAsm.Bus.X64.LayoutOf.+"]
+globs = ["ProverAsm.Bus.X64.LayoutOf.+",
+  "ProverAsm.Bus.X64.BTree.Descent",
+  "ProverAsm.Bus.X64.BTree.Live",
+  "ProverAsm.Bus.X64.BTree.Model",
+  "ProverAsm.Bus.X64.BTree.Tree"]
 
 # `verifier::layout::tables` and the verifier's code it calls against their contracts
 # (`ProverAsm/Bus/X64/LayoutTables*`), through the symbolic executor's cuts.
@@ -465,12 +469,25 @@ globs = ["ProverAsm.Layout.X64.Build.+"]
 [[lean_lib]]
 name = "ProverAsmLayoutTablesX64"
 roots = []
-globs = ["ProverAsm.Layout.X64.Tables.+"]
+globs = ["ProverAsm.Layout.X64.Tables.+",
+  "ProverAsm.Layout.X64.GPowInit.Closure",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Blk",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Calls",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Cuts",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Entry",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Facts",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Grow",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Loop",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Spec",
+  "ProverAsm.Layout.X64.GPowInit.FromIter.Start",
+  "ProverAsm.Layout.X64.GPowInit.Init",
+  "ProverAsm.Layout.X64.GPowInit.OfContracts",
+  "ProverAsm.Layout.X64.GPowInit.Spec"]
 # `cpu::prove`'s callees: `execute_with` and `prove_execution` (`ProverAsm/Contract/Prove/`).
 [[lean_lib]]
 name = "ProverAsmContractProve"
 roots = []
-globs = ["ProverAsm.Contract.Prove.+"]
+globs = ["ProverAsm.Contract.Prove.+", "ProverAsm.Contract.Runtime.PoolSetup"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
@@ -515,7 +532,17 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.OpenVal", "ProverAsm.Runtime.OpenView", "ProverAsm.Runtime.Placed",
   "ProverAsm.Runtime.PoolCarry", "ProverAsm.Runtime.QuietKit", "ProverAsm.Runtime.Realize",
   "ProverAsm.Runtime.RegsIn", "ProverAsm.Runtime.RtCuts", "ProverAsm.Runtime.RtTail",
-  "ProverAsm.Runtime.SlotJob", "ProverAsm.Runtime.ThereOf"]
+  "ProverAsm.Runtime.SlotJob", "ProverAsm.Runtime.ThereOf",
+  "ProverAsm.Runtime.AllocCallee",
+  "ProverAsm.Runtime.ClaimAlloc",
+  "ProverAsm.Runtime.SharedAlloc",
+  "ProverAsm.Runtime.ClaimOnce",
+  "ProverAsm.Runtime.OnceCell",
+  "ProverAsm.Runtime.OnceJob",
+  "ProverAsm.Runtime.AllocWalk",
+  "ProverAsm.Runtime.ClaimDrains",
+  "ProverAsm.Runtime.SharedRealloc",
+  "ProverAsm.Runtime.FinishSiteTail"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.
@@ -722,7 +749,7 @@ globs = ["ProverAsm.Model.Shim.+"]
 [[lean_lib]]
 name = "ProverX64V3ClmulPool"
 roots = []
-globs = ["ProverX64V3Clmul.Pool.+"]
+globs = ["ProverX64V3Clmul.Pool.+", "ProverX64V3Clmul.Execute.+"]
 
 # The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
 # The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its

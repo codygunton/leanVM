@@ -310,19 +310,39 @@ theorem leaf_sound [Host] {n k : Nat} {m : MachineData} (h : TurnOk n m) {lf : L
       omega
   · cases hg
 
+/-- A turn's accesses: the frame's 16 bytes, and the rows, which it only reads. -/
+theorem turn_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} (n : Nat) {m : MachineData}
+    (hf : ∀ i < 16, Rd (gBase m + BitVec.ofNat 64 i) ∧ Wr (gBase m + BitVec.ofNat 64 i))
+    (hr : ∀ i < n, Rd (reg m .r10 + BitVec.ofNat 64 i)) : ProverAsm.Runtime.EnvIn Rd Wr (gEnv n m) := by
+  intro r b sz hb i hi
+  rcases r with _ | r
+  · cases hb
+    exact ⟨(hf i hi).1, fun _ ↦ (hf i hi).2⟩
+  · by_cases hn : n = 0
+    · subst hn
+      cases r <;> cases hb
+    · have hb' : ([(reg m .r10, n)] : List (BitVec 64 × Nat))[r]? = some (b, sz) := by
+        simpa [gEnv, Tpl.env, Env.ofMachine, gRegions, hn] using hb
+      rcases r with _ | r
+      · cases hb'
+        exact ⟨hr i hi, fun h ↦ absurd (by simp [gEnv, Tpl.env, gT, hn]) h⟩
+      · simp at hb'
+
 /-- **A turn of the gather**: from the loop's head, the machine reaches the head or the end with
 `TurnPost`. -/
-theorem turn_spec [Host] {k n : Nat} (hp : Placed runCode k) {m : MachineData} (h : TurnOk n m) :
-    Eventually (step1 Host.exe) (TurnPost k m) ⟨m, Host.addrOf (k + 141)⟩ := by
+theorem turn_spec [Host] {Rd Wr : BitVec 64 → Prop} {k n : Nat} (hp : Placed runCode k) {m : MachineData} (h : TurnOk n m)
+    (hf : ∀ i < 16, Rd (gBase m + BitVec.ofNat 64 i) ∧ Wr (gBase m + BitVec.ofNat 64 i))
+    (hr : ∀ i < n, Rd (reg m .r10 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (TurnPost k m) ⟨m, Host.addrOf (k + 141)⟩ := by
   have hp' : Placed runT.code k := hp
   rcases caseOk_n h.case with rfl | rfl | rfl
-  · exact walk_cases hp' wA (turn_wf h) (fun lf hlf ↦ good_retOk
+  · exact ProverAsm.Runtime.walk_casesIn hp' wA (turn_wf h) (turn_in 208 hf hr) (fun lf hlf ↦ good_retOk
       (List.all_eq_true.mp (wA_good _ wA) lf hlf) _ _) rfl (turn_match h)
       fun lf hlf st hl ↦ .done _ (leaf_sound h (List.all_eq_true.mp (wA_good _ wA) lf hlf) hl)
-  · exact walk_cases hp' wB (turn_wf h) (fun lf hlf ↦ good_retOk
+  · exact ProverAsm.Runtime.walk_casesIn hp' wB (turn_wf h) (turn_in 8 hf hr) (fun lf hlf ↦ good_retOk
       (List.all_eq_true.mp (wB_good _ wB) lf hlf) _ _) rfl (turn_match h)
       fun lf hlf st hl ↦ .done _ (leaf_sound h (List.all_eq_true.mp (wB_good _ wB) lf hlf) hl)
-  · exact walk_cases hp' wC (turn_wf h) (fun lf hlf ↦ good_retOk
+  · exact ProverAsm.Runtime.walk_casesIn hp' wC (turn_wf h) (turn_in 0 hf hr) (fun lf hlf ↦ good_retOk
       (List.all_eq_true.mp (wC_good _ wC) lf hlf) _ _) rfl (turn_match h)
       fun lf hlf st hl ↦ .done _ (leaf_sound h (List.all_eq_true.mp (wC_good _ wC) lf hlf) hl)
 

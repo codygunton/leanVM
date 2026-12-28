@@ -30,8 +30,7 @@ on the table its arguments point to. `GPow::pow`, `note`, `grow_to`, `lookup`, `
 | `bounded_dlog` | 120 | `OnceLock::initialize` (first call), stops |
 | `OnceLock::initialize` | 17 | `std::sys::sync::once::futex::Once::call` |
 | `call_once_force::{closure#0}` | 161 | `GPow::new`, `GPow::extend`, `Index::insert`, `F64::inv`, `memcpy`, stops |
-| `{closure#0}`'s `FnOnce` shim | 161 | as the closure (same body; not reached: the vtable's `call` slot is the closure)
-|
+| `{closure#0}`'s `FnOnce` shim | 161 | as the closure (same body; not reached: the vtable's `call` slot is the closure) |
 
 ## Layouts (the pinned build's)
 
@@ -53,8 +52,8 @@ its closure stop only on an allocation failure (`SpecOrAlloc`), and so do `Index
 too (`SpecOrStop`). A table is the
 model's value `t` at its address with ghost block addresses (`IndexAt`, `GPowAt`), its blocks live
 and apart from the structure (`HeapOk`). The postcondition gives the model's result, the new
-blocks (`LiveSwap`, `Moved`), and an `RtPost` whose given memory is the structure and its old
-blocks. Each postcondition also leaves the hole alone (`HoleKept`): the runtime calls' posts
+blocks (`LiveSwap`, `Moved`), and an `RtPostRel` whose given memory is the structure and its old
+blocks, which the call may release. Each postcondition also leaves the hole alone (`HoleKept`): the runtime calls' posts
 state it and the function's own writes are to data memory, so a pool claim that calls it keeps
 `ClaimPost`'s `HoleKept`. A function's stack is `S` below its own frame (`*Frame`, which counts the return slot of
 its calls); the callees' contracts are taken at the `S` they then have.
@@ -196,11 +195,14 @@ def lookupLabels : List Label :=
   [".LCPI480_0", ".LCPI498_0", ".LCPI540_0", ".LCPI546_0", ".LCPI551_0", Field.Inv.spillLabel,
     ".LCPI520_0"]
 
-/-- The module's read-only constants (each lookup's 16 bytes, `FROBENIUS`' 6144) are apart from
-the regions `rs`, which the functions write. -/
+/-- `__errno_location`'s GOT slot, which `Once::call` loads (`OnceErrnoSlot`). -/
+abbrev errnoSlot [Kraken.Labels] : BitVec 64 := gotAddr "__errno_location"
+
+/-- The module's read-only constants (each lookup's 16 bytes, `FROBENIUS`' 6144, `errnoSlot`'s 8) are
+apart from the regions `rs`, which the functions write and may give back to the runtime. -/
 def ConstsOff [Kraken.Labels] (rs : List Region) : Prop :=
   ∀ r ∈ rs, (∀ l ∈ lookupLabels, Apart (addrOf l) 16 r.1 r.2) ∧
-    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2
+    Apart (addrOf Field.Inv.frobLabel) 6144 r.1 r.2 ∧ Apart errnoSlot 8 r.1 r.2
 
 /-! ## `TABLE` -/
 
@@ -236,12 +238,13 @@ def ConstArea [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (a : Bi
 /-- **The module's read-only constants**, for a call with `S` bytes of stack: each lookup's 16
 bytes (16-aligned), and `FROBENIUS`'s three tables, which `F64::inv` reads (`Field.Inv.InvPre`); and the
 GOT slot of `__errno_location`, which `Once::call` loads when `bounded_dlog` builds `TABLE`: data memory off
-the stack (`OnceErrnoSlot`), apart from `TABLE`, whose `Once` word the call sets. -/
+the stack (`OnceErrnoSlot`) and none the runtime's, which may unmap its own, and apart from `TABLE`, whose `Once`
+word the call sets. -/
 def HintsConsts [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) : Prop :=
   (∀ l ∈ lookupLabels, BytesAt m.dmem (addrOf l) Field.Inv.spillBytes ∧
     (addrOf l).toNat % 16 = 0 ∧ ConstArea σ m S (addrOf l) 16) ∧
-    (Field.Inv.FrobeniusAt m.dmem (addrOf Field.Inv.frobLabel) ∧ OnceErrnoSlot S m ∧
-      Apart (addrOf tableLabel) tableBytes (gotAddr "__errno_location") 8) ∧
+    (Field.Inv.FrobeniusAt m.dmem (addrOf Field.Inv.frobLabel) ∧
+      (Mapped m.dmem errnoSlot 8 ∧ ConstArea σ m S errnoSlot 8) ∧ Apart (addrOf tableLabel) tableBytes errnoSlot 8) ∧
     ConstArea σ m S (addrOf Field.Inv.frobLabel) 6144
 
 /-- `TABLE` is apart from a call's `n` bytes of stack and its return address. -/
@@ -343,8 +346,8 @@ def InsertPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : Inde
   let a := reg m .rdi; let x : K := ⟨UInt64.ofBitVec (reg m .rsi)⟩
   let k := ((reg m .rdx).setWidth 32).toNat; let t' := t.insert x k
   let old := h.blocks t.slots.size
-  m'.df = false ∧ ∃ σ' h', RtPost rt (S + insertFrame) σ σ'
-      (fun p ↦ InRange a indexBytes p ∨ InRegions old p) m m' ∧
+  m'.df = false ∧ ∃ σ' h', RtPostRel rt (S + insertFrame) σ σ'
+      (fun p ↦ InRange a indexBytes p ∨ InRegions old p) (InRegions old) m m' ∧
     NotOwned σ' [(a, indexBytes)] ∧ IndexAt m'.dmem a h' t' ∧
     LiveSwap σ σ' old (h'.blocks t'.slots.size) ∧
     (t.slots.size < 2 * (t.len + 1) ∨ h' = h) ∧
@@ -402,7 +405,7 @@ def GPowPost [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (a : Bi
     (h h' : GPowHdr) (t t' : GPow) (W : BitVec 64 → Prop) (tb tb' : Option GPowHdr)
     (m m' : MachineData) : Prop :=
   m'.df = false ∧
-    RtPost rt n σ σ' (fun p ↦ InRange a gpowBytes p ∨ InRegions (h.blocks t) p ∨ W p) m m' ∧
+    RtPostRel rt n σ σ' (fun p ↦ InRange a gpowBytes p ∨ InRegions (h.blocks t) p ∨ W p) (InRegions (h.blocks t)) m m' ∧
     NotOwned σ' [(a, gpowBytes)] ∧ GPowAt m'.dmem a h' t' ∧
     LiveSwap σ σ' (h.blocks t) (h'.blocks t' ++ tableNew tb tb') ∧
     Moved n σ σ' m m' (h.blocks t) (h'.blocks t') ∧ HandedAll n σ σ' m m' (tableNew tb tb') ∧
@@ -417,7 +420,7 @@ def ExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `drop_glue::<GPow>(self)` (RDI): its blocks given back. -/
 def GPowDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h t, Spec (Kraken.label! gpowDropLabel) (GPowPre rt (S + dropFrame) σ h t)
-    (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPost rt (S + dropFrame) σ σ' (InRegions (h.blocks t)) m m' ∧
+    (fun m m' ↦ m'.df = false ∧ ∃ σ', RtPostRel rt (S + dropFrame) σ σ' (InRegions (h.blocks t)) (InRegions (h.blocks t)) m m' ∧
       LiveSwap σ σ' (h.blocks t) [] ∧ HoleKept m m')
 
 /-- `GPow::find(self, x, bound)` (RDI, RSI, RDX), `bound ≤ MAX_INDEX`: `findBelow` in EAX:EDX;

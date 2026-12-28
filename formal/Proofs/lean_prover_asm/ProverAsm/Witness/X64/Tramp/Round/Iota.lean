@@ -77,6 +77,12 @@ def IotaFrame (st : BitVec 64) (m d : MachineData) : Prop :=
   SameOutside m.dmem d.dmem (InRange st 102400) ∧ (∀ r, r ∉ iotaRegs → reg d r = reg m r) ∧
     Kept m.dmem d.dmem ∧ d.df = m.df
 
+/-- **What ι's loop accesses**: the state; it only reads the round constant and the frame's first word. -/
+structure IotaIn (Rd Wr : BitVec 64 → Prop) (st f : BitVec 64) (r : Nat) : Prop where
+  state : ∀ q, InRange st 102400 q → Rd q ∧ Wr q
+  rc : ∀ i < 8, Rd (rcWordAddr r + BitVec.ofNat 64 i)
+  frame : ∀ i < 8, Rd (f + BitVec.ofNat 64 i)
+
 /-- ι's loop's regions: position `a`'s 64 bytes of the state, the round constant, the frame's
 first word. -/
 def rlRegions (st f : BitVec 64) (r a : Nat) : List (BitVec 64 × Nat) :=
@@ -99,7 +105,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 theorem onesLane_eval (env : Env) : onesLane.eval env = BitVec.allOnes 64 := by
   show BitVec.ofNat 64 18446744073709551615 = _
@@ -167,7 +173,7 @@ theorem IotaOk.next {m d : MachineData} {st f : BitVec 64} {r a a' : Nat} {C : B
 
 theorem iota_entry (hp : Placed code k) {m : MachineData} {r : Nat} (hr : r ≤ 24)
     (h13 : reg m .r13 = BitVec.ofNat 64 r) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + iotaAt) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ s.pc = Host.addrOf (k + iotaAt) ∧
       reg s.data .rax = 0#64 ∧ reg s.data .rcx = 64#64 ∧
       (∀ p, s.data.dmem.get? p = m.dmem.get? p) ∧ (∀ r, r ∉ iotaRegs → reg s.data r = reg m r) ∧
       s.data.df = m.df) ⟨m, Host.addrOf (k + iotaEntry)⟩ := by
@@ -185,7 +191,7 @@ theorem iota_entry (hp : Placed code k) {m : MachineData} {r : Nat} (hr : r ≤ 
       show (BitVec.ofNat 64 r).toNat < 25
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega
-  refine walk_then hp wR0 hwf ⟨trivial, trivial, trivial⟩ rfl hm0
+  refine ProverAsm.Runtime.walk_thenIn hp wR0 hwf (.of trivial) ⟨trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, _, hpc⟩ ↦ .done _ ⟨hpc, ?_⟩, trivial⟩
   · -- The round is not 25.
     have hc : decide (r = 25) = true := by
@@ -264,8 +270,8 @@ theorem rl_match {m : MachineData} {st f : BitVec 64} {r a : Nat} {C : Buf} (h :
     rfl
 
 theorem iota_step (hp : Placed code k) {m : MachineData} {st f : BitVec 64} {r a : Nat} {C : Buf}
-    (h : IotaOk m st f r a C) :
-    Eventually (step1 Host.exe) (fun s ↦ IotaFrame st m s.data ∧
+    (h : IotaOk m st f r a C) (hin : IotaIn Rd Wr st f r) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ IotaFrame st m s.data ∧
       ((s.pc = Host.addrOf (k + iotaAt) ∧ a < 64 ∧ IotaOk s.data st f r (a + 1) C) ∨
         (s.pc = Host.addrOf (k + roundEnd) ∧ a = 64 ∧ IotaOk s.data st f r 64 C))) ⟨m, Host.addrOf (k + iotaAt)⟩ := by
   have ha := h.ha
@@ -329,7 +335,9 @@ theorem iota_step (hp : Placed code k) {m : MachineData} {st f : BitVec 64} {r a
     by_cases e2 : q = .r13
     · subst e2; exact Match.reg_eq hm0 hm (rfl : rlT.S.reg .r13 = _) h13
     exact hm.regs q _ (hk q (mem_iotaKept hq) e1 e2)
-  refine walk_then hp wRL hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm0
+  refine ProverAsm.Runtime.walk_thenIn hp wRL hwf (.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hin.state _ (inRange_sub (by omega) (by decide) hi),
+    ProverAsm.Runtime.roIn (show 1 ∈ [1, 2] by decide) hin.rc, ProverAsm.Runtime.roIn (show 2 ∈ [1, 2] by decide) hin.frame, trivial⟩)
+    ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm0
     ⟨fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_,
       fun s ⟨_, hcs, _⟩ ↦ ?_, fun s ⟨hm, hcs, hpc⟩ ↦ .done _ ?_, trivial⟩
   · -- Out: the last position.
@@ -441,25 +449,25 @@ theorem IotaFrame.trans {st : BitVec 64} {m₁ m₂ m₃ : MachineData} (h₁ : 
 /-- **ι's loop**, from position `a = 64 - n`: the machine reaches the round's end with ι's
 words. -/
 theorem iota_loop (hp : Placed code k) {st f : BitVec 64} {r : Nat} {C : Buf} : ∀ (n : Nat)
-    {m : MachineData} {a : Nat}, a + n = 64 → IotaOk m st f r a C →
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + roundEnd) ∧
+    {m : MachineData} {a : Nat}, a + n = 64 → IotaOk m st f r a C → IotaIn Rd Wr st f r →
+    Eventually (step1Acc Rd Wr Host.exe) (fun s ↦ s.pc = Host.addrOf (k + roundEnd) ∧
       IotaOk s.data st f r 64 C ∧ IotaFrame st m s.data) ⟨m, Host.addrOf (k + iotaAt)⟩ := by
   intro n
   induction n with
   | zero =>
-    intro m a hn h
-    refine (iota_step hp h).mono fun s ⟨hf, hs⟩ ↦ ?_
+    intro m a hn h hin
+    refine (iota_step hp h hin).monoR fun s ⟨hf, hs⟩ ↦ ?_
     rcases hs with ⟨-, ha, -⟩ | ⟨hpc, -, h'⟩
     · omega
     · exact ⟨hpc, h', hf⟩
   | succ n ih =>
-    intro m a hn h
-    refine (iota_step hp h).bind fun s ⟨hf, hs⟩ ↦ ?_
+    intro m a hn h hin
+    refine (iota_step hp h hin).bindR fun s ⟨hf, hs⟩ ↦ ?_
     obtain ⟨d, pc⟩ := s
     rcases hs with ⟨hpc, -, h'⟩ | ⟨-, ha, -⟩
     · simp only at hpc
       subst hpc
-      exact (ih (by omega) h').mono fun s ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hf.trans h3⟩
+      exact (ih (by omega) h' hin).monoR fun s ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hf.trans h3⟩
     · omega
 
 end

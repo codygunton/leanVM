@@ -53,10 +53,10 @@ theorem written_sub (hp : Pre m0) {p : BitVec 64} (h : Written m0 p) :
 end
 
 /-- **`block`'s first loop** (item 2): `SliceSpec` for `run`'s trampoline placed at `k`. -/
-public theorem slice_spec [Host] {k : Nat} (hp : Placed runCode k) : SliceSpec k := by
-  intro m hm
+public theorem slice_spec [Host] {rt : Runtime} {k : Nat} (hp : Placed runCode k) : SliceSpec rt k := by
+  intro Rd Wr m hin hm
   have hpre := pre_of hm
-  refine (loops_spec hp hpre).mono fun st ⟨hpc, hB, hD⟩ ↦ .inl ⟨hpc, ?_⟩
+  refine (toRun (loops_spec hp hpre hin)).monoR fun st ⟨hpc, hB, hD⟩ ↦ .inl ⟨hpc, ?_⟩
   exact ⟨hB.rsp, hB.rbp, hB.r13, hB.df, bufIs_of_done hpre hB hD,
     hB.same.mono fun p h ↦ written_sub hpre h, hB.mem⟩
 

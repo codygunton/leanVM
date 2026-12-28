@@ -132,12 +132,31 @@ theorem Disp.There.entryOk (h : X.There σ lines m.dmem) (hrt : RtPre rt S σ m)
   · rw [List.append_nil]
     exact hvt q hq
 
-/-- **The pool at a later state of the run**: workers may have started since the entry `m`. -/
-theorem Disp.There.next (h : X.There σ lines m.dmem) (E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ [] vt m) (hT : 2 ≤ X.T)
-    (L : CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' d) (hD : DispAt X σ' lines' d)
-    (hlive : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
+/-- **`EntryOk` for a call that may give back the blocks `rs`**: none of their bytes a shared one, the stack's or a GOT slot's. -/
+theorem Disp.There.entryOk_give (hrt : RtPre rt S σ m) (h : X.There σ lines m.dmem) (hD : DispAt X σ lines m.dmem)
+    (hst : ∀ q, scratchRet m S q → ¬ X.Shared lines m.dmem q) {rs : List (BitVec 64 × Nat)}
+    (hrs : ∀ q, InRegions rs q → ¬ X.Shared lines m.dmem q ∧ ¬ scratchRet m S q ∧ GotApart q 1) :
+    EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ rs (addrOf vtLabel) m := by
+  obtain ⟨e1, e2, ⟨a1, a2, a3, a4, a5, a6⟩, e4, -, -, e7⟩ := h.entryOk hrt hD hst (hD.vtOk hst)
+  have app : ∀ q, X.Shared lines m.dmem q → ¬ InRegions (Scratches.regions ⟨X.tbs, X.off, lines⟩ X.T ++ []) q →
+      ¬ InRegions (Scratches.regions ⟨X.tbs, X.off, lines⟩ X.T ++ rs) q := fun q hs hn ⟨r, hr, hin⟩ ↦
+    (List.mem_append.1 hr).elim (fun hr ↦ hn ⟨r, List.mem_append_left _ hr, hin⟩) fun hr ↦ (hrs q ⟨r, hr, hin⟩).1 hs
+  refine ⟨e1, e2, ⟨a1, a2, a3, fun q hq ↦ ?_, fun hT q hq ↦ ?_, a6⟩, e4, fun q hq ↦ (hrs q hq).2,
+    fun hT q hq hr ↦ (hrs q hr).1 (Disp.shared_of_ro hT hq), fun q hq ↦ ?_⟩
+  · obtain ⟨b1, b2, b3, b4⟩ := a4 q hq
+    exact ⟨b1, b2, b3, app q (Disp.shared_iff.mpr (.inl (poolBytes_fixed hD.thr hq))) b4⟩
+  · obtain ⟨b1, b2, b3, b4, -⟩ := a5 hT q hq
+    exact ⟨b1, b2, b3, b4, fun r hr hin ↦ absurd (Disp.shared_of_ro hT hq) (hrs q ⟨r, hr, hin⟩).1⟩
+  · obtain ⟨b1, b2, b3, b4⟩ := e7 q hq
+    exact ⟨b1, b2, b3, app q (.inr (.inr (.inr (.inr (.inl hq))))) b4⟩
+
+/-- **The pool at a later state of a run that may give back the blocks `rs`**: workers may have started since the entry `m`. -/
+theorem Disp.There.next_give (h : X.There σ lines m.dmem) {rs : List (BitVec 64 × Nat)}
+    (E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ rs vt m) (hT : 2 ≤ X.T)
+    (L : CallSince X.T X.p X.wp rs σ lines m.dmem σ' lines' d) (hD : DispAt X σ' lines' d)
+    (hlive : ∀ b ∈ σ.live, 0 < b.2 → b ∉ rs → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
     (hro : ∀ q, ThreadRo q → d.get? q = m.dmem.get? q) : X.There σ' lines' d := by
-  have F := since_facts (sc := ⟨X.tbs, X.off, lines⟩) hT E L fun b hb hne _ ↦ hlive b hb (E.rt.2.2.1.2.2 b hb).2.2.2.2.1 hne
+  have F := since_facts (sc := ⟨X.tbs, X.off, lines⟩) hT E L fun b hb hne hnr ↦ hlive b hb (E.rt.2.2.1.2.2 b hb).2.2.2.2.1 hnr hne
   obtain ⟨r1, r2, r3⟩ := E.ready.2.2.2 hT
   have hlo := E.ready.2.2.1
   have hpp := hD.pool hT
@@ -150,10 +169,18 @@ theorem Disp.There.next (h : X.There σ lines m.dmem) (E : EntryOk rt S σ X.T X
   · exact ProverX64V3Clmul.Runtime.PoolAt.staticMapped hpp.pool
   · exact ProverX64V3Clmul.Runtime.PoolAt.noPanic hpp.pool
 
+/-- `Disp.There.next_give` for a run that gives back no block. -/
+theorem Disp.There.next (h : X.There σ lines m.dmem) (E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ [] vt m) (hT : 2 ≤ X.T)
+    (L : CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' d) (hD : DispAt X σ' lines' d)
+    (hlive : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
+    (hro : ∀ q, ThreadRo q → d.get? q = m.dmem.get? q) : X.There σ' lines' d :=
+  h.next_give E hT L hD (fun b hb hp _ ↦ hlive b hb hp) hro
+
 end
 
 #guard_axioms Disp.There.ro_not_W
 #guard_axioms Disp.There.entryOk
 #guard_axioms Disp.There.next
+#guard_axioms Disp.There.entryOk_give
 
 end ProverX64V3Clmul.Mle.FillTab

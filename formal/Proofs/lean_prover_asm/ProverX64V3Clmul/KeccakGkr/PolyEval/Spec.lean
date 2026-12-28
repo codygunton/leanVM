@@ -294,7 +294,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
       rw [inRange_eq hq] at h
       exact not_fresh_stack P (hscr h) (hb.2 _ hq)
     · exact hfin
-    · rw [hl3, hb.1, List.erase_cons_tail (by simpa using hne), List.erase_cons_head]
+    · exact ⟨by rw [hl3, hb.1, List.erase_cons_tail (by simpa using hne), List.erase_cons_head], hb.2⟩
 
 /-- **`PolyEval::new` meets its contract** or stops on an allocation failure, given its
 callees'. -/

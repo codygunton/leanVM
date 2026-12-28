@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Acc
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.ColExec
 
 /-!
@@ -14,6 +15,8 @@ counter (`cntNext`) reaches its limit.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
+
+open ProverAsm.Runtime (EnvIn roIn rwIn)
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Mle
 
@@ -146,10 +149,10 @@ theorem Match.withAtoms {env : Env} [Kraken.Labels] {m : MachineData} (henv : en
 end
 
 public section
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **One pass of the column loop**, checked by `colOk`. -/
-theorem col_iter {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {lim : Nat}
+theorem col_iter (hl : Lift tr Rd Wr) {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {lim : Nat}
     {lbl : Label} (hk : blk.IsInfixAt Host.prog off) (hok : colOk blk h colsOff nibR lim lbl = true)
     (hlbl : Kraken.Labels.label! lbl = Host.addrOf off) (st : MachineState)
     (hpc : st.pc = Host.addrOf off) {c : Nat → UInt8} {T : Nat → Nat → UInt8}
@@ -159,8 +162,10 @@ theorem col_iter {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {li
     (htab : ∀ t < 16, ∀ p < 32,
       st.data.dmem.get? (nibWin h nibR st.data + BitVec.ofNat 64 (32 * t + p)) = some (T t p))
     (hmask : (st.data.zmms.get512 .mm0).setWidth 256 = nibbleMask)
-    (hacc : ∀ i < 8, st.data.zmms.get512 (accReg i) = (A i).setWidth 512) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hacc : ∀ i < 8, st.data.zmms.get512 (accReg i) = (A i).setWidth 512)
+    (hRc : ∀ p < 32, Rd (colWin h colsOff st.data + BitVec.ofNat 64 p))
+    (hRn : ∀ p < 512, Rd (nibWin h nibR st.data + BitVec.ofNat 64 p)) :
+    Eventually tr (fun st' ↦
       st'.pc = (if cntNext h st.data = BitVec.ofNat 64 lim then Host.addrOf (off + blk.length)
         else Host.addrOf off) ∧
       reg st'.data .rcx = 64#64 + reg st.data .rcx ∧ reg st'.data .rax = 1536#64 + reg st.data .rax ∧
@@ -212,7 +217,8 @@ theorem col_iter {blk : List Directive} {off h colsOff : Nat} {nibR : Reg64} {li
   have haV : ∀ i < 8, VecOk env (atomsL (accReg i)) (A i) := fun i hi ↦
     vecOk_of_setWidth (by show BitVec.setWidth 256 (m.zmms.get512 (accReg i)) = A i; rw [hacc i hi, BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq])
       (vecOk_vreg (accReg i))
-  refine ProverX64V3Clmul.Pool.exec_at_ro hk hx hwf (fun l hl ↦ by cases hl) hpc hm fun st' hm' hpc' ↦ .done _
+  refine exec_atR hl hk hx hwf
+    (EnvIn.of ⟨roIn (ro := [0, 1]) (by decide) hRc, roIn (ro := [0, 1]) (by decide) hRn, trivial⟩) (fun l hl ↦ by cases hl) hpc hm fun st' hm' hpc' ↦ .done _
     ⟨?_, ?_, ?_, fun r h1 h2 ↦ ?_, ?_, fun i hi ↦ ?_, Match.dmem_eq_ro hm' hwf hmem, hm'.df⟩
   · simp only [PcOk] at hpc'
     have hcn : (if h = 0 then 64#64 + env.regs .rcx else 1536#64 + env.regs .rax) = cntNext h m := by

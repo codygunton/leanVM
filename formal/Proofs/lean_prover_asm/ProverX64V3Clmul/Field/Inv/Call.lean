@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Field.Inv.Frame
 /-!
 # `F64::inv`'s calls of `frobenius` (x86-64)
 
-`call_next`: a walk's call leaf, `frobenius` on table `j` of `FROBENIUS` (`frobenius64_spec`),
+`call_next`: a walk's call leaf, `frobenius` on table `j` of `FROBENIUS` (`frobenius64_specR`),
 reaches the cut after the call. Its precondition holds at the call: the callee's stack, the 88
 bytes below the frame, is data memory (`InvPre`'s stack), and the table's bytes are the entry's
 (`frob_kept`: no walk writes outside the frame, and the frame, the callee's stack and
@@ -234,9 +234,49 @@ theorem regions_apart (hpre : InvPre m0) {c : Cut} (hrs : c.rs = invRs) {g : Nat
     omega
   | _ + 3, hb => simp at hb
 
+/-- **What `F64::inv` accesses lies in `Rd` and `Wr`**: its stack and return address in both, its tables in `Rd`. -/
+@[expose] def InvIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  (∀ i < invStack + 8, Rd (stackBelow m invStack + BitVec.ofNat 64 i) ∧ Wr (stackBelow m invStack + BitVec.ofNat 64 i)) ∧
+    (∀ i < 6144, Rd (addrOf frobLabel + BitVec.ofNat 64 i)) ∧ ∀ i < 16, Rd (addrOf spillLabel + BitVec.ofNat 64 i)
+
+variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+
+/-- **A cut's regions are within `Rd` and `Wr`**: the frame and the two tables, read-only. -/
+theorem cut_in (hpre : InvPre m0) (hin : InvIn Rd Wr m0) {A : Cut2} (hrs : A.rs = invRs) (hro : A.ro = [1, 2])
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 96 (Out m0) NoH A P g st) (h18 : g 18 = addrOf frobLabel) (h19 : g 19 = addrOf spillLabel) :
+    A.In Rd Wr g := by
+  have h17 := base17 hpre hA.fixed.base
+  have hge := hpre.1.1
+  have hs := stackBelow184 hpre
+  unfold invStack invFrame at hge hs
+  intro r b n hb i hi
+  rw [cutRegions_inv hrs] at hb
+  match r, hb with
+  | 0, hb =>
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    have e : g 17 + BitVec.ofNat 64 i = stackBelow m0 invStack + BitVec.ofNat 64 (88 + i) := by
+      unfold stackBelow invStack invFrame
+      rw [← hA.fixed.base]
+      bv_omega
+    rw [e]
+    have := hin.1 (88 + i) (by unfold invStack invFrame; omega)
+    exact ⟨this.1, fun _ => this.2⟩
+  | 1, hb =>
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨by rw [h18]; exact hin.2.1 i hi, fun h => absurd (by rw [hro]; decide) h⟩
+  | 2, hb =>
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact ⟨by rw [h19]; exact hin.2.2 i hi, fun h => absurd (by rw [hro]; decide) h⟩
+  | _ + 3, hb => simp at hb
+
 /-- **A call of `frobenius` on table `j`**: from a walk's call leaf, the callee's contract reaches
 `B`, RAX's ghost `r` the callee's result, given the facts of `B` from that result's. -/
-theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.code kf)
+theorem call_next (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    (hin : InvIn Rd Wr m0) (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.code kf)
     {A B : Cut2} {la lb : List (Nat × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState}
     {S : SState} {σ : List (Nat × Sym)} {j i r e : Nat} (hj : j < 3)
     (hA : At2 k m0 96 (Out m0) NoH A (Facts m0 x la) g st)
@@ -252,7 +292,7 @@ theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.cod
     (hrdi : kOf (st1.data.regs.get64 .rdi) = kOf x ^ e)
     (hP : ∀ d2 : MachineData, kOf (d2.regs.get64 .rax) = kOf x ^ (e * 2 ^ sqCount j) →
       ∀ p ∈ lb, kOf (gC σ [(.rax, r)] [] (A.envAt k g st.data) d2 p.1) = kOf x ^ p.2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k m0 96 (Out m0) NoH B (Facts m0 x lb)
+    Eventually tr (fun st2 ↦ At2 k m0 96 (Out m0) NoH B (Facts m0 x lb)
       (gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
   have hL := layout_of hpre
   have h17 := base17 hpre hA.fixed.base
@@ -302,7 +342,15 @@ theorem call_next (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.cod
       unfold Apart
       rw [hrsi1, hfr, hcsN]
       omega
-  refine At2.call hA hm hpc (frobenius64_spec hpF (frobeniusTable (sqCount j))) hPre hi hok
+  have hIn : Calib.Frobenius.FrobeniusIn Rd Wr st1.data := by
+    refine ⟨fun t ht => ?_, fun t ht => ?_⟩
+    · show Rd (rspOf st1.data - BitVec.ofNat 64 88 + BitVec.ofNat 64 t) ∧
+        Wr (rspOf st1.data - BitVec.ofNat 64 88 + BitVec.ofNat 64 t)
+      rw [hcs]
+      exact hin.1 t (by simp only [Calib.Frobenius.frobeniusStack, invStack, invFrame] at ht ⊢; omega)
+    · rw [hrsi1, add_add_ofNat]
+      exact hin.2.1 _ (by omega)
+  refine At2.callR hA hm hpc (frobenius64_specR hlift hpF (frobeniusTable (sqCount j))) ⟨hPre, hIn⟩ hi hok
     (Rc := InRange (stackBelow st1.data 88) 88) fun st2 ⟨hrax, hso, hsv, hdf2⟩ ↦ ?_
   have hg17 : gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data 17 = g 17 := gC_low hσ hr (by decide)
   have hg19 : gC σ [(.rax, r)] [] (A.envAt k g st.data) st2.data 19 = g 19 := gC_low hσ hr (by decide)

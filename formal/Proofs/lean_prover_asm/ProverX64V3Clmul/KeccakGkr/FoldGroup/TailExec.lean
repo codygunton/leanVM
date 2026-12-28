@@ -17,6 +17,8 @@ public import Elf.X64.Sym.Cfg.Frame
 
 namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
+open ProverAsm.Runtime (EnvIn roIn rwIn)
+
 open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
@@ -49,12 +51,12 @@ def epOk (blk : List Directive) (N : Nat) : Bool :=
 end
 
 public section
-variable [Host]
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- **`movq $-512, %rax`**, checked by `mvOk`. -/
-theorem mv_block {blk : List Directive} {off : Nat} (hk : blk.IsInfixAt Host.prog off)
+theorem mv_block (hl : Lift tr Rd Wr) {blk : List Directive} {off : Nat} (hk : blk.IsInfixAt Host.prog off)
     (hok : mvOk blk = true) (st : MachineState) (hpc : st.pc = Host.addrOf off) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
+    Eventually tr (fun st' ↦ st'.pc = Host.addrOf (off + blk.length) ∧
       reg st'.data .rax = raxF 0 ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df) st := by
   unfold mvOk at hok
@@ -71,7 +73,7 @@ theorem mv_block {blk : List Directive} {off : Nat} (hk : blk.IsInfixAt Host.pro
       Env.wf_of_ro trivial fun r _ _ _ _ _ _ _ h1 _ ↦ by simp [env, Env.ofMachine] at h1
     have hm : Match env (initRo [] []) m :=
       match_ofMachine_ro trivial trivial trivial trivial trivial
-    refine ProverX64V3Clmul.Pool.exec_at_ro hk hres hwf (fun l hl ↦ by cases hl) hpc hm
+    refine exec_atR hl hk hres hwf (EnvIn.of trivial) (fun l hl ↦ by cases hl) hpc hm
       fun st' hm' hpc' ↦ .done _ ⟨hpc', ?_, fun r h1 ↦ ?_, Match.dmem_eq_ro hm' hwf hm0, hm'.df⟩
     · rw [NativeRustcX64.reg, hm'.regs _ _ hax]
       rfl
@@ -81,11 +83,12 @@ theorem mv_block {blk : List Directive} {off : Nat} (hk : blk.IsInfixAt Host.pro
 
 /-- **The epilogue**, checked by `epOk`: it returns to the word at `RSP + frameBytes N`, the
 pushed registers the words below it. -/
-theorem ep_block {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.prog off)
+theorem ep_block (hl : Lift tr Rd Wr) {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.prog off)
     (hok : epOk blk N = true) (st : MachineState) (hpc : st.pc = Host.addrOf off)
     (hnw : NoWrap (reg st.data .rsp) (frameBytes N + 8))
-    (hmap : Mapped st.data.dmem (reg st.data .rsp) (frameBytes N + 8)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hmap : Mapped st.data.dmem (reg st.data .rsp) (frameBytes N + 8))
+    (hRs : ∀ i < frameBytes N + 8, Rd (reg st.data .rsp + BitVec.ofNat 64 i)) :
+    Eventually tr (fun st' ↦
       st'.pc = Int64.ofBitVec (BitVec.ofNat 64 (ProverAsm.Runtime.wordOf st.data.dmem
         (reg st.data .rsp + BitVec.ofNat 64 (frameBytes N)) 8)) ∧
       reg st'.data .rsp = reg st.data .rsp + BitVec.ofNat 64 (frameBytes N + 8) ∧
@@ -123,7 +126,7 @@ theorem ep_block {blk : List Directive} {off N : Nat} (hk : blk.IsInfixAt Host.p
       show env.load 0 o 8 = _
       rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
       rfl
-    refine ProverX64V3Clmul.Pool.exec_at_ro hk hres hwf (fun l hl ↦ by cases hl) hpc hm
+    refine exec_atR hl hk hres hwf (EnvIn.of ⟨roIn (ro := [0]) (by decide) hRs, trivial⟩) (fun l hl ↦ by cases hl) hpc hm
       fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun i hi ↦ ?_, fun r h1 h2 ↦ ?_,
         Match.dmem_eq_ro hm' hwf hm0, hm'.df⟩
     · simp only [PcOk] at hpc'

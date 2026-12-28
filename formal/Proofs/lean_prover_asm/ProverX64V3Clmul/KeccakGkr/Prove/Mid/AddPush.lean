@@ -217,7 +217,7 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
   exact ⟨hframe, h.keep, h.blocks, fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps', h.pvFrom,
-    fun hT' ↦ started_trans (h.started hT') (.of_eq fun q hq ↦ hs q (hnS q (Disp.shared_of_array hT' hq)))⟩
+    fun hT' ↦ (h.since hT').trans (h.disp.since_write hT' hk fun q hq ↦ hs q (hnS q hq))⟩
 
 end
 

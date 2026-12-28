@@ -39,8 +39,9 @@ allocations' calls of stop entries (`ProverAsm.Witness.X64.Tramp.Run.Stops`). -/
 def cuts : List Nat := [10, 44, 69, 98, 507, 514, 586, 718, 749, 26, 34, 846, 896, 900, 919, 924]
 
 /-- The entry: the pushes' 48 bytes and the return address (region 0), the data word (region 1,
-RDI), the GOT slots of `calloc` and `free`. -/
-def entry : Cut2 := Cut2.entryGot 48 [(5, 8)] ["calloc", "free"] 0
+RDI), the GOT slots of `calloc` and `free`; all but the first are only read. -/
+def entry : Cut2 :=
+  Cut2.entry 48 [(5, 8)] (gotLabs ["calloc", "free"]) (gotWords 1 ["calloc", "free"]) 0 [1, 2, 3]
 
 /-- The pushed registers and the return address, in the entry frame. -/
 def savedWords : List Write :=

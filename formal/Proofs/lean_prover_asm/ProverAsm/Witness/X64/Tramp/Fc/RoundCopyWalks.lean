@@ -23,7 +23,8 @@ The leaves' values (`rdS` the destination, `rhS` its distance `h` to the next 64
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
 
-open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
+open NativeRustcX64 ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0
+open NativeRustcX64.Sym hiding M64
 open ProverAsm.Witness.X64.Lanes (Tpl hOf hOf_lt hOf_eq hOf_mod and_m64 M64 or_eq_add)
 
 @[expose] public section
@@ -112,6 +113,10 @@ theorem wR1_w328 : ∀ i < 8, findWrite 0 (320 + 8 + i) wR1.S0.mem = some (rdS, 
   decide +kernel
 
 theorem wR1_w296 : ∀ i < 8, findWrite 0 (288 + 8 + i) wR1.S0.mem = some (rtS, i) := by
+  decide +kernel
+
+theorem wR1_w264 : ∀ i < 8,
+    findWrite 0 (256 + 8 + i) wR1.S0.mem = some (.bin .add .W64 (.reg .r14) (.lit 1), i) := by
   decide +kernel
 
 theorem wR2_leaf : run code (jumpTable code) [rlAt] rc1Ret r2T.S =

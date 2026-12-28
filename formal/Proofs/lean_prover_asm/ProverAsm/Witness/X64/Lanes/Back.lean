@@ -47,7 +47,7 @@ theorem h8F : 8 ≤ c.F.toNat := by have := h.F_ge; omega
 
 omit h in
 theorem table5_of {d : DataMem} (ht : TablesIn d lanesTables) : BytesAt d lbl5 [255, 0] :=
-  (ht (".LCPI214_5", [255, 0], 2) (by simp [lanesTables])).1
+  (ht (".LCPI214_5", [255, 0], 1) (by simp [lanesTables])).1
 
 theorem bEnv_wf {l w : Nat} {d : MachineData} (hm : c.Mid l w d) : (bEnv c w d).WFRo := by
   obtain ⟨hF0, hF1, hF2⟩ := h.F_facts

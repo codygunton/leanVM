@@ -36,14 +36,13 @@ end
 
 public section
 
-variable [Host] {k S S' : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S S' : Nat}
 
 /-- **Past the slot loop to `memset`'s return**: the `BitFold`'s checks, the `memset` of the words'
 buffer. -/
-theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset : MemsetSpec S')
-    {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64}
-    {m0 : MachineData} {st : MachineState} (h : AtPast k S ws cs n slots start out m0 st) :
-    Eventually (step1 Host.exe)
+theorem stepT {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} {st : MachineState}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (hset : MemsetR tr Rd Wr S') (h : AtPast k S ws cs n slots start out m0 st) :
+    Eventually tr
       (fun st' ↦ AtStop st' ∨ ∃ nib, AtM k S ws cs n slots start out nib m0 st') st := by
   obtain ⟨hI, hpc⟩ := h
   have hpre' := hI.pre
@@ -114,7 +113,12 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
   have hb0 : env.base 0 = base m0 := rfl
   have hkept : ∀ {m : MachineData} {S : SState}, Match env S m → Kept m0.dmem m.dmem :=
     fun hm' p hp ↦ hm'.kept_ro hwf p (hI.mapped p hp)
-  refine Eventually.bind (walk_df hp hdk wT hwf (fun lf hlf ↦ by
+  have hfi := show ∀ i < 200, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 3808) hbase (by omega) hrspS htop24 (by omega)
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1, 2]) hfi,
+    roIn (ro := [1, 2]) (by decide) fun i hi ↦ hcf.data nib _ hbf.1 (.inl (hd1 i hi)),
+    roIn (ro := [1, 2]) (by decide) fun i hi ↦ hcf.data nib _ hbf.1 (.inl (hd3 i hi)), trivial⟩
+  refine Eventually.bindR (walk_dfR hp hcf.lift wT hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl
     · trivial
@@ -123,10 +127,10 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
     fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm1, -, hpc1⟩ := hh
-  · exact Eventually.mono (stopAt hp wP16 (by simp [stopEntries]) (by decide) hBN hpc1
+  · exact Eventually.monoR (stopAt hcf.lift hfi hp wP16 (by simp [stopEntries]) (by decide) hBN hpc1
       ((rsp_ptr8 hm1 wT_stops.1).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
       fun _ h ↦ .inl h
-  · exact Eventually.mono (stopAt hp wP17 (by simp [stopEntries]) (by decide) hBN hpc1
+  · exact Eventually.monoR (stopAt hcf.lift hfi hp wP17 (by simp [stopEntries]) (by decide) hBN hpc1
       ((rsp_ptr8 hm1 wT_stops.2).trans (by rw [hb0])) fun j hj ↦ hm1.kept_ro hwf _ (hfr j hj))
       fun _ h ↦ .inl h
   obtain ⟨hrsp2, hrdi2, hrdx2, hrsi2, hr142, hr152, hwr, hkeep2⟩ := wT_memset
@@ -150,7 +154,7 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
       omega
   refine memset_leaf (env := env) hset hpc1 hrspB (by rw [reg_ptr0 hm1 hrdi2, hb0]; rfl)
     (by rw [reg_lit hm1 hrdx2]; rfl) (by rw [reg_lit hm1 hrsi2]; rfl) (by decide) (by omega)
-    (by omega) hS'M (hdf1.trans hI.df) fun st2 hpc2 hrsp3 hzero hso hsv hkept2 hdf2 ↦ ?_
+    (by omega) hS'M (hdf1.trans hI.df) (fun q h1 h2 ↦ hcf.stk q (by omega) (by omega)) fun st2 hpc2 hrsp3 hzero hso hsv hkept2 hdf2 ↦ ?_
   have h21 : ∀ a, ¬ ((base m0).toNat - S' ≤ a.toNat ∧ a.toNat < (base m0).toNat + 8) →
       ¬ ((base m0).toNat + 32 ≤ a.toNat ∧ a.toNat < (base m0).toNat + 40) →
       ¬ ((base m0).toNat + 176 ≤ a.toNat ∧ a.toNat < (base m0).toNat + 1712) →
@@ -194,10 +198,9 @@ theorem stepT (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset 
 
 /-- **From `memset`'s return to the cut**: R14 the nibble entries' second half, the mask, RDX the
 columns' upper half. -/
-theorem stepC (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out nib : BitVec 64}
-    {m0 : MachineData} {st : MachineState} (h : AtM k S ws cs n slots start out nib m0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColsAt 32 k S ws cs n slots start out nib m0 st') st := by
+theorem stepC {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out nib : BitVec 64} {m0 : MachineData} {st : MachineState}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) (h : AtM k S ws cs n slots start out nib m0 st) :
+    Eventually tr (fun st' ↦ ColsAt 32 k S ws cs n slots start out nib m0 st') st := by
   have hpre' := h.pre
   obtain ⟨nib', hst, hdf, hwsl, hbf, hks, hrdx, hrcx, hargs, hslot, hmask, hgot, hgotN, houtM,
     houtN, houtAp, hrd, hargD, houtS⟩ := hpre'
@@ -239,9 +242,15 @@ theorem stepC (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : 
     rw [h.rsp]
     rfl
   obtain ⟨hmem3, hrsp3, hr143, hrdx3, hkeep3, hmm0⟩ := wC_head
-  refine (walk_df hp hdk wC hwf (fun lf hlf ↦ by
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn (ro := [1]) (show ∀ i < 200, Rd (base m0 + BitVec.ofNat 64 i) ∧ Wr (base m0 + BitVec.ofNat 64 i) from
+      hcf.frame (d := 3808) hbase (by omega) hrspS htop24 (by omega)),
+    roIn (ro := [1]) (by decide) (fun i hi ↦ by
+      obtain rfl : i = 0 := by omega
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+      exact hcf.data nib' _ hbf.1 (.inl hmD)), trivial⟩
+  refine (walk_dfR hp hcf.lift wC hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    subst hlf; trivial) h.pc hm).mono fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    subst hlf; trivial) h.pc hm).monoR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   subst hlf
   obtain ⟨hm1, -, hpc1⟩ := hh
@@ -306,45 +315,45 @@ theorem stepC (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : 
   · exact fun a ha ↦ by rw [hsame]; exact h.mapped a ha
 
 /-- **The slot loop**: from its head before slot `i`, `i + d = 3`, a stop or past the loop. -/
-theorem loopFrom (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) {ws : List E}
-    {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64}
-    {m0 : MachineData} :
+theorem loopFrom {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData}
+    (hp : Placed C k) (hcf : Conf tr Rd Wr 32 S cs.length out m0) (hS : frame 32 + S' ≤ S) :
     ∀ (d i : Nat) {st : MachineState}, i + d = 3 → AtHead k S ws cs n slots start out m0 i st →
-      Eventually (step1 Host.exe)
+      Eventually tr
         (fun st' ↦ AtStop st' ∨ AtPast k S ws cs n slots start out m0 st') st := by
   intro d
   induction d with
   | zero =>
     intro i st hi h
-    refine (stepL1 hp hdk hS h).bind fun st1 h1 ↦ ?_
+    refine (stepL1 hp hcf hS h).bindR fun st1 h1 ↦ ?_
     rcases h1 with hs | h1
     · exact .done _ (.inl hs)
-    exact (stepL2 hp hdk hS h1).mono fun _ h2 ↦ by
+    exact (stepL2 hp hcf hS h1).monoR fun _ h2 ↦ by
       rcases h2 with ⟨hlt, -⟩ | ⟨-, h2⟩
       · omega
       · exact .inr h2
   | succ d ih =>
     intro i st hi h
-    refine (stepL1 hp hdk hS h).bind fun st1 h1 ↦ ?_
+    refine (stepL1 hp hcf hS h).bindR fun st1 h1 ↦ ?_
     rcases h1 with hs | h1
     · exact .done _ (.inl hs)
-    refine (stepL2 hp hdk hS h1).bind fun st2 h2 ↦ ?_
+    refine (stepL2 hp hcf hS h1).bindR fun st2 h2 ↦ ?_
     rcases h2 with ⟨-, h2⟩ | ⟨h3, -⟩
     · exact ih (i + 1) (by omega) h2
     · omega
 
 /-- **`fold_group::<32>`'s head**: from the entry, the cut or a stop. -/
-theorem head32 (hp : Placed C k) (hdk : DfKept) (hS : frame 32 + S' ≤ S) (hset : MemsetSpec S') :
-    HeadSpec 32 k S := by
-  intro ws cs n slots start out m0 hpre
-  refine (stepA hp hdk hS hset hpre).bind fun st0 h0 ↦ ?_
-  refine (loopFrom hp hdk hS 3 0 rfl h0).bind fun st1 h1 ↦ ?_
+theorem head32
+    (hp : Placed C k) (hS : frame 32 + S' ≤ S) (hset : MemsetR tr Rd Wr S') :
+    HeadSpec tr Rd Wr 32 k S := by
+  intro ws cs n slots start out m0 hcf hpre
+  refine (stepA hp hcf hS hset hpre).bindR fun st0 h0 ↦ ?_
+  refine (loopFrom hp hcf hS 3 0 rfl h0).bindR fun st1 h1 ↦ ?_
   rcases h1 with hs | h1
   · exact .done _ (.inr hs)
-  refine (stepT hp hdk hS hset h1).bind fun st2 h2 ↦ ?_
+  refine (stepT hp hcf hS hset h1).bindR fun st2 h2 ↦ ?_
   rcases h2 with hs | ⟨nib, hM⟩
   · exact .done _ (.inr hs)
-  exact (stepC hp hdk hS hM).mono fun _ h ↦ .inl ⟨nib, h⟩
+  exact (stepC hp hcf hS hM).monoR fun _ h ↦ .inl ⟨nib, h⟩
 
 end
 

@@ -29,8 +29,8 @@ direction flag clear, RSP `8` modulo `16`, `n_bytes < 2^50`, the GOT slots of `m
 `PolyEvalPost rt S σ s`: the callee-saved registers and data memory kept, the direction flag
 clear; `out` holds `(cap, buf, n_bytes)`, table `k`'s entry `b` at `buf + 6144 k + 24 b`, an
 `F192` that is `PolyEval.new` in `E`; the run's effect a `Frame` from the entry that writes only
-the stack below RSP and `out`, gives the runtime nothing, and leaves `buf` live (for
-`n_bytes > 0`, else `cap = 0` and `buf = 8`).
+the stack below RSP and `out`, gives the runtime nothing, and leaves `buf` live, its bytes the
+runtime's or no data memory at the entry (for `n_bytes > 0`, else `cap = 0` and `buf = 8`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.PolyEval
@@ -84,7 +84,8 @@ def PolyEvalPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F1
     Frame rt σ σ' (fun p ↦ scratch m (S + frameBytes + powersFrame) p ∨ InRange out 24 p)
       (fun _ ↦ False) m m' ∧
     ((n = 0 ∧ cap = 0 ∧ buf = 8#64 ∧ σ'.live = σ.live) ∨
-      (0 < n ∧ cap = reg m .rdx ∧ σ'.live = (buf, 6144 * n) :: σ.live))
+      (0 < n ∧ cap = reg m .rdx ∧ σ'.live = (buf, 6144 * n) :: σ.live ∧
+        ∀ i < 6144 * n, σ.own (buf + BitVec.ofNat 64 i) ∨ (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone))
 
 end
 

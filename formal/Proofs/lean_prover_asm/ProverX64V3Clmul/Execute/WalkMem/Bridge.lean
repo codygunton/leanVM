@@ -1,0 +1,1040 @@
+module
+
+public import Elf.X64.Sym.Cfg.Frame
+public import ProverX64V3Clmul.Execute.WalkMem.Callees
+public import ProverX64V3Clmul.Execute.WalkMem.Handler
+public import ProverX64V3Clmul.Hints.Words
+
+/-!
+# `walk::<Mem>`'s handlers: from the loop's state to the symbolic executor and back (x86-64)
+
+A handler's proof walks the code (`sym_walk`, `walk_then`) from its entry in the environment of the
+machine there (`Ctx.env`), whose first five regions are the loop's fixed ones (`Ctx.fixedRegs`):
+
+| region | what | bytes |
+|---|---|---|
+| `0` | the frame, from `R - 8` (a callee's return slot): a frame slot `o` is its byte `o + 8` | `2696` |
+| `1` | the result | `walkResBytes` |
+| `2` | the `Mem` | `memBytes` |
+| `3` | the `Run` | `runBytes` |
+| `4` | the `Vec<Lanes>`'s header | `24` |
+
+then the handler's own (`ex`: a page's cells, the hint, the op, the plan's slices…). The walks'
+symbolic state (`handlerS`) has RSP `.ptr 0 8` and knows the frame's pointers and constants
+(`loopWords`), so a load of the `Mem`'s address from `8(%rsp)` lands in region 2.
+
+- `On.env_wf`: the environment is well formed, given the extra regions' facts.
+- `On.handler_match`: the machine at the entry matches `handlerS`, given the extra registers',
+  words' and aliases' facts.
+- `On.keepsLocals`: a handler whose walks write the frame only outside its locals (`localsFree`, a
+  check on the leaves' write ranges) keeps them (`KeepsLocals`).
+- `On.frame_of_same`: writes inside the loop's regions are a runtime `Frame` (`Step.frame`'s form).
+-/
+
+namespace ProverX64V3Clmul.Execute.WalkMem
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+
+open ProverX64V3Clmul.Execute.SegRun (runBytes walkResBytes)
+
+@[expose] public section
+
+/-! ## The environment and the symbolic state -/
+
+/-- The frame's bytes from `R - 8`: a callee's return slot, the locals, the pushes and the entry's
+return address. -/
+abbrev frameBytes : Nat := walkFrame + 8
+
+/-- **A handler's environment** at `m`: the loop's fixed regions, then `ex`; `ro` the read-only
+regions, `ret` the return address of the walks' calls. -/
+def Ctx.env [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region) (ro : List Nat)
+    (ret : BitVec 64) : Env :=
+  { Env.ofMachine m (c.fixedRegs ++ ex) (ret := ret) with roRegions := ro }
+
+/-! ## The locals' bytes, by ranges of region 0 -/
+
+/-- The locals' ranges `(offset, bytes)` in region 0 (`slotBytes`, `iterBytes`, and with `hl`
+`hintLoopBytes`; a slot `o` at `o + 8`). -/
+def localRanges (hl : Bool) : List (Nat × Nat) :=
+  slotOffs.map (fun w ↦ (w.1 + 8, w.2)) ++
+    [(1488, 4), (1364, 4), (1800, 8), (2120, 8), (2112, 8), (2640, 56)] ++
+    [(28, 4), (88, 4), (440, 8), (1240, 8), (56, 8), (80, 8), (136, 8), (144, 8)] ++
+    (if hl then [(456, 8), (1024, 8), (752, 8), (976, 8)] else [])
+
+/-! ## Facts of `On` -/
+
+section
+
+variable [Host] {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
+
+/-- The loop's regions are pairwise apart and do not wrap. -/
+theorem On.disj (h : On c s L m) : Disjoint (s.regions c) := h.held.disj
+
+theorem On.fixed_noWrap (h : On c s L m) {r : Region} (hr : r ∈ c.fixedRegs) : NoWrap r.1 r.2 :=
+  h.disj.1 r (List.mem_append_left _ hr)
+
+/-- Two of the fixed regions, at distinct indices, are apart. -/
+theorem On.fixed_apart (h : On c s L m) {i j : Nat} {a b : Region} (hij : i ≠ j)
+    (ha : c.fixedRegs[i]? = some a) (hb : c.fixedRegs[j]? = some b) : Apart a.1 a.2 b.1 b.2 := by
+  have hp := h.disj.2
+  unfold LS.regions at hp
+  have hp' := List.Pairwise.sublist (List.sublist_append_left c.fixedRegs s.blocks) hp
+  rw [List.pairwise_iff_getElem] at hp'
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp ha
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hb
+  rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
+  · exact hp' i j hi hj hlt
+  · exact (hp' j i hj hi hlt).symm
+
+/-- The frame's bytes do not wrap around. -/
+theorem On.frame_noWrap (h : On c s L m) : NoWrap (c.R - 8#64) frameBytes :=
+  h.fixed_noWrap (r := c.frameReg) (by simp [Ctx.fixedRegs])
+
+omit [Host] in
+/-- A frame slot's byte, as region 0's. -/
+theorem Ctx.slot_add (c : Ctx) (o i : Nat) :
+    c.slot o + BitVec.ofNat 64 i = c.R - 8#64 + BitVec.ofNat 64 (o + 8 + i) := by
+  unfold Ctx.slot
+  rw [BitVec.ofNat_add, BitVec.ofNat_add]
+  abel
+
+/-- The slot's words of `On`. -/
+theorem On.slot (h : On c s L m) {w : Nat × Nat × Nat} (hw : w ∈ slotWords c s L) :
+    WordAt m.dmem (c.slot w.1) w.2.1 w.2.2 :=
+  h.slots.1 w hw
+
+/-! ## Leaving a handler -/
+
+omit [Host] in
+/-- A local's byte is in the frame, at an offset in a range of `localRanges`. -/
+theorem local_range {hl : Bool} (hnw : NoWrap (c.R - 8#64) frameBytes) {p : BitVec 64}
+    (hp : slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p)) :
+    ∃ r ∈ localRanges hl, (c.R - 8#64).toNat + r.1 ≤ p.toNat ∧
+      p.toNat < (c.R - 8#64).toNat + r.1 + r.2 := by
+  have hin : ∀ {o n : Nat}, o + 8 + n ≤ frameBytes → 0 < n → InRange (c.slot o) n p →
+      (c.R - 8#64).toNat + (o + 8) ≤ p.toNat ∧ p.toNat < (c.R - 8#64).toNat + (o + 8) + n := by
+    intro o n hle hn h
+    have ha : c.slot o = c.R - 8#64 + BitVec.ofNat 64 (o + 8) := by
+      simpa using c.slot_add o 0
+    have hF : frameBytes = 2696 := rfl
+    unfold NoWrap at hnw
+    rw [hF] at hnw hle
+    have hta : (c.slot o).toNat = (c.R - 8#64).toNat + (o + 8) := by
+      rw [ha, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := o + 8) (by omega),
+        Nat.mod_eq_of_lt (by omega)]
+    rw [inRange_iff (by rw [hta]; omega), hta] at h
+    exact h
+  have hle : ∀ w ∈ slotOffs ++ pcOffs, w.1 + 8 + w.2 ≤ frameBytes ∧ 0 < w.2 := by decide
+  rcases hp with ((⟨w, hw, h⟩ | h | h | h | h | h | h) | (h | h | h | h | h | h | h | h) |
+    ⟨hl', h | h | h | h⟩)
+  · have hw' := c.slotOffs_sub hw
+    refine ⟨(w.1 + 8, w.2), ?_, hin (hle w hw').1 (hle w hw').2 h⟩
+    rcases List.mem_append.mp hw' with hw' | hw'
+    · exact List.mem_append_left _ (List.mem_append_left _
+        (List.mem_append_left _ (List.mem_map_of_mem hw')))
+    · simp only [pcOffs, List.mem_cons, List.not_mem_nil, or_false] at hw'
+      rcases hw' with rfl | rfl <;> simp [localRanges]
+  all_goals
+    try subst hl'
+    refine ⟨(_, _), ?_, hin (by decide) (by decide) h⟩
+    simp [localRanges]
+
+omit [Host] in
+/-- The locals' ranges lie in the frame. -/
+theorem localRanges_le (hl : Bool) : ∀ r ∈ localRanges hl, r.1 + r.2 ≤ frameBytes := by
+  cases hl <;> decide
+
+end
+
+end
+
+/-! ## The objects where memory agrees -/
+
+@[expose] public section
+
+open ProverX64V3Clmul.Hints (inRange_off inRange_off0 inRange_sub WordAt.of_agreeIn
+  VecHdrAt.of_agree GPowAt.of_agree)
+
+open ProverX64V3Clmul.Execute.SegRun (CellAt PagesAt LinksAt MemAt TableHdrAt StreamAt cellAddr
+  linkBucket pageCells cellBytes)
+
+open ProverAsm.Model.Execute (Cell)
+
+open ProverAsm.Model.Segments (RawTable)
+
+open ProverAsm.Model.Hints (GPow)
+
+variable {d d' : DataMem}
+
+/-- A word at the start of a range where memory agrees. -/
+theorem wordAt_of_agree0 {a : BitVec 64} {N n v : Nat} (h : WordAt d a n v) (hn : n ≤ N)
+    (hag : ∀ p, InRange a N p → d'.get? p = d.get? p) : WordAt d' a n v :=
+  h.of_agree fun i hi ↦ hag _ (inRange_off0 (by omega))
+
+/-- A `Vec`'s block holds its element `i < cap`'s bytes. -/
+theorem VecHdr.inBlock {h : VecHdr} {size i j : Nat} (hi : i < h.cap.toNat) (hj : j < size) :
+    InRegions (h.block size) (h.ptr + BitVec.ofNat 64 (size * i) + BitVec.ofNat 64 j) := by
+  have hc : h.cap ≠ 0 := fun h0 ↦ by simp [h0] at hi
+  refine ⟨(h.ptr, size * h.cap.toNat), by simp only [VecHdr.block, hc, ite_false, List.mem_singleton],
+    inRange_off ?_⟩
+  have : size * (i + 1) ≤ size * h.cap.toNat := Nat.mul_le_mul_left _ hi
+  rw [Nat.mul_succ] at this
+  omega
+
+/-- **A cell stays** where memory agrees on its 32 bytes. -/
+theorem cellAt_of_agree {a : BitVec 64} {x : Cell} (h : CellAt d a x)
+    (hag : ∀ p, InRange a cellBytes p → d'.get? p = d.get? p) : CellAt d' a x :=
+  ⟨wordAt_of_agree0 h.c0 (by decide) hag, WordAt.of_agreeIn (o := 8) h.c1 (by decide) hag,
+    WordAt.of_agreeIn (o := 16) h.c2 (by decide) hag, WordAt.of_agreeIn (o := 24) h.count
+      (by decide) hag, WordAt.of_agreeIn (o := 28) h.state (by decide) hag⟩
+
+theorem inRange_mono {a p : BitVec 64} {n N : Nat} (h : n ≤ N) (hp : InRange a n p) :
+    InRange a N p := Nat.lt_of_lt_of_le hp h
+
+theorem inRegions_mono {l l' : List Region} (h : ∀ r ∈ l, r ∈ l') {p : BitVec 64}
+    (hp : InRegions l p) : InRegions l' p :=
+  let ⟨r, hr, hp⟩ := hp; ⟨r, h r hr, hp⟩
+
+/-- Two words at one place are one. -/
+theorem wordAt_unique {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v) (h' : WordAt d a n v') :
+    v = v' := h.2.symm.trans h'.2
+
+/-- **A page table stays** where memory agrees on its header, its block and its pages. -/
+theorem pagesAt_of_agree {a : BitVec 64} {h : VecHdr} {pg : Nat → BitVec 64} {n : Nat}
+    {cells : Nat → Cell} (H : PagesAt d a h pg n cells)
+    (hag : ∀ p, InRange a 24 p ∨ InRegions (h.block 8) p ∨ InRegions (pageRegs pg n) p →
+      d'.get? p = d.get? p) : PagesAt d' a h pg n cells := by
+  have hA : ∀ p, InRange a 24 p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  refine ⟨⟨wordAt_of_agree0 H.hdr.1 (by decide) hA, WordAt.of_agreeIn (o := 8) H.hdr.2 (by decide) hA⟩,
+    WordAt.of_agreeIn (o := 16) H.len (by decide) hA, H.le, fun i hi ↦ ?_, fun x hx ↦ ?_⟩
+  · have hle := H.le
+    exact (H.ptr i hi).of_agree fun j hj ↦ hag _ (.inr (.inl (VecHdr.inBlock (by omega) hj)))
+  · refine cellAt_of_agree (H.cell x hx) fun p hp ↦ hag p (.inr (.inr ⟨(pg (x / pageCells), pageBytes),
+      ?_, inRange_sub ?_ hp⟩))
+    · simp only [pageRegs, List.mem_map, List.mem_range]
+      exact ⟨x / pageCells, Nat.div_lt_of_lt_mul hx, rfl⟩
+    · have := Nat.mod_lt x (show 0 < pageCells by decide)
+      simp only [pageBytes, cellBytes, pageCells] at this ⊢
+      omega
+
+/-- **The links stay** where memory agrees on the table's header (32 bytes), its control bytes,
+its full buckets and the full buckets' `Vec`s' blocks (`lv`, as `MemFullAt.linkVecs` has them). -/
+theorem linksAt_of_agree {a ctrl : BitVec 64} {t : RawTable (List Nat)} {links : Nat → List Nat}
+    {lv : List Region} (H : LinksAt d a ctrl t links)
+    (hlv : ∀ i ≤ t.mask, (t.ctrl i).toNat < 0x80 → ∃ v : VecHdr,
+      VecHdrAt d (linkBucket ctrl i + 8#64) v (t.val i).length ∧ ∀ b ∈ v.block 4, b ∈ lv)
+    (hag : ∀ p, InRange a 32 p ∨ InRange ctrl (t.mask + 16) p ∨
+      (∃ i ≤ t.mask, (t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket ctrl i) 32 p) ∨
+      InRegions lv p → d'.get? p = d.get? p) : LinksAt d' a ctrl t links := by
+  have hA : ∀ p, InRange a 32 p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  refine ⟨⟨wordAt_of_agree0 H.hdr.ptr (by decide) hA, WordAt.of_agreeIn (o := 8) H.hdr.mask
+    (by decide) hA, WordAt.of_agreeIn (o := 24) H.hdr.items (by decide) hA, fun j hj ↦ ?_⟩,
+    fun i hi hf ↦ ?_, H.rep, H.nonempty⟩
+  · rw [hag _ (.inr (.inl (inRange_off0 hj)))]
+    exact H.hdr.ctrlBytes j hj
+  · obtain ⟨hk, hv, hvh, hcont⟩ := H.full i hi hf
+    have hB : ∀ p, InRange (linkBucket ctrl i) 32 p → d'.get? p = d.get? p :=
+      fun p hp ↦ hag p (.inr (.inr (.inl ⟨i, hi, hf, hp⟩)))
+    obtain ⟨v, hv', hb⟩ := hlv i hi hf
+    have hp : hv.ptr = v.ptr := BitVec.eq_of_toNat_eq (wordAt_unique hvh.2.1 hv'.2.1)
+    have hc : hv.cap = v.cap := BitVec.eq_of_toNat_eq (wordAt_unique hvh.1 hv'.1)
+    refine ⟨wordAt_of_agree0 hk (by decide) hB, hv, VecHdrAt.of_agree hvh fun p hp ↦
+      hB p (inRange_sub (o := 8) (by decide) hp), fun j hj ↦ (hcont j hj).of_agree fun k hk ↦ ?_⟩
+    have hle := hvh.2.2.2
+    rw [hp]
+    exact hag _ (.inr (.inr (.inr (inRegions_mono hb (VecHdr.inBlock (by rw [← hc]; omega) hk)))))
+
+/-- **A hashbrown table stays** where memory agrees on its header (32 bytes), its control bytes
+and its full buckets (`size` bytes each, holding entries of at most `size` bytes). -/
+theorem rawTableAt_of_agree {K V : Type} {size : Nat} {enc : K → V → List UInt8} {a ctrl : BitVec 64}
+    {t : HashTable.RawTable K V} (H : HashTable.RawTableAt size enc d a ctrl t)
+    (hlen : ∀ k v, (enc k v).length ≤ size)
+    (hA : ∀ p, InRange a 32 p → d'.get? p = d.get? p)
+    (hC : ∀ p, InRange ctrl (t.mask + 16) p → d'.get? p = d.get? p)
+    (hB : ∀ p, (∃ i ≤ t.mask, (t.ctrl i).toNat < 0x80 ∧ InRange (HashTable.bucketAt ctrl size i) size p) →
+      d'.get? p = d.get? p) : HashTable.RawTableAt size enc d' a ctrl t :=
+  ⟨wordAt_of_agree0 H.ptr (by decide) hA, WordAt.of_agreeIn (o := 8) H.mask (by decide) hA,
+    WordAt.of_agreeIn (o := 16) H.growth (by decide) hA, WordAt.of_agreeIn (o := 24) H.items
+      (by decide) hA, H.align, fun j hj ↦ by
+      rw [hC _ (inRange_off0 hj)]; exact H.ctrlBytes j hj,
+    fun i hi hf ↦ ProverX64V3Clmul.Hints.BytesAt.of_agree (H.elems i hi hf) fun j hj ↦
+      hB _ ⟨i, hi, hf, inRange_off0 (Nat.lt_of_lt_of_le hj (hlen _ _))⟩⟩
+
+/-- **The links' generic table stays** where memory agrees on its header, control bytes and full
+buckets. -/
+theorem genTableAt_of_agree {a ctrl : BitVec 64} {t : RawTable (List Nat)}
+    (H : SegWalk.GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d a ctrl t)
+    (hA : ∀ p, InRange a 32 p → d'.get? p = d.get? p)
+    (hC : ∀ p, InRange ctrl (t.mask + 16) p → d'.get? p = d.get? p)
+    (hB : ∀ p, (∃ i ≤ t.mask, (t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket ctrl i) 32 p) →
+      d'.get? p = d.get? p) :
+    SegWalk.GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d' a ctrl t := by
+  obtain ⟨g, hg, hm, hi, hc, hk, hrep⟩ := H
+  refine ⟨g, rawTableAt_of_agree hg (fun k v ↦ by simp [HashTable.enc32, HashTable.u32Bytes])
+    hA (fun p hp ↦ hC p (by rwa [← hm])) (fun p ⟨i, hi', hf, hp⟩ ↦ hB p ⟨i, hm ▸ hi',
+      by rwa [← hc i], hp⟩), hm, hi, hc, hk, hrep⟩
+
+/-- The `Mem`'s bytes `MemFullAt` reads: all but the hint name (`744`, 16 bytes) and the conflict's
+pc (`764`). -/
+def MemRead (a p : BitVec 64) : Prop := InRange a 744 p ∨ InRange (a + 760#64) 4 p
+
+/-- **The `Mem`'s bytes `Held` reads**: `MemFullAt`'s, and in a pass the conflict's pc (`764`). -/
+def _root_.ProverX64V3Clmul.Execute.WalkMem.Ctx.MemReads (c : Ctx) (p : BitVec 64) : Prop :=
+  MemRead c.ma p ∨ (c.pc.isSome ∧ InRange (c.ma + 764#64) 4 p)
+
+/-- **The `Mem` stays** where memory agrees on its 768 bytes, its blocks, its links' control
+bytes and full buckets. -/
+theorem memFullAt_of_agree {a : BitVec 64} {hm : MemHdrs} {x : ProverAsm.Model.Execute.Mem GPow}
+    (H : MemFullAt d a hm x)
+    (hag : ∀ p, MemRead a p ∨ InRegions (hm.blocks x) p ∨
+      InRange hm.ctrl (hm.t.mask + 16) p ∨
+      (∃ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket hm.ctrl i) 32 p) →
+      d'.get? p = d.get? p) : MemFullAt d' a hm x := by
+  have hA : ∀ p, InRange a 744 p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl (.inl hp))
+  have hBl : ∀ {l : List Region}, (∀ r ∈ l, r ∈ hm.blocks x) → ∀ p, InRegions l p →
+      d'.get? p = d.get? p := fun hl p hp ↦ hag p (.inr (.inl (inRegions_mono hl hp)))
+  have hsub : ∀ {o N : Nat} {p : BitVec 64}, o + N ≤ 744 → InRange (a + BitVec.ofNat 64 o) N p →
+      d'.get? p = d.get? p := fun hN hp ↦ hA _ (inRange_sub hN hp)
+  obtain ⟨⟨hpages, hlinks, hused, hle, hcounts⟩, hg, hinv, ⟨hrd, hrds⟩, hfresh, hlinksLt, hgen,
+    hpt, ⟨lvh, hlvh, hlv⟩⟩ := H
+  have hlv' : ∀ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 → ∃ v : VecHdr,
+      VecHdrAt d (linkBucket hm.ctrl i + 8#64) v (hm.t.val i).length ∧ ∀ b ∈ v.block 4, b ∈ hm.lv :=
+    fun i hi hf ↦ ⟨lvh i, (hlv i hi hf).1, fun b hb ↦ by
+      rw [hlvh]
+      have him : i ∈ (List.range (hm.t.mask + 1)).filter
+          fun i ↦ decide ((hm.t.ctrl i).toNat < 0x80) := by
+        simp only [List.mem_filter, List.mem_range, decide_eq_true_eq]
+        exact ⟨by omega, hf⟩
+      exact List.mem_flatMap.mpr ⟨i, him, hb⟩⟩
+  have hbk : ∀ p, (∃ i ≤ hm.t.mask, (hm.t.ctrl i).toNat < 0x80 ∧
+      InRange (linkBucket hm.ctrl i) 32 p) → d'.get? p = d.get? p :=
+    fun p hp ↦ hag p (.inr (.inr (.inr hp)))
+  refine ⟨⟨pagesAt_of_agree hpages fun p hp ↦ ?_, linksAt_of_agree hlinks hlv' fun p hp ↦ ?_,
+    WordAt.of_agreeIn (o := 736) hused (by decide) hA, hle,
+    wordAt_of_agree0 hcounts (le_refl _) fun p hp ↦ hag p (.inl (.inr hp))⟩, hg.of_agree fun p hp ↦ ?_, hinv,
+    ⟨VecHdrAt.of_agree hrd fun p hp ↦ hsub (o := 24) (by decide) hp,
+      fun i hi ↦ (hrds i hi).of_agree fun j hj ↦ ?_⟩, hfresh, hlinksLt,
+    genTableAt_of_agree hgen (fun p hp ↦ hsub (o := 696) (by decide) hp)
+      (fun p hp ↦ hag p (.inr (.inr (.inl hp)))) hbk, hpt,
+    ⟨lvh, hlvh, fun i hi hf ↦ ⟨VecHdrAt.of_agree (hlv i hi hf).1 fun p hp ↦ hbk p ⟨i, hi, hf,
+      inRange_sub (o := 8) (by decide) hp⟩, (hlv i hi hf).2⟩⟩⟩
+  · rcases hp with hp | hp | hp
+    · exact hA p (inRange_mono (by decide) hp)
+    · exact hBl (fun r hr ↦ by simp [MemHdrs.blocks, hr]) p hp
+    · exact hBl (fun r hr ↦ by simp [MemHdrs.blocks, hr]) p hp
+  · rcases hp with hp | hp | hp | hp
+    · exact hsub (o := 696) (by decide) hp
+    · exact hag p (.inr (.inr (.inl hp)))
+    · exact hag p (.inr (.inr (.inr hp)))
+    · exact hBl (fun r hr ↦ by simp [MemHdrs.blocks, hr]) p hp
+  · rcases hp with hp | hp
+    · exact hsub (o := 48) (by decide) hp
+    · exact hBl (fun r hr ↦ by simp [MemHdrs.blocks, hr]) p hp
+  · have hle := hrd.2.2.2
+    exact hBl (fun r hr ↦ by simp [MemHdrs.blocks, hr]) _ (VecHdr.inBlock (by omega) hj)
+
+/-- A word inside a read-only region of the walk where memory agrees on them. -/
+theorem roWord_of_agree [Kraken.Labels] {q : Region} (hq : q ∈ roData) {o n v : Nat} (hon : o + n ≤ q.2)
+    (h : WordAt d (q.1 + BitVec.ofNat 64 o) n v)
+    (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) :
+    WordAt d' (q.1 + BitVec.ofNat 64 o) n v :=
+  WordAt.of_agreeIn h hon fun p hp ↦ hag p ⟨q, hq, hp⟩
+
+/-- **The strings `ExecError::new` reads stay** where memory agrees on their bytes. -/
+theorem errBytesAt_of_agree [Kraken.Labels] (h : ErrBytesAt d)
+    (hag : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p) : ErrBytesAt d' :=
+  fun pr hpr ↦ ProverX64V3Clmul.Hints.BytesAt.of_agree (h pr hpr) fun _ hi ↦
+    hag _ ⟨_, List.mem_map_of_mem hpr, inRange_off0 hi⟩
+
+/-- The strings `ExecError::new` reads are data memory. -/
+theorem errBytesAt_mapped [Kraken.Labels] (h : ErrBytesAt d) {r : Region}
+    (hr : r ∈ errConstRegions) : Mapped d r.1 r.2 := by
+  obtain ⟨pr, hpr, rfl⟩ := List.mem_map.1 hr
+  intro i hi
+  show (d.get? (addrOf pr.1 + BitVec.ofNat 64 i)).isSome
+  rw [h pr hpr i hi]; rfl
+
+/-- The strings `ExecError::new` reads are not empty. -/
+theorem errConstRegions_pos [Kraken.Labels] : ∀ r ∈ errConstRegions, 0 < r.2 :=
+  errConstRegion_pos
+
+/-- **The jump tables stay** where memory agrees on the read-only data. -/
+theorem jtAt_of_agree [Host] {k : Nat} (h : JtAt d k)
+    (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) : JtAt d' k := by
+  intro t ht
+  obtain ⟨hm, hnw, hw⟩ := h t ht
+  have hq : (addrOf (jtLabel t), 4 * jtSize t) ∈ roData := by
+    simp only [roData, List.mem_append, List.mem_map, List.mem_range]
+    exact .inl (.inl ⟨t, ht, rfl⟩)
+  refine ⟨fun i hi ↦ by rw [hag _ ⟨_, hq, Hints.inRange_off0 hi⟩]; exact hm i hi, hnw, fun j hj ↦ ?_⟩
+  obtain ⟨v, hv, he⟩ := hw j hj
+  exact ⟨v, roWord_of_agree hq (o := 4 * j) (by simp only; omega) hv hag, he⟩
+
+/-- **The walk's constants stay** where memory agrees on the read-only data. -/
+theorem walkConsts_of_agree [Kraken.Labels] (h : WalkConsts d)
+    (hag : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p) : WalkConsts d' := by
+  obtain ⟨h1, a1, h0, a0, hk, hp⟩ := h
+  have hb : ∀ {l : Label} {bs : List UInt8}, (addrOf l, 16) ∈ roData → bs.length = 16 →
+      BytesAt d (addrOf l) bs → BytesAt d' (addrOf l) bs := fun hq hl hb ↦
+    ProverX64V3Clmul.Hints.BytesAt.of_agree hb fun i hi ↦ hag _ ⟨_, hq, inRange_off0 (by omega)⟩
+  refine ⟨hb (by simp [roData]) rfl h1, a1, hb (by simp [roData]) rfl h0, a0,
+    keccakConsts_of_agree hk fun o ho i hi ↦ hag _ ⟨(addrOf o.1, o.2), ?_, inRange_off0 hi⟩,
+    fun p hpm ↦ ⟨?_, (hp p hpm).2⟩⟩
+  · simp only [roData, List.mem_append, List.mem_map]
+    exact .inr ⟨_, ho, rfl⟩
+  · have hpb := (hp p hpm).1
+    simp only [memLinkPools, List.mem_cons, List.not_mem_nil, or_false] at hpm
+    rcases hpm with rfl | rfl
+    · exact hb (l := memLinkPoolLabel) (by simp [roData]) rfl hpb
+    · exact hb (l := ProverAsm.Runtime.HashTable.linksPoolLabel) (by simp [roData]) rfl hpb
+
+/-- A byte of element `i < cap` of a `Vec`'s elements is in its block. -/
+theorem VecHdr.inBlock_of {h : VecHdr} {size i : Nat} (hi : i < h.cap.toNat) {p : BitVec 64}
+    (hp : InRange (h.ptr + BitVec.ofNat 64 (size * i)) size p) : InRegions (h.block size) p := by
+  have hc : h.cap ≠ 0 := fun h0 ↦ by simp [h0] at hi
+  refine ⟨(h.ptr, size * h.cap.toNat), by simp only [VecHdr.block, hc, ite_false,
+    List.mem_singleton], inRange_sub ?_ hp⟩
+  have : size * (i + 1) ≤ size * h.cap.toNat := Nat.mul_le_mul_left _ hi
+  rw [Nat.mul_succ] at this
+  exact this
+
+/-- **A stream stays** where memory agrees on its 40 bytes. -/
+theorem streamAt_of_agree {a : BitVec 64} {e : BitVec 64 × Nat} {st : ProverAsm.Model.Execute.Stream}
+    (h : StreamAt d a e st) (hag : ∀ p, InRange a 40 p → d'.get? p = d.get? p) : StreamAt d' a e st :=
+  ⟨WordAt.of_agreeIn (o := 16) h.entries (by decide) hag,
+    WordAt.of_agreeIn (o := 24) h.len (by decide) hag, h.present, h.size,
+    WordAt.of_agreeIn (o := 32) h.next (by decide) hag⟩
+
+/-- **A `Rows<_>` stays** where memory agrees on its 32 bytes and its chunks' `Vec`'s block. -/
+theorem rowsAt_of_agree {a : BitVec 64} {h : RowsHdr} {n : Nat} (H : RowsAt d a h n)
+    (hag : ∀ p, InRange a 32 p ∨ InRegions (h.outer.block 24) p → d'.get? p = d.get? p) :
+    RowsAt d' a h n := by
+  obtain ⟨ho, hn, hl, hc⟩ := H
+  have hA : ∀ p, InRange a 32 p → d'.get? p = d.get? p := fun p hp ↦ hag p (.inl hp)
+  refine ⟨VecHdrAt.of_agree ho fun p hp ↦ hA p (inRange_mono (by decide) hp),
+    WordAt.of_agreeIn (o := 24) hn (by decide) hA, hl, fun i hi ↦ ⟨(hc i hi).1,
+      VecHdrAt.of_agree (hc i hi).2 fun p hp ↦ hag p (.inr (VecHdr.inBlock_of ?_ hp))⟩⟩
+  have := ho.2.2.2
+  omega
+
+/-- **A `RowSet` stays** where memory agrees on its 192 bytes and its blocks. -/
+theorem rowSetAt_of_agree {a : BitVec 64} {rh : List RowsHdr} (H : RowSetAt d a rh)
+    (hag : ∀ p, InRange a 192 p ∨ InRegions (rowSetBlocks rh) p → d'.get? p = d.get? p) :
+    RowSetAt d' a rh := by
+  obtain ⟨hlen, hr⟩ := H
+  refine ⟨hlen, fun j hj ↦ ?_⟩
+  obtain ⟨n, hn⟩ := hr j hj
+  refine ⟨n, rowsAt_of_agree hn fun p hp ↦ hag p ?_⟩
+  rcases hp with hp | hp
+  · exact .inl (inRange_sub (o := 32 * j) (by omega) hp)
+  · refine .inr (inRegions_mono (fun r hr ↦ ?_) hp)
+    have hz : j < (rh.zip rowBytes).length := by simp [hlen, rowBytes]; omega
+    have hm := List.getElem_mem hz
+    rw [List.getElem_zip] at hm
+    exact List.mem_flatMap.mpr ⟨_, hm, List.mem_append_left _ hr⟩
+
+/-- **The run's placeholders stay** where memory agrees on the `Run`'s bytes. -/
+theorem runTaken_of_agree {ra : BitVec 64} (h : RunTaken d ra)
+    (hag : ∀ p, InRange ra runBytes p → d'.get? p = d.get? p) : RunTaken d' ra := by
+  obtain ⟨h0, h24, hrs, hw, h240⟩ := h
+  have hrb : runBytes = 288 := rfl
+  refine ⟨VecHdrAt.of_agree h0 fun p hp ↦ hag p (inRange_mono (by decide) hp),
+    VecHdrAt.of_agree h24 fun p hp ↦ hag p (inRange_sub (o := 24) (by decide) hp),
+    rowSetAt_of_agree hrs fun p hp ↦ ?_, fun j hj ↦ WordAt.of_agreeIn (hw j hj) (by omega) hag,
+    WordAt.of_agreeIn (o := 240) h240 (by decide) hag⟩
+  rcases hp with hp | hp
+  · exact hag p (inRange_sub (o := 48) (by decide) hp)
+  · have he : rowSetBlocks (List.replicate 6 (⟨⟨0, 8⟩, []⟩ : RowsHdr)) = [] := by decide
+    rw [he] at hp
+    obtain ⟨_, hr, _⟩ := hp
+    cases hr
+
+section
+
+variable [Host] {c : Ctx} {s : LS}
+
+/-- **What `Held` reads**: `fp` and `next_free` in the frame, the `RowSet` there, the `Mem`, the
+`Run` and the `Vec<Lanes>`'s bytes, the blocks, the links' control bytes and full buckets, the
+plan's reads, `TABLE`'s memory, the read-only data and the strings `ExecError::new` reads. -/
+def HeldReads (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
+  InRange (c.slot 92) 4 p ∨ InRange (c.slot 956) 4 p ∨ InRange c.rows 192 p ∨
+    c.MemReads p ∨ InRange c.ra runBytes p ∨ InRange c.la 24 p ∨
+    InRegions s.blocks p ∨ InRange s.hm.ctrl (s.hm.t.mask + 16) p ∨
+    (∃ i ≤ s.hm.t.mask, (s.hm.t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket s.hm.ctrl i) 32 p) ∨
+    c.K.reads p ∨ Hints.TableMem s.tb p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨
+    InRegions errConstRegions p
+
+/-- What `Held` reads but `fp` and `next_free`: `HeldReads` but their slots (`92`, `956`). -/
+def HeldReadsON (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
+  InRange c.rows 192 p ∨
+    c.MemReads p ∨ InRange c.ra runBytes p ∨ InRange c.la 24 p ∨
+    InRegions s.blocks p ∨ InRange s.hm.ctrl (s.hm.t.mask + 16) p ∨
+    (∃ i ≤ s.hm.t.mask, (s.hm.t.ctrl i).toNat < 0x80 ∧ InRange (linkBucket s.hm.ctrl i) 32 p) ∨
+    c.K.reads p ∨ Hints.TableMem s.tb p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨
+    InRegions errConstRegions p
+
+/-- What `Held` reads but `fp`: `HeldReads` but `fp`'s slot (`92`). -/
+def HeldReadsO (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
+  InRange (c.slot 956) 4 p ∨ HeldReadsON c s p
+
+omit [Host] in
+theorem LS.mem_blocks {r : Region} :
+    (r ∈ s.hm.blocks s.mem → r ∈ s.blocks) ∧ (r ∈ s.hs.block 40 → r ∈ s.blocks) ∧
+      (r ∈ s.hc.block 4 → r ∈ s.blocks) ∧ (r ∈ rowSetBlocks s.rh → r ∈ s.blocks) ∧
+      (r ∈ s.hk.block lanesBytes → r ∈ s.blocks) := by
+  simp only [LS.blocks, List.mem_append]
+  exact ⟨fun h ↦ .inl (.inl (.inl (.inl h))), fun h ↦ .inl (.inl (.inl (.inr h))),
+    fun h ↦ .inl (.inl (.inr h)), fun h ↦ .inl (.inr h), fun h ↦ .inr h⟩
+
+omit [Host] in
+/-- **The taken streams and counts stay** where memory agrees on their blocks and the plan's
+reads. -/
+theorem takenAt_of_agree (h : TakenAt c s d)
+    (hag : ∀ p, InRegions (s.hs.block 40) p ∨ InRegions (s.hc.block 4) p ∨ c.K.reads p →
+      d'.get? p = d.get? p) : TakenAt c s d' := by
+  obtain ⟨hsz, hst, hpc, hpl, hcnt⟩ := h
+  refine ⟨hsz, fun i hi ↦ ⟨streamAt_of_agree (hst i hi).1 fun p hp ↦
+      hag p (.inl (VecHdr.inBlock_of (by omega) hp)),
+    c.K.entries_frame _ _ _ _ (hst i hi).2.1 fun p hp ↦ hag p (.inr (.inr hp)),
+    (hst i hi).2.2.transfer (fun _ h ↦ h) fun j hj ↦ hag _ (.inl (VecHdr.inBlock_of (by omega) (NativeRustcX64.inRange_lt (by omega))))⟩, hpc, hpl,
+    fun i hi ↦ (hcnt i hi).of_agree fun j hj ↦ hag _ (.inr (.inl (VecHdr.inBlock (by omega) hj)))⟩
+
+omit [Host] in
+/-- A slot past another. -/
+theorem Ctx.slot_shift (c : Ctx) (o k : Nat) : c.slot (o + k) = c.slot o + BitVec.ofNat 64 k := by
+  unfold Ctx.slot; rw [BitVec.ofNat_add, BitVec.add_assoc]
+
+omit [Host] in
+theorem slotWords_offs {L : Nat} : ∀ w ∈ slotWords c s L, (w.1, w.2.1) ∈ c.slotOffs := by
+  intro w hw
+  unfold slotWords at hw
+  rcases List.mem_append.mp hw with hw | hw
+  swap
+  · refine List.mem_append_right _ ?_
+    unfold Ctx.pcWords at hw
+    split at hw
+    · exact absurd hw List.not_mem_nil
+    · rename_i pc hpc
+      rw [hpc]
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+      rcases hw with rfl | rfl <;> simp [pcOffs]
+  refine List.mem_append_left _ ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> decide
+
+omit [Host] in
+/-- **The fixed locals stay** where memory agrees on their bytes. -/
+theorem Slots.of_agree {L : Nat} (h : Slots c s L d)
+    (hag : ∀ p, slotBytes c p → d'.get? p = d.get? p) : Slots c s L d' := by
+  obtain ⟨hw, ⟨ht, spc, sst, pops, h1, h2, h3, h4, hlt, hat⟩, s0, s1, s2, s3, s4, s5, s6⟩ := h
+  have hsv : ∀ {k v : Nat}, k + 8 ≤ 56 → WordAt d (c.slot (2632 + k)) 8 v →
+      WordAt d' (c.slot (2632 + k)) 8 v := fun hk hv ↦ by
+    rw [c.slot_shift] at hv ⊢
+    exact WordAt.of_agreeIn hv hk fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inr (.inr hp))))))
+  refine ⟨fun w hw' ↦ (hw w hw').of_agree fun i hi ↦ hag _ (.inl ⟨_, slotWords_offs w hw',
+      inRange_off0 hi⟩),
+    ⟨wordAt_of_agree0 ht (le_refl _) fun p hp ↦ hag p (.inr (.inl hp)), spc, sst, pops,
+      wordAt_of_agree0 h1 (le_refl _) fun p hp ↦ hag p (.inr (.inr (.inl hp))),
+      wordAt_of_agree0 h2 (le_refl _) fun p hp ↦ hag p (.inr (.inr (.inr (.inl hp)))),
+      wordAt_of_agree0 h3 (le_refl _) fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inl hp))))),
+      wordAt_of_agree0 h4 (le_refl _) fun p hp ↦ hag p (.inr (.inr (.inr (.inr (.inr (.inl hp)))))),
+      hlt, hat⟩,
+    hsv (k := 0) (by decide) s0, hsv (k := 8) (by decide) s1, hsv (k := 16) (by decide) s2,
+    hsv (k := 24) (by decide) s3, hsv (k := 32) (by decide) s4, hsv (k := 40) (by decide) s5,
+    hsv (k := 48) (by decide) s6⟩
+
+/-- The blocks besides the `Mem`'s: the taken streams', the counts', the rows' and the lanes'. -/
+def LS.otherBlocks (s : LS) : List Region :=
+  s.hs.block 40 ++ s.hc.block 4 ++ rowSetBlocks s.rh ++ s.hk.block lanesBytes
+
+/-- What `Held` reads besides the `Mem`, `fp` and `next_free`: `HeldReadsX` but their slots
+(`92`, `956`). -/
+def HeldReadsFN (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
+  InRange c.rows 192 p ∨
+    InRange c.ra runBytes p ∨ InRange c.la 24 p ∨ InRegions s.otherBlocks p ∨
+    (s.hm.t.mask = 0 ∧ InRange s.hm.ctrl 16 p) ∨
+    c.K.reads p ∨ Hints.TableMem s.tb p ∨ (∃ q ∈ roData, InRange q.1 q.2 p) ∨
+    InRegions errConstRegions p
+
+omit [Host] in
+theorem LS.blocks_eq (s : LS) : s.blocks = s.hm.blocks s.mem ++ s.otherBlocks := by
+  simp only [LS.blocks, LS.otherBlocks, List.append_assoc]
+
+/-- The `Mem`'s bytes no handler writes and `Held` reads: the program pointer (`728`) and, in a
+pass, the conflict's pc (`764`). -/
+def _root_.ProverX64V3Clmul.Execute.WalkMem.Ctx.MemKeep (c : Ctx) (p : BitVec 64) : Prop :=
+  InRange (c.ma + 728#64) 8 p ∨ (c.pc.isSome ∧ InRange (c.ma + 764#64) 4 p)
+
+/-- **`Held` with a new `Mem` value** `x` in the same blocks, a new `fp` `v` and a new `next_free`
+`nf`: `Held` stays where memory agrees on what it reads besides the `Mem`, `fp` and `next_free`
+(`HeldReadsFN`), the `Mem` in memory as `x` (`MemFullAt`), its program pointer (`728`) and the
+conflict's pc (`764`) kept, `v` at
+`fp`'s slot (`92`), `nf` at `next_free`'s (`956`). -/
+theorem Held.of_memFpNf (H : Held c s d) (hk : Kept d d') {x : ProverAsm.Model.Execute.Mem GPow}
+    (hM : MemFullAt d' c.ma s.hm x) (hb : s.hm.blocks x = s.hm.blocks s.mem)
+    (hprog : ∀ p, c.MemKeep p → d'.get? p = d.get? p) {v nf : Nat}
+    (hfp : WordAt d' (c.slot 92) 4 v) (hnf : WordAt d' (c.slot 956) 4 nf)
+    (hag : ∀ p, HeldReadsFN c s p → d'.get? p = d.get? p) :
+    Held c { s with mem := x, r := { s.r with fp := v, nextFree := nf } } d' := by
+  have hbls : ({ s with mem := x, r := { s.r with fp := v, nextFree := nf } } : LS).blocks =
+      s.blocks := by
+    rw [LS.blocks_eq, LS.blocks_eq]; exact congrArg (· ++ _) hb
+  have hregs : ({ s with mem := x, r := { s.r with fp := v, nextFree := nf } } : LS).regions c =
+      s.regions c := by
+    simp only [LS.regions, hbls]
+  have hob : ∀ {l : List Region}, (∀ r ∈ l, r ∈ s.otherBlocks) → ∀ p, InRegions l p →
+      d'.get? p = d.get? p := fun hl p hp ↦ hag p ((.inr (.inr (.inr
+        (.inl (inRegions_mono hl hp))))))
+  have hro : ∀ p, (∃ q ∈ roData, InRange q.1 q.2 p) → d'.get? p = d.get? p := fun p hp ↦
+    hag p ((.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
+  have herr : ∀ p, InRegions errConstRegions p → d'.get? p = d.get? p := fun p hp ↦
+    hag p ((.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp)))))))))
+  have hreads : ∀ p, c.K.reads p → d'.get? p = d.get? p := fun p hp ↦
+    hag p ((.inr (.inr (.inr (.inr (.inr (.inl hp)))))))
+  have hrows : ∀ p, InRange c.rows 192 p → d'.get? p = d.get? p := fun p hp ↦
+    hag p (.inl hp)
+  have hla : ∀ p, InRange c.la 24 p → d'.get? p = d.get? p := fun p hp ↦
+    hag p ((.inr (.inr (.inl hp))))
+  have ho : ∀ {r : Region}, (r ∈ s.hs.block 40 → r ∈ s.otherBlocks) ∧
+      (r ∈ s.hc.block 4 → r ∈ s.otherBlocks) ∧ (r ∈ rowSetBlocks s.rh → r ∈ s.otherBlocks) ∧
+      (r ∈ s.hk.block lanesBytes → r ∈ s.otherBlocks) := by
+    intro r
+    simp only [LS.otherBlocks, List.mem_append]
+    exact ⟨fun h ↦ .inl (.inl (.inl h)), fun h ↦ .inl (.inl (.inr h)), fun h ↦ .inl (.inr h),
+      fun h ↦ .inr h⟩
+  have htaken : TakenAt c s d' := takenAt_of_agree H.taken fun p hp ↦ by
+    rcases hp with hp | hp | hp
+    · exact hob (fun r hr ↦ ho.1 hr) p hp
+    · exact hob (fun r hr ↦ ho.2.1 hr) p hp
+    · exact hreads p hp
+  have hemp : EmptyGroupOk s.σ d' c.ma (s.regions c) := fun ctrl h1 h2 ↦ by
+    -- The links' header is `hM`'s: its control pointer and mask are `hm`'s, the mask `0`; the
+    -- group's 16 bytes, static, are as they were.
+    have hc : ctrl = s.hm.ctrl := BitVec.eq_of_toNat_eq (wordAt_unique h1 hM.mem.links.hdr.ptr)
+    have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have hmask := hM.mem.links.hdr.mask
+    rw [e] at hmask
+    have hm0 : s.hm.t.mask = 0 := (wordAt_unique h2 hmask).symm
+    have hmask0 := H.mem.mem.links.hdr.mask
+    rw [e, hm0] at hmask0
+    obtain ⟨hnw, hbt, hown, hgot, hap⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask0
+    subst hc
+    exact ⟨hnw, ProverX64V3Clmul.Hints.BytesAt.of_agree hbt fun i hi ↦ hag _ ((.inr
+      (.inr (.inr (.inr (.inl ⟨hm0, inRange_off0 (by simpa using hi)⟩)))))), hown, hgot, hap⟩
+  exact { H with
+    mem := hM
+    fp := hfp
+    nextFree := hnf
+    taken := htaken
+    rows := rowSetAt_of_agree H.rows fun p hp ↦ hp.elim (hrows p)
+      (hob (fun r hr ↦ ho.2.2.1 hr) p)
+    lanes := VecHdrAt.of_agree H.lanes hla
+    held := c.K.held_move _ _ _ _ _ _ _ _ H.held (fun i hi ↦ hrows _ (inRange_off0 hi))
+      fun p hp ↦ hp.elim (hla p) fun ⟨r, hr, hp⟩ ↦ (List.mem_append.mp hr).elim
+        (fun hr ↦ hob (fun r hr ↦ ho.2.2.1 hr) p ⟨r, hr, hp⟩)
+        (fun hr ↦ hob (fun r hr ↦ ho.2.2.2 hr) p ⟨r, hr, hp⟩)
+    places := runTaken_of_agree H.places fun p hp ↦ hag p ((.inr (.inl hp)))
+    shared := c.K.shared_frame _ _ _ _ _ _ H.shared hreads
+    prog := wordAt_of_agree0 H.prog (le_refl _) fun p hp ↦ hprog p (.inl hp)
+    pcAt := fun pc hpc ↦ wordAt_of_agree0 (H.pcAt pc hpc) (le_refl _) fun p hp ↦
+      hprog p (.inr ⟨by rw [hpc]; rfl, hp⟩)
+    table := ProverX64V3Clmul.Hints.DlogTableAt.of_agree H.table fun p hp ↦
+      hag p ((.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))
+    live := hbls ▸ fun b hb ↦ ⟨(H.live b hb).1, fun i hi ↦ hk _ ((H.live b hb).2.1 i hi),
+      (H.live b hb).2.2⟩
+    mapped := fun r hr i hi ↦ hk _ (H.mapped r hr i hi)
+    disj := hregs ▸ H.disj
+    notOwned := hregs ▸ H.notOwned
+    got := hregs ▸ H.got
+    offTable := hregs ▸ H.offTable
+    consts := hregs ▸ H.consts
+    vtable := hregs ▸ H.vtable
+    ro := hregs ▸ H.ro
+    reads := hregs ▸ H.reads
+    readsOk := fun p hp ↦ ⟨(H.readsOk p hp).1, hk _ (H.readsOk p hp).2.1, (H.readsOk p hp).2.2⟩
+    jt := fun k hp ↦ jtAt_of_agree (H.jt k hp) hro
+    wconsts := walkConsts_of_agree H.wconsts hro
+    roOk := fun q hq ↦ ⟨fun i hi ↦ hk _ ((H.roOk q hq).1 i hi), (H.roOk q hq).2⟩
+    pos := hbls ▸ H.pos
+    empty := ⟨hregs ▸ hemp, H.empty.2⟩
+    stack := hbls ▸ H.stack
+    errConsts := ⟨errBytesAt_of_agree H.errConsts.1 herr, hregs ▸ H.errConsts.2⟩ }
+
+omit [Host] in
+/-- The `Mem`'s program pointer's bytes are among those `MemFullAt` reads. -/
+theorem memRead_prog {ma p : BitVec 64} (hnw : NoWrap ma memBytes) (hp : InRange (ma + 728#64) 8 p) :
+    MemRead ma p := by
+  unfold NoWrap at hnw
+  have hM : memBytes = 768 := rfl
+  rw [hM] at hnw
+  have h7 : (ma + 728#64).toNat = ma.toNat + 728 := by
+    rw [BitVec.toNat_add, show (728#64).toNat = 728 from rfl, Nat.mod_eq_of_lt (by omega)]
+  rw [inRange_iff (by rw [h7]; omega), h7] at hp
+  exact .inl (by rw [inRange_iff (by omega)]; omega)
+
+/-- **`Held` with a new `fp` `v` and a new `next_free` `nf`** stays where memory agrees on what it
+reads but `fp` and `next_free` (`HeldReadsON`), none of it unmapped, `v` at `fp`'s slot (`92`),
+`nf` at `next_free`'s (`956`). -/
+theorem Held.of_agreeFpNf (H : Held c s d) (hk : Kept d d') {v nf : Nat}
+    (hfp : WordAt d' (c.slot 92) 4 v) (hnf : WordAt d' (c.slot 956) 4 nf)
+    (hag : ∀ p, HeldReadsON c s p → d'.get? p = d.get? p) :
+    Held c { s with r := { s.r with fp := v, nextFree := nf } } d' := by
+  have hM := memFullAt_of_agree H.mem fun p hp ↦ hag p (by
+    rcases hp with hp | hp | hp | hp
+    · exact .inr (.inl (.inl hp))
+    · exact .inr (.inr (.inr (.inr (.inl (inRegions_mono
+        (fun r hr ↦ LS.mem_blocks.1 hr) hp)))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inl hp)))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))
+  refine Held.of_memFpNf (x := s.mem) H hk hM rfl (fun p hp ↦ hag p (.inr (.inl (hp.imp_left
+    (memRead_prog (H.disj.1 (c.ma, memBytes) (List.mem_append_left _ (by simp [Ctx.fixedRegs]))))))))
+    hfp hnf
+    fun p hp ↦ hag p ?_
+  rcases hp with hp | hp | hp | hp | ⟨hm0, hp⟩ | hp | hp | hp | hp
+  · exact .inl hp
+  · exact .inr (.inr (.inl hp))
+  · exact .inr (.inr (.inr (.inl hp)))
+  · refine .inr (.inr (.inr (.inr (.inl (inRegions_mono (fun r hr ↦ ?_) hp)))))
+    rw [LS.blocks_eq]; exact List.mem_append_right _ hr
+  · exact .inr (.inr (.inr (.inr (.inr (.inl (by rw [hm0]; exact hp))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hp)))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hp)))))))))
+
+/-- **`Held` with a new `fp` `v`** stays where memory agrees on what it reads but `fp`
+(`HeldReadsO`), none of it unmapped, `v` at `fp`'s slot (`92`). -/
+theorem Held.of_agreeFp (H : Held c s d) (hk : Kept d d') {v : Nat}
+    (hfp : WordAt d' (c.slot 92) 4 v) (hag : ∀ p, HeldReadsO c s p → d'.get? p = d.get? p) :
+    Held c { s with r := { s.r with fp := v } } d' :=
+  H.of_agreeFpNf hk hfp (wordAt_of_agree0 H.nextFree (le_refl _) fun p hp ↦ hag p (.inl hp))
+    fun p hp ↦ hag p (.inr hp)
+
+/-- **`Held` stays** where memory agrees on what it reads (`HeldReads`), none of it unmapped. -/
+theorem Held.of_agree (H : Held c s d) (hk : Kept d d')
+    (hag : ∀ p, HeldReads c s p → d'.get? p = d.get? p) : Held c s d' :=
+  H.of_agreeFp hk (wordAt_of_agree0 H.fp (le_refl _) fun p hp ↦ hag p (.inl hp))
+    fun p hp ↦ hag p (.inr hp)
+
+/-- **Writes inside the fixed regions are a runtime frame** with nothing given. -/
+theorem On.frame_of_fixed {L : Nat} {m m' : MachineData} (h : On c s L m) (hk : Kept m.dmem m'.dmem)
+    {W : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → InRegions c.fixedRegs p) :
+    KeccakGkr.Frame c.rt s.σ s.σ W (fun _ ↦ False) m m' := by
+  obtain ⟨-, hinv, hla, -, hgot, -⟩ := h.rt
+  have hin : ∀ p, W p → InRegions (s.regions c) p := fun p hp ↦
+    inRegions_mono (fun r hr ↦ List.mem_append_left _ hr) (hW p hp)
+  refine ⟨fun p _ ↦ hk p, c.rt.inv_frame _ _ _ hinv fun p hp ↦ hs p fun hw ↦ h.held.notOwned p (hin p hw) hp,
+    ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, fun p hp ↦ hs p fun hw ↦ hp (.inr (.inl hw)),
+    fun p hp ↦ .inl hp, ⟨fun l hl ↦ ⟨(hgot.1 l hl).1.of_agree fun i hi ↦ hs _ fun hw ↦ ?_,
+      (hgot.1 l hl).2⟩, hgot.2⟩, rfl, rfl⟩
+  · obtain ⟨hm, hnw, h0, hlt⟩ := hla.2.2 b hb
+    exact ⟨fun i hi ↦ hk _ (hm i hi), hnw, h0, hlt⟩
+  · obtain ⟨r, hr, hp⟩ := hin _ hw
+    exact h.held.got r hr l hl i hi hp
+
+omit [Host] in
+/-- A byte of two apart ranges is in at most one. -/
+theorem not_inRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n)
+    (hb : NoWrap b k) (hq : InRange a n q) : ¬ InRange b k q := fun hq' ↦ by
+  unfold NoWrap at ha hb
+  rw [inRange_iff ha] at hq; rw [inRange_iff hb] at hq'
+  unfold Apart at h
+  omega
+
+/-- **A byte of a region of the loop's is none of the strings `ExecError::new` reads.** -/
+theorem Held.err_off (H : Held c s d) {r : Region} (hr : r ∈ s.regions c) {p : BitVec 64}
+    (hp : InRange r.1 r.2 p) : ¬ InRegions errConstRegions p := by
+  rintro ⟨q, hq, hpq⟩
+  obtain ⟨hnwq, -, hapq, -⟩ := H.errConsts.2 q hq
+  exact not_inRange_of_apart (hapq r hr) (H.disj.1 r hr) hnwq hp hpq
+
+/-- **Memory apart from the loop's regions is kept** by writes inside the frame. -/
+theorem On.agree_frame {L : Nat} {m m' : MachineData} (h : On c s L m) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W) (hW : ∀ p, W p → InRegions c.fixedRegs p) :
+    ∀ (a : BitVec 64) (n : Nat), (∀ r ∈ s.regions c, Apart a n r.1 r.2) → NoWrap a n →
+      ∀ p, InRange a n p → m'.dmem.get? p = m.dmem.get? p := by
+  intro a n hap hnw p hp
+  refine hs _ fun hw ↦ ?_
+  obtain ⟨r, hr, hin⟩ := hW _ hw
+  exact not_inRange_of_apart (hap r (List.mem_append_left _ hr)) hnw (h.fixed_noWrap hr) hp hin
+
+/-- The `Mem`'s debug hint name (`744`, 16 bytes), which the hint loop writes and `MemFullAt` does
+not read. -/
+def Ctx.hintName (c : Ctx) : Region := (c.ma + 744#64, 16)
+
+/-- **The `Mem`'s bytes the loop writes and `Held` does not read**: the hint name and, in the
+head's tests, the pc a conflict reports (`764`, `u32`), which the head writes. -/
+def Ctx.memScratch (c : Ctx) (p : BitVec 64) : Prop :=
+  InRange c.hintName.1 c.hintName.2 p ∨ (c.pc = none ∧ InRange (c.ma + 764#64) 4 p)
+
+omit [Host] in
+/-- Frame bytes and the hint name's are in the fixed regions. -/
+theorem Ctx.frame_or_name (c : Ctx) {p : BitVec 64}
+    (h : InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) :
+    InRegions c.fixedRegs p := by
+  rcases h with h | h
+  · exact ⟨c.frameReg, by simp [Ctx.fixedRegs], h⟩
+  · refine ⟨(c.ma, memBytes), by simp [Ctx.fixedRegs], ?_⟩
+    rcases h with h | h
+    · exact inRange_sub (o := 744) (N := 16) (M := memBytes) (by decide) h
+    · exact inRange_sub (o := 764) (N := 4) (M := memBytes) (by decide) h.2
+
+/-- **The loop's state with a new `fp` `v` and a new `next_free` `nf`** stays when memory changed
+only in the fixed regions, off what `Held` reads but `fp` and `next_free` and off the fixed locals,
+`v` at `fp`'s slot (`92`), `nf` at `next_free`'s (`956`), RSP back at `R`. -/
+theorem On.of_fixedFpNf {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → InRegions c.fixedRegs p ∧ ¬ HeldReadsON c s p ∧ ¬ slotBytes c p) {v nf : Nat}
+    (hfp : WordAt m'.dmem (c.slot 92) 4 v) (hnf : WordAt m'.dmem (c.slot 956) 4 nf) :
+    On c { s with r := { s.r with fp := v, nextFree := nf } } L m' := by
+  have hr : rspOf m' = rspOf m := hrsp.trans h.rsp.symm
+  have hf := h.frame_of_fixed hk hs fun p hp ↦ (hW p hp).1
+  have hfr := h.agree_frame hs fun p hp ↦ (hW p hp).1
+  obtain ⟨hc, hv, hvo, hco⟩ := h.consts
+  refine ⟨hrsp, h.align, hdf, ProverX64V3Clmul.KeccakGkr.RtPre.of_frame h.rt hf hr (le_refl _)
+      fun _ h ↦ h.elim, ⟨?_, ?_, ?_, hco⟩, ?_,
+    h.held.of_agreeFpNf hk hfp hnf fun p hp ↦ hs p fun hw ↦ (hW p hw).2.1 hp,
+    h.slots.of_agree fun p hp ↦ hs p fun hw ↦ (hW p hw).2.2 hp⟩
+  · exact Hints.HintsConsts.of_agree hc (fun p hp ↦ by
+      rcases hp with ⟨l, hl, hp⟩ | hp | hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).1 l hl) (hc.1 l hl).2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).2.1) hc.2.2.1 p hp
+      · exact hfr _ _ (fun r hr ↦ (h.held.consts r hr).2.2) hc.2.1.2.1.2.1 p hp)
+      h.rt.1.1 (by rw [hr]; exact h.rt.1.1) (by rw [hr]) (by rw [hr])
+  · exact ⟨hv.1.of_agree fun i hi ↦ hfr _ _ (fun r hr ↦ h.held.vtable r hr) hv.2 _
+      (inRange_off0 hi), hv.2⟩
+  · unfold Hints.VtableOffStack Hints.ConstArea; rw [hr]; exact hvo
+  · unfold Hints.TableOffStack Hints.TableBlocksOffStack; rw [hr]; exact h.tableOff
+
+/-- **The loop's state with a new `fp` `v`** stays when memory changed only in the fixed regions,
+off what `Held` reads but `fp` and off the fixed locals, `v` at `fp`'s slot (`92`), RSP back at
+`R`. -/
+theorem On.of_fixedFp {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → InRegions c.fixedRegs p ∧ ¬ HeldReadsO c s p ∧ ¬ slotBytes c p) {v : Nat}
+    (hfp : WordAt m'.dmem (c.slot 92) 4 v) :
+    On c { s with r := { s.r with fp := v } } L m' :=
+  h.of_fixedFpNf hrsp hdf hk hs (fun p hp ↦ ⟨(hW p hp).1, fun ho ↦ (hW p hp).2.1 (.inr ho),
+    (hW p hp).2.2⟩) hfp
+    (wordAt_of_agree0 h.held.nextFree (le_refl _) fun p hp ↦ hs p fun hw ↦ (hW p hw).2.1 (.inl hp))
+
+/-- **The loop's state stays** when memory changed only in the fixed regions, off what `Held`
+reads and off the fixed locals, RSP back at `R`. -/
+theorem On.of_fixed {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → InRegions c.fixedRegs p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p) :
+    On c s L m' :=
+  h.of_fixedFp hrsp hdf hk hs
+    (fun p hp ↦ ⟨(hW p hp).1, fun ho ↦ (hW p hp).2.1 (.inr ho), (hW p hp).2.2⟩)
+    (wordAt_of_agree0 h.held.fp (le_refl _) fun p hp ↦ hs p fun hw ↦ (hW p hw).2.1 (.inl hp))
+
+/-- **The loop's state stays** when memory changed only in frame bytes and the `Mem`'s scratch
+bytes, off what `Held` reads and off the fixed locals (a handler's own spills), RSP back at `R`. -/
+theorem On.of_frame {L : Nat} {m m' : MachineData} (h : On c s L m) (hrsp : rspOf m' = c.R)
+    (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem W)
+    (hW : ∀ p, W p → (InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p) ∧
+      ¬ HeldReads c s p ∧ ¬ slotBytes c p) :
+    On c s L m' :=
+  h.of_fixed hrsp hdf hk hs fun p hp ↦ ⟨c.frame_or_name (hW p hp).1, (hW p hp).2⟩
+
+/-! ## A handler's spills -/
+
+omit [Host] in
+/-- A byte past `ctrl - x` by the offset of `p` past `ctrl` plus `x`. -/
+theorem sub_back {p ctrl : BitVec 64} {x : Nat} :
+    p - (ctrl - BitVec.ofNat 64 x) = (p - ctrl) + BitVec.ofNat 64 x := by abel
+
+omit [Host] in
+/-- **The links' control bytes and full buckets lie in its block**, the table allocated. -/
+theorem links_inBlock {ctrl p : BitVec 64} {mask : Nat} (hm : mask ≠ 0)
+    (hnw : ∀ r ∈ HashTable.block 32 ctrl mask, NoWrap r.1 r.2)
+    (hp : InRange ctrl (mask + 16) p ∨ ∃ i ≤ mask, InRange (linkBucket ctrl i) 32 p) :
+    InRegions (HashTable.block 32 ctrl mask) p := by
+  have hoff : HashTable.ctrlOff 32 (mask + 1) = 32 * (mask + 1) := by
+    unfold HashTable.ctrlOff; omega
+  have hb : HashTable.block 32 ctrl mask =
+      [(ctrl - BitVec.ofNat 64 (32 * (mask + 1)), 32 * (mask + 1) + mask + 1 + 16)] := by
+    simp only [HashTable.block, hm, ite_false, hoff]
+  rw [hb] at hnw ⊢
+  have hn := hnw _ List.mem_cons_self
+  unfold NoWrap at hn
+  simp only at hn
+  refine ⟨_, List.mem_cons_self, ?_⟩
+  unfold InRange
+  rcases hp with hp | ⟨i, hi, hp⟩
+  · -- `p` is `(p - ctrl)` past `ctrl`, `32 (mask + 1)` past the block's start.
+    unfold InRange at hp
+    rw [sub_back, BitVec.toNat_add, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (a := 32 * (mask + 1)) (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+  · -- Bucket `i` starts `32 (mask - i)` past the block's start.
+    unfold InRange linkBucket at hp
+    have e : p - (ctrl - BitVec.ofNat 64 (32 * (mask + 1))) =
+        (p - (ctrl - BitVec.ofNat 64 (32 * (i + 1)))) + BitVec.ofNat 64 (32 * (mask - i)) := by
+      rw [show 32 * (mask + 1) = 32 * (i + 1) + 32 * (mask - i) by omega, BitVec.ofNat_add]
+      abel
+    rw [e, BitVec.toNat_add, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (a := 32 * (mask - i)) (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- A byte of a fixed region is in no block the loop holds. -/
+theorem Held.fixed_not_block {d : DataMem} (H : Held c s d) {r : Region} (hr : r ∈ c.fixedRegs)
+    {p : BitVec 64} (hp : InRange r.1 r.2 p) : ¬ InRegions s.blocks p := by
+  rintro ⟨b, hb, hin⟩
+  obtain ⟨hnw, hpw⟩ := H.disj
+  unfold LS.regions at hnw hpw
+  exact not_inRange_of_apart ((List.pairwise_append.mp hpw).2.2 r hr b hb)
+    (hnw _ (List.mem_append_left _ hr)) (hnw _ (List.mem_append_right _ hb)) hp hin
+
+/-- **A byte of the frame, the result or the `Mem` (fixed regions `0` to `2`), off the rows' 192
+bytes and, in the `Mem`, off what `MemFullAt` reads, is not one `Held` reads but `fp` and
+`next_free`.** -/
+theorem On.not_heldReadsON_of_fixed {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVec 64}
+    {i0 : Nat} {r0 : Region} (hi0 : c.fixedRegs[i0]? = some r0) (hi : i0 ≤ 2)
+    (hp0 : InRange r0.1 r0.2 p) (hmem : i0 = 2 → ¬ c.MemReads p)
+    (hrows : ¬ InRange c.rows 192 p) : ¬ HeldReadsON c s p := by
+  have H := h.held
+  have h0r : r0 ∈ c.fixedRegs := List.mem_of_getElem? hi0
+  have hnw0 : NoWrap r0.1 r0.2 := h.fixed_noWrap h0r
+  have hr0 : r0 ∈ s.regions c := List.mem_append_left _ h0r
+  have hfx : ∀ j r, j ≠ i0 → c.fixedRegs[j]? = some r → ¬ InRange r.1 r.2 p := fun j r hj hr hin ↦
+    not_inRange_of_apart (h.fixed_apart (Ne.symm hj) hi0 hr) hnw0
+      (h.fixed_noWrap (List.mem_of_getElem? hr)) hp0 hin
+  have hap : ∀ {a : BitVec 64} {n : Nat}, NoWrap a n → Apart r0.1 r0.2 a n → ¬ InRange a n p :=
+    fun ha hap ↦ not_inRange_of_apart hap hnw0 ha hp0
+  have hblk : ¬ InRegions s.blocks p := H.fixed_not_block h0r hp0
+  have hhb : ∀ r ∈ s.hm.blocks s.mem, r ∈ s.blocks := fun r hr ↦ LS.mem_blocks.1 hr
+  have hlinks : s.hm.t.mask ≠ 0 →
+      (InRange s.hm.ctrl (s.hm.t.mask + 16) p ∨ ∃ i ≤ s.hm.t.mask,
+        InRange (linkBucket s.hm.ctrl i) 32 p) → False := fun hm hq ↦ by
+    have hin : ∀ r ∈ HashTable.block 32 s.hm.ctrl s.hm.t.mask, r ∈ s.blocks := fun r hr ↦
+      hhb r (by simp only [MemHdrs.blocks, List.mem_append]; exact .inl (.inl (.inl (.inr hr))))
+    exact hblk (inRegions_mono hin (links_inBlock hm
+      (fun r hr ↦ H.disj.1 r (List.mem_append_right _ (hin r hr))) hq))
+  -- The links' static empty group, where the table is empty.
+  have hempty : s.hm.t.mask = 0 → NoWrap s.hm.ctrl 16 ∧
+      BytesAt m.dmem s.hm.ctrl (List.replicate 16 0xFF) ∧ Apart s.hm.ctrl 16 r0.1 r0.2 := by
+    intro hm0
+    have e : c.ma + 696#64 + 8#64 = c.ma + 704#64 := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have hmask := H.mem.mem.links.hdr.mask
+    rw [e, hm0] at hmask
+    obtain ⟨hnw, hbt, -, -, hapE⟩ := H.empty.1 s.hm.ctrl H.mem.mem.links.hdr.ptr hmask
+    exact ⟨hnw, hbt, hapE r0 hr0⟩
+  rintro (h1 | h1 | h1 | h1 | h1 | h1 | ⟨i, hi, hfull, h1⟩ | h1 | h1 | ⟨q, hq, h1⟩ | ⟨q, hq, h1⟩)
+  · exact hrows h1
+  · -- The `Mem`'s bytes but its scratch bytes.
+    by_cases h2 : i0 = 2
+    · exact hmem h2 h1
+    · refine hfx 2 _ (Ne.symm h2) rfl ?_
+      rcases h1 with (h1 | h1) | ⟨-, h1⟩
+      · exact inRange_mono (by decide : 744 ≤ memBytes) h1
+      · exact inRange_sub (o := 760) (N := 4) (M := memBytes) (by decide) h1
+      · exact inRange_sub (o := 764) (N := 4) (M := memBytes) (by decide) h1
+  · exact hfx 3 _ (by omega) rfl h1
+  · exact hfx 4 _ (by omega) rfl h1
+  · exact hblk h1
+  · by_cases hm0 : s.hm.t.mask = 0
+    · obtain ⟨hnw, -, hapE⟩ := hempty hm0
+      rw [hm0, Nat.zero_add] at h1
+      exact not_inRange_of_apart hapE hnw hnw0 h1 hp0
+    · exact hlinks hm0 (.inl h1)
+  · by_cases hm0 : s.hm.t.mask = 0
+    · -- The empty table's one bucket is `EMPTY` (`0xFF`), not full.
+      obtain ⟨-, hbt, -⟩ := hempty hm0
+      have hc := H.mem.mem.links.hdr.ctrlBytes 0 (by omega)
+      have hb := hbt 0 (by simp)
+      rw [hb] at hc
+      obtain rfl : i = 0 := by omega
+      rw [← Option.some_inj.mp hc] at hfull
+      exact absurd hfull (by decide)
+    · exact hlinks hm0 (.inr ⟨i, hi, h1⟩)
+  · exact H.reads p ⟨r0, hr0, hp0⟩ h1
+  · obtain ⟨hT, hTb⟩ := H.offTable r0 hr0
+    rcases h1 with h1 | ⟨hb, htb, b, hb', h1⟩
+    · exact hap H.table.2.1 hT h1
+    · have ht := H.table
+      unfold Hints.DlogTableAt at ht
+      rw [htb] at ht
+      exact hap (ht.2.2.2.2.2.2.2.2.1.1 b (List.mem_cons_of_mem _ hb')) (hTb hb htb b hb') h1
+  · exact hap (H.roOk q hq).2.1 (H.ro r0 hr0 q hq) h1
+  · exact H.err_off hr0 hp0 ⟨q, hq, h1⟩
+
+/-- **A byte of the frame, the result or the `Mem` (fixed regions `0` to `2`), off `next_free`,
+the rows' 192 bytes and, in the `Mem`, off what `MemFullAt` reads, is not one `Held` reads but
+`fp`.** -/
+theorem On.not_heldReadsO_of_fixed {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVec 64}
+    {i0 : Nat} {r0 : Region} (hi0 : c.fixedRegs[i0]? = some r0) (hi : i0 ≤ 2)
+    (hp0 : InRange r0.1 r0.2 p) (hmem : i0 = 2 → ¬ c.MemReads p)
+    (h956 : ¬ InRange (c.slot 956) 4 p) (hrows : ¬ InRange c.rows 192 p) :
+    ¬ HeldReadsO c s p :=
+  fun h1 ↦ h1.elim h956 (h.not_heldReadsON_of_fixed hi0 hi hp0 hmem hrows)
+
+/-- **A byte of the frame, the result or the `Mem` (fixed regions `0` to `2`), off `fp`,
+`next_free`, the rows' 192 bytes and, in the `Mem`, off what `MemFullAt` reads, is not one `Held`
+reads.** -/
+theorem On.not_heldReads_of_fixed {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVec 64}
+    {i0 : Nat} {r0 : Region} (hi0 : c.fixedRegs[i0]? = some r0) (hi : i0 ≤ 2)
+    (hp0 : InRange r0.1 r0.2 p) (hmem : i0 = 2 → ¬ c.MemReads p)
+    (h92 : ¬ InRange (c.slot 92) 4 p) (h956 : ¬ InRange (c.slot 956) 4 p)
+    (hrows : ¬ InRange c.rows 192 p) : ¬ HeldReads c s p :=
+  fun h1 ↦ h1.elim h92 (h.not_heldReadsO_of_fixed hi0 hi hp0 hmem h956 hrows)
+
+omit [Host] in
+/-- The `Mem`'s scratch bytes are none `Held` reads there. -/
+theorem Ctx.memScratch_not_read (c : Ctx) (hnw : NoWrap c.ma memBytes) {p : BitVec 64}
+    (hp : c.memScratch p) : ¬ c.MemReads p := by
+  intro h1
+  unfold NoWrap at hnw
+  have hnw' : c.ma.toNat + 768 ≤ 2 ^ 64 := hnw
+  have hlt : ∀ k : Nat, k ≤ 764 → (c.ma + BitVec.ofNat 64 k).toNat = c.ma.toNat + k :=
+    fun k hk ↦ by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := k) (by omega),
+        Nat.mod_eq_of_lt (by omega)]
+  have hn : (c.ma + 744#64).toNat = c.ma.toNat + 744 := hlt 744 (by decide)
+  have hn4 : (c.ma + 764#64).toNat = c.ma.toNat + 764 := hlt 764 (le_refl _)
+  have hpN : c.ma.toNat + 744 ≤ p.toNat ∧ p.toNat < c.ma.toNat + 760 ∨
+      c.pc = none ∧ c.ma.toNat + 764 ≤ p.toNat ∧ p.toNat < c.ma.toNat + 768 := by
+    unfold Ctx.memScratch Ctx.hintName at hp
+    rcases hp with hp | ⟨hno, hp⟩
+    · rw [inRange_iff (by rw [hn]; omega), hn] at hp; omega
+    · rw [inRange_iff (by rw [hn4]; omega), hn4] at hp; exact .inr ⟨hno, by omega⟩
+  rcases h1 with h1 | ⟨hsome, h1⟩
+  swap
+  · rw [inRange_iff (by rw [hn4]; omega), hn4] at h1
+    rcases hpN with hpN | ⟨hno, -⟩
+    · omega
+    · rw [hno] at hsome; exact absurd hsome (by decide)
+  replace hpN : c.ma.toNat + 744 ≤ p.toNat ∧ p.toNat < c.ma.toNat + 760 ∨
+      c.ma.toNat + 764 ≤ p.toNat ∧ p.toNat < c.ma.toNat + 768 := hpN.imp_right (·.2)
+  rcases h1 with h1 | h1
+  · rw [inRange_iff (by omega)] at h1; omega
+  · have hn' : (c.ma + 760#64).toNat = c.ma.toNat + 760 := hlt 760 (by decide)
+    rw [inRange_iff (by rw [hn']; omega), hn'] at h1; omega
+
+/-- **A frame byte or one of the `Mem`'s scratch bytes, off `fp`, `next_free` and the rows' 192
+bytes, is not one `Held` reads.** -/
+theorem On.not_heldReads {L : Nat} {m : MachineData} (h : On c s L m) {p : BitVec 64}
+    (hp : InRange (c.R - 8#64) frameBytes p ∨ c.memScratch p)
+    (h92 : ¬ InRange (c.slot 92) 4 p) (h956 : ¬ InRange (c.slot 956) 4 p)
+    (hrows : ¬ InRange c.rows 192 p) : ¬ HeldReads c s p := by
+  rcases hp with hp | hp
+  · exact h.not_heldReads_of_fixed (i0 := 0) rfl (by decide) hp (fun h ↦ absurd h (by decide)) h92 h956 hrows
+  · refine h.not_heldReads_of_fixed (i0 := 2) rfl (le_refl _) ?_
+      (fun _ ↦ c.memScratch_not_read (h.fixed_noWrap (r := (c.ma, memBytes)) (by simp [Ctx.fixedRegs])) hp) h92 h956 hrows
+    rcases hp with hp | hp
+    · exact inRange_sub (o := 744) (N := 16) (M := memBytes) (by decide) hp
+    · exact inRange_sub (o := 764) (N := 4) (M := memBytes) (by decide) hp.2
+
+end
+
+end
+
+end ProverX64V3Clmul.Execute.WalkMem

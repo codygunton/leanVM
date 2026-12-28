@@ -64,6 +64,11 @@ structure LoopIn (N : Nat) (m : MachineData) (nib : BitVec 64) (cols : Nat → N
   mask : (m.zmms.get512 .mm0).setWidth 256 = nibbleMask
   halfV : reg m (halfR N) = reg m .rsp + BitVec.ofNat 64 (colsOff N + 32)
 
+/-- **What the tail accesses besides `out`**, from the cut `m`: the frame with the return address, and the nibble tables. -/
+structure LoopFp (N : Nat) (m : MachineData) (nib : BitVec 64) (Rd Wr : BitVec 64 → Prop) : Prop where
+  fr : ∀ y < frameBytes N + 8, Rd (reg m .rsp + BitVec.ofNat 64 y) ∧ Wr (reg m .rsp + BitVec.ofNat 64 y)
+  nb : ∀ o < 1536 * N, Rd (nib + BitVec.ofNat 64 o)
+
 /-- **The machine at the limb loop's head** (at `pc`) before limb `kk`: the limb and nibble
 registers advanced `kk` times, the others but RAX and RCX as at the cut `m`, the words' buffer
 written for the limbs below `kk`. -/
@@ -254,14 +259,15 @@ end
 /-! ## One limb -/
 
 public section
-variable [Host] {N k : Nat} {m : MachineData} {nib : BitVec 64} {cols : Nat → Nat → UInt8}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {N k : Nat} {m : MachineData} {nib : BitVec 64} {cols : Nat → Nat → UInt8}
   {nibs : Nat → Nat → Nat → UInt8}
 
 /-- **One pass of the limb loop**: limb `kk`'s two halves, from the head to the head or, after
 the last limb, to the `movq`. -/
-theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat} (hkk : kk < 3)
+theorem limb_step (hl : Lift tr Rd Wr) (hfp : LoopFp N m nib Rd Wr) (T : TailFacts N k)
+    (hin : LoopIn N m nib cols nibs) {kk : Nat} (hkk : kk < 3)
     {s : MachineState} (hs : LimbAt N m nib cols nibs kk (Host.addrOf (k + head N)) s) :
-    Eventually (step1 Host.exe) (fun s' ↦ LimbAt N m nib cols nibs (kk + 1)
+    Eventually tr (fun s' ↦ LimbAt N m nib cols nibs (kk + 1)
       (if kk + 1 = 3 then Host.addrOf T.oMv else Host.addrOf (k + head N)) s') s := by
   obtain ⟨hpc, hlimb, hnibR, hregs, hmm0, hmem, hdf⟩ := hs
   obtain ⟨hN0, hN64, -, hcw, hcl, hwl, hp4, hna, hnc, hns, hla, hlc, hls, hln, hha, hhc, hhs, hhl,
@@ -304,7 +310,7 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   have hrsp : ∀ s' : MachineState, reg s'.data .rsp = reg s.data .rsp → reg s'.data .rsp = F :=
     fun s' h ↦ h.trans (hregs .rsp (by decide) (by decide) (Ne.symm hls) (Ne.symm hns))
   -- The head.
-  refine (hd_block T.in_hd T.ok_hd s hpc).bind
+  refine (hd_block hl T.in_hd T.ok_hd s hpc).bindR
     fun s1 ⟨hpc1, hax1, hcx1, hr1, h01, hacc1, hmem1, hdf1⟩ ↦ ?_
   have hrsp1 : reg s1.data .rsp = F := hrsp s1 (hr1 .rsp (by decide) (by decide))
   have hnw1 : nibWin 0 (nibR N) s1.data = nib + BitVec.ofNat 64 (512 * kk) := by
@@ -314,9 +320,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   have hcw1 : colWin 0 (colsOff N) s1.data = F + BitVec.ofNat 64 (colsOff N) := by
     simp only [colWin, ↓reduceIte, hcx1, hrsp1, BitVec.add_zero]
   -- The column loop of half 0.
-  refine (col_loop (N := N) (k := kk) T.in_c0 T.ok_c0 T.lab_c0 ⟨hnc, hna⟩ hN0 hN64 (by simp) cols nibs
+  refine (col_loop hl (N := N) (k := kk) T.in_c0 T.ok_c0 T.lab_c0 ⟨hnc, hna⟩ hN0 hN64 (by simp) cols nibs
     s1 hpc1 (by simpa using hcx1) ?_ (by rw [hnw1]; exact hnwN) ?_ ?_
-    (by rw [h01, hmm0]; exact hin.mask) hacc1).bind
+    (by rw [h01, hmm0]; exact hin.mask) hacc1 ?_ ?_).bindR
     fun s2 ⟨hpc2, _, _, hr2, h02, hacc2, hmem2, hdf2⟩ ↦ ?_
   · rw [hcw1]
     exact nw_add F (by omega) (by omega)
@@ -327,6 +333,12 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   · intro j hj t ht p hp
     rw [hnw1, hmem1, BitVec.add_assoc, ← BitVec.ofNat_add, hfar0 _ (hnibF j hj t ht p hp)]
     exact hnibV j hj t ht p hp
+  · intro j hj p hp
+    rw [hcw1, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (hfp.fr _ (by omega)).1
+  · intro j hj p hp
+    rw [hnw1, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hfp.nb _ (by omega)
   have hrsp2 : reg s2.data .rsp = F :=
     (hr2 .rsp (by decide) (by decide)).trans hrsp1
   have hlimb2 : reg s2.data (limbR N) = BitVec.ofNat 64 (512 * kk) :=
@@ -335,7 +347,7 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
     simp only [trWin, Nat.mul_zero, Nat.add_zero, hrsp2, hlimb2, hW]
     ac_rfl
   -- The transpose of half 0.
-  refine (tr_block (A := columnAcc nibs cols N kk 0) T.in_t0 T.ok_t0 s2 hpc2 ?_ ?_ hacc2).bind
+  refine (tr_block hl (A := columnAcc nibs cols N kk 0) T.in_t0 T.ok_t0 s2 hpc2 ?_ ?_ hacc2 ?_).bindR
     fun s3 ⟨h3a, _, h03, hmem3, hdf3⟩ ↦ ?_
   · rw [htw0]
     exact hnwW _ hk0
@@ -344,6 +356,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
     split
     · rfl
     · exact hin.wMap _ (by omega)
+  · intro i hi
+    rw [htw0, hW, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
+    exact hfp.fr _ (by omega)
   obtain ⟨hpc3, hcx3, hax3, hr3, hacc3⟩ := h3a rfl
   have hfar3 : ∀ a, 1536 ≤ (a - W).toNat → s3.data.dmem.get? a = m.dmem.get? a := fun a ha ↦ by
     rw [hmem3, htw0, ite_eq_right (far_off (by omega) ha), hmem2, hmem1, hfar0 a ha]
@@ -359,9 +374,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   have hcw3 : colWin 1 (colsOff N) s3.data = F + BitVec.ofNat 64 (colsOff N + 32) := by
     simp only [colWin, Nat.one_ne_zero, ↓reduceIte, hhalf3]
   -- The column loop of half 1.
-  refine (col_loop (N := N) (k := kk) T.in_c1 T.ok_c1 T.lab_c1 ⟨hnc, hna⟩ hN0 hN64 (by simp) cols nibs
+  refine (col_loop hl (N := N) (k := kk) T.in_c1 T.ok_c1 T.lab_c1 ⟨hnc, hna⟩ hN0 hN64 (by simp) cols nibs
     s3 hpc3 (by simpa using hax3) ?_ (by rw [hnw3]; exact hnwN) ?_ ?_
-    (by rw [h03, h02, h01, hmm0]; exact hin.mask) hacc3).bind
+    (by rw [h03, h02, h01, hmm0]; exact hin.mask) hacc3 ?_ ?_).bindR
     fun s4 ⟨hpc4, _, _, hr4, h04, hacc4, hmem4, hdf4⟩ ↦ ?_
   · rw [hcw3]
     exact nw_add F (by omega) (by omega)
@@ -373,6 +388,12 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   · intro j hj t ht p hp
     rw [hnw3, BitVec.add_assoc, ← BitVec.ofNat_add, hfar3 _ (hnibF j hj t ht p hp)]
     exact hnibV j hj t ht p hp
+  · intro j hj p hp
+    rw [hcw3, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (hfp.fr _ (by omega)).1
+  · intro j hj p hp
+    rw [hnw3, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hfp.nb _ (by omega)
   have hrsp4 : reg s4.data .rsp = F := (hr4 .rsp (by decide) (by decide)).trans hrsp3
   have hlimb4 : reg s4.data (limbR N) = BitVec.ofNat 64 (512 * kk) :=
     ((hr4 _ hlc hla).trans (hr3 _ hlc hla)).trans hlimb2
@@ -380,7 +401,7 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
     simp only [trWin, Nat.mul_one, hrsp4, hlimb4, hW, BitVec.ofNat_add]
     ac_rfl
   -- The transpose of half 1.
-  refine (tr_block (A := columnAcc nibs cols N kk 1) T.in_t1 T.ok_t1 s4 hpc4 ?_ ?_ hacc4).mono
+  refine (tr_block hl (A := columnAcc nibs cols N kk 1) T.in_t1 T.ok_t1 s4 hpc4 ?_ ?_ hacc4 ?_).monoR
     fun s5 ⟨_, h5b, h05, hmem5, hdf5⟩ ↦ ?_
   · rw [htw1]
     exact hnwW _ hk1
@@ -391,6 +412,9 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
     · split
       · rfl
       · exact hin.wMap _ (by omega)
+  · intro i hi
+    rw [htw1, hW, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
+    exact hfp.fr _ (by omega)
   obtain ⟨hpc5, hlimb5, hnib5, hr5⟩ := h5b (by decide)
   have hcond : (512#64 + BitVec.ofNat 64 (512 * kk) = 1536#64) ↔ kk + 1 = 3 := by
     constructor
@@ -421,12 +445,13 @@ theorem limb_step (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {kk : Nat
   · rw [hdf5, hdf4, hdf3, hdf2, hdf1, hdf]
 
 /-- **The limb loop**: from the cut's head to the `movq`, the words' buffer written. -/
-theorem limb_loop (T : TailFacts N k) (hin : LoopIn N m nib cols nibs) {s : MachineState}
+theorem limb_loop (hl : Lift tr Rd Wr) (hfp : LoopFp N m nib Rd Wr) (T : TailFacts N k)
+    (hin : LoopIn N m nib cols nibs) {s : MachineState}
     (hs : LimbAt N m nib cols nibs 0 (Host.addrOf (k + head N)) s) :
-    Eventually (step1 Host.exe) (LimbAt N m nib cols nibs 3 (Host.addrOf T.oMv)) s := by
+    Eventually tr (LimbAt N m nib cols nibs 3 (Host.addrOf T.oMv)) s := by
   let I : Nat → MachineState → Prop := fun t s ↦
     ∃ kk, t = 3 - kk ∧ kk < 3 ∧ LimbAt N m nib cols nibs kk (Host.addrOf (k + head N)) s
-  refine loop I (fun t s ⟨kk, ht, hkk, hs⟩ ↦ (limb_step T hin hkk hs).mono fun s' h' ↦ ?_)
+  refine loop I (fun t s ⟨kk, ht, hkk, hs⟩ ↦ (limb_step hl hfp T hin hkk hs).monoR fun s' h' ↦ ?_)
     ⟨0, rfl, by omega, hs⟩
   by_cases h3 : kk + 1 = 3
   · rw [ite_eq_left h3] at h'
@@ -440,12 +465,12 @@ end
 /-! ## The tail -/
 
 public section
-variable [Host] {N k S : Nat}
+variable [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {N k S : Nat}
 
 /-- **The tail**: from the cut, the return as `FoldGroupPost` asks. -/
-theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
-  intro ws cs n slots start out nib m0 st hc
-  obtain ⟨nib', hstack, -, hlen, -, -, -, -, -, -, -, -, -, hmapo, hnwo, hapo, -, -, hout⟩ := hc.pre
+theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec tr Rd Wr N k S := by
+  intro ws cs n slots start out nib m0 st hcf hc
+  obtain ⟨nib', hstack, -, hlen, -, -, -, -, hargs24, -, -, -, -, hmapo, hnwo, hapo, -, -, hout⟩ := hc.pre
   have hread := hc.readNib
   obtain ⟨hN0, hN64, hfr, hcw, hcl, hwl, hp4, hna, hnc, hns, hla, hlc, hls, hln, hha, hhc, hhs, hhl,
     hhn, hoa, hoc, hos, hol, hon, hlp, hnp, hop, hsp⟩ := hnum
@@ -512,19 +537,24 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
         bv_omega
       rw [e]
       exact hscr _ (by omega)
+  have hfp : LoopFp N m nib Rd Wr := by
+    refine ⟨hcf.frame (d := frameBytes N) hFn (by omega) hS (by have := hapo; have := hc.pre; exact hargs24.2.1) (by omega), fun o ho ↦ hcf.data nib _ hc.nibAt.1 (.inl (.inr (.inl ?_)))⟩
+    unfold InRange
+    rw [add_sub_self _ (by unfold NoWrap at hnibNw; omega)]
+    omega
   -- The cut is the limb loop's first head.
   have hL0 : LimbAt N m nib (colsOf N cs.toArray n slots start) (bitFoldNew ws.toArray).nibbles 0
       (Host.addrOf (k + head N)) st :=
     ⟨hc.pc, by rw [hc.limbReg], by rw [hc.nibReg], fun _ _ _ _ _ ↦ rfl, rfl,
       fun a ↦ by simp; rfl, rfl⟩
-  refine (limb_loop T hin hL0).bind fun s ⟨hpcs, _, _, hrs, _, hmems, hdfs⟩ ↦ ?_
+  refine (limb_loop hcf.lift hfp T hin hL0).bindR fun s ⟨hpcs, _, _, hrs, _, hmems, hdfs⟩ ↦ ?_
   have hrspS : reg s.data .rsp = F := hrs _ (by decide) (by decide) (Ne.symm hls) (Ne.symm hns)
   have houtS : reg s.data (outR N) = out := (hrs _ hoa hoc hol hon).trans hc.outReg
   have hwS : ∀ y < 1536, s.data.dmem.get? (W + BitVec.ofNat 64 y) =
       some (wb (bitFoldNew ws.toArray).nibbles (colsOf N cs.toArray n slots start) N y) :=
     fun y hy ↦ by rw [hmems, add_sub_self _ (by omega), ite_eq_left (by omega)]
   -- The `movq`.
-  refine (mv_block T.in_mv T.ok_mv s hpcs).bind fun s6 ⟨hpc6, hrax6, hr6, hmem6, hdf6⟩ ↦ ?_
+  refine (mv_block hcf.lift T.in_mv T.ok_mv s hpcs).bindR fun s6 ⟨hpc6, hrax6, hr6, hmem6, hdf6⟩ ↦ ?_
   have hW1536 : W.toNat + 1536 ≤ 2 ^ 64 := by
     rw [hW, toNat_add_ofNat _ _ (by omega)]
     omega
@@ -556,7 +586,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
         rw [e]
         exact hscr _ (by omega)
   -- The `F192` loop.
-  refine (f192_loop (B := W) T.in_fl T.ok_fl T.lab_fl hos s6 hpc6 hrax6 ?_ ?_ ?_ ?_ ?_ hapW).bind
+  refine (f192_loop hcf.lift (B := W) T.in_fl T.ok_fl T.lab_fl hos s6 hpc6 hrax6 ?_ ?_ ?_ ?_ ?_ hapW ?_ ?_).bindR
     fun s7 ⟨hpc7, _, _, hr7, hmem7, hdf7⟩ ↦ ?_
   · rw [hr6 _ (by decide), hrspS, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
   · intro i hi
@@ -571,6 +601,15 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     · exact hc.mapped _ (hmapo i hi)
   · rw [hr6 _ hoa, houtS]
     exact hnwo
+  · intro i hi
+    rw [hW, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact (hfp.fr _ (by omega)).1
+  · intro i hi
+    rw [hr6 _ hoa, houtS]
+    refine hcf.out _ ?_
+    show (out + BitVec.ofNat 64 i - out).toNat < outBytes
+    rw [add_sub_self _ (by omega)]
+    exact hi
   have hout6 : reg s6.data (outR N) = out := (hr6 _ hoa).trans houtS
   have hrsp7 : reg s7.data .rsp = F := ((hr7 _ (by decide) (Ne.symm hos)).trans (hr6 _ (by decide))).trans hrspS
   -- Bytes of the frame and the return address: outside `out`, and as at the cut above the words.
@@ -593,7 +632,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
     rw [hmem7, hout6, ite_eq_right (hnotout y hy2), hmem6, hmems,
       frame_sub (reg m .rsp) (by omega) (by omega), ite_eq_right (by omega)]
   -- The epilogue.
-  refine (ep_block T.in_ep T.ok_ep s7 hpc7 ?_ ?_).mono
+  refine (ep_block hcf.lift T.in_ep T.ok_ep s7 hpc7 ?_ ?_ ?_).monoR
     fun s8 ⟨hpc8, hrsp8, hpush8, hr8, hmem8, hdf8⟩ ↦ .inl ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · unfold NoWrap
     rw [hrsp7]
@@ -608,6 +647,9 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
       · split
         · rfl
         · exact hmapF _ (by omega)
+  · intro i hi
+    rw [hrsp7]
+    exact (hfp.fr i hi).1
   -- The return address.
   · have hR : F + BitVec.ofNat 64 (frameBytes N) = R0 := by
       rw [hFv, BitVec.sub_add_cancel]
@@ -701,7 +743,7 @@ theorem tailSpec_of (T : TailFacts N k) (hnum : NumOk N) : TailSpec N k S := by
   · rw [hdf8, hdf7, hdf6, hdfs, hc.df]
 
 /-- **`fold_group::<N>`'s tail**, `N` one of `chunkCounts`, placed at `k`. -/
-theorem tailSpec (hN : N ∈ chunkCounts) (hp : PlacedN N k) : TailSpec N k S := by
+theorem tailSpec (hN : N ∈ chunkCounts) (hp : PlacedN N k) : TailSpec tr Rd Wr N k S := by
   simp only [chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at hN
   rcases hN with rfl | rfl | rfl | rfl
   · exact tailSpec_of (tailFacts8 hp) (numOk_of (by decide))

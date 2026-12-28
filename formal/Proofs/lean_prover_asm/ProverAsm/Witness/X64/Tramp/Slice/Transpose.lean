@@ -175,8 +175,9 @@ variable [Host]
 `z` at `256` is bit `z` of the frame word `c` at `256` at the start; RSP, the registers `keptRegs`
 and the direction flag kept, R9 incremented; memory kept mapped, the same outside the frame's bytes
 `[160, 1280)`; the stage's start facts (the frame, the constants) hold again. -/
-theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : StageOk runT m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧
+theorem transpose_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : StageOk runT m)
+    (hin : runT.In Rd Wr (rspOf m)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 484) ∧
       rspOf st.data = rspOf m ∧
       (∀ z < 64, ∀ c < 64, (word st.data.dmem (rspOf m + BitVec.ofNat 64 (256 + 8 * z))).getLsbD c =
         (word m.dmem (rspOf m + BitVec.ofNat 64 (256 + 8 * c))).getLsbD z) ∧
@@ -186,23 +187,23 @@ theorem transpose_spec {k : Nat} (hp : Placed runCode k) {m : MachineData} (h : 
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) 160 1280) ∧ StageOk runT st.data)
       ⟨m, Host.addrOf (k + 161)⟩ := by
   have hp' : Placed runT.code k := hp
-  refine (stage_step hp' s0 s0_next rfl rfl h).bind fun st1 hst1 ↦ ?_
+  refine (stage_stepIn hp' s0 s0_next rfl rfl h hin).bindR fun st1 hst1 ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   obtain ⟨hpc1, hm1, h1, hs1, hr1, ho1⟩ := hst1
   simp only at hpc1; subst hpc1
-  refine (stage_step hp' s1 s1_next rfl rfl h1).bind fun st2 hst2 ↦ ?_
+  refine (stage_stepIn hp' s1 s1_next rfl rfl h1 (hin.of_eq hs1)).bindR fun st2 hst2 ↦ ?_
   obtain ⟨d2, pc2⟩ := st2
   obtain ⟨hpc2, hm2, h2, hs2, hr2, ho2⟩ := hst2
   simp only at hpc2; subst hpc2
-  refine (stage_step hp' s2 s2_next rfl rfl h2).bind fun st3 hst3 ↦ ?_
+  refine (stage_stepIn hp' s2 s2_next rfl rfl h2 ((hin.of_eq hs1).of_eq hs2)).bindR fun st3 hst3 ↦ ?_
   obtain ⟨d3, pc3⟩ := st3
   obtain ⟨hpc3, hm3, h3, hs3, hr3, ho3⟩ := hst3
   simp only at hpc3; subst hpc3
-  refine (stage_step hp' s3 s3_next rfl rfl h3).bind fun st4 hst4 ↦ ?_
+  refine (stage_stepIn hp' s3 s3_next rfl rfl h3 (((hin.of_eq hs1).of_eq hs2).of_eq hs3)).bindR fun st4 hst4 ↦ ?_
   obtain ⟨d4, pc4⟩ := st4
   obtain ⟨hpc4, hm4, h4, hs4, hr4, ho4⟩ := hst4
   simp only at hpc4; subst hpc4
-  refine (stage_step hp' s4 s4_next rfl rfl h4).mono fun st hst ↦ ?_
+  refine (stage_stepIn hp' s4 s4_next rfl rfl h4 ((((hin.of_eq hs1).of_eq hs2).of_eq hs3).of_eq hs4)).monoR fun st hst ↦ ?_
   obtain ⟨hpc5, hm5, h5, hs5, hr5, ho5⟩ := hst
   simp only at hs1 hs2 hs3 hs4 hr1 hr2 hr3 hr4 ho1 ho2 ho3 ho4
   rw [hs1] at hs2; rw [hs2] at hs3; rw [hs3] at hs4; rw [hs4] at hs5

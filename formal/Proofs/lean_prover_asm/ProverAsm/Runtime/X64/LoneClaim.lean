@@ -189,7 +189,8 @@ theorem LocalJob.lone_from (J : LocalJob D True A R W Q n B) (L : LoneLib D.rt (
       exact .done _ (.inr ⟨γ', bs, h1, h2, h3⟩)
     refine (L.quiet (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls fun hn => absurd trivial hn)).bindR
+      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
+      h.since.hole)).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
@@ -208,7 +209,8 @@ theorem LocalJob.lone_from (J : LocalJob D True A R W Q n B) (L : LoneLib D.rt (
       exact ih (i + 1) γ' s (by omega) h1 h2
     refine (L.quiet (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
-      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls fun hn => absurd trivial hn)).bindR
+      (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
+      h.since.hole)).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
