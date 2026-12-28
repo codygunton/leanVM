@@ -357,7 +357,7 @@ theorem ccell_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h :
     exact {
       base := hg'
       o45 := h.o45
-      ev := hcont hBk (List.suffix_refl _) (fun s' gs w g' r1 r2 r3 run ks ↦ by
+      ev := hcont hBk ⟨List.suffix_refl _, fun k ↦ by rw [ProverAsm.Model.Segments.putCount_links]; exact h.ev.room k⟩ (fun s' gs w g' r1 r2 r3 run ks ↦ by
         obtain ⟨e1, e2, e3⟩ := h.tab.seg s' w gs g' r1 r2 r3
         have hk := e3 (x.T.key y) (by rw [h.tab.rep y hy hf]; rfl)
         have h' := (mergeEnd_put (m := q.m) (run := run) (ks := ks) (p := x.p) (b := bnd x.n c.threads x.j)

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldLoop
 
 /-!
@@ -15,6 +16,7 @@ from `cHeld0`.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
@@ -541,7 +543,7 @@ theorem held_walk (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0
       (HeldP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),
       FailA c s t yp p n j es' bl own ab σ tb st' → Eventually (step1 Host.exe) R st')
     (kD : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →

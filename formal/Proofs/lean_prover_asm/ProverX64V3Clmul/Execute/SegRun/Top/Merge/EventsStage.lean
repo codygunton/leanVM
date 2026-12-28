@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvKinds
 
 /-!
@@ -21,6 +22,7 @@ output `j` is `none`, the objects hold some memory (a part of the store may be d
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState Mem)
@@ -37,7 +39,7 @@ open ProverX64V3Clmul.Execute.SegRun (slot)
 or a stop. -/
 def EventsEnd [Host] (c : Ctx) (it : BitVec 64) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (own ab : List Region) (st : MachineState) : Prop :=
-  AtStop st ∨
+  AllocAbort st ∨
     (∃ (bl : List Region) (σ : RtState) (tb : Option GPowHdr) (m : Mem GPow) (g : Nat → BitVec 64), BaseG c it g ∧
       EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st ∧
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) ∨
@@ -70,7 +72,7 @@ theorem EvAt.outWord (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) (hg 
   exact hw
 
 /-- **The loop** from its head (`3064`), by induction on the events left. -/
-theorem events_loop {F : EvFix} (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem events_loop {F : EvFix} (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (l : List Event) : ∀ {m : Mem GPow} {g : Nat → BitVec 64} {st : MachineState},
     EvS F (evJ 3064) l m g st → EvCur F l.length st.data →
     Eventually (step1 Host.exe) (EventsEnd F.c F.it F.s F.t F.yp F.p F.n F.j F.es' F.own F.ab) st := by
@@ -92,7 +94,7 @@ theorem events_loop {F : EvFix} (C : EvCallees F.c) (D : EvDrops F.c) (hp : Plac
 
 /-- **The events of output `j`'s segment** (`3022` to `3480`), all of them left (`hall`, by the `Vec`'s length at output
 `j`'s byte `304`): replayed on memory in order, or the merge of output `j` fails, or a callee stops. -/
-theorem events_stage (C : EvCallees c) (D : EvDrops c) (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem events_stage (C : EvCallees c (Failed c p n yp)) (D : EvDrops c) (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (hg : BaseG c it g) (h : EvAt c 3022 s t yp p n j es' bl own ab σ tb l m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEvents0 (fun _ _ ↦ True) g st c.rel)
     (hall : ∀ (o : BitVec 64) (N : Nat), WordAt st.data.dmem (c.R + 176#64) 8 o.toNat →

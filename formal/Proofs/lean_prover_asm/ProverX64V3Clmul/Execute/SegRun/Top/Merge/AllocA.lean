@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadA
 
@@ -17,9 +18,10 @@ walk `wAllocA` stores `A` at the frame's word `128` and has three leaves (`alloc
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (allocFailureEntries)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
@@ -70,14 +72,15 @@ section
 variable [Host] {k : Nat}
 
 /-- **A stop entry's call**: from a state at directive `j` whose walk from the frame (`stopFr`, RSP
-`8` into its `2456` bytes, data memory, not wrapping) is one call of a stop entry, the run is at a
-stop. -/
+`8` into its `2456` bytes, data memory, not wrapping) is one call of `raw_vec::handle_error` with a
+layout's alignment in RDI, the run ends there. -/
 theorem stop_frame (hp : Placed code k) {j : Nat} {lf : Leaf} {l : Label} {ri : Nat}
     (hw : run code jumpTargets [] j stopFr = some [lf]) (hs : lf.stop = .call l ri)
-    (hl : l ∈ allocFailureEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
+    (hl : l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ x, lf.S.reg .rdi = some x ∧ (x = .lit 8 ∨ x = .reg .r14))
+    {st : MachineState} (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st.data .r14 = 8#64) (hpc : st.pc = Host.addrOf (k + j))
     (hnw : NoWrap (rspOf st.data - 8#64) 2456)
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 2456) :
-    Eventually (step1 Host.exe) AtAllocFailure st := by
+    Eventually (step1 Host.exe) AllocAbort st := by
   let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 2456)] (fun _ => 0)
     (Host.addrOf (k + ri)).toBitVec
   have hwf : env.WFRo := by
@@ -108,7 +111,13 @@ theorem stop_frame (hp : Placed code k) {j : Nat} {lf : Leaf} {l : Label} {ri : 
     subst hlf
     have h := hh.2.2
     rw [hs] at h
-    exact .done _ ⟨l, hl, h.1⟩
+    refine .done _ (.of_raw (hl.1 ▸ h.1) ?_)
+    have h8 : reg st'.data .rdi = 8#64 := by
+      obtain ⟨-, x, hx, rfl | rfl⟩ := hl
+      · exact hh.1.regs .rdi _ hx
+      · exact (hh.1.regs .rdi _ hx).trans (h14 hx)
+    rw [h8]
+    decide
 
 variable {c : Ctx}
 
@@ -125,8 +134,9 @@ theorem stop_leaf_frame (hp : Placed code c.k) {C : Cut2} {i : Nat} {regs : List
     {st' : MachineState} (hm : Match (C.envAt c.k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {j : Nat} {lf : Leaf} {l : Label} {ri : Nat}
     (hw : run code jumpTargets [] j stopFr = some [lf]) (hs : lf.stop = .call l ri)
-    (hl : l ∈ allocFailureEntries) (hpc : st'.pc = Host.addrOf (c.k + j)) :
-    Eventually (step1 Host.exe) AtAllocFailure st' := by
+    (hl : l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ x, lf.S.reg .rdi = some x ∧ (x = .lit 8 ∨ x = .reg .r14))
+    (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st'.data .r14 = 8#64) (hpc : st'.pc = Host.addrOf (c.k + j)) :
+    Eventually (step1 Host.exe) AllocAbort st' := by
   have hb0 := (sc_at hA hC).2
   have hr : rspOf st'.data = c.R := by
     show st'.data.regs.get64 .rsp = _
@@ -135,7 +145,7 @@ theorem stop_leaf_frame (hp : Placed code c.k) {C : Cut2} {i : Nat} {regs : List
     rw [hb0]
     exact BitVec.sub_add_cancel _ _
   have hr8 : rspOf st'.data - 8#64 = c.R - 8#64 := by rw [hr]
-  refine stop_frame hp hw hs hl hpc ?_ fun i hi ↦ ?_
+  refine stop_frame hp hw hs hl h14 hpc ?_ fun i hi ↦ ?_
   · obtain ⟨-, hR8, -, h1, h2⟩ := hso.toNats
     have h48 : 2448 ≤ (rspOf c.m0).toNat := by
       have e : (2448 : Nat) ≤ segRunFrame := Nat.le_add_right _ _
@@ -180,7 +190,7 @@ theorem allocA_leaves (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
       (HeadAP c s t yp p n j es' bl own tb lines) g st c.rel)
-    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (k1 : ∀ st' : MachineState, 8 ≤ min p.at2.cursors.length p.dcur.length → g 70 ≠ 0 →
       Match (cAllocA.envAt c.k g st.data) wAllocA.S1 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocA.envAt c.k g st.data) limA) →
@@ -204,11 +214,12 @@ theorem allocA_leaves (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Pred
     have := (cond_nz hc).mp h0
     rw [hb] at this
     exact absurd this (by decide)
-  obtain ⟨lf, l, ri, hw, hs, hl⟩ := wStop4967_ok
+  obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop4967_ok
   refine At2.walk hp hA wAllocA ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4967`: `A` null, `handle_error`
-    exact (stop_leaf_frame hp hA rfl hH.sofar hm wAllocA_rsp0 hw hs hl hpc).mono fun _ h ↦ hR _ h
+    exact (stop_leaf_frame hp hA rfl hH.sofar hm wAllocA_rsp0 hw hs ⟨hl, _, h1, .inr rfl⟩
+      (fun _ ↦ hm.regs .r14 _ wAllocA_r14) hpc).mono fun _ h ↦ hR _ h
   · -- `2275` (`cVecA`): `nn ≥ 8`
     exact k1 st' ((ge8_232 l232 hn64 hc.1).mpr rfl) (hnz hc.2.1 rfl) hm
       (hm.sameOutside_within hA.wf wAllocA_within.1) hpc

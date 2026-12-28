@@ -89,6 +89,8 @@ structure EvAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Predict
   `36`. -/
   held : HeldW c p n j yp st.data.dmem
   next : NextOut c j st.data.dmem
+  /-- Room for what the events left append to a cell's links. -/
+  room : ∀ k, (m.links k).length + 2 * ProverAsm.Model.Segments.linkEvents l < 2 ^ 31
   model : ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut)
       (ob : BitVec 64) (obl : Nat → List Region),
     MergeOuts c yp p n j own s' gs w g ob obl

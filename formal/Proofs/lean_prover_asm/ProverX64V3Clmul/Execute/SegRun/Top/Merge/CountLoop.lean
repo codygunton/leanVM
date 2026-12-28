@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountBucket
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountCell
 
@@ -12,6 +13,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountCell
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState Mem)
@@ -32,7 +34,7 @@ variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} 
 /-- **The scan from its head** (`3496`): by induction on the full buckets left. -/
 theorem cscan_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
       ItemsPut x q'.m x.items.length → Eventually (step1 Host.exe) R st') :
     ∀ (N v G j0 : Nat) (q : CountObj) (g : Nat → BitVec 64) (st : MachineState), x.items.length ≤ v + N →
@@ -64,7 +66,7 @@ theorem counts_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (hg : BaseG c it g) (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (x : CountCtx) (q : CountObj) (g' : Nat → BitVec 64) (st' : MachineState),
       x.s = s → x.t = t → x.yp = yp → x.p = p → x.n = n → x.j = j → x.es' = es' → x.own = own → x.ab = ab →
       CountSt c x (evJ 3551) q g' st' → ItemsPut x q.m x.items.length → Eventually (step1 Host.exe) R st') :

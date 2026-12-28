@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.Links.Held
 
 /-!
@@ -16,6 +18,7 @@ public import ProverX64V3Clmul.Execute.Links.Held
 
 namespace ProverX64V3Clmul.Execute.Links
 
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 
 open ProverAsm.Runtime.HashTable (foldHash32 enc32 bytesE linksPoolLabel linksPools linksRehashLabel
@@ -34,7 +37,7 @@ open ProverX64V3Clmul.Hints (inRange_off0)
 /-- **The links' `reserve_rehash`**, the hole left alone. -/
 def LinksRehashKept [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ctrl (t : HashTable.RawTable UInt32 (Vector UInt8 28)) mp,
-    SpecOrStop (Kraken.label! linksRehashLabel)
+    SpecOrAbort (Kraken.label! linksRehashLabel)
       (TablePre 32 (bytesE enc32) foldHash32 linksPools (fun _ ↦ True) rt S σ ctrl t mp)
       (fun m m' ↦ TablePost 32 (bytesE enc32) foldHash32 1 rt S σ ctrl t mp m m' ∧ HoleKept m m')
 

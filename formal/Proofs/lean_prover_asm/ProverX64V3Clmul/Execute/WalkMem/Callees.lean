@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
+public import ProverX64V3Clmul.Runtime.FailStop
 
 /-!
 # `walk::<Mem>`'s callees on the `Mem` (x86-64)
@@ -144,7 +145,7 @@ def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : Bi
 /-- **`Mem::grow(self, idx)`** (RDI, RSI, `execute.rs:565`), `Machine::ensure`'s cold path: the
 model's `grow`, `idx` a cell (`u32`) at or past `used`. -/
 def MemGrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! memGrowLabel)
+  ∀ σ hm (x : Mem GPow) tb, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! memGrowLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
       x.used ≤ (reg m .rsi).toNat)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.grow (reg m .rsi).toNat)
@@ -188,8 +189,9 @@ def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
 the conflict's `ExecError` (`NewErrAt`, its fault `Fault::Conflict`, tag `0`, at the `Mem`'s pc (`764`);
 its site's block `eb` new, none of the `Mem`'s blocks), and the `Mem` is then some `x'` the walk drops. -/
 def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memSpreadLabel)
+  ∀ σ hm (x : Mem GPow) tb (v : E), ProverX64V3Clmul.Runtime.SpecOrFail (Kraken.label! memSpreadLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
+    (fun m ↦ ∃ e, x.spread (u32Arg m .rdx) v = .error e)
     (fun m m' ↦ let out := reg m .rdi
       match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange out errBytes) []
@@ -229,11 +231,12 @@ def LinkPoolsOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs :
       ∀ q ∈ rs, Apart r.1 r.2 q.1 q.2
 
 /-- **`Mem::link(self, a, b)`** (RDI, ESI, EDX; `execute.rs:633`): the model's `link`. The code reads
-its constant pools (`LinkPoolsOk`). -/
+its constant pools (`LinkPoolsOk`); each cell's list is short enough to double its capacity. A failed allocation is the
+only stop. -/
 def MemLinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! memLinkLabel)
+  ∀ σ hm (x : Mem GPow) tb, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! memLinkLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧
-      LinkPoolsOk σ m S (memRegions (reg m .rdi) hm x) tb)
+      LinkPoolsOk σ m S (memRegions (reg m .rdi) hm x) tb ∧ ∀ k, (x.links k).length < 2 ^ 59)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.link (u32Arg m .rsi) (u32Arg m .rdx))
       (fun _ ↦ False) [] (fun _ _ ↦ True) m m')
 

@@ -113,7 +113,8 @@ theorem hash_stage (hp : Placed SegmentLink.code k)
       show ((h2Y kY (.reg h.cR)).eval env).toNat % 256 = _
       rw [eval_h2Y kY_eval hc0]
       exact Nat.mod_eq_of_lt (HashTable.h2 (foldHash32 x)).toNat_lt
-  refine (push_half hp WL G hreh hgo st1 (hd ▸ H') (Rg.of_leaf h9 O1 (by simp) (by simp)) T hpc1
+  refine (push_half (fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) hp WL G hreh (fun σ h _ ↦ hgo σ h)
+    st1 (hd ▸ H') (Rg.of_leaf h9 O1 (by simp) (by simp)) T hpc1
     ((O1.rv (.rsi, hashY kY (.reg h.cR)) (by simp)).trans hash)
     (O1.rv (.rdx, .lit 0) (by simp))
     (h2At_of_h2YL kY_eval hc0 (O1.vr (.mm0, _) List.mem_cons_self))

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopProbe
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Model
 
@@ -15,6 +16,7 @@ with no cell (`ElemAt` at `[]`).
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.MemSpread
 open ProverAsm.Model.Execute (Mem)
@@ -29,7 +31,7 @@ variable [Host] {c : SCtx} {k : Nat}
 theorem miss_step (hP : c.Pre) (hp : Placed code k) {x : Mem GPow} {p : Nat} {todo : List Nat}
     {st : MachineState} (h : PopMiss c k x p todo st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ElemAt c k (x.setLinks p []) todo (x.links p) st' ∨ AtStop st') st := by
+      (fun st' ↦ ElemAt c k (x.setLinks p []) todo (x.links p) st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, rfl, H, hf, hr10⟩ := h
   have hnil : s.x.links p = [] := links_nil_of_find H.inv.held.full.mem.links hf
   rw [hnil, show s.x.setLinks p [] = s.x by rw [← hnil]; exact setLinks_self s.x p]

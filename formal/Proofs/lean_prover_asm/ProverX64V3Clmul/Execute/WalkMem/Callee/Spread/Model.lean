@@ -60,6 +60,27 @@ theorem spreadTo_count {v : E} {u : Nat} : ∀ {ps todo todo' : List Nat} {m m' 
           have := linkedCount_le (u := u) hcell
           omega
 
+/-- **A store** of a cell below `u` does not raise it either. -/
+theorem store_count {v : E} {u p : Nat} {todo : List Nat} {m m1 : Mem T} {b : Bool} (hp : p < u) (h : m.store p v = .ok (b, m1)) :
+    (if b then p :: todo else todo).length + linkedCount m1.cells u ≤ todo.length + linkedCount m.cells u :=
+  (spreadTo_count (v := v) (ps := [p]) (fun q hq ↦ by rw [List.mem_singleton.mp hq]; exact hp) (by
+    rw [Mem.spreadTo_cons, h]
+    simp [Mem.spreadTo, pure, Except.pure])).2
+
+/-- **A pass of the loop** keeps the links below `u`, and the bound of the stack. -/
+theorem pass_count {v : E} {u c N : Nat} {todo todo' : List Nat} {m m' : Mem T} (hl : ∀ c, ∀ p ∈ m.links c, p < u)
+    (hN : (c :: todo).length + linkedCount m.cells u < N)
+    (hs : Mem.spreadTo v (m.links c) (todo, m.setLinks c []) = .ok (todo', m')) :
+    (∀ k, ∀ p ∈ m'.links k, p < u) ∧ todo'.length + linkedCount m'.cells u < N := by
+  obtain ⟨hlinks, hcount⟩ := spreadTo_count (hl c) hs
+  rw [Mem.cells_setLinks] at hcount
+  rw [List.length_cons] at hN
+  refine ⟨fun k p hp ↦ ?_, by omega⟩
+  rw [hlinks, Mem.links_setLinks] at hp
+  split at hp
+  · exact absurd hp List.not_mem_nil
+  · exact hl k p hp
+
 /-- With every link to a cell below `u`, the loop with at least the stack's length plus the linked
 cells below `u` passes is the loop without a bound. -/
 theorem spreadLoop_spreadsTo {v : E} {u : Nat} : ∀ (n : Nat) {todo : List Nat} {m : Mem T},

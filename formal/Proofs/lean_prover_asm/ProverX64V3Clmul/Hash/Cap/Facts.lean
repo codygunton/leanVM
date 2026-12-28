@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.HashTable
+public import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverAsm.Commit.X64.Arith
 public import ProverX64V3Clmul.Hash.CapArith
@@ -54,10 +55,10 @@ abbrev objs : List (Reg64 × Nat) := [(.rdi, 32)]
 def rsAll [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   frameRs 64 objs m0 ++ [(gotAddr "malloc", 8), (gotAddr "memset", 8)]
 
-/-- The function's return, an allocation failure, or, the sizes not small, a stop. -/
+/-- The function's return, a failed allocation's stop, or, the sizes not small, a stop. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FalliblePost rt S σ0 m0 st.data) ∨
-    ProverAsm.Statement.AtAllocFailure st ∨ (¬Small m0 ∧ AtStop st)
+    AllocStop st ∨ (¬Small m0 ∧ AtStop st)
 
 /-- The runtime at `σ0`, the hole left alone and all data memory kept since the entry `m0`. -/
 def Pov [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_g : Nat → BitVec 64)

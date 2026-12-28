@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaMem
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldFree
@@ -20,6 +21,7 @@ segment used more than memory (`2766`), then the links' move (`2767`, `Merge.Mid
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
@@ -300,7 +302,7 @@ theorem ensure_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEnsure
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held
         (passed T (oview T).fullList.length) (DEndQ T mm held)) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kM : ∀ (bl' ab : List Region) (σ' : RtState) (tb' : Option GPowHdr) (g' : Nat → BitVec 64)
       (st' : MachineState), BaseG c it g' → Mid c s t yp p n j es' bl' own ab σ' tb' st' →
       HeldW c p n j yp st'.data.dmem → NextOut c j st'.data.dmem →
@@ -431,7 +433,7 @@ theorem ensure_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     have hin := List.mem_append_left ab hO.blocks.1
     exact quiet_live hL hsoB (b := (ob, outBytes * gs.length)) (List.mem_append_right _ hin)
       (hrest _ (List.mem_append_right _ hin)) (by rw [h45]; exact slot_in hj hi)
-  refine (At2.callS (Stp := AtStop) (B := cLinks0) (H' := NoH)
+  refine (At2.callS (Stp := AllocAbort) (B := cLinks0) (H' := NoH)
     (Pc := fun m ↦ MemCallPre c.rt (c.S + walkFrame) σ (reg m .rdi) hm0 (gless mm) tb m ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ (gless mm).used ≤ (reg m .rsi).toNat)
     (Qc := fun m m' ↦ MemCallPost c.rt (c.S + walkFrame) σ (reg m .rdi) hm0 (gless mm) tb

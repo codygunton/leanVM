@@ -20,6 +20,7 @@ new pages, which hold zeroes, the unwritten cells.
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Swap
 
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem.E2.Callee
@@ -263,7 +264,7 @@ variable [Host] {rt : Runtime} {S : Nat}
 /-- **`Mem::grow`'s run on the `Mem`, its links not bounded by `used`** (`SwapRun`), and the grown
 `Mem` in memory: from `MemCallPre0`, each link at most `idx` (RSI). -/
 theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
-    (tb : Option GPowHdr) : SpecOrStop (Kraken.label! memGrowLabel)
+    (tb : Option GPowHdr) : SpecOrAbort (Kraken.label! memGrowLabel)
     (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
     (fun m m' ↦ ∃ σ' hm' old new keep, SwapRun rt (S + Grow.growFrame) σ σ' (reg m .rdi) hm x
@@ -274,7 +275,7 @@ theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x :
   intro m ⟨P, hidx, hlk⟩
   have e : Kraken.label! memGrowLabel = Kraken.label! MemGrow.entryLabel := rfl
   rw [e]
-  refine ((hg σ hm.pt x.pages).orStop m (growPre P hidx)).mono fun st hs ↦
+  refine (hg σ hm.pt x.pages m (growPre P hidx)).mono fun st hs ↦
     hs.imp_left fun ⟨h1, h2, hQ⟩ ↦ ⟨h1, h2, ?_⟩
   obtain ⟨σ', h', ps, hrt, hused, hhdr, hlen, hlecap, hcap, -, hps, hold, hnew, hiff, -, hno, -, hdf,
     hnd, hne, hsrc, hal⟩ := hQ
@@ -322,7 +323,7 @@ theorem memGrow_run (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x :
 /-- **`Mem::grow` as a call on the `Mem`, its links not bounded by `used`**: from `MemCallPre0`, each
 link at most `idx` (RSI). -/
 theorem memGrow_spec0 (hg : Grow.GrowSpec rt S) (σ : RtState) (hm : MemHdrs) (x : Mem GPow)
-    (tb : Option GPowHdr) : SpecOrStop (Kraken.label! memGrowLabel)
+    (tb : Option GPowHdr) : SpecOrAbort (Kraken.label! memGrowLabel)
     (fun m ↦ MemCallPre0 rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb m ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
     (fun m m' ↦ MemCallPost rt (S + Grow.growFrame) σ (reg m .rdi) hm x tb

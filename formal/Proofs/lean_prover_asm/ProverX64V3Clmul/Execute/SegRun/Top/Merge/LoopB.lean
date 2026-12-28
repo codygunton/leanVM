@@ -249,7 +249,7 @@ theorem HeadB.keep (hL : Layout c) {xb : List Region} {σ : RtState} {b : BitVec
           (a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hBlive))) a1
           (hnwO _ (List.mem_append_right _ hbx)) hx hin
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.agree agO, fun i g hg ↦ ?_,
-      hob, OutsRan.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
+      hob, OutsPin.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
         (fun i hi ↦ hso _ (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩

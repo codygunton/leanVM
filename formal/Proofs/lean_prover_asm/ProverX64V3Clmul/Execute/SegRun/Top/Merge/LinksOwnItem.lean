@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksEnt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksItem
 
@@ -12,11 +14,13 @@ list appended to its key's (`LX.item_walk`), the `Mem` with the new links (`link
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (ReserveAlloc)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 open ProverAsm.Statement.TranscriptTier
 
-open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
+open ProverAsm.Statement.RawVec (coreReserveSym)
 
 open ProverAsm.Model.Execute (Mem)
 
@@ -88,8 +92,8 @@ theorem LoopP.Ok.links_lt (hP : P.Ok d0) (v : Nat) : ∀ k, ∀ q ∈ P.links v 
 /-- **An item of the segment's own** (`2882` to `2968`): its links moved, or a stop. -/
 theorem LoopP.Probe.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
-    (hrs : ReserveSpecFor coreReserveSym 4 4 true P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
-    (hP : P.Ok d0) (h : P.Probe d0 v G j0 x st) (kS : ∀ st', AtStop st' → R st')
+    (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
+    (hP : P.Ok d0) (h : P.Probe d0 v G j0 x st) (kS : ∀ st', AllocAbort st' → R st')
     (kM : ∀ st', P.Moved d0 v G j0 x st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
   obtain ⟨hx1, hx2⟩ := item_full h.item
@@ -150,15 +154,37 @@ theorem LoopP.Probe.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitIma
       exact a2)
     rw [← hsegT] at h1
     exact h1⟩
-  refine (LX.item_walk (X := X) (s := s) (R := fun st' ↦ AtStop st' ∨ ∃ s', X.Dn (fun c ↦
-    if c = (itemKey P.T x).toNat then P.links v c ++ P.T.val x else P.links v c) s' st') hp hL hX hWv hr hrs hcp hf hMl
+  have ek : (itemKey P.T x).toNat = P.T.key x := by
+    unfold itemKey
+    rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt h.keyLt]
+  have hroom : (P.links v (itemKey P.T x).toNat).length + (P.T.val x).length < 2 ^ 59 := by
+    rw [ek]
+    have r1 := (hS.outs.fits P.g (List.mem_of_getElem? (i := 0) (by
+      rw [List.getElem?_drop, Nat.add_zero]
+      exact hS.outs.gj'))).2.2.2.2 (P.T.key x)
+    have r2 : P.links v (P.T.key x) = P.w.1.links (P.T.key x) := by
+      have e : (ensured P.w.1 P.g).links = P.w.1.links := by
+        unfold ensured
+        split
+        · exact ProverAsm.Model.Execute.Mem.links_ensure _
+        · rfl
+      unfold LoopP.links linksTo
+      rw [List.find?_eq_none.mpr fun i hi he ↦ hP.tab.fresh h.item i hi (beq_iff_eq.mp he), e]
+      simp only [Option.map_none, Option.getD_none, List.append_nil, ite_self]
+    have r3 : P.T.val x = P.g.2.1.links (P.T.key x) := by
+      obtain ⟨mp1, m1, m2⟩ := hP.tab.entries
+      have m3 := (m1 (P.T.key x) (P.T.val x)).mpr ⟨x, hx1, hx2, rfl, rfl⟩
+      have m4 := m2 (P.T.key x)
+      rw [m3] at m4
+      exact m4
+    rw [r2, r3]
+    omega
+  refine (LX.item_walk (X := X) (s := s) (R := fun st' ↦ AllocAbort st' ∨ ∃ s', X.Dn (fun c ↦
+    if c = (itemKey P.T x).toNat then P.links v c ++ P.T.val x else P.links v c) s' st') hp hL hX hWv hr hrs hcp hf hroom hMl
     (fun _ ↦ .inl) fun s' _ h' ↦ .inr ⟨s', h'⟩).bind fun st' h' ↦ ?_
   rcases h' with h' | ⟨s', hD⟩
   · exact .done _ (kS st' h')
   -- back to the `Mem`
-  have ek : (itemKey P.T x).toNat = P.T.key x := by
-    unfold itemKey
-    rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt h.keyLt]
   have hlinks : linksOf s'.mp = P.links (v + 1) := by
     rw [hD.links, LoopP.links_own hP h.item h.own, ek]
   obtain ⟨σ2, hm2, tb2, hB⟩ := links_close hL hso henv hM hes htb0 hne (m := st.data) (m' := st'.data) rfl H0 hsegT hlv

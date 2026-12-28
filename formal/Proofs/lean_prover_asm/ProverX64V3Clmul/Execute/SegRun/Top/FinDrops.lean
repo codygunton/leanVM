@@ -52,7 +52,7 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
         ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here c.rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
           BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE) st := by
-  obtain ⟨obl, fx, sb, hF, hx, hc, hpcs, e, o, f⟩ := h.finIn h0 S hz
+  obtain ⟨obl, fx, sb, hF, hx, hc, hpcs, e, o, f, -⟩ := h.finIn (entryHeld_of_pre h0) S hz
   exact ⟨obl, fx, _, rfl, f, Pool.FinishCall.finish_to_drops hp hpT hpC hpA hpD hpS hpK hpO hpR hpG hdk hd h208 hbud hres hcpy halloc hgrow hmal hres24 htls
     hplt hfree hfreeO hSf hF hx hc hpcs e o h.base.at'.1 h.base.at'.2 h.base.df rfl⟩
 

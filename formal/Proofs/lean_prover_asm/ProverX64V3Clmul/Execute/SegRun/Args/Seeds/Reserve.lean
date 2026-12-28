@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.CapFn.Spec
 public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Walks
@@ -21,6 +22,7 @@ the rehash in place is out of reach; there is no entry to move and no block to f
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args.Seeds
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.HashTable ProverAsm.Runtime.Topo.HashSet
 open NativeRustcX64.Sym hiding toNat_sub_of_le
 open ProverAsm.Runtime.Hrk (word_written load_word inRange_at apart_of_off inRange_off)
@@ -28,7 +30,6 @@ open ProverX64V3Clmul.Execute.CapFn (BkOk CapPre CapPost NewTab capFn nbN halfB 
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (HeapSeen BlocksIn)
 open ProverX64V3Clmul.Execute.ExecuteCellClosure0 (code)
 open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt)
-open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (foldHash)
 
@@ -182,7 +183,7 @@ theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 11
 
 /-- **The walk from the entry.** -/
 theorem goReserve (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (hS : rt.budget + 176 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) (he : Ent S add W m0) :
+    (hS : rt.budget + 176 ≤ S) (hstop : ∀ st, AllocAbort st → stop st) (he : Ent S add W m0) :
     AllocGo rt S tb (fun _ ↦ False) W m0 (fun _ _ ↦ True) stop (End add m0) 1 [] ⟨m0, Kraken.label! seedsRehashLabel⟩ := by
   have hS' : 112 ≤ S := by omega
   have hS2 : 112 + (rt.budget + 64) ≤ S := by omega
@@ -322,7 +323,7 @@ theorem seedsReserve_spec (hp : NativeRustcX64.Placed code k') (hpc' : NativeRus
       rsi := h.2.2.2.2.2.2.2.2.2.1
       pos := hpos
       le := hle }
-  have hgo := goReserve (rt := rt) (tb := tb) (stop := AtAllocFailure) hp hpc' hS (fun _ h ↦ h) he
+  have hgo := goReserve (rt := rt) (tb := tb) (stop := AllocAbort) hp hpc' hS (fun _ h ↦ h) he
   rw [← hnil] at hgo
   refine (AllocGo.lone L h0 _ _ σ ⟨m, _⟩ h0.start hgo).monoR fun st' h' ↦ h'.symm.imp_left ?_
   rintro ⟨σ', bs, hl, h1, h2, h3, hd, hret, p, n, rfl, ⟨⟨e, hn, he2, -⟩, hcap, -⟩, hT⟩

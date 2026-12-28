@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.GrowOneAborts
 public import ProverAsm.Runtime.X64.Fmt.Spec
 public import ProverX64V3Clmul.Execute.ErrNew.Spec
 public import ProverX64V3Clmul.Execute.FormatOf
@@ -15,7 +16,7 @@ import ProverAsm.Heavy
 /-!
 # The functions on the `Mem`, from the C library's contracts and the placed code (x86-64)
 
-Each contract at a budget `S` above the C library's `S0` (`LibSpecs`), given the program's code (`WalkMemPlaced`):
+Each contract at a budget `S` above the C library's `S0` (`LibSpecs`), given the program's code (`MemFnsPlaced`):
 
 | Function | `S` |
 |---|---|
@@ -39,7 +40,7 @@ public section
 variable [Host] {rt : Runtime} {S0 S : Nat}
 
 /-- **`Mem::grow`.** -/
-theorem memGrow_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 176 ≤ S) : MemGrowSpec rt S := by
+theorem memGrow_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 176 ≤ S) : MemGrowSpec rt S := by
   obtain ⟨_, hg⟩ := hp.memGrow
   obtain ⟨_, hcg⟩ := hp.cellGrowOne
   obtain ⟨_, hf⟩ := hp.finishGrow
@@ -48,14 +49,14 @@ theorem memGrow_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 176
   exact Swap.memGrow_spec (GrowOne.grow_spec_alloc hg hcg hf (hc.calloc.up (by omega)) hc.malloc hc.realloc hT)
 
 /-- **The links' `reserve_rehash`.** -/
-theorem linksRehash_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 184 ≤ S) :
+theorem linksRehash_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 184 ≤ S) :
     Links.LinksRehashKept rt S := by
   obtain ⟨_, hr⟩ := hp.linksRehash
   obtain ⟨_, hfc⟩ := hp.fallibleCapacity
   exact Links.linksRehash_of_run (rt := rt.withBudget S0) hr hfc hc.seqOk hS
 
 /-- **`Mem::link`.** -/
-theorem memLink_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 248 ≤ S) : MemLinkSpec rt S := by
+theorem memLink_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 248 ≤ S) : MemLinkSpec rt S := by
   obtain ⟨_, hl⟩ := hp.memLink
   obtain ⟨_, hg⟩ := hp.memGrow
   obtain ⟨_, hcg⟩ := hp.cellGrowOne
@@ -66,7 +67,7 @@ theorem memLink_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 248
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 /-- **`ExecError::new`.** -/
-theorem execErrorNew_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 576 ≤ S) :
+theorem execErrorNew_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 576 ≤ S) :
     ExecErrorNewSpec rt S := by
   obtain ⟨_, he⟩ := hp.execErrorNew
   obtain ⟨S', rfl⟩ : ∃ S', S = S' + 144 := ⟨S - 144, by omega⟩
@@ -78,21 +79,21 @@ theorem execErrorNew_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 
     (show S0 + 32 ≤ S' by omega) hfmt σ).orStop
 
 /-- **`Mem::conflict`.** -/
-theorem memConflict_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
+theorem memConflict_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
     MemConflictSpec rt S := by
   obtain ⟨_, hk⟩ := hp.conflict
   have h := Conflict.memConflict_spec hk (execErrorNew_of_lib hp hc (S := S - 80) (by omega))
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 /-- **`Mem::spread`**, the table of `g`'s powers kept by a failed call too. -/
-theorem memSpread_of_lib (hp : WalkMemPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) :
+theorem memSpread_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) :
     Spread.MemSpreadKeepSpec rt S := by
   obtain ⟨_, hk⟩ := hp.spread
   obtain ⟨_, hu⟩ := hp.u32GrowOne
   obtain ⟨_, hf⟩ := hp.finishGrow
   have h := Spread.mem_spread_keep hk (S := S - 352) (hc.malloc.up (by omega)) (hc.free.up (by omega))
     (memGrow_of_lib hp hc (by omega)) (memConflict_of_lib hp hc (by omega))
-    (GrowOneU32.u32_spec hu (FinishGrow.fg_spec hf hc.malloc hc.realloc (Nat.le_refl _)) (by omega))
+    (ProverX64V3Clmul.Runtime.u32_abort hu (FinishGrow.fg_spec hf hc.malloc hc.realloc (Nat.le_refl _)) (by omega))
   rwa [Nat.sub_add_cancel (by omega)] at h
 
 end

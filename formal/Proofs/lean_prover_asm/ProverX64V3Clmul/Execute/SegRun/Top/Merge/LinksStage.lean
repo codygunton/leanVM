@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksDone
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.TakeStep
@@ -18,11 +20,13 @@ import all ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksWalks
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (ReserveAlloc)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 open ProverAsm.Statement.TranscriptTier
 
-open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
+open ProverAsm.Statement.RawVec (coreReserveSym)
 
 open ProverAsm.Model.Execute (WalkState Mem)
 
@@ -145,9 +149,9 @@ theorem TakenAt.loop (h : TakenAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T
 
 /-- **The links' stage**: from output `j`'s links taken next (`2767`) to the events (`3022`), or a stop. -/
 theorem links_stage (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame))
-    (hrs : ReserveSpecFor coreReserveSym 4 4 true c.rt (c.S + walkFrame)) (hcp : MemcpySpec (c.S + walkFrame))
+    (hrs : ReserveAlloc coreReserveSym 4 4 c.rt (c.S + walkFrame)) (hcp : MemcpySpec (c.S + walkFrame))
     (h : MidAt c s t yp p n j es' bl own ab σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ LinksOut c s t yp p n j es' own ab st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st := by
   have hL := C.layout
   have hK := C.kit
   obtain ⟨it, g, hg, hA⟩ := h.mid.toTake hL hK
@@ -200,7 +204,7 @@ theorem links_stage (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame)
       P.j = j →
       P.es' = es' → P.own ⊆ own → P.ab = ab → P.Ok0 st.data.dmem → ∀ {v : Nat} {bl : List Region} {σ : RtState}
         {tb : Option GPowHdr}, (lview P.T).fullList.length ≤ v → P.St 3022 bl σ tb [] (P.mem v) st' →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ LinksOut c s t yp p n j es' own ab st') st' := by
+      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st' := by
     intro st' P e1 e2 e3 e4 e5 e6 e7 e8 hsub e9 hP v bl σ tb hv hS
     subst e1 e2 e3 e4 e5 e6 e7 e8 e9
     exact .done _ (.inr (hS.events hL hP hv hsub))

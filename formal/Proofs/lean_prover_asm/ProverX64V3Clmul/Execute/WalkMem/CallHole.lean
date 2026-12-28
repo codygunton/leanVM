@@ -1,6 +1,8 @@
 module
 
 import ProverAsm.Heavy
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.Mono
@@ -23,6 +25,7 @@ callee's contract at every runtime `rt.holed H` that also owns bytes `H` of the 
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 
 open ProverAsm.Model.Execute (Mem)
@@ -35,7 +38,7 @@ open ProverX64V3Clmul.Hints
 
 /-- **`Mem::grow`** (`MemGrowSpec`), the hole left alone. -/
 def MemGrowHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! memGrowLabel)
+  ∀ σ hm (x : Mem GPow) tb, SpecOrAbort (Kraken.label! memGrowLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
       x.used ≤ (reg m .rsi).toNat)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.grow (reg m .rsi).toNat)

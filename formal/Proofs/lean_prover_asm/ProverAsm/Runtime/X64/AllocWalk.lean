@@ -14,7 +14,7 @@ the ranges `Ws` that a walk writes, then those that it only reads.
 
 - `Rng`: what a range of a walk needs: it is data memory off the function's stack, and among the bytes `A`.
 - `allocWalk`: a walk from a machine state inside a segment, by its leaves, with what each keeps: the frame's words `ex` and the pushed
-  registers (`Frm`), all bytes off the stack and off `Ws` (`SameOffAreas`), and `Ran`.
+  registers (`Frm`), all bytes off the stack and off `Ws` (`OffWs`), and `Ran`.
 - `Frm.call`: the frame at the return of a call. `heapAt`: the state at a call of the allocator.
 - `memsetStep`: a call of `memset` is a step of a segment.
 -/
@@ -42,7 +42,7 @@ def RetSame (m0 m : MachineData) : Prop :=
   ∀ i < 8, m.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 i)
 
 /-- Memory `d'` is as `d` off the stack of the call entered at `m0` and off the ranges `Ws`. -/
-def SameOffAreas (S : Nat) (m0 : MachineData) (Ws : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop :=
+def OffWs (S : Nat) (m0 : MachineData) (Ws : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop :=
   ∀ q, ¬ scratchRet m0 S q → (∀ w ∈ Ws, ¬ InRange w.1 w.2 q) → d'.get? q = d.get? q
 
 end
@@ -161,7 +161,7 @@ theorem allocWalk {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cu
     (cont : ∀ lf ∈ lv, ∀ st1, lf.Holds (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k st1 →
       Kept st.data.dmem st1.data.dmem →
       SameOutside st.data.dmem st1.data.dmem (InLim (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) lim) →
-      SameOffAreas S m0 Ws st.data.dmem st1.data.dmem → Ran S W m0 bs st.data.dmem st1.data.dmem →
+      OffWs S m0 Ws st.data.dmem st1.data.dmem → Ran S W m0 bs st.data.dmem st1.data.dmem →
       Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st1) :
     Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
   subst hro
@@ -301,7 +301,7 @@ theorem goWalk {code : List Directive} {k' : Nat} {jt : List (Nat × Nat)} {cuts
     (cont : ∀ lf ∈ lv, ∀ st1, lf.Holds (wenv F m0 Ws Rs st.data (Host.addrOf (k' + j)).toBitVec) k' st1 →
       Kept st.data.dmem st1.data.dmem →
       SameOutside st.data.dmem st1.data.dmem (InLim (wenv F m0 Ws Rs st.data (Host.addrOf (k' + j)).toBitVec) lim) →
-      SameOffAreas S m0 Ws st.data.dmem st1.data.dmem → AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st1) :
+      OffWs S m0 Ws st.data.dmem st1.data.dmem → AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st1) :
     AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st :=
   .run (allocWalk hp hw h0 hF hstk hWs hRs hW2 hWR hpc hj hro hsz hr hl hk ha hb lim hlim hlo hbF
     fun lf hlf st1 h1 h2 h3 h4 h5 ↦ .done _ (.inr ⟨h5, cont lf hlf st1 h1 h2 h3 h4⟩))
@@ -313,7 +313,7 @@ theorem goMemset {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S)
     (cont : ∀ st1, st1.pc = retOf st.data → (∀ g, calleeSaved g = true → st1.data.regs.get64 g = st.data.regs.get64 g) →
       Frm S F 8 ex pu m0 st1.data → (∀ j < (reg st.data .rdx).toNat, st1.data.dmem.get? (reg st.data .rdi + BitVec.ofNat 64 j) =
         some (UInt8.ofNat (reg st.data .rsi).toNat)) → Kept st.data.dmem st1.data.dmem →
-      SameOffAreas S m0 [(reg st.data .rdi, (reg st.data .rdx).toNat)] st.data.dmem st1.data.dmem →
+      OffWs S m0 [(reg st.data .rdi, (reg st.data .rdx).toNat)] st.data.dmem st1.data.dmem →
       AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st1) : AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st := by
   refine .run (memsetStep h h0 hb hS hpc hr fun st1 ⟨h1, h2, ⟨⟨_, ⟨_, h3, h4, h5⟩, h6⟩, h7⟩, h8⟩ ↦ .inr ?_)
   have hs : ∀ q, ¬ InRange (reg st.data .rdi) (reg st.data .rdx).toNat q → ¬ scratch st.data S' q →

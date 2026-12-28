@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.GrowOneAbort
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkLinked
 
 /-!
@@ -12,8 +14,9 @@ cell pushed when it was linked (`linked_step`), at the next cell (`next_step`).
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (GrowOneAbortFor GrowFits)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Statement.RawVec (GrowOneSpecFor)
 open ProverAsm.Model.Execute (Mem Cell)
 open ProverAsm.Model.Hints (GPow)
 
@@ -42,20 +45,20 @@ theorem store_ok_eq {x x' : Mem GPow} {p : Nat} {v : LeanVM.Parameters.E} {b : B
 
 /-- **A store that succeeds.** -/
 theorem store_ok (hP : c.Pre) (hp : Placed ProverX64V3Clmul.Execute.MemSpread.code k)
-    (hg : MemGrowSpec c.rt c.S) (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 c.rt c.S) :
+    (hg : MemGrowSpec c.rt c.S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S) :
     StoreOk c k := by
-  intro x todo p ps b x' st hs h
+  intro x todo p ps b x' st hs hlen h
   obtain ⟨hnc, hb, hx'⟩ := store_ok_eq hs
-  have hstop : ∀ st', AtStop st' → Eventually (step1 Host.exe)
-      (fun st'' ↦ ElemAt c k x' (if b then p :: todo else todo) ps st'' ∨ AtStop st'') st' :=
+  have hstop : ∀ st', AllocAbort st' → Eventually (step1 Host.exe)
+      (fun st'' ↦ ElemAt c k x' (if b then p :: todo else todo) ps st'' ∨ AllocAbort st'') st' :=
     fun st' h' ↦ .done _ (.inr h')
   subst hb hx'
   refine (ensure_step hP hp hg x todo p ps st h).bind fun st1 h1 ↦
     h1.elim (fun h1 ↦ ?_) (hstop st1)
   have hlt : p < (x.ensure p).used := by rw [Mem.used_ensure]; omega
-  refine look_step hP hp _ todo p ps st1 h1 hlt hstop (fun _ _ hw hne ↦ absurd ⟨hw, hne⟩ hnc)
+  refine look_step hP hp _ todo p ps st1 h1 hlt (fun _ _ hw hne ↦ absurd ⟨hw, hne⟩ hnc)
     fun st2 _ h2 ↦ ?_
-  refine (linked_step hP hp hgo _ todo p ps _ st2 h2).bind fun st3 h3 ↦
+  refine (linked_step hP hp hgo _ todo p ps _ st2 hlen h2).bind fun st3 h3 ↦
     h3.elim (fun h3 ↦ next_step hP hp _ _ p ps st3 h3) (hstop st3)
 
 end

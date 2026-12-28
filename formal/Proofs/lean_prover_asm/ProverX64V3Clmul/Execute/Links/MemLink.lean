@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.Links.MemSlot
+public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Execute.Links.SegLink
 public import ProverX64V3Clmul.Execute.WalkMem.LinksLt
 
@@ -17,7 +18,7 @@ with 64 bytes of stack above the callees', from the contracts of `Mem::grow`, of
 namespace ProverX64V3Clmul.Execute.Links
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-open ProverAsm.Statement.RawVec (GrowOneSpecFor)
+open ProverX64V3Clmul.Runtime (AllocAbort GrowOneAbortFor GrowFits)
 open ProverAsm.Runtime.HashTable (foldHash32)
 open ProverX64V3Clmul.Execute.WalkMem ProverX64V3Clmul.Execute.WalkMem.Swap
 open ProverX64V3Clmul.Execute.SegWalk (u32Arg)
@@ -44,6 +45,23 @@ theorem markM_used (m : Mem GPow) (x : Nat) : (markM m x).used = m.used := by
 
 theorem ensure_linksM (m : Mem GPow) (x : Nat) : (m.ensure x).links = m.links := by
   unfold Mem.ensure; split <;> rfl
+
+/-- A covered cell is below `used`. -/
+theorem used_ensure (m : Mem GPow) (x : Nat) : x < (m.ensure x).used := by
+  unfold Mem.ensure
+  split
+  · exact Nat.lt_succ_self x
+  · omega
+
+/-- `linkTo` appends one link at most. -/
+theorem linkTo_len (m : Mem GPow) (x y c : Nat) : ((m.linkTo x y).links c).length ≤ (m.links c).length + 1 := by
+  rw [linkTo_eqM]
+  dsimp only
+  rw [markM_links, ensure_linksM]
+  split
+  · rename_i e
+    rw [e, List.length_append, List.length_singleton]
+  · exact Nat.le_succ _
 
 /-- `linkTo`'s links: the old ones and `y`. -/
 theorem mem_linkToM {m : Mem GPow} {x y c p : Nat} (h : p ∈ (m.linkTo x y).links c) :
@@ -77,14 +95,14 @@ theorem push_stageM (hp : Placed MemLink.code k)
     (W : MHalfWalks MemLink.code (jumpTable MemLink.code) h)
     (hK : ∀ env : Env, (h.k9 = true → env.regs .r9 = foldC) → h.mK.eval env = foldC)
     (WL : Walks MemLink.code (jumpTable MemLink.code) memCuts h.L) (P : c.Pre)
-    (hreh : LinksRehashKept c.rt c.S) (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 c.rt c.S)
-    (st : MachineState) (hA : AtM c h k h.hash x y x1 st) :
+    (hreh : LinksRehashKept c.rt c.S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S)
+    (hlen : (x1.links x.toNat).length ≤ 2 ^ 59) (st : MachineState) (hA : AtM c h k h.hash x y x1 st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 h2, MB c σ2 h2 { x1 with
           links := fun k ↦ if k = x.toNat then x1.links x.toNat ++ [y.toNat] else x1.links k }
           st'.data.dmem ∧
         Body (c.lctx h.L) x y foldC st'.data ∧
         (h.L.last = false → reg st'.data .r14 = c.ma) ∧ st'.pc = Host.addrOf (k + h.L.fin)) ∨
-      AtStop st') st := by
+      AllocAbort st') st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   obtain ⟨-, hsz, ho, hpl⟩ := MHalf.wf_facts W.wf
   have G : (c.lctx h.L).Geo := P.geo hsz (by rw [ho, hsz]; decide) hpl
@@ -120,7 +138,10 @@ theorem push_stageM (hp : Placed MemLink.code k)
         (O1.rv (.r9, h.mK) (by
           have h9' : h.L.k9 = true := h9
           simp [h9'])).trans hKe, hm1.df.trans Rg.df⟩
-  refine (push_half hp WL G hreh hgo st1 (hd ▸ H) Rg1 T hpc1
+  refine (push_half (fun _ h ↦ h) hp WL G hreh (fun σ v hc m hm ↦ hgo σ v m ⟨hm, by
+    rw [hmp] at hc
+    unfold GrowFits
+    omega⟩) st1 (hd ▸ H) Rg1 T hpc1
     ((O1.rv (.rsi, hashY h.mK (.reg .rdx)) (by simp)).trans hash)
     (O1.rv (.rdx, .lit 0) (by simp))
     (h2At_of_h2YL hKe hc0 (O1.vr (.mm0, _) List.mem_cons_self))
@@ -154,23 +175,20 @@ theorem half_stageM (hp : Placed MemLink.code k)
     (hK : ∀ env : Env, (h.k9 = true → env.regs .r9 = foldC) → h.mK.eval env = foldC)
     (WL : Walks MemLink.code (jumpTable MemLink.code) memCuts h.L) (P : c.Pre)
     (hg : MemGrowRun c.rt c.S) (hreh : LinksRehashKept c.rt c.S)
-    (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 c.rt c.S)
+    (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S) (hlen : (x1.links x.toNat).length ≤ 2 ^ 59)
     (hlk : x1.used ≤ x.toNat → ∀ c', ∀ p ∈ x1.links c', p ≤ x.toNat) (st : MachineState)
     (hdi : h.ent = true → reg st.data .rdi = c.ma) (hA : AtM c h k h.cov x y x1 st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 h2, MB c σ2 h2 (x1.linkTo x.toNat y.toNat)
           st'.data.dmem ∧ Body (c.lctx h.L) x y foldC st'.data ∧
         (h.L.last = false → reg st'.data .r14 = c.ma) ∧ st'.pc = Host.addrOf (k + h.L.fin)) ∨
-      AtStop st') st := by
+      AllocAbort st') st := by
   refine (cov_stage hp W P hg hlk st hdi hA).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
   swap
   · exact .done _ (.inr h1)
-  refine (cell_stage hp W P st1 h1).bind fun st2 h2 ↦ ?_
-  rcases h2 with h2 | h2
-  swap
-  · exact .done _ (.inr h2)
+  refine (cell_stage hp W P st1 (used_ensure x1 x.toNat) h1).bind fun st2 h2 ↦ ?_
   rw [linkTo_eqM]
-  exact push_stageM hp W hK WL P hreh hgo st2 h2
+  exact push_stageM hp W hK WL P hreh hgo (by rw [markM_links, ensure_linksM]; exact hlen) st2 h2
 
 /-! ## The entry -/
 
@@ -410,10 +428,11 @@ theorem exit_stageM (hp : Placed MemLink.code k) (P : c.Pre) {σ1 : RtState} {h1
 `Mem::grow`'s run on the `Mem`. -/
 theorem mem_link_spec_of {k : Nat} (hp : Placed MemLink.code k) {rt : Runtime} {S : Nat}
     (hg : MemGrowRun rt S) (hreh : LinksRehashKept rt S)
-    (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 rt S) : MemLinkSpec rt (S + 64) := by
+    (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) : MemLinkSpec rt (S + 64) := by
   intro σ hm x0 tb m0 hpre
   let c : MCtx := ⟨rt, S, σ, hm, x0, tb, m0⟩
-  have P : c.Pre := hpre
+  have P : c.Pre := ⟨hpre.1, hpre.2.1⟩
+  have hlen : ∀ k, (x0.links k).length < 2 ^ 59 := hpre.2.2
   let x : UInt32 := UInt32.ofBitVec ((reg m0 .rsi).setWidth 32)
   let y : UInt32 := UInt32.ofBitVec ((reg m0 .rdx).setWidth 32)
   have hx : x.toNat = u32Arg c.m0 .rsi := rfl
@@ -421,7 +440,7 @@ theorem mem_link_spec_of {k : Nat} (hp : Placed MemLink.code k) {rt : Runtime} {
   have hlt : ∀ c', ∀ p ∈ x0.links c', p < x0.used := P.call.held.full.linksLt
   rw [show Kraken.label! memLinkLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   refine (entry_stageM hp P hx hy).bind fun st1 ⟨A1, hdi⟩ ↦ ?_
-  refine (half_stageM (h := mhalfA) hp mhalfA_walks (fun _ _ ↦ kY_eval) memA_walks P hg hreh hgo
+  refine (half_stageM (h := mhalfA) hp mhalfA_walks (fun _ _ ↦ kY_eval) memA_walks P hg hreh hgo (hlen _).le
     (fun hu c' p hp' ↦ Nat.le_of_lt (Nat.lt_of_lt_of_le (hlt c' p hp') hu)) st1 (fun _ ↦ hdi)
     A1).bind fun st2 h2 ↦ ?_
   rcases h2 with ⟨σ2, h2, B2, R2, h142, hpc2⟩ | h2
@@ -429,6 +448,7 @@ theorem mem_link_spec_of {k : Nat} (hp : Placed MemLink.code k) {rt : Runtime} {
   · exact .done _ (.inr h2)
   refine (mov_stage hp P st2 B2 R2 (h142 rfl) hpc2).bind fun st3 A3 ↦ ?_
   refine (half_stageM (h := mhalfB) hp mhalfB_walks (fun _ h9 ↦ h9 rfl) memB_walks P hg hreh hgo
+    ((linkTo_len _ _ _ _).trans (hlen _))
     (fun hu c' p hp' ↦ ?_) st3 (fun h' ↦ (Bool.false_ne_true h').elim) A3).bind fun st4 h4 ↦ ?_
   · -- The first half's new link is to `y` itself.
     rcases mem_linkToM hp' with hp' | rfl
@@ -448,7 +468,7 @@ theorem mem_link_spec_of {k : Nat} (hp : Placed MemLink.code k) {rt : Runtime} {
 links' `reserve_rehash` and of `RawVec<u32>::grow_one`. -/
 theorem mem_link_spec {k : Nat} (hp : Placed MemLink.code k) {rt : Runtime} {T : Nat}
     (hg : Grow.GrowSpec rt T) (hreh : LinksRehashKept rt (T + Grow.growFrame))
-    (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 rt (T + Grow.growFrame)) :
+    (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt (T + Grow.growFrame)) :
     MemLinkSpec rt (T + Grow.growFrame + 64) :=
   mem_link_spec_of hp (fun σ hm x tb ↦ memGrow_run hg σ hm x tb) hreh hgo
 

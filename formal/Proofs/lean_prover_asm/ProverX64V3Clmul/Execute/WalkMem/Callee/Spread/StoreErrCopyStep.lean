@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreErrConf
 
 /-!
@@ -12,6 +13,7 @@ below `2^63`), the error moved down the frame, to `238`; `wErr`: the error copie
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute.MemSpread
 open ProverX64V3Clmul.KeccakGkr (Frame not_inRange_of_apart' free_call_off toNat_add_of_lt)
@@ -39,7 +41,7 @@ variable [Host] {c : SCtx} {k : Nat}
 /-- **The error to the result, the moved `Vec` freed.** -/
 theorem err_copy_step (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S)
     {st : MachineState} (h : AtConf c k st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtErrEnd c k st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtErrEnd c k st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, todo, mh, eb, f, pc, E, hnew, hpcw, hf0⟩ := h
   have hF0 := hP.F_toNat
   have hTT := hP.1.rt.1.1

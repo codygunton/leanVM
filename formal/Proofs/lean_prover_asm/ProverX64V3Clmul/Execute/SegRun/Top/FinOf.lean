@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # `finish`'s premises from `AtFin` and the pool (x86-64)
 
-`AtFin.finIn`: the cut `AtFin` of `segments::run`, the call's own precondition at its entry (`SegRunPre`), the pool there (`AtSite`) and the stacks'
+`AtFin.finIn`: the cut `AtFin` of `segments::run`, the call's read-only objects at its entry (`EntryHeld`), the pool there (`AtSite`) and the stacks'
 sizes give all that `finish_to_drops` asks of `finish`'s values, and the form of the run's rows that the build reads (`RowSetForm`).
 
 - `Parts.perm`: the passes' facts do not depend on the order of an output's blocks, so the order may be that of the outputs' drops;
@@ -21,7 +21,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg)
-open ProverX64V3Clmul.Execute.ExecOnce (SegRunPre AppendRoAt)
+open ProverX64V3Clmul.Execute.ExecOnce (AppendRoAt)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt rowSetBlocks tableHdr memBytes)
 open ProverX64V3Clmul.Pool.FinishCall (FinG outA)
 open ProverX64V3Clmul.Trace.Append (Tbl centry)
@@ -56,10 +56,10 @@ theorem nodup_of_disjoint {l : List Region} (h : l.Pairwise fun a b ↦ Apart a.
 
 /-- **`RowSet::append`'s read-only objects at the cut**: as they were at the entry (`Sofar.image`). -/
 theorem AtFin.appendRo (h : AtFin c s t yp p m es' bl own σ tb st)
-    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) : AppendRoAt st.data.dmem := by
+    (h0 : EntryHeld c) : AppendRoAt st.data.dmem := by
   have same : ∀ {a : BitVec 64} {k v : Nat}, (∀ i < k, RoByte c (a + BitVec.ofNat 64 i)) → WordAt c.m0.dmem a k v →
       WordAt st.data.dmem a k v := fun hq hw ↦ hw.of_agree fun i hi ↦ (h.base.sofar.image _ (hq i hi)).2.2
-  obtain ⟨h1, h2, h3⟩ := h0.segRo.1.2.2.2.2.2.1
+  obtain ⟨h1, h2, h3⟩ := h0.ro.2.2.2.2.2.1
   refine ⟨fun v hv ↦ ⟨same (fun i hi ↦ roByte_of (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_map.2 ⟨v, hv, rfl⟩)))) (inRange_ofLt hi)) (h1 v hv).1, (h1 v hv).2⟩, h2, same (fun i hi ↦ roByte_of tls_ro ?_) h3⟩
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← ad_add]
@@ -85,7 +85,7 @@ theorem PartsHeap.outLay {d : DataMem} {ob : BitVec 64} {obl : Nat → List Regi
 
 /-- **`FinCut` from `AtFin`**, for the pool at the cut. -/
 theorem AtFin.finCut (h : AtFin c s t yp p m es' bl own σ tb st)
-    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
+    (h0 : EntryHeld c) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
     (S : AtSite c P σ l tb (bl ++ own) st.data.dmem) {z : StackParts} (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd) :
     ∃ obl fx sb rh Nr hk nk hc hl X N pcs n hd,
       FinCut c P σ l st.data.dmem bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd ∧ RowsAligned st.data.dmem (c.ra + 48#64) := by
@@ -196,17 +196,17 @@ theorem FinCut.form {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {d : DataMem}
 /-- **All that `finish` asks, from `AtFin`**: the outputs' blocks `obl`, the fixups' counts `fx` and the bytes `sb` that the fixups read are chosen; the
 values are memory's (`finG`). `S` is the pool at the cut, `hz` the callees' stacks. -/
 theorem AtFin.finIn (h : AtFin c s t yp p m es' bl own σ tb st)
-    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
+    (h0 : EntryHeld c) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
     (S : AtSite c P σ l tb (bl ++ own) st.data.dmem) {z : StackParts} (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd) :
     ∃ obl fx sb, (finG c P σ l st.data.dmem obl fx z).FinPre c.rt ∧ (finG c P σ l st.data.dmem obl fx z).FixPre sb ∧
       (finG c P σ l st.data.dmem obl fx z).CntPre c.ra ∧ (finG c P σ l st.data.dmem obl fx z).SrcPcs ∧
       (finG c P σ l st.data.dmem obl fx z).FinEntry ∧ (finG c P σ l st.data.dmem obl fx z).OutsHeap obl ∧
-      (finG c P σ l st.data.dmem obl fx z).RowSetForm st.data.dmem := by
+      (finG c P σ l st.data.dmem obl fx z).RowSetForm st.data.dmem ∧ PassOff (finG c P σ l st.data.dmem obl fx z) c.ra := by
   obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, n, hd, K, al⟩ := h.finCut h0 S hz
   have hF := K.finPre
   obtain ⟨e, hx, hC⟩ := h.passPre h0 K.parts (F := finG c P σ l st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
     K.passOff
-  exact ⟨obl, fx, sb, hF, hx, hC, h.srcPcs rfl rfl hF.stack hF.rows, e, K.outsHeap, K.form al⟩
+  exact ⟨obl, fx, sb, hF, hx, hC, h.srcPcs rfl rfl hF.stack hF.rows, e, K.outsHeap, K.form al, K.passOff⟩
 
 end
 

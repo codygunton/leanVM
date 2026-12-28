@@ -6,13 +6,14 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkEnsure
 # `Mem::spread` (x86-64): the cell looked up and stored
 
 `look_step`: from the page's bound (`149`, `AtBound`), `p < used`, `wBound` checks the page (its
-panic is a stop), `wPage` reads the page's pointer, `wCell` reads the cell: written with another
+panic is dead), `wPage` reads the page's pointer, `wCell` reads the cell: written with another
 word, the call of `Mem::conflict` (`ConfAt`); else `v` and the state written stored, at `180`
 (`AtLinked`), AL `1` exactly when the cell was linked.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute.MemSpread
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
@@ -72,13 +73,23 @@ theorem apart_sub_right {a b : BitVec 64} {n N o k : Nat} (h : Apart a n b N) (h
   unfold Apart at *
   omega
 
+open NativeRustcX64.Sym in
+/-- **An index below its bound fails no check** `¬ i < b`. -/
+theorem not_ult_dead [Kraken.Labels] {env : Env} {i b : Sym} {x n : Nat}
+    (hc : (SBool.not (.cmp .ult .W64 i b)).eval env = true) (hi : i.eval env = BitVec.ofNat 64 x)
+    (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 64) : False := by
+  have e : (!CmpOp.apply .ult .W64 (i.eval env) (b.eval env)) = true := hc
+  rw [hi, hb] at e
+  simp only [CmpOp.apply, low_W64, BitVec.ult, WalkMem.E1.toNat_ofNat_lt hn,
+    WalkMem.E1.toNat_ofNat_lt (h.trans hn), h, decide_true, Bool.not_true, Bool.false_eq_true] at e
+
 variable [Host] {c : SCtx} {k : Nat}
 
 /-- **The cell looked up and stored**: from the page's bound with `p < used`, the call of
 `Mem::conflict` when the cell is written with another word, else the cell stored, at `180`. -/
 theorem look_step (hP : c.Pre) (hp : Placed code k) (x1 : Mem GPow) (todo : List Nat) (p : Nat)
     (ps0 : List Nat) (st : MachineState) (h : AtBound c k x1 todo p ps0 st) (hlt : p < x1.used)
-    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop}
     (hconf : ∀ st', ConfAt c k x1 todo p ps0 st' → (x1.cells p).state = .written →
       (x1.cells p).word ≠ c.v → Eventually (step1 Host.exe) R st')
     (hstore : ∀ st', ¬ ((x1.cells p).state = .written ∧ (x1.cells p).word ≠ c.v) →
@@ -106,7 +117,8 @@ theorem look_step (hP : c.Pre) (hp : Placed code k) (x1 : Mem GPow) (todo : List
     match_body trivial trivial E.regs.1 E.regs.2.1 E.regs.2.2 trivial trivial
   obtain ⟨hb1, hrax1, hrcx1, hrdi1, hk1, hmem1⟩ := wBound_S1
   refine walk_then hp wBound_eq hwf1 ⟨rfl, trivial, trivial⟩ hpc hm1
-    ⟨fun st1 ⟨_, _, hpc1⟩ ↦ hstop _ ⟨_, by simp [stopEntries], hpc1.1⟩,
+    ⟨fun st1 ⟨_, ⟨hc, _⟩, _⟩ ↦ (not_ult_dead hc (eval_pageIdx h14 hp32)
+        (ProverX64V3Clmul.Execute.WalkMem.E1.load_of_wordAt (off := 16) (by rw [senv_base1]; exact hM.pages.len)) hpgi hpages64).elim,
       fun st1 ⟨hm1', _, hpc1⟩ ↦ ?_, trivial⟩
   have E1' := E.leaf0 hP hwf1 hm1' hb1 hmem1 (keepsAll_sub hk1 (by simp))
   have h14' : reg st1.data .r14 = BitVec.ofNat 64 p :=

@@ -222,7 +222,7 @@ theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : D
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits,
       hobj.agree fun x hx ↦ ag x (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2,
       fun i g hg ↦ ?_, hob,
-      OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsPin.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr)
           ((by decide : ∀ r ∈ heldW, (r.1 + r.2 ≤ 684 ∨ 688 ≤ r.1) ∧ (r.1 + r.2 ≤ 936 ∨ 952 ≤ r.1) ∧
           (r.1 + r.2 ≤ 36 ∨ 40 ≤ r.1) ∧ (r.1 + r.2 ≤ 160 ∨ 168 ≤ r.1)) r hr))

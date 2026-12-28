@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Args.Glue
 public import ProverX64V3Clmul.Execute.SegRun.Args.Model
 public import ProverX64V3Clmul.Execute.SegRun.Args.Values
@@ -33,6 +34,7 @@ measure.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.FieldE
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (Prediction Arg predArgs foldHash)
@@ -318,7 +320,7 @@ def μ (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Nat
 /-- The return `ArgsSpec` asks for, or a stop. -/
 def Q (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    ArgsPost c.rt c.S c.σ c.p c.m0 st.data) ∨ AtStop st
+    ArgsPost c.rt c.S c.σ c.p c.m0 st.data) ∨ AllocAbort st
 
 end
 

@@ -354,9 +354,16 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       fun i g hg ↦ (fun ho ↦ ⟨ho.1, ho.2.1, by
         obtain ⟨fx, fp, ctrl, tt, cp, nch, addr, hA, -⟩ := ho.2.2
         exact ⟨fx, fp, ctrl, tt, cp, nch, addr, hA⟩⟩) (houts i g hg),
-      hM.own, hM.held, hM.base, hM.stop, hM.num, hM.held.cap,
+      hM.own, hM.held.toOutsRan, hM.base, hM.stop, hM.num, hM.held.cap,
       it, fx, _, hcut, fun q ⟨k, hk, _, _, _, _, _, _, _, hA, hq⟩ ↦ (hA.2 q hq).imp (slot_sub hk) fun hq ↦ ⟨k, hk, hq⟩⟩,
     h.ownLive, h.disj, h.objs⟩
+
+/-- **The outputs' array is the segments' run's** (`Ctx.pin`), at the word that has its address. -/
+theorem MergeAt.pinned {i k : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) (ob : BitVec 64)
+    (h24 : WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat) : c.pin ob := by
+  obtain ⟨_, _, _, ob', _, hM⟩ := h.model
+  obtain rfl : ob = ob' := BitVec.eq_of_toNat_eq (h24.2.symm.trans hM.base.2)
+  exact hM.held.pin
 
 /-- **Part (e)**: from output `j` merged to the next merge head, or past the last output to
 `finish`. -/
@@ -368,7 +375,7 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
         MergeHead c s t yp p n (j + 1) es' bl own σ tb st') ∨
       (j + 1 = segmentCount n c.threads ∧ AtFin c s t yp p n es' bl own σ tb st' ∧
-        SiteAt c σ tb (bl ++ own) st'.data.dmem)) st := by
+        SiteAt c σ tb (bl ++ own) st'.data.dmem ∧ ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob)) st := by
   have h := hO.at'
   have hso := h.base.sofar
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
@@ -398,7 +405,7 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
   · rw [ite_eq_left (hx.mpr hlast)] at hat
     have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     rw [hlast, hlen] at hA
-    exact .inr ⟨hlast.trans hlen, hA.atFin hCnt, hA.site⟩
+    exact .inr ⟨hlast.trans hlen, hA.atFin hCnt, hA.site, hA.pinned⟩
   · rw [ite_eq_right (fun e ↦ hlast (hx.mp e))] at hat
     have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     have hj : j + 1 < segmentCount n c.threads := by omega

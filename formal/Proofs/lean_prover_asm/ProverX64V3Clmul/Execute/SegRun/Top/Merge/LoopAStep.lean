@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 
 /-!
@@ -15,9 +16,10 @@ entries filled, reaches `cSteps` with `StepsP` (`LoopA.final`, `steps_next`). `v
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (allocFailureEntries)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
@@ -79,7 +81,7 @@ theorem allocA_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
       (HeadAP c s t yp p n j es' bl own tb lines) g st c.rel)
-    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kV : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecA (VecAP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → Eventually (step1 Host.exe) R st')
@@ -507,7 +509,7 @@ theorem allocA_toSteps (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
       (HeadAP c s t yp p n j es' bl own tb lines) g st c.rel)
-    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → Eventually (step1 Host.exe) R st') :

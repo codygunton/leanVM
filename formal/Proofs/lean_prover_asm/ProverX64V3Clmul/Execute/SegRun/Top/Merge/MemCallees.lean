@@ -9,10 +9,10 @@ import ProverAsm.Heavy
 /-!
 # The callees of a merge's events in `segments::run`, from the C library's contracts (x86-64)
 
-The merge calls `Mem::grow`, `Mem::link`, `Mem::conflict` and `Mem::spread` with `c.S + walkFrame` bytes of stack and
+The merge calls `Mem::grow`, `Mem::link` and `Mem::spread` with `c.S + walkFrame` bytes of stack and
 carries the hole itself: each contract with the hole kept, from the ones at the runtimes that also own bytes of it.
 
-- `EvCallees.of_lib`: the four, and `TABLE` at the entry;
+- `EvCallees.of_lib`: the three, and `TABLE` at the entry, for a merge that does not fail;
 - `EvDrops.of_lib`: `free` and the drop glue of `Result<(), ExecError>`.
 -/
 
@@ -26,15 +26,14 @@ public section
 
 variable [Host] {c : Ctx} {S0 : Nat}
 
-/-- **The events' callees on the `Mem`.** -/
-theorem EvCallees.of_lib (hp : WalkMemPlaced) (hc : LibSpecs c.rt S0) (hS : S0 ≤ c.S)
-    (ht : DlogTableAt c.σ0 c.m0.dmem c.tb0) : EvCallees c where
+/-- **The events' callees on the `Mem`** of a merge that does not fail: no `Mem::conflict`. -/
+theorem EvCallees.of_lib (hp : MemFnsPlaced) (hc : LibSpecs c.rt S0) (hS : S0 ≤ c.S)
+    (ht : DlogTableAt c.σ0 c.m0.dmem c.tb0) : EvCallees c False where
   grow := memGrowHole_of_holed fun _ hH ↦ memGrow_of_lib hp (hc.holed hH) (by
     show S0 + 176 ≤ c.S + 2688; omega)
   link := memLinkHole_of_holed fun _ hH ↦ memLink_of_lib hp (hc.holed hH) (by
     show S0 + 248 ≤ c.S + 2688; omega)
-  conflict := memConflictHole_of_holed fun _ hH ↦ memConflict_of_lib hp (hc.holed hH) (by
-    show S0 + 656 ≤ c.S + 2688; omega)
+  conflict := False.elim
   spread := memSpreadHole_of_holed fun _ hH ↦ memSpread_of_lib hp (hc.holed hH) (by
     show S0 + 1008 ≤ c.S + 2688; omega)
   table0 := ht

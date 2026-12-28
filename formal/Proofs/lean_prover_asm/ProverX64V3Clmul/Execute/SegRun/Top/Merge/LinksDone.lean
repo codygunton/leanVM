@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksOwnItem
 
@@ -15,11 +17,13 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksOwnItem
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (ReserveAlloc)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 open ProverAsm.Statement.TranscriptTier
 
-open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
+open ProverAsm.Statement.RawVec (coreReserveSym)
 
 open ProverAsm.Model.Execute (WalkState Mem)
 
@@ -141,9 +145,24 @@ theorem LoopP.St.events (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P.T).full
     unfold LoopP.mem LoopP.links
     rw [List.take_of_length_le hv]
   refine ⟨bl, P.own, σ, tb, P.g.2.1.events.toList, P.mem v, it, g, hown, hg, ⟨?_, hP.passE, hP.kitOff, h.aEnd, h.held,
-    h.next, P.s', P.gs, P.w, P.g, P.ob, P.obl, h.outs, List.suffix_refl _, ?_, h.objs⟩, hA, fun o N h1 h2 ↦ ?_⟩
+    h.next, fun k ↦ ?_, P.s', P.gs, P.w, P.g, P.ob, P.obl, h.outs, List.suffix_refl _, ?_, h.objs⟩, hA, fun o N h1 h2 ↦ ?_⟩
   · have := h.env
     rwa [List.append_nil] at this
+  · have h1 := (h.outs.fits P.g (List.mem_of_getElem? (i := 0) (by rw [List.getElem?_drop, Nat.add_zero]; exact h.outs.gj'))).2.2.2.2 k
+    have h2 : (ensured P.w.1 P.g).links = P.w.1.links := by
+      unfold ensured
+      split
+      · exact ProverAsm.Model.Execute.Mem.links_ensure _
+      · rfl
+    have h3 : ((P.mem v).links k).length ≤ (P.w.1.links k).length + (P.g.2.1.links k).length := by
+      rw [hlinked]
+      show (if _ then _ else _ : List Nat).length ≤ _
+      split
+      · rw [List.length_append, h2]
+        exact Nat.le_refl _
+      · rw [h2]
+        exact Nat.le_add_right _ _
+    omega
   · rw [hlinked]
     exact hP.mg.trans mergeRest_eq
   · obtain rfl : o = slot P.ob P.j := BitVec.eq_of_toNat_eq (h1.2.symm.trans h.outs.words.2.2.2.2.2)
@@ -157,8 +176,8 @@ theorem LoopP.St.events (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P.T).full
 theorem LoopP.loop (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hfree : FreeSpec P.c.rt (P.c.S + walkFrame))
     (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
-    (hrs : ReserveSpecFor coreReserveSym 4 4 true P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
-    (hP : P.Ok d0) (kS : ∀ st', AtStop st' → R st')
+    (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
+    (hP : P.Ok d0) (kS : ∀ st', AllocAbort st' → R st')
     (kE : ∀ v bl σ tb st', (lview P.T).fullList.length ≤ v → P.St 3022 bl σ tb [] (P.mem v) st' →
       Eventually (step1 Host.exe) R st') :
     (∀ (N v G j0 : Nat) (st : MachineState), (lview P.T).fullList.length ≤ v + N → P.Head d0 v G j0 st →

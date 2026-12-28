@@ -27,6 +27,7 @@ public import ProverX64V3Clmul.Hints.Placed
 # `walk::<Mem>`'s functions are placed
 
 `WalkMemPlaced`: `walk::<Mem>` and every function of the prover's that it reaches, a part of the image's placement.
+`MemFnsPlaced`: the functions on the `Mem` alone.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -34,6 +35,22 @@ namespace ProverX64V3Clmul.Execute.WalkMem
 open NativeRustcX64
 
 @[expose] public section
+
+/-- **The code of the functions on the `Mem`** (`Mem::grow`, `link`, `conflict`, `spread`) and of their callees is in
+the program: what `segments::run`'s merge calls of `walk::<Mem>`'s functions. -/
+structure MemFnsPlaced [Host] : Prop where
+  memGrow : ∃ k, Placed ProverX64V3Clmul.Execute.MemGrow.code k
+  memLink : ∃ k, Placed ProverX64V3Clmul.Execute.MemLink.code k
+  conflict : ∃ k, Placed ProverX64V3Clmul.Execute.MemConflict.code k
+  spread : ∃ k, Placed ProverX64V3Clmul.Execute.MemSpread.code k
+  cellGrowOne : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteCellGrowOne.code k
+  u32GrowOne : ∃ k, Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k
+  u32Reserve : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveCore.code k
+  finishGrow : ∃ k, Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code k
+  linksRehash : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteFoldClosure02.code k
+  fallibleCapacity : ∃ k, Placed ProverX64V3Clmul.Std.AllocGlobal.code k
+  execErrorNew : ∃ k, Placed ProverX64V3Clmul.Execute.ExecErrorNew.code k
+  format : ProverAsm.Runtime.X64.Fmt.FmtPlaced
 
 /-- **The code of `walk::<Mem>`** and of its callees is in the program. -/
 structure WalkMemPlaced [Host] : Prop where
@@ -59,6 +76,11 @@ structure WalkMemPlaced [Host] : Prop where
   fallibleCapacity : ∃ k, Placed ProverX64V3Clmul.Std.AllocGlobal.code k
   execErrorNew : ∃ k, Placed ProverX64V3Clmul.Execute.ExecErrorNew.code k
   format : ProverAsm.Runtime.X64.Fmt.FmtPlaced
+
+/-- `walk::<Mem>`'s code has them. -/
+theorem WalkMemPlaced.mem [Host] (h : WalkMemPlaced) : MemFnsPlaced :=
+  ⟨h.memGrow, h.memLink, h.conflict, h.spread, h.cellGrowOne, h.u32GrowOne, h.u32Reserve,
+    h.finishGrow, h.linksRehash, h.fallibleCapacity, h.execErrorNew, h.format⟩
 
 end
 

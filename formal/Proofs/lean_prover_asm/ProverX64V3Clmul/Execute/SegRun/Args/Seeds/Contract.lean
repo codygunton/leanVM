@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 public import ProverX64V3Clmul.Shim.Spec
 
@@ -12,6 +13,7 @@ grow the table again, so `SeedsReserveSpec` is the only contract of `RawTable<(u
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args
 
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (foldHash)
@@ -23,7 +25,7 @@ open ProverAsm.Runtime.HashTable (RawTable)
 `(u32, Cell)` hashed by `Fold`; the hole is left alone. No byte of the hole is data memory at the entry. An allocation failure is its only stop. -/
 def SeedsReserveSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ add σ ctrl (t : RawTable Nat Cell) mp, t.mask = 0 → 0 < add → add ≤ 2 ^ 32 →
-    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! seedsRehashLabel)
+    SpecOrAbort (Kraken.label! seedsRehashLabel)
       (HashTable.TablePre 40 seedEntryAt foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = add ∧ HoleUnmapped m.dmem) rt S σ ctrl t mp)
       (fun m m' ↦ HashTable.TablePost 40 seedEntryAt foldHash add rt S σ ctrl t mp m m' ∧ HoleKept m m')
 

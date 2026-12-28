@@ -120,7 +120,7 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
   have hso := K.sofar L E.rt hLy I.env E.hole memO (live_disjoint la nbNodup nbLive) nbLive nbOld
   have hso2 := Merge.Sofar.congr hso (lv' := (hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own')
     fun b ↦ (List.mem_append.trans or_comm).trans List.mem_append.symm
-  have hTb := (so.table c.tb0 K.pre.table.1).1
+  have hTb := (so.table c.tb0 K.pre.table).1
   have fw : ∀ {o v : Nat}, (∀ i < 8, FinKept (o + i) ∧ ¬ (16 ≤ o + i ∧ o + i < 24)) → WordAt d (c.R + BitVec.ofNat 64 o) 8 v →
       WordAt st'.data.dmem (c.R + BitVec.ofNat 64 o) 8 v := fun ho hw ↦ FinCut.frame_word L ho hw
   have kept : ∀ o, (o < 9 ∨ (24 ≤ o ∧ o ≤ 72) ∨ (88 ≤ o ∧ o ≤ 120) ∨ (136 ≤ o ∧ o ≤ 304) ∨ (320 ≤ o ∧ o ≤ 440) ∨ o = 656 ∨ (712 ≤ o ∧ o ≤ 792) ∨
@@ -244,9 +244,9 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
       ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteAt c σ' tb' (bl' ++ own') st'.data.dmem) st := by
   have h0 := hpre.toSegRunPre
   have hdc := Leave.dispatchCounts_of_entry hpre
-  obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut h0 S hz
+  obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut (entryHeld_of_pre h0) S hz
   have hF := K.finPre
-  obtain ⟨e, hx, hC⟩ := h.passPre h0 K.parts (F := finG c P σ l0 st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
+  obtain ⟨e, hx, hC⟩ := h.passPre (entryHeld_of_pre h0) K.parts (F := finG c P σ l0 st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
     K.passOff
   have hpcs := h.srcPcs (F := finG c P σ l0 st.data.dmem obl fx z) rfl rfl hF.stack hF.rows
   refine (Pool.FinishCall.finish_to_drops_hole (F := finG c P σ l0 st.data.dmem obl fx z) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud

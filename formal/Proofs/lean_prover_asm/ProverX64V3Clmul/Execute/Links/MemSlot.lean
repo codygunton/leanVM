@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.CellStore
 public import ProverX64V3Clmul.Execute.Links.MemBody
 public import ProverX64V3Clmul.Execute.Links.MemWalks
 public import ProverX64V3Clmul.Execute.Links.SegSlot
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # `Mem::link` (x86-64): the cell covered and marked
@@ -15,7 +16,7 @@ A half `(x, y)` before its push: `ensure(x)` inlined, then `x`'s state set to `l
 - `cov_stage`: `Mem::grow` called when `x` is not covered (`grow_stageM`), from its run on the `Mem`
   (`MemGrowRun`, which `memGrow_run` proves);
 - `cell_stage`: from the page's number to the hash: the page's pointer, the cell in place, its state
-  byte tested and set; or the panic of an index past the pages.
+  byte tested and set; the panic of an index past the pages is not reached, `x` being below `used`.
 -/
 
 namespace ProverX64V3Clmul.Execute.Links
@@ -25,6 +26,7 @@ open ProverX64V3Clmul.Execute.WalkMem ProverX64V3Clmul.Execute.WalkMem.Swap
 open ProverX64V3Clmul.Execute.SegRun (pageCells cellAddr cellBytes CellAt)
 open ProverX64V3Clmul.Execute.SegWalk (AgreeAt AgreeAt.of_inRange inRange_of_off not_both_off)
 open ProverX64V3Clmul.Hints (GPowHdr)
+open ProverX64V3Clmul.Runtime (AllocAbort SpecOrAbort)
 open ProverX64V3Clmul.Execute.SegWalk.HeapBase (shr16_eq off32_eq mul8_eq)
 open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt not_inRange_of_apart' not_isNone_of_isSome
   scratch_iff)
@@ -41,7 +43,7 @@ def markM (m : Mem GPow) (x : Nat) : Mem GPow :=
 /-- **`Mem::grow` as a run on the `Mem`**, each link at most `idx`. -/
 def MemGrowRun [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (σ : RtState) (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr),
-    SpecOrStop (Kraken.label! memGrowLabel)
+    SpecOrAbort (Kraken.label! memGrowLabel)
       (fun m ↦ MemCallPre0 rt S σ (reg m .rdi) hm x tb m ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
         ∀ c, ∀ p ∈ x.links c, p ≤ (reg m .rsi).toNat)
       (fun m m' ↦ ∃ σ' hm' old new keep, SwapRun rt S σ σ' (reg m .rdi) hm x (growW (reg m .rdi))
@@ -140,7 +142,7 @@ theorem MB.used {σ1 : RtState} {h1 : MemHdrs} {d : DataMem} (B : MB c σ1 h1 x1
 theorem grow_stageM (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
     (hg : MemGrowRun c.rt c.S) (hlk : ∀ c', ∀ p ∈ x1.links c', p ≤ x.toNat) (st : MachineState)
     (hA : AtM c h k h.grc x y x1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtM c h k h.bnd x y (x1.grow x.toNat) st' ∨ AtStop st')
+    Eventually (step1 Host.exe) (fun st' ↦ AtM c h k h.bnd x y (x1.grow x.toNat) st' ∨ AllocAbort st')
       st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   obtain ⟨⟨csk, csy⟩, -, -, -⟩ := MHalf.wf_facts W.wf
@@ -211,7 +213,7 @@ theorem cov_stage (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
     (hlk : x1.used ≤ x.toNat → ∀ c', ∀ p ∈ x1.links c', p ≤ x.toNat) (st : MachineState)
     (hdi : h.ent = true → reg st.data .rdi = c.ma) (hA : AtM c h k h.cov x y x1 st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtM c h k h.bnd x y (x1.ensure x.toNat) st' ∨
-      AtStop st') st := by
+      AllocAbort st') st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   have hx := x.toNat_lt
   let env := lenv c.F c.ma 768 st.data [] []
@@ -425,12 +427,11 @@ theorem mark_stageM (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
     rw [markM, ite_eq_left hu]
     exact B.setCell P hi hk1 hg1 hcell
 
-/-- **From the page's number to the hash**: the cell marked, or the panic. -/
+/-- **From the page's number to the hash**: the cell marked. The panic of an index past the pages is not reached. -/
 theorem cell_stage (hp : Placed MemLink.code k)
     (W : MHalfWalks MemLink.code (jumpTable MemLink.code) h) (P : c.Pre) (st : MachineState)
-    (hA : AtM c h k h.bnd x y x1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtM c h k h.hash x y (markM x1 x.toNat) st' ∨
-      AtStop st') st := by
+    (hcov : x.toNat < x1.used) (hA : AtM c h k h.bnd x y x1 st) :
+    Eventually (step1 Host.exe) (AtM c h k h.hash x y (markM x1 x.toNat)) st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   have hx := x.toNat_lt
   have hP := B.on.full.mem.pages
@@ -449,17 +450,13 @@ theorem cell_stage (hp : Placed MemLink.code k)
     show (!CmpOp.apply .ult .W64 (MHalf.pgNo.eval env) (env.load 1 16 8)) = _
     rw [hno, hl, LoopEnv.ult_eval (by omega) hplt]
   refine walk_exp hp W.bnd hwf ⟨trivial, trivial, trivial⟩ hpc hm
-    ⟨fun S hS st1 hm1 _ hpc1 ↦ ?_, fun S hS st1 hm1 hc hpc1 ↦ ?_, trivial⟩
-  · -- Past the pages: the panic.
-    have O := OkAt.of hm1 hS
-    have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq_ro hwf O.mem
-    let env2 := lenv c.F c.ma 768 st1.data [] [] (Host.addrOf (k + 307)).toBitVec
-    have hwf2 : env2.WFRo := lenv_wf (hd ▸ B.base P) (by simp) (fun i hi ↦ absurd hi (by simp))
-    have hm2 : Match env2 (bodyS 768 [] []) st1.data := match_body (rs := []) (noSelf := false)
-      trivial (by rw [O.rsp, lenv_base0]; rfl) (fun _ ↦ (O.r14 rfl).trans lenv_base1) trivial
-      trivial trivial trivial
-    refine walk_exp hp mfail_walk hwf2 ⟨rfl, trivial⟩ hpc1 hm2
-      ⟨fun _ _ st2 _ _ hpc2 ↦ .done _ (.inr ⟨boundsCheckLabel, by decide +kernel, hpc2.1⟩), trivial⟩
+    ⟨fun S hS st1 hm1 hc hpc1 ↦ ?_, fun S hS st1 hm1 hc hpc1 ↦ ?_, trivial⟩
+  · -- Past the pages: the panic, not reached.
+    have h1' : x1.used ≤ 65536 * x1.pages := B.on.full.mem.usedLe
+    have h' : MHalf.zPg.eval env = true := hc.1
+    rw [hz] at h'
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h'
+    omega
   have O := OkAt.of hm1 hS
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq_ro hwf O.mem
   have hpage : x.toNat / 65536 < x1.pages := by
@@ -511,7 +508,7 @@ theorem cell_stage (hp : Placed MemLink.code k)
   refine walk_exp hp W.page hwf2 ⟨trivial, trivial⟩ hpc1 hm2 ⟨fun S2 hS2 st2 hm3 _ hpc2 ↦ ?_, trivial⟩
   have O2 := OkAt.of hm3 hS2
   have hd2 : st2.data.dmem = st1.data.dmem := hm3.dmem_eq_ro hwf2 O2.mem
-  refine (mark_stageM hp W P hi st2 (hd2 ▸ B1) (Rg1.of_leaf O2) ?_ ?_ hpc2).mono fun _ ↦ .inl
+  refine mark_stageM hp W P hi st2 (hd2 ▸ B1) (Rg1.of_leaf O2) ?_ ?_ hpc2
   · refine (O2.rv (.rcx, .load 2 0 8) (by simp)).trans ?_
     refine (load_eval (v := (h1.pg i).toNat) ?_).trans (Links.toNat_ofNat_toNat _)
     have h0 : ∀ b : BitVec 64, b + BitVec.ofNat 64 0 = b := fun b ↦ BitVec.add_zero b

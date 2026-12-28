@@ -193,6 +193,7 @@ theorem HeadB.argsPre (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb �
       obtain ⟨h1, h2, h3⟩ := hH.env.2.consts q hq
       exact ⟨argsArea_of hS hrsp h1, h2, h3, by rw [hrdi]; exact hout _ _ (by decide) h1⟩
     groupPool := hH.env.2.groupPool
+    cursors := hH.setup.1
     k2 := by rw [hrdx]; exact two_le_bnd hj
     nodup := hH.fit.2.1
     fits := by rw [hrdx]; exact hH.fit.2.2 _ (bnd_mem hj) }

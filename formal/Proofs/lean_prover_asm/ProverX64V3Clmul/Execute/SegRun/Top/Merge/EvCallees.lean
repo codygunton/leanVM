@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCall
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvGless
 public import ProverX64V3Clmul.Execute.WalkMem.CallHoleErr
@@ -14,6 +15,7 @@ takes it, the memory it leaves by the model's function. `ErrRes`: the `ExecError
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters (E)
@@ -25,12 +27,13 @@ open ProverX64V3Clmul.Execute.SegWalk (errBytes u32Arg WordE NewErrAt)
 
 @[expose] public section
 
-/-- **The callees of the events** on the `Mem`, and `TABLE` at the entry. -/
-structure EvCallees [Host] (c : Ctx) : Prop where
+/-- **The callees of the events** on the `Mem`, and `TABLE` at the entry. `X`: a merge may fail. Without `X` no event
+calls `Mem::conflict`, and `Mem::spread` returns no error. -/
+structure EvCallees [Host] (c : Ctx) (X : Prop) : Prop where
   grow : MemGrowHoleSpec c.rt (c.S + walkFrame)
   link : MemLinkHoleSpec c.rt (c.S + walkFrame)
-  conflict : MemConflictHoleSpec c.rt (c.S + walkFrame)
-  spread : MemSpreadHoleSpec c.rt (c.S + walkFrame)
+  conflict : X → MemConflictHoleSpec c.rt (c.S + walkFrame)
+  spread : MemSpreadHoleSpec X c.rt (c.S + walkFrame)
   table0 : DlogTableAt c.σ0 c.m0.dmem c.tb0
 
 /-- **An error at `R + 1024`** (`Fault::Conflict`, tag `0`), which owns `eb`. -/
@@ -49,7 +52,7 @@ def CalleeRun [Host] (c : Ctx) (σ : RtState) (hm : MemHdrs) (x : Mem GPow) (tb 
     (W : BitVec 64 → Prop) (ret : Mem GPow → List Region → MachineData → Prop) (l : Label) (m : MachineData) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦
     (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ ∃ (mo' : Mem GPow) (eb : List Region),
-      CallBack c σ hm x (gless mo') tb rest eb W m st'.data ∧ ret mo' eb st'.data) ∨ AtStop st')
+      CallBack c σ hm x (gless mo') tb rest eb W m st'.data ∧ ret mo' eb st'.data) ∨ AllocAbort st')
     ⟨m, Kraken.Labels.label! l⟩
 
 end
@@ -64,10 +67,15 @@ theorem u32Arg_of {m : MachineData} {r : Reg64} {k : Nat} (h : reg m r = BitVec.
   omega
 
 variable [Host] {c : Ctx} {σ : RtState} {hm : MemHdrs} {mo : Mem GPow} {tb : Option GPowHdr} {rest : List Region}
-  {m : MachineData}
+  {m : MachineData} {X : Prop}
+
+theorem EvCallees.imp {Y : Prop} (C : EvCallees c X) (h : Y → X) : EvCallees c Y :=
+  { C with
+    conflict := fun y ↦ C.conflict (h y)
+    spread := fun σ hm x tb v m ⟨h1, h2, h3⟩ ↦ C.spread σ hm x tb v m ⟨h1, h2, h3.imp_left h⟩ }
 
 /-- **`Mem::grow(k)`**, `k` at or past `used`. -/
-theorem AtCall.grow (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k : Nat}
+theorem AtCall.grow (C : EvCallees c X) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k : Nat}
     (hdi : reg m .rdi = c.ma) (hsi : reg m .rsi = BitVec.ofNat 64 k) (hk : k < 2 ^ 32) (hu : mo.used ≤ k) :
     CalleeRun c σ hm (gless mo) tb rest (fun _ ↦ False) (fun mo' eb _ ↦ mo' = mo.grow k ∧ eb = []) memGrowLabel m := by
   have hr : (reg m .rsi).toNat = k := by
@@ -79,27 +87,27 @@ theorem AtCall.grow (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless
   exact callBack_of_post hL h.sofar h.env h.rsp C.table0 h.rest hP hh
 
 /-- **`Mem::link(a, b)`.** -/
-theorem AtCall.link (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {a b : Nat}
+theorem AtCall.link (C : EvCallees c X) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {a b : Nat}
     (hdi : reg m .rdi = c.ma) (hsi : reg m .rsi = BitVec.ofNat 64 a) (hdx : reg m .rdx = BitVec.ofNat 64 b)
-    (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
+    (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hlk : ∀ k, (mo.links k).length < 2 ^ 59) :
     CalleeRun c σ hm (gless mo) tb rest (fun _ ↦ False) (fun mo' eb _ ↦ mo' = mo.link a b ∧ eb = [])
       memLinkLabel m := by
   refine (C.link σ hm (gless mo) tb m (by
     beta_reduce
     rw [hdi]
-    exact ⟨h.pre hL, linkPoolsOk h.sofar h.env h.held h.rsp⟩)).mono fun st' h' ↦
+    exact ⟨h.pre hL, linkPoolsOk h.sofar h.env h.held h.rsp, hlk⟩)).mono fun st' h' ↦
     h'.imp_left fun ⟨h1, h2, hP, hh⟩ ↦ ⟨h1, h2, mo.link a b, [], ?_, rfl, rfl⟩
   rw [hdi, u32Arg_of hsi ha, u32Arg_of hdx hb, gless_link] at hP
   exact callBack_of_post hL h.sofar h.env h.rsp C.table0 h.rest hP hh
 
 /-- **`Mem::conflict(k, w)`**, the word `w` at `R + o`. -/
-theorem AtCall.conflict (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k o : Nat} {w : E}
+theorem AtCall.conflict (C : EvCallees c X) (hX : X) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k o : Nat} {w : E}
     (hsi : reg m .rsi = c.ma) (hdi : reg m .rdi = c.R + 1024#64) (hcx : reg m .rcx = c.R + BitVec.ofNat 64 o)
     (hdx : reg m .rdx = BitVec.ofNat 64 k) (hk : k < mo.used) (hk2 : k < 2 ^ 32) (ho : o + 24 ≤ 1024)
     (hw : WordE m.dmem (c.R + BitVec.ofNat 64 o) w) :
     CalleeRun c σ hm (gless mo) tb rest (InRange (c.R + 1024#64) errBytes)
       (fun mo' eb m' ↦ mo' = mo ∧ ErrRes c m'.dmem eb) memConflictLabel m := by
-  refine (C.conflict σ hm (gless mo) tb w m (by
+  refine (C.conflict hX σ hm (gless mo) tb w m (by
     beta_reduce
     rw [hsi, u32Arg_of hdx hk2]
     exact ⟨h.pre hL, errArgs h.sofar h.env h.held h.empty h.rsp hdi hcx ho hw, hk⟩)).mono fun st' h' ↦
@@ -109,8 +117,9 @@ theorem AtCall.conflict (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (g
     (fun _ ⟨_, _, he, _, _, hn, _⟩ ↦ ⟨newErr_length he, hn⟩) hP hh
   exact ⟨h1, h2, mo, eb, hB, rfl, f, pc, he, hf⟩
 
-/-- **`Mem::spread(k, w)`**, the word `w` at `R + o`. -/
-theorem AtCall.spread (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k o : Nat} {w : E}
+/-- **`Mem::spread(k, w)`**, the word `w` at `R + o`; where the model's fails, `X` holds. -/
+theorem AtCall.spread (C : EvCallees c X) (hL : Layout c) (h : AtCall c σ hm (gless mo) tb rest m) {k o : Nat} {w : E}
+    (hX : (mo.spread k w).toOption = none → X)
     (hsi : reg m .rsi = c.ma) (hdi : reg m .rdi = c.R + 1024#64) (hcx : reg m .rcx = c.R + BitVec.ofNat 64 o)
     (hdx : reg m .rdx = BitVec.ofNat 64 k) (hk2 : k < 2 ^ 32) (ho : o + 24 ≤ 1024)
     (hw : WordE m.dmem (c.R + BitVec.ofNat 64 o) w) :
@@ -118,8 +127,11 @@ theorem AtCall.spread (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gle
       (fun mo' eb m' ↦ SpreadRes c mo k w mo' eb m'.dmem) memSpreadLabel m := by
   refine (C.spread σ hm (gless mo) tb w m (by
     beta_reduce
-    rw [hsi]
-    exact ⟨h.pre hL, errArgs h.sofar h.env h.held h.empty h.rsp hdi hcx ho hw⟩)).mono fun st' h' ↦
+    rw [hsi, u32Arg_of hdx hk2, gless_spread]
+    refine ⟨h.pre hL, errArgs h.sofar h.env h.held h.empty h.rsp hdi hcx ho hw, ?_⟩
+    cases hs : mo.spread k w with
+    | ok y => exact .inr fun e ↦ by cases e
+    | error e => exact .inl (hX (by rw [hs]; rfl)))).mono fun st' h' ↦
     h'.imp_left fun ⟨h1, h2, hP, hh⟩ ↦ ?_
   rw [hsi, hdi, u32Arg_of hdx hk2, gless_spread] at hP
   cases hs : mo.spread k w with

@@ -132,7 +132,7 @@ theorem ae_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
     (hA : At2 k m0 64 (Out σ0 S 64 m0 []) NoH ae P g st (rtRel σ0.own)) :
     Eventually E.tr (Done E.rt S σ0 m0) st :=
   At2.walkE hE hp hA (cap_in hE hU h hS (mid_regions hA) rfl _) (cuts := []) (jt := jumpTable code) wA ⟨rfl, trivial⟩
-    ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inl ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩)), trivial⟩
+    ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inl (.inl hpc.1))), trivial⟩
 
 /-- **The buckets**: a size overflow goes to `ov`; else `malloc` of the block. -/
 theorem bk_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : Sc + 72 ≤ S) (hp : Placed code k)
@@ -551,12 +551,11 @@ theorem fallible_run (hp : Placed code k) (hE : E.Ok) (hmal : ∀ σ, MallocFn E
 theorem fallible_stop (hp : Placed code k) (hE : E.Ok) (hmal : ∀ σ, MallocFn E E.rt Sc σ) (hms : MemsetFn E Sc)
     (hS : Sc + 72 ≤ S) (lim : Nat) : FallibleFor E AtStop lim E.rt S := fun _ _ h ↦
   Eventually.monoR (fallible_run hp hE hmal hms hS ⟨h.2, h.1.2.1, h.1.2.2⟩ h.1.1.1) fun _ h ↦ h.imp_right fun h ↦
-    h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure And.right
+    h.elim AllocStop.atStop And.right
 
-/-- **For a capacity of at most `2^34` and entries of at most 64 bytes it stops only on an
-allocation failure.** -/
+/-- **For a capacity of at most `2^34` and entries of at most 64 bytes it stops only at a failed allocation.** -/
 theorem fallible_alloc (hp : Placed code k) (hE : E.Ok) (hmal : ∀ σ, MallocFn E E.rt Sc σ) (hms : MemsetFn E Sc)
-    (hS : Sc + 72 ≤ S) : FallibleFor E ProverAsm.Statement.AtAllocFailure (2 ^ 34) E.rt S := fun _ _ h ↦
+    (hS : Sc + 72 ≤ S) : FallibleFor E AllocStop (2 ^ 34) E.rt S := fun _ _ h ↦
   Eventually.monoR (fallible_run hp hE hmal hms hS ⟨h.2, h.1.2.1, h.1.2.2⟩ h.1.1.1) fun _ h' ↦ h'.imp_right fun h' ↦
     h'.elim id fun h' ↦ absurd h.1.1.2 h'.1
 

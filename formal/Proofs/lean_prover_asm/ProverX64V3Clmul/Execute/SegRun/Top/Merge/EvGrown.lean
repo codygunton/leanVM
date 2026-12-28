@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCallees
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvLinkPut
 
@@ -14,6 +15,7 @@ in the frame.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters (E)
@@ -50,7 +52,7 @@ theorem mem_arg {i r : Nat} {xb : List Region} (h : EvM F (evB i r) xb l m mo g 
     show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
 
 /-- **`Mem::grow(k)`** from its block, `k` in `X`: the return's join, the objects grown. -/
-theorem EvM.growCall (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat}
+theorem EvM.growCall (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat}
     (h : EvS F (evB i r) (v :: l) m g st) {S : SState}
     (hwk : run code jumpTargets evCuts (evB i r).i (evB i r).S = some [⟨[], S, .call memGrowLabel r⟩])
     (hmem : S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : S.reg .rsp = some (.ptr 0 0)) (hdi : S.reg .rdi = some (.ptr 3 0))
@@ -60,7 +62,7 @@ theorem EvM.growCall (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F
     (hcov : ((evB i r).dirty ++ Serial.writable ++ [(3, 0, 768)]).all
       (covered [] (exOf [] memRes) (evB i r) (evJ r)) = true)
     (hk : k < 2 ^ 32) (hu : m.used ≤ k) (hx : reg st.data X = BitVec.ofNat 64 k) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kJ : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evJ r) [] (v :: l) m (m.grow k) g' st' →
       reg st'.data X = BitVec.ofNat 64 k → FrameC F.c st.data.dmem st'.data.dmem → EvCur F l.length st'.data →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -112,11 +114,11 @@ theorem EvM.growPage (hL : Layout F.c) {r p : Nat} (h : EvM F (evJ r) [] l m mo 
     exact h.leaf_reg hL (rest := []) rfl hm hw e14 hcur
 
 /-- **`Put`'s cell** past `used`, from `Mem::grow`'s block (`3406`) to the cell's page's slot (`3120`). -/
-theorem growP_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem growP_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3406 3411) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 448) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 704) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evPg 3120 .rax) [] (v :: l) m (m.grow k) g' st' →
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .rbx = BitVec.ofNat 64 k →
@@ -142,11 +144,11 @@ theorem growP_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c
       (by rw [q4]; exact hf.wordE (by decide) w2) q5
 
 /-- **A link's second cell** past `used`, from `Mem::grow`'s block (`3432`) to the cell's page's slot (`3269`). -/
-theorem growB_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem growB_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3432 3437) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .r12 = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evPg 3269 .rax) [] (v :: l) m (m.grow k) g' st' →
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .r12 = BitVec.ofNat 64 k →
@@ -172,11 +174,11 @@ theorem growB_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c
     exact absurd (hq.mp hpl) (by decide)
 
 /-- **A link's first cell** past `used`, from `Mem::grow`'s block (`3444`) to the cell's page's slot (`3334`). -/
-theorem growA_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem growA_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3444 3449) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kP : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evPg 3334 .rax) [] (v :: l) m (m.grow k) g' st' →
       k < (m.grow k).used → EvPutOf F v m (m.grow k) k w → PgAt k g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k) → reg st'.data .rbx = BitVec.ofNat 64 k →

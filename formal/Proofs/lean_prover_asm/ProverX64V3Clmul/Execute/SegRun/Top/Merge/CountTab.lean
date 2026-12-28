@@ -113,7 +113,7 @@ theorem EvAt.countF (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
   · -- the count is below `2 ^ 32`
     have hfit := (hO.fits g (List.mem_of_getElem? (i := 0) (by
       rw [List.getElem?_drop, Nat.add_zero]
-      exact hO.gj'))).2.2.2
+      exact hO.gj'))).2.2.2.1
     unfold putCountN at hk
     have hov : (midSeg w.1 g (lastOf j gs.length)).overlay k = (g.2.1.overlay k).map fun o ↦
         if inRange (heldOf g (lastOf j gs.length)) k then o

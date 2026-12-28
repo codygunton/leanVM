@@ -232,7 +232,7 @@ theorem EvM.store (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} {pg of : Reg64
     Sofar.congr hB.after fun b ↦ by
       simp only [List.mem_append]
       tauto
-  refine ⟨⟨h.base, ⟨_, σ, tb, hback hB (List.suffix_refl _) (fun _ _ _ _ _ _ _ _ _ ↦ rfl)
+  refine ⟨⟨h.base, ⟨_, σ, tb, hback hB ⟨List.suffix_refl _, hE.room⟩ (fun _ _ _ _ _ _ _ _ _ ↦ rfl)
     (base_of_at2 hA' rfl hL (hm.df.trans hE.env.base.df) hsoB)⟩, hA', h176⟩, hfr,
     fun l hl q ⟨r', hr', hin⟩ ↦ hag q fun hq ↦ ?_⟩
   -- the function's blocks are apart from the cell's page

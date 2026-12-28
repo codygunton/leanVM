@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.GrowOneAbort
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkPush
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkGrow
 
@@ -8,18 +10,20 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkGrow
 
 `linked_step`: from the end of the cell's store (`180`, `AtLinked`), `wLinked`: not linked, to the
 next cell (`140`); linked with room in the stack, the push (`137`, `push_step`); with the stack full,
-`grow_one` of its `RawVecInner` (`GrowOneSpecFor`, `SInv.grown`, back at `188`), `wGrew` writes
+`grow_one` of its `RawVecInner` (`GrowOneAbortFor`, `SInv.grown`, back at `188`), `wGrew` writes
 the new pointer to the frame's `16`, then the push.
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (GrowOneAbortFor GrowFits)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute.MemSpread
 open ProverX64V3Clmul.KeccakGkr (Frame not_inRange_of_apart' toNat_add_of_lt toNat_sub_of_le
   scratch_iff)
 open ProverX64V3Clmul.Execute.SegWalk (errBytes not_own_of_live)
-open ProverAsm.Statement.RawVec (RawVecAt GrowOneSpecFor GrowOnePreFor)
+open ProverAsm.Statement.RawVec (RawVecAt GrowOnePreFor)
 open ProverAsm.Model.Execute (Mem)
 open ProverAsm.Model.Hints (GPow)
 
@@ -38,10 +42,10 @@ theorem VecHdr.block_cases (h : VecHdr) (n : Nat) : h.block n = [] ∨ ∃ o, h.
 /-- **A stored cell, pushed when it was linked**: from `180`, at the next cell (`140`) with the
 cell pushed when it was linked, or a stop. -/
 theorem linked_step (hP : c.Pre) (hp : Placed code k)
-    (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 c.rt c.S) (x : Mem GPow) (todo : List Nat) (p : Nat)
-    (ps0 : List Nat) (lk : Bool) (st : MachineState) (h : AtLinked c k x todo p ps0 lk st) :
+    (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S) (x : Mem GPow) (todo : List Nat) (p : Nat)
+    (ps0 : List Nat) (lk : Bool) (st : MachineState) (hlen : todo.length < 2 ^ 60) (h : AtLinked c k x todo p ps0 lk st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ AtNext c k x (if lk then p :: todo else todo) p ps0 st' ∨ AtStop st') st := by
+      (fun st' ↦ AtNext c k x (if lk then p :: todo else todo) p ps0 st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, mh, ps, i, rfl, hrest, E, h14, hal⟩ := h
   have hF0 := hP.F_toNat
   have hT := hP.1.rt.1.1
@@ -154,7 +158,8 @@ theorem linked_step (hP : c.Pre) (hp : Placed code k)
     · rw [List.mem_singleton.mp hr] at hq
       exact (I1.stack_off hP (hF32 q hq)).1
     · exact hP.1.rt.2.2.2.2.2 l hl j hj (hF32 _ hin)
-  refine call_leafS (env := env) (Stp := AtStop) hpc1 (hgo s.σ th) hpre
+  refine call_leafS (env := env) (Stp := AllocAbort) hpc1 (hgo s.σ th)
+    ⟨hpre, by unfold GrowFits; omega⟩
     (fun st2 hpc2 hrsp2 hQ ↦ ?_) fun st' h ↦ .done _ (.inr h)
   obtain ⟨σ', h', hrp, hraw2, hcap', h63', -, -, hbytes, hlive, hmv, hno, -, -, hdf2⟩ := hQ
   rw [hrdi] at hrp hraw2 hno

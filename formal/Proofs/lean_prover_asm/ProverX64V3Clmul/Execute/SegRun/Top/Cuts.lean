@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.Segments.LinkBound
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
 public import ProverAsm.Model.Segments.Exec
@@ -243,17 +244,26 @@ structure Ran [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg)
 
 /-- **The merge's facts the model does not give** (rule 38, kind (b), discharged from
 `Model/Segments/CountBound` and `MAX_STEPS`): each output's `used` fits a `u32` index, its
-overlay's counts plus the deltas and its `counts` fit a `u32`, the step counts fit a `u64`. -/
+overlay's counts plus the deltas and its `counts` fit a `u32`, the step counts fit a `u64`, and a cell's links with what the
+merge appends to them are fewer than `2 ^ 31` (no capacity overflows). -/
 def Fits (m : Mem GPow) (r : Run) (gs : List SegOut) : Prop :=
   ∀ g ∈ gs, g.2.1.used ≤ 2 ^ 32 ∧ g.2.1.counts < 2 ^ 32 ∧ r.steps + g.1.steps < 2 ^ 64 ∧
-    ∀ x o, g.2.1.overlay x = some o →
-      o.cell.count + ((ProverAsm.Model.Segments.memCell m x).count - o.init) < 2 ^ 32
+    (∀ x o, g.2.1.overlay x = some o →
+      o.cell.count + ((ProverAsm.Model.Segments.memCell m x).count - o.init) < 2 ^ 32) ∧
+    ∀ k, (m.links k).length + (g.2.1.links k).length +
+      2 * ProverAsm.Model.Segments.linkEvents g.2.1.events.toList < 2 ^ 31
 
 /-- **The predicted starts the merge computes fit its words** (`pred.start(b)`, in `u32` for the
 frame and `next_free`; the cursors are modulo `2 ^ 64`): discharged from `qualifies`
 (`reach < MAX_CELLS`) and `Reserved`. -/
 def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
   ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32
+
+/-- **The outputs with their walks' rows, their array's address held**: `OutsRan`, and `Ctx.pin` at `ob`. -/
+structure OutsPin [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+    (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
+    extends OutsRan c yp p n own ob obl L d where
+  pin : c.pin ob
 
 /-- **An allocated table's block** whose buckets are `size` bytes, `mask + 1` of them (a power of two,
 `size (mask + 1)` a multiple of 16): the buckets below the control bytes `ctrl`, the control bytes
@@ -367,7 +377,7 @@ structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt st.data.dmem (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ OutsRan c yp p n own ob obl gs.length st.data.dmem ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsPin c yp p n own ob obl gs.length st.data.dmem ∧
     WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat ∧
     WordAt st.data.dmem (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt st.data.dmem (c.R + 16#64) 8 gs.length ∧

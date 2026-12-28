@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemGrow
@@ -98,9 +99,9 @@ def GrowPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr
     (∀ q, InRegions (h'.block 8 ++ ps.map (·, pageBytes)) q →
       σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (h.block 8) q) ∧ (h' = h ∨ h'.ptr.toNat % 8 = 0)
 
-/-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s: it stops only on an allocation failure. -/
+/-- **The contract of `Mem::grow`**, given `calloc`'s and `grow_one`'s: its only stop is a failed allocation (`AllocAbort`). -/
 def GrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ h len, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! entryLabel) (GrowPre rt S σ h len) (GrowPost rt S σ h len)
+  ∀ σ h len, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! entryLabel) (GrowPre rt S σ h len) (GrowPost rt S σ h len)
 
 /-- `Mem::grow`'s postcondition, the hole left alone (`HoleKept`). -/
 def GrowHolePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (len : Nat)

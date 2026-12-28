@@ -175,6 +175,7 @@ theorem EvAt.atPc {l : List Event} {m : Mem GPow}
   aEnd := by rw [hd]; exact h.aEnd
   held := by rw [hd]; exact h.held
   next := by rw [hd]; exact h.next
+  room := h.room
   model := by rw [hd]; exact h.model
 
 /-- **Every event replayed: into the counts** (`3480`), from a leaf without writes of a cut `A` whose words

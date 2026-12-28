@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldArgs
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldStep
 
@@ -13,6 +14,7 @@ the frame's words `160` and `36`, and `Prediction::args(b)` returns its map at t
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
@@ -110,7 +112,7 @@ theorem held0_args (hp : Placed code c.k) (hL : Layout c)
     (hne : j + 1 ≠ segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0
       (HeldP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kM : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cArgsRet (MapP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → Eventually (step1 Host.exe) R st') :
@@ -239,7 +241,7 @@ theorem held0_args (hp : Placed code c.k) (hL : Layout c)
     have hfn := segRunFrame_eq
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e]; omega), e] at h
     exact ⟨_, List.mem_singleton_self _, _, _, hreg0, by dsimp only; omega, by dsimp only; omega⟩
-  refine (At2.callS (Stp := AtStop) (B := cArgsRet) (H' := NoH)
+  refine (At2.callS (Stp := AllocAbort) (B := cArgsRet) (H' := NoH)
     (P' := MapP c s t yp p n j es' bl own tb lines) hA hm hpc (hargs σ p hc hd ha) hpre rfl
     (σ := []) (res := []) (resM := [(0, 1032, 67), (0, 1040, 68), (0, 1056, 69)]) (p := 14)
     (lim := Serial.writable) (clim := [(0, 1032, 1064)]) (cp := [])

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopErase
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopHeld
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopMiss
@@ -16,6 +17,7 @@ bucket's `Vec` now `spread`'s own) reach `p`'s first linked cell (`ElemAt`).
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.MemSpread
 open ProverX64V3Clmul.Execute.SegWalk (inRange_of_off vecHdr_unique eq_base_add not_both_off)
@@ -47,7 +49,7 @@ theorem hit_step (hP : c.Pre) (hp : Placed code k) {s : St} {th : VecHdr} {todo 
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 I)
     (hr9 : reg st.data .r9 = s.hm.ctrl - BitVec.ofNat 64 (32 * I)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ElemAt c k (s.x.setLinks p []) todo (s.x.links p) st' ∨ AtStop st') st := by
+      (fun st' ↦ ElemAt c k (s.x.setLinks p []) todo (s.x.links p) st' ∨ AllocAbort st') st := by
   obtain ⟨hI, hfull⟩ := H.hit hf
   have hm0 : s.hm.t.mask ≠ 0 := H.inv.mask_ne_of_full hI hfull
   have HH := H.inv.held

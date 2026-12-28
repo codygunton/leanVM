@@ -96,11 +96,15 @@ theorem wHead_covA :
     (cHead.dirty ++ Serial.writable).all (covered [(50, .load 14 0 8)] [70] cHead cAllocA) = true := by
   decide +kernel
 
-/-- **`4967`, `__rust_alloc`'s null result for `end`'s block**: one call, of a stop entry
-(`raw_vec::handle_error`). -/
+/-- **`4967`, `__rust_alloc`'s null result for `end`'s block**: one call,
+`raw_vec::handle_error` with R14, the alignment. -/
 theorem wStop4967_ok : ∃ lf l i, run code jumpTargets [] 4967 stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
-  ⟨_, _, _, wStop4967, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
+    lf.stop = .call l i ∧ l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ lf.S.reg .rdi = some (.reg .r14) :=
+  ⟨_, _, _, wStop4967, rfl, rfl, by decide +kernel⟩
+
+/-- `wAllocA`'s leaf at `4967`: R14 the alignment `8`. -/
+theorem wAllocA_r14 : wAllocA.S0.reg .r14 = some (.lit 8) := by
+  decide +kernel
 
 /-- `wAllocA`'s leaf at `4967`: RSP `R`. -/
 theorem wAllocA_rsp0 : wAllocA.S0.reg .rsp = some (.ptr 0 8) := by
@@ -244,11 +248,11 @@ theorem wSteps_store :
     loadSym wSteps.S2.mem 4 264 8 = mkBytes (.bin .add .W64 (.load 13 264 8) (.load 4 264 8)) 0 8 := by
   decide +kernel
 
-/-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, of a stop
-entry. -/
+/-- **`5086`, `__rust_alloc`'s null result for `start_of(r)`'s block**: one call, as
+`4967`'s. -/
 theorem wStop5086_ok : ∃ lf l i, run code jumpTargets [] 5086 stopFr = some [lf] ∧
-    lf.stop = .call l i ∧ l ∈ ProverAsm.Statement.allocFailureEntries :=
-  ⟨_, _, _, wStop5086, rfl, by simp [ProverAsm.Statement.allocFailureEntries]⟩
+    lf.stop = .call l i ∧ l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ lf.S.reg .rdi = some (.lit 8) :=
+  ⟨_, _, _, wStop5086, rfl, rfl, by decide +kernel⟩
 
 /-- `wAllocB`'s leaf at `5086`: RSP `R`. -/
 theorem wAllocB_rsp0 : wAllocB.S0.reg .rsp = some (.ptr 0 8) := by

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.HeadStep
 
 /-!
@@ -18,6 +19,7 @@ ends at `handle_alloc_error` (`wNull`, `wAlloc`), a stop; else the stack `[c]` i
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute.MemSpread
 open ProverX64V3Clmul.KeccakGkr (Frame not_inRange_of_apart' toNat_add_of_lt)
@@ -193,7 +195,7 @@ theorem entry_step (hP : c.Pre) (hp : Placed code k) (hmal : MallocSpec c.rt c.S
     (by rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl))
   have hstop : ∀ (env' : Env) (st' : MachineState) {i : Nat},
       Stop.Ok env' k st' (.call "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error" i) →
-      AtStop st' := fun env' st' _ h ↦ ⟨_, by simp [stopEntries], h.1⟩
+      AllocAbort st' := fun env' st' _ h ↦ .of_alloc h.1
   rcases hres with ⟨hp0, hl⟩ | ⟨hp0, hh, -, hl⟩
   · -- `malloc` failed: `handle_alloc_error`.
     let env2 := senv c.F c.ma c.vp st2.data [] [] (fun _ ↦ 0) (Host.addrOf (k + 276)).toBitVec

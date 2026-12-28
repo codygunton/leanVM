@@ -208,7 +208,7 @@ theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOu
       (1744, gpowBytes)] ++ heldW → WordAt d (c.R + BitVec.ofNat 64 o) 8 v →
       WordAt d' (c.R + BitVec.ofNat 64 o) 8 v := fun hm hw ↦ WordAt.of_agree hw (hf _ hm)
   -- the outputs held
-  have hRan : OutsRan c yp p n own' ob obl' gs.length d' := by
+  have hRan : OutsPin c yp p n own' ob obl' gs.length d' := by
     obtain ⟨hh, buf, hH, eob, ecap⟩ := hSh.held
     have hH' := hH.agree (fun r hr' ↦ hf r (List.mem_append_right _ hr')) hr
       fun q ⟨r, hr', hin⟩ ↦ agOwn r ((hmem' r).mp (hH.table_sub hr')).1 (by
@@ -221,7 +221,8 @@ theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOu
       cap := fw (List.mem_append_left _ (by simp)) hSh.cap
       held := ⟨hh, buf, hH', eob, ecap⟩
       counts := ⟨m, hm1.of_agree hr, fun i hi ↦ (hm2 i hi).of_agree fun k hk' ↦ ?_⟩
-      rows := fun i hi ↦ ?_ }
+      rows := fun i hi ↦ ?_
+      pin := hR.pin }
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hsl hi (show 40 + k < 584 by omega) fun _ ↦ .inl (by omega)
     · by_cases hij : i = j

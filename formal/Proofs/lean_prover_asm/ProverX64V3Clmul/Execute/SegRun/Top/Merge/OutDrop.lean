@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.OutLay
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
@@ -17,8 +18,6 @@ frees). `outLay_of_heap` puts the blocks in the order of the drop.
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-
-open ProverAsm.Statement (AtAllocFailure)
 
 open ProverX64V3Clmul.DropGlue.RunVec2 (RunVec2DropSpecH)
 

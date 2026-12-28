@@ -85,6 +85,9 @@ structure Ctx [Kraken.Labels] where
   tb0 : Option GPowHdr
   m0 : MachineData
   k : Nat
+  /-- What the outputs' array's address is held to while they merge (`OutsPin`): the merge's cuts have the address under `∃`, and this keeps it
+  the segments' run's. No other fact reads it; `Pin.lean` moves the cuts' facts between two values of it. -/
+  pin : BitVec 64 → Prop := fun _ ↦ True
 
 namespace Ctx
 

@@ -173,7 +173,7 @@ theorem EvMid.frees (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n 
     (fun x hx ↦ hlvσ x (List.mem_append_left _ (List.mem_append_left _ hx)))
     (fun x hx ↦ hne x (List.mem_append_left _ (List.mem_append_left _ hx))) F' hlive
   refine ⟨⟨hE', h.passE, h.kitOff, h.aEnd.agree (fun x hx ↦ hf 128 8 (by decide) x hx)
-      (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_,
+      (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_, h.room,
     s', gs, w, g, ob, obl, hO.move hf hra40 (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hkit, hl, hmg,
     hobj'⟩, hfr⟩
   · have h0 := hf u 1 (by unfold OffE; omega) 0 (by decide)

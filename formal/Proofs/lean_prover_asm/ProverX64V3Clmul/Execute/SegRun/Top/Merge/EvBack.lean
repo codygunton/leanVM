@@ -265,7 +265,7 @@ theorem EvMid.callSplit (hL : Layout c) (hK : KitImage c)
     exact hB
   have hob2 := hback (ex := own ++ ab) hso hB'
   refine ⟨⟨hE', h.passE, h.kitOff, h.aEnd.agree (fun x hx ↦ hf 128 8 (by decide) x hx)
-      (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_,
+      (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_, h.room,
     s', gs, w, g, ob, obl, hO.move hf hra40 (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hkit, hl, hmg,
     hob2.agree fun q hq ↦ hoff' q (ObjsFoot.safe hL hso2 hR2 hob2
       (fun r hr ↦ hlv r (List.mem_append_left _ (List.mem_append_left _ hr))) hq).2⟩, hfc, ho⟩

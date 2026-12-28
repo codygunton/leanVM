@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.CallHole
 
 /-!
@@ -12,6 +13,7 @@ keeps the g-power table of the `Mem` it leaves.
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters (E)
 open ProverAsm.Model.Execute (Mem)
@@ -21,17 +23,17 @@ open ProverX64V3Clmul.Execute.SegWalk (u32Arg errBytes NewErrAt)
 
 @[expose] public section
 
-/-- **`Mem::link`** (`MemLinkSpec`), the hole left alone. -/
+/-- **`Mem::link`** (`MemLinkSpec`), the hole left alone; the cells' lists short enough to double their capacity. -/
 def MemLinkHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb, SpecOrStop (Kraken.label! memLinkLabel)
+  ∀ σ hm (x : Mem GPow) tb, SpecOrAbort (Kraken.label! memLinkLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧
-      LinkPoolsOk σ m S (memRegions (reg m .rdi) hm x) tb)
+      LinkPoolsOk σ m S (memRegions (reg m .rdi) hm x) tb ∧ ∀ k, (x.links k).length < 2 ^ 59)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.link (u32Arg m .rsi) (u32Arg m .rdx))
       (fun _ ↦ False) [] (fun _ _ ↦ True) m m' ∧ HoleKept m m')
 
 /-- **`Mem::conflict`** (`MemConflictSpec`), the hole left alone. -/
 def MemConflictHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memConflictLabel)
+  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrAbort (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
       u32Arg m .rdx < x.used)
     (fun m m' ↦ (∃ eb, MemCallPost rt S σ (reg m .rsi) hm x tb x (InRange (reg m .rdi) errBytes) eb
@@ -42,9 +44,10 @@ def MemConflictHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
             WordAt m'.dmem (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 w) m m') ∧ HoleKept m m')
 
 /-- **`Mem::spread`** (`Spread.MemSpreadKeepSpec`), the hole left alone. -/
-def MemSpreadHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrStop (Kraken.label! memSpreadLabel)
-    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
+def MemSpreadHoleSpec [Host] (X : Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrAbort (Kraken.label! memSpreadLabel)
+    (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
+      (X ∨ (x.spread (u32Arg m .rdx) v).toOption ≠ none))
     (fun m m' ↦ (match x.spread (u32Arg m .rdx) v with
       | .ok x' => MemCallPost rt S σ (reg m .rsi) hm x tb x' (InRange (reg m .rdi) errBytes) []
           (fun _ m' ↦ WordAt m'.dmem (reg m .rdi) 8 (2 ^ 64 - 1)) m m'

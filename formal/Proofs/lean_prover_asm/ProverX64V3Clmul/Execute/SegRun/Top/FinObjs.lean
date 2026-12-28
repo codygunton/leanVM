@@ -256,7 +256,7 @@ theorem objs_end (I : FinInput c P σ l0 tb d) (hLy : Layout c) (hrt : RtAt c.rt
     ObjsHeld c σE tb d' (segFinish w gs) (es ++ rows.map (·.emit))
       (hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) := by
   have so := K.so
-  have hTb := (so.table c.tb0 K.pre.table.1).1
+  have hTb := (so.table c.tb0 K.pre.table).1
   have htb := K.table L I.env hTb
   have la : LiveApart σE d' := hrt.2.1
   -- the counts' `Vec`

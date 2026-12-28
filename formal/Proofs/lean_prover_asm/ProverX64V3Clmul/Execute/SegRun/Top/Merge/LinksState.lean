@@ -130,7 +130,7 @@ theorem MergeOuts.agreeAt {c : Ctx} {yp : WalkState GPow} {p : Prediction Arg} {
   refine { h with
     others := fun i g' hne hg' ↦ ?_
     out := ?_
-    blocks := ⟨h.blocks.1, OutsRan.agree h.blocks.2 (hf (1744, gpowBytes) (by simp)) (hf (192, 8) (by simp))
+    blocks := ⟨h.blocks.1, OutsPin.agree h.blocks.2 (hf (1744, gpowBytes) (by simp)) (hf (192, 8) (by simp))
       (fun r hr' ↦ hf r (List.mem_append_right _ hr')) hr ho⟩
     words := ⟨fw (List.mem_append_left _ (by simp)) h.words.1, fw (List.mem_append_left _ (by simp)) h.words.2.1,
       fw (List.mem_append_left _ (by simp)) h.words.2.2.1, fw (List.mem_append_left _ (by simp)) h.words.2.2.2.1,

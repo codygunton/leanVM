@@ -66,7 +66,8 @@ variable [Host] {rt : Runtime} {S : Nat}
 theorem growHole_of_holed (hg : ∀ H, (∀ p, H p → InHole p) → GrowSpec (rt.holed H) S) : GrowHoleSpec rt S := by
   intro σ h len m hpre
   have hH : ∀ p, (InHole p ∧ m.dmem.get? p = none) → m.dmem.get? p = none := fun _ hp ↦ hp.2
-  refine (hg _ (fun _ hp ↦ hp.1) (σ.holed _) h len m (hpre.holed hH)).mono fun st hs ↦ hs.imp_left fun ⟨h1, h2, h3⟩ ↦ ?_
+  refine (hg _ (fun _ hp ↦ hp.1) (σ.holed _) h len m (hpre.holed hH)).mono fun st hs ↦
+    hs.imp (fun ⟨h1, h2, h3⟩ ↦ ?_) fun h ↦ h.1
   obtain ⟨hq, hH'⟩ := h3.unholed hH
   exact ⟨h1, h2, hq, fun p hp hn ↦ Option.isNone_iff_eq_none.mpr (hH' p ⟨hp, Option.isNone_iff_eq_none.mp hn⟩)⟩
 

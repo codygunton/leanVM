@@ -44,6 +44,9 @@ open ProverX64V3Clmul.Execute.SegWalk.Loop (Grow GrowS runHintS_grow runOpS_grow
 
 @[expose] public section
 
+/-- **What a dispatch's head has of the counts and of the links' lengths**, both by the steps taken. -/
+def HeadBy (s : WalkState GPow) : Prop := CountsBy s ∧ LinksBy s
+
 /-- The steps of the outputs whose own cell `k` is. -/
 def ownSteps (gs : List SegOut) (k : Nat) : Nat :=
   (gs.map fun g ↦ if g.2.1.ownIn k then g.1.steps else 0).sum
@@ -309,7 +312,7 @@ theorem runSegs_ownSteps {plan : Plan} {threads : Nat} {s0 v s s' : WalkState GP
 /-! ## The merges -/
 
 /-- **The words of the merges of `gs` into `w` fit.** -/
-theorem MergeFit.fits {w : WalkState GPow} {gs : List SegOut} (h : MergeFit w gs) :
+theorem MergeFit.fits {w : WalkState GPow} {gs : List SegOut} (h : MergeFit w gs) (hl : LinksFit w gs) :
     Fits w.1 w.2.1 gs := by
   intro g hg
   have hs := h.segs g hg
@@ -318,7 +321,7 @@ theorem MergeFit.fits {w : WalkState GPow} {gs : List SegOut} (h : MergeFit w gs
   have h1 := hs.steps
   have h2 := hs.counts
   have hcells : maxCells ≤ 2 ^ 32 := by unfold maxCells; decide
-  refine ⟨hs.used.trans hcells, by omega, by omega, fun x o ho ↦ ?_⟩
+  refine ⟨hs.used.trans hcells, by omega, by omega, fun x o ho ↦ ?_, hl.room hg⟩
   obtain ⟨-, h3, h4⟩ := hs.over x o ho
   have h5 := (memCell_count_le w.1 x).trans (h.cells x)
   have h6 := h.own x
@@ -438,15 +441,17 @@ theorem countsBy_dispatch {plan : Plan} {threads : Nat} {s v yp w : WalkState GP
 
 variable [Kraken.Labels] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
-/-- **The merges' words fit** after the first `j`, for a dispatch from a `CountsBy` head: `Fits` as
+/-- **The merges' words fit** after the first `j`, for a dispatch from a `HeadBy` head: `Fits` as
 `MergeHead j` holds it, and at `j = 0` what `ran_merge` asks (`hF`). -/
-theorem fits_of_countsBy {s' w : WalkState GPow} {gs : List SegOut} {j segs : Nat} (hs : CountsBy s)
+theorem fits_of_countsBy {s' w : WalkState GPow} {gs : List SegOut} {j segs : Nat} (hs : HeadBy s)
     (hP : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n))
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) segs 0 s' (gs.take j) = some w) :
     Fits w.1 w.2.1 (gs.drop j) := by
   obtain ⟨v, hP, hy⟩ := hP
-  exact ((mergeFit_start (.reaches (plan := c.plan) hP.walk.reaches hs) hP.prep hy hr).merged hm).fits
+  have hc := hs.1.reaches (plan := c.plan) hP.walk.reaches
+  exact ((mergeFit_start hc hP.prep hy hr).merged hm).fits
+    ((linksFit_start (hs.2.reaches (plan := c.plan) hP.walk.reaches) hc.2 hP.prep hy hr).merged hm)
 
 end
 

@@ -121,7 +121,7 @@ theorem MergeOuts.move {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut
   refine { h with
     others := fun i g' hne hg' ↦ ?_
     out := ?_
-    blocks := ⟨h.blocks.1, OutsRan.agree h.blocks.2 (hf 1744 gpowBytes (by decide)) (hf 192 8 (by decide))
+    blocks := ⟨h.blocks.1, OutsPin.agree h.blocks.2 (hf 1744 gpowBytes (by decide)) (hf 192 8 (by decide))
       (fun r hr' ↦ hf r.1 r.2 (heldW_offE r hr')) hr ho⟩
     words := ⟨hf.word h.words.1 (by decide), hf.word h.words.2.1 (by decide), hf.word h.words.2.2.1 (by decide),
       hf.word h.words.2.2.2.1 (by decide), hf.word h.words.2.2.2.2 (by decide)⟩ }

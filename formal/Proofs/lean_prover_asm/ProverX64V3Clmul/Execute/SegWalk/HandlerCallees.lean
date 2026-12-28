@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverX64V3Clmul.Execute.SegWalk.Handlers
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Link.Spec
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.ReadK.Spec
@@ -73,7 +74,7 @@ theorem linksRehashFor (hE : E.Ok) {k kc : Nat} (hp : Placed ProverX64V3Clmul.Ex
     (hT : E.rt.budget + 184 ≤ T) : Callee.Link.LinksRehashFor E (2 ^ 32) T := by
   obtain ⟨S, rfl⟩ : ∃ S, T = S + 112 := ⟨T - 112, by omega⟩
   exact ProverX64V3Clmul.Hash.linksRehash_for hp hE (((ProverX64V3Clmul.HashCap.fallible_alloc hc hE (fun σ ↦ hE.mallocFn (Nat.le_refl _) σ)
-    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken hE.stop) (fun σ n ↦ hE.freeFn (by omega) σ n) (hE.memmoveFn (by omega))
+    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ hE.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1) (fun σ n ↦ hE.freeFn (by omega) σ n) (hE.memmoveFn (by omega))
 
 /-- **The handlers' callees meet their contracts** under the run, with `S + 568` bytes of stack or more, given `bounded_dlog`'s from `D` on, `160` bytes less. -/
 theorem handlerCallees (hE : E.Ok) (hF : E.Full) (C : CalleeCode) (dlog : ∀ T, D ≤ T → BoundedDlogE E E.rt T) (hS : E.rt.budget + 720 ≤ S)

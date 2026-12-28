@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.GrowOneU32
 public import ProverX64V3Clmul.Hints.Insert.GrowEnd
 public import ProverX64V3Clmul.Execute.Links.MemLink
+public import ProverX64V3Clmul.Runtime.GrowOneAborts
 import ProverAsm.Heavy
 
 /-!
@@ -44,7 +45,7 @@ theorem memLink_of_contracts {k km kc kg kf : Nat} (hp : Placed MemLink.code k)
   have hT : S0 + 128 ≤ T := by unfold Grow.growFrame at hS; omega
   exact mem_link_spec hp (ProverX64V3Clmul.Execute.GrowOne.grow_spec_alloc hpm hpc hpf
     (hcal.up (by omega)) hmal hre hT) hreh
-    (GrowOneU32.u32_spec hpg (FinishGrow.fg_spec hpf hmal hre (Nat.le_refl _)) (by omega))
+    (ProverX64V3Clmul.Runtime.u32_abort hpg (FinishGrow.fg_spec hpf hmal hre (Nat.le_refl _)) (by omega))
 
 end
 

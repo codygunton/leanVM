@@ -1,8 +1,10 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvErr
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvGrown
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvUnw
+public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.TailModel
 
 /-!
 # The merge's events in `segments::run` (x86-64): the calls of an event
@@ -20,12 +22,13 @@ failure's exit (`4339`):
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters (E)
 open ProverAsm.Model.Execute (Mem)
 open ProverAsm.Model.Hints (GPow)
-open ProverAsm.Model.Segments (Event replay)
+open ProverAsm.Model.Segments (Event replay bounds_length)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -36,6 +39,18 @@ public section
 
 variable [Host] {F : EvFix} {A : Cut2} {l : List Event} {m mo : Mem GPow} {g : Nat → BitVec 64}
   {st st1 : MachineState} {v : Event} {eb : List Region} {a b k : Nat} {w : E}
+
+/-- **An event whose replay fails makes the dispatch fail.** -/
+theorem EvM.failed (h : EvM F A eb (v :: l) m mo g st) (hno : EvAll F fun sk ↦ replay sk m v = none) :
+    Failed F.c F.p F.n F.yp := by
+  obtain ⟨_, _, _, hE⟩ := id h.ev
+  obtain ⟨s', gs, w, gj, ob, obl, hO, -, hmg, -⟩ := hE.model
+  have hbs : (Pass.bs F.n F.c.threads).length - 1 = gs.length := by
+    unfold Pass.bs
+    rw [bounds_length, hO.len, Nat.add_sub_cancel]
+  exact .inr ⟨s', gs, hO.segs, mergeAll_none hO.merged hO.gj' (by
+    rw [hbs]
+    exact hmg.trans (mergeEvs_none (hno s' gs w gj hO.segs hO.gj')))⟩
 
 /-! ## A call with a result -/
 
@@ -69,7 +84,7 @@ theorem EvM.errCall (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.
       reg d .rcx = F.c.R + BitVec.ofNat 64 o → reg d .rdx = BitVec.ofNat 64 k →
       WordE d.dmem (F.c.R + BitVec.ofNat 64 o) w →
       CalleeRun F.c σ hm0 (gless mo) tb rest (InRange (F.c.R + 1024#64) errBytes) ret lab d)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kB : ∀ (mo' : Mem GPow) (eb : List Region) (g' : Nat → BitVec 64) (st' : MachineState),
       EvM F (evB r r') eb l m mo' g' st' → ret mo' eb st'.data → EvCur F K st'.data →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -123,11 +138,11 @@ theorem okCap (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)} (hrs : A.r
 /-! ## `Mem::link` -/
 
 /-- **`Mem::link(a, b)`** from its block (`3058`): the next event's head, the two cells linked. -/
-theorem linkCall_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem linkCall_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3058 3064) (v :: l) m g st) (hrp : EvAll F fun sk ↦ replay sk m v = some (m.link a b))
     (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (hax : reg st.data .rbx = BitVec.ofNat 64 a)
     (hbx : reg st.data .r12 = BitVec.ofNat 64 b) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l (m.link a b) g' st' →
       EvCur F l.length st'.data → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3058_f0
@@ -136,7 +151,10 @@ theorem linkCall_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout 
     e13 e14 hcur ersp hpc (List.mem_singleton_self _) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) wB3058_0_3064.1
     wB3058_0_3064.2 (fun hat ↦ hat.link C hL (mem_arg h hm edi)
       ((hm.regs .rsi _ esi).trans (trunc_u32 (x := .reg .rbx) hax ha))
-      ((hm.regs .rdx _ edx).trans (trunc_u32 (x := .reg .r12) hbx hb)) ha hb) hR ?_
+      ((hm.regs .rdx _ edx).trans (trunc_u32 (x := .reg .r12) hbx hb)) ha hb fun k ↦ by
+        obtain ⟨_, _, _, hE⟩ := h.ev
+        have := hE.room k
+        omega) hR ?_
   rintro mo' eb g' st' h' ⟨rfl, rfl⟩ _ _ hcur'
   exact kL g' st' (h'.step hrp) hcur'
 
@@ -144,11 +162,11 @@ theorem linkCall_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout 
 
 /-- **A `Put`'s `Mem::spread`** from its block (`3146`), the word stored: the next event's head with the word carried,
 or the failure's exit. -/
-theorem putSpread_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem putSpread_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvM F (evB 3146 3152) [] (v :: l) m mo g st)
     (hrp : EvAll F fun sk ↦ replay sk m v = (mo.spread k w).toOption) (hk : k < 2 ^ 32)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 704) w)
-    (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
       EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -156,7 +174,8 @@ theorem putSpread_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F
   obtain ⟨ecx, edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3146_f0
   refine h.errCall hp hL hK (r' := 3166) (o := 704) (ret := fun mo' eb d ↦ SpreadRes F.c mo k w mo' eb d.dmem) wB3146
     emem ersp esi edi ecx edx e13 e14 wB3146_0_3152.1 wB3146_0_3152.2 hk hx (by decide) hw hcur
-    (fun hat a1 a2 a3 a4 a5 ↦ hat.spread C hL a1 a2 a3 a4 hk (by decide) a5) hR
+    (fun hat a1 a2 a3 a4 a5 ↦ hat.spread C hL (fun hn ↦ h.failed fun s' gs w' gj q1 q2 ↦ (hrp s' gs w' gj q1 q2).trans hn) a1 a2 a3 a4 hk
+      (by decide) a5) hR
     fun mo' eb g1 st1 h1 hres hcur1 ↦ ?_
   rcases hres with ⟨hok, rfl, hword⟩ | ⟨hno, he⟩
   · obtain ⟨-, -, -, f13, f14, -, fw⟩ := wB3152_f0
@@ -169,17 +188,18 @@ theorem putSpread_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F
   · exact putSpreadErr D hp hL hK h1 he (fun s' gs w' gj a1 a2 ↦ (hrp s' gs w' gj a1 a2).trans hno) kF
 
 /-- **A `Put` to a cell of another word** from `Mem::conflict`'s block (`3387`): the failure's exit. -/
-theorem putConflict_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem putConflict_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvM F (evB 3387 3394) [] (v :: l) m mo g st) (hno : EvAll F fun sk ↦ replay sk m v = none)
     (hlt : k < mo.used) (hk : k < 2 ^ 32) (hx : reg st.data .rbx = BitVec.ofNat 64 k)
     (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 448) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨ecx, edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3387_f0
+  have hF := h.failed hno
   exact h.errCall hp hL hK (r' := 0) (o := 448) (ret := fun mo' eb d ↦ mo' = mo ∧ ErrRes F.c d.dmem eb) wB3387
     emem ersp esi edi ecx edx e13 e14 wB3387_0_3394.1 wB3387_0_3394.2 hk hx (by decide) hw hcur
-    (fun hat a1 a2 a3 a4 a5 ↦ hat.conflict C hL a1 a2 a3 a4 hlt hk (by decide) a5) hR
+    (fun hat a1 a2 a3 a4 a5 ↦ hat.conflict C hF hL a1 a2 a3 a4 hlt hk (by decide) a5) hR
     fun _ _ _ _ h1 hres _ ↦ putConflictErr D hp hL hK h1 hres.2 hno kF
 
 /-! ## A link's calls -/
@@ -224,11 +244,11 @@ theorem linkSpreadRet (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.
           (.tail _ (.tail _ (.head _)))) (fun s' gs w' gj a1 a2 ↦ (hrp s' gs w' gj a1 a2).trans hno) kF
 
 /-- **A link's `Mem::spread` from its second cell** (`3366`). -/
-theorem spreadB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem spreadB_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvM F (evB 3366 3373) [] (v :: l) m mo g st)
     (hrp : EvAll F fun sk ↦ replay sk m v = (mo.spread k w).toOption) (hk : k < 2 ^ 32)
     (hx : reg st.data .r12 = BitVec.ofNat 64 k) (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w)
-    (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
       EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -236,7 +256,8 @@ theorem spreadB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c
   obtain ⟨ecx, edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3366_f0
   refine h.errCall hp hL hK (r' := 0) (o := 800) (ret := fun mo' eb d ↦ SpreadRes F.c mo k w mo' eb d.dmem) wB3366
     emem ersp esi edi ecx edx e13 e14 wB3366_0_3373.1 wB3366_0_3373.2 hk hx (by decide) hw hcur
-    (fun hat a1 a2 a3 a4 a5 ↦ hat.spread C hL a1 a2 a3 a4 hk (by decide) a5) hR
+    (fun hat a1 a2 a3 a4 a5 ↦ hat.spread C hL (fun hn ↦ h.failed fun s' gs w' gj q1 q2 ↦ (hrp s' gs w' gj q1 q2).trans hn) a1 a2 a3 a4 hk
+      (by decide) a5) hR
     fun mo' eb g1 st1 h1 hres hcur1 ↦ ?_
   obtain ⟨-, -, -, f13, f14, fmem, fw⟩ := wJ3373_f0
   refine At2.walk hp h1.at2 wJ3373 ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
@@ -244,11 +265,11 @@ theorem spreadB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c
     (by rw [hm2.dmem_eq_ro h1.at2.wf fmem]; exact hres) (h1.leaf_cur hL (rest := []) rfl hm2 fw f13 f14 hcur1) kL kF
 
 /-- **A link's `Mem::spread` from its first cell** (`3460`). -/
-theorem spreadA_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem spreadA_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvM F (evB 3460 3467) [] (v :: l) m mo g st)
     (hrp : EvAll F fun sk ↦ replay sk m v = (mo.spread k w).toOption) (hk : k < 2 ^ 32)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w)
-    (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    (hcur : EvCur F l.length st.data) {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kL : ∀ (m' : Mem GPow) (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m' g' st' →
       EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -256,22 +277,24 @@ theorem spreadA_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c
   obtain ⟨ecx, edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3460_f0
   exact h.errCall hp hL hK (r' := 0) (o := 800) (ret := fun mo' eb d ↦ SpreadRes F.c mo k w mo' eb d.dmem) wB3460
     emem ersp esi edi ecx edx e13 e14 wB3460_0_3467.1 wB3460_0_3467.2 hk hx (by decide) hw hcur
-    (fun hat a1 a2 a3 a4 a5 ↦ hat.spread C hL a1 a2 a3 a4 hk (by decide) a5) hR
+    (fun hat a1 a2 a3 a4 a5 ↦ hat.spread C hL (fun hn ↦ h.failed fun s' gs w' gj q1 q2 ↦ (hrp s' gs w' gj q1 q2).trans hn) a1 a2 a3 a4 hk
+      (by decide) a5) hR
     fun _ _ _ _ h1 hres hcur1 ↦ linkSpreadRet D hp hL hK h1 hrp hres hcur1 kL kF
 
 /-- **A link's store to its second cell, of another word**, from `Mem::conflict`'s block (`3284`): the failure's
 exit. -/
-theorem conflictB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem conflictB_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvM F (evB 3284 3291) [] (v :: l) m mo g st) (hno : EvAll F fun sk ↦ replay sk m v = none)
     (hlt : k < mo.used) (hk : k < 2 ^ 32) (hx : reg st.data .r12 = BitVec.ofNat 64 k)
     (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨ecx, edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3284_f0
+  have hF := h.failed hno
   refine h.errCall hp hL hK (r' := 0) (o := 528) (ret := fun mo' eb d ↦ mo' = mo ∧ ErrRes F.c d.dmem eb) wB3284
     emem ersp esi edi ecx edx e13 e14 wB3284_0_3291.1 wB3284_0_3291.2 hk hx (by decide) hw hcur
-    (fun hat a1 a2 a3 a4 a5 ↦ hat.conflict C hL a1 a2 a3 a4 hlt hk (by decide) a5) hR
+    (fun hat a1 a2 a3 a4 a5 ↦ hat.conflict C hF hL a1 a2 a3 a4 hlt hk (by decide) a5) hR
     fun _ eb _ st1 h1 ⟨_, he⟩ _ ↦ ?_
   obtain ⟨fax, -, -, -, -, -, -, -, fmem, fw⟩ := wJ3291_f0
   refine At2.walk hp h1.at2 wJ3291 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_,
@@ -283,17 +306,18 @@ theorem conflictB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F
 
 /-- **A link's store to its first cell, of another word**, from `Mem::conflict`'s block (`3412`): the failure's
 exit. -/
-theorem conflictA_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem conflictA_step (C : EvCallees F.c (Failed F.c F.p F.n F.yp)) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvM F (evB 3412 3419) [] (v :: l) m mo g st) (hno : EvAll F fun sk ↦ replay sk m v = none)
     (hlt : k < mo.used) (hk : k < 2 ^ 32) (hx : reg st.data .rbx = BitVec.ofNat 64 k)
     (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w) (hcur : EvCur F l.length st.data)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨ecx, edx, esi, edi, ersp, -, -, e13, e14, emem, -⟩ := wB3412_f0
+  have hF := h.failed hno
   refine h.errCall hp hL hK (r' := 0) (o := 528) (ret := fun mo' eb d ↦ mo' = mo ∧ ErrRes F.c d.dmem eb) wB3412
     emem ersp esi edi ecx edx e13 e14 wB3412_0_3419.1 wB3412_0_3419.2 hk hx (by decide) hw hcur
-    (fun hat a1 a2 a3 a4 a5 ↦ hat.conflict C hL a1 a2 a3 a4 hlt hk (by decide) a5) hR
+    (fun hat a1 a2 a3 a4 a5 ↦ hat.conflict C hF hL a1 a2 a3 a4 hlt hk (by decide) a5) hR
     fun _ eb _ st1 h1 ⟨_, he⟩ _ ↦ ?_
   obtain ⟨fax, -, -, -, -, -, -, -, fmem, fw⟩ := wJ3419_f1
   refine At2.walk hp h1.at2 wJ3419 ⟨trivial, trivial, trivial, trivial⟩

@@ -33,9 +33,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it. -/
-def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
-
 /-- The frame's range a leaf writes. -/
 def lim0 : List (Nat × Nat × Nat) := [(0, 0, frameSize)]
 
@@ -263,7 +260,6 @@ sym_walk wFixup := run code (jumpTable code) cuts fixup.i fixup.S
 sym_walk wInsert := run code (jumpTable code) cuts insert.i insert.S
 sym_walk wMirror := run code (jumpTable code) cuts mirror.i mirror.S
 sym_walk wFinish := run code (jumpTable code) cuts finish.i finish.S
-sym_walk wStop14 := run code (jumpTable code) [] 14 stopS
 
 public section
 

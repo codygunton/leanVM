@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.GrowOneAbort
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Entry
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopStep
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOk
@@ -18,9 +20,9 @@ to the pop (`top_step`), the pop (`pop_step`), the stores (`store_ok`, `store_er
 
 namespace ProverX64V3Clmul.Execute.WalkMem.Spread
 
+open ProverX64V3Clmul.Runtime (GrowOneAbortFor GrowFits)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.MemSpread
-open ProverAsm.Statement.RawVec (GrowOneSpecFor)
 
 section
 variable [Host] {k : Nat}
@@ -28,7 +30,7 @@ variable [Host] {k : Nat}
 /-- **`Mem::spread` meets its contract**, the table of `g`'s powers kept. -/
 public theorem mem_spread_keep (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
-    (hc : MemConflictSpec rt S) (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 rt S) :
+    (hc : MemConflictSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
     MemSpreadKeepSpec rt (S + 352) := by
   refine spread_of_pieces hp fun c hrt hS hP ↦ ?_
   subst hrt hS
@@ -38,7 +40,7 @@ public theorem mem_spread_keep (hp : Placed code k) {rt : Runtime} {S : Nat}
 /-- **`Mem::spread` meets `MemSpreadSpec`.** -/
 public theorem mem_spread_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
-    (hc : MemConflictSpec rt S) (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 rt S) :
+    (hc : MemConflictSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
     MemSpreadSpec rt (S + 352) :=
   (mem_spread_keep hp hmal hfree hg hc hgo).spread
 

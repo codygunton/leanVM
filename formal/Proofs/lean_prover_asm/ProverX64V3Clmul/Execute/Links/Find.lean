@@ -118,15 +118,16 @@ theorem room_eval {F : BitVec 64} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     Nat.mod_eq_of_lt hg]
   rfl
 
-/-- **Room made for one more entry.** -/
-theorem room_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
+/-- **Room made for one more entry**, or a stop of the rehash (`hal`). -/
+theorem room_stage {Stp : MachineState → Prop} (hal : ∀ st, Runtime.AllocAbort st → Stp st) (hp : Placed code k)
+    (W : Walks code jt cuts c.L) (G : c.Geo)
     (hreh : LinksRehashKept c.rt c.S)
     (st : MachineState) (H : LH c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
     (T : TabRegs c ctrl g x st.data) (hpc : st.pc = Host.addrOf (k + c.L.miss)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' ctrl' g' lvh',
       LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st'.data ∧
       LH c σ' st'.data.dmem ctrl' g' mp lvh' ∧ 0 < g'.growth ∧ Body c x y r9 st'.data ∧
-      TabRegs c ctrl' g' x st'.data ∧ st'.pc = Host.addrOf (k + c.L.slot)) ∨ AtStop st') st := by
+      TabRegs c ctrl' g' x st'.data ∧ st'.pc = Host.addrOf (k + c.L.slot)) ∨ Stp st') st := by
   have hwfb := W.wf
   simp only [Lay.wfB, Bool.and_eq_true, List.all_cons, List.all_nil, and_true] at hwfb
   obtain ⟨⟨⟨⟨csk, csy, csh, cst, csb, csi, cs14, cs15, cs13⟩, -⟩, -⟩, -⟩ := hwfb
@@ -153,7 +154,7 @@ theorem room_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo)
     refine hrun.bind fun st2 h2 ↦ ?_
     rcases h2 with ⟨hpc2, hrsp2, hpost, hhole⟩ | hstop
     swap
-    · exact .done _ (.inr hstop)
+    · exact .done _ (.inr (hal _ hstop))
     rw [hret] at hpc2
     rw [hrsp1] at hrsp2
     have hdf2 : st2.data.df = false := hpost.1

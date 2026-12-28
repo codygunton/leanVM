@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRun
@@ -22,9 +23,10 @@ starts at `start(b)` (`StartOk`) and `start_of(r)`'s block `B` is freed, unless 
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (allocFailureEntries)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
@@ -225,7 +227,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
     have hobj' := ObjsHeld.frees hL hso hH.env.1 hbs hobj (fun x hx ↦ hbl x (List.mem_append_left _ hx))
       (fun x hx h ↦ neO x (List.mem_append_left _ hx) (List.mem_singleton.mp h)) F' hsw
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
-      hob, OutsRan.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
+      hob, OutsPin.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
         (fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))
           (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
@@ -472,7 +474,7 @@ theorem mergeHead_toSeeds (hp : Placed code c.k) (hL : Layout c)
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
-    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
       FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) R st')
     (kB : ∀ (σ1 : RtState) (ab bb : List Region) (st' : MachineState),

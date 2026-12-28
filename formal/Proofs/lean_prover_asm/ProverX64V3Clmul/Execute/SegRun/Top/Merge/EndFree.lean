@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountLoop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvFree
@@ -17,6 +18,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadNext
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverAsm.Model.Execute (WalkState Mem Run)
@@ -194,7 +196,7 @@ theorem itemsPut_all {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : 
 
 /-- **`OutDone j`** from the merge's facts at the end's memory `st0` and the bytes kept to `3620`. -/
 theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
-    (hnx : NextOut c j st.data.dmem) (hcb : CountsBy s) {s' w w' : WalkState GPow} {gs : List SegOut}
+    (hnx : NextOut c j st.data.dmem) (hcb : HeadBy s) {s' w w' : WalkState GPow} {gs : List SegOut}
     {g : SegOut} {ob : BitVec 64} {obl : Nat → List Region} (hO : MergeOuts c yp p n j own s' gs w g ob obl
       (g.1, taken (midSeg w.1 g (lastOf j gs.length)), g.2.2) st.data.dmem)
     (hmg : segMerge w g p (bnd n c.threads j) (lastOf j gs.length) = some w') {st' : MachineState}
@@ -286,10 +288,10 @@ theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : Pass
 `end`'s block freed: `OutDone j` (`kO`); or a stop (`hR`). -/
 theorem mergeEnd_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
-    (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcb : CountsBy s) {it : BitVec 64} {g : Nat → BitVec 64}
+    (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcb : HeadBy s) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {mm : Mem GPow} (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] mm st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kO : ∀ (bl' : List Region) (σ' : RtState) (tb' : Option GPowHdr) (st' : MachineState),
       OutDone c s t yp p n j es' bl' own σ' tb' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by

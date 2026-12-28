@@ -213,7 +213,7 @@ theorem sofar (hLy : Layout c) (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d)
     (hown : ∀ b, b ∈ own' ↔ b ∈ own ∧ b ∉ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) (hnd : Disjoint nb) (hnl : ∀ b ∈ nb, b ∈ σE.live)
     (hnb : ∀ b ∈ nb, b ∈ bl ∨ b ∉ σ.live) : Sofar c σE (own' ++ nb) tb d' := by
   have so := K.so
-  have htb0 := K.pre.table.1
+  have htb0 := K.pre.table
   have hT := (so.table c.tb0 htb0).1
   have e0 : tableNew tb tb = [] := by cases tb <;> rfl
   have mem : ∀ b, b ∈ (bl ++ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) ++ own' ↔ b ∈ bl ++ own := fun b ↦ by
