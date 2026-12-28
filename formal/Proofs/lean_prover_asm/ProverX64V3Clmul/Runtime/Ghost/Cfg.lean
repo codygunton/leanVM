@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Ghost.Lift
+public import Bridge.ProverAsm.Statement.Prove
 import ProverAsm.Runtime.QuietKit
 import Elf.X64.Sym.AccFrame
 import ProverAsm.Heavy
@@ -25,6 +26,7 @@ namespace ProverAsm.Runtime
 
 open NativeRustcX64 NativeRustcX64.Sym
 open NativeRustcX64.Sym.Cfg (SpecR)
+open ProverAsm.Statement (AtAllocFailure)
 
 @[expose] public section
 
@@ -37,6 +39,10 @@ structure RunCfg where
   RB : BitVec 64 → Prop
   WB : BitVec 64 → Prop
   Stk : BitVec 64 → Prop
+  /-- The states at which a function may stop instead of returning. -/
+  Stp : MachineState → Prop
+  /-- Bytes of live blocks that the run may only read: those of a value that several claims share, once it is published. -/
+  Frozen : DataMem → BitVec 64 → Prop := fun _ _ ↦ False
 
 namespace RunCfg
 
@@ -47,13 +53,18 @@ def OnStk (E : RunCfg) (S : Nat) (m : MachineData) : Prop := ∀ q, scratchRet m
 def Fn (E : RunCfg) (S : Nat) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   SpecR E.tr entry (fun m ↦ P m ∧ E.OnStk S m) Q
 
+/-- **A contract whose run may stop** (`E.Stp`) under the run `E`. -/
+def SpecStop [Kraken.Labels] (E : RunCfg) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E.Stp st) ⟨m, entry⟩
+
 /-- **What a proof may take of the run `E`** (see the module's docstring). -/
 structure Ok [Host] (E : RunCfg) : Prop where
+  stop : ∀ st, AtAllocFailure st → E.Stp st
   run : ∀ s P, Eventually (step1Acc (E.Rd s.data.dmem) (E.Wr s.data.dmem) Host.exe) P s → Eventually E.tr P s
   own : ∀ d q, E.RB q → E.Rd d q
   ownW : ∀ d q, E.WB q → E.Wr d q
   stk : ∀ d q, E.Stk q → E.Rd d q ∧ E.Wr d q
-  live : ∀ σ d, E.rt.Inv σ d → LiveApart σ d → ∀ q, InWords σ.live q → E.Rd d q ∧ E.Wr d q
+  live : ∀ σ d, E.rt.Inv σ d → LiveApart σ d → ∀ q, InWords σ.live q → E.Rd d q ∧ (¬ E.Frozen d q → E.Wr d q)
   got : ∀ d, ∀ l ∈ runtimeSyms, l ≠ "__tls_get_addr" → ∀ q, InRange (gotAddr l) 8 q → E.Rd d q
   malloc : ∀ S, E.rt.budget ≤ S → ∀ σ, E.Fn S (Kraken.label! "malloc")
     (fun m ↦ RtPre E.rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
@@ -63,14 +74,15 @@ structure Ok [Host] (E : RunCfg) : Prop where
     (fun m m' ↦ CallocPost E.rt S σ m m' ∧ m'.df = false)
   realloc : ∀ S, E.rt.budget ≤ S → ∀ σ n0, E.Fn S (Kraken.label! "realloc")
     (fun m ↦ RtPre E.rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rsi).toNat ∧ m.df = false)
+      0 < (reg m .rsi).toNat ∧ m.df = false ∧ ∀ q, InRange (reg m .rdi) n0 q → ¬ E.Frozen m.dmem q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost E.rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPostRel E.rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
   free : ∀ S, E.rt.budget ≤ S → ∀ σ n, E.Fn S (Kraken.label! "free")
-    (fun m ↦ RtPre E.rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ m.df = false)
+    (fun m ↦ RtPre E.rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ m.df = false ∧
+      ∀ q, InRange (reg m .rdi) n q → ¬ E.Frozen m.dmem q)
     (fun m m' ↦ FreePost E.rt S σ n m m' ∧ m'.df = false)
   memcpy : ∀ S, E.rt.budget ≤ S → E.Fn S (Kraken.label! "memcpy")
     (fun m ↦ (MemcpyPre m ∧ StackOk m S ∧ m.df = false) ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧
@@ -101,6 +113,7 @@ def claimCfg [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 �
   RB := fun q ↦ R q ∨ W q
   WB := W
   Stk := scratchRet m S
+  Stp := AtAllocFailure
 
 /-- **The program's own run.** -/
 def seqCfg [Host] (rt : Runtime) : RunCfg where
@@ -111,6 +124,10 @@ def seqCfg [Host] (rt : Runtime) : RunCfg where
   RB := fun _ ↦ True
   WB := fun _ ↦ True
   Stk := fun _ ↦ True
+  Stp := AtAllocFailure
+
+/-- The program's own run, a function of which may stop at any stop entry. -/
+def seqStopCfg [Host] (rt : Runtime) : RunCfg := { seqCfg rt with Stp := AtStop }
 
 end
 
@@ -181,22 +198,27 @@ theorem At2.callSR {tr : MachineState → (MachineState → Prop) → Prop} {Stp
   call_leafSR hpc hspec hPc (fun _ hpc2 hsp2 hq =>
     .done _ (.inl (At2.call_result hA hm hi hok hpc2 hsp2 hq hB))) fun _ h => .done _ (.inr h)
 
+/-- A run with more stops. -/
+theorem RunCfg.Ok.withStp (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → Stp st) : ({ E with Stp := Stp } : RunCfg).Ok :=
+  { h with stop := hs }
+
 /-- **The program's own run** is one, by the runtime's contracts at each stack from the budget on. -/
 theorem seq_ok {rt : Runtime} (hm : ∀ S, rt.budget ≤ S → MallocSpec rt S) (hc : ∀ S, rt.budget ≤ S → CallocSpec rt S)
     (hr : ∀ S, rt.budget ≤ S → ReallocSpec rt S) (hf : ∀ S, rt.budget ≤ S → FreeSpec rt S) (hcp : ∀ S, rt.budget ≤ S → MemcpySpec S)
     (hmv : ∀ S, rt.budget ≤ S → MemmoveSpec S) (hms : ∀ S, rt.budget ≤ S → MemsetSpec S) : (seqCfg rt).Ok where
+  stop _ h := h
   run _ _ h := h.step1
   own _ _ _ := trivial
   ownW _ _ _ := trivial
   stk _ _ _ := ⟨trivial, trivial⟩
-  live _ _ _ _ _ _ := ⟨trivial, trivial⟩
+  live _ _ _ _ _ _ := ⟨trivial, fun _ ↦ trivial⟩
   got _ _ _ _ _ _ := trivial
   malloc S hS σ m h := hm S hS σ m h.1
   calloc S hS σ m h := hc S hS σ m h.1
   realloc S hS σ n0 m h := hr S hS σ n0 m ⟨h.1.1, h.1.2.1, (h.1.1.2.2.1.2.2 _ h.1.2.1).1, (h.1.1.2.2.1.2.2 _ h.1.2.1).2.1, h.1.2.2.1,
-    h.1.2.2.2.1, h.1.2.2.2.2⟩
+    h.1.2.2.2.1, h.1.2.2.2.2.1⟩
   free S hS σ n m h := hf S hS σ n m ⟨⟨h.1.1, .inr ⟨h.1.2.1, (h.1.1.2.2.1.2.2 _ h.1.2.1).1, (h.1.1.2.2.1.2.2 _ h.1.2.1).2.1, h.1.2.2.1⟩⟩,
-    h.1.2.2.2⟩
+    h.1.2.2.2.1⟩
   memcpy S hS m h := hcp S hS m h.1.1
   memmove S hS m h := hmv S hS m h.1.1
   memset S hS m h := hms S hS m h.1.1
@@ -225,18 +247,19 @@ private theorem claim_run {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVe
 /-- **A claim's ghost run is one**, its bytes off the hole. -/
 theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
     (hh : ∀ q, GBase S R W m q → ¬ InHole q) : (claimCfg rt S tb R W m).Ok where
+  stop _ h := h
   run _ _ h := claim_run h
   own _ q h := .inl (h.imp_right .inl)
   ownW _ q h := ⟨hh q (.inl (.inr (.inl h))), .inl h⟩
   stk _ q h := ⟨.inl (.inr (.inr (.inl h))), hh q (.inl (.inr (.inr (.inl h)))), .inr (.inl h)⟩
   live σ d hi _ q hq := by
     have h : GInv S tb R W m σ d := hi
-    exact ⟨.inr (h.marked.mpr hq), fun hq' ↦ ((h.own q).mp (h.hole q hq')).2 hq, .inr (.inr (h.marked.mpr hq))⟩
+    exact ⟨.inr (h.marked.mpr hq), fun _ ↦ ⟨fun hq' ↦ ((h.own q).mp (h.hole q hq')).2 hq, .inr (.inr (h.marked.mpr hq))⟩⟩
   got _ l hl hne q hq := .inl (.inr (.inr (.inr (.inl ⟨l, hl, hne, hq⟩))))
   malloc S' hS σ m₁ h := ghost_malloc (rt := rt) hS σ m₁ h
   calloc S' hS σ m₁ h := ghost_calloc (rt := rt) hS σ m₁ h
-  realloc S' hS σ n0 m₁ h := ghost_realloc (rt := rt) hS σ n0 m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2⟩, h.2⟩
-  free S' hS σ n m₁ h := ghost_free (rt := rt) hS σ n m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2⟩, h.2⟩
+  realloc S' hS σ n0 m₁ h := ghost_realloc (rt := rt) hS σ n0 m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1, h.1.2.2.2.2.1⟩, h.2⟩
+  free S' hS σ n m₁ h := ghost_free (rt := rt) hS σ n m₁ ⟨⟨h.1.1, h.1.2.1, h.1.2.2.2.1⟩, h.2⟩
   memcpy S' hS m₁ h := .step _ _ (.inl (.inr (.inl ⟨S', hS, rfl, h.1.1.1, h.1.1.2.1, h.1.1.2.2,
     fun q hq ↦ hq.elim (h.1.2.1 q) fun hq ↦ stk_rd (h.2 q hq), fun q hq ↦ hq.elim (h.1.2.2 q) fun hq ↦
       stk_wr hh (h.2 q (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))), fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
