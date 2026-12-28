@@ -82,6 +82,15 @@ structure OncePub [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → 
   mapped : ∀ q, AllocRd S R W m bs q ∨ O.V q → (st.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome
   built : O.Built hs st'.data.dmem
 
+/-- **The published blocks `hs` are apart from what is the claim's own**, its blocks `bs` among it: data memory in `d`, off the hole
+and the runtime's GOT slots. The cell's bytes are data memory too. -/
+structure SeenOk [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+  off : ∀ q, InWords hs q → ¬ AllocRd S R W m bs q
+  hole : ∀ q, InWords hs q → ¬ InHole q
+  mapped : ∀ q, InWords hs q → (d.get? q).isSome
+  got : ∀ b ∈ hs, GotApart b.1 b.2
+  cell : ∀ q, O.A q → (d.get? q).isSome
+
 /-- **The end of a segment at the cell**, at `st`, of a claim that holds the blocks `bs`, in the mode `md`: the atomic load of the word, the call of
 `Once::call`, or the initializer's return; each way on reaches `G` with the blocks and the mode that the claim then has. `R` and `W` are the claim's own bytes
 without the cell's. After it the walk goes on from every state that agrees on the bytes that are then the claim's. -/
@@ -93,20 +102,26 @@ inductive CellCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (R W : BitVec 
         (∀ v, (v = 3 ∨ v = 1 ∨ v = 5) → WordAt st.data.dmem O.a 4 v → ∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) →
           G bs .closed ⟨{ st'.data with dmem := d' }, st'.pc⟩) ∧
         (∀ hs, O.Built hs st.data.dmem → ∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) → O.Built hs d' →
+          SeenOk O S R W m bs hs d' →
           G bs (.seen hs) ⟨{ st'.data with dmem := d' }, st'.pc⟩)) : CellCall O rt S R W m bs .closed st G
   | call {st : MachineState} {G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop} {S' : Nat} {f : Int64}
       (h : OnceEntry O rt S S' R W m bs f st)
       (begin : ∀ o st', OnceBegun O S S' R W m bs f o st st' → G bs (.run o) st')
-      (done : ∀ hs st', CallBack S (S' + onceFrame) R W m bs (fun _ ↦ False) st st' → O.Built hs st'.data.dmem → G bs (.seen hs) st') :
+      (done : ∀ hs st', CallBack S (S' + onceFrame) R W m bs (fun _ ↦ False) st st' → O.Built hs st'.data.dmem →
+        SeenOk O S R W m bs hs st'.data.dmem → G bs (.seen hs) st') :
       CellCall O rt S R W m bs .closed st G
   | publish {o : OnceRun} {st : MachineState} {G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop} {hs : List (BitVec 64 × Nat)}
       (h : OnceRet O rt S m bs hs o st)
       (back : ∀ st', OncePub O S R W m bs hs o st st' → G (bs.filter fun b ↦ decide (b ∉ hs)) (.seen hs) st') : CellCall O rt S R W m bs (.run o) st G
 
-/-- **The end of a segment**: an allocator call or a pause, in any mode (the cell's bytes that the mode gives are then the claim's), or an end at the cell. -/
+/-- The blocks `bs` are off the cell. -/
+def OnceCell.Off (O : OnceCell) (bs : List (BitVec 64 × Nat)) : Prop := ∀ q, InWords bs q → ¬ O.A q
+
+/-- **The end of a segment**: an allocator call or a pause, in any mode (the cell's bytes that the mode gives are then the claim's), or an end at the cell. The
+blocks that the claim holds after an allocator call are off the cell. -/
 inductive OnceCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
     (bs : List (BitVec 64 × Nat)) (md : OnceMode) (st : MachineState) (G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop) : Prop where
-  | alloc (h : AllocCall rt S tb (O.Rd md R) (O.Wr md W) m bs st fun bs' st' ↦ G bs' md st')
+  | alloc (h : AllocCall rt S tb (O.Rd md R) (O.Wr md W) m bs st fun bs' st' ↦ O.Off bs' → G bs' md st')
   | cell (h : CellCall O rt S R W m bs md st G)
 
 /-- **The walk of a claim entered at `m`**, that holds the blocks `bs`, is in the mode `md` and has `k` more segment ends before its last segment, from `st`,
@@ -136,7 +151,7 @@ def ClaimRunOnce [Host] (O : OnceCell) (rt : Runtime) (S T : Nat) (tbs : Nat →
 
 /-- What such a job shows of its bytes and of the cell (`OnceShape`'s fields that do not follow from the pool's facts), `e` the memory at the dispatch's start: the
 claims' bytes are apart, `Q c` reads the claim's bytes and the blocks that it keeps, and the cell is among the job's bytes `J`, off the claims' own. -/
-structure OnceUse (T n : Nat) (J : BitVec 64 → Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
+structure OnceUse [Kraken.Labels] (T n : Nat) (J : BitVec 64 → Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (e : DataMem) : Prop where
   apart : ∀ c c', ClaimOf T n c → ClaimOf T n c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q
   frame : ∀ c bs d d', ClaimOf T n c → Q c bs d → (∀ q, R c q ∨ W c q ∨ InWords bs q → d'.get? q = d.get? q) → Q c bs d'
@@ -146,7 +161,8 @@ structure OnceUse (T n : Nat) (J : BitVec 64 → Prop) (O : OnceCell) (R W : Cla
   noWrap : NoWrap O.a 4
   align : O.a.toNat % 4 = 0
   read : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')
-  entry : WordAt e O.a 4 3 ∨ O.Built (O.H e) e ∧ ∀ q, InWords (O.H e) q → J q ∧ ∀ c, ClaimOf T n c → ¬ W c q
+  entry : WordAt e O.a 4 3 ∨ O.Built (O.H e) e ∧ ∀ q, InWords (O.H e) q → J q ∧ GotApart q 1 ∧
+    ∀ c, ClaimOf T n c → ¬ W c q ∧ ¬ R c q
 
 /-- **The boundaries of such a claim**: its entry; the end of each segment but the last, with the rest of the walk; and its return. -/
 structure OnceB [Host] (D : Disp) (U ids : Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
@@ -161,7 +177,7 @@ structure OnceB [Host] (D : Disp) (U ids : Prop) (O : OnceCell) (R W : Claim →
         ∀ q, D.Local q ∨ R c q ∨ W c q → st.data.dmem.get? q = m0.dmem.get? q) ∨
       (0 < i ∧ i ≤ N c ∧ ∃ d, (∀ q, D.Local q ∨ R c q ∨ W c q → d.get? q = m0.dmem.get? q) ∧
         ∀ d', (∀ q, AllocRd D.S (O.Rd md (RdNum ids (D.tbs c.worker) (R c))) (O.Wr md (W c)) m0 bs q → d'.get? q = st.data.dmem.get? q) →
-          OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
+          O.Off bs → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
             (N c - i) bs md ⟨{ st.data with dmem := d' }, st.pc⟩) ∨
       (N c < i ∧ bs = [] ∧ md.open? = none ∧ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ st.data.df = false))
@@ -175,8 +191,8 @@ theorem CellCall.mono [Host] {O : OnceCell} {rt : Runtime} {S : Nat} {R W : BitV
     (hG : ∀ bs' md' st', G bs' md' st' → G' bs' md' st') : CellCall O rt S R W m bs md st G' := by
   cases h with
   | load at_ step => exact .load at_ (allIn_mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ ⟨h.1, fun v hv hw d' hd ↦ hG _ _ _ (h.2.1 v hv hw d' hd),
-      fun hs hb d' hd hb' ↦ hG _ _ _ (h.2.2 hs hb d' hd hb')⟩) _ step)
-  | call h k1 k2 => exact .call h (fun o st' h ↦ hG _ _ _ (k1 o st' h)) fun hs st' h h' ↦ hG _ _ _ (k2 hs st' h h')
+      fun hs hb d' hd hb' hs' ↦ hG _ _ _ (h.2.2 hs hb d' hd hb' hs')⟩) _ step)
+  | call h k1 k2 => exact .call h (fun o st' h ↦ hG _ _ _ (k1 o st' h)) fun hs st' h h' hs' ↦ hG _ _ _ (k2 hs st' h h' hs')
   | publish h k => exact .publish h fun st' h ↦ hG _ _ _ (k st' h)
 
 section
@@ -192,7 +208,7 @@ theorem OnceGo.mono (hE : ∀ bs st, End bs st → End' bs st) : ∀ (k : Nat) (
     rw [OnceGo] at *
     refine Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ ?_)
     cases h2 with
-    | alloc h => exact .alloc (h.mono fun bs' st' h3 ↦ OnceGo.mono hE k bs' md st' h3)
+    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho ↦ OnceGo.mono hE k bs' md st' (h3 ho))
     | cell h => exact .cell (h.mono fun bs' md' st' h3 ↦ OnceGo.mono hE k bs' md' st' h3)
 
 /-- **A run inside a segment, then the rest of the walk.** -/
@@ -217,7 +233,7 @@ theorem AllocGo.once {md : OnceMode} {Mid : List (BitVec 64 × Nat) → DataMem 
   | k + 1, bs, st, h => by
     rw [AllocGo] at h
     rw [show k + 1 + j = (k + j) + 1 by omega, OnceGo]
-    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ .alloc (h2.mono fun bs' st' h3 ↦ AllocGo.once k bs' st' h3.2))
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ .alloc (h2.mono fun bs' st' h3 _ ↦ AllocGo.once k bs' st' h3.2))
 
 end
 
@@ -235,6 +251,7 @@ theorem ClaimHeld.at {c : Claim} {bs : List (BitVec 64 × Nat)} {line : BitVec 6
 /-- **The end of a segment at the cell, as `OnceJob.walk` asks for it.** `hown`: the claim's bytes; `noA`: they are off the cell. -/
 theorem CellCall.at (hJ : OnceUse D.T D.job.tasks J O R W Q D.m.dmem) {c : Claim} {m0 : MachineData} {d0 : DataMem} {γ : Ghost}
     {st st1 : MachineState} {bs : List (BitVec 64 × Nat)} {line : BitVec 64 × Nat} {md : OnceMode} {Rd Wr Rn Wn : BitVec 64 → Prop}
+    {Seen : List (BitVec 64 × Nat) → Prop}
     {G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop} {next : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop}
     (h : CellCall O D.rt D.S Rn Wn { m0 with dmem := d0 } bs md st1 G)
     (hran : Ran D.S (O.Wr md Wn) m0 bs st.data.dmem st1.data.dmem) (hh : ClaimHeld D U c bs line (γ.tok c.worker) st.data.dmem)
@@ -244,11 +261,18 @@ theorem CellCall.at (hJ : OnceUse D.T D.job.tasks J O R W Q D.m.dmem) {c : Claim
     (htk : ∀ b ∈ γ.tok c.worker, Mapped st.data.dmem b.1 b.2)
     (hnext : ∀ bs' tk' md' st', ClaimHeld D U c bs' line tk' st'.data.dmem →
       (∀ d', (∀ q, AllocRd D.S (O.Rd md' Rn) (O.Wr md' Wn) m0 bs' q → d'.get? q = st'.data.dmem.get? q) → G bs' md' ⟨{ st'.data with dmem := d' }, st'.pc⟩) →
-      next tk' md' st') : OnceAt D O U c m0 (γ.tok c.worker) Rd Wr next st1 md := by
+      next tk' md' st')
+    (hseen : ∀ hs, Seen hs → SeenOk O D.S Rn Wn m0 bs hs st.data.dmem) : OnceAt D O U c m0 (γ.tok c.worker) Seen Rd Wr next st1 md := by
   have built : ∀ {hs d d' bs'}, O.Built hs d → (∀ q, AllocRd D.S (O.Rd (.seen hs) Rn) (O.Wr (.seen hs) Wn) m0 bs' q → d'.get? q = d.get? q) → O.Built hs d' := by
     rintro hs d d' bs' ⟨h1, rfl, h3⟩ he
     obtain ⟨e1, e2⟩ := hJ.read d d' fun q hq ↦ he q (.inl (.inr (.inr hq)))
     exact ⟨LocalJob.wordAt_congr h1 fun i hi ↦ he _ (.inl (.inr (.inl (inRange_ofNat hi (by decide))))), e1, e2 h3⟩
+  have seenAt : ∀ {hs d d' bs'}, Seen hs → Kept st1.data.dmem d → (∀ q, AllocRd D.S (O.Rd (.seen hs) Rn) (O.Wr (.seen hs) Wn) m0 bs' q → d'.get? q = d.get? q) →
+      SeenOk O D.S Rn Wn { m0 with dmem := d0 } bs hs d' := fun hs hk he ↦
+    ⟨fun q hq h ↦ (hseen _ hs).off q hq h, (hseen _ hs).hole, fun q hq ↦ by rw [he q (.inl (.inr (.inr (.inr hq))))]; exact hk q (hran.2 q ((hseen _ hs).mapped q hq)),
+      (hseen _ hs).got, fun q hq ↦ by
+        rw [he q (.inl (.inr (hq.imp_right .inl)))]
+        exact hk q (hran.2 q ((hseen _ hs).cell q hq))⟩
   -- The claim's own bytes are among those that it may touch in each mode.
   have sub : ∀ md' bs' q, AllocRd D.S Rn Wn m0 bs' q → AllocRd D.S (O.Rd md' Rn) (O.Wr md' Wn) m0 bs' q := fun md' bs' q hq ↦
     hq.imp .inl (Or.imp_left .inl)
@@ -259,14 +283,14 @@ theorem CellCall.at (hJ : OnceUse D.T D.job.tasks J O R W Q D.m.dmem) {c : Claim
     hh.at (fun q hq ↦ (hs q fun h' ↦ hcell q (.inr h') hq).trans (cell1 q hq)) fun b hb i hi ↦ hk _ (hran.2 _ (htk b hb i hi))
   cases h with
   | load at_ step =>
-    refine .load at_ (allIn_mono (fun q hq ↦ hq.imp_left (hRd q)) hWr' (fun st' ⟨hd, h1, h2⟩ ↦ ⟨hd, fun v hv hw ↦ ?_, fun hs hb ↦ ?_⟩) _ step)
+    refine .load at_ (allIn_mono (fun q hq ↦ hq.imp_left (hRd q)) hWr' (fun st' ⟨hd, h1, h2⟩ ↦ ⟨hd, fun v hv hw ↦ ?_, fun hs hsn hb ↦ ?_⟩) _ step)
     · exact hnext _ _ _ _ (held (by rw [hd]; exact fun _ h ↦ h) (by rw [hd]; exact fun _ _ ↦ rfl)) fun d' he ↦ h1 v hv hw d' fun q hq ↦
         (he q (sub _ _ q hq)).trans (by rw [hd])
     · exact hnext _ _ _ _ (held (by rw [hd]; exact fun _ h ↦ h) (by rw [hd]; exact fun _ _ ↦ rfl)) fun d' he ↦ h2 hs hb d' (fun q hq ↦
-        (he q (sub _ _ q hq)).trans (by rw [hd])) (built hb fun q hq ↦ (he q hq).trans (by rw [hd]))
+        (he q (sub _ _ q hq)).trans (by rw [hd])) (built hb fun q hq ↦ (he q hq).trans (by rw [hd])) (seenAt hsn (by rw [hd]; exact fun _ h ↦ h) he)
   | call h k1 k2 =>
     refine .call h.pc h.budget h.stack h.sub h.df h.align h.cell h.vt h.vtNoWrap (fun q hq ↦ ⟨hRd q (h.vtOwn q hq).1, (h.vtOwn q hq).2, fun h' ↦
-      noA q (h.vtOwn q hq).1 (.inl h')⟩) (fun q hq ↦ ⟨hRd q (.inr (.inr (.inl hq))), hWr q hq⟩) (fun σ m1 hcb ↦ ?_) fun hs st' hb hret ↦ ?_
+      noA q (h.vtOwn q hq).1 (.inl h')⟩) (fun q hq ↦ ⟨hRd q (.inr (.inr (.inl hq))), hWr q hq⟩) (fun σ m1 hcb ↦ ?_) fun hs st' hsn hb hret ↦ ?_
     · obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := hcb
       rw [h.cell] at a6
       refine hnext _ _ _ _ (held a5 fun q hq ↦ a6 q fun h' ↦ hq (h'.symm.imp_right fun h' ↦ h.sub q (onceFrame_sub h'))) fun d' he ↦
@@ -277,7 +301,7 @@ theorem CellCall.at (hJ : OnceUse D.T D.job.tasks J O R W Q D.m.dmem) {c : Claim
       refine hnext _ _ _ _ (held b5 fun q hq ↦ b6 q fun h' ↦ hq (.inr (h.sub q (BarFix.toRet h')))) fun d' he ↦ ?_
       exact k2 hs _ ⟨b1, b2, b3, b4, fun q hq hs' _ ↦ (he q (sub _ _ q hq)).trans (b6 q hs'), fun q hq hm ↦ by
         show (d'.get? q).isSome
-        rw [he q (sub _ _ q hq)]; exact b5 q hm⟩ (built hb he)
+        rw [he q (sub _ _ q hq)]; exact b5 q hm⟩ (built hb he) (seenAt hsn b5 he)
   | publish h k =>
     rename_i o hs
     refine .publish h.budget h.pc h.rsp h.regs h.df h.frame h.sub (fun q hq ↦ ⟨hRd q (.inr (.inr (.inl hq))), hWr q hq⟩) h.blocks h.value
@@ -349,7 +373,10 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
       eq _ (hU.cell _ (.inl (inRange_ofNat hi (by decide))))
     refine hU.entry.imp word fun ⟨⟨h1, _, h3⟩, h4⟩ ↦ ?_
     obtain ⟨e1, e2⟩ := hU.read D.m.dmem D.mem fun q hq ↦ eq q (hq.elim (fun hq ↦ hU.cell q (.inr hq)) fun hq ↦ (h4 q hq).1)
-    exact ⟨⟨word h1, rfl, e2 h3⟩, fun q hq ↦ ⟨(hJ.job q (h4 q (e1 ▸ hq)).1).2, (h4 q (e1 ▸ hq)).2⟩⟩
+    refine ⟨⟨word h1, rfl, e2 h3⟩, fun q hq ↦ ?_⟩
+    obtain ⟨a1, a2, a3⟩ := h4 q (e1 ▸ hq)
+    refine ⟨(hJ.job q a1).2, a2, fun c hc ↦ ⟨(a3 c hc).1, fun h ↦ h.elim (a3 c hc).2 fun ⟨l, hl, _, h⟩ ↦ ?_⟩⟩
+    exact a2 l hl (q - gotAddr l).toNat h (by rw [BarFix.at_off]; exact BarFix.self q)
   start c m0 tk hco hcp hsp hid ho _ hline := by
     obtain ⟨line, hl, ht⟩ := hline
     exact ⟨hsp, hcp, fun h ↦ hid (hids h).1, fun q hq ↦ ho q (hq.imp_left .inl), [], line,
@@ -441,7 +468,8 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
               fun q h3 h4 ↦ (hJ.job q h4).2.1 (.inr (.inl (num_loc q ⟨hid, h3⟩)))⟩)
           (fun q hq ↦ (hpl q (hJ.job q hq).2.2.1 (hJ.job q hq).2.2.2.1).1)
           (fun q hq ↦ ((h q (.inr hq)).trans (hout q hq)).trans (hJ.use c q hco hq).1)⟩
-      · exact ⟨d, h1, h2 _ fun _ _ ↦ rfl⟩
+      · exact ⟨d, h1, h2 _ (fun _ _ ↦ rfl) fun q ⟨b, hb, hq⟩ hA ↦
+          (hJ.job q (hU.cell q hA)).2.2.2.1 (hsrc q ⟨b, hh.tok ▸ List.mem_append_left _ hb, hq⟩)⟩
       · omega
     have hhu' : ∀ p, InHole p → (st.data.dmem.get? p).isNone := fun p hp ↦ hhole p hp (hhu p hp)
     obtain ⟨k, hk⟩ : ∃ k, k = N c - i := ⟨_, rfl⟩
@@ -449,7 +477,7 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
     -- The next boundary.
     have hnext : ∀ k', k = k' + 1 → ∀ bs' tk' md' st', ClaimHeld D U c bs' line tk' st'.data.dmem →
         (∀ d', (∀ q, AllocRd D.S (O.Rd md' (RdNum ids (D.tbs c.worker) (R c))) (O.Wr md' (W c)) m0 bs' q → d'.get? q = st'.data.dmem.get? q) →
-          OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
+          O.Off bs' → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
             k' bs' md' ⟨{ st'.data with dmem := d' }, st'.pc⟩) → OnceB D U ids O R W Q N c m0 (i + 1) tk' md' st' := fun k' hk' bs' tk' md' st' hh' hn ↦
       ⟨hstk, hcp, hnum, hout, bs', line, hh', .inr (.inl ⟨Nat.succ_pos i, by omega, d, hloc, by rw [show N c - (i + 1) = k' by omega]; exact hn⟩)⟩
     cases k with
@@ -468,7 +496,7 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
     | succ k =>
       rw [OnceGo] at hgo
       refine Eventually.monoR (AllocCall.seg (Q' := Q) (n := fun c ↦ N c + 1) (B := fun c m0 i tk ↦ OnceB D U ids O R W Q N c m0 i tk md) (i := i) (d0 := d)
-        (last := False) (G := fun bs' st' ↦ OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop
+        (last := False) (G := fun bs' st' ↦ O.Off bs' → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop
           (OnceEnd Q c { m0 with dmem := d }) k bs' md st')
         (X := fun st1 ↦ CellCall O D.rt D.S (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } bs md st1 fun bs' md' st' ↦
           OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d }) k bs' md' st')
@@ -493,7 +521,9 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
           · exact loc_rt q (.inr (.inl hid)) (rtB q h)
         refine .inl ⟨⟨fun q hq ↦ hran.1 q fun h' ↦ hq ⟨wrJ q h', wrId q h'⟩, hran.2⟩, by show i + 1 < N c + 1; omega,
           hcall.at hU hran hh (fun q hq ↦ ?_) (fun q hq ↦ .inr (.inl hq)) (fun q hq ↦ wrJ q (hq.imp_left .inl)) (fun q hq ↦ ?_) (fun q hq hA ↦ ?_)
-            (fun q hq hc ↦ ?_) live (hnext k rfl)⟩
+            (fun q hq hc ↦ ?_) live (fun bs' tk' md' st' hh' hn ↦ hnext k rfl bs' tk' md' st' hh' fun d' hd' _ ↦ hn d' hd') fun hs hsn ↦ ⟨fun q hq h ↦ ?_, fun q hq h ↦ ?_, fun q hq ↦ (hsn q hq).1,
+              fun b hb l hl j hj hin ↦ (hsn _ ⟨b, hb, hin⟩).2.2.2.2.2 l hl j hj (BarFix.self _),
+              fun q hq ↦ (hpl q (hJ.job q (hU.cell q hq)).2.2.1 (hJ.job q (hU.cell q hq)).2.2.2.1).1⟩⟩
         · rcases hq with h | h | h | h | ⟨b, h, h'⟩
           · exact hown.jrd q (.inl (.inl h))
           · exact hown.jrd q (.inr (.inl (.inl h)))
@@ -522,6 +552,17 @@ theorem ClaimRunOnce.onceJob (E : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W) 
           · exact E.cell_src hw hc (src_iff.2 (rtB q h))
           · exact (hJ.job q (hU.cell q (.inl h))).2.2.2.2.2 _ hw hc
           · exact (hown.wr q (.inr h)).2.1 hc
+        · obtain ⟨-, a1, a2, a3, a4, -⟩ := hsn q hq
+          rcases h with (h | h) | h | h | h | ⟨b, h, h'⟩
+          · exact a2 (.inl h)
+          · exact a1 (.inr (.inl (num_loc q h)))
+          · exact a3 h
+          · exact a1 (hstl q h)
+          · exact a2 (.inr h)
+          · exact a4 ⟨b, hbt b h, h'⟩
+        · have := hhu' q h
+          rw [← Option.not_isSome, (hsn q hq).1] at this
+          cases this
       · exact .inr h
   done c m0 tk md st _ hb := by
     obtain ⟨-, -, -, -, bs, line, ⟨hl, ht, -, -⟩, hbd⟩ := hb

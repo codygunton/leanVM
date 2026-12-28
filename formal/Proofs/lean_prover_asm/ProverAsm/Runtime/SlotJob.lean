@@ -800,11 +800,12 @@ theorem Rep.same_other (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U
 /-- **What the claims leave when all have returned.** -/
 theorem Rep.final (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U A K R W Q n M γ s) {cs : List Claim}
     (hrest : ∀ w < D.T, AtRest D.tbs D.off γ M w) (hcell : ∀ q, D.Id q → M.get? q = D.mem.get? q) (ht : Tiles D.T D.first D.job.tasks cs)
-    (hfin : ∀ c ∈ cs, ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) (hran : ∀ c, s.2 c ≠ 0 → c ∈ cs) : SlotPost D U A K W Q γ M := by
+    (hfin : ∀ c ∈ cs, ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) (hran : ∀ c, s.2 c ≠ 0 → c ∈ cs) :
+    ∃ gs, SlotsAt D K D.mem cs gs γ M ∧ LocalPost D U A W (Pinned cs gs Q) γ M := by
   obtain ⟨L, gs, h1, h2, h3, h3', h3'', h4, hK⟩ := hr.kept
   obtain ⟨lines', htok, h5, h6, h7, h8⟩ := end_runtime (m := D.ent) E.tls h1 hr.ghost hrest
   have done : ∀ x, s.2 x = n x → x ∈ cs := fun x hx ↦ hran x (by have := J.pos x; omega)
-  refine ⟨cs, gs, ht, fun w hw ↦ ?_, cs, gs, lines', ht, fun c hc ↦ ?_, fun c _ c' _ hne ↦ h3' c c' hne, fun hu ↦ ⟨fun w hw ↦ ?_,
+  refine ⟨gs, fun w hw ↦ ?_, cs, gs, lines', ht, fun c hc ↦ ?_, fun c _ c' _ hne ↦ h3' c c' hne, fun hu ↦ ⟨fun w hw ↦ ?_,
     (hr.unused hu).2⟩, h5, fun b hb h ↦ (h6 b hb h).imp (fun h ↦ ?_) id, h7, h8, hr.mono, fun q hq ↦ ?_⟩
   · obtain ⟨k1, ks, ⟨k2, k3⟩, k4⟩ := (hK w hw).2 fun x _ _ hxs ↦ (hfin x (hran x hxs)).2
     have e : ks = cs.filter (·.worker == w) := by
@@ -971,7 +972,9 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
   case finStable =>
     rintro c c' γ γ' M M' s s' ⟨hc, h1⟩ _ ⟨hc', hra, j, rfl⟩ _ _ _ _
     exact ⟨hc, (runLift_other (ne_of_apart hc.1 hc'.1 hra) _ s).trans h1⟩
-  case final => exact fun M γ s cs hr hrest hcell ht hfin hran _ ↦ hr.final E J.toSlotShape hrest hcell ht hfin hran
+  case final => exact fun M γ s cs hr hrest hcell ht hfin hran _ ↦
+    let ⟨gs, h⟩ := hr.final E J.toSlotShape hrest hcell ht hfin hran
+    ⟨cs, gs, ht, h⟩
 
 /-- **A job whose claims share nothing but their worker's slot is safe on the machine**, with `SlotPost` at its END. -/
 theorem safe (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
