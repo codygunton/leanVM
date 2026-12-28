@@ -60,13 +60,14 @@ def SetUpMem (σ σ' : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 �
 
 /-- **The process after `POOL`'s setup** with `T` threads, the `Pool` at `p` and the workers' array at `wp`:
 
-- `ready`: the pool is ready for each dispatch;
+- `ready`, `places`: the pool is ready for each dispatch, and where it is;
 - `warm`: it is between two dispatches, its memory in `SetUpMem`;
 - `main`: the dispatcher's block is the same;
 - the rest: what `LeftReady` states of the runtime, the image and the hole, and what the setup keeps. -/
 structure SetUp (I : Image) (rt : Runtime) (S : Nat) (σ σ' : RtState) (tb : BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (T : Nat) (p wp : BitVec 64) (m m' : MachineData) : Prop where
   ready : PoolReady σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
+  places : PoolPlaces σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
   warm : PoolWarm σ' tb (tb + addrOf workerIdDtpoffLabel) off (SetUpMem σ σ' tb off line m) m'.dmem
   main : σ'.tls 0 = tb
   run : RtAt rt σ' m'.dmem
@@ -509,6 +510,31 @@ theorem poolPre_of_cold (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
 
 end
 
+/-- **`PoolPlaces` after the setup.** -/
+theorem PoolPlaces.of_setup [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat}
+    {m m' : MachineData} (hc : ColdPool S σ T tb cell off line m) (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hst : StartApart σ' T σ'.tls) :
+    PoolPlaces σ' T p wp cell (setUpScratches σ' off line) m'.dmem where
+  start := hst
+  lines i hi q hq := by
+    have hq : InRange (lineBlock (if i = 0 then line else scratchEmpty)).1 (lineBlock (if i = 0 then line else scratchEmpty)).2 q := hq
+    rcases Nat.eq_zero_or_pos i with rfl | h0
+    · have hq : InRange (lineBlock line).1 (lineBlock line).2 q := hq
+      have hl : 0 < line.2 := Nat.pos_of_ne_zero fun h0 ↦ by simp [InRange, lineBlock, h0] at hq
+      have hb := (hc.scratch 0 Nat.one_pos).2.1 hl
+      have e : (lineBlock line).1 + BitVec.ofNat 64 (q - (lineBlock line).1).toNat = q := by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+      have h1 := hc.live.1 _ hb _ hq
+      have h2 := (hc.live.2.2 _ hb).1 _ hq
+      rw [e] at h1 h2
+      exact ⟨fun hx => not_taken h2 h1 (h.fresh q (.inl hx)).1, fun j j0 hj hx => not_taken h2 h1 (h.fresh q (.inr ⟨j, j0, hj, hx⟩)).1⟩
+    · rw [ite_eq_right (by omega)] at hq
+      exact absurd hq (no_line q)
+  cells i h0 hi q hq hp := by
+    have hp : PoolProg (σ'.tls 0) cell q := hp
+    rw [h.main] at hp
+    obtain ⟨h1, h2⟩ := hc.prog q hp
+    exact not_taken h1 h2 ((h.workers i h0 hi).2.1 q hq).1
+
 /-- **What `POOL`'s setup leaves** in a process with no pool, `TOPOLOGY` detected with two threads or more: the pool ready for each dispatch. -/
 theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64} {off S : Nat} {line : BitVec 64 × Nat} {σ σ' : RtState} {T : Nat}
     {p wp : BitVec 64} {m m' : MachineData} (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs : SetupStack I S σ tb line m)
@@ -516,7 +542,7 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
     SetUp I rt S σ σ' tb off line T p wp m m' := by
   obtain rfl := h.main
   have hc := coldPool_of h hl hs hI ht
-  obtain ⟨hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨-, hthr⟩, hh, hn⟩ := hq
+  obtain ⟨hpost, hmain, hg, hk, hpool, hal, hcl, hstd, hfr, hlive, hw, ⟨hsta, hthr⟩, hh, hn⟩ := hq
   have su : PoolSetUp rt S σ σ' T (σ.tls 0) p wp off m m' :=
     ⟨hpost, hmain, hk, hn, hpool, hal, hcl, hfr, hlive, hw, hthr⟩
   have hready := poolReady_of_init hc su
@@ -538,7 +564,8 @@ theorem SetUp.of_post [Kraken.Labels] {I : Image} {rt : Runtime} {tb : BitVec 64
       r3.imp (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide)) (w0 o5 (by decide +kernel) (show 4 ≤ 8 by decide))⟩
   refine {
     ready := hready
-    warm := ⟨T, p, wp, setUpScratches σ' off line, hmain, rfl, hready, fun q hq => ?_⟩
+    places := .of_setup hc su hsta
+    warm := ⟨T, p, wp, setUpScratches σ' off line, hmain, rfl, hready, fun _ => .of_setup hc su hsta, fun q hq => ?_⟩
     main := hmain
     run := ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2.1⟩
     file := h.file.of_same (k.fixed h hl hs hI hsub)

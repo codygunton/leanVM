@@ -116,12 +116,23 @@ theorem needs_reach (h : PoolSite c P σ l tb lv d) (hr : RtReach c.threads P.p 
     show (σ'.thr i, threadBytes) = _
     rw [hr.threads.2]
 
+/-- **The blocks that the segments' claims kept, and the value's, are none that the pool needs** (`CellOut`): each is live there and in no scratch, and was not
+live before, or was a scratch's line; the lines are as before. -/
+theorem needs_new (h : PoolSite c P σ l tb lv d) (hr : RtReach c.threads P.p P.wp σ l d σ' l' d') (hrt : RtAt c.rt σ' d') {b : Region} (hl : b ∈ σ'.live)
+    (hn : ∀ w < c.threads, b ∉ lineTok (l' w)) (old : b ∉ σ.live ∨ ∃ w < c.threads, b ∈ lineTok (l w)) (same : ∀ w < c.threads, l' w = l w) :
+    ¬ SiteNeeds (site c P σ' l' d') b := by
+  refine h.needs_reach hr (fun i hi e ↦ hn i hi (mem_lineTok.2 ⟨e, ?_⟩)) fun hb ↦ absurd hb ?_
+  · have hpos : 0 < b.2 := (hrt.2.1.2.2 b hl).2.2.2.2.1
+    rw [e] at hpos
+    exact linePos (inRange_first hpos)
+  · exact old.resolve_right fun ⟨w, hw, hx⟩ ↦ hn w hw (by rw [same w hw]; exact hx)
+
 end PoolSite
 
-/-- **`AtSite` at `2131`**, after the segments' dispatch, from the pool where it started (`hwit`: the frame's word `64` has `IN_TASK`'s address): for the runtime's state and the scratches' lines that the dispatch leaves, and each list of the
+/-- **`AtSite` at `2131`**, after the segments' dispatch or its inline path, from the pool where it started (`hwit`: the frame's word `64` has `IN_TASK`'s address): for the runtime's state and the scratches' lines that the dispatch leaves, and each list of the
 call's blocks and each `TABLE` that are none of the pool's there. The rest of `SegOut.next` is with them. -/
 theorem PoolSite.seg_next (h : PoolSite c P σ l tb lv d) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat) (so : Sofar c σ lv tb d) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
-    (hj : (site c P σ l d).JobPre (segJob n J Rd Wr W)) (hT : 2 ≤ c.threads)
+    (hj : (site c P σ l d).JobPre (segJob n J Rd Wr W))
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {b : BitVec 64} {st : MachineData}
     (ho : SegOut (site c P σ l d) c.rt (segJob n J Rd Wr W) End b st) :
     ∃ σ' l' d2, RtReach c.threads P.p P.wp σ l d σ' l' st.dmem ∧ SameOutside d2 st.dmem (InRange (site c P σ l d).it 1) ∧
@@ -132,7 +143,7 @@ theorem PoolSite.seg_next (h : PoolSite c P σ l tb lv d) (hwit : WordAt d (c.R 
   have hr2 : RtReach c.threads P.p P.wp σ' l' d2 σ' l' st.dmem := reach_it hC N.kept hit
   have hr' : RtReach c.threads P.p P.wp σ l d σ' l' st.dmem := hr.trans hr2 h.ctx.live h.ctx.tls
   refine ⟨σ', l', d2, hr', hit, ⟨m, e, hN, hrsp, hE, hk, hs⟩, fun hb htb ↦ h.reach so hr' (SiteG.Near.rtAt hC N) (SiteG.Near.tls hC N) (fun q hq ↦ ?_) ?_ ho.it hb htb⟩
-  · rcases hq with hq | hq | ⟨-, hq⟩
+  · rcases hq with hq | hq | ⟨hT, hq⟩
     · exact ho.still q (h.ctx.stat (.inl hq)) fun hw ↦ (hj.wrJ q hw).2.2.1 (.inl hq)
     · exact ho.still q (h.ctx.stat (.inr hq)) fun hw ↦ (hj.wrJ q hw).2.2.1 (.inr hq)
     · exact ho.still q (h.ctx.ro hT hq) fun hw ↦ (hj.wrJ q hw).2.2.2 hT hq

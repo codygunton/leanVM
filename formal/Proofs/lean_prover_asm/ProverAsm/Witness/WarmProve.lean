@@ -835,6 +835,49 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
   · obtain ⟨r, hr, hin⟩ := ro_fixed hq
     exact late_ro hF hT hr hin h
 
+/-- **The places of the pool and its threads.** -/
+theorem pool_places (hF : HostFacts G C) (hT : ThreadFacts C) : PoolPlaces σ2 2 pE wE cellW (scW C) (dW G C) where
+  start := by
+    refine ⟨fun q hq w hw h => ?_, fun w h0 hw => ?_⟩
+    · have hb := local_block hT hw worker_mem h
+      rcases hq with ⟨i, h0, hi, hq | ⟨l, hl, hq⟩⟩ | ⟨l, hl, hq⟩
+      · obtain rfl : i = 1 := by omega
+        rw [show σ2.thr 1 = recA by decide] at hq
+        have := rgN (A := 0x10000350) (n := 48) hq (by decide)
+        omega
+      · exact local_ne hT hi hw (start_mem hl) worker_mem (locals_diff l hl).2 hq h
+      · have h1 := static_rg hF (start_statics l hl) hq
+        have h2 := static_at hF (start_statics l hl)
+        omega
+    · obtain rfl : w = 1 := by omega
+      obtain ⟨e, h⟩ := hT.addr _ worker_mem
+      dsimp only at e h
+      unfold NoWrap
+      show (tbE 1 + _).toNat + 8 ≤ _
+      rw [tb1, e, nat_add (by omega)]
+      omega
+  lines i _ q hq := absurd hq (no_line (i := i) (q := q))
+  cells i h0 hi q hq hp := by
+    have hq : InRange (scratchCell (tbE i) (C scratchDtpoffLabel)) scratchCellBytes q := hq
+    rw [cell_eq hT i] at hq
+    obtain rfl : i = 1 := by omega
+    have hq := local_at hT hi scratch_mem hq
+    dsimp only at hq
+    rcases hp with hp | hp | hp | hp | ⟨l, hl, hp⟩
+    · have := statics_at hF hT hp
+      omega
+    · have := panic_at hF hp
+      omega
+    · have h3 : ((scW C).tbs 0 + addrOf inTaskDtpoffLabel).toNat = 0x30000000 + C inTaskDtpoffLabel := (task_at hT).1
+      rw [← hp] at h3
+      omega
+    · obtain ⟨r, hr, hin⟩ := ro_fixed hp
+      have := (fixed_off hF hr hin).1
+      omega
+    · have h1 := static_rg hF (start_statics l hl) hp
+      have h2 := static_at hF (start_statics l hl)
+      omega
+
 /-! ## The statics' memory -/
 
 /-- **The memory that the pool and the statics hold.** -/
@@ -914,7 +957,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
   dsimp only at s1 s2 s3 s4
   exact {
     topology := .inr ⟨2, by decide, topology_at hF⟩
-    pool := .inr ⟨2, pE, wE, scW C, tb0, rfl, pool_ready hF hT, fun p hp => by
+    pool := .inr ⟨2, pE, wE, scW C, tb0, rfl, pool_ready hF hT, fun _ => pool_places hF hT, fun p hp => by
       rcases hp with h | h | h | h
       · exact .inl h
       · exact .inr (.inl h)

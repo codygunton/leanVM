@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.ImageReturn
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Runtime.X64.PoolInitReady
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Contract.Commit.Layout
 public import ProverX64V3Clmul.Runtime.Common
@@ -147,12 +148,25 @@ structure PoolStatics (σ : RtState) (d : DataMem) : Prop where
   noWrap : ∀ l ∈ startStatics, NoWrap (addrOf l.1) l.2
   off : ∀ p, StartStatic p → ¬ σ.own p ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p
 
-/-- **The pool between two dispatches**: `PoolReady`, and all that its threads can write or keep is in `M`, but for the
+/-- **Where the pool and its threads are, beside `PoolReady`**, with two threads or more. Each clause compares places that the pool's setup fixed, or that
+the allocator handed out while the others were live; the runtime's contracts say it at the setup, a dispatch keeps it (`PoolPlaces.of_dispatchRt`), and
+`PoolReady` alone does not give it (a scratch's lines could be the `Pool` itself).
+
+- `start`: what a worker's start writes is off every worker's `WORKER_ID`;
+- `lines`: no scratch's line is in the pool's memory or in a thread's record;
+- `cells`: a worker's `SCRATCH` cell is none of the program's bytes that a dispatch or a start names (`PoolProg`: the statics, `IN_TASK`). -/
+structure PoolPlaces (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop where
+  start : StartApart σ T sc.tbs
+  lines : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q →
+    ¬ PoolMem pool wp T d q ∧ ∀ j, 0 < j → j < T → ¬ InRange (σ.thr j) threadBytes q
+  cells : ∀ i, 0 < i → i < T → ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬ PoolProg (sc.tbs 0) cell q
+
+/-- **The pool between two dispatches**: `PoolReady`, `PoolPlaces`, and all that its threads can write or keep is in `M`, but for the
 statics of `PoolStatics`. -/
 def PoolWarm (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (d : DataMem) : Prop :=
   ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
-    ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
-      2 ≤ T ∧ LateOwn σ T sc.tbs p → M p
+    (2 ≤ T → PoolPlaces σ T pool wp cell sc d) ∧ ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨
+      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p
 
 /-- **The statics at a legal call**, in the memory `d` with the runtime at `σ`, the memory that they hold in `M`:
 
@@ -178,7 +192,7 @@ structure ReadyState (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVe
 /-- **What the threads of a warm pool write** is in `M` or in one of the statics of `PoolStatics`. -/
 theorem PoolWarm.late (h : PoolWarm σ tb cell off M d) : ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧
     PoolReady σ T pool wp cell sc d ∧ (2 ≤ T → ∀ p, LateMem σ T sc.tbs p → M p ∨ StartStatic p) := by
-  obtain ⟨T, pool, wp, sc, h1, h2, h3, h4⟩ := h
+  obtain ⟨T, pool, wp, sc, h1, h2, h3, -, h4⟩ := h
   exact ⟨T, pool, wp, sc, h1, h2, h3, fun h2 p hp =>
     (lateMem_iff.mp hp).imp_left fun hp => h4 p (.inr (.inr (.inr ⟨h2, hp⟩)))⟩
 
@@ -246,14 +260,14 @@ theorem gPowTables_kept (h : GPowTablesAt σ d) (hk : Kept d d')
   show i < 8 * cap
   omega
 
-/-- **The cold pool survives** a change of memory that keeps the statics' bytes and `M`. -/
+/-- **The cold pool survives** a change of memory that keeps the statics' bytes, but for `TOPOLOGY`'s, and `M`. -/
 theorem PoolCold.kept (h : PoolCold σ tb cell off M d) (hk : Kept d d') (hth : ∀ p, OwnThread tb cell off p → M p)
     (hM : ∀ p, M p → d'.get? p = d.get? p)
-    (hs : ∀ l ∈ readyStatics, ∀ i < l.2, d'.get? (addrOf l.1 + BitVec.ofNat 64 i) =
+    (hs : ∀ l ∈ readyStatics, l.1 ≠ topologyLabel → ∀ i < l.2, d'.get? (addrOf l.1 + BitVec.ofNat 64 i) =
       d.get? (addrOf l.1 + BitVec.ofNat 64 i)) : PoolCold σ tb cell off M d' where
   once := ProverAsm.Runtime.WordAt.of_agree h.once fun i hi => by
     rw [ProverAsm.Runtime.add_ofNat_add]
-    exact hs (poolLabel, 16) (by decide +kernel) _
+    exact hs (poolLabel, 16) (by decide +kernel) (by decide +kernel) _
       (show 8 + i < 16 by omega)
   std := by
     obtain ⟨h1, h2, h3, ⟨b, hb, h4⟩, h5⟩ := h.std
@@ -262,12 +276,12 @@ theorem PoolCold.kept (h : PoolCold σ tb cell off M d) (hk : Kept d d') (hth : 
       hM _ (hth _ (.inr (.inr (.inr (ProverAsm.Runtime.inRange_add hi)))))
     have hmin : ∀ i < 8, d'.get? (addrOf minStackDlsymLabel + BitVec.ofNat 64 i) =
         d.get? (addrOf minStackDlsymLabel + BitVec.ofNat 64 i) :=
-      hs (minStackDlsymLabel, 8) (by decide +kernel)
+      hs (minStackDlsymLabel, 8) (by decide +kernel) (by decide +kernel)
     have hsp : ∀ i < 8, d'.get? (addrOf spawnMinLabel + BitVec.ofNat 64 i) =
         d.get? (addrOf spawnMinLabel + BitVec.ofNat 64 i) :=
-      hs (spawnMinLabel, 8) (by decide +kernel)
+      hs (spawnMinLabel, 8) (by decide +kernel) (by decide +kernel)
     refine ⟨h1.of_agree fun i hi => hs (envLockLabel, 12)
-        (by decide +kernel) i (show i < 12 by omega),
+        (by decide +kernel) (by decide +kernel) i (show i < 12 by omega),
       h2.imp (fun h => h.of_agree hmin) fun h => h.imp (fun h => h.of_agree hmin) fun h => h.of_agree hmin,
       h3.of_agree fun i hi => hhook i (by omega), ⟨b, hb, h4.of_agree fun i hi => ?_⟩,
       h5.imp (fun h => h.of_agree hsp) fun h => h.of_agree hsp⟩
@@ -283,17 +297,64 @@ theorem PoolCold.kept (h : PoolCold σ tb cell off M d) (hk : Kept d d') (hth : 
       fun _ hj _ e => e (hM _ (hth _ (.inl (ProverAsm.Runtime.inRange_add hj)))), h2, h3, h4, h5,
       fun p hp => ⟨hk p (h6 p hp).1, (h6 p hp).2⟩, h7⟩
 
+/-- **`PoolPlaces` in another memory**, at a runtime with the same threads, where the pool's memory is what it was. -/
+theorem PoolPlaces.of_mem {σ' : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : PoolPlaces σ T pool wp cell sc d) (ht : SameThreads σ σ')
+    (hp : ∀ q, PoolMem pool wp T d' q → PoolMem pool wp T d q) : PoolPlaces σ' T pool wp cell sc d' where
+  start := by
+    have := h.start
+    unfold StartApart StartMem at this ⊢
+    rwa [ht.2]
+  lines i hi q hq := by
+    obtain ⟨h1, h2⟩ := h.lines i hi q hq
+    exact ⟨fun hx => h1 (hp q hx), by rw [ht.2]; exact h2⟩
+  cells := h.cells
+
+/-- **A dispatch keeps `PoolPlaces`**, if the blocks that the call may free have no byte of the pool or of a thread's record: a byte of a new line was the
+runtime's, unmapped, an old line's or in such a block, and the pool's blocks are none of these. -/
+theorem PoolPlaces.of_dispatchRt {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {freed : List (BitVec 64 × Nat)}
+    {lines : Nat → BitVec 64 × Nat} {m0 m : MachineData} (h0 : PoolPlaces σ0 T pool wp cell sc m0.dmem) (hT : 2 ≤ T) (hla : LiveApart σ0 m0.dmem)
+    (hr : PoolReady σ0 T pool wp cell sc m0.dmem) (h : DispatchRt rt σ0 σ pool wp cell T sc freed lines m0 m)
+    (hf : ∀ q, InRegions freed q → ¬ PoolMem pool wp T m0.dmem q ∧ ∀ j, 0 < j → j < T → ¬ InRange (σ0.thr j) threadBytes q) :
+    PoolPlaces σ T pool wp cell { sc with lines := lines } m.dmem := by
+  obtain ⟨-, -, -, hpm, hln, -, -, ht⟩ := h
+  obtain ⟨-, -, -, hlv⟩ := hr.1.2.2.2.2.2.2.1 hT
+  have thr : ∀ j, 0 < j → j < T → ∀ {q}, InRange (σ0.thr j) threadBytes q → ¬ (σ0.own q ∨ (m0.dmem.get? q).isNone) := fun j j0 hj q hq hx => by
+    obtain ⟨hk, he⟩ : (q - σ0.thr j).toNat < threadBytes ∧ σ0.thr j + BitVec.ofNat 64 (q - σ0.thr j).toNat = q :=
+      ⟨hq, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+    have h1 := hla.1 _ (hlv j j0 hj).1 _ hk
+    have h2 := (hla.2.2 _ (hlv j j0 hj).1).1 _ hk
+    dsimp only at h1 h2
+    rw [he] at h1 h2
+    exact hx.elim h1 fun hx => by rw [Option.isNone_iff_eq_none.mp hx] at h2; cases h2
+  have pm : ∀ {q}, PoolMem pool wp T m0.dmem q → ¬ (σ0.own q ∨ (m0.dmem.get? q).isNone) := fun {q} hq hx => by
+    have hp := hr.1.2.1 hT
+    have h2 := hp.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
+    exact hx.elim (hp.own q hq) fun hx => by rw [Option.isNone_iff_eq_none.mp hx] at h2; cases h2
+  have key : ∀ i < T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
+      ¬ PoolMem pool wp T m0.dmem q ∧ ∀ j, 0 < j → j < T → ¬ InRange (σ0.thr j) threadBytes q := fun i hi q hq => by
+    rcases hln i hi q hq with (ho | hn | ⟨k, hk, hl⟩) | hf'
+    · exact ⟨fun hx => pm hx (.inl ho), fun j j0 hj hx => thr j j0 hj hx (.inl ho)⟩
+    · exact ⟨fun hx => pm hx (.inr hn), fun j j0 hj hx => thr j j0 hj hx (.inr hn)⟩
+    · exact h0.lines k hk q hl
+    · exact hf q hf'
+  refine ⟨?_, fun i hi q hq => ?_, h0.cells⟩
+  · have := h0.start
+    unfold StartApart StartMem at this ⊢
+    rwa [ht.2]
+  · obtain ⟨h1, h2⟩ := key i hi q hq
+    exact ⟨fun hx => (hpm q hx).elim h1 fun ⟨j, j0, hj, hx⟩ => h2 j j0 hj hx, by rw [ht.2]; exact h2⟩
+
 /-- **The pool between two dispatches survives** such a change. -/
 theorem PoolWarm.kept (h : PoolWarm σ tb cell off M d) (hk : Kept d d') (hla : LiveApart σ d')
     (hth : ∀ p, OwnThread tb cell off p → M p) (hM : ∀ p, M p → d'.get? p = d.get? p)
     (hs : ∀ l ∈ readyStatics, ∀ q, InRange (addrOf l.1) l.2 q → d'.get? q = d.get? q) :
     PoolWarm σ tb cell off M d' := by
-  obtain ⟨T, pool, wp, sc, htb, hoff, hp, hin⟩ := h
+  obtain ⟨T, pool, wp, sc, htb, hoff, hp, hpl, hin⟩ := h
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hq =>
     hM q (hin q (.inl ⟨h2, .inr (.inl hq)⟩))
   refine ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReady.of_agree hp ⟨rfl, rfl⟩ hla
     (fun p _ h => hk p h) (fun q hq _ => ?_) (fun _ hb => hb) (fun _ hb => hb) fun _ ho => .inl ho,
-    fun p hx => hin p (hx.imp_left fun h =>
+    fun h2 => (hpl h2).of_mem ⟨rfl, rfl⟩ fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => hin p (hx.imp_left fun h =>
       (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp h)⟩
   rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
   · exact hM q (hin q (.inl h))
@@ -308,6 +369,41 @@ theorem PoolWarm.kept (h : PoolWarm σ tb cell off M d) (hk : Kept d d') (hla : 
   · exact hM q (hin q (.inr (.inl
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩)))
 
+/-- **The ready state with the values of `TOPOLOGY` and of the pool given** (`ht`, `hp`), after a change of memory that keeps the other statics' bytes, the
+dispatcher's thread-locals and `TABLES`' buffers. -/
+theorem ReadyState.kept_but (h : ReadyState σ tb cell off M d) (hk : Kept d d')
+    (ht : ProverAsm.Runtime.WordAt d' (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 ∨ ∃ T < 2 ^ 64, TopologyAt T d')
+    (hp : PoolCold σ tb cell off M d' ∨ PoolWarm σ tb cell off M d') (hth : ∀ p, OwnThread tb cell off p → d'.get? p = d.get? p)
+    (hg : ∀ p, InRegions (gPowBlocks d) p → d'.get? p = d.get? p)
+    (hb : ∀ l ∈ readyStatics, l.1 ≠ topologyLabel → ∀ i < l.2, d'.get? (addrOf l.1 + BitVec.ofNat 64 i) =
+      d.get? (addrOf l.1 + BitVec.ofNat 64 i)) : ReadyState σ tb cell off M d' := by
+  have hgp : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
+    hb (gPowTablesLabel, 56) (by decide +kernel) (by decide +kernel)
+  have hdev : ∀ i < 4, d'.get? (addrOf hrkDevice + BitVec.ofNat 64 i) = d.get? (addrOf hrkDevice + BitVec.ofNat 64 i) :=
+    fun i hi => hb (hrkDevice, 8) (by decide +kernel) (by decide +kernel) i
+      (show i < 8 by omega)
+  exact {
+    topology := ht
+    pool := hp
+    starts := ⟨fun l hl _ hi => hk _ (h.starts.mapped l hl _ hi), h.starts.noWrap, h.starts.off⟩
+    tables := gPowTables_kept h.tables hk hgp hg
+    tablesMem := fun p hp => h.tablesMem p (by rwa [gPowBlocks_same hgp] at hp)
+    panic := ProverAsm.Runtime.WordAt.of_agree h.panic
+      (hb (globalPanicCountLabel, 8) (by decide +kernel) (by decide +kernel))
+    env := h.env.of_agree fun i hi => hb (envLockLabel, 12)
+      (by decide +kernel) (by decide +kernel) i (show i < 12 by omega)
+    random := by
+      obtain ⟨⟨a, ha, h1⟩, ⟨b, hb', h2⟩, h3⟩ := h.random
+      exact ⟨⟨a, ha, h1.of_agree (hb (hrkAvail, 1)
+          (by decide +kernel) (by decide +kernel))⟩,
+        ⟨b, hb', h2.of_agree (hb (hrkInsecure, 1)
+          (by decide +kernel) (by decide +kernel))⟩,
+        h3.imp (fun h => h.of_agree hdev) fun h => h.of_agree hdev⟩
+    inTask := h.inTask.of_agree fun _ hi =>
+      hth _ (.inr (.inr (.inl (ProverAsm.Runtime.inRange_add hi))))
+    thread := h.thread }
+
 /-- **The caller keeps the ready state**, if its own code between two calls changes no byte of `M` and of the statics,
 unmaps nothing, and leaves the live blocks. -/
 theorem ReadyState.kept (h : ReadyState σ tb cell off M d) (hk : Kept d d') (hla : LiveApart σ d')
@@ -319,38 +415,40 @@ theorem ReadyState.kept (h : ReadyState σ tb cell off M d) (hk : Kept d d') (hl
   have htop : ∀ i < 24, d'.get? (addrOf topologyLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf topologyLabel + BitVec.ofNat 64 i) :=
     hb (topologyLabel, 24) (by decide +kernel)
-  have hgp : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
-      d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
-    hb (gPowTablesLabel, 56) (by decide +kernel)
-  have hdev : ∀ i < 4, d'.get? (addrOf hrkDevice + BitVec.ofNat 64 i) = d.get? (addrOf hrkDevice + BitVec.ofNat 64 i) :=
-    fun i hi => hb (hrkDevice, 8) (by decide +kernel) i
-      (show i < 8 by omega)
-  exact {
-    topology := by
-      rcases h.topology with h | ⟨T, hT, h⟩
-      · refine .inl (h.of_agree fun i hi => ?_)
-        rw [ProverAsm.Runtime.add_ofNat_add]
-        exact htop _ (by omega)
-      · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi =>
-          htop i (by unfold topoBytes at hi; omega)⟩
-    pool := h.pool.imp (fun hp => hp.kept hk h.thread hM hb) fun hp => hp.kept hk hla h.thread hM hs
-    starts := ⟨fun l hl _ hi => hk _ (h.starts.mapped l hl _ hi), h.starts.noWrap, h.starts.off⟩
-    tables := gPowTables_kept h.tables hk hgp fun p hp => hM p (h.tablesMem p hp)
-    tablesMem := fun p hp => h.tablesMem p (by rwa [gPowBlocks_same hgp] at hp)
-    panic := ProverAsm.Runtime.WordAt.of_agree h.panic
-      (hb (globalPanicCountLabel, 8) (by decide +kernel))
-    env := h.env.of_agree fun i hi => hb (envLockLabel, 12)
-      (by decide +kernel) i (show i < 12 by omega)
-    random := by
-      obtain ⟨⟨a, ha, h1⟩, ⟨b, hb', h2⟩, h3⟩ := h.random
-      exact ⟨⟨a, ha, h1.of_agree (hb (hrkAvail, 1)
-          (by decide +kernel))⟩,
-        ⟨b, hb', h2.of_agree (hb (hrkInsecure, 1)
-          (by decide +kernel))⟩,
-        h3.imp (fun h => h.of_agree hdev) fun h => h.of_agree hdev⟩
-    inTask := h.inTask.of_agree fun _ hi =>
-      hM _ (h.thread _ (.inr (.inr (.inl (ProverAsm.Runtime.inRange_add hi)))))
-    thread := h.thread }
+  refine h.kept_but hk ?_ (h.pool.imp (fun hp => hp.kept hk h.thread hM fun l hl _ => hb l hl) fun hp => hp.kept hk hla h.thread hM hs)
+    (fun p hp => hM p (h.thread p hp)) (fun p hp => hM p (h.tablesMem p hp)) fun l hl _ => hb l hl
+  rcases h.topology with h | ⟨T, hT, h⟩
+  · refine .inl (h.of_agree fun i hi => ?_)
+    rw [ProverAsm.Runtime.add_ofNat_add]
+    exact htop _ (by omega)
+  · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi =>
+      htop i (by unfold topoBytes at hi; omega)⟩
+
+/-- **`TOPOLOGY`'s bytes are nobody else's**: in no live block, no other static of the ready state, and none of the dispatcher's thread-locals. -/
+structure TopoApart (σ : RtState) (tb cell : BitVec 64) (off : Nat) : Prop where
+  live : ∀ b ∈ σ.live, ∀ p, InRange b.1 b.2 p → ¬ InRange (addrOf topologyLabel) 24 p
+  stat : ∀ l ∈ readyStatics, l.1 ≠ topologyLabel → ∀ p, InRange (addrOf l.1) l.2 p → ¬ InRange (addrOf topologyLabel) 24 p
+  thread : ∀ p, OwnThread tb cell off p → ¬ InRange (addrOf topologyLabel) 24 p
+
+/-- **The ready state with `TOPOLOGY` detected**: from a state where it was not, in a memory that differs in `TOPOLOGY` only. -/
+theorem ReadyState.detect {T : Nat} (h : ReadyState σ tb cell off M d) (ha : TopoApart σ tb cell off)
+    (hc : ProverAsm.Runtime.WordAt d (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3) (hk : Kept d d')
+    (hs : SameOutside d d' (InRange (addrOf topologyLabel) 24)) (hT : T < 2 ^ 64) (ht : TopologyAt T d')
+    (hg : ∀ b ∈ gPowBlocks d, b ∈ σ.live) : ReadyState σ tb cell off M d' := by
+  have hb : ∀ l ∈ readyStatics, l.1 ≠ topologyLabel → ∀ i < l.2, d'.get? (addrOf l.1 + BitVec.ofNat 64 i) =
+      d.get? (addrOf l.1 + BitVec.ofNat 64 i) := fun l hl hn _ hi => hs _ (ha.stat l hl hn _ (ProverAsm.Runtime.inRange_add hi))
+  refine h.kept_but hk (.inr ⟨T, hT, ht⟩) (.inl ?_) (fun p hp => hs p (ha.thread p hp)) (fun p ⟨b, hb, hp⟩ => hs p (ha.live b (hg b hb) p hp)) hb
+  have hp := h.pool.resolve_right fun ⟨_, _, _, _, _, _, hr, _⟩ => by
+    obtain ⟨_, _, -, -, h0, -⟩ := hr.1.1
+    exact absurd (hc.2.symm.trans h0.2) (by decide)
+  -- the pool's own memory without `TOPOLOGY`
+  obtain ⟨line, h1, h2⟩ := hp.scratch
+  have hp' : PoolCold σ tb cell off (fun p => M p ∧ ¬ InRange (addrOf topologyLabel) 24 p) d :=
+    { hp with scratch := ⟨line, h1, fun p hq => ⟨h2 p hq, ha.live _ ((h1 0 Nat.one_pos).2.1 (Nat.pos_of_ne_zero fun h0 => by
+        simp [InRange, lineBlock, h0] at hq)) p hq⟩⟩ }
+  have hq := hp'.kept hk (fun p hp => ⟨h.thread p hp, ha.thread p hp⟩) (fun p hp => hs p hp.2) hb
+  obtain ⟨line', h3, h4⟩ := hq.scratch
+  exact { hq with scratch := ⟨line', h3, fun p hp => (h4 p hp).1⟩ }
 
 /-! ## The two ways into the state -/
 
@@ -358,10 +456,11 @@ theorem ReadyState.kept (h : ReadyState σ tb cell off M d) (hk : Kept d d') (hl
 theorem PoolWarm.of_dispatchRt {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     {freed : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
     (h : DispatchRt rt σ0 σ pool wp cell T sc freed lines m0 m)
+    (hP : 2 ≤ T → PoolPlaces σ T pool wp cell { sc with lines := lines } m.dmem)
     (hM : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (({ sc with lines := lines } : Scratches).regions T) p ∨
       (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p) :
     PoolWarm σ (sc.tbs 0) cell sc.off M m.dmem :=
-  ⟨T, pool, wp, { sc with lines := lines }, rfl, rfl, h.2.2.1, hM⟩
+  ⟨T, pool, wp, { sc with lines := lines }, rfl, rfl, h.2.2.1, hP, hM⟩
 
 /-- **The process before its first call**, beside `FirstState`: the dispatcher's `SCRATCH` is as `.tdata` holds it, the
 runtime's state names the calling thread's block, and it names no worker. `PoolInitSpec` asks the last two. -/
@@ -641,6 +740,8 @@ end
 #guard_axioms PoolWarm.late
 #guard_axioms ReadyState.kept
 #guard_axioms PoolWarm.of_dispatchRt
+#guard_axioms PoolPlaces.of_dispatchRt
+#guard_axioms ReadyState.detect
 #guard_axioms LoadedImage.ready
 #guard_axioms ownThread_safe
 #guard_axioms proveImage_statics

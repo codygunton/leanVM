@@ -187,12 +187,10 @@ def SharedEntry (XR : ExecRepr Trace Block) (rt : Runtime) (tb cell : BitVec 64)
 
 /-- **The warm state at `prove_execution`'s entry**, with the warm set held there. `himg`: the image at `cpu::prove`'s
 entry `m0`; `hZ`: what the run may write holds no byte that the image fixes; `hwarm`: the pool was set up at the start
-`ms`; `hthr`: no other thread's `SCRATCH` has the dispatcher's `IN_TASK`. -/
+`ms`. No other thread's `SCRATCH` has the dispatcher's `IN_TASK`: `PoolPlaces.cells`. -/
 theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
-    (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem)
-    (hthr : ∀ T, TopologyAt T mx.dmem → ∀ i, 0 < i → i < T →
-      ¬ InRange (scratchCell (σ.tls i) off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)) :
+    (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem) :
     ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
       ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx := by
   obtain ⟨hpre, hsh, hbl, hsc, hrd, hin⟩ := h
@@ -200,7 +198,7 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
   obtain ⟨H₁, H₂, h1, -, hH⟩ := id hsh1
   obtain ⟨⟨M, hr, hH₁⟩, -, hcw, ht⟩ := h1
   have hM : ∀ p, M p → H p := fun p hp ↦ (hH p).mpr (.inl ((hH₁ p).mpr (.inl hp)))
-  obtain ⟨T, pool, wp, sc, htb, hoff, hpr, hpm⟩ := hr.pool.resolve_left fun hc ↦ (ht.2 hwarm).2 hc.once
+  obtain ⟨T, pool, wp, sc, htb, hoff, hpr, hpl, hpm⟩ := hr.pool.resolve_left fun hc ↦ (ht.2 hwarm).2 hc.once
   have hRt := hpre.1.1
   have hobj := hpre.1.2.2.2.2.2.2.2.2.2.2.2
   have hla := hRt.2.2.1
@@ -235,8 +233,8 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
       · exact .inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩)
       · exact .inr (.inr (.inl ⟨i, hi, hq⟩))
     threads := fun i h0 hi ↦ by
-      rw [hoff, ← (hpr.1.2.2.2.1 i hi).2.2.2.2.1]
-      exact hthr T hpr.1.1 i h0 hi }
+      rw [← htb]
+      exact fun hx ↦ (hpl (by omega)).cells i h0 hi _ hx (.inr (.inr (.inl rfl))) }
   have hheld := warmHold_held himg' hla hpr hhole
   refine ⟨T, pool, wp, sc, hW, hr.tables, hpre, { hheld with
     stack := fun q hq hx ↦ ?_
@@ -270,8 +268,6 @@ theorem prove_execution_to_ood_shared {k : Nat} {S : Nat}
       ks ebl kbl ρ mx)
     (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
     (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem)
-    (hthr : ∀ T, TopologyAt T mx.dmem → ∀ i, 0 < i → i < T →
-      ¬ InRange (scratchCell (σ.tls i) off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel))
     (hP : ProverAsm.Commit.X64.Absorb.CodePlaced ProverAsm.Commit.X64.Keep.commitCode)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
@@ -297,7 +293,7 @@ theorem prove_execution_to_ood_shared {k : Nat} {S : Nat}
           (publicInputDigest x.input) st.data) ∨
         FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
         ⟨mx, Host.addrOf k⟩ := by
-  obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm hthr
+  obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm
   exact ⟨T, pool, wp, sc, hW, prove_execution_to_ood_warm (C := C)
       hP hW hT hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hSl hlo
     hX (hbuild T pool wp sc) (hargs T pool wp sc) hc hw hR hSw hS hbc hpre hL hM⟩

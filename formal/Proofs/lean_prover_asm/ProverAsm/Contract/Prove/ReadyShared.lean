@@ -63,7 +63,7 @@ def ReadySharedAt (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : Machin
 that there are such names. -/
 def PoolNames (σ : RtState) (tb cell : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem) (T : Nat)
     (pool wp : BitVec 64) (sc : Scratches) : Prop :=
-  sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
+  sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧ (2 ≤ T → PoolPlaces σ T pool wp cell sc d) ∧
     ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
       2 ≤ T ∧ LateOwn σ T sc.tbs p → H p
 
@@ -188,7 +188,7 @@ theorem PoolCold.step (h : PoolCold σ tb cell off M d) (hq : Quiet σ σ' d d' 
 theorem PoolNames.step {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : PoolNames σ tb cell off M d T pool wp sc)
     (hq : Quiet σ σ' d d' H) (hM : ∀ p, M p → H p) (hS : ∀ p, StatByte tb p → H p)
     (hth : ∀ p, OwnThread tb cell off p → H p) : PoolNames σ' tb cell off M d' T pool wp sc := by
-  obtain ⟨htb, hoff, hp, hin⟩ := h
+  obtain ⟨htb, hoff, hp, hpl, hin⟩ := h
   have hs : ∀ {l : Label × Nat}, l ∈ readyStatics → ∀ q, InRange (addrOf l.1) l.2 q → d'.get? q = d.get? q :=
     fun hl q hx ↦ hq.same q (hS q (stat_ready hl hx))
   have hMs : ∀ q, M q → d'.get? q = d.get? q := fun q hx ↦ hq.same q (hM q hx)
@@ -200,7 +200,8 @@ theorem PoolNames.step {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : Poo
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hx ↦
     hMs q (hin q (.inl ⟨h2, .inr (.inl hx)⟩))
   refine ⟨htb, hoff, PoolReady.of_agree_lines hp hq.threads hq.live (fun i hi q hx ↦ ?_)
-    (fun q hx _ ↦ ?_) (fun i hi h0 hb ↦ ?_) (fun b hb hx ↦ ?_) (fun q hx ho ↦ ?_) (fun b hb ↦ ?_), fun p hx ↦ hin p ?_⟩
+    (fun q hx _ ↦ ?_) (fun i hi h0 hb ↦ ?_) (fun b hb hx ↦ ?_) (fun q hx ho ↦ ?_) (fun b hb ↦ ?_),
+    fun h2 ↦ (hpl h2).of_mem hq.threads fun p ↦ (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx ↦ hin p ?_⟩
   · rw [hMs q (hbyte i hi q (.inr hx))]
     exact ((hp.1.2.2.2.1 i hi).2.2.2.2.2.1 q hx).1
   · rcases hx with (h | h | h | h | h) | ⟨i, hi, h⟩
@@ -356,10 +357,10 @@ theorem ExecWrites.held (hS : ∀ p, StatByte tb p → H p) {p : BitVec 64} (hw 
   · exact .inl (hS p (.inr (.inl hp)))
   · exact .inl (hl.2 p hp)
   · rcases hp with hp | hp | hp
-    · exact .inl (hn.2.2.2 p (.inl hp))
-    · exact (lateMem_iff.mp hp).elim (fun hp ↦ .inl (hn.2.2.2 p (.inr (.inr (.inr ⟨h2, hp⟩)))))
+    · exact .inl (hn.2.2.2.2 p (.inl hp))
+    · exact (lateMem_iff.mp hp).elim (fun hp ↦ .inl (hn.2.2.2.2 p (.inr (.inr (.inr ⟨h2, hp⟩)))))
         fun hp ↦ .inl (hS p (.inr (.inl hp)))
-    · exact .inl (hn.2.2.2 p (.inr (.inl hp)))
+    · exact .inl (hn.2.2.2.2 p (.inr (.inl hp)))
 
 omit [Kraken.Labels] in
 /-- A line that is not empty holds its first byte. -/
@@ -377,7 +378,7 @@ theorem ExecFrees.held {b : HeapBlock} (h : ExecFrees tb cell off σ d H b) (hpo
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
     have hi := List.mem_range.mp hi
     obtain ⟨h0, hx⟩ := line_first hpos
-    exact ⟨(hn.2.2.1.1.2.2.2.1 i hi).2.1 h0, _, hn.2.2.2 _ (.inr (.inl ⟨_, List.mem_flatMap.mpr
+    exact ⟨(hn.2.2.1.1.2.2.2.1 i hi).2.1 h0, _, hn.2.2.2.2 _ (.inr (.inl ⟨_, List.mem_flatMap.mpr
       ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩)), hx⟩
 
 /-- **The two sets read only the held memory**: with the same held bytes, a set of the later memory is one of the
@@ -409,7 +410,7 @@ theorem execSets_congr {M : BitVec 64 → Prop} {d' : DataMem} (hr : ReadyState 
     · exact .inr (.inl ⟨hun hu, .inr (.inr (.inl hp))⟩)
     · exact .inr (.inl ⟨hun hu, .inr (.inr (.inr ⟨line, hown line hl, hp⟩))⟩)
     · refine .inr (.inr ⟨T, pool, wp, sc, h2, hnam _ _ _ _ hn, hp.imp_left fun hp ↦ ?_⟩)
-      exact (ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hx ↦ hs q (hn.2.2.2 q (.inl ⟨h2, .inr (.inl hx)⟩)))
+      exact (ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hx ↦ hs q (hn.2.2.2.2 q (.inl ⟨h2, .inr (.inl hx)⟩)))
           p).mp hp
   · rcases hf with ⟨hu, line, hl, hb⟩ | ⟨T, pool, wp, sc, h2, hn, hb⟩
     · exact .inl ⟨hun hu, line, hown line hl, hb⟩

@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Top.ColdWalk
+public import ProverX64V3Clmul.Execute.SegRun.Top.ColdMove
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteAfter
 import ProverAsm.Heavy
 
@@ -41,8 +41,22 @@ end
 
 public section
 
-variable [Host] {c : Ctx} {σ σ' : RtState} {tb p wp : BitVec 64} {off Sd : Nat} {line : BitVec 64 × Nat} {tbl : Option GPowHdr} {lv : List Region}
+variable [Host] {I : Image} {c : Ctx} {σ σ' : RtState} {tb p wp : BitVec 64} {off Sd : Nat} {line : BitVec 64 × Nat} {tbl : Option GPowHdr} {lv : List Region}
   {d d' : DataMem} {W : BitVec 64 → Prop}
+
+/-- **What the call holds, from what it keeps off the cold state** (`ColdOff`, carried from the entry). `hobj`: the call's objects and `TABLE` are data memory of
+the program's off the stack; `hro`: so are its read-only regions, off the setups' objects and the dispatcher's line. -/
+theorem ColdHeld.of_off (h : ColdSite I c σ tb off line d) (hoff : ColdOff I c tb line tbl lv)
+    (hobj : ∀ q, InRegions (objRegions c) q ∨ TableMem tbl q → (d.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q)
+    (hro : ∀ q, InRegions segRunRoRegions q → Plain c σ tb line d q) (hpos : ∀ b ∈ lv, 0 < b.2) : ColdHeld c σ tb line tbl lv d := by
+  refine ⟨fun q hq ↦ ?_, hro, fun b hb e ↦ ?_⟩
+  · have hn : ¬ ColdByte I tb line q := fun hx ↦ hq.elim (fun ⟨r, hr, hin⟩ ↦ (hoff q hx).1 ⟨r, List.mem_append_left _ hr, hin⟩) (hoff q hx).2
+    obtain ⟨h1, h2, h3, h4⟩ := hobj q hq
+    refine ⟨⟨h1, h2, h3, h4, fun o ho hin ↦ hn (.inl ⟨_, Obj.region (setupObj_in h.sub ho), hin⟩), fun hin ↦ hn (.inr hin)⟩, fun ht ↦ ?_⟩
+    obtain ⟨r, hr, hin⟩ := threadRo_fixed h.sub ht
+    exact hn (.inl ⟨r, fixed_region hr, hin⟩)
+  · have hin : InRange b.1 b.2 b.1 := inRange_first (hpos b hb)
+    exact (hoff b.1 (.inr (e ▸ hin))).1 ⟨b, List.mem_append_right _ hb, hin⟩
 
 /-- **After the setup the call has the pool**, seen from the runtime with the pool. `src`: where the pool's bytes come from (`cold_setup`). `hW`, `hWoff`:
 the statics that the setup writes are among what the pool's environment writes, and none of what the environment and the call read. -/
@@ -144,7 +158,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
   rcases h2 with h2 | ⟨hpc2, ho⟩
   · exact .inr (.inl h2)
   · rw [hbx1] at ho
-    exact .inr (.inr ⟨hpc2, pn, _, σ1, _, st1.data.dmem, hpn, so1, S1, hfr1, ho, S1.seg_next hwit1 so1 hj h.two ho⟩)
+    exact .inr (.inr ⟨hpc2, pn, _, σ1, _, st1.data.dmem, hpn, so1, S1, hfr1, ho, S1.seg_next hwit1 so1 hj ho⟩)
 
 end
 
