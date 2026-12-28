@@ -109,6 +109,53 @@ theorem HeadPre.written (h : HeadPre rt S σ a B m) {b : Bool} {S' : SState} {d 
 theorem eLoad (o : Nat) : (eEnv m).load 1 o 8 = BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rdx) o) 8) :=
   load_rest (r := 0) rfl
 
+/-- **The head of `cpu::prove_execution` on a run without unconstrained reads**: directive 69. It calls no function. -/
+theorem head_ok {k : Nat} (hp : Placed pe k) (hdk : DfKept) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
+  have hl := pe_len
+  have hwf := h.env_wf
+  have hr0 : (eEnv m).regions[0]? = some (frm hF m) := rfl
+  obtain ⟨S1, x1, hx1, ⟨rfl, ⟨hsv1, hwr1, hslE1, hslU1⟩, hrsp1, h141, h151, hsame1⟩, -⟩ := xEntry
+  have hm0 : Match (eEnv m) pS m :=
+    match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
+      ⟨((frame_rsp (m := m) (rest := [(reg m .rdx, 296), (reg m .rdi, 32), (reg m .rcx, 24)]) (hF.P + 8) 0).trans
+        (BitVec.add_zero _)).symm, (BitVec.add_zero _).symm, (BitVec.add_zero _).symm, (BitVec.add_zero _).symm,
+        trivial⟩ trivial trivial trivial
+  have hlen : a.urLen < 2 ^ 64 := by rw [← h.at_.urLen]; exact LibcWitness.wordOf_lt _ _
+  have l48 : (eEnv m).load 1 48 8 = BitVec.ofNat 64 a.urLen := by rw [eLoad, h.at_.urLen]
+  refine df_then hdk (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
+      (.cond (tz 48) ".LCpuProveExecution_13") (Host.addrOf (k + 0 + (sl pe 0 15).length)) st)
+    (sl_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
+  simp only [PcOk] at hpc1
+  rw [tz_eval l48 hlen, sl_len (by omega)] at hpc1
+  simp only [hu, decide_true, ↓reduceIte] at hpc1
+  have ersp : rspOf st1.data = rspOf m - BitVec.ofNat 64 hF.P := (hm1.regs _ _ hrsp1).trans frm8
+  have hw : ∀ o, rspOf st1.data + BitVec.ofNat 64 o = stackBelow m (hF.P + 8) + BitVec.ofNat 64 (8 + o) := fun o ↦ by
+    rw [ersp, ← frm8 (F := hF), show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
+  refine .done _ ⟨hpc1.trans (hp.label pe_labels.2.2.2.2.2.2.2), ?_⟩
+  exact
+    { rsp := ersp
+      df := hdf1.trans h.run.df
+      kept := hm1.kept hwf
+      same := (h.written hm1 hwr1).mono fun q hq ↦ hq.elim id fun hq ↦ absurd hq.1 (by decide)
+      words := fun x hx ↦ hm1.bytesAt_write hr0 (by have := h.run.ok.saved x hx; omega) (hsv1 x hx)
+      exec := by
+        rw [hw, word_written hm1 hr0 (o := 200) (by show 200 + 8 ≤ 2952; decide) hslE1]
+        show (reg m .rdx + 0#64).toNat = _
+        rw [BitVec.add_zero]
+      reads := by
+        rw [hw, word_written hm1 hr0 (o := 152) (by show 152 + 8 ≤ 2952; decide) hslU1]
+        rfl
+      args := fun r hr ↦ by
+        rw [reg_kept hm0 hm1 (hsame1 r hr).1 (hsame1 r hr).2]
+      r14 := (hm1.regs _ _ h141).trans (BitVec.add_zero _)
+      r15 := by
+        rw [show reg st1.data .r15 = _ from hm1.regs _ _ h151]
+        show (eEnv m).load 1 48 8 = _
+        rw [l48, hu]
+        rfl }
+
 /-- **The head of `cpu::prove_execution`**: from its entry, directive 69 with no unconstrained read, or the return with
 `Err(UnconstrainedReads)`. -/
 theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hdk : DfKept) (hS : Sf + 48 ≤ S)
@@ -117,11 +164,13 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
       (a.urLen = 0 ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
       (a.urLen ≠ 0 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data)) ⟨m, Host.addrOf k⟩ := by
+  by_cases hu : a.urLen = 0
+  · exact (head_ok hp hdk h hu).mono fun _ h ↦ .inl ⟨hu, h⟩
   have hl := pe_len
   have hwf := h.env_wf
   have hr0 : (eEnv m).regions[0]? = some (frm hF m) := rfl
   have hr2 : (eEnv m).regions[2]? = some (reg m .rdi, 32) := rfl
-  obtain ⟨S1, x1, hx1, ⟨rfl, ⟨hsv1, hwr1, hslE1, hslU1⟩, hrsp1, h141, h151, hsame1⟩, S2, x2, hx2, rfl,
+  obtain ⟨S1, x1, hx1, ⟨rfl, -, -, -, -, -⟩, S2, x2, hx2, rfl,
     ⟨hsv2, hwr2, hslE2, hslU2⟩, hrsp2, h142, h152, hcx2, htag2, hvec2⟩ := xEntry
   have hm0 : Match (eEnv m) pS m :=
     match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
@@ -136,34 +185,6 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   simp only [PcOk] at hpc1
   rw [tz_eval l48 hlen, sl_len (by omega)] at hpc1
-  by_cases hu : a.urLen = 0
-  · -- no unconstrained read: directive 69
-    simp only [hu, decide_true, ↓reduceIte] at hpc1
-    have ersp : rspOf st1.data = rspOf m - BitVec.ofNat 64 hF.P := (hm1.regs _ _ hrsp1).trans frm8
-    have hw : ∀ o, rspOf st1.data + BitVec.ofNat 64 o = stackBelow m (hF.P + 8) + BitVec.ofNat 64 (8 + o) := fun o ↦ by
-      rw [ersp, ← frm8 (F := hF), show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
-    refine .done _ (.inl ⟨hu, hpc1.trans (hp.label pe_labels.2.2.2.2.2.2.2), ?_⟩)
-    exact
-      { rsp := ersp
-        df := hdf1.trans h.run.df
-        kept := hm1.kept hwf
-        same := (h.written hm1 hwr1).mono fun q hq ↦ hq.elim id fun hq ↦ absurd hq.1 (by decide)
-        words := fun x hx ↦ hm1.bytesAt_write hr0 (by have := h.run.ok.saved x hx; omega) (hsv1 x hx)
-        exec := by
-          rw [hw, word_written hm1 hr0 (o := 200) (by show 200 + 8 ≤ 2952; decide) hslE1]
-          show (reg m .rdx + 0#64).toNat = _
-          rw [BitVec.add_zero]
-        reads := by
-          rw [hw, word_written hm1 hr0 (o := 152) (by show 152 + 8 ≤ 2952; decide) hslU1]
-          rfl
-        args := fun r hr ↦ by
-          rw [reg_kept hm0 hm1 (hsame1 r hr).1 (hsame1 r hr).2]
-        r14 := (hm1.regs _ _ h141).trans (BitVec.add_zero _)
-        r15 := by
-          rw [show reg st1.data .r15 = _ from hm1.regs _ _ h151]
-          show (eEnv m).load 1 48 8 = _
-          rw [l48, hu]
-          rfl }
   -- `Err(UnconstrainedReads)`
   simp only [hu, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   refine df_then hdk (exec_at (R := fun st ↦ Match (eEnv m) S2 st.data ∧ PcOk (eEnv m)
@@ -236,6 +257,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
 
 end
 
+#guard_axioms head_ok
 #guard_axioms head_spec
 
 end ProverX64V3Clmul.Shim.ProveExec

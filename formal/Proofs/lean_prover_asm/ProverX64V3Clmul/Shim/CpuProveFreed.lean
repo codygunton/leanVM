@@ -52,6 +52,29 @@ def ProveExecutionFrom [Host] (Stp : MachineState → Prop) (σ0 : RtState) (m0 
         ProveExecutionFreedPost C rt S σ x program e ks ebl kbl ρ m st.data) ∨ Stp st)
         ⟨m, Kraken.label! proveExecutionLabel⟩
 
+/-- **The call of `prove_execution`** at `m` in the run of `cpu::prove` from `m0`, with the runtime at `σ0` and `S` bytes of stack: its stack, its arguments, and the
+entry's data memory that is off the call's stack and not the runtime's, which is as it was. -/
+structure ExecutionCall (σ0 : RtState) (S : Nat) (m0 m : MachineData) : Prop where
+  rsp : rspOf m = base m0
+  rdi : reg m .rdi = reg m0 .rdi
+  rdx : reg m .rdx = base m0 + BitVec.ofNat 64 88
+  rcx : reg m .rcx = base m0 + BitVec.ofNat 64 384
+  rsi : reg m .rsi = reg m0 .rsi
+  r8 : reg m .r8 = reg m0 .r8
+  r9 : reg m .r9 = reg m0 .r9
+  same : ∀ a, (m0.dmem.get? a).isSome → ¬ σ0.own a → ¬ scratchRet m0 S a → m.dmem.get? a = m0.dmem.get? a
+
+/-- `ProveExecutionFrom` for the blocks with `B`, with the call's facts, and with one more fact `G` of a return. With `G := False` the run does not return. -/
+def ProveExecutionFromAnd [Host] (B : List HeapBlock → List HeapBlock → Prop) (S0 : Nat) (G : Prop) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input)
+    (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) : Prop :=
+  ∀ σ e ks ebl kbl,
+    C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) →
+    B ebl kbl → ∀ m, ProveExecutionFreedPre PR XR rt S σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S0 m0 m →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        ProveExecutionFreedPost C rt S σ x program e ks ebl kbl ρ m st.data ∧ G) ∨ Stp st)
+        ⟨m, Kraken.label! proveExecutionLabel⟩
+
 sym_walk wOkRunFreed := run code (jumpTable code) cuts okRun.i okRun.S
 
 section
@@ -63,20 +86,20 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
 `376(%rsp)`, then `prove_execution`'s contract to `tail 67`.
 The blocks that it frees or hands on (`ProveExecutionFreedPost`) were handed out since `cpu::prove`'s entry, so they are
 new for `cpu::prove`'s caller. -/
-theorem okRunFreed_step {Stp : MachineState → Prop} (hp : Placed code k)
-    (hpe : ProveExecutionFrom Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
-    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+theorem okRunFreed_step_and {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} {G : Prop} {Stp : MachineState → Prop} (hp : Placed code k)
+    (hpe : ProveExecutionFromAnd B S G Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
-      (FinP C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
+      (fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 1024 := rfl
   have hreg : (okRun.envAt k g st.data).regions = frameRs m0 := mk_regions hA
   have hb0 := base0 hreg
   obtain ⟨⟨hS0, hS2, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
-  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ := hA.p
+  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hB, hO, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ := hA.p
   rw [he] at hrun
   obtain ⟨-, hexec⟩ := hrun
   obtain ⟨-, -, hprog, hlive, hoffs, -, -, -, hpub, -, hobjs, -⟩ := id hpre
@@ -260,16 +283,16 @@ theorem okRunFreed_step {Stp : MachineState → Prop} (hp : Placed code k)
     · exact (hk01.isNoneRt h).imp_left .inl
   refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
     (Pc := fun m ↦ ProveExecutionFreedPre PR XR rt Sc σ1 x program bl e (runOf C x program).2 ebl kbl
-      (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ1 m)
-    (Qc := ProveExecutionFreedPost C rt Sc σ1 x program e (runOf C x program).2 ebl kbl
-      (reg m0 .r9).toNat)
-    (hpe σ1 e (runOf C x program).2 ebl kbl (Prod.ext he rfl))
-    ⟨⟨hPre, hObj⟩, hk01.off, hfr1'⟩ rfl
-    (B := tail 67) (P' := FinP C rt σ0 m0 x program) (σ := []) (res := []) (resM := []) (p := 4)
+      (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ1 m ∧ ExecutionCall σ0 S m0 m)
+    (Qc := fun m m' ↦ ProveExecutionFreedPost C rt Sc σ1 x program e (runOf C x program).2 ebl kbl
+      (reg m0 .r9).toNat m m' ∧ G)
+    (hpe σ1 e (runOf C x program).2 ebl kbl (Prod.ext he rfl) hB)
+    ⟨⟨hPre, hObj⟩, ⟨hk01.off, hfr1'⟩, hrsp, hrdi, hrdx, hrcx, hrsi, hr8, hr9, hkeep⟩ rfl
+    (B := tail 67) (P' := fun g d ↦ FinP C rt σ0 m0 x program g d ∧ G) (σ := []) (res := []) (resM := []) (p := 4)
     (lim := [(0, 0, frameSize)]) (clim := [(0, 88, 384), (0, 384, 408), (1, 0, 296)]) (cp := []) (Rc := Rc)
     (by heavy_decide) ?_) fun st2 h ↦ h.elim (fun h ↦ .inl ⟨_, h⟩) .inr
   intro st2 hq
-  obtain ⟨σ', F, hpost, hF, hown', hdf2, -, hkl', rbl, hres, hnd, hrb, -⟩ := hq
+  obtain ⟨⟨σ', F, hpost, hF, hown', hdf2, -, hkl', rbl, hres, hnd, hrb, -⟩, hG⟩ := hq
   have hsrc : ∀ a, Source σ1 st1.data (· ∈ F) a → σ0.own a ∨ Unm m0 a := fun a h ↦ by
     rcases h with h | h | ⟨b, hb, h⟩
     · exact hfr1' a h
@@ -288,7 +311,7 @@ theorem okRunFreed_step {Stp : MachineState → Prop} (hp : Placed code k)
     (fun c hc ↦ by cases hc), fresh2_none (by decide : (tail 67).rs.length ≤ 4),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide)
-      (h.elim id False.elim)), ?_⟩
+      (h.elim id False.elim)), ⟨?_, hG⟩⟩
   · -- the callee's writes
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))
@@ -318,6 +341,18 @@ theorem okRunFreed_step {Stp : MachineState → Prop} (hp : Placed code k)
     · refine hkl' b (hkl b hb) hpos fun h ↦ not_mem_owned hpre.1.2.2.1 hb hO (hF b h)
     · rw [proveBytes_ok ⟨hr1, hr4⟩ he]
       exact hres
+
+/-- **From an `Execution`** (directive 34) to the return of `prove_execution` (67). -/
+theorem okRunFreed_step {B : List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
+    (hpe : ProveExecutionFrom Stp σ0 m0 PR C XR rt Sc x program bl (reg m0 .r9).toNat)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
+      (FinP C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨ Stp st') st :=
+  (okRunFreed_step_and (G := True) hp (fun σ e ks ebl kbl hr _ m h ↦
+    (hpe σ e ks ebl kbl hr m ⟨h.1, h.2.1⟩).mono fun _ h ↦ h.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, c, trivial⟩) hS hpre hA).mono
+    fun _ h ↦ h.imp_left fun ⟨g, h⟩ ↦ ⟨g, h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩
 
 end
 
