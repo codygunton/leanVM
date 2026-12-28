@@ -59,13 +59,13 @@ def ReadySharedAt (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : Machin
     (∀ p, H p → (d.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1) ∧ cell = tb + addrOf workerIdDtpoffLabel ∧
     ThreadsStep σs σ ms { ms with dmem := d }
 
-/-- **The pool's names `(T, pool, wp, sc)` in `d`**: the pool ready, all that a dispatch writes in `H`. `PoolWarm` is
+/-- **The pool's names `(T, pool, wp, sc)` in `d`**: the pool ready, all that a dispatch writes in `H` and off `Still`. `PoolWarm` is
 that there are such names. -/
 def PoolNames (σ : RtState) (tb cell : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem) (T : Nat)
     (pool wp : BitVec 64) (sc : Scratches) : Prop :=
   sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧ (2 ≤ T → PoolPlaces σ T pool wp cell sc d) ∧
     ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
-      2 ≤ T ∧ LateOwn σ T sc.tbs p → H p
+      2 ≤ T ∧ LateOwn σ T sc.tbs p → H p ∧ ¬ Still tb d p
 
 /-- The caller's own scratch, with its `line`, before the pool is set up. -/
 def OwnScratch (σ : RtState) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (d : DataMem)
@@ -158,6 +158,10 @@ theorem OwnScratch.step {line : BitVec 64 × Nat} (h : OwnScratch σ tb off H d 
   · exact h7 p hp b hb hin
   · exact hb ⟨p, hp.elim (hcell p) (hth0 p), hin⟩
 
+/-- `TABLES`' buffers are the same after such a call. -/
+theorem Quiet.gPow (h : Quiet σ σ' d d' H) (hS : ∀ p, StatByte tb p → H p) : gPowBlocks d' = gPowBlocks d :=
+  gPowBlocks_same fun _ hi ↦ h.same _ (hS _ (stat_ready (l := (gPowTablesLabel, 56)) (by decide +kernel) (inRange_add hi)))
+
 theorem PoolCold.step (h : PoolCold σ tb cell off M d) (hq : Quiet σ σ' d d' H) (hM : ∀ p, M p → H p)
     (hS : ∀ p, StatByte tb p → H p) (hth : ∀ p, OwnThread tb cell off p → M p)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) : PoolCold σ' tb cell off M d' where
@@ -181,14 +185,15 @@ theorem PoolCold.step (h : PoolCold σ tb cell off M d) (hq : Quiet σ σ' d d' 
   scratch := by
     obtain ⟨line, ht, hl⟩ := h.scratch
     have hth0 : ∀ p, ThreadWord (fun _ ↦ tb) 0 p → H p := fun p ↦ ownWord_held (fun p hp ↦ hM p (hth p hp)) hcw
-    exact ⟨line, (OwnScratch.step ⟨ht, fun q hq' ↦ hq'.elim (fun hx ↦ hM q (hth q (.inl hx))) fun hx ↦ hM q (hl q hx)⟩
-      hq hth0).1, hl⟩
+    exact ⟨line, (OwnScratch.step ⟨ht, fun q hq' ↦ hq'.elim (fun hx ↦ hM q (hth q (.inl hx))) fun hx ↦ hM q (hl q hx).1⟩
+      hq hth0).1, fun p hp ↦ by rw [hq.gPow hS]; exact hl p hp⟩
 
 /-- **The pool between two dispatches stays**, with its names. -/
 theorem PoolNames.step {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : PoolNames σ tb cell off M d T pool wp sc)
     (hq : Quiet σ σ' d d' H) (hM : ∀ p, M p → H p) (hS : ∀ p, StatByte tb p → H p)
     (hth : ∀ p, OwnThread tb cell off p → H p) : PoolNames σ' tb cell off M d' T pool wp sc := by
-  obtain ⟨htb, hoff, hp, hpl, hin⟩ := h
+  obtain ⟨htb, hoff, hp, hpl, hin'⟩ := h
+  have hin := fun p hp ↦ (hin' p hp).1
   have hs : ∀ {l : Label × Nat}, l ∈ readyStatics → ∀ q, InRange (addrOf l.1) l.2 q → d'.get? q = d.get? q :=
     fun hl q hx ↦ hq.same q (hS q (stat_ready hl hx))
   have hMs : ∀ q, M q → d'.get? q = d.get? q := fun q hx ↦ hq.same q (hM q hx)
@@ -197,11 +202,14 @@ theorem PoolNames.step {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : Poo
       fun hx ↦ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩)))
   have hbyte : ∀ i < T, ∀ q, TlsByte sc i q → M q := fun i hi q hx ↦
     hx.elim (fun hx ↦ hreg i hi q (.inl hx)) fun hx ↦ hin q (.inr (.inr (.inl ⟨i, hi, hx⟩)))
+  have hin2 := hin'
+  unfold Still at hin2
+  rw [← hq.gPow hS] at hin2
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hx ↦
     hMs q (hin q (.inl ⟨h2, .inr (.inl hx)⟩))
   refine ⟨htb, hoff, PoolReady.of_agree_lines hp hq.threads hq.live (fun i hi q hx ↦ ?_)
     (fun q hx _ ↦ ?_) (fun i hi h0 hb ↦ ?_) (fun b hb hx ↦ ?_) (fun q hx ho ↦ ?_) (fun b hb ↦ ?_),
-    fun h2 ↦ (hpl h2).of_mem hq.threads fun p ↦ (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx ↦ hin p ?_⟩
+    fun h2 ↦ (hpl h2).of_mem hq.threads fun p ↦ (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx ↦ hin2 p ?_⟩
   · rw [hMs q (hbyte i hi q (.inr hx))]
     exact ((hp.1.2.2.2.1 i hi).2.2.2.2.2.1 q hx).1
   · rcases hx with (h | h | h | h | h) | ⟨i, hi, h⟩
@@ -357,10 +365,10 @@ theorem ExecWrites.held (hS : ∀ p, StatByte tb p → H p) {p : BitVec 64} (hw 
   · exact .inl (hS p (.inr (.inl hp)))
   · exact .inl (hl.2 p hp)
   · rcases hp with hp | hp | hp
-    · exact .inl (hn.2.2.2.2 p (.inl hp))
-    · exact (lateMem_iff.mp hp).elim (fun hp ↦ .inl (hn.2.2.2.2 p (.inr (.inr (.inr ⟨h2, hp⟩)))))
+    · exact .inl (hn.2.2.2.2 p (.inl hp)).1
+    · exact (lateMem_iff.mp hp).elim (fun hp ↦ .inl (hn.2.2.2.2 p (.inr (.inr (.inr ⟨h2, hp⟩)))).1)
         fun hp ↦ .inl (hS p (.inr (.inl hp)))
-    · exact .inl (hn.2.2.2.2 p (.inr (.inl hp)))
+    · exact .inl (hn.2.2.2.2 p (.inr (.inl hp))).1
 
 omit [Kraken.Labels] in
 /-- A line that is not empty holds its first byte. -/
@@ -378,8 +386,8 @@ theorem ExecFrees.held {b : HeapBlock} (h : ExecFrees tb cell off σ d H b) (hpo
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
     have hi := List.mem_range.mp hi
     obtain ⟨h0, hx⟩ := line_first hpos
-    exact ⟨(hn.2.2.1.1.2.2.2.1 i hi).2.1 h0, _, hn.2.2.2.2 _ (.inr (.inl ⟨_, List.mem_flatMap.mpr
-      ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩)), hx⟩
+    exact ⟨(hn.2.2.1.1.2.2.2.1 i hi).2.1 h0, _, (hn.2.2.2.2 _ (.inr (.inl ⟨_, List.mem_flatMap.mpr
+      ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩))).1, hx⟩
 
 /-- **The two sets read only the held memory**: with the same held bytes, a set of the later memory is one of the
 earlier memory. -/
@@ -410,7 +418,7 @@ theorem execSets_congr {M : BitVec 64 → Prop} {d' : DataMem} (hr : ReadyState 
     · exact .inr (.inl ⟨hun hu, .inr (.inr (.inl hp))⟩)
     · exact .inr (.inl ⟨hun hu, .inr (.inr (.inr ⟨line, hown line hl, hp⟩))⟩)
     · refine .inr (.inr ⟨T, pool, wp, sc, h2, hnam _ _ _ _ hn, hp.imp_left fun hp ↦ ?_⟩)
-      exact (ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hx ↦ hs q (hn.2.2.2.2 q (.inl ⟨h2, .inr (.inl hx)⟩)))
+      exact (ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hx ↦ hs q (hn.2.2.2.2 q (.inl ⟨h2, .inr (.inl hx)⟩)).1)
           p).mp hp
   · rcases hf with ⟨hu, line, hl, hb⟩ | ⟨T, pool, wp, sc, h2, hn, hb⟩
     · exact .inl ⟨hun hu, line, hown line hl, hb⟩

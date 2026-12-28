@@ -110,16 +110,20 @@ theorem ReadyAt.step (h : ReadyAt σ tb cell off M m) (hs : RunSeg Z σ m σ' m'
       m.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) := fun i hi =>
     hb (hrkDevice, 8) (by decide +kernel) i (show i < 8 by omega)
   have hw : PoolWarm σ' tb cell off M m'.dmem := by
-    obtain ⟨T, pool, wp, sc, htb, hof, hp, hpl, hin⟩ := h.warm
+    obtain ⟨T, pool, wp, sc, htb, hof, hp, hpl, hin'⟩ := h.warm
+    have hin := fun p hp => (hin' p hp).1
     have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun h2 q hq =>
       hM q (hin q (.inl ⟨h2, .inr (.inl hq)⟩))
     have htls : ∀ i < T, ∀ q, TlsByte sc i q → M q := fun i hi q hq => by
       rcases hq with hq | hq
       · exact hin q (.inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩))
       · exact hin q (.inr (.inr (.inl ⟨i, hi, hq⟩)))
+    have hin2 := hin'
+    unfold Still at hin2
+    rw [← gPowBlocks_same hgp] at hin2
     refine ⟨T, pool, wp, sc, htb, hof, ProverAsm.Runtime.PoolReady.of_agree_lines hp hthr hla (fun i hi q hq => ?_)
       (fun q hq _ => ?_) (fun i hi h0 hl => ?_) (fun b hb hx => ?_) (fun q hq ho => ?_) (fun b hb => ?_),
-      fun h2 => (hpl h2).of_mem hthr fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => hin p ?_⟩
+      fun h2 => (hpl h2).of_mem hthr fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => hin2 p ?_⟩
     · rw [hM q (htls i hi q (.inr hq))]
       exact h.map q (htls i hi q (.inr hq))
     · rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩
@@ -236,7 +240,7 @@ theorem ReadyAt.of_entry (h : CallImage proveImage σ tb off n unit R buf cap m)
     · rw [gPowBlocks_none h0] at hb
       cases hb
   have hw' : PoolWarm σ tb cell off (fun p => M p ∧ (m.dmem.get? p).isSome) m.dmem :=
-    ⟨T, pool, wp, sc, htb, hof, hP, hpl, fun p hp => ⟨hin p hp, hpool p hp⟩⟩
+    ⟨T, pool, wp, sc, htb, hof, hP, hpl, fun p hp => ⟨⟨(hin p hp).1, hpool p hp⟩, (hin p hp).2⟩⟩
   exact {
     ready := { hr with
       pool := .inr hw'

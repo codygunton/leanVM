@@ -26,14 +26,14 @@ public section
 section
 variable [Kraken.Labels]
 
-/-- **Two states of the shared memory at the same time.** -/
+/-- **Two states of the shared memory at the same time**, their bytes apart: a call may write one and leave the other. -/
 @[expose] def _root_.ProverAsm.Runtime.Shared.and (S₁ S₂ : Shared) : Shared where
-  At σ d H := ∃ H₁ H₂, S₁.At σ d H₁ ∧ S₂.At σ d H₂ ∧ ∀ p, H p ↔ H₁ p ∨ H₂ p
+  At σ d H := ∃ H₁ H₂, S₁.At σ d H₁ ∧ S₂.At σ d H₂ ∧ (∀ p, H₁ p → ¬ H₂ p) ∧ ∀ p, H p ↔ H₁ p ∨ H₂ p
   off := by
-    rintro σ d H ⟨H₁, H₂, h1, h2, hH⟩ p hp
+    rintro σ d H ⟨H₁, H₂, h1, h2, -, hH⟩ p hp
     exact ((hH p).mp hp).elim (S₁.off h1 p) (S₂.off h2 p)
   step := by
-    rintro σ σ' d d' H ⟨H₁, H₂, h1, h2, hH⟩ ht hl hs ho hk hn
+    rintro σ σ' d d' H ⟨H₁, H₂, h1, h2, ha, hH⟩ ht hl hs ho hk hn
     have sub : ∀ {G : BitVec 64 → Prop}, (∀ p, G p → H p) → ∀ {b : BitVec 64 × Nat}, Meets G b → Meets H b :=
       fun hG _ ⟨q, hq, hb⟩ ↦ ⟨q, hG q hq, hb⟩
     have i1 : ∀ p, H₁ p → H p := fun p hp ↦ (hH p).mpr (.inl hp)
@@ -41,7 +41,7 @@ variable [Kraken.Labels]
     exact ⟨H₁, H₂, S₁.step h1 ht hl (fun p hp ↦ hs p (i1 p hp)) (fun p hp ↦ ho p (i1 p hp))
         (fun b hb hm ↦ hk b hb (sub i1 hm)) fun b hb ↦ (hn b hb).imp_right fun h hm ↦ h (sub i1 hm),
       S₂.step h2 ht hl (fun p hp ↦ hs p (i2 p hp)) (fun p hp ↦ ho p (i2 p hp))
-        (fun b hb hm ↦ hk b hb (sub i2 hm)) fun b hb ↦ (hn b hb).imp_right fun h hm ↦ h (sub i2 hm), hH⟩
+        (fun b hb hm ↦ hk b hb (sub i2 hm)) fun b hb ↦ (hn b hb).imp_right fun h hm ↦ h (sub i2 hm), ha, hH⟩
 
 omit [Kraken.Labels] in
 theorem babyTable_inv : babyTable.Inv := by
@@ -89,15 +89,15 @@ ready state and `TABLE`; what the call changes of them, each part with its condi
   writes σ d H p := ExecWrites tb cell off σ d H p ∨ TableCold d ∧ InRange (addrOf tableLabel) tableBytes p
   frees := ExecFrees tb cell off
   topology := by
-    rintro σ d H ⟨H₁, H₂, ⟨⟨M, -, hH₁⟩, -⟩, -, hH⟩ p hp
+    rintro σ d H ⟨H₁, H₂, ⟨⟨M, -, hH₁⟩, -⟩, -, -, hH⟩ p hp
     exact (hH p).mpr (.inl ((hH₁ p).mpr (.inr (stat_ready (l := (topologyLabel, 24)) (by decide +kernel) hp))))
   writes_held := by
-    rintro σ d H p ⟨H₁, H₂, ⟨⟨M, -, hH₁⟩, -⟩, ⟨t, -, hH₂, -⟩, hH⟩ (hw | ⟨-, hp⟩)
+    rintro σ d H p ⟨H₁, H₂, ⟨⟨M, -, hH₁⟩, -⟩, ⟨t, -, hH₂, -⟩, -, hH⟩ (hw | ⟨-, hp⟩)
     · exact hw.held fun p hp ↦ (hH p).mpr (.inl ((hH₁ p).mpr (.inr hp)))
     · exact .inl ((hH p).mpr (.inr ((hH₂ p).mpr (.inl hp))))
   frees_held _ h hpos := h.held hpos
   congr := by
-    rintro σ d d' H ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, ho₁, hcw, -⟩, ⟨t, -, hH₂, ho₂⟩, hH⟩ hl hs
+    rintro σ d d' H ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, ho₁, hcw, -⟩, ⟨t, -, hH₂, ho₂⟩, -, hH⟩ hl hs
     have hm : ∀ p, M p ∨ StatByte tb p → H p := fun p hp ↦ (hH p).mpr (.inl ((hH₁ p).mpr hp))
     obtain ⟨h1, h2⟩ := execSets_congr hr hcw hm
       (fun p hp ↦ ((hH p).mp hp).elim (fun h ↦ (ho₁ p h).2.1) fun h ↦ (ho₂ p h).2.1) hl hs
@@ -107,6 +107,19 @@ ready state and `TABLE`; what the call changes of them, each part with its condi
 
 variable {σ : RtState} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop}
   {d : DataMem}
+
+/-- **The ready state at a call**, with `TABLE`: `ReadyState` with the memory `M`, and `TABLE` built (`some`) or not, none of its bytes and of its blocks' in `M`. A first call
+has it (`ReadyCall.first`); an earlier call leaves it (`ReadyCall.of_shared`), since each call keeps the two memories apart (`Shared.and`). -/
+structure ReadyCall (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : DataMem) : Prop extends
+    ReadyState σ tb cell off M d where
+  table : DlogTableAt σ d t
+  tableApart : ∀ p, M p → ¬ TableMem t p
+
+/-- **What an earlier call left**: the shared memory's state at its end is the ready state of the next call. -/
+theorem ReadyCall.of_shared (h : (readyVocab tb cell off σs ms).Sh.At σ d H) :
+    ∃ M t, ReadyCall σ tb cell off M t d ∧ ∀ p, H p ↔ (M p ∨ StatByte tb p) ∨ TableMem t p := by
+  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -⟩, ⟨t, ht, hH₂, -⟩, ha, hH⟩ := h
+  exact ⟨M, t, { hr with table := ht, tableApart := fun p hp hx ↦ ha p ((hH₁ p).2 (.inl hp)) ((hH₂ p).2 hx) }, fun p ↦ (hH p).trans (or_congr (hH₁ p) (hH₂ p))⟩
 
 /-- **What the callers of `execute_with` have at its return**: `IN_TASK` is clear; and a pool that was set up at the
 start is set up, with the same threads. -/
@@ -138,6 +151,7 @@ end
 #guard_axioms tableShared
 #guard_axioms readyVocab
 #guard_axioms readyVocab_at
+#guard_axioms ReadyCall.of_shared
 #guard_axioms readyVocab_writes_one
 
 end ProverAsm.Contract.Prove.EntryImage

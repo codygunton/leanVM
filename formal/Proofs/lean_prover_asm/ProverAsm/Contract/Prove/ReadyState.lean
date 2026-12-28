@@ -102,14 +102,14 @@ def OwnThread (tb cell : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
     InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRange (spawnHooksCell tb) 16 p
 
 /-- **The pool before its first use**: `POOL` is not set up, std's statics are usable, the dispatcher's number is `0`,
-no worker's thread exists, and the dispatcher's `SCRATCH` holds a line in `M` or none. -/
+no worker's thread exists, and the dispatcher's `SCRATCH` holds a line in `M` that is none of `TABLES`' buffers, or none. -/
 structure PoolCold (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (d : DataMem) : Prop where
   once : PoolUninit d
   std : StdUsable tb d
   worker : ProverAsm.Runtime.WordAt d cell 8 0
   threads : ∀ i, 0 < i → σ.tls i = 0
   scratch : ∃ line, TlsScratch σ 1 (fun _ ↦ tb) off (fun _ ↦ line) d ∧
-    ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p
+    ∀ p, InRange (lineBlock line).1 (lineBlock line).2 p → M p ∧ ¬ InRegions (gPowBlocks d) p
 
 /-- The byte `p` is in one of the statics that the code of the pool's threads can write. -/
 def StartStatic (p : BitVec 64) : Prop := ∃ l ∈ startStatics, InRange (addrOf l.1) l.2 p
@@ -161,12 +161,16 @@ structure PoolPlaces (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : S
     ¬ PoolMem pool wp T d q ∧ ∀ j, 0 < j → j < T → ¬ InRange (σ.thr j) threadBytes q
   cells : ∀ i, 0 < i → i < T → ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬ PoolProg (sc.tbs 0) cell q
 
+/-- **What this state reads and no dispatch writes**: `TABLES`' buffers, the statics whose values a call reads, the dispatcher's `SPAWN_HOOKS`. -/
+def Still (tb : BitVec 64) (d : DataMem) (p : BitVec 64) : Prop :=
+  InRegions (gPowBlocks d) p ∨ (∃ l ∈ readyStatics, InRange (addrOf l.1) l.2 p) ∨ InRange (spawnHooksCell tb) 16 p
+
 /-- **The pool between two dispatches**: `PoolReady`, `PoolPlaces`, and all that its threads can write or keep is in `M`, but for the
-statics of `PoolStatics`. -/
+statics of `PoolStatics`, and off what no dispatch writes (`Still`). -/
 def PoolWarm (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (d : DataMem) : Prop :=
   ∃ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T pool wp cell sc d ∧
     (2 ≤ T → PoolPlaces σ T pool wp cell sc d) ∧ ∀ p, PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨
-      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p
+      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p ∧ ¬ Still tb d p
 
 /-- **The statics at a legal call**, in the memory `d` with the runtime at `σ`, the memory that they hold in `M`:
 
@@ -194,7 +198,7 @@ theorem PoolWarm.late (h : PoolWarm σ tb cell off M d) : ∃ T pool wp sc, sc.t
     PoolReady σ T pool wp cell sc d ∧ (2 ≤ T → ∀ p, LateMem σ T sc.tbs p → M p ∨ StartStatic p) := by
   obtain ⟨T, pool, wp, sc, h1, h2, h3, -, h4⟩ := h
   exact ⟨T, pool, wp, sc, h1, h2, h3, fun h2 p hp =>
-    (lateMem_iff.mp hp).imp_left fun hp => h4 p (.inr (.inr (.inr ⟨h2, hp⟩)))⟩
+    (lateMem_iff.mp hp).imp_left fun hp => (h4 p (.inr (.inr (.inr ⟨h2, hp⟩)))).1⟩
 
 /-- **The statics' memory is the program's**: none of it is the runtime's, a GOT slot's or the image's. -/
 def MemSafe (I : Image) (σ : RtState) (M : BitVec 64 → Prop) : Prop :=
@@ -291,7 +295,7 @@ theorem PoolCold.kept (h : PoolCold σ tb cell off M d) (hk : Kept d d') (hth : 
   threads := h.threads
   scratch := by
     obtain ⟨line, ht, hl⟩ := h.scratch
-    refine ⟨line, fun i hi => ?_, hl⟩
+    refine ⟨line, fun i hi => ?_, fun p hp => by rw [gPowBlocks_same (hs (gPowTablesLabel, 56) (by decide +kernel) (by decide +kernel))]; exact hl p hp⟩
     obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := ht i hi
     exact ⟨ScratchAt.of_sameOutside h1 hk (R := fun q => d'.get? q ≠ d.get? q) (fun _ hq => Classical.not_not.mp hq)
       fun _ hj _ e => e (hM _ (hth _ (.inl (ProverAsm.Runtime.inRange_add hj)))), h2, h3, h4, h5,
@@ -349,13 +353,17 @@ theorem PoolWarm.kept (h : PoolWarm σ tb cell off M d) (hk : Kept d d') (hla : 
     (hth : ∀ p, OwnThread tb cell off p → M p) (hM : ∀ p, M p → d'.get? p = d.get? p)
     (hs : ∀ l ∈ readyStatics, ∀ q, InRange (addrOf l.1) l.2 q → d'.get? q = d.get? q) :
     PoolWarm σ tb cell off M d' := by
-  obtain ⟨T, pool, wp, sc, htb, hoff, hp, hpl, hin⟩ := h
+  obtain ⟨T, pool, wp, sc, htb, hoff, hp, hpl, hin'⟩ := h
+  have hin := fun p hp => (hin' p hp).1
+  have hgp : gPowBlocks d' = gPowBlocks d := gPowBlocks_same fun i hi => hs (gPowTablesLabel, 56) (by decide +kernel) _ (ProverAsm.Runtime.inRange_add hi)
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun h2 q hq =>
     hM q (hin q (.inl ⟨h2, .inr (.inl hq)⟩))
   refine ⟨T, pool, wp, sc, htb, hoff, ProverAsm.Runtime.PoolReady.of_agree hp ⟨rfl, rfl⟩ hla
     (fun p _ h => hk p h) (fun q hq _ => ?_) (fun _ hb => hb) (fun _ hb => hb) fun _ ho => .inl ho,
-    fun h2 => (hpl h2).of_mem ⟨rfl, rfl⟩ fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => hin p (hx.imp_left fun h =>
-      (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp h)⟩
+    fun h2 => (hpl h2).of_mem ⟨rfl, rfl⟩ fun p => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp, fun p hx => by
+      unfold Still
+      rw [hgp]
+      exact hin' p (hx.imp_left fun h => (ProverX64V3Clmul.Runtime.poolMem_congr_of harr p).mp h)⟩
   rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
   · exact hM q (hin q (.inl h))
   · refine hs (topologyLabel, 24) (by decide +kernel) q ?_
@@ -444,21 +452,21 @@ theorem ReadyState.detect {T : Nat} (h : ReadyState σ tb cell off M d) (ha : To
   -- the pool's own memory without `TOPOLOGY`
   obtain ⟨line, h1, h2⟩ := hp.scratch
   have hp' : PoolCold σ tb cell off (fun p => M p ∧ ¬ InRange (addrOf topologyLabel) 24 p) d :=
-    { hp with scratch := ⟨line, h1, fun p hq => ⟨h2 p hq, ha.live _ ((h1 0 Nat.one_pos).2.1 (Nat.pos_of_ne_zero fun h0 => by
-        simp [InRange, lineBlock, h0] at hq)) p hq⟩⟩ }
+    { hp with scratch := ⟨line, h1, fun p hq => ⟨⟨(h2 p hq).1, ha.live _ ((h1 0 Nat.one_pos).2.1 (Nat.pos_of_ne_zero fun h0 => by
+        simp [InRange, lineBlock, h0] at hq)) p hq⟩, (h2 p hq).2⟩⟩ }
   have hq := hp'.kept hk (fun p hp => ⟨h.thread p hp, ha.thread p hp⟩) (fun p hp => hs p hp.2) hb
   obtain ⟨line', h3, h4⟩ := hq.scratch
-  exact { hq with scratch := ⟨line', h3, fun p hp => (h4 p hp).1⟩ }
+  exact { hq with scratch := ⟨line', h3, fun p hp => ⟨(h4 p hp).1.1, (h4 p hp).2⟩⟩ }
 
 /-! ## The two ways into the state -/
 
-/-- **The pool after the last dispatch of a call** is a warm one, for any `M` that holds what its threads keep. -/
+/-- **The pool after the last dispatch of a call** is a warm one, for any `M` that holds what its threads keep, if this is off what no dispatch writes. -/
 theorem PoolWarm.of_dispatchRt {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     {freed : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
     (h : DispatchRt rt σ0 σ pool wp cell T sc freed lines m0 m)
     (hP : 2 ≤ T → PoolPlaces σ T pool wp cell { sc with lines := lines } m.dmem)
     (hM : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (({ sc with lines := lines } : Scratches).regions T) p ∨
-      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p) :
+      (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs p → M p ∧ ¬ Still (sc.tbs 0) m.dmem p) :
     PoolWarm σ (sc.tbs 0) cell sc.off M m.dmem :=
   ⟨T, pool, wp, { sc with lines := lines }, rfl, rfl, h.2.2.1, hP, hM⟩
 

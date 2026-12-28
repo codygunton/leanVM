@@ -202,7 +202,7 @@ theorem pool_start (Sd : Nat) (h : ReadySharedAt tb cell off σs ms σ c.m0.dmem
     have cold : ColdAt I c.rt σ tb off line c.m0 := ⟨⟨rt.2.1, rt.2.2.1, rt.2.2.2.2.1⟩, hc.once, hc.std, hc.worker, hc.threads, hs, hr.panic, hr.random,
       K.file, K.loader, K.image, K.hole⟩
     have stk : SetupStack I (c.S + segRunFrame) σ tb line c.m0 :=
-      ⟨rt.1, fun q hq ↦ ⟨own q hq, K.stk q hq, fun hq' ↦ held q (hMH q (hl q hq')) hq⟩, rt.2.2.2.2.2, hdf, hal⟩
+      ⟨rt.1, fun q hq ↦ ⟨own q hq, K.stk q hq, fun hq' ↦ held q (hMH q (hl q hq').1) hq⟩, rt.2.2.2.2.2, hdf, hal⟩
     by_cases hT : 2 ≤ c.threads
     · exact .inr ⟨hT, line, cold, stk⟩
     · have e : c.threads = 1 := by
@@ -219,12 +219,12 @@ theorem pool_start (Sd : Nat) (h : ReadySharedAt tb cell off σs ms σ c.m0.dmem
         rcases List.mem_cons.1 hr' with rfl | hr'
         · exact held q (hMH q (hr.thread q (.inl hin)))
         · rw [List.mem_singleton.1 hr'] at hin
-          exact held q (hMH q (hl q hin))
+          exact held q (hMH q (hl q hin).1)
   · obtain rfl : c.threads = T := topology_unique topo h3.1.1
     subst h1 h2
     refine .inl ⟨⟨p, wp, _, sc.tbs, sc.off, Sd⟩, sc.lines, rfl, rfl, rfl, rfl, PoolHome.of_image (I := I) K h3 tlt (fun hT q hq ↦ ?_)
-      (fun q hq ↦ held q (hMH q (h4 q (.inr (.inl hq))))) h5⟩
-    have hq : H q := hMH q (h4 q (hq.imp_right fun hq ↦ .inr (.inr ⟨hT, hq⟩)))
+      (fun q hq ↦ held q (hMH q (h4 q (.inr (.inl hq))).1)) h5⟩
+    have hq : H q := hMH q (h4 q (hq.imp_right fun hq ↦ .inr (.inr ⟨hT, hq⟩))).1
     exact ⟨(hoff q hq).1, (hoff q hq).2.1, (hoff q hq).2.2, held q hq⟩
 
 end

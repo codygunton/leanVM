@@ -156,11 +156,11 @@ theorem readyVocab_topo (h : ((readyVocab tb cell off σs ms).sinceTopo X d).Sh.
       · exact hs q hq
     exact (readyVocab tb cell off σs ms).Sh.step h.1 ⟨rfl, rfl⟩ hla' (fun p _ ↦ e p) (fun p hp ↦ ((readyVocab tb cell off σs ms).Sh.off h.1 p hp).2.1)
       (fun _ hb _ ↦ hb) fun _ hb ↦ .inl hb
-  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, hoff, hcw, hth⟩, h2, hH⟩ := h.1
+  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, hoff, hcw, hth⟩, h2, hap, hH⟩ := h.1
   have ha := topoApart_of_image hI hcw
   have hpool : ∀ i < 16, d'.get? (addrOf poolLabel + BitVec.ofNat 64 i) = d.get? (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦
     hs _ (ha.stat (poolLabel, 16) (by decide +kernel) (by decide +kernel) _ (inRange_add hi))
-  refine ⟨H₁, H₂, ⟨⟨M, hr.detect ha hc hk hs hT ht (fun b hb ↦ ?_), hH₁⟩, fun p hp ↦ ⟨hk p (hoff p hp).1, (hoff p hp).2⟩, hcw, hth.1, fun hu ↦ ?_⟩, ?_, hH⟩
+  refine ⟨H₁, H₂, ⟨⟨M, hr.detect ha hc hk hs hT ht (fun b hb ↦ ?_), hH₁⟩, fun p hp ↦ ⟨hk p (hoff p hp).1, (hoff p hp).2⟩, hcw, hth.1, fun hu ↦ ?_⟩, ?_, hap, hH⟩
   · exact ProverX64V3Clmul.Shim.ProgramNew.gPowBlocks_live hr.tables hb
   · obtain ⟨h1, h3⟩ := hth.2 hu
     refine ⟨h1, fun hn ↦ h3 (WordAt.of_agree hn fun i hi ↦ ?_)⟩
