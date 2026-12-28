@@ -471,7 +471,7 @@ theorem localJob (h : RbAt D x k ka kf kr kl N0) :
     obtain ⟨h1, h2⟩ := hb
     exact ⟨h1.stable (Nat.le_trans (Nat.le_add_left _ _) h.roomRt) hco hm fun q hq => hag q (hq.imp_right fun hq =>
       .inr (.inr hq)), fun q hq => (hag q (.inr (.inl hq))).trans (h2 q hq)⟩
-  walk c m0 n γ st hco hn hb hg _ hpl htok _ _ _ :=
+  walk c m0 n γ st hco hn hb hg _ hpl htok _ _ _ _ :=
     walk_seg ⟨h, hco, hb.1.1, hb.2, hpl, htok, hg⟩ hn hb
   done c m0 tk st _ hb := by
     obtain ⟨⟨-, hdf, a, b, r, l⟩, -⟩ := hb

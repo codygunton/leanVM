@@ -355,7 +355,7 @@ theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed Prov
     {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64}
     {J₀ I stop : MachineState → Prop} (hstop : ∀ st, AtStop st → stop st)
     (hA : DispatchAt rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell σ lines wp o m slot priv out J₀ I stop)
-    (hinv : e.Inv m.dmem)
+    (hinv : e.Inv m.dmem) (hhu : HoleUnmapped m.dmem)
     (hcell : ∀ i < 8, ¬ InRange e.col (8 * (e.slots * e.n)) (cell + BitVec.ofNat 64 i) ∧ ¬ e.Rd (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell σ lines 0 m slot priv stop stk mem)
       e.J (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs))) :
@@ -366,7 +366,8 @@ theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed Prov
   refine (run_claim (tbs := tbs) (ids := False) hp hpL hpLin he hbud
     (fun p hp ↦ ((hJ (fun _ ↦ 0) m.dmem).off p hp).2.2.2.2.1) hstop).dispatch hd hA (blocks_confined hB)
     (fun c c' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
-    (fun c d _ hag hm ↦ RunEnv.inv_of_agree (fun hw ↦ (he.padOk hw).1) hinv (fun q hq ↦ hag q (.inl hq)) hm) (fun h ↦ h.elim)
+    (fun c d _ hag hm ↦ RunEnv.inv_of_agree (fun hw ↦ (he.padOk hw).1) hinv (fun q hq ↦ hag q (.inl hq)) hm) hhu
+    (fun h ↦ h.elim)
   simp only [List.mem_range'_1] at hg hg'
   exact hB.disjoint g g' q (by rcases ha with h | h <;> omega) hq hq'
 

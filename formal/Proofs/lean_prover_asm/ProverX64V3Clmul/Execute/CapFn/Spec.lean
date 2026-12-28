@@ -218,7 +218,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AtAllocFailure
       obtain ⟨j, hj, rfl⟩ := inRange_off hq
       exact hblk j (by simp only at hj; omega)
     refine at97 hp h hS' ⟨hf2, fun q hq ↦ ?_, ?_⟩ hn ⟨hB.ne, hB.pos, fun i hi ↦ hk2 _ (hk _ (hB.mapped i hi)), hnw, hB.top,
-      hB.off⟩ (hal 4 (by decide) (by omega)) (fun j hj ↦ ?_) ?_ ?_ ?_ (hpc2.trans hpc1.2)
+      hB.off, hB.size, hB.hole, hB.got⟩ (hal 4 (by decide) (by omega)) (fun j hj ↦ ?_) ?_ ?_ ?_ (hpc2.trans hpc1.2)
     · refine (hthru q (h.offStack hq) fun hq' ↦ hB.off q hq' ?_).trans (hb.same q hq)
       exact hq.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inl h)))
     · exact ((hreg .rbx rfl).trans (hm.regs .rbx (.reg .rbx) rfl)).trans hb.rbx

@@ -195,7 +195,7 @@ theorem localJob_of_last {κ : SrcKind} {y : GJob κ}
   frame _ _ _ _ _ hQ hag := hQ.frame fun q hq => hag q (.inr (.inl hq))
   start _ _ _ _ hp hstk _ hm _ hl := Bd.start hp hstk hm hl
   stable _ _ _ _ _ _ hco hb hm hk' hag := Bounds.stable h hG hco hb hm hk' hag
-  walk c m0 i γ st hco hi hb hg hstk hpl htok _ _ _ := by
+  walk c m0 i γ st hco hi hb hg hstk hpl htok _ _ _ _ := by
     match i, hi, hb with
     | 0, _, hb =>
       exact (seg0 hk h id (show 1 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' => .inr (.inr (.inr (.inr h')))

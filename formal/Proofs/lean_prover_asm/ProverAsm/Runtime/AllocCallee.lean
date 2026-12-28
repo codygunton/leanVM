@@ -103,7 +103,7 @@ theorem CallBack.callee {S₀ : Nat} {X : BitVec 64 → Prop} {st st' : MachineS
 
 theorem NewBlock.callee {p : BitVec 64} {n : Nat} (h : CallIn S R W m rest S' R' W' m')
     (hb : NewBlock S R W m (cs ++ rest) d p n) : NewBlock S' R' W' m' cs d p n :=
-  ⟨hb.ne, hb.pos, hb.mapped, hb.noWrap, hb.top, fun q hq hr ↦ hb.off q hq (h.rd_in hr)⟩
+  ⟨hb.ne, hb.pos, hb.mapped, hb.noWrap, hb.top, fun q hq hr ↦ hb.off q hq (h.rd_in hr), hb.size, hb.hole, hb.got⟩
 
 theorem Framed.refl (h : ∀ q, InWords cs q → ¬ AllocRd S R W m rest q) : Framed S R W m rest S' W' m' d0 cs d0 :=
   ⟨fun _ _ _ _ ↦ rfl, fun _ _ h ↦ h, h⟩

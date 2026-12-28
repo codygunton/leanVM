@@ -111,7 +111,7 @@ theorem sink_safe {D : Disp} {Bad Ro : BitVec 64 → Prop} {sink : Sink} {j : Si
     (P := ⟨Ss, sink, j, J, Ro, H, first, k, blk, L, W, bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At⟩) hc t hu hpre
     (q0 _ hpre) qi qs fun c c' a b ap f hf s hs hl ↦
     qr c c' a b ap f hf s hs hl
-  obtain ⟨_, h⟩ := C.safe hready hpre (fun c hcl _ i _ hi ↦ hblk i (Nat.lt_of_lt_of_le hi hcl.2.1)) hrest
+  obtain ⟨_, _, _, h⟩ := C.safe hready hpre (fun c hcl _ i _ hi ↦ hblk i (Nat.lt_of_lt_of_le hi hcl.2.1)) hrest
   exact ⟨_, _, _, h.post_mono fun _ _ ⟨cs, s, E⟩ ↦
     ⟨cs, s, ⟨E.tiles, E.ran, E.model, E.heap, E.old, E.known, E.since, E.ghost, E.rest, E.ids, E.same⟩⟩⟩
 
