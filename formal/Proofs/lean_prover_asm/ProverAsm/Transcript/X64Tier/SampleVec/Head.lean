@@ -456,12 +456,14 @@ setup. -/
 theorem edgeM (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Statement.AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hfs⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩),
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+      rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) wM_rdi]
+      decide⟩)),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · have hc2 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 21) (.var 21)) (.lit 0)).eval
         (mC.envAt k g st.data) = false := hc.2.1

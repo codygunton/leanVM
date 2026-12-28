@@ -1,0 +1,504 @@
+module
+
+public import ProverAsm.Contract.Prove.ImageConst
+public import ProverAsm.Contract.Prove.LeftHeld
+import ProverAsm.Heavy
+
+/-!
+# The ready state from 2656 to the end of `ood_sample`
+
+`ReadyOff` (`LeftHeld.lean`) over the drop of the trace, the transcript's start, the commitment and `ood_sample`: the
+stages that `commit_chain` runs. Two of them dispatch, so the workers' lines change, and with them the memory that the
+statics hold. `WarmMem` is that memory, for the pool and the scratches of a state.
+
+- `ReadyOff.dispatch`: one stage that dispatches, from its `DispatchRt` and its two clauses on memory.
+- `ready_commit`: the chain, from what `commit_chain` says of its end.
+
+**Open premises** of `ready_commit`, all at 2656: `hto`, that the buffers of `g_pow`'s `TABLES` are none of the pool's
+blocks (writer: `layout::build`, or the call that built them); `hco`, that the stack and the frame are off the memory of
+the statics (`WarmPre.apart` says it for the entry's memory); `hbs`, that the trace's blocks are.
+-/
+
+namespace ProverAsm.Contract.Prove.EntryImage
+
+open NativeRustcX64 ProverAsm.Runtime
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
+open ProverAsm.Statement.TranscriptTier (VecHdr)
+open ProverAsm.Commit.X64.Ood.Entry (Still Lent Quieted OodStop OodEntry proofHdr_eq reg_off held_reg itR)
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+
+@[expose] public section
+
+section
+variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+  {lines : Nat → BitVec 64 × Nat} {freed bs : List (BitVec 64 × Nat)} {m m' m3 : MachineData} {d : DataMem}
+
+/-- **The memory that a warm call's statics hold**, the byte `p` of it: the pool's and its threads', the scratches, the
+dispatcher's thread-locals, and the buffers of `g_pow`'s `TABLES`. -/
+def WarmMem (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (cell : BitVec 64) (d : DataMem)
+    (p : BitVec 64) : Prop :=
+  (PoolMem pool wp T d p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
+      2 ≤ T ∧ LateOwn σ T sc.tbs p) ∨
+    OwnThread (sc.tbs 0) cell sc.off p ∨ InRegions (gPowBlocks d) p
+
+/-- A byte of the calls' stack, or of the frame with its return slot. -/
+def CodeByte (S : Nat) (m : MachineData) (q : BitVec 64) : Prop := scratchRet m S q ∨ Fragment.InFrag m 2888 q
+
+omit [Kraken.Labels] in
+theorem codeByte_rsp (h : rspOf m' = rspOf m) : CodeByte S m' = CodeByte S m := by
+  unfold CodeByte scratchRet Fragment.InFrag Fragment.fragBase
+  rw [h]
+
+/-- **What the stages from 2656 write**, but for the heap: the stack, the frame, and what the pool's threads write. -/
+def StageZ (S : Nat) (m : MachineData) (σ : RtState) (T : Nat) (sc : Scratches) (q : BitVec 64) : Prop :=
+  CodeByte S m q ∨ LateMem σ T sc.tbs q ∨ ∃ i < T, TlsByte sc i q
+
+/-- The byte `q` is not the pool's, not its threads' and in no scratch. -/
+def PoolOff (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
+  ¬ PoolMem pool wp T d q ∧ ¬ (2 ≤ T ∧ LateMem σ T sc.tbs q) ∧ ¬ InRegions (sc.regions T) q
+
+/-- The bytes of `WarmMem` that a dispatch does not write: the buffers of `TABLES`, and the dispatcher's `IN_TASK`. -/
+def KeepByte (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
+  InRegions (gPowBlocks d) q ∨ InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q
+
+theorem KeepByte.warm {q : BitVec 64} (h : KeepByte sc d q) : WarmMem σ T pool wp sc cell d q :=
+  h.elim (fun h => .inr (.inr h)) fun h => .inr (.inl (.inr (.inr (.inl h))))
+
+omit [Kraken.Labels] in
+theorem cell_regions {i : Nat} (hi : i < T) {q : BitVec 64}
+    (h : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : InRegions (sc.regions T) q :=
+  ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
+
+omit [Kraken.Labels] in
+theorem line_regions {i : Nat} (hi : i < T) {q : BitVec 64}
+    (h : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) : InRegions (sc.regions T) q :=
+  ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h⟩
+
+/-! ## Where the memory is -/
+
+/-- **Where a byte of `WarmMem` is**: in a live block, in a thread-local of the pool's threads, or in one of the
+dispatcher's. -/
+theorem warmMem_kind (hP : PoolReady σ T pool wp cell sc d) (hT : GPowTablesAt σ d) {q : BitVec 64}
+    (h : WarmMem σ T pool wp sc cell d q) : (∃ b ∈ σ.live, InRange b.1 b.2 q) ∨ (∃ i < T, TlsByte sc i q) ∨
+      ∃ r ∈ proveImage.cells (sc.tbs 0), InRange r.1 r.2 q := by
+  have hT1 : 0 < T := by
+    obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
+    exact h1
+  rcases h with (h | ⟨r, hr, h⟩ | ⟨i, hi, h⟩ | ⟨h2, ⟨i, h0, hi, h | h⟩ | ⟨i, h0, hi, h⟩⟩) | (h | h | h | h) | ⟨b, hb, h⟩
+  · exact .inl (poolMem_live hP h)
+  · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+    have hi := List.mem_range.mp hi
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact .inr (.inl ⟨i, hi, .inl h⟩)
+    · obtain rfl := List.mem_singleton.mp hr
+      exact .inl ⟨_, line_live hP hi h, h⟩
+  · exact .inr (.inl ⟨i, hi, .inr h⟩)
+  · exact .inl ⟨_, ((hP.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).1, h⟩
+  · exact .inr (.inl ⟨i, hi, .inr (.inr ⟨h0, h⟩)⟩)
+  · exact .inr (.inl ⟨i, hi, .inr (.inl h)⟩)
+  · exact .inr (.inl ⟨0, hT1, .inl h⟩)
+  · exact .inr (.inl ⟨0, hT1, .inr (.inl (hP.1.2.2.2.2.1 ▸ h))⟩)
+  · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImage_statics.inTask, rfl⟩, h⟩)
+  · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImage_statics.hooks, rfl⟩, h⟩)
+  · exact .inl ⟨b, gPow_live hT hb, h⟩
+
+/-- No byte is in a static that a call reads and in one that the pool's threads write. -/
+theorem ready_start (hl : LinkOk proveImage) {q : BitVec 64} (h1 : ReadyByte q) (h2 : StartStatic q) : False := by
+  obtain ⟨a, ha, h1⟩ := h1
+  obtain ⟨b, hb, h2⟩ := h2
+  have hdis : ∀ a ∈ readyStatics, a ∉ startStatics := by decide +kernel
+  have hA := proveImage_statics.statics a ha
+  have hB := proveImage_statics.starts b hb
+  have nw : ∀ {l : Label × Nat}, l ∈ proveImage.statics → NoWrap (addrOf l.1) l.2 := fun {l} h =>
+    hl.noWrap (addrOf l.1, l.2) (List.mem_append_right _ (List.mem_map.mpr ⟨l, h, rfl⟩))
+  exact Fragment.not_apart (nw hA) (nw hB) h1 h2 (hl.apart a hA b hB fun e => hdis a ha (e ▸ hb))
+
+/-! ## One stage that dispatches -/
+
+/-- What a dispatch may give the runtime was the runtime's, unmapped or in a live block. -/
+theorem rtMem_src (hP : PoolReady σ T pool wp cell sc m.dmem) (hfl : ∀ b ∈ freed, b ∈ σ.live) {q : BitVec 64}
+    (h : RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) : SrcByte σ m q := by
+  rcases h with (h | h | ⟨i, hi, h⟩) | ⟨b, hb, h⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨_, line_live hP hi h, h⟩)
+  · exact .inr (.inr ⟨b, hfl b hb, h⟩)
+
+theorem heapSeg_of_dispatch (hP : PoolReady σ T pool wp cell sc m.dmem)
+    (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines m m')
+    (hk : KeptOff (fun q => RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) m.dmem m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem fun q => DispatchMem S σ pool wp T sc m q ∨ InRegions freed q ∨ CodeByte S m q)
+    (hfl : ∀ b ∈ freed, b ∈ σ.live) : HeapSeg (StageZ S m σ T sc) σ m σ' m' where
+  own q hq := by
+    rcases hD.2.2.2.2.2.2.1 q hq with hx | hx | ⟨b, hb, hx⟩
+    · exact .inl hx
+    · exact .inr (.inl hx)
+    · rcases List.mem_append.mp hb with hb | hb
+      · exact .inr (.inr ⟨b, hfl b hb, hx⟩)
+      · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
+        exact .inr (.inr ⟨_, line_live hP (List.mem_range.mp hi) hx, hx⟩)
+  live b hb q hq := by
+    by_cases hbl : b ∈ σ.live
+    · exact .inr (.inr ⟨b, hbl, hq⟩)
+    · exact rtMem_src hP hfl (hD.2.2.2.2.2.1 b hb hbl q hq)
+  gone q hq := by
+    by_cases hx : RtMem σ T sc.lines m.dmem q ∨ InRegions freed q
+    · exact rtMem_src hP hfl hx
+    · by_cases h : (m.dmem.get? q).isSome
+      · exact (isNone_not_some hq (hk q hx h)).elim
+      · exact .inr (.inl (by simpa using h))
+  same := hs.mono fun q hq => by
+    rcases hq with (hq | hq | hq | (hq | ⟨-, hq⟩) | ⟨i, hi, hq | hq⟩ | hq | hq) | ⟨b, hb, hq⟩ | hq
+    · exact .inr (.inr (.inr (.inl (.inl (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))))))
+    · exact .inl hq
+    · exact .inr (.inl hq)
+    · exact .inr (.inr (.inl (poolMem_live hP hq)))
+    · exact .inr (.inr (.inr (.inr (.inl hq))))
+    · exact .inr (.inr (.inr (.inr (.inr ⟨i, hi, .inl hq⟩))))
+    · exact .inr (.inr (.inl ⟨_, line_live hP hi hq, hq⟩))
+    · exact .inl hq
+    · exact .inr (.inl hq)
+    · exact .inr (.inr (.inl ⟨b, hfl b hb, hq⟩))
+    · exact .inr (.inr (.inr (.inl hq)))
+
+/-- **The ready state over a stage that dispatches**, the scratches going to `lines` and the blocks `freed` handed back.
+
+`hcode`: the stack and the frame are off the bytes that must keep their values; `hoff`: those of `WarmMem` among them
+are
+not the pool's and in no block of `freed`. The last two clauses give `hoff`'s first part for the next stage, and say
+where the runtime's memory and `WarmMem` at the end come from. -/
+theorem ReadyOff.dispatch (hl : LinkOk proveImage)
+    (h : ReadyOff σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
+    (hP : PoolReady σ T pool wp cell sc m.dmem) (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines m m')
+    (hk : KeptOff (fun q => RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) m.dmem m'.dmem)
+    (hs : SameOutside m.dmem m'.dmem fun q => DispatchMem S σ pool wp T sc m q ∨ InRegions freed q ∨ CodeByte S m q)
+    (hfl : ∀ b ∈ freed, b ∈ σ.live) (hcode : ∀ q, KeepByte sc m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q)
+    (hoff : ∀ q, KeepByte sc m.dmem q → PoolOff σ T pool wp sc m.dmem q ∧ ¬ InRegions freed q) :
+    HeapSeg (StageZ S m σ T sc) σ m σ' m' ∧
+      ReadyOff σ' (sc.tbs 0) cell sc.off (WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem) m' ∧
+      (∀ q, KeepByte sc m'.dmem q →
+        KeepByte sc m.dmem q ∧ PoolOff σ' T pool wp { sc with lines := lines } m'.dmem q) ∧
+      ∀ q, σ'.own q ∨ WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem q →
+        WarmMem σ T pool wp sc cell m.dmem q ∨ σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions freed q := by
+  have hseg := heapSeg_of_dispatch hP hD hk hs hfl
+  have himg := h.image_step hseg
+  have hP' := hD.2.2.1
+  have hla' := hD.1.2.1
+  have hthr := hD.2.2.2.2.2.2.2
+  -- the bytes that keep their values
+  have hsame : ∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → ¬ CodeByte S m q → PoolOff σ T pool wp sc m.dmem q →
+      ¬ InRegions freed q → m'.dmem.get? q = m.dmem.get? q := fun q h1 h2 h3 h4 h5 => hs q fun hq => by
+    rcases hq with (hq | hq | hq | (hq | hq) | ⟨i, hi, hq | hq⟩ | hq | hq) | hq | hq
+    · exact h3 (.inl (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _)))
+    · exact h1 hq
+    · exact isNone_not_some hq h2
+    · exact h4.1 hq
+    · exact h4.2.1 hq
+    · exact h4.2.2 (cell_regions hi hq)
+    · exact h4.2.2 (line_regions hi hq)
+    · exact h1 hq
+    · exact isNone_not_some hq h2
+    · exact h5 hq
+    · exact h3 hq
+  have hKs : ∀ q, KeepByte sc m.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q hq =>
+    hsame q (h.safe q hq.warm).1 (h.map q hq.warm) (hcode q (.inl hq)) (hoff q hq).1 (hoff q hq).2
+  have hRS : ∀ q, ReadyByte q → m'.dmem.get? q = m.dmem.get? q := fun q hq => by
+    have hns := h.ready_src hq
+    have hM : ¬ WarmMem σ T pool wp sc cell m.dmem q := fun hx => by
+      obtain ⟨l, hl', hin⟩ := hq
+      exact (h.safe q hx).2.2 ⟨(addrOf l.1, l.2), List.mem_append_right _ (List.mem_map.mpr
+        ⟨l, proveImage_statics.statics l hl', rfl⟩), hin⟩
+    refine hsame q (fun hx => hns (.inl hx)) ?_ (hcode q (.inr hq)) ⟨fun hx => hM (.inl (.inl hx)), fun ⟨h2, hx⟩ => ?_,
+      fun hx => hM (.inl (.inr (.inl hx)))⟩ fun ⟨b, hb, hx⟩ => hns (.inr (.inr ⟨b, hfl b hb, hx⟩))
+    · by_contra hx
+      exact hns (.inr (.inl (by simpa using hx)))
+    · exact (lateMem_iff.mp hx).elim (fun hx => hM (.inl (.inr (.inr (.inr ⟨h2, hx⟩))))) (ready_start hl hq)
+  have hb : ∀ l ∈ readyStatics, ∀ i < l.2, m'.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) := fun l hl _ hi => hRS _ ⟨l, hl, Runtime.inRange_add hi⟩
+  have htop : ∀ i < 24, m'.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 i) := hb (topologyLabel, 24) (by decide +kernel)
+  have hgp : ∀ i < 56, m'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := hb (gPowTablesLabel, 56) (by decide +kernel)
+  have hdev : ∀ i < 4, m'.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) := fun i hi =>
+    hb (hrkDevice, 8) (by decide +kernel) i (show i < 8 by omega)
+  have hgs : gPowBlocks m'.dmem = gPowBlocks m.dmem := gPowBlocks_same hgp
+  have hgi : (gPowTablesLabel, 56) ∈ proveImage.statics := proveImage_statics.statics _ (by decide +kernel)
+  have hT' : GPowTablesAt σ' m'.dmem := by
+    refine gPowTables_carry h.ready.tables
+      (fun i hi => ((himg _ (static_image hgi)).2 _ (Runtime.inRange_add hi)).1) hgp (fun b hb hbl => ?_)
+      fun b hb _ q hq => hKs q (.inl ⟨b, hb, hq⟩)
+    have hx : InRange b.1 b.2 b.1 := ProverAsm.Runtime.inRange_self (h.live.2.2 b hbl).2.2.2.2.1
+    have ho := hoff b.1 (.inl ⟨b, hb, hx⟩)
+    refine hD.2.1 b hbl (fun hy => ?_) fun hy => ho.2 ⟨b, hy, hx⟩
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hy
+    exact ho.1.2.2 (line_regions (List.mem_range.mp hi) hx)
+  -- a byte of the new memory is one of the old, or in a new line
+  have hcl : ∀ p, WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem p →
+      WarmMem σ T pool wp sc cell m.dmem p ∨ ∃ i < T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p := by
+    rintro p ((hx | ⟨r, hr, hx⟩ | hx | ⟨h2, hx⟩) | hx | hx)
+    · rcases hD.2.2.2.1 p hx with hx | ⟨i, h0, hi, hx⟩
+      · exact .inl (.inl (.inl hx))
+      · exact .inl (.inl (.inr (.inr (.inr ⟨by omega, .inl ⟨i, h0, hi, .inl hx⟩⟩))))
+    · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+      have hi := List.mem_range.mp hi
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact .inl (.inl (.inr (.inl (cell_regions hi hx))))
+      · obtain rfl := List.mem_singleton.mp hr
+        exact .inr ⟨i, hi, hx⟩
+    · exact .inl (.inl (.inr (.inr (.inl hx))))
+    · refine .inl (.inl (.inr (.inr (.inr ⟨h2, ?_⟩))))
+      unfold LateOwn at hx ⊢
+      rwa [hthr.2] at hx
+    · exact .inl (.inr (.inl hx))
+    · exact .inl (.inr (.inr (by rwa [hgs] at hx)))
+  have hkind : ∀ p, WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem p →
+      (m'.dmem.get? p).isSome ∧ ¬ σ'.own p := fun p hp => by
+    rcases warmMem_kind hP' hT' hp with ⟨b, hb, hx⟩ | ⟨i, hi, hx⟩ | ⟨r, hr, hx⟩
+    · obtain ⟨i, hi, rfl⟩ := range_offset hx
+      exact ⟨live_isSome hla' hb hx, hla'.1 b hb i hi⟩
+    · exact PoolReady.tlsByte hP' hi hx
+    · have := himg r (List.mem_append_right _ hr)
+      exact ⟨BarFix.mapped this.1 hx, (this.2 p hx).1⟩
+  have hw : PoolWarm σ' (sc.tbs 0) cell sc.off (WarmMem σ' T pool wp { sc with lines := lines } cell m'.dmem)
+      m'.dmem := PoolWarm.of_dispatchRt hD fun p hp => .inl hp
+  have hR := h.ready
+  refine ⟨hseg, ⟨?_, hw, fun p hp => ⟨(hkind p hp).2, ?_⟩, fun p hp => (hkind p hp).1, himg, hla'⟩, fun q hq => ?_,
+    fun q hq => ?_⟩
+  · exact {
+      topology := by
+        rcases hR.topology with h | ⟨T, hT, h⟩
+        · refine .inl (h.of_agree fun i hi => ?_)
+          rw [ProverAsm.Runtime.add_ofNat_add]
+          exact htop _ (by omega)
+        · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi =>
+            htop i (by unfold topoBytes at hi; omega)⟩
+      pool := .inr hw
+      starts := ⟨fun l hl => (himg _ (static_image (proveImage_statics.starts l hl))).1, hR.starts.noWrap,
+        fun p ⟨l, hl, hp⟩ => (himg _ (static_image (proveImage_statics.starts l hl))).2 p hp⟩
+      tables := hT'
+      tablesMem := fun p hp => .inr (.inr hp)
+      panic := ProverAsm.Runtime.WordAt.of_agree hR.panic (hb (globalPanicCountLabel, 8) (by decide +kernel))
+      env := hR.env.of_agree fun i hi => hb (envLockLabel, 12) (by decide +kernel) i (show i < 12 by omega)
+      random := by
+        obtain ⟨⟨a, ha, h1⟩, ⟨b, hb', h2⟩, h3⟩ := hR.random
+        exact ⟨⟨a, ha, h1.of_agree (hb (hrkAvail, 1) (by decide +kernel))⟩,
+          ⟨b, hb', h2.of_agree (hb (hrkInsecure, 1) (by decide +kernel))⟩,
+          h3.imp (fun h => h.of_agree hdev) fun h => h.of_agree hdev⟩
+      inTask := hR.inTask.of_agree fun _ hi => hKs _ (.inr (Runtime.inRange_add hi))
+      thread := fun p hp => .inr (.inl hp) }
+  · rcases hcl p hp with hx | ⟨i, hi, hx⟩
+    · exact (h.safe p hx).2
+    · have hb := line_live hP' hi hx
+      exact ⟨(hD.1.2.2.2.1 _ hb).at_byte hx, fun ⟨r, hr, hy⟩ =>
+        ((himg r (List.mem_append_left _ hr)).2 p hy).2 _ hb hx⟩
+  · have hq0 : KeepByte sc m.dmem q := by unfold KeepByte at hq ⊢; rwa [hgs] at hq
+    obtain ⟨⟨h1, h2, h3⟩, h4⟩ := hoff q hq0
+    refine ⟨hq0, fun hx => ?_, fun ⟨hT, hx⟩ => h2 ⟨hT, lateMem_threads hthr hx⟩, fun ⟨r, hr, hx⟩ => ?_⟩
+    · rcases hD.2.2.2.1 q hx with hx | ⟨i, h0, hi, hx⟩
+      · exact h1 hx
+      · exact h2 ⟨by omega, .inl (.inl ⟨i, h0, hi, .inl hx⟩)⟩
+    · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
+      have hi := List.mem_range.mp hi
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact h3 (cell_regions hi hx)
+      · obtain rfl := List.mem_singleton.mp hr
+        rcases hD.2.2.2.2.1 i hi q hx with (hy | hy | ⟨j, hj, hy⟩) | hy
+        · exact (h.safe q hq0.warm).1 hy
+        · exact isNone_not_some hy (h.map q hq0.warm)
+        · exact h3 (line_regions hj hy)
+        · exact h4 hy
+  · have hrt : RtMem σ T sc.lines m.dmem q ∨ InRegions freed q →
+        WarmMem σ T pool wp sc cell m.dmem q ∨ σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions freed q := by
+      rintro ((hx | hx | ⟨i, hi, hx⟩) | hx)
+      · exact .inr (.inl hx)
+      · exact .inr (.inr (.inl hx))
+      · exact .inl (.inl (.inr (.inl (line_regions hi hx))))
+      · exact .inr (.inr (.inr hx))
+    rcases hq with hq | hq
+    · rcases hD.2.2.2.2.2.2.1 q hq with hx | hx | ⟨b, hb, hx⟩
+      · exact .inr (.inl hx)
+      · exact .inr (.inr (.inl hx))
+      · rcases List.mem_append.mp hb with hb | hb
+        · exact .inr (.inr (.inr ⟨b, hb, hx⟩))
+        · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
+          exact .inl (.inl (.inr (.inl (line_regions (List.mem_range.mp hi) hx))))
+    · rcases hcl q hq with hx | ⟨i, hi, hx⟩
+      · exact .inl hx
+      · exact hrt (hD.2.2.2.2.1 i hi q hx)
+
+/-! ## The chain -/
+
+/-- `WarmMem` depends on its own bytes, the static `TABLES` and the threads. -/
+theorem warmMem_same (hthr : SameThreads σ σ3)
+    (hM : ∀ q, WarmMem σ T pool wp sc cell m.dmem q → m3.dmem.get? q = m.dmem.get? q)
+    (hgs : gPowBlocks m3.dmem = gPowBlocks m.dmem) :
+    WarmMem σ3 T pool wp sc cell m3.dmem = WarmMem σ T pool wp sc cell m.dmem := by
+  funext p
+  have h1 : PoolMem pool wp T m3.dmem p ↔ PoolMem pool wp T m.dmem p :=
+    ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hq => hM q (.inl (.inl ⟨h2, .inr (.inl hq)⟩))) p
+  unfold WarmMem LateOwn
+  rw [hthr.2, hgs, propext h1]
+
+variable {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
+
+/-- **The ready state from 2656 to 3748.** `m` is the state at 2656, `m3` at 3267 and `m'` at 3748; the last seven
+premises are what `commit_chain` gives. `bs` are the blocks of the trace, which the code frees.
+
+It gives the ready state with the memory `WarmMem` of the end, the runtime there, the piece of the run
+(`RunSeg`), and where the runtime's memory and `WarmMem` at the end come from. -/
+theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
+    (hR : ReadyAt σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
+    (hto : ∀ q, InRegions (gPowBlocks m.dmem) q → PoolOff σ T pool wp sc m.dmem q)
+    (hco : ∀ q, WarmMem σ T pool wp sc cell m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q)
+    (hbs : ∀ q, InRegions bs q → ¬ WarmMem σ T pool wp sc cell m.dmem q) (hbl : ∀ b ∈ bs, b ∈ σ.live)
+    (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m bs q) (hr : rspOf m3 = rspOf m)
+    (hc : CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3)
+    (ho : OodEntry S σ3 T pool wp cell sc msg sponge proof pv p0 m3)
+    (hq : OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 m') :
+    ∃ σe lines, ReadyAt σe (sc.tbs 0) cell sc.off (WarmMem σe T pool wp { sc with lines := lines } cell m'.dmem) m' ∧
+      RtAt rt σe m'.dmem ∧ SameThreads σ σe ∧ RunSeg (StageZ S m σ T sc) σ m σe m' ∧
+      ∀ q, σe.own q ∨ WarmMem σe T pool wp { sc with lines := lines } cell m'.dmem q →
+        WarmMem σ T pool wp sc cell m.dmem q ∨ Lent σ m bs q := by
+  -- 2656 to 3267: no dispatch
+  have hls : ∀ q, Lent σ m bs q → SrcByte σ m q := fun q h =>
+    h.imp_right (·.imp_right fun ⟨b, hb, hx⟩ => ⟨b, hbl b hb, hx⟩)
+  have hseg1 : HeapSeg (StageZ S m σ T sc) σ m σ3 m3 := {
+    own := fun q hx => hls q (hst.own q hx)
+    live := fun b hb q hx => (hst.newLive b hb).elim (fun hbl => .inr (.inr ⟨b, hbl, hx⟩)) fun h => hls q (h q hx)
+    gone := fun q hx => hls q (hst.gone q hx)
+    same := hst.same.mono fun q hx => hx.elim (fun hx => (hls q hx).heap) fun hx => .inr (.inr (.inr (.inl hx))) }
+  have hqM : ∀ q, WarmMem σ T pool wp sc cell m.dmem q → Quieted S σ m bs q := fun q hx =>
+    ⟨⟨hR.map q hx, (hR.safe q hx).1⟩, fun hb => hbs q hb hx, fun hy => hco q (.inl hx) (.inl hy),
+      fun hy => hco q (.inl hx) (.inr hy)⟩
+  have hqS : ∀ q, ReadyByte q → Quieted S σ m bs q := fun q hx => by
+    have hns := hR.ready_src hx
+    refine ⟨⟨?_, fun hy => hns (.inl hy)⟩, fun ⟨b, hb, hy⟩ => hns (.inr (.inr ⟨b, hbl b hb, hy⟩)),
+      fun hy => hco q (.inr hx) (.inl hy), fun hy => hco q (.inr hx) (.inr hy)⟩
+    by_contra hy
+    exact hns (.inr (.inl (by simpa using hy)))
+  have hR3 := hR.toReadyOff.step hseg1 hst.threads hc.2.2.2.1.2.2.1 (fun q hx => hst.get q (hqM q hx))
+    (fun q hx => hst.get q (hqS q hx)) fun b hb q hin hx => hst.keep b hb fun hy => hbs q ⟨b, hy, hin⟩ hx
+  have hgs : gPowBlocks m3.dmem = gPowBlocks m.dmem := gPowBlocks_same fun i hi =>
+    hst.get _ (hqS _ ⟨(gPowTablesLabel, 56), by decide +kernel, Runtime.inRange_add hi⟩)
+  have hM3 := warmMem_same (cell := cell) (sc := sc) (pool := pool) (wp := wp) (T := T) hst.threads
+    (fun q hx => hst.get q (hqM q hx)) hgs
+  rw [← hM3] at hR3
+  have hcb3 : CodeByte S m3 = CodeByte S m := codeByte_rsp hr
+  have hP3 := hc.2.2.2.2.1
+  have hK3 : ∀ q, KeepByte sc m3.dmem q → PoolOff σ3 T pool wp sc m3.dmem q ∧ ¬ InRegions (pv.block 1) q := by
+    intro q hx
+    have hxM : WarmMem σ T pool wp sc cell m.dmem q := hM3 ▸ hx.warm
+    refine ⟨?_, fun hy => ?_⟩
+    · rcases hx with hx | hx
+      · obtain ⟨h1, h2, h3⟩ := hto q (hgs ▸ hx)
+        exact ⟨fun hy => h1 ((ProverX64V3Clmul.Runtime.poolMem_congr_of (fun h2 q hq =>
+          hst.get q (hqM q (.inl (.inl ⟨h2, .inr (.inl hq)⟩)))) q).mp hy),
+          fun ⟨hT, hy⟩ => h2 ⟨hT, lateMem_threads hst.threads hy⟩, h3⟩
+      · have hmem : itR sc ∈ ProverAsm.Commit.X64.Ood.Entry.heldR sc m3 msg := List.mem_cons_of_mem _ List.mem_cons_self
+        have h1 := reg_off hc.2.2.2.1.1 hS ho hmem hx
+        have h2 := held_reg hc ho hmem hx
+        exact ⟨fun hy => h1.2.1 (.inl hy), fun hy => h1.2.1 (.inr hy), h2.2⟩
+    · rcases hpv q hy with hy | hy | hy
+      · exact (hR.safe q hxM).1 hy
+      · exact isNone_not_some hy (hR.map q hxM)
+      · exact hbs q hy hxM
+  have hco3 : ∀ q, KeepByte sc m3.dmem q ∨ ReadyByte q → ¬ CodeByte S m3 q := fun q hx => by
+    rw [hcb3]
+    exact hco q (hx.imp_left fun hx => hM3 ▸ hx.warm)
+  -- 3267 to 3677: the commitment and `add_root`
+  obtain ⟨σ1, l1, buf, cap, m1, hpre, ⟨hr1, hway⟩, -, σe, lines, hpost, -, hD, -, hho, -⟩ := hq
+  rw [proofHdr_eq ho] at hway
+  obtain ⟨haRt, haKept, haSame, haLive, haFresh⟩ := hway
+  obtain ⟨hseg2, hR1, hK1, hsrc1⟩ := hR3.dispatch hl hP3 haRt haKept
+    (haSame.mono fun q hx => hx.imp_right fun hx => hx.imp_right .inr) (fun b hb => (ho.block hb).1) hco3 hK3
+  -- 3677 to 3748: `ood_sample`
+  obtain ⟨_, _, _, _, -, -, -, hk2, hs2, -⟩ := hpost
+  have hfresh : ∀ q, InRange buf cap q → σ3.own q ∨ (m3.dmem.get? q).isNone ∨
+      WarmMem σ3 T pool wp sc cell m3.dmem q ∨ InRegions (pv.block 1) q := fun q hx => by
+    rcases haFresh q hx with (hy | hy | ⟨i, hi, hy⟩) | hy
+    · exact .inl hy
+    · exact .inr (.inl hy)
+    · exact .inr (.inr (.inl (.inl (.inr (.inl (line_regions hi hy))))))
+    · exact .inr (.inr (.inr hy))
+  have hfrag : ∀ {o n : Nat}, o + n ≤ 2888 → ∀ q, InRange (frameAt m1 o) n q → CodeByte S m1 q := fun hon q hx => by
+    obtain ⟨i, hi, rfl⟩ := range_offset hx
+    exact .inr (inFrag_slot hon hi)
+  have hcb1 : CodeByte S m1 = CodeByte S m3 := codeByte_rsp hr1
+  obtain ⟨hseg3, hRe, -, hsrce⟩ := ReadyOff.dispatch (S := S) hl hR1 hpre.2.2.2.2.1 hD
+    (fun q hx => hk2 q fun hy => hx (hy.imp_right fun hy => ⟨_, List.mem_singleton_self _, hy⟩))
+    (hs2.mono fun q hx => by
+      rcases hx with hx | ⟨r, hr, hx⟩ | ⟨r, hr, hx⟩
+      · exact .inl hx
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+        rcases hr with rfl | rfl | rfl
+        · exact .inr (.inr (hfrag (o := 960) (n := 288) (by decide) q hx))
+        · exact .inr (.inl ⟨_, List.mem_singleton_self _, hx⟩)
+        · exact .inr (.inr (hfrag (o := 2360) (n := 56) (by decide) q hx))
+      · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
+        have hall : ∀ s ∈ [(320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)], s.1 + s.2 ≤ 2888 := by decide
+        exact .inr (.inr (hfrag (hall s hs) q hx)))
+    (fun b hb => List.mem_singleton.mp hb ▸ haLive)
+    (fun q hx => by
+      rw [hcb1]
+      exact hco3 q (hx.imp_left fun hx => (hK1 q hx).1))
+    fun q hx => ⟨(hK1 q hx).2, fun ⟨b, hb, hy⟩ => by
+      obtain rfl := List.mem_singleton.mp hb
+      have hx3 := (hK1 q hx).1
+      rcases haFresh q hy with (hz | hz | ⟨i, hi, hz⟩) | hz
+      · exact (hR3.safe q hx3.warm).1 hz
+      · exact isNone_not_some hz (hR3.map q hx3.warm)
+      · exact (hK3 q hx3).1.2.2 (line_regions hi hz)
+      · exact (hK3 q hx3).2 hz⟩
+  -- where the memory comes from
+  have s3 : ∀ q, σ3.own q ∨ (m3.dmem.get? q).isNone ∨ WarmMem σ3 T pool wp sc cell m3.dmem q ∨
+      InRegions (pv.block 1) q → WarmMem σ T pool wp sc cell m.dmem q ∨ Lent σ m bs q := by
+    rintro q (hx | hx | hx | hx)
+    · exact .inr (hst.own q hx)
+    · exact .inr (hst.gone q hx)
+    · exact .inl (hM3 ▸ hx)
+    · exact .inr (hpv q hx)
+  have s1 : ∀ q, σ1.own q ∨ WarmMem σ1 T pool wp { sc with lines := l1 } cell m1.dmem q →
+      WarmMem σ T pool wp sc cell m.dmem q ∨ Lent σ m bs q := fun q hx => s3 q (by
+    rcases hsrc1 q hx with hx | hx | hx | hx
+    · exact .inr (.inr (.inl hx))
+    · exact .inl hx
+    · exact .inr (.inl hx)
+    · exact .inr (.inr (.inr hx)))
+  have hthr : SameThreads σ σ1 := hst.threads.trans haRt.2.2.2.2.2.2.2
+  have hhe : HoleKept m m' := hst.hole.trans hho
+  refine ⟨σe, lines, ⟨hRe, fun q hx => hhe q hx (hR.hole q hx)⟩, hD.1, hthr.trans hD.2.2.2.2.2.2.2,
+    ⟨(hseg1.trans (hseg2.mono fun q hx => ?_)).trans
+    (hseg3.mono fun q hx => ?_), hhe⟩, fun q hx => ?_⟩
+  · unfold StageZ at hx ⊢
+    rw [hcb3] at hx
+    exact hx.imp_right fun hx => hx.imp_left (lateMem_threads hst.threads)
+  · unfold StageZ at hx ⊢
+    rw [hcb1, hcb3] at hx
+    exact hx.imp_right fun hx => hx.imp_left (lateMem_threads hthr)
+  · rcases hsrce q hx with hx | hx | hx | ⟨b, hb, hx⟩
+    · exact s1 q (.inr hx)
+    · exact s1 q (.inl hx)
+    · refine s3 q ?_
+      by_contra hn
+      refine isNone_not_some hx (haKept q (fun hy => hn ?_) ?_)
+      · rcases hy with (hy | hy | ⟨i, hi, hy⟩) | hy
+        · exact .inl hy
+        · exact .inr (.inl hy)
+        · exact .inr (.inr (.inl (.inl (.inr (.inl (line_regions hi hy))))))
+        · exact .inr (.inr (.inr hy))
+      · by_contra hy
+        exact hn (.inr (.inl (by simpa using hy)))
+    · obtain rfl := List.mem_singleton.mp hb
+      exact s3 q (hfresh q hx)
+
+end
+
+end
+
+#guard_axioms heapSeg_of_dispatch
+#guard_axioms ReadyOff.dispatch
+#guard_axioms ready_commit
+
+end ProverAsm.Contract.Prove.EntryImage

@@ -121,7 +121,7 @@ to the slots (`AtSlots`), or a stop. -/
 theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTabSpec rt Sc X)
     (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p : BitVec 64} {st : MachineState} (h : AtHigh k rt S σ X lines m0 σc linesc pt p st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AllocStopIf (FewThreads X.T) st → R st)
     (cont : ∀ st σc linesc hi, AtSlots k rt S σ X lines m0 σc linesc pt p hi st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -138,14 +138,15 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hfbW : (fb m0).toNat + 312 ≤ 2 ^ 64 := by unfold NoWrap at hFnw; omega
   -- A stop at the frame's base: its return slot.
   have hstop : ∀ {i j : Nat} {l : Label} {S' : SState} {st' : MachineState},
-      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ stopEntries →
+      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l = rawVecHandleErrorLabel →
+      ∀ v : Nat, RdiIs S' st'.data v → BitVec.ofNat 64 v ≠ 0 →
       st'.pc = Host.addrOf (k + i) → reg st'.data .rsp - 8#64 = fb m0 →
       Mapped st'.data.dmem (fb m0) 312 → Eventually (step1 Host.exe) R st' :=
-    fun {i j l S' st'} hw hl hpc hr hk ↦ by
+    fun {i j l S' st'} hw hl v hdi hv hpc hr hk ↦ by
       have hmap : Mapped st'.data.dmem (fb m0) 8 :=
         EqTabSer.Mapped.sub hk le_rfl (by omega) (by omega)
       rw [← hr] at hmap
-      exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; omega) hR
+      exact alloc_of_walk hp hw hl v hdi hv hpc hmap (by rw [hr]; unfold NoWrap; omega) fun st h ↦ hR st h.to_if
   have hr8 : ∀ {st' : MachineState} {S' : SState} {env : Env}, Match env S' st'.data →
       S'.reg .rsp = some (.ptr 0 8) → env.base 0 = fb m0 → reg st'.data .rsp - 8#64 = fb m0 :=
     fun {st' S' env} hm hs hb ↦ by
@@ -157,26 +158,43 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hgap : Apart (fb m0) 312 (gotAddr "malloc") 8 :=
     EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
       hb0.rt.2.2.2.2.2 "malloc" (by simp [runtimeSyms]) j hj (hb0.fb_scratch hin)
+  have hlvle := lvOf_le pt
+  have hlvW : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 72) 8 (lvOf pt) := by
+    have := h.lv; rwa [hn] at this
+  have hr14E : reg st.data .r14 = BitVec.ofNat 64 pt.length := by
+    rw [h.r14, ← hn, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine got_then "malloc" hp wHighA h.pc h.rsp (hmid.fb_mapped hb0) hFnw hgw hgnw hgap (fun _ ↦ 0)
     (Host.addrOf (k + 70)).toBitVec (by simp [AllOf, Stop.RetOk])
     ⟨fun st4 h4 hk34 _ ↦ ?_, fun st4 h4 hk34 hu34 ↦ ?_, fun st4 h4 hk34 _ ↦ ?_, trivial⟩
-  · -- `n < low_vars`: `slice_index_fail`.
-    obtain ⟨hm, -, hpc⟩ := h4
-    exact hstop wStop486 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.1 rfl)
-      fun i hi ↦ hk34 _ (hmid.fb_mapped hb0 i hi)
+  · -- `n < low_vars` is dead: `low_vars = min n 10`.
+    obtain ⟨-, hc, -⟩ := h4
+    simp only [CondsOk, AllOf, and_true] at hc
+    set env := { Env.ofMachine st.data [(fb m0, 312), (gotAddr "malloc", 8)] (fun _ ↦ 0)
+      (Host.addrOf (k + 70)).toBitVec with roRegions := [1] }
+    have hlvE : (Sym.load 0 72 8).eval env = BitVec.ofNat 64 (lvOf pt) := Trace.eval_load hlvW
+    change CmpOp.apply .ult .W64 (reg st.data .r14) ((Sym.load 0 72 8).eval env) = true at hc
+    rw [hlvE, hr14E, Trace.ult_apply (by omega) (by omega)] at hc
+    exact absurd (of_decide_eq_true hc) (by omega)
   swap
-  · -- The shift above `58`: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h4
-    exact hstop wStop58 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.2 rfl)
-      fun i hi ↦ hk34 _ (hmid.fb_mapped hb0 i hi)
+  · -- The shift above `58` is dead: `n - low_vars ≤ 53`.
+    obtain ⟨-, hc, -⟩ := h4
+    set env := { Env.ofMachine st.data [(fb m0, 312), (gotAddr "malloc", 8)] (fun _ ↦ 0)
+      (Host.addrOf (k + 70)).toBitVec with roRegions := [1] }
+    have hlvE : (Sym.load 0 72 8).eval env = BitVec.ofNat 64 (lvOf pt) := Trace.eval_load hlvW
+    have hsh : shS.eval env = BitVec.ofNat 64 (pt.length - lvOf pt) := by
+      show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BinOp.apply .sub .W64 (reg st.data .r14)
+        ((Sym.load 0 72 8).eval env))) (BitVec.ofNat 64 63) = _
+      rw [hlvE, hr14E, sub_apply hlvle (by omega), FillTab.sh_apply _ (by omega)]
+    have hc1 : (CmpOp.apply .ult .W64 (shS.eval env) (BitVec.ofNat 64 58) ||
+      CmpOp.apply .eq .W64 (shS.eval env) (BitVec.ofNat 64 58)) = false := hc.1
+    rw [hsh, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide)] at hc1
+    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at hc1
+    omega
   -- `malloc(24 · 2^(n - low_vars))`.
   obtain ⟨hm, -, hpc, hret4⟩ := h4
   obtain ⟨hrdi4, hrbp4, hr13_4, hr14_4, hrsp4, hkeep4, hmem4, -, -⟩ := highAFacts
   set env := { Env.ofMachine st.data [(fb m0, 312), (gotAddr "malloc", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + 70)).toBitVec with roRegions := [1] }
-  have hlvle := lvOf_le pt
-  have hlvW : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 72) 8 (lvOf pt) := by
-    have := h.lv; rwa [hn] at this
   have hlvE : (Sym.load 0 72 8).eval env = BitVec.ofNat 64 (lvOf pt) := Trace.eval_load hlvW
   have hnhi : nHiS.eval env = BitVec.ofNat 64 (pt.length - lvOf pt) := by
     show BinOp.apply .sub .W64 (reg st.data .r14) ((Sym.load 0 72 8).eval env) = _
@@ -248,7 +266,8 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
     ⟨fun st6 h6 hk56 _ ↦ ?_, fun st6 h6 hk56 hu56 ↦ ?_, trivial⟩
   · -- `malloc` failed: `handle_error`.
     obtain ⟨hm6, -, hpc6⟩ := h6
-    exact hstop wStop58 (by simp [stopEntries]) hpc6 (hr8 hm6 highFacts.2.2.2.2.2.2.2.2.2 rfl)
+    exact hstop wStop58 rfl 8 (.inr ⟨.rdi, stopRdi1, hm6.regs _ _ stopRdi2⟩) (by decide) hpc6
+      (hr8 hm6 highFacts.2.2.2.2.2.2.2.2.2 rfl)
       fun i hi ↦ hk56 _ (hmid5.fb_mapped hb0 i hi)
   obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
   obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr14_6, hr15_6, hkeep6, -⟩ := highFacts

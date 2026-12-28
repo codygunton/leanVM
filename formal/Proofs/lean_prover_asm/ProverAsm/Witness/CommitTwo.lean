@@ -286,7 +286,7 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
     · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hb
       have := win_low hF (win_of hF (commit_parts p hp).1.1 (commit_parts p hp).2 h2)
       omega
-  · have low : ∀ r ∈ partsC.map partOf, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x3000000 := fun r hr hq => by
+  · have low : ∀ r ∈ partsC.map partOf, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x5000000 := fun r hr hq => by
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
       have := win_low hF (win_of hF (commit_parts p hp).1.1 (commit_parts p hp).2 hq)
       omega

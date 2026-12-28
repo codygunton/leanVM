@@ -36,7 +36,7 @@ theorem fill_spec (hp : Placed code k)
   | _ n ih =>
   intro m0 hpre
   have ih' : ∀ S' σ' lines' (r' : List E), r'.length < r.length →
-      SpecOrStop (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
+      SpecOrAllocIf (FewThreads X.T) (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
         (FillTabPost rt S' σ' X lines' r') := fun S' σ' lines' r' hlt ↦
     ih r'.length (hn ▸ hlt) S' σ' lines' r' rfl
   exact head hp hpF hpre fun st h ↦

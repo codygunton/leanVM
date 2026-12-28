@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.HoldAlloc
+public import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Commit.X64.Finish.Flag
 public import ProverAsm.Commit.X64.Finish.Nodes
 public import ProverAsm.Transcript.X64Tier.Common
@@ -149,14 +150,18 @@ theorem proverStateAt_mapped {σ : RtState} {d : DataMem} {a : BitVec 64} {spong
 
 variable [Host] {rt : Runtime} {S : Nat}
 
-/-- **`add_root`'s contract, with the hole left alone.** -/
+/-- **`add_root`'s contract, with the hole left alone.** For a proof shorter than `2^61` bytes a stop is a failed
+allocation. -/
 def AddRootSpecH (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sponge proof openings h root, SpecOrStop (Kraken.label! addRootSym)
+  ∀ σ sponge proof openings h root, SpecOrAllocIf (proof.length < 2 ^ 61) (Kraken.label! addRootSym)
     (AddRootPre rt S σ sponge proof openings h root)
     fun m m' ↦ AddRootPost rt S σ sponge proof openings h root m m' ∧ HoleKept m m'
 
 /-- **`add_root` leaves the hole alone**, from its contract for each set of held bytes. -/
-theorem addRootSpecH_of (hA : ∀ H, AddRootSpec (rt.hold H) S) : AddRootSpecH rt S := by
+theorem addRootSpecH_of (hA : ∀ H σ sponge proof openings h root,
+    SpecOrAllocIf (proof.length < 2 ^ 61) (Kraken.label! addRootSym)
+      (AddRootPre (rt.hold H) S σ sponge proof openings h root)
+      (AddRootPost (rt.hold H) S σ sponge proof openings h root)) : AddRootSpecH rt S := by
   intro σ sponge proof openings h root m ⟨⟨p1, p2, p3, p4, p5, p6, p7⟩, p8, p9, p10⟩
   have hF := holeSet_at p3
   refine (hA _ (σ.hold (holeSet σ m)) sponge proof openings h root m ⟨⟨p1, p2, p3.hold hF,

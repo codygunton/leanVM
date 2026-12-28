@@ -94,15 +94,15 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
       Goal rt S σ T pool wp cell sc table point m st := fun st h ↦ by
     rcases h with ⟨hpc, hrsp, ⟨σ', lines', hmid, hnl⟩, hsv, hdf, hval⟩ | hstop
     · exact .inl ⟨hpc, hrsp, Mid.post hpre.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
-    · exact .inr hstop
+    · exact .inr hstop.to_if
   refine entry hp hEval hS304 rfl rfl hpre fun st hA ↦ ?_
-  refine packed_call (hPE T pool wp sc σ.thr rfl rfl) hS hSc hpre hA (fun _ h ↦ .inr h)
+  refine packed_call (hPE T pool wp sc σ.thr rfl rfl) hS hSc hpre hA (fun _ h ↦ .inr (h.weaken And.left))
     fun st' hpc hrsp hpost ↦ ?_
   have he := hpre.ent hS hSc hA.len_ne hA.len_le hA.n3 hA.dvd hA.big
   obtain ⟨σc, linesc, p, hH⟩ := packed_mid hb0 he.n hA hpc hrsp hpost
-  refine high_spec hp hmal (hFill T pool wp sc σ.thr rfl rfl) he hH (fun _ h ↦ .inr h)
+  refine high_spec hp hmal (hFill T pool wp sc σ.thr rfl rfl) he hH (fun _ h ↦ .inr (h.weaken And.left))
     fun st2 σ2 l2 hi hS2 ↦ ?_
-  refine slots_spec hp hpm he hS2 (fun _ h ↦ .inr h) fun st3 σ3 l3 sl hT3 ↦ ?_
+  refine slots_spec hp hpm he hS2 (fun _ h ↦ .inr (h.weaken And.left)) fun st3 σ3 l3 sl hT3 ↦ ?_
   have hj := hpre.entJ
   refine task_spec hp htls hplt he hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
   · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he hj h4).mono hgoal

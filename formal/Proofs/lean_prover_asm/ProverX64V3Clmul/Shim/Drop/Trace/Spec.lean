@@ -1023,7 +1023,7 @@ theorem specOrStop_of {entry : Int64} {Pr : MachineData → Prop} {Q : MachineDa
 /-- **`drop_glue::<Trace>` meets `DropTraceSpec`**, placed at `k` as `Execute.TraceTraceTrace`. -/
 theorem dropTrace_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpec rt S :=
-  fun σ ↦ specOrStop_of (drop_spec (C := code1) facts1 hp hdk hfree hS σ)
+  fun σ ↦ drop_spec (C := code1) facts1 hp hdk hfree hS σ
 
 /-- **`drop_glue::<Trace>`'s second copy**, `Execute.TraceTraceTrace2`, meets the same contract at its
 entry. -/

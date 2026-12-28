@@ -21,8 +21,11 @@ piece before `prove_execution` and the piece to the exit together.
 
 **Open premises.**
 
-- The piece from Prove's entry to `prove_execution`'s, with `ReadyAt` there: `start` and `execute_with`. Their contracts
-  do not say where a new live block comes from (`NewLiveFrom`), nor that the hole stays unmapped.
+- The piece from Prove's entry to `prove_execution`'s, with `ReadyAt` there: `start` and `execute_with`.
+  `ReadyAt.start` takes the first from the clauses of `StartPostLive` for a statics memory `SM`, and one more: the
+  random
+  keys' statics are usable after the call. `execute_with`'s contract does not say where a new live block comes from
+  (`NewLiveFrom`), nor that the hole stays unmapped.
 - The piece from the return of `prove_execution` to Prove's return: the frees and the writes of `cpu::prove` and
   `leanvm_prover_prove`. For exit B also `ReadyAt` across the code from 112 to the return of `prove_execution`, whose
   run and postcondition `range_return` (`RangeExit.lean`) gives.
@@ -48,9 +51,9 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {tb cell : 
 /-- The byte `q` is in one of the statics whose values a call reads. -/
 def ReadyByte (q : BitVec 64) : Prop := ∃ l ∈ readyStatics, InRange (addrOf l.1) l.2 q
 
-/-- **The ready state of a warm pool, with what makes it last**: its memory `M` safe and data memory, Prove's image and
-the dispatcher's thread-locals mapped and off the runtime and the heap, the hole unmapped. -/
-structure ReadyAt (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (m : MachineData) : Prop where
+/-- **The ready state of a warm pool, with what makes it last, but for the hole**: its memory `M` safe and data memory,
+Prove's image and the dispatcher's thread-locals mapped and off the runtime and the heap. -/
+structure ReadyOff (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (m : MachineData) : Prop where
   ready : ReadyState σ tb cell off M m.dmem
   warm : PoolWarm σ tb cell off M m.dmem
   safe : MemSafe proveImage σ M
@@ -58,10 +61,14 @@ structure ReadyAt (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 6
   image : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb, Mapped m.dmem r.1 r.2 ∧
     ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
   live : LiveApart σ m.dmem
+
+/-- `ReadyOff`, and the hole unmapped. -/
+structure ReadyAt (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (m : MachineData) : Prop
+    extends ReadyOff σ tb cell off M m where
   hole : HoleUnmapped m.dmem
 
 /-- A byte of the image is none that the runtime or a heap block can come to hold. -/
-theorem ReadyAt.not_src (h : ReadyAt σ tb cell off M m) {r : BitVec 64 × Nat}
+theorem ReadyOff.not_src (h : ReadyOff σ tb cell off M m) {r : BitVec 64 × Nat}
     (hr : r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ SrcByte σ m q := by
   obtain ⟨h1, h2⟩ := h.image r hr
@@ -75,16 +82,37 @@ theorem static_image {l : Label × Nat} (hl : l ∈ proveImage.statics) :
     (addrOf l.1, l.2) ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb :=
   List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩))
 
-theorem ReadyAt.ready_src (h : ReadyAt σ tb cell off M m) {q : BitVec 64} (hq : ReadyByte q) : ¬ SrcByte σ m q := by
+theorem ReadyOff.ready_src (h : ReadyOff σ tb cell off M m) {q : BitVec 64} (hq : ReadyByte q) : ¬ SrcByte σ m q := by
   obtain ⟨l, hl, hq⟩ := hq
   exact h.not_src (static_image (proveImage_statics.statics l hl)) hq
 
-/-- **The ready state survives a piece of the run** (`RunSeg`) with the same threads that changes no byte of `M` and of
-the statics that a call reads (`hM`, `hS`) and keeps the live blocks that have a byte of `M` (`hk`). -/
-theorem ReadyAt.step (h : ReadyAt σ tb cell off M m) (hs : RunSeg Z σ m σ' m') (hthr : SameThreads σ σ')
+/-- The image and the cells stay mapped and off the runtime and the heap over a piece of the run. -/
+theorem ReadyOff.image_step (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z σ m σ' m') :
+    ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb, Mapped m'.dmem r.1 r.2 ∧
+      ∀ q, InRange r.1 r.2 q → ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q := fun _ hr =>
+  ⟨fun _ hi => (hs.offHeap (h.not_src hr (Runtime.inRange_add hi))).1, fun _ hq =>
+    (hs.offHeap (h.not_src hr hq)).2⟩
+
+/-- **The statics whose values a call reads, but for the random keys'**, which `hashmap_random_keys` may write. -/
+def stepStatics : List (Label × Nat) :=
+  [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8), (spawnMinLabel, 8), (minStackDlsymLabel, 8),
+    (envLockLabel, 12), (gPowTablesLabel, 56)]
+
+/-- The byte `q` is in one of them. -/
+def StepByte (q : BitVec 64) : Prop := ∃ l ∈ stepStatics, InRange (addrOf l.1) l.2 q
+
+theorem StepByte.ready {q : BitVec 64} (h : StepByte q) : ReadyByte q :=
+  have hsub : ∀ l ∈ stepStatics, l ∈ readyStatics := by decide +kernel
+  h.imp fun l h => ⟨hsub l h.1, h.2⟩
+
+/-- **The ready state survives a piece of the run** (`HeapSeg`) with the same threads that changes no byte of `M` and of
+the statics of `StepByte` (`hM`, `hS`), leaves the random keys' statics usable (`hrnd`), and keeps the live blocks that
+have a byte of `M` (`hk`). -/
+theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z σ m σ' m') (hthr : SameThreads σ σ')
     (hla : LiveApart σ' m'.dmem) (hM : ∀ p, M p → m'.dmem.get? p = m.dmem.get? p)
-    (hS : ∀ p, ReadyByte p → m'.dmem.get? p = m.dmem.get? p)
-    (hk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → M q → b ∈ σ'.live) : ReadyAt σ' tb cell off M m' := by
+    (hS : ∀ p, StepByte p → m'.dmem.get? p = m.dmem.get? p)
+    (hrnd : RandomStatics m'.dmem) (hk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → M q → b ∈ σ'.live) :
+    ReadyOff σ' tb cell off M m' := by
   have hown : ∀ q, M q → ¬ σ'.own q := fun q hq ho => by
     rcases hs.own q ho with hx | hx | ⟨b, hb, hx⟩
     · exact (h.safe q hq).1 hx
@@ -96,19 +124,13 @@ theorem ReadyAt.step (h : ReadyAt σ tb cell off M m) (hs : RunSeg Z σ m σ' m'
     · exact absurd hy (h.safe q hq).1
     · exact (isNone_not_some hy (h.map q hq)).elim
     · exact live_eq hla (hk b' hb' q hy hq) hb hy hx ▸ hb'
-  have hoff : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb, Mapped m'.dmem r.1 r.2 ∧
-      ∀ q, InRange r.1 r.2 q → ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q := fun r hr =>
-    ⟨fun i hi => (hs.offHeap (h.not_src hr (Runtime.inRange_add hi))).1, fun q hq =>
-      (hs.offHeap (h.not_src hr hq)).2⟩
-  have hb : ∀ l ∈ readyStatics, ∀ i < l.2, m'.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) =
+  have hoff := h.image_step hs
+  have hb : ∀ l ∈ stepStatics, ∀ i < l.2, m'.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) =
       m.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) := fun l hl _ hi => hS _ ⟨l, hl, Runtime.inRange_add hi⟩
   have htop : ∀ i < 24, m'.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 i) =
       m.dmem.get? (addrOf topologyLabel + BitVec.ofNat 64 i) := hb (topologyLabel, 24) (by decide +kernel)
   have hgp : ∀ i < 56, m'.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       m.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := hb (gPowTablesLabel, 56) (by decide +kernel)
-  have hdev : ∀ i < 4, m'.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) =
-      m.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) := fun i hi =>
-    hb (hrkDevice, 8) (by decide +kernel) i (show i < 8 by omega)
   have hw : PoolWarm σ' tb cell off M m'.dmem := by
     obtain ⟨T, pool, wp, sc, htb, hof, hp, hin⟩ := h.warm
     have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → m'.dmem.get? q = m.dmem.get? q := fun h2 q hq =>
@@ -153,8 +175,7 @@ theorem ReadyAt.step (h : ReadyAt σ tb cell off M m) (hs : RunSeg Z σ m σ' m'
         rwa [hthr.2] at hx
   have hR := h.ready
   have hgi : (gPowTablesLabel, 56) ∈ proveImage.statics := proveImage_statics.statics _ (by decide +kernel)
-  refine ⟨?_, hw, fun p hp => ⟨hown p hp, (h.safe p hp).2⟩, fun p hp => by rw [hM p hp]; exact h.map p hp, hoff, hla,
-    hs.holeUnmapped h.hole⟩
+  refine ⟨?_, hw, fun p hp => ⟨hown p hp, (h.safe p hp).2⟩, fun p hp => by rw [hM p hp]; exact h.map p hp, hoff, hla⟩
   exact {
     topology := by
       rcases hR.topology with h | ⟨T, hT, h⟩
@@ -174,13 +195,49 @@ theorem ReadyAt.step (h : ReadyAt σ tb cell off M m) (hs : RunSeg Z σ m σ' m'
     tablesMem := fun p hp => hR.tablesMem p (by rwa [gPowBlocks_same hgp] at hp)
     panic := ProverAsm.Runtime.WordAt.of_agree hR.panic (hb (globalPanicCountLabel, 8) (by decide +kernel))
     env := hR.env.of_agree fun i hi => hb (envLockLabel, 12) (by decide +kernel) i (show i < 12 by omega)
-    random := by
-      obtain ⟨⟨a, ha, h1⟩, ⟨b, hb', h2⟩, h3⟩ := hR.random
-      exact ⟨⟨a, ha, h1.of_agree (hb (hrkAvail, 1) (by decide +kernel))⟩,
-        ⟨b, hb', h2.of_agree (hb (hrkInsecure, 1) (by decide +kernel))⟩,
-        h3.imp (fun h => h.of_agree hdev) fun h => h.of_agree hdev⟩
+    random := hrnd
     inTask := hR.inTask.of_agree fun _ hi => hM _ (hR.thread _ (.inr (.inr (.inl (Runtime.inRange_add hi)))))
     thread := hR.thread }
+
+/-- `ReadyOff.step_random` for a piece that writes no static that a call reads. -/
+theorem ReadyOff.step (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z σ m σ' m') (hthr : SameThreads σ σ')
+    (hla : LiveApart σ' m'.dmem) (hM : ∀ p, M p → m'.dmem.get? p = m.dmem.get? p)
+    (hS : ∀ p, ReadyByte p → m'.dmem.get? p = m.dmem.get? p)
+    (hk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → M q → b ∈ σ'.live) : ReadyOff σ' tb cell off M m' := by
+  refine h.step_random hs hthr hla hM (fun p hp => hS p hp.ready) ?_ hk
+  have hb : ∀ l ∈ readyStatics, ∀ i < l.2, m'.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf l.1 + BitVec.ofNat 64 i) := fun l hl _ hi => hS _ ⟨l, hl, Runtime.inRange_add hi⟩
+  have hdev : ∀ i < 4, m'.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) =
+      m.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) := fun i hi =>
+    hb (hrkDevice, 8) (by decide +kernel) i (show i < 8 by omega)
+  obtain ⟨⟨a, ha, h1⟩, ⟨b, hb', h2⟩, h3⟩ := h.ready.random
+  exact ⟨⟨a, ha, h1.of_agree (hb (hrkAvail, 1) (by decide +kernel))⟩,
+    ⟨b, hb', h2.of_agree (hb (hrkInsecure, 1) (by decide +kernel))⟩,
+    h3.imp (fun h => h.of_agree hdev) fun h => h.of_agree hdev⟩
+
+/-- **`ReadyAt` survives a piece of the run** (`RunSeg`), as `ReadyOff` does. -/
+theorem ReadyAt.step (h : ReadyAt σ tb cell off M m) (hs : RunSeg Z σ m σ' m') (hthr : SameThreads σ σ')
+    (hla : LiveApart σ' m'.dmem) (hM : ∀ p, M p → m'.dmem.get? p = m.dmem.get? p)
+    (hS : ∀ p, ReadyByte p → m'.dmem.get? p = m.dmem.get? p)
+    (hk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → M q → b ∈ σ'.live) : ReadyAt σ' tb cell off M m' :=
+  ⟨h.toReadyOff.step hs.toHeapSeg hthr hla hM hS hk, hs.holeUnmapped h.hole⟩
+
+/-- The buffers of a built `TABLES` are live. -/
+theorem gPow_live {d : DataMem} (h : GPowTablesAt σ d) {b : BitVec 64 × Nat} (hb : b ∈ gPowBlocks d) : b ∈ σ.live := by
+  obtain ⟨-, -, -, -, hst⟩ := h
+  by_cases h0 : wordOf d (addrOf gPowTablesLabel + 48#64) 4 = 0
+  · rcases hst with h3 | ⟨-, hv⟩
+    · rw [h3.2] at h0
+      cases h0
+    rw [gPowBlocks_built h0] at hb
+    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hb
+    obtain ⟨bf, cp, hc, hq, -, -, hl, -⟩ := hv k (List.mem_range.mp hk)
+    have e1 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hq).2
+    have e2 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
+    rw [e1, e2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    exact hl
+  · rw [gPowBlocks_none h0] at hb
+    cases hb
 
 /-- **`ReadyAt` at Prove's entry**, for the bytes of `M` that are data memory: from the clauses of `WarmPre`, for a warm
 pool. -/
@@ -218,23 +275,8 @@ theorem ReadyAt.of_entry (h : CallImage proveImage σ tb off n unit R buf cap m)
       · exact live_isSome hla ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1 hq
       · exact (PoolReady.tlsByte hP hi (.inr (.inr ⟨h0, hq⟩))).1
     · exact (PoolReady.tlsByte hP hi (.inr (.inl hq))).1
-  have hgp : ∀ p, InRegions (gPowBlocks m.dmem) p → (m.dmem.get? p).isSome := by
-    rintro p ⟨b, hb, hp⟩
-    obtain ⟨-, -, -, -, hst⟩ := hr.tables
-    by_cases h0 : wordOf m.dmem (addrOf gPowTablesLabel + 48#64) 4 = 0
-    · rcases hst with h3 | ⟨-, hv⟩
-      · rw [h3.2] at h0
-        cases h0
-      rw [gPowBlocks_built h0] at hb
-      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hb
-      obtain ⟨bf, cp, hc, hq, -, -, hl, -⟩ := hv k (List.mem_range.mp hk)
-      have e1 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hq).2
-      have e2 := (ProverAsm.Bus.X64.wordAt_of_usizeAt hc).2
-      refine live_isSome hla hl ?_
-      dsimp only at hp ⊢
-      rwa [e1, e2, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hp
-    · rw [gPowBlocks_none h0] at hb
-      cases hb
+  have hgp : ∀ p, InRegions (gPowBlocks m.dmem) p → (m.dmem.get? p).isSome := fun p ⟨b, hb, hp⟩ =>
+    live_isSome hla (gPow_live hr.tables hb) hp
   have hw' : PoolWarm σ tb cell off (fun p => M p ∧ (m.dmem.get? p).isSome) m.dmem :=
     ⟨T, pool, wp, sc, htb, hof, hP, fun p hp => ⟨hin p hp, hpool p hp⟩⟩
   exact {
@@ -280,6 +322,47 @@ theorem leftCore_of_exit {σ0 : RtState} {m0 mr : MachineData} {M0 Z' : BitVec 6
     · exact .inr (.inl hx)
     · exact .inr (.inr (.inr hx))
     · exact .inl hx
+
+/-! ## `start` -/
+
+/-- What `start` writes itself: its stack, its result at `res`, the two words at `w` of the output, and the statics
+memory `SM` of its contract. -/
+def StartZ (S : Nat) (res w : BitVec 64) (SM : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratch m S q ∨ InRange res 296 q ∨ InRange w 16 q ∨ SM q
+
+/-- **The ready state over the call of `start`**, from the clauses of its contract for a statics memory `SM`: it draws a
+hash map's random keys, so it may write their statics. `hrnd`: they are usable after it, as `hashmap_random_keys` leaves
+them. `hl`, `hn`, `hh`: what the call leaves live, where a new block comes from, and the hole (`StartPostLive`). -/
+theorem ReadyAt.start {res w : BitVec 64} {SM : BitVec 64 → Prop} (h : ReadyAt σ tb cell off M m)
+    (hp : ProverX64V3Clmul.Shim.RtPostW rt S σ σ' (fun p => InRange res 296 p ∨ InRange w 16 p ∨ SM p) m m')
+    (hl : KeepsLive σ σ') (hn : ∀ l ∈ σ'.live, l ∈ σ.live ∨ ∀ i < l.2, σ.own (l.1 + BitVec.ofNat 64 i) ∨
+      (m.dmem.get? (l.1 + BitVec.ofNat 64 i)).isNone) (hh : HoleKept m m') (hrnd : RandomStatics m'.dmem)
+    (hZ : ∀ q, StartZ S res w SM m q → ¬ M q ∧ ¬ StepByte q) :
+    ReadyAt σ' tb cell off M m' ∧ RunSeg (StartZ S res w SM m) σ m σ' m' ∧
+      ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone := by
+  obtain ⟨⟨⟨-, hk⟩, -, hla, hs, -, -, hthr⟩, hown⟩ := hp
+  have hseg : RunSeg (StartZ S res w SM m) σ m σ' m' := by
+    refine .of_clauses (W := fun _ => False) (fun q hq => (hown q hq).imp_right .inl) (fun b hb => ?_) hk
+      (fun q hq => hq.elim .inl False.elim) (hs.mono fun q hq => ?_) (fun q hq => hq.elim) hh
+    · refine (hn b hb).imp_right fun hx q hq => ?_
+      obtain ⟨i, hi, rfl⟩ := range_offset hq
+      exact (hx i hi).imp_right .inl
+    · rcases hq with hq | hq | hq | hq
+      · exact .inl hq
+      · exact .inr (.inr (.inr (.inl hq)))
+      · exact .inr (.inr (.inr (.inr hq)))
+      · exact .inr (.inl hq)
+  have hsame : ∀ q, ¬ SrcByte σ m q ∨ M q → ¬ StartZ S res w SM m q → m'.dmem.get? q = m.dmem.get? q :=
+    fun q hq hz => hs q fun hx => by
+      rcases hx with hx | hx | hx | hx
+      · exact hq.elim (fun h => h (.inl hx)) fun hM => (h.safe q hM).1 hx
+      · exact hz (.inl hx)
+      · exact hz (.inr hx)
+      · exact hq.elim (fun h => h (.inr (.inl hx))) fun hM => isNone_not_some hx (h.map q hM)
+  exact ⟨⟨h.toReadyOff.step_random hseg.toHeapSeg hthr hla
+    (fun q hq => hsame q (.inr hq) fun hz => (hZ q hz).1 hq)
+    (fun q hq => hsame q (.inl (h.ready_src hq.ready)) fun hz => (hZ q hz).2 hq) hrnd fun b hb _ _ _ => hl b hb,
+    hseg.holeUnmapped h.hole⟩, hseg, hown⟩
 
 /-! ## The runtime of `layout_of`'s contract -/
 
@@ -504,6 +587,9 @@ end
 
 end
 
+#guard_axioms ReadyOff.step_random
+#guard_axioms ReadyOff.step
+#guard_axioms ReadyAt.start
 #guard_axioms ReadyAt.step
 #guard_axioms ReadyAt.of_entry
 #guard_axioms leftCore_of_exit

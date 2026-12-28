@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Ood.Mid
+public import ProverAsm.Transcript.X64Tier.Draw
 public import ProverAsm.Commit.X64.Ood.Stops
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
@@ -73,8 +74,8 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       by show ((cD.envAt k g st.data).load 0 1200 8).toNat < 4; rw [hlenN, h0]; omega, hobs, hlimbs,
       hm.df.trans hdf⟩)
 
-/-- **From `mle_eval_par`'s return to the store's join**: with a grind's challenge waiting the run stops
-(`panic_fmt`); with fewer than four scalars waiting `wM` jumps to the join; with four it calls `duplex` (with
+/-- **From `mle_eval_par`'s return to the store's join**: no grind's challenge waits (`panic_fmt` is dead); with fewer
+than four scalars waiting `wM` jumps to the join; with four it calls `duplex` (with
 `duplexStack + 8 ≤ S` bytes of stack), its challenge at `480`, and `wD` reloads the count, nothing waiting. -/
 theorem cM_step (hp : Placed code k)
     (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
@@ -84,14 +85,29 @@ theorem cM_step (hp : Placed code k)
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
     (hDS : ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S)
     (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hrs : cM.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun s h => (stop_leaf hp hA hrs h.1 wM_stop_rsp (by decide) h.2.2).mono fun _ h => hR _ h,
+  refine ⟨fun s ⟨_, hc, _⟩ => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s hlf => ?_, trivial⟩
+  · -- a grind's challenge waiting: the challenges consumed it
+    exfalso
+    obtain ⟨⟨σ, lines, p, zcap, zp, -, -, hps, -⟩, -⟩ := hA.p
+    have hb0 : (cM.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
+      Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
+    have hg : (zOf sponge m0).2.ground = none := by
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, hg, -⟩ := h
+      exact ProverAsm.Transcript.X64Tier.sampledN_ground (.inl hg)
+    have htag : (cM.envAt k g st.data).load 0 968 8 = BitVec.ofNat 64 0 := by
+      refine ProverAsm.Transcript.X64Tier.load_of_wordAt (v := (0#64).toNat)
+        (ProverAsm.Transcript.X64Tier.wordAt_of_bytes fun i hi => ?_)
+      rw [hb0, Fragment.fragBase_add m0 (j := 968) (by omega)]
+      refine (ProverAsm.Transcript.X64Tier.FsAt.tag_zero hps.1 hg i hi).trans ?_
+      interval_cases i <;> rfl
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag] at hc
+    exact absurd hc.1 (by decide)
   · -- fewer than four scalars waiting: the join
     obtain ⟨⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, hlimbs, hdf⟩ := hA.p
     have hb0 : (cM.envAt k g st.data).base 0 = Fragment.fragBase m0 :=

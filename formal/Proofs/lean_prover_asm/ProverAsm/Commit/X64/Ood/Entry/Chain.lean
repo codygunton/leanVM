@@ -130,7 +130,8 @@ theorem commit_chain (hP : CodePlaced commitCode)
     let sponge := announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)
     let proof := announcedBytes (sizesOf m)
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ3 m3 pv,
-      Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3 ∧ rspOf m3 = rspOf m ∧
+      (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3 ∧
+        ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧ rspOf m3 = rspOf m ∧
       proveCommitLoc.msg m3 = proveCommitLoc.msg m ∧ CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3 ∧
       OodEntry S σ3 T pool wp cell sc msg sponge proof pv 8 m3 ∧
       OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 s.data) ∨ AtStop s)
@@ -149,12 +150,12 @@ theorem commit_chain (hP : CodePlaced commitCode)
   refine (drop_commit hp hpx hpg hph hmal hrea hdrop hSd (by omega) (by omega) h e htr hreg hb hl).bind fun s hs => ?_
   rcases hs with ⟨hpc, σ1, m1, σ3, pv, hrsp, -, hmsg3, hst, hq, hc, ho⟩ | hs
   swap
-  · exact .done _ (.inr hs)
+  · exact .done _ (.inr hs.atStop)
   obtain ⟨m3, pc⟩ := s
   obtain rfl : pc = _ := hpc
   dsimp only at hmsg3 hst hq hc ho
   have hr : rspOf m3 = rspOf m := hq.post.rsp.trans hrsp
-  have hI3 := hI.still hst h.2.2.2.1.1 e.frame.1 e.frame.2.1 hb.live h.2.2.2.2.2.2.2.2.1 hr
+  have hI3 := hI.still hst.1 h.2.2.2.1.1 e.frame.1 e.frame.2.1 hb.live h.2.2.2.2.2.2.2.2.1 hr
   exact (commit_ood_stop hP hp hR hSw hS htb hoff hc ho hI3 (hmsg3 ▸ hmsg) hbc).mono fun _ hs =>
     hs.imp_left fun ⟨hpc, hq⟩ => ⟨hpc, σ3, m3, pv, hst, hr, hmsg3, hc, ho, hq⟩
 

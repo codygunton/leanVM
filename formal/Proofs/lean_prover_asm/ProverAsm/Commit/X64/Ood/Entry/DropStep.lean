@@ -111,11 +111,11 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd 
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hlive : ∀ b ∈ traceBlocks m.dmem (frameAt m 536), b ∈ σ.live) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
       Quiet (lendRt rt (traceBlocks m.dmem (frameAt m 536))) S (lend σ (traceBlocks m.dmem (frameAt m 536))) [] noVec m
         σ' st.data ∧
-      rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg m r) ∨
-      AtStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
+      rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg m r)
+      ⟨m, Host.addrOf (k + 2656)⟩ := by
   obtain ⟨tr, bc, n, htr⟩ := htr
   have hS : 8 ≤ S := by omega
   have hstk := hRt.1
@@ -202,8 +202,9 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd 
     exact ⟨hRt1, hm.df.trans hdf, ⟨tr, bc, n, hcong.1⟩, fun i hi => hk1 _ (hmapT i hi),
       ⟨fun r hr => ⟨(hreg.1 r hr).1.callee hstk hSd hrsp1, (hreg.1 r hr).2⟩, hreg.2⟩,
       fun b hb => ⟨hlive b hb, (i2.2.2 b (hlive b hb)).1, (i2.2.2 b (hlive b hb)).2.1⟩⟩
-  refine call_leafS (l := dropTraceLabel) hpc (hdrop σ) hPre (fun st2 hpc2 hsp2 hq => ?_)
-    fun st2 hs => .done _ (.inr hs)
+  refine call_leafS (l := dropTraceLabel) (Stp := fun _ => False) hpc
+    (fun d hd => (hdrop σ d hd).mono fun _ hs => .inl hs)
+    hPre (fun st2 hpc2 hsp2 hq => ?_) fun _ hs => hs.elim
   unfold DropTracePost at hq
   dsimp only at hq
   rw [hrdi1, hcong.2] at hq
@@ -213,10 +214,10 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd 
     cases hg : m.dmem.get? q with
     | none => rfl
     | some v => exact absurd hq (not_none_of_some (hk1 q (by rw [hg]; rfl)))
-  refine .done _ (.inl ⟨hpc2, σ', ⟨?_, .inl p2, p3, p6, p7, fun b hb => ?_, fun b hb => .inl ?_,
+  refine .done _ ⟨hpc2, σ', ⟨?_, .inl p2, p3, p6, p7, fun b hb => ?_, fun b hb => .inl ?_,
     fun _ h => (by cases h), fun q hq => ?_, fun _ h => (by cases h), fun q hq h => p1.2 q hq (hk1 q h),
     fun q hq hn => hhole q hq ?_,
-    fun q hq => ?_⟩, p2, hdf2, fun r hr => (p1.1 r hr).trans (hsav1 r hr)⟩)
+    fun q hq => ?_⟩, p2, hdf2, fun r hr => (p1.1 r hr).trans (hsav1 r hr)⟩
   · rw [hsp2, hrsp1]
     exact hbase
   · rw [hlv]

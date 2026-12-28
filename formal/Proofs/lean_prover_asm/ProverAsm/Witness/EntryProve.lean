@@ -76,7 +76,7 @@ def slotLabels : List Label := (proveImage.got ++ proveImage.weak) ++ runtimeSym
 at `C`; the jump tables' targets are near, and `__cxa_thread_atexit_impl` is linked. -/
 structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   data : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l)
-  few : proveLabels.length ≤ 2048
+  few : proveLabels.length ≤ 4096
   slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 648
   slots : ∀ a ∈ slotLabels, ∀ b ∈ slotLabels, a = b ∨ G a + 8 ≤ G b ∨ G b + 8 ≤ G a
   cell : ∀ c ∈ proveImage.locals, addrOf c.1 = BitVec.ofNat 64 (C c.1) ∧ C c.1 + c.2 ≤ 160
@@ -335,10 +335,10 @@ theorem loader_at (hF : HostFacts G C) : LoaderAt proveImage (C scratchDtpoffLab
 
 /-- A region of the image is among the GOT slots or in the windows. -/
 theorem region_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed ++ proveImage.writable) :
-    ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x3000000 := by
+    ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x5000000 := by
   have hn := hF.few
   have key : ∀ l ∈ labels proveImage, Inside (idxAddr proveLabels) (fun _ ↦ 0x4000) l r →
-      ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x3000000 := fun l hl h => by
+      ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x5000000 := fun l hl h => by
     obtain ⟨B, e, -, h2⟩ := h
     have hx : proveLabels.idxOf l < proveLabels.length := List.idxOf_lt_length_of_mem hl
     have h2 : B + r.2 ≤ idxAddr proveLabels l + 0x4000 := h2

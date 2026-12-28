@@ -228,13 +228,14 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ : RtState} {iv pi : Digest256} {m : MachineData}
 
 /-- **From `ProverState::new` to `commit_keeping`**: the seeded `ProverState` announced the eight sizes, or the run
-stopped in the allocator. `do_reserve_and_handle`'s contract is a premise (`start_spec_placed` proves it from the
-runtime's). -/
+stopped at a failed allocation (`AllocStop`). `do_reserve_and_handle`'s contract is a premise (`start_spec_placed`
+proves it from the runtime's). -/
 theorem start_spec (hp : Placed code k) {kd : Nat}
-    (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd) (hRS : ReserveSpec rt Sr)
+    (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
+    (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr)
     (hSd : duplexStack + 16 ≤ S) (hSr : Sr + 16 ≤ S) (h : StartPre rt S σ iv pi m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧
-      ∃ σ' pv, StartPost rt S σ iv pi m st.data σ' pv) ∨ AtStop st) ⟨m, Host.addrOf (k + 2950)⟩ := by
+      ∃ σ' pv, StartPost rt S σ iv pi m st.data σ' pv) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2950)⟩ := by
   refine (Init.init_spec_placed hp hd (S := S) (by omega) h.init).bind fun ⟨d1, pc1⟩ ⟨hpc, hq⟩ => ?_
   obtain rfl : pc1 = Host.addrOf (k + 3004) := hpc
   exact (announce_spec hp rt S Sr hSd hSr (Duplex.duplex_spec hd) hRS σ _ d1 (announcePre_of_init h hq)).mono
@@ -248,8 +249,8 @@ theorem start_spec_placed (hp : Placed code k) {kd kr kf : Nat}
     (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hSd : duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S) (h : StartPre rt S σ iv pi m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧
-      ∃ σ' pv, StartPost rt S σ iv pi m st.data σ' pv) ∨ AtStop st) ⟨m, Host.addrOf (k + 2950)⟩ :=
-  start_spec hp hd (ProverAsm.Runtime.X64.ReserveFs.reserve_fs_spec hr hf hmal hre (Nat.le_refl _)) hSd (by omega) h
+      ∃ σ' pv, StartPost rt S σ iv pi m st.data σ' pv) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2950)⟩ :=
+  start_spec hp hd (ProverAsm.Runtime.X64.ReserveFs.reserve_grow_spec hr hf hmal hre (Nat.le_refl _)) hSd (by omega) h
 
 #guard_axioms announce_spec
 #guard_axioms start_spec

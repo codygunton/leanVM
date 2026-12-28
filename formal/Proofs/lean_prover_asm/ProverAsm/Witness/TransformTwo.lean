@@ -220,7 +220,7 @@ theorem area_fresh {q : BitVec 64} (h : Area q) : ¬ FT C (dT G C (esT e)) q := 
     have := own_at ho
     omega
 
-theorem low_fresh {q : BitVec 64} (h : q.toNat < 0x3000000) : ¬ FT C (dT G C (esT e)) q :=
+theorem low_fresh {q : BitVec 64} (h : q.toNat < 0x5000000) : ¬ FT C (dT G C (esT e)) q :=
   not_fresh (by omega) fun ho => by
     have := own_at ho
     omega
@@ -265,7 +265,7 @@ theorem job_fresh : ∀ q, retJ aJ q → ¬ FT C (dT G C (esT e)) q := fun q h =
 
 omit [End] in
 /-- The read-only bytes of the pool's threads and of the vtables are in the windows or in GOT slots. -/
-theorem ro_low (hF : HostFacts G C) {q : BitVec 64} (h : dispatchRo 2 q) : q.toNat < 0x3000000 := by
+theorem ro_low (hF : HostFacts G C) {q : BitVec 64} (h : dispatchRo 2 q) : q.toNat < 0x5000000 := by
   rcases h with ⟨-, h⟩ | ⟨v, hv, h⟩
   · obtain ⟨r, hr, h⟩ := ro_fixed h
     exact (fixed_off hF hr h).1

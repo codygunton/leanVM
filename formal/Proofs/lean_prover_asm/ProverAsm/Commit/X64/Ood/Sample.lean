@@ -284,7 +284,7 @@ variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : B
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- **`sample_vec`'s call to `cS`**: from `w0`'s leaf at the call, `sample_vec`'s contract (with `Sr + 8 ≤ S` bytes
-of stack) returns at `cS` with `PS`, or the run stops. -/
+of stack) returns at `cS` with `PS`, or the allocation failed. -/
 theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     (hSr : Sr + 8 ≤ S) (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
@@ -292,7 +292,7 @@ theorem sv_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hpc : st1.pc = Kraken.Labels.label! sampleVecSym) (hret : retOf st1.data = Host.addrOf (k + 3681)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) (gC [] [] [] (c0.envAt k (startG m0) st.data) st2.data)
-        st2 (rl0 σ0 T sc) ∨ AtStop st2) st1 := by
+        st2 (rl0 σ0 T sc) ∨ AllocStop st2) st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd

@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `mle_eval_par`'s machine-code contract
@@ -8,7 +9,8 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 `primitives::multilinear::mle_eval_par(table, point) -> F192` in the pinned `x86v3clmul` tier: RDI the
 result's 24 bytes, RSI and RDX the table (`F64`s), RCX and R8 the point (`F192`s). It panics unless the table
 has at most `2^|point|` words (and, on its parallel path, a whole number of rows), so a run may end at a stop
-entry (`SpecOrStop`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words at the
+entry. For sizes that meet the assertions (`ParFits`) and few threads the only stop is a failed allocation
+(`SpecOrAllocIf`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words at the
 point: `mleK`, as lane B's model `ProverAsm.Mle.mleEvalPar_eq` proves of the Rust's evaluation. On a large table it
 dispatches on the thread pool (`fill_eq_table`'s `eq` table, then `map_reduce` over the rows), so the call returns
 as code that dispatches (`DispatchPost`).
@@ -138,15 +140,21 @@ and the pool ready for the next dispatch), or panics. -/
 def MleEvalSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! mleEvalLabel) (MleEvalPre rt S σ T pool wp cell sc table point)
+    SpecOrAllocIf (FewThreads T ∧ table.length = 2 ^ point.length) (Kraken.label! mleEvalLabel)
+      (MleEvalPre rt S σ T pool wp cell sc table point)
       (MleEvalParPost rt S σ T pool wp cell sc table point)
+
+/-- **The sizes that `mle_eval_par`'s assertions take**: a table of `len` words and a point of `n` scalars, the table
+no longer than `2 ^ n`, whole rows of `2 ^ min n 10` words, and `n ≥ 3`. -/
+def ParFits (len n : Nat) : Prop := len ≤ 2 ^ n ∧ 3 ≤ n ∧ len % 2 ^ min n 10 = 0
 
 /-- **`mle_eval_par`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its block of
 thread-local storage at `tb`, `SCRATCH` at its `@DTPOFF` `off`. -/
 def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
     Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
+    SpecOrAllocIf (FewThreads T ∧ ParFits table.length point.length) (Kraken.label! mleEvalParLabel)
+      (MleEvalParPre rt S σ T pool wp cell sc table point)
       (MleEvalParPost rt S σ T pool wp cell sc table point)
 
 end ProverAsm.Contract.Commit.MleEvalPar

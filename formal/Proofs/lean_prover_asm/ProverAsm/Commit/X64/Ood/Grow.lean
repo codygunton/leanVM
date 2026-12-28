@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Ood.Store
 public import ProverAsm.Transcript.X64Tier.Grown
+public import ProverAsm.Runtime.X64.ReserveFs
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
@@ -157,7 +158,7 @@ theorem mem_proofBlock {p : Nat} {b : BitVec 64 × Nat} (hb : b ∈ (heap0 buf c
 /-- **`do_reserve_and_handle`'s call to `cR`**: from a store's leaf at the call (`ResLeaf`), its contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cR` with `PR`, or the run stops. -/
 theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hRS : ProverAsm.Statement.TranscriptTier.ReserveSpec rt Sr)
+    (hSr : Sr + 8 ≤ S) (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
@@ -167,8 +168,9 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     (hret : retOf st1.data = Host.addrOf (k + 7231)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
       (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
-      (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 (rl1 σ0 T sc buf cap0) ∨ AtStop st2) st1 := by
-  obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, -⟩ := hlf
+      (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 (rl1 σ0 T sc buf cap0) ∨
+        AllocStopIf (proof.length < 2 ^ 61) st2) st1 := by
+  obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, hful⟩ := hlf
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
     -, -, -, -, -, -, -, -, -, hsp, -, -⟩ := id h
   have hreg := ood_regs h
@@ -193,7 +195,8 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   obtain ⟨σ, lines, p, zcap, zp, hrt, hD, hps, -, hz, hfr, hzl, hhole⟩ := store_mid h hS8 hA hm hw hst
   have hb0 : (cJ.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
     Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
-  obtain ⟨-, -, hlen⟩ := vec_loads hb0 hps0.2.1.1
+  obtain ⟨hcapL, -, hlen⟩ := vec_loads hb0 hps0.2.1.1
+  replace hcapL : _ = BitVec.ofNat 64 cap := hcapL
   have hk : KeptRel (rl0 σ0 T sc) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hrsp : rspOf st1.data = Fragment.fragBase m0 := by
     have := hm.regs _ _ rsp
@@ -215,6 +218,18 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   have hrdx : (reg st1.data .rdx).toNat = 24 := by
     rw [show reg st1.data .rdx = _ from hm.regs _ _ rdx]
     rfl
+  -- fewer than 24 bytes free
+  have hfull : proof.length < 2 ^ 61 → (heap0 buf cap p).proof.cap.toNat < (reg st1.data .rsi).toNat +
+      (reg st1.data .rdx).toNat ∧ (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat < 2 ^ 62 := fun hs => by
+    rw [hrsi, hrdx, show (heap0 buf cap p).proof.cap = BitVec.ofNat 64 cap from rfl, hcapN]
+    refine ⟨?_, by omega⟩
+    have hf := hful
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcapL, hlen, Bool.or_eq_true] at hf
+    have hr := ProverAsm.Runtime.X64.ReserveFs.full_of (cap := BitVec.ofNat 64 cap) (r := 23)
+      (by rw [hlenN, hcapN]; exact hle0) hlenN
+      (hf.imp (fun h => by simpa [BitVec.ult] using h) fun h => by simpa using h)
+    rw [hcapN] at hr
+    omega
   have hpsN : (proveOodLoc.ps m0).toNat = (rspOf m0).toNat + 960 := hfa 960 (by decide)
   have hnwPs : NoWrap (proveOodLoc.ps m0) 288 := by unfold NoWrap; rw [hpsN]; unfold NoWrap at hnwF; omega
   have h240N : (proveOodLoc.ps m0 + BitVec.ofNat 64 240).toNat = (rspOf m0).toNat + 1200 := by
@@ -300,7 +315,11 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     Fragment.region0 hA (size := 2888) rfl st.data
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := limJ) (clim := [(0, 1208, 1224)]) (cp := [])
     (Rc := fun a => (σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) ∨ InRange buf cap a)
-    (cut_relax hA fun _ h0 => .inl h0) hm ⟨hpc, hret⟩ (hRS σ (heap0 buf cap p).proof) hpre rfl hok fun st2 hq => ?_
+    (cut_relax hA fun _ h0 => .inl h0) hm ⟨hpc, hret⟩ (Stp := AllocStopIf (proof.length < 2 ^ 61))
+    (Pc := fun m => ReservePreFor 1 1 false rt Sr σ (heap0 buf cap p).proof m ∧
+      (proof.length < 2 ^ 61 → (heap0 buf cap p).proof.cap.toNat < (reg m .rsi).toNat + (reg m .rdx).toNat ∧
+        (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 62))
+    (fun m h => hRS (proof.length < 2 ^ 61) σ (heap0 buf cap p).proof m h.1 h.2) ⟨hpre, hfull⟩ rfl hok fun st2 hq => ?_
   obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, hhole', hdf'⟩ := hq
   rw [hrsi, hrdx] at hP
   rw [hrsi] at hby'

@@ -13,6 +13,10 @@ name the same object. So a memory with all of them exists, and `prove_fileAt` gi
 `FROBENIUS` is taken out of the kernel's check: each table of its label is `frobeniusTables`' own, so its pieces are the
 same piece. Of the others, the check compares only pieces whose label comes twice (`checkAll`). So it evaluates no byte
 of a table that one list names, and no table is compared with itself.
+
+`prove_covered`: the lists that `image-gen.py` writes from the assembly (`runObjects`, `proveObjects`) name each object
+that the other lists name, but for `FROBENIUS` and two jump tables. So, with `prove_consistent`, the bytes, words and
+jump targets of the other lists are those of the assembly.
 -/
 
 namespace ProverAsm.Witness.ImageWindows
@@ -55,7 +59,7 @@ theorem frob_callee : FrobOnly Whir.X64.calleeTables := FrobOnly.append (.of_key
 
 theorem frob_only : FrobOnly proveOnly.tables := by
   unfold proveOnly
-  iterate 22 refine FrobOnly.append ?_ ?_
+  iterate 23 refine FrobOnly.append ?_ ?_
   all_goals first
     | exact frob_fill
     | exact frob_standard
@@ -130,9 +134,23 @@ theorem prove_onceAt [Kraken.Labels] {d : DataMem} (hd : Holds proveLabels (piec
   exact onceAt hd prove_consistent (fun o ho => ⟨List.mem_append_left _ (List.mem_append_right _ (hin o ho).1),
     (hin o ho).2⟩) haddr
 
+/-- The numbers of the labels that `image-gen.py` writes, with those of the three objects that it leaves out. -/
+def writtenKeys : List Nat :=
+  ([Commit.X64.frobeniusLabel, ".LJTI1108_0", ".LJTI977_0"] ++ (runObjects.tables ++ proveObjects.tables).map (·.1) ++
+    (runObjects.slots ++ proveObjects.slots).map (·.1) ++
+    (runObjects.jumps ++ proveObjects.jumps).map (·.1)).map labelKey
+
+/-- Whether each piece's label has its number in `writtenKeys`. The numbers are computed once. -/
+def coveredBy (P : List Piece) (ks : List Nat) : Bool := P.all fun p ↦ ks.any (Nat.beq (labelKey p.label))
+
+/-- **The lists written from the assembly name each read-only object of the image**, but for the three. -/
+theorem prove_covered : coveredBy ((pieces proveImage).filter fun p ↦
+    !(proveImage.onces.map (·.1)).contains p.label) writtenKeys = true := by decide +kernel
+
 end
 
 #guard_axioms prove_consistent
+#guard_axioms prove_covered
 #guard_axioms prove_fileAt
 #guard_axioms prove_onceAt
 

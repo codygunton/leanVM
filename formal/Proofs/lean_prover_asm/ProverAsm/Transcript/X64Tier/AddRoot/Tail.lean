@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.AddRoot.Entry
+public import ProverAsm.Runtime.X64.ReserveFs
 public import Elf.X64.Sym.Cfg.RtKeep
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.At
@@ -34,12 +35,17 @@ sym_walk wSlot := run code (jumpTable code) [] slot.i slot.S
 
 @[expose] public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {q : Prop}
 
-/-- `add_root` returned from the entry as `AddRootSpec` says, or stopped. -/
-def Done (c : Call) (st : MachineState) : Prop :=
+/-- **The call's growth of the proof**: `do_reserve_and_handle`'s contract, whose stop is a failed allocation when `q`
+holds, and the bound on the proof's length that `q` gives. -/
+def GrowOk (q : Prop) (c : Call) : Prop :=
+  ProverAsm.Runtime.X64.ReserveFs.ReserveStop q c.rt c.S ∧ (q → c.proof.length < 2 ^ 61)
+
+/-- `add_root` returned from the entry as `AddRootSpec` says, or stopped (`AllocStopIf q`). -/
+def Done (q : Prop) (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data) ∨ AtStop st
+    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data) ∨ AllocStopIf q st
 
 /-- What the run may have released: the runtime's memory and the proof's old block. -/
 abbrev ProofRel (c : Call) : BitVec 64 → Prop := fun p => c.σ.own p ∨ InRegions c.old p
@@ -51,7 +57,7 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
 return, as `AddRootPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (Done q c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
   have hpsMap := he.psMap
@@ -344,7 +350,7 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (Done q c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

@@ -27,33 +27,36 @@ set_option Elab.async false
 
 public section
 
-/-- **`ood_sample`'s run**, `OodSpec` with `OodEnd`: at `prove_execution`'s site (`proveOodLoc`), from directive 3677
+/-- **`ood_sample`'s run**, `OodSpec` with `OodEnd`. A stop is a failed allocation when
+the proof is short, the threads are few, and the stack fits (`ParFits`): at `prove_execution`'s site (`proveOodLoc`),
+from directive 3677
 to 3748 of the code placed at `k`, under the contracts of its callees `sample_vec`, `mle_eval_par`, `duplex` and
 `do_reserve_and_handle`, each called with `Sr + 8 ≤ S` bytes of stack (`duplex` with its own). -/
 theorem ood_run [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat} {cell tb : BitVec 64} {off : Nat}
      (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
     (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off)
-    (hDup : DuplexSpec) (hRS : ReserveSpec rt Sr) :
+    (hDup : DuplexSpec) (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr) :
     ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
-      FragmentOrStop (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748))
-        (OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack)
-        (OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack) := by
+      ∀ m, OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m →
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+          OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack m st.data) ∨
+          AllocStopIf (proof.length < 2 ^ 61 ∧ FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m)) st)
+          ⟨m, Host.addrOf (k + 3677)⟩ := by
   intro σ0 T pool wp sc sponge proof buf cap0 stack htb hoff m0 h
   subst htb hoff
-  have hR : ∀ st, AtStop st → (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-      OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st :=
-    fun _ h => .inr h
   have hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-        OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
+        OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨
+          AllocStopIf (proof.length < 2 ^ 61 ∧ FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m0)) st) st' :=
     fun _ _ hA => (cW_run h hS8 hp hA).mono fun _ h => .inl h
   have hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
-        OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
-    fun _ _ hA => cJ_step hp h hS8 hA hR (fun _ _ hlf hm hpc hret => (res_call h hS8 hSr hRS hA hlf hm hpc hret).bind
-      fun _ h2 => h2.elim (fun hA2 => cR_step h hS8 hp hA2 hW) fun h2 => .done _ (.inr h2)) hW
+        OodEnd rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨
+          AllocStopIf (proof.length < 2 ^ 61 ∧ FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m0)) st) st' :=
+    fun _ _ hA => cJ_step hp h hS8 hA (fun _ _ hlf hm hpc hret => (res_call h hS8 hSr hRS hA hlf hm hpc hret).bind
+      fun _ h2 => h2.elim (fun hA2 => cR_step h hS8 hp hA2 hW) fun h2 => .done _ (.inr (h2.weaken And.left))) hW
   have hA0 := start_at (k := k) (P := P0 m0) (H := fun _ _ => False) h hS8
     (fun _ hp => outO_not (S := S) (σ0 := σ0) (pool := pool) (wp := wp) (T := T) (sc := sc) (buf := buf)
       (cap0 := cap0) hp) rfl
@@ -61,9 +64,9 @@ theorem ood_run [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat
   rcases h2 with hS | h2
   · refine cS_step hp hS fun st3 hm3 hpc3 hret3 => (me_call h hS8 hSr hmle hS hm3 hpc3 hret3).bind fun _ h4 => ?_
     rcases h4 with hM | h4
-    · exact cM_step hp h hS8 hM hDS hDup hR hJ
-    · exact .done _ (.inr h4)
-  · exact .done _ (.inr h2)
+    · exact cM_step hp h hS8 hM hDS hDup hJ
+    · exact .done _ (.inr (h4.weaken And.right))
+  · exact .done _ (.inr h2.to_if)
 
 #guard_axioms ood_run
 

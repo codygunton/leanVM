@@ -57,12 +57,13 @@ theorem entry_ood_placed {ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
-      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
+      OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf (ShortRun T proof m0) s)
+      ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   exact entry_ood (Sx := S0 + 80) hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
     hplt hdr hS0 hSd hSr htb hoff
-    (addRootSpecH_of fun _ =>
-      ProverAsm.Transcript.X64Tier.AddRoot.add_root_spec_placed hpa hpx hpg hph hmal.hold hrea.hold le_rfl)
+    (addRootSpecH_of fun _ σ sp pr op hp r => ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop_placed hpa hpx hpg hph
+      hmal.hold hrea.hold le_rfl σ sp pr op hp r)
     (by simp only [ProverAsm.Statement.TranscriptTier.addRootStack, duplexStack]; omega) h e hq hdf
 
 end

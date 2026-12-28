@@ -79,8 +79,8 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
   obtain ⟨m1, pc⟩ := s
   simp only at hpc
   subst hpc
-  exact entry_ood_placed hp hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls hplt
-    hdr hS0 hSd hSr htb hoff h e hq hdf
+  exact (entry_ood_placed hp hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls hplt
+    hdr hS0 hSd hSr htb hoff h e hq hdf).mono fun _ hs => hs.imp_right (·.1)
 
 end
 

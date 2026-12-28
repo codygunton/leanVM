@@ -38,7 +38,7 @@ theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell tb :
     MleEvalSpec rt S cell tb off := by
   intro σ T pool wp sc table point htb hoff m0 hpre
   have hpre0 := hpre
-  obtain ⟨-, hal, hrt, -, -, -, -, hpl, hle, -⟩ := hpre0
+  obtain ⟨-, hal, hrt, -, -, hlen, -, hpl, hle, -⟩ := hpre0
   unfold evalStack at hS
   have hst := hrt.1
   have hpos : LivePos σ := livePos_of_liveMapped hrt.2.2.1.2.2
@@ -46,7 +46,8 @@ theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell tb :
     have := hst.2.2 (S - 160 + i) (by omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 160 + i) =
       rspOf m0 - BitVec.ofNat 64 160 + BitVec.ofNat 64 i by bv_omega] at this⟩
-  exact head hp hst160 hal (by rw [hpl]; exact hle) (fun _ h ↦ .inr h)
+  exact head hp hst160 hal (by rw [hpl]; exact hle)
+    (fun _ h hd ↦ .inr (.dead h fun hc ↦ hd (by rw [hlen, hpl]; exact hc.2)))
     (fun _ H h0 ↦ pathA hp (by omega) hpre H h0)
     (fun _ H h1 h2 ↦ pathB hp hmal hfold (by omega) hpre H h1 h2)
     (fun _ H h3 ↦ pathC hp (hPE T pool wp sc σ.thr htb hoff) hmal hfold hfree hS hSc hpos hpre H h3)

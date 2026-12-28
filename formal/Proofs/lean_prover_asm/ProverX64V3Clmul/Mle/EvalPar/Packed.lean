@@ -46,7 +46,7 @@ for the dispatch `mleDisp`, the machine returns to directive `46` with
 theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr)) (hS : stackNeed Sc ≤ S)
     (hSc : 160 ≤ Sc) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {st : MachineState} (h : AtPacked k m st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AllocStopIf (FewThreads T) st → R st)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 46) → rspOf st'.data = rspOf st.data + 8#64 →
       PackedEqPost rt (S - 304) σ (mleDisp T pool wp cell sc σ.thr) sc.lines
         ((mleDisp T pool wp cell sc σ.thr).W sc.lines st.data.dmem)

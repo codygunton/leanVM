@@ -206,7 +206,7 @@ theorem build_seg {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {loc 
   obtain ⟨σ', _, _, -, -, -, -, ⟨lines', hrt, -⟩, hk, -, -, hs, -⟩ := h
   have hF : ∀ q, InRegions a.taken q → SrcByte σ m q := fun q ⟨b, hb, hin⟩ =>
     .inr (.inr ⟨b, hlive b hb, hin⟩)
-  refine ⟨σ', ⟨fun q hq => ?_, fun b hb q hq => ?_, fun q hq => ?_, hs.mono fun q hq => ?_, hh⟩, lines', hrt⟩
+  refine ⟨σ', ⟨⟨fun q hq => ?_, fun b hb q hq => ?_, fun q hq => ?_, hs.mono fun q hq => ?_⟩, hh⟩, lines', hrt⟩
   · rcases hrt.2.2.2.2.2.2.1 q hq with hq | hq | ⟨b, hb, hin⟩
     · exact .inl hq
     · exact .inr (.inl hq)

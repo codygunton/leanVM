@@ -8,6 +8,7 @@ public import ProverAsm.Runtime.Sites.FillEqTableSite
 public import ProverX64V3Clmul.Runtime.Live
 public import ProverAsm.Runtime.Hole
 public import ProverAsm.Runtime.BarFix
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `fill_eq_table`'s contract (x86-64)
@@ -276,7 +277,7 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
 
 /-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines r, SpecOrStop (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
+  ∀ S σ lines r, SpecOrAllocIf (FewThreads X.T) (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
     (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
 
 end

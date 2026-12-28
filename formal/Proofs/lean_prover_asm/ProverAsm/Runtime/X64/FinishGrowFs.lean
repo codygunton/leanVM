@@ -13,7 +13,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
 `RawVecInner::finish_grow(out, cap, ptr, new_cap)` (RDI, RSI, RDX, RCX) of the `fiat_shamir_prover`
 crate, for bytes: a new capacity of `2^63` or more writes the error `1` at `out`; else it regrows the
 block with `realloc` (`cap ≠ 0`) or takes one from `malloc`, and writes `0` and the block, or `1`
-when the allocator fails. The memory lemmas are `FinishGrow.lean`'s with a frame of 32 bytes.
+when the allocator fails. The error's second word is `0` only for a capacity of `2^63` or more, else the
+alignment `1`. The memory lemmas are `FinishGrow.lean`'s with a frame of 32 bytes.
 -/
 
 namespace ProverAsm.Runtime.X64.FinishGrowFs
@@ -82,14 +83,14 @@ def FgPreFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Ma
     GotApart out 24
 
 /-- `finish_grow`'s postcondition: as `FinishGrow.FgPostAl`, the block below `2^63` bytes and of no
-alignment. -/
+alignment. An error's second word is `0` only when the capacity is too large. -/
 def FgPostFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m m' : MachineData) :
     Prop :=
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPostRel rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a)
       (InRegions (old size m)) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ HoleKept m m') ∨
+    ((word m'.dmem out = 1#64 ∧ (q = 0 → 2 ^ 63 ≤ n) ∧ σ'.live = σ.live ∧ HoleKept m m') ∨
       (word m'.dmem out = 0#64 ∧ n < 2 ^ 63 ∧ q ≠ 0 ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
@@ -108,6 +109,12 @@ theorem cPos_spec [Kraken.Labels] {env : Env} (h : cPos.eval env = true) :
     (env.vars 2).toNat < 2 ^ 63 := by
   simp only [cPos, SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
     BitVec.and_self, BitVec.msb_eq_decide, Bool.not_eq_true', decide_eq_false_iff_not] at h
+  omega
+
+theorem cPos_neg [Kraken.Labels] {env : Env} (h : cPos.eval env = false) :
+    2 ^ 63 ≤ (env.vars 2).toNat := by
+  simp only [cPos, SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
+    BitVec.and_self, BitVec.msb_eq_decide, Bool.not_eq_false', decide_eq_true_eq] at h
   omega
 
 /-! ## The function's memory -/
@@ -256,7 +263,8 @@ theorem entry_regions (m0 : MachineData) : entry.regions (g0 m0) = frameRs m0 :=
 the entry fixed, the slots at their labels. -/
 theorem mid_regions {i ret : Nat} {rax : List (Reg64 × Sym)} {O : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 32 O H (mid i ret rax) P g st rel) :
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 32 O H (mid i ret rax) P g st rel) :
     (mid i ret rax).regions g = frameRs m0 := by
   have h18 := hA.m.labels (gotLabel "malloc") 2 rfl
   have h19 := hA.m.labels (gotLabel "realloc") 3 rfl
@@ -715,7 +723,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
     have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
     rw [BitVec.add_zero] at hw
     exact .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
-      .inl ⟨hw, rfl, HoleKept.of_sameOutside hso fun _ h => h.1⟩⟩)
+      .inl ⟨hw, fun _ => by rw [hnb]; exact cPos_neg hc.1, rfl, HoleKept.of_sameOutside hso fun _ h => h.1⟩⟩)
 
 /-- **The call of `malloc`**, capacity `0`. -/
 theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 ≤ S)
@@ -745,7 +753,8 @@ theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (
   have hrdi : (reg st1.data .rdi).toNat = nbOf 1 m0 := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi (.var 2) rfl, nb_eq hA.fixed]; rfl
-  refine Eventually.mono (At2.call hA.toRel hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; exact hpre.2.2.1, hm.df.trans hdf⟩ rfl (σ := [])
+  refine Eventually.mono (At2.call hA.toRel hm hpc (hmal σ0)
+    ⟨hPc, by rw [hrdi]; exact hpre.2.2.1, hm.df.trans hdf⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 32)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
@@ -789,7 +798,7 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
     (hok : exitOk 32 (mid i 0 [(.rax, .var 20)]).toCut S' (.var 16) lim = true)
     (hL : ((mid i 0 [(.rax, .var 20)]).dirty ++ lim).all
       (fun q => (q.1 == 0 && decide (q.2.2 ≤ 32)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
-    (hw : (word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0) ∨
+    (hw : (word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0 ∧ word st'.data.dmem (reg m0 .rdi + 8#64) = 1#64) ∨
       (word st'.data.dmem (reg m0 .rdi) = 0#64 ∧ g 20 ≠ 0 ∧
         word st'.data.dmem (reg m0 .rdi + 8#64) = g 20)) :
     Done rt S 1 σ0 m0 st' := by
@@ -803,9 +812,9 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr h)
-  rcases hw with ⟨hw, h20⟩ | ⟨hw0, hq, hw8⟩
+  rcases hw with ⟨hw, h20, hw1⟩ | ⟨hw0, hq, hw8⟩
   · rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl, hh'⟩
+    · exact .inl ⟨hw, fun h => absurd (hw1.symm.trans h) (by decide), hl, hh'⟩
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hby, hl⟩
   · exact absurd h0 hq
@@ -826,11 +835,13 @@ theorem post_leaf_err {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState} 
     (hm : Match ((mid i 0 [(.rax, .var 20)]).envAt k g st.data) S' st'.data)
     (hb1 : ((mid i 0 [(.rax, .var 20)]).envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24))
     (hz : (cZero (.var 20)).eval ((mid i 0 [(.rax, .var 20)]).envAt k g st.data) = true)
-    (hw : ∀ t < 8, findWrite 1 (0 + t) S'.mem = some (.lit 1, t)) :
-    word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0 := by
+    (hw : ∀ t < 8, findWrite 1 (0 + t) S'.mem = some (.lit 1, t))
+    (hw8 : ∀ t < 8, findWrite 1 (8 + t) S'.mem = some (.lit 1, t)) :
+    word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0 ∧ word st'.data.dmem (reg m0 .rdi + 8#64) = 1#64 := by
   have := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) hw
   rw [BitVec.add_zero] at this
-  exact ⟨this, of_decide_eq_true (cZero_spec hz).symm⟩
+  exact ⟨this, of_decide_eq_true (cZero_spec hz).symm,
+    word_at hm (r := 1) (off := 8) (v := .lit 1) hb1 (by decide) hw8⟩
 
 theorem post_leaf_ok {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
     (hm : Match ((mid i 0 [(.rax, .var 20)]).envAt k g st.data) S' st'.data)
@@ -856,7 +867,7 @@ theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : F
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inl (post_leaf_err hm hb1 hc.1 (by decide +kernel))))
+      (by decide +kernel) (.inl (post_leaf_err hm hb1 hc.1 (by decide +kernel) (by decide +kernel))))
   · intro st' ⟨hm, hc, hpc⟩
     exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
       (by decide +kernel) (.inr (post_leaf_ok hm hb1 hc.1 (by decide +kernel) (by decide +kernel))))
@@ -879,7 +890,7 @@ theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S) (hpre : F
     have hz : (SBool.not (cZero (.var 20))).eval (postM.envAt k g st.data) = false := hc.1
     simp only [SBool.eval, Bool.not_eq_false'] at hz
     exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inl (post_leaf_err hm hb1 hz (by decide +kernel))))
+      (by decide +kernel) (.inl (post_leaf_err hm hb1 hz (by decide +kernel) (by decide +kernel))))
 
 end
 

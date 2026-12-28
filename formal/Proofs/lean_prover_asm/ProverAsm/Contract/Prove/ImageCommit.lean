@@ -41,17 +41,21 @@ omit [Kraken.Labels] in
 theorem SrcByte.heap {Z : BitVec 64 → Prop} {q : BitVec 64} (h : SrcByte σ m q) : HeapByte Z σ m q :=
   h.imp_right (·.imp_right .inl)
 
-/-- **What one piece of the run keeps**, from `m` with the runtime at `σ` to `m'` with the runtime at `σ'`:
+/-- **What one piece of the run keeps, but for the hole**, from `m` with the runtime at `σ` to `m'` with the runtime at
+`σ'`:
 
 - `own`, `live`, `gone`: the runtime's memory, the live heap blocks and the unmapped bytes at the end are `SrcByte`s of
   the start. So a call may take back a block that was live, as `free` does, but no byte of `Z`;
-- `same`: memory changes only in the `HeapByte`s;
-- `hole`: the hole stays unmapped, for `CommitPre`'s last clause. -/
-structure RunSeg (Z : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (σ' : RtState) (m' : MachineData) : Prop where
+- `same`: memory changes only in the `HeapByte`s. -/
+structure HeapSeg (Z : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (σ' : RtState) (m' : MachineData) : Prop where
   own : ∀ q, σ'.own q → SrcByte σ m q
   live : ∀ b ∈ σ'.live, ∀ q, InRange b.1 b.2 q → SrcByte σ m q
   gone : ∀ q, (m'.dmem.get? q).isNone → SrcByte σ m q
   same : SameOutside m.dmem m'.dmem (HeapByte Z σ m)
+
+/-- **What one piece of the run keeps**: `HeapSeg`, and the hole stays unmapped, for `CommitPre`'s last clause. -/
+structure RunSeg (Z : BitVec 64 → Prop) (σ : RtState) (m : MachineData) (σ' : RtState) (m' : MachineData) : Prop
+    extends HeapSeg Z σ m σ' m' where
   hole : HoleKept m m'
 
 omit [Kraken.Labels] in
@@ -64,7 +68,7 @@ theorem RunSeg.refl (Z : BitVec 64 → Prop) (σ : RtState) (m : MachineData) : 
 
 omit [Kraken.Labels] in
 /-- A byte of the end's `SrcByte`s is one of the start's. -/
-theorem RunSeg.src {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : RunSeg Z σ m σ1 m1) {q : BitVec 64}
+theorem HeapSeg.src {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : HeapSeg Z σ m σ1 m1) {q : BitVec 64}
     (hq : SrcByte σ1 m1 q) : SrcByte σ m q := by
   rcases hq with hq | hq | ⟨b, hb, hin⟩
   · exact h.own q hq
@@ -74,7 +78,8 @@ theorem RunSeg.src {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (
 omit [Kraken.Labels] in
 /-- **A byte that no heap block and no part of the runtime had** at the start is mapped at the end, and is still none of
 the runtime's and in no live block. The prover's own code may have written it. -/
-theorem RunSeg.offHeap {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : RunSeg Z σ m σ1 m1) {q : BitVec 64}
+theorem HeapSeg.offHeap {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : HeapSeg Z σ m σ1 m1)
+    {q : BitVec 64}
     (hq : ¬ SrcByte σ m q) :
     (m1.dmem.get? q).isSome ∧ ¬ σ1.own q ∧ ∀ b ∈ σ1.live, ¬ InRange b.1 b.2 q :=
   ⟨by_contra fun hn => hq (h.gone q (by simpa using hn)), fun ho => hq (h.own q ho),
@@ -82,7 +87,7 @@ theorem RunSeg.offHeap {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineDat
 
 omit [Kraken.Labels] in
 /-- A byte of the end's `HeapByte`s is one of the start's. -/
-theorem RunSeg.back {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : RunSeg Z σ m σ1 m1) {q : BitVec 64}
+theorem HeapSeg.back {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : HeapSeg Z σ m σ1 m1) {q : BitVec 64}
     (hq : HeapByte Z σ1 m1 q) : HeapByte Z σ m q := by
   rcases hq with hq | hq | hq | hq
   · exact (h.own q hq).heap
@@ -91,12 +96,22 @@ theorem RunSeg.back {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} 
   · exact .inr (.inr (.inr hq))
 
 omit [Kraken.Labels] in
+theorem HeapSeg.mono {Z Z' : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h : HeapSeg Z σ m σ1 m1)
+    (hZ : ∀ q, Z q → Z' q) : HeapSeg Z' σ m σ1 m1 :=
+  ⟨h.own, h.live, h.gone, h.same.mono fun q hq => hq.imp_right (·.imp_right (·.imp_right (hZ q)))⟩
+
+omit [Kraken.Labels] in
+/-- **Two pieces, one after the other.** -/
+theorem HeapSeg.trans {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h1 : HeapSeg Z σ m σ1 m1)
+    (h2 : HeapSeg Z σ1 m1 σ0 m0) : HeapSeg Z σ m σ0 m0 :=
+  ⟨fun q hq => h1.src (h2.own q hq), fun b hb q hq => h1.src (h2.live b hb q hq),
+    fun q hq => h1.src (h2.gone q hq), fun q hq => (h2.same q fun hx => hq (h1.back hx)).trans (h1.same q hq)⟩
+
+omit [Kraken.Labels] in
 /-- **Two pieces, one after the other.** So each stage before the commitment can give its own piece. -/
 theorem RunSeg.trans {Z : BitVec 64 → Prop} {σ1 : RtState} {m1 : MachineData} (h1 : RunSeg Z σ m σ1 m1)
     (h2 : RunSeg Z σ1 m1 σ0 m0) : RunSeg Z σ m σ0 m0 :=
-  ⟨fun q hq => h1.src (h2.own q hq), fun b hb q hq => h1.src (h2.live b hb q hq),
-    fun q hq => h1.src (h2.gone q hq), fun q hq => (h2.same q fun hx => hq (h1.back hx)).trans (h1.same q hq),
-    fun q hx hq => h2.hole q hx (h1.hole q hx hq)⟩
+  ⟨h1.toHeapSeg.trans h2.toHeapSeg, fun q hx hq => h2.hole q hx (h1.hole q hx hq)⟩
 
 omit [Kraken.Labels] in
 /-- **The hole is unmapped at the end**, as the entry's `EntryPre` says it is at the start. -/
@@ -215,7 +230,7 @@ end
 end
 
 #guard_axioms RunSeg.trans
-#guard_axioms RunSeg.offHeap
+#guard_axioms HeapSeg.offHeap
 #guard_axioms fixed_new
 #guard_axioms callZ_off
 #guard_axioms RunTo.runOff

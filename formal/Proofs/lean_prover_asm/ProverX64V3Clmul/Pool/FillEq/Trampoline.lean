@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.FillEq.Task
+public import ProverX64V3Clmul.Runtime.LiveRun
 public import ProverX64V3Clmul.Pool.FillEq.Ends
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
 public import ProverX64V3Clmul.Pool.FillEq.Group
@@ -351,18 +352,18 @@ three pushes), on every
 claim of the job its effect is the claim's tasks, the entries `fillByte fieldMul`
 (`fillEff fieldMul`). It needs no readiness of the claims: it holds for every `Ready`. It writes
 only the output and its stack, off the runtime's state (`OffRt`), so the runtime's state and the
-workers' scratches stay as they were (`RtStep` to `σ` and `lines`); the live blocks are kept
-(`KeepsLiveJob`). -/
+workers' scratches stay as they were (`RtStep` to `σ` and `lines`); the live blocks are kept, and
+no claim stops (`RunsLiveJob`). -/
 theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
-    ProverAsm.Runtime.KeepsLiveJob rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
+    ProverX64V3Clmul.Runtime.RunsLiveJob rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := by
   intro _ c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   have hv : VecSpecs k (fun _ ↦ True) (fun _ ↦ True) := ⟨const_spec hp, row_spec hp, group_spec hp, vz_spec hp⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv (fun _ _ ↦ trivial)
     (fun _ _ _ ↦ ⟨trivial, trivial⟩) fun _ _ ↦ ⟨trivial, trivial⟩).step1.mono
-    fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
+    fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ ⟨hpc, hrsp, σ, lines,
       ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, ⟨hsv.1, fun q _ ↦ hsv.2 q⟩, hdf'.trans hdf, ?_⟩, ?_⟩
   -- The hole: memory changed only in the output and the stack, both mapped.
   · refine ProverAsm.Runtime.HoleKept.of_sameOutside (R := fun p ↦ scratch m S p ∨ y.Out p)
@@ -386,7 +387,7 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k)
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun hcg c hc σ lines m hm ↦
   (fillTrampoline_live hp rt tbs off hS y vt cell Ready hcg c hc σ lines m hm).mono
-    fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
+    fun _ ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ .inl ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end
 

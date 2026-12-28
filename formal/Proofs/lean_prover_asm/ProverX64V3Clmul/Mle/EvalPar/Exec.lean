@@ -511,4 +511,13 @@ sym_walk wStop486 := run code (jumpTable code) [] 486 stopS
 sym_walk wStop495 := run code (jumpTable code) [] 495 stopS
 sym_walk wStop533 := run code (jumpTable code) [] 533 stopS
 
+/-! The layout's alignment in RDI at the failed allocations: `8` for `high`; for the slots R13, which is `128`. -/
+
+public theorem stopRdi1 : wStop58.S0.reg .rdi = some (.reg .rdi) := by decide +kernel
+public theorem stopRdi2 : wHigh.S0.reg .rdi = some (.lit 8) := by decide +kernel
+public theorem stopRdi3 : wStop124.S0.reg .rdi = some (.reg .rdi) := by decide +kernel
+public theorem stopRdi4 : wSlots.S2.reg .r13 = some (.lit 128) := by decide +kernel
+public theorem stopRdi5 : wSlotsB.S0.reg .rdi = some (.reg .r13) := by decide +kernel
+public theorem stopRdi6 : wSlotsB.S1.reg .rdi = some (.reg .r13) := by decide +kernel
+
 end ProverX64V3Clmul.Mle.EvalPar

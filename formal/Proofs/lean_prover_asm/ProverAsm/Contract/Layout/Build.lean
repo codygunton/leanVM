@@ -693,9 +693,9 @@ def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' 
     HoleKept m m'
 
 /-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
-`536(%rsp)`). -/
+`536(%rsp)`). It has no stop: it only frees. -/
 def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
 
 /-- **`layout::build` and `drop(exec)` inlined into `cpu::prove_execution`**, from `.LBB325_19` (directive `118`,
 assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, line 102975), with the state

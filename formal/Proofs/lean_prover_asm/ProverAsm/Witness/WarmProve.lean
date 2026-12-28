@@ -138,7 +138,7 @@ variable [Kraken.Labels] {G C : Label → Nat}
 /-- A static is in its window. -/
 theorem static_at (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImage.statics) :
     addrOf s.1 = BitVec.ofNat 64 (idxAddr proveLabels s.1) ∧ 0x1000000 ≤ idxAddr proveLabels s.1 ∧
-      idxAddr proveLabels s.1 + 0x4000 ≤ 0x3000000 ∧ s.2 ≤ 0x4000 := by
+      idxAddr proveLabels s.1 + 0x4000 ≤ 0x5000000 ∧ s.2 ≤ 0x4000 := by
   have hl : s.1 ∈ proveLabels := static_labels hs
   have hx := List.idxOf_lt_length_of_mem hl
   have hn := hF.few
@@ -270,7 +270,7 @@ def bytW (T P : Nat) (G C : Label → Nat) (i : Nat) : UInt8 :=
   else if P ≤ i ∧ i < P + 16 then UInt8.ofNat (0x10000080 / 256 ^ (i - P))
   else bytP G C i
 
-theorem bytW_topo {T P o : Nat} (hT : T + 0x4000 ≤ 0x3000000) (ho : o < 24) :
+theorem bytW_topo {T P o : Nat} (hT : T + 0x4000 ≤ 0x5000000) (ho : o < 24) :
     bytW T P G C (T + o) = if o = 0 then 2 else 0 := by
   unfold bytW
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
@@ -278,7 +278,7 @@ theorem bytW_topo {T P o : Nat} (hT : T + 0x4000 ≤ 0x3000000) (ho : o < 24) :
   · exact (ite_eq_left (by omega)).trans (ite_eq_left h0).symm
   · exact (ite_eq_right (by omega)).trans (ite_eq_right h0).symm
 
-theorem bytW_pool {T P i : Nat} (hP : P + 0x4000 ≤ 0x3000000) (h : T + 24 ≤ P ∨ P + 16 ≤ T) (hi : i < 16) :
+theorem bytW_pool {T P i : Nat} (hP : P + 0x4000 ≤ 0x5000000) (h : T + 24 ≤ P ∨ P + 16 ≤ T) (hi : i < 16) :
     bytW T P G C (P + i) = UInt8.ofNat (0x10000080 / 256 ^ i) := by
   unfold bytW
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
@@ -318,8 +318,8 @@ theorem stack_ok {n : Nat} (hn : n ≤ 0x4000) : StackOk (mW G C) n := by
 
 omit [End] in
 /-- The windows of `TOPOLOGY` and `POOL`. -/
-theorem windows_at (hF : HostFacts G C) : (0x1000000 ≤ topoAt ∧ topoAt + 0x4000 ≤ 0x3000000) ∧
-    (0x1000000 ≤ poolAt ∧ poolAt + 0x4000 ≤ 0x3000000) ∧ (topoAt + 24 ≤ poolAt ∨ poolAt + 16 ≤ topoAt) := by
+theorem windows_at (hF : HostFacts G C) : (0x1000000 ≤ topoAt ∧ topoAt + 0x4000 ≤ 0x5000000) ∧
+    (0x1000000 ≤ poolAt ∧ poolAt + 0x4000 ≤ 0x5000000) ∧ (topoAt + 24 ≤ poolAt ∨ poolAt + 16 ≤ topoAt) := by
   have h1 := dispatch_statics (topologyLabel, 24) List.mem_cons_self
   have h2 := dispatch_statics (poolLabel, 16) (List.mem_cons_of_mem _ List.mem_cons_self)
   obtain ⟨e1, a1, a2, -⟩ := static_at hF h1
@@ -356,7 +356,7 @@ theorem dW_off {p : BitVec 64} (h : p.toNat < 0x10000000 ∨ 0x20000000 ≤ p.to
 omit [Kraken.Labels] [End] in
 /-- A range at the start of a window. The address `A` is a variable here: a goal of `omega` with a closed address makes
 Lean compute the place of the label in the list. -/
-theorem window_in {A n : Nat} {q : BitVec 64} (h : A ≤ q.toNat ∧ q.toNat < A + n) (hA : A + 0x4000 ≤ 0x3000000)
+theorem window_in {A n : Nat} {q : BitVec 64} (h : A ≤ q.toNat ∧ q.toNat < A + n) (hA : A + 0x4000 ≤ 0x5000000)
     (hn : n ≤ 0x4000) : InRange (BitVec.ofNat 64 A) n q := rgN' h (by omega)
 
 /-- Another static of the image is as at the first entry. -/
@@ -588,7 +588,7 @@ theorem tb_eq : tbP = tbE 0 := tb0.symm
 omit [End] in
 /-- The statics that a dispatch reads are off the heap. -/
 theorem statics_at (hF : HostFacts G C) (hT : ThreadFacts C) {q : BitVec 64} (h : DispatchStatics cellW q) :
-    (0x1000000 ≤ q.toNat ∧ q.toNat < 0x3000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) := by
+    (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) := by
   have m1 := dispatch_statics (topologyLabel, 24) List.mem_cons_self
   have m2 := dispatch_statics (poolLabel, 16) (List.mem_cons_of_mem _ List.mem_cons_self)
   rcases h with h | h | h
@@ -607,7 +607,7 @@ theorem statics_at (hF : HostFacts G C) (hT : ThreadFacts C) {q : BitVec 64} (h 
 
 omit [End] in
 theorem panic_at (hF : HostFacts G C) {q : BitVec 64} (h : InRange (addrOf globalPanicCountLabel) 8 q) :
-    0x1000000 ≤ q.toNat ∧ q.toNat < 0x3000000 := by
+    0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 := by
   have m := (ready_dispatch (globalPanicCountLabel, 8) List.mem_cons_self).1
   have h1 := static_rg hF m h
   have h2 := static_at hF m
@@ -700,7 +700,7 @@ omit [End] in
 theorem late_off (hF : HostFacts G C) (hT : ThreadFacts C) : LateOff σ2 pE wE 2 tbE cellW := fun _ q hq => by
   have h := late_at hT hq
   have hst : ∀ {l : Label × Nat}, l ∈ startStatics → InRange (addrOf l.1) l.2 q →
-      (0x1000000 ≤ q.toNat ∧ q.toNat < 0x3000000) ∧ ∀ s ∈ dispatchStatics, ¬ InRange (addrOf s.1) s.2 q :=
+      (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ ∀ s ∈ dispatchStatics, ¬ InRange (addrOf s.1) s.2 q :=
     fun {l} hl hi => by
       have h1 := static_rg hF (start_statics l hl) hi
       have h2 := static_at hF (start_statics l hl)
@@ -762,7 +762,7 @@ theorem ro_fixed {q : BitVec 64} (h : ThreadRo q) : ∃ r ∈ proveImage.fixed, 
 omit [End] in
 /-- A byte that the program only reads is below the heap, and in no static. -/
 theorem fixed_off (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) {q : BitVec 64}
-    (hq : InRange r.1 r.2 q) : q.toNat < 0x3000000 ∧ ∀ s ∈ proveImage.statics, ¬ InRange (addrOf s.1) s.2 q := by
+    (hq : InRange r.1 r.2 q) : q.toNat < 0x5000000 ∧ ∀ s ∈ proveImage.statics, ¬ InRange (addrOf s.1) s.2 q := by
   obtain ⟨A, e, h⟩ := region_at hF (List.mem_append_left _ hr)
   have hq' := hq
   rw [e] at hq'
@@ -921,7 +921,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
       · exact .inr (.inr (.inl h))
       · exact .inr (.inr (.inr (.inl h)))⟩
     starts := by
-      have hs : ∀ l ∈ startStatics, ∀ q, InRange (addrOf l.1) l.2 q → 0x1000000 ≤ q.toNat ∧ q.toNat < 0x3000000 :=
+      have hs : ∀ l ∈ startStatics, ∀ q, InRange (addrOf l.1) l.2 q → 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 :=
         fun l hl q hq => by
           have h1 := static_rg hF (start_statics l hl) hq
           have h2 := static_at hF (start_statics l hl)
@@ -959,7 +959,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
 theorem image_kept (hF : HostFacts G C) : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tbP,
     Mapped (dW G C) r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ σ2.own q ∧ ∀ b ∈ σ2.live, ¬ InRange b.1 b.2 q := by
   intro r hr
-  have key : ∃ A, r.1 = BitVec.ofNat 64 A ∧ (A + r.2 ≤ 0x3000000 ∨ 0x30000000 ≤ A ∧ A + r.2 ≤ 0x300000A0) := by
+  have key : ∃ A, r.1 = BitVec.ofNat 64 A ∧ (A + r.2 ≤ 0x5000000 ∨ 0x30000000 ≤ A ∧ A + r.2 ≤ 0x300000A0) := by
     rcases List.mem_append.mp hr with hr | hr
     · obtain ⟨A, e, h⟩ := region_at hF hr
       exact ⟨A, e, .inl h⟩

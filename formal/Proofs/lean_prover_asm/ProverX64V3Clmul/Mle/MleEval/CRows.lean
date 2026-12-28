@@ -106,7 +106,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState}
     (H : AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AllocStop st → R st)
     (cont : ∀ σc' buf st', AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
       p buf st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -312,7 +312,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩
   · -- A null result: `handle_error`.
     obtain ⟨hm4, -, hpc4⟩ := h
-    exact stop_at_frame hp hst160 wP309 (by simp [stopEntries]) hpc4
+    exact alloc_stop_at hp hst160 wP309 rfl stops_rdi.1 hpc4
       ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi)) hR
   rotate_left
   · -- `2^L > |table|`: never.

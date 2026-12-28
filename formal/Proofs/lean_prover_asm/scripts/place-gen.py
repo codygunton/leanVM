@@ -47,7 +47,7 @@ IMAGE = "ProverAsm.Contract.Prove.ImageLists"
 LIMIT = 11000          # directives in one module of functions; a longer function has a module of its own
 OWNER_FILES = 6        # the modules `Owners<k>`
 CHUNK_FILES = 4        # the modules `Chunks<k>`
-CHUNK, CHUNKS = 64, 32  # the data labels: `CHUNKS` chunks of `CHUNK`
+CHUNK, CHUNKS = 64, 64  # the data labels: `CHUNKS` chunks of `CHUNK`
 CODE_END = 0x1000000   # the functions and the cells end below the data (`PlaceHost.dataAt`)
 
 # `CURRENT`, last among the thread-locals: so its offset is the one that the C library's runtime has.

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.AllocStop
 public import Bridge.ProverAsm.Statement.TranscriptTier.SampleVec
 
 /-!
@@ -37,9 +38,12 @@ def CallPost (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UI
 
 end
 
-/-- **`sample_vec`'s contract at a call site**, with `N` bytes of stack: it returns as `CallPost`, or stops. -/
+/-- **`sample_vec`'s contract at a call site**, with `N` bytes of stack: it returns as `CallPost`, or
+stops at a failed allocation. -/
 def CallSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
-  ∀ σ sp pf os h, SpecOrStop (Kraken.label! sampleVecSym) (CallPre rt N σ sp pf os h) (CallPost rt N σ sp pf os h)
+  ∀ σ sp pf os h m, CallPre rt N σ sp pf os h m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ CallPost rt N σ sp pf os h m st.data) ∨ AllocStop st)
+    ⟨m, Kraken.label! sampleVecSym⟩
 
 end
 

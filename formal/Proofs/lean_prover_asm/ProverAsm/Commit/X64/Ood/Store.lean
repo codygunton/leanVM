@@ -349,15 +349,16 @@ def ResLeaf (env : Env) (c : Nat) (S' : SState) : Prop :=
     writesWithin S' limJ = true ∧ S'.reg .rdi = some (.ptr 0 1208) ∧ S'.reg .rsi = some (.load 0 1224 8) ∧
     S'.reg .rdx = some (.lit 24) ∧ S'.reg .rsp = some (.ptr 0 0) ∧ fullC.eval env = true
 
-/-- **From the join to `do_reserve_and_handle`'s call or the append**: with a lane past the state the run stops
-(`slice_index_fail`); else the value is stored at lane `4 c` for the count `c < 4`, then with fewer than 24 bytes
+/-- **From the join to `do_reserve_and_handle`'s call or the append**: no lane is past the state
+(`slice_index_fail` is dead: the count is below 4); the value is stored at lane `4 c` for the count `c < 4`, then with
+fewer than 24 bytes
 free the call of `do_reserve_and_handle` (`hRes`, at a leaf with `ResLeaf`), else the append (`room_step`). -/
 theorem cJ_step (hp : Placed code k)
     (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop}
     (hRes : ∀ (S' : SState) (st1 : MachineState), ResLeaf (cJ.envAt k g st.data) (g 23).toNat S' →
       Match (cJ.envAt k g st.data) S' st1.data →
       st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym →
@@ -365,11 +366,18 @@ theorem cJ_step (hp : Placed code k)
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  have hrs : cJ.rs[0]? = some (17, 2896) := rfl
   obtain ⟨_, -, -, hc4, -, -, -⟩ := hA.p
   have hsh := ProverAsm.Transcript.X64Tier.shl_two hc4
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wJ ⟨trivial, trivial, trivial⟩
-    ⟨fun s hl => (stop_leaf hp hA hrs hl.1 wJ_regs.1 (by decide) hl.2.2).mono fun _ h => hR _ h,
+    ⟨fun s ⟨_, hc, _⟩ => by
+        exfalso
+        have hc1 : (SBool.not (.cmp .ult .W64 (.bin .shl .W64 (.var 23) (.lit 2)) (.lit 22))).eval
+          (cJ.envAt k g st.data) = true := hc.1
+        simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64,
+          shiftCount_lit .W64 2 (by decide)] at hc1
+        rw [show (cJ.envAt k g st.data).vars 23 <<< 2 = _ from hsh.2] at hc1
+        simp only [BitVec.ult, BitVec.toNat_ofNat, Width.bits, Bool.not_eq_true', decide_eq_false_iff_not] at hc1
+        omega,
       fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hrdi : s.data.regs.get64 .rdi = (Sym.lit (4 * (g 23).toNat)).eval (cJ.envAt k g st.data) := by
     rw [hm.regs .rdi _ wJ_regs.2]

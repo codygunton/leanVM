@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.LiveRun
 public import ProverX64V3Clmul.Runtime.Publish
 public import ProverAsm.Runtime.Drain
 public import ProverAsm.Runtime.Footprint
@@ -332,27 +333,26 @@ theorem DrainPost.ranInOrder [Kraken.Labels] {S T : Nat} {job : Job}
 itself, on the tasks `[0, n)` as its worker `w0`. Under the trampoline's contract that call leaves
 the claims run in index order (`RanInOrder`, one claim), outside the scratch stack and the runtime's
 memory, the runtime stepped (`RtStep`) with no block newly live but the scratches' lines (the claim
-keeps the live blocks, `KeepsLiveJob`), the callee-saved registers and data memory kept, the hole
-left alone (`HoleKept`), or reaches a stop entry. -/
+keeps the live blocks and returns, `RunsLiveJob`), the callee-saved registers and data memory kept, the hole
+left alone (`HoleKept`). -/
 theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     {Ready : Claim → DataMem → Prop} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    (hjob : KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H) {w0 : Nat} (hw0 : w0 < T)
+    (hjob : RunsLiveJob rt S T tbs off job cell Inv J Ready eff Same H) {w0 : Nat} (hw0 : w0 < T)
     (hn : 0 < job.tasks) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (hcg : CellsGot T tbs off) :
-    SpecOrStop job.entry
-      (fun m ↦ ClaimPre S job cell Inv J Ready ⟨0, job.tasks, w0⟩ m ∧
+    ∀ m, ClaimPre S job cell Inv J Ready ⟨0, job.tasks, w0⟩ m ∧
         HeapPre S σ T tbs off lines H m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-      (fun m m' ↦ RanInOrder T job.tasks eff Same m.dmem
-          (fun q ↦ scratch m S q ∨ RtMem σ T lines m.dmem q) m'.dmem ∧
-        (∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m' ∧ NewLiveIn σ σ' T lines lines' []) ∧
-        SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false ∧ HoleKept m m') := by
+        (∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p) →
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        RanInOrder T job.tasks eff Same m.dmem
+          (fun q ↦ scratch m S q ∨ RtMem σ T lines m.dmem q) st.data.dmem ∧
+        (∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m st.data ∧ NewLiveIn σ σ' T lines lines' []) ∧
+        SavedOff (RtMem σ T lines m.dmem) m st.data ∧ st.data.df = false ∧ HoleKept m st.data) ⟨m, job.entry⟩ := by
   intro m hP
-  refine (hjob hcg ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono fun _ hpo ↦
-    hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, hhk⟩, hst, -, hnew⟩
+  refine (hjob hcg ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono ?_
+  rintro _ ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, hhk⟩, hst, -, hnew⟩
   exact ⟨hpc, hsp, ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs,
     fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst, hnew⟩, hsv, hdf, hhk⟩
 

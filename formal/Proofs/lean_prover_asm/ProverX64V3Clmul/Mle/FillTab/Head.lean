@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Mle.FillTab.Disp
 public import ProverX64V3Clmul.Mle.FillDbl.Proof
 public import ProverX64V3Clmul.Mle.EqTabSer.Facts
+public import ProverX64V3Clmul.Mle.AllocWalk
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Fill
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
@@ -43,11 +44,12 @@ structure Saves (m0 : MachineData) (d : DataMem) : Prop where
   ret : ∀ j < 8, d.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
   push : ∀ j < 6, WordAt d (fb m0 + BitVec.ofNat 64 (192 + 8 * j)) 8 (reg m0 (pushedAt j)).toNat
 
-/-- The end of a run of `fill_eq_table` from `m0`: back with `FillTabPost`, or at a stop. -/
+/-- The end of a run of `fill_eq_table` from `m0`: back with `FillTabPost`, or at a stop, that of a
+failed allocation when there are few threads. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (r : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data) ∨
-    AtStop st
+    AllocStopIf (FewThreads X.T) st
 
 end
 
@@ -338,43 +340,42 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     rw [show env0.mem0 = m0.dmem from rfl, show env0.base 1 = gotAddr "malloc" from rfl,
       Nat.zero_add, hGw.byte hi]
     rw [Sym.eval, Sym.byteOf, Nat.pow_mul]
-  have hrsp8 : ∀ {S' : SState} {d : MachineData}, Match env0 S' d → S'.reg .rsp = some (.ptr 0 8) →
-      reg d .rsp - 8#64 = fb m0 := fun {S' d} hm h ↦ by
-    show d.regs.get64 .rsp - 8#64 = fb m0
-    rw [hm.regs _ _ h]
-    show fb m0 + BitVec.ofInt 64 8 - 8#64 = fb m0
-    rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-  have hfb8 : ∀ d : MachineData, Kept m0.dmem d.dmem → reg d .rsp - 8#64 = fb m0 →
-      Mapped d.dmem (reg d .rsp - 8#64) 8 ∧ NoWrap (reg d .rsp - 8#64) 8 := fun d hk he ↦ by
-    rw [he]
-    exact ⟨Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) hk,
-      by unfold NoWrap; rw [hfb]; omega⟩
+  have hpow : 2 ^ r.length < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+  have h16 : (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = true → 16 ≤ r.length := fun hc2 ↦ by
+    rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow (by decide)] at hc2
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt] at hc2
+    by_contra hlt
+    have : 2 ^ r.length ≤ 2 ^ 15 := Nat.pow_le_pow_right (by decide) (by omega)
+    omega
   refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
-  · -- The assert fails: `assert_failed`.
-    obtain ⟨hm, -, hpc⟩ := h
-    have := hfb8 st.data (hm.kept_ro hwf0) (hrsp8 hm entry_stops.1)
-    exact stop_of_walk hp wStop328 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
-  · -- `n ≤ 9`: `panic_fmt`.
-    obtain ⟨hm, -, hpc⟩ := h
-    have := hfb8 st.data (hm.kept_ro hwf0) (hrsp8 hm entry_stops.2)
-    exact stop_of_walk hp wStop335 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
+  · -- The assert holds: `out` has `2 ^ n` entries.
+    obtain ⟨-, hc, -⟩ := h
+    simp only [CondsOk, AllOf, and_true] at hc
+    change (!CmpOp.apply .eq .W64 (reg m0 .rcx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m0 .rsi))) = true at hc
+    rw [hpre.rcx, hpre.rsi, ProverX64V3Clmul.Trace.shl_apply _ _ (by omega), Nat.mul_one,
+      ProverX64V3Clmul.Trace.eq_apply hpow hpow] at hc
+    simp at hc
+  · -- `n ≤ 9` is dead: here `n ≥ 16`.
+    obtain ⟨-, hc, -⟩ := h
+    simp only [CondsOk, AllOf, and_true] at hc
+    obtain ⟨hc1, hc2, -⟩ := hc
+    have hn16 := h16 hc2
+    change (CmpOp.apply .ult .W64 (reg m0 .rsi) (BitVec.ofNat 64 9) ||
+      CmpOp.apply .eq .W64 (reg m0 .rsi) (BitVec.ofNat 64 9)) = true at hc1
+    rw [hpre.rsi, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide),
+      ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide)] at hc1
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at hc1
+    omega
   · -- `malloc` for `low`.
     obtain ⟨hm, hc, hpc⟩ := h
     obtain ⟨hmem, hsp, hdi, hbx, hbp, h12, hkeep⟩ := entryMalloc
     have hk := hm.kept_ro hwf0
     have hsame : SameOutside m0.dmem st.data.dmem (InRange (fb m0) 240) := fun q hq ↦
       hm.get?_mem0_ro hwf0 (not_written rfl entry_writes.1 (by rw [hfb]; omega) hq)
-    have hpow : 2 ^ r.length < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
     have hn16 : 16 ≤ r.length := by
       simp only [CondsOk, AllOf, and_true] at hc
-      obtain ⟨-, hc2, -⟩ := hc
-      change (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = true at hc2
-      rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow (by decide)] at hc2
-      simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt] at hc2
-      by_contra hlt
-      have : 2 ^ r.length ≤ 2 ^ 15 := Nat.pow_le_pow_right (by decide) (by omega)
-      omega
+      exact h16 hc.2.1
     exact cont st {
       pc := hpc.1
       ret := hpc.2

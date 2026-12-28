@@ -300,8 +300,8 @@ theorem pathC (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T pool wp 
     {st : MachineState} (H : AtHead k m0 25 st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) :
     Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st :=
-  packed_call hp hPE hS hSc hpre H hn3 (fun _ h ↦ .inr h) fun _ _ _ _ H1 ↦
-    rows_c hp hmal hS hpre H1 hn3 (fun _ h ↦ .inr h) fun _ _ _ H2 ↦
+  packed_call hp hPE hS hSc hpre H hn3 (fun _ h ↦ .inr (h.weaken And.left)) fun _ _ _ _ H1 ↦
+    rows_c hp hmal hS hpre H1 hn3 (fun _ h ↦ .inr h.to_if) fun _ _ _ H2 ↦
       fold_c hp hfold hS hpre H2 hn3 fun _ _ H3 ↦
         tail_c hp hfree hS hpos hpre H3 hn3
 

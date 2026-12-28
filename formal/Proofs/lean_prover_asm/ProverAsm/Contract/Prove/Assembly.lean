@@ -515,7 +515,7 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
     hA.start hA.trace hA.regions hA.lend hA.late (imageSource_of_held W.image hH W.tbs W.offEq hcell) hA.msgNe).mono
     fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ3, m3, pv, hst, -, -, hc, ho, hq⟩ | hs
-  · exact .inl ⟨hpc, lines, msg, m2, σ3, m3, pv, hc, ho, hst.hole, hq⟩
+  · exact .inl ⟨hpc, lines, msg, m2, σ3, m3, pv, hc, ho, hst.1.hole, hq⟩
   · exact .inr (.inr hs)
 
 end

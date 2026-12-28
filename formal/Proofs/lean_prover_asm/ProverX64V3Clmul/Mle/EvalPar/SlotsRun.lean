@@ -89,7 +89,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {p hi : BitVec 64} {st : MachineState} (h : AtSlots k rt S σ X lines m0 σc linesc pt p hi st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AllocStopIf (FewThreads X.T) st → R st)
     (cont : ∀ st σc linesc sl, AtTls k rt S σ X lines m0 σc linesc pt table.length p hi sl st →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
@@ -118,13 +118,14 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       show env.base 0 + BitVec.ofInt 64 8 - 8#64 = fb m0
       rw [hb, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
   have hstop : ∀ {i j : Nat} {l : Label} {S' : SState} {st' : MachineState},
-      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ stopEntries →
+      run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l = rawVecHandleErrorLabel →
+      ∀ v : Nat, RdiIs S' st'.data v → BitVec.ofNat 64 v ≠ 0 →
       st'.pc = Host.addrOf (k + i) → reg st'.data .rsp - 8#64 = fb m0 →
       Mapped st'.data.dmem (fb m0) 312 → Eventually (step1 Host.exe) R st' :=
-    fun {i j l S' st'} hw hl hpc hr hmap ↦ by
+    fun {i j l S' st'} hw hl v hdi hv hpc hr hmap ↦ by
       have hmap8 : Mapped st'.data.dmem (fb m0) 8 := EqTabSer.Mapped.sub hmap le_rfl (by omega) (by omega)
       rw [← hr] at hmap8
-      exact stop_of_walk hp hw hl hpc hmap8 (by rw [hr]; unfold NoWrap; omega) hR
+      exact alloc_of_walk hp hw hl v hdi hv hpc hmap8 (by rw [hr]; unfold NoWrap; omega) fun st h ↦ hR st h.to_if
   -- The walk to `posix_memalign`: the frame, `TOPOLOGY`, `posix_memalign`'s GOT slot.
   have htopoS : ∀ i < 20, X.Shared linesc st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
     fun i hi ↦ .inr (.inl (.inl (.inl (FillTab.inRange_add_of_lt hi))))
@@ -201,10 +202,27 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     simp only [decide_eq_true_eq] at c1
     omega
   swap
-  · -- The overflow: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h1
-    exact hstop wStop124 (by simp [stopEntries]) hpc (hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl)
-      (fun i hi ↦ (hm.kept_ro hwf) _ (hmid.fb_mapped hb0 i hi))
+  · -- The overflow: `handle_error` with `0`, dead with few threads.
+    obtain ⟨hm, hc, hpc⟩ := h1
+    have hmap8 : Mapped st1.data.dmem (fb m0) 8 := EqTabSer.Mapped.sub
+      (fun i hi ↦ (hm.kept_ro hwf) _ (hmid.fb_mapped hb0 i hi)) le_rfl (by omega) (by omega)
+    have hr := hr8 hm slotsFacts.2.2.2.2.2.2.2.2.2.2.2 rfl
+    rw [← hr] at hmap8
+    refine stop_of_walk hp wStop124 (by simp [stopEntries]) hpc hmap8 (by rw [hr]; unfold NoWrap; omega)
+      fun st h ↦ hR st (.dead h fun hfew ↦ ?_)
+    unfold FewThreads at hfew
+    have c1 : CmpOp.apply .eq .W8 (ovfS.eval env) (BitVec.ofNat 64 0) = false := hc.1
+    rcases ovf_ge c1 with hb | hb
+    · change ((!CmpOp.apply .ult .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) &&
+        !CmpOp.apply .eq .W64 (szS.eval env) (BitVec.ofNat 64 9223372036854775680)) = true at hb
+      rw [hsz (by omega), Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide)] at hb
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hb
+      omega
+    · change ((!CmpOp.apply .ult .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) &&
+        !CmpOp.apply .eq .W64 (tS.eval env) (BitVec.ofNat 64 144115188075855871)) = true at hb
+      rw [htS, Trace.ult_apply hT64 (by decide), Trace.eq_apply hT64 (by decide)] at hb
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hb
+      omega
   -- `posix_memalign(F + 120, 128, 128 T)`.
   obtain ⟨hm, hc, hpc, hret1⟩ := h1
   simp only [CondsOk, AllOf, and_true] at hc
@@ -246,6 +264,10 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega⟩,
       hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ2, hpost⟩, hdf2⟩ ↦ ?_
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := by rw [hrsp2, hrsp1']
+  -- R13 holds the alignment `128`.
+  have hr13 : ∀ {d : MachineData}, d.regs.get64 .r13 = st1.data.regs.get64 .r13 →
+      reg d .r13 = BitVec.ofNat 64 128 := fun he ↦
+    he.trans (hm.regs _ _ stopRdi4)
   -- The walk after it, the frame's base.
   have hfm2 : ∀ {d : DataMem}, KeptOff (fun q ↦ σc.own q ∨ False) st1.data.dmem d → Mapped d (fb m0) 312 :=
     fun hk i hi ↦ hk _ (fun h ↦ h.elim (hmid1.stack hb0 (hb0.fb_scratch (FillTab.inRange_add_of_lt hi))).2.1 id)
@@ -257,10 +279,12 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
     refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
       (by simp [AllOf, Stop.RetOk]) ⟨fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, trivial⟩
     · obtain ⟨hm3, -, hpc3⟩ := h3
-      exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
+      exact hstop wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, (hm3.regs _ _ stopRdi5).trans (hr13 (hrp.1.1 .r13 rfl))⟩)
+        (by decide) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
         (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
     · obtain ⟨hm3, -, hpc3⟩ := h3
-      exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
+      exact hstop wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, (hm3.regs _ _ stopRdi6).trans (hr13 (hrp.1.1 .r13 rfl))⟩)
+        (by decide) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
         (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
     · obtain ⟨-, hc, -⟩ := h3
       simp only [CondsOk, AllOf, and_true] at hc
@@ -324,10 +348,12 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
   refine fr_then hp wSlotsB (by rw [hpc2, hret1]) hrsp2' (hfm2 hrp.1.2) hFnw (fun _ ↦ 0) 0
     (by simp [AllOf, Stop.RetOk]) ⟨fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 _ ↦ ?_, fun st3 h3 hk3 hu3 ↦ ?_, trivial⟩
   · obtain ⟨hm3, -, hpc3⟩ := h3
-    exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
+    exact hstop wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, (hm3.regs _ _ stopRdi5).trans (hr13 (hrp.1.1 .r13 rfl))⟩)
+        (by decide) hpc3 (hr8 hm3 slotsBFacts.1 rfl)
       (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
   · obtain ⟨hm3, -, hpc3⟩ := h3
-    exact hstop wStop124 (by simp [stopEntries]) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
+    exact hstop wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, (hm3.regs _ _ stopRdi6).trans (hr13 (hrp.1.1 .r13 rfl))⟩)
+        (by decide) hpc3 (hr8 hm3 slotsBFacts.2.1 rfl)
       (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
   -- At 153.
   obtain ⟨hm3, hc3, hpc3⟩ := h3

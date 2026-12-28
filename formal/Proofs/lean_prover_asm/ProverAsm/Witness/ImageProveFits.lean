@@ -64,7 +64,7 @@ theorem small_callee : Small Whir.X64.calleeTables := by
 
 theorem small_only : Small proveOnly.tables := by
   unfold proveOnly
-  iterate 22 refine Small.append ?_ ?_
+  iterate 23 refine Small.append ?_ ?_
   all_goals first
     | exact small_fill
     | exact small_standard

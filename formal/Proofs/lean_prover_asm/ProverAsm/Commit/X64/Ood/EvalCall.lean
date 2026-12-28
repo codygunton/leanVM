@@ -178,7 +178,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
       (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
-        st2 (rl0 σ0 T sc) ∨ AtStop st2) st1 := by
+        st2 (rl0 σ0 T sc) ∨ AllocStopIf
+          (FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m0)) st2) st1 := by
   obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb, hbufK, hhole0⟩ := hA.p
   have hreg := ood_regs h
   obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
@@ -357,7 +358,10 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hscm := scratch_mo h
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
-    hA hm ⟨hpc, hret⟩ (hmle σ T pool wp sc stack (zOf sponge m0).1 rfl rfl) hpre rfl hok fun st2 hq => ?_
+    hA hm ⟨hpc, hret⟩ (fun m hm => (hmle σ T pool wp sc stack (zOf sponge m0).1 rfl rfl m hm).mono fun _ hs =>
+      hs.imp_right fun hs => hs.weaken fun (hc : FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m0)) =>
+        ⟨hc.1, by rw [show (zOf sponge m0).1.length = proveOodLoc.logN m0 from sampledN_length _ _]; exact hc.2⟩)
+    hpre rfl hok fun st2 hq => ?_
   obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, hhole⟩ := hq
   rw [hrdi] at hso2 hval
   rw [mleValue_eq] at hval
