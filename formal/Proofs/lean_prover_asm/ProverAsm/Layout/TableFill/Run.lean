@@ -197,7 +197,7 @@ theorem pool_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchIn c
         · exact h2 hx
         · exact not_none hm hx
         · exact h4 ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
-        · exact (he.wsUse q hx).2 hT hq
+        · exact (he.wsUse q hx).2.2 hT hq
       · have hu := he.src q (.inr (.inr (.inr (.inr (.inl ⟨_, hN.vt, hq⟩)))))
         exact N.same hu.1 hu.2
       · exact N.static he (.inr (.inr (.inr hq))) }
@@ -450,7 +450,7 @@ theorem fn_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.bu
     (ProverX64V3Clmul.Trace.apart_of_not_inRange (by omega) (by decide) fun i hi h ↦ hfi _ h (inRange_ofLt hi))
     (ProverX64V3Clmul.Trace.apart_of_not_inRange (by omega) (by decide) fun i hi h ↦ (he.pool_byte (.inl (top i hi))).1 (H.frame_stk h))
     (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi h ↦
-      (he.wsUse _ (hit _ h)).1.pool (.inl (top i hi)))) fun s1 h1 ↦ ?_
+      (he.wsUse _ (hit _ h)).2.1 (.inl (top i hi)))) fun s1 h1 ↦ ?_
   have hs : SameOutside st.data.dmem s1.data.dmem (InRange c.it 1) := h1.off
   have N1 := N.write he h1.kept hs fun q h ↦ .inr (hit q h)
   have E1 : EnvIn C.toSiteC c F y s1.data.dmem := by

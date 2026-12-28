@@ -448,7 +448,7 @@ theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.paddi
       (g' 23, 8), (g' 24, 8 * O.nCols)],
       ∀ j < r.2, Off c (r.1 + BitVec.ofNat 64 j) ∧ ¬ InRange (off c.ctx 96) 8 (r.1 + BitVec.ofNat 64 j) := by
     have st : ∀ q, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q → Off c q ∧ ¬ InRange (off c.ctx 96) 8 q :=
-      fun q h => ⟨off_static he h, fun hin => (he.wsUse q ⟨_, hw10, hin⟩).1.pool (.inl h)⟩
+      fun q h => ⟨off_static he h, fun hin => (he.wsUse q ⟨_, hw10, hin⟩).2.1 (.inl h)⟩
     have got : ∀ l ∈ runtimeSyms, ∀ j < 8, Off c (gotAddr l + BitVec.ofNat 64 j) ∧
         ¬ InRange (off c.ctx 96) 8 (gotAddr l + BitVec.ofNat 64 j) :=
       fun l hl j hj => ⟨off_got he hl hj, fun hin => by

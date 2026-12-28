@@ -512,7 +512,7 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
     hrow⟩ := h
   unfold PaddingPost
   set n := kind.padding.size
-  obtain ⟨σ', ⟨hrtp, halloc⟩, -⟩ := hcal
+  obtain ⟨σ', ⟨hrtp, halloc, hhole⟩, -⟩ := hcal
   have hN : (reg m1 .rdi).toNat * (reg m1 .rsi).toNat = 8 * n := by
     rw [hrdi1, hrsi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     simp
@@ -546,10 +546,31 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
   refine ⟨σ', reg m2 .rax, rtPost_of_frame (fun r hr ↦ hsv r (mem_savedRegs hr))
       (f3.mono (fun _ h ↦ h) fun _ h ↦ h.elim False.elim False.elim)
       (fun q hq ↦ f3.kept_at (hout q hq).1 (hout q hq).2 fun h ↦ h.elim False.elim False.elim) fun q hq ↦ ?_,
-    fun b hb ↦ hlive ▸ List.mem_cons_of_mem _ hb, hdf'.trans hdf2,
+    fun q hq ↦ (hrtp.2.2.2.2.1 q hq).imp_right fun h ↦ isNone_of_kept hk1 (h.resolve_right id), fun q hq hn ↦
+        ?_, hlive, hdf'.trans hdf2,
     ⟨n, hu0, hu8, hu16, Nat.le_refl _, by omega, hp0, halign 3 (by omega) (by omega)⟩, hu0,
     fresh_of_handed hrt hk1 hand hlive (by omega) hk3, by rw [Array.length_toList]; exact hand.2.1,
     hrow fun a ha hb ↦ handed_not_mine hk1 hand hb (hout a ha).1 (hout a ha).2⟩
+  swap
+  · -- a byte that is not data memory at the entry is none of the bytes that the function writes
+    have off : ∀ {x : MachineData}, (x.dmem.get? q).isNone → ¬ (x.dmem.get? q).isSome := fun h1 h2 ↦ by
+      rw [Option.isNone_iff_eq_none.mp h1] at h2
+      cases h2
+    have hfr : ∀ {x}, InRange (rspOf m - BitVec.ofNat 64 j) j x → (m.dmem.get? x).isSome := fun hx ↦
+      (Commit.X64.Finish.stack_ok hrt (Commit.X64.Finish.scratch_ret (hframe _ hx))).1
+    have h1 : (m1.dmem.get? q).isNone := by
+      rw [hso1 q fun hx ↦ off hn (hfr hx)]
+      exact hn
+    have h2 := hhole q hq h1
+    show (m'.dmem.get? q).isNone
+    rw [hso3 q fun hx ↦ ?_]
+    · exact h2
+    · rcases hx with hx | hx | hx
+      · exact off hn (hout q hx).1
+      · exact off hn (hfr hx)
+      · have he : reg m2 .rax + BitVec.ofNat 64 (q - reg m2 .rax).toNat = q := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        exact off h2 (he ▸ hand.1 _ hx)
   rcases hq with (hq | hq) | hq | hq | hq
   · exact .inl (hframe q hq)
   · exact .inl (by unfold scratch InRange at hq ⊢; rw [hrsp1] at hq; bv_omega)

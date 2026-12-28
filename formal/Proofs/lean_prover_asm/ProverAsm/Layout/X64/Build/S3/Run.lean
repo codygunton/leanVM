@@ -83,7 +83,7 @@ theorem padr_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
         ((he 205 (by omega)).trans hR.exec).trans (he 29 (by omega)).symm,
         (gOf_none (Option.isNone_iff_eq_none.1 n2)).trans hR.rows, (gOf_none (Option.isNone_iff_eq_none.1 n3)).trans
             hR.blks,
-        (gOf_none (Option.isNone_iff_eq_none.1 n4)).trans hR.lg⟩
+        (gOf_none (Option.isNone_iff_eq_none.1 n4)).trans hR.lg, hR.size⟩
     · refine ⟨?_, (gOf_some (beq_iff_eq.2 g11)).trans (he 207 (by omega)).symm⟩
       rw [he 207 (by omega), gOf_some (beq_iff_eq.2 g9)]
       show (if (!CmpOp.apply .eq .W64 (g 206) (BitVec.ofNat 64 18446744073709551615)) = true then g 207 else
@@ -154,7 +154,7 @@ theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
     obtain rfl := Option.some.inj ht
     obtain ⟨o1, o2⟩ := oldTo_spec ho (.inl hs) rfl
     have hV := hA.p
-    obtain ⟨hB, b, wins, w1, -, -, -, σ, ba, -, hb, -⟩ := id hV
+    obtain ⟨hB, b, wins, w1, -, -, -, σ, ba, hP, hb, -⟩ := id hV
     have h58 := steps_fit w1 hb hB.steps.2
     obtain ⟨hm, hcs, hpc⟩ := hl
     rw [hs] at hpc
@@ -163,7 +163,8 @@ theorem end_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
     have he : ∀ j < 200, gOf (σB { B := c1856 } lf.S) (c1790.envAt cd g st.data) j = g j := fun j hj ↦ gOf_low o2 _ hj
     obtain ⟨L, hR, hpast⟩ := rowsAt_of (g' := gOf (σB { B := c1856 } lf.S) (c1790.envAt cd g st.data)) h hB (E :=
         c1790.envAt cd g st.data) rfl h58 hcs
-      c1 c2 (he 29 (by omega)) (gOf_some (beq_iff_eq.2 n205)) (gOf_some (beq_iff_eq.2 n212))
+      c1 c2 (he 29 (by omega)) (gOf_some (beq_iff_eq.2 n205)) (keccak_len h hS8 hB.base.2.1 hP)
+          h.args.1.2.2.2.2.2.1.2.2.2.2.2.1.2.1.1 (gOf_some (beq_iff_eq.2 n212))
           (gOf_some (beq_iff_eq.2 n213)) (gOf_some (beq_iff_eq.2 n214))
     refine .done _ (.inl ⟨_, hA.edge hm hpc hok (fresh2_none o1) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ hq ↦
         absurd hq List.not_mem_nil)

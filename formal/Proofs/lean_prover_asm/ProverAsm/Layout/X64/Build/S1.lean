@@ -47,7 +47,7 @@ execution, the `Blocks` and `IN_TASK` as at the start; the edge ghosts (24 to 55
 (`σ0`); `n` below `2^61`; the buffer (ghost 22) aligned to a word. -/
 def PB (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 18 = startG it m0 18 ∧ g 19 = startG it m0 19 ∧ g 56 = it ∧
-    (∀ j, 24 ≤ j → j < 56 → g j = (sv σ0 j).eval (c0.envAt k (startG it m0) m0)) ∧ (g 26).toNat < 2 ^ 61 ∧
+    (∀ j, j = 21 ∨ 24 ≤ j → j < 56 → g j = (sv σ0 j).eval (c0.envAt k (startG it m0) m0)) ∧ (g 26).toNat < 2 ^ 61 ∧
     (g 22).toNat % 8 = 0
 
 /-- The facts at `cM`: `PB`'s; `Along` at some `σ`; `malloc`'s result (ghost 22) null or a block of `8 n` bytes

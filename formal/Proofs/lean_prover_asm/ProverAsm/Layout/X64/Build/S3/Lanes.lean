@@ -54,6 +54,7 @@ theorem lanes_step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hm, hcs, hpc⟩ := hl
   rw [hstop] at hpc
+  obtain ⟨_, _, _, _, _, _, _, _, _, hP0, _⟩ := id hA.p
   have h1 := hA.p.keep h hS8 hA rfl hm hw (g' := g) (X' := noX) (fun _ _ ↦ rfl) rfl fun _ _ _ _ _ ↦ trivial
   obtain ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩ := h1
   have h58 := steps_fit w1 hb hB.steps.2
@@ -231,7 +232,8 @@ theorem lanes_step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   · exact fresh2_none o1
   · obtain ⟨L, hR, hpast⟩ := rowsAt_of (g' := g') h hB (E := c1790.envAt cd g st.data) rfl h58 hcs c1 c2
       (he 29 (by omega))
-      ((gl 205 (by decide)).trans (gOf_some (beq_iff_eq.2 n205))) ((gl 212 (by decide)).trans
+      ((gl 205 (by decide)).trans (gOf_some (beq_iff_eq.2 n205))) (keccak_len h hS8 hB.base.2.1 hP0)
+      h.args.1.2.2.2.2.2.1.2.2.2.2.2.1.2.1.1 ((gl 212 (by decide)).trans
           (gOf_some (beq_iff_eq.2 n212)))
       ((gl 213 (by decide)).trans (gOf_some (beq_iff_eq.2 n213))) ((gl 214 (by decide)).trans
           (gOf_some (beq_iff_eq.2 n214)))

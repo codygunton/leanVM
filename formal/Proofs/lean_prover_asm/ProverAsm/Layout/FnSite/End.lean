@@ -57,12 +57,13 @@ end
 
 public section
 
-theorem PoolW.bytes [Kraken.Labels] {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64} {d : DataMem} (hT : 2 ≤ T)
-    {q : BitVec 64} (h : PoolW σ0 T pool wp tbs q) : PoolBytes σ0 T pool wp cell tbs d q := by
+theorem PoolW.net [Kraken.Labels] {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+    {d : DataMem} (hT : 2 ≤ T)
+    {q : BitVec 64} (h : PoolW σ0 T pool wp tbs q) : BarFix.PoolNet σ0 T pool wp cell tbs d q := by
   rcases h with h | h | h
-  · exact .inl (.inl ⟨hT, .inl h⟩)
-  · exact .inl (.inl ⟨hT, .inr (.inl h)⟩)
-  · exact lateMem_bytes hT h
+  · exact .inl ⟨hT, .inl h⟩
+  · exact .inl ⟨hT, .inr (.inl h)⟩
+  · exact lateMem_net hT h
 
 /-- **A byte that a job can use, but no claim writes**, is at the end as before the publication. -/
 theorem SiteEnd.same [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ σ1 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
@@ -72,7 +73,7 @@ theorem SiteEnd.same [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {�
     (hq : JByte S σ0 T pool wp cell sc m0 F l σ s.dmem q) (hw : ¬ Wr q) (hf : ¬ FrW C F q) : st.data.dmem.get? q = s.dmem.get? q := E.out q (by
   rintro (hx | hx | (hx | hx | ⟨i, hi, hx⟩) | hx | hx)
   · exact hq.stack hx
-  · exact hq.pool (hx.bytes hT)
+  · exact hq.pool (hx.net hT)
   · exact hq.off.1 hx
   · rw [← Option.not_isSome, hq.mapped] at hx; cases hx
   · exact hq.off.2.2 i hi (.inr hx)
@@ -127,8 +128,8 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
   have pin : ∀ {c w : Nat} {q : BitVec 64}, c + w ≤ poolBytes → InRange (pool + BitVec.ofNat 64 c) w q → InRange pool poolBytes q :=
     fun h1 hq ↦ BarFix.sub hq h1 (by decide)
   -- No claim writes the pool or the frame.
-  have wrP : ∀ {q}, PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q → ¬ Wr q := fun hb hw ↦ (hJ.byte _ (hJ.wr _ hw).1).1.pool hb
-  have wrF : ∀ {q}, InRange F C.fsz q → ¬ Wr q := fun hf hw ↦ (hJ.wr _ hw).2.2.2 hf
+  have wrP : ∀ {q}, PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q → ¬ Wr q := fun hb hw ↦ (hJ.wr _ hw).2.1 hb
+  have wrF : ∀ {q}, InRange F C.fsz q → ¬ Wr q := fun hf hw ↦ (hJ.wr _ hw).2.2.2.2 hf
   -- What the view changes; what `drain` leaves.
   have hrm : ∀ q, RtMem σ T l m.dmem q ↔ RtMem σ T l o.data.dmem q := fun q ↦ by
     unfold RtMem
@@ -154,18 +155,19 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     · exact h2.1 h3
     · rw [← Option.not_isSome, h1] at h3; cases h3
     · exact h2.2.2 i hi (.inr h3)
-  have lateB : ∀ q, LateFree σ wp T sc.tbs q → PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧ ¬ InRange pool poolBytes q ∧
+  have lateB : ∀ q, LateFree σ wp T sc.tbs q → BarFix.PoolNet σ0 T pool wp cell sc.tbs m0.dmem q ∧
+      ¬ InRange pool poolBytes q ∧
       (InRange wp (workerBytes * T) q ∨ LateMem σ0 T sc.tbs q) := fun q hq ↦ by
     rcases hq with hq | ⟨i, -, hi, hq⟩
     · have hq := lateMem_same L.threads hq
-      exact ⟨lateMem_bytes hT hq, (hlo q hq).1, .inr hq⟩
+      exact ⟨lateMem_net hT hq, (hlo q hq).1, .inr hq⟩
     · have ha : InRange wp (workerBytes * T) q := by
         have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
         unfold NoWrap workerBytes at hanw
         unfold InRange workerBytes at hq ⊢
         unfold workerBytes at h1
         bv_omega
-      exact ⟨hal ha, fun hin ↦ hap q hin ha, .inl ha⟩
+      exact ⟨.inl ⟨hT, .inr (.inl ha)⟩, fun hin ↦ hap q hin ha, .inl ha⟩
   have hD : ∀ q, ¬ scratch m (Sd + drainFrame) q → ¬ InRange pool poolBytes q ∨ ¬ (InRange (pool + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts pool q) →
       ¬ LateFree σ wp T sc.tbs q → ¬ RtMem σ T l o.data.dmem q → ¬ Wr q → st.data.dmem.get? q = m.dmem.get? q := fun q h1 h2 h3 h4 h5 ↦
     hJ.loc hend hq.jview q (by
@@ -212,7 +214,8 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     have hs := hfrs hq
     have hn := hstk q hs
     have hx := h.frame_iff.1 hq
-    exact ⟨hfix q (fun hx ↦ (hpb q (hpl hx)).1 hs) (fun hx ↦ (hpb q (lateB q hx).1).1 hs) (by omega) (nrt q hn.1 hn.2) (wrF hq),
+    exact ⟨hfix q (fun hx ↦ (hpb q (hpl hx)).1 hs) (fun hx ↦ (hpb q (lateB q hx).1.bytes).1 hs) (by omega)
+        (nrt q hn.1 hn.2) (wrF hq),
       hsM q hn.1 (nrt q hn.1 hn.2)⟩
   -- The statics that a dispatch reads.
   have hst2 : ∀ q, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q = m0.dmem.get? q ∧
@@ -335,7 +338,8 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
       have npb : ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := fun hb ↦
         (E.shared.2.2.2.1 q hb).2.2.2 ⟨_, List.mem_append_left _ (List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩), hq⟩
       have np : ¬ InRange pool poolBytes q := fun hx ↦ npb (hpl hx)
-      refine (hR q np).trans (hfix q np (fun hx ↦ npb (lateB q hx).1) (fun hx ↦ E.scr q hreg ((hsc q).2 (by omega))) ?_
+      refine (hR q np).trans (hfix q np (fun hx ↦ npb (lateB q hx).1.bytes) (fun hx ↦
+          E.scr q hreg ((hsc q).2 (by omega))) ?_
         fun hw ↦ (hJ.byte q (hJ.wr q hw).1).1.off.2.2 i hi (.inl hq))
       rintro (hx | hx | ⟨w, hw, hx⟩)
       · exact (t4 q hq).1 hx
@@ -381,7 +385,7 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
         · rcases hq with hq | hq | hq | hq
           · exact (hlo q hx).2.2.1 hq
           · exact ((E.ready.2.2.2 hT).2.2 q hq).2 hx
-          · exact h.vtFree q hq (lateMem_bytes hT hx)
+          · exact h.vtFree q hq (lateMem_net hT hx)
           · exact (hlo q hx).2.2.2 hq
       have nr : ¬ RtMem σ T l o.data.dmem q := by
         rcases hq with hq | hq | hq | hq
@@ -401,16 +405,16 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
         · obtain ⟨-, b4, b5⟩ := hpb q (.inl (.inr (.inr (.inr (.inr hq)))))
           exact nrt q b5 b4
       have nw : ¬ Wr q := fun hw ↦ by
-        obtain ⟨j1, j2, j3, -⟩ := hJ.wr q hw
+        obtain ⟨-, jp, j2, j3, -⟩ := hJ.wr q hw
         rcases hq with hq | hq | hq | hq
-        · refine (hJ.byte q j1).1.pool (.inl (.inr ?_))
+        · refine jp (.inl (.inr ?_))
           rcases hq with hq | hq | hq
           · exact .inl hq
           · exact .inr (.inl hq)
           · exact .inr (.inr (.inl hq))
         · exact j3 hq
         · exact j2 hq
-        · exact (hJ.byte q j1).1.pool (.inl (.inr (.inr (.inr (.inr hq)))))
+        · exact jp (.inl (.inr (.inr (.inr (.inr hq)))))
       exact ((hR q np).trans (hfix q np nl (fun hx ↦ hns ((hsc q).2 (by omega))) nr nw)).trans (O.fixed q hq) }
   have wfr : ∀ {c : Nat}, c + 8 ≤ C.fsz → (∀ x ∈ C.frW, x.1 + x.2 ≤ c ∨ c + 8 ≤ x.1) → ∀ i < 8,
       o.data.dmem.get? (F + BitVec.ofNat 64 c + BitVec.ofNat 64 i) = s.dmem.get? (F + BitVec.ofNat 64 c + BitVec.ofNat 64 i) := fun {c} h1 h2 i hi ↦ by
@@ -455,7 +459,8 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     kept := fun q hn hm ↦ hkZ q (rl' hn) (O.pub.kept q hm)
     out := hout
     regs := fun p hp' ↦ ?_
-    ends := ⟨m, _, hend, hq.jview, fun q hj ↦ ?_, fun q hj ↦ hR q fun hx ↦ (hJ.byte q hj).1.pool (hpl hx)⟩ }⟩
+    ends := ⟨m, _, hend, hq.jview, fun q hj ↦ ?_, fun q hj ↦ hR q fun hx ↦ (hJ.byte q hj).1.pool
+        (.inl ⟨hT, .inl hx⟩)⟩ }⟩
   · have hz := Z.regs p hp'
     obtain ⟨r, v⟩ := p
     cases v with
@@ -480,7 +485,7 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     rintro (hx | hx | hx | hx)
     · exact hb.stack (hsm q hx)
     · rw [hq.rdim] at hx
-      refine hb.pool (hpl ?_)
+      refine hb.pool (.inl ⟨hT, .inl ?_⟩)
       rcases hx with hx | hx | hx
       · exact pin (by decide) hx
       · exact pin (by decide) hx

@@ -21,6 +21,13 @@ open ProverAsm.Model.Witness.Columns LeanVM.Protocol.Verifier
 
 set_option Elab.async false
 
+/-- **The padding `Vec` at S3's end**: none (its capacity's word `-1`), or `PadAt` with its pointer for D3 (ghost 209)
+and in R13 (ghost 211). -/
+@[expose] public def Pad3 [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs)
+    (L : Nat) (g : Nat → BitVec 64) : RtState → BufAddrs → Bufs → MachineData → Prop := fun σ ba b d ↦
+  ¬ Past3 a L ∧ g 206 = BitVec.allOnes 64 ∨
+    Past3 a L ∧ (g 209 = g 207 ∧ g 211 = g 207) ∧ PadAt σ0 T sc m0 g σ ba b d
+
 public section
 
 section
@@ -28,21 +35,24 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp c
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
-/-- **S3's end is D3's start.** -/
+/-- **S3's end is D3's start**, with the witness's buffers at the same runtime state `σ`. -/
 theorem at3_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1856 (PD rt S σ0 T pool wp cell sc a cd tb m0) g st) :
-    ∃ L σ, RowsAt a L g ∧ D3.At3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦
+    ∃ L σ, RowsAt a L g ∧
+      PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ Pad3 σ0 T sc m0 a L g σ' ba b d) g st.data ∧
+      D3.At3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦
         False) σ a.blocksBuf (g 204)
       (g 209)
       a.blocks.size L (g 208).toNat st := by
   obtain ⟨L, hR, hx⟩ := hA.p
-  have hV : PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ ba b d ↦ Past3 a L → g 209 = g 207 ∧ PadAt σ0 T sc m0 g σ ba
-      b d) g st.data := by
-    rcases hx with ⟨-, h1, hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩ | ⟨⟨h1, -⟩, -, hB, b, wins, w1, w2, w3, w4, σ,
+  have hV : PV rt S σ0 T pool wp cell sc a cd tb m0 (Pad3 σ0 T sc m0 a L g) g st.data := by
+    rcases hx with ⟨h0, h1, hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩ | ⟨h1, h0, hB, b, wins, w1, w2, w3, w4, σ,
         ba, P, hb, hp⟩
-    · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, fun hx ↦ absurd hx h1⟩
-    · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, fun _ ↦ ⟨h1, hp⟩⟩
-  obtain ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, hp⟩ := hV
+    · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, .inl ⟨h1, h0⟩⟩
+    · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, .inr ⟨h0, h1, hp⟩⟩
+  obtain ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, hp0⟩ := hV
+  have hp : Past3 a L → g 209 = g 207 ∧ PadAt σ0 T sc m0 g σ ba b st.data := fun hx ↦
+    hp0.elim (fun hy ↦ absurd hx hy.1) fun hy ↦ ⟨hy.2.1.1, hy.2.2⟩
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have hs2 := (blocks_len h hB.base).2
   have p57 : 2 ^ L ≤ 2 ^ 57 := Nat.pow_le_pow_right (by decide) hR.small
@@ -103,7 +113,7 @@ theorem at3_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
     exact e ▸ c4
   have hinp : ∀ q, InRange a.blocksBuf (200 * a.blocks.size) q → InRegions a.taken q := fun q hq ↦
       ⟨_, (hinT q hq).1, (hinT q hq).2⟩
-  refine ⟨L, σ, hR, ?_⟩
+  refine ⟨L, σ, hR, ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, rfl, hp0⟩, ?_⟩
   exact
     { pc := hA.pc
       rsp := hrsp

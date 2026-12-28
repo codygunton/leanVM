@@ -37,7 +37,8 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : RtState) (
   byte : ∀ q, J q → JByte S σ0 T pool wp cell sc m0 F l σ s.dmem q ∧ ¬ FrW C F q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q
   writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
-  wr : ∀ q, Wr q → J q ∧ ¬ InRange (addrOf C.vt + BitVec.ofNat 64 vtableCall) 8 q ∧ ¬ ThreadRo q ∧ ¬ InRange F C.fsz q
+  wr : ∀ q, Wr q → J q ∧ ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧ ¬ InRange (addrOf C.vt + BitVec.ofNat 64
+      vtableCall) 8 q ∧ ¬ ThreadRo q ∧ ¬ InRange F C.fsz q
   run : ∀ {o : MachineState} {m : MachineData} {slot : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
     DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (fun _ ↦ False) out J₀ I stop → (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
@@ -249,7 +250,7 @@ theorem disp_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     (hkeep q (np hq) fun hs ↦ ns hq ((hsc q).2 (by omega))).trans (O.fixed q hq)
   have hJm : ∀ q, J q → m.dmem.get? q = s.dmem.get? q := fun q hq ↦ by
     obtain ⟨hb, hf⟩ := hJ.byte q hq
-    have hpq : ¬ InRange pool poolBytes q := fun hx ↦ hb.pool (hpl hx)
+    have hpq : ¬ InRange pool poolBytes q := fun hx ↦ hb.pool (.inl ⟨hT, .inl hx⟩)
     exact (hkeep q hpq fun hx ↦ hb.stack (by omega)).trans (O.keep q hpq hf)
   -- `drain`'s stack.
   have hsm : ∀ q, scratchRet m (Sd + drainFrame) q ↔ F.toNat - 8 - (Sd + 128) ≤ q.toNat ∧ q.toNat < F.toNat := fun q ↦ by
@@ -318,7 +319,7 @@ theorem disp_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     poolThere_of_since hT E' Lm hSO (fun q hq ↦ by
         rw [hJ.vtable] at hq
         have hb := h.vtFree q hq
-        exact ⟨fun hm ↦ hb (.inl (.inl hm)), fun hl ↦ hb (lateMem_bytes hT hl)⟩)
+        exact ⟨fun hm ↦ hb (.inl hm), fun hl ↦ hb (lateMem_net hT hl)⟩)
       hlv (hpw (by decide) (by decide) (by decide) O.workers) (hpw (by decide) (by decide) (by decide) O.len)
       fun q hq ↦ hno q (.inr (.inl hq))
   -- The site at the opening.
@@ -396,14 +397,14 @@ theorem disp_run (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
     rw [hJm q hq]
     exact (hJ.byte q hq).1.mapped
   · have hb := (hJ.byte q hq).1
-    obtain ⟨h1, h2⟩ := free_byte (job := job) (S' := Sd) (c0 := 0) (stk := stk) (mem := mem) (slot := K.Slot)
+    obtain ⟨h1, h2⟩ := BarFix.free_net (job := job) (S' := Sd) (c0 := 0) (stk := stk) (mem := mem) (slot := K.Slot)
       (priv := fun _ ↦ False) (stop := stop) hT E' Lm hSO.rdi hb.pool hb.off.2.1 not_false
     exact ⟨fun hs ↦ hb.stack (by have := (hsm q).1 (ProverX64V3Clmul.Trace.scratchRet_of_scratch hs); omega), h2, h1, hb.off⟩
   · obtain ⟨hj, hw⟩ := hJ.writes c q hc hq
     have hb := (hJ.byte q hj).1
-    obtain ⟨w1, w2, w3⟩ := (hJ.wr q hw).2
+    obtain ⟨w0, w1, w2, w3⟩ := (hJ.wr q hw).2
     refine ⟨hj, free_write (rt := rt) (S' := Sd) (σ := σ) (sc := sc) (md := m) (job := job) (lines := l) (c0 := 0)
-      (stk := stk) (mem := mem) (slot := K.Slot) (priv := fun _ ↦ False) (stop := stop) hb.pool hb.off.2.1 (fun hv ↦ ?_)
+      (stk := stk) (mem := mem) (slot := K.Slot) (priv := fun _ ↦ False) (stop := stop) w0 hb.off.2.1 (fun hv ↦ ?_)
       (fun hr ↦ ?_) (fun hsl ↦ ?_) fun hr ↦ ?_⟩
     · rw [hJ.vtable] at hv
       exact w1 hv

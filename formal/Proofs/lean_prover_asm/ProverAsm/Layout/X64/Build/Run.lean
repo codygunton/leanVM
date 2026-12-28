@@ -17,7 +17,7 @@ site, `FillsRun` over the tables'
 - `build_fragment`: the fragment with `BuildPost`, so with the hole left alone, from `BuildLibs` at the runtimes that
 own the hole's unmapped bytes.
 
-**Open.** `FillsRun`: the walk of the tables' fills, under `Contract.Layout.TableFill.FillsSpec`.
+**Supplier.** `FillsRun`, the walk of the tables' fills, is `S4.fills_run`, under `Contract.Layout.TableFill.FillsSpec`.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -39,7 +39,8 @@ set_option Elab.async false
 /-- **The tables' fills** (S4, 2009 to 2126), from D3's end to the facts that the back part starts from, or to a stop.
 -/
 def FillsRun [Host] (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
-  ∀ σ0 a m0 st, BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 → At2009 rt S σ0 T pool wp cell sc a cd tb m0
+  ∀ σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
+      At2009 rt S σ0 T pool wp cell sc a cd tb m0
       st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g, AtT cd m0 c2126 (BackF rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
@@ -103,7 +104,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
     refine (build_2009 hc.main hc.gPowers hc.padTail hc.run hc.lanes hc.linear h lib sort hl.malloc hl.tls hplt hl.drain
         budget claim job drain linear
       hl.lone hl.alloc hl.free hl.reserve hl.sort hms hl.blockLanes).bind fun s1 h1 ↦ ?_
-    refine (hl.fills σ0 a m0 s1 h h1).bind fun s2 h2 ↦ ?_
+    refine (hl.fills σ0 a m0 s1 ⟨κ, hκ⟩ h h1).bind fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g, h2⟩
     · exact .done _ (.inl h2)
     exact back_run hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy hcpyM hκ h2

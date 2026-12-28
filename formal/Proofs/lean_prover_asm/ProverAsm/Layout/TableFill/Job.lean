@@ -321,11 +321,13 @@ theorem fillJob_at {v : Label} (hv : (C.vt, v) ∈ tableFillVtables) (hC : C.Ok)
     writes := fun _ q _ hq ↦ ⟨hcolJ (fillW_windows hq), fillW_windows hq⟩
     wr := fun q hq ↦ by
       have hw := win_ws (col_win he hq)
-      obtain ⟨hu, ht⟩ := he.wsUse q hw
-      exact ⟨hcolJ hq, fun h ↦ (he.src q (.inr (.inr (.inr (.inr (.inl ⟨_, hv, h⟩)))))).2 hw, ht hT, fun h ↦ hu.stack (hfs q h)⟩
+      obtain ⟨hu, hp, ht⟩ := he.wsUse q hw
+      exact ⟨hcolJ hq, hp, fun h ↦ (he.src q (.inr (.inr (.inr (.inr (.inl ⟨_, hv, h⟩)))))).2 hw, ht hT, fun h ↦
+          hu.stack (hfs q h)⟩
     run := fun hA hag hJ ↦ hD hA (fillInv_transfer hinv (fun p hp ↦ hag p (hp.elim (fun h ↦ .inl (.inr h)) .inr))
         fun p hp ↦ by rw [hag p (hcolJ hp)]; exact (hby p (hcolJ hp)).1.mapped)
-      (fun i hi ↦ ⟨fun h ↦ (hby _ h).1.pool (.inl (hcell i hi)), fun h ↦ h.not_apart (he.shared.2.2.2.1 _ (.inl (hcell i hi))).2.2.1⟩) hJ
+      (fun i hi ↦ ⟨fun h ↦ (hby _ h).1.pool (.inr (.inl (inRange_ofLt hi))), fun h ↦
+          h.not_apart (he.shared.2.2.2.1 _ (.inl (hcell i hi))).2.2.1⟩) hJ
     loc := fun {m m' σ' l'} D hag q hn hw ↦ by
       obtain ⟨cs, -, hs⟩ := D.run
       rw [hs q fun hx ↦ hn (by

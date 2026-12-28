@@ -9,7 +9,8 @@ public import ProverAsm.Layout.TableFill.Keccak.Spec
 /-!
 # The five fills' contract, one clause a table
 
-`FillsSpec`: each table's fill (`tableKinds`: `Arith` for `XOR` and `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) meets its contract (`FillClause`). It is what
+`FillsSpec` (`Contract.Layout.TableFill`): each table's fill (`tableKinds`: `Arith` for `XOR` and `MUL`, `SET`, `DEREF`,
+`JUMP`, `KECCAK`) meets its contract (`FillClause`). It is what
 `Layout::build` needs of `Table::fill`. `fills_spec`: from the placed code of the five functions, of the trampolines of all but `KECCAK` and of their
 callees, from the contracts of the C library and of the pool, and from `KECCAK`'s trampoline's claims (`FillClaimIn … .keccak`), which its job's modules
 supply. `KECCAK`'s frame (`72464` bytes) is the largest, so the bounds of the stack are its.
@@ -22,10 +23,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64 ProverAsm.Co
 public section
 
 variable [Host]
-
-/-- **Every table's fill meets its contract.** -/
-@[expose] def FillsSpec (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ v kind, (v, kind) ∈ tableKinds → FillClause rt S cell tb off v.fill kind
 
 /-- **The fills' contract**, `Sr` bytes of stack for the C library's functions and `Sd` for a claim. -/
 theorem fills_spec {kS kD kJ kK kA tS tD tJ tA kC kI kF : Nat} (hpS : Placed ProverX64V3Clmul.Witness.TableFill.code kS)

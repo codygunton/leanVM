@@ -40,6 +40,7 @@ structure RowsAt (a : BuildArgs) (L : Nat) (g : Nat → BitVec 64) : Prop where
   rows : g 212 = BitVec.ofNat 64 (2 ^ L)
   blks : g 213 = BitVec.ofNat 64 (2 ^ L / 512)
   lg : g 214 = BitVec.ofNat 64 L
+  size : a.blocks.size = a.trace.keccak.size
 
 /-- A task of D3 past the inputs. -/
 def Past3 (a : BuildArgs) (L : Nat) : Prop := (a.blocks.size + 511) / 512 < 2 ^ L / 512
@@ -223,7 +224,9 @@ theorem rowsAt_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     {E : Env} (hv : E.vars = g) (h58 : stepsOf a ≤ 2 ^ 58) {lf : Leaf} (hc : AllOf (fun p : SBool × Bool ↦
     p.1.eval E = p.2) lf.conds)
     (c1 : lf.conds.contains (eqR, false) = true) (c2 : lf.conds.contains (eqE, false) = true) (he : g' 29 = g 29)
-    (h205 : g' 205 = (Sym.load 1 240 8).eval E) (h212 : g' 212 = rowsR.eval E) (h213 : g' 213 = blkR.eval E)
+    (h205 : g' 205 = (Sym.load 1 240 8).eval E)
+    (h240 : (Sym.load 1 240 8).eval E = BitVec.ofNat 64 a.trace.keccak.size) (hk64 : a.trace.keccak.size < 2 ^ 64)
+    (h212 : g' 212 = rowsR.eval E) (h213 : g' 213 = blkR.eval E)
     (h214 : g' 214 = logR.eval E) :
     ∃ L, RowsAt a L g' ∧ ∀ v, lf.conds.contains (pastR, v) = true → (v = false ↔ Past3 a L) := by
   obtain ⟨hn, hs⟩ := blocks_len h hB.base
@@ -244,8 +247,11 @@ theorem rowsAt_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
   have e10 : (Sym.var 29).eval E = g 29 := congrFun hv 29
   rw [e7, e6] at e8
   have hst2 : stepsOf a = 2 ^ l := hst.trans (fifty_inj h58 p57 e8)
-  refine ⟨l, ⟨hl, l2, l3, l4, hst2, he.trans hn, ?_, h212.trans e3, h213.trans e4, h214.trans e2⟩, fun v hcv ↦ ?_⟩
+  refine ⟨l, ⟨hl, l2, l3, l4, hst2, he.trans hn, ?_, h212.trans e3, h213.trans e4, h214.trans e2, ?_⟩, fun v hcv ↦ ?_⟩
   · rw [h205, he, ← e9, e10]
+  · have e := (hn.symm.trans e10.symm).trans (e9.trans h240)
+    have e' := congrArg BitVec.toNat e
+    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt hk64] at e'
   · have h1 := mem_of_allOf hc (List.contains_iff_mem.1 hcv)
     have h2 : (!CmpOp.apply .ult .W64 (nBlk.eval E) (blkR.eval E)) = v := h1
     exact past_cmp e5 e4 hs p57 h2

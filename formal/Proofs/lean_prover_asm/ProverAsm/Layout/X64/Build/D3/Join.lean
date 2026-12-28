@@ -23,11 +23,13 @@ set_option Elab.async false
 
 public section
 
-/-- **The state after D3's site** (2009): S3's facts `PD` at the state `s` before the site, and `End3` from `s`. -/
+/-- **The state after D3's site** (2009): S3's facts `PD` at the state `s` before the site, the witness's
+buffers there at the runtime state `σ` of the site's start, and `End3` from `s`. -/
 @[expose] def At2009 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
   AtStop st ∨ ∃ g s L σ σ1 l1, AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
+    PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ S3.Pad3 σ0 T sc m0 a L g σ' ba b d) g s.data ∧
     D3.At3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ a.blocksBuf
         (g 204) (g 209)
       a.blocks.size L (g 208).toNat s ∧
@@ -59,9 +61,9 @@ theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
   (build_1856 (Stp := AtStop) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree (.of_spec hres)
     (.of_spec hsort) hms (.of_spec hbl)).bind fun s hx ↦ by
     rcases hx with ⟨g, hA⟩ | hx
-    · obtain ⟨L, σ, hR, h3⟩ := at3_of h (by omega) hA
+    · obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
       exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).bind fun _ hy ↦
-        .done _ (hy.imp id fun ⟨σ1, l1, he⟩ ↦ ⟨g, s, L, σ, σ1, l1, hA, hR, h3, he⟩)
+        .done _ (hy.imp id fun ⟨σ1, l1, he⟩ ↦ ⟨g, s, L, σ, σ1, l1, hA, hR, hV, h3, he⟩)
     · exact .done _ (.inl hx)
 
 end

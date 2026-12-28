@@ -82,7 +82,7 @@ theorem Entry.ok {v : Kraken.Label × Kraken.Label} (hv : v ∈ tableFillVtables
 theorem Entry.pool_byte {q : BitVec 64} (h : PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ ¬ InRegions c.ws q ∧ ∀ i < c.T, ¬ InScratch (scratchCell (c.sc.tbs i) c.sc.off) (c.sc.lines i) q := by
   obtain ⟨h1, h2, -, h4⟩ := he.shared.2.2.2.1 q h
-  refine ⟨h1, h2, fun hw ↦ (he.wsUse q hw).1.pool h, fun i hi hs ↦ h4 ?_⟩
+  refine ⟨h1, h2, fun hw ↦ (he.wsUse q hw).2.1 h, fun i hi hs ↦ h4 ?_⟩
   rw [List.append_nil]
   exact hs.elim (fun h ↦ ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩, h⟩)
     fun h ↦ ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h⟩
@@ -119,7 +119,7 @@ omit he in
 theorem Call.Usable.not_moved {q : BitVec 64} (h : c.Usable q) (hw : ¬ InRegions c.ws q) : ¬ Moved c q := by
   rintro (hx | ⟨hT, hx⟩ | (hx | hx | ⟨i, hi, hx⟩) | hx)
   · exact h.stack (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))
-  · exact h.pool (hx.bytes hT)
+  · exact h.pool (hx.net hT)
   · exact h.off.1 hx
   · exact not_none h.mapped hx
   · exact h.off.2.2 i hi (.inr hx)
@@ -298,7 +298,8 @@ theorem post {m' : MachineData} (N : Now c σ1 l1 m'.dmem) (hdf : m'.df = false)
   have hnew : ∀ b ∈ σ1.live, b ∉ c.σ.live → False := fun b hb hn ↦ hn ((N.live b).1 hb)
   obtain ⟨t1, t2, t3⟩ := N.tables he
   refine ⟨σ1, l1, ⟨⟨N.rt, fun b hb _ _ ↦ (N.live b).2 hb, N.ready, fun q hq ↦ ?_, fun i hi p hp ↦ ?_, fun b hb hn ↦ (hnew b hb hn).elim,
-    fun p hp ↦ ?_, N.threads⟩, ⟨hsv, N.kept⟩, hdf, fun q hn ↦ ?_⟩, N.lines, N.live, N.hole, hit, hfl, hcol, t1, t2, t3⟩
+    fun p hp ↦ ?_, N.threads⟩, ⟨hsv, N.kept⟩, hdf, fun q hn ↦ ?_⟩, N.lines, N.live, N.hole, hit, hfl, hcol, t1, t2, t3,
+        N.since⟩
   · exact poolMem_thr hq.1 (N.since hq.1) hq
   · rw [N.lines i hi] at hp
     exact .inl (.inr (.inr ⟨i, hi, hp⟩))

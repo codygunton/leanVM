@@ -394,10 +394,10 @@ def buildVtables : List (Label × Nat) :=
 /-- **The layout's shifts fit in 64 bits**: Rust's `<<` on `usize` drops the bits shifted out and masks the count
 by `63` without a panic, so the model's powers of two are the machine's only where these hold. `split_stack`'s
 length `n_lanes << (mu - LOG_BATCH)` (`mu < 70`, the length below `2^64`), `build`'s steps
-`1 << taus[KECCAK]` (`cpu/layout.rs:224`) and each placed column's window `1 << p.variables`
-(`witness.rs:76`): their counts below `64`. -/
+`1 << taus[KECCAK]` (`cpu/layout.rs:224`), each table's fill's height `1 << taus[t]` and each placed column's window `1
+<< p.variables` (`witness.rs:76`): their counts below `64`. -/
 def ShiftsFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
-  L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ L.taus.toList.getD opKeccak 0 < 64 ∧
+  L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ (∀ t < 6, L.taus.toList.getD t 0 < 64) ∧
     ∀ c p, L.placements.getD c none = some p → p.variableCount < 64
 
 /-- **Each table's placed columns are over its height**: a placed column `i` of table `t` has `taus[t]` variables

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Keccak.BlockWalksK0
 public import ProverAsm.Layout.FillJob.Keccak.BlockWalksK1
+public import ProverAsm.Layout.FillJob.Keccak.RowEnterDefs
 public import ProverAsm.Keccak.X64.HashMany.CallFast
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
@@ -92,6 +93,10 @@ theorem leaf_cKr : wKr.S0.mem = [] ∧ svKeep (kσ cKr cK wKr.S0) postKeep = tru
     wKr.S1.mem = [] ∧ svKeep (kσ cKr cW wKr.S1) postKeep = true ∧
     svIs (kσ cKr cW wKr.S1) [(50, .lit 0)] = true := by
   decide +kernel
+
+/-- **The rows' head from `cR` and from `cKr`**: row 0, the addresses of its chunk header and of its trace row. -/
+theorem enter_cR : svIs (kσ cR cW wR.S0) ((24, enRa) :: enG (enLd enRa) (.lit 0)) = true := by decide +kernel
+theorem enter_cKr : svIs (kσ cKr cW wKr.S1) ((24, enRa) :: enG (enLd enRa) (.lit 0)) = true := by decide +kernel
 
 /-- `cK`'s leaf writes only the callee's return slot. -/
 theorem leaf_cK_ok : shape.frameOk true wK.S0 = true := Block.Shape.frameOk_of_F (by decide +kernel)
