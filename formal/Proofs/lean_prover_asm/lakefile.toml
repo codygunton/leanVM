@@ -1007,7 +1007,7 @@ globs = ["ProverAsm.Model.Shim.+"]
 [[lean_lib]]
 name = "ProverX64V3ClmulPool"
 roots = []
-globs = ["ProverX64V3Clmul.Pool.+", "ProverX64V3Clmul.Execute.+"]
+globs = ["ProverX64V3Clmul.Pool.+", "ProverX64V3Clmul.Execute.+", "ProverX64V3Clmul.Hash.+"]
 
 # The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
 # The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
