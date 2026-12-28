@@ -31,7 +31,7 @@ variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVe
 
 /-- **A state after writes into the new block.** -/
 theorem Base.put (hn : New S R W ctrl t m0 nb b) (h : Base S R W ctrl t m0 ex m) (hf : Frm S 128 8 ex' pu m0 m1)
-    (hs : Off S m0 Ws m.dmem m1.dmem) (hW : ∀ w ∈ Ws, ∀ q, InRange w.1 w.2 q → InRange nb (25 * b + 16) q) :
+    (hs : SameOffAreas S m0 Ws m.dmem m1.dmem) (hW : ∀ w ∈ Ws, ∀ q, InRange w.1 w.2 q → InRange nb (25 * b + 16) q) :
     Base S R W ctrl t m0 ex' m1 :=
   ⟨hf, fun q hq h1 ↦ (hs q h1 fun w hw h2 ↦ hn.off q (hW w hw q h2) hq).trans (h.same q hq h1)⟩
 
@@ -44,7 +44,7 @@ theorem New.part (hn : New S R W ctrl t m0 nb b) {o k : Nat} (ho : o + k ≤ 25 
 
 /-- A byte of the new block that a write of a part misses. -/
 theorem New.miss (hn : New S R W ctrl t m0 nb b) {o k q : Nat} (hk : 0 < k) (ho : o + k ≤ 25 * b + 16) (hq : q < 25 * b + 16)
-    (hd : ¬ (o ≤ q ∧ q < o + k)) {d d' : DataMem} (hs : Off S m0 [(nb + BitVec.ofNat 64 o, k)] d d') :
+    (hd : ¬ (o ≤ q ∧ q < o + k)) {d d' : DataMem} (hs : SameOffAreas S m0 [(nb + BitVec.ofNat 64 o, k)] d d') :
     d'.get? (nb + BitVec.ofNat 64 q) = d.get? (nb + BitVec.ofNat 64 q) := by
   refine hs _ (hn.safe hq) fun w hw h ↦ ?_
   rw [List.mem_singleton] at hw
