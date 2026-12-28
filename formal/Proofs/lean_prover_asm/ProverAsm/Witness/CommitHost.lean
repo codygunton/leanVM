@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Witness.CommitTwo
 public import ProverAsm.Witness.TransformTwoOnce
-public import ProverAsm.Commit.X64.Keep.CommitField
+public import ProverAsm.Commit.X64.Keep.TransformRun
 public import ProverAsm.Runtime.LibcWitness.Room
 import ProverAsm.Heavy
 
@@ -228,6 +228,15 @@ theorem room_two : commitRoom (mC G C) ≤ 0x100000 := by
   rw [shape_two.1, shape_two.2]
   decide +kernel
 
+/-- The heap at the start has the room of the commitment, and 16 MB more. -/
+theorem room_start (hF : HostFacts G C) :
+    (wrtR 64 (commitRoom (mC G C) + 0x1000000)).Inv sT (mC G C).dmem := by
+  obtain ⟨h, hi⟩ := (rtAt hF data_commit).1
+  refine ⟨h, hi, ?_⟩
+  have := hi.bump.2.symm.trans (bump_two hF).2
+  have := room_two (G := G) (C := C)
+  omega
+
 /-- **The commitment's first call of `transform` from that state**, on a host with the pinned code and the C library:
 the run goes from 3267 to the entry of `transform`, and does not stop on the way. The state there has all premises of
 `transform`'s contract together, with two threads and the real Merkle sink (`TransformCall`), and its heap has room for
@@ -245,15 +254,30 @@ theorem commit_call_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlac
             st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove
   obtain ⟨h1, h2, h3⟩ := commit_premises_two hF hT
-  have hi : (wrtR 64 (commitRoom (mC G C) + 0x1000000)).Inv sT (mC G C).dmem := by
-    obtain ⟨h, hi⟩ := (rtAt hF data_commit).1
-    refine ⟨h, hi, ?_⟩
-    have := hi.bump.2.symm.trans (bump_two hF).2
-    have := room_two (G := G) (C := C)
-    omega
+  have hi := room_start hF
   exact ⟨k, hp, (commit_to_transformAt (a := 0x1000000) hP hp hroom.1 (LibcWitness.wrtR_wrt _ _) hfit.1
     hL.memcpy hL.memset hL.calloc hroom.2 (Nat.le_refl _) (h1.of_inv hi) h2 h3).mono fun _ h => h.resolve_right
       fun h => h.2.elim (fun h => h.1) fun h => h sized_two⟩
+
+/-- **The commitment through its first call of `transform` from that state**, on a host where all of the runtime's
+contracts hold: the run goes from 3267 to the entry of `transform` with no stop. From there it goes to the return of
+`transform` at 3568, or to a stop inside `transform`. The pool has two threads.
+
+This is not yet a run with no stop. `DrainSpec` lets an allocation in a claim fail, also with room in the heap. -/
+theorem commit_transform_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlaced commitCode)
+    (hR : RuntimeContracts (wrt 64) 64 (jobStack 64) tbP cellW (C scratchDtpoffLabel)) (hbc : BcmpSpecDf 64)
+    (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
+    ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+      Eventually (step1 Host.exe) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
+        TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) s.data ∧
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
+          TransformReturn (wrt 64) (transformStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) s.data st.data) ∨
+            AtStop st) s) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove
+  obtain ⟨h1, h2, h3⟩ := commit_premises_two hF hT
+  exact ⟨k, hp, (commit_through_transform (a := 0x1000000) hP hp hR rfl hbc (Nat.le_refl _) hroom.1
+    (LibcWitness.wrtR_wrt _ _) hroom.2 (Nat.le_refl _) tb_eq.symm rfl (h1.of_inv (room_start hF)) h2 h3).mono fun _ h =>
+      h.resolve_right fun h => h.2.elim (fun h => h.1) fun h => h sized_two⟩
 
 end
 
@@ -261,5 +285,6 @@ end
 
 #guard_axioms commit_premises_two
 #guard_axioms commit_call_two
+#guard_axioms commit_transform_two
 
 end ProverAsm.Witness.TwoState

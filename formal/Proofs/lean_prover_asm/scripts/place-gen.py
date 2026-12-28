@@ -1053,6 +1053,31 @@ theorem prove_stand_call : ∃ (_ : LibcWitness.Two.End) (k : Nat),
     (cContracts h1 flagsS h2 h3) (rooms_host 64 64 h1 flagsS h3)
   exact ⟨E, k, h⟩
 
+/-- **The commitment through its first call of `transform`, with a pool of two threads**: from the state of
+`prove_stand` at 3267 to the entry of `transform` with no stop, and from there to the return of `transform` at 3568, or
+to a stop inside `transform`. The theorem has no premise.
+
+**The schedule.** The `drain` here is the stand-in. It runs one claim `[0, n)` of all tasks on worker 0, the caller's
+thread. The second worker takes no claim.
+
+A stop inside `transform` is not excluded: the contract of `drain` lets an allocation in a claim fail. -/
+theorem prove_stand_transform : ∃ (_ : LibcWitness.Two.End) (k : Nat),
+    NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
+      TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
+        WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
+        s.data ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
+        TransformReturn (wrt 64) (transformStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
+          WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
+          s.data st.data) ∨ AtStop st) s)
+        ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨E⟩ := WarmProve.end_exists
+  obtain ⟨⟨_, h1⟩, -, ⟨_, h3⟩, -⟩ := stand_placed
+  obtain ⟨k, h⟩ := TwoState.commit_transform_two factsS threadsS commit_placedS
+    (stand_contracts (Nat.le_refl 64) _) (stand_bcmp 64) (rooms_host 64 64 h1 flagsS h3)
+  exact ⟨E, k, h⟩
+
 end
 
 """
@@ -1108,12 +1133,14 @@ the pinned `drain`. Written by a script.""",
         "open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage\n"
         "open ProverAsm.Runtime.LibcWitness ProverAsm.Witness\n"
         "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
-        "open ProverAsm.Commit.X64.Keep (commitCode jobStack TransformCall transformStack sinkStack)\n"
+        "open ProverAsm.Commit.X64.Keep (commitCode jobStack TransformCall TransformReturn transformStack "
+        "sinkStack)\n"
         "open ProverAsm.Statement.Commit.X64 (transformLabel)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.PlaceCells "
         "ProverAsm.Witness.LibHost\n"
         "open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Entry",
-        body, ["labelsS", "factsS", "commit_placedS", "stand_contracts", "prove_stand", "prove_stand_call"])
+        body, ["labelsS", "factsS", "commit_placedS", "stand_contracts", "prove_stand", "prove_stand_call",
+               "prove_stand_transform"])
 
 
 # --- The files --------------------------------------------------------------------------------------------
