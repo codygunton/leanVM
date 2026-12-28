@@ -9,9 +9,6 @@ import ProverAsm.Heavy
 
 `lateState_of_build`: `LateState` at the end of `layout::build`, from the state at 118 (`WarmAt`, `BuildPre`) and
 `BuildEnd`. The message is the stack of the build's `Witness`; the rows' facts (`RunRows`) say that the build has one.
-
-One premise is not in `BuildPost`: `hline`, that the message's block is no worker's scratch line at the end. A worker's
-line can be a new block, and the contract does not say that it is another one.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -178,8 +175,7 @@ theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n u
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
     (hrows : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
-    (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) (hrate : 1 ≤ (reg m1 .r13).toNat ∧ (reg m1 .r13).toNat ≤ 4)
-    (hline : ∀ i < T, msgBlock m1 m2 ≠ lineBlock (lines' i)) :
+    (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) (hrate : 1 ≤ (reg m1 .r13).toNat ∧ (reg m1 .r13).toNat ≤ 4) :
     ∃ msg, LateState rt me S σ2 T pool wp cell { sc with lines := lines' } msg (frameWord m2 1824) m2 ∧
       proveCommitLoc.msg m2 ≠ 0 := by
   obtain ⟨w, hW, hsz⟩ := commitSizes_of_build hE.post hrows hl hmu
@@ -189,7 +185,8 @@ theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n u
   have h136 := hE.slot (k := 136) (v := (reg m1 .r13).toNat) (by simp [proveBuildLoc])
   have h920 := hE.slot (k := 920) (v := 2 ^ 63 - 8) (by simp [proveBuildLoc])
   have hE' := hE
-  obtain ⟨_, -, hr, hdf, -, -, hD, hk, hw, -, -, hfresh, -⟩ := hE
+  obtain ⟨_, -, hr, hdf, -, -, hD, hk, hw, -, -, hfresh, -, -, -, -, hlines, -⟩ := hE
+  have hline := hlines (msgBlock m1 m2) (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
   have hP2 := hD.2.2.1
   have hfr : ∀ k, frameAt m1 k = frameAt m2 k := fun k ↦ by
     unfold frameAt

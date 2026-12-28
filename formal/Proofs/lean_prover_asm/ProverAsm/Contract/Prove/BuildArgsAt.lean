@@ -628,7 +628,7 @@ theorem frame_facts118 {bs rbl : List HeapBlock} {Sx S : Nat} (F : CallerFacts r
 theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
-    ∃ a, ArgsKnown H d m1 a ∧ BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a := by
+    ∃ a, ArgsKnown H d σ1 m1 a ∧ BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a := by
   obtain ⟨bs, F⟩ := callerFacts_of_at118 h1 h hL hC
   obtain ⟨⟨⟨-, -, hprog, hex, hv, -⟩, hO⟩, -, -, hhid⟩ := h
   obtain ⟨a, A⟩ := argsOfRun_of_at118 F h1.reads hprog hex hv hrun
@@ -644,7 +644,8 @@ theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx 
     obtain ⟨b, hb, hx⟩ := hq
     exact (F.news b hb).2.2.2 q hx
   refine ⟨a, ⟨⟨prog, κ, img, steps, hrw, hlay⟩, A.layout, fun b hb ↦
-      hhid b (htb b (List.mem_append_right _ hb))⟩, {
+      hhid b (htb b (List.mem_append_right _ hb)), (F.news _ hpb).1, fun hx ↦ (F.news _ hpb).2.1
+        (F.old _ (htb _ hx)).1⟩, {
     df := F.layout.df
     align := by rw [F.rsp]; exact F.align
     rt := hrt

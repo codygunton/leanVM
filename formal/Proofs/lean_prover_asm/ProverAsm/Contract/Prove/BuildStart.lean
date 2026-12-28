@@ -162,7 +162,7 @@ theorem only_slots {s : Label × Nat × Label} (hs : s ∈ proveOnly.slots) : s 
   List.mem_append_right _ hs
 
 /-- A slot of a vtable of the build, from the image's bytes. -/
-theorem slot_at (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) (l f : Label) (o k : Nat)
+theorem vtableSlot_at (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) (l f : Label) (o k : Nat)
     (hs : (l, o, f) ∈ proveImage.slots) (hk : (l, k) ∈ buildVtables) (hle : o + 8 ≤ k) :
     VtableSlotAt d (addrOf l) o (Kraken.label! f) := by
   have hw : NoWrap (addrOf l) k := hl.noWrap (addrOf l, k) (List.mem_append_left _ (read_fixed (buildVtables_mem hk)))
@@ -173,19 +173,19 @@ theorem slot_at (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d
 /-- The jobs' and the initializer's vtables. -/
 theorem job_slots (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) :
     VtablesAt d buildJobVtables ∧ VtablesAt d tableFillVtables ∧ GPowInitVtableAt d :=
-  ⟨fun v hv ↦ slot_at hl hd v.1 v.2 vtableCall (vtableCall + 8) (only_slots (buildJobSlots.1 v hv))
+  ⟨fun v hv ↦ vtableSlot_at hl hd v.1 v.2 vtableCall (vtableCall + 8) (only_slots (buildJobSlots.1 v hv))
       (jobVt_mem v (List.mem_append_left _ hv)) (Nat.le_refl _),
-    fun v hv ↦ slot_at hl hd v.1 v.2 vtableCall (vtableCall + 8) (only_slots (buildJobSlots.2 v hv))
+    fun v hv ↦ vtableSlot_at hl hd v.1 v.2 vtableCall (vtableCall + 8) (only_slots (buildJobSlots.2 v hv))
       (jobVt_mem v (List.mem_append_right _ hv)) (Nat.le_refl _),
-    slot_at hl hd gPowInitVtableLabel gPowInitLabel 32 40 initVt_mem.2 initVt_mem.1 (by decide)⟩
+    vtableSlot_at hl hd gPowInitVtableLabel gPowInitLabel 32 40 initVt_mem.2 initVt_mem.1 (by decide)⟩
 
 /-- The tables' vtables. -/
 theorem table_slots (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) : TableVtablesAt d := fun v hv ↦
-  ⟨slot_at hl hd v.vtable v.nCommitted tableNCommitted 56 (only_slots (tableSlots hv List.mem_cons_self))
+  ⟨vtableSlot_at hl hd v.vtable v.nCommitted tableNCommitted 56 (only_slots (tableSlots hv List.mem_cons_self))
       (tableVt_mem v hv) (by decide),
-    slot_at hl hd v.vtable v.padding tablePadding 56
+    vtableSlot_at hl hd v.vtable v.padding tablePadding 56
       (only_slots (tableSlots hv (List.mem_cons_of_mem _ List.mem_cons_self))) (tableVt_mem v hv) (by decide),
-    slot_at hl hd v.vtable v.fill tableFill 56
+    vtableSlot_at hl hd v.vtable v.fill tableFill 56
       (only_slots (tableSlots hv (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
       (tableVt_mem v hv) (by decide)⟩
 

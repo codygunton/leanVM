@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Prove.LateLink
+public import ProverAsm.Contract.Prove.Assembly
 public import ProverAsm.Contract.Prove.TableShared
 import ProverAsm.Heavy
 
@@ -15,8 +15,7 @@ starts the warm set there. The state comes from `ProveExecutionShared`'s precond
 
 `warmBase_shared`: the warm state (`WarmBase`) at `prove_execution`'s entry. `heldPre_shared`: the set is held there,
     off
-the call's stack, its objects and blocks. **`prove_execution_to_ood_shared`**: the run to 3748, whether or not
-`execute_with` dispatched.
+the call's stack, its objects and blocks. `ToOod.lean` runs the code from there.
 
 **Not covered**: a pool that was not set up at the start `ms` (`hwarm`). The shared state then allows a pool that is
     still
@@ -259,49 +258,6 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
       · exact (hrd _ ⟨_, by simp, hx⟩).elim (hfix · hq) (hgotf · hq)
     · exact (hsh.2 _ hq).2 o ho hx
 
-/-- **`prove_execution` from its entry in `cpu::prove`'s run to the end of `ood_sample` (3748)**, whether or not
-`execute_with` dispatched before. The pool was set up at the start `ms`: an earlier call did it.
-
-The premises that no theorem of the package gives are those of `prove_execution_to_ood_warm`, for each pool's names, and
-`warmBase_shared`'s. `h` is what `cpu_prove_shared` gives at the call. -/
-theorem prove_execution_to_ood_shared {k : Nat} {S : Nat}
-    {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes Trace Block)}
-    (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ H x program bl e
-      ks ebl kbl ρ mx)
-    (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
-    (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem)
-    (hthr : ∀ T, TopologyAt T mx.dmem → ∀ i, 0 < i → i < T →
-      ¬ InRange (scratchCell (σ.tls i) off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel))
-    (hP : ProverAsm.Commit.X64.Absorb.CodePlaced ProverAsm.Commit.X64.Keep.commitCode)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfImageSpec rt Sl)
-    (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
-    (hbuild : ∀ T pool wp sc, BuildStage rt (S + 8) T k pool wp cell tb sc fun σ2 lines' m1 m2 ↦
-      BuildMore (S + 8) σ2 T lines' m1 m2)
-    (hargs : ∀ T pool wp sc d σ1 m1,
-      At118 rt (warmHold σ tb T pool wp sc mx.dmem) mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
-      ∃ a, ArgsKnown (warmHold σ tb T pool wp sc mx.dmem) d m1 a ∧
-        BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
-    (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : ProverAsm.Commit.X64.Keep.jobStack S0 ≤ Sw)
-    (hS : ProverAsm.Commit.X64.Keep.commitStack S0 ≤ S + 8) (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
-    (hL : ProverX64V3Clmul.Shim.ProveExec.LayoutPre (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ mx)
-    (hM : LateCaller σ mx) :
-    ∃ T pool wp sc, WarmBase σ mx tb off (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp
-        cell sc ∧
-      Eventually (step1 Host.exe) (fun st ↦
-        (st.pc = Host.addrOf (k + 3748) ∧ AtOod rt (S + 8) T pool wp cell sc
-          (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
-          (publicInputDigest x.input) st.data) ∨
-        FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
-        ⟨mx, Host.addrOf k⟩ := by
-  obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm hthr
-  exact ⟨T, pool, wp, sc, hW, prove_execution_to_ood_warm (C := C)
-      hP hW hT hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hSl hlo
-    hX (hbuild T pool wp sc) (hargs T pool wp sc) hc hw hR hSw hS hbc hpre hL hM⟩
-
 end
 
 end
@@ -309,6 +265,5 @@ end
 #guard_axioms callImage_seg
 #guard_axioms warm_shared
 #guard_axioms warmBase_shared
-#guard_axioms prove_execution_to_ood_shared
 
 end ProverAsm.Contract.Prove.EntryImage

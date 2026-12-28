@@ -24,7 +24,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 LeanVM.Parameters
 
 /-! ## `drop_glue::<Trace>` -/
 
-theorem mem_of_foldl_erase {b : BitVec 64 × Nat} :
+private theorem mem_of_foldl_erase {b : BitVec 64 × Nat} :
     ∀ (bs l : List (BitVec 64 × Nat)), b ∈ bs.foldl List.erase l → b ∈ l
   | [], _, h => h
   | _ :: bs, _, h => List.mem_of_mem_erase (mem_of_foldl_erase bs _ h)

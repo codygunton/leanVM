@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 
 - `StartFacts.buildPre`: at directive 118 the build's precondition holds, at the arguments of the run
   (`buildIn_of_at118`), from the warm set, the image and the frame.
-- `hargs_of_run`: so the premise `hargs` of `prove_execution_to_ood_warm` (`FrontLinks.build` of the assembly) holds.
+- `hargs_of_run`: so `FrontLinks.build` of the assembly holds, and `ToOod.lean` uses it.
 
 **Open.** `BuildLink`, on the linked file; `PoolPlaced` and `TablesBuilt`, on the warm state; `BuildCaller` and
 `RunKnown`, on the caller of `prove_execution`.
@@ -371,8 +371,7 @@ theorem buildPre : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 := 
 
 end StartFacts
 
-/-- **The premise `hargs` of `prove_execution_to_ood_warm`**, for a run of the executor: at 118 the build starts, at the
-arguments of the run. -/
+/-- **`FrontLinks.build`**, for a run of the executor: at 118 the build starts, at the arguments of the run. -/
 theorem hargs_of_run {Block : Type} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl ebl kbl : List HeapBlock} {e : Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : Blocks}
         {ρ : Nat}
@@ -381,7 +380,8 @@ theorem hargs_of_run {Block : Type} {x : ProverAsm.Statement.Input} {program : P
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
     ∀ d σ1 m1, At118 rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
-      ∃ a, ArgsKnown Hw d m1 a ∧ BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1 := fun d σ1 m1 h1 ↦ by
+      ∃ a, ArgsKnown Hw d σ1 m1 a ∧ BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
+  intro d σ1 m1 h1
   obtain ⟨a, hk, hI⟩ := buildIn_of_at118 h1 h hL hC hrun
   exact ⟨a, hk, StartFacts.buildPre (rt := rt) (σ := σ) (mx := mx) ⟨W, P, hla, hT, hb, hc, h.2.1, h1.warm, h1.held, hI,
     by omega⟩⟩

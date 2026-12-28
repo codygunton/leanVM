@@ -27,7 +27,7 @@ process's first call is NOT covered.
 
 `FrontLinks` has the two links between the stages: `build`, that the state at 118 is one that the build starts from, and
 `commit`, that the state at 2656 is one that `commit_chain` starts from. `LateLink.lean` proves `commit`
-(`at2656_of_build`); `build` is a premise.
+(`at2656_of_build`), `BuildEntry.lean` proves `build` (`hargs_of_run`), and `ToOod.lean` puts them together.
 
 **The state `m₀`.** `ProveExecutionHeldPre` asks that the set is still held at `prove_execution`'s entry. A dispatch
 changes the pool's memory, so `m₀` must be after the last one. `WarmRestart.lean` takes `prove_execution`'s entry as
@@ -203,14 +203,11 @@ section
 variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
 
 /-- **`layout::build`'s contract** as this file takes it: `BuildSpec`'s conclusion for one pool. `BuildPre` asks
-`PoolReady`, so it is the warm pool's. A build that also sets a cold pool up can replace it. `More` is asked beside it,
-on the end's state and lines. -/
-def BuildStage (rt : Runtime) (S T k : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
-    (More : RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop) : Prop :=
+`PoolReady`, so it is the warm pool's. A build that also sets a cold pool up can replace it. -/
+def BuildStage (rt : Runtime) (S T k : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
   ∀ σ a, FragmentOrStop (Host.addrOf (k + 118)) (Host.addrOf (k + 2656))
     (BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a)
-    (fun m m' ↦ (∃ σ' lines', BuildEnd rt S σ σ' T pool wp cell tb sc lines' a m m' ∧ More σ' lines' m m') ∧
-      HoleKept m m')
+    (fun m m' ↦ (∃ σ' lines', BuildEnd rt S σ σ' T pool wp cell tb sc lines' a m m') ∧ HoleKept m m')
 
 /-- **The two links between the stages**, for the entry `mx` of `prove_execution` with the runtime at
 `σ` and Prove's entry `m`. `Known` is what the caller knows of the build's arguments besides `BuildPre`: that they are
@@ -221,13 +218,12 @@ the execution's, so that the model's `build` has a result.
   input. -/
 structure FrontLinks (rt : Runtime) (H : HoldSet) (m : MachineData) (S T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (σ : RtState) (mx : MachineData) (iv pi : Digest256)
-    (Known : MachineData → MachineData → BuildArgs → Prop)
-    (More : RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop) : Prop where
+    (Known : MachineData → RtState → MachineData → BuildArgs → Prop) : Prop where
   build : ∀ d σ1 m1, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 →
-    ∃ a, Known d m1 a ∧ BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
-  commit : ∀ d σ1 m1 a σ2 lines' m2, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 → Known d m1 a →
+    ∃ a, Known d σ1 m1 a ∧ BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
+  commit : ∀ d σ1 m1 a σ2 lines' m2, At118 rt H m S σ T pool wp cell tb sc mx d σ1 m1 → Known d σ1 m1 a →
     BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 → BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 →
-    More σ2 lines' m1 m2 → HeldTo m S σ2 T { sc with lines := lines' } m2 → HoleUnmapped m2.dmem →
+    HeldTo m S σ2 T { sc with lines := lines' } m2 → HoleUnmapped m2.dmem →
     ∃ msg p len w, At2656 rt S σ2 T pool wp cell { sc with lines := lines' } msg iv pi p len w m2
 
 /-! ## The front: the entry to 118 -/
@@ -443,10 +439,9 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl) (hX : HeadRepr XR)
     {iv pi : Digest256}
-    {Known : MachineData → MachineData → BuildArgs → Prop}
-    {More : RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
-    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc More)
-    (links : FrontLinks rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) T pool wp cell tb sc σ mx iv pi Known More)
+    {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
+    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
+    (links : FrontLinks rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) T pool wp cell tb sc σ mx iv pi Known)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
       mx)
@@ -466,13 +461,13 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
   dsimp only at h1
   obtain ⟨a, hk, hB⟩ := links.build d σ1 m1 h1
   refine (hbuild σ1 a m1 hB).mono fun st hs ↦ ?_
-  rcases hs with ⟨hpc, ⟨σ2, lines', hE, hq⟩, hh⟩ | hs
+  rcases hs with ⟨hpc, ⟨σ2, lines', hE⟩, hh⟩ | hs
   swap
   · exact .inr (.inr hs)
   have hlive : ∀ b ∈ a.taken, b ∈ σ1.live := fun b hb ↦
     hB.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
   have hR := h1.warm.image.buildEnd W.image h1.warm.ready hlive hE
-  obtain ⟨msg, p, len, w, hA⟩ := links.commit d σ1 m1 a σ2 lines' st.data h1 hk hB hE hq hR
+  obtain ⟨msg, p, len, w, hA⟩ := links.commit d σ1 m1 a σ2 lines' st.data h1 hk hB hE hR
     fun q hx ↦ hh q hx (h1.warm.hole q hx)
   exact .inl ⟨hpc, σ2, lines', msg, p, len, w, hA, hR⟩
 
@@ -486,10 +481,9 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl) (hX : HeadRepr XR)
     {iv pi : Digest256}
-    {Known : MachineData → MachineData → BuildArgs → Prop}
-    {More : RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
-    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc More)
-    (links : FrontLinks rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) T pool wp cell tb sc σ mx iv pi Known More)
+    {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
+    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
+    (links : FrontLinks rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) T pool wp cell tb sc σ mx iv pi Known)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)

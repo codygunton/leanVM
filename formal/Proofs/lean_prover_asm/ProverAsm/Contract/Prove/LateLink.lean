@@ -8,9 +8,8 @@ import ProverAsm.Heavy
 # From 118 to `At2656`
 
 `at2656_of_build` gives all that `commit_chain` asks at 2656, from the state at 118, `BuildPre` there and the build's
-end. So the link between the build and the commitment needs no premise on the machine but `BuildMore`, which
-`layout::build`'s contract does not say, and two facts on the linked file (`CommitLink`, and that the end of
-`CLAIM_ONCE_VTABLE` does not wrap around).
+end. So the link between the build and the commitment needs no premise on the machine but two facts on the linked file
+(`CommitLink`, and that the end of `CLAIM_ONCE_VTABLE` does not wrap around).
 
 A byte that is in no heap block, off the stack and the frame, and not held, is as it was over the build
 (`At118.quiet`). The program's IV, the public input and the frame's slot `472` go that way.
@@ -130,22 +129,86 @@ theorem lateStat_flat (ht : sc.tbs 0 = tb) (hq : InRegions (lateStat sc) q ∨ T
         · exact .inl ⟨_, lateRo_fixed hr, hx⟩
   · exact .inl (threadRo_fixed hq)
 
-/-- **What the build's contract does not say of its end**, in lane B's terms: the message's block is no worker's new
-line; the trace's blocks are those of the run at 118; and the layout's placements are in a live block of their own, at
-the slots `1976` and `1984`. -/
-structure BuildMore (S : Nat) (σ2 : RtState) (T : Nat) (lines' : Nat → BitVec 64 × Nat) (m1 m2 : MachineData) :
-    Prop where
-  line : ∀ i < T, msgBlock m1 m2 ≠ lineBlock (lines' i)
-  same : traceBlocks m2.dmem (frameAt m2 536) = traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)
-  place : ∃ p len, PlacementsAt S σ2 (traceBlocks m2.dmem (frameAt m2 536)) p len m2
+/-- The heap block of the layout's placements at 118: the `Vec` at `72` of the layout. -/
+def layoutVec (m1 : MachineData) : BitVec 64 × Nat := vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24
 
 /-- **What is known of the build's arguments** at 118: they are those of a run of the executor, at the layout that the
-code computed and that the model computes; the blocks of the run's trace are none that the warm set hides. -/
-def ArgsKnown (H : HoldSet) (d m1 : MachineData) (a : BuildArgs) : Prop :=
+code computed and that the model computes; the blocks of the run's trace are none that the warm set hides; and the
+layout's placements are in a live block that is none of the run's. -/
+def ArgsKnown (H : HoldSet) (d : MachineData) (σ1 : RtState) (m1 : MachineData) (a : BuildArgs) : Prop :=
   (∃ (prog : LeanIsaProgram) (κ : Nat) (img : MemoryImage κ) (steps : Array Step), RunRows prog img steps a ∧
     a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps)) ∧
   a.layout = proveLayoutOfLoc.layoutRs d ∧
-  ∀ b ∈ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∉ H.L
+  (∀ b ∈ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∉ H.L) ∧
+  layoutVec m1 ∈ σ1.live ∧ layoutVec m1 ∉ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)
+
+/-- **The layout's placements at the build's end**: the build moves the layout's 208 bytes into the `Witness` and
+leaves the placements' block live. -/
+theorem placements_of_build (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) (hl : layoutVec m1 ∈ σ1.live)
+    (hn : layoutVec m1 ∉ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)) :
+    ∃ p len, PlacementsAt S σ2 (traceBlocks m2.dmem (frameAt m2 536)) p len m2 := by
+  obtain ⟨_, -, hr, -, -, -, hD, -, -, -, -, -, -, -, -, -, -, hsame, hlay⟩ := id hE
+  obtain ⟨-, -, -, hrt, -, -, -, -, -, hat, -, hin, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, hnw, hpl, -⟩ := id hB
+  obtain ⟨-, -, -, -, -, -, -, ⟨p, ⟨cp, hv0, hv1, hv2, hle, -⟩, -⟩, -⟩ := id hat
+  have h80 : off (off (proveBuildLoc.layout m1) 72) 8 = off (proveBuildLoc.layout m1) 80 := by
+    unfold off
+    rw [BitVec.add_assoc]
+    rfl
+  have h88 : off (off (proveBuildLoc.layout m1) 72) 16 = off (proveBuildLoc.layout m1) 88 := by
+    unfold off
+    rw [BitVec.add_assoc]
+    rfl
+  have hb : layoutVec m1 = (p, 24 * cp) := by
+    unfold layoutVec vecBlock
+    rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt hv0).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt hv1).2, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq]
+  have hb' : vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24 = (p, 24 * cp) := hb
+  rw [hb] at hl hn
+  rw [hb'] at hnw hpl
+  have h0 : 0 < 24 * cp := (hrt.2.2.1.2.2 _ hl).2.2.2.2.1
+  have off1 := fun q (hq : InRange p (24 * cp) q) ↦ hin q (hpl q hq).1
+  -- a word of the layout, moved into the `Witness`
+  have mv : ∀ {o v : Nat}, o + 8 ≤ 208 → UsizeAt m1.dmem (off (proveBuildLoc.layout m1) o) v →
+      UsizeAt m2.dmem (frameAt m2 (1896 + o)) v := fun {o v} ho h ↦ ⟨h.1, fun i hi ↦ by
+    have hi8 : i < 8 := hi
+    have h1 := hlay (o + i) (by omega)
+    have e1 : off (proveBuildLoc.layout m1) (o + i) = off (proveBuildLoc.layout m1) o + BitVec.ofNat 64 i := by
+      unfold off
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have e2 : off (proveBuildLoc.witness m1) (72 + (o + i)) = frameAt m2 (1896 + o) + BitVec.ofNat 64 i := by
+      show rspOf m1 + BitVec.ofNat 64 1824 + BitVec.ofNat 64 (72 + (o + i)) =
+        rspOf m2 + BitVec.ofNat 64 (1896 + o) + BitVec.ofNat 64 i
+      rw [hr, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
+        show 1824 + (72 + (o + i)) = 1896 + o + i by omega]
+    rw [e1, e2] at h1
+    exact h1.trans (h.2 i hi)⟩
+  rw [h80] at hv1
+  rw [h88] at hv2
+  refine ⟨p, _, {
+    block := ⟨cp, hle, hD.2.1 _ hl (fun hx ↦ ?_) fun hx ↦ hn (List.mem_append_left _ hx), fun hx ↦ ?_, hnw, ?_⟩
+    ptrW := ProverAsm.Bus.X64.wordAt_of_usizeAt (mv (o := 80) (by decide) hv1)
+    lenW := ProverAsm.Bus.X64.wordAt_of_usizeAt (mv (o := 88) (by decide) hv2) }⟩
+  · obtain ⟨i, hi, he⟩ := List.mem_map.mp hx
+    refine (off1 p (inRange_self h0)).2.2.2.2.1 ⟨lineBlock (sc.lines i), List.mem_flatMap.mpr ⟨i, hi,
+      List.mem_cons_of_mem _ List.mem_cons_self⟩, ?_⟩
+    rw [he]
+    exact inRange_self h0
+  · refine hn (List.mem_append_right _ ?_)
+    rw [← hsame]
+    have e536 : proveBuildLoc.trace m1 = frameAt m2 536 := by
+      show rspOf m1 + _ = rspOf m2 + _
+      rw [hr]
+    rw [e536]
+    exact hx
+  · rw [hr]
+    refine Fragment.apart_of_disjoint h0 (Nat.succ_pos _) hnw ?_ fun q hq ↦ (off1 q hq).2.1
+    have h0 := hrt.1.1
+    have h1 := hrt.1.2.1
+    unfold NoWrap
+    rw [Fragment.sub_toNat h0]
+    omega
 
 omit [Kraken.Labels] in
 /-- The stack and the frame, as one range. -/
@@ -165,9 +228,9 @@ theorem stack_split {m : MachineData} {q : BitVec 64}
 /-- **The state at 2656**, from the state at 118, `BuildPre` there and the build's end. -/
 theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
-    (h1 : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1) (hk : ArgsKnown H d m1 a)
+    (h1 : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1) (hk : ArgsKnown H d σ1 m1 a)
     (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
-    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) (hM : BuildMore S σ2 T lines' m1 m2)
+    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {x : PublicInput}
     (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
@@ -177,7 +240,7 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
     ∃ msg p len w, At2656 rt S σ2 T pool wp cell { sc with lines := lines' } msg
       (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
       (publicInputDigest x) p len w m2 := by
-  obtain ⟨⟨prog, κ, img, steps, hrows, hl⟩, hlr, hhid⟩ := hk
+  obtain ⟨⟨prog, κ, img, steps, hrows, hl⟩, hlr, hhid, hvl, hvn⟩ := hk
   obtain ⟨bs, hrt, -, -, hregs, hslots, -, -, -, -, hmu⟩ := id h1.layout
   have h13 : reg m1 .r13 = reg mx .r9 := (hregs (.r13, fun m ↦ reg m .r9) (by simp [proveLayoutOfLoc])).trans
     (h1.head.args .r9 (by simp))
@@ -185,14 +248,14 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
     (h1.head.args .rsi (by simp))
   have h8 : reg d .r8 = reg mx .r8 := h1.head.args .r8 (by simp)
   obtain ⟨msg, hL, hne⟩ := lateState_of_build hS h htb h1.warm hB hE hR hhole hrows hl (hlr ▸ hmu)
-    (by rw [h13]; exact hrate) hM.line
-  obtain ⟨_, -, hr, -, hregs2, -, hD, -, -, -, -, hfresh, htr, hlive, hreg, -⟩ := id hE
+    (by rw [h13]; exact hrate)
+  obtain ⟨_, -, hr, -, hregs2, -, hD, -, -, -, -, hfresh, htr, hlive, hreg, -, -, hsame, -⟩ := id hE
   have hfr : ∀ k, frameAt m1 k = frameAt m2 k := fun k ↦ by
     unfold frameAt
     rw [hr]
   have e536 : proveBuildLoc.trace m1 = frameAt m2 536 := hfr 536
-  rw [e536] at htr hlive hreg
-  obtain ⟨p, len, hpl⟩ := hM.place
+  rw [e536] at htr hlive hreg hsame
+  obtain ⟨p, len, hpl⟩ := placements_of_build hB hE hvl hvn
   have hRt1 := hB.2.2.2.1
   have hF1 := hB.2.2.1
   have hreg0 : ∀ q, InRegions (proveBuildLoc.frame m1) q → Fragment.InFrag m1 2888 q := by
@@ -273,7 +336,7 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
     start := hL.oodStart h htb
     trace := ⟨_, _, _, htr⟩
     regions := hreg
-    lend := lendOff_build hB hr hD hlive (fun b hb ↦ ?_) hL.capLe hM.same
+    lend := lendOff_build hB hr hD hlive (fun b hb ↦ ?_) hL.capLe hsame
       (fun q hq ↦ ⟨fun hx ↦ hoffF q hq (h1.poolIn q (.inl hx)), fun i h0 hi hx ↦
         hoffF q hq (h1.poolIn q (.inr ⟨i, h0, hi, hx⟩))⟩)
       fun q hq ↦ ⟨fun hx ↦ hoffF q hq (h1.flat q (lateStat_flat htb (.inl hx))), fun hx ↦
@@ -295,70 +358,10 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit
 
 end
 
-section
-variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
-  {σ₀ : RtState} {m₀ : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
-  {Trace Block : Type}
-  {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
-  {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
-  {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Trace Block)} {ks : ProverAsm.Model.Orch.Blocks}
-  {ρ : Nat} {σ : RtState} {mx : MachineData}
-
-/-- **`prove_execution` from its entry to the end of `ood_sample` (3748), from a warm state `m₀`,
-    with `At2656` proved.** The
-pool, `TOPOLOGY` and `TABLES` are ready at `m₀` (`WarmBase`),
-    and nothing dispatched since (`h`). `WarmRestart.lean` gives
-both at `prove_execution`'s entry. The first call of a process has no theorem.
-
-The premises that no theorem of the package gives: `W` and `hT`; `hX`; `hL` and `hM`, on the caller; `hbuild`, the
-build's contract with `BuildMore` and `HoleKept`; `hargs`, that `BuildPre` holds at 118 for a run's arguments; `hc` and
-`hw`, on the linked file; and the contracts of the runtime. -/
-theorem prove_execution_to_ood_warm (hP : ProverAsm.Commit.X64.Absorb.CodePlaced ProverAsm.Commit.X64.Keep.commitCode)
-    (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
-    (hT : ProverAsm.Statement.Build.X64.GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfImageSpec rt Sl)
-    (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
-    (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc fun σ2 lines' m1 m2 ↦ BuildMore (S + 8) σ2 T lines' m1 m2)
-    (hargs : ∀ d σ1 m1,
-      At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
-      ∃ a, ArgsKnown (warmHold σ₀ tb T pool wp sc m₀.dmem) d m1 a ∧
-        BuildPre rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
-    (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : ProverAsm.Commit.X64.Keep.jobStack S0 ≤ Sw)
-    (hS : ProverAsm.Commit.X64.Keep.commitStack S0 ≤ S + 8) (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
-    (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) shimRepr XR rt
-      (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
-    (hL : ProverX64V3Clmul.Shim.ProveExec.LayoutPre (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ mx)
-    (hM : LateCaller σ mx) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + 3748) ∧ AtOod rt (S + 8) T pool wp cell sc
-        (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
-        (publicInputDigest x.input) st.data) ∨
-      FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
-      ⟨mx, Host.addrOf k⟩ := by
-  obtain ⟨-, -, hprog, -, -, -, -, hpi, hρ, h1, h4, hobj⟩ := h.1.1
-  refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hSl hlo hX hbuild
-    ⟨hargs, fun d σ1 m1 a σ2 lines' m2 h1' hk hB hE hq hH hh ↦ at2656_of_build (by omega) W.image W.tbs hc hw h1' hk hB
-      hE hq hH hh hprog hpi (fun r hr ↦ ⟨(hM r hr).1, ?_⟩) (hρ ▸ ⟨h1, h4⟩)⟩ hR hSw hS hbc h hL hM
-  simp only [lateObjs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl
-  · have hn := (hobj (reg mx .rsi, 216) (by simp)).2.1
-    unfold NoWrap at hn ⊢
-    dsimp only at hn ⊢
-    rw [ProverAsm.Statement.Commit.off, num_add (by omega)]
-    omega
-  · exact (hobj (reg mx .r8, 48) (by simp)).2.1
-
-end
-
 end
 
 #guard_axioms At118.quiet
 #guard_axioms at2656_of_build
 #guard_axioms CommitSizes.window
-#guard_axioms prove_execution_to_ood_warm
 
 end ProverAsm.Contract.Prove.EntryImage
