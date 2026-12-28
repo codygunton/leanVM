@@ -14,6 +14,9 @@ is `0`. So each dispatch goes to the pool.
 The host stays a variable. `HostFacts` and `ThreadFacts` speak of its layout. The places of the code, the entry of the
 job's vtable and the contracts of the runtime, of the pool and of `run_layers` are premises on the host, not on the
 state. This file says nothing of them.
+
+`br_at_two` and `rb_at_two` are the preconditions `BrAt` and `RbAt` of the two jobs' claims, at the closure's entry in
+this thread (a dispatch of one worker), from the same premises on the host.
 -/
 
 namespace ProverAsm.Witness.TwoState
@@ -27,8 +30,8 @@ open ProverAsm.Witness.EntryLoaded (nat_ofNat nat_add)
 open ProverAsm.Statement (tableRegions tableAlign)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.RunLayers.Wide (RunLayersLive)
-open ProverX64V3Clmul.Ntt.BuiltRows (Arm BrArgs)
-open ProverX64V3Clmul.Ntt.Rebuild (RbArgs)
+open ProverX64V3Clmul.Ntt.BuiltRows (Arm BrArgs BrAt)
+open ProverX64V3Clmul.Ntt.Rebuild (RbArgs RbAt)
 open ProverX64V3Clmul.Ntt.RowsDisp
 
 -- The labels are the host's, not those of the model states that this file imports.
@@ -80,6 +83,11 @@ def BrPremises [Host] (X : PubSite) (W : Call → MachineData → Prop) (v : Arm
 def RunPremises [Host] (S kb ka kf kr kl N0 : Nat) : Prop :=
   ∃ (c : Call) (x : RbArgs) (d : MachineData), DispPremises runSite S c x.Out d ∧
     RbJob runSite c x kb ka kf kr kl N0 ∧ RunPre c x d
+
+/-- **The state at the entry of a job's closure** in this thread, as at the base. -/
+def eR [Host] [End] (G C : Label → Nat) : MachineData where
+  regs := { rsp := 0x200FFDA8 }
+  dmem := dR G C
 
 end
 
@@ -557,6 +565,40 @@ theorem rb_job (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536)
   dtp := (loader_at (m := mR G C) hF (data_rows itT) rfl).scratch
   cxa := (loader_at (m := mR G C) hF (data_rows itT) rfl).cxa
 
+/-! ## The jobs' preconditions -/
+
+/-- The entry of a job's closure in this thread: RSP is the frame's base. -/
+theorem lone_rows : rspOf (eR G C) = (cR G C S).fbase := by
+  rw [base_rows]
+  rfl
+
+/-- **`BrAt` holds in this state**, for the claim of all tasks in this thread with a stack of `Sj` bytes. -/
+theorem br_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {X : PubSite}
+    (hX : (X.vtl, X.tramp) ∈ rowsVtables) {v : Arm} {e : BitVec 64} {Sj : Nat}
+    (J : BrJob X (cR G C S) (brT v e) kb ka kf kr N0) (hSj : Sj + 1368 ≤ S) (hrt : (wrt 64).budget + 288 ≤ Sj)
+    (hN0 : (wrt 64).budget + N0 + 208 ≤ Sj) :
+    BrAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (X.job (cR G C S)) cellW sT (scW C).lines (eR G C))
+      (brT v e) kb ka kf kr N0 := by
+  have hp : Pre X (cR G C S) := pre_rows hF hT hS (by omega) hX
+  have hO : ∀ q, (brT v e).Out q → 0x20001000 ≤ q.toNat ∧ q.toNat < 0x20010000 := fun q h => by
+    have := br_out h
+    omega
+  have L : (cR G C S).Rec (brT v e).Out sT (scW C).lines (eR G C).dmem := Call.Rec.base hp
+  exact J.lone L hp (out_rows hF hT hS hO) (out_ro_rows hF hX hO) hSj lone_rows (fun _ _ => rfl) hrt hN0
+
+/-- **`RbAt` holds in this state**, for the claim of both batches in this thread. -/
+theorem rb_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {Sj : Nat}
+    (J : RbJob runSite (cR G C S) rbT kb ka kf kr kl N0) (hSj : Sj + 1368 ≤ S) (hrt : (wrt 64).budget + 448 ≤ Sj)
+    (hN0 : (wrt 64).budget + N0 + 368 ≤ Sj) (hSf : 504 ≤ Sj) :
+    RbAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (runSite.job (cR G C S)) cellW sT (scW C).lines (eR G C))
+      rbT kb ka kf kr kl N0 := by
+  have hp : Pre runSite (cR G C S) := pre_rows hF hT hS (by omega) sites_mem.2.2
+  have hO : ∀ q, rbT.Out q → 0x20001000 ≤ q.toNat ∧ q.toNat < 0x20010000 := fun q h => by
+    have := rb_out h
+    omega
+  have L : (cR G C S).Rec rbT.Out sT (scW C).lines (eR G C).dmem := Call.Rec.base hp
+  exact J.lone L hp (out_rows hF hT hS hO) (out_ro_rows hF sites_mem.2.2 hO) hSj lone_rows (fun _ _ => rfl) hrt hN0 hSf
+
 /-! ## The three dispatches -/
 
 /-- A word of the frame, in the runtime's form. -/
@@ -611,6 +653,8 @@ end
 
 end
 
+#guard_axioms br_at_two
+#guard_axioms rb_at_two
 #guard_axioms br1_premises_two
 #guard_axioms br2_premises_two
 #guard_axioms run_premises_two
