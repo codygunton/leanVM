@@ -20,8 +20,7 @@ the package runs that path. What a cold theorem must give to replace this one is
 - the heap blocks of the pool, of the scratches' lines and of `TABLES` (`WarmBlock`), which are hidden;
 - the hole, which is unmapped.
 
-`WarmStart` is the premise at the entry, and `WarmPre.start` gives it from the premise of a legal warm call.
-`WarmStart.hold` gives `HoldEntry`, which `entry_held_spec` asks. `poolReady_held` and `gPowTables_held` give the pool
+`WarmBase` is a warm state, where the set starts (`warmHold_held`). `poolReady_held` and `gPowTables_held` give the pool
 and `TABLES` ready at a later state from `Held` there.
 -/
 
@@ -240,27 +239,6 @@ theorem gPowTables_held (hT : GPowTablesAt σ d) (h : CallImage proveImage σ tb
     refine h'.own _ (.inr (.inl (hflat i hi))) (fun hh ↦ ?_) ho
     exact isNone_not_some (h'.hole _ (.inr (.inl (hflat i hi))) hh) hm) h56 hlive hbuf
 
-/-- **The bytes of the warm set that are not the image's**: the workers' thread-local bytes and the hidden blocks. -/
-def WarmOwn (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
-  (∃ i < T, TlsByte sc i q) ∨ ∃ b ∈ σ.live, WarmBlock σ T pool wp sc d b ∧ InRange b.1 b.2 q
-
-/-- **The warm set is off a call's objects**, but for the hole: the image is (`HeldApart`), and `hcall` says it of the
-rest. -/
-theorem warm_call (h : CallImage proveImage σ tb off n unit R buf cap m)
-    (hcall : ∀ q, CallByte n unit R buf cap m q → ¬ WarmOwn σ T pool wp sc m.dmem q)
-    (hq : (warmHold σ tb T pool wp sc m.dmem).F q) (hh : ¬ InHole q) : ¬ CallByte n unit R buf cap m q := by
-  intro hc
-  rcases hq with hq | (⟨r, hr, hq⟩ | ⟨r, hr, hq⟩ | hq | hq) | hq
-  · exact hh hq
-  · exact ((h.held.held r (List.mem_append_left _ hr)).2 q hq).2.2 hc
-  · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-    exact ((h.held.held (addrOf l.1, l.2)
-      (List.mem_append_right _ (List.mem_map.mpr ⟨l, warmStatics_prove l hl, rfl⟩))).2 q hq).2.2 hc
-  · exact ((h.held.cells (tb + addrOf inTaskDtpoffLabel, 1)
-      (List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), by decide +kernel, rfl⟩)).2 q hq).2.2 hc
-  · exact hcall q hc (.inl hq)
-  · exact hcall q hc (.inr hq)
-
 /-- **The warm set is off the GOT slots.** -/
 theorem warm_got (h : CallImage proveImage σ tb off n unit R buf cap m) (hP : PoolReady σ T pool wp cell sc m.dmem)
     (hg : GotSlots σ m.dmem) (hh : HoleUnmapped m.dmem) : ∀ l ∈ runtimeSyms, ∀ i < 8,
@@ -370,33 +348,16 @@ theorem startStatics_mapped (h : CallImage proveImage σ tb off n unit R buf cap
 
 end
 
-/-! ## At Prove's entry -/
+/-! ## A warm state -/
 
 section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop}
   {tb cell pool wp : BitVec 64} {off T : Nat} {sc : Scratches}
 
-/-- **The premise of a warm call at Prove's entry**, beside `EntryHyp`: the image, the pool that an earlier call left,
-the dispatcher in no task, the hole unmapped; no object of the call is in the pool's or the threads' memory; no
-thread-local
-byte of a worker is one that the image fixes; and (`threads`) the dispatcher's `IN_TASK` is in no other thread's
-`SCRATCH`: the thread-local blocks of two threads are apart. -/
-structure WarmStart (b : ProverX64V3Clmul.Shim.Ctx) (R : BitVec 64 → Prop) (tb : BitVec 64) (off T : Nat)
-    (pool wp cell : BitVec 64) (sc : Scratches) : Prop where
-  image : CallImage proveImage b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0
-  poolReady : PoolReady b.σ₀ T pool wp cell sc b.m0.dmem
-  tbs : sc.tbs 0 = tb
-  offEq : sc.off = off
-  inTask : ProverAsm.Runtime.WordAt b.m0.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
-  hole : HoleUnmapped b.m0.dmem
-  call : ∀ q, CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q → ¬ WarmOwn b.σ₀ T pool wp sc b.m0.dmem q
-  cells : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q
-  threads : ∀ i, 0 < i → i < T →
-    ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
-
-/-- **A warm state** `m₀`, the runtime at `σ₀`, from which the assembly holds the warm set: `WarmStart` without the
-facts on the call's objects. `m₀` is Prove's entry (`WarmStart.base`), or a later state, after code that dispatched
-(`WarmRestart.lean`). `n` to `cap` are the image's names for the call at `m₀`. -/
+/-- **A warm state** `m₀`, the runtime at `σ₀`, from which the assembly holds the warm set: the image, the
+pool ready, the dispatcher in no task, the hole unmapped; no thread-local byte of a worker is one that the image fixes;
+and (`threads`) the dispatcher's `IN_TASK` is in no other thread's `SCRATCH`. `WarmRestart.lean` gives it at
+`prove_execution`'s entry. `n` to `cap` are the image's names for the call at `m₀`. -/
 structure WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
     (buf : BitVec 64) (cap T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) : Prop where
   image : CallImage proveImage σ₀ tb off n unit R buf cap m₀
@@ -409,125 +370,6 @@ structure WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off 
   threads : ∀ i, 0 < i → i < T →
     ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
 
-theorem WarmStart.base {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {tb : BitVec 64} {off T : Nat}
-    {pool wp cell : BitVec 64} {sc : Scratches} (W : WarmStart b R tb off T pool wp cell sc) :
-    WarmBase b.σ₀ b.m0 tb off (frameSize + b.S) 1 R b.buf b.cap T pool wp cell sc :=
-  ⟨W.image, W.poolReady, W.tbs, W.offEq, W.inTask, W.hole, W.cells, W.threads⟩
-
-/-- What a warm call of Prove holds from its entry. -/
-noncomputable abbrev WarmStart.set (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64)
-    (sc : Scratches) : HoldSet := warmHold b.σ₀ tb T pool wp sc b.m0.dmem
-
-omit [Host] in
-/-- The bytes of a list of words that lie in `R`. -/
-theorem words_area {d : DataMem} {a : BitVec 64} {ws : List Nat} (h : ProverAsm.Statement.WordsAt R d a ws) {i : Nat}
-    (hi : i < 8 * ws.length) : R (a + BitVec.ofNat 64 i) ∧ (d.get? (a + BitVec.ofNat 64 i)).isSome := by
-  have hl : i % 8 < (ProverAsm.Statement.leBytes 8 (ws[i / 8]'(by omega))).length := by
-    simp only [ProverAsm.Statement.leBytes, List.length_map, List.length_range]
-    omega
-  have h1 := (h.2 (i / 8) (by omega)).2.2 (i % 8) hl
-  have h2 := (h.2 (i / 8) (by omega)).2.1 (i % 8) hl
-  rw [ProverAsm.Statement.at', ProverAsm.Statement.at', ProverAsm.Runtime.add_ofNat_add, Nat.div_add_mod] at h1
-  rw [ProverAsm.Statement.at', ProverAsm.Runtime.add_ofNat_add, Nat.div_add_mod] at h2
-  exact ⟨h1, by rw [h2]; rfl⟩
-
-/-- **The warm set is held at Prove's entry.** The premise `hR`: the input's areas have no byte of the hole. -/
-theorem WarmStart.hold (W : WarmStart b R tb off T pool wp cell sc) (he : EntryHyp b x R)
-    (hR : ∀ p, R p → ¬ InHole p) : HoldEntry b (WarmStart.set b tb T pool wp sc) R where
-  mem := rfl
-  held := warmHold_held W.image he.rt.2.2.1 W.poolReady W.hole
-  got := warm_got W.image W.poolReady he.rt.2.2.2.2.1 W.hole
-  statics := startStatics_mapped W.image
-  areas p hp _ := hR p hp
-  objs := by
-    have hw : ∀ i < 192, R (b.inp + BitVec.ofNat 64 i) ∧ (b.m0.dmem.get? (b.inp + BitVec.ofNat 64 i)).isSome := by
-      intro i hi
-      obtain ⟨-, -, -, A, pI, pH, pA, pNB, pNL, pS, pE, pV, -, hw, -⟩ := he.input
-      refine words_area hw ?_
-      have h6 : (ProverAsm.Statement.publicInputWords x.input).length = 6 := rfl
-      simp only [List.length_append, List.length_cons, List.length_nil, h6]
-      exact hi
-    intro o ho i hi hq
-    simp only [ProverX64V3Clmul.Shim.Ctx.callObjs, List.mem_cons, List.not_mem_nil, or_false] at ho
-    have hc : ∀ q, (b.m0.dmem.get? q).isSome → (WarmStart.set b tb T pool wp sc).F q →
-        ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q :=
-      fun q hm hq ↦ warm_call W.image W.call hq (hole_isSome W.hole hm)
-    rcases ho with rfl | rfl | rfl | rfl
-    · have hb : rspOf b.m0 - BitVec.ofNat 64 (frameSize + b.S) = b.base - BitVec.ofNat 64 b.S := by
-        rw [ProverX64V3Clmul.Shim.Ctx.base, BitVec.ofNat_add, BitVec.sub_sub]
-      refine hc _ ?_ hq (.inr (.inr (.inr ?_)))
-      · have := he.stack.2.2 i (by omega)
-        rwa [hb] at this
-      · rw [scratchRet, hb, Nat.add_comm frameSize]
-        exact inRange_offset hi
-    · exact hc _ (hw i hi).2 hq (.inl (hw i hi).1)
-    · refine hc _ ?_ hq (.inr (.inl (inRange_offset hi)))
-      by_cases h16 : i < 16
-      · exact (words_area he.output.2.2.1 (i := i) (by simpa using h16)).2
-      · have := he.output.2.2.2.1 (i - 16) (by dsimp only at hi; omega)
-        rwa [ProverAsm.Statement.at', ProverAsm.Runtime.add_ofNat_add, show 16 + (i - 16) = i by omega] at this
-    · have hcap : b.cap ≠ 0 := by
-        intro h0
-        dsimp only at hi
-        omega
-      have hm := (he.output.2.2.2.2 hcap).2.2.1 i (by rw [Nat.one_mul]; exact hi)
-      exact hc _ hm hq (.inr (.inr (.inl (by rw [Nat.one_mul]; exact inRange_offset hi))))
-
-/-- **A legal warm call gives `WarmStart`** (`WarmPre`, `ReturnsWarm.lean`). The premise `hmain`: the thread record of
-the calling thread, which the pool's array names, is in none of the call's objects. `WarmPre` says it of the other
-workers' records only. `hthr` is `WarmStart.threads`. -/
-theorem WarmPre.start {Sr Sw : Nat} {M : BitVec 64 → Prop} {retAddr : Int64}
-    (h : WarmPre proveImage Sr Sw (frameSize + b.S) 1 x R b.buf b.cap b.m0 retAddr b.rt b.σ₀ tb cell off M
-      (.warm T pool wp sc))
-    (hmain : 2 ≤ T → ProverAsm.Runtime.WordAt b.m0.dmem (onceAddr wp 0) 4 0 → ∀ q,
-      InRange (threadOf b.m0.dmem wp 0) threadBytes q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
-    (hthr : ∀ i, 0 < i → i < T →
-      ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)) :
-    WarmStart b R tb off T pool wp cell sc := by
-  obtain ⟨h1, h2, h3⟩ := h.pool
-  refine ⟨h.image, h3, h1, h2, h.ready.inTask, h.entry.2.2.2.2.2.2.2.2.2.2, fun q hc hw ↦ ?_,
-    fun i hi q hq ⟨r, hr, hin⟩ ↦ ?_, hthr⟩
-  · have hM : ∀ q, PoolSt.mem b.σ₀ b.m0.dmem (.warm T pool wp sc) q →
-        ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q :=
-      fun q hq hc ↦ h.apart q hc (h.poolMem q hq)
-    have hcell : ∀ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → InRegions (sc.regions T) q :=
-      fun i hi hq ↦ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
-    rcases hw with ⟨i, hi, hq | hq⟩ | ⟨a, ha, hw, hq⟩
-    · exact hM q (.inr (.inl (hcell i hi hq))) hc
-    · by_cases h0 : 0 < i
-      · exact hM q (.inr (.inr (.inl ⟨i, h0, hi, hq⟩))) hc
-      · obtain rfl : i = 0 := by omega
-        rcases hq with hq | hq
-        · refine h.apart q hc (h.ready.thread q (.inr (.inl ?_)))
-          rw [h3.1.2.2.2.2.1]
-          exact hq
-        · exact absurd hq.1 (Nat.lt_irrefl 0)
-    · rcases hw with ⟨hT, rfl | rfl | ⟨i, hi, ho, rfl⟩ | ⟨i, h0, hi, rfl⟩⟩ | ⟨i, hi, rfl⟩ | hw
-      · exact hM q (.inl ⟨hT, .inl hq⟩) hc
-      · exact hM q (.inl ⟨hT, .inr (.inl hq)⟩) hc
-      · by_cases h0 : 0 < i
-        · have hthr := (((h3.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho)
-          exact hM q (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl (hthr ▸ hq)⟩⟩))) hc
-        · obtain rfl : i = 0 := by omega
-          exact hmain hT ho q hq hc
-      · exact hM q (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl hq⟩⟩))) hc
-      · exact hM q (.inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
-          List.mem_cons_of_mem _ List.mem_cons_self⟩,
-          hq⟩)) hc
-      · exact h.apart q hc (h.ready.tablesMem q ⟨a, hw, hq⟩)
-  · have hMq : M q := by
-      rcases hq with hq | hq
-      · exact h.poolMem q (.inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩))
-      · by_cases h0 : 0 < i
-        · exact h.poolMem q (.inr (.inr (.inl ⟨i, h0, hi, hq⟩)))
-        · obtain rfl : i = 0 := by omega
-          rcases hq with hq | hq
-          · refine h.ready.thread q (.inr (.inl ?_))
-            rw [h3.1.2.2.2.2.1]
-            exact hq
-          · exact absurd hq.1 (Nat.lt_irrefl 0)
-    exact (h.safe q hMq).2.2 ⟨r, List.mem_append_left _ hr, hin⟩
-
 end
 
 end
@@ -535,7 +377,5 @@ end
 #guard_axioms warmHold_held
 #guard_axioms poolReady_held
 #guard_axioms gPowTables_held
-#guard_axioms WarmStart.hold
-#guard_axioms WarmPre.start
 
 end ProverAsm.Contract.Prove.EntryImage

@@ -154,10 +154,11 @@ theorem ExecuteWithSeg.spec (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.d
     exact ho.imp id fun h ↦ .inr (.inr h)
 
 /-- **`prove_execution`'s contract for its call in the run from `m0` gives the one at `segRt`.** -/
-theorem ProveExecutionSeg.spec (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem)
+theorem ProveExecutionSeg.spec {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
+    (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem)
     (h : ProveExecutionSeg Z σ0 m0 PR C XR rt S x) :
-    CpuProve.ProveExecutionFrom (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) S x := by
-  rintro σ program bl e ks ebl kbl ρ hrun m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩, hK⟩
+    CpuProve.ProveExecutionFrom AtAllocFailure (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) S x program bl ρ := by
+  rintro σ e ks ebl kbl hrun m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩, hK⟩
   obtain ⟨r, rfl, hr, hH, hs⟩ := rtPre_unseg hu hg0 h1 hK.1 hK.2
   obtain ⟨hc, hL⟩ := callerObjs_unseg h12
   have hobj : ∀ {o : HeapBlock}, o ∈ _ → ∀ {q}, InRange o.1 o.2 q → (m.dmem.get? q).isSome ∧ ¬ SegKeep Z σ0 m0 q :=
@@ -222,25 +223,26 @@ theorem execute_with_seg_of_rt {σ : RtState} {m : MachineData} {program : Prove
 /-! ## `cpu::prove` -/
 
 /-- **A call of `cpu::prove` with `RunSeg` from its entry `m0` at `prove_execution`'s entry and at its return.** `Z`
-holds the call's stack and its three objects. The hole is unmapped at `m0` (`RunSeg.holeUnmapped`, from the entry). -/
+holds the call's stack and its three objects. The hole is unmapped at `m0` (`RunSeg.holeUnmapped`, from the entry). The
+run may also end in `Stp`, where `prove_execution`'s contract may end. -/
 theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hex : CpuProve.ExecuteWithFrom (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
-        (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
+    {Stp : MachineState → Prop} (hStp : ∀ st, AtAllocFailure st → Stp st)
+    (hpe : CpuProve.ProveExecutionFrom Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x program bl ρ)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ AtAllocFailure st)
+      ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hpre
-  have hg0 : GotSlots σ0 m0.dmem := h1.2.2.2.2.1
   obtain ⟨wbl, h7, h7'⟩ := h7
   refine (CpuProve.cpu_prove_freed_from hp (σ0 := segSt Z σ0 m0 σ0) (program := program) (bl := bl) (ρ := ρ)
     ⟨rtPre_seg h1 hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (h4 b hb), h5, h6,
       ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mpr (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, callerObjs_seg h11 hu hO, h12⟩
-          hex (hpe.spec hu hg0) hmc (freeSpec_seg hfree) hS).mono fun _ ht ↦
+          hex hStp hpe hmc (freeSpec_seg hfree) hS).mono fun _ ht ↦
       ht.imp_left fun ⟨a, b, σ', hp, e1, e2, bl', e3, e4⟩ ↦ ?_
   obtain ⟨r, rfl, hp, hs⟩ := rtPostW_unseg h1 hu hZ hp
   exact ⟨a, b, r, ⟨hp, e1, fun b hb h0 ↦ mem_seg.mp (e2 b (mem_seg.mpr hb) h0), bl', e3, owned_unseg hu e4 hs⟩, hs⟩
@@ -256,7 +258,8 @@ theorem cpu_prove_seg_of_clauses {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.C
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ AtAllocFailure st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
-  cpu_prove_seg hp hpre hu hZ hO (hex.spec hu hpre.1.2.2.2.2.1) hpe hmc hfree hS
+  cpu_prove_seg hp hpre hu hZ hO (hex.spec hu hpre.1.2.2.2.2.1) (fun _ h ↦ h)
+      (hpe.spec hu hpre.1.2.2.2.2.1) hmc hfree hS
 
 end
 
