@@ -16,6 +16,7 @@ import ProverAsm.Heavy
 On a table without a block the code only calls `fallible_with_capacity` and copies the new header: half the empty table's capacity is 0, so
 the rehash in place is out of reach; there is no entry to move and no block to free.
 
+- `Call0`, `call0`: the call of `fallible_with_capacity`; `At32`, `Call0.after`: its return; `end32`: the end. They are facts of the walks' leaves, for every run.
 - `goReserve`: its walk, as a claim's callee has it: one segment end, the call of `malloc`.
 - `seedsReserve_spec`: `SeedsReserveSpec`, on the C library's contracts (`AllocGo.lone`).
 -/
@@ -49,11 +50,14 @@ structure Ent [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m : Machin
   pos : 0 < add
   le : add ≤ 2 ^ 32
 
+/-- The new table's `b` buckets hold the capacity `add`. -/
+def Fit (add b : Nat) : Prop := (∃ e, b = 2 ^ e ∧ 2 ≤ e) ∧ add ≤ capOf (b - 1) ∧ b < 2 ^ 60
+
 /-- **The return**: the header at RDI is that of a new table, in the only block. -/
 def End [Kraken.Labels] (add : Nat) (m0 : MachineData) (cs' : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ st.data.df = false ∧ RetSame m0 st.data ∧
-    ∃ (p : BitVec 64) (n : Nat), cs' = [(p, nbN 40 n)] ∧ BkOk add n ∧ NewTab st.data.dmem (reg m0 .rdi) p 40 n
+    ∃ (p : BitVec 64) (n : Nat), cs' = [(p, nbN 40 n)] ∧ Fit add n ∧ NewTab st.data.dmem (reg m0 .rdi) p 40 n
 
 /-- The pushed registers: every callee-saved one. -/
 def pu : List (Reg64 × Nat) := [(.rbx, 64), (.r12, 72), (.r13, 80), (.r14, 88), (.r15, 96), (.rbp, 104)]
@@ -65,7 +69,7 @@ def exP (nb : BitVec 64) (b : Nat) : List (Nat × BitVec 64) :=
 /-- **The state after the call.** -/
 structure At32 [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (nb : BitVec 64) (b : Nat) (m : MachineData) : Prop where
   frm : Frm S 112 8 (exP nb b) pu m0 m
-  bk : BkOk add b
+  bk : Fit add b
   align : nb.toNat % 16 = 0
   ne : nb ≠ 0
   top : nb.toNat + nbN 40 b < 2 ^ 64
@@ -75,6 +79,19 @@ structure At32 [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m0 : Mach
   rbx : reg m .rbx = reg m0 .rdi
   r12 : reg m .r12 = 0
   r15 : reg m .r15 = 0
+
+/-- **The state at the call.** -/
+structure Call0 [Host] (S add k' : Nat) (m0 : MachineData) (st : MachineState) : Prop where
+  frm : Frm S 112 0 [] pu m0 st.data
+  pc : st.pc = Kraken.label! fallibleCapLabel
+  ret : retOf st.data = Host.addrOf (k' + 32)
+  off : ∀ q, ¬ scratchRet m0 S q → st.data.dmem.get? q = m0.dmem.get? q
+  rdi : reg st.data .rdi = fr 112 m0 + BitVec.ofNat 64 32
+  rsi : (reg st.data .rsi).toNat = 40
+  rdx : (reg st.data .rdx).toNat = add
+  rbx : reg st.data .rbx = reg m0 .rdi
+  r12 : reg st.data .r12 = 0
+  r15 : reg st.data .r15 = 0
 
 end
 
@@ -89,26 +106,30 @@ section
 variable [Host] {rt : Runtime} {S add j k' k'' : Nat} {tb : BitVec 64} {W : BitVec 64 → Prop} {nb : BitVec 64} {m0 : MachineData} {b : Nat}
   {stop : MachineState → Prop} {st : MachineState}
 
-/-- **After the call**: the new header, the return. -/
-theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 112 ≤ S) (h : At32 S add W m0 nb b st.data)
-    (hpc : st.pc = Host.addrOf (k' + 32)) :
-    AllocGo rt S tb (fun _ ↦ False) W m0 (fun _ _ ↦ True) stop (End add m0) 0 [(nb, nbN 40 b)] st := by
+/-- The header is a range that the walk after the call may write. -/
+theorem At32.rng (he : Ent S add W m0) (h : At32 S add W m0 nb b st.data) :
+    Rng S m0 st.data (AllocWr S W m0 [(nb, nbN 40 b)]) (reg m0 .rdi, 32) :=
+  (Rng.of (r := (reg m0 .rdi, 32)) (A := W) (Nat.succ_pos _) (fun i hi ↦ by
+    rw [h.hdr i hi]
+    exact (he.own _ (he.wr _ (inRange_at he.noWrap hi))).1) he.noWrap he.wr fun q hq ↦ (he.own q hq).2).mono fun _ h ↦ .inl h
+
+/-- **After the call**: a leaf is the return, the new header written. -/
+theorem end32 (he : Ent S add W m0) (hS : 112 ≤ S) (h : At32 S add W m0 nb b st.data) {lv : List Leaf}
+    (hw : run code (jumpTable code) cuts 32 cutP = some lv) {lf : Leaf} (hlf : lf ∈ lv) {st1 : MachineState}
+    (hh : lf.Holds (wenv 112 m0 [(reg m0 .rdi, 32)] [] st.data (Host.addrOf (k' + 32)).toBitVec) k' st1)
+    (hs : SameOutside st.data.dmem st1.data.dmem (InLim (wenv 112 m0 [(reg m0 .rdi, 32)] [] st.data (Host.addrOf (k' + 32)).toBitVec)
+      [(0, 24, 32), (1, 0, 24)]))
+    (hk : Kept st.data.dmem st1.data.dmem) (hoff : OffWs S m0 [(reg m0 .rdi, 32)] st.data.dmem st1.data.dmem) :
+    End add m0 [(nb, nbN 40 b)] st1 := by
+  obtain rfl := Option.some.inj (w32.symm.trans hw)
   have hf := h.frm
-  obtain ⟨⟨e, hb, he2, he62⟩, hcap, hle⟩ := h.bk
+  obtain ⟨⟨e, hb, he2⟩, hcap, hle⟩ := h.bk
   have hadd := he.le
   have hcl := RawTable.capOf_lt (b - 1)
-  have hw : Rng S m0 st.data (AllocWr S W m0 [(nb, nbN 40 b)]) (reg m0 .rdi, 32) :=
-    (Rng.of (r := (reg m0 .rdi, 32)) (A := W) (Nat.succ_pos _) (fun i hi ↦ by
-      rw [h.hdr i hi]
-      exact (he.own _ (he.wr _ (inRange_at he.noWrap hi))).1) he.noWrap he.wr fun q hq ↦ (he.own q hq).2).mono fun _ h ↦ .inl h
+  have hw := h.rng he
   have hnw := he.noWrap
   have hin : ∀ o < nbN 40 b, InRange nb (nbN 40 b) (nb + BitVec.ofNat 64 o) := fun o ho ↦
     inRange_at (by have := h.top; unfold NoWrap; omega) ho
-  refine goWalk (Ws := [(reg m0 .rdi, 32)]) (Rs := []) (j := 32) hp w32 he.stack hS hf.stk
-    (fun w hw' ↦ by rw [List.mem_singleton] at hw'; rw [hw']; exact hw) (fun _ h ↦ nomatch h)
-    (List.pairwise_singleton _ _) (fun _ _ _ h ↦ nomatch h) hpc (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩
-    ⟨hf.fm.rsp, h.rbx.trans (BitVec.add_zero _).symm, trivial⟩ trivial (fun _ h ↦ nomatch h) trivial trivial
-    [(0, 24, 32), (1, 0, 24)] (b := 32) (by decide +kernel) rfl (by decide) fun lf hlf st1 hh hk hs hoff ↦ ?_
   have hwin : ∀ w ∈ [((reg m0 .rdi, 32) : BitVec 64 × Nat)], Win S m0 st.data w := fun w hw' ↦ by
     rw [List.mem_singleton] at hw'
     rw [hw']
@@ -146,7 +167,7 @@ theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 11
         (wenv 112 m0 [(reg m0 .rdi, 32)] [] st.data (Host.addrOf (k' + 32)).toBitVec) = _ from sub64, l48,
       show (Sym.reg .r15).eval (wenv 112 m0 [(reg m0 .rdi, 32)] [] st.data (Host.addrOf (k' + 32)).toBitVec) = 0#64 from h.r15,
       BitVec.sub_zero, toNat_lt64 (by omega)] at w16
-    refine goEnd ⟨h1, h2, h3, h4, hf1.retSame he.stack hS, nb, b, rfl, h.bk, w0, w8, w16, ?_, h.align, fun j hj ↦ ?_⟩
+    refine ⟨h1, h2, h3, h4, hf1.retSame he.stack hS, nb, b, rfl, h.bk, w0, w8, w16, ?_, h.align, fun j hj ↦ ?_⟩
     · -- The count stays 0.
       refine he.items.of_agree fun i hi ↦ ?_
       rw [show reg m0 .rdi + 24#64 + BitVec.ofNat 64 i = reg m0 .rdi + BitVec.ofNat 64 (24 + i) from addr_add _ 24 i]
@@ -181,25 +202,28 @@ theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 11
     subst hlf
     exact absurd h.r15 (ne64 hh.2.1.1)
 
-/-- **The walk from the entry.** -/
-theorem goReserve (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (hS : rt.budget + 176 ≤ S) (hstop : ∀ st, AllocAbort st → stop st) (he : Ent S add W m0) :
-    AllocGo rt S tb (fun _ ↦ False) W m0 (fun _ _ ↦ True) stop (End add m0) 1 [] ⟨m0, Kraken.label! seedsRehashLabel⟩ := by
-  have hS' : 112 ≤ S := by omega
-  have hS2 : 112 + (rt.budget + 64) ≤ S := by omega
+/-- The walk after the call, as a claim's. -/
+theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 112 ≤ S) (h : At32 S add W m0 nb b st.data)
+    (hpc : st.pc = Host.addrOf (k' + 32)) :
+    AllocGo rt S tb (fun _ ↦ False) W m0 (fun _ _ ↦ True) stop (End add m0) 0 [(nb, nbN 40 b)] st := by
+  have hf := h.frm
+  refine goWalk (Ws := [(reg m0 .rdi, 32)]) (Rs := []) (j := 32) hp w32 he.stack hS hf.stk
+    (fun w hw' ↦ by rw [List.mem_singleton] at hw'; rw [hw']; exact h.rng he) (fun _ h ↦ nomatch h)
+    (List.pairwise_singleton _ _) (fun _ _ _ h ↦ nomatch h) hpc (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩
+    ⟨hf.fm.rsp, h.rbx.trans (BitVec.add_zero _).symm, trivial⟩ trivial (fun _ h ↦ nomatch h) trivial trivial
+    [(0, 24, 32), (1, 0, 24)] (b := 32) (by decide +kernel) rfl (by decide) fun lf hlf st1 hh hk hs hoff ↦ ?_
+  exact goEnd (end32 he hS h w32 hlf hh hs hk hoff)
+
+/-- **From the entry**: a leaf is the call. -/
+theorem call0 (he : Ent S add W m0) (hS' : 112 ≤ S) {lv : List Leaf} (hw : run code (jumpTable code) cuts 0 cutE = some lv) {lf : Leaf}
+    (hlf : lf ∈ lv) {st1 : MachineState} (hh : lf.Holds (wenv 112 m0 [] [(reg m0 .rdi, 32)] m0 (Host.addrOf (k' + 32)).toBitVec) k' st1)
+    (hs : SameOutside m0.dmem st1.data.dmem (InLim (wenv 112 m0 [] [(reg m0 .rdi, 32)] m0 (Host.addrOf (k' + 32)).toBitVec) [(0, 0, 112)]))
+    (hk : Kept m0.dmem st1.data.dmem) (hoff : OffWs S m0 [] m0.dmem st1.data.dmem) : Call0 S add k' m0 st1 := by
+  obtain rfl := Option.some.inj (w0.symm.trans hw)
   have hstk : StackAt S m0 m0 := fun p hp ↦ ProverX64V3Clmul.KeccakGkr.stackOk_mapped he.stack hp
   have hrsi := he.rsi
   have hpos := he.pos
   have hle := he.le
-  have hw : Rng S m0 m0 (AllocRd S (fun _ ↦ False) W m0 []) (reg m0 .rdi, 32) :=
-    (Rng.of (r := (reg m0 .rdi, 32)) (A := W) (Nat.succ_pos _) (fun i hi ↦ (he.own _ (he.wr _ (inRange_at he.noWrap hi))).1) he.noWrap he.wr
-      fun q hq ↦ (he.own q hq).2).mono fun _ h ↦ .inr (.inl h)
-  refine goWalk (st := ⟨m0, Kraken.label! seedsRehashLabel⟩) (F := 112) (Ws := []) (Rs := [(reg m0 .rdi, 32)]) (j := 32) hp w0 he.stack hS' hstk
-    (fun _ h ↦ nomatch h) (fun r hr ↦ by rw [List.mem_singleton] at hr; rw [hr]; exact hw) .nil (fun _ h ↦ nomatch h)
-    (hp.label (j := 0) rfl) (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩ ⟨?_, (BitVec.add_zero _).symm, trivial⟩ trivial (fun _ h ↦ nomatch h)
-    trivial trivial [(0, 0, 112)] (b := 112) (by decide +kernel) rfl (by decide) fun lf hlf st1 hh hk hs hoff ↦ ?_
-  · show rspOf m0 = _
-    exact ((eval_ptr (sz := 120) rfl 112).trans (BitVec.sub_add_cancel _ _)).symm
   -- The header's counts are 0.
   have l8 : (Sym.load 1 8 8).eval (wenv 112 m0 [] [(reg m0 .rdi, 32)] m0 (Host.addrOf (k' + 32)).toBitVec) = 0 :=
     load_word (v := 0) (by rw [Env.base_eq (n := 32) rfl]) he.mask
@@ -237,26 +261,94 @@ theorem goReserve (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Pl
     have h1 : reg st1.data .rdx = needB ((Sym.load 1 8 8).eval (wenv 112 m0 [] [(reg m0 .rdi, 32)] m0 (Host.addrOf (k' + 32)).toBitVec))
       ((Sym.load 1 24 8).eval (wenv 112 m0 [] [(reg m0 .rdi, 32)] m0 (Host.addrOf (k' + 32)).toBitVec)) (reg m0 .rsi) := hm.regs .rdx _ rfl
     rw [h1, l8, l24, hneed, hrsi]
-  have hnw : NoWrap (fr 112 m0 + BitVec.ofNat 64 32) 32 := by
-    have h1 := fr_noWrap he.stack hS'
-    have h2 := fr_off he.stack hS' (o := 32) (by decide)
-    have h3 := fr_toNat he.stack hS'
-    unfold NoWrap at h1 ⊢
+  exact ⟨hf0, hpc1.1, hpc1.2, hoff1, hdi, hsi, hdx,
+    (hm.regs .rbx (.ptr 1 0) (by decide +kernel)).trans ((eval_ptr (sz := 32) rfl 0).trans (BitVec.add_zero _)),
+    (hm.regs .r12 (.load 1 8 8) (by decide +kernel)).trans l8, (hm.regs .r15 (.load 1 24 8) (by decide +kernel)).trans l24⟩
+
+omit [Host] in
+/-- The result's words are in the frame. -/
+theorem out_noWrap (h0 : StackOk m0 S) (hS' : 112 ≤ S) : NoWrap (fr 112 m0 + BitVec.ofNat 64 32) 32 := by
+  have h1 := fr_noWrap h0 hS'
+  have h2 := fr_off h0 hS' (o := 32) (by decide)
+  have h3 := fr_toNat h0 hS'
+  unfold NoWrap at h1 ⊢
+  omega
+
+omit [Host] in
+theorem out_in {q : BitVec 64} (hq : InRange (fr 112 m0 + BitVec.ofNat 64 32) 32 q) : ∃ o, 32 ≤ o ∧ o < 64 ∧ q = fr 112 m0 + BitVec.ofNat 64 o := by
+  obtain ⟨i, hi, rfl⟩ := inRange_off hq
+  exact ⟨32 + i, by omega, by omega, addr_add _ _ _⟩
+
+/-- **The state after the call**, by what `fallible_with_capacity` did: it kept the registers and the bytes off its result and its stack, and made a new
+table. -/
+theorem Call0.after (he : Ent S add W m0) (h : Call0 S add k' m0 st) {S' : Nat} (hS2 : 112 + S' ≤ S) {st2 : MachineState}
+    (hrsp : rspOf st2.data = rspOf st.data + 8#64) (hreg : ∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) (hdf : st2.data.df = false)
+    (hmap : StackAt S m0 st2.data)
+    (hsame : ∀ q, AllocRd S (fun _ ↦ False) W m0 [] q → ¬ InRange (fr 112 m0 + BitVec.ofNat 64 32) 32 q → ¬ scratchRet st.data S' q →
+      st2.data.dmem.get? q = st.data.dmem.get? q)
+    (hbk : Fit add b) (htab : NewTab st2.data.dmem (fr 112 m0 + BitVec.ofNat 64 32) nb 40 b) (hne : nb ≠ 0) (htop : nb.toNat + nbN 40 b < 2 ^ 64)
+    (hoff : ∀ q, InRange nb (nbN 40 b) q → ¬ AllocRd S (fun _ ↦ False) W m0 [] q) : At32 S add W m0 nb b st2.data := by
+  have hS' : 112 ≤ S := by omega
+  have hf0 := h.frm
+  have hnw := out_noWrap he.stack hS'
+  obtain ⟨wp, wm, wg, -, hal, hctrl⟩ := htab
+  have hb2 := hbk.2.2
+  have hcl := RawTable.capOf_lt (b - 1)
+  -- The frame.
+  have hf2 : Frm S 112 8 [] pu m0 st2.data := by
+    refine hf0.call hrsp hdf hmap fun q hq i hi ↦ ?_
+    obtain ⟨h1, h2⟩ := above (b := 64) (show aboveOk 64 112 [] pu = true from rfl) hq
+    refine hsame _ (allocRd_stk (frame_scr he.stack hS' (by omega))) (fun h3 ↦ ?_) (hf0.miss he.stack hS2 (by omega) (by omega))
+    rw [Sym.inRange_iff hnw, fr_off he.stack hS' (by omega), fr_off he.stack hS' (by omega)] at h3
     omega
-  have hin : ∀ q, InRange (fr 112 m0 + BitVec.ofNat 64 32) 32 q → ∃ o, 32 ≤ o ∧ o < 64 ∧ q = fr 112 m0 + BitVec.ofNat 64 o := fun q hq ↦ by
-    obtain ⟨i, hi, rfl⟩ := inRange_off hq
-    exact ⟨32 + i, by omega, by omega, addr_add _ _ _⟩
+  have a8 : fr 112 m0 + BitVec.ofNat 64 32 + 8#64 = fr 112 m0 + BitVec.ofNat 64 40 := addr_add _ 32 8
+  have a16 : fr 112 m0 + BitVec.ofNat 64 32 + 16#64 = fr 112 m0 + BitVec.ofNat 64 48 := addr_add _ 32 16
+  rw [a8, ← toNat_lt64 (n := b - 1) (by omega)] at wm
+  rw [a16, ← toNat_lt64 (n := capOf (b - 1)) (by omega)] at wg
+  have hdr : ∀ i < 32, st2.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have hq := he.wr _ (inRange_at he.noWrap hi)
+    have hn := (he.own _ hq).2
+    refine (hsame _ (.inr (.inl hq)) (fun h2 ↦ ?_) fun h2 ↦ hn (hf0.down he.stack hS2 h2)).trans (h.off _ hn)
+    obtain ⟨o, ho, ho', e⟩ := out_in h2
+    exact hn (e ▸ frame_scr he.stack hS' (by omega))
+  exact ⟨((hf2.add wg).add wm).add wp, hbk, hal, hne, htop, hoff, hctrl,
+    fun i hi ↦ hdr i hi, (hreg .rbx rfl).trans h.rbx, (hreg .r12 rfl).trans h.r12, (hreg .r15 rfl).trans h.r15⟩
+
+/-- **The walk from the entry.** -/
+theorem goReserve (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
+    (hS : rt.budget + 176 ≤ S) (hstop : ∀ st, AllocAbort st → stop st) (he : Ent S add W m0) :
+    AllocGo rt S tb (fun _ ↦ False) W m0 (fun _ _ ↦ True) stop (End add m0) 1 [] ⟨m0, Kraken.label! seedsRehashLabel⟩ := by
+  have hS' : 112 ≤ S := by omega
+  have hS2 : 112 + (rt.budget + 64) ≤ S := by omega
+  have hstk : StackAt S m0 m0 := fun p hp ↦ ProverX64V3Clmul.KeccakGkr.stackOk_mapped he.stack hp
+  have hpos := he.pos
+  have hle := he.le
+  have hw : Rng S m0 m0 (AllocRd S (fun _ ↦ False) W m0 []) (reg m0 .rdi, 32) :=
+    (Rng.of (r := (reg m0 .rdi, 32)) (A := W) (Nat.succ_pos _) (fun i hi ↦ (he.own _ (he.wr _ (inRange_at he.noWrap hi))).1) he.noWrap he.wr
+      fun q hq ↦ (he.own q hq).2).mono fun _ h ↦ .inr (.inl h)
+  refine goWalk (st := ⟨m0, Kraken.label! seedsRehashLabel⟩) (F := 112) (Ws := []) (Rs := [(reg m0 .rdi, 32)]) (j := 32) hp w0 he.stack hS' hstk
+    (fun _ h ↦ nomatch h) (fun r hr ↦ by rw [List.mem_singleton] at hr; rw [hr]; exact hw) .nil (fun _ h ↦ nomatch h)
+    (hp.label (j := 0) rfl) (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩ ⟨?_, (BitVec.add_zero _).symm, trivial⟩ trivial (fun _ h ↦ nomatch h)
+    trivial trivial [(0, 0, 112)] (b := 112) (by decide +kernel) rfl (by decide) fun lf hlf st1 hh hk hs hoff ↦ ?_
+  · show rspOf m0 = _
+    exact ((eval_ptr (sz := 120) rfl 112).trans (BitVec.sub_add_cancel _ _)).symm
+  have hc := call0 he hS' w0 hlf hh hs hk hoff
+  have hf0 := hc.frm
+  have hdi := hc.rdi
+  have hsi := hc.rsi
+  have hdx := hc.rdx
+  have hnw := out_noWrap he.stack hS'
   have hsk := stackOk_down he.stack hf0.stk hf0.rsp0 hS2
   -- The call.
   refine AllocFn.call (k₂ := 0) (k := 1) (S' := rt.budget + 64) (R' := fun _ ↦ False) (W' := InRange (fr 112 m0 + BitVec.ofNat 64 32) 32)
-    (cs := []) (rest := []) (capFn hpc' (Nat.le_refl _) hstop) hpc1.1 ⟨hsk, hf0.fm.df, fun l hl hne ↦ ?_, hdi ▸ hnw,
+    (cs := []) (rest := []) (capFn hpc' (Nat.le_refl _) hstop) hc.pc ⟨hsk, hf0.fm.df, fun l hl hne ↦ ?_, hdi ▸ hnw,
       fun q hq ↦ hdi ▸ hq, fun q hq ↦ ?_, by omega, by omega, by omega, rfl⟩
     ⟨fun _ h ↦ h.elim, fun q hq ↦ ?_, fun q hq ↦ hf0.down he.stack hS2 hq⟩ (fun q ⟨_, h, _⟩ ↦ nomatch h) fun cs' st2 hpc2 hrsp hreg hQ hfr ↦ ?_
   · obtain ⟨h1, h2, h3⟩ := he.got l hl hne
-    exact ⟨h1.of_agree fun i hi ↦ hoff1 _ (h3 _ (inRange_at h2 hi)), h2, fun q hq h4 ↦ h3 q hq (hf0.down he.stack hS2 h4)⟩
-  · obtain ⟨o, ho, ho', rfl⟩ := hin q hq
+    exact ⟨h1.of_agree fun i hi ↦ hc.off _ (h3 _ (inRange_at h2 hi)), h2, fun q hq h4 ↦ h3 q hq (hf0.down he.stack hS2 h4)⟩
+  · obtain ⟨o, ho, ho', rfl⟩ := out_in hq
     exact ⟨hf0.stk _ (frame_scr he.stack hS' (by omega)), hf0.miss he.stack hS2 (by omega) (by omega)⟩
-  · obtain ⟨o, ho, ho', rfl⟩ := hin q hq
+  · obtain ⟨o, ho, ho', rfl⟩ := out_in hq
     exact .inr (.inl (frame_scr he.stack hS' (by omega)))
   -- The new table.
   obtain ⟨hdf, nb, b, rfl, hbk, htab, hblk⟩ := hQ
@@ -264,31 +356,10 @@ theorem goReserve (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Pl
   rw [hdx] at hbk
   rw [hdi] at htab
   obtain ⟨hne, -, -, -, htop⟩ := hblk _ (List.mem_singleton_self _)
-  simp only at hne htop
-  obtain ⟨wp, wm, wg, -, hal, hctrl⟩ := htab
   have hb2 := hbk.2.2
-  have hcl := RawTable.capOf_lt (b - 1)
-  -- The frame.
-  have hf2 : Frm S 112 8 [] pu m0 st2.data := by
-    refine hf0.call hrsp hdf (fun p hp ↦ hfr.mapped p (allocRd_stk hp) (hf0.stk p hp)) fun q hq i hi ↦ ?_
-    obtain ⟨h1, h2⟩ := above (b := 64) (show aboveOk 64 112 [] pu = true from rfl) hq
-    refine hfr.same _ (allocRd_stk (frame_scr he.stack hS' (by omega))) (fun h3 ↦ ?_) (hf0.miss he.stack hS2 (by omega) (by omega))
-    rw [Sym.inRange_iff hnw, fr_off he.stack hS' (by omega), fr_off he.stack hS' (by omega)] at h3
-    omega
-  have a8 : fr 112 m0 + BitVec.ofNat 64 32 + 8#64 = fr 112 m0 + BitVec.ofNat 64 40 := addr_add _ 32 8
-  have a16 : fr 112 m0 + BitVec.ofNat 64 32 + 16#64 = fr 112 m0 + BitVec.ofNat 64 48 := addr_add _ 32 16
-  rw [a8, ← toNat_lt64 (n := b - 1) (by omega)] at wm
-  rw [a16, ← toNat_lt64 (n := capOf (b - 1)) (by omega)] at wg
-  refine at32 hp he hS' (b := b) ⟨((hf2.add wg).add wm).add wp, hbk, hal, hne, htop, fun q hq ↦ hfr.off q ⟨_, List.mem_singleton_self _, hq⟩,
-    hctrl, fun i hi ↦ ?_, ?_, ?_, ?_⟩ (hpc2.trans hpc1.2)
-  · have hq := he.wr _ (inRange_at he.noWrap hi)
-    have hn := (he.own _ hq).2
-    refine (hfr.same _ (.inr (.inl hq)) (fun h2 ↦ ?_) fun h2 ↦ hn (hf0.down he.stack hS2 h2)).trans (hoff1 _ hn)
-    obtain ⟨o, ho, ho', e⟩ := hin _ h2
-    exact hn (e ▸ frame_scr he.stack hS' (by omega))
-  · exact ((hreg .rbx rfl).trans (hm.regs .rbx (.ptr 1 0) (by decide +kernel))).trans ((eval_ptr (sz := 32) rfl 0).trans (BitVec.add_zero _))
-  · exact ((hreg .r12 rfl).trans (hm.regs .r12 (.load 1 8 8) (by decide +kernel))).trans l8
-  · exact ((hreg .r15 rfl).trans (hm.regs .r15 (.load 1 24 8) (by decide +kernel))).trans l24
+  obtain ⟨⟨e, he1, he2, -⟩, hcap, -⟩ := hbk
+  exact at32 hp he hS' (b := b) (hc.after he hS2 hrsp hreg hdf (fun p hp ↦ hfr.mapped p (allocRd_stk hp) (hf0.stk p hp)) hfr.same
+    ⟨⟨e, he1, he2⟩, hcap, by omega⟩ htab hne htop fun q hq ↦ hfr.off q ⟨_, List.mem_singleton_self _, hq⟩) (hpc2.trans hc.ret)
 
 omit [Host] in
 /-- A table without a block holds nothing. -/
@@ -326,7 +397,7 @@ theorem seedsReserve_spec (hp : NativeRustcX64.Placed code k') (hpc' : NativeRus
   have hgo := goReserve (rt := rt) (tb := tb) (stop := AllocAbort) hp hpc' hS (fun _ h ↦ h) he
   rw [← hnil] at hgo
   refine (AllocGo.lone L h0 _ _ σ ⟨m, _⟩ h0.start hgo).monoR fun st' h' ↦ h'.symm.imp_left ?_
-  rintro ⟨σ', bs, hl, h1, h2, h3, hd, hret, p, n, rfl, ⟨⟨e, hn, he2, -⟩, hcap, -⟩, hT⟩
+  rintro ⟨σ', bs, hl, h1, h2, h3, hd, hret, p, n, rfl, ⟨⟨e, hn, he2⟩, hcap, -⟩, hT⟩
   have h4 : 2 ^ 2 ≤ 2 ^ e := Nat.pow_le_pow_right (by decide) he2
   have hn1 : n - 1 + 1 = n := by omega
   -- The new table, empty.

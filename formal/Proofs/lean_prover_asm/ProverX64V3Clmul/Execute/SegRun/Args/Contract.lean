@@ -126,8 +126,9 @@ def ArgsArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : Bit
     (∀ i < n, ¬ scratchRet m (S + argsFrame) (a + BitVec.ofNat 64 i)) ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
-/-- **`Prediction::args`' precondition**, iteration `k` (RDX) of the prediction `p` at RSI. -/
-structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
+/-- **`Prediction::args`' precondition** but for the hole, iteration `k` (RDX) of the prediction `p` at RSI: what a claim's ghost run has too, whose memory
+keeps its marks in the hole. -/
+structure ArgsPreG [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
     (hc hd ha : VecHdr) (m : MachineData) : Prop where
   rt : RtPre rt (S + argsFrame) σ m
   df : m.df = false
@@ -155,6 +156,10 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
   cursors : min p.at2.cursors.length p.dcur.length < 2 ^ 60
   nodup : (p.args.map (·.1)).Nodup
   fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
+
+/-- **`Prediction::args`' precondition**. -/
+structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
+    (hc hd ha : VecHdr) (m : MachineData) : Prop extends ArgsPreG rt S σ p hc hd ha m where
   /-- No byte of the hole is data memory (`SeedsReserveSpec`). -/
   hole : HoleUnmapped m.dmem
 

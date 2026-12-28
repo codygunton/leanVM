@@ -107,6 +107,24 @@ structure MergeKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
       (c.la, 24)] ++ bl ++ own) ∧ Mapped d (c.R - 8#64) 2456 ∧ Mapped d c.ma memBytes ∧
     Mapped d c.ra runBytes
 
+/-- **The `Mem`'s `pages` pages are at `pg`**: the words of the page table (its pointer the `Mem`'s
+word at `8`). -/
+def PgIs [Kraken.Labels] (c : Ctx) (d : DataMem) (pages : Nat) (pg : Nat → BitVec 64) : Prop :=
+  ∀ pt : BitVec 64, WordAt d (c.ma + 8#64) 8 pt.toNat →
+    ∀ i < pages, WordAt d (pt + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
+
+/-- **What `Launch` gives the dispatch to keep**: the merge's facts, the objects holding `yp`, its
+pages at `pg`. Producer: part (b) (`Prep`: `Ready`'s facts and the allocations' order). -/
+structure LaunchKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+    (ob : BitVec 64) (pg : Nat → BitVec 64) (es : List ProverAsm.Model.Trace.Emit)
+    (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
+  keep : MergeKeep c yp p n ob bl own σ tb d
+  objs : ObjsHeld c σ tb d yp es bl
+  pages : PgIs c d yp.1.pages pg
+  /-- The function's blocks by name, no output's yet; the outputs' block `ob`'s. -/
+  held : ∃ h buf, OwnHeld c yp own (fun _ ↦ False) h buf d ∧ h.ob = ob ∧
+    h.cap = segmentCount n c.threads
+
 /-- `y` with the cells `f`. -/
 abbrev withCells (y : WalkState GPow) (f : Nat → Cell) : WalkState GPow :=
   ({ y.1 with cells := f }, y.2)

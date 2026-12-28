@@ -104,13 +104,13 @@ theorem ofNat_toNat_lt {x : Nat} (hx : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat =
   simp only [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hx
 
 /-- **After `reserve_rehash`**: on to argument 0. -/
-theorem rehashed_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem rehashed_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 1) rehashed (Pr c) g st) : Goal k c 1 g st := by
   obtain ⟨hok, -⟩ := ok_rehashed
   have hP := hA.p
   have hbg : BaseG c g := BaseG.of (more := []) rfl rfl hA
   obtain ⟨t, σ', htb⟩ := hP.tbl
-  refine At2.walk hp hA wRehashed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkA hr hp hA (in_base he hr rfl rfl hbg) wRehashed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E := rehashed.envAt k g st.data with hE
   have hm : Match E wRehashed.S0 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + head.i) := hpc
@@ -132,7 +132,7 @@ theorem rehashed_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64
   omega
 
 /-- **At argument `i`**: the power `1` at `k = 2`, else `F64::pow`'s loop. -/
-theorem head_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem head_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 2) head (Ph c) g st) : Goal k c 2 g st := by
   obtain ⟨hok1, -, hok2, -⟩ := ok_head
   obtain ⟨i, t, σ', hit, h26⟩ := hA.p
@@ -140,7 +140,7 @@ theorem head_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
   have hk2 : 2 ≤ c.kk := he.k2
   have hkk : c.kk < 2 ^ 64 := (reg c.m0 .rdx).isLt
   have h3 : g Reg64.rdx.idx = reg c.m0 .rdx := hA.fixed.regs .rdx
-  refine At2.walk hp hA wHead ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hr hp hA (in_arg he hr rfl rfl hbg h26 hit.lt) wHead ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     set E := head.envAt k g st.data with hE

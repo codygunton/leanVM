@@ -89,11 +89,11 @@ theorem exitOk_within {fsz : Nat} {A0 : Cut} {S : SState} {a : Sym} {lim : List 
 variable [Host] {k : Nat}
 
 /-- **The result**: the table's words copied, the return. -/
-theorem finish_step (he : Entry c) (hp : Placed code k) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+theorem finish_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c j) finish (Pe c) g st) : Goal k c j g st := by
   obtain ⟨hokX, hwr⟩ := ok_finish
   obtain ⟨hbase, t, σ', h35, h36, h37, hT, hrep, hend⟩ := hA.p
-  refine At2.walk hp hA wFinish ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkA hr hp hA (in_base he hr rfl rfl (BaseG.of (more := []) rfl rfl hA)) wFinish ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E := finish.envAt k g st.data with hE
   have hm : Match E wFinish.S0 st'.data := hm
   have hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval E) := hpc

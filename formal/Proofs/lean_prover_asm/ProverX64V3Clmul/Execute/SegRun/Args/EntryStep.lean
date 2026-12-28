@@ -4,13 +4,14 @@ public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Args.Edge
 public import ProverX64V3Clmul.Execute.SegRun.Args.Entry
 import Elf.X64.Sym.Cfg.RtPost
+public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Args.Seeds.Contract
 
 /-!
 # `Prediction::args` (x86-64): the entry's step
 
 - `ent_short`: the entry's capacity test passes, so `capacity_overflow` is not reached;
-- `rehash_pre`: hashbrown's empty table in the frame, as `reserve_rehash` takes it (`TablePre`);
+- `rehash_pre`: hashbrown's empty table in the frame, as `reserve_rehash` takes it (`TablePre`), and the bytes that it takes of the run (`rehash_in`);
 - `rehash_eff`, `rehash_rt`: what the call did, and the runtime after it, the table's block live;
 - `entry_step`: from the entry an allocation failure, the result with no arguments, or `reserve_rehash(n)`'s return.
 -/
@@ -41,7 +42,7 @@ theorem rehash_pre {d : MachineData} (hrt : RtNow c c.σ [] d) (hd : rspOf d = c
       (if q = 0 then (addrOf emptyGroupLabel).toNat else 0))
     (hc : ∀ q ∈ argsConsts, ∀ i < 16, d.dmem.get? (addrOf q.1 + BitVec.ofNat 64 i) =
       c.m0.dmem.get? (addrOf q.1 + BitVec.ofNat 64 i)) {n : Nat} (hsi : (reg d .rsi).toNat = n) :
-    TablePre 40 seedEntryAt foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = n ∧ HoleUnmapped m.dmem) c.rt c.S c.σ (addrOf emptyGroupLabel)
+    TablePre 40 seedEntryAt foldHash seedsPools (fun m ↦ (reg m .rsi).toNat = n) c.rt c.S c.σ (addrOf emptyGroupLabel)
       emptyTbl (fun _ => none) d := by
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hF : argsFrame = 224 := rfl
@@ -71,8 +72,7 @@ theorem rehash_pre {d : MachineData} (hrt : RtNow c c.σ [] d) (hd : rspOf d = c
     exact hdr i hi
   unfold Apart at fg fp
   refine ⟨hdf, Fr.Ok.rtPre_call (f := c.fr) he.rt hrt.toRtNow hd hk, ⟨?_, ?_, ?_, ?_, g3, fun j hj => ?_, fun i _ hf => ?_⟩, emptyTbl_rep,
-    (fun _ h => nomatch h), fun q hq => ?_, ⟨fun r hr => ?_, ?_⟩, fun p hp => ?_, fun l hl i hi h => ?_, hsi,
-    fun p hp => hrt.hole p hp (he.hole p hp)⟩
+    (fun _ h => nomatch h), fun q hq => ?_, ⟨fun r hr => ?_, ?_⟩, fun p hp => ?_, fun l hl i hi h => ?_, hsi⟩
   · rw [hdi]; exact hw 0 (by decide)
   · rw [hdi, BitVec.add_assoc]; exact hw 1 (by decide)
   · rw [hdi, BitVec.add_assoc]; exact hw 2 (by decide)
@@ -191,6 +191,20 @@ theorem ent_writes (he : Entry c) (hA : AtC k c (heap c 0) entry (Pe0 c) g st)
   have hd : st.data = c.m0 := hA.p
   exact RtNow.leaf7 he (more := []) rfl hA (hd ▸ he.rtNow) hm hW lim0_ok
 
+/-- The frame's writes are on the function's stack. -/
+theorem inLim_scratch (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtC k c H B P g st) {a : BitVec 64}
+    (h : InLim (B.envAt k g st.data) lim0 a) : scratch c.m0 (c.S + argsFrame) a := by
+  obtain ⟨r1, r2, r3, r4⟩ := he.rsp_toNat
+  have hF : argsFrame = 224 := rfl
+  obtain ⟨q', hq', b, sz, hb, h1, h2⟩ := h
+  rw [List.mem_singleton.mp hq'] at hb h1 h2
+  rw [show ((0, 0, frameSize) : Nat × Nat × Nat).1 = 0 from rfl, region0 hrs hA] at hb
+  cases hb
+  refine (ProverX64V3Clmul.KeccakGkr.scratch_iff r1).mpr ?_
+  simp only [frameSize] at r4 h1 h2
+  omega
+
 /-- The constants are kept. -/
 theorem ent_const (he : Entry c) (hA : AtC k c (heap c 0) entry (Pe0 c) g st)
     {S : SState} {d : MachineData} (hm : Match (entry.envAt k g st.data) S d) (hW : writesWithin S lim0 = true) :
@@ -244,8 +258,45 @@ theorem ent_zero (he : Entry c) (hA : AtC k c (heap c 0) entry (Pe0 c) g st) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, ofNat_toNat_lt (by omega)]
   rfl
 
+/-- **What a leaf of the entry wrote** is what the call may write. -/
+theorem ent_same (he : Entry c) (hA : AtC k c (heap c 0) entry (Pe0 c) g st) {S : SState} {d : MachineData}
+    (hm : Match (entry.envAt k g st.data) S d) (hW : writesWithin S lim0 = true) :
+    SameOutside c.m0.dmem d.dmem (CallW c.σ (c.S + argsFrame) c.m0 (InRange c.out 32)) := fun q hq => by
+  have hd : st.data = c.m0 := hA.p
+  have hEm : (entry.envAt k g st.data).mem0 = c.m0.dmem := congrArg MachineData.dmem hd
+  rw [← hEm]
+  refine hm.sameOutside_within hA.wf hW q fun h => hq ?_
+  exact .inr (.inl (inLim_scratch he (more := []) rfl hA h))
+
+/-- **The bytes that the callee takes** of the run. -/
+theorem rehash_in (he : Entry c) (hr : c.ρ.Acc) {d : MachineData} (hd : rspOf d = c.base) (hk : c.fr.Keeps d)
+    (hs : SameOutside c.m0.dmem d.dmem (CallW c.σ (c.S + argsFrame) c.m0 (InRange c.out 32))) (hdi : reg d .rdi = c.base + 40#64) :
+    SeedsIn c.ρ c.S c.σ d := by
+  obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
+  have hF : argsFrame = 224 := rfl
+  have hS : frameSize = 224 := rfl
+  have hfr : ∀ q, InRange (c.base + 40#64) 32 q → scratch c.m0 (c.S + argsFrame) q := fun q hq => by
+    have e : (c.base + 40#64).toNat = c.base.toNat + 40 := toNat_add_ofNat _ 40 (by omega)
+    rw [inRange_iff (by omega), e] at hq
+    exact (ProverX64V3Clmul.KeccakGkr.scratch_iff h1).mpr (by omega)
+  refine ⟨fun q hq => he.stkE q (Fr.Ok.scratch_sub (f := c.fr) he.rt hd hq), fun d' q hq => ?_, he.thaw.call hs fun q hq => ?_⟩
+  · rw [hdi] at hq
+    refine hr.stk d' q (he.stkE q ?_)
+    have h := (ProverX64V3Clmul.KeccakGkr.scratch_iff h1).mp (hfr q hq)
+    unfold scratchRet
+    rw [inRange_iff (by omega), h3]
+    omega
+  · rcases hq with h | h | h | h
+    · exact .inl h
+    · refine .inr (.inl ((ProverX64V3Clmul.KeccakGkr.scratch_iff h1).mpr ?_))
+      unfold scratch at h
+      rw [hd, he.base_sub, inRange_iff (by omega), h3] at h
+      omega
+    · rw [hdi] at h; exact .inr (.inl (hfr q h))
+    · exact (Fr.Keeps.heapish hk h).imp id fun h => .inr (.inr h)
+
 /-- **`reserve_rehash(n)`**, on to its return. -/
-theorem entry_call (he : Entry c) (hre : SeedsReserveSpec c.rt c.S)
+theorem entry_call (he : Entry c) (hr : c.ρ.Acc) (hre : SeedsReserveFor c.ρ (HoleKept c.m0) c.rt c.S)
     (hA : AtC k c (heap c 0) entry (Pe0 c) g st)
     {st1 : MachineState} (hm : Match (entry.envAt k g st.data) wEnt.S0 st1.data)
     (hpc : Stop.Ok (entry.envAt k g st.data) k st1 (.call seedsRehashLabel 46)) (hpos : 0 < c.nArgs) :
@@ -275,13 +326,13 @@ theorem entry_call (he : Entry c) (hre : SeedsReserveSpec c.rt c.S)
       rw [Sym.byteOf, Nat.pow_mul]
       interval_cases q <;> rfl
   have hPc := rehash_pre he hrt1 hb hk1 (hm.df.trans hdf) hrdi hword (ent_const he hA hm hW) hrsi
-  refine (At2.callS (Stp := AllocAbort) (B := rehashed) (P' := Pr c) (H' := heap c 1)
+  refine Eventually.monoR (At2.callSR (Stp := c.ρ.Stp) (B := rehashed) (P' := Pr c) (H' := heap c 1)
     (Qc := fun m m' => TablePost 40 seedEntryAt foldHash c.nArgs c.rt c.S c.σ (addrOf emptyGroupLabel) emptyTbl
       (fun _ => none) m m' ∧ HoleKept m m') hA hm hpc
-    (hre c.nArgs c.σ (addrOf emptyGroupLabel) emptyTbl (fun _ => none) rfl hpos he.nArgs_le) hPc rfl
+    (hre c.nArgs c.σ (addrOf emptyGroupLabel) emptyTbl (fun _ => none) rfl hpos he.nArgs_le) ⟨hPc, rehash_in he hr hb hk1 (ent_same he hA hm hW) hrdi, hrt1.hole⟩ rfl
     (σ := σPred) (res := []) (resM := hdrRes) (p := 7) (lim := lim0) (clim := hdrLim) (cp := [])
     (Rc := c.fr.rtFoot c.σ st1.data fun _ ↦ False) hok fun st2 ⟨⟨hdf2, σ', ctrl, t, hpost, hown, hat, hrep, hadd, _,
-      hlive, hmov, _, _⟩, hh⟩ => ?_).mono fun st2 h => h.elim (fun h => .inr ⟨1, _, h, by
+      hlive, hmov, _, _⟩, hh⟩ => ?_) fun st2 h => h.elim (fun h => .inr ⟨1, _, h, by
         show (c.nArgs + 1) * itW < (c.nArgs + 2) * itW
         exact Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self _) (by decide)⟩) fun h => .inl (.inr h)
   -- the table has room, so a block
@@ -411,12 +462,12 @@ theorem ent_short (he : Entry c) (hA : AtC k c (heap c 0) entry (Pe0 c) g st) :
   simp only [CmpOp.apply, low_W64, beq_self_eq_true]
 
 /-- **The entry's step.** -/
-theorem entry_step (he : Entry c) (hp : Placed code k) (hre : SeedsReserveSpec c.rt c.S)
+theorem entry_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) (hre : SeedsReserveFor c.ρ (HoleKept c.m0) c.rt c.S)
     (hA : AtC k c (heap c 0) entry (Pe0 c) g st) : Goal k c 0 g st := by
   have hz := ent_zero he hA
-  refine At2.walk hp hA wEnt ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, hc, _⟩ => ?_, trivial⟩
-  · refine entry_call he hre hA hm hpc (Nat.pos_of_ne_zero ?_)
+  refine At2.walkA hr hp hA (in_base he hr rfl rfl (BaseG.of (more := []) rfl rfl hA)) wEnt ⟨rfl, trivial, trivial, trivial⟩
+    ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · refine entry_call he hr hre hA hm hpc (Nat.pos_of_ne_zero ?_)
     have h1 : (!decide (c.nArgs = 0)) = true := hz.symm.trans hc.1
     rwa [Bool.not_eq_true', decide_eq_false_iff_not] at h1
   · refine entry_empty he hA hm hpc ?_

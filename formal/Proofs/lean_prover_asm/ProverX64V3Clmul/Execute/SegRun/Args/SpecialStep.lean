@@ -127,7 +127,7 @@ theorem toGroup (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   omega
 
 /-- **The group's special bytes**: the insert slot, or the next group. -/
-theorem special_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem special_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 10) special (Pq c) g st) : Goal k c 10 g st := by
   obtain ⟨hok0, -, hok1, -, hok2, -, hok3, -, hok4, -⟩ := ok_special
   obtain ⟨i, t, σ', n, hit, hK, hP, hG⟩ := hA.p
@@ -177,7 +177,7 @@ theorem special_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64}
     rcases Nat.lt_or_ge n' n with h1 | h1
     · exact notFound h n' h1
     · rw [show n' = n by omega]; exact hn0 h0
-  refine At2.walk hp hA c_special ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkA hr hp hA (in_base he hr rfl rfl (BaseG.of (more := []) rfl rfl hA)) c_special ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- a slot found before, the probe over
