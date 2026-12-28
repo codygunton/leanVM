@@ -14,6 +14,8 @@ It writes `ProverAsm/Witness/Place/`, which git ignores: run it before building 
 - `All.lean`: the host, its addresses and the contracts of the C library.
 - `Entry.lean`: the top module. All clauses at Prove's entry, and between two calls with two threads, hold there, and
   so do the premises of the commitment and of `transform`, whose functions are all placed.
+- `Stand.lean`: the second top module. The same host with stand-ins at the labels of the pool's `drain` and of the two
+  setups. The premises of the commitment and all of the runtime's contracts hold there together.
 
 Its inputs are files of the repository, and the pinned assembly that `Bridge/rustc_prover/build.sh` writes, at the hash
 of `SHA256SUMS`. The same inputs give the same bytes.
@@ -443,6 +445,7 @@ noncomputable def chunkCheck (i : Nat) : Bool := Bits.scanOwn M (chunk i) (restL
             "open ProverAsm.Witness.Place.Rests", body, [f"chunk{i}" for i in part])
     out["All"] = all_text(names, ["Cells", *names], len(rows), stubs, tls, low)
     out["Entry"] = entry_text(mods, inside, tls, commit_functions(rows))
+    out["Stand"] = stand_text(mods, commit_functions(rows))
     for name, text in out.items():
         for n, line in enumerate(text.split("\n"), 1):
             need(len(line) <= 120 and line == line.rstrip(), f"{name}.lean:{n}: a line is too long or ends in a space")
@@ -877,6 +880,211 @@ functions that this host does not have. Written by a script.""",
         "ProverAsm.Witness.Place.All",
         body, ["host_facts", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
                "prove_cold"])
+
+
+# The pool's functions that `Stand.lean` leaves out, in the order of `standLabels` (`LibcWitness/Pinned/Host.lean`).
+GONE = [("Pool", "TopologyTopologyClosure0"), ("Pool", "ParallelPoolClosure0"), ("Pool", "ParallelDrain")]
+
+
+STAND = """theorem gone_syms : gone.map (·.sym) = standLabels := rfl
+
+/-- What the host has after the library: rustc's `memcpy` and `memset`, and the labels with no code. -/
+def rest : Program := Common.Memcpy.code ++ (Common.Memset.code ++ stubs)
+
+theorem lib_split : lib = libcOf libNames ++ rest := List.append_assoc _ _ _
+
+/-- The cells and the functions, without those of `gone`. -/
+def codesS : List Fn := Place.Cells.fns ++ dropFns gone functions
+
+/-- The library with its `drain` at the label of the pinned one, and the two setups that stop. -/
+def libS : Program := standLib (some "OWN_TOPOLOGY") (some "OWN_ONCE") (some "OWN_POOL") rest
+
+/-- **The labels of the host are different**, as they are on the host with the pinned functions. -/
+theorem labelsS : LibHost.LibOk codesS proveLabels libS := by
+  have h := labels_ok
+  rw [lib_split] at h
+  exact stand_ok (s := "OWN_DRAIN") h gone_in fun _ hl => gone_syms ▸ hl
+
+theorem libS_size : bytes libS ≤ 2 ^ 20 := by decide +kernel
+
+theorem codesS_size : bytes (joined codesS) ≤ PlaceHost.dataAt := drop_bytes (Nat.le_trans (joined_bytes codes) size_ok)
+
+/-- The host with the stand-ins. -/
+@[instance_reducible]
+def hostS : Host := libHost codesS proveLabels libS codesS_size few_ok libS_size
+
+/-- **Each pinned function but the three is placed.** -/
+theorem placedS {f : Fn} (hf : f ∈ functions) (hn : f.sym ∉ standLabels) :
+    ∃ k, @NativeRustcX64.Placed hostS f.code k :=
+  lib_fn _ _ _ labelsS (List.mem_append_right _ (mem_drop.mpr ⟨hf, gone_syms ▸ hn⟩))
+
+theorem cellsS {l : Label} {k : Nat} (h : (l, k) ∈ cellsAt) :
+    @addrOf (@instLabelsOfHost hostS) l = BitVec.ofNat 64 k :=
+  lib_cell (cells := Place.Cells.fns) (rest := dropFns gone functions) _ _ _ labelsS (by decide +kernel) h
+
+/-! ## The addresses that the states need -/
+
+/-- No function of `gone` owns a target of a jump table. -/
+theorem targets_off : ∀ l ∈ targets, ownOf l ∉ gone.flatMap (·.own) := by decide +kernel
+
+theorem nearS {l : Label} (h : l ∈ progLabels (joined (dropFns gone functions)) ∨ l ∈ progLabels libS) :
+    (@addrOf (@instLabelsOfHost hostS) l).toNat < 2 ^ 31 := by
+  refine lib_near _ _ _ labelsS labels_len ?_
+  rw [progLabels_append]
+  refine h.elim (fun h => List.mem_append_left _ (labels_code ?_)) fun h => List.mem_append_right _ h
+  unfold codesS
+  rw [joined_append, progLabels_append]
+  exact List.mem_append_right _ h
+
+theorem stubsS : ∀ l ∈ stubLabels, l ∈ progLabels libS := fun l hl => by
+  have h : l ∈ progLabels stubs :=
+    List.mem_filterMap.mpr ⟨Kraken.Directive.label l, List.mem_flatMap.mpr ⟨l, hl, List.mem_cons_self⟩, rfl⟩
+  unfold libS standLib rest
+  simp only [progLabels_append, List.mem_append]
+  exact .inr (.inr (.inr h))
+
+theorem jumpsS : ∀ j ∈ proveImage.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost hostS) l).toNat < 2 ^ 31 := by
+  intro j hj l hl
+  obtain ⟨l', hl', e⟩ := List.mem_map.mp (targets_all j hj l hl)
+  obtain rfl := labelKey_inj e
+  exact nearS ((List.mem_append.mp hl').imp
+    (fun h => drop_label labels_ok.own gone_in (targets_in l' h) (targets_off l' h)) (stubsS l'))
+
+theorem cxaS : "__cxa_thread_atexit_impl" ∈ progLabels libS := by decide +kernel
+
+/-- **The host has all addresses that the states need.** -/
+theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf cellsAt) :=
+  @EntryProve.HostFacts.mk (@instLabelsOfHost hostS) slotOf (startOf cellsAt)
+    (fun _ hl => lib_data _ _ _ labelsS hl) labels_len
+    (fun l hl => ⟨cellsS (slots_in l hl).1, (slots_in l hl).2⟩) slots_total
+    (fun c hc => ⟨cellsS (locals_in.1 c hc), locals_low c hc⟩) locals_in.2 jumpsS fun h => by
+      have h1 := lib_after codesS_size few_ok libS_size labelsS cxaS
+      have h2 : @addrOf (@instLabelsOfHost hostS) "__cxa_thread_atexit_impl" = 0 := h
+      have h3 : PlaceHost.dataAt ≤ (@addrOf (@instLabelsOfHost hostS) "__cxa_thread_atexit_impl").toNat := h1
+      rw [h2] at h3
+      exact absurd h3 (by decide)
+
+theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
+  @WarmProve.ThreadFacts.mk (@instLabelsOfHost hostS) (startOf cellsAt)
+    (fun l hl => ⟨cellsS (warm_in.1 l hl).1, (warm_in.1 l hl).2⟩) warm_in.2
+
+/-! ## The commitment -/
+
+"""
+
+
+STAND_JOINT = """section
+attribute [local instance] hostS
+attribute [local instance high] instLabelsOfHost
+
+/-- The library, `memcpy`, `memset` and the stand-ins for the two setups are placed. -/
+theorem stand_placed :
+    (∃ k, NativeRustcX64.Placed (libcOf
+      { topology := some "OWN_TOPOLOGY", once := some "OWN_ONCE", pool := some "OWN_POOL" }) k) ∧
+    (∃ k, NativeRustcX64.Placed Common.Memcpy.code k) ∧
+    (∃ k, NativeRustcX64.Placed Common.Memset.code k) ∧ (∃ k, NativeRustcX64.Placed (stopAt topologyInitLabel) k) ∧
+      ∃ k, NativeRustcX64.Placed (stopAt poolInitLabel) k :=
+  ⟨⟨_, lib_part _ _ _ labelsS (infix_left (infix_right (self_infix _)))⟩,
+    ⟨_, lib_part _ _ _ labelsS (infix_right (infix_left (self_infix _)))⟩,
+    ⟨_, lib_part _ _ _ labelsS (infix_right (infix_right (infix_left (self_infix _))))⟩,
+    ⟨_, lib_part _ _ _ labelsS (infix_left (infix_left (infix_left (self_infix _))))⟩,
+    ⟨_, lib_part _ _ _ labelsS (infix_left (infix_left (infix_right (self_infix _))))⟩⟩
+
+theorem flagsS : (libcOf
+    { topology := some "OWN_TOPOLOGY", once := some "OWN_ONCE", pool := some "OWN_POOL" }).all noZmmsDf =
+      true := by decide +kernel
+
+/-- **The runtime's contracts hold on this host**, `drain`'s and `Once::call`'s among them, at every stack `Sw` of the
+workers. -/
+theorem stand_contracts {B S : Nat} (h : B ≤ S) (Sw : Nat) : RuntimeContracts (wrt B) S Sw EntryProve.tbP
+    WarmProve.cellW (startOf cellsAt scratchDtpoffLabel) := by
+  obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩⟩ := stand_placed
+  obtain ⟨_, h6⟩ := placedS_Isa_OnceCall
+  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
+
+theorem stand_bcmp (S : Nat) : BcmpSpecDf S := by
+  obtain ⟨⟨_, h⟩, -⟩ := stand_placed
+  exact bcmpDf_anyHost h flagsS
+
+/-- **All premises of the commitment that speak of the host or of its start hold together**, with no premise: each
+function of the commitment is placed, the pinned `Once::call` among them; all of the runtime's contracts hold, with
+`drain`'s for each number of threads, at each stack from the runtime's 64 bytes to a claim's; `bcmp` keeps the direction
+flag clear; and one state with a pool of two threads has the commitment's precondition, its image and its stack.
+
+The `drain` here is a stand-in. It makes one claim of all tasks on the caller's thread, and the pinned `drain` needs
+real threads. The two setups are stand-ins that stop; a run with a ready pool calls none of them. -/
+theorem prove_stand : ∃ _ : LibcWitness.Two.End,
+    CodePlaced commitCode ∧ CContracts (wrt 64) 64 EntryProve.tbP ∧ BcmpSpecDf 64 ∧
+      RuntimeContracts (wrt 64) 64 (jobStack 64) EntryProve.tbP WarmProve.cellW
+        (startOf cellsAt scratchDtpoffLabel) ∧
+      (∀ S, DrainSpec (wrt 64) S WarmProve.cellW (startOf cellsAt scratchDtpoffLabel)) ∧
+      TwoState.CommitPremises (startOf cellsAt) (TwoState.mC slotOf (startOf cellsAt)) := by
+  obtain ⟨E⟩ := WarmProve.end_exists
+  obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, -⟩ := stand_placed
+  obtain ⟨_, h4⟩ := placedS_Isa_OnceCall
+  exact ⟨E, commit_placedS, cContracts h1 flagsS h2 h3, stand_bcmp 64, stand_contracts (Nat.le_refl 64) _,
+    fun _ => drain_pinned h1 flagsS h2 h3 h4, TwoState.commit_premises_two factsS threadsS⟩
+
+end
+
+"""
+
+
+def stand_text(mods, commit):
+    """`Stand.lean`: the host with stand-ins for the pool's three functions, and the premises of the commitment there."""
+    place = {(d, n): (name, k) for name, rs in mods for k, (_, n, d) in enumerate(rs)}
+    fns = list(dict.fromkeys(f for part in commit for f in part))
+    need(set(GONE) <= set(place) and not set(GONE) & set(fns), "`Stand.lean` leaves out a function of the commitment")
+    need({place[f][0] for f in GONE} <= {place[f][0] for f in fns}, "`Entry.lean` has no lemma for the pool's module")
+
+    def member(d, n):
+        name, k = place[d, n]
+        return f"""in_{name} (List.mem_of_getElem?
+    (show Place.{name}.fns[{k}]? =
+      some Place.{name}.f{n} from rfl))"""
+
+    body = "/-- The pinned functions that this host leaves out: the two setups and `drain`. -/\ndef gone : List Fn :=\n  ["
+    body += ",\n    ".join(f"Place.{place[f][0]}.f{f[1]}" for f in GONE) + "]\n\n"
+    body += "theorem gone_in : ∀ f ∈ gone, f ∈ functions :=\n"
+    body += "".join(f"  List.forall_mem_cons.mpr ⟨{member(*f)},\n" for f in GONE)
+    body += "  fun _ h => absurd h List.not_mem_nil" + "⟩" * len(GONE) + "\n\n"
+    body += STAND
+    for d, n in fns:
+        body += f"""theorem placedS_{d}_{n} :
+    ∃ k, @NativeRustcX64.Placed hostS ProverX64V3Clmul.{d}.{n}.code k :=
+  placedS (f := Place.{place[d, n][0]}.f{n}) ({member(d, n)}) (by decide +kernel)
+
+"""
+    body += "/-- **Each function of the commitment is placed.** -/\n"
+    body += "theorem commit_placedS : @CodePlaced hostS commitCode :=\n"
+    body += "  List.forall_mem_append.mpr ⟨\n" + ",\n".join(
+        "".join(f"    List.forall_mem_cons.mpr ⟨placedS_{d}_{n},\n" for d, n in part) +
+        "    fun _ h => absurd h List.not_mem_nil" + "⟩" * len(part) for part in commit) + "⟩\n\n"
+    body += STAND_JOINT
+    for key, label in STAND_INS.items():
+        body = body.replace(f"OWN_{key.upper()}", label)
+    return module(
+        "Stand", ["ProverAsm.Witness.Place.Entry", "ProverAsm.Runtime.LibcWitness.Pinned.Host"],
+        """# The host with stand-ins for the pool's `drain` and the two setups
+
+The host of `All.lean` without three pinned functions: the pool's `drain`, and the setups of `TOPOLOGY` and `POOL`. At
+their labels are the library's `drain`, and for each setup a jump to `abort` (`LibcWitness/Pinned/Host.lean`). All other
+pinned functions are placed, `Once::call` among them.
+
+`prove_stand`: the placed code of the commitment, all of the runtime's contracts and a start of the commitment with two
+threads hold there together, with no premise.
+
+**The three stand-ins are not the pinned functions.** The pinned `drain` shares the tasks with real threads; this one
+runs them all on the caller's thread. So this shows that the premises do not contradict each other. It proves nothing of
+the pinned `drain`. Written by a script.""",
+        "open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage\n"
+        "open ProverAsm.Runtime.LibcWitness ProverAsm.Witness\n"
+        "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
+        "open ProverAsm.Commit.X64.Keep (commitCode jobStack)\n"
+        "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.PlaceCells "
+        "ProverAsm.Witness.LibHost\n"
+        "open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Entry",
+        body, ["labelsS", "factsS", "commit_placedS", "stand_contracts", "prove_stand"])
 
 
 # --- The files --------------------------------------------------------------------------------------------

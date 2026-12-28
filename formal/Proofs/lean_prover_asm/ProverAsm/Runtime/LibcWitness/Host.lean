@@ -15,7 +15,6 @@ public meta import Bridge.NativeRustcX64.Code.Common.Memset
 public import Bridge.ProverAsm.Statement.Runtime
 public meta import Bridge.ProverAsm.Statement.Runtime.Setup
 public meta import ProverAsm.Runtime.LibcWitness.Heap
-public meta import ProverAsm.Runtime.LibcWitness.Confine
 
 /-!
 # The witness host
@@ -143,11 +142,6 @@ instance host : Host := mkX64Host spec lay lay_structuralOk
 
 theorem host_all : host.prog.all noZmmsDf = true :=
   mkX64Host_prog_all spec lay lay_structuralOk noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl)
-
-/-- The host's program has only the instructions of `plainOp`: no `xchg`, no `lock` prefix. -/
-theorem host_plain : host.prog.all plain = true :=
-  mkX64Host_prog_all spec lay lay_structuralOk plain (by decide +kernel) (fun _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ ↦ rfl)
 
 theorem host_dfKept : DfKept := dfKept_of_all host_all
