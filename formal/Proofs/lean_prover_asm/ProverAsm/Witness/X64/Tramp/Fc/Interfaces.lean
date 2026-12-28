@@ -66,10 +66,10 @@ def fcPtr (m : MachineData) (o : Nat) : BitVec 64 := BitVec.ofNat 64 (frameWord 
 def fcTables : List Table :=
   [(".LCPI206_4", [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28,
       29, 22, 23, 30, 31, 22, 23, 30, 31], 32),
-    (".LCPI206_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI206_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI206_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI206_5", [255, 0], 2)]
+    (".LCPI206_1", qwordBytes 1085102592571150095, 1),
+    (".LCPI206_2", qwordBytes 3689348814741910323, 1),
+    (".LCPI206_3", qwordBytes 6148914691236517205, 1),
+    (".LCPI206_5", [255, 0], 1)]
 
 /-- The slice's three frame pointers: R15, R12 and R13 at the frame's offsets `992`, `928` and
 `896` (the swap loops' starts). -/

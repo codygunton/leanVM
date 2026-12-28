@@ -62,10 +62,10 @@ def lanesTables : List Table :=
 
 /-- `from_committed`'s closure's constants. -/
 def fcLanesTables : List Table :=
-  [(".LCPI211_1", qwordBytes 1085102592571150095, 8),
-    (".LCPI211_2", qwordBytes 3689348814741910323, 8),
-    (".LCPI211_3", qwordBytes 6148914691236517205, 8),
-    (".LCPI211_4", [255, 0], 2)]
+  [(".LCPI211_1", qwordBytes 1085102592571150095, 1),
+    (".LCPI211_2", qwordBytes 3689348814741910323, 1),
+    (".LCPI211_3", qwordBytes 6148914691236517205, 1),
+    (".LCPI211_4", [255, 0], 1)]
 
 section
 variable [Kraken.Labels]
