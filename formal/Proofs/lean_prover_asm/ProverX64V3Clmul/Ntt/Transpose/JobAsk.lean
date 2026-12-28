@@ -29,6 +29,7 @@ structure Asking [Host] (k ka kf : Nat) (D : Disp) (t : TCapture) (c : Claim) (m
     Prop where
   nums : Nums t line len nc
   four : 4 ≤ nc.toNat
+  top : nc.toNat ≤ 2 * t.need + 4
   still : Still D t c m0 u s.data.dmem
   caller : Caller k D t c m0 u len sv s.data.dmem
   scr : ScratchF s.data.dmem (cellAt D c) line (2 ^ 64 - 1) len
@@ -125,8 +126,9 @@ theorem caller_of (h : Site D t) (r : Rest D t c m0 γ line st.data.dmem)
     hreg (hsp2.trans (by rw [hsp])) rfl fun q hq =>
       aliasesV_eval (c := c379) (d := { s2 with dmem := s1.data.dmem }) hx rfl hG2 hV2 hmo q hq
 
-/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error`. The state `s` is
-at the tile's start, and it differs from the segment's start in the cell's state byte only. -/
+/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the tile
+needs `2 ^ 55` lines or more. The state `s` is at the tile's start, and it differs from the segment's start in the
+cell's state byte only. -/
 theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
     (w : Here D c γ st.data.dmem) (b : Base D t c m0 u (γ.tok c.worker) st)
@@ -139,7 +141,8 @@ theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     (hm : Match (c98.envAt k g s.data) w98.S8 s1.data)
     (hpc : Stop.Ok (c98.envAt k g s.data) k s1 (.call reserveLbl 379)) :
     Eventually (jConf D t c m0 γ).tr
-      (fun s2 => D.stop s2 ∨ ∃ sv nc, Asking k ka kf D t c m0 u line len sv nc st.data.dmem s2) s1 := by
+      (fun s2 => (D.stop s2 ∧ 2 ^ 55 ≤ t.need) ∨ ∃ sv nc,
+        Asking k ka kf D t c m0 u line len sv nc st.data.dmem s2) s1 := by
   subst hxe
   have hsm := h.chunk_le w.claim
   have hx := jctx_ok h r u
@@ -216,8 +219,18 @@ theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     have e := hpc.1
     rw [reserveLbl_eq] at e
     exact e.trans (hka.label reserve_at)
-  refine (ReservePcsSeg.to_memalign_or (C := jConf D t c m0 γ) hka hkf hpc0 hS (by rw [e1, e2]; omega) hcap hR
-    (acc_of h h0)).monoR fun s2 hs2 => hs2.imp (h.stop s2) fun ⟨nc, n1, _, n3, n4, n5⟩ => ⟨reg s1.data, nc, ?_⟩
+  have htop : X64.Reserve.newCap (BitVec.ofNat 64 len).toNat (BitVec.ofNat 64 (t.need - len)).toNat
+      (BitVec.ofNat 64 l.2).toNat 64 ≤ 2 * t.need + 4 := by
+    rw [e1, e2, e3]
+    unfold X64.Reserve.newCap
+    simp only [show ¬ (64 : Nat) = 1 by decide, ite_false]
+    omega
+  refine (ReservePcsSeg.to_memalign (C := jConf D t c m0 γ) hka hkf hpc0 hS (by rw [e1, e2]; omega) hcap hR
+    (acc_of h h0)).monoR fun s2 hs2 => hs2.imp (fun ⟨hs, hb⟩ => ⟨h.stop s2 hs, ?_⟩)
+      fun ⟨nc, n1, _, n3, n4, nt, n5⟩ => ⟨reg s1.data, nc, ?_⟩
+  · have : 2 ^ 57 ≤ 2 * t.need + 4 := Nat.le_trans hb htop
+    omega
+  have nt : nc.toNat ≤ 2 * t.need + 4 := Nat.le_trans nt htop
   rw [e1, e2] at n1
   -- the growth's code wrote below the frame
   have go : ∀ (i : Nat) (v : BitVec 64),
@@ -236,7 +249,7 @@ theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
       obtain ⟨b1, -, -, -, b5⟩ := h.bytes q hq
       exact (hs2 q fun h' => b1 (loc (hspan q h'))).trans
         (hs1 q fun h' => h'.elim (fun h' => b1 (loc h')) (b5 _ w.claim.2.2))
-    refine ⟨⟨hshort, hfew, hle, by omega, n4⟩, n3, (b.still hu).move (fun q hq => hoff q (.inl hq))
+    refine ⟨⟨hshort, hfew, hle, by omega, n4⟩, n3, nt, (b.still hu).move (fun q hq => hoff q (.inl hq))
       (fun q hq => hoff q (.inr (h.out w.claim hq))), hcaller.move (own_from (fun o h1 h2 => hs2 _ ?_) hsh),
       scratchF_congr hF1 (fun q hq => hs2 q fun h' => h.ok.cell_loc w.claim.2.2 hq (loc (hspan q h')))
         fun i hi => hM.kept _ (hF1.2.2.2.2.2.2.2.1 i hi), fun q hq => hM.kept q (hk1 q hq), i, v, _, hM, hv⟩
@@ -250,14 +263,14 @@ theorem ask_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
     show BitVec.ofNat 64 l.2 = 0#64
     rw [hz]
 
-/-- **The segment's end at `posix_memalign`**: `RtCallIn`, with the boundary `Bd2` at each return. -/
+/-- **The segment's end at `posix_memalign`**: `AlignedIn`, with the boundary `Bd2` at each return. -/
 theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok c.worker = lineTok line) {A : Prop}
     (hA0 : ¬ A) {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} {i : Nat}
     {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : i + 1 ≠ n c)
     (hB : ∀ tk s, Bd2 k ka kf D t c m0 u tk s → B c m0 (i + 1) tk s) {s : MachineState}
     (a : Asking k ka kf D t c m0 u line len sv nc st.data.dmem s)
     (hs : SameOutside st.data.dmem s.data.dmem (jWr D True t.ClaimW c m0 γ)) :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
+    AlignedIn (D.rt.at γ.rt) 6 (64 * nc.toNat) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
       (jWr D True t.ClaimW c m0 γ) s (SegPost D True A t.ClaimW Q n B c m0 i γ st fun _ => False) := by
   obtain ⟨j, v, e, hM, hv⟩ := a.place
   have hroom := h.room
@@ -310,7 +323,7 @@ theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok 
       rw [ProverAsm.Runtime.add_ofNat_add (gb m0) 24 i]
       exact k1 _ (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posix trivial hA0 hn (Nat.le_refl _) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_ (fun q hq => ?_)
+  refine hc.posixIn trivial hA0 hn (Nat.le_refl _) hM.pc (by decide) ?_ hrdx (by omega) ?_ (fun q hq => ?_)
     (fun q hq => ?_) (fun σ' q s' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' s' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
@@ -334,19 +347,23 @@ theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok 
   · obtain ⟨a1, a2, a3⟩ := asked σ' _ s' hp (fun _ h' => h'.elim) hpc hsp hdf
     exact hB _ _ (.inr ⟨a1, line, len, sv, nc, a2, a3, .inl ⟨htok, hax⟩⟩)
 
-/-- **The segment from a tile's start**: to the tile's end, to `posix_memalign`, or to `handle_error`. -/
+/-- **The segment from a tile's start**: to the tile's end, to `posix_memalign` for at most `2 * need + 4` lines, or to
+`handle_error` if the tile needs `2 ^ 55` lines or more. The next boundary is `B` after the tile's end, `B'` after the
+call. -/
 theorem start_seg (hp : NativeRustcX64.Placed code k)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
     (w : Here D c γ st.data.dmem) (b : Base D t c m0 u (γ.tok c.worker) st) (hu : u < c.stop)
     (hc : AtCut k D t c m0 c365 u st ∨ AtCut k D t c m0 c98 u st) {A : Prop} (hA0 : ¬ A)
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} {i : Nat}
-    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : i + 1 ≠ n c)
-    (hB : ∀ tk s, Bd2 k ka kf D t c m0 u tk s → B c m0 (i + 1) tk s) :
-    Eventually (jConf D t c m0 γ).tr (fun s => D.stop s ∨
+    {B B' : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : i + 1 ≠ n c)
+    (hN : ∀ tk s, Nx k D t c m0 (u + 1) tk s → B c m0 (i + 1) tk s)
+    (hB : ∀ tk s, Bd2 k ka kf D t c m0 u tk s → B' c m0 (i + 1) tk s) :
+    Eventually (jConf D t c m0 γ).tr (fun s => (D.stop s ∧ 2 ^ 55 ≤ t.need) ∨
       SegPost D True A t.ClaimW Q n B c m0 i γ st (fun _ => False) s ∨
-      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
-        (jWr D True t.ClaimW c m0 γ) s (SegPost D True A t.ClaimW Q n B c m0 i γ st fun _ => False)) st := by
+      ∃ nc, nc ≤ 2 * t.need + 4 ∧
+        AlignedIn (D.rt.at γ.rt) 6 (64 * nc) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
+          (jWr D True t.ClaimW c m0 γ) s (SegPost D True A t.ClaimW Q n B' c m0 i γ st fun _ => False)) st := by
   obtain ⟨line, r⟩ := b.rest w
   have hx := jctx_ok h r u
   have hw : NativeRustcX64.word st.data.dmem (rspOf m0) = r16 m0 :=
@@ -362,16 +379,16 @@ theorem start_seg (hp : NativeRustcX64.Placed code k)
         (cut_at2 b h r hu movable_c365 rfl (j := 9) rfl (by decide) ha hHG hV rfl)
     · exact .done _ ⟨⟨g, cut_at2 b h r hu movable_c98 rfl (j := 14) rfl (by decide) ha hHG hV rfl⟩, fun _ _ => rfl⟩
   have run : Eventually (jConf D t c m0 γ).tr (fun s => TileOut k (jctx D t c m0 γ.rt line u st.data.dmem) s ∨
-      D.stop s ∨ ∃ len sv nc, Asking k ka kf D t c m0 u line len sv nc st.data.dmem s) st :=
+      (D.stop s ∧ 2 ^ 55 ≤ t.need) ∨ ∃ len sv nc, Asking k ka kf D t c m0 u line len sv nc st.data.dmem s) st :=
     to98.bindR fun s ⟨⟨g, h98⟩, hs⟩ => start_out hp h r b.lo hu rfl h98 (fun _ ho => .inl ho)
       fun l len {_} hIn h1 h2 hm hpc => (ask_run hka hkf h w b r hu hw rfl h98 hs hIn h1 h2 hm hpc).monoR
         fun _ hr => .inr (hr.imp_right fun ⟨sv, nc, a⟩ => ⟨len, sv, nc, a⟩)
   refine Eventually.monoR (run_writes (rt := D.rt) run) fun s ⟨ho, hs⟩ => ?_
   rcases ho with ho | ho | ⟨len, sv, nc, a⟩
   · obtain ⟨hx1, hk⟩ := tile_next b h r hu hw ho hs
-    exact .inr (.inl (seg_end h w b.stk hA0 hk hs (hB _ _ (.inl hx1)) fun he => absurd he hn))
+    exact .inr (.inl (seg_end h w b.stk hA0 hk hs (hN _ _ hx1) fun he => absurd he hn))
   · exact .inl ho
-  · exact .inr (.inr (asked_call h w r.tok hA0 hn hB a hs))
+  · exact .inr (.inr ⟨_, a.top, asked_call h w r.tok hA0 hn hB a hs⟩)
 
 end
 

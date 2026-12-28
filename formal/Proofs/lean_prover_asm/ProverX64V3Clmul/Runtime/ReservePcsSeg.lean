@@ -1566,6 +1566,25 @@ theorem AtGrow.memalign {d : DataMem} {st : MachineState} (G : AtGrow x k kf nc 
   · exact .inl ⟨h0, up h⟩
   · exact .inr ⟨h0, up h, h'⟩
 
+/-- **From the entry to the entry of `posix_memalign`**, with the new capacity `nc`, at most `newCap`'s. The run is at
+`handle_error` only if `newCap` is `2 ^ 57` or more: then the new lines do not fit in `2 ^ 63` bytes. -/
+theorem to_memalign (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) {st : MachineState}
+    {len add : BitVec 64} (hpc : st.pc = Host.addrOf k) (hs : Start x len add st.data)
+    (hsum : len.toNat + add.toNat < 2 ^ 64) (hcap : x.cap.toNat < 2 ^ 63) (hR : Room x st.data.dmem) (hA : Acc C x) :
+    Eventually C.tr (fun s => (AtHandleError s ∧ 2 ^ 57 ≤ newCap len.toNat add.toNat x.cap.toNat 64) ∨
+      ∃ nc : BitVec 64, len.toNat + add.toNat ≤ nc.toNat ∧
+      x.cap.toNat ≤ nc.toNat ∧ 4 ≤ nc.toNat ∧ 64 * nc.toNat + 64 ≤ 2 ^ 63 ∧
+      nc.toNat ≤ newCap len.toNat add.toNat x.cap.toNat 64 ∧
+      ((x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) st.data.dmem s) ∨
+        (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 st.data.dmem s ∧
+          W8 s.data.dmem (x.base + 24#64) x.cap))) st := by
+  refine (to_grow hk hkf hpc hs hsum hcap hR hA).bindR fun s ⟨nc, n1, n2, n3, n4, G⟩ => ?_
+  by_cases hfit : 64 * nc.toNat + 64 ≤ 2 ^ 63
+  · exact (G.memalign hkf (by omega) hfit hA).monoR fun _ h => .inr ⟨nc, n1, n2, n3, hfit, n4, h⟩
+  · exact (fg_over hk hkf G.pc G.rsp G.rdi G.rsi G.rdx G.rcx G.r8 G.r9 G.rbx G.r14 G.rbp G.r12 G.r13 G.r15 G.df G.w80
+      G.w112 G.w120 G.w128 hfit G.room hA).monoR fun _ h => .inl ⟨h, by omega⟩
+
 /-- **From the entry of `do_reserve_and_handle`**, without a bound on the new lines: at `handle_error`, or at the entry
 of `posix_memalign` with new lines that fit in `2 ^ 63` bytes. -/
 theorem to_memalign_or (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
@@ -1576,18 +1595,15 @@ theorem to_memalign_or (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlo
       x.cap.toNat ≤ nc.toNat ∧ 4 ≤ nc.toNat ∧ 64 * nc.toNat + 64 ≤ 2 ^ 63 ∧
       ((x.cap = 0#64 ∧ AtMemalign x k kf 98 nc (x.sv .r12) st.data.dmem s) ∨
         (x.cap ≠ 0#64 ∧ AtMemalign x k kf 66 nc 64#64 st.data.dmem s ∧
-          W8 s.data.dmem (x.base + 24#64) x.cap))) st := by
-  refine (to_grow hk hkf hpc hs hsum hcap hR hA).bindR fun s ⟨nc, n1, n2, n3, _, G⟩ => ?_
-  by_cases hfit : 64 * nc.toNat + 64 ≤ 2 ^ 63
-  · exact (G.memalign hkf (by omega) hfit hA).monoR fun _ h => .inr ⟨nc, n1, n2, n3, hfit, h⟩
-  · exact (fg_over hk hkf G.pc G.rsp G.rdi G.rsi G.rdx G.rcx G.r8 G.r9 G.rbx G.r14 G.rbp G.r12 G.r13 G.r15 G.df G.w80
-      G.w112 G.w120 G.w128 hfit G.room hA).monoR fun _ h => .inl h
+          W8 s.data.dmem (x.base + 24#64) x.cap))) st :=
+  (to_memalign hk hkf hpc hs hsum hcap hR hA).monoR fun _ h =>
+    h.imp And.left fun ⟨nc, n1, n2, n3, n4, _, n6⟩ => ⟨nc, n1, n2, n3, n4, n6⟩
 
 end
 
 end
 
-#guard_axioms to_memalign_or
+#guard_axioms to_memalign
 #guard_axioms regrow
 #guard_axioms finish_old
 #guard_axioms finish_new

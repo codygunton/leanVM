@@ -116,6 +116,15 @@ def Bd2 [Host] (k ka kf : Nat) (D : Disp) (t : TCapture) (c : Claim) (m0 : Machi
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gb m0 + 16#64) q ∧ q.toNat % 64 = 0))
 
+/-- **`Bd2` where the allocation did not fail**: the tile is done, or `posix_memalign` returned with the block
+`(q, 64 * nc)`. -/
+def Bd2Ok [Host] (k ka kf : Nat) (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat)
+    (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
+  Nx k D t c m0 (u + 1) tk st ∨ (Still D t c m0 u st.data.dmem ∧ ∃ line len sv nc,
+    Caller k D t c m0 u len sv st.data.dmem ∧ Asked k ka kf t m0 (cellAt D c) line len sv nc st ∧
+      ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
+        ReservePcsSeg.W8 st.data.dmem (gb m0 + 16#64) q ∧ q.toNat % 64 = 0)
+
 /-- **After the next segment**: the tile is done, or the worker holds the new block only. -/
 def Bd3 [Host] (k ka kf : Nat) (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat)
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
@@ -238,6 +247,12 @@ theorem Caller.move {d d' : DataMem} (h : Caller k D t c m0 u len sv d)
     Caller k D t c m0 u len sv d' := by
   obtain ⟨g, h1, h2, h3, h4, h5⟩ := h
   exact ⟨g, h1, h2, h3, h4, fun s a1 a2 a3 a4 => h5 s a1 a2 (fun q hq hc => (a3 q hq hc).trans (hag q hq hc)) a4⟩
+
+/-- With `0` in EAX the allocation did not fail. -/
+theorem Bd2.ok {tk : List (BitVec 64 × Nat)} {st : MachineState} (h : Bd2 k ka kf D t c m0 u tk st)
+    (h0 : (reg st.data .rax).setWidth 32 = 0) : Bd2Ok k ka kf D t c m0 u tk st :=
+  h.imp_right fun ⟨S, line, len, sv, nc, hc, A, h⟩ =>
+    ⟨S, line, len, sv, nc, hc, A, h.resolve_left fun h => h.2 h0⟩
 
 /-- A boundary inside the growth stays when other workers write. -/
 theorem Bd2.stay {tk : List (BitVec 64 × Nat)} {st : MachineState} (h : Bd2 k ka kf D t c m0 u tk st) (hs : Site D t)

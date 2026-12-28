@@ -100,7 +100,7 @@ theorem entry_seg (hp : NativeRustcX64.Placed code k) (h : Site D t) (w : Here D
     (hB : ∀ s, Base D t c m0 c.start (γ.tok c.worker) s → At15 k D t c m0 s →
       B c m0 (i + 1) (γ.tok c.worker) s) :
     Eventually (jConf D t c m0 γ).tr (fun s =>
-      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
+      QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
         (jWr D True t.ClaimW c m0 γ) s (SegPost D True A t.ClaimW Q n B c m0 i γ st fun _ => False)) st := by
   obtain ⟨line, r⟩ := b.rest w
   have hx := jctx_ok h r c.start
@@ -117,7 +117,7 @@ theorem entry_seg (hp : NativeRustcX64.Placed code k) (h : Site D t) (w : Here D
       _ = _ := by rw [e2]; exact congrArg (fun m => (⟨m, Host.addrOf k⟩ : MachineState)) e1
   have hA := entry_at (k := k) hx
   suffices H : Eventually (jConf D t c m0 γ).tr (fun s =>
-      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
+      QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
         (jWr D True t.ClaimW c m0 γ) s (SegPost D True A t.ClaimW Q n B c m0 i γ st fun _ => False))
       ⟨(jctx D t c m0 γ.rt line c.start st.data.dmem).m0, Host.addrOf k⟩ by rwa [← est] at H
   have hreg0 : ∀ q : Reg64, q.idx < 18 → (entry.envAt k (g0 (jctx D t c m0 γ.rt line c.start st.data.dmem))
@@ -163,7 +163,7 @@ theorem entry_seg (hp : NativeRustcX64.Placed code k) (h : Site D t) (w : Here D
         D.mem.get? (tlsIndex + BitVec.ofNat 64 j) := fun j hj => by
       have hin := hR _ (inRange_self hj)
       exact (hs _ fun h' => (h.bytes _ (.inl hin)).1 (loc h')).trans (b.mem _ hin)
-    refine hq.tls trivial hA0 hn (Nat.le_refl _) hpc.1 ?_ ?_ (fun q hq => ?_)
+    refine hq.tlsIn trivial hA0 hn (Nat.le_refl _) hpc.1 ?_ ?_ (fun q hq => ?_)
       fun σ' s3 hpost hlive e1 e2 e3 hrax => ?_
     · rw [hdi]
       exact fun j hj => by rw [htl j hj]; exact h.tls.1 j hj

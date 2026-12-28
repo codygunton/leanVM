@@ -98,7 +98,7 @@ theorem head_seg {kr : Nat} (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtim
     (hk : Kept st.data.dmem s1.data.dmem) (hs : SameOutside st.data.dmem s1.data.dmem (scratchRet m0 D.S)) :
     Eventually (jConf D t c m0 γ).tr (fun s =>
       SegPost D True A t.ClaimW Q n B c m0 i γ st (fun _ => False) s ∨
-      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
+      QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
         (jWr D True t.ClaimW c m0 γ) s (SegPost D True A t.ClaimW Q n B c m0 i γ st fun _ => False)) s1 := by
   subst hxe
   have hx := jctx_ok h r u
@@ -152,7 +152,7 @@ theorem head_seg {kr : Nat} (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtim
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of h.ok w.claim b.stk h0 w.ghost w.solid (fun q hq => hC.saved.2 q (hk2 q hq)) hs3 hC.df (j := 176)
         hsp2 (by omega)
-    refine hq2.cxa trivial hA0 hn (Nat.le_refl _) hC.pc fun σ' s3 hpost hlive e1 e2 e3 => ?_
+    refine hq2.cxaIn trivial hA0 hn (Nat.le_refl _) hC.pc fun σ' s3 hpost hlive e1 e2 e3 => ?_
     have hown : ∀ q, Own D t c m0 q → s3.data.dmem.get? q = s.data.dmem.get? q := fun q hq => by
       refine (quiet_own h b.pre b.stk w.claim w.solid hq2 (by omega) hsp2 hpost q hq).trans (hC.same q fun h' => ?_)
       rcases hq with ⟨i, hi, rfl⟩ | hq | hq
