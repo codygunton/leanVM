@@ -68,6 +68,7 @@ structure CallOut [Kraken.Labels] (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : 
   blockT : NewBlock S R W m0 bs st.data.dmem T (tableBytes * (ws.length / 8))
   blockN : NewBlock S R W m0 ((T, tableBytes * (ws.length / 8)) :: bs) st.data.dmem N (entryBytes * (24 * (ws.length / 8)))
   same : ∀ q, AllocRd S R W m0 bs q → ¬ scratch m (newStack S') q → ¬ InRange (reg m .rdi) outBytes q → (m.dmem.get? q).isSome → st.data.dmem.get? q = m.dmem.get? q
+  fixed : ∀ q, AllocRd S R W m0 bs q → ¬ AllocWr S W m0 bs q → st.data.dmem.get? q = m.dmem.get? q
   kept : ∀ q, AllocRd S R W m0 bs q → (m.dmem.get? q).isSome → (st.data.dmem.get? q).isSome
 
 end
@@ -332,7 +333,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
   · exact absurd h1 hN0
   replace hNN : NewBlock S R W m0 ((T', tableBytes * (ws.length / 8)) :: bs) st5.data.dmem N' (entryBytes * (24 * (ws.length / 8))) := hNN
   refine cont st6 T' N' ⟨r1, r2, r5.1, r4, r3, ⟨w0, w8, w16, w24, w32, w40, w48, w49, w50⟩, { hNT with mapped := fun i hi ↦ ?_ },
-    { hNN with mapped := fun i hi ↦ hr6.2 _ (hNN.mapped i hi) }, fun q hq hs hr hm ↦ r6 q ?_, fun q hq hs ↦ ?_⟩
+    { hNN with mapped := fun i hi ↦ hr6.2 _ (hNN.mapped i hi) }, fun q hq hs hr hm ↦ r6 q ?_, fun q hq hw ↦ ?_, fun q hq hs ↦ ?_⟩
   · refine hr6.2 _ (hk5 _ ?_ (hNT.mapped i hi))
     exact .inr (.inr (.inr (.inr ⟨_, List.mem_cons_self, inRange_of_lt _ hi⟩)))
   · rintro (h1 | h1 | h1 | h1)
@@ -343,6 +344,24 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
       rw [Option.isNone_iff_eq_none] at h1
       rw [h1] at hm
       cases hm
+  · -- a byte that the claim only reads, segment by segment
+    have more : ∀ q, AllocRd S R W m0 bs q → AllocRd S R W m0 ((T', tableBytes * (ws.length / 8)) :: bs) q := fun q h ↦ h.more fun b hb ↦ List.mem_cons_of_mem _ hb
+    have w4 : ¬ AllocWr S W m0 ((T', tableBytes * (ws.length / 8)) :: bs) q := by
+      rintro (h1 | h1 | ⟨b, hb, h1⟩)
+      · exact hw (.inl h1)
+      · exact hw (.inr (.inl h1))
+      · rcases List.mem_cons.1 hb with rfl | hb
+        · exact hNT.off q h1 hq
+        · exact hw (.inr (.inr ⟨b, hb, h1⟩))
+    have w6 : ¬ AllocWr S W m0 ((N', entryBytes * (24 * (ws.length / 8))) :: (T', tableBytes * (ws.length / 8)) :: bs) q := by
+      rintro (h1 | h1 | ⟨b, hb, h1⟩)
+      · exact w4 (.inl h1)
+      · exact w4 (.inr (.inl h1))
+      · rcases List.mem_cons.1 hb with rfl | hb
+        · exact hNN.off q h1 (more q hq)
+        · exact w4 (.inr (.inr ⟨b, hb, h1⟩))
+    have low : ∀ {st : MachineState}, HeapCall rt S S' m0 st → ¬ scratch st.data S' q := fun H hs ↦ hw (.inr (.inl (H.sub q (LibcWitness.scratch_scratchRet hs))))
+    exact (hr6.1 q w6).trans ((hc5.mem q (more q hq) (low (h.heap hM4)) id).trans ((hr4.1 q w4).trans ((hc2.mem q hq (low (h.heap hM)) id).trans (hr1.1 q hw))))
   · exact hr6.2 _ (hk5 _ (hq.more fun b hb ↦ List.mem_cons_of_mem _ hb) (hk2 q hq hs))
 
 end
