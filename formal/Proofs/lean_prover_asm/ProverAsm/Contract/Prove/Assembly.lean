@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Prove.LayoutWarm
+public import ProverAsm.Contract.Prove.LayoutFormat
 public import ProverAsm.Contract.Prove.HoldStages
 public import ProverAsm.Contract.Prove.CommitSizes
 public import ProverAsm.Contract.Layout.Build
@@ -317,7 +317,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR) (hSl : Sl ≤ S)
-    (hlo : LayoutOfImageSpec rt Sl)
+    (hlo : LayoutOfFormatSpec rt Sl)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
       mx)
@@ -373,7 +373,8 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
     show BitVec.ofNat 64 (wordOf d.dmem (rspOf d + BitVec.ofNat 64 192) 8) = _
     rw [hA.exec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hsi : reg d .rsi = reg mx .rsi := hA.args .rsi (by simp)
-  refine (layoutOfFrag_held hp (by omega) (layoutOfSpec_hold hlo (W.holdsLayout.add hH.same)) (hA.layoutPre hh hL)
+  refine (layoutOfFrag_held hp (by omega) (layoutOfSpec_format hlo (W.holdsLayout.add hH.same)
+    (W.holdsFormat.add hH.same)) (hA.layoutPre hh hL)
       (heldAt_69 hh hH' hA)
     (fun i hi ↦ hstk (inRange_offset hi)) fun r hr i hi hf ↦ ?_).mono fun st hs ↦ ?_
   · have hr' : r = (frameAt d 2432, 208) ∨ r = (frameAt d 480, 48) ∨ r = (reg d .r14, 16) ∨
@@ -439,7 +440,7 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfImageSpec rt Sl) (hX : HeadRepr XR)
+    (hlo : LayoutOfFormatSpec rt Sl) (hX : HeadRepr XR)
     {iv pi : Digest256}
     {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
@@ -481,7 +482,7 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfImageSpec rt Sl) (hX : HeadRepr XR)
+    (hlo : LayoutOfFormatSpec rt Sl) (hX : HeadRepr XR)
     {iv pi : Digest256}
     {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)

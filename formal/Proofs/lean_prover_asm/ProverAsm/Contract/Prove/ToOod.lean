@@ -48,7 +48,7 @@ theorem prove_execution_to_ood_warm (hP : CodePlaced commitCode)
     (hT : GPowTablesAt σ₀ m₀.dmem) (hb : TablesBuilt m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S) (hlo : LayoutOfImageSpec rt Sl)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
     (hc : CommitLink) (hbl : BuildLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
@@ -92,7 +92,7 @@ theorem prove_execution_to_ood_shared
     (hb : TablesBuilt mx.dmem) (hP : CodePlaced commitCode)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S) (hlo : LayoutOfImageSpec rt Sl)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
     (hbuild : ∀ T pool wp sc, BuildStage rt (S + 8) T k pool wp cell tb sc)
     (hc : CommitLink) (hbl : BuildLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
