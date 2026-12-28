@@ -127,7 +127,7 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
 /-! ## `TABLE` -/
 
 open ProverX64V3Clmul.Hints (tableCell DlogTableAt GPowHdr TableStep tableNew tableLabel tableBytes tableCell_word tableCell_noWrap tableCell_align tableCell_read
-  tableCell_built tableCell_table) in
+  tableCell_built tableCell_named tableCell_table) in
 /-- **`TABLE` at the segments' dispatch, built or not**: `OnceUse` for the claims' bytes `R`, `W` and the entry `tb`. `hal` is the static's alignment. -/
 theorem table_use {T : Nat} {R : Claim → BitVec 64 → Prop} {d : DataMem} {σ : RtState} {tb : Option GPowHdr} (ht : DlogTableAt σ d tb)
     (hal : (addrOf tableLabel).toNat % 8 = 0)
@@ -135,7 +135,7 @@ theorem table_use {T : Nat} {R : Claim → BitVec 64 → Prop} {d : DataMem} {σ
     (frame : ∀ c bs d d', ClaimOf T n c → Q c bs d → (∀ q, R c q ∨ W c q ∨ InWords bs q → d'.get? q = d.get? q) → Q c bs d')
     (cell : ∀ q, tableCell.A q → J q) (off : ∀ c q, ClaimOf T n c → R c q ∨ W c q → ¬ tableCell.A q)
     (blocks : ∀ h, tb = some h → ∀ q, InWords (h.blocks ProverAsm.Model.Hints.babyTable) q → J q ∧ ∀ c, ClaimOf T n c → ¬ W c q ∧ ¬ R c q)
-    (hgot : GotSlots σ d) :
+    (hgot : GotSlots σ d) (hl : LiveApart σ d) :
     OnceUse T n J tableCell R W Q d where
   apart := apart
   frame := frame
@@ -149,13 +149,13 @@ theorem table_use {T : Nat} {R : Claim → BitVec 64 → Prop} {d : DataMem} {σ
     cases tb with
     | none => exact .inl ht.2.2.2.2
     | some h =>
-      have hb := tableCell_built ht
+      have hb := tableCell_built ht hl
       refine .inr ⟨hb.2.1 ▸ hb, fun q hq ↦ ?_⟩
       rw [hb.2.1] at hq
       obtain ⟨b, hm, hin⟩ := id hq
       exact ⟨(blocks h rfl q hq).1, fun l hl i hi (h' : InRange q 1 (gotAddr l + BitVec.ofNat 64 i)) ↦ hgot.2.1 b (ht.2.2.2.2.2.2.2.1 b hm).1 l hl i hi (by rw [BarFix.one h']; exact hin), (blocks h rfl q hq).2⟩
 
-open ProverX64V3Clmul.Hints (tableCell DlogTableAt GPowHdr TableStep tableNew tableLabel tableBytes tableCell_built tableCell_table) in
+open ProverX64V3Clmul.Hints (tableCell DlogTableAt GPowHdr TableStep tableNew tableLabel tableBytes tableCell_built tableCell_named tableCell_table) in
 /-- **`TABLE` after the segments' dispatch**, from the cell's end: the contracts' `DlogTableAt`, a table that was built is the same one (`TableStep`), and the
 value's new blocks are the new table's (`tableNew`). `hkeep`: the blocks of a table that was built stay live. -/
 theorem table_out {σ σ' : RtState} {m : MachineData} {d : DataMem} {tb : Option GPowHdr} {new : List (BitVec 64 × Nat)} (ht : DlogTableAt σ m.dmem tb)
@@ -178,10 +178,10 @@ theorem table_out {σ σ' : RtState} {m : MachineData} {d : DataMem} {tb : Optio
     · obtain ⟨e, h1⟩ := tableCell_table h hl hnew hm hnw ho hgot
       exact ⟨_, h1, fun h ↦ (nomatch h), e⟩
   | some h0 =>
-    have hb := tableCell_built ht
+    have hb := tableCell_named ht
     rcases hc with ⟨rfl, ⟨h, -⟩ | ⟨hs, h, h'⟩⟩ | ⟨h, -⟩
     · exact (clash h hb.1).elim
-    · obtain rfl : h0.blocks ProverAsm.Model.Hints.babyTable = hs := hb.2.1.symm.trans h'.2.1
+    · obtain rfl : h0.blocks ProverAsm.Model.Hints.babyTable = hs := hb.2.symm.trans h'.2.1
       obtain ⟨e, h1⟩ := tableCell_table h hl (hkeep h0 rfl) hm hnw ho hgot
       rw [← ProverX64V3Clmul.Hints.GPowHdr.blocks_inj e] at h1
       exact ⟨some h0, h1, fun _ ↦ rfl, rfl⟩

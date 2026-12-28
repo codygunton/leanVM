@@ -8,7 +8,7 @@ public import ProverAsm.Heavy
 # `bounded_dlog`'s `TABLE` as an `Once` cell
 
 `tableCell`: the word at `656`, the value's bytes (the rest of `TABLE`), the blocks that the value's own words name (`hdrOf`), and the fact that the baby table and the giant
-step are built. `tableCell_built` and `tableCell_table` go between the cell's published value and the contracts' `DlogTableAt`.
+step are built, in blocks as the allocator hands them out (`BlockOk`). `tableCell_built` and `tableCell_table` go between the cell's published value and the contracts' `DlogTableAt`.
 -/
 
 namespace ProverX64V3Clmul.Hints
@@ -28,6 +28,9 @@ def hdrOf (d : DataMem) (a : BitVec 64) : GPowHdr where
   index := ⟨wordBv d (a + BitVec.ofNat 64 indexOff + 8#64), wordBv d (a + BitVec.ofNat 64 indexOff + 24#64 + 8#64)⟩
   coarse := ⟨wordBv d (a + BitVec.ofNat 64 coarseOff + 8#64), wordBv d (a + BitVec.ofNat 64 coarseOff + 24#64 + 8#64)⟩
 
+/-- What the allocator says of each block that it hands out (`LiveMapped`), without its bytes. -/
+def BlockOk (b : Region) : Prop := b.1 ≠ 0 ∧ 0 < b.2 ∧ b.2 < 2 ^ 63 ∧ b.1.toNat + b.2 < 2 ^ 64
+
 /-- **`TABLE` as a cell**: its 664 bytes are the word's and the value's; the last 4, padding that nobody reads or writes, count as the value's. -/
 def tableCell [Kraken.Labels] : OnceCell where
   a := addrOf tableLabel + BitVec.ofNat 64 onceOff
@@ -35,7 +38,7 @@ def tableCell [Kraken.Labels] : OnceCell where
   H d := (hdrOf d (addrOf tableLabel)).blocks babyTable
   I d := let h := hdrOf d (addrOf tableLabel)
     GPowAt d (addrOf tableLabel) h babyTable ∧ WordAt d (addrOf tableLabel + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
-      Disjoint ((addrOf tableLabel, tableBytes) :: h.blocks babyTable) ∧ ConstsOff (h.blocks babyTable)
+      (Disjoint ((addrOf tableLabel, tableBytes) :: h.blocks babyTable) ∧ ConstsOff (h.blocks babyTable)) ∧ ∀ b ∈ h.blocks babyTable, BlockOk b
 
 end
 
@@ -117,21 +120,27 @@ theorem tableCell_read (d d' : DataMem) (he : ∀ q, tableCell.V q ∨ InWords (
   · rw [addr_add']
     exact hV _ (by unfold giantOff onceOff; omega)
 
+/-- A built `TABLE`'s word is COMPLETE and its words name the table's blocks. -/
+theorem tableCell_named {σ : RtState} {d : DataMem} {h : GPowHdr} (ht : DlogTableAt σ d (some h)) :
+    WordAt d tableCell.a 4 0 ∧ tableCell.H d = h.blocks babyTable := by
+  obtain ⟨-, -, -, -, h0, h1, -⟩ := ht
+  exact ⟨h0, congrArg (GPowHdr.blocks · babyTable) (hdrOf_eq h1)⟩
+
 /-- **A built `TABLE` is the cell's published value**, with the table's blocks. -/
-theorem tableCell_built {σ : RtState} {d : DataMem} {h : GPowHdr} (ht : DlogTableAt σ d (some h)) : tableCell.Built (h.blocks babyTable) d := by
-  obtain ⟨-, -, -, -, h0, h1, h2, -, h4, h5⟩ := ht
+theorem tableCell_built {σ : RtState} {d : DataMem} {h : GPowHdr} (ht : DlogTableAt σ d (some h)) (hl : LiveApart σ d) : tableCell.Built (h.blocks babyTable) d := by
+  obtain ⟨-, -, -, -, h0, h1, h2, h3, h4, h5⟩ := ht
   have e := hdrOf_eq h1
   refine ⟨h0, congrArg (GPowHdr.blocks · babyTable) e, ?_⟩
   show GPowAt d _ (hdrOf d _) _ ∧ _
   rw [e]
-  exact ⟨h1, h2, h4, h5⟩
+  exact ⟨h1, h2, ⟨h4, h5⟩, fun b hb ↦ have h := (hl.2.2 b (h3 b hb).1).2.2; ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩⟩
 
 /-- **A published value is a built `TABLE`**, where its blocks are live and `TABLE` is the prover's. -/
 theorem tableCell_table {σ : RtState} {d : DataMem} {hs : List Region} (hb : tableCell.Built hs d) (hl : LiveApart σ d) (hlive : ∀ b ∈ hs, b ∈ σ.live)
     (hm : Mapped d (addrOf tableLabel) tableBytes) (hnw : NoWrap (addrOf tableLabel) tableBytes) (ho : NotOwned σ [(addrOf tableLabel, tableBytes)])
     (hg : GotApart (addrOf tableLabel) tableBytes) :
     hs = (hdrOf d (addrOf tableLabel)).blocks babyTable ∧ DlogTableAt σ d (some (hdrOf d (addrOf tableLabel))) := by
-  obtain ⟨h0, rfl, h1, h2, h3, h4⟩ := hb
+  obtain ⟨h0, rfl, h1, h2, ⟨h3, h4⟩, -⟩ := hb
   exact ⟨rfl, hm, hnw, ho, hg, h0, h1, h2, fun b hb ↦ ⟨hlive b hb, (hl.2.2 b (hlive b hb)).1, (hl.2.2 b (hlive b hb)).2.1⟩, h3, h4⟩
 
 #guard_axioms tableCell_read
