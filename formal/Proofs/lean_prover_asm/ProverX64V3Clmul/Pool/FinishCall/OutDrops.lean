@@ -32,7 +32,7 @@ open ProverX64V3Clmul.DropGlue.Obj (AgreeOn)
 open ProverX64V3Clmul.DropGlue.RunVec2 (runVec2Free runVec2Reads RunVec2Ok RunVec2DropSpecH runVec2Lay)
 open ProverX64V3Clmul.Trace (eq_apply ofNat_toNat')
 open ProverX64V3Clmul.Trace.Append (Tbl InLive slot frame_load fb_add8 AppendCallSite inBlock_inRange not_own_of_live)
-open ProverX64V3Clmul.Trace.Append.Body (XFrees Foreign bp_foreign live_nodup)
+open ProverX64V3Clmul.Trace.Append.Body (XFrees Foreign bp_foreign)
 open ProverX64V3Clmul.Pool.Fixups (reg_of_keepsAll wordAt_of_write)
 
 @[expose] public section
@@ -151,7 +151,7 @@ theorem xfrees_of_glue [Kraken.Labels] {rt : Runtime} {S : Nat} {R : BitVec 64} 
       ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r := by
   obtain ⟨σE, ⟨⟨hr, hk⟩, hi, la', hs, ho, hg, ht⟩, hl, hd⟩ := h
   refine ⟨σE, ⟨hk, ⟨hi, la', hg⟩, fun q hq ↦ hs q fun h ↦ hq ?_, ho, fun b ↦ by
-    rw [hl]; exact mem_eraseAll_iff (live_nodup la), ht⟩, hd, hr⟩
+    rw [hl]; exact mem_eraseAll_iff (ProverX64V3Clmul.Trace.Append.Body.live_nodup la), ht⟩, hd, hr⟩
   rcases h with h | h | h | h
   · exact .inl h
   · refine .inr (.inl ((scr_callStk hrsp q).mp ?_))

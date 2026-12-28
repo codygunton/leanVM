@@ -63,10 +63,10 @@ abbrev blkS (L o : Nat) (r : Reg64) : Sym := .bin .add .W64 (.lit L) (.bin .sub 
 /-- A group's mask of top bits, its control bytes region `r`. -/
 abbrev grpMsk (r : Nat) : Sym := movmskB 16 [.load r 0 8, .load r 8 8]
 
-/-- The first group: region 3 the 16 control bytes at the segment's word `152`. -/
+/-- The first group: region 2 `free`'s GOT slot, only read, region 3 the 16 control bytes at the segment's word `152`. -/
 def g0S : SState :=
-  (init [72, 208, 8, 16] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [alignFact 3 16]
-    [(.label "free@GOTPCREL", 2, 0), (.load 1 152 8, 3, 0)]).withKnownBytes 2 0 8 (.label "free")
+  SState.withKnownBytes { init [72, 208, 8, 16] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [alignFact 3 16]
+    [(.label "free@GOTPCREL", 2, 0), (.load 1 152 8, 3, 0)] with roRegions := [2] } 2 0 8 (.label "free")
 
 /-- The next group: region 1 its 16 control bytes, at R13. -/
 def gS : SState := init [72, 16] [(.rsp, .ptr 0 8), (.r13, .ptr 1 0)] [] [alignFact 1 16]

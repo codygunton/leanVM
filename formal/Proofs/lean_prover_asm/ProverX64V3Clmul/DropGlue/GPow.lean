@@ -48,11 +48,11 @@ theorem bF_ok : bF.Ok := ⟨by decide, by decide⟩
 
 /-- **`drop_glue::<GPow>` meets its contract**, placed at `k`, using `free`'s contract with `Sf ≤ S - 16`
 bytes of stack. -/
-theorem gpowDropH_spec [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} (hp : Placed gCode k) (hdk : DfKept)
+theorem gpowDropH_spec [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} (hp : Placed gCode k) (_hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : GPowDropSpecH rt S := by
-  refine glueH (F := bF) bF_ok (by show 8 + 8 ≤ S; omega) fun σ bl m0 _ V hA _ _ ↦ ?_
+  refine (glueE (seqCfg_acc rt) rfl (freeFn_seq hfree) (F := bF) bF_ok (by show 8 + 8 ≤ S; omega) fun σ bl m0 _ V G hA _ _ ↦ ?_).seq
   obtain ⟨hl, l0, l7, l12, l17, l22, l28, h0, h5, h7, h10, h12, h15, h17, h20, h22, h25, h28⟩ := chk
-  refine enter hp hdk hfree (by show Sf ≤ S - (8 + 8); omega) (by decide) V hA l0 h0 (by omega) (by decide)
+  refine enter hp V G (by show Sf ≤ S - (8 + 8); omega) (by decide) hA l0 h0 (by omega) (by decide)
     fun s1 C I1 _ p1 ↦ ?_
   obtain ⟨e1, e2, e3, e4, e5⟩ := pfx5 (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 0))
     (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 24)) (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 48))

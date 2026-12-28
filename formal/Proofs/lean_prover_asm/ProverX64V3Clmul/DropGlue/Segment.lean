@@ -5,11 +5,11 @@ public import ProverX64V3Clmul.DropGlue.SegLinks
 public import ProverAsm.Heavy
 
 /-!
-# `drop_glue::<Segment>` meets `SegmentDropSpecH` (x86-64)
+# `drop_glue::<Segment>` meets its contract (x86-64)
 
 The drop frees, in order, the addresses `segFree` lists: the seeds' and the overlay's tables (`Cx.tbl`),
 the links' `Vec`s (`SegLinks`) and table (`links_spec`), the three `Vec`s, the cache's table by a tail
-call (`segDropH_spec`). What it reads of the links' table lies in that table's block, which it frees
+call (`segDropE_spec`, for a run `ρ`; `segDropH_spec`, the program's own). What it reads of the links' table lies in that table's block, which it frees
 after them (`Lk`).
 -/
 
@@ -118,19 +118,19 @@ end
 /-! ## A table's block -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {A : List (BitVec 64)} {bl : List Blk}
+variable [Host] {ρ : RunCfg} {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {A : List (BitVec 64)} {bl : List Blk}
   {m0 mp : MachineData} {st : MachineState} {R : MachineState → Prop} {pre : List (BitVec 64)}
 
 /-- **A mask's test** (the mask at `o`): `0`, on to `l`, else past it, the mask in `r`. -/
-theorem mask_test (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp) {n : Nat} (I : Inv sF rt S σ bl m0 mp n st)
+theorem mask_test (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp) {n : Nat} (I : Inv sF rt S σ bl m0 mp n st)
     {a w o i : Nat} {l : Label} {r : Reg64} (hT : Test sCode sF 208 a w (tz o) l [(r, .load 1 o 8)])
     (hl : sCode[i]? = some (.label l)) (hlen : a + w ≤ sCode.length) (hw : 0 < w) (ho : o + 8 ≤ 208)
     (hpc : st.pc = Host.addrOf (k + a))
     (cont : ∀ st', Inv sF rt S σ bl m0 mp n st' →
       st'.data.regs.get64 r = BitVec.ofNat 64 (wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8) →
       st'.pc = (if wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 = 0 then Host.addrOf (k + i)
-        else Host.addrOf (k + (a + w))) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        else Host.addrOf (k + (a + w))) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   refine C.test I hT hlen hw hpc fun st1 I1 _ hxs hpc1 ↦ cont st1 I1 ?_ ?_
   · exact (hxs _ List.mem_cons_self).trans (C.load I ho 0)
   · rw [tz_eval (C.load I ho 0) (wordOf_lt8 _ _), C.lbl hl] at hpc1
@@ -155,7 +155,7 @@ theorem Sz.sum {e m z u v : Nat} (h : Sz e m z u v) : z + m < v := by
 
 /-- **A table's block** (`a`, the size's test; `a'`, the call of `free`): given back unless its mask is
 `0`. -/
-theorem tbl (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt S σ bl m0 mp pre.length st)
+theorem tbl (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt S σ bl m0 mp pre.length st)
     {a w a' w' e m z u v o L : Nat} {Z M : Sym} {r : Reg64} {l : Label} {c : BitVec 64}
     (hT : Test sCode sF 208 a w (sizeT Z M v) l [(r, Z)]) (hT' : Call sCode sF 208 a' w' "free" (blkS L o r))
     (ha : a + w = a') (hw : 0 < w) (hlen : a' + w' ≤ sCode.length) (hw' : 0 < w') (ho : o + 8 ≤ 208)
@@ -166,8 +166,8 @@ theorem tbl (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt S σ bl
     (hpre : pre ++ tableFree e c m <+: A)
     (hpc : st.pc = if m = 0 then Host.addrOf (k + (a' + w')) else Host.addrOf (k + a))
     (cont : ∀ st', Inv sF rt S σ bl m0 mp (pre ++ tableFree e c m).length st' →
-      st'.pc = Host.addrOf (k + (a' + w')) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + (a' + w')) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   by_cases h0 : m = 0
   · rw [ite_eq_left_of_eq_true _ _ (eq_true h0)] at hpc
     refine cont st ?_ hpc
@@ -184,88 +184,81 @@ theorem tbl (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt S σ bl
 
 /-! ## The links -/
 
-/-- **The links** (`36` to `87`): their `Vec`s' buffers, then the table's block. -/
-theorem links_spec (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt S σ bl m0 mp pre.length st)
-    (hok : LinksOk m0.dmem (lh m0)) (hpos : ∀ b ∈ bl, 0 < b.2)
-    (hreads : ∀ r ∈ linksReads m0.dmem (lh m0), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2)
-    (hpre : pre ++ linksFree m0.dmem (lh m0) <+: A) (hpc : st.pc = Host.addrOf (k + 36))
+/-- **The links' end** (`76`): the table's block. -/
+theorem links_end (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp) {bt : Blk} (L : Lk A bl m0 pre bt) (h0 : msk m0 ≠ 0) (hok : LinksOk m0.dmem (lh m0))
+    (hpre : pre ++ linksFree m0.dmem (lh m0) <+: A) (D : Dn k rt S σ bl m0 mp pre st)
     (cont : ∀ st', Inv sF rt S σ bl m0 mp (pre ++ linksFree m0.dmem (lh m0)).length st' →
-      st'.pc = Host.addrOf (k + 87) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨hl, -, -, -, -, l56, -, -, l76, l87, -⟩ := labels
-  obtain ⟨-, -, -, -, -, -, t36, t76, t83, -⟩ := tables
-  obtain ⟨b40, b44, -⟩ := scan
+      st'.pc = Host.addrOf (k + 87) → Eventually ρ.tr R st') : Eventually ρ.tr R st := by
+  obtain ⟨hl, -⟩ := labels
+  obtain ⟨-, -, -, -, -, -, -, t76, t83, -⟩ := tables
   have ew : ∀ j, wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 (152 + 8 * j)) 8 = fieldOf m0.dmem (lh m0) j :=
     fun j ↦ (fieldOf_off _ _ 152 j).symm
-  refine mask_test C I (i := 87) t36 l87 (by omega) (by decide) (by decide) hpc fun st1 I1 hrax hpc1 ↦ ?_
-  rw [show wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 160) 8 = msk m0 from ew 1] at hrax hpc1
-  by_cases h0 : msk m0 = 0
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true h0)] at hpc1
-    refine cont st1 ?_ hpc1
-    rw [linksFree, ite_eq_left_of_eq_true _ _ (eq_true h0), List.append_nil]
-    exact I1
-  rw [ite_eq_right_of_eq_false _ _ (eq_false h0)] at hpc1
-  obtain ⟨bt, L⟩ := lk_of C h0 hok hpos hreads hpre
-  -- The end: the table's block.
-  have fin : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually (step1 Host.exe) R st' := by
-    intro st' D
-    have hM : (tEnv sF 208 m0 st'.data 0).load 0 8 8 = BitVec.ofNat 64 (msk m0) :=
-      load_frameN (F := sF) (rest := [(reg m0 .rdi, 208), (gotAddr "free", 8)]) D.loc
-    have hE : pre ++ lv m0 (itm m0) ++ tableFree 32 (ctl m0) (msk m0) = pre ++ linksFree m0.dmem (lh m0) := by
-      rw [linksFree_eq h0, lv_all (Nat.le_of_eq L.len), List.append_assoc, tableFree,
-        ite_eq_right_of_eq_false _ _ (eq_false h0),
-        show (32 * (msk m0 + 1) + 15) / 16 * 16 = 32 * (msk m0 + 1) by omega]
-    refine tbl C D.toInv (e := 32) (m := msk m0) (c := ctl m0) (z := 32 * msk m0) (u := 32) t76 t83 rfl (by decide) (by omega) (by decide)
-      (by decide) (fun _ ↦ ⟨(hok h0).2.2.2, by omega, by decide, by decide⟩) (by decide)
-      (congrArg (BitVec.ofNat 64) (ew 0)) hM (linkZ_eval hM) (by rw [hE]; exact hpre)
-      (by rw [ite_eq_right_of_eq_false _ _ (eq_false h0)]; exact D.pc) (by rw [hE]; exact cont)
-  -- `40`: the mask saved, the items' test.
-  obtain ⟨S', x, hx, rfl, hmem, hrsp, hrbx, hr15⟩ := b40
-  have hm := C.mt I1 0
-  refine I1.tail.write C.V C.P C.hdk (sl_in C.hp (by omega) (by decide)) hx (fun _ h ↦ by cases h) (C.wf I1 0) hm
-    rfl rfl (by rw [hmem]; decide) ⟨hrsp.trans (by decide), by decide⟩ hpc1 fun st2 T2 hm2 _ hpc2 ↦ ?_
-  have rbx2 : st2.data.regs.get64 .rbx = reg m0 .rdi := (hm2.regs _ _ hrbx).trans (BitVec.add_zero _)
-  have hloc2 : FW sF m0 st2.data.dmem 8 (msk m0) := by
-    unfold FW
-    rw [loc_written hm2 rfl (by decide) (v := .reg .rax) (by rw [hmem]; decide)]
-    show (st1.data.regs.get64 .rax).toNat = _
-    rw [hrax, toNat_field]
-  have e176 : (tEnv sF 208 m0 st1.data 0).load 1 176 8 = BitVec.ofNat 64 (itm m0) := by
-    rw [C.load I1 (by decide) 0]
-    exact congrArg (BitVec.ofNat 64) (ew 3)
-  have r152 : st2.data.regs.get64 .r15 = BitVec.ofNat 64 (itm m0) := (hm2.regs _ _ hr15).trans e176
-  simp only [PcOk] at hpc2
-  rw [tz_eval e176 (wordOf_lt8 _ _), sl_len (by omega), Nat.add_assoc] at hpc2
-  by_cases hi0 : itm m0 = 0
-  · simp only [hi0, decide_true, ↓reduceIte] at hpc2
-    refine fin st2 { tail := ?_, rbx := rbx2, kept := noK, loc := hloc2, pc := hpc2.trans (C.lbl l76) }
-    rw [hi0, lv_zero, List.append_nil]
-    exact T2
-  simp only [hi0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
-  have T0 : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 0).length) st2 := by
-    rw [lv_zero, List.append_nil]; exact T2
-  -- `44`: the first group.
-  obtain ⟨S3, x3, hx3, rfl, hmem3, hrsp3, hrbx3, h12, h13, h14, h15, hbp⟩ := b44
+  have hM : (tEnv sF 208 m0 st.data 0).load 0 8 8 = BitVec.ofNat 64 (msk m0) :=
+    load_frameN (F := sF) (rest := [(reg m0 .rdi, 208), (gotAddr "free", 8)]) (ret := 0) D.loc
+  have hE : pre ++ lv m0 (itm m0) ++ tableFree 32 (ctl m0) (msk m0) = pre ++ linksFree m0.dmem (lh m0) := by
+    rw [linksFree_eq h0, lv_all (Nat.le_of_eq L.len), List.append_assoc, tableFree,
+      ite_eq_right_of_eq_false _ _ (eq_false h0),
+      show (32 * (msk m0 + 1) + 15) / 16 * 16 = 32 * (msk m0 + 1) by omega]
+  refine tbl C D.toInv (e := 32) (m := msk m0) (c := ctl m0) (z := 32 * msk m0) (u := 32) t76 t83 rfl (by decide) (by omega) (by decide)
+    (by decide) (fun _ ↦ ⟨(hok h0).2.2.2, by omega, by decide, by decide⟩) (by decide)
+    (congrArg (BitVec.ofNat 64) (ew 0)) hM (linkZ_eval hM) (by rw [hE]; exact hpre)
+    (by rw [ite_eq_right_of_eq_false _ _ (eq_false h0)]; exact D.pc) (by rw [hE]; exact cont)
+
+/-- **The first group's environment**: the frame, the segment, `free`'s GOT slot, only read, and the links' first 16 control bytes. -/
+abbrev gEnv (m0 m : MachineData) : Env :=
+  { FE sF m0 m [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)] with roRegions := [2] }
+
+/-- That environment is well formed, its bytes are the run's, and `g0S` matches it. -/
+theorem group0 (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp) {bt : Blk} (L : Lk A bl m0 pre bt) {st2 : MachineState}
+    (T0 : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 0).length) st2) (rbx2 : st2.data.regs.get64 .rbx = reg m0 .rdi) :
+    (gEnv m0 st2.data).WF ∧ EnvIn (ρ.Rd st2.data.dmem) (ρ.Wr st2.data.dmem) (gEnv m0 st2.data) ∧ Match (gEnv m0 st2.data) g0S st2.data ∧
+      (gEnv m0 st2.data).load 1 152 8 = ctl m0 := by
+  have ew : ∀ j, wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 (152 + 8 * j)) 8 = fieldOf m0.dmem (lh m0) j :=
+    fun j ↦ (fieldOf_off _ _ 152 j).symm
   have hW : Within (ctl m0) 16 bt.1 bt.2 := by
     have := (grp_in C L (g := 0) (Nat.zero_le _)).2
     rwa [Nat.mul_zero, BitVec.add_zero] at this
   have aO := C.V.area_obj (T0.kept C.P) vObj_mem within_self C.hN
   have aG := C.V.area_got (T0.kept C.P)
   have aB := blkArea C L T0 hW (Nat.succ_pos 15)
-  have hwf : (FE sF m0 st2.data [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)]).WF :=
-    wf3 (frmOk C T0) aO aG aB (C.V.apart_og vObj_mem within_self C.hN)
+  have hwf : (gEnv m0 st2.data).WF :=
+    wf_ro (env := FE sF m0 st2.data [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)]) (wf3 (frmOk C T0) aO aG aB (C.V.apart_og vObj_mem within_self C.hN)
       (C.V.apart_ob vObj_mem L.mem within_self hW C.hN (Nat.succ_pos 15))
-      (apart_symm (C.V.apart_bg L.mem hW (Nat.succ_pos 15)))
-  have e152 : (FE sF m0 st2.data [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)]).load 1 152 8 = ctl m0 := by
+      (apart_symm (C.V.apart_bg L.mem hW (Nat.succ_pos 15))))
+  have e152 : (gEnv m0 st2.data).load 1 152 8 = ctl m0 := by
+    show (FE sF m0 st2.data [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)]).load 1 152 8 = _
     rw [load_rest (r := 0) rfl, T0.wordOf_obj C.V C.P vObj_mem (C.within (o := 152) (by decide) (by decide))]
     exact congrArg (BitVec.ofNat 64) (ew 0)
-  have hm3 : Match (FE sF m0 st2.data [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)]) g0S st2.data :=
-    m_got 0 (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩
-      ⟨T0.rsp.trans frm8.symm, rbx2.trans (BitVec.add_zero _).symm, trivial⟩ trivial ⟨align16 L.al, trivial⟩
-      ⟨(BitVec.add_zero _).symm, e152.trans (BitVec.add_zero _).symm, trivial⟩) rfl (C.got T0)
-  refine T0.jump C.hdk (sl_in C.hp (by omega) (by decide)) hx3 hwf hm3 rfl hmem3
+  have hin3 : EnvIn (ρ.Rd st2.data.dmem) (ρ.Wr st2.data.dmem) (gEnv m0 st2.data) :=
+    C.G.toPerm.env_in C.V C.G.acc
+      ⟨fun i hi ↦ have h := C.G.toPerm.obj_in C.V vObj_mem within_self st2.data.dmem i hi; ⟨h.1, fun _ ↦ h.2⟩,
+        fun i hi ↦ ⟨C.G.got_in _ i hi, fun h ↦ absurd (List.mem_singleton_self 2) h⟩,
+        fun i hi ↦ have h := C.G.blk_in C.V C.P T0 L.mem (L.notin 0) hW i hi; ⟨h.1, fun _ ↦ h.2⟩, trivial⟩
+  have hm := match_ofMachine_ro (m := st2.data) (ro := [2]) (regions := [frm sF m0, (reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)])
+    (vars := fun _ ↦ 0) (ret := 0) (sregions := [72, 208, 8, 16]) (known := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]) (labels := [])
+    (bounds := [alignFact 3 16]) (aliases := [(.label "free@GOTPCREL", 2, 0), (.load 1 152 8, 3, 0)]) ⟨rfl, rfl, rfl, rfl, trivial⟩
+    ⟨T0.rsp.trans frm8.symm, rbx2.trans (BitVec.add_zero _).symm, trivial⟩ trivial ⟨align16 L.al, trivial⟩
+    ⟨(BitVec.add_zero _).symm, e152.trans (BitVec.add_zero _).symm, trivial⟩
+  have hm3 : Match (gEnv m0 st2.data) g0S st2.data := by
+    apply hm.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "free")
+    intro i hi
+    rw [Nat.zero_add]
+    exact C.got T0 i hi
+  exact ⟨hwf, hin3, hm3, e152⟩
+
+/-- **The links' first group** (`44`), then the scan. -/
+theorem links_first (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp) {bt : Blk} (L : Lk A bl m0 pre bt) (hi0 : itm m0 ≠ 0) {st2 : MachineState}
+    (T0 : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 0).length) st2) (rbx2 : st2.data.regs.get64 .rbx = reg m0 .rdi)
+    (r152 : st2.data.regs.get64 .r15 = BitVec.ofNat 64 (itm m0)) (hloc2 : FW sF m0 st2.data.dmem 8 (msk m0)) (hpc2 : st2.pc = Host.addrOf (k + 44))
+    (fin : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually ρ.tr R st') : Eventually ρ.tr R st2 := by
+  obtain ⟨hl, -, -, -, -, l56, -⟩ := labels
+  obtain ⟨-, b44, -⟩ := scan
+  -- `44`: the first group.
+  obtain ⟨S3, x3, hx3, rfl, hmem3, hrsp3, hrbx3, h12, h13, h14, h15, hbp⟩ := b44
+  obtain ⟨hwf, hin3, hm3, e152⟩ := group0 C L T0 rbx2
+  refine T0.jumpR C.G.acc hin3 (sl_in C.hp (by omega) (by decide)) hx3 hwf hm3 rfl hmem3
     ⟨hrsp3.trans (by decide), by decide⟩ hpc2 fun st4 T4 hm4 hd4 hpc4 ↦ ?_
-  generalize hy : (grpMsk 3).eval (FE sF m0 st2.data [(reg m0 .rdi, 208), (gotAddr "free", 8), (ctl m0, 16)]) = y
+  generalize hy : (grpMsk 3).eval (gEnv m0 st2.data) = y
   have hbits : ∀ j < 16, (nlo y).testBit j = bucketFull m0.dmem (ctl m0) j := fun j hj ↦ by
     have h := grp_byte C L T0 (g := 0) (Nat.zero_le _) hj
     rw [Nat.mul_zero, BitVec.add_zero, Nat.zero_add] at h
@@ -288,13 +281,63 @@ theorem links_spec (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt 
       rbp := hm4.regs _ _ hbp
       loc := by unfold FW; rw [hd4]; exact hloc2 } (hpc4.trans (C.lbl l56))
 
+/-- **The links** (`36` to `87`): their `Vec`s' buffers, then the table's block. -/
+theorem links_spec (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp) (I : Inv sF rt S σ bl m0 mp pre.length st)
+    (hok : LinksOk m0.dmem (lh m0)) (hpos : ∀ b ∈ bl, 0 < b.2)
+    (hreads : ∀ r ∈ linksReads m0.dmem (lh m0), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2)
+    (hpre : pre ++ linksFree m0.dmem (lh m0) <+: A) (hpc : st.pc = Host.addrOf (k + 36))
+    (cont : ∀ st', Inv sF rt S σ bl m0 mp (pre ++ linksFree m0.dmem (lh m0)).length st' →
+      st'.pc = Host.addrOf (k + 87) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
+  obtain ⟨hl, -, -, -, -, -, -, -, l76, l87, -⟩ := labels
+  obtain ⟨-, -, -, -, -, -, t36, -⟩ := tables
+  obtain ⟨b40, -⟩ := scan
+  have ew : ∀ j, wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 (152 + 8 * j)) 8 = fieldOf m0.dmem (lh m0) j :=
+    fun j ↦ (fieldOf_off _ _ 152 j).symm
+  refine mask_test C I (i := 87) t36 l87 (by omega) (by decide) (by decide) hpc fun st1 I1 hrax hpc1 ↦ ?_
+  rw [show wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 160) 8 = msk m0 from ew 1] at hrax hpc1
+  by_cases h0 : msk m0 = 0
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true h0)] at hpc1
+    refine cont st1 ?_ hpc1
+    rw [linksFree, ite_eq_left_of_eq_true _ _ (eq_true h0), List.append_nil]
+    exact I1
+  rw [ite_eq_right_of_eq_false _ _ (eq_false h0)] at hpc1
+  obtain ⟨bt, L⟩ := lk_of C h0 hok hpos hreads hpre
+  have fin : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually ρ.tr R st' := fun _ D ↦ links_end C L h0 hok hpre D cont
+  -- `40`: the mask saved, the items' test.
+  obtain ⟨S', x, hx, rfl, hmem, hrsp, hrbx, hr15⟩ := b40
+  have hm := C.mt I1 0
+  refine I1.tail.writeR C.V C.P C.G.acc (C.tin _ _ _) (sl_in C.hp (by omega) (by decide)) hx (fun _ h ↦ by cases h) (C.wf I1 0) hm
+    rfl rfl (by rw [hmem]; decide) ⟨hrsp.trans (by decide), by decide⟩ hpc1 fun st2 T2 hm2 _ hpc2 ↦ ?_
+  have rbx2 : st2.data.regs.get64 .rbx = reg m0 .rdi := (hm2.regs _ _ hrbx).trans (BitVec.add_zero _)
+  have hloc2 : FW sF m0 st2.data.dmem 8 (msk m0) := by
+    unfold FW
+    rw [loc_written hm2 rfl (by decide) (v := .reg .rax) (by rw [hmem]; decide)]
+    show (st1.data.regs.get64 .rax).toNat = _
+    rw [hrax, toNat_field]
+  have e176 : (tEnv sF 208 m0 st1.data 0).load 1 176 8 = BitVec.ofNat 64 (itm m0) := by
+    rw [C.load I1 (by decide) 0]
+    exact congrArg (BitVec.ofNat 64) (ew 3)
+  have r152 : st2.data.regs.get64 .r15 = BitVec.ofNat 64 (itm m0) := (hm2.regs _ _ hr15).trans e176
+  simp only [PcOk] at hpc2
+  rw [tz_eval e176 (wordOf_lt8 _ _), sl_len (by omega), Nat.add_assoc] at hpc2
+  by_cases hi0 : itm m0 = 0
+  · simp only [hi0, decide_true, ↓reduceIte] at hpc2
+    refine fin st2 { tail := ?_, rbx := rbx2, kept := noK, loc := hloc2, pc := hpc2.trans (C.lbl l76) }
+    rw [hi0, lv_zero, List.append_nil]
+    exact T2
+  simp only [hi0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
+  have T0 : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 0).length) st2 := by
+    rw [lv_zero, List.append_nil]; exact T2
+  exact links_first C L hi0 T0 rbx2 r152 hloc2 hpc2 fin
+
 /-! ## The contract -/
 
-/-- **`drop_glue::<Segment>` meets its contract**, placed at `k`, using `free`'s contract with
+/-- **`drop_glue::<Segment>` meets its contract in a run `ρ`**, placed at `k`, using `free`'s contract with
 `Sf ≤ S - 64` bytes of stack. -/
-theorem segDropH_spec (hp : Placed sCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 64 ≤ S) :
-    SegmentDropSpecH rt S := by
-  refine glueH (F := sF) sF_ok (by show 56 + 8 ≤ S; omega) fun σ bl m0 hok V hA hpos hreads ↦ ?_
+theorem segDropE_spec (hp : Placed sCode k) (hρ : ρ.Acc) (hrt : rt = ρ.rt) (hfree : ∀ σ n, FreeFn ρ rt Sf σ n) (hS : Sf + 64 ≤ S) :
+    GlueSpecE ρ ProverX64V3Clmul.Execute.SegmentsSegmentSegment.entryLabel 208 SegOk segFree segReads rt S := by
+  refine glueE hρ hrt hfree (F := sF) sF_ok (by show 56 + 8 ≤ S; omega) fun σ bl m0 hok V G hA hpos hreads ↦ ?_
   obtain ⟨hl, l0, l22, l36, -, -, -, -, -, l87, l92, l97, l102, l122⟩ := labels
   obtain ⟨t0, t12, t18, t22, t26, t32, -, -, -, t102, t106, t111, t122⟩ := tables
   obtain ⟨t87, t90, t92, t95, t97, t100⟩ := vecs
@@ -315,7 +358,7 @@ theorem segDropH_spec (hp : Placed sCode k) (hdk : DfKept) (hfree : FreeSpec rt 
     (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 24)) (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 48))
     (tableFree 16 (ptrOf m0.dmem (reg m0 .rdi) 24) (fieldOf m0.dmem (reg m0 .rdi) 25))
   rw [← hE] at e1 e2 e3 e4 e5 e6 e7
-  refine enter hp hdk hfree (by show Sf ≤ S - (56 + 8); omega) (by decide) V hA l0 t0 (by omega) (by decide)
+  refine enter hp V G (by show Sf ≤ S - (56 + 8); omega) (by decide) hA l0 t0 (by omega) (by decide)
     fun s1 C I1 hx1 p1 ↦ ?_
   have e96 := eload V (o := 96) (by decide)
   have rcx1 := (hx1 _ List.mem_cons_self).trans e96
@@ -367,10 +410,16 @@ theorem segDropH_spec (hp : Placed sCode k) (hdk : DfKept) (hfree : FreeSpec rt 
     ((C.load I10 (by decide) 0).trans (congrArg (BitVec.ofNat 64) (ew 24)))
     ((hxs _ List.mem_cons_self).trans hZ)) p10
 
-end
+/-- **`drop_glue::<Segment>` meets its contract**, placed at `k`, using `free`'s contract with
+`Sf ≤ S - 64` bytes of stack. -/
+theorem segDropH_spec (hp : Placed sCode k) (_hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 64 ≤ S) : SegmentDropSpecH rt S :=
+  (segDropE_spec hp (seqCfg_acc rt) rfl (freeFn_seq hfree) hS).seq
 
 end
 
+end
+
+#guard_axioms segDropE_spec
 #guard_axioms segDropH_spec
 
 end ProverX64V3Clmul.DropGlue.Seg

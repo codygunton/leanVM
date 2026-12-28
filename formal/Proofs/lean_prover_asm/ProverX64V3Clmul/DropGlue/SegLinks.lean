@@ -139,7 +139,7 @@ theorem linksFree_eq (h0 : msk m0 ≠ 0) : linksFree m0.dmem (lh m0) =
   simp only [h0, ↓reduceIte, tableFree, e]
   rfl
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {A : List (BitVec 64)} {bl : List Blk}
+variable [Host] {ρ : RunCfg} {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {A : List (BitVec 64)} {bl : List Blk}
   {mp : MachineData} {st : MachineState} {R : MachineState → Prop} {pre : List (BitVec 64)} {bt : Blk}
 
 omit [Host] in
@@ -147,7 +147,7 @@ theorem noK {P : Reg64 → Prop} : ∀ r ∈ kRegs sF, P r := fun r hr ↦
   absurd hr (by rw [show kRegs sF = [] from by decide]; exact List.not_mem_nil)
 
 section
-variable (C : Cx sCode sF 208 k rt S Sf σ A bl m0 mp)
+variable (C : Cx ρ sCode sF 208 k rt S Sf σ A bl m0 mp)
 include C
 
 /-- **The links' table's block** is the block that holds what the drop reads of it. -/
@@ -225,6 +225,15 @@ theorem blkArea {t : Nat} (T : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 t
     (Mapped st.data.dmem a n ∧ NoWrap a n) ∧ Apart (frm sF m0).1 (frm sF m0).2 a n :=
   C.V.area_blk (T.kept C.P) L.mem (L.notin t) ha hn
 
+/-- The bytes of the environment of an area of the table's block are the run's. -/
+theorem blkIn {t : Nat} (T : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 t).length) st) {a : BitVec 64} {n : Nat}
+    (ha : Within a n bt.1 bt.2) (ret : BitVec 64) : EnvIn (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) (FE sF m0 st.data [(a, n)] ret) :=
+  C.G.toPerm.env_in C.V C.G.acc (ro := []) ⟨fun i hi ↦ have h := C.G.blk_in C.V C.P T L.mem (L.notin t) ha i hi; ⟨h.1, fun _ ↦ h.2⟩, trivial⟩
+
+omit L in
+/-- The bytes of the frame's environment are the run's. -/
+theorem frmIn (dm : DataMem) (m : MachineData) : EnvIn (ρ.Rd dm) (ρ.Wr dm) (FE sF m0 m []) := C.G.toPerm.env_in C.V C.G.acc (ro := []) trivial
+
 /-- A byte of group `g`'s control bytes: `bucketFull` of its bucket. -/
 theorem grp_byte {t : Nat} (T : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 t).length) st) {g j : Nat}
     (hg : 16 * g ≤ msk m0) (hj : j < 16) :
@@ -238,9 +247,9 @@ theorem grp_byte {t : Nat} (T : Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 
 /-- **The next groups** (`59`), to the first with a full bucket (`66`), by induction on the groups left. -/
 theorem scan_groups {t : Nat}
     (bk : ∀ g B st', Sc rt S σ bl m0 mp pre t g B st' → B ≠ 0 → st'.pc = Host.addrOf (k + 66) →
-      Eventually (step1 Host.exe) R st') :
+      Eventually ρ.tr R st') :
     ∀ n g st, msk m0 - 16 * g = n → Sc rt S σ bl m0 mp pre t g 0 st → st.pc = Host.addrOf (k + 59) →
-      Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -259,7 +268,7 @@ theorem scan_groups {t : Nat}
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨I.tail.rsp.trans frm8.symm, I.r13.trans (BitVec.add_zero _).symm, trivial⟩ trivial
       ⟨align16 hal, trivial⟩ trivial
-  refine I.tail.test C.hdk (sl_in C.hp (by omega) (by decide)) hx hwf hm rfl hmem (hsame .rsp (by simp)) hpc
+  refine I.tail.testR C.G.acc (blkIn C L I.tail hW 0) (sl_in C.hp (by omega) (by decide)) hx hwf hm rfl hmem (hsame .rsp (by simp)) hpc
     fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r15, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -301,13 +310,13 @@ theorem scan_groups {t : Nat}
 /-- **The head** (`56`): a full bucket left in the group, or the next groups. -/
 theorem scan_head {t g B : Nat} (I : Sc rt S σ bl m0 mp pre t g B st) (hpc : st.pc = Host.addrOf (k + 56))
     (bk : ∀ g B st', Sc rt S σ bl m0 mp pre t g B st' → B ≠ 0 → st'.pc = Host.addrOf (k + 66) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st') : Eventually ρ.tr R st := by
   obtain ⟨hl, -, -, -, -, -, -, l66, -⟩ := labels
   obtain ⟨-, -, -, hb, -⟩ := scan
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := hb
   have hm : Match (FE sF m0 st.data []) (frS 72) st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨I.tail.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine I.tail.test C.hdk (sl_in C.hp (by omega) (by decide)) hx (wf0 (frmOk C I.tail)) hm rfl hmem
+  refine I.tail.testR C.G.acc (frmIn C _ _) (sl_in C.hp (by omega) (by decide)) hx (wf0 (frmOk C I.tail)) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ scRegs, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
   have I1 : Sc rt S σ bl m0 mp pre t g B st1 :=
@@ -348,16 +357,16 @@ theorem scan_next {t g B : Nat} (hB : B ≠ 0) (ht : t < itm m0)
     (rbp : st.data.regs.get64 .rbp = (Kraken.label! "free").toBitVec)
     (loc : FW sF m0 st.data.dmem 8 (msk m0)) (hpc : st.pc = Host.addrOf (k + 52))
     (next : ∀ g B st', Sc rt S σ bl m0 mp pre (t + 1) g B st' → st'.pc = Host.addrOf (k + 56) →
-      Eventually (step1 Host.exe) R st')
-    (done : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st')
+    (done : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   obtain ⟨hl, -, -, -, -, -, -, -, l76, -⟩ := labels
   obtain ⟨-, -, hb, -⟩ := scan
   obtain ⟨S', x, hx, rfl, hmem, h14, h15, hsame⟩ := hb
   have hitm : itm m0 < 2 ^ 64 := fieldOf_lt _ _ _
   have hm : Match (FE sF m0 st.data []) (frS 72) st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨T.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine T.test C.hdk (sl_in C.hp (by omega) (by decide)) hx (wf0 (frmOk C T)) hm rfl hmem
+  refine T.testR C.G.acc (frmIn C _ _) (sl_in C.hp (by omega) (by decide)) hx (wf0 (frmOk C T)) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -434,8 +443,8 @@ theorem bv_free {t : Nat} {a : BitVec 64} (hW : Within a 16 bt.1 bt.2)
     (loc : FW sF m0 st.data.dmem 8 (msk m0)) (hpc : st.pc = Host.addrOf (k + 73))
     (cont : ∀ st', Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 (t + 1)).length) st' →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], st'.data.regs.get64 r = st.data.regs.get64 r) →
-      FW sF m0 st'.data.dmem 8 (msk m0) → st'.pc = Host.addrOf (k + 52) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      FW sF m0 st'.data.dmem 8 (msk m0) → st'.pc = Host.addrOf (k + 52) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   obtain ⟨hl, -, -, -, l52, -⟩ := labels
   obtain ⟨-, -, -, -, -, -, hcall, hjmp⟩ := scan
   have hpfx := L.pfx (t + 1)
@@ -444,7 +453,7 @@ theorem bv_free {t : Nat} {a : BitVec 64} (hW : Within a 16 bt.1 bt.2)
   obtain ⟨S2, x2, hx2, rfl, hmem2, hrsp2, hkeep2, hrdi2⟩ := hcall
   have hm2 : ∀ ret, Match (FE sF m0 st.data [(a, 16)] ret) bcS st.data := fun ret ↦
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨T.rsp.trans frm8.symm, rbp, trivial⟩ trivial trivial ⟨rax, trivial⟩
-  refine T.call C.V C.P C.hdk C.hSf C.hfree (sl_in C.hp (by omega) (by decide)) hx2
+  refine T.callR C.V C.P C.G C.hSf (blkIn C L T hW _) (sl_in C.hp (by omega) (by decide)) hx2
     (wf1 (frmOk C T) (blkArea C L T hW (Nat.succ_pos 15))) rfl (hm2 _) rfl rfl hmem2 hrsp2 hkeep2 hrdi2
     ((bv_word C L hW T (f := 1) (by decide) _).trans hb1.symm) hpc (r := rr) ⟨[], by rw [List.append_nil, hbe]⟩
     fun st3 T3 hpc3 hsv3 hl3 ↦ ?_
@@ -456,7 +465,7 @@ theorem bv_free {t : Nat} {a : BitVec 64} (hW : Within a 16 bt.1 bt.2)
   obtain ⟨S4, x4, hx4, rfl, hmem4, hsame4⟩ := hjmp
   have hm4 : Match (FE sF m0 st3.data []) (frS 72) st3.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨T3.rsp.trans frm8.symm, trivial⟩ trivial trivial trivial
-  refine T3.jump C.hdk (sl_in C.hp (by omega) (by decide)) hx4 (wf0 (frmOk C T3)) hm4 rfl hmem4
+  refine T3.jumpR C.G.acc (frmIn C _ _) (sl_in C.hp (by omega) (by decide)) hx4 (wf0 (frmOk C T3)) hm4 rfl hmem4
     (hsame4 .rsp (by simp)) hpc3 fun st5 T5 hm5 hd5 hpc5 ↦ ?_
   refine cont st5 T5 (fun r hr ↦ (kept_of_same hm4 hm5 hsame4 (List.mem_cons_of_mem _ hr)).trans (hsv3 r ?_))
     (by unfold FW; rw [hd5]; exact hloc3) (hpc5.trans (C.lbl l52))
@@ -471,13 +480,13 @@ theorem bv_test {t g B : Nat} {a : BitVec 64} (I : Sc rt S σ bl m0 mp pre t g B
       (∀ r ∈ scRegs, st'.data.regs.get64 r = st.data.regs.get64 r) →
       st'.data.regs.get64 .rax = a + BitVec.ofInt 64 24 → FW sF m0 st'.data.dmem 8 (msk m0) →
       st'.pc = (if fieldOf m0.dmem (a) 0 = 0 then Host.addrOf (k + 52) else Host.addrOf (k + 73)) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st') : Eventually ρ.tr R st := by
   obtain ⟨hl, -, -, -, l52, -⟩ := labels
   obtain ⟨-, -, -, -, -, hb, -⟩ := scan
   obtain ⟨S', x, hx, rfl, hmem, hrax, hsame⟩ := hb
   have hm : Match (FE sF m0 st.data [(a, 16)]) bkS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨I.tail.rsp.trans frm8.symm, trivial⟩ trivial trivial ⟨key, trivial⟩
-  refine I.tail.test C.hdk (sl_in C.hp (by omega) (by decide)) hx
+  refine I.tail.testR C.G.acc (blkIn C L I.tail hW 0) (sl_in C.hp (by omega) (by decide)) hx
     (wf1 (frmOk C I.tail) (blkArea C L I.tail hW (Nat.succ_pos 15))) hm rfl hmem (hsame .rsp (by simp)) hpc
     fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   refine cont st1 T1 (fun r hr ↦ kept_of_same hm hm1 hsame hr) ((hm1.regs _ _ hrax).trans key)
@@ -491,9 +500,9 @@ theorem bv_test {t g B : Nat} {a : BitVec 64} (I : Sc rt S σ bl m0 mp pre t g B
 theorem scan_bucket {t g B : Nat} (I : Sc rt S σ bl m0 mp pre t g B st) (hB : B ≠ 0)
     (hpc : st.pc = Host.addrOf (k + 66))
     (next : ∀ g B st', Sc rt S σ bl m0 mp pre (t + 1) g B st' → st'.pc = Host.addrOf (k + 56) →
-      Eventually (step1 Host.exe) R st')
-    (done : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st')
+    (done : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   have ht := I.grp.tlt
   have hti : t < itm m0 := by have := L.len; unfold fl at this; omega
   obtain ⟨i, hit⟩ : ∃ i, (fl m0)[t]'ht = i := ⟨_, rfl⟩
@@ -503,7 +512,7 @@ theorem scan_bucket {t g B : Nat} (I : Sc rt S σ bl m0 mp pre t g B st) (hB : B
   -- From `52` on.
   have go : ∀ st', Tail sF rt S σ bl m0 mp (bl.take (pre ++ lv m0 (t + 1)).length) st' →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], st'.data.regs.get64 r = st.data.regs.get64 r) →
-      FW sF m0 st'.data.dmem 8 (msk m0) → st'.pc = Host.addrOf (k + 52) → Eventually (step1 Host.exe) R st' :=
+      FW sF m0 st'.data.dmem 8 (msk m0) → st'.pc = Host.addrOf (k + 52) → Eventually ρ.tr R st' :=
     fun st' T' hr hloc hp ↦ scan_next C L hB hti T' I.grp I.hg ((hr .rbx (by simp)).trans I.rbx)
       ((hr .r12 (by simp)).trans I.r12) ((hr .r13 (by simp)).trans I.r13)
       (by rw [hr .r14 (by simp)]; exact I.r14) ((hr .r15 (by simp)).trans I.r15)
@@ -523,9 +532,9 @@ theorem scan_bucket {t g B : Nat} (I : Sc rt S σ bl m0 mp pre t g B st) (hB : B
       go st2 T2 (fun r hr ↦ (kp2 r hr).trans (kp r (List.mem_cons_of_mem _ hr))) hloc2 hpc2
 
 /-- **The scan**, from the head (`56`) to its end, by induction on the full buckets left. -/
-theorem scan_all (done : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually (step1 Host.exe) R st') :
+theorem scan_all (done : ∀ st', Dn k rt S σ bl m0 mp pre st' → Eventually ρ.tr R st') :
     ∀ n t g B st, itm m0 - t = n → Sc rt S σ bl m0 mp pre t g B st → st.pc = Host.addrOf (k + 56) →
-      Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st := by
   intro n
   induction n with
   | zero =>
