@@ -1,14 +1,15 @@
 module
 
-public import ProverAsm.Witness.X64.Transpose.Stage
-public meta import ProverAsm.Witness.X64.Transpose.Stage
-public import ProverAsm.Witness.X64.Lanes.LoopWalks
-public meta import ProverAsm.Witness.X64.Lanes.LoopWalks
+public import ProverAsm.Witness.X64.BlockLanes.LanesWalkG
+public import ProverAsm.Witness.X64.BlockLanes.LanesWalk8
+public import ProverAsm.Witness.X64.BlockLanes.LanesWalk4
+public import ProverAsm.Witness.X64.BlockLanes.LanesWalk2
+public import ProverAsm.Witness.X64.BlockLanes.LanesWalk1
+public import ProverAsm.Witness.X64.BlockLanes.LanesWalkF
+public meta import ProverAsm.Witness.X64.BlockLanes.LanesStage
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure1
-public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure1
 
 /-!
 # The walks of `block_lanes_into`'s `lanes` closure
@@ -34,105 +35,18 @@ swap loops (`s8At`, `s4At`, `s2At`, `s1At`) and the word loop's latch (`latchAt`
 - `wFix`: the bounds check, the fix, `transpose4` and the stores into the destination run (region
   `dstRegion`, writable), to the latch; its other leaves are the failed checks' calls;
 - `wB`, from the latch: the next word, the next lane, or the epilogue and the return.
+
+The transpose's walks are each in a module of its own (`LanesWalkG`, `LanesWalk8` to `LanesWalk1`,
+`LanesWalkF`), to bound the memory of its kernel checks; here are the other three, and the
+composition of the transpose's sources (`transpose_ok`).
 -/
 
 namespace ProverAsm.Witness.X64.BlockLanes
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure0Closure1
-open ProverAsm.Witness.X64.Lanes (Tpl Table qwordBytes M32 mask8 mask8Lanes)
+open ProverAsm.Witness.X64.Lanes (Tpl M32)
 
 @[expose] public section
-
-/-- The lane loop's head, `.LBB209_1`. -/
-def laneAt : Nat := 19
-
-/-- The word loop's head, `.LBB209_2`. -/
-def wordAt : Nat := 29
-
-/-- The heads of the swap loops for `j = 8, 4, 2, 1` (`.LBB209_4`, `_11`, `_19`, `_26`). -/
-def s8At : Nat := 206
-def s4At : Nat := 235
-def s2At : Nat := 277
-def s1At : Nat := 308
-
-/-- The bounds check, the fix and the stores, `.LBB209_29`. -/
-def fixAt : Nat := 317
-
-/-- The word loop's latch: the stores done, `movq %r9, %rax`. -/
-def latchAt : Nat := 462
-
-/-- The failed bounds checks' blocks, `.LBB209_34` and `.LBB209_35`. -/
-def fail1At : Nat := 476
-def fail2At : Nat := 482
-
-/-- The frame's size from the aligned RSP. -/
-def frameSize : Nat := 672
-
-/-- The closure's constants: the `vpshufb` mask of the fix, the swap masks for `j = 4, 2, 1` and
-the 16-bit mask for `j = 8`. -/
-def blTables : List Table :=
-  [(".LCPI209_4", [0, 1, 8, 9, 0, 1, 8, 9, 2, 3, 10, 11, 2, 3, 10, 11, 20, 21, 28, 29, 20, 21, 28,
-      29, 22, 23, 30, 31, 22, 23, 30, 31], 32),
-    (".LCPI209_1", qwordBytes 1085102592571150095, 1),
-    (".LCPI209_2", qwordBytes 3689348814741910323, 1),
-    (".LCPI209_3", qwordBytes 6148914691236517205, 1),
-    (".LCPI209_5", [255, 0], 1)]
-
-/-- **The closure's transpose's setting.** -/
-def blT : Transpose.Setting where
-  code := code
-  frameSize := frameSize
-  tables := blTables
-
-/-- The four frame pointers the prologue sets. -/
-def ptrRegs : List (Reg64 × Sym) :=
-  [(.r10, .ptr 0 384), (.r11, .ptr 0 256), (.rbx, .ptr 0 192), (.r14, .ptr 0 160)]
-
-/-- A swap loop's registers at its head: the frame pointers, RDX the loop's pointer at frame offset
-`rd`, R8 `0`. -/
-def stageRegs (rd : Int) : List (Reg64 × Sym) := ptrRegs ++ [(.rdx, .ptr 0 rd), (.r8, .lit 0)]
-
-/-- YMM4 at the head of the swap loop for `j = 8`: the 16-bit mask. -/
-def vregs8 : List (RegMm × List Sym) := [(.mm4, mask8Lanes)]
-
-/-- The rows' size: 64 rows of a word, `64` bytes apart. -/
-def rowsSize : Nat := 4040
-
-/-- The rows' region: after the frame and the constants. -/
-def rowsRegion : Nat := 6
-
-/-- The rows' address, as the code forms it: R13 plus the state's address plus `8·RAX`. -/
-def rowsAddr : Sym :=
-  .bin .add .W64 (.var 19) (.bin .add .W64 (.var 27) (.bin .mul .W64 (.var 18) (.lit 8)))
-
-/-- **The gather's template**: the frame and the constants, the frame pointers, RAX the word (ghost
-`18`), R13 the lane's rows' offset (ghost `19`), RCX the state (ghost `27`), and the rows, read
-only, at the address the code forms. -/
-def gS : SState :=
-  (blT.tpl (ptrRegs ++ [(.rax, .var 18), (.r13, .var 19), (.rcx, .var 27)]) [] [rowsSize]
-    [(rowsAddr, rowsRegion, 0)]).S
-
-/-- A swap loop's template. -/
-def sS (rd : Int) (vregs : List (RegMm × List Sym) := []) : SState :=
-  Transpose.stageS blT (stageRegs rd) vregs
-
-/-- The destination run's region: after the frame and the constants. -/
-def dstRegion : Nat := 6
-
-/-- The destination run's address, as the code forms it: RDI plus `8·(R12 + 64·RAX)`. -/
-def dstAddr : Sym :=
-  .bin .add .W64 (.var 21) (.bin .mul .W64 (.bin .add .W64 (.var 20)
-    (.bin .shl .W64 (.var 18) (.lit 6))) (.lit 8))
-
-/-- **The fix's template**: the frame and the constants, the frame pointers, RAX the word (ghost
-`18`), R12 `(25·mm + l)·512` (ghost `20`), RDI the lanes' buffer (ghost `21`), RSI its length
-(ghost `22`), and the destination run, 512 bytes, writable, at the address the code forms. -/
-def fT : Tpl :=
-  { blT.tpl (ptrRegs ++ [(.rax, .var 18), (.r12, .var 20), (.rdi, .var 21), (.rsi, .var 22)])
-      [] [512] [(dstAddr, dstRegion, 0)] with ro := List.range' 1 blTables.length }
-
-/-- The fix's start state. -/
-def fS : SState := fT.S
 
 /-- RSP after `andq $-32`: the pushes' base masked. -/
 def andS : Sym := .bin .and .W64 (.ptr 1 0) (.lit M32)
@@ -171,18 +85,6 @@ sym_walk wP := run code (jumpTable code) [laneAt] 0 pT.S
 
 sym_walk wLH := run code (jumpTable code) [wordAt] laneAt lT.S
 
-sym_walk wG := run code (jumpTable code) [s8At] wordAt gS
-
-sym_walk w8 := run code (jumpTable code) [s4At] s8At (sS 384 vregs8)
-
-sym_walk w4 := run code (jumpTable code) [s2At] s4At (sS 256)
-
-sym_walk w2 := run code (jumpTable code) [s1At] s2At (sS 192)
-
-sym_walk w1 := run code (jumpTable code) [fixAt] s1At (sS 160)
-
-sym_walk wFix := run code (jumpTable code) [latchAt, fail1At, fail2At] fixAt fS
-
 sym_walk wB := run code (jumpTable code) [wordAt, laneAt] latchAt bT.S
 
 end
@@ -190,58 +92,6 @@ end
 /-! ## The transpose's sources -/
 
 @[expose] public section
-
-/-- `GSrcAll`'s test of bit `c` of frame word `z` from `128`: its source a bit of a row. -/
-def gOk (S : SState) (z c : Nat) : Bool :=
-  match Transpose.srcOf S (128 + 8 * z) c with
-  | some (r, o', c') => r == rowsRegion && o' % 64 == 0 && decide (o' < 4096) && decide (c' < 64)
-  | none => false
-
-/-- Every bit of the 64 frame words from `128` in the gather's leaf `S` has a source, a row. -/
-def GSrcAll (S : SState) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    match Transpose.srcOf S (128 + 8 * z) c with
-    | some (r, o', c') => r == rowsRegion && o' % 64 == 0 && decide (o' < 4096) && decide (c' < 64)
-    | none => false
-
-/-- The gather's source of bit `c` of frame word `z` from `128`: a row and a bit. -/
-def gatherSrc (S : SState) (z c : Nat) : Nat × Nat :=
-  match Transpose.srcOf S (128 + 8 * z) c with
-  | some (_, o', c') => (o' / 64, c')
-  | none => (0, 0)
-
-/-- The source of bit `c` of the destination run's word at `o` in the leaf `S`: bit `c'` of the
-word at `o'` of region `r` at the start, when the leaf's form is that one bit. -/
-def dstSrcOf (S : SState) (o c : Nat) : Option (Nat × Nat × Nat) :=
-  match (bitsOf (loadSym S.mem dstRegion o 8)).at c with
-  | [(.load r o' n, c')] => if n = 8 then some (r, o', c') else none
-  | _ => none
-
-/-- `DstSrcAll`'s test of bit `c` of the destination run's word `z`. -/
-def dstOk (S : SState) (z c : Nat) : Bool :=
-  match dstSrcOf S (8 * z) c with
-  | some (r, o', c') => r == 0 && decide (128 ≤ o') && decide (o' < 640) &&
-      (o' - 128) % 8 == 0 && decide (c' < 64)
-  | none => false
-
-/-- Every bit of the destination run's 64 words in the fix's leaf `S` has a source, a bit of one of
-the 64 frame words from `128` at the start. -/
-def DstSrcAll (S : SState) : Bool :=
-  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
-    match dstSrcOf S (8 * z) c with
-    | some (r, o', c') => r == 0 && decide (128 ≤ o') && decide (o' < 640) &&
-        (o' - 128) % 8 == 0 && decide (c' < 64)
-    | none => false
-
-/-- The fix's source of bit `c` of the destination run's word `z`, as a word from `128` and a
-bit. -/
-def dstSrcW (S : SState) (z c : Nat) : Nat × Nat :=
-  match dstSrcOf S (8 * z) c with
-  | some (_, o', c') => ((o' - 128) / 8, c')
-  | none => (0, 0)
-
-/-- A swap loop's source, as a word index from `128` and a bit. -/
-def srcW (S : SState) (z c : Nat) : Nat × Nat := Transpose.srcW S 128 128 z c
 
 /-- **The composed source** of bit `c` of the destination run's word `z`, as a word from `128` at
 the swaps' start and a bit. -/
@@ -261,40 +111,7 @@ def TransposeOk : Bool :=
 
 end
 
-open Transpose (MapOk permW map_ok map_at permW_lt srcOk)
-
-public theorem wG_next : Transpose.NextOk blT wG.S0 (stageRegs 384) vregs8 32 640 = true := by heavy_decide
-public theorem w8_next : Transpose.NextOk blT w8.S0 (stageRegs 256) [] 128 640 = true := by heavy_decide
-public theorem w4_next : Transpose.NextOk blT w4.S0 (stageRegs 192) [] 128 640 = true := by heavy_decide
-public theorem w2_next : Transpose.NextOk blT w2.S0 (stageRegs 160) [] 128 640 = true := by heavy_decide
-public theorem w1_end : Transpose.EndOk blT w1.S0 128 640 = true := by heavy_decide
-
-/-! The leaves' maps: where each bit of the index `64 * z + c` comes from. -/
-
-def mapG : List Nat := [1, 2, 4, 8, 16, 32, 1024, 2048, 64, 128, 256, 512]
-def map8 : List Nat := [1, 2, 4, 2048, 16, 32, 64, 128, 256, 512, 1024, 8]
-def map4 : List Nat := [1, 2, 1024, 8, 16, 32, 64, 128, 256, 512, 4, 2048]
-def map2 : List Nat := [1, 512, 4, 8, 16, 32, 64, 128, 256, 2, 1024, 2048]
-def map1 : List Nat := [256, 2, 4, 8, 16, 32, 64, 128, 1, 512, 1024, 2048]
-def mapFix : List Nat := [1, 2, 4, 8, 64, 128, 256, 512, 1024, 2048, 16, 32]
-
-theorem wG_map : MapOk (gOk wG.S0) (gatherSrc wG.S0) mapG = true := by heavy_decide
-theorem w8_map : MapOk (srcOk w8.S0 128 128) (srcW w8.S0) map8 = true := by heavy_decide
-theorem w4_map : MapOk (srcOk w4.S0 128 128) (srcW w4.S0) map4 = true := by heavy_decide
-theorem w2_map : MapOk (srcOk w2.S0 128 128) (srcW w2.S0) map2 = true := by heavy_decide
-theorem w1_map : MapOk (srcOk w1.S0 128 128) (srcW w1.S0) map1 = true := by heavy_decide
-theorem wFix_map : MapOk (dstOk wFix.S2) (dstSrcW wFix.S2) mapFix = true := by heavy_decide
-
-public theorem wG_src : GSrcAll wG.S0 = true :=
-  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
-    (map_ok wG_map (List.mem_range.mp hz) (List.mem_range.mp hc)).1
-public theorem w8_src : Transpose.SrcAll w8.S0 128 128 = true := Transpose.srcAll_of_map w8_map
-public theorem w4_src : Transpose.SrcAll w4.S0 128 128 = true := Transpose.srcAll_of_map w4_map
-public theorem w2_src : Transpose.SrcAll w2.S0 128 128 = true := Transpose.srcAll_of_map w2_map
-public theorem w1_src : Transpose.SrcAll w1.S0 128 128 = true := Transpose.srcAll_of_map w1_map
-public theorem wFix_src : DstSrcAll wFix.S2 = true :=
-  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
-    (map_ok wFix_map (List.mem_range.mp hz) (List.mem_range.mp hc)).1
+open Transpose (permW map_ok map_at permW_lt)
 
 /-- `chainSrc` on the leaves' maps. -/
 def chainMap (z c : Nat) : Nat × Nat :=
@@ -333,9 +150,6 @@ public theorem transpose_ok : TransposeOk = true :=
 
 @[expose] public section
 
-/-- The registers the swap loops keep. -/
-def stageKeep : List Reg64 := [.rax, .rcx, .rsi, .rdi, .rbp, .r9, .r12, .r13, .r15]
-
 /-- The destination's offset in words: `R12 + 64·RAX`. -/
 def xS : Sym := .bin .add .W64 (.var 20) (.bin .shl .W64 (.var 18) (.lit 6))
 
@@ -371,25 +185,6 @@ public theorem wLH_leaf : wLH.S0.reg .rax = some (.lit 0) ∧ wLH.S0.reg .rsp = 
     wLH.S0.reg .r13 = some (.bin .shl .W64 (.bin .shl .W64 (.var 84) (.lit 6)) (.lit 6)) ∧
     wLH.S0.reg .r15 = some (.bin .add .W64 (.var 84) (.lit 1)) ∧ wLH.S0.mem = [] ∧
     Transpose.Keeps wLH.S0 [.rbx, .rcx, .rsi, .rdi, .rbp, .r10, .r11, .r14] = true := by heavy_decide
-
-/-- The gather's leaf: RAX, R13 and RCX the ghosts, R9 the next word, the rest kept. -/
-public theorem wG_regs : wG.S0.reg .rax = some (.var 18) ∧ wG.S0.reg .r13 = some (.var 19) ∧
-    wG.S0.reg .rcx = some (.var 27) ∧ wG.S0.reg .r9 = some (.bin .add .W64 (.var 18) (.lit 1)) ∧
-    Transpose.Keeps wG.S0 [.rsi, .rdi, .rbp, .r12, .r15] = true := by heavy_decide
-
-public theorem w8_keeps : Transpose.Keeps w8.S0 stageKeep = true := by heavy_decide
-public theorem w4_keeps : Transpose.Keeps w4.S0 stageKeep = true := by heavy_decide
-public theorem w2_keeps : Transpose.Keeps w2.S0 stageKeep = true := by heavy_decide
-public theorem w1_keeps : Transpose.Keeps w1.S0 stageKeep = true ∧
-    ∀ p ∈ ptrRegs, w1.S0.reg p.1 = some p.2 := by heavy_decide
-
-/-- The fix's leaf at the latch: RSP the frame, the registers kept, the writes in the frame's bytes
-`[32, 128)` and the destination run. -/
-public theorem wFix_leaf : wFix.S2.reg .rsp = some (.ptr 0 0) ∧
-    Transpose.Keeps wFix.S2 [.rcx, .rbp, .r9, .r13, .r15] = true ∧
-    (∀ p ∈ ptrRegs, wFix.S2.reg p.1 = some p.2) ∧ wFix.S2.reg .rsi = some (.var 22) ∧
-    wFix.S2.reg .rdi = some (.var 21) ∧ wFix.S2.reg .r12 = some (.var 20) ∧
-    writesWithin wFix.S2 [(0, 32, 128), (dstRegion, 0, 512)] = true := by heavy_decide
 
 /-- The latch's back edges: RAX the next word, no writes, the rest kept. -/
 public theorem wB_word : wB.S0.reg .rax = some (.reg .r9) ∧ wB.S0.reg .rsp = some (.ptr 0 0) ∧
