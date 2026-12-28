@@ -92,6 +92,7 @@ structure In [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz
   shared : SharedAt V S σ0 H0 (objs m0) m0
   inputs : InputsOff PR H0 (InRange (reg m0 .r9) 24) S σ0 program bl m0
   seg : SegCall Z σz mz S [(reg m0 .rdi, 296), (reg m0 .r9, 24)] σ0 m0
+  reads : SegReads Z σz mz [(reg m0 .rsi, 216), (reg m0 .r8, 48)]
   held : HeldIn Z σz mz σ0 H0
 
 section

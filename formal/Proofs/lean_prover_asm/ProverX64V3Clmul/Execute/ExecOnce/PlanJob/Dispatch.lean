@@ -169,14 +169,14 @@ variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat �
 
 /-- **`Plan::new`'s dispatch in the walk**: a stop, or 381 with the parts, and `TOPOLOGY` detected. `hlink`: the walk's shared memory at 244 holds the ready state and takes its steps. -/
 theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
-    (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
+    {Stp : MachineState → Prop} (hStp : ∀ st, ColdStop st → Stp st) (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
-    (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk ColdStop)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' ColdStop)
+    (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Stp)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Stp)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ bl E ph, PlanParts R c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) E
       (EoDone c nc hs ctrl N (postG g) E) ph ∧ PlanDone k c nc hs (EoMem R c nc hs ctrl N (postG g) E ph) (fun _ ↦ False) bl (postG g) st' ∧
         ∃ T < 2 ^ 64, TopologyAt T st'.data.dmem) st := by
   have hP : PTls c nc hs ctrl N tb g st.data := hA.p
@@ -201,7 +201,7 @@ theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs 
     rwa [show q + BitVec.ofNat 64 0 = q from BitVec.add_zero q] at this
   have R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem := realAt_of_walk he hI hrt hk hrt0 hs' hsV hHq hX fixed_same
   have hrt' : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data := hrt
-  refine (plan_381 hp' he he2 hvn hdk hSt hSp htopo hpool hA R0 hHq hrt' hk (.of_map hR hM hcnt) hM (.of_map hRg hM) hro hvt hSd hbud hst hd hL hcl).mono fun s1 h1 ↦ h1.imp_right fun D ↦ ?_
+  refine (plan_381 hp' he he2 hvn hdk hStp hSt hSp htopo hpool hA R0 hHq hrt' hk (.of_map hR hM hcnt) hM (.of_map hRg hM) hro hvt hSd hbud hst hd hL hcl).mono fun s1 h1 ↦ h1.imp_right fun D ↦ ?_
   obtain ⟨r1, H1, d1, T, Fd, Nm, r2, H2, bs, ph, E, hNm, J⟩ := D.done
   have hwH : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → c.fr.Heapish q ∧ ¬ Hq q := fun q hq ↦ by
     have hin := slot_in hq
@@ -396,14 +396,14 @@ theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs 
 
 /-- **The parts' loop's interface.** -/
 theorem planDispatchP (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
-    (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
+    {Stp : MachineState → Prop} (hStp : ∀ st, ColdStop st → Stp st) (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
-    (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk ColdStop)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' ColdStop)
+    (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Stp)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Stp)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq) :
-    PlanDispatchP ColdStop R k c nc hs ctrl N tb (EoDone c nc hs ctrl N) := fun _ _ hA ↦
-  (dispatch_381 hp' he he2 hl hvn hdk hSt hSp htopo hpool hf hI hR hRm hRg hM hcnt hro hvt hSd hbud hst hd hL hcl hlink hA).mono fun _ h ↦ h.imp_right fun ⟨bl, E, ph, h1, h2, _⟩ ↦
+    PlanDispatchP Stp R k c nc hs ctrl N tb (EoDone c nc hs ctrl N) := fun _ _ hA ↦
+  (dispatch_381 hp' he he2 hl hvn hdk hStp hSt hSp htopo hpool hf hI hR hRm hRg hM hcnt hro hvt hSd hbud hst hd hL hcl hlink hA).mono fun _ h ↦ h.imp_right fun ⟨bl, E, ph, h1, h2, _⟩ ↦
     ⟨_, _, bl, _, E, ph, h1, h2⟩
 
 end

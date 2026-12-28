@@ -77,15 +77,16 @@ def ExecRepr.vecAt {Trace Block : Type} (XR : ExecRepr Trace Block) (d : DataMem
     bl = vecBlock 200 (fieldOf d a 0) (fieldOf d a 1)
 
 /-- **The `Vec` of lanes (R9) is apart** from the slot (RDI), the program (RSI), the public input (R8) and the program's
-blocks `bl`; the slot and the `Vec` are apart from the GOT slots. `execute_with` needs it: it truncates the `Vec` and
-calls `execute_once` again with the program and the public input as they were. The `Vec`'s buffer is not null and 8-byte
-aligned, as `Vec::new` leaves it: a run with no `KECCAK` step returns it as it is. -/
+blocks `bl`; the slot, the `Vec` and the program are apart from the GOT slots. `execute_with` needs it: it truncates
+the `Vec` and calls `execute_once` again with the program and the public input as they were. The `Vec`'s buffer is not
+null and 8-byte aligned, as `Vec::new` leaves it: a run with no `KECCAK` step returns it as it is. -/
 structure VecApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Prop where
   objs : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .rsi, 216), (reg m .r8, 48)], Apart o.1 o.2 (reg m .r9) 24
   got : ∀ o ∈ [((reg m .rdi, 296) : HeapBlock), (reg m .r9, 24)], GotApart o.1 o.2
   blocks : ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .r9) 24 (b.1 + BitVec.ofNat 64 i)
   ptr : BitVec.ofNat 64 (fieldOf m.dmem (reg m .r9) 1) ≠ 0 ∧
     (BitVec.ofNat 64 (fieldOf m.dmem (reg m .r9) 1)).toNat % 8 = 0
+  prog : GotApart (reg m .rsi) 216
 
 /-- `execute_with(slot, &program, witness, len, &public, &mut lanes)`'s precondition (RDI, RSI,
 RDX, RCX, R8, R9): `CpuProvePre`'s, without the rate, and an empty `Vec` (capacity and length `0`)

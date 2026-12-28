@@ -113,7 +113,7 @@ def WitnessIn (PR : ProgramRepr) (d : DataMem) (ptr : Nat) (ws : List (String ×
 R8, R9) for the input `x`: the runtime's, a `Program` holding `program` at RSI, its blocks `bl`
 live and off the call's stack, the witness slice of `program`'s witness in live blocks off the call's
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
-input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
+input apart from the runtime's memory and the call's stack, the slot and the program from the runtime's GOT slots.
 -/
 def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
@@ -126,7 +126,8 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
       ∀ b ∈ wbl, b ∈ σ.live ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
     (reg m .rcx).toNat = program.decoded.witness.length ∧
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
-    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧ (rspOf m).toNat % 16 = 8
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ (GotApart res 296 ∧ GotApart pa 216) ∧
+    (rspOf m).toNat % 16 = 8
 
 /-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
 theorem CpuProvePre.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}

@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 With the flag `segments` and no print hint, the code calls `segments::run`.
 
 - `SegIn`: the call's state `d` against the state `d0` at 1216: the arguments, and what is the same in memory
-  (`FrAbove`: the frame above the return address);
+  (`FrAbove`: the frame above the return address and the stop of the call at 1249);
 - `to_call`: the walk to the call;
 - `CallMem`, `callMem_1216`: the plan, the streams, the counts, the `Mem` and the `Run` at the call, as at 1216.
 -/
@@ -34,13 +34,14 @@ open LeanVM.Parameters (E)
 /-- `segments::run`. -/
 def segRunLabel : Label := "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run"
 
-/-- `d'` has `d`'s bytes in the frame above the return address of a call. -/
+/-- `d'` has `d`'s bytes in the frame from offset `112` on: above the return address of a call, and above the 24 bytes
+of `walk::<Mem>`'s stop (from `88`), which the code writes before the other call (1249). -/
 def FrAbove (c : Call) (d d' : DataMem) : Prop :=
-  ∀ j, 8 ≤ j → j < frameSize + 8 → d'.get? (c.fr.base + BitVec.ofNat 64 j) = d.get? (c.fr.base + BitVec.ofNat 64 j)
+  ∀ j, 112 ≤ j → j < frameSize + 8 → d'.get? (c.fr.base + BitVec.ofNat 64 j) = d.get? (c.fr.base + BitVec.ofNat 64 j)
 
 /-- **At the call**, against the state `d0` at 1216: RDI the result (`216`), RSI the plan (`600`), RDX the `Mem`, RCX
-the `Run`, R8 the caller's `Vec<Lanes>`. The code writes only the return address, so the frame above it, the
-function's blocks and the entry's areas have the same bytes. -/
+the `Run`, R8 the caller's `Vec<Lanes>`. The code writes the return address (and at 1249 the stop), so the frame above,
+the function's blocks and the entry's areas have the same bytes. -/
 structure SegIn [Kraken.Labels] (c : Call) (d0 d : MachineData) : Prop where
   rsp : rspOf d = c.fr.base
   df : d.df = d0.df
@@ -147,7 +148,7 @@ variable {d d' : DataMem}
 /-- The `Run`'s words lie in the frame from `808` on. -/
 theorem RunW.same (h : RunW c g d) (hs : FrAbove c d d') : RunW c g d' := by
   have hF : frameSize = 2896 := rfl
-  have key : ∀ {o n v : Nat}, 8 ≤ o → o + n ≤ 2904 → WordAt d (c.fr.base + BitVec.ofNat 64 o) n v →
+  have key : ∀ {o n v : Nat}, 112 ≤ o → o + n ≤ 2904 → WordAt d (c.fr.base + BitVec.ofNat 64 o) n v →
       WordAt d' (c.fr.base + BitVec.ofNat 64 o) n v := fun h1 h2 hw ↦ word_same hw fun i hi ↦ by
     rw [addr_add]
     exact hs _ (by omega) (by omega)

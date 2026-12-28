@@ -408,6 +408,12 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
     obtain ⟨i, hi, rfl⟩ := range_offset hin
     exact (N.grow _ (.inl hp)).elim (free_off H.rtp.2.2.1 hb hm hin) (H.live_not_src hb (fr_not_blk H hb hm) hi)
   have hblive : ∀ b ∈ σ0.live, ¬ Meets H0 b → b ∈ σ1.live := fun b hb hm ↦ N.keeps b hb (fr_not_blk H hb hm)
+  -- Such a block is off the `Vec`'s buffer, which was handed out since the entry.
+  have hbufo : ∀ b ∈ σ0.live, ¬ Meets H0 b → ∀ i < b.2, ∀ q ∈ onceBuf d,
+      ¬ InRange q.1 q.2 (b.1 + BitVec.ofNat 64 i) := fun b hb hm i hi q hq h ↦ by
+    rw [hB] at hq
+    obtain ⟨j, hj, he⟩ := range_offset h
+    exact H.live_not_src hb (fr_not_blk H hb hm) hi (he ▸ (N.out.2 q hq).2.2.2 j hj)
   obtain ⟨hbm, wbl, hwit, hw⟩ := H.inputs
   have hwk : ∀ b ∈ wbl, ∀ i < b.2,
       d.dmem.get? (b.1 + BitVec.ofNat 64 i) = m0.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
@@ -448,7 +454,9 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
         fun b hb i hi ↦ hfix _ (H.fix_blk hb hi)
     blLive := fun b hb ↦ hblive b (H.pre.2.2.2.1 b hb) (hbm b hb)
     blOff := fun b hb i hi ↦ ⟨fun h ↦ H.pre.2.2.2.2.1 b hb i hi (hcall _ h), fun q hq h ↦
-      (hwr q hq _ h).elim (H.pre.2.2.2.2.1 b hb i hi) (H.vec.blocks b hb i hi)⟩
+      (List.mem_append.mp hq).elim
+        (fun hq ↦ (hwr q hq _ h).elim (H.pre.2.2.2.2.1 b hb i hi) (H.vec.blocks b hb i hi))
+        fun hq ↦ hbufo b (H.pre.2.2.2.1 b hb) (hbm b hb) i hi q hq h⟩
     slice := by rw [hrdx]; exact hwit _ hwk
     len := by rw [hrcx]; exact H.pre.2.2.2.2.2.2.2.1
     pub := fun j hj ↦ by
@@ -493,15 +501,18 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
       · exact hsp (o := 8) (n := 1) (by decide) (by decide) _ hq2.1 hq2.2.1
     got := fun q hq l hl i hi h ↦ (hwr q hq _ h).elim (H.rtp.2.2.2.2.2 l hl i hi)
       (H.vec.got _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) l hl i hi)
+    progGot := by rw [hrsi]; exact H.vec.prog
     shared := ⟨N.state, fun p hp ↦ ⟨fun h ↦ (N.mine H (.inl (hcall _ h))).2.1 hp,
       fun q hq h ↦ (N.mine H (hmine q hq _ h)).2.1 hp⟩⟩
     inputs := ⟨fun b hb ↦ hinp b (H.pre.2.2.2.1 b hb) (hbm b hb), wbl,
       fun d' hd' ↦ by rw [hrdx]; exact hwit d' fun b hb i hi ↦ (hd' b hb i hi).trans (hwk b hb i hi),
       fun b hb ↦ ⟨hblive b (hw b hb).1 (hw b hb).2.1, hinp b (hw b hb).1 (hw b hb).2.1, fun i hi ↦
-        ⟨fun h ↦ ((hw b hb).2.2 i hi).1 (hcall _ h), fun ⟨q, hq, h⟩ ↦
-          (hwr q hq _ h).elim ((hw b hb).2.2 i hi).1 ((hw b hb).2.2 i hi).2⟩⟩⟩
+        ⟨fun h ↦ ((hw b hb).2.2 i hi).1 (hcall _ h), fun ⟨q, hq, h⟩ ↦ (List.mem_append.mp hq).elim
+          (fun hq ↦ (hwr q hq _ h).elim ((hw b hb).2.2 i hi).1 ((hw b hb).2.2 i hi).2)
+          fun hq ↦ hbufo b (hw b hb).1 (hw b hb).2.1 i hi q hq h⟩⟩⟩
     run := ⟨N.seg, fun q hq ↦ hq.elim (fun h ↦ H.seg.2 q (.inl (hcall q h))) fun ⟨o, ho, h⟩ ↦
       H.seg.2 q ((hwr o ho q h).imp_right fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩)⟩
+    reads := by rw [hR]; exact H.reads
     held := fun q hq ↦ (N.grow q hq).elim (H.held q) fun h ↦ (H.src_seg h).heap }
 
 /-- **The state after a call of `execute_once`**, from its contract: what the callee could take or hand out, the
@@ -1111,8 +1122,8 @@ theorem execute_with_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed cod
     {Stp : MachineState → Prop} (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz) (hS : Sc + 672 ≤ S) :
     ExecuteWithShared Stp V PR C XR rt S x Z σz mz := by
-  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5⟩
-  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5⟩
+  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5, h6⟩
+  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5, h6⟩
   have hS' : Sc + frameSize ≤ S := hS
   have hS1 : frameSize ≤ S := by omega
   rw [show Kraken.label! executeWithLabel = Host.addrOf k from hp.label (j := 0) rfl]

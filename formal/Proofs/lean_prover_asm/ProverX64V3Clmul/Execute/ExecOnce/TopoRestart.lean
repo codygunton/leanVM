@@ -89,7 +89,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.change (h : Ex
       align := h.align
       prog := ProgramRepr.programAt_copy h.prog (obj (o := (reg m .rsi, 216)) (by simp [onceRd])) fun b hb ↦ blk (hbl b hb)
       blLive := h.blLive
-      blOff := h.blOff
+      blOff := by rw [hbuf]; exact h.blOff
       slice := hw2 e fun _ _ _ _ ↦ rfl
       len := h.len
       pub := fun j hj ↦ (field (n := 48) (by simp [onceRd]) (by omega)).trans (h.pub j hj)
@@ -108,14 +108,18 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.change (h : Ex
       apart := h.apart
       apartRd := h.apartRd
       got := h.got
+      progGot := h.progGot
       shared := ⟨hS, h.shared.2⟩
-      inputs := ⟨hbl, wbl, hw2, hw'⟩
+      inputs := ⟨hbl, wbl, hw2, fun b hb ↦ ⟨(hw' b hb).1, (hw' b hb).2.1, fun i hi ↦
+        ⟨((hw' b hb).2.2 i hi).1, fun ⟨o, ho, hx⟩ ↦
+          ((hw' b hb).2.2 i hi).2 ⟨o, by rw [hbuf] at ho; exact ho, hx⟩⟩⟩⟩
       run := ⟨⟨h.run.1.own, h.run.1.live, fun q hq ↦ h.run.1.gone q (by rw [← none_of_some (hm q)]; exact hq),
         fun q hq ↦ (hs q fun hH ↦ hq (h.held q (.inl hH))).trans (h.run.1.same q hq),
         fun p hp hn ↦ by
           show (e.get? p).isNone
           rw [none_of_some (hm p)]
           exact h.run.1.hole p hp hn⟩, h.run.2⟩
+      reads := h.reads
       held := h.held }
 
 /-- **The names from the entry to the dispatch** hold at the entry. -/

@@ -483,18 +483,20 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
       · exact ⟨48, 296, rfl, by decide, by decide, by decide⟩
       · exact ⟨424, 216, rfl, by decide, by decide, by decide⟩
       · exact ⟨376, 48, rfl, by decide, by decide, by decide⟩
-    · -- The slot is the frame's, apart from the GOT slots.
-      intro l hl i hi hin
-      have := he.rsp
-      have hbt := Ctx.base_toNat he
-      have hs := stack_toNat he
-      have hfs : frameSize = 912 := rfl
-      rw [hrdi, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-        toNat_add_ofNat _ _ (by omega)] at hin
-      apply he.gotApart _ objs_stack l hl i hi
-      dsimp only
-      rw [inRange_iff (by omega), hs]
-      omega
+    · -- The slot and the program are the frame's, apart from the GOT slots.
+      have hfg : ∀ {o n : Nat}, o + n ≤ frameSize → GotApart (c.base + BitVec.ofNat 64 o) n := by
+        intro o n hon l hl i hi hin
+        have := he.rsp
+        have hbt := Ctx.base_toNat he
+        have hs := stack_toNat he
+        have hfs : frameSize = 912 := rfl
+        rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hin
+        apply he.gotApart _ objs_stack l hl i hi
+        dsimp only
+        rw [inRange_iff (by omega), hs]
+        omega
+      rw [hrdi, hrsi]
+      exact ⟨hfg (by decide), hfg (by decide)⟩
   -- The held bytes and blocks at the call.
   have hstk : ∀ q, scratchRet s1.data c.S q → InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) q := by
     intro q h

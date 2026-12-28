@@ -316,19 +316,21 @@ theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs c
     have hs : x ∈ initKr := (show ∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), x ∈ initKr by simp [initKr]) x hx
     exact (hrg1 x hx).trans (h.regs x hs)
 
-/-- **`Plan::new`'s dispatch** (244 to 381) at the real runtime, or a stop. -/
+/-- **`Plan::new`'s dispatch** (244 to 381) at the real runtime, or a stop in `Stp`: a stop of the two setups, or of a
+claim (`StopsOk`). -/
 theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
+    {Stp : MachineState → Prop} (hStp : ∀ st, ColdStop st → Stp st)
     (hSt : St + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data)
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
-    (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk ColdStop) (hd : DrainSpecMachine rt Sd cell off)
-    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' ColdStop) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+    (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Stp) (hd : DrainSpecMachine rt Sd cell off)
+    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Stp) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st := by
   have hS : 8 ≤ c.S := by omega
   refine (plan_enter hp' he he2 hvn hdk hSt hSp htopo hpool hA R0).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨r1, H1, d1, T, E, ⟨hpc, h⟩ | ⟨p, wp, sc, M, t, A⟩⟩
-  · exact .done _ (.inl h1)
+  · exact .done _ (.inl (hStp _ h1))
   · exact plan_inline hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h
   have ag := eo_agree he R0 E A.st hHq hrt hk
   have hSl : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ H1 q ∧ ¬ OnStk c q := fun q hq ↦ by

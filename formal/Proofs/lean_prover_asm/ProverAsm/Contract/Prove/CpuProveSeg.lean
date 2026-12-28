@@ -70,7 +70,8 @@ def ExecuteWithSeg [Host] (Stp : MachineState → Prop) (Z : BitVec 64 → Prop)
     (m0 : MachineData) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (x : Input) : Prop :=
   ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧
-      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m →
+      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧
+      SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', ExecuteWithEnd C XR rt S σ σ' x program m st.data ∧ NewLiveFrom σ m σ' ∧ HoleKept m st.data) ∨ Stp st)
       ⟨m, Kraken.label! executeWithLabel⟩
@@ -141,14 +142,17 @@ theorem ExecuteWithSeg.spec {Stp : MachineState → Prop} (hu : HoleUnmapped m0.
     fun ho _ hx ↦ ⟨callerObjs_some hc ho hx, fun hq ↦ hL.range ho _ hq hx⟩
   obtain ⟨wbl, h7, h7'⟩ := h7
   refine (h r program bl m ⟨⟨hr, h2, h3, fun b hb ↦ mem_seg.mp (h4 b hb), h5, h6,
-    ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mp (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩, hs,
-    segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩).mono fun _ ht ↦
+    ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mp (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩,
+    ⟨hs, segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩, fun q ⟨o, ho, hq⟩ ↦ ?_⟩).mono fun _ ht ↦
         ht.imp_left fun ⟨a, b, σ', ⟨hp, e1, e2, e3, ebl, kbl, e4, e5, e6⟩, hl, hk⟩ ↦
       ⟨a, b, segSt Z σ0 m0 σ', rtPostW_seg hp hH hs (fun q hx ↦ ?_) hl hk, e1,
         slotsKept_seg e2 hc hL hH fun o ho ↦ ?_, fun b hb ↦ mem_seg.mpr (e3 b (mem_seg.mp hb)), ebl, kbl, e4,
             owned_seg e5, e6⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
     exact ho.imp id fun h ↦ .inr (.inr h)
+  · refine (byte_cases Z σ0 m0 q).imp_right fun h ↦ h.resolve_right fun h ↦ hL.range (b := o) ?_ q h hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    rcases ho with rfl | rfl <;> simp
   · rcases hx with hx | hx
     · exact hobj (o := (reg m .rdi, 296)) (by simp) hx
     · exact hobj (o := (reg m .r9, 24)) (by simp) hx

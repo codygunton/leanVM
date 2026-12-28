@@ -146,11 +146,11 @@ theorem reads_off : ReadsOff (onceCall V rt S σ H program m) fun q ↦ InRange 
   · rcases hq with hq | hq
     · exact off hres q hq hx
     · obtain ⟨b, hb, i, hi, rfl⟩ := blk q hq
-      exact (h.blOff b hb i hi).2 _ hres hx
+      exact (h.blOff b hb i hi).2 _ (List.mem_append_left _ hres) hx
   · rcases hq with hq | hq
     · exact off hvec q hq hx
     · obtain ⟨b, hb, i, hi, rfl⟩ := blk q hq
-      exact (h.blOff b hb i hi).2 _ hvec hx
+      exact (h.blOff b hb i hi).2 _ (List.mem_append_left _ hvec) hx
 
 omit h [Kraken.Labels] in
 /-- An empty witness's slice, or one with entries: element `i` in any memory with the witness's blocks. -/
@@ -184,7 +184,7 @@ theorem names_of (hN : NameLaw PR) {i : Nat} (hi : i < program.decoded.witness.l
     obtain ⟨b, hb, j, hj, rfl⟩ := Repr.restrict_mem hq
     obtain ⟨b1, b2, b3⟩ := hwb b hb
     exact ⟨⟨b, b1, inRange_add hj⟩, he ▸ hq, he.symm, block_own h b1 b2 (inRange_add hj), (b3 j hj).1,
-      fun o ho hx ↦ (b3 j hj).2 ⟨o, ho, hx⟩⟩
+      fun o ho hx ↦ (b3 j hj).2 ⟨o, List.mem_append_left _ ho, hx⟩⟩
   have hres : (reg m .rdi, 296) ∈ onceWr m := by simp [onceWr]
   have hvec : (reg m .r9, 24) ∈ onceWr m := by simp [onceWr]
   have area : ∀ {a : BitVec 64} {n : Nat}, 0 < n → (∀ j < n, (d'.get? (a + BitVec.ofNat 64 j)).isSome) →

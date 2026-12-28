@@ -130,14 +130,16 @@ def ExecuteWithSharedPost [Kraken.Labels] {Trace Block : Type} (V : ExecVocab) (
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
 /-- **`execute_with`'s contract for its call in `cpu::prove`'s run from `m0`**: at the entry `SegCall`, so the read-only
-data of `m0` is there. The run may also end in `Stp`. -/
+data of `m0` is there, and `SegReads`, so the program and the public input are none of it. The run may also end in
+`Stp`. -/
 def ExecuteWithShared [Host] {Trace Block : Type} (Stp : MachineState → Prop) (V : ExecVocab) (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input)
     (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop :=
   ∀ σ H program bl m, ExecuteWithPre PR rt S σ x program bl m ∧
       SharedAt V S σ H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48), (reg m .r9, 24)] m ∧
       InputsOff PR H (InRange (reg m .r9) 24) S σ program bl m ∧
-      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧ HeldIn Z σ0 m0 σ H →
+      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧
+      SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ HeldIn Z σ0 m0 σ H →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteWithSharedPost V C XR rt S σ H x program m st.data) ∨ Stp st) ⟨m, Kraken.label! executeWithLabel⟩
 
@@ -354,7 +356,7 @@ theorem ExecuteWithShared.seg {Stp : MachineState → Prop}
     (h : ExecuteWithShared Stp V PR C XR rt S x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) :
     ExecuteWithSeg Stp Z (view σ0 H0 (outKept σ0 m0 H0)) m0 PR C XR
       (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S x := by
-  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, h14⟩
+  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, h14, h15⟩
   obtain ⟨r, H, rfl, hr, hs, hx, hst⟩ := rtPre_unview h1
   obtain ⟨hc, hL⟩ := callerObjs_unview h12
   have hw : ∀ b ∈ wbl, b ∈ r.live ∧ ¬ Meets H b := fun b hb ↦ mem_view.mp (h7' b hb).1
@@ -362,7 +364,8 @@ theorem ExecuteWithShared.seg {Stp : MachineState → Prop}
     ⟨wbl, h7, fun b hb ↦ ⟨(hw b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩,
         ⟨hs, fun p hp ↦ ⟨hst p (.inl hp), hL p hp⟩⟩,
     ⟨fun b hb ↦ (mem_view.mp (h4 b hb)).2, wbl, h7, fun b hb ↦ ⟨(hw b hb).1, (hw b hb).2, (h7' b hb).2⟩⟩,
-    h14.unview hx, fun q hq ↦ heapByte_unview (h14.1.own q (.inr (.inl hq))).heap⟩).mono
+    h14.unview hx, fun q hq ↦ (h15 q hq).imp_left heapByte_unview,
+    fun q hq ↦ heapByte_unview (h14.1.own q (.inr (.inl hq))).heap⟩).mono
       fun st ht ↦ ht.imp_left fun ⟨a, b, σ', H', hS, ebl, kbl, e4, ⟨e5, e6⟩, e7⟩ ↦ ?_
   have hS0 : SharedStep V rt S r σ' H H' (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p)
       (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r m.dmem H b) m st.data := by
