@@ -41,6 +41,12 @@ def callerRegions (a : BuildArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
 def imageList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   proveImage.fixed ++ proveImage.writable ++ proveImage.cells tb
 
+/-- The bytes of the image that a warm call holds: what the image fixes, the statics of the pool, of its threads and of
+`TABLES`, and the dispatcher's `IN_TASK` and `WORKER_ID`. -/
+def warmList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  proveImage.fixed ++ warmStatics.map (fun l ↦ (addrOf l.1, l.2)) ++
+    [(tb + addrOf inTaskDtpoffLabel, 1), (tb + addrOf workerIdDtpoffLabel, 8)]
+
 /-- **The state `m` at 118 with a pool that is set up**, the runtime at `σ`, `S` bytes of stack, the arguments `a`.
 
 - `rows` to `liveIn`: the arguments are a run's, with its layout, and lie in memory.
@@ -79,7 +85,7 @@ structure WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 
   layoutOffTaken : RegionsApart (layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)) a.taken
   regions : Regions σ m S (argRegions a m)
   frameOff : RegionsApart [(rspOf m, 2888)] (argRegions a m)
-  readsOff : RegionsApart (imageList tb) (buildReads proveBuildLoc m)
+  readsOff : RegionsApart (warmList tb) (buildReads proveBuildLoc m)
   tbs : sc.tbs 0 = tb
   offEq : sc.off = tlsOff
   ready : PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem
@@ -102,6 +108,23 @@ theorem imageM_rsp (m : MachineData) : rspOf (imageM m) = rspOf m := by
 theorem imageM_rsi (m : MachineData) : reg (imageM m) .rsi = rspOf m := by
   show (m.regs.set64 .rsi (rspOf m)).get64 .rsi = _
   rfl
+
+/-- These are bytes of the image. -/
+theorem warmList_image [Kraken.Labels] {tb q : BitVec 64} (h : InRegions (warmList tb) q) :
+    InRegions (imageList tb) q := by
+  obtain ⟨r, hr, hq⟩ := h
+  refine ⟨r, ?_, hq⟩
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact List.mem_append_left _ (List.mem_append_left _ hr)
+    · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
+      exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, warmStatics_prove l hl, rfl⟩))
+  · have h1 : (inTaskDtpoffLabel, 1) ∈ proveImage.locals := by decide +kernel
+    have h2 : (workerIdDtpoffLabel, 8) ∈ proveImage.locals := by decide +kernel
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact List.mem_append_right _ (List.mem_map.mpr ⟨_, h1, rfl⟩)
+    · exact List.mem_append_right _ (List.mem_map.mpr ⟨_, h2, rfl⟩)
 
 theorem inRange_le {a q : BitVec 64} {n k : Nat} (h : InRange a n q) (hk : n ≤ k) : InRange a k q :=
   Nat.lt_of_lt_of_le h hk
@@ -234,17 +257,13 @@ theorem warmBase : WarmBase σ (imageM m) tb tlsOff 0 0 (fun _ ↦ False) 0 0 T 
     exact fun hx ↦ (F.places (by omega)).cells i h0 hi _ hx (.inr (.inr (.inl rfl)))
 
 /-- **A region that the pool, its threads and the scratches are off** holds no flat byte when it holds none of the
-image's. -/
+image's that a warm call holds. -/
 theorem not_flat {r : BitVec 64 × Nat} (hr : r ∈ frameRegion S m :: callerRegions a m) (hq : InRange r.1 r.2 q)
-    (hi : ¬ InRegions (imageList tb) q) : ¬ WarmFlat tb T sc q := by
-  have cell : ∀ {l : Label × Nat}, l ∈ proveImage.locals → ¬ InRange (tb + addrOf l.1) l.2 q := fun hl hx ↦
-    hi ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨_, hl, rfl⟩), hx⟩
+    (hi : ¬ InRegions (warmList tb) q) : ¬ WarmFlat tb T sc q := by
   rintro (⟨r', hr', hx⟩ | ⟨r', hr', hx⟩ | hx | ⟨i, hiT, hx | hx⟩)
   · exact hi ⟨r', List.mem_append_left _ (List.mem_append_left _ hr'), hx⟩
-  · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr'
-    exact hi ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, warmStatics_prove l hl, rfl⟩)),
-        hx⟩
-  · exact cell (l := (inTaskDtpoffLabel, 1)) (by decide +kernel) hx
+  · exact hi ⟨r', List.mem_append_left _ (List.mem_append_right _ hr'), hx⟩
+  · exact hi ⟨_, List.mem_append_right _ List.mem_cons_self, hx⟩
   · exact F.scratchOff q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hiT, List.mem_cons_self⟩, hx⟩ ⟨r, hr, hq⟩
   · by_cases h0 : 0 < i
     · refine F.offPool r hr q hq (.inr ⟨by omega, ?_⟩)
@@ -254,20 +273,21 @@ theorem not_flat {r : BitVec 64 × Nat} (hr : r ∈ frameRegion S m :: callerReg
     · obtain rfl : i = 0 := by omega
       rcases hx with hx | ⟨h, -⟩
       · rw [F.tbs] at hx
-        exact cell (l := (workerIdDtpoffLabel, 8)) (by decide +kernel) hx
+        exact hi ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hx⟩
       · exact h0 h
 
 /-- **The frame is off the warm set.** -/
 theorem held_frame (h : (Hw).F q) : ¬ InRange (frameRegion S m).1 (frameRegion S m).2 q := fun hq ↦ by
   rcases h with h | h | ⟨b, hb, -, hx⟩
   · exact hole_isSome F.hole (F.frame_isSome hq) h
-  · exact F.not_flat List.mem_cons_self hq (fun hx ↦ F.imageOffFrame q hx ⟨_, List.mem_singleton_self _, hq⟩) h
+  · exact F.not_flat List.mem_cons_self hq (fun hx ↦ F.imageOffFrame q (warmList_image hx)
+      ⟨_, List.mem_singleton_self _, hq⟩) h
   · exact F.frame_off_live hb hx hq
 
 /-- **A caller's region is off the warm set**, when it holds none of the image's bytes and none of the dispatcher's
 thread's record, if that has one. -/
 theorem not_held {r : BitVec 64 × Nat} (hr : r ∈ callerRegions a m) (hq : InRange r.1 r.2 q)
-    (hm : (m.dmem.get? q).isSome) (hi : ¬ InRegions (imageList tb) q)
+    (hm : (m.dmem.get? q).isSome) (hi : ¬ InRegions (warmList tb) q)
     (ht : 2 ≤ T → ProverAsm.Runtime.WordAt m.dmem (onceAddr wp 0) 4 0 →
       ¬ InRange (threadOf m.dmem wp 0) threadBytes q) : ¬ (Hw).F q := by
   have hP := F.offPool r (List.mem_cons_of_mem _ hr) q hq
@@ -291,7 +311,8 @@ theorem not_held {r : BitVec 64 × Nat} (hr : r ∈ callerRegions a m) (hq : InR
 theorem live_not_held {r : BitVec 64 × Nat} (hr : r ∈ callerRegions a m) (hl : r ∈ σ.live) (hq : InRange r.1 r.2 q) :
     ¬ (Hw).F q := by
   have hla := F.runtime.2.2.1
-  refine F.not_held hr hq (live_isSome hla hl hq) (fun ⟨r', hr', hx⟩ ↦ ((F.image r' hr').2 q hx).2 r hl hq) fun hT ho
+  refine F.not_held hr hq (live_isSome hla hl hq) (fun hx ↦ let ⟨r', hr', hx⟩ := warmList_image hx
+    ((F.image r' hr').2 q hx).2 r hl hq) fun hT ho
       hx ↦ ?_
   have hb := ((F.ready.1.2.2.2.2.2.2.1 hT).2.2.1 0 F.warmBase.pos ho).1
   obtain rfl := live_eq hla hl hb hq hx

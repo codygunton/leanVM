@@ -192,19 +192,23 @@ theorem exec_word (hown : OwnFrame σ 2888 d) {S : Nat} (h0 : S ≤ (rspOf d).to
     · rw [NativeRustcX64.Sym.inRange_iff (by rw [hnum 200 (by decide)]; omega), hnum 200 (by decide), e2] at hx
       omega
 
-/-- **The caller's bytes at 118.** -/
-theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) :
+/-- **The caller's bytes at 118**, from the state `d` at 69 and what `layout_of`'s stretch leaves. `hobjF`, `hblkF`,
+`hnewF`: the held set has no byte of the caller's objects, of its blocks and of a new block. -/
+theorem callerFacts_of_ok {XR : ExecRepr RunTrace Block} (hA : At69 mx d) (hok : LayoutOfFragOkAt rt (S + 8) σ σ1 d m1)
+    (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
+    (hpre : ProveExecutionFreedPre shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
+    (hobjF : ∀ o ∈ [((reg mx .rdi, 296) : HeapBlock), (reg mx .rsi, 216), (reg mx .rdx, 296), (reg mx .rcx, 24),
+    (reg mx .r8, 48)], ∀ q, InRange o.1 o.2 q → ¬ H.F q)
+    (hblkF : ∀ b ∈ bl ++ (ebl ++ kbl), ∀ q, InRange b.1 b.2 q → ¬ H.F q)
+    (hnewF : ∀ b ∈ σ1.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → ¬ H.F q) :
     ∃ bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs := by
-  obtain ⟨hpre, hH, hOff, hhid⟩ := h
-  obtain ⟨a0, B, hh, -, -⟩ := headPre_of (headRepr_run Block) hpre
+  obtain ⟨a0, B, hh, -, -⟩ := headPre_of hX hpre
   obtain ⟨⟨hrt, -, -, -, -, hlive, hoff, -, -, -, -, hobj⟩, hO⟩ := hpre
-  rw [List.append_assoc] at hhid hlive hoff
-  have hA := h1.head
+  rw [List.append_assoc] at hlive hoff
   obtain ⟨-, hal, hown, hrtd, -⟩ := hA.layoutPre hh hL
   replace hown : OwnFrame σ 2888 d := hown
-  obtain ⟨bs, hfr, hng, -, hregs, hslots, hpl, -, hfresh, hleft, hmu⟩ := id h1.layout
+  obtain ⟨bs, hfr, hng, -, hregs, hslots, hpl, -, hfresh, hleft, hmu⟩ := id hok
   obtain ⟨hr1, hat1, hkl, hko, -, hsame⟩ := id hfr
   have hfeq : ∀ k, frameAt m1 k = frameAt d k := fun k ↦ by unfold frameAt; rw [hr1]
   -- the stack and the frame
@@ -250,7 +254,7 @@ theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc
     obtain ⟨o1, o2⟩ := g3 i hi
     rw [← e] at o1 o2
     obtain ⟨c1, c2, c3⟩ := carry q hm o1 o2
-    exact ⟨⟨by rw [c2]; exact hm, c3, byte_got hg.1 hq, o2, fun hf ↦ hOff.range hg.2 q hf hq⟩, c1, c2⟩
+    exact ⟨⟨by rw [c2]; exact hm, c3, byte_got hg.1 hq, o2, hobjF o hg.2 q hq⟩, c1, c2⟩
   -- the caller's blocks
   have blkB : ∀ b ∈ bl ++ (ebl ++ kbl), ∀ q, InRange b.1 b.2 q → CallerByte H (S + hF.P + 8) mx σ1 m1 q ∧
       d.dmem.get? q = mx.dmem.get? q ∧ m1.dmem.get? q = mx.dmem.get? q := fun b hb q hq ↦ by
@@ -261,8 +265,7 @@ theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc
     have o2 := hoff b hb i hi
     rw [← e] at o1 o2
     obtain ⟨c1, c2, c3⟩ := carry q hm o1 o2
-    exact ⟨⟨by rw [c2]; exact hm, c3, byte_got (hrt.2.2.2.2.1.2.1 b hl) hq, o2, fun hf ↦
-      hH.not_live hl (hhid b hb) hf hq⟩, c1, c2⟩
+    exact ⟨⟨by rw [c2]; exact hm, c3, byte_got (hrt.2.2.2.2.1.2.1 b hl) hq, o2, hblkF b hb q hq⟩, c1, c2⟩
   -- the layout's blocks
   have newB : ∀ b ∈ bs, b ∈ σ1.live ∧ b ∉ σ.live ∧ NoWrap b.1 b.2 ∧
       ∀ q, InRange b.1 b.2 q → CallerByte H (S + hF.P + 8) mx σ1 m1 q := fun b hb ↦ by
@@ -270,8 +273,7 @@ theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc
     refine ⟨f4, f5, f2, fun q hq ↦ ?_⟩
     obtain ⟨i, hi, rfl⟩ := range_offset hq
     obtain ⟨g1, g2, -⟩ := f3 i hi
-    refine ⟨f1 i hi, g2, byte_got (hat1.2.2.2.1 b f4) hq, fun hx ↦ ?_, fun hf ↦
-      h1.held.not_live f4 (fun hbL ↦ f5 (hH.hid b hbL).1) hf hq⟩
+    refine ⟨f1 i hi, g2, byte_got (hat1.2.2.2.1 b f4) hq, fun hx ↦ ?_, hnewF b f4 f5 _ hq⟩
     have hm : (mx.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome := by
       obtain ⟨j, hj, e⟩ := range_offset hx
       rw [e]
@@ -339,6 +341,18 @@ theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc
     show 0 < proveLayoutOfLoc.progLen d
     rw [hpl]
     exact Nat.two_pow_pos _
+
+/-- **The caller's bytes at 118.** -/
+theorem callerFacts_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+    (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) :
+    ∃ bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs := by
+  obtain ⟨hpre, hH, hOff, hhid⟩ := h
+  have hlive := hpre.1.2.2.2.2.2.1
+  rw [List.append_assoc] at hhid hlive
+  exact callerFacts_of_ok h1.head h1.layout (headRepr_run Block) hpre hL hC (fun _ ho q hq hf ↦ hOff.range ho q hf hq)
+    (fun b hb _ hq hf ↦ hH.not_live (hlive b hb) (hhid b hb) hf hq) fun _ hb hn _ hq hf ↦
+    h1.held.not_live hb (fun hbL ↦ hn (hH.hid _ hbL).1) hf hq
 
 /-- **The program's instructions at 118** are in one of the program's blocks. -/
 theorem instr_block {bs rbl : List HeapBlock} {Sx S : Nat} (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl rbl bs)
@@ -415,15 +429,44 @@ theorem run_at118 {bs : List HeapBlock} {Sx S : Nat} (F : CallerFacts rt H Sx S 
 
 /-- **The build's arguments at 118 are those of the run**: `a` holds in each memory that agrees with `m1` on `a.inputs`,
 which are the caller's bytes and the layout's; its blocks and the trace's are the run's and the lanes'. -/
-structure ArgsOfRun [Kraken.Labels] (mx d m1 : MachineData) (bl rbl bs : List HeapBlock) (a : BuildArgs) : Prop where
+structure ArgBytes [Kraken.Labels] (mx d m1 : MachineData) (bl rbl bs : List HeapBlock) (a : BuildArgs) : Prop where
   layout : a.layout = proveLayoutOfLoc.layoutRs d
   inputs : ∀ q, a.inputs q ↔ argBytes (reg mx .rdx) (reg mx .rcx) (reg mx .rsi) (bl ++ rbl)
     (fun q ↦ InRange (frameAt m1 2432) 208 q ∨ InRegions bs q) q
   at_ : ∀ d', (∀ p, a.inputs p → d'.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d'
   perm : (a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)).Perm rbl
+
+/-- **`ArgBytes`, and the rows are those of a run of a program.** -/
+structure ArgsOfRun [Kraken.Labels] (mx d m1 : MachineData) (bl rbl bs : List HeapBlock) (a : BuildArgs) :
+    Prop extends ArgBytes mx d m1 bl rbl bs a where
   rows : ∃ (prog : LeanIsaProgram) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
     RunRows prog img steps a ∧ a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps) ∧
       RunCounters prog.logSize a
+
+/-- **The build's arguments at 118**, for a run without unconstrained reads. -/
+theorem argBytes_of_at118 {bs : List HeapBlock} {Sx S : Nat}
+    (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl (ebl ++ kbl) bs) (hun : e.unconstrainedReads = [])
+    (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
+    (hex : (runRepr Block).execAt mx.dmem (reg mx .rdx) e ebl) (hv : (runRepr Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
+    :
+    ∃ g buf cap inputs, ArgBytes mx d m1 bl (ebl ++ kbl) bs (argsOf e g program ks buf cap (proveLayoutOfLoc.layoutRs d)
+        inputs) := by
+  obtain ⟨-, prog1, ex1, v1⟩ := run_at118 F hprog hex hv
+  have hnwP : ∀ b ∈ bl, NoWrap b.1 b.2 := fun b hb ↦ (F.old b (List.mem_append_left _ hb)).2.2.1
+  have oE := F.objs (reg mx .rdx, 296) (by simp)
+  have oV := F.objs (reg mx .rcx, 24) (by simp)
+  obtain ⟨g, a, rfl, hAt, hperm⟩ := args_of_run (la := frameAt m1 2432) (L := proveLayoutOfLoc.layoutRs d)
+    (Li := fun q ↦ InRange (frameAt m1 2432) 208 q ∨ InRegions bs q) prog1 ex1 v1 hun hnwP oE.1
+    (fun i hi ↦ (oV.2 _ (inRange_offset hi)).1.some) fun d' hd ↦ (F.layout.layout d' hd).1
+  refine ⟨g, _, _, _, {
+    layout := rfl
+    inputs := fun q ↦ by rw [← List.append_assoc]; exact Iff.rfl
+    at_ := fun d' hd ↦ ?_
+    perm := by rw [F.exec]; exact hperm }⟩
+  have := hAt d' hd
+  unfold BuildArgs.At
+  rw [F.lanes, F.program, F.exec]
+  exact this
 
 theorem argsOfRun_of_at118 {bs : List HeapBlock} {Sx S : Nat}
     (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl (ebl ++ kbl) bs)
@@ -431,7 +474,7 @@ theorem argsOfRun_of_at118 {bs : List HeapBlock} {Sx S : Nat}
     (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl)
     (hex : (runRepr Block).execAt mx.dmem (reg mx .rdx) e ebl) (hv : (runRepr Block).vecAt mx.dmem (reg mx .rcx) ks kbl)
     (hrun : RunKnown e program ks) : ∃ a, ArgsOfRun mx d m1 bl (ebl ++ kbl) bs a := by
-  obtain ⟨⟨progD, exD⟩, prog1, ex1, v1⟩ := run_at118 F hprog hex hv
+  obtain ⟨⟨progD, exD⟩, -⟩ := run_at118 F hprog hex hv
   have hun : e.unconstrainedReads = [] := by
     obtain ⟨g, hR, -⟩ := hex
     have := (ProverAsm.Bus.X64.wordAt_of_usizeAt hR.urLen).2
@@ -439,32 +482,20 @@ theorem argsOfRun_of_at118 {bs : List HeapBlock} {Sx S : Nat}
     exact List.length_eq_zero_iff.mp this.symm
   have hnwP : ∀ b ∈ bl, NoWrap b.1 b.2 := fun b hb ↦ (F.old b (List.mem_append_left _ hb)).2.2.1
   have oE := F.objs (reg mx .rdx, 296) (by simp)
-  have oV := F.objs (reg mx .rcx, 24) (by simp)
-  obtain ⟨g, a, rfl, hAt, hperm⟩ := args_of_run (la := frameAt m1 2432) (L := proveLayoutOfLoc.layoutRs d)
-    (Li := fun q ↦ InRange (frameAt m1 2432) 208 q ∨ InRegions bs q) prog1 ex1 v1 hun hnwP oE.1
-    (fun i hi ↦ (oV.2 _ (inRange_offset hi)).1.some) fun d' hd ↦ (F.layout.layout d' hd).1
+  obtain ⟨g, buf, cap, inputs, B⟩ := argBytes_of_at118 F hun hprog hex hv
   obtain ⟨prog, κ, img, steps, hrows⟩ := hrun
-  refine ⟨_, {
-    layout := rfl
-    inputs := fun q ↦ by rw [← List.append_assoc]; exact Iff.rfl
-    at_ := fun d' hd ↦ ?_
-    perm := by rw [F.exec]; exact hperm
-    rows := ⟨prog, κ, img, steps, (hrows _ _ _ _ _).1, ?_, (hrows _ _ _ _ _).2⟩ }⟩
-  · have := hAt d' hd
-    unfold BuildArgs.At
-    rw [F.lanes, F.program, F.exec]
-    exact this
-  · obtain ⟨g', hR', -⟩ := exD
-    refine layoutRs_of_args (hrows g' 0 0 (proveLayoutOfLoc.layoutRs d) fun _ ↦ False).1 ?_ ?_
-    · rw [F.execD]
-      exact hR'.execAt oE.1 hun
-    · rw [F.rsiD]
-      exact (progAt_of_programAt progD hnwP).1
+  refine ⟨_, { toArgBytes := B, rows := ⟨prog, κ, img, steps, (hrows _ _ _ _ _).1, ?_, (hrows _ _ _ _ _).2⟩ }⟩
+  obtain ⟨g', hR', -⟩ := exD
+  refine layoutRs_of_args (hrows g' 0 0 (proveLayoutOfLoc.layoutRs d) fun _ ↦ False).1 ?_ ?_
+  · rw [F.execD]
+    exact hR'.execAt oE.1 hun
+  · rw [F.rsiD]
+    exact (progAt_of_programAt progD hnwP).1
 
 /-- **The regions of the arguments** are the caller's and pairwise apart. -/
 theorem argRegions_apart {bs : List HeapBlock} {Sx S : Nat} {a : BuildArgs}
     (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl (ebl ++ kbl) bs) (hO : ObjsApart (ebl ++ kbl) mx)
-    (hC : BuildCaller bl (ebl ++ kbl) mx) (A : ArgsOfRun mx d m1 bl (ebl ++ kbl) bs a)
+    (hC : BuildCaller bl (ebl ++ kbl) mx) (A : ArgBytes mx d m1 bl (ebl ++ kbl) bs a)
     (prog1 : shimRepr.programAt m1.dmem (reg mx .rsi) program bl) :
     (∀ r ∈ argRegions a m1, 0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → CallerByte H Sx mx σ1 m1 q) ∧
       (argRegions a m1).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
@@ -547,7 +578,7 @@ theorem argRegions_apart {bs : List HeapBlock} {Sx S : Nat} {a : BuildArgs}
 /-- **The layout's placements** are in one of its heap blocks, and the layout lies at each address with its 208 bytes
 when its heap blocks' bytes are where they were. -/
 theorem layout_facts118 {bs : List HeapBlock} {Sx S : Nat} {rbl : List HeapBlock} {a : BuildArgs}
-    (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl rbl bs) (A : ArgsOfRun mx d m1 bl rbl bs a) :
+    (F : CallerFacts rt H Sx S σ σ1 mx d m1 bl rbl bs) (A : ArgBytes mx d m1 bl rbl bs a) :
     vecBlock m1.dmem (off (proveBuildLoc.layout m1) 72) 24 ∈ bs ∧ LayoutOff proveBuildLoc a m1 := by
   obtain ⟨hLat, hbsL⟩ := F.layout.layout m1.dmem fun _ _ ↦ rfl
   constructor
@@ -624,8 +655,8 @@ theorem buildIn_of_at118 (h1 : At118 rt H me (S + 8) σ T pool wp cell tb sc mx 
   obtain ⟨bs, F⟩ := callerFacts_of_at118 h1 h hL hC
   obtain ⟨⟨⟨-, -, hprog, hex, hv, -⟩, hO⟩, -, -, hhid⟩ := h
   obtain ⟨a, A⟩ := argsOfRun_of_at118 F h1.reads hprog hex hv hrun
-  obtain ⟨hmine, hap⟩ := argRegions_apart F hO hC A (run_at118 F hprog hex hv).2.1
-  obtain ⟨hpb, hoffL⟩ := layout_facts118 F A
+  obtain ⟨hmine, hap⟩ := argRegions_apart F hO hC A.toArgBytes (run_at118 F hprog hex hv).2.1
+  obtain ⟨hpb, hoffL⟩ := layout_facts118 F A.toArgBytes
   obtain ⟨hrt, hfrm, hlv⟩ := frame_facts118 F
   obtain ⟨prog, κ, img, steps, hrw, hlay, hrc⟩ := A.rows
   rw [List.append_assoc] at hhid

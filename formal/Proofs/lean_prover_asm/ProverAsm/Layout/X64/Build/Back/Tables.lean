@@ -171,13 +171,10 @@ theorem tablesBuilt_kept (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildL
   rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, add_ofNat_add]
   exact inR _ (by omega)
 
-/-- **The pool's placement after the build**, for its end's runtime and lines. -/
-theorem placed_of_build (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hP : PoolPlaced σ0 T pool wp
-    cell sc m0.dmem)
-    (hD : DispatchRt rt σ0 σ pool wp cell T sc a.taken lines m0 m) (hs : SameOutside m0.dmem m.dmem
-    (BuildMem S σ0 pool wp T sc a tb m0)) :
-    PoolPlaced σ T pool wp cell { sc with lines := lines } m.dmem := by
-  refine hP.dispatch hD (fun q hq ↦ ?_) (gPowBlocks_kept h hs)
+/-- What the pool and its threads use and `TABLES`' buffers are quiet at the build's start. -/
+theorem use_quiet (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hq : Shared σ0 T pool wp cell sc m0.dmem q ∨ InRegions (gPowBlocks m0.dmem) q) :
+    (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ InRegions a.taken q := by
   rcases hq with hq | hq
   · have hR := h.2.2.2.2.1
     have hm : (m0.dmem.get? q).isSome := hq.elim (fun hq ↦ ProverAsm.Runtime.PoolReady.reads_mapped hR (.inl hq))
@@ -187,6 +184,14 @@ theorem placed_of_build (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLo
   · obtain ⟨q1, q2, -, -, -, -, -, q8⟩ := tables_quiet h (q := q) (let ⟨b, hb, hx⟩ := hq; ⟨b, List.mem_cons_of_mem _ hb,
       hx⟩)
     exact ⟨q1, q2, q8⟩
+
+/-- **The pool's placement after the build**, for its end's runtime and lines. -/
+theorem placed_of_build (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hP : PoolPlaced σ0 T pool wp
+    cell sc m0.dmem)
+    (hD : DispatchRt rt σ0 σ pool wp cell T sc a.taken lines m0 m) (hs : SameOutside m0.dmem m.dmem
+    (BuildMem S σ0 pool wp T sc a tb m0)) :
+    PoolPlaced σ T pool wp cell { sc with lines := lines } m.dmem :=
+  hP.dispatch hD (fun _ hq ↦ use_quiet h hq) (gPowBlocks_kept h hs)
 
 end
 
