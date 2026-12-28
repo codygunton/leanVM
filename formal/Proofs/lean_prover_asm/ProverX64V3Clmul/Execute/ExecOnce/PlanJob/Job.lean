@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # `Plan::new`'s job: its claims, and what they leave together
 
 - `JobRd`: the bytes that every claim reads. `PlanMem`: the memory at the dispatch. `PartsOf`: what a claim leaves in its slots and blocks.
-- `lists_agree`, `names_eq`: the lists and their names' bytes in a memory that agrees on `JobRd`.
+- `lists_agree`, `names_eq`, `consts_agree`: the lists, their names' bytes and the constants in a memory that agrees on `JobRd`.
 - `plan_claims`: **the job's claims** (`ClaimRunSlots`, no worker's slot), from the closure's contract. `plan_use`: what the pool asks of their bytes.
 - `parts_all`: the claims of a tiling together leave every task's part.
 -/
@@ -110,6 +110,24 @@ theorem lists_agree (h : ListsAt d e ls hp) (hd : ∀ q, PlanReads d e ls hp q �
 
 end
 
+/-- **The constants stay** while their bytes do. -/
+theorem consts_agree [Kraken.Labels] {d d' : DataMem} (h : PlanConsts d)
+    (hd : ∀ b ∈ planConstRegions, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) : PlanConsts d' := by
+  obtain ⟨c1, c2, c3, c4, c5⟩ := h
+  have m1 : ((Kraken.label! ProverX64V3Clmul.Shim.emptyTableLabel).toBitVec, 32) ∈ planConstRegions := by simp [planConstRegions]
+  have m2 : ((Kraken.label! ProverX64V3Clmul.Shim.emptyGroupLabel).toBitVec, 16) ∈ planConstRegions := by simp [planConstRegions]
+  refine ⟨c1.of_agree fun i hi ↦ hd _ m1 i (Nat.lt_of_lt_of_le hi (show 8 ≤ 32 by decide)), fun i hi ↦ ?_, fun i hi ↦ (hd _ m2 i (by simpa using hi)).trans (c3 i hi),
+    c4, fun p hp ↦ ⟨fun i hi ↦ ?_, (c5 p hp).2⟩⟩
+  · refine Eq.trans ?_ (c2 i hi)
+    have := hd _ m1 (8 + i) (by simp only [List.length_replicate] at hi; show 8 + i < 32; omega)
+    rw [← addr_add] at this
+    exact this
+  · refine Eq.trans ?_ ((c5 p hp).1 i hi)
+    simp only [strPools, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact hd ((Kraken.label! nextPoolLabel).toBitVec, 16) (by simp [planConstRegions]) i (by simpa using hi)
+    · exact hd ((Kraken.label! ".LCPI273_0").toBitVec, 16) (by simp [planConstRegions]) i (by simpa using hi)
+
 /-! ## The slots -/
 
 /-- The slots of some tasks are among all. -/
@@ -157,13 +175,8 @@ theorem plan_claims (hM : PlanMem d e ls hp) (hcl : ∀ w < T, ClosFn rt S (tbs 
   have agP : ∀ q, PlanReads d e ls hp q → m.dmem.get? q = d.get? q := fun q hq ↦ ag q (.inr (.inl hq))
   have hnames := names_eq hM.lists agP
   have hown : ∀ q, JobRd d e ls hp q ∨ e.Slots c.start c.stop q → J q := fun q hq ↦ hJ q (hq.imp_right (hsl q))
-  have cst : ∀ {b : Region}, b ∈ planConstRegions → ∀ {o n v}, o + n ≤ b.2 → WordAt d (b.1 + BitVec.ofNat 64 o) n v →
-      WordAt m.dmem (b.1 + BitVec.ofNat 64 o) n v := fun {b} hb {o n v} ho hw ↦ by
-    have := hM.constsNW b hb
-    unfold NoWrap at this
-    exact word_agree hw fun q hq ↦ ag q (.inr (.inr ⟨b, hb, inRange_sub hq ho (by omega)⟩))
-  have byt : ∀ {b : Region}, b ∈ planConstRegions → ∀ i < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i) :=
-    fun {b} hb i hi ↦ ag _ (.inr (.inr ⟨b, hb, inRange_base_add hi⟩))
+  have byt : ∀ b ∈ planConstRegions, ∀ i < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i) :=
+    fun b hb i hi ↦ ag _ (.inr (.inr ⟨b, hb, inRange_base_add hi⟩))
   have stk : StackOk m S := p4
   have hlt : c.stop < 2 ^ 64 := by
     have h1 := hM.lists.2.1
@@ -187,21 +200,7 @@ theorem plan_claims (hM : PlanMem d e ls hp) (hcl : ∀ w < T, ClosFn rt S (tbs 
       exact .inr (.inl (.inl (inRange_sub (o := 32 * i) (inRange_base_add ho) (by omega) (by omega))))
     · rw [show HintNames m.dmem (claimArgs e ls hp c).ls (claimArgs e ls hp c).hp = _ from hnames] at hq
       exact .inr (.inl hq.reads)
-    · obtain ⟨c1, c2, c3, c4, c5⟩ := hM.consts
-      have m1 : ((Kraken.label! ProverX64V3Clmul.Shim.emptyTableLabel).toBitVec, 32) ∈ planConstRegions := by simp [planConstRegions]
-      have m2 : ((Kraken.label! ProverX64V3Clmul.Shim.emptyGroupLabel).toBitVec, 16) ∈ planConstRegions := by simp [planConstRegions]
-      refine ⟨?_, fun i hi ↦ ?_, fun i hi ↦ (byt m2 i (by simpa using hi)).trans (c3 i hi), c4, fun p hp ↦ ⟨fun i hi ↦ ?_, (c5 p hp).2⟩⟩
-      · have := cst m1 (o := 0) (n := 8) (v := (Kraken.label! ProverX64V3Clmul.Shim.emptyGroupLabel).toBitVec.toNat) (by show 0 + 8 ≤ 32; decide) (by rw [BitVec.add_zero]; exact c1)
-        rwa [BitVec.add_zero] at this
-      · refine Eq.trans ?_ (c2 i hi)
-        have := byt m1 (8 + i) (by simp only [List.length_replicate] at hi; show 8 + i < 32; omega)
-        rw [← addr_add] at this
-        exact this
-      · refine Eq.trans ?_ ((c5 p hp).1 i hi)
-        simp only [strPools, List.mem_cons, List.not_mem_nil, or_false] at hp
-        rcases hp with rfl | rfl
-        · exact byt (b := ((Kraken.label! nextPoolLabel).toBitVec, 16)) (by simp [planConstRegions]) i (by simpa using hi)
-        · exact byt (b := ((Kraken.label! ".LCPI273_0").toBitVec, 16)) (by simp [planConstRegions]) i (by simpa using hi)
+    · exact consts_agree hM.consts byt
     · have h1 := hM.slotsNW
       unfold NoWrap at h1 ⊢
       have h2 : (e.slot c.start).toNat = e.slots.toNat + 56 * c.start := toNat_add_ofNat _ _ (by omega)

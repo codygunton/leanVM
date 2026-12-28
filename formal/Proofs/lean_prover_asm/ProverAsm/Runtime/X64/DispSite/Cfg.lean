@@ -32,17 +32,23 @@ open ProverX64V3Clmul.Trace.Append.Body (XVals)
 
 @[expose] public section
 
-/-- Where a register at the site's end comes from: kept, the frame's word that the wait reads into it (`j`-th of `slots`), or the one that the release
-reads. -/
+/-- Where a register at the site's end comes from: kept, the frame's word that the wait reads into it (`j`-th of `slots`), the one that the release
+reads, or kept in the frame's word at `o`: the publication writes it there, the release reads it back. -/
 inductive RV where
   | kept
   | wait (j : Nat)
   | rel (o : Nat)
+  | sav (o : Nat)
 deriving DecidableEq
 
 /-- The frame's word that the release reads. -/
 def RV.rels : RV → List Nat
   | .rel o => [o]
+  | _ => []
+
+/-- The frame's word that keeps the register. -/
+def RV.savs : RV → List Nat
+  | .sav o => [o]
   | _ => []
 
 /-- The index of the frame's word that the wait reads. -/
@@ -127,7 +133,8 @@ def pubLeaf (lf : Leaf) : Bool :=
     lf.S.mem.all (fun w ↦ (w.r == 1 && inW pubW w) || (w.r == 0 && inW C.frW w)) && writesIn [0, 1] lf.S &&
     wroteAt 1 128 8 (.lit 0) lf.S.mem && wroteAt 1 384 8 (.lit 0) lf.S.mem && wroteAt 1 512 8 (.ptr 0 C.env) lf.S.mem &&
     wroteAt 1 520 8 (.label C.vt) lf.S.mem && wroteAt 1 528 8 (.reg C.tk) lf.S.mem && wroteAt 1 536 4 (.lit 1) lf.S.mem &&
-    C.lslot.toList.all fun o ↦ wroteAt 0 o 8 lockU lf.S.mem && decide (o + 8 ≤ C.N)) ||
+    C.lslot.toList.all (fun o ↦ wroteAt 0 o 8 lockU lf.S.mem && decide (o + 8 ≤ C.N)) &&
+    C.regs.all fun p ↦ p.2.savs.all fun o ↦ wroteAt 0 o 8 (.reg p.1) lf.S.mem && decide (o + 8 ≤ C.N)) ||
     pubBad.any fun c ↦ lf.conds.contains c)
 
 def pubOk : Bool :=
@@ -175,7 +182,7 @@ abbrev relBad : List (SBool × Bool) := [(gpcU, true), (ppU, true), (plU, false)
 def relLeaf (lf : Leaf) : Bool :=
   isAt lf.stop && ((decide (lf.stop = .at C.fin) && lf.S.reg .rsp == some (.ptr 0 0) &&
     C.regs.all (fun p ↦ match p.2 with
-      | .rel o => lf.S.reg p.1 == some (.load 0 o 8) && decide (o + 8 ≤ C.N)
+      | .rel o | .sav o => lf.S.reg p.1 == some (.load 0 o 8) && decide (o + 8 ≤ C.N)
       | _ => lf.S.reg p.1 == some (.reg p.1)) &&
     lf.S.mem.all (fun w ↦ w.r == 1 && inW [(536, 4), (544, 4), (552, 8)] w) && writesIn [1] lf.S &&
     wroteAt 1 536 4 (.lit 0) lf.S.mem && wroteAt 1 544 4 (.lit 0) lf.S.mem && wroteAt 1 552 8 (.lit 0) lf.S.mem) ||
@@ -256,6 +263,7 @@ structure PubEnd [Host] (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : Machine
   tasks : WordAt st.data.dmem (pool + BitVec.ofNat 64 528) 8 (reg s0 C.tk).toNat
   lock : WordAt st.data.dmem (pool + BitVec.ofNat 64 536) 4 1
   guard : ∀ o ∈ C.lslot.toList, WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 (pool + BitVec.ofNat 64 536).toNat
+  savs : ∀ p ∈ C.regs, ∀ o ∈ p.2.savs, o + 8 ≤ C.N ∧ WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 (reg s0 p.1).toNat
 
 section
 variable [Host] {k : Nat} {pool F : BitVec 64}
@@ -338,7 +346,7 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
   · obtain ⟨c, hc, hcin⟩ := List.any_eq_true.1 hx
     exact absurd (mem_of_allOf hcs6 (List.contains_iff_mem.1 hcin)) (bad c hc)
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hx
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst6, hsp6⟩, hpR6⟩, hkp6⟩, hlk6⟩, hmem6⟩, hwi6⟩, w128⟩, w384⟩, w512⟩, w520⟩, w528⟩, w536⟩, wl⟩ := hx
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hst6, hsp6⟩, hpR6⟩, hkp6⟩, hlk6⟩, hmem6⟩, hwi6⟩, w128⟩, w384⟩, w512⟩, w520⟩, w528⟩, w536⟩, wl⟩, ws⟩ := hx
   rw [hst6] at hpc6
   have hb0 : env.regions[0]? = some (F, C.N) := rfl
   have hb1 : env.regions[1]? = some (pool, 640) := rfl
@@ -354,7 +362,7 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     hw6 (v := .ptr 0 C.env) hb1 (by decide) w512 ?_ (e8 _),
     hw6 (v := .label C.vt) hb1 (by decide) w520 rfl (e8 _),
     hw6 (v := .reg C.tk) hb1 (by decide) w528 rfl (e8 _),
-    hw6 (x := 1#64) (v := .lit 1) hb1 (by decide) w536 rfl (by decide), fun o ho ↦ ?_⟩
+    hw6 (x := 1#64) (v := .lit 1) hb1 (by decide) w536 rfl (by decide), fun o ho ↦ ?_, fun p hp o ho ↦ ?_⟩
   · refine (hm6.regs _ _ hsp6).trans ?_
     show F + BitVec.ofInt 64 0 = F
     rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
@@ -389,13 +397,16 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
   · have := List.all_eq_true.mp wl o ho
     simp only [Bool.and_eq_true, decide_eq_true_eq] at this
     exact hw6 hb0 this.2 this.1 hlock (e8 _)
+  · have := List.all_eq_true.mp (List.all_eq_true.mp ws p hp) o ho
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at this
+    exact ⟨this.2, hw6 (v := .reg p.1) hb0 this.2 this.1 rfl (e8 _)⟩
 
 /-- **What the release leaves** at the site's end, from the state `s0` at the wait's end. -/
 structure RelEnd (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + C.fin)
   rsp : rspOf st.data = F
   regs : ∀ p ∈ C.regs, reg st.data p.1 = match p.2 with
-    | .rel o => BitVec.ofNat 64 (wordOf s0.dmem (F + BitVec.ofNat 64 o) 8)
+    | .rel o | .sav o => BitVec.ofNat 64 (wordOf s0.dmem (F + BitVec.ofNat 64 o) 8)
     | _ => reg s0 p.1
   df : st.data.df = false
   kept : Kept s0.dmem st.data.dmem
@@ -498,6 +509,9 @@ theorem rel_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
   · have hx := List.all_eq_true.mp hrg6 p hp
     cases hv : p.2 with
     | rel o =>
+      simp only [hv, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hx
+      exact (hm6.regs _ _ hx.1).trans (ProverX64V3Clmul.Trace.load_eq_wordOf' env 0 o 8)
+    | sav o =>
       simp only [hv, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hx
       exact (hm6.regs _ _ hx.1).trans (ProverX64V3Clmul.Trace.load_eq_wordOf' env 0 o 8)
     | kept =>

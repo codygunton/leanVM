@@ -6,8 +6,9 @@ public import ProverAsm.Runtime.ThereOf
 /-!
 # A pool's dispatch inlined in a function: the whole site (x86-64)
 
-`rel_core`: from the end of the wait (`WaitEnd`) the locks' release (`rel_run`) reaches the site's end (`SiteEnd`), stated against the state before
-the publication. `site_run`: the whole site, from the test of `POOL` to its end, or to a stop of the job's claims.
+`rel_core`: from the end of the wait (`WaitEnd`) the locks' release (`rel_run`) reaches the site's end (`SiteTo`), stated against the state before
+the publication. `site_to`: the whole site, from the test of `POOL` to its end, or to a stop of the job's claims, for any job. `JobAt`, `SiteEnd`,
+`site_run`: a job of effects, whose claims keep no block.
 -/
 
 namespace ProverAsm.Runtime.X64.DispSite
@@ -20,10 +21,58 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 /-- The value of a register at the site's end, from the state `s` before the publication, the frame at `F`. -/
 def RV.val (slots : List Nat) (s : MachineData) (F : BitVec 64) (r : Reg64) : RV → BitVec 64
   | .kept => reg s r
+  | .sav _ => reg s r
   | .wait j => BitVec.ofNat 64 (wordOf s.dmem (F + BitVec.ofNat 64 (slots.getD j 0)) 8)
   | .rel o => BitVec.ofNat 64 (wordOf s.dmem (F + BitVec.ofNat 64 o) 8)
 
-/-- **The site's end**, from the state `s` before the publication. -/
+/-- **The site's end**, from the state `s` before the publication, for a job that ends as `End` says. -/
+structure SiteTo [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (F : BitVec 64) (Sd : Nat)
+    (l : Nat → BitVec 64 × Nat) (σ : RtState) (J : BitVec 64 → Prop) (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop)
+    (Wr : BitVec 64 → Prop) (s : MachineData) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + C.fin)
+  rsp : rspOf st.data = F
+  df : st.data.df = false
+  regs : ∀ p ∈ C.regs, reg st.data p.1 = p.2.val C.slots s F p.1
+  step : RtStep rt T sc.tbs sc.off σ l σ1 l1 s st.data
+  hole : HoleKept s st.data
+  kept : KeptOff (RtMem σ T l s.dmem) s.dmem st.data.dmem
+  idle : PoolIdle pool wp T st.data.dmem
+  statics : ∀ q, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q = s.dmem.get? q
+  woken : Woken T wp σ.thr s.dmem st.data.dmem
+  arr0 : ∀ q, InRange wp workerBytes q → st.data.dmem.get? q = s.dmem.get? q
+  off : ∀ q, ¬ InRange pool poolBytes q → ¬ LateFree σ wp T sc.tbs q → ¬ (F.toNat - (Sd + drainFrame + 8) ≤ q.toNat ∧ q.toNat < F.toNat) →
+    ¬ RtMem σ T l s.dmem q → ¬ Wr q → ¬ FrW C F q → st.data.dmem.get? q = s.dmem.get? q
+  ends : ∃ m d, End m d σ1 l1 ∧ (∀ q, J q → m.dmem.get? q = s.dmem.get? q) ∧
+    (∀ q, J q → ¬ Hole Sd T σ l (LateFree σ wp T sc.tbs) m q) ∧ (∀ q, J q → st.data.dmem.get? q = d.get? q) ∧
+    Kept d st.data.dmem ∧ SameOutside d st.data.dmem (InRange pool poolBytes)
+
+/-- **A job of effects at a site**: its claims keep no block. From the state `s` before the publication, for `Sd` bytes of stack a claim. -/
+structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData)
+    (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (job : Job) (J : BitVec 64 → Prop)
+    (R W : Claim → BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (Wr : BitVec 64 → Prop) (stop : MachineState → Prop)
+    (s : MachineData) : Prop where
+  data : job.data = F + BitVec.ofNat 64 C.env
+  vtable : job.vtable = addrOf C.vt
+  /-- The vtable's entry is the job's. -/
+  entry : VtableSlotAt mE.dmem (addrOf C.vt) vtableCall job.entry
+  tasks : job.tasks = (reg s C.tk).toNat
+  small : job.tasks < 2 ^ 62
+  byte : ∀ q, J q → JobByte C σ0 T pool wp cell sc mE F Sd l σ s q
+  reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q
+  writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
+  wr : ∀ q, Wr q → ¬ scratchRet mE S q ∧ ¬ PoolBytes σ0 T pool wp cell sc.tbs mE.dmem q ∧ ¬ ReadOnly cell C.vt q
+  run : ∀ {o : MachineState} {m : MachineData} {slot : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
+    DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (fun _ ↦ False) out J₀ I stop → (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
+    (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
+    (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem } σ' l') ∧
+      Woken T wp σ.thr m.dmem st.data.dmem) o
+  loc : ∀ {m m' : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat},
+    DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m m' σ' l' → (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
+    ∀ q, ¬ Hole Sd T σ l (LateFree σ wp T sc.tbs) m q → ¬ Wr q → m'.dmem.get? q = m.dmem.get? q
+
+/-- **The site's end for a job of effects**, from the state `s` before the publication. -/
 structure SiteEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (F : BitVec 64) (Sd : Nat)
     (l : Nat → BitVec 64 × Nat) (σ : RtState) (job : Job) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (Wr : BitVec 64 → Prop)
     (s : MachineData) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (st : MachineState) : Prop where
@@ -68,10 +117,10 @@ theorem AtOpen.unm (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o) (hC :
 /-- **From the wait's end to the site's end.** -/
 theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s)
     (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o)
-    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {Wr : BitVec 64 → Prop}
-    {stop : MachineState → Prop} (hJ : JobAt C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W eff Wr stop s) {m : MachineData}
-    (hq : WaitEnd C k rt T pool wp sc F l σ Sd job J eff s o.data.dmem m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ1 l1, SiteEnd C k rt T pool wp cell sc F Sd l σ job J eff Wr s σ1 l1 st') st := by
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    {Wr : BitVec 64 → Prop} {stop : MachineState → Prop} (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s) {m : MachineData}
+    (hq : WaitEnd C k rt T pool wp sc F l σ Sd J End Wr s o.data.dmem m st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ1 l1, SiteTo C k rt T pool wp cell sc F Sd l σ J End Wr s σ1 l1 st') st := by
   obtain ⟨σ1, l1, hend⟩ := hq.ends
   obtain ⟨j, hwait⟩ := hq.waited
   have hT := P.two
@@ -137,7 +186,7 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       exact ⟨hal ha, fun hin ↦ hap q hin ha, .inl ha⟩
   have hD : ∀ q, ¬ scratch m (Sd + drainFrame) q → ¬ InRange pool poolBytes q ∨ ¬ (InRange (pool + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts pool q) →
       ¬ LateFree σ wp T sc.tbs q → ¬ RtMem σ T l o.data.dmem q → ¬ Wr q → st.data.dmem.get? q = m.dmem.get? q := fun q h1 h2 h3 h4 h5 ↦
-    hJ.loc hend hq.jview q (by
+    hend.loc q (by
       rintro (hx | hx | hx | hx)
       · exact h1 hx
       · rw [hq.rdim] at hx
@@ -149,7 +198,7 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       · exact h3 hx
       · exact h4 ((hrm q).1 hx)) h5
   have hsM : ∀ q, (o.data.dmem.get? q).isSome → ¬ RtMem σ T l o.data.dmem q → (st.data.dmem.get? q).isSome := fun q h1 h2 ↦
-    hend.saved.2 q (fun h3 ↦ h2 ((hrm q).1 h3)) (by rw [hq.map]; exact h1)
+    hend.kept q (fun h3 ↦ h2 ((hrm q).1 h3)) (by rw [hq.map]; exact h1)
   -- The pool's words but its counts, and the frame.
   have hP2 : ∀ i < 640, 392 ≤ i → st.data.dmem.get? (pool + BitVec.ofNat 64 i) = o.data.dmem.get? (pool + BitVec.ofNat 64 i) := fun i hi h392 ↦ by
     have e : (pool + BitVec.ofNat 64 i).toNat = pool.toNat + i := toNat_add_ofNat _ _ (by omega)
@@ -296,7 +345,6 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     regs := fun p hp' ↦ ?_
     step := ⟨hrt6, htls6, fun i hi q hq ↦ up q (hnl2 i hi q hq), hlv2, fun q hy ↦ (hown2 q hy).imp_right (.imp_left fun hx ↦ O.unm hC P ?_),
       fun b hb hn q hq ↦ up q (hnb2 b hb hn q hq), hthr2⟩
-    new := hend.new
     hole := fun q hh hu ↦ ?_
     kept := hks
     idle := hidle
@@ -308,11 +356,16 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       unfold workerBytes at this
       omega))
     off := hall
-    ends := ⟨m, _, hend, hq.jview, fun q hj ↦ ?_, fun q hj ↦ hR q fun hx ↦ (hJ.byte q hj).pool (hpl hx)⟩ }⟩
+    ends := ⟨m, _, hend.val, hq.jview, fun q hj ↦ ?_, fun q hj ↦ hR q fun hx ↦ (hJ.byte q hj).pool (hpl hx), Z.kept, hR⟩ }⟩
   · have hz := Z.regs p hp'
     obtain ⟨r, v⟩ := p
     cases v with
     | kept => exact hz.trans (hq.kept r hp')
+    | sav c =>
+      obtain ⟨h1, hw⟩ := O.pub.savs _ hp' c List.mem_cons_self
+      refine hz.trans ?_
+      show BitVec.ofNat 64 (wordOf st.data.dmem (F + BitVec.ofNat 64 c) 8) = reg s r
+      rw [(hw.of_agree fun i hi ↦ (hfr _ (fw h1 hi)).1).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     | wait j =>
       refine hz.trans ((hq.waits r j hp').trans (congrArg _ (wordOf_congr fun i hi ↦ ?_)))
       have hjl : j < C.slots.length := hC.waits _ hp' j List.mem_cons_self
@@ -351,18 +404,33 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     · exact hb.pool (lateB q hx).1
     · exact nrt q (O.pub.kept q hb.mapped) hb.off ((hrm q).1 hx)
 
-/-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
-theorem site_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
+/-- **A whole site**, from the test of `POOL` to its end, or to a stop of the job's claims: any job. -/
+theorem site_to (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
     (hpc : s.pc = Host.addrOf (k + C.start)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame)
-    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {Wr : BitVec 64 → Prop}
-    {stop : MachineState → Prop} (hst : StopsOk stop) (hJ : JobAt C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W eff Wr stop s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt T pool wp cell sc F Sd l σ job J eff Wr s.data σ1 l1 st) s :=
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    {Wr : BitVec 64 → Prop} {stop : MachineState → Prop} (hst : StopsOk stop) (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteTo C k rt T pool wp cell sc F Sd l σ J End Wr s.data σ1 l1 st) s :=
   Eventually.bind (at_open hC hp P hpc hrsp hdf) fun _ O ↦
     Eventually.bind (disp_run hC hp P O hbud hst hJ) fun _ hq ↦ hq.elim (fun hs ↦ .done _ (.inl hs)) fun ⟨_, hq⟩ ↦
       (rel_core hC hp P O hJ hq).mono fun _ hx ↦ .inr hx
 
+/-- **A whole site of a job of effects**, from the test of `POOL` to its end, or to a stop of the job's claims. -/
+theorem site_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineState} (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
+    (hpc : s.pc = Host.addrOf (k + C.start)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame)
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {Wr : BitVec 64 → Prop}
+    {stop : MachineState → Prop} (hst : StopsOk stop) (hJ : JobAt C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W eff Wr stop s.data) :
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt T pool wp cell sc F Sd l σ job J eff Wr s.data σ1 l1 st) s := by
+  have hJ' : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W (fun m d σ' l' ↦
+      DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := d } σ' l') Wr stop s.data :=
+    { hJ with run := fun {_ m _ _ _ _} hD h1 h2 h3 ↦ (hJ.run hD h1 h2 h3).mono fun st hx ↦ hx.imp_right fun ⟨a, b, c, ⟨σ', l', h⟩, w⟩ ↦
+        ⟨a, b, c, ⟨σ', l', h.step, h.hole, h.saved.2, hJ.loc (m' := { m with dmem := st.data.dmem }) h h1, h⟩, w⟩ }
+  refine (site_to hC hp P hpc hrsp hdf hbud hst hJ').mono fun _ hx ↦ hx.imp_right fun ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩
+  obtain ⟨m, d, h, h1, h2, h3, -⟩ := E.ends
+  exact ⟨E.pc, E.rsp, E.df, E.regs, E.step, h.new, E.hole, E.kept, E.idle, E.statics, E.woken, E.arr0, E.off, m, _, h, h1, h2, h3⟩
+
 end
 
+#guard_axioms ProverAsm.Runtime.X64.DispSite.site_to
 #guard_axioms ProverAsm.Runtime.X64.DispSite.site_run
 
 end ProverAsm.Runtime.X64.DispSite

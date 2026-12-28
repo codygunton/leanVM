@@ -6,8 +6,8 @@ public import ProverX64V3Clmul.Trace.Append.Body.XStopsSlot
 /-!
 # A pool's dispatch inlined in a function: from the opening to the end of the wait (x86-64)
 
-`JobAt`: what a job must say at a site: its environment, vtable and tasks, the bytes `J` that its claims use (`JobByte`), the bytes `Wr` that they
-write, that its claims run under the pool's contract (`run`), and what it leaves (`loc`). `disp_run`: from the store that opens the dispatch to the
+`JobTo`: what a job must say at a site: its environment, vtable and tasks, the bytes `J` that its claims use (`JobByte`), the bytes `Wr` that they
+write, that its claims run under the pool's contract to `JobEnd` (`run`), with any end `End` of the job's own. `disp_run`: from the store that opens the dispatch to the
 locks' release, or to a stop.
 -/
 
@@ -33,11 +33,22 @@ structure JobByte [Kraken.Labels] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp
 def Hole [Kraken.Labels] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
   scratch m (Sd + drainFrame) q ∨ (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨ RtMem σ T l m.dmem q
 
-/-- **A job at a site**, from the state `s` before the publication, for `Sd` bytes of stack a claim. -/
-structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData)
+/-- **What a job leaves**, from the view `m` of `drain`'s call to the memory `d` at the end of the wait: the runtime's step, no new hole, what is not the
+runtime's still mapped, each byte that no part of the dispatch and no claim (`Wr`) writes as in the view; and the job's own end `End`. -/
+structure JobEnd [Kraken.Labels] (rt : Runtime) (T : Nat) (wp : BitVec 64) (sc : Scratches) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState)
+    (Wr : BitVec 64 → Prop) (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (m : MachineData) (d : DataMem) (σ1 : RtState)
+    (l1 : Nat → BitVec 64 × Nat) : Prop where
+  step : RtStep rt T sc.tbs sc.off σ l σ1 l1 m { m with dmem := d }
+  hole : HoleKept m { m with dmem := d }
+  kept : KeptOff (RtMem σ T l m.dmem) m.dmem d
+  loc : ∀ q, ¬ Hole Sd T σ l (LateFree σ wp T sc.tbs) m q → ¬ Wr q → d.get? q = m.dmem.get? q
+  val : End m d σ1 l1
+
+/-- **A job at a site**, from the state `s` before the publication, for `Sd` bytes of stack a claim, to an end as `End` says. -/
+structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData)
     (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (job : Job) (J : BitVec 64 → Prop)
-    (R W : Claim → BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (Wr : BitVec 64 → Prop) (stop : MachineState → Prop)
-    (s : MachineData) : Prop where
+    (R W : Claim → BitVec 64 → Prop) (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (Wr : BitVec 64 → Prop)
+    (stop : MachineState → Prop) (s : MachineData) : Prop where
   data : job.data = F + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
   /-- The vtable's entry is the job's. -/
@@ -53,11 +64,8 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
     (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
-      (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem } σ' l') ∧
+      (∃ σ' l', JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ' l') ∧
       Woken T wp σ.thr m.dmem st.data.dmem) o
-  loc : ∀ {m m' : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat},
-    DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m m' σ' l' → (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
-    ∀ q, ¬ Hole Sd T σ l (LateFree σ wp T sc.tbs) m q → ¬ Wr q → m'.dmem.get? q = m.dmem.get? q
 
 /-- The site at the opening `o`, for the check of the window. -/
 def openCtx [Kraken.Labels] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
@@ -78,7 +86,7 @@ abbrev waitCtx (C : SiteC) (p : BitVec 64) (m : MachineData) : Quiet.Ctx := ⟨p
 
 /-- **At the end of the wait**, from the state `s` before the publication and `o` at the opening, with the view `m` of `drain`'s call. -/
 structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (F : BitVec 64) (l : Nat → BitVec 64 × Nat)
-    (σ : RtState) (Sd : Nat) (job : Job) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (s : MachineData) (d : DataMem) (m : MachineData)
+    (σ : RtState) (Sd : Nat) (J : BitVec 64 → Prop) (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (Wr : BitVec 64 → Prop) (s : MachineData) (d : DataMem) (m : MachineData)
     (st : MachineState) : Prop where
   rspm : rspOf m = F - 8#64
   rdim : reg m .rdi = pool
@@ -93,7 +101,7 @@ structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
   waits : ∀ r j, (r, RV.wait j) ∈ C.regs → reg st.data r = BitVec.ofNat 64 (wordOf m.dmem (F + BitVec.ofNat 64 (C.slots.getD j 0)) 8)
   df : st.data.df = false
   waited : ∃ j, Waited pool j st.data.dmem
-  ends : ∃ σ1 l1, DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem } σ1 l1
+  ends : ∃ σ1 l1, JobEnd rt T wp sc Sd l σ Wr End m st.data.dmem σ1 l1
   woken : Woken T wp σ.thr m.dmem st.data.dmem
 
 end
@@ -150,10 +158,11 @@ theorem wait_out (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {m : MachineD
 /-- **From the opening to the end of the wait**, or to a stop. -/
 theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt S σ0 T pool wp cell sc mE F Sd l σ s)
     (O : AtOpen C k rt σ0 T pool wp cell sc mE F l σ s o) (hbud : rt.budget ≤ Sd + drainFrame)
-    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {Wr : BitVec 64 → Prop}
+    {job : Job} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    {Wr : BitVec 64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop)
-    (hJ : JobAt C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W eff Wr stop s) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ m, WaitEnd C k rt T pool wp sc F l σ Sd job J eff s o.data.dmem m st) o := by
+    (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s) :
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ m, WaitEnd C k rt T pool wp sc F l σ Sd J End Wr s o.data.dmem m st) o := by
   have hT := P.two
   have E := P.entry
   have hF := P.top
