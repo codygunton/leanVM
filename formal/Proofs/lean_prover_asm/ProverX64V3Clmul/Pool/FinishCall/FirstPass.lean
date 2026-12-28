@@ -26,10 +26,10 @@ namespace FinG
 
 variable [Kraken.Labels] (F : FinG)
 
-/-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, and `FixOut` for some state of the runtime and lines of the
-workers' scratches. -/
+/-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, and `FixOut` for some state of the runtime, the lines of the
+workers' scratches the same. -/
 def PassEnd (rt : Runtime) (m : MachineData) : Prop :=
-  reg m .rsp = F.R ∧ m.df = false ∧ ∃ σ1 l1, F.FixOut rt σ1 l1 m.dmem
+  reg m .rsp = F.R ∧ m.df = false ∧ ∃ σ1 l1, F.FixOut rt σ1 l1 m.dmem ∧ F.SameLines l1
 
 end
 
@@ -102,7 +102,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
     have ho := fixOut_local (d' := st1.data.dmem) h hx N hW hpool (by rw [hm1]; exact fun _ hq ↦ hq) fun q _ ↦ by
       rw [hm1, fixRun, hn]
       rfl
-    exact .done _ (.inr ⟨hpc1, hrsp1, hdf1.trans hdf, _, _, ho⟩)
+    exact .done _ (.inr ⟨hpc1, hrsp1, hdf1.trans hdf, _, _, ho, fun _ _ ↦ rfl⟩)
   · have hn : 0 < F.nT := Nat.div_pos hle hwp
     have hnL : F.nT ≤ F.L := Fixups.nTasks_le (F.fixF sb)
     have hbelow : ∀ {q}, scratchRet st1.data 208 q → stk F.R F.S q ∧ q.toNat < F.R.toNat := fun {q} hq ↦ by
@@ -151,7 +151,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
         (fun hT q hq ↦ (hs1 q fun hin ↦ ((h.ctx.sitePlace hT).pool q hq).1 (hret8 hin).1).trans (hpool hT q hq)) hsv.2 fun q hq ↦ by
           rw [fixRun, ← regionsEff_whole _ F.nT 0]
           exact hso q fun hs ↦ hq (hbelow (BarFix.toRet hs))
-      exact ⟨_, _, ho⟩
+      exact ⟨_, _, ho, fun _ _ ↦ rfl⟩
 
 /-! ## The pass -/
 
@@ -227,13 +227,12 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
       (fun i hi ↦ by rw [hm2]; exact hpool1 hT _ ⟨hT, .inl (inRange_ofLt hi)⟩)
       (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, ho⟩ ↦ ?_
     obtain ⟨hrsp3, hdf3, -, hfr3, -⟩ := id ho
-    obtain ⟨σ', l', dm, hr3, hrt3, htl3, hN3, hby3⟩ := ho.effect h.ctx hT
+    obtain ⟨σ', l', dm, hr3, hrt3, htl3, hL3, hN3, hby3⟩ := ho.effect h.ctx hT
     have hfr4 : FWords F.R F.d st3.data.dmem := hW3.trans fun o ho ↦
       hfr3 _ (by omega) (by
         show o < 80 ∨ 80 + 8 ≤ o
         omega)
-    exact ⟨hpc3, hrsp3, hdf3, σ', l', hr3, hrt3,
-      htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩
+    exact ⟨hpc3, hrsp3, hdf3, σ', l', ⟨hr3, hrt3, htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩, hL3⟩
   · -- In place.
     exact pass_inline hp hpT h208 h hx hpc2 hrsp2 (hdf2.trans hdf1) ((hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx)
       ((hreg2 .r14 (by simp [Fix.pubKeep])).trans H.r14)

@@ -79,6 +79,7 @@ theorem PoolWay.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
   refine
     { since := w.since.trans (CallSince.write hk anw fun q hq ↦ hs q (hq.elim wkOff arrOff))
       live := w.live
+      new := w.new
       workers := w.workers.of_agree fun i hi ↦
         hs _ (wordOff (by unfold poolWorkers; omega) (by unfold poolWorkers; omega) i hi)
       len := w.len.of_agree fun i hi ↦
@@ -402,6 +403,10 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
   exact
     { since := w1.since.trans ds
       live := fun b hb hnl hnr ↦ hlive2 b (w1.live b hb hnl hnr) hnl
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ σ'.live
+        · exact w1.new b hb' hn q hq
+        · exact w1.since.loose (.inl (hE.step.2.2.2.2.2.1 b hb hb' q hq))
       workers := w1.workers.of_agree fun i hi ↦
         poolW (by unfold poolWorkers; omega) (by unfold poolWorkers; omega) (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
       len := w1.len.of_agree fun i hi ↦

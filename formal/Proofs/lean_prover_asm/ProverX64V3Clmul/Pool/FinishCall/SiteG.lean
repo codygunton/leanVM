@@ -73,6 +73,9 @@ abbrev move (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d1 : DataMem) : Sit
 
 variable [Kraken.Labels]
 
+/-- **The workers' lines `l` are those at the site's start**: no job of `finish` uses a worker's `SCRATCH`. -/
+def SameLines (l : Nat → BitVec 64 × Nat) : Prop := ∀ i < F.T, l i = F.lines i
+
 /-- `IN_TASK`'s address. -/
 abbrev it : BitVec 64 := F.tbs 0 + addrOf inTaskDtpoffLabel
 

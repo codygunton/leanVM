@@ -249,6 +249,14 @@ theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
             (by decide))) fun hq ↦ .inr (.inl hq)⟩)
       live := fun b0 hb0 hnl hnr ↦ a.blk b0 (w.live b0 hb0 hnl hnr) fun hb ↦ hnr
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hold b0 hb))))
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ X.σ0.live
+        · exact w.new b hb' hn q hq
+        · refine since.loose ?_
+          rcases a.growR b hb hb' q hq with h1 | h1 | h1
+          · exact .inl (.inl h1)
+          · exact .inl (.inr (.inl h1))
+          · exact .inr (regsOf h1)
       workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by

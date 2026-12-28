@@ -41,6 +41,7 @@ variable [Kraken.Labels]
 structure PoolLeft (F : FinG) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   since : CallSince F.T F.p F.wp F.rs0 F.σ F.lines F.d σ l d
   live : ∀ b ∈ F.σ.live, (∀ i < F.T, b ≠ lineBlock (F.lines i)) → b ∉ F.rs0 → b ∈ σ.live
+  new : ∀ b ∈ σ.live, b ∉ F.σ.live → ∀ q, InRange b.1 b.2 q → Loose F.σ F.T F.lines F.rs0 F.d q
   idle : PoolIdle F.p F.wp F.T d
   ro : ∀ q, ThreadRo q → d.get? q = F.d.get? q
   tls : TlsScratch σ F.T F.tbs F.off l d
@@ -53,6 +54,7 @@ structure Left (F : FinG) (rt : Runtime) (l2 : Nat → BitVec 64 × Nat) (m2 : D
   rt : RtAt rt σ d
   threads : SameThreads σ' σ
   stk : ∀ q, callStk F.R F.Sap q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
+  scr : ∀ q, scratchRet m (F.Sap + 224) q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
   idle : ∀ q, Idle F.Sap (F.callG m2 l2 σ' pp) m q → (¬ W q → d.get? q = m.dmem.get? q) ∧ (d.get? q).isSome ∧ ¬ σ.own q ∧
     ¬ InLive σ q
   foreign : ∀ b, Foreign (F.callG m2 l2 σ' pp) m b → b ∉ D → b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q
@@ -200,6 +202,17 @@ theorem Here.poolLeft (hT : 2 ≤ F.T) (wf : PoolWayFree rt (F.callG m2 l2 σ' p
   refine
     { since := CallSince.trans' (H.since hT) w.since fun q hq ↦ H.regs_loose hq
       live := fun b0 h0 hn hr ↦ ?_
+      new := fun b0 hb0 hn q hq ↦ by
+        by_cases h1 : b0 ∈ σ'.live
+        · by_cases h2 : b0 ∈ σ2.live
+          · exact .inl (H.after.reach.newLive b0 h2 hn q hq)
+          · have h3 := (H.cm.sm.liveIn b0 h1).resolve_left h2 _ hq
+            rw [addr_of_sub'] at h3
+            by_cases h4 : RtMem F.σ F.T F.lines F.d q
+            · exact .inl h4
+            · obtain ⟨s, hs, hin⟩ := Classical.not_not.1 fun h5 ↦ H.not_born ⟨h4, h5⟩ h3
+              exact .inr ⟨s, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hs))), hin⟩
+        · exact (w.new b0 hb0 h1 q hq).elim (fun h3 ↦ (H.since hT).loose (.inl h3)) H.regs_loose
       idle :=
         { lock := five_of_lockFree (C := F.callG m2 l2 σ' pp) wf.free
           panicLock := by unfold poolPanicLock; exact wf.result.mutex
@@ -227,6 +240,7 @@ theorem Here.left {st : MachineState} (r : AppendRet rt F.Sap (F.callG m2 l2 σ'
   rt := r.rtAt
   threads := r.threads
   stk := fun q hq ↦ r.stk q (H.callStk_scr hq)
+  scr := r.stk
   idle := fun q hq ↦ have o := r.out.idle q hq
     ⟨fun _ ↦ o.1, by rw [o.1]; exact hq.mapped, o.2⟩
   foreign := fun b hb _ ↦ ⟨(r.out.foreign b hb).1, (r.out.foreign b hb).2.1⟩
@@ -294,6 +308,7 @@ theorem PoolLeft.frees (h : F.FinPre rt) (hT : 2 ≤ F.T) (w : F.PoolLeft σ l d
         · have hq := inRange_first (h.live.2.2 b0 h0).2.2.2.2.1
           exact hO _ hq (h.blk_old h0 hn (fun hs ↦ hr (steps0 hs)) hq)
         · exact hr hb
+      new := fun b0 hb0 ↦ w.new b0 ((x.live b0).mp hb0).1
       idle := w.idle.of_agree fun i hi ↦ pm ⟨hT, .inl (inRange_ofLt hi)⟩
       ro := fun q hq ↦ by
         obtain ⟨h1, h2, -, h4, -⟩ := E.shared.2.2.2.2.1 hT q hq
@@ -322,6 +337,7 @@ theorem Left.frees (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2
     { rt := x.rt
       threads := w.threads.trans x.threads
       stk := fun q hq ↦ x.off hbl (w.stk q hq)
+      scr := fun q hq ↦ x.off hbl (w.scr q hq)
       idle := fun q hq ↦ ?_
       foreign := fun b0 h0 hn ↦ ?_
       it := ?_
@@ -384,6 +400,7 @@ theorem PoolLeft.write (h : F.FinPre rt) (hT : 2 ≤ F.T) (w : F.PoolLeft σ l d
     { since := w.since.trans (.write hk hanw fun q hq ↦ pm ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq
         (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))) fun hq ↦ .inr (.inl hq)⟩)
       live := w.live
+      new := w.new
       idle := w.idle.of_agree fun i hi ↦ pm ⟨hT, .inl (inRange_ofLt hi)⟩
       ro := fun q hq ↦ (hs q fun hw ↦ (E.shared.2.2.2.2.1 hT q hq).1 (h.stack.low q (hW q hw))).trans (w.ro q hq)
       tls := fun i hi ↦ by
@@ -419,6 +436,7 @@ theorem Left.write (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2
         (h.stk_off (h.frame_stk (hW' _ hq))).2.2.1 l hl i hi (BarFix.self _)
       threads := w.threads
       stk := fun q hq ↦ ⟨hk q (w.stk q hq).1, (w.stk q hq).2⟩
+      scr := fun q hq ↦ ⟨hk q (w.scr q hq).1, (w.scr q hq).2⟩
       idle := fun q hq ↦ ⟨fun hw ↦ (hs q fun h1 ↦ ?_).trans ((w.idle q hq).1 hw), hk q (w.idle q hq).2.1, (w.idle q hq).2.2⟩
       foreign := fun b hb hD ↦ ⟨(w.foreign b hb hD).1, fun q hq ↦ (off ⟨b, (w.foreign b hb hD).1, hq⟩).trans
         ((w.foreign b hb hD).2 q hq)⟩

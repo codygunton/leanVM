@@ -101,7 +101,8 @@ structure SFix (rt : Runtime) (C : SCtx) : Prop where
 /-- **The loop's memory** with `steps` of length `len` holding `B`, the runtime at `σ`, `steps`'
 header `h`: the runtime's state; the runtime owning only `Born` bytes; the live blocks of the start
 but `steps`' still live; `steps`' header, its block live and `Born`, its bytes; memory kept but for `Born`
-bytes, changed only in `Chg`; every live block live at the start or made of `Born` bytes; the threads the same. -/
+bytes, changed only in `Chg`; every live block live at the start or made of `Born` bytes; the threads the same;
+the buffer the start's, or an aligned one. -/
 structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtState) (h : VecHdr)
     (d : DataMem) : Prop where
   rt : RtAt rt σ d
@@ -117,6 +118,7 @@ structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtSt
   same : SameOutside C.d0 d C.Chg
   liveIn : ∀ b ∈ σ.live, b ∈ C.σ0.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i)
   threads : SameThreads C.σ0 σ
+  al : h = C.h0 ∨ (h.ptr ≠ 0 ∧ h.ptr.toNat % 8 = 0)
 
 end
 
@@ -381,7 +383,7 @@ theorem mid_next (hp : Placed code k) (h : SFix rt C) {j : Nat} (hj : j < C.L) {
         hlw, hcap⟩,
       fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
       hs.cap63, hs.born, fun i hi ↦ ?_, hs.blen, fun q hb hq ↦ hk2 q (hs.kept q hb hq), fun q hq ↦ ?_,
-      hs.liveIn, hs.threads⟩
+      hs.liveIn, hs.threads, hs.al⟩
     · rw [hd _ fun hin ↦ hnot _ hin (hs.born _ (hs.inBlock hi))]
       exact hs.bytes i hi
     · rw [hd q fun hin ↦ hq (.inr (.inl (hdr_sub hin)))]
@@ -594,7 +596,7 @@ theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {
       hs.hdr.2.2.1.of_agree fun i hi ↦ hso _ (hsvW _ (inRange_sub (m := 16)
         (inRange_add (a := C.sv + 16#64) (by decide) hi) (by decide) (by decide))), hs.hdr.2.2.2⟩,
     fun b hb ↦ ⟨(hs.blk b hb).1, fun i hi ↦ hk2 _ ((hs.blk b hb).2.1 i hi), (hs.blk b hb).2.2⟩,
-    hs.cap63, hs.born, ?_, ?_, fun q hb hq ↦ hk2 q (hs.kept q hb hq), fun q hq ↦ ?_, hs.liveIn, hs.threads⟩
+    hs.cap63, hs.born, ?_, ?_, fun q hb hq ↦ hk2 q (hs.kept q hb hq), fun q hq ↦ ?_, hs.liveIn, hs.threads, hs.al⟩
   · rw [hB']
     refine bytesAt_append (fun i hi ↦ ?_) ?_
     · have hin := hs.inBlock hi
@@ -686,7 +688,8 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
     (hr15 : reg st.data .r15 = outA C.base j) (hdf : st.data.df = false)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (C.nl j)) (hr12 : reg st.data .r12 = C.ln j)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j)) {σ : RtState} {hh : VecHdr}
-    (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem) :
+    (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem)
+    (hn : 0 < C.nl j) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st') st := by
   have hF := h.frame
@@ -941,10 +944,17 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
         · exact hunm0 _ (hunm _ hu)
         · exact hs.born _ hg
     · exact hs.liveIn b (mem_of_mem_foldl_erase hb)
+  have hal' : h'.ptr ≠ 0 := by
+    have h0 : h'.cap ≠ 0 := fun h0 ↦ by
+      have : h'.cap.toNat = 0 := by rw [h0]; rfl
+      omega
+    have hb : (h'.ptr, 200 * h'.cap.toNat) ∈ h'.block 200 := by
+      simp only [VecHdr.block, h0, ↓reduceIte, List.mem_singleton]
+    exact (hla.2.2 _ (hbl' _ hb).1).2.2.1
   have hs2 : SMem rt C len B σ' h' st2.data.dmem :=
     ⟨⟨hinv, hla, hgs⟩, hBorn', hlive', ⟨hrw.1, hrw.2, hlen16, by omega⟩, hbl', h63', hborn',
       hbytes', by omega, fun q hb hq ↦ hk2 q hb (hs.kept q hb hq), fun q hq ↦ (hkeep q hq).trans (hs.same q hq),
-      hliveIn, ⟨hthr.1.trans hs.threads.1, hthr.2.trans hs.threads.2⟩⟩
+      hliveIn, ⟨hthr.1.trans hs.threads.1, hthr.2.trans hs.threads.2⟩, .inr ⟨hal', hal⟩⟩
   -- `L737`'s end: `steps`' length and capacity reloaded.
   set ret2 : BitVec 64 := 0
   have hwf2 := (hs_wf h hs2 ret2).toWFRo
@@ -1067,7 +1077,7 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
       ((hm2.regs .rsp _ hsp0).trans ((renv_rsp hrsp).symm.trans hrsp))
       ((hm2.regs .r15 _ hr150).trans (by show _ = _; exact (ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl))
       (hm2.df.trans hdf) ((hm2.regs .r14 _ hr140).trans hnlv) ((hm2.regs .r12 _ hr120).trans hlnv)
-      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs)) fun st3 h3 ↦ ?_
+      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs) (by omega)) fun st3 h3 ↦ ?_
     rcases h3 with hs3 | h3
     · exact .done _ (.inl hs3)
     have hn0 : 0 < C.nl j := by omega

@@ -46,7 +46,7 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
-        (l : Nat → BitVec 64 × Nat), F.FixOut c.rt σ1 l1 m1 ∧ F.CntOut c.rt σ1 l1 m1 σ2 l2 m2 b ∧ AtR c.k 4690 F.R st' ∧
+        (l : Nat → BitVec 64 × Nat), F.FixOut c.rt σ1 l1 m1 ∧ (F.CntOut c.rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR c.k 4690 F.R st' ∧
         F.Left c.rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧

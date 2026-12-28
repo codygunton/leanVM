@@ -168,6 +168,7 @@ theorem PoolWay.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
       live := fun b0 hb0 hnl hnr ↦ by
         rw [x.live]
         exact (List.mem_erase_of_ne fun e ↦ hne b0 hb0 hnl hnr e).mpr (w.live b0 hb0 hnl hnr)
+      new := fun b0 hb0 hn ↦ w.new b0 (List.mem_of_mem_erase (x.live ▸ hb0)) hn
       workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by

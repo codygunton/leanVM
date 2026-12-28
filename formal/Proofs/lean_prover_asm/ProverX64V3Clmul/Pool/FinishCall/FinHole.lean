@@ -133,7 +133,7 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), (F.holed F.d).FixOut (holeRt rt F.d) σ1 l1 m1 ∧
-        (F.holed F.d).CntOut (holeRt rt F.d) σ1 l1 m1 σ2 l2 m2 b ∧ AtR k 4690 F.R st' ∧
+        ((F.holed F.d).CntOut (holeRt rt F.d) σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR k 4690 F.R st' ∧
         (F.holed F.d).Left (holeRt rt F.d) l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW (withHole σE F.d) l st'.data.dmem ∧
         RtAt rt σE st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →

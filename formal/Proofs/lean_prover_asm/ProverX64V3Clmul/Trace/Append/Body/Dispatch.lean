@@ -36,13 +36,14 @@ variable [Kraken.Labels]
 
 /-- **What the code from `RowSet::append`'s entry `m` to a dispatch must keep for the pool**, the runtime at `σ`, the
 workers' lines `lines`, memory `d`: only the runtime's bytes and the blocks `CallG.regs` may be unmapped or taken, and the
-threads are the same (`since`); each other live block is live; the `Pool` still names the workers' array; the vtables' `call`
+threads are the same (`since`); each other live block is live, and a new one is made of such bytes; the `Pool` still names the workers' array; the vtables' `call`
 slots, the statics that a dispatch reads and `WORKER_ID` are as at the entry, as are the words of the image that the pool's
 threads read; the runtime's state and the workers' scratches are in place. -/
 structure PoolWay (rt : Runtime) (C : CallG) (m : MachineData) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem) :
     Prop where
   since : CallSince C.T C.p C.wp C.regs C.σ C.lines m.dmem σ lines d
   live : ∀ b ∈ C.σ.live, (∀ i < C.T, b ≠ lineBlock (C.lines i)) → b ∉ C.regs → b ∈ σ.live
+  new : ∀ b ∈ σ.live, b ∉ C.σ.live → ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q
   workers : WordAt d (C.p + BitVec.ofNat 64 poolWorkers) 8 C.wp.toNat
   len : WordAt d (C.p + BitVec.ofNat 64 poolWorkersLen) 8 C.T
   stat : ∀ q, (∃ tb : Tbl, InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ Statics q ∨ InRange C.cell 8 q →
@@ -128,6 +129,7 @@ theorem LoopRt.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : Rt
         fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
           fun hq ↦ .inr (.inl hq)⟩
       live := fun b hb _ _ ↦ l.liveL b hb
+      new := fun b hb hn q hq ↦ .inl ((l.growL b hb hn q hq).imp_right .inl)
       workers := (h.pool hT).pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := (h.pool hT).pool.2.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by

@@ -198,7 +198,7 @@ theorem smem_start {it : BitVec 64} {Sa : Nat} {rows : BitVec 64}
     rwa [BitVec.add_zero] at this
   refine ⟨hfix1.rt0, fun q ho ↦ (hb q).mpr (.inl ho), fun b hb' _ ↦ hb', hdr1, hfix1.blk0, h.cap63,
     fun q hq ↦ .inr (.inr hq), ?_, by simp only [lanesBytes, List.append_nil]; exact h.blen,
-    fun q _ hq ↦ hq, fun q _ ↦ rfl, fun b hb ↦ .inl hb, ⟨rfl, rfl⟩⟩
+    fun q _ hq ↦ hq, fun q _ ↦ rfl, fun b hb ↦ .inl hb, ⟨rfl, rfl⟩, .inl rfl⟩
   show BytesAt d1 C.h0.ptr (C.B0 ++ [])
   rw [List.append_nil]
   refine fun i hi ↦ (hs1 _ fun hin ↦ ?_).trans (h.bytes i hi)

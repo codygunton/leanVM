@@ -48,7 +48,7 @@ theorem AtFin.finish_to_ret [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pred
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64)
-        (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧
+        (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧
         F.Called c.k rt σ2 l2 m2 σ' pp m ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) m ∧
         ∃ (σE : RtState) (l : Nat → BitVec 64 × Nat), AppendRet rt F.Sap (F.callG m2 l2 σ' pp) m σE l st') st :=
   finish_to_ret_placed hp hpT hpC hpA hpD hpS hpK hpE hpR hpF hdk hd h208 hbud hres hcpy halloc hmalSd hreSd htls hplt hfree h hx hc

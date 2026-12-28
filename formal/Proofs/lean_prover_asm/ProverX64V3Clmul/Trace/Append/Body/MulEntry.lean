@@ -203,6 +203,10 @@ theorem PoolWay.of_loop (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ
           fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
             (by decide))) fun hq ↦ .inr (.inl hq)⟩)
       live := fun b0 hb0 hnl hnr ↦ l.liveL b0 (w.live b0 hb0 hnl hnr)
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ σL.live
+        · exact w.new b hb' hn q hq
+        · exact since.loose (.inl ((l.growL b hb hb' q hq).imp_right .inl))
       workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by

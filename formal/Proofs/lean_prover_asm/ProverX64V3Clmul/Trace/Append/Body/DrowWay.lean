@@ -121,6 +121,7 @@ theorem PoolWay.of_winLow (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {
   refine
     { since := w.since.trans (CallSince.write hk anw fun q hq ↦ hs q (hq.elim wkOff arrOff))
       live := w.live
+      new := w.new
       workers := w.workers.of_agree fun i hi ↦ hs _ (wordOff (.inl rfl) i hi)
       len := w.len.of_agree fun i hi ↦ hs _ (wordOff (.inr rfl) i hi)
       stat := fun q hq ↦ (hs q fun hw ↦ ?_).trans (w.stat q hq)

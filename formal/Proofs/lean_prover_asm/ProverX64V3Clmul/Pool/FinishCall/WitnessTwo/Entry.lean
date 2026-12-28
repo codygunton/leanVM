@@ -253,6 +253,7 @@ theorem eSMem : SMem rt (((F 2).C (sig 2 2) (mem 2 2)).at eD1) (((F 2).C (sig 2 
     · exact .inr fun i hi ↦ .inl (new_own (part_new hi))
     · exact .inl hb
   threads := ⟨rfl, rfl⟩
+  al := .inr ⟨by decide, by decide⟩
 
 theorem ePMem : PMem rt (((F 2).C (sig 2 2) (mem 2 2)).at eD1) eSig ⟨2#64, 0x58600#64⟩ 0x58800#64 2 eD where
   sm := eSMem

@@ -242,6 +242,8 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
         fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
           fun hq ↦ .inr (.inl hq)⟩
       live := fun b hb _ hn ↦ e.live b hb fun hb' ↦ hn (regB hb')
+      new := fun b hb hn q hq ↦ (e.grow b hb hn q hq).elim (fun ho ↦ .inl (.inl ho)) fun hw ↦
+        hw.elim (fun hn ↦ .inl (.inr (.inl hn))) fun hb ↦ .inr (bufR hb)
       workers := (h.pool hT).pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := (h.pool hT).pool.2.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by

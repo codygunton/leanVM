@@ -48,18 +48,18 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
-        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
+        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
   refine (FinG.first_pass hp hpT hd h208 hbud h hx hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, σ1, l1, hF⟩
+  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, σ1, l1, hF, hL1⟩
   · exact .done _ (.inl h1)
   refine (FinG.count_pass (F := F.move σ1 l1 st1.data.dmem) hp hpC hdk halloc hd (Nat.le_trans (by decide) h208) hbud (hF.ctx h) (hc.at h hF hx.wIt)
     hpc1 hrsp1 hdf1 rfl).bind fun st2 h2 ↦ ?_
-  rcases h2 with h2 | ⟨hpc2, hrsp2, hrax2, hdf2, σ2, l2, b, hC⟩
+  rcases h2 with h2 | ⟨hpc2, hrsp2, hrax2, hdf2, σ2, l2, b, hC, hL2⟩
   · exact .done _ (.inl h2)
   have hC := hC.of_move
   exact (append_call_of_passes hp hdk hres hcpy halloc h hpcs hF hC hpc2 hrsp2 hrax2 hdf2 rfl).mono fun st3 h3 ↦ h3.imp_right
-    fun ⟨g1, σ', pp, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, hC, g2, g3, g4⟩
+    fun ⟨g1, σ', pp, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, ⟨hC, fun i hi ↦ (hL2 i hi).trans (hL1 i hi)⟩, g2, g3, g4⟩
 
 #guard_axioms finish_to_append
 

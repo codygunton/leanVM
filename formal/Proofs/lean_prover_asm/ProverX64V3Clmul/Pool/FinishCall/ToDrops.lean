@@ -49,7 +49,7 @@ theorem finish_to_drops [Host] {k kt kc ka kd ks kk ko kr kg : Nat} {rt : Runtim
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
-        (l : Nat → BitVec 64 × Nat), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ AtR k 4690 F.R st' ∧
+        (l : Nat → BitVec 64 × Nat), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR k 4690 F.R st' ∧
         F.Left rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
@@ -59,7 +59,7 @@ theorem finish_to_drops [Host] {k kt kc ka kd ks kk ko kr kg : Nat} {rt : Runtim
     hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, cl, hS, σE, l, hr⟩
   · exact .done _ (.inl h1)
-  exact (FinG.outs_end hp hfree (DropGlue.RunVec2.runVec2DropH_placed hpO hpR hpG hdk hfreeO hSf) hF hC cl hS o e hx hc hr).mono
+  exact (FinG.outs_end hp hfree (DropGlue.RunVec2.runVec2DropH_placed hpO hpR hpG hdk hfreeO hSf) hF hC.1 cl hS o e hx hc hr).mono
     fun st2 ⟨a, σ3, w, r, d1, dS, hh, H, s⟩ ↦ .inr ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, σ3, l, hF, hC, a, w,
       fun r0 hwf hold ↦ r r0 _ hwf hold (H.partsRows hpcs), d1, dS, hh, H, s⟩
 

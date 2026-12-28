@@ -124,6 +124,7 @@ theorem PoolWay.of_writeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (
         ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
           fun hq ↦ .inr (.inl hq)⟩))
       live := w.live
+      new := w.new
       workers := w.workers.of_agree fun i hi ↦ hs _ (pool _ (inPool (by decide) i hi))
       len := w.len.of_agree fun i hi ↦ hs _ (pool _ (inPool (by decide) i hi))
       stat := fun q hq ↦ by

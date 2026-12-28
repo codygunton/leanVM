@@ -107,6 +107,7 @@ theorem XHead.wayView (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
     { since := w0.since.trans (CallSince.write hK (PoolAt.array PP.pool).2 fun q hq ↦
         hq.elim (wkAgree (.inl rfl) q) (arrView q))
       live := w0.live
+      new := w0.new
       workers := w0.workers.of_agree fun i hi ↦ wkAgree (.inl rfl) _ (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
       len := w0.len.of_agree fun i hi ↦ wkAgree (.inr rfl) _ (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
       stat := fun q hq ↦ by

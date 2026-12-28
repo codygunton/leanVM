@@ -46,7 +46,7 @@ def OutB (tb : Tbl) (C : CallG) (hc : VecHdr) (cp : Nat → BitVec 64) (q : BitV
 `hc` of `chunksOf E` chunks, and `E` rows (`rowsE`); chunk `c` is at `cp c`, an old one where it was. A chunk from `start / 2 ^
 14` on has the length of its rows; an old chunk's capacity and pointer, and its length below `start / 2 ^ 14`, are the entry's;
 a new chunk's capacity is `2 ^ 14`. Row `i` from `start` on is the row that the dispatch writes, and each other byte of an old
-chunk is the entry's. The chunks and the buffer do not wrap around, and no two chunks share a byte. The buffer is the entry's, or
+chunk is the entry's. The chunks and the buffer do not wrap around, and no two of them share a byte. The buffer is the entry's, or
 not at `0` and 8-byte aligned, as each new chunk is. -/
 structure TabOut [Kraken.Labels] (tb : Tbl) (C : CallG) (m : MachineData) (hc : VecHdr) (cp : Nat → BitVec 64) (d : DataMem) :
     Prop where
@@ -59,6 +59,7 @@ structure TabOut [Kraken.Labels] (tb : Tbl) (C : CallG) (m : MachineData) (hc : 
   wrap : ∀ c < chunksOf (rowsE C tb), NoWrap (cp c) tb.cb
   sep : ∀ c < chunksOf (rowsE C tb), ∀ q, InRange (cp c) tb.cb q → ∀ c' < chunksOf (rowsE C tb), c' ≠ c →
     ¬ InRange (cp c') tb.cb q
+  bufSep : ∀ c < chunksOf (rowsE C tb), ∀ q, InRange (cp c) tb.cb q → ¬ InRange hc.ptr (24 * hc.cap.toNat) q
   old : ∀ c < C.c0 tb, cp c = C.cp0 tb c
   ptrs : ∀ c < chunksOf (rowsE C tb), WordAt d (centry hc.ptr c + 8#64) 8 (cp c).toNat
   lens : ∀ c, C.start tb / 16384 ≤ c → c < chunksOf (rowsE C tb) → WordAt d (centry hc.ptr c + 16#64) 8 (xLen (rowsE C tb) c)
@@ -408,6 +409,7 @@ theorem tabOut_of {K : BitVec 64 → Prop} {X : RCtx} {σ : RtState} {hv : VecHd
     c0N := c0N
     wrap := wrap
     sep := fun c hc' q hq ↦ (a.sep c hc' q hq).2
+    bufSep := fun c hc' q hq ↦ offBuf hc' hq
     old := a.old
     ptrs := fun c hc' ↦ entW (o := 8) hc' (by decide) (a.ptrs c hc')
     lens := fun c h0 hc' ↦ (hls c h0 hc').of_agree fun i hi ↦

@@ -271,6 +271,10 @@ theorem job_wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : Jo
   refine
     { since := w1.since.trans ds
       live := fun b hb hnl hnr ↦ hlive2 b (w1.live b hb hnl hnr) fun i hi e ↦ ?_
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ σ.live
+        · exact w1.new b hb' hn q hq
+        · exact w1.since.loose (.inl (hD.step.2.2.2.2.2.1 b hb hb' q hq))
       workers := w1.workers.of_agree fun i hi ↦
         poolW (by unfold poolWorkers; omega) (by unfold poolWorkers; omega) (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
       len := w1.len.of_agree fun i hi ↦
