@@ -213,7 +213,8 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (hpc : st'.pc = Host.addrOf (k + cW.i)) (hw : writesWithin S' limSt = true) (hst : StoredAt S' (g 23).toNat)
     (hok : edgeOk2 σJ cJ cW 1 S' limJ = true) (hcond : fullC.eval (cJ.envAt k g st.data) = false) :
     At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st' (rl1 σ0 T sc buf cap0) := by
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st'
+        (rl1 σ0 T sc buf cap0) := by
   obtain ⟨-, -, hF, hRt, -, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -⟩ := id h
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
@@ -309,7 +310,8 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
         (hF.noWrap) hi hin
   have hb0' : (cW.envAt k (gOf σJ (cJ.envAt k g st.data)) st'.data).base 0 = Fragment.fragBase m0 := h17
   obtain ⟨-, hptr', -⟩ := vec_loads hb0' hps.2.1.1
-  refine (cut_relax hA fun _ h0 => .inl h0).next (B := cW) hm hpc (σ := σJ) (p := 1) (lim := limJ) hok hfr1 (fun q hq => ?_)
+  refine (cut_relax hA fun _ h0 => .inl h0).next (B := cW) hm hpc (σ := σJ) (p := 1) (lim := limJ) hok hfr1
+    (fun q hq => ?_)
     (fun q hq => absurd hq List.not_mem_nil)
     (fun a h => .inl (covered_all (fun _ _ => rfl)
       (by decide +kernel : (cJ.dirty ++ limJ).all (covered σJ [] cJ cW) = true) (h.resolve_right id)))
@@ -349,9 +351,9 @@ def ResLeaf (env : Env) (c : Nat) (S' : SState) : Prop :=
     writesWithin S' limJ = true ∧ S'.reg .rdi = some (.ptr 0 1208) ∧ S'.reg .rsi = some (.load 0 1224 8) ∧
     S'.reg .rdx = some (.lit 24) ∧ S'.reg .rsp = some (.ptr 0 0) ∧ fullC.eval env = true
 
-/-- **From the join to `do_reserve_and_handle`'s call or the append**: no lane is past the state
-(`slice_index_fail` is dead: the count is below 4); the value is stored at lane `4 c` for the count `c < 4`, then with
-fewer than 24 bytes
+/-- **From the join to `do_reserve_and_handle`'s call or the append**: the count is below four, so no lane
+is past the state (no `slice_index_fail`). The value is stored at lane `4 c` for the count `c < 4`, then with fewer
+  than 24 bytes
 free the call of `do_reserve_and_handle` (`hRes`, at a leaf with `ResLeaf`), else the append (`room_step`). -/
 theorem cJ_step (hp : Placed code k)
     (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
@@ -364,21 +366,22 @@ theorem cJ_step (hp : Placed code k)
       st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym →
       retOf st1.data = Host.addrOf (k + 7231) → Eventually (step1 Host.exe) R st1)
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually (step1 Host.exe) R st') :
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually
+        (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
+  have hrs : cJ.rs[0]? = some (17, 2896) := rfl
   obtain ⟨_, -, -, hc4, -, -, -⟩ := hA.p
   have hsh := ProverAsm.Transcript.X64Tier.shl_two hc4
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wJ ⟨trivial, trivial, trivial⟩
-    ⟨fun s ⟨_, hc, _⟩ => by
-        exfalso
-        have hc1 : (SBool.not (.cmp .ult .W64 (.bin .shl .W64 (.var 23) (.lit 2)) (.lit 22))).eval
-          (cJ.envAt k g st.data) = true := hc.1
-        simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64,
-          shiftCount_lit .W64 2 (by decide)] at hc1
-        rw [show (cJ.envAt k g st.data).vars 23 <<< 2 = _ from hsh.2] at hc1
-        simp only [BitVec.ult, BitVec.toNat_ofNat, Width.bits, Bool.not_eq_true', decide_eq_false_iff_not] at hc1
-        omega,
+    ⟨fun s hl => ?_,
       fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · exfalso
+    have hc := hl.2.1
+    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+      shiftCount_lit .W64 2 (by decide)] at hc
+    rw [show (cJ.envAt k g st.data).vars 23 = g 23 from rfl, hsh.2] at hc
+    generalize (g 23).toNat = n at hc hc4
+    interval_cases n <;> exact absurd hc.1 (by decide)
   have hrdi : s.data.regs.get64 .rdi = (Sym.lit (4 * (g 23).toNat)).eval (cJ.envAt k g st.data) := by
     rw [hm.regs .rdi _ wJ_regs.2]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit .W64 2 (by decide)]

@@ -194,6 +194,8 @@ theorem ok_wP_ret : exitOk frameSize pC.toCut wP.S0 (.var 16) limO = true ∧
     (∀ i < 8, findWrite 1 (8 + i) wP.S0.mem = some (.lit 8, i)) ∧
     (∀ i < 8, findWrite 1 (16 + i) wP.S0.mem = some (nS, i)) := by decide +kernel
 
+theorem ok_wM_rdi : wM.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 theorem ok_wM : edgeOkF 18 [] mC sC 4 wM.S1 lim0 = true ∧
     (mC.dirty ++ lim0).all (covered [] [] mC sC) = true := by decide +kernel
 

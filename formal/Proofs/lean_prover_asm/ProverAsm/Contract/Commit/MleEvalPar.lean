@@ -157,4 +157,25 @@ def MleEvalParSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : 
       (MleEvalParPre rt S σ T pool wp cell sc table point)
       (MleEvalParPost rt S σ T pool wp cell sc table point)
 
+/-- **`mle_eval_par`'s contract from the runtime `rt` to `rt'`**, on a pool of `T` threads, for a table of `len`
+words and a point of `n` coordinates: it returns as its contract says, or stops as `Stp` says. -/
+def MleEvalParSpecIn [Host] (Stp : MachineState → Prop) (rt rt' : Runtime) (S : Nat) (cell tb : BitVec 64)
+    (off T len n : Nat) : Prop :=
+  ∀ σ pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off → table.length = len → point.length = n →
+    ∀ m, MleEvalParPre rt S σ T pool wp cell sc table point m → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        MleEvalParPost rt' S σ T pool wp cell sc table point m st.data) ∨ Stp st) ⟨m, Kraken.label! mleEvalParLabel⟩
+
+theorem MleEvalParSpec.toIn [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+    (h : MleEvalParSpec rt S cell tb off) (T len n : Nat) :
+    MleEvalParSpecIn (AllocStopIf (FewThreads T ∧ ParFits len n)) rt rt S cell tb off T len n :=
+  fun σ pool wp sc table point h1 h2 h3 h4 ↦ by
+  subst h3 h4
+  exact h σ T pool wp sc table point h1 h2
+
+theorem MleEvalParSpecIn.mono [Host] {Stp Stp' : MachineState → Prop} {rt rt' : Runtime} {S : Nat} {cell tb : BitVec 64}
+    {off T len n : Nat} (h : MleEvalParSpecIn Stp rt rt' S cell tb off T len n) (hS : ∀ st, Stp st → Stp' st) :
+    MleEvalParSpecIn Stp' rt rt' S cell tb off T len n := fun σ pool wp sc table point h1 h2 h3 h4 m hm ↦
+  (h σ pool wp sc table point h1 h2 h3 h4 m hm).mono fun _ hs ↦ hs.imp_right (hS _)
+
 end ProverAsm.Contract.Commit.MleEvalPar

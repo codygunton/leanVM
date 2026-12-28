@@ -49,6 +49,10 @@ def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : 
     (σ : RtState) (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ X a
 
+theorem RtIn.weak [Kraken.Labels] {rt rt' : Runtime} (hw : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) {σ0 : RtState}
+    {m0 : MachineData} {X : BitVec 64 → Prop} {σ : RtState} {d : MachineData} (h : RtIn rt σ0 m0 X σ d) :
+    RtIn rt' σ0 m0 X σ d := ⟨hw _ _ h.1, h.2⟩
+
 /-- What the function's calls into the runtime may release: the runtime's memory at the entry and the blocks `X`
 that it hands back. -/
 abbrev RelF (σ0 : RtState) (X : BitVec 64 → Prop) : Option (BitVec 64 → Prop) :=
@@ -278,7 +282,8 @@ theorem RtPost.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} 
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h => h.imp id fun h => h.imp id fun h => h.imp (hG a) id,
     fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.got, h.threads⟩
 
-/-- A call's post as one that may release only `Gr` of its gift: what it keeps is given (`hk`, outside the runtime's memory
+/-- A call's post as one that may release only `Gr` of its gift: what it keeps is given
+  (`hk`, outside the runtime's memory
 and `Gr`). -/
 theorem RtPostGive.of_free [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Gr : BitVec 64 → Prop}
     {m m' : MachineData} (h : RtPostFree rt S σ σ' G m m')

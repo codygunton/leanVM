@@ -33,10 +33,10 @@ def PE [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineDa
 def PP [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ nOf m0 < 384307168202282326 ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
-/-- After `malloc`: the block, ghost 21; the transcript's state as at the entry. -/
-def PM [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
+/-- After `malloc`: the block, ghost 21, null only if `Full` allows it; the transcript's state as at the entry. -/
+def PM [Kraken.Labels] (rt : Runtime) (Full : Prop) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Labs g ∧ Mal rt Sm N σ m0 (g 21) d ∧ FsAt d.dmem (reg m0 .rsi) sp
+  Labs g ∧ Mal rt Sm N σ m0 (g 21) d ∧ FsAt d.dmem (reg m0 .rsi) sp ∧ (g 21 = 0 → Full)
 
 /-- Past `malloc`'s check: the block nonzero. -/
 def PS [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
@@ -303,12 +303,16 @@ theorem edgeE (h : CallPre rt N σ sp pf os ph m0) (hp : Placed code k) {g : Nat
     (os : List (List UInt8)) (ph : PsHeap) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CallPost rt N σ sp pf os ph m0 st.data
 
-/-- **Past the length check**: `n = 0` returns the empty `Vec`; otherwise `malloc(24 n)`. -/
-theorem edgeP (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
-    (hp : Placed code k) (hmal : MallocSpec rt Sm) {g : Nat → BitVec 64} {st : MachineState}
+/-- **Past the length check**: `n = 0` returns the empty `Vec`; otherwise `malloc(24 n)`, from a runtime `rt0` that
+  holds
+at the entry to `rt`. -/
+theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : CallPre rt N σ sp pf os ph m0)
+    (hSm : Sm + frameSize ≤ N)
+    (hp : Placed code k) (hmal : 0 < nOf m0 → ProverAsm.Contract.Commit.Room.MallocTo rt0 rt Full Sm
+      (24 * nOf m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH pC (PP m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
-      ∃ g', At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
+      ∃ g', At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Full Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   have hN : frameSize ≤ N := by omega
   obtain ⟨hlab, hdf, hnb, hso0⟩ := hA.p
   have hvars : (pC.envAt k g st.data).vars = g := rfl
@@ -385,18 +389,17 @@ theorem edgeP (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
     have hso1 : SameOutside m0.dmem st'.data.dmem (Frame m0) :=
       hso0.trans (hm.sameOutside_within hA.wf ok_wP_malloc.2.1) |>.mono fun a h ↦ h.elim id
         (lim0_frame (by rw [hreg]; rfl) hA.fixed.base)
-    have hrt : RtPre rt ((N - frameSize) + frameSize) σ m0 := by
-      rw [Nat.sub_add_cancel hN]; exact Pre.rtPre h
-    have hPc : RtPre rt Sm σ st'.data ∧ 0 < (reg st'.data .rdi).toNat ∧ st'.data.df = false :=
+    have hrt : RtPre rt0 ((N - frameSize) + frameSize) σ m0 := by
+      rw [Nat.sub_add_cancel hN]; exact ⟨(Pre.rtPre h).1, hi0, (Pre.rtPre h).2.2⟩
+    have hPc : RtPre rt0 Sm σ st'.data ∧ (reg st'.data .rdi).toNat = 24 * nOf m0 ∧ st'.data.df = false :=
       ⟨RtPre.mono (ProverX64V3Clmul.Runtime.RtPre.of_push_rt (j := frameSize) hrt hrsp hk1 hso1)
-        (by omega), by rw [h24]; omega, by rw [hm.df]; exact hdf⟩
+        (by omega), h24, by rw [hm.df]; exact hdf⟩
     have hsc : ∀ a, scratch st'.data Sm a → Out N σ m0 a := fun a h' ↦
       .inr (scratch_below hrsp hSm (Pre.nums h).hN h')
-    refine Eventually.mono (At2.call hA hm hpc (hmal σ) hPc rfl (σ := []) (res := [(.rax, 21)])
+    refine Eventually.mono (At2.call hA hm hpc (hmal hn0 σ) hPc rfl (σ := []) (res := [(.rax, 21)])
       (resM := []) (p := 4) (lim := lim0) (clim := []) (cp := [])
       (Rc := fun a ↦ σ.own a ∨ scratch st'.data Sm a ∨ False ∨ (st'.data.dmem.get? a).isNone)
-      ok_wP_malloc.1 fun st2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_) fun _ h ↦ .inr ⟨_, h⟩
-    rw [h24] at hal
+      ok_wP_malloc.1 fun st2 ⟨⟨⟨σ', hal⟩, hFull⟩, hdf2⟩ ↦ ?_) fun _ h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨hsv, -, -, hso2, -⟩, -⟩ := id hal
     have hfs1 : FsAt st'.data.dmem (reg m0 .rsi) sp :=
       FsAt.keep (Pre.ps h).1 hso1 fun i hi ↦ ps_not_frame h hN hi
@@ -416,8 +419,10 @@ theorem edgeP (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
       fun j hj ↦ by simp [gC, beq_false_of_ne (Ne.symm hj), sv, Sym.eval, hvars]
     have hg21 : gC [] [(.rax, 21)] [] (pC.envAt k g st.data) st2.data 21 = reg st2.data .rax := by
       simp [gC]
-    refine ⟨⟨hso2.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r b n hb i hi hx ↦ ?_, hal.1.keep.map_rt (f := fun R a ↦
-        (σ.own a ∨ scratch st'.data Sm a ∨ False ∨ (st'.data.dmem.get? a).isNone) ∧ (R a ∨ Unm m0 a)) fun _ h ↦ ⟨.inl h, .inl h⟩,
+    refine ⟨⟨hso2.mono fun a h ↦ .inr (.inl h), fun a h ↦ ?_, fun r b n hb i hi hx ↦ ?_, hal.1.keep.map_rt
+      (f := fun R a ↦
+        (σ.own a ∨ scratch st'.data Sm a ∨ False ∨ (st'.data.dmem.get? a).isNone) ∧
+          (R a ∨ Unm m0 a)) fun _ h ↦ ⟨.inl h, .inl h⟩,
         hsv.1⟩,
       (fun c hc ↦ by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
       (fun q hq ↦ by cases hq),
@@ -425,7 +430,7 @@ theorem edgeP (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
         ok_wP_malloc.2.2.1 (h.elim id False.elim)),
       (hg 18 (by decide)).trans hlab,
       by rw [hg21]; exact ⟨hn0, hnb, st'.data, st2.data, σ', hrdi, hrsp, hso1, hk1, hal,
-        Kept.refl _, SameOutside.refl _ _, hdf2⟩, hfs2⟩
+        Kept.refl _, SameOutside.refl _ _, hdf2⟩, hfs2, by rw [hg21]; exact hFull⟩
     · rcases h with h | h | h | h
       · exact .inl (.inl h)
       · exact .inl (hsc a h)
@@ -451,20 +456,29 @@ theorem edgeP (h : CallPre rt N σ sp pf os ph m0) (hSm : Sm + frameSize ≤ N)
         rw [hx] at this
         exact absurd this (by decide)
 
-/-- **After `malloc`**: a null block is `handle_error`, an allocation failure; else the loop's
+/-- **After `malloc`**: a null block is `handle_error`, an allocation failure, which only `Full` allows; else the loop's
 setup. -/
-theorem edgeM (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
+theorem edgeM {Full : Prop} (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
+    (hA : At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Full Sm N σ sp m0) g st (rtRel σ.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦ (Full ∧ AllocStop st') ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
-  obtain ⟨hlab, hmal, hfs⟩ := hA.p
+  obtain ⟨hlab, hmal, hfs, hFull⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
-      rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) wM_rdi]
-      decide⟩)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨?_, ?_⟩),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
+  · -- the null block: only `Full` allows it
+    have hc2 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 21) (.var 21)) (.lit 0)).eval
+        (mC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64,
+      BitVec.and_self, beq_iff_eq] at hc2
+    exact hFull hc2
+  · -- `handle_error` with the layout's alignment in RDI
+    refine .inr ⟨hpc.1, ?_⟩
+    rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ok_wM_rdi]
+    show (8#64 : BitVec 64) ≠ 0
+    decide
   · have hc2 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 21) (.var 21)) (.lit 0)).eval
         (mC.envAt k g st.data) = false := hc.2.1
     simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64,

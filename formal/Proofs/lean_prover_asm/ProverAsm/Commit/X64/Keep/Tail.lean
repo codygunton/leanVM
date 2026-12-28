@@ -9,7 +9,7 @@ public meta import ProverAsm.Commit.X64.Keep.Walks
 
 From `cT` (`wT`): while windows are left, back to the loop's head `cL` (`PL` from `PT`). After the last window,
 on `transform`'s defer flag (the byte at `520`) and the by-halves flag (the word at `80`, ghost 49): the panic at
-7851 (a flag byte of `2`, which `ResultAt` rules out, but the panic is a stop either way); `free`'s call of the
+7851 (dead: a flag byte of `2`, which `ResultAt` rules out); `free`'s call of the
 window's buffer when the plan keeps nothing (by halves, `cFr` with `PFr`); or `memcpy` of the builder to `480`
 when the codeword keeps the buffer (`cC` with `PC`: the whole domain's window, before its deep layers if the plan
 defers them). The `memcpy` that keeps nothing of an empty window is dead: the window has words.
@@ -86,6 +86,14 @@ def PC (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
     FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
     OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
     CopyAt m0 d.dmem) g d
+
+/-- The facts after the windows, at a runtime with a weaker invariant. -/
+theorem PE.weak {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {σ0 : RtState} {T : Nat}
+    {pool wp cell : BitVec 64} {sc : Scratches} {m0 : MachineData} {J : JRel}
+    {X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData}
+    (h : PE rt σ0 T pool wp cell sc m0 J X g d) : PE rt' σ0 T pool wp cell sc m0 J X g d :=
+  let ⟨h1, h2, h3, h4, de, dp, mg, h5, σ, lines, ev, tb, h6, h7⟩ := h
+  ⟨h1, h2, h3, h4, de, dp, mg, h5, σ, lines, ev, tb, h6.weak hw, h7⟩
 
 /-- **After `free`** of the window's buffer (`cF`), the plan keeping nothing: `PE`. -/
 def PF (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
@@ -481,9 +489,10 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       (eσ 56).trans L56, hsd, hdN, hdef1, hdef2⟩, σ, lines, ev, tb, hrt2, hnl2, hJ2,
     rfl, (eσ 50).trans (by rw [htd]; rfl), hrow2, hfb1.keep hfb1.1 hk12, hlb, hal, hcopy⟩
 
-/-- **From `cT`**: back to the windows' loop while windows are left (`cL`, `PL`); after the last, the panic at
-7851, `free`'s call when the plan keeps nothing (`cFr`, `PFr`), or `memcpy` of the builder when the codeword keeps
-the buffer (`cC`, `PC`, `memcpy_leaf`). The `memcpy` that keeps nothing of an empty window is dead. -/
+/-- **From `cT`**: back to the windows' loop while windows are left (`cL`, `PL`); after the last, `free`'s call when the
+plan keeps nothing (`cFr`, `PFr`), or `memcpy` of the builder when the codeword keeps
+the buffer (`cC`, `PC`, `memcpy_leaf`). The panic at 7851 is dead: the flag's byte is `0` or `1`. The `memcpy` that
+keeps nothing of an empty window is dead. -/
 theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sm : Nat}
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT (PT rt σ0 T pool wp cell sc m0 msg J) g st
@@ -495,7 +504,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s
         (relK σ0 T sc m0)) ∨
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
-        (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
+        (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0))) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨-, h57, hρ1, hrw8, hrw64, -, -⟩ := plan_vals h
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw48, -, -, -, -, -, -, -, -, -, -, hres⟩ := hA.p
@@ -511,11 +520,11 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       x = deferred := fun x hx => by
     rw [L528] at hx
     cases x <;> cases deferred <;> first | rfl | exact absurd hx (by decide)
-  obtain ⟨r1, rdi2, rsi2, rdx2, rsp2, rdi5, rsi5, rdx5, rsp5⟩ := wT_regs
+  obtain ⟨-, rdi2, rsi2, rdx2, rsp2, rdi5, rsi5, rdx5, rsp5⟩ := wT_regs
   obtain ⟨⟨ok0, wr0, cov0⟩, ⟨ok4, wr4, cov4⟩, ⟨ok2, wr2, cov2⟩, ⟨ok5, wr5, cov5⟩⟩ := wT_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wT ⟨trivial, trivial, rfl, rfl, trivial, rfl, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_,
-      fun s hs => (stop_leaf hp hA rfl hs.1 r1 (by decide) hs.2.2).mono fun _ h => .inr (.inr (.inr h)),
+      fun s ⟨_, hc, _⟩ => ?_,
       fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_,
       fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- back to the loop's head: windows are left
@@ -536,6 +545,10 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     rw [e]
     exact ⟨hm.df.trans hdf, hG, v34, hfl, v43, v47, v49, v46, Nat.pos_of_ne_zero h48, Nat.le_of_lt hw48,
       σ, lines, ev, tb, hrt1, hnl1, hfb1, hlb1, hal, hJ1⟩
+  · -- the panic: the flag's byte is `0` or `1`
+    exfalso
+    simp only [CondsOk, AllOf] at hc
+    exact absurd (fl2.symm.trans hc.1) (by decide)
   · -- `memcpy`, the plan before its deep layers kept (the one window of the whole domain)
     replace hm : Match (cT.envAt k g st.data) wT.S2 s.data := hm
     replace hpc : Stop.Ok (cT.envAt k g st.data) k s (.call "memcpy" 3631) := hpc
@@ -547,7 +560,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     have hd : deferred = true := fl0.symm.trans hc.2.2.1
     exact (memcpy_leaf h hSm hmc hJF hA hm hpc rdi2 rsi2 rdx2 rsp2 ok2 wr2 cov2 (of_decide_eq_true c4)
       (by rw [← v49]; exact h49)
-      (fun x hx => by rw [hval x hx, hd]; rfl)).mono fun _ h => .inr (.inr (.inl h))
+      (fun x hx => by rw [hval x hx, hd]; rfl)).mono fun _ h => .inr (.inr h)
   · -- `memcpy` of nothing kept from an empty window: dead, the window has words
     exfalso
     have c0' : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 43) (.var 43)) (.lit 0)).eval (cT.envAt k g st.data) =
@@ -596,7 +609,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       exact absurd (hdef2 hlt) (by rw [hnd]; decide)
     rw [Bool.not_eq_false'] at c4
     exact (memcpy_leaf h hSm hmc hJF hA hm hpc rdi5 rsi5 rdx5 rsp5 ok5 wr5 cov5 (of_decide_eq_true c4) hb0
-      (fun x hx => by rw [hval x hx, hnd]; rfl)).mono fun _ h => .inr (.inr (.inl h))
+      (fun x hx => by rw [hval x hx, hnd]; rfl)).mono fun _ h => .inr (.inr h)
 
 /-- **From `cFr`: `free` of the window's buffer** (`Sr + 8 ≤ S` bytes of stack for it), the plan keeping nothing,
 to `cF` with `PF`. The buffer was handed out along the fragment (`FreshK`), so the runtime after `free` is still one

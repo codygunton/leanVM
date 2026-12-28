@@ -49,7 +49,8 @@ theorem CallEff.outO_old (hoff : Fragment.RegionsOff (rtL σ0 T sc) S m0 (oodReg
     {σ σ' : RtState} (hσ : ∀ a, σ.own a → (rtL σ0 T sc).own a ∨ Unm m0 a) {G : BitVec 64 → Prop}
     {clim : List (Nat × Nat × Nat)} (hG : ∀ a, G a → InLim (A.envAt k g st.data) clim a ∨ InRange buf cap0 a)
     (hbuf : ∀ a, InRange buf cap0 a → ¬ InRegions (oodRegions m0) a) {d2 : MachineData}
-    {Gr : BitVec 64 → Prop} (hGr : ∀ a, Gr a → InRange buf cap0 a) (hpost : RtPostRel rt Sr σ σ' G Gr st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    {Gr : BitVec 64 → Prop} (hGr : ∀ a, Gr a → InRange buf cap0 a)
+      (hpost : RtPostRel rt Sr σ σ' G Gr st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) (OutO S σ0 pool wp T sc buf cap0 m0) m0 B g' p clim
       (fun a => (σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) ∨ InRange buf cap0 a)
       st1.data d2 (rl1 σ0 T sc buf cap0) where
@@ -94,7 +95,8 @@ theorem byteOk_off (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pro
     -, -⟩ := id h
   have hreg := ood_regs h
   have hstk : StackOk m0 S := hRt.1
-  have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+  have hbufM : (buf, cap0) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hnwB : NoWrap buf cap0 := (hRt.2.2.1.2.2 _ hlive0).2.1
   have hsub := Fragment.sub_toNat hstk.1
@@ -157,8 +159,12 @@ theorem mem_proofBlock {p : Nat} {b : BitVec 64 × Nat} (hb : b ∈ (heap0 buf c
 
 /-- **`do_reserve_and_handle`'s call to `cR`**: from a store's leaf at the call (`ResLeaf`), its contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cR` with `PR`, or the run stops. -/
-theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr)
+theorem res_call {rt' : Runtime} {Stp : MachineState → Prop} {B : Nat → Prop}
+    (hwk : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S)
+    (hRS : ∀ σ h, h.cap.toNat = cap0 → cap0 < proof.length + 24 →
+      ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp B rt rt' Sr σ h proof.length 24)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
@@ -167,9 +173,8 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     (hpc : st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym)
     (hret : retOf st1.data = Host.addrOf (k + 7231)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cR
-      (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
-      (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 (rl1 σ0 T sc buf cap0) ∨
-        AllocStopIf (proof.length < 2 ^ 61) st2) st1 := by
+      (PR rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0)
+      (gC [] [] [] (cJ.envAt k g st.data) st2.data) st2 (rl1 σ0 T sc buf cap0) ∨ Stp st2) st1 := by
   obtain ⟨hst, hw, hok, -, rdi, rsi, rdx, rsp, hful⟩ := hlf
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, ⟨cap, hcap, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, hle0, -,
     -, -, -, -, -, -, -, -, -, hsp, -, -⟩ := id h
@@ -184,9 +189,11 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
   have hfb := Fragment.fragBase_toNat h8
   have hfa : ∀ o, o < 2888 → (frameAt m0 o).toNat = (rspOf m0).toNat + o := fun o ho =>
     toNat_add_ofNat _ _ (by unfold NoWrap at hnwF; omega)
-  have hbufM : (buf, cap) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+  have hbufM : (buf, cap) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+  have hpsM : (proveOodLoc.ps m0, 288) ∈ argRegions m0 buf cap stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
   have hnwB : NoWrap buf cap := (hRt.2.2.1.2.2 _ hlive0).2.1
   have hbufF : Apart buf cap (Fragment.fragBase m0) 2896 := hF.stackOffLive _ hlive0
@@ -219,10 +226,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     rw [show reg st1.data .rdx = _ from hm.regs _ _ rdx]
     rfl
   -- fewer than 24 bytes free
-  have hfull : proof.length < 2 ^ 61 → (heap0 buf cap p).proof.cap.toNat < (reg st1.data .rsi).toNat +
-      (reg st1.data .rdx).toNat ∧ (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat < 2 ^ 62 := fun hs => by
-    rw [hrsi, hrdx, show (heap0 buf cap p).proof.cap = BitVec.ofNat 64 cap from rfl, hcapN]
-    refine ⟨?_, by omega⟩
+  have hfull : cap < proof.length + 24 := by
     have hf := hful
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcapL, hlen, Bool.or_eq_true] at hf
     have hr := ProverAsm.Runtime.X64.ReserveFs.full_of (cap := BitVec.ofNat 64 cap) (r := 23)
@@ -236,9 +240,11 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
     rw [h1200]; exact hfa 1200 (by decide)
   -- the `RawVecInner`'s bytes: frame bytes
   have hslot : ∀ q, InRange (proveOodLoc.ps m0 + BitVec.ofNat 64 240) 16 q → Fragment.InFrag m0 2888 q :=
-    fun q hq => hF.inFrag_slot (o := 1200) (n := 16) (by decide) (by rw [show off (rspOf m0) 1200 = proveOodLoc.ps m0 + BitVec.ofNat 64 240 from h1200.symm]; exact hq)
+    fun q hq => hF.inFrag_slot (o := 1200) (n := 16) (by decide) (by rw [show off
+      (rspOf m0) 1200 = proveOodLoc.ps m0 + BitVec.ofNat 64 240 from h1200.symm]; exact hq)
   have hnoF : ∀ q, Fragment.InFrag m0 2888 q → ¬ σ.own q := fun q hfr ho =>
-    (hrt.2.2.2.1 q ho).elim (fun h0 => h0.elim (hF.byte hfr).1 fun hl => (hF.byte hfr).2 (blocks_regions hl)) fun hu => by
+    (hrt.2.2.2.1 q ho).elim (fun h0 => h0.elim (hF.byte hfr).1 fun hl => (hF.byte hfr).2
+      (blocks_regions hl)) fun hu => by
       have := hF.isSome hstk hS8 hfr
       unfold Unm at hu
       rw [Option.isNone_iff_eq_none.mp hu] at this
@@ -313,19 +319,22 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       exact ⟨_, List.mem_singleton_self _, ProverAsm.Transcript.X64Tier.inRange_add _ hi⟩
   have h0 : (cJ.envAt k g st.data).regions[0]? = some (Fragment.fragBase m0, 2896) :=
     Fragment.region0 hA (size := 2888) rfl st.data
+  replace h := oodPre_weak hwk h
+  replace hrt := rtF_weak hwk hrt
+  replace hD := dispatchRt_weak hwk hD
   refine At2.callS (σ := []) (res := []) (resM := []) (p := 1) (lim := limJ) (clim := [(0, 1208, 1224)]) (cp := [])
     (Rc := fun a => (σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) ∨ InRange buf cap a)
-    (cut_relax hA fun _ h0 => .inl h0) hm ⟨hpc, hret⟩ (Stp := AllocStopIf (proof.length < 2 ^ 61))
+    (cut_relax hA fun _ h0 => .inl h0) hm ⟨hpc, hret⟩
     (Pc := fun m => ReservePreFor 1 1 false rt Sr σ (heap0 buf cap p).proof m ∧
-      (proof.length < 2 ^ 61 → (heap0 buf cap p).proof.cap.toNat < (reg m .rsi).toNat + (reg m .rdx).toNat ∧
-        (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 62))
-    (fun m h => hRS (proof.length < 2 ^ 61) σ (heap0 buf cap p).proof m h.1 h.2) ⟨hpre, hfull⟩ rfl hok fun st2 hq => ?_
+      (reg m .rsi).toNat = proof.length ∧ (reg m .rdx).toNat = 24) (fun m hm => (hRS σ
+        (heap0 buf cap p).proof hcapN hfull).run m hm.1 hm.2.1 hm.2.2) ⟨hpre, hrsi, hrdx⟩ rfl hok fun st2 hq => ?_
   obtain ⟨σ', h', hpost, hraw, hP, -, -, hbl', hby', hlive', hmoved, hvno, -, hhole', hdf'⟩ := hq
   rw [hrsi, hrdx] at hP
   rw [hrsi] at hby'
   have hso := hpost.2.2.2.1
   -- the new block: one block of room
-  have hpvb : h'.block 1 = [(h'.ptr, 1 * h'.cap.toNat)] := ProverAsm.Transcript.X64Tier.VecHdr.block_of_lt (n := 0) (by omega)
+  have hpvb : h'.block 1 = [(h'.ptr, 1 * h'.cap.toNat)] := ProverAsm.Transcript.X64Tier.VecHdr.block_of_lt (n := 0)
+    (by omega)
   have hnbL := hbl' _ (by rw [hpvb]; exact List.mem_singleton_self _)
   rw [Nat.one_mul] at hnbL
   have hswap : ProverAsm.Statement.TranscriptTier.LiveSwap σ σ' ((heap0 buf cap p).proof.block 1) (h'.block 1) :=
@@ -384,7 +393,8 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       · rw [hrdi] at hg; exact hq hg
       · rw [hob r hr] at hin
         exact Fragment.not_apart hnwB hF.noWrap hin hfr hbufF
-    · have := hk.getRt (fun h0 => h0.elim (hF.byte hfr).1 fun hl => (hF.byte hfr).2 (blocks_regions hl)) (hF.isSome hstk hS8 hfr)
+    · have := hk.getRt (fun h0 => h0.elim (hF.byte hfr).1 fun hl => (hF.byte hfr).2 (blocks_regions hl))
+        (hF.isSome hstk hS8 hfr)
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
   have hpsK : ∀ j < 288, (j < 240 ∨ 256 ≤ j) → ¬ (σ.own (proveOodLoc.ps m0 + BitVec.ofNat 64 j) ∨
@@ -439,7 +449,7 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       rw [Option.isNone_iff_eq_none.mp hn] at this
       cases this
   -- the runtime and the pool: the call is one that dispatches, freeing the old block
-  have hD2 : DispatchRt rt σ σ' pool wp cell T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
+  have hD2 : DispatchRt rt' σ σ' pool wp cell T { sc with lines := lines } ((heap0 buf cap p).proof.block 1) lines
       st1.data st2.data := by
     refine DispatchRt.of_rtPostRel hpost (fun _ h0 => h0) hD.2.2.1 (fun q hq _ hw' => ?_) (fun b hb hsb => ?_)
       (fun q hq ⟨r, hr, hin⟩ => ?_) (fun i h0' hi hb => ?_) (fun b hb hn => (hswap b).mpr (.inl ⟨hb, hn⟩))
@@ -509,8 +519,9 @@ theorem res_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof
       · exact .inr (.inl h1)
       · exact absurd hq (hvno q ⟨_, List.mem_singleton_self _, h1⟩)
       · exact .inr (.inr h1)
-  have hDall : DispatchRt rt σ0 σ' pool wp cell T sc [(buf, cap)] lines m0 st2.data :=
-    (hD.trans_live hD2 (hk.off.mono fun _ h0 => .inl (rtMem_of_rtL h0)) fun b hb hns hnf => (hswap b).mpr (.inl ⟨hD.2.1 b hb hns List.not_mem_nil,
+  have hDall : DispatchRt rt' σ0 σ' pool wp cell T sc [(buf, cap)] lines m0 st2.data :=
+    (hD.trans_live hD2 (hk.off.mono fun _ h0 => .inl (rtMem_of_rtL h0)) fun b hb hns hnf => (hswap b).mpr
+      (.inl ⟨hD.2.1 b hb hns List.not_mem_nil,
       fun h => hnf (List.mem_append_right _ h)⟩)).freed_mono fun b hb => by
         rw [List.nil_append] at hb
         rw [hob b hb]
@@ -664,10 +675,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 
 /-- **A frame word no cut's write reaches** (`o + 8` off region 0's dirty ranges `dirty`): as at the start
 (`frameWord`), at a cut of the fragment whose region 0 is the frame. -/
-theorem load_frameWord {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem load_frameWord {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P :
+    (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} {rs ix : List (BitVec 64 × Nat)}
     (hF : FragmentFrame σ0 pool wp cell T sc S 2888 rs m0 ix)
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) H c P g st rel) (hrs : c.rs = rsF)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) H c P g st rel)
+      (hrs : c.rs = rsF)
     (hH : ∀ g a, ¬ H g a) {o : Nat} (ho : o + 8 ≤ 2888)
     (hdir : c.dirty.all (fun q => q.1 == 0 && (decide (q.2.2 ≤ o + 8) || decide (o + 16 ≤ q.2.1))) = true) :
     (c.envAt k g st.data).load 0 (o + 8) 8 = BitVec.ofNat 64 (frameWord m0 o) := by
@@ -725,7 +738,8 @@ theorem cR_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       (PR rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl1 σ0 T sc buf cap0))
     {R : MachineState → Prop}
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually (step1 Host.exe) R st') :
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually
+        (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wR ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hF := h.2.2.1

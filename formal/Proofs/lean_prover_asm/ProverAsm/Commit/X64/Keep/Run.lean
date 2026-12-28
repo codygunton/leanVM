@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.Post
+public import ProverAsm.Commit.X64.Keep.PostRun
 public import ProverAsm.Commit.X64.Keep.MerkleModel
 public import ProverAsm.Commit.X64.Keep.JMerkle
 public import ProverAsm.Commit.X64.Keep.SinkSteps
@@ -14,7 +14,7 @@ public import ProverAsm.Commit.X64.Keep.JReady
 `transform`. `windows_run` is the loop over the windows: strong induction on the windows left (ghost 48), which
 `cL_step`
 drops by one and `cT_step` keeps back at `cL`, until `cT` leaves for `cFr` (the plan keeps nothing) or `cC` (the
-window copied). `keep_runF` chains
+window copied). `post_run` goes on from there to the stop. `keep_runF` chains
 all the cuts: `c0` (`start_at`) to `new`'s call (`c0_step`, `new_call`), `cN` to
 `standard`'s (`cN_step`, `std_call`), `cS`, `cQ`, `cR`, `cD` to `cP`, `malloc` to `cM`, `cM` to `cL` with the
 pins `J` is taken at, the windows, then `free` and `memcpy` (`cFr`, `cF`) or `cC`, `finish` (`cC`, `cC2`), the
@@ -71,6 +71,12 @@ theorem TransformRun.hole (h : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 
   fun b w buf ev tb σ lines d ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hj, h11⟩ =>
     h b w buf ev tb σ lines d ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hj.1, h11⟩
 
+theorem TransformRunIn.hole {Stp : MachineState → Prop} {rtC rt' : Runtime}
+    (h : TransformRunIn Stp rtC rt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
+    TransformRunIn Stp rtC rt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (HoleJ m0 J) :=
+  fun b w buf ev tb σ lines d ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hj, h11⟩ =>
+    h b w buf ev tb σ lines d ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hj.1, h11⟩
+
 theorem SinkReadyAt.hole (h : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
     SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H (HoleJ m0 J) :=
   fun b w buf ev tb σ lines d h1 h2 h3 h4 h5 h6 h7 h8 hj =>
@@ -92,8 +98,46 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
-/-- **The windows**: from `cL` with `n` windows left, `cFr` (the plan keeps nothing), `cC` (the window copied), or
-a stop. -/
+/-- **The windows**: from `cL` with `n` windows left to `cFr` (the plan keeps nothing) or `cC` (the window copied), or a
+stop of `transform` (`Stp`). `R i` is the runtime with `i` windows left, and `transform` takes it from `R (i + 1)` to
+`R i`, its premises at `rt`. Each invariant is weaker with fewer windows left. -/
+theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : ∀ i, Weaker (R i) rt)
+    (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hp : Placed code k) {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
+    (hmc : MemcpySpec Sm)
+    {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hJF : JFrame σ0 T sc m0 J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : ∀ i, SinkStep (R i) Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat)
+    (htr : ∀ i < n, TransformRunIn Stp (R (i + 1)) rt (R i) S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (h : CommitPre (R n) S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
+      At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL (R n) σ0 T pool wp cell sc m0 J) g st
+        (relK σ0 T sc m0) →
+      Eventually (step1 Host.exe) (fun s =>
+        ((∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr (R 0) σ0 T pool wp cell sc m0 J) g' s
+          (relK σ0 T sc m0)) ∨
+        ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
+          (PC (R 0) σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ Stp s) st := by
+  induction n with
+  | zero =>
+    intro g st hn hA
+    obtain ⟨-, -, -, -, -, -, -, -, h0, -⟩ := hA.p
+    omega
+  | succ n ih =>
+    intro g st hn hA
+    have h0 : ∀ n, Weaker (R n) (R 0) := fun n => by
+      induction n with
+      | zero => exact .rfl
+      | succ n hn => exact (hR n).trans hn
+    refine (cL_stepIn (hw _) (hR n) hp h hSr (htr n (Nat.lt_succ_self n)) hJF hJR hJT (hJS n) hA).bind fun s hs => ?_
+    rcases hs with ⟨g', hT, hg'⟩ | hs
+    · refine (cT_step hp (h.weak (hR n)) hSm hmc hJF hT).bind fun s' hs' => ?_
+      rcases hs' with ⟨g'', hL, he⟩ | ⟨g'', hr⟩ | ⟨g'', hr⟩
+      · exact ih (fun i hi => htr i (Nat.lt_succ_of_lt hi)) (h.weak (hR n)) (by rw [he]; omega) hL
+      · exact .done _ (.inl (.inl ⟨_, At2.weaken hr fun hp => PE.weak (h0 n) hp⟩))
+      · exact .done _ (.inl (.inr ⟨_, At2.weaken hr fun hp => PE.weak (h0 n) hp⟩))
+    · exact .done _ (.inr hs)
+
+/-- `windows_runIn` at one runtime, with each stop. -/
 theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
     (hmc : MemcpySpec Sm)
@@ -105,22 +149,12 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
       At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
         (relK σ0 T sc m0) →
       Eventually (step1 Host.exe) (fun s =>
-        (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s
+        ((∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s
           (relK σ0 T sc m0)) ∨
-        (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
-          (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-  intro g st hn hA
-  refine (cL_step hp h hSr htr hJF hJR hJT hJS hA).bind fun s hs => ?_
-  rcases hs with ⟨g', hT, hg'⟩ | hs
-  · refine (cT_step hp h hSm hmc hJF hT).bind fun s' hs' => ?_
-    rcases hs' with ⟨g'', hL, he⟩ | hr | hr | hr
-    · exact ih _ (by rw [he]; omega) rfl hL
-    · exact .done _ (.inl hr)
-    · exact .done _ (.inr (.inl hr))
-    · exact .done _ (.inr (.inr hr))
-  · exact .done _ (.inr (.inr hs))
+        ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
+          (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ AtStop s) st :=
+  windows_runIn (R := fun _ => rt) (fun _ => .rfl) (fun _ => .rfl) hp hSr hSm hmc hJF hJR hJT (fun _ => hJS) n
+    (fun _ _ => htr.toIn) h
 
 /-- **The callees from the start to the windows**, from the runtime `rt1` to `rt`: `new`, `standard` and the window's
 `malloc`, each with the runtime before and after it, its exact stops, and a stack in the fragment's `S`. A failed
@@ -231,21 +265,6 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
   have stop : ∀ s, AtStop s → Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ AtStop s) s :=
     fun s hs => .done _ (.inr hs)
-  -- `cX`/`cX2` to the stop
-  have rX : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (fun g d => PXC rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st (relK σ0 T sc m0) →
-      Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-        CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨
-          AtStop s) st := fun g st hA =>
-    (cX_step hp h hS hA).bind fun s hs => hs.elim
-      (fun ⟨_, hY⟩ => (cY_step hp h hS hY).mono fun _ => .inl) (stop s)
-  have rX2 : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (fun g d => PX2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g st (relK σ0 T sc m0) →
-      Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
-        CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨
-          AtStop s) st := fun g st hA =>
-    (cX2_step hp h hS hA).bind fun s hs => hs.elim
-      (fun ⟨_, hY⟩ => (cY2_step hp h hS hY).mono fun _ => .inl) (stop s)
   -- the windows to the stop
   refine (keep_to_windows hp h (.const h hSn hnew hSd hstd hSa hmal) hJ.hole).bind fun s hs =>
     hs.elim (fun ⟨pin, hps, _, hL⟩ => ?_) fun hs => stop s hs.1
@@ -253,13 +272,9 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
   have hJF' := (hJF pin hps).hole
   refine (windows_run hp h hSr hSm hmc htr.hole hJF' hJR.hole hJT.hole hJS.hole _ rfl hL).bind
     fun s hs => ?_
-  rcases hs with ⟨_, hFr⟩ | ⟨_, hC⟩ | hs
-  · refine (cFr_step hp h hSf hfree hJF' (hJE pin hps).hole hFr).bind fun s ⟨_, hF⟩ => ?_
-    refine (cF_step hp h hSm hmc hJF' hF).bind fun s ⟨_, hC2⟩ => ?_
-    exact (cC2_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC2).bind fun s hs =>
-      hs.elim (fun ⟨_, hX⟩ => rX2 _ _ hX) (stop s)
-  · exact (cC_stepF hp h hSx hfn hJF' (hJX pin hps).hole (fun _ _ _ _ _ h => h.2) hC).bind fun s hs =>
-      hs.elim (fun ⟨_, hX⟩ => rX _ _ hX) (stop s)
+  rcases hs with hs | hs
+  · exact post_run Weaker.rfl hp h hSf hfree hSm hmc hSx (hfn.toIn _) hJF' (hJE pin hps).hole (hJX pin hps).hole
+      (fun _ _ _ _ _ h => h.2) hs
   · exact stop s hs
 
 /-- **From the start to the first call of `transform`**: the state at its entry is `CallAt` for the sink's job of the
@@ -283,9 +298,10 @@ theorem keep_to_call (hp : Placed code k) {rt1 rt2 : Runtime} {F : Prop} (hw : W
       have hps := ⟨σ, d, hps.weak hw⟩
       have ⟨_, _, _, hJR, hQ⟩ := hsk pin hps
       (cL_call_room hw hp (h.weak hc.weaker) hSr (hJF pin hps) hJR hL).mono
-        fun _ ⟨h1, h2, _, _, _, _, _, _, _, hc, hi⟩ => .inl ⟨h1, h2, hQ _ _ _ _ _ _ _ _ hc, hi⟩)
+        fun _ ⟨h1, h2, _, _, _, _, _, _, _, hc, hi⟩ => .inl ⟨h1, h2, hQ _ _ _ _ _ _ _ _ hc, _, hi⟩)
     fun hs => .done _ (.inr hs)
 
+#guard_axioms windows_runIn
 #guard_axioms windows_run
 #guard_axioms keep_to_windows
 #guard_axioms keep_to_call

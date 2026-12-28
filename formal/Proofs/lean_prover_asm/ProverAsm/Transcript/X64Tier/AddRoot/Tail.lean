@@ -35,17 +35,22 @@ sym_walk wSlot := run code (jumpTable code) [] slot.i slot.S
 
 @[expose] public section
 
-variable [Host] {k : Nat} {q : Prop}
+variable [Host] {k : Nat} {Stp : MachineState → Prop}
 
-/-- **The call's growth of the proof**: `do_reserve_and_handle`'s contract, whose stop is a failed allocation when `q`
-holds, and the bound on the proof's length that `q` gives. -/
-def GrowOk (q : Prop) (c : Call) : Prop :=
-  ProverAsm.Runtime.X64.ReserveFs.ReserveStop q c.rt c.S ∧ (q → c.proof.length < 2 ^ 61)
-
-/-- `add_root` returned from the entry as `AddRootSpec` says, or stopped (`AllocStopIf q`). -/
-def Done (q : Prop) (c : Call) (st : MachineState) : Prop :=
+/-- `add_root` returned from the entry as `AddRootSpec` says, the proof's capacity as `c.Cap` says, or stopped as `Stp`
+says. -/
+def Done (Stp : MachineState → Prop) (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data) ∨ AllocStopIf q st
+    AddRootPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0 st.data ∧
+    ∃ n, WordAt st.data.dmem (c.ps + BitVec.ofNat 64 proofOff) 8 n ∧ c.Cap n) ∨ Stp st
+
+/-- **`do_reserve_and_handle` on the proof's `Vec` when it is full**, from a runtime `rt` that holds at the entry to the
+call's `c.rt`:
+the proof grows by the root's 32 bytes, or the call stops as `Stp` says. The capacity meets `c.Cap` before and after. -/
+def Grows (Stp : MachineState → Prop) (c : Call) : Prop :=
+  c.Cap c.h.proof.cap.toNat ∧ ∃ rt : Runtime, rt.Inv c.σ c.m0.dmem ∧
+    (c.h.proof.cap.toNat < c.proof.length + 32 →
+      ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp c.Cap rt c.rt c.S c.σ c.h.proof c.proof.length 32)
 
 /-- What the run may have released: the runtime's memory and the proof's old block. -/
 abbrev ProofRel (c : Call) : BitVec 64 → Prop := fun p => c.σ.own p ∨ InRegions c.old p
@@ -57,7 +62,7 @@ abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 32)]
 return, as `AddRootPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done q c) st := by
+    Eventually (step1 Host.exe) (Done Stp c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
   have hpsMap := he.psMap
@@ -174,11 +179,15 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   -- The proof's block is live after the call, so no GOT slot's.
   have hpvLive : (pv.ptr, 1 * pv.cap.toNat) ∈ σ'.live :=
     (mid.swap _).mpr (.inr (by rw [hpvb]; exact List.mem_singleton_self _))
-  refine ⟨hpc', hrsp, σ', pv, ⟨saved_rt _ hsaved fun _ h => h, ?inv,
+  have hcapW : WordAt st'.data.dmem (c.ps + BitVec.ofNat 64 proofOff) 8 pv.cap.toNat := by
+    exact WordAt.keep hhdr.1 hs fun i hi => by
+      rw [addr_add]
+      exact n1 (lo := 240) (hi := 248) (by decide +kernel) (by omega) (by omega) (by decide)
+  refine ⟨hpc', hrsp, ⟨σ', pv, ⟨saved_rt _ hsaved fun _ h => h, ?inv,
     LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
     ?got⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW, ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh,
     BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
-    mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩
+    mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩, _, hcapW, mid.cap⟩
   case got =>
     refine ⟨LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_, mid.threads⟩
     rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
@@ -245,10 +254,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   case fs =>
     exact FsAt.keep mid.fs hs fun i hi => n1 (lo := 0) (hi := stateSize) (by decide +kernel)
       (Nat.zero_le _) hi (by decide)
-  case cap =>
-    exact WordAt.keep hhdr.1 hs fun i hi => by
-      rw [addr_add]
-      exact n1 (lo := 240) (hi := 248) (by decide +kernel) (by omega) (by omega) (by decide)
+  case cap => exact hcapW
   case ptr =>
     exact WordAt.keep hhdr.2.1 hs fun i hi => by
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add]
@@ -324,6 +330,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
   root := by rw [h]; exact hm.root
   vec := by rw [h]; exact hm.vec
   room := hm.room
+  cap := hm.cap
   openings := by rw [h]; exact hm.openings
   oblocks := by rw [h]; exact hm.oblocks
   slotsLen := hm.slotsLen
@@ -350,7 +357,7 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
-    Eventually (step1 Host.exe) (Done q c) st := by
+    Eventually (step1 Host.exe) (Done Stp c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

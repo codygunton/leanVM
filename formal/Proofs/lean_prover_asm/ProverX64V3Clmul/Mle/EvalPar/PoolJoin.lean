@@ -13,7 +13,7 @@ public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
 
 `pool_path`: from `POOL`'s test (directive 220, `AtGo`) with two rows and two threads, the lock and the job's words (`pool_lock`) to
 the store that opens the dispatch (250); the dispatch from there to the end of the site's wait (280) under the pool's one contract
-(`DrainSpecMachine`, `mle_dispatch`), the window up to `drain`'s call by its check (`open_check`), the wait by `mle_quiet`; then
+(`MleDrain`), the window up to `drain`'s call by its check (`open_check`), the wait by `mle_quiet`; then
 both locks released without a wake and no payload, to the dispatch's end (340), and the combine and the tail (`claims_done`,
 `tail_spec`). A worker may start late: the workers' array at the end is as `Woken` says.
 -/
@@ -283,11 +283,9 @@ theorem drain_pre (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X line
 
 /-- **The pool's path**: from `POOL`'s test with two rows and two threads, to the tail's end. `E` and `hro` are facts of the entry
 (`MleEvalParPre.entryOk`, `.ro_free`). -/
-theorem pool_path (hp : Placed code k) {kt kE St : Nat}
-    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
-    (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hbud : rt.budget ≤ St) (h24 : 24 ≤ St)
-    (hfree : FreeSpec rt Sc) {Sd : Nat} (hd : DrainSpecMachine rt Sd X.cell X.off)
-    (hSd : Sd + drainFrame ≤ Sc) (hSt : St + 152 ≤ Sd)
+theorem pool_path (hp : Placed code k) (hfree : FreeSpec rt Sc) {Sd : Nat}
+    (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd X.cell X.off) (hbud : rt.budget ≤ Sd)
+    (hSd : Sd + drainFrame ≤ Sc)
     (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X lines m0 table pt) (hj : EntJ S σ X lines m0)
     (E : EntryOk rt S σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ [] (addrOf mleEvalVtableLabel) m0)
     (hro : ∀ q, InRange (addrOf mleConst) 16 q ∨ InRange (addrOf mleTlsIndex) 16 q →
@@ -491,7 +489,9 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
     stops := ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
     pool := fun _ _ ↦ barFix_of_since (sc := ⟨X.tbs, X.off, lines⟩) hT E hL hSO }
-  refine Eventually.bind (mle_dispatch hpT hpE hd hbud h24 hSt hDA hinv1 hcellR
+  refine Eventually.bind (hd _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (Nat.div_pos (Nat.le_of_dvd (Nat.pos_of_ne_zero he.len_ne) (Nat.dvd_of_mod_eq_zero he.dvd)) (Nat.two_pow_pos _))
+    hDA hinv1 hcellR
     (fun stk mem ↦ h.jobOk he hj hb0 hT E hro hTd hrspm hinv1 hL hSO (fun _ h ↦ h.elim) _ stk mem) hids) fun st3 h3 ↦ ?_
   rcases h3 with hstop | ⟨hpc3, hI3, ⟨_, hwait⟩, ⟨σ', lines', hend⟩, hwoken⟩
   · exact hstop.elim

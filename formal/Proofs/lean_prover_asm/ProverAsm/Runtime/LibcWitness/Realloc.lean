@@ -5,7 +5,7 @@ public import ProverAsm.Runtime.LibcWitness.Alloc
 /-!
 # `realloc` meets its contract
 
-`realloc_spec`: `realloc(p, n)` reads the old block's size `n0` from its header, allocates `n`
+`realloc_fits`, `realloc_spec`: `realloc(p, n)` reads the old block's size `n0` from its header, allocates `n`
 bytes by the core and, on success, copies the old block's first `min n0 n` bytes by a tail call of
 `memcpy`. The old block stays where it was, no longer live; the runtime does not take its bytes
 back.
@@ -30,9 +30,20 @@ theorem inRange_mono {q p : BitVec 64} {l n : Nat} (h : InRange q l p) (hl : l �
 section
 variable [Host] {k B S : Nat} {N : Names}
 
-/-- **`realloc` meets its contract**, for the witness's runtime, with `memcpy`'s contract. -/
-theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
-    (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec (wrt B) S := by
+/-- **A call of `realloc`**, for the witness's runtime, with `memcpy`'s contract; with room in the heap it does not
+fail, and the bump word goes to `bumpNext`. -/
+theorem realloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
+    (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ∀ σ n0, Spec (Kraken.label! "realloc")
+    (fun m ↦ RtPre (wrt B) S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
+      NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
+      0 < (reg m .rsi).toNat ∧ m.df = false)
+    (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
+      (∃ σ', (((q = 0 ∧ RtPost (wrt B) S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+        (q ≠ 0 ∧ RtPostRel (wrt B) S σ σ' (InRange p n0) (InRange p n0) m m' ∧
+          Handed S σ σ' (InRange p n0) m m' q n ∧
+          MallocAligned n q ∧ BytesAt m'.dmem q (NativeRustcX64.bytesOf m.dmem p (min n0 n)) ∧
+          σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧
+        ∀ h, HeapInv σ m.dmem h → h + n ≤ 0x1fffffe0 → q ≠ 0 ∧ HeapInv σ' m'.dmem (bumpNext h n)) ∧ m'.df = false) := by
   intro σ n0
   refine spec_df' hdf (fun _ h => h.2.2.2.2.2.2) fun m ⟨hpre, hlive, hmap, hnw, _, hpos, _⟩ => ?_
   have hstk0 := stackOk_zero hpre.1
@@ -101,7 +112,7 @@ theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     show (st1.data.regs.get64 .r8).toNat = _
     rw [hm1.regs .r8 _ rfl]
     rfl
-  refine Eventually.bind (core hp hpre hpc1 hd1 (by rw [hrdi1]; exact hpos))
+  refine Eventually.bind (core_room hp hpre hpc1 hd1 (by rw [hrdi1]; exact hpos))
     fun st3 ⟨hpc3, hk3, hres⟩ => ?_
   rw [hrdi1] at hres
   refine disp hp hpc3 (by rw [hk3.r8, hr81]) fun st4 hpc4 hk4 ha4 hd4 => ?_
@@ -122,17 +133,23 @@ theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
   by_cases h0 : reg st3.data .rax = 0
   · rw [ite_eq_left h0, lbl hp (i := 40) rfl] at hpc5
     have hd3 : st3.data.dmem = m.dmem := by
-      rcases hres with ⟨_, h⟩ | hA
+      rcases hres with ⟨_, h, _⟩ | hA
       · exact h
-      · exact absurd h0 hA.ne
+      · exact absurd h0 hA.1.ne
+    have hno : ∀ h, HeapInv σ m.dmem h → ¬ h + (reg m .rsi).toNat ≤ 0x1fffffe0 := fun h hi hr => by
+      rcases hres with ⟨_, _, h', hi', hf⟩ | hA
+      · obtain rfl : h = h' := hi.bump.2.symm.trans hi'.bump.2
+        omega
+      · exact hA.1.ne h0
     refine Eventually.mono (ret0 hp (i := 40) rfl (by simp [re3]) e_re3 rfl rfl rfl (by decide) hpc5
       hstk0 hsp5 (hd5.trans hd3)) fun st6 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-    exact ⟨σ, .inl ⟨by rw [h4, ha5, h0], rtPost_same hpre (hs5.trans h5) h3 _, rfl⟩, holeKept_of_eq h3⟩
+    exact ⟨σ, ⟨.inl ⟨by rw [h4, ha5, h0], rtPost_same hpre (hs5.trans h5) h3 _, rfl⟩, holeKept_of_eq h3⟩,
+      fun h hi hr => absurd hr (hno h hi)⟩
   rw [ite_eq_right h0] at hpc5
-  obtain ⟨h0', -⟩ | hA := hres
+  obtain ⟨h0', -⟩ | ⟨hA, hb, hib, hinvb⟩ := hres
   · exact absurd h0' h0
-  generalize hn : (reg m .rsi).toNat = n at hA hr10
-  generalize hqd : reg st3.data .rax = q at hA ha5 h0
+  generalize hn : (reg m .rsi).toNat = n at hA hr10 hinvb
+  generalize hqd : reg st3.data .rax = q at hA ha5 h0 hinvb
   have hmn : min n0 n ≤ n := Nat.min_le_right _ _
   have hmn0 : min n0 n ≤ n0 := Nat.min_le_left _ _
   refine run0 hp (i := 39) rfl (by simp [re2]) e_re2 (fun _ h => nomatch h) hpc5
@@ -197,14 +214,16 @@ theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
   rw [show reg st7.data .rax = q from h3a.trans hdi6]
   have hsub : ((q, n) :: σ.live.erase (p, n0)).Sublist (grant σ q n).live :=
     List.erase_sublist.cons_cons _
-  obtain ⟨h', hi'⟩ := hA.inv
-  refine ⟨⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0), σ.tls, σ.thr, σ.arg⟩, .inr ⟨hA.ne,
+  have hI : HeapInv ⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0), σ.tls, σ.thr, σ.arg⟩ st7.data.dmem
+      (bumpNext hb n) :=
+    (hinvb.frame fun p' hp' => hsame7 p' hp'.2.1).sub fun _ hb => hsub.subset hb
+  refine ⟨⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0), σ.tls, σ.thr, σ.arg⟩, ⟨.inr ⟨hA.ne,
     ⟨savedOff_of_saved hs7,
-      ⟨h', (hi'.frame fun p' hp' => hsame7 p' hp'.2.1).sub fun _ hb => hsub.subset hb⟩,
+      ⟨_, hI⟩,
       LiveApart.kept (liveApart_sub hA.apart hsub) hk37,
       fun p' hp' => ?_, fun _ h => .inl h.1, gotSlots_sub (hA.got_frame hsame7) hsub, rfl, rfl⟩, hA.handed hpre _ hk37,
     fun j hj _ => aligned16 hA.al hj, ?_, rfl⟩, hA.holeKept fun p' hu => hsame7 p'
-      (not_inRange_of_unm hA.mapped (by rw [hA.unm p' hu]; exact hu))⟩
+      (not_inRange_of_unm hA.mapped (by rw [hA.unm p' hu]; exact hu))⟩, fun h hi _ => ⟨hA.ne, ?_⟩⟩
   · have hno : ¬ σ.own p' := fun h => hp' (.inl h)
     rw [hsame7 p' (fun hr => hno (hA.inRange_own hr))]
     exact hA.same p' hno
@@ -212,6 +231,13 @@ theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     simp only [hdi6, hdx6, hsi6, hd6] at this
     rw [bytesOf_congr' fun i hi => hpsame i (by omega)] at this
     exact this
+  · obtain rfl : h = hb := hi.bump.2.symm.trans hib.bump.2
+    exact hI
+
+/-- **`realloc` meets its contract**, for the witness's runtime, with `memcpy`'s contract. -/
+theorem realloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
+    (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec (wrt B) S := fun σ n0 m hm =>
+  (realloc_fits hp hdf hmemcpy σ n0 m hm).mono fun _ ⟨h1, h2, ⟨σ', h, _⟩, hd⟩ => ⟨h1, h2, ⟨σ', h⟩, hd⟩
 
 end
 

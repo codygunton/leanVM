@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Commit.X64.Ood.Mid
-public import ProverAsm.Transcript.X64Tier.Draw
 public import ProverAsm.Commit.X64.Ood.Stops
+public import ProverAsm.Transcript.X64Tier.Draw
 public meta import ProverAsm.Commit.X64.Ood.Walks
 
 /-!
@@ -31,7 +31,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- The regions of a cut whose one region is the frame (`rsF`): the frame's. -/
 theorem env_regions {c : Cut2} (hc : c.rs = rsF) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H c P g st rel) (d : MachineData) :
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H c P g st rel)
+      (d : MachineData) :
     (c.envAt k g d).regions = oodRegions m0 := by
   show c.rs.map (fun r => (g r.1, r.2)) = _
   rw [hc]
@@ -46,7 +47,8 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       (PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually
+        (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wD ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨s0, ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
@@ -74,8 +76,9 @@ theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       by show ((cD.envAt k g st.data).load 0 1200 8).toNat < 4; rw [hlenN, h0]; omega, hobs, hlimbs,
       hm.df.trans hdf⟩)
 
-/-- **From `mle_eval_par`'s return to the store's join**: no grind's challenge waits (`panic_fmt` is dead); with fewer
-than four scalars waiting `wM` jumps to the join; with four it calls `duplex` (with
+/-- **From `mle_eval_par`'s return to the store's join**: no grind's challenge waits after
+the challenges (so no `panic_fmt`); with fewer than four scalars waiting `wM` jumps to the join; with four it calls
+  `duplex` (with
 `duplexStack + 8 ≤ S` bytes of stack), its challenge at `480`, and `wD` reloads the count, nothing waiting. -/
 theorem cM_step (hp : Placed code k)
     (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
@@ -87,27 +90,25 @@ theorem cM_step (hp : Placed code k)
     (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec)
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually
+        (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
+  have hrs : cM.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun s ⟨_, hc, _⟩ => ?_,
+  refine ⟨fun s hl => ?_,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s hlf => ?_, trivial⟩
-  · -- a grind's challenge waiting: the challenges consumed it
+  · -- a grind's challenge waiting: none
     exfalso
     obtain ⟨⟨σ, lines, p, zcap, zp, -, -, hps, -⟩, -⟩ := hA.p
     have hb0 : (cM.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
       Env.base_eq (Fragment.region0 hA (size := 2888) rfl st.data)
-    have hg : (zOf sponge m0).2.ground = none := by
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, hg, -⟩ := h
-      exact ProverAsm.Transcript.X64Tier.sampledN_ground (.inl hg)
-    have htag : (cM.envAt k g st.data).load 0 968 8 = BitVec.ofNat 64 0 := by
-      refine ProverAsm.Transcript.X64Tier.load_of_wordAt (v := (0#64).toNat)
-        (ProverAsm.Transcript.X64Tier.wordAt_of_bytes fun i hi => ?_)
-      rw [hb0, Fragment.fragBase_add m0 (j := 968) (by omega)]
-      refine (ProverAsm.Transcript.X64Tier.FsAt.tag_zero hps.1 hg i hi).trans ?_
-      interval_cases i <;> rfl
-    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag] at hc
-    exact absurd hc.1 (by decide)
+    have htag : (cM.envAt k g st.data).load 0 968 8 = 0 :=
+      ProverAsm.Transcript.X64Tier.load_tag_at (o := 968)
+        (by rw [hb0, Fragment.fragBase_add m0 (j := 968) (by omega)]; exact hps.1)
+        (ProverAsm.Transcript.X64Tier.sampledN_ground (.inl h.2.2.2.2.2.2.2.2.2.2.1))
+    have hc := hl.2.1.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, htag] at hc
+    exact absurd hc (by decide)
   · -- fewer than four scalars waiting: the join
     obtain ⟨⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, hlimbs, hdf⟩ := hA.p
     have hb0 : (cM.envAt k g st.data).base 0 = Fragment.fragBase m0 :=
@@ -212,7 +213,8 @@ theorem cM_step (hp : Placed code k)
     have hoff0 := regionsOff_start h hS8
     -- the arguments' regions and the callee's stack
     have hDSv : ProverAsm.Statement.TranscriptTier.duplexStack = 296 := rfl
-    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
+    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+      (addrOf inTaskTlsIndexLabel) := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
     have hreg := ood_regs h

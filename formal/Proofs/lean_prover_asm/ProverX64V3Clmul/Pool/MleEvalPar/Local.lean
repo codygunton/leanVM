@@ -31,6 +31,21 @@ def MleJob [Kraken.Labels] (y : MleLayout) (p : BitVec 64) : Prop := y.Slots p �
 /-- Worker `w`'s slot. -/
 def mleV (y : MleLayout) (w : Nat) (p : BitVec 64) : Prop := w < y.T ∧ InRange (y.slot w) 32 p
 
+/-- **What `mle_eval_par` uses of `drain`**, with `S` bytes of stack for a claim: its own dispatch, from the opening to
+the end of the site's wait. `drain`'s contract gives it (`mleDrain_of`). It asks less than the contract: the claims of
+this job allocate nothing. So a host where the runtime `rt` says how much room the heap has can meet it. -/
+def MleDrain [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
+  ∀ (y : MleLayout) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat) (vt wp : BitVec 64)
+    (o : MachineState) (m : MachineData) (slot priv : BitVec 64 → Prop) (out : Int64) (J₀ I stop : MachineState → Prop),
+    0 < y.rows → DispatchAt rt S y.T tbs off (mleJob y vt) cell σ lines wp o m slot priv out J₀ I stop →
+    MleInv y m.dmem → (∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ MleR y (cell + BitVec.ofNat 64 i)) →
+    (∀ stk mem, JobOk (dispOf rt S y.T tbs off (mleJob y vt) cell σ lines 0 m slot priv stop stk mem) (MleJob y)
+      (fun _ ↦ MleR y) (slotW (mleV y))) →
+    (∀ w < y.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) →
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      (∃ σ' lines', DrainEnd S y.T (mleJob y vt) 0 (mleEff (mleEv y) y) (LateFree σ wp y.T tbs) rt σ tbs off lines m
+        { m with dmem := st.data.dmem } σ' lines') ∧ Woken y.T wp σ.thr m.dmem st.data.dmem) o
+
 end
 
 public section
@@ -192,7 +207,14 @@ theorem mle_dispatch (hp : Placed code k) {kE : Nat} (hpE : Placed ProverX64V3Cl
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken y.T wp σ.thr m.dmem st.data.dmem) o :=
   (mle_run hp hpE hb hS' hS tbs vt cell stop).dispatch hd hA (mle_folds hinv.ok hcell fun _ ↦ mleR_notSlot hinv) hJ hnw hinv
 
+/-- `mle_eval_par`'s dispatch from `drain`'s contract (`mle_dispatch`). -/
+theorem mleDrain_of (hp : Placed code k) {kE : Nat} (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE)
+    {rt : Runtime} {off : Nat} {cell : BitVec 64} (hd : DrainSpecMachine rt S cell off) (hb : rt.budget ≤ S')
+    (hS' : 24 ≤ S') (hS : S' + 152 ≤ S) : MleDrain rt S cell off :=
+  fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hA hinv hcell hJ hnw => mle_dispatch hp hpE hd hb hS' hS hA hinv hcell hJ hnw
+
 #guard_axioms mle_dispatch
+#guard_axioms mleDrain_of
 
 end
 

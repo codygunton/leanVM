@@ -15,14 +15,17 @@ proofs hold for each runtime. So they hold for the runtime that also owns the ho
 they are (`Runtime.hold`, with `holeSet`), and there the end of the call has the fact.
 
 - `holeSet`, `holeSet_at`: the hole's bytes that are not data memory at a call are held there.
-- `finishSpecH_of`: `finish`'s contract with `HoleKept` (`FinishSpecH`).
-- `addRootSpecH_of`: `add_root`'s contract with `HoleKept` (`AddRootSpecH`).
+- `finishSpecH_of`: `finish`'s contract with `HoleKept`
+  (`FinishSpecH`). `finishSpecHIn_of`: the same from one runtime to
+  another, with every flag set and only a failed allocation as a stop (`FinishSpecHIn`).
+- `addRootSpecHIn_of`, `addRootSpecH_of`: `add_root`'s contract with `HoleKept` (`AddRootSpecHIn`, `AddRootSpecH`).
 -/
 
 namespace ProverAsm.Commit.X64
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
+open ProverAsm.Contract.Commit.Room
 open LeanVM.Protocol (Digest256)
 
 @[expose] public section
@@ -90,11 +93,31 @@ def FinishSpecH (rt : Runtime) (S lanes : Nat) (E : Bool → Prop) : Prop :=
   ∀ σ st np up ups fp, SpecOrStop (Kraken.label! finishLabel) (FinishPre rt S lanes σ st np up ups fp)
     fun m m' ↦ FinishPost rt S σ st np up ups fp m m' ∧ E m'.df ∧ HoleKept m m'
 
-/-- **`finish` leaves the hole alone**, from its contract for each set of held bytes. -/
-theorem finishSpecH_of (h : ∀ H, FinishSpecF (rt.hold H) S lanes E) : FinishSpecH rt S lanes E := by
-  intro σ st np up ups fp m ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+/-- **`finish`'s contract with the stops `Stp`, from the runtime `rt` to `rt'`**, for a builder with every flag set
+  whose
+nodes from the cut up are `n` bytes: `E` of the direction flag at its return, and the hole left alone. -/
+def FinishSpecHIn (Stp : MachineState → Prop) (rt rt' : Runtime) (S lanes n : Nat) (E : Bool → Prop) : Prop :=
+  ∀ σ st np up ups fp, 32 * lenOf st = n → ∀ m, FinishPre rt S lanes σ st np up ups fp m ∧ FlagsSet m.dmem fp →
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+      FinishPost rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Stp s)
+      ⟨m, Kraken.label! finishLabel⟩
+
+theorem FinishSpecH.toIn (h : FinishSpecH rt S lanes E) (n : Nat) : FinishSpecHIn AtStop rt rt S lanes n E :=
+  fun σ st np up ups fp _ m hm ↦ h σ st np up ups fp m hm.1
+
+/-- A run of `finish` with the hole's bytes held leaves the hole alone. -/
+theorem finish_hold {rt' : Runtime} {Q : MachineState → Prop} {σ : RtState} {st : ProverAsm.Model.Merkle.Builder}
+    {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {m : MachineData}
+    (h : ∀ H, FinishPre (rt.hold H) S lanes (σ.hold H) st np up ups fp m → Eventually (step1 Host.exe)
+      (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+        FinishPost (rt'.hold H) S (σ.hold H) st np up ups fp m s.data ∧ E s.data.df) ∨ Q s)
+      ⟨m, Kraken.label! finishLabel⟩) (hp : FinishPre rt S lanes σ st np up ups fp m) :
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+      FinishPost rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Q s)
+      ⟨m, Kraken.label! finishLabel⟩ := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hp
   have hF := holeSet_at h1
-  refine (h _ (σ.hold (holeSet σ m)) st np up ups fp m ⟨h1.hold hF, h2, h3, h4, h5,
+  refine (h (holeSet σ m) ⟨h1.hold hF, h2, h3, h4, h5,
     regions_holeSet h6 fun r hr i hi => ?_, fun r hr h0 => by rw [holeSet_live]; exact h7 r hr h0, h8⟩).mono
     fun s hs => hs.imp_left fun ⟨a, b, hp, hE⟩ => ?_
   · rcases List.mem_cons.mp hr with rfl | hr
@@ -109,6 +132,19 @@ theorem finishSpecH_of (h : ∀ H, FinishSpecF (rt.hold H) S lanes E) : FinishSp
     rw [holeSet_live] at q9 q10
     exact ⟨a, b, ⟨r, t, np', q1, hr, fun q hq ho => q3 q hq (.inl ho), q4, cap, q5, q6, q7, handed_unhold q8, q9, q10⟩,
       hE, holeKept_of_held hH⟩
+
+/-- **`finish` leaves the hole alone**, from its contract for each set of held bytes. -/
+theorem finishSpecH_of (h : ∀ H, FinishSpecF (rt.hold H) S lanes E) : FinishSpecH rt S lanes E :=
+  fun σ st np up ups fp m hp ↦ finish_hold (fun H ↦ h H (σ.hold H) st np up ups fp m) hp
+
+/-- **With every flag set `finish` stops only if an allocation fails**, and it leaves the hole alone, from its
+  contract for
+each set of held bytes. -/
+theorem finishSpecHIn_of {rt' : Runtime} {Full : Prop} {n : Nat}
+    (h : ∀ H, FinishSpecAt (rt.hold H) (rt'.hold H) Full S lanes n E) :
+    FinishSpecHIn (fun s ↦ AtStop s ∧ Full ∧ AllocStop s) rt rt' S lanes n E :=
+  fun σ st np up ups fp hn m ⟨hp, hf⟩ ↦ finish_hold (fun H hpH ↦ (h H (σ.hold H) st np up ups fp m hn hpH).mono fun _ ↦
+    Or.imp_right fun h ↦ ⟨h.1, h.2.resolve_right fun h' ↦ h' hf⟩) hp
 
 end
 
@@ -157,16 +193,34 @@ def AddRootSpecH (rt : Runtime) (S : Nat) : Prop :=
     (AddRootPre rt S σ sponge proof openings h root)
     fun m m' ↦ AddRootPost rt S σ sponge proof openings h root m m' ∧ HoleKept m m'
 
+/-- **`add_root`'s contract from the runtime `rt` to `rt'`**, for the proof `proof` in the heap `h`, with the hole left
+alone and the proof's capacity at the return as `Cap` says: the run stops only as `Stp` says. -/
+def AddRootSpecHIn (Stp : MachineState → Prop) (Cap : Nat → Prop) (rt rt' : Runtime) (S : Nat) (proof : List UInt8)
+    (h : PsHeap) : Prop :=
+  ∀ σ sponge openings root m, AddRootPre rt S σ sponge proof openings h root m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      (AddRootPost rt' S σ sponge proof openings h root m st.data ∧ HoleKept m st.data) ∧
+      ∃ n, WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 proofOff) 8 n ∧ Cap n) ∨ Stp st)
+    ⟨m, Kraken.label! addRootSym⟩
+
+theorem AddRootSpecH.toIn (hA : AddRootSpecH rt S) (proof : List UInt8) (h : PsHeap) :
+    AddRootSpecHIn (AllocStopIf (proof.length < 2 ^ 61)) (fun _ ↦ True) rt rt S proof h :=
+  fun σ sponge openings root m hm ↦ (hA σ sponge proof openings h root m hm).mono fun _ hs ↦ hs.imp_left fun ⟨a, b, c⟩ ↦
+    ⟨a, b, c, _, c.1.choose_spec.choose_spec.2.1.2.1.1.1, trivial⟩
+
 /-- **`add_root` leaves the hole alone**, from its contract for each set of held bytes. -/
-theorem addRootSpecH_of (hA : ∀ H σ sponge proof openings h root,
-    SpecOrAllocIf (proof.length < 2 ^ 61) (Kraken.label! addRootSym)
-      (AddRootPre (rt.hold H) S σ sponge proof openings h root)
-      (AddRootPost (rt.hold H) S σ sponge proof openings h root)) : AddRootSpecH rt S := by
-  intro σ sponge proof openings h root m ⟨⟨p1, p2, p3, p4, p5, p6, p7⟩, p8, p9, p10⟩
+theorem addRootSpecHIn_of {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop} {proof : List UInt8}
+    {h : PsHeap}
+    (hA : ∀ (H : HoldSet) σ sponge openings root m, AddRootPre (rt.hold H) S σ sponge proof openings h root m →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        AddRootPost (rt'.hold H) S σ sponge proof openings h root m st.data ∧
+        ∃ n, WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 proofOff) 8 n ∧ Cap n) ∨ Stp st)
+        ⟨m, Kraken.label! addRootSym⟩) : AddRootSpecHIn Stp Cap rt rt' S proof h := by
+  intro σ sponge openings root m ⟨⟨p1, p2, p3, p4, p5, p6, p7⟩, p8, p9, p10⟩
   have hF := holeSet_at p3
-  refine (hA _ (σ.hold (holeSet σ m)) sponge proof openings h root m ⟨⟨p1, p2, p3.hold hF,
+  refine (hA _ (σ.hold (holeSet σ m)) sponge openings root m ⟨⟨p1, p2, p3.hold hF,
     proverStateAt_live holeSet_live p4, p5, fun q hq ho => ho.elim (p6 q hq) (holeSet_some ?_), p7⟩, p8, p9, p10⟩).mono
-    fun s hs => hs.imp_left fun ⟨a, b, σ', pv, q1, q2, q3, q4, q5, q6, q7⟩ => ?_
+    fun s hs => hs.imp_left fun ⟨a, b, ⟨σ', pv, q1, q2, q3, q4, q5, q6, q7⟩, hc⟩ => ?_
   · obtain ⟨r, hr, hin⟩ := hq
     obtain ⟨i, hi, rfl⟩ := range_offset hin
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -177,15 +231,28 @@ theorem addRootSpecH_of (hA : ∀ H σ sponge proof openings h root,
       rw [ProverAsm.Commit.X64.Finish.length_digestBytes]
       exact hi
   · obtain ⟨r, rfl, hr, hH⟩ := RtPostRel.unhold q1 hF
-    refine ⟨a, b, ⟨r, pv, hr, proverStateAt_live holeSet_live.symm q2, fun b => ?_,
+    refine ⟨a, b, ⟨⟨r, pv, hr, proverStateAt_live holeSet_live.symm q2, fun b => ?_,
       q4.imp_right fun hq b hb => handed_unhold (hq b hb), fun q hq ho => q5 q hq (.inl ho), q6, q7⟩,
-      holeKept_of_held hH⟩
+      holeKept_of_held hH⟩, hc⟩
     have := q3 b
     rwa [holeSet_live, holeSet_live] at this
+
+/-- `addRootSpecHIn_of` at one runtime, with no bound on the capacity. -/
+theorem addRootSpecH_of (hA : ∀ H σ sponge proof openings h root,
+    SpecOrAllocIf (proof.length < 2 ^ 61) (Kraken.label! addRootSym)
+      (AddRootPre (rt.hold H) S σ sponge proof openings h root)
+      (AddRootPost (rt.hold H) S σ sponge proof openings h root)) : AddRootSpecH rt S :=
+  fun σ sponge proof openings h root m hm ↦
+  (addRootSpecHIn_of (Cap := fun _ ↦ True) (fun H σ sponge openings root m hm ↦
+    (hA H σ sponge proof openings h root m hm).mono fun _ hs ↦ hs.imp_left fun ⟨a, b, c⟩ ↦
+      ⟨a, b, c, _, c.choose_spec.choose_spec.2.1.2.1.1.1, trivial⟩) σ sponge openings root m hm).mono
+    fun _ hs ↦ hs.imp_left fun ⟨a, b, c, _⟩ ↦ ⟨a, b, c⟩
 
 end
 
 #guard_axioms finishSpecH_of
+#guard_axioms finishSpecHIn_of
+#guard_axioms addRootSpecHIn_of
 #guard_axioms addRootSpecH_of
 
 end

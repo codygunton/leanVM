@@ -20,7 +20,8 @@ namespace ProverAsm.Commit.X64.Finish
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle LeanVM.Protocol.KeccakHash
+open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Contract.Commit.Room
+open LeanVM.Protocol.KeccakHash
 open ProverX64V3Clmul.Commit.MerkleBuilderFinish
 open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf usize_leaf eq64 add64 and64)
 
@@ -166,13 +167,15 @@ theorem fresh_flag (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 �
   | r2 + 5, hb2 => simp [Cut.regions_get, fL, rsH] at hb2
 
 /-- **At `h`**: a flag left, to `l`; every flag set, the tail call with the buffer kept, or
-`realloc`, to `rv`. -/
-theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hl0 : 0 < lanes)
+`realloc`, to `rv`, from the runtime `rt` to `rt'`. -/
+theorem fh_step {rt' : Runtime} {Full : Prop} (hw : Weaker rt rt') (hp : Placed code k)
+    (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hl0 : 0 < lanes)
     (hl : lanes ≤ 512) {Sr : Nat}
-    (hreal : ReallocSpec rt Sr) (hSr : Sr + 64 ≤ S) (hdrop : DropSpec rt S) {g : Nat → BitVec 64}
+    (hreal : ReallocTo rt rt' Full Sr (32 * lenOf st)) (hSr : Sr + 64 ≤ S)
+      (hdrop : DropSpec rt' S) {g : Nat → BitVec 64}
     {s : MachineState} (hA : AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g s) :
-    Eventually (step1 Host.exe) (fun s' => FDone rt S σ0 st np up ups fp m0 s' ∨
-      (∃ g', AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt σ0 st np fp m0) g' s') ∨
+    Eventually (step1 Host.exe) (fun s' => FDone rt' Full S σ0 st np up ups fp m0 s' ∨
+      (∃ g', AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt' Full σ0 st np fp m0) g' s') ∨
       (∃ g', AtR k m0 64 σ0 S (Xf st np) fL (PFl rt σ0 st np fp m0) g' s' ∧ g' 20 = g 20 ∧
         g' 21 = g 21)) s := by
   have hS : 64 ≤ S := by omega
@@ -214,7 +217,8 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
       rw [show reg s'.data .rdi = _ from hm.regs .rdi (.ptr 2 272) rfl]
       show (fH.envAt k g s.data).base 2 + BitVec.ofInt 64 272 = _
       rw [Env.base_eq hb2]; rfl
-    refine Eventually.mono (ftail_done h hdrop hpc e1 e2 e3 ((df_leaf hm).trans hdf) hso hσ' ⟨rfl, rfl⟩
+    refine Eventually.mono (ftail_done (h.weak hw) hdrop hpc e1 e2 e3 ((df_leaf hm).trans hdf) hso
+      (hσ'.weak hw) ⟨rfl, rfl⟩
       (fun b hb _ => hb) (np_live h) (fun b hb => .inl hb) hrdi hfpf hft ⟨?_, ?_, ?_, ?_, ?_⟩ ?_ hnw hp0
       hp8 (fun i hi => hX _ (xf_mem hi (nb_lt h))) (fun i hi => .inr (.inr (xf_mem hi (nb_lt h))))
       (fun x hx _ => (dblk h hfpf hx).2.2.1))
@@ -274,16 +278,16 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
     refine Eventually.mono (At2.call hA hm hpc (hreal σ0 (32 * lenOf st))
       ⟨hPc, hrdi ▸ np_live h, hrdi ▸ hmapnp, hrdi ▸ hnw,
         by rw [hrdi]; exact fun i hi hs => hX _ (xf_mem hi hnb) (callee_stack hrt hSr hrsp hs).1,
-        by rw [hrsi]; omega, (df_leaf hm).trans hdf⟩ rfl
+        hrsi, (df_leaf hm).trans hdf⟩ rfl
       (σ := σfR) (res := [(.rax, 23)]) (resM := []) (p := 3) (lim := [(0, 0, 16)]) (clim := [])
       (cp := []) (B := fRv)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ InRange np (32 * lenOf st) a ∨
         (s1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun s2 h => .inr (.inl ⟨_, h⟩)
     intro s2 ⟨⟨σ1, hal⟩, hdf2⟩
-    simp only [hrdi, hrsi] at hal
-    have hpost : RtPostFree rt Sr σ0 σ1 (InRange np (32 * lenOf st)) s1.data s2.data := by
-      rcases hal with ⟨-, hp1, -⟩ | ⟨-, hp1, -⟩
+    simp only [hrdi] at hal
+    have hpost : RtPostFree rt' Sr σ0 σ1 (InRange np (32 * lenOf st)) s1.data s2.data := by
+      rcases hal with ⟨-, -, hp1, -⟩ | ⟨-, hp1, -⟩
       · exact (hp1.mono_rt fun _ h => h.elim).toFree
       · exact hp1
     refine ⟨CallEff.of_rt_free hpost hk0 (fun a h => .inl (.inl h)) (fun a h => relF_out h)
@@ -325,8 +329,8 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
       · exact (hk0.isNoneRt h).elim (fun h => h.elim .inl fun h => .inr (.inr h)) fun h => .inr (.inl h)
       · exact .inr (.inr h)
     · rw [e23]
-      rcases hal with ⟨h0, -, hl⟩ | ⟨h0, -, hH, hal16, hby, hl⟩
-      · exact .inl ⟨h0, hl⟩
+      rcases hal with ⟨h0, hf, -, hl⟩ | ⟨h0, -, hH, hal16, hby, hl⟩
+      · exact .inl ⟨h0, hf, hl⟩
       · refine .inr ⟨h0, hl, ?_, hH.2.1, hal16 4 (by decide) (by omega), fun i hi => ?_⟩
         · rw [Nat.min_self] at hby
           intro i hi
@@ -349,7 +353,8 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
     have e22 : gOf σfL (fH.envAt k g s.data) 22 = g 19 + BitVec.ofNat 64 (g 21).toNat := by
       show BinOp.apply .add .W64 (g 19) (g 21) = _
       rw [add64, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have hσ' := rtIn_leaf hrt hS hX hA hreg hm (lim := []) (by decide +kernel) (by decide) (fun _ _ _ _ h => by obtain ⟨_, hq, _⟩ := h; cases hq) hσ
+    have hσ' := rtIn_leaf hrt hS hX hA hreg hm (lim := []) (by decide +kernel) (by decide)
+      (fun _ _ _ _ h => by obtain ⟨_, hq, _⟩ := h; cases hq) hσ
     refine .done _ (.inr (.inr ⟨_, hA.next (B := fL) hm hpc (σ := σfL) (p := 4) (lim := [])
       (by decide +kernel)
       (fresh_flag h hS hfp (gOf_low rfl |>.trans (base17 hA)) (gOf_low rfl |>.trans h5)

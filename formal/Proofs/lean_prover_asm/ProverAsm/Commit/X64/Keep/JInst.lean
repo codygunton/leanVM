@@ -58,7 +58,8 @@ variable {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes 
 theorem nodes_agree (hB : BuilderAt d p lanes st np up ups fp)
     (ha : ∀ a, InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) a → d'.get? a = d.get? a) :
     ∀ j i v, st.cut ≤ j → j ≤ Nat.log2 st.numLeaves → i < st.width j → st.nodes j i = some v →
-      BytesAt d' (off np (32 * (flatStart st.numLeaves j - flatStart st.numLeaves st.cut + i))) (LeanVM.Protocol.KeccakHash.digestBytes v) := by
+      BytesAt d' (off np (32 * (flatStart st.numLeaves j - flatStart st.numLeaves st.cut + i)))
+        (LeanVM.Protocol.KeccakHash.digestBytes v) := by
   obtain ⟨-, ⟨K, hK, -⟩, -, -, -, -, -, -, -, -, hnw, -, hnodes, -⟩ := hB
   intro j i v hcj hjl hiw hv t ht
   rw [ProverAsm.Commit.X64.Finish.length_digestBytes] at ht
@@ -199,7 +200,8 @@ omit [Kraken.Labels] in
 /-- The flags' block, a builder's block (`BlocksOk`), does not wrap around. -/
 theorem flags_noWrap {os : List (BitVec 64 × Nat)} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {st : Builder}
-    (hla : LiveApart σ d) (hO : BlocksOk σ0 T sc m0 os σ lines (builderRegions (frameAt m0 1344) np up ups fp st).tail) :
+    (hla : LiveApart σ d) (hO : BlocksOk σ0 T sc m0 os σ lines (builderRegions
+      (frameAt m0 1344) np up ups fp st).tail) :
     ∀ f, fp = some f → NoWrap f.1 f.2 := fun f hf => by
   subst hf
   by_cases h0 : 0 < f.2
@@ -309,10 +311,11 @@ theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
 
 omit [Kraken.Labels] in
 /-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them,
-`pin`'s window of `2^b` windows' words, giving a tree `finish` returns with the committed word's nodes (`hfin`). -/
+`pin`'s window of `2^b` windows' words, giving a tree `finish` returns with the committed word's nodes, and every flag
+set (`hfin`). -/
 theorem jFinish {msg : List K}
     (hfin : ∀ b st fp done d, b ≤ 1 → winWords m0 b = winWords m0 pin.b → Model (2 ^ b) st fp done d →
-      ∃ t, st.finish = some t ∧
+      Finish.FlagsSet d fp ∧ ∃ t, st.finish = some t ∧
       t.numLeaves = 2 ^ codeLogOf m0 ∧ t.cut = cutOf (codeLogOf m0) ∧
       ∀ j i, t.cut ≤ j → j ≤ codeLogOf m0 → i < 2 ^ (codeLogOf m0 - j) →
         t.node j i = treeNode (codeLogOf m0)
@@ -320,8 +323,8 @@ theorem jFinish {msg : List K}
     JFinish σ0 T sc lanes m0 msg (JInst σ0 T sc lanes m0 Model pin) := by
   rintro bb ev tb b σ lines d hb hbb ⟨hos, -, -, st, fp, done, hB, hF, hO, hMd⟩
   have hw : bb.2 = 8 * winWords m0 pin.b := congrArg Prod.snd (List.cons.inj hos).1
-  obtain ⟨t, hft, hn, hc, hnode⟩ := hfin b st fp done d.dmem hb (by omega) hMd
-  exact ⟨st, pin.np, pin.up, pin.ups, fp, done, t, hB, hF, hft, hn, hc, hnode, hO.1, fun r hr h0 =>
+  obtain ⟨hset, t, hft, hn, hc, hnode⟩ := hfin b st fp done d.dmem hb (by omega) hMd
+  exact ⟨st, pin.np, pin.up, pin.ups, fp, done, t, hB, hF, hset, hft, hn, hc, hnode, hO.1, fun r hr h0 =>
     let ⟨h1, h2, h3, h4, h5⟩ := hO.2 r hr h0; ⟨h1, h2, h3, h4, not_mem_of_apart h0 h5⟩⟩
 
 #guard_axioms jFrame

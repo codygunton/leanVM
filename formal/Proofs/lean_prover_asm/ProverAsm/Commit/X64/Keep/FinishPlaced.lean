@@ -20,7 +20,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle LeanVM.Parameters
-open ProverX64V3Clmul.Prove.CpuProveExecution
+open ProverX64V3Clmul.Prove.CpuProveExecution ProverAsm.Contract.Commit.Room
 
 @[expose] public section
 
@@ -36,6 +36,17 @@ theorem finishSpecH_placed (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.
     (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) : FinishSpecH rt (Sr + 64) 4 (· = false) :=
   finishSpecH_of fun _ => Finish.finish_specF hpf hre.hold le_rfl (Finish.drop_spec hpd hfree.hold (by omega))
     (by decide) (by decide)
+
+/-- **`finish` at the batch width `4` from the runtime `rt` to `rt'`**, for a builder with every flag set whose nodes
+  from
+the cut up are `n` bytes: it stops only if `realloc` fails, which only `Full` allows. -/
+theorem finishSpecHIn_placed {rt' : Runtime} {Full : Prop} {n : Nat} (hw : Weaker rt rt')
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf)
+    (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressProgress.code kd)
+    (hre : ReallocTo rt rt' Full Sr n) (hfree : FreeSpec rt' Sr) :
+    FinishSpecHIn (fun s => AtStop s ∧ Full ∧ AllocStop s) rt rt' (Sr + 64) 4 n (· = false) :=
+  finishSpecHIn_of fun _ => Finish.finish_specAt hw.hold hpf le_rfl (Finish.drop_spec hpd hfree.hold (by omega))
+    (by decide) (by decide) hre.hold
 
 end
 

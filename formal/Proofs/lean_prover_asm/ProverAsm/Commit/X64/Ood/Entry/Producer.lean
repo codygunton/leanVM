@@ -58,13 +58,17 @@ variable [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp c
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 m1 : MachineData} {k : Nat}
 
-/-- **The producer of `OodPre`**: from `commit_keeping`'s stop to `ood_sample`'s start. -/
-theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpecH rt Sx)
+/-- **The producer of `OodPre`, from the runtime `rt` to `rt'`**: from `commit_keeping`'s stop to `ood_sample`'s start,
+the proof's capacity there as `Cap` says. The run stops only where `add_root` does (`Stp`). -/
+theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop}
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hwk : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (hAR : AddRootSpecHIn Stp Cap rt rt' Sx proof ⟨pv, ⟨0, p⟩, []⟩)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOod rt S σ0 T pool wp cell sc msg sponge proof pv m0 s.data) ∨ AllocStopIf (proof.length < 2 ^ 61) s)
+      AtOod rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
+      ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
@@ -80,8 +84,14 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
       (ProverAsm.Transcript.X64Tier.inRange_add _ hi : Fragment.InFrag m0 2888 _)).1 (.inl hr)).1
   have a : AtCall m0 m1 m2 := ⟨hrsp.trans hfb, hrdi.trans (hfa _), hrsi.trans (hfa _), hdf2.trans hdf, hk,
     by rwa [hfb] at hs⟩
-  refine (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 (root_pre h hSx e c a hroot)).mono
-    fun s hs => hs.imp_left fun ⟨hpc, hrsp3, hpost, hhole⟩ => ⟨hpc.trans hret, ?_⟩
+  refine (hAR σ1 sponge [] (commitRoot m0 msg) m2 (root_pre h hSx e c a hroot)).mono
+    fun s hs => hs.imp_left fun ⟨hpc, hrsp3, ⟨hpost, hhole⟩, hcap⟩ => ⟨hpc.trans hret, ?_, ?_⟩
+  swap
+  · rwa [a.rdi] at hcap
+  replace h : CommitPre rt' S σ0 T pool wp cell sc proveCommitLoc msg m0 :=
+    ⟨h.1, h.2.1, h.2.2.1, RtPre.weak hwk h.2.2.2.1, h.2.2.2.2⟩
+  replace hRt := h.2.2.2.1
+  replace c : Left rt' S σ0 T pool wp cell sc m0 σ1 lines m1 := { c with rt := dispatchRt_weak hwk c.rt }
   obtain ⟨σ2, pv', haft, hps, hdf3, hcs, hframe, hmade⟩ := root_after h hSx e c a hrsp3 hpost hhole
   -- a frame word that neither the commitment nor `add_root` writes, and one that the commitment leaves
   have hword : ∀ o v, o + 8 ≤ 2888 → (o + 8 ≤ 960 ∨ 1248 ≤ o) → WordAt m1.dmem (frameAt m0 o) 8 v →
@@ -107,6 +117,17 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
     (rootObserved_ground e.ground _) hps (root_inTask h hSx e c a hpost (c.inTask hS h e)), haft, ⟨h120, h136⟩,
     hdat.step (fun i hi => hframe 2720 168 (by decide) (by decide) _
       (ProverAsm.Transcript.X64Tier.inRange_add _ hi)) fun r h0 hr _ => hmade r h0 hr⟩
+
+/-- **The producer of `OodPre`**: from `commit_keeping`'s stop to `ood_sample`'s start. -/
+theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : AddRootSpecH rt Sx)
+    (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
+    (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+      AtOod rt S σ0 T pool wp cell sc msg sponge proof pv m0 s.data) ∨ AllocStopIf (proof.length < 2 ^ 61) s)
+      ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  (ood_entryIn hp ProverAsm.Contract.Commit.Room.Weaker.rfl (hAR.toIn _ _) hSx h e hq hdf).mono fun _ hs =>
+    hs.imp_left fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩
 
 /-- **The sizes for which 3673 to 3748 stops only at a failed allocation**: a short proof, few threads, and a stack of
 at least `2^16` words (`mle_eval_par` cuts it in rows of `2^10`). -/
@@ -178,6 +199,7 @@ end
 
 end
 
+#guard_axioms ood_entryIn
 #guard_axioms ood_entry
 #guard_axioms parFits_of
 #guard_axioms entry_ood

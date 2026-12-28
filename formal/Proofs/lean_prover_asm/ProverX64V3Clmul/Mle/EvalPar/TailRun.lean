@@ -24,12 +24,10 @@ open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 
 @[expose] public section
 
-/-- **The tail's end**: back at the return address with RSP `8` above the entry's and `TailPost`,
-or at the stop of a failed allocation. -/
+/-- **The tail's end**: back at the return address with RSP `8` above the entry's and `TailPost`. -/
 def TailGoal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (table : List K) (pt : List E) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TailPost rt S σ X lines table pt m0 st.data) ∨
-    AllocStop st
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TailPost rt S σ X lines table pt m0 st.data
 
 end
 
@@ -409,8 +407,8 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       hst (hb0.fb_scratch (by unfold InRange at hin ⊢; omega))
     rw [hd10, hkeep9 _ (hnot h.low) (hmid8.kept_at o1 o2 o3) (hmid8.not_own o1 o2 o3) hst, hs78 _ hn8, hd7,
       hkeep6 _ (hnot h.high) (hmid5.kept_at o1 o2 o3) (hmid5.not_own o1 o2 o3) hst]
-  refine .done _ (.inl ⟨?_, ?_, ⟨⟨σ3, linesc, hmid10, hnew⟩, fun q hq ↦ ?_,
-    hm10.df.trans hdf9, bytes_of_limbs hrnw ?_ ?_ ?_ h.val⟩⟩)
+  refine .done _ ⟨?_, ?_, ⟨⟨σ3, linesc, hmid10, hnew⟩, fun q hq ↦ ?_,
+    hm10.df.trans hdf9, bytes_of_limbs hrnw ?_ ?_ ?_ h.val⟩⟩
   · rw [hpc10]
     exact ProverX64V3Clmul.Calib.load_ret (m := st9.data) (rest := []) hstk fun j hj ↦ hmid9.saves.ret j hj
   · show st10.data.regs.get64 .rsp = _

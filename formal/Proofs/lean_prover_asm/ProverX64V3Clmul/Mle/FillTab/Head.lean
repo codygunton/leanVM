@@ -295,12 +295,13 @@ theorem not_written {env : Env} {S' : SState} (hb : env.regions[0]? = some (fb m
   cases hb'
   exact ha ((Runtime.inRange_iff (by omega)).mpr ⟨by omega, by omega⟩)
 
-/-- **The entry**: `n < 16` meets the contract through `fill_eq_doubling`, the asserts stop, and
-`n ≥ 16` reaches `malloc` for `low` (`AtLow`). -/
-theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (hpre : FillTabPre rt S Sc σ X lines r m0)
-    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ := by
+/-- **The entry**: `n < 16` returns with the postcondition through `fill_eq_doubling`, the asserts hold, and `n ≥ 16`
+reaches `malloc` for `low` (`AtLow`). -/
+theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {R : MachineState → Prop}
+    (hEnd : ∀ st, st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data → R st)
+    (cont : 16 ≤ r.length → ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
@@ -340,32 +341,31 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     rw [show env0.mem0 = m0.dmem from rfl, show env0.base 1 = gotAddr "malloc" from rfl,
       Nat.zero_add, hGw.byte hi]
     rw [Sym.eval, Sym.byteOf, Nat.pow_mul]
-  have hpow : 2 ^ r.length < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
-  have h16 : (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = true → 16 ≤ r.length := fun hc2 ↦ by
-    rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow (by decide)] at hc2
-    simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt] at hc2
-    by_contra hlt
-    have : 2 ^ r.length ≤ 2 ^ 15 := Nat.pow_le_pow_right (by decide) (by omega)
-    omega
+  have hpow0 : 2 ^ r.length < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hshl : BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m0 .rsi) = reg m0 .rcx := by
+    rw [hpre.rsi, hpre.rcx, FillDbl.shl_ofNat (by omega) (by omega), Nat.one_mul]
   refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
-  · -- The assert holds: `out` has `2 ^ n` entries.
+  · -- The assert fails: `assert_failed`.
     obtain ⟨-, hc, -⟩ := h
     simp only [CondsOk, AllOf, and_true] at hc
-    change (!CmpOp.apply .eq .W64 (reg m0 .rcx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m0 .rsi))) = true at hc
-    rw [hpre.rcx, hpre.rsi, ProverX64V3Clmul.Trace.shl_apply _ _ (by omega), Nat.mul_one,
-      ProverX64V3Clmul.Trace.eq_apply hpow hpow] at hc
-    simp at hc
-  · -- `n ≤ 9` is dead: here `n ≥ 16`.
+    change (!CmpOp.apply .eq .W64 (reg m0 .rcx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m0 .rsi))) = true
+      at hc
+    rw [hshl] at hc
+    simp [CmpOp.apply] at hc
+  · -- `n ≤ 9`: `panic_fmt`.
     obtain ⟨-, hc, -⟩ := h
     simp only [CondsOk, AllOf, and_true] at hc
     obtain ⟨hc1, hc2, -⟩ := hc
-    have hn16 := h16 hc2
+    change (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = true at hc2
     change (CmpOp.apply .ult .W64 (reg m0 .rsi) (BitVec.ofNat 64 9) ||
       CmpOp.apply .eq .W64 (reg m0 .rsi) (BitVec.ofNat 64 9)) = true at hc1
+    rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow0 (by decide)] at hc2
     rw [hpre.rsi, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide),
       ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide)] at hc1
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt] at hc2
     simp only [Bool.or_eq_true, decide_eq_true_eq] at hc1
+    have : 2 ^ r.length ≤ 2 ^ 9 := Nat.pow_le_pow_right (by decide) (by omega)
     omega
   · -- `malloc` for `low`.
     obtain ⟨hm, hc, hpc⟩ := h
@@ -373,10 +373,17 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     have hk := hm.kept_ro hwf0
     have hsame : SameOutside m0.dmem st.data.dmem (InRange (fb m0) 240) := fun q hq ↦
       hm.get?_mem0_ro hwf0 (not_written rfl entry_writes.1 (by rw [hfb]; omega) hq)
+    have hpow : 2 ^ r.length < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
     have hn16 : 16 ≤ r.length := by
       simp only [CondsOk, AllOf, and_true] at hc
-      exact h16 hc.2.1
-    exact cont st {
+      obtain ⟨-, hc2, -⟩ := hc
+      change (!CmpOp.apply .ult .W64 (reg m0 .rcx) (BitVec.ofNat 64 65536)) = true at hc2
+      rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply hpow (by decide)] at hc2
+      simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt] at hc2
+      by_contra hlt
+      have : 2 ^ r.length ≤ 2 ^ 15 := Nat.pow_le_pow_right (by decide) (by omega)
+      omega
+    exact cont hn16 st {
       pc := hpc.1
       ret := hpc.2
       rsp := by
@@ -455,7 +462,7 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     simp only at hpc
     subst hpc
     refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF r d hfill)
-      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (.inl ⟨?_, ?_, ?_⟩)
+      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (hEnd _ ⟨?_, ?_, ?_⟩)
     · rw [hpc']
       exact retOf_congr hrsp fun j hj ↦ hsame _ fun hin ↦ by
         rw [Runtime.inRange_iff (by rw [hfb]; omega), hfb, toNat_add (by omega)] at hin
@@ -473,6 +480,13 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
             exact hq (.inl (hpre.scratch_of (by rw [h152]; omega) (by rw [h152]; omega) hst))]
         exact hsame q fun hin ↦ hq (.inl (hpre.scratch_of (by rw [hfb]; omega)
           (by rw [hfb]; omega) hin))
+
+/-- **The entry**, to the end of a run (`Goal`). -/
+theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
+    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
+  headR hp hpF hpre (fun _ ↦ .inl) fun _ ↦ cont
 
 end
 

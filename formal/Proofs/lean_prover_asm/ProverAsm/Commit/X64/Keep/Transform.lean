@@ -977,16 +977,18 @@ def SinkReadyAt (S : Nat) (rt : Runtime) (Sr Ss : Nat) (σ0 : RtState) (T : Nat)
 /-- **At `transform`'s call** from `cL` (`wL`'s leaf), the window `w = g48` of `2^b` (`b = g38`): the runtime after
 the dispatches so far, the table, the window's buffer and `J` as at the cut, the window's buffer off the job's
 `Fresh`, and `TransformPre` for `keepArgs` with `Sr + 8 ≤ S` bytes of stack and its sink's clauses from `J`
-(`SinkReadyAt`). -/
-theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+(`SinkReadyAt`). The cut and the runtime at the call are at `rt0`, and `TransformPre` at a runtime `rt` with a weaker
+invariant. -/
+theorem transform_preAt {rt0 : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt0 rt)
+    (h : CommitPre rt0 S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt0 σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0))
     (hm : Match (cL.envAt k g st.data) wL.S0 st1.data) :
-    ∃ σ lines ev tb, DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
+    ∃ σ lines ev tb, DispatchRt rt0 σ0 σ pool wp cell T sc [] lines m0 st1.data ∧
       NttL σ0 m0 σ T lines (g 42, 8 * winWords m0 (g 38).toNat) ev tb st1.data ∧
       FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) st1.data ∧
       OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧
@@ -1019,7 +1021,9 @@ theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
   have hs1 := hm.sameOutside_within hA.wf hwr
   have hWL : ∀ a, InLim (cL.envAt k g st.data) limL a → SlotW m0 a := fun a ha =>
     slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha
-  have hrt1 := dispatchRt_walk h hS8 hrt hk hs1 hWL
+  have hrt0 := dispatchRt_walk h hS8 hrt hk hs1 hWL
+  have hrt1 := hrt0.weak hw
+  replace h := h.weak hw
   have hrsp := rsp_frag hA hrs hm rsp
   have hfs := fragSame_leaf h hA hrs (by decide) hm (by decide) hwr
   have hfb1 := hfb.keep hfb.1 hk
@@ -1035,7 +1039,7 @@ theorem transform_preAt (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     hJF _ _ _ _ _ _ hJ hk
     (hs1.mono fun a ha => ⟨prot_frame h hS8 (slotW_frag h (hWL a ha)),
       (lim_frame h h0 (o := 1344) (n := 328) (by decide) (by decide) ha).2⟩)
-  refine ⟨σ, lines, ev, tb, hrt1, ⟨hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
+  refine ⟨σ, lines, ev, tb, hrt0, ⟨hN1, fun r hr hn => ⟨(hft r hr hn).1.keep (hft r hr hn).1.1 hk,
     (hft r hr hn).2⟩⟩, hfb1, hlb, hJ1, ?_⟩
   -- the registers and the words `wL` wrote
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl

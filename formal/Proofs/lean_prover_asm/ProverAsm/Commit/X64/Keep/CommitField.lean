@@ -70,6 +70,36 @@ tables and the first window. -/
 def commitRoom (m : MachineData) : Nat :=
   Merkle.newRoom (2 ^ codeLogOf m) + (Standard.stdRoom (codeLogOf m) + blockRoom (8 * winWords m 0))
 
+/-- **The callees up to the first window**, from the placed code: `new`, `standard` and the window's `malloc` take
+`commitRoom` bytes of the room (`Rooms`), and `a` bytes are left. -/
+theorem keepCallees_placed (hP : CodePlaced commitCode) {R : Nat → Runtime} {F : Prop} (hR : Rooms R F S0)
+    (hb : rt.budget ≤ S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat}
+    (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K}
+    {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m) (a : Nat) :
+    KeepCallees (R (commitRoom m + a)) (R a) F S 4 m := by
+  have hC := CommitCode.of_placed hP
+  obtain ⟨-, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
+  obtain ⟨_, hpN⟩ := hC.builderNew
+  obtain ⟨_, hpK⟩ := hC.sink.keccakF
+  obtain ⟨_, hpS⟩ := hC.standard
+  obtain ⟨_, hpI⟩ := hC.f64Inv
+  obtain ⟨_, hpG⟩ := hC.frobenius
+  have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _
+  have hs1 := he.standard
+  have hr1 := he.runtime
+  have hwin : ∀ b, winWords m b ≤ winWords m 0 := fun b =>
+    Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le_sub_left (Nat.zero_le _) _))
+  rw [show commitRoom m + a = Merkle.newRoom (2 ^ codeLogOf m) + (Standard.stdRoom (codeLogOf m) +
+    (blockRoom (8 * winWords m 0) + a)) by unfold commitRoom; omega]
+  exact ⟨_, _, _, _, _, hR.weak (Nat.le_add_left _ _), hR.weak (Nat.le_add_left _ _), hR.weak (Nat.le_add_left _ _),
+    ⟨he.new, Merkle.new_specAt hpN (hpN.label (j := 0) rfl) le_rfl hR
+      (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK) _⟩,
+    ⟨by omega, Standard.standard_specAt hpS le_rfl (Nat.le_max_right _ _) hR.weak
+      (fun n a hn => (hR.malloc n a hn).up hi) (hmc.up hi) (hms.up hi)
+      (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) _ ((hfree _).up (by omega)) _⟩,
+    hr1, fun b _ => (hR.malloc _ a (winWords_pos h b)).of_weak
+      (hR.weak (by unfold blockRoom; have := hwin b; omega))⟩
+
 /-- **The commitment's run to its first call of `transform`, with its exact stops**, for the placed code: from
 `commit_field`'s start to the entry of `transform`, called at 3567, where all premises of `transform`'s contract hold
 with the Merkle sink's placed code and the stacks of `StackBudget.lean` (`TransformCall`).
@@ -93,29 +123,9 @@ theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
         TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data ∧
           ∃ σ, (R a).Inv σ s.data.dmem) ∨ KeepStop F m s)
       ⟨m, Host.addrOf (k + 3267)⟩ := by
-  have hC := CommitCode.of_placed hP
   obtain ⟨hs, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
-  obtain ⟨_, hpN⟩ := hC.builderNew
-  obtain ⟨_, hpK⟩ := hC.sink.keccakF
-  obtain ⟨_, hpS⟩ := hC.standard
-  obtain ⟨_, hpI⟩ := hC.f64Inv
-  obtain ⟨_, hpG⟩ := hC.frobenius
-  have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _
-  have hs1 := he.standard
   have hr1 := he.runtime
-  have hwin : ∀ b, winWords m b ≤ winWords m 0 := fun b =>
-    Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le_sub_left (Nat.zero_le _) _))
-  have hc : KeepCallees (R (commitRoom m + a)) (R a) F S 4 m := by
-    rw [show commitRoom m + a = Merkle.newRoom (2 ^ codeLogOf m) + (Standard.stdRoom (codeLogOf m) +
-      (blockRoom (8 * winWords m 0) + a)) by unfold commitRoom; omega]
-    exact ⟨_, _, _, _, _, hR.weak (Nat.le_add_left _ _), hR.weak (Nat.le_add_left _ _), hR.weak (Nat.le_add_left _ _),
-      ⟨he.new, Merkle.new_specAt hpN (hpN.label (j := 0) rfl) le_rfl hR
-        (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK) _⟩,
-      ⟨by omega, Standard.standard_specAt hpS le_rfl (Nat.le_max_right _ _) hR.weak
-        (fun n a hn => (hR.malloc n a hn).up hi) (hmc.up hi) (hms.up hi)
-        (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) _ ((hfree _).up (by omega)) _⟩,
-      hr1, fun b _ => (hR.malloc _ a (winWords_pos h b)).of_weak
-        (hR.weak (by unfold blockRoom; have := hwin b; omega))⟩
+  have hc := keepCallees_placed hP hR hb hmc hms hfree hS (h.weak ((hR.weak (Nat.le_add_left _ _)).trans hw)) a
   exact transform_premises_at_commit hp hw hc he.transform (by decide) (by decide) h ho
     (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb ((h.weak hc.weaker).weak hw)
       (by omega) hI)
