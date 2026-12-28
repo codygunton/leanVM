@@ -190,11 +190,11 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
     | some g =>
       cases hstep rfl
       refine ⟨fun p hs hp ↦ hTo p hp hs, fun i hi ⟨b, hb, hin⟩ ↦ ?_, fun p hp ht ↦ ?_⟩
-      · exact not_both ((htab.2.coff b hb).1 lookupL hlkm) hlkA.1 (htab.2.blk b hb).2.1 (inRange_off0 hi) hin
+      · exact FindProof.not_both ((htab.2.coff b hb).1 lookupL hlkm) hlkA.1 (htab.2.blk b hb).2.1 (inRange_off0 hi) hin
       · rcases ht with ht | ⟨g', hg, b, hb, hin⟩
-        · exact not_both hTap honw hTnw hp ht
+        · exact FindProof.not_both hTap honw hTnw hp ht
         · cases hg
-          exact not_both (hbap h rfl b hb) honw (htab.2.blk b hb).2.1 hp hin
+          exact FindProof.not_both (hbap h rfl b hb) honw (htab.2.blk b hb).2.1 hp hin
     | none =>
       have key : ∀ p, ¬ σ.own p → (m0.dmem.get? p).isSome → ¬ InRegions (h.blocks babyTable) p := fun p ho hm hb ↦
         (hfr rfl p hb).elim ho (not_isNone_of_isSome hm)
@@ -204,7 +204,7 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
         · exact hTo p (.inl ht) hs
         · cases hg; exact key p (hsown0 p hs) (hsmap p hs) hb
       · rcases ht with ht | ⟨g', hg, hb⟩
-        · exact not_both hTap honw hTnw hp ht
+        · exact FindProof.not_both hTap honw hTnw hp ht
         · cases hg
           exact key p (hnown p ⟨_, List.mem_singleton_self _, hp⟩) (homap.isSome_of_inRange hp) hb
   -- `b0`: the pushes.
@@ -282,21 +282,22 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
     have O : TabOut C V S σ σ2 tb h m0 st3.data :=
       (hread.out T hrt1 htab2).from hrt hk01 hh01 hd3
     obtain ⟨hgS, hlkB, hoO⟩ := hblkS htab2 O.step O.fresh
-    have hag2 : ∀ p, ¬ TableMem (some h) p → st3.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ↦ by
+    have hag2 : ∀ p, ¬ TableMem (some h) p → ¬ σ.own p → st3.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ho ↦ by
       rw [hd3]
       rcases hread with ⟨-, -, hd⟩ | ⟨-, g, hg, H'⟩
       · rw [hd]
-      · cases hg; exact H'.same p hp
+      · cases hg; exact H'.same p fun h ↦ h.elim hp ho
     refine cont st3 σ2 h ⟨by rw [hpc3]; congr 1, e_rsp3, r3 .rdi (by simp), r3 .rsi (by simp),
       r3 .rdx (by simp), r3 .r13 (by simp), hdf3', ((hF01.trans (hread.frame hrt1)).congr hd3).mono (fun p hp ↦ hp.elim (hW01' p) False.elim)
         fun p hp ↦ hp.elim False.elim id, fun p _ _ hm ↦ by rw [hd3]; exact hread.kept p (hk01 p hm), O, ?_, fun i hi ↦ ?_, hoO⟩
-    · refine hpu1.of_agree (by omega) htop fun p h1 h2 ↦ hag2 p (hgS p ?_)
-      rw [hsr]; omega
+    · refine hpu1.of_agree (by omega) htop fun p h1 h2 ↦ ?_
+      have hs : scratchRet m0 S p := by rw [hsr]; omega
+      exact hag2 p (hgS p hs) (hrt.2.2.2.1 p hs)
     · have hi' : i < 16 := by simpa [Field.Inv.spillBytes] using hi
-      rw [hag2 _ fun ht ↦ ?_, hag01 _ (hcS _ (hlkC i hi'))]
+      rw [hag2 _ (fun ht ↦ ?_) (hlkA.2.2 i hi'), hag01 _ (hcS _ (hlkC i hi'))]
       · exact hlk0 i hi
       · rcases ht with ht | ⟨g, hg, ht⟩
-        · exact not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
+        · exact FindProof.not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
         · cases hg; exact hlkB i hi' ht
   -- The table is not seen: `OnceLock::initialize`.
   obtain ⟨rfl, rfl, rfl, hd2⟩ : tb' = none ∧ tb = none ∧ σ = σ2 ∧ st2.data.dmem = st1.data.dmem := by
@@ -402,7 +403,7 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
       (by rw [hlk0 i hi]; rfl)]
     · exact hlk0 i hi
     · rcases ht with ht | ⟨g, hg, ht⟩
-      · exact not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
+      · exact FindProof.not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
       · cases hg; exact hlkB i hi' ht
 
 end

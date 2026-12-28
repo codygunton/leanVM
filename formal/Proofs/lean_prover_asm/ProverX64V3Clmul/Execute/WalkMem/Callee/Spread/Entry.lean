@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.HeadStep
 
 /-!
@@ -30,23 +31,6 @@ public section
 
 section
 variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
-
-/-- **A `u32` a leaf writes whole.** -/
-theorem word_written4 (hm : Match env S st) {r : Nat} {b : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (b, sz)) {o : Nat} (hle : o + 4 ≤ sz) {v : Sym}
-    (hw : ∀ i < 4, findWrite r (o + i) S.mem = some (v, i)) (hv : (v.eval env).toNat < 2 ^ 32) :
-    WordAt st.dmem (b + BitVec.ofNat 64 o) 4 (v.eval env).toNat :=
-  wordAt_of_digits (by simpa using hv) fun i hi ↦ by
-    have := hm.bytesAt_write hb hle hw i (by simpa using hi)
-    simp only [List.getElem_map, List.getElem_range] at this
-    rw [this]
-    unfold Sym.byteOf
-    rw [Nat.pow_mul]
-
-omit [Kraken.Labels] in
-theorem trunc32_toNat (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat = x.toNat % 2 ^ 32 := by
-  simp [UnOp.apply, ext, low, Width.bits]
-  exact lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by decide)
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.Find.Eval
+public import ProverX64V3Clmul.Hints.RunKit
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Pool.Basic
@@ -52,6 +53,11 @@ structure Co.At (c : Co) (d : DataMem) : Prop where
   tag : ∀ i < c.n, d.get? (c.tags + BitVec.ofNat 64 i) = some c.t.tags[i]!
   slotsNW : NoWrap c.slots (16 * c.n)
   tagsNW : NoWrap c.tags c.n
+
+/-- **The index's tags and slots are the run's to read** in the memory `d`. -/
+structure CoRd (C : RunCfg) (c : Co) (d : DataMem) : Prop where
+  tags : ∀ i < c.n, C.Rd d (c.tags + BitVec.ofNat 64 i)
+  slots : ∀ i < 16 * c.n, C.Rd d (c.slots + BitVec.ofNat 64 i)
 
 /-- The loops' fixed registers. -/
 structure Regs (c : Co) (E bound x s : BitVec 64) (m : MachineData) : Prop where
@@ -279,16 +285,16 @@ theorem kOf_eq {a : K} {y : BitVec 64} (h : a.lane.toBitVec = y) : a = kOf y := 
     exact UInt64.toBitVec_inj.mp (h.trans (UInt64.toBitVec_ofBitVec y).symm)
 
 /-- **`b9`**: the count `d + 1` and `y / g`; past 64 divisions on to `b5`, else to the head. -/
-theorem step9 (hp : Placed code k) (hdk : DfKept)
-    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) {R : MachineState → Prop}
+theorem step9 (hp : Placed code k) {C : RunCfg} (hC : C.Ok)
+    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) (hfE : ∀ i < 88, C.Mine (E - 80#64 + BitVec.ofNat 64 i)) {R : MachineState → Prop}
     {d : Nat} {y : BitVec 64} {st : MachineState} (hst : In k c E bound x s d1 b9Offset st)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 d) (hy : reg st.data .r15 = y) (hd : d < 64)
     (hhead : ∀ st', In k c E bound x s d1 b10Offset st' → reg st'.data .rdx = BitVec.ofNat 64 (d + 1) →
-      reg st'.data .r15 = divB y → d + 1 < 64 → Eventually (step1 Host.exe) R st')
-    (hmiss : ∀ st', In k c E bound x s d1 b5Offset st' → d + 1 = 64 → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .r15 = divB y → d + 1 < 64 → Eventually C.tr R st')
+    (hmiss : ∀ st', In k c E bound x s d1 b5Offset st' → d + 1 = 64 → Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hwf : (stkEnv E st.data 0).WF := stk_wf (hst.mem ▸ hfr)
-  refine run_block hdk (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) p9.run hwf
+  refine run_blk hC (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) p9.run hwf (.cons (.of_mine hfE) .nil)
     (fun _ h ↦ by rw [p9_exit] at h; cases h) hst.pc (stk_match (ret := 0) hst.regs.rsp)
     fun st' hm hpc hdf ↦ ?_
   rw [p9_exit] at hpc

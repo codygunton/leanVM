@@ -30,7 +30,7 @@ open ProverAsm.Model.Segments (SegMem)
 
 /-- **`HeapBaseSpec`'s postcondition for the model's result `r`**: `Ok (b, s')` the machine `s'`
 and `Ok b` at the result; an error some machine of the entry's rows and own ranges and a fault's tag. -/
-def Res [Kraken.Labels] (c : Ctx) (m' : MachineData) : Except ProverAsm.Model.Execute.Fault
+def Res [Host] (c : Ctx) (m' : MachineData) : Except ProverAsm.Model.Execute.Fault
     (Nat × SegMem GPow) → Prop
   | .ok (b, s') => SegCallPost c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb s'
       (InRange c.out faultBytes) (fun _ m' ↦
@@ -44,17 +44,17 @@ def Res [Kraken.Labels] (c : Ctx) (m' : MachineData) : Except ProverAsm.Model.Ex
 `heap_base`; or a stop. -/
 def Goal [Host] (c : Ctx) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = c.R + 8#64 ∧
-    Res c st.data (ProverAsm.Model.Execute.heapBaseS (M := SegMem GPow) c.cell c.s)) ∨ AtStop st
+    Res c st.data (ProverAsm.Model.Execute.heapBaseS (M := SegMem GPow) c.cell c.s)) ∨ c.E.Stp st
 
 end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
+variable [Host] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
   {tb1 : Option GPowHdr} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
   {rt0 : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem retOk_iff {S : SState} : retOk S = true ↔
     S.reg .rsp = some (.ptr 0 88) ∧ S.reg .rbx = some (.load 0 32 8) ∧
     S.reg .r12 = some (.load 0 40 8) ∧ S.reg .r13 = some (.load 0 48 8) ∧
@@ -169,7 +169,7 @@ theorem _root_.NativeRustcX64.Sym.Match.wordAt_written {env : Env} {S : SState} 
     unfold Sym.byteOf
     rw [Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The result's region in the body's environment. -/
 theorem henv_out {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} :

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopProbe
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Entry
 
@@ -41,28 +42,6 @@ theorem not_written [Kraken.Labels] {env : Env} {S : SState} {a : BitVec 64}
     (h : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) →
       ¬ InRange (b + BitVec.ofNat 64 w.off) w.n a) : ¬ Written env S a :=
   fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ h w hw b sz hb (inRange_add h1 h2)
-
-/-- **A part of a range** apart from another. -/
-theorem apart_sub {a b : BitVec 64} {n m o k : Nat} (h : Apart a n b m) (hnw : NoWrap b m)
-    (hk : o + k ≤ m) (hk0 : 0 < k) : Apart a n (b + BitVec.ofNat 64 o) k := by
-  unfold Apart NoWrap at *
-  rw [toNat_add_of_lt (by omega)]
-  omega
-
-/-- `4 n` (`shlq $2`). -/
-theorem eval_shl2 (n : Nat) :
-    BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 2) = BitVec.ofNat 64 (4 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  simp [BinOp.apply, low, ext, Width.bits, shiftCount, shiftMask, Nat.shiftLeft_eq]
-  omega
-
-/-- **Two parts of a range** at separate offsets are apart. -/
-theorem apart_offs {b : BitVec 64} {m o k o' k' : Nat} (hnw : NoWrap b m) (h1 : o + k ≤ m)
-    (h2 : o' + k' ≤ m) (hk : 0 < k) (hk' : 0 < k') (hs : o + k ≤ o' ∨ o' + k' ≤ o) :
-    Apart (b + BitVec.ofNat 64 o) k (b + BitVec.ofNat 64 o') k' := by
-  unfold Apart NoWrap at *
-  rw [toNat_add_of_lt (by omega), toNat_add_of_lt (by omega)]
-  omega
 
 variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 

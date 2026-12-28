@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Hints.DlogProof
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.HintsBoundedDlog
 open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters
-open ProverX64V3Clmul.Hints.FindProof (Co Co.At kOf homeOf probe_loop find_of_empty find_of_found
+open ProverX64V3Clmul.Hints.FindProof (Co Co.At CoRd kOf homeOf probe_loop find_of_empty find_of_found
   kOf_eq slot_some)
 
 @[expose] public section

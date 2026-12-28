@@ -107,7 +107,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {C : RunCfg} {k : Nat}
 
 /-- The entry's environment: the frame, the `GPow`. -/
 abbrev entryEnv (m0 : MachineData) : Env :=
@@ -115,17 +115,19 @@ abbrev entryEnv (m0 : MachineData) : Env :=
 
 /-- **`b0` and `b7`**: from the entry with a `GPow` at RDI, the pushes, the coarse index's
 registers, and at the loop's head `b10` with `d = 0`, `y = x`. -/
-theorem entry (hp : Placed code k) (hdk : DfKept) {S : Nat} {m0 : MachineData} {h : GPowHdr}
+theorem entry (hp : Placed code k) (hC : C.Ok) {S : Nat} {m0 : MachineData} {h : GPowHdr}
     {t : GPow} (hstk : StackOk m0 (S + 80)) (hdf : m0.df = false)
     (hg : GPowAt m0.dmem (reg m0 .rdi) h t) (hinv : t.Inv) (hamap : Mapped m0.dmem (reg m0 .rdi) gpowBytes)
     (hdis : Disjoint (stackRegion m0 (S + 80) :: (reg m0 .rdi, gpowBytes) :: h.blocks t))
+    (hfE : ∀ i < 88, C.Mine (rspOf m0 - 80#64 + BitVec.ofNat 64 i))
+    (hgE : ∀ d, ∀ i < gpowBytes, C.Rd d (reg m0 .rdi + BitVec.ofNat 64 i))
     {R : MachineState → Prop}
     (cont : ∀ st, In k (coarseOf h t) (rspOf m0) (reg m0 .rdx) (reg m0 .rsi) (reg m0 .r13)
       st.data.dmem b10Offset st → (coarseOf h t).At st.data.dmem →
       reg st.data .rdx = BitVec.ofNat 64 0 → reg st.data .r15 = reg m0 .rsi →
       Pushed m0 st.data.dmem → SameOutside m0.dmem st.data.dmem (InRange (rspOf m0 - 40#64) 40) →
-      Kept m0.dmem st.data.dmem → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Kraken.label! gpowFindLabel⟩ := by
+      Kept m0.dmem st.data.dmem → Eventually C.tr R st) :
+    Eventually C.tr R ⟨m0, Kraken.label! gpowFindLabel⟩ := by
   obtain ⟨hT, htop, hmap⟩ := hstk
   set E := rspOf m0 with hE
   set a := reg m0 .rdi with ha
@@ -190,10 +192,8 @@ theorem entry (hp : Placed code k) (hdk : DfKept) {S : Nat} {m0 : MachineData} {
     rw [show gpowFindLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
   rw [hentry]
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match (entryEnv m0) pE.out st.data ∧
-      PcOk (entryEnv m0) pE.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 pE.run hwf
-    (fun _ h ↦ by rw [pE_exit] at h; cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
-    fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
+  refine run_blkRo hC [1] hk0 pE_ro hwf rfl (.cons (.of_mine hfE) (.cons (.of_rd (by decide) (hgE _)) .nil))
+    (fun _ h ↦ by rw [pE_exit] at h; cases h) rfl hm0 fun st1 hm1 hpc1 hdf1 ↦ ?_
   obtain ⟨hrsp1, hrbx1, hrcx1, hr81, hr91, hrax1, hr101, hr111, hrsi1, hrdi1, hr131⟩ := pE_regs
   rw [pE_exit] at hpc1
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low, Width.bits, BitVec.setWidth_eq, l96] at hpc1
@@ -269,10 +269,8 @@ theorem entry (hp : Placed code k) (hdk : DfKept) {S : Nat} {m0 : MachineData} {
     show a + BitVec.ofInt 64 0 = a
     rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
   have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st ↦ Match (Env.ofMachine st1.data [(a, gpowBytes)]) p7.out st.data ∧
-      PcOk (Env.ofMachine st1.data [(a, gpowBytes)]) p7.exit (Host.addrOf (k + b7Offset + b7.length)) st)
-    hk7 p7.run hwf7 (fun _ h ↦ by rw [p7_exit] at h; cases h) hpc1 hm7
-    fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
+  refine run_blkRo hC [0] hk7 p7_ro hwf7 rfl (.cons (.of_rd (by decide) (hgE _)) .nil)
+    (fun _ h ↦ by rw [p7_exit] at h; cases h) hpc1 hm7 fun st2 hm2 hpc2 hdf2 ↦ ?_
   rw [p7_exit] at hpc2
   simp only [PcOk] at hpc2
   obtain ⟨hr142, hrdx2, hr152, hk2⟩ := p7_regs
@@ -313,8 +311,9 @@ theorem entry (hp : Placed code k) (hdk : DfKept) {S : Nat} {m0 : MachineData} {
 
 /-- **`b17`**: the result's flag, `rdx < bound` and AL; the pops and `ret` to the caller, the
 callee-saved registers restored. -/
-theorem exit17 (hp : Placed code k) (hdk : DfKept) {m0 : MachineData} {R : MachineState → Prop}
-    {st : MachineState} (hstk : StackOk m0 80) (hpc : st.pc = Host.addrOf (k + b17Offset))
+theorem exit17 (hp : Placed code k) (hC : C.Ok) {m0 : MachineData} {R : MachineState → Prop}
+    {st : MachineState} (hstk : StackOk m0 80)
+    (hfE : ∀ i < 88, C.Mine (rspOf m0 - 80#64 + BitVec.ofNat 64 i)) (hpc : st.pc = Host.addrOf (k + b17Offset))
     (hrsp : rspOf st.data = rspOf m0 - 72#64)
     (hmap : Mapped st.data.dmem (rspOf m0 - 80#64) 88) (hpu : Pushed m0 st.data.dmem)
     (hr13 : reg st.data .r13 = reg m0 .r13)
@@ -324,18 +323,16 @@ theorem exit17 (hp : Placed code k) (hdk : DfKept) {m0 : MachineData} {R : Machi
       (reg st'.data .rax).setWidth 32 =
         (if (reg st.data .rdx).ult (reg st.data .rbx) && (reg st.data .rax).getLsbD 0 then 1#32
           else 0#32) →
-      reg st'.data .rdx = reg st.data .rdx → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .rdx = reg st.data .rdx → Eventually C.tr R st') :
+    Eventually C.tr R st := by
   set E := rspOf m0 with hE
   have hT : 80 ≤ E.toNat := hstk.1
   have htop : E.toNat + 8 ≤ 2 ^ 64 := hstk.2.1
   have hwf : (stkEnv E st.data 0).WF :=
     stk_wf ⟨hmap, by unfold NoWrap; rw [toNat_sub_of_le (S := 80) hT]; omega⟩
   have hk17 : b17.IsInfixAt Host.prog (k + b17Offset) := b17_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st' ↦ Match (stkEnv E st.data 0) p17.out st'.data ∧
-      PcOk (stkEnv E st.data 0) p17.exit (Host.addrOf (k + b17Offset + b17.length)) st') hk17 p17.run
-    hwf (fun _ h ↦ by rw [p17_exit] at h; cases h) hpc (stk_match hrsp)
-    fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨hm', hpc'⟩ hdf' ↦ ?_
+  refine run_blk hC hk17 p17.run hwf (.cons (.of_mine hfE) .nil)
+    (fun _ h ↦ by rw [p17_exit] at h; cases h) hpc (stk_match hrsp) fun st' hm' hpc' hdf' ↦ ?_
   rw [p17_exit] at hpc'
   simp only [PcOk] at hpc'
   obtain ⟨hrax, hrsp', hrdx, hrbx, hr12, hr14, hr15, hrbp, hr13'⟩ := p17_regs

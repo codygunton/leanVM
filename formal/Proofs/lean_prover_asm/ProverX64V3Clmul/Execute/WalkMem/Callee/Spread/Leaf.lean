@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Regions
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EndLeaves
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EraseKit
@@ -26,34 +27,7 @@ open ProverX64V3Clmul.Execute.SegWalk (inRange_of_lt errBytes)
 
 public section
 
-/-- No write of `ws` to region `r` covers byte `i`. -/
-theorem findWrite_none {r i : Nat} :
-    ∀ {ws : List Write}, (∀ w ∈ ws, w.r = r → w.off + w.n ≤ i ∨ i < w.off) → findWrite r i ws = none
-  | [], _ => rfl
-  | w :: ws, h => by
-    rw [findWrite_cons, ite_neg fun ⟨hr, h1, h2⟩ ↦ by
-      rcases h w List.mem_cons_self hr with h3 | h3 <;> omega]
-    exact findWrite_none fun w' hw' ↦ h w' (List.mem_cons_of_mem _ hw')
-
 variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
-
-/-- **A word no write covers** keeps the value it had in `env.mem0`. -/
-theorem word_kept (hm : Match env S st) {r : Nat} {b : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (b, sz)) {o n v : Nat} (hon : o + n ≤ sz)
-    (hw : ∀ w ∈ S.mem, w.r = r → w.off + w.n ≤ o ∨ o + n ≤ w.off)
-    (hv : WordAt env.mem0 (b + BitVec.ofNat 64 o) n v) : WordAt st.dmem (b + BitVec.ofNat 64 o) n v :=
-  WordAt.of_agree hv fun i hi ↦ by
-    rw [addr_add, hm.mem r b sz hb (o + i) (by omega), memByte,
-      findWrite_none fun w hw' hr ↦ (hw w hw' hr).imp (by omega) (by omega)]
-
-/-- **A word a leaf writes whole**: the value's low bytes. -/
-theorem word_written (hm : Match env S st) {r : Nat} {b : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (b, sz)) {o : Nat} (hle : o + 8 ≤ sz) {v : Sym}
-    (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
-    WordAt st.dmem (b + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=
-  ProverAsm.Runtime.X64.Reserve.wordAt_of_bytes fun i hi ↦ by
-    have := hm.bytesAt_write hb hle hw i (by simpa using hi)
-    simpa using this
 
 variable {c : SCtx} {s : St} {tmp : List Region}
 

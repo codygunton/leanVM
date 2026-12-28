@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopEraseKit
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.EraseBits
 
@@ -26,34 +27,6 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-/-- The erased table's control bytes: the bucket's and its mirror's the erase's byte. -/
-theorem eraseT_ctrl (t : LinkT) (I j : Nat) :
-    (eraseT t I).ctrl j = if j = I ∨ j = HashTable.RawTable.mirrorPos t.mask I then eraseByte t I
-      else t.ctrl j := rfl
-
-/-- The byte the erase writes, from its branch. -/
-theorem eraseByte_of {t : LinkT} {I : Nat} {x : BitVec 64}
-    (h : eraseDel t I = true → x.toNat % 256 = 128) (h' : eraseDel t I = false → x.toNat % 256 = 255) :
-    UInt8.ofNat (x.toNat % 256) = eraseByte t I := by
-  show _ = if eraseDel t I then _ else _
-  cases hd : eraseDel t I
-  · rw [h' hd]; rfl
-  · rw [h hd]; rfl
-
-/-- A word plus one. -/
-theorem add_one_toNat {w : Nat} (hw : w + 1 < 2 ^ 64) :
-    (BinOp.apply .add .W64 (BitVec.ofNat 64 w) (BitVec.ofNat 64 1)).toNat = w + 1 := by
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt (show w < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide),
-    Nat.mod_eq_of_lt hw]
-
-/-- A word less one. -/
-theorem sub_one_toNat {n : Nat} (hn : 0 < n) (hn' : n < 2 ^ 64) :
-    (BinOp.apply .sub .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1)).toNat = n - 1 := by
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_sub, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt hn', Nat.mod_eq_of_lt (show 1 < 2 ^ 64 by decide)]
-  omega
-
 variable [Host] {c : SCtx} {k : Nat}
 
 /-- **The hit's bucket**: a bucket, full. -/
@@ -65,10 +38,6 @@ theorem Popped.hit {s : St} {th : VecHdr} {todo : List Nat} {p I : Nat} {m : Mac
   simp only [ProverAsm.Model.Segments.RawTable.hit, Bool.and_eq_true, beq_iff_eq] at hh
   exact ⟨Nat.and_le_right, H.probe.fullOf q hq j hj (by
     rw [hh.1]; exact ProverAsm.Model.Segments.RawTable.h2_lt p)⟩
-
-omit [Host] in
-theorem self_inRange (a : BitVec 64) : InRange a 1 a := by
-  unfold InRange; simp
 
 /-- **The table at the hit**, the bucket `I` full, the group before at `bef`: the table's block,
 the control bytes and the bucket off the frame and the `Mem`, apart from `v`; the control bytes

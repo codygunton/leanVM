@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.States
 public import ProverX64V3Clmul.Calib.Run
+public import ProverX64V3Clmul.Execute.SegWalk.Callee.Access
+public import ProverX64V3Clmul.Execute.SegWalk.RunIn
 
 /-!
 # `heap_base::<Segment>` (x86-64): the walks' environment
@@ -20,6 +22,7 @@ the frame (the 88 bytes at `F`), region 1 the segment (272 bytes at `sa`), regio
 namespace ProverX64V3Clmul.Execute.SegWalk.HeapBase
 
 open NativeRustcX64 NativeRustcX64.Sym
+open ProverAsm.Runtime (RunCfg)
 
 @[expose] public section
 
@@ -30,8 +33,8 @@ abbrev henv (F sa out : BitVec 64) (st : MachineData) (rs : List (BitVec 64 × N
   { Env.ofMachine st ((F, frameBytes) :: (sa, 272) :: (out, 72) :: rs) vars ret with
     roRegions := ro }
 
-/-- The frame, the segment and the result: data memory, not wrapping, apart. -/
-structure Base (F sa out : BitVec 64) (d : DataMem) : Prop where
+/-- The frame, the segment and the result: data memory, not wrapping, apart, the run `E`'s. -/
+structure Base (E : RunCfg) (F sa out : BitVec 64) (d : DataMem) : Prop where
   frame : Mapped d F frameBytes
   frameNw : NoWrap F frameBytes
   seg : Mapped d sa 272
@@ -41,32 +44,25 @@ structure Base (F sa out : BitVec 64) (d : DataMem) : Prop where
   fs : Apart F frameBytes sa 272
   fo : Apart F frameBytes out 72
   so : Apart sa 272 out 72
+  own : ∀ d q, InRange F frameBytes q ∨ InRange sa 272 q ∨ InRange out 72 q → E.Rd d q ∧ E.Wr d q
 
-/-- A further region: mapped, not wrapping, apart from the frame, the segment and the result. -/
-def Off (F sa out : BitVec 64) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop :=
-  Mapped d b n ∧ NoWrap b n ∧ Apart F frameBytes b n ∧ Apart sa 272 b n ∧ Apart out 72 b n
+/-- A further region: mapped, not wrapping, apart from the frame, the segment and the result, the run `E`'s to read. -/
+def Off (E : RunCfg) (F sa out : BitVec 64) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop :=
+  Mapped d b n ∧ NoWrap b n ∧ Apart F frameBytes b n ∧ Apart sa 272 b n ∧ Apart out 72 b n ∧
+    ∀ i < n, E.Rd d (b + BitVec.ofNat 64 i)
 
 end
 
 public section
-
-theorem Base.kept {F sa out : BitVec 64} {d d' : DataMem} (h : Base F sa out d) (hk : Kept d d') :
-    Base F sa out d' :=
-  ⟨fun i hi ↦ hk _ (h.frame i hi), h.frameNw, fun i hi ↦ hk _ (h.seg i hi), h.segNw,
-    fun i hi ↦ hk _ (h.res i hi), h.resNw, h.fs, h.fo, h.so⟩
-
-theorem Off.kept {F sa out b : BitVec 64} {n : Nat} {d d' : DataMem} (h : Off F sa out d b n)
-    (hk : Kept d d') : Off F sa out d' b n :=
-  ⟨fun i hi ↦ hk _ (h.1 i hi), h.2⟩
 
 theorem apart_symm' {a c : BitVec 64} {n k : Nat} (h : Apart a n c k) : Apart c k a n := by
   unfold Apart at *; omega
 
 /-- **The environment is well formed**: each further region `rs[i]` is `Off`; a writable one
 (`i + 3 ∉ ro`) is apart from the others. -/
-theorem henv_wf {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
-    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base F sa out st.dmem)
-    (hrs : ∀ e ∈ rs, Off F sa out st.dmem e.1 e.2)
+theorem henv_wf {E : RunCfg} {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base E F sa out st.dmem)
+    (hrs : ∀ e ∈ rs, Off E F sa out st.dmem e.1 e.2)
     (hw : ∀ i (hi : i < rs.length), i + 3 ∉ ro →
       ∀ j (hj : j < rs.length), j ≠ i → Apart rs[i].1 rs[i].2 rs[j].1 rs[j].2) :
     (henv F sa out st rs ro vars ret).WFRo := by
@@ -87,7 +83,7 @@ theorem henv_wf {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 
     · simp only [List.getElem?_cons_succ] at h
       obtain ⟨hi, e⟩ := List.getElem?_eq_some_iff.mp h
       exact .inr (.inr (.inr ⟨i, hi, rfl, e⟩))
-  have hoff : ∀ i (hi : i < rs.length), Off F sa out st.dmem rs[i].1 rs[i].2 := fun i hi ↦
+  have hoff : ∀ i (hi : i < rs.length), Off E F sa out st.dmem rs[i].1 rs[i].2 := fun i hi ↦
     hrs _ (List.getElem_mem hi)
   refine ⟨fun r b n h ↦ ?_, fun r b n h ↦ ?_, fun r r' b b' n n' hwr hne h h' ↦ ?_⟩
   · rcases hget r b n h with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨i, hi, -, he⟩
@@ -112,11 +108,41 @@ theorem henv_wf {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 
     · have := (hoff j hj).2.2.2.1; rw [he'] at this; exact this
     · exact apart_symm' hb.fo
     · exact apart_symm' hb.so
-    · have := (hoff j hj).2.2.2.2; rw [he'] at this; exact this
+    · have := (hoff j hj).2.2.2.2.1; rw [he'] at this; exact this
     · have := (hoff i hi).2.2.1; rw [he] at this; exact apart_symm' this
     · have := (hoff i hi).2.2.2.1; rw [he] at this; exact apart_symm' this
-    · have := (hoff i hi).2.2.2.2; rw [he] at this; exact apart_symm' this
+    · have := (hoff i hi).2.2.2.2.1; rw [he] at this; exact apart_symm' this
     · have := hw i hi hwr j hj (fun e ↦ hne (by rw [e])); rw [he, he'] at this; exact this
+
+/-- **The environment's regions are the run's**: the further ones to read, a writable one to write. -/
+theorem henv_in {E : RunCfg} {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base E F sa out st.dmem)
+    (hrs : ∀ e ∈ rs, Off E F sa out st.dmem e.1 e.2)
+    (hw : ∀ i (hi : i < rs.length), i + 3 ∉ ro → ∀ j < rs[i].2, E.Wr st.dmem (rs[i].1 + BitVec.ofNat 64 j)) :
+    Callee.OIn E (henv F sa out st rs ro vars ret) := by
+  intro r b n h i hi
+  match r, h with
+  | 0, h => cases h; exact (hb.own _ _ (.inl (ProverAsm.Runtime.inRange_at _ hi))).imp_right fun h _ ↦ h
+  | 1, h => cases h; exact (hb.own _ _ (.inr (.inl (ProverAsm.Runtime.inRange_at _ hi)))).imp_right fun h _ ↦ h
+  | 2, h => cases h; exact (hb.own _ _ (.inr (.inr (ProverAsm.Runtime.inRange_at _ hi)))).imp_right fun h _ ↦ h
+  | r + 3, h =>
+    obtain ⟨hr, e⟩ := List.getElem?_eq_some_iff.mp (show rs[r]? = some (b, n) from h)
+    have ho := hrs _ (List.getElem_mem hr)
+    have hw' := hw r hr
+    rw [e] at ho hw'
+    exact ⟨ho.2.2.2.2.2 i hi, fun hro ↦ hw' hro i hi⟩
+
+/-- `henv_in` with no further region. -/
+theorem henv_in0 {E : RunCfg} {F sa out : BitVec 64} {st : MachineData} {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hb : Base E F sa out st.dmem) : Callee.OIn E (henv F sa out st [] ro vars ret) :=
+  henv_in hb (fun _ h ↦ nomatch h) fun _ h ↦ absurd h (Nat.not_lt_zero _)
+
+/-- `henv_in` with one further region, to read. -/
+theorem henv_in1 {E : RunCfg} {F sa out b : BitVec 64} {n : Nat} {st : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hb : Base E F sa out st.dmem) (ho : Off E F sa out st.dmem b n) : Callee.OIn E (henv F sa out st [(b, n)] [3] vars ret) :=
+  henv_in hb (fun e he ↦ by rw [List.mem_singleton.1 he]; exact ho) fun i hi hw ↦ absurd (by
+    have : i = 0 := Nat.lt_one_iff.1 hi
+    rw [this]; exact List.mem_singleton_self _) hw
 
 variable [Kraken.Labels]
 

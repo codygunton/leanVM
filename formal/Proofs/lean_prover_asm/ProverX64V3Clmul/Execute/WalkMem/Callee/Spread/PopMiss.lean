@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopProbe
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Model
 
@@ -21,17 +22,6 @@ open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 
 public section
-
-/-- **A cell `find` misses has no links.** -/
-theorem links_nil_of_find {d : DataMem} {a ctrl : BitVec 64} {t : LinkT} {links : Nat → List Nat}
-    (hl : SegRun.LinksAt d a ctrl t links) {p : Nat} (hf : t.find p = none) : links p = [] := by
-  obtain ⟨mp, hr, hget⟩ := hl.rep
-  rw [← hget p]
-  rcases hmp : mp p with _ | v
-  · rfl
-  · obtain ⟨i, hi, -⟩ := ProverAsm.Model.Segments.RawTable.find_of_mem hr hmp
-    rw [hf] at hi
-    cases hi
 
 variable [Host] {c : SCtx} {k : Nat}
 

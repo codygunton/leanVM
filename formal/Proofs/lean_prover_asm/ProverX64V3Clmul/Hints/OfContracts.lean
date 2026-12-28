@@ -101,22 +101,22 @@ theorem dlog_of_calls (hS : S0 + 3120 ≤ S) : DlogSpec rt S := by
   have hb := hc.budget
   exact dlog_spec_all hp.toDlogPlaced hc.ok.toOk (by omega) (hc.once _)
 
-variable (hdk : DfKept)
-include hdk
-
 /-- **`GPow::find`**. -/
 theorem find_of_calls (hS : S0 + 3168 ≤ S) : FindSpec rt S := by
   obtain ⟨Sd, rfl⟩ : ∃ Sd, S = Sd + dlogFrame := ⟨S - 48, by show S = S - 48 + 48; omega⟩
   have hS' : S0 + 3168 ≤ Sd + 48 := hS
   obtain ⟨_, h⟩ := hp.find
-  exact FindProof.find_spec h hdk (dlog_of_calls hp hc h32 (by omega))
+  exact FindProof.find_spec h hc.ok.toOk (dlog_of_calls hp hc h32 (by omega))
+
+variable (hdk : DfKept)
+include hdk
 
 /-- **`GPow::log_miss`**. -/
 theorem logMiss_of_calls (hS : S0 + 3248 ≤ S) : LogMissSpec rt S := by
   obtain ⟨T, rfl⟩ : ∃ T, S = T + extendFrame := ⟨S - 112, by show S = S - 112 + 112; omega⟩
   have hS' : S0 + 3248 ≤ T + 112 := hS
   obtain ⟨_, h⟩ := hp.logMiss
-  exact LogMissProof.log_miss_spec h hdk (by omega) (find_of_calls hp hc h32 hdk (by omega))
+  exact LogMissProof.log_miss_spec h hdk (by omega) (find_of_calls hp hc h32 (by omega))
     (extend_alloc_of_calls hp hc h32 (by omega)) (insert_alloc_of_calls hp hc (by omega))
 
 end

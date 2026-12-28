@@ -5,6 +5,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment2
 public meta import ProverX64V3Clmul.Execute.SegWalk.HeapBase.States
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.SegWalk.GLog.CacheProbe
+public import ProverX64V3Clmul.Execute.SegWalk.GLog.HomeSlot
 
 /-!
 # `heap_base::<Segment>` (x86-64): the walks
@@ -41,9 +42,6 @@ sym_walk wBkt := run code (jumpTable code) cuts 178 bktS
 sym_walk wFind := run code (jumpTable code) cuts 193 plainS
 sym_walk wFound := run code (jumpTable code) cuts 197 plainS
 sym_walk wIns := run code (jumpTable code) cuts 204 insS
-sym_walk wP240 := run code (jumpTable code) cuts 240 panicS
-sym_walk wP245 := run code (jumpTable code) cuts 245 panicS
-sym_walk wP249 := run code (jumpTable code) cuts 249 panicS
 
 /-! ## The leaves' shapes -/
 
@@ -220,6 +218,11 @@ theorem wEnt_regs : wEnt.S0.reg .rdx = some (.reg .rdx) ∧ wEnt.S1.reg .rdx = s
   decide +kernel
 
 /-! ## The index's probe -/
+
+/-- The `GPow`'s index read (`114`): the home slot past the tags panics (`245`), else the tag test. -/
+theorem wKey_run : run code (jumpTable code) cuts 114 gpowS = some
+    [⟨[(GLog.boundAt 3 40 64 (.reg .r13), true)], wKey.S0, .at 245⟩,
+     ⟨[(GLog.boundAt 3 40 64 (.reg .r13), false)], wKey.S1, .at 131⟩] := wKey
 
 /-- The `GPow`'s index read (`114`): the bounds check's panic (`245`), else the tag byte (`131`),
 RAX the home slot, RDX the mask, R8 the slot count, RSI the tags, R9 the tag bit's shift, RDI the

@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Ret
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Calls
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Walks
-public import ProverX64V3Clmul.Execute.SegWalk.Callee.Find.Contract
+public import ProverX64V3Clmul.Execute.SegWalk.Callee.Find.Confined
+public import ProverX64V3Clmul.Execute.SegWalk.RunStep
+public import ProverX64V3Clmul.Execute.SegWalk.Ranges
 
 /-!
 # `heap_base::<Segment>` (x86-64): `GPow::find` and the cache's insert
@@ -18,6 +20,7 @@ the return of `NotInK` from `.LBB538_22` (`99`, `notK_ret`).
 namespace ProverX64V3Clmul.Execute.SegWalk.HeapBase
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverX64V3Clmul.Execute.SegWalk.Callee (walk_in call_in)
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.SegmentsSegment2 (code)
 open LeanVM.Parameters
@@ -29,7 +32,7 @@ open ProverAsm.Model.Segments (SegMem SharedGPowTable)
 
 /-- **At the call of `GPow::find`** (`193`): a body state of `observe`'s machine, the word in `K`
 (`p`, its lane in R13), RDI the `GPow`, `p` in neither the shared index nor the cache. -/
-structure AtFind [Kraken.Labels] (c : Ctx) (p : K) (st : MachineData) : Prop where
+structure AtFind [Host] (c : Ctx) (p : K) (st : MachineData) : Prop where
   body : ∃ σ1 h1 tb1, Body c σ1 h1 (obsS c.s c.cell) tb1 st
   k : inK (obsW c.s c.cell) = .ok p
   r13 : reg st .r13 = p.lane.toBitVec
@@ -116,10 +119,10 @@ theorem notK_ret (hp : Placed code k) (P : c.Pre) {σ1 : RtState} {h1 : SegHdrs}
     {tb1 : Option GPowHdr} {st : MachineState}
     (B : Body c σ1 h1 (obsS c.s c.cell) tb1 st.data) {f : ProverAsm.Model.Execute.Fault}
     (hk : inK (obsW c.s c.cell) = .error f) (hpc : st.pc = Host.addrOf (k + 99)) :
-    Eventually (step1 Host.exe) (Goal c) st := by
+    Eventually c.E.tr (Goal c) st := by
   obtain ⟨hm, hwf⟩ := B.match_plain P 0
   obtain ⟨hok, hw⟩ := wNotK_leaf
-  refine walk_then hp wNotK hwf ⟨trivial, trivial⟩ hpc hm
+  refine walk_in P.acc.ok hp wNotK hwf (henv_in0 (B.base P)) ⟨trivial, trivial⟩ hpc hm
     ⟨fun st' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
   have ht := tag_written hm' henv_out (by decide) hw
   obtain ⟨h1, h2, h3⟩ := B.ret P hwf hm' hpc' hok (ret := fun _ m' ↦
@@ -130,27 +133,24 @@ theorem notK_ret (hp : Placed code k) (P : c.Pre) {σ1 : RtState} {h1 : SegHdrs}
 
 /-- **From the call of `GPow::find`** (`193`) to the return: `None`, or `Some e` noted in the
 cache. -/
-theorem find_tail (hp : Placed code k) (P : c.Pre) {T' : Nat} (hT : c.T = T' + findFrame)
-    (hF : FindSpec c.rt T') (hI : CacheInsertSpec c.rt c.T) {p : K} {st : MachineState}
+theorem find_tail (hp : Placed code k) (P : c.Pre) (hF : FindE c.E c.rt c.T) (hI : CacheInsertE c.E c.rt c.T) {p : K} {st : MachineState}
     (A : AtFind c p st.data) (hpc : st.pc = Host.addrOf (k + 193)) :
-    Eventually (step1 Host.exe) (Goal c) st := by
+    Eventually c.E.tr (Goal c) st := by
   obtain ⟨⟨σ1, h1, tb1, B⟩, hkp, hr13, hrdi, hlook, hcache⟩ := A
   set s1 := obsS c.s c.cell with hs1
   obtain ⟨hm, hwf⟩ := B.match_plain P (Host.addrOf (k + 197)).toBitVec
   obtain ⟨hok, hr12S, hrsiS, hrdiS, hrdxS, hr13S⟩ := wFind_leaf
-  refine walk_then hp wFind hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  refine walk_in P.acc.ok hp wFind hwf (henv_in0 (B.base P)) ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   obtain ⟨hr1, hdf1, hk1, hw1, hout1⟩ := B.callLeaf P hwf hm1 hok
   have hpre := B.callPre P hr1 hdf1 hk1 hw1
-  rw [hT] at hpre
   have hrdi1 : reg st1.data .rdi = c.ga := (hm1.regs _ _ hrdiS).trans hrdi
   have hrdx1 : reg st1.data .rdx = BitVec.ofNat 64 268435456 := hm1.regs _ _ hrdxS
   have hrsi1 : reg st1.data .rsi = p.lane.toBitVec := (hm1.regs _ _ hrsiS).trans hr13
   have hr12_1 : reg st1.data .r12 = c.sa := henv_reg_ptr hm1 henv_base1 hr12S
   have hr13_1 : reg st1.data .r13 = p.lane.toBitVec := (hm1.regs _ _ hr13S).trans hr13
-  refine call_leafS (env := henv c.F c.sa c.out st.data [] [] (fun _ ↦ 0) _) hpc1
-    (find_seg hF σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1) ⟨hpre, hrdi1, by rw [hrdx1]; decide⟩
+  refine call_in (env := henv c.F c.sa c.out st.data [] [] (fun _ ↦ 0) _) hpc1
+    (hF σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1) ⟨⟨hpre, hrdi1, by rw [hrdx1]; decide⟩, B.segIn P (SegMem.observe_ranges _ _) hr1⟩
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st' h ↦ .done _ (.inr h)
-  rw [← hT] at hpost
   obtain ⟨σ2, h2, tb2, B2, hopt, hsv⟩ := B.ofCall P hr1 hk1 hw1 hout1 hpost
     (by rw [hrsp2, hr1]; exact P.ret80) rfl
   rw [hrsi1, hrdx1, k_eta] at hopt
@@ -163,7 +163,7 @@ theorem find_tail (hp : Placed code k) (P : c.Pre) {T' : Nat} (hT : c.T = T' + f
     ((hinv.findBelow p (bound := (BitVec.ofNat 64 268435456).toNat) (by decide) e).1 he).1
   obtain ⟨hm2, hwf2⟩ := B2'.match_plain P (Host.addrOf (k + 204)).toBitVec
   obtain ⟨hok0, hw0, hok1, hrdiS1, hrsiS1, hrdxS1, hrbpS1, hr13S1⟩ := wFound_leaf
-  refine walk_then hp wFound hwf2 ⟨trivial, rfl, trivial⟩ hpc2 hm2
+  refine walk_in P.acc.ok hp wFound hwf2 (henv_in0 (B2.base P)) ⟨trivial, rfl, trivial⟩ hpc2 hm2
     ⟨fun st3 ⟨hm3, hc, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc, hpc3⟩ ↦ ?_, trivial⟩
   · -- `None`: `NotAGPower`.
     have hc' : (!CmpOp.apply .eq .W32 (reg st2.data .rax) (BitVec.ofNat 64 1)) = true := hc.1
@@ -197,8 +197,9 @@ theorem find_tail (hp : Placed code k) (P : c.Pre) {T' : Nat} (hT : c.T = T' + f
   have hrdx3 : reg st3.data .rdx = reg st2.data .rdx := hm3.regs _ _ hrdxS1
   have hrbp3 : reg st3.data .rbp = BitVec.ofNat 64 e :=
     (hm3.regs _ _ hrbpS1).trans (trunc32_ofNat (by omega) hrdx2)
-  refine call_leafS (env := henv c.F c.sa c.out st2.data [] [] (fun _ ↦ 0) _) hpc3
-    (cacheInsert_seg hI σ2 c.sa h2 s1 c.pg c.pgt c.ga c.n c.gh tb2) ⟨hpre3, hrdi3⟩
+  refine call_in (env := henv c.F c.sa c.out st2.data [] [] (fun _ ↦ 0) _) hpc3
+    (cacheInsert_segE hI σ2 c.sa h2 s1 c.pg c.pgt c.ga c.n c.gh tb2)
+    ⟨⟨hpre3, hrdi3⟩, B2.cacheIn P hr3 hrdi3 hpre3.toSegOn, P.acc.sound.core (SegMem.observe_core _ _)⟩
     (fun st4 hpc4 hrsp4 hpost4 ↦ ?_) fun st' h ↦ .done _ (.inr h)
   have hnote : cacheNote s1 (cacheArgs st3.data).1 (cacheArgs st3.data).2 = noteCache s1 p e := by
     have e1 : (⟨UInt64.ofBitVec (reg st3.data .rsi)⟩ : K) = p := by rw [hrsi3]
@@ -216,7 +217,7 @@ theorem find_tail (hp : Placed code k) (P : c.Pre) {T' : Nat} (hT : c.T = T' + f
   have hrbp4 : reg st4.data .rbp = BitVec.ofNat 64 e := (hsv3 .rbp rfl).trans hrbp3
   obtain ⟨hm4, hwf4⟩ := B3.match_ins P 0
   obtain ⟨hokI, hwI1, hwI2, hokI', -⟩ := wIns_leaf
-  refine walk_then hp wIns hwf4 ⟨trivial, trivial, trivial⟩ hpc4 hm4
+  refine walk_in P.acc.ok hp wIns hwf4 (henv_in0 (B3.base P)) ⟨trivial, trivial, trivial⟩ hpc4 hm4
     ⟨fun st5 ⟨hm5, _, hpc5⟩ ↦ ?_, fun st5 ⟨_, hc5, _⟩ ↦ ?_, trivial⟩
   · -- `Ok e`.
     have ht := tag_written hm5 henv_out (by decide) hwI1

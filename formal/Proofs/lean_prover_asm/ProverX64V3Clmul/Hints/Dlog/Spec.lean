@@ -82,7 +82,7 @@ theorem dlog_run (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit :
   obtain ⟨-, hal, hlA⟩ := hcs.1 lookupL hlkm
   refine to_b1 hC hp T hinit H hstk (fun st h ↦ .inr h) fun st σ1 h M ↦ ?_
   set d1 := st.data.dmem with hd1
-  refine setup hp hC M.pc M.rsp M.rdi M.rsi M.rdx M.r13 M.df T htab0.1.1 M.out.tab.2
+  refine setup hp hC M.pc M.rsp M.rdi M.rsi M.rdx M.r13 M.df T htab0.1.1 M.out.tab.2 ⟨M.frame.2.1, M.frame.2.2.1, M.frame.2.2.2.2.2.1⟩
     (fun i hi d ↦ hrd _ (.inl (.inl ⟨_, hlkm, inRange_off0 hi⟩)) d) M.lookup hal hlA.1
     (hct.lookups lookupL hlkm) fun st2 hin hco hcr hr14 hrsi ↦ ?_
   set nb := ((reg m0 .rdx).setWidth 32).toNat with hnb

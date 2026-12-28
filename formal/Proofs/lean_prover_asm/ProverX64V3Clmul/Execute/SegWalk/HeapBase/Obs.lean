@@ -30,7 +30,7 @@ open ProverAsm.Model.Segments (SegMem)
 
 /-- **At `observe`'s end**: a body state of `observe`'s machine, the word's limbs in R13, RBP,
 RBX. -/
-structure AtObs [Kraken.Labels] (c : Ctx) (st : MachineData) : Prop where
+structure AtObs [Host] (c : Ctx) (st : MachineData) : Prop where
   body : ∃ σ1 h1 tb1, Body c σ1 h1 (obsS c.s c.cell) tb1 st
   r13 : reg st .r13 = (obsW c.s c.cell).c0.lane.toBitVec
   rbp : reg st .rbp = (obsW c.s c.cell).c1.lane.toBitVec
@@ -125,7 +125,7 @@ theorem state_eq1' (x : CellState) :
       (BitVec.ofNat 64 1) = decide (x = .linked) := by
   cases x <;> decide
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A cell's limbs and state byte** in a walk's region at its address. -/
 theorem cell_loads {env : Env} {r : Nat} {a : BitVec 64} {x : Cell} (hb : env.base r = a)
@@ -141,7 +141,7 @@ theorem cell_loads {env : Env} {r : Nat} {a : BitVec 64} {x : Cell} (hb : env.ba
   · rw [LoopEnv.load_of_wordAt hb hx.c1, ofNat_lane]
   · rw [LoopEnv.load_of_wordAt hb hx.c2, ofNat_lane]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The word's `in_k` test: its upper limbs' `or` zero. -/
 theorem k_test (v : E) :
     CmpOp.apply .eq .W64 (BinOp.apply .or .W64 v.c2.lane.toBitVec v.c1.lane.toBitVec)

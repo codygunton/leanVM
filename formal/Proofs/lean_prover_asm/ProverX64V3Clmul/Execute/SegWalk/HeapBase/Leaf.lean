@@ -1,8 +1,9 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Foot
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Entry
 public import ProverX64V3Clmul.Execute.SegWalk.Callee.Dlog.Contract
-public import ProverX64V3Clmul.Execute.WalkMem.E3.Common
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Put.Kit
 
 /-!
 # `heap_base::<Segment>` (x86-64): a walk's further regions and a leaf's machine step
@@ -21,20 +22,21 @@ namespace ProverX64V3Clmul.Execute.SegWalk.HeapBase
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt not_inRange_of_apart')
-open ProverX64V3Clmul.Execute.WalkMem.E3 (sub_mapped sub_noWrap sub_apart)
+open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (mapped_sub noWrap_sub apart_sub)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (SegMem)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
+variable [Host] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
   {tb1 : Option GPowHdr} {st : MachineData}
 
 /-- **A part of a region of the machine but the segment** (`n` bytes at `o` of `r`) is a further
 region of the walks' environment at a body state. -/
-theorem Body0.off (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {r : Region}
+theorem Body0.offAt (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {r : Region}
     (hr : r ∈ (segRegions c.sa c.ga c.pgt c.n c.pg h1 c.gh s1.mem.g).tail) {o n : Nat}
-    (hle : o + n ≤ r.2) (hn : 0 < n) : Off c.F c.sa c.out st.dmem (r.1 + BitVec.ofNat 64 o) n := by
+    (hle : o + n ≤ r.2) (hn : 0 < n) (hrd : ∀ i < n, c.E.Rd st.dmem (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) :
+    Off c.E c.F c.sa c.out st.dmem (r.1 + BitVec.ofNat 64 o) n := by
   have hr' : r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h1 c.gh s1.mem.g := List.mem_of_mem_tail hr
   have H := B.on.held
   have hnw := H.disj.1 r hr'
@@ -56,30 +58,27 @@ theorem Body0.off (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {r : Region}
   have hfr : Apart c.F frameBytes r.1 r.2 := by
     have := (B.window P).1 r hr'
     unfold Apart at *; unfold frameBytes; rw [hW0] at this; rw [hF]; omega
-  exact ⟨sub_mapped (H.regions_mapped r hr') hle, sub_noWrap hnw hle hn,
-    apart_symm' (sub_apart hnw hle hn (apart_symm' hfr)),
-    apart_symm' (sub_apart hnw hle hn (apart_symm' hsa)),
-    apart_symm' (sub_apart hnw hle hn (apart_symm' hout))⟩
+  exact ⟨mapped_sub (H.regions_mapped r hr') hle, noWrap_sub hnw hle hn,
+    apart_symm' (apart_sub hnw hle hn (apart_symm' hfr)),
+    apart_symm' (apart_sub hnw hle hn (apart_symm' hsa)),
+    apart_symm' (apart_sub hnw hle hn (apart_symm' hout)), hrd⟩
 
-omit [Kraken.Labels] in
+/-- `offAt` of a region that the run may read. -/
+theorem Body0.off (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {r : Region}
+    (hr : r ∈ (segRegions c.sa c.ga c.pgt c.n c.pg h1 c.gh s1.mem.g).tail) {o n : Nat}
+    (hle : o + n ≤ r.2) (hn : 0 < n) (hrd : ∀ q, InRange r.1 r.2 q → c.E.Rd st.dmem q) :
+    Off c.E c.F c.sa c.out st.dmem (r.1 + BitVec.ofNat 64 o) n :=
+  B.offAt P hr hle hn fun _ hi ↦
+    hrd _ (inRange_of_off (B.on.held.disj.1 r (List.mem_of_mem_tail hr)) hle (ProverAsm.Runtime.inRange_at _ hi))
+
+omit [Host] in
 /-- **The environment with one further region** is well formed. -/
-theorem wf1 {F sa out : BitVec 64} {d : MachineData} {b : BitVec 64} {n : Nat} {ro : List Nat}
-    {rt0 : BitVec 64} (hb : Base F sa out d.dmem) (ho : Off F sa out d.dmem b n) :
+theorem wf1 {E : RunCfg} {F sa out : BitVec 64} {d : MachineData} {b : BitVec 64} {n : Nat} {ro : List Nat}
+    {rt0 : BitVec 64} (hb : Base E F sa out d.dmem) (ho : Off E F sa out d.dmem b n) :
     (henv F sa out d [(b, n)] ro (fun _ ↦ 0) rt0).WFRo :=
   henv_wf hb (fun e he ↦ by rw [List.mem_singleton.1 he]; exact ho) fun i hi _ j hj hji ↦ by
     simp only [List.length_singleton] at hi hj
     omega
-
-/-- **What a call on the segment writes is none of the runtime's.** -/
-theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SegHeld.segW_notOwned {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
-    {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
-    {tb : Option GPowHdr} (H : SegHeld σ d sa h s pg pgt ga n gh tb) {p : BitVec 64}
-    (hp : SegW sa h s.seg pg n p) :
-    ∃ r ∈ segRegions sa ga pgt n pg h gh s.mem.g, InRange r.1 r.2 p := by
-  rcases hp with hin | ⟨b, hb, hin⟩ | hin
-  · exact ⟨_, List.mem_cons_self, hin⟩
-  · exact ⟨b, mem_segRegions hb, hin⟩
-  · exact ownCells_page H hin
 
 /-- **A leaf's step**: a leaf of a body state, RSP at the frame's offset `8`, R14 the result and
 R12 the segment, writing the frame below the pushes and what a call on the segment writes, its

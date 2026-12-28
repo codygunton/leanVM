@@ -118,9 +118,6 @@ def bktS : SState := onesX (bodyS [3] [16] [] [(.reg .r9, 3, 16)])
 offset `8`, R14 the result (R12 the cache, `192` of the segment). -/
 def insS : SState := initRo [] [frameBytes, 272, 72] [(.rsp, .ptr 0 8), (.r14, .ptr 2 0)]
 
-/-- A panic's block: RSP 8 above region 0's base (16 bytes, the callee's return address). -/
-def panicS : SState := init [16] [(.rsp, .ptr 0 8)]
-
 /-- **A return's state**: RSP past the return address (frame offset `88`), the six pushes popped
 (frame offsets `32` to `72`), writes only in the result's 72 bytes (region 2). -/
 def retOk (S : SState) : Bool :=

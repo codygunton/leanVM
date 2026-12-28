@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopEraseKit
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.StoreOkGrow
 
@@ -23,40 +24,6 @@ open ProverAsm.Model.Execute (Mem)
 open ProverAsm.Model.Hints (GPow)
 
 public section
-
-/-- **The links' `Vec`s' blocks** after the erase at `I`, with bucket `I`'s. -/
-theorem linkBlocks_perm {g : HashTable.RawTable UInt32 (Vector UInt8 28)}
-    {mp : UInt32 → Option (Vector UInt8 28)} {t : LinkT} {I : Nat} (E : EraseFacts t I g mp)
-    (lvh : Nat → VecHdr) :
-    (linkBlocks t lvh).Perm (linkBlocks (eraseT t I) lvh ++ (lvh I).block 4) := by
-  have hIm : I ≤ t.mask := E.mask ▸ E.hI
-  have hfI : (t.ctrl I).toNat < 0x80 := by
-    have := E.full
-    unfold HashTable.RawTable.Full at this
-    rwa [E.ctrl] at this
-  have hd : ((List.range (t.mask + 1)).filter fun i ↦
-      decide (((eraseT t I).ctrl i).toNat < 0x80)).Nodup := List.nodup_range.filter _
-  have hp : ((List.range (t.mask + 1)).filter fun i ↦ decide ((t.ctrl i).toNat < 0x80)).Perm
-      (((List.range (t.mask + 1)).filter fun i ↦ decide (((eraseT t I).ctrl i).toNat < 0x80)) ++
-        [I]) := by
-    refine (List.perm_ext_iff_of_nodup (List.nodup_range.filter _)
-      (hd.append (List.nodup_singleton I) fun a ha hb ↦ ?_)).mpr fun i ↦ ?_
-    · rw [List.mem_singleton] at hb
-      subst hb
-      simp only [List.mem_filter, List.mem_range, decide_eq_true_eq] at ha
-      exact (E.full' (by omega) ha.2).1 rfl
-    · simp only [List.mem_append, List.mem_filter, List.mem_range, decide_eq_true_eq,
-        List.mem_singleton]
-      constructor
-      · rintro ⟨hi, hfi⟩
-        by_cases hiI : i = I
-        · exact .inr hiI
-        · exact .inl ⟨hi, by rw [E.ctrl_other (by omega) hiI]; exact hfi⟩
-      · rintro (⟨hi, hfi⟩ | rfl)
-        · exact ⟨hi, (E.full' (by omega) hfi).2⟩
-        · exact ⟨by omega, hfI⟩
-  have := hp.flatMap_right (fun i ↦ (lvh i).block 4)
-  simpa [linkBlocks, List.flatMap_append] using this
 
 /-- **The `Mem`'s blocks after the erase at `I`**, with bucket `I`'s `Vec`'s, are the old ones. -/
 theorem blocks_perm_erase {g : HashTable.RawTable UInt32 (Vector UInt8 28)}

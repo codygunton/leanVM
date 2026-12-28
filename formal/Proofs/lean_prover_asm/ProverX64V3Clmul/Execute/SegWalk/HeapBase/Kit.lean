@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Run
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Env
+public import ProverX64V3Clmul.Execute.SegWalk.Arith.Bump
+public import ProverX64V3Clmul.Execute.SegWalk.Ranges
 
 /-!
 # `heap_base::<Segment>` (x86-64): steps of the body
@@ -44,7 +46,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 namespace Ctx.Pre
 
@@ -82,6 +84,26 @@ theorem ret80 : c.R - 80#64 + 8#64 = c.R - 72#64 := by
   rw [toNat_add_of_lt (i := 8) (by rw [P.sub_toNat (by decide)]; have := P.top; omega),
     P.sub_toNat (by decide), P.sub_toNat (by decide)]
   omega
+
+/-- The frame's bytes are in the call's stack. -/
+theorem frame_in {i : Nat} (hi : i < frameBytes) : scratchRet c.m0 c.S (c.F + BitVec.ofNat 64 i) := by
+  have := P.T80'
+  have hS80 : c.S = c.T + 80 := rfl
+  have htop := P.top
+  have hF := P.F_toNat
+  unfold frameBytes at hi
+  rw [P.scratchRet_iff, toNat_add_of_lt (by rw [hF]; omega), hF]
+  omega
+
+/-- The frame, the segment and the result are the run's. -/
+theorem ownE (d : DataMem) (q : BitVec 64) (h : InRange c.F frameBytes q ∨ InRange c.sa 272 q ∨ InRange c.out 72 q) :
+    c.E.Rd d q ∧ c.E.Wr d q := by
+  rcases h with h | h | h
+  · have e : c.F + BitVec.ofNat 64 (q - c.F).toNat = q := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    exact P.acc.ok.stk d q (P.acc.seg.stk q (e ▸ P.frame_in h))
+  · exact P.acc.seg.seg d q h
+  · exact P.acc.out d q h
 
 /-- The call's stack, mapped and none of the runtime's at the entry. -/
 theorem W0_mapped : Mapped c.m0.dmem c.W0 (c.S + 8) := fun _ hi ↦
@@ -147,6 +169,63 @@ theorem Body0.notFoot (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {p : BitVec 64}
   · exact not_inRange_of_apart' hnw (H1.disj.1 x hx) (hseg x hx) hp hin
   · exact not_tableMem H1.table hnw hoff hp hT
   · exact not_inRange_of_apart' hnw (H1.empty e he).1 (hemp e he) hp hin
+
+/-- **A block of the segment's tables** is the run's. -/
+theorem Body0.blockE (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {b : Region} (hb : b ∈ h1.blocks) {q : BitVec 64}
+    (hq : InRange b.1 b.2 q) : c.E.Rd st.dmem q ∧ c.E.Wr st.dmem q := by
+  have h := P.acc.seg.has_block P.acc.ok B.on.rt.2.1 B.on.rt.2.2.1 B.on.held B.step.g hb (q - b.1).toNat hq
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h
+
+/-- **A call's stack** from the body is the run's. -/
+theorem Ctx.Pre.onStk (P : c.Pre) {m1 : MachineData} (hr : rspOf m1 = c.R - 80#64) : c.E.OnStk c.T m1 := fun q hq ↦ by
+  have hT := P.T80'
+  have htop := P.top
+  have h80 := P.sub_toNat (o := 80) (by decide)
+  refine P.acc.seg.stk q ?_
+  rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hr, h80]; omega) (by rw [hr, h80]; omega), hr, h80] at hq
+  rw [P.scratchRet_iff]
+  have hS80 : c.S = c.T + 80 := rfl
+  omega
+
+/-- **What a call on the segment from the body takes.** -/
+theorem Body0.segIn (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) (hs : SegMem.SameRanges c.s s1) {m1 : MachineData}
+    (hr : rspOf m1 = c.R - 80#64) : SegIn c.E c.T c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh m1 where
+  stk := P.onStk hr
+  seg := P.acc.seg.seg
+  own d q := fun ⟨k, hk, ho, hq⟩ ↦ P.acc.seg.own d q ⟨k, hk, by unfold segOwn at ho ⊢; rw [← B.own]; exact ho, hq⟩
+  cells k hk hr := P.acc.seg.cells k hk (hs.reads ▸ hr)
+  pgt := P.acc.seg.pgt
+  ga := P.acc.seg.ga
+  gblocks := by rw [B.step.g]; exact P.acc.seg.gblocks
+  empty e he := P.acc.seg.empty e (B.step.empty e he)
+  consts := P.acc.seg.consts
+  pools := P.acc.seg.pools
+  frozen := by rw [B.step.g]; exact P.acc.seg.frozen
+  paged k hk := P.acc.seg.paged k (by unfold segOwn at hk ⊢; rw [← B.own]; exact hk)
+
+/-- **What `grow_one` on a `Vec` of the segment takes** from the body. -/
+theorem Body0.growIn (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {m1 : MachineData} (hr : rspOf m1 = c.R - 80#64)
+    (v : SegVec) (hrdi : reg m1 .rdi = c.sa + BitVec.ofNat 64 v.off)
+    (O : SegOn c.rt c.T σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 m1) : GrowIn c.E σ1 c.T v.size (v.hdr h1.x) m1 :=
+  have hw : ∀ q, InRange (reg m1 .rdi) 16 q → InRange c.sa segBytes q := fun q hq ↦
+    inRange_of_off (B.on.held.disj.1 _ List.mem_cons_self) (o := v.off) (k := 16) (by have := v.off_le; unfold segBytes; omega)
+      (by rwa [hrdi] at hq)
+  ⟨P.onStk hr, fun d q hq ↦ P.acc.seg.seg d q (hw q hq), SegOn.thaw (B.step.g ▸ P.acc.seg.frozen) O fun q hq ↦
+    hq.elim (fun hq ↦ .inl (hw q hq)) fun ⟨b, hb, hin⟩ ↦
+      .inr ⟨b, by rw [SegVec.blocks_split v h1]; exact List.mem_append_left _ (List.mem_append_right _ hb), hin⟩⟩
+
+/-- **What the cache's insert takes** from the body. -/
+theorem Body0.cacheIn (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {m1 : MachineData} (hr : rspOf m1 = c.R - 80#64)
+    (hrdi : reg m1 .rdi = c.sa + 192#64) (O : SegOn c.rt c.T σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 m1) :
+    TableIn c.E σ1 c.T 16 cachePools h1.cx.ctrl h1.cx.t.mask m1 :=
+  have hw : ∀ q, InRange (reg m1 .rdi) 32 q → InRange c.sa segBytes q := fun q hq ↦
+    inRange_of_off (o := 192) (k := 32) (B.on.held.disj.1 _ List.mem_cons_self) (by decide) (by rw [hrdi] at hq; exact hq)
+  { stk := P.onStk hr
+    hdr d q hq := P.acc.seg.seg d q (hw q hq)
+    pools d q := fun ⟨r, hr, hq⟩ ↦ P.acc.seg.pools d q ⟨r, by simp [walkRo, segPoolRegions, hr], hq⟩
+    empty hm := P.acc.seg.empty _ (B.step.empty _ (by simp [emptyCtrls, hm]))
+    thaw := SegOn.thaw (B.step.g ▸ P.acc.seg.frozen) O fun q hq ↦
+      hq.elim (fun hq ↦ .inl (hw q hq)) fun ⟨b, hb, hin⟩ ↦ .inr ⟨b, by simp [SegHdrs.blocks, hb], hin⟩ }
 
 /-- **A run writing only the call's stack** from a body state is a step on the machine. -/
 theorem Body0.write (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st' : MachineData}
@@ -266,8 +345,7 @@ theorem Body0.ofCall (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st1 st2 : Machi
     (hpost : SegCallPost c.rt c.T σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 s2 (fun _ ↦ False)
       ret st1 st2)
     (hr2 : rspOf st2 = c.R - 72#64) (hown : s2.seg.own = s1.seg.own) :
-    ∃ σ2 h2 tb2, Body0 c σ2 h2 s2 tb2 st2 ∧ ret h2 st2 ∧
-      (∀ r, calleeSaved r = true → reg st2 r = reg st1 r) := by
+    ∃ σ2 h2 tb2, Body0 c σ2 h2 s2 tb2 st2 ∧ ret h2 st2 ∧ ∀ r, calleeSaved r = true → st2.regs.get64 r = st1.regs.get64 r := by
   obtain ⟨σ2, h2, tb2, hsv, hdf2, hs2, hret⟩ := SegStep.of_post hpost
   have hT := P.T80; have hS80 : c.S = c.T + 80 := rfl
   have htop := P.top
@@ -300,7 +378,7 @@ theorem Body0.ofCall (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st1 st2 : Machi
 /-! ## The walks' environment at a body state -/
 
 /-- **The frame, the segment and the result at a body state.** -/
-theorem Body0.base (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) : Base c.F c.sa c.out st.dmem := by
+theorem Body0.base (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) : Base c.E c.F c.sa c.out st.dmem := by
   have O := P.call.toSegOn
   have hT := P.T80; have hS80 : c.S = c.T + 80 := rfl
   have htop := P.top
@@ -317,10 +395,8 @@ theorem Body0.base (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) : Base c.F c.sa c.
   obtain ⟨-, hnwo, -, -, hapo⟩ := P.outOk
   exact ⟨fun i hi ↦ (B.stack1 P (hFin i hi)).1, by unfold NoWrap frameBytes; rw [hF]; omega,
     B.on.held.mapped _ List.mem_cons_self, B.on.held.disj.1 _ List.mem_cons_self,
-    fun i hi ↦
-      have h := P.out0 (ProverX64V3Clmul.Hints.inRange_off0 hi)
-      B.step.frame.kept_at h.1 h.2.1 h.2.2, hnwo, hfw (apart_symm' (O.stack _ hsS)),
-    hfw (apart_symm' hapo), apart_symm' (P.outSeg _ hsS)⟩
+    fun i hi ↦ let h := P.out0 (ProverX64V3Clmul.Hints.inRange_off0 hi); B.step.frame.kept_at h.1 h.2.1 h.2.2, hnwo, hfw (apart_symm' (O.stack _ hsS)),
+    hfw (apart_symm' hapo), apart_symm' (P.outSeg _ hsS), P.ownE⟩
 
 /-- RSP at a body state, the frame's offset `8`. -/
 theorem Body0.rspF (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) : rspOf st = c.F + 8#64 := by

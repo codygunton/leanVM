@@ -61,13 +61,15 @@ theorem toNat_off {a : BitVec 64} {w n i : Nat} (hw : 0 < w) (hnw : NoWrap a (w 
   have : w * i < w * n := Nat.mul_lt_mul_of_pos_left hi hw
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
 
-variable [Host] {k : Nat} {c : Co} {E bound x s : BitVec 64} {d1 : DataMem}
+variable [Host] {C : RunCfg} {k : Nat} {c : Co} {E bound x s : BitVec 64} {d1 : DataMem}
 
 /-- **A block of the loops that writes no memory and keeps the fixed registers**, run from `In`
-at `o` in an environment `env` of the state: on with `Regs`, the memory and the direction flag. -/
+at `o` in an environment `env` of the state, its regions `ro` only read: on with `Regs`, the memory and the direction flag. -/
 theorem keep_run {ds : List Directive} {o : Nat} {S S' : SState} {ex : Exit} {env : Env}
-    {st : MachineState} {R : MachineState → Prop} (hdk : DfKept)
-    (hk : ds.IsInfixAt Host.prog (k + o)) (hx : exec ds S = some (S', ex)) (hwf : env.WF)
+    {st : MachineState} {R : MachineState → Prop} (hC : C.Ok) (ro : List Nat)
+    (hk : ds.IsInfixAt Host.prog (k + o))
+    (hx : exec ds { S with roRegions := ro } = some ({ S' with roRegions := ro }, ex) ∧ S'.roRegions = [])
+    (hwf : env.WF) (hr0 : env.roRegions = []) (hin : C.HasAll st.data.dmem ro env.regions)
     (hex : ∀ l, ex ≠ .call l) (hst : In k c E bound x s d1 o st) (hm : Match env S st.data)
     (hmem0 : env.mem0 = st.data.dmem) (hmem : S'.mem = [])
     (hrsp : ∃ v, S'.reg .rsp = some v ∧ v.eval env = E - 72#64)
@@ -75,27 +77,28 @@ theorem keep_run {ds : List Directive} {o : Nat} {S S' : SState} {ex : Exit} {en
     (hreg : ∀ r, (Sym.reg r).eval env = reg st.data r)
     (cont : ∀ st', Match env S' st'.data → PcOk env ex (Host.addrOf (k + o + ds.length)) st' →
       Regs c E bound x s st'.data → st'.data.dmem = d1 → st'.data.df = false →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
-  run_block hdk hk hx hwf (fun l h ↦ absurd h (hex l)) hst.pc hm fun st' hm' hpc hdf ↦ by
+      Eventually C.tr R st') :
+    Eventually C.tr R st :=
+  run_blkRo hC ro hk hx hwf hr0 hin (fun l h ↦ absurd h (hex l)) hst.pc hm fun st' hm' hpc hdf ↦ by
     obtain ⟨v, hv, hve⟩ := hrsp
     exact cont st' hm' hpc
       (hst.regs.keep ((hm'.regs _ _ hv).trans hve) fun r hr ↦ (hm'.regs _ _ (hkeep r hr)).trans (hreg r))
       ((hm'.dmem_eq hwf hmem).trans (hmem0.trans hst.mem)) (hdf.trans hst.df)
 
 /-- **`b10`**: the home slot of `y` in RDI, the mix in R12; on to the tag test `b11`. -/
-theorem step10 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1)
-    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) {R : MachineState → Prop}
+theorem step10 (hp : Placed code k) (hC : C.Ok) (hco : c.At d1)
+    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88)
+    (hfE : ∀ i < 88, C.Mine (E - 80#64 + BitVec.ofNat 64 i)) {R : MachineState → Prop}
     {y : BitVec 64} {st : MachineState} (hst : In k c E bound x s d1 b10Offset st)
     (hy : reg st.data .r15 = y)
     (cont : ∀ st', In k c E bound x s d1 b11Offset st' → reg st'.data .rdx = reg st.data .rdx →
       reg st'.data .r15 = y → reg st'.data .rdi = BitVec.ofNat 64 (homeOf c y) →
-      reg st'.data .r12 = mixB y → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .r12 = mixB y → Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hwf : (stkEnv E st.data 0).WF := stk_wf (hst.mem ▸ hfr)
   obtain ⟨hrdi, hr12, hk⟩ := p10_regs
   have hkeep := fun r hr ↦ hk r (fixed_sub_loop _ (fixed_not _ (by simp)) r hr)
-  refine keep_run hdk (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) p10.run hwf
+  refine keep_run hC [] (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) p10_ro hwf rfl (.cons (.of_mine hfE) .nil)
     (fun _ h ↦ by rw [p10_exit] at h; cases h) hst (stk_match hst.regs.rsp) rfl p10_mem
     ⟨_, p10_rsp, ptr8 E⟩ hkeep (fun _ ↦ rfl) fun st' hm hpc hregs hmem hdf ↦ ?_
   have hlt := hco.home_lt y
@@ -125,16 +128,16 @@ abbrev tagEnv (c : Co) (i : Nat) (m : MachineData) : Env :=
 
 /-- **`b11`**: the tag test at the home slot of `y`. Clear: `Index.find` misses `y`, on to `b9`.
 Set: on to `b12`. -/
-theorem step11 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1) {R : MachineState → Prop}
+theorem step11 (hp : Placed code k) (hC : C.Ok) (hco : c.At d1) (hcr : CoRd C c d1) {R : MachineState → Prop}
     {y : BitVec 64} {st : MachineState} (hst : In k c E bound x s d1 b11Offset st)
     (hy : reg st.data .r15 = y) (hrdi : reg st.data .rdi = BitVec.ofNat 64 (homeOf c y))
     (hr12 : reg st.data .r12 = mixB y)
     (hmiss : ∀ st', In k c E bound x s d1 b9Offset st' → reg st'.data .rdx = reg st.data .rdx →
-      reg st'.data .r15 = y → c.t.find (kOf y) = none → Eventually (step1 Host.exe) R st')
+      reg st'.data .r15 = y → c.t.find (kOf y) = none → Eventually C.tr R st')
     (hset : ∀ st', In k c E bound x s d1 b12Offset st' → reg st'.data .rdx = reg st.data .rdx →
       reg st'.data .r15 = y → reg st'.data .rdi = BitVec.ofNat 64 (homeOf c y) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hlt := hco.home_lt y
   have hn := hco.n_le
   set i := homeOf c y with hi
@@ -157,7 +160,11 @@ theorem step11 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1) {R : MachineS
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   obtain hk := p11_regs
   have hkeep := fun r hr ↦ hk r (fixed_sub_loop _ (fixed_not _ (by simp)) r hr)
-  refine keep_run hdk (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) p11.run hwf
+  refine keep_run hC [0] (b11_in_code.trans hp.1 (List.cons_ne_nil _ _)) p11_ro hwf rfl
+    (.cons (.of_rd (by decide) fun j hj ↦ by
+      obtain rfl : j = 0 := by omega
+      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, hst.mem]
+      exact hcr.tags i hlt) .nil)
     (fun _ h ↦ by rw [p11_exit] at h; cases h) hst hm rfl p11_mem
     ⟨_, p11_rsp, hst.regs.rsp⟩ hkeep (fun _ ↦ rfl) fun st' hm' hpc hregs hmem hdf ↦ ?_
   have hb : (tagEnv c i st.data).load 0 0 1 = BitVec.ofNat 64 (c.t.tags[i]!).toNat := by
@@ -191,14 +198,15 @@ theorem step11 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1) {R : MachineS
     simpa using this
 
 /-- **`b12`**: on to the probe `b13`. -/
-theorem step12 (hp : Placed code k) (hdk : DfKept)
-    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) {R : MachineState → Prop}
+theorem step12 (hp : Placed code k) (hC : C.Ok)
+    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88)
+    (hfE : ∀ i < 88, C.Mine (E - 80#64 + BitVec.ofNat 64 i)) {R : MachineState → Prop}
     {st : MachineState} (hst : In k c E bound x s d1 b12Offset st)
     (cont : ∀ st', In k c E bound x s d1 b13Offset st' → (∀ r ∈ loopRegs, reg st'.data r = reg st.data r) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hwf : (stkEnv E st.data 0).WF := stk_wf (hst.mem ▸ hfr)
-  refine keep_run hdk (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) p12.run hwf
+  refine keep_run hC [] (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) p12_ro hwf rfl (.cons (.of_mine hfE) .nil)
     (fun _ h ↦ by rw [p12_exit] at h; cases h) hst (stk_match hst.regs.rsp) rfl p12_mem
     ⟨_, p12_rsp, ptr8 E⟩ (fun r hr ↦ p12_regs r (fixed_loop r hr)) (fun _ ↦ rfl)
     fun st' hm hpc hregs hmem hdf ↦ ?_
@@ -266,21 +274,24 @@ theorem slot_exp {i : Nat} (hco : c.At d1) (hi : i < c.n) {m : MachineData} (hme
     Env.ofMachine_mem0, hmem, show BitVec.ofNat 64 8 = 8#64 from rfl, h.2]
 
 /-- **`b13`**: the key of slot `i`. Empty: on to `b9`. Full: on to `b14`, the key in R12. -/
-theorem step13 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1) {R : MachineState → Prop}
+theorem step13 (hp : Placed code k) (hC : C.Ok) (hco : c.At d1) (hcr : CoRd C c d1) {R : MachineState → Prop}
     {i : Nat} (hi : i < c.n) {st : MachineState} (hst : In k c E bound x s d1 b13Offset st)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i)
     (hempty : ∀ st', In k c E bound x s d1 b9Offset st' →
       (∀ r ∈ loopRegs.removeAll [.r12], reg st'.data r = reg st.data r) →
-      (c.t.slots[i]!).1 = 0 → Eventually (step1 Host.exe) R st')
+      (c.t.slots[i]!).1 = 0 → Eventually C.tr R st')
     (hfull : ∀ st', In k c E bound x s d1 b14Offset st' →
       (∀ r ∈ loopRegs.removeAll [.r12], reg st'.data r = reg st.data r) →
       (c.t.slots[i]!).1 ≠ 0 → reg st'.data .r12 = (c.t.slots[i]!).1.lane.toBitVec →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually C.tr R st') :
+    Eventually C.tr R st := by
   obtain ⟨hr12, hk⟩ := p13_regs
   have hkeep := fun r hr ↦ hk r (fixed_sub_loop _ (fixed_not _ (by simp)) r hr)
-  refine keep_run hdk (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) p13.run
-    (slot_wf hco hi hst.mem) (fun _ h ↦ by rw [p13_exit] at h; cases h) hst
+  refine keep_run hC [0] (b13_in_code.trans hp.1 (List.cons_ne_nil _ _)) p13_ro
+    (slot_wf hco hi hst.mem) rfl (.cons (.of_rd (by decide) fun j hj ↦ by
+      rw [hst.mem, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hcr.slots _ (by omega)) .nil)
+    (fun _ h ↦ by rw [p13_exit] at h; cases h) hst
     (slot_match hco hi hst.regs.r14 hrdi) rfl p13_mem ⟨_, p13_rsp, hst.regs.rsp⟩ hkeep
     (fun _ ↦ rfl) fun st' hm hpc hregs hmem hdf ↦ ?_
   have hkey := slot_key hco hi hst.mem
@@ -304,18 +315,19 @@ theorem step13 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1) {R : MachineS
 
 
 /-- **`b14`**: the key in R12 against `y` in R15. Equal: on to `b16`; else to `b15`. -/
-theorem step14 (hp : Placed code k) (hdk : DfKept)
-    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) {R : MachineState → Prop}
+theorem step14 (hp : Placed code k) (hC : C.Ok)
+    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88)
+    (hfE : ∀ i < 88, C.Mine (E - 80#64 + BitVec.ofNat 64 i)) {R : MachineState → Prop}
     {st : MachineState} (hst : In k c E bound x s d1 b14Offset st)
     (heq : ∀ st', In k c E bound x s d1 b16Offset st' →
       (∀ r ∈ loopRegs, reg st'.data r = reg st.data r) → reg st.data .r12 = reg st.data .r15 →
-      Eventually (step1 Host.exe) R st')
+      Eventually C.tr R st')
     (hne : ∀ st', In k c E bound x s d1 b15Offset st' →
       (∀ r ∈ loopRegs, reg st'.data r = reg st.data r) → reg st.data .r12 ≠ reg st.data .r15 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hwf : (stkEnv E st.data 0).WF := stk_wf (hst.mem ▸ hfr)
-  refine keep_run hdk (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) p14.run hwf
+  refine keep_run hC [] (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) p14_ro hwf rfl (.cons (.of_mine hfE) .nil)
     (fun _ h ↦ by rw [p14_exit] at h; cases h) hst (stk_match hst.regs.rsp) rfl p14_mem
     ⟨_, p14_rsp, ptr8 E⟩ (fun r hr ↦ p14_regs r (fixed_loop r hr)) (fun _ ↦ rfl)
     fun st' hm hpc hregs hmem hdf ↦ ?_
@@ -336,18 +348,19 @@ theorem step14 (hp : Placed code k) (hdk : DfKept)
     exact hne st' ⟨by rw [hpc, Nat.add_assoc, b14_next], hregs, hmem, hdf⟩ hrest h
 
 /-- **`b15`**: the next slot, `(i + 1) mod n`; on to `b13`. -/
-theorem step15 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1)
-    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88) {R : MachineState → Prop}
+theorem step15 (hp : Placed code k) (hC : C.Ok) (hco : c.At d1)
+    (hfr : Mapped d1 (E - 80#64) 88 ∧ NoWrap (E - 80#64) 88)
+    (hfE : ∀ i < 88, C.Mine (E - 80#64 + BitVec.ofNat 64 i)) {R : MachineState → Prop}
     {i : Nat} (hi : i < c.n) {st : MachineState} (hst : In k c E bound x s d1 b15Offset st)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i)
     (cont : ∀ st', In k c E bound x s d1 b13Offset st' →
       (∀ r ∈ loopRegs.removeAll [.rdi], reg st'.data r = reg st.data r) →
-      reg st'.data .rdi = BitVec.ofNat 64 ((i + 1) % c.n) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .rdi = BitVec.ofNat 64 ((i + 1) % c.n) → Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hwf : (stkEnv E st.data 0).WF := stk_wf (hst.mem ▸ hfr)
   obtain ⟨hr, hk⟩ := p15_regs
   have hkeep := fun r hr ↦ hk r (fixed_sub_loop _ (fixed_not _ (by simp)) r hr)
-  refine keep_run hdk (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) p15.run hwf
+  refine keep_run hC [] (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) p15_ro hwf rfl (.cons (.of_mine hfE) .nil)
     (fun _ h ↦ by rw [p15_exit] at h; cases h) hst (stk_match hst.regs.rsp) rfl p15_mem
     ⟨_, p15_rsp, ptr8 E⟩ hkeep (fun _ ↦ rfl) fun st' hm hpc hregs hmem hdf ↦ ?_
   rw [p15_exit] at hpc
@@ -380,14 +393,17 @@ structure Found (k : Nat) (E bound s : BitVec 64) (d1 : DataMem) (r : Nat) (st :
   al : (reg st.data .rax).getLsbD 0 = true
 
 /-- **`b16`**: slot `i`'s exponent `e` and `d + e` in RDX, the flag `1` in AL; on to `b17`. -/
-theorem step16 (hp : Placed code k) (hdk : DfKept) (hco : c.At d1) {R : MachineState → Prop}
+theorem step16 (hp : Placed code k) (hC : C.Ok) (hco : c.At d1) (hcr : CoRd C c d1) {R : MachineState → Prop}
     {i d : Nat} (hi : i < c.n) {st : MachineState} (hst : In k c E bound x s d1 b16Offset st)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i) (hrdx : reg st.data .rdx = BitVec.ofNat 64 d)
     (cont : ∀ st', Found k E bound s d1 ((c.t.slots[i]!).2 + d) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have hwf := slot_wf hco hi hst.mem
-  refine run_block hdk (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) p16.run hwf
+  refine run_blkRo hC [0] (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) p16_ro hwf rfl
+    (.cons (.of_rd (by decide) fun j hj ↦ by
+      rw [hst.mem, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hcr.slots _ (by omega)) .nil)
     (fun _ h ↦ by rw [p16_exit] at h; cases h) hst.pc (slot_match hco hi hst.regs.r14 hrdi)
     fun st' hm hpc hdf ↦ ?_
   obtain ⟨hrax, hrdx', hk⟩ := p16_regs

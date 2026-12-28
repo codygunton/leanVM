@@ -84,7 +84,8 @@ structure TabCame (V : TableView) (rt : Runtime) (σ σ' : RtState) (d d' : Data
   own : ∀ q, σ'.own q → σ.own q
   threads : SameThreads σ σ'
   kept : Kept d d'
-  same : SameOutside d d' (TableMem (some h))
+  /-- Beside the table's bytes, only the runtime's own may change: a claim's ghost runtime marks its live blocks there. -/
+  same : SameOutside d d' (fun q ↦ TableMem (some h) q ∨ σ.own q)
   fresh : ∀ q, InRegions (h.blocks babyTable) q → σ.own q ∨ (d.get? q).isNone
   hole : ∀ q, InHole q → (d.get? q).isNone → (d'.get? q).isNone
 
@@ -163,7 +164,7 @@ structure TableRun [Host] (C : RunCfg) (V : TableView) (S : Nat) : Prop where
   unseen_keep : ∀ {d d' : DataMem}, (∀ q, TableMem none q → d'.get? q = d.get? q) → V.unseen d → V.unseen d'
   seen_keep : ∀ {h : GPowHdr} {d d' : DataMem}, (∀ q, TableMem (some h) q → d'.get? q = d.get? q) → V.seen h d → V.seen h d'
   /-- The published table is the run's to read. -/
-  rd : ∀ {h : GPowHdr} {d : DataMem}, V.seen h d → ∀ q, TableMem (some h) q → C.Rd d q
+  rd : ∀ {h : GPowHdr} {σ : RtState} {d : DataMem}, TabSeen V σ d h → RtAt C.rt σ d → ∀ q, TableMem (some h) q → C.Rd d q
   /-- The atomic read of a word not yet seen: not complete, or the table is published. -/
   load : ∀ {n : Nat} {σ : RtState} {st : MachineState} {R : MachineState → Prop}, wordLoad.IsInfixAt Host.prog n →
     st.pc = Host.addrOf n → RtAt C.rt σ st.data.dmem → TabAt V σ st.data.dmem none →
@@ -202,7 +203,7 @@ theorem TabRead.frame [Kraken.Labels] {V : TableView} {rt : Runtime} {n : Nat} {
     Frame rt σ σ' (fun _ ↦ False) (TableMem tb') m m' := by
   rcases h with ⟨rfl, rfl, hd⟩ | ⟨rfl, h, rfl, H⟩
   · exact (Frame.refl hrt).congr hd
-  · exact ⟨fun p _ ↦ H.kept p, H.rt.1, H.rt.2.1, fun p hp ↦ H.same p fun h' ↦ hp (.inr (.inr (.inl h'))),
+  · exact ⟨fun p _ ↦ H.kept p, H.rt.1, H.rt.2.1, fun p hp ↦ H.same p fun h' ↦ hp (h'.elim (fun h' ↦ .inr (.inr (.inl h'))) .inl),
       fun p h ↦ .inl (H.own p h), H.rt.2.2, H.threads⟩
 
 /-- The read of the word changes no byte that was the run's or that is neither `TABLE`'s nor a block's. -/
@@ -211,7 +212,7 @@ theorem TabRead.get_eq [Kraken.Labels] {V : TableView} {rt : Runtime} {σ σ' : 
     (hm : (d.get? q).isSome) : d'.get? q = d.get? q := by
   rcases h with ⟨-, -, hd⟩ | ⟨-, h, -, H⟩
   · rw [hd]
-  · refine H.same q fun h' ↦ h'.elim hT fun ⟨g, hg, hq⟩ ↦ ?_
+  · refine H.same q fun h' ↦ (h'.resolve_right ho).elim hT fun ⟨g, hg, hq⟩ ↦ ?_
     cases hg
     exact (H.fresh q hq).elim ho (not_isNone_of_isSome hm)
 
@@ -269,7 +270,7 @@ theorem TableRun.word_read (T : TableRun C V S) (hC : C.Ok) {n : Nat} (hk : word
     set env := Env.ofMachine st.data [(addrOf tableLabel, 664)] (fun _ ↦ 0) 0 with henv
     have hwf : env.WF := Env.wf_of ⟨⟨H.map, hp.1⟩, trivial⟩ (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
     have hm : Match env tabS st.data := match_ofMachine ⟨rfl, trivial⟩ trivial ⟨rfl, trivial⟩ trivial trivial
-    refine run_blkRo hC [0] hk qw_ro hwf rfl (.cons (.of_rd (by decide) fun i hi ↦ T.rd H.view _ (.inl (inRange_off0 hi))) .nil)
+    refine run_blkRo hC [0] hk qw_ro hwf rfl (.cons (.of_rd (by decide) fun i hi ↦ T.rd H hrt _ (.inl (inRange_off0 hi))) .nil)
       (fun _ h ↦ by rw [qw_exit] at h; cases h) hpc hm fun st' hm' hpc' hdf ↦ ?_
     rw [qw_exit] at hpc'
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf qw_mem

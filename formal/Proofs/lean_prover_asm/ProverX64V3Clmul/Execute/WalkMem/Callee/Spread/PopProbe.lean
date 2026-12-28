@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.HeadStep
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopEmpty
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.PopOff
@@ -74,35 +75,10 @@ theorem Popped.of_same {m m' : MachineData} (hP : c.Pre) (h : Popped c s th todo
     h.probe.of_same hs'⟩
 
 omit [Kraken.Labels] in
-/-- The popped cell's address: `RAX + 4 RBP - 4`, RBP the stack's length `L + 1`. -/
-theorem popA_arith (L : Nat) (hL : 4 * (L + 1) < 2 ^ 64) :
-    BitVec.ofNat 64 (L + 1) * BitVec.ofNat 64 4 + BitVec.ofNat 64 (2 ^ 64 - 4) =
-      BitVec.ofNat 64 (4 * L) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show L + 1 < 2 ^ 64 by omega),
-    Nat.mod_eq_of_lt (show 4 < 2 ^ 64 by decide), Nat.mod_eq_of_lt (show (L + 1) * 4 < 2 ^ 64 by omega),
-    Nat.mod_eq_of_lt (show 2 ^ 64 - 4 < 2 ^ 64 by decide),
-    show (L + 1) * 4 + (2 ^ 64 - 4) = 4 * L + 2 ^ 64 by omega, Nat.add_mod_right]
-
-omit [Kraken.Labels] in
 /-- RBP one down. -/
 theorem ofNat_succ_sub_one (L : Nat) :
     BitVec.ofNat 64 (L + 1) - BitVec.ofNat 64 1 = BitVec.ofNat 64 L := by
   rw [BitVec.ofNat_add, BitVec.add_sub_cancel]
-
-omit [Kraken.Labels] in
-/-- The stack's top, last. -/
-theorem reverse_cons_last (p : Nat) (todo : List Nat) :
-    (p :: todo).reverse[todo.length]'(by simp) = p := by
-  simp
-
-omit [Kraken.Labels] in
-/-- The stack below its top. -/
-theorem reverse_cons_lt (p : Nat) (todo : List Nat) {i : Nat} (hi : i < todo.length) :
-    (p :: todo).reverse[i]'(by simp; omega) = todo.reverse[i]'(by simpa using hi) := by
-  simp only [List.reverse_cons]
-  exact List.getElem_append_left (by simpa using hi)
 
 /-- **The links' probe's facts** in a body state of the invariant: RBX the control bytes, RSI the
 mask, EDX the cell, XMM0 its `h2`. -/

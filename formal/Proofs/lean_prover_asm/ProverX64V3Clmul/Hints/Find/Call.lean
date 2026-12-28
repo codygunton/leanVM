@@ -1,9 +1,8 @@
 module
 
-public import ProverX64V3Clmul.Hints.Find.Ends
+public import ProverX64V3Clmul.Hints.Find.Miss
 public import ProverX64V3Clmul.Hints.Addr
 public import ProverX64V3Clmul.Hints.Init
-public import ProverX64V3Clmul.Pool.GPowers.Seed
 
 /-!
 # `GPow::find`'s call of `bounded_dlog`
@@ -21,24 +20,6 @@ open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt)
 open ProverAsm.Statement (AtAllocFailure)
-
-@[expose] public section
-
-/-- **At `b17`**, about to return `r` (in RDX, its flag in AL), the frame of the entry `m0` in
-place. -/
-structure AtRet [Host] (k : Nat) (m0 : MachineData) (bound s : BitVec 64) (r : Option Nat)
-    (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b17Offset)
-  rsp : rspOf st.data = rspOf m0 - 72#64
-  rbx : reg st.data .rbx = bound
-  r13 : reg st.data .r13 = s
-  map : Mapped st.data.dmem (rspOf m0 - 80#64) 88
-  pushed : Pushed m0 st.data.dmem
-  df : st.data.df = false
-  rdx : ∀ v, r = some v → reg st.data .rdx = BitVec.ofNat 64 v
-  al : (reg st.data .rax).getLsbD 0 = r.isSome
-
-end
 
 /-! ## The call -/
 
@@ -69,31 +50,11 @@ theorem tableMem_off_stack [Kraken.Labels] {σ : RtState} {m : MachineData} {n :
     rw [inRange_num rfl hnw] at hin
     omega
 
-/-- The tag byte of an `Option<u128>`, from its tag word. -/
-theorem load_tag [Kraken.Labels] {env : Env} {r o : Nat} {b : Bool}
-    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 (if b then 1 else 0)) :
-    (UnOp.apply (.zext .W8) .W32 (env.load r o 1)).getLsbD 0 = b := by
-  have hl : env.load r o 1 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 o) 8 % 256) := by
-    rw [load_eq_wordOf]
-    congr 1
-    have := ProverX64V3Clmul.Pool.GPowers.wordOf_add env.mem0 (env.base r + BitVec.ofNat 64 o) 1 7
-    have h1 := ProverX64V3Clmul.Pool.GPowers.wordOf_lt env.mem0 (env.base r + BitVec.ofNat 64 o) 1
-    rw [show (1 : Nat) + 7 = 8 from rfl] at this
-    omega
-  rw [hl, h.2]
-  cases b <;> rfl
-
-/-- The low word of an `Option<u128>`'s value. -/
-theorem load_lo [Kraken.Labels] {env : Env} {r o : Nat} {w : Nat}
-    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 16 w) :
-    env.load r o 8 = BitVec.ofNat 64 (w % 2 ^ 64) := by
-  rw [load_eq_wordOf, (ProverX64V3Clmul.Pool.GPowers.wordAt16 h).1]
-
 variable [Host] {k : Nat}
 
 /-- **The call of `bounded_dlog`** from `b5`, the coarse index having missed: `b5`, the call, `b6`,
 to `b17` with `bounded_dlog`'s logarithm of `x` below `2 ^ log2_ceil_usize(bound)`. -/
-theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
+theorem call_dlog (hp : Placed code k) {rt : Runtime} (hC : (seqCfg rt).Ok) {Sd : Nat}
     (hdlog : DlogSpec rt Sd) {σ : RtState} {tb : Option GPowHdr} {m0 : MachineData} {c : Co}
     {bound x s : BitVec 64} {d1 : DataMem} {st : MachineState} {R : MachineState → Prop}
     (hrt : RtPre rt (Sd + dlogFrame + findFrame) σ m0) (h16 : (rspOf m0).toNat % 16 = 8)
@@ -135,42 +96,13 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     rw [hsr, toNat_add_of_lt (by rw [h80]; omega), h80]; omega)
   have hfrnw : NoWrap (E - 80#64) 88 := by unfold NoWrap; rw [h80]; omega
   -- `b5`: `log2_ceil_usize(bound)` and the call.
-  set ret5 := (Host.addrOf (k + b5Offset + b5.length)).toBitVec with hret5
-  have hwf5 : (stkEnv E st.data ret5).WF :=
-    stk_wf (hst.mem ▸ ⟨fun i hi ↦ hk01 _ (hfrmap0 i hi), hfrnw⟩)
-  have hm5 : Match (stkEnv E st.data ret5) stkS st.data :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hst.regs.rsp.trans (ptr8 E).symm, trivial⟩ trivial trivial trivial
-  refine run_block hdk (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) p5.run hwf5 (fun _ _ ↦ rfl)
-    hst.pc hm5 fun st5 hm5' hpc5 hdf5 ↦ ?_
-  rw [p5_exit] at hpc5
-  obtain ⟨hpc5, hret5'⟩ := hpc5
-  obtain ⟨hrdx5, hrdi5, hrsi5, hrsp5, hrbx5, hr135⟩ := p5_regs
-  have r5 : ∀ r v, p5.out.reg r = some v → reg st5.data r = v.eval (stkEnv E st.data ret5) :=
-    fun r v hv ↦ hm5'.regs r v hv
-  have e_rsp5 : rspOf st5.data = E - 80#64 := by
-    rw [show rspOf st5.data = reg st5.data .rsp from rfl, r5 _ _ hrsp5]
-    show E - 80#64 + BitVec.ofInt 64 0 = _
-    rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+  refine block5 (C := seqCfg rt) hp hC ⟨fun i hi ↦ hk01 _ (hfrmap0 i hi), hfrnw⟩ (fun _ _ _ ↦ ⟨trivial, trivial⟩) hst
+    fun st5 hpc5 hret5' e_rsp5 e_rdi5 hx5 hnb5 e_rbx5 e_r135 hd5k hs5 hdf5 ↦ ?_
   set out := E - 80#64 + 8#64 with hout
-  have e_rdi5 : reg st5.data .rdi = out := by
-    rw [r5 _ _ hrdi5]
-    show E - 80#64 + BitVec.ofInt 64 8 = _
-    rw [show BitVec.ofInt 64 8 = 8#64 by decide]
   have hoN : out.toNat = r0 - 72 := by
     rw [hout, toNat_add_of_lt (i := 8) (by rw [h80]; omega), h80]; omega
   have hoR : ∀ p, InRange out 32 p ↔ r0 - 72 ≤ p.toNat ∧ p.toNat < r0 - 40 :=
     fun p ↦ by rw [inRange_num hoN (by omega)]; omega
-  have hd5k : Kept st.data.dmem st5.data.dmem := hm5'.kept hwf5
-  have hs5 : SameOutside st.data.dmem st5.data.dmem (InRange (E - 80#64) 8) := by
-    intro q hq
-    refine hm5'.get?_mem0 hwf5 fun ⟨w, hw', b, sz, hbs, h1, h2⟩ ↦ hq ?_
-    rw [p5_mem, List.mem_singleton] at hw'
-    subst hw'
-    cases hbs
-    rw [inRange_num h80 (by omega)]
-    rw [h80] at h1 h2
-    simp only at h1 h2
-    omega
   -- Memory at the call: the frame written in `[E - 80, E)`.
   have hk05 : Kept m0.dmem st5.data.dmem := fun p hp ↦ hd5k p (hst.mem ▸ hk01 p hp)
   have hs05 : SameOutside m0.dmem st5.data.dmem (InRange (E - BitVec.ofNat 64 80) 80) := by
@@ -331,18 +263,10 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
   have hrsp6' : rspOf st6.data = E - 72#64 := by
     rw [hrsp6, e_rsp5]; bv_omega
   have hpc6' : st6.pc = Host.addrOf (k + b6Offset) := by
-    rw [hpc6, hret5', Nat.add_assoc, b5_next]
-  have hwf6 : (stkEnv E st6.data 0).WF := stk_wf ⟨hmap6, hfrnw⟩
-  refine run_block hdk (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) p6.run hwf6
-    (fun _ h ↦ by rw [p6_exit] at h; cases h) hpc6' (stk_match hrsp6') fun st7 hm7 hpc7 hdf7 ↦ ?_
-  rw [p6_exit] at hpc7
-  simp only [PcOk] at hpc7
-  obtain ⟨hrax7, hrdx7, hrbx7, hrsp7, hr137⟩ := p6_regs
-  have hd7 : st7.data.dmem = st6.data.dmem := hm7.dmem_eq hwf6 p6_mem
-  have hbase : (stkEnv E st6.data 0).base 0 + BitVec.ofNat 64 8 = out := rfl
-  have hbase24 : (stkEnv E st6.data 0).base 0 + BitVec.ofNat 64 24 = out + 16#64 := by
-    show E - 80#64 + BitVec.ofNat 64 24 = E - 80#64 + 8#64 + 16#64
-    rw [BitVec.add_assoc]; rfl
+    rw [hpc6, hret5']
+  rw [hx5, hnb5] at htag6 hval6
+  refine block6 (C := seqCfg rt) hp hC (fun _ _ _ ↦ ⟨trivial, trivial⟩) ⟨hmap6, hfrnw⟩ hpc6' hrsp6' htag6 hval6
+    fun st7 hpc7 hrsp7 hrbx7 hr137 hd7 hdf7 hrdx7 hal7 ↦ ?_
   -- The run's effect from the entry.
   have hF05 : Frame rt σ σ (InRange (E - BitVec.ofNat 64 80) 80) (fun _ ↦ False) m0 st5.data :=
     Frame.of_writes hrt hk05 hs05 hW05
@@ -359,8 +283,8 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
       · exact .inr h
   have hhk : HoleKept m0 st7.data := fun p hp hn ↦ by
     rw [hd7]; exact ((holeKept_of_writes hrt hs05 hW05).trans hhk56) p hp hn
-  refine cont st7 σ' g hF (hd7 ▸ hk06) hhk (hd7 ▸ htab6) hstep hswap ?_ ⟨?_, ?_, ?_, ?_, hd7 ▸ hmap6, hd7 ▸ hpu6,
-    hdf7.trans hdf6, ?_, ?_⟩
+  refine cont st7 σ' g hF (hd7 ▸ hk06) hhk (hd7 ▸ htab6) hstep hswap ?_ ⟨hpc7, hrsp7, hrbx7.trans ((hsv56.1 .rbx rfl).trans e_rbx5),
+    hr137.trans ((hsv56.1 .r13 rfl).trans e_r135), hd7 ▸ hmap6, hd7 ▸ hpu6, hdf7.trans hdf6, hrdx7, hal7⟩
   · -- The table's new blocks, handed out from the entry's point of view.
     intro b hb
     obtain ⟨hmapb, hnw, hall⟩ := hhand b hb
@@ -376,36 +300,6 @@ theorem call_dlog (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sd : Nat}
     rcases h1' with h | h
     · exact hsown0 _ hs h
     · exact not_isNone_of_isSome (hsmap _ hs) h
-  · rw [hpc7, hp.label label_16_at, label_16_eq]
-  · show st7.data.regs.get64 .rsp = _
-    rw [hm7.regs _ _ hrsp7]; exact ptr8 E
-  · show st7.data.regs.get64 .rbx = _
-    rw [hm7.regs _ _ hrbx7]
-    exact (hsv56.1 .rbx rfl).trans ((r5 _ _ hrbx5).trans hst.regs.rbx)
-  · show st7.data.regs.get64 .r13 = _
-    rw [hm7.regs _ _ hr137]
-    exact (hsv56.1 .r13 rfl).trans ((r5 _ _ hr135).trans hst.regs.r13)
-  · intro v hv
-    show st7.data.regs.get64 .rdx = _
-    rw [hm7.regs _ _ hrdx7]
-    have hx : reg st5.data .rsi = x := (r5 _ _ hrsi5).trans hst.regs.rsi
-    have hnb : ((reg st5.data .rdx).setWidth 32).toNat = log2CeilUsize bound.toNat := by
-      rw [r5 _ _ hrdx5, nbitsS_eval]
-      show log2CeilUsize (reg st.data .rbx).toNat = _
-      rw [hst.regs.rbx]
-    rw [hx, hnb] at hval6
-    show (stkEnv E st6.data 0).load 0 24 8 = _
-    obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp hv
-    exact load_lo (by rw [hbase24]; exact hval6 w hw)
-  · show (st7.data.regs.get64 .rax).getLsbD 0 = _
-    have hx : reg st5.data .rsi = x := (r5 _ _ hrsi5).trans hst.regs.rsi
-    have hnb : ((reg st5.data .rdx).setWidth 32).toNat = log2CeilUsize bound.toNat := by
-      rw [r5 _ _ hrdx5, nbitsS_eval]
-      show log2CeilUsize (reg st.data .rbx).toNat = _
-      rw [hst.regs.rbx]
-    rw [hx, hnb] at htag6
-    rw [hm7.regs _ _ hrax7, Option.isSome_map]
-    exact load_tag (by rw [hbase]; exact htag6)
 
 end
 

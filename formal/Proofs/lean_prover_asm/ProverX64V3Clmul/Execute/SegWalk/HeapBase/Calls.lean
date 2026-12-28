@@ -20,11 +20,11 @@ open ProverAsm.Model.Segments (SegMem)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
+variable [Host] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
   {tb1 : Option GPowHdr} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
   {rt0 : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem callOk_iff {S : SState} : callOk S = true ↔
     S.reg .rsp = some (.ptr 0 0) ∧ S.reg .r14 = some (.ptr 2 0) ∧
       ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by

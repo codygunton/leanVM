@@ -5,13 +5,12 @@ public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Calls
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Walks
 
 /-!
-# `heap_base::<Segment>` (x86-64): the entry, quiet steps and the panics
+# `heap_base::<Segment>` (x86-64): the entry and the quiet steps
 
 - `Ctx.Pre.match_ent`: the entry's state (`entS`) describes the call's machine;
 - `Ctx.Pre.entry_body`: a leaf after the pushes (`pushOk`) is a body state of the entry's machine;
 - `Body.quiet`: a leaf of a body state writing only the frame below the pushes (`quietOk`), R12
-  the segment, is a body state of the same machine;
-- `Body0.panic`: a panic's block (`240`, `245`, `249`) reaches a stop entry.
+  the segment, is a body state of the same machine.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk.HeapBase
@@ -25,9 +24,9 @@ open ProverAsm.Model.Segments (SegMem)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pushOk_iff {S : SState} : pushOk S = true ↔
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r12 = some (.ptr 1 0) ∧ S.reg .r14 = some (.ptr 2 0) ∧
     (∀ w ∈ S.mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 80) ∧
@@ -36,14 +35,14 @@ theorem pushOk_iff {S : SState} : pushOk S = true ↔
   simp only [pushOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq,
     List.mem_range, and_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem quietOk_iff {S : SState} : quietOk S = true ↔
     S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r14 = some (.ptr 2 0) ∧
     ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 32 := by
   simp only [quietOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq]
   tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The bytes a leaf writes in the frame**, its writes in region 0 from `lo` to `hi`. -/
 theorem written_frame {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {rt0 : BitVec 64} {S : SState} {lo hi : Nat}
@@ -72,18 +71,8 @@ theorem notFoot0 {p : BitVec 64} (hp : scratchRet c.m0 c.S p) :
   · exact not_tableMem O.held.table hnw P.W0_off hp hT
   · exact not_inRange_of_apart' hnw (O.held.empty e he).1 (apart_symm' (O.emptyStack e he)) hp hin
 
-/-- The frame's bytes are in the call's stack. -/
-theorem frame_in {i : Nat} (hi : i < frameBytes) : scratchRet c.m0 c.S (c.F + BitVec.ofNat 64 i) := by
-  have := P.T80'
-  have hS80 : c.S = c.T + 80 := rfl
-  have htop := P.top
-  have hF := P.F_toNat
-  unfold frameBytes at hi
-  rw [P.scratchRet_iff, toNat_add_of_lt (by rw [hF]; omega), hF]
-  omega
-
 /-- **The frame, the segment and the result at the entry.** -/
-theorem base0 : Base c.F c.sa c.out c.m0.dmem := by
+theorem base0 : Base c.E c.F c.sa c.out c.m0.dmem := by
   have O := P.call.toSegOn
   have hT := P.T80'
   have htop := P.top
@@ -97,7 +86,7 @@ theorem base0 : Base c.F c.sa c.out c.m0.dmem := by
   obtain ⟨hmo, hnwo, -, -, hapo⟩ := P.outOk
   exact ⟨fun i hi ↦ (P.stack0 (P.frame_in hi)).1, by unfold NoWrap frameBytes; rw [hF]; omega,
     O.held.mapped _ List.mem_cons_self, O.held.disj.1 _ List.mem_cons_self, hmo, hnwo,
-    hfw (apart_symm' (O.stack _ hsS)), hfw (apart_symm' hapo), apart_symm' (P.outSeg _ hsS)⟩
+    hfw (apart_symm' (O.stack _ hsS)), hfw (apart_symm' hapo), apart_symm' (P.outSeg _ hsS), P.ownE⟩
 
 /-- **The entry's state describes the call's machine.** -/
 theorem match_ent (rt0 : BitVec 64) :
@@ -218,51 +207,6 @@ theorem Body.quiet (P : c.Pre) (B : Body c σ1 h1 s1 tb1 st) {rs : List (BitVec 
     rw [henv_base0]
     exact (B.rspF P).symm.trans B.rsp
   exact ⟨B.next P hs hW hrsp' (henv_reg_ptr hm henv_base2 hr14) (hm.df.trans B.df) rfl, hr12⟩
-
-end
-
-public section
-variable [Host] {k : Nat} {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
-  {tb1 : Option GPowHdr} {st : MachineData}
-
-/-- **A panic's block** (`panicS`, one leaf: a call of a stop entry): from a body state at its
-directive `i`, the machine reaches a stop entry. -/
-theorem Body0.panic (hp : Placed code k) (P : c.Pre)
-    (B : Body0 c σ1 h1 s1 tb1 st) {i i' : Nat} {cs : List (SBool × Bool)} {l : Label} {S : SState}
-    (hw : run code (jumpTable code) cuts i panicS = some [⟨cs, S, .call l i'⟩])
-    (hl : l ∈ stopEntries) {st0 : MachineState} (hst : st0.data = st)
-    (hpc : st0.pc = Host.addrOf (k + i)) : Eventually (step1 Host.exe) (Goal c) st0 := by
-  subst hst
-  have hb := B.base P
-  have hnw : NoWrap c.F 16 := by unfold NoWrap; have := hb.frameNw; unfold NoWrap frameBytes at this; omega
-  set env : Env := { Env.ofMachine st0.data [(c.F, 16)] (fun _ ↦ 0)
-    (Host.addrOf (k + i')).toBitVec with roRegions := [] } with henv_def
-  have hwf : env.WFRo := by
-    refine ⟨fun r b n h ↦ ?_, fun r b n h ↦ ?_, fun r r' b b' n n' _ hne h h' ↦ ?_⟩
-    all_goals rcases r with _ | r <;> simp [env, Env.ofMachine] at h
-    · obtain ⟨rfl, rfl⟩ := h; exact hnw
-    · obtain ⟨rfl, rfl⟩ := h; exact fun j hj ↦ hb.frame j (by unfold frameBytes; omega)
-    · rcases r' with _ | r' <;> simp [env, Env.ofMachine] at h'
-      exact absurd rfl hne
-  have hm : Match env panicS st0.data :=
-    match_ofMachine_ro (m := st0.data) (regions := [(c.F, 16)]) (vars := fun _ ↦ 0)
-      (ret := (Host.addrOf (k + i')).toBitVec) (ro := []) (sregions := [16])
-      (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := []) (aliases := [])
-      (by simp [RegionsOk]) ⟨by
-        show rspOf st0.data = c.F + BitVec.ofInt 64 8
-        exact B.rspF P, trivial⟩ trivial trivial trivial
-  refine walk_then hp hw hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st' ⟨_, _, hpc'⟩ ↦ ?_, trivial⟩
-  exact .done _ (.inr ⟨l, hl, hpc'.1⟩)
-
-/-- **The panics**: from a body state at `240`, `245` or `249`, a stop entry. -/
-theorem Body0.panics (hp : Placed code k) (P : c.Pre)
-    (B : Body0 c σ1 h1 s1 tb1 st) {st0 : MachineState} (hst : st0.data = st) {i : Nat}
-    (hi : i = 240 ∨ i = 245 ∨ i = 249) (hpc : st0.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (Goal c) st0 := by
-  rcases hi with rfl | rfl | rfl
-  · exact B.panic hp P wP240 (by decide +kernel) hst hpc
-  · exact B.panic hp P wP245 (by decide +kernel) hst hpc
-  · exact B.panic hp P wP249 (by decide +kernel) hst hpc
 
 end
 

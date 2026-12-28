@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Fin
 
 /-!
@@ -56,15 +57,6 @@ theorem Saved0.agree (h : FrameAgree c lo d d') (hlo : lo ≤ 304) (hs : Saved0 
 theorem VFrame.agree (h : FrameAgree c lo d d') (hlo : lo ≤ 80) (hs : VFrame c d) : VFrame c d' :=
   ⟨h.word (o := 96) (by omega) (by decide) hs.1, h.word (o := 88) (by omega) (by decide) hs.2.1,
     h.word (o := 80) (by omega) (by decide) hs.2.2⟩
-
-/-- A word of a `Vec<u32>`'s block. -/
-theorem vec_word {th : VecHdr} {n i : Nat} (hi : i < n) (hn : n ≤ th.cap.toNat)
-    (hag : ∀ q, InRegions (th.block 4) q → d'.get? q = d.get? q) {v : Nat}
-    (hw : WordAt d (th.ptr + BitVec.ofNat 64 (4 * i)) 4 v) :
-    WordAt d' (th.ptr + BitVec.ofNat 64 (4 * i)) 4 v :=
-  WordAt.of_agree hw fun j hj ↦ hag _ ⟨(th.ptr, 4 * th.cap.toNat), by
-    rw [VecHdr.block_of_ne fun h0 ↦ by rw [h0] at hn; simp at hn; omega]
-    exact List.mem_singleton_self _, by rw [addr_add]; exact inRange_of_lt _ (by omega)⟩
 
 theorem StackAt.agree {th : VecHdr} {todo : List Nat} (h : FrameAgree c lo d d') (hlo : lo ≤ 32)
     (hag : ∀ q, InRegions (th.block 4) q → d'.get? q = d.get? q) (hs : StackAt c th todo d) :

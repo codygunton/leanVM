@@ -70,7 +70,7 @@ theorem inRange_iff (r : Nat × Nat) (c : Nat) :
 /-! ## R15B -/
 
 /-- **R15B is `seta | setae`**: the low byte of `flagS`. -/
-theorem flag_low [Kraken.Labels] (env : Env) :
+theorem flag_low [Host] (env : Env) :
     low .W8 (flagS.eval env) =
       (if pastOwn1.eval env then 1#8 else 0#8) ||| (if belowOwn1.eval env then 1#8 else 0#8) := by
   have hm : ∀ x y : BitVec 64, low .W8 (BinOp.apply .merge .W8 x y) = low .W8 y :=
@@ -88,7 +88,7 @@ theorem flag_low [Kraken.Labels] (env : Env) :
   split <;> split <;> rfl
 
 /-- **R15B's value** at `34`'s leaves: `0` in `own.1`, else `1`. -/
-theorem flag_val [Kraken.Labels] {env : Env} {r : Nat × Nat} (hlo : r.1 < 2 ^ 32) (hhi : r.2 < 2 ^ 32)
+theorem flag_val [Host] {env : Env} {r : Nat × Nat} (hlo : r.1 < 2 ^ 32) (hhi : r.2 < 2 ^ 32)
     (h232 : env.load 1 232 4 = BitVec.ofNat 64 r.1) (h236 : env.load 1 236 4 = BitVec.ofNat 64 r.2)
     {c : Nat} (hc : (env.regs .rdx).toNat % 2 ^ 32 = c) :
     low .W8 (flagS.eval env) = if inRange r c then 0#8 else 1#8 := by
@@ -121,10 +121,10 @@ theorem flag_eq0 (b : Bool) (x : BitVec 64) (hx : low .W8 x = if b then 0#8 else
 
 /-! ## The segment's words -/
 
-variable [Kraken.Labels] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
+variable [Host] {c : Ctx} {σ1 : RtState} {h1 : SegHdrs} {s1 : SegMem GPow}
   {tb1 : Option GPowHdr} {st : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `u32` word is below `2 ^ 32`. -/
 theorem lt_of_wordAt4 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 v) : v < 2 ^ 32 :=
   lt_of_lt_of_eq (LoopEnv.lt_of_wordAt h) (by norm_num)

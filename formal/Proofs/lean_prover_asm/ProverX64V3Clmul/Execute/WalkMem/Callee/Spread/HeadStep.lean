@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Keep
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Loop
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Inner
@@ -32,36 +33,10 @@ public section
 section
 variable [Kraken.Labels] {env : Env}
 
-omit [Kraken.Labels] in
-theorem ofNat_ne_zero {n : Nat} (h1 : 0 < n) (h2 : n < 2 ^ 64) : BitVec.ofNat 64 n ≠ 0#64 := by
-  intro h
-  have := congrArg BitVec.toNat h
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2] at this
-  simp at this
-  omega
-
 theorem eval_test (r : Reg64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg r) (.reg r)) (.lit 0)).eval env =
       (env.regs r == 0#64) := by
   simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply]
-
-theorem eval_eq_lit (x : Sym) (n : Nat) :
-    (SBool.cmp .eq .W64 x (.lit n)).eval env = (x.eval env == BitVec.ofNat 64 n) := by
-  simp [SBool.eval, Sym.eval, CmpOp.apply]
-
-/-- A word of 8 bytes loaded. -/
-theorem eval_load8 {r o : Nat} {v : BitVec 64}
-    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 v.toNat) : (Sym.load r o 8).eval env = v := by
-  show env.load r o 8 = v
-  rw [ProverAsm.Runtime.X64.Reserve.load_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-
-/-- **A GOT slot's function**, the slot region `r`'s first word. -/
-theorem got_pc {r : Nat} {l : Label} (hb : env.base r = gotAddr l)
-    (hw : WordAt env.mem0 (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) :
-    Int64.ofBitVec ((Sym.load r 0 8).eval env) = Kraken.label! l := by
-  rw [eval_load8 (o := 0) (by
-    rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hw),
-    Int64.ofBitVec_toBitVec]
 
 end
 

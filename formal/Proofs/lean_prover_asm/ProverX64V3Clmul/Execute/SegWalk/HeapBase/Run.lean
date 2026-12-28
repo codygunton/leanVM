@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegWalk.HeapBase.Descend
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.RunCallees
 
 /-!
 # `heap_base::<Segment>` (x86-64): the call and its run
@@ -34,7 +35,7 @@ open ProverAsm.Model.Segments (SegMem)
 
 /-- The call. -/
 structure Ctx where
-  rt : Runtime
+  E : RunCfg
   T : Nat
   σ : RtState
   h : SegHdrs
@@ -51,6 +52,8 @@ namespace Ctx
 
 variable (c : Ctx)
 
+/-- The run's runtime. -/
+abbrev rt : Runtime := c.E.rt
 /-- The call's stack. -/
 abbrev S : Nat := c.T + 80
 /-- The segment. -/
@@ -62,10 +65,17 @@ abbrev R : BitVec 64 := rspOf c.m0
 /-- The cell. -/
 abbrev cell : Nat := u32Arg c.m0 .rdx
 
+/-- **The run's bytes that the call takes**, and its segment's cache sound. -/
+structure In [Host] : Prop where
+  ok : c.E.Ok
+  seg : SegIn c.E c.S c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.m0
+  out : Owns c.E (InRange c.out faultBytes)
+  sound : CacheSound c.s
+
 /-- **The call's precondition.** -/
-def Pre [Kraken.Labels] : Prop :=
-  SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 ∧
-    SegOutOk c.σ c.m0 c.S c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g c.tb c.out faultBytes
+def Pre [Host] : Prop :=
+  (SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 ∧
+    SegOutOk c.σ c.m0 c.S c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g c.tb c.out faultBytes) ∧ c.In
 
 end Ctx
 
@@ -77,7 +87,7 @@ def pushed : List (Nat × Reg64) :=
 clear; the pushes and the return address in place; the run from the entry a step to the machine
 `s'` in the tables `h'`, writing only the call's stack; on the machine `s'` with `T + 8` bytes of
 stack; its own cells the entry's. -/
-structure Body0 [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
+structure Body0 [Host] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
     (tb' : Option GPowHdr) (st : MachineData) : Prop where
   rsp : rspOf st = c.R - 72#64
   out : reg st .r14 = c.out
@@ -90,7 +100,7 @@ structure Body0 [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : S
   own : s'.seg.own = c.s.seg.own
 
 /-- **At the body** (`Body0`), R12 the segment. -/
-structure Body [Kraken.Labels] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
+structure Body [Host] (c : Ctx) (σ' : RtState) (h' : SegHdrs) (s' : SegMem GPow)
     (tb' : Option GPowHdr) (st : MachineData) : Prop extends Body0 c σ' h' s' tb' st where
   sa : reg st .r12 = c.sa
 
@@ -98,19 +108,21 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 namespace Ctx.Pre
 
 variable (P : c.Pre)
 include P
 
-theorem call : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 := P.1
-theorem outOk : OutOk c.σ c.m0 c.S c.out faultBytes := P.2.1
+theorem call : SegCallPre c.rt c.S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 := P.1.1
+/-- The run's bytes. -/
+theorem acc : c.In := P.2
+theorem outOk : OutOk c.σ c.m0 c.S c.out faultBytes := P.1.2.1
 theorem outSeg : ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g,
-    Apart c.out faultBytes r.1 r.2 := P.2.2.1
-theorem outTable : OffTable c.tb [(c.out, faultBytes)] := P.2.2.2.1
-theorem outEmpty : ∀ e ∈ emptyCtrls c.h, Apart c.out faultBytes e 16 := P.2.2.2.2
+    Apart c.out faultBytes r.1 r.2 := P.1.2.2.1
+theorem outTable : OffTable c.tb [(c.out, faultBytes)] := P.1.2.2.2.1
+theorem outEmpty : ∀ e ∈ emptyCtrls c.h, Apart c.out faultBytes e 16 := P.1.2.2.2.2
 
 theorem T80 : c.S ≤ c.R.toNat := P.call.rt.1.1
 theorem top : c.R.toNat + 8 ≤ 2 ^ 64 := P.call.rt.1.2.1
@@ -191,11 +203,10 @@ theorem Body0.finish (P : c.Pre) (B : Body0 c σ1 h1 s1 tb1 st) {st' : MachineDa
       (InRange c.out faultBytes) σ1 h1 s1 tb1 st st' :=
     SegStep.of_writes B.on.rt.2.1 B.on.rt.2.2.1 B.on.rt.2.2.2.2.1 H1.live hk hw
       (fun _ hp ↦ .inr hp) hown1 (fun l hl i hi hp ↦ hgoto l hl i hi hp)
-      (H1.agree hk fun p hp ↦ hw p (hfoot p hp)) rfl fun p hp ↦
-        B.step.frame.kept_at (P.out0 hp).1 (P.out0 hp).2.1 (P.out0 hp).2.2
+      (H1.agree hk fun p hp ↦ hw p (hfoot p hp)) rfl fun p hp ↦ B.step.frame.kept_at (P.out0 hp).1 (P.out0 hp).2.1 (P.out0 hp).2.2
   have hs := SegStep.trans P.call.rt.2.2.1 P.call.held.live B.step hs2 B.own
     fun _ hp _ ↦ P.stack0 hp
-  exact hs.post hsv hdf (fun _ hp ↦ hp) (hret _)
+  exact hs.post (fun r hr ↦ hsv r hr) hdf (fun _ hp ↦ hp) (hret _)
 
 end
 

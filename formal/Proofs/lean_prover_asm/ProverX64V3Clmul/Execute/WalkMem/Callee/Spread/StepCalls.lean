@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Pure
 public import ProverX64V3Clmul.Execute.WalkMem.Callee.Spread.Step
 
 /-!
@@ -26,27 +27,6 @@ public section
 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {B B' : List Region}
   {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
-
-omit [Kraken.Labels] in
-/-- A block appears once among live blocks that are pairwise apart. -/
-theorem not_mem_erase_self {l : List Region} (hl : l.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
-    {a : Region} (ha : 0 < a.2) : a ∉ l.erase a := by
-  induction l with
-  | nil => simp
-  | cons x l ih =>
-    rw [List.pairwise_cons] at hl
-    by_cases hx : x = a
-    · subst hx
-      rw [List.erase_cons_head]
-      exact fun h ↦ by
-        have := hl.1 _ h
-        unfold Apart at this
-        omega
-    · rw [List.erase_cons_tail (by simpa using hx)]
-      intro h
-      rcases List.mem_cons.mp h with h | h
-      · exact hx h.symm
-      · exact ih hl.2 h
 
 /-- **A run's frame, its writes moved to the gifts.** -/
 theorem frame_shift {W' G G' : BitVec 64 → Prop} (h : Frame rt σ σ' W G m m')

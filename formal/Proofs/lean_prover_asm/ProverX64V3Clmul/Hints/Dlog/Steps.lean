@@ -26,7 +26,7 @@ namespace ProverX64V3Clmul.Hints.DlogProof
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.HintsBoundedDlog
 open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters
-open ProverX64V3Clmul.Hints.FindProof (Co Co.At kOf homeOf mixB mixMul tagC tagC_eval tagBit_iff
+open ProverX64V3Clmul.Hints.FindProof (Co Co.At CoRd kOf homeOf mixB mixMul tagC tagC_eval tagBit_iff
   find_of_tag load1_of_get? toNat_off slotEnv slot_wf slot_key slot_exp shl4_ofNat kOf_eq)
 open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
 open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt inRange_num)
@@ -66,11 +66,6 @@ structure DIn [Host] (k : Nat) (c : Co) (sp out G s gw : BitVec 64) (d1 : DataMe
   regs : DRegs c sp out G s gw st.data
   mem : st.data.dmem = d1
   df : st.data.df = false
-
-/-- **The index's tags and slots are the run's to read** in the memory `d`. -/
-structure CoRd (C : RunCfg) (c : Co) (d : DataMem) : Prop where
-  tags : ∀ i < c.n, C.Rd d (c.tags + BitVec.ofNat 64 i)
-  slots : ∀ i < 16 * c.n, C.Rd d (c.slots + BitVec.ofNat 64 i)
 
 /-- **At `b17`**, about to write the result `r`: RSP, `out`, R13, the tag in R10, and memory `d1`
 but `(a << 17) | j` at `out + 16` for a result. -/
