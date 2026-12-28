@@ -13,7 +13,8 @@ ranges (`HeldO`), parts of the live blocks `bl g`.
 
 - `AtO.mk`: at a cut, from the state (`HeldO`), the symbolic state and the regions' facts;
 - `AtO.edge`: a leaf at a cut;
-- `AtO.call`: a call, to the cut after it or to a stop;
+- `AtO.callT`, `AtO.call`: a call, to the cut after it or to a stop;
+- `AtO.learn`: more words known at a cut;
 - `AtO.alloc`: a call of `malloc`;
 - `AtO.ret`: a return.
 -/
@@ -23,7 +24,7 @@ namespace ProverAsm.Bus.X64.LayoutOf.Fn
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Bus.X64.LayoutOf.Body (Blk Eff NoH blks blks_get SpecTo Spec.to mal mal_ne Al8 frame_eff fixBound
+open ProverAsm.Bus.X64.LayoutOf.Body (Blk Eff NoH blks blks_get SpecTo Spec.to mal mal_ne Al8 frame_eff
   inRegions_append inRegions_perm inRegions_nil scratchRet_of_scratch live_apart all_append_iff)
 open ProverX64V3Clmul.KeccakGkr (scratch_iff inRange_num toNat_sub_of_le not_isNone_of_isSome scratchRet_iff)
 
@@ -59,6 +60,11 @@ def rsOk (F nb : Nat) (A : Cut2) : Bool :=
     (List.range A.rs.length).all (fun r ↦ A.born.contains r == decide (nb ≤ r)) && A.born.all
         (fun r ↦ decide (nb ≤ r)) &&
     A.ro.all fun r ↦ decide (r < nb)
+
+/-- A bound that says that a place of a fixed region is aligned. -/
+def fixBound (nb : Nat) : Sym → Bool
+  | .bin .and .W64 (.ptr r _) (.lit _) => decide (r < nb)
+  | _ => false
 
 /-- The fixed regions of `B` are those of `A`, with the same bases; `fix j`: the edge keeps the ghost `j`. -/
 def fixOk (F nb : Nat) (wr : List Nat) (A B : Cut2) (fix : Nat → Bool) : Bool :=
@@ -186,7 +192,7 @@ theorem AtO.fixed_bound (hA : AtO z k nb wr A bl P g st) (hr : rsOk z.F nb A = t
   have hbd := hA.m.bounds q.1 q.2 hqA
   unfold fixBound at hfx
   split at hfx
-  · rename_i r n e
+  · rename_i r o n e
     simp only [decide_eq_true_eq] at hfx
     rw [e] at hbd ⊢
     have he : (B.envAt k g' d).base r = (A.envAt k g st.data).base r := by
@@ -353,8 +359,9 @@ theorem AtO.edge (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.envA
     exact (hA.lim_cov hr hl hf hg h).imp_right .inr
 
 /-- **A call**, to the cut `B` after it, or to a stop of the callee. The blocks `gone g` go, the callee's own come, and
-`rest g` stay; the open ranges are parts of these. -/
-theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
+`rest g` stay; the open ranges are parts of these. What the callee chose, as the blocks it hands out, is `t`. -/
+theorem AtO.callT {τ : Type} {bl' : τ → (Nat → BitVec 64) → List Blk} {P' : τ → (Nat → BitVec 64) → DataMem → Prop}
+    (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {Stp : MachineState → Prop}
     {Pre : RtState → MachineData → Prop} {Post : RtState → MachineData → MachineData → Prop}
@@ -365,14 +372,14 @@ theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState
     (hPre : ∀ σ, HeldO z (bl g) (blks nb A g) (P g) σ st1.data → RtPre z.rt Sc σ st1.data →
       rspOf st1.data = z.base → Pre σ st1.data)
     (hPost : ∀ σ d2, HeldO z (bl g) (blks nb A g) (P g) σ st1.data → rspOf st1.data = z.base →
-      Post σ st1.data d2 → ∃ σ2 gone came,
+      Post σ st1.data d2 → ∃ t σ2 gone came,
         Eff z.rt Sc σ σ2 (InLim (A.envAt k g st.data) clim) gone came st1.data d2 ∧ (bl g).Perm (gone ++ rest) ∧
-        (bl' (gC σs res resM (A.envAt k g st.data) d2)).Perm (came ++ rest) ∧
+        (bl' t (gC σs res resM (A.envAt k g st.data) d2)).Perm (came ++ rest) ∧
         ((∀ a, InRegions rest a → ¬ InLim (A.envAt k g st.data) clim a → d2.dmem.get? a = st1.data.dmem.get? a) →
-          ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs res resM (A.envAt k g st.data) d2)) a →
-            ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) → P'
+          ∀ d' : DataMem, (∀ a, InRegions (bl' t (gC σs res resM (A.envAt k g st.data) d2)) a →
+            ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) → P' t
                 (gC σs res resM (A.envAt k g st.data) d2) d')) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ t g', AtO z k nb wr B (bl' t) (P' t) g' st2) ∨ Stp st2) st1 := by
   simp only [callCk, Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨⟨⟨⟨⟨⟨hr, hrB⟩, hl⟩, hf⟩, hrsp⟩, hrs⟩, hgh⟩ := hck
   obtain ⟨hl1, hcl⟩ := all_append_iff.mp hl
@@ -405,11 +412,14 @@ theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState
     rw [hrs]
     exact List.map_congr_left fun q hq ↦ by rw [hg d2 q.1 (List.all_eq_true.mp hgh q hq)]
   refine (At2.callS hA hm hpc (hspec σ) (hPre σ H hrt hsp) rfl hok
-    (P' := fun g d ↦ WrOk z nb wr B g ∧ ∃ σ, HeldO z (bl' g) (blks nb B g) (P' g) σ d) (H' := NoH)
+    (P' := fun g d ↦ WrOk z nb wr B g ∧ ∃ t σ, HeldO z (bl' t g) (blks nb B g) (P' t g) σ d) (H' := NoH)
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data Sc a ∨ (∃ σ2 gone came d2, Eff z.rt Sc σ σ2
       (InLim (A.envAt k g st.data) clim) gone came st1.data d2 ∧ (bl g).Perm (gone ++ rest) ∧ InRegions gone a) ∨
-      (st1.data.dmem.get? a).isNone) fun st2 hq ↦ ?_).mono fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
-  obtain ⟨σ2, gone, came, E, hp1, hp2, hP⟩ := hPost σ st2.data H hsp hq
+      (st1.data.dmem.get? a).isNone) fun st2 hq ↦ ?_).mono fun st2 h ↦ h.imp_left fun h ↦ ?_
+  swap
+  · obtain ⟨hw, t, hH⟩ := h.p
+    exact ⟨t, _, h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, hw, hH⟩
+  obtain ⟨t, σ2, gone, came, E, hp1, hp2, hP⟩ := hPost σ st2.data H hsp hq
   have hWc : ∀ a, InLim (A.envAt k g st.data) clim a → z.Mine a ∨ z.Src a := fun a h ↦
     (hA.range hr hcl h).imp_right fun h ↦ (H.block_byte (H.op_byte h)).2.2.2
   have H' := H.call C hsp hSc E hWc hp1 hp2 hrest hP
@@ -433,7 +443,7 @@ theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState
   refine ⟨⟨fun a ha ↦ ?_, fun a h ↦ .inl (hRc a h), fun r b n hb i hi h ↦ ?_,
       KeptOff.map_rt E.frame.1 fun a h ↦ ?_, E.saved⟩,
     (fun c hc ↦ nomatch hc), fresh2_none le_rfl, fun q hq ↦ ?_, hA.fixed_bound hr hf (hg st2.data), fun a h ↦ ?_,
-    hA.wrOk hr hf (hg st2.data), σ2, H'⟩
+    hA.wrOk hr hf (hg st2.data), t, σ2, H'⟩
   · refine E.frame.2.2.2.1 a fun h ↦ ha ?_
     rcases h with h | (h | h) | h | h
     · exact .inr (.inl (.inl h))
@@ -458,6 +468,43 @@ theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState
     cases hq
   · refine h.elim (fun h ↦ ?_) False.elim
     exact (hA.lim_cov hr hl hf (hg st2.data) h).imp_right fun h ↦ .inr (.inl h)
+
+/-- **A call** whose blocks are named by the ghosts. -/
+theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState}
+    (hm : Match (A.envAt k g st.data) Sy st1.data) {l : Label}
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {Stp : MachineState → Prop}
+    {Pre : RtState → MachineData → Prop} {Post : RtState → MachineData → MachineData → Prop}
+    (hspec : ∀ σ, SpecTo Stp (Kraken.label! l) (Pre σ) (Post σ)) {res : List (Reg64 × Nat)}
+    {resM : List (Nat × Nat × Nat)} (hok : callOk2 σs res resM A B B.rs.length Sy lim clim [] = true)
+    (hck : callCk z.F nb wr A B σs res resM Sy lim clim = true) (hSc : Sc + z.F ≤ z.S) {rest : List Blk}
+    (hrest : ∀ a, InRegions (blks nb A g) a → InRegions rest a)
+    (hPre : ∀ σ, HeldO z (bl g) (blks nb A g) (P g) σ st1.data → RtPre z.rt Sc σ st1.data →
+      rspOf st1.data = z.base → Pre σ st1.data)
+    (hPost : ∀ σ d2, HeldO z (bl g) (blks nb A g) (P g) σ st1.data → rspOf st1.data = z.base →
+      Post σ st1.data d2 → ∃ σ2 gone came,
+        Eff z.rt Sc σ σ2 (InLim (A.envAt k g st.data) clim) gone came st1.data d2 ∧ (bl g).Perm (gone ++ rest) ∧
+        (bl' (gC σs res resM (A.envAt k g st.data) d2)).Perm (came ++ rest) ∧
+        ((∀ a, InRegions rest a → ¬ InLim (A.envAt k g st.data) clim a → d2.dmem.get? a = st1.data.dmem.get? a) →
+          ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs res resM (A.envAt k g st.data) d2)) a →
+            ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) → P'
+                (gC σs res resM (A.envAt k g st.data) d2) d')) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 :=
+  (AtO.callT (τ := Unit) (bl' := fun _ ↦ bl') (P' := fun _ ↦ P') C hA hm hpc hspec hok hck hSc hrest hPre
+    fun σ d2 H hsp hq ↦ ⟨(), hPost σ d2 H hsp hq⟩).mono fun _ h ↦ h.imp_left fun ⟨_, h⟩ ↦ h
+
+/-- **Words that the memory holds**, known at the cut. -/
+theorem AtO.learn (hA : AtO z k nb wr A bl P g st) (ws : List Write) (hws : ∀ w ∈ ws, w.n = 8 ∧
+    UsizeAt st.data.dmem (off ((A.envAt k g st.data).base w.r) w.off) (w.v.eval (A.envAt k g st.data)).toNat) :
+    AtO z k nb wr { A with words := A.words ++ ws } bl P g st :=
+  ⟨hA.pc, hA.fixed, hA.wf, { hA.m with
+    known := fun w hw i hi ↦ by
+      rcases List.mem_append.mp hw with hw | hw
+      · exact hA.m.known w hw i hi
+      · obtain ⟨h1, h2⟩ := hws w hw
+        rw [h1] at hi
+        have := ProverAsm.Bus.X64.bytes_of_usizeAt h2 i hi
+        rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this },
+    hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
 
 /-- **A return**: where it goes, and what the function did. -/
 theorem AtO.ret (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.envAt k g st.data) Sy st'.data)
@@ -523,7 +570,9 @@ end
 
 #guard_axioms AtO.mk
 #guard_axioms AtO.edge
+#guard_axioms AtO.callT
 #guard_axioms AtO.call
+#guard_axioms AtO.learn
 #guard_axioms AtO.ret
 #guard_axioms AtO.alloc
 

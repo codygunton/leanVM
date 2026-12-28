@@ -84,7 +84,8 @@ theorem stepE (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hmal : Mallo
       (fun g _ ↦ g 19 ≠ 0 → Al8 (g 19)) g st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨C, hob⟩ := pm_ok h (by omega)
   have hA := AtO.start (k := k) (syms := ["malloc"]) (ret := 10) (ro := [2]) (P := fun _ _ ↦ True) C hob
-    (by decide) (by show 8 ≤ 64; decide) fun _ _ ↦ trivial
+    (by decide) (cs := []) (bd := []) (by simp [CstOk]) (by simp) (by show 8 ≤ 64; decide)
+    fun _ _ ↦ trivial
   refine At2.walk hp hA (cuts := [12, 26]) (jt := jumpTable code) wE ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine AtO.alloc (B := c10) (j := 19) (sz := 96) C hA hm hpc hmal hS okE ckE ?_ (by decide) (fun d2 ↦ ?_)
     fun _ _ hal _ ↦ hal
