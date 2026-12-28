@@ -89,6 +89,33 @@ def lvOf : Option (List Leaf) → List Leaf
 
 variable [Kraken.Labels]
 
+/-! Each check of the site's walks is a theorem of its own, so that no definition needs all of them at once. -/
+
+theorem skipH_cN (env : Env) (n : Nat) (hn : n < 2 ^ 64) (h : skipK.nS.eval env = BitVec.ofNat 64 n) :
+    (SBool.cmp .ult .W64 (.reg .rbx) (.lit 2)).eval env = decide (n < 2) := by
+  show CmpOp.apply .ult .W64 ((Sym.reg .rbx).eval env) (BitVec.ofNat 64 2) = _
+  rw [show (Sym.reg .rbx).eval env = _ from h, ProverX64V3Clmul.Trace.ult_apply hn (by decide)]
+
+theorem skipH_cT (env : Env) (perf eff : Nat) (hp : env.load 2 0 8 = BitVec.ofNat 64 perf) (he : env.load 2 8 8 = BitVec.ofNat 64 eff) :
+    ((SBool.cmp .ult .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 1)).or
+      (.cmp .eq .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 1))).eval env = decide ((eff + perf) % 2 ^ 64 < 2) := by
+  have hx : (Sym.bin .add .W64 (.load 2 8 8) (.load 2 0 8)).eval env =
+      BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) := by
+    show BinOp.apply .add .W64 (env.load 2 8 8) (env.load 2 0 8) = _
+    rw [he, hp, ProverX64V3Clmul.Trace.add_ofNat_apply]
+    apply BitVec.eq_of_toNat_eq
+    simp
+  show (CmpOp.apply .ult .W64 _ (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 _ (BitVec.ofNat 64 1)) = _
+  rw [hx, ProverX64V3Clmul.Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
+    ProverX64V3Clmul.Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)]
+  rw [Bool.eq_iff_iff]
+  simp only [Bool.or_eq_true, decide_eq_true_eq]
+  omega
+
+omit [Kraken.Labels] in
+theorem skipH_ok : leafOk skipK skipRs ksHead.S2 = true ∧ leafOk skipK skipRs ksHead.S3 = true ∧ leafOk skipK skipRs ksHead.S3 = true := by
+  heavy_decide
+
 /-- The head's walk. -/
 @[expose] def skipH : HeadCode code skipK skipRs where
   jt := jumpTargets
@@ -105,23 +132,9 @@ variable [Kraken.Labels]
   s3 := ksHead.S3
   s4 := ksHead.S3
   wH := ksHead
-  cN_eval := fun _ env n hn h ↦ by
-    show CmpOp.apply .ult .W64 ((Sym.reg .rbx).eval env) (BitVec.ofNat 64 2) = _
-    rw [show (Sym.reg .rbx).eval env = _ from h, ProverX64V3Clmul.Trace.ult_apply hn (by decide)]
-  cT_eval := fun env perf eff hp he ↦ by
-    have hx : (Sym.bin .add .W64 (.load 2 8 8) (.load 2 0 8)).eval env =
-        BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) := by
-      show BinOp.apply .add .W64 (env.load 2 8 8) (env.load 2 0 8) = _
-      rw [he, hp, ProverX64V3Clmul.Trace.add_ofNat_apply]
-      apply BitVec.eq_of_toNat_eq
-      simp
-    show (CmpOp.apply .ult .W64 _ (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 _ (BitVec.ofNat 64 1)) = _
-    rw [hx, ProverX64V3Clmul.Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
-      ProverX64V3Clmul.Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)]
-    rw [Bool.eq_iff_iff]
-    simp only [Bool.or_eq_true, decide_eq_true_eq]
-    omega
-  ok := by heavy_decide
+  cN_eval := fun _ ↦ skipH_cN
+  cT_eval := skipH_cT
+  ok := skipH_ok
 
 /-- The wake loop, through `syscall`'s GOT slot. -/
 @[expose] def skipW : WakeCodeG code skipR where
@@ -148,6 +161,33 @@ variable [Kraken.Labels]
   o0_S := by heavy_decide
   saved := by decide
 
+omit [Kraken.Labels] in
+theorem skipD_okL : leavesOk (lockGood skipK skipRs .r13 .rbx [.r12] 5092 .rdx false) lockBad
+    (lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))) = true := by
+  rw [ksLock]; heavy_decide
+
+omit [Kraken.Labels] in
+theorem skipD_okS : setupOk skipR .r13 .rbx (krW [.r12] .rdx false) (DispWake.got skipW).sysR (DispWake.got skipW).head
+    (lvOf (run code jumpTargets poolCuts 5092 (wake0S .r13))) = true := by
+  rw [ksSetup]; heavy_decide
+
+omit [Kraken.Labels] in
+theorem skipD_okC : callOk .r13 (krW [.r12] .rdx false) skipK.back (lvOf (run code jumpTargets poolCuts 2608 (callS 74480))) = true := by
+  rw [ksCall]; heavy_decide
+
+omit [Kraken.Labels] in
+theorem skipD_okJ : j0Ok .r13 [.r12] 2614 .rdx false (lvOf (run code jumpTargets poolCuts 2611 (joinS .r13))) = true := by
+  rw [ksJ0]; heavy_decide
+
+omit [Kraken.Labels] in
+theorem skipD_okCl : leavesOk (closeGood .r13 [.r12] 2630 .rdx) (closeBad .rdx) (lvOf (run code jumpTargets poolCuts 2614 (joinS .r13))) = true := by
+  rw [ksClose]; heavy_decide
+
+omit [Kraken.Labels] in
+theorem skipD_okU : leavesOk (unlockGood skipK [.r12]) unlockBad
+    (lvOf (run code jumpTargets poolCuts 2630 (unS 74480 40 80 .r13 [] false))) = true := by
+  rw [ksUn]; heavy_decide
+
 /-- **The site's walks on the pool's path.** -/
 @[expose] def skipD : DispCode code skipK where
   rs := skipRs
@@ -160,29 +200,29 @@ variable [Kraken.Labels]
   wake0 := 5092
   lvL := lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))
   wL := ksLock.trans (by rw [ksLock]; rfl)
-  okL := by rw [ksLock]; heavy_decide
+  okL := skipD_okL
   R := skipR
   Wk := .got skipW
   lvS := lvOf (run code jumpTargets poolCuts 5092 (wake0S .r13))
   wS := ksSetup.trans (by rw [ksSetup]; rfl)
-  okS := by rw [ksSetup]; heavy_decide
+  okS := skipD_okS
   okKr := by decide
   lvC := lvOf (run code jumpTargets poolCuts 2608 (callS 74480))
   wC := ksCall.trans (by rw [ksCall]; rfl)
-  okC := by rw [ksCall]; heavy_decide
+  okC := skipD_okC
   cl := 2614
   un := 2630
   lockO := 80
   lk := false
   lvJ := lvOf (run code jumpTargets poolCuts 2611 (joinS .r13))
   wJ := ksJ0.trans (by rw [ksJ0]; rfl)
-  okJ := by rw [ksJ0]; heavy_decide
+  okJ := skipD_okJ
   lvCl := lvOf (run code jumpTargets poolCuts 2614 (joinS .r13))
   wCl := ksClose.trans (by rw [ksClose]; rfl)
-  okCl := by rw [ksClose]; heavy_decide
+  okCl := skipD_okCl
   lvU := lvOf (run code jumpTargets poolCuts 2630 (unS 74480 40 80 .r13 [] false))
   wU := ksUn.trans (by rw [ksUn]; rfl)
-  okU := by rw [ksUn]; heavy_decide
+  okU := skipD_okU
   okCR := by decide
   okData := by decide
   okN := by decide
@@ -192,6 +232,16 @@ variable [Kraken.Labels]
   okLo := by decide
   okCs := by decide
 
+omit [Kraken.Labels] in
+theorem skipI_okI : inlOk skipK [(.r14, .it), (.r12, .kept .r12), (.r13, .kept .r13)]
+    (lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2680 (inlS 74480))) = true := by
+  rw [ksInl]; heavy_decide
+
+omit [Kraken.Labels] in
+theorem skipI_okT : clrOk skipK [(.r14, .it), (.r12, .kept .r12), (.r13, .kept .r13)]
+    (lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2687 (clrS skipK [.r14]))) = true := by
+  rw [ksClr]; heavy_decide
+
 /-- **The site's inline path and clear.** -/
 @[expose] def skipI : InlCode code skipK skipRs where
   jt := jumpTargets
@@ -200,13 +250,13 @@ variable [Kraken.Labels]
   itR := [.r14]
   lvI := lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2680 (inlS 74480))
   wI := ksInl.trans (by rw [ksInl]; rfl)
-  okI := by rw [ksInl]; heavy_decide
+  okI := skipI_okI
   lvT := lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2687 (clrS skipK [.r14]))
   wT := ksClr.trans (by rw [ksClr]; rfl)
-  okT := by rw [ksClr]; heavy_decide
+  okT := skipI_okT
   lvE := lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2687 (clrS skipK [.r14]))
   wE := ksClr.trans (by rw [ksClr]; rfl)
-  okE := by rw [ksClr]; heavy_decide
+  okE := skipI_okT
   okItR := by decide
   okRs := by decide
   okSv := by decide
