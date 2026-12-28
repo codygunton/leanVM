@@ -110,8 +110,8 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.change (h : Ex
       got := h.got
       shared := ⟨hS, h.shared.2⟩
       inputs := ⟨hbl, wbl, hw2, hw'⟩
-      run := ⟨⟨h.run.1.own, h.run.1.live, fun q hq ↦ h.run.1.gone q (by rw [← none_of_some (hm q)]; exact hq),
-        fun q hq ↦ (hs q fun hH ↦ hq (h.held q (.inl hH))).trans (h.run.1.same q hq),
+      run := ⟨⟨⟨h.run.1.own, h.run.1.live, fun q hq ↦ h.run.1.gone q (by rw [← none_of_some (hm q)]; exact hq),
+        fun q hq ↦ (hs q fun hH ↦ hq (h.held q (.inl hH))).trans (h.run.1.same q hq)⟩,
         fun p hp hn ↦ by
           show (e.get? p).isNone
           rw [none_of_some (hm p)]
