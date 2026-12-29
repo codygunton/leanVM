@@ -23,6 +23,9 @@ open ProverX64V3Clmul.Shim.Drop.Trace (bytes_of_wordAt)
 
 @[expose] public section
 
+/-- The registers that a call keeps, but RSP. -/
+abbrev edgeSaved : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
+
 /-- The state at a callee's entry `l`, called by directive `i` of the code at `k` from the state `m`. -/
 structure Edge [Host] (k i : Nat) (l : Label) (m : MachineData) (c : MachineState) : Prop where
   pc : c.pc = Kraken.label! l
@@ -32,6 +35,7 @@ structure Edge [Host] (k i : Nat) (l : Label) (m : MachineData) (c : MachineStat
   args : ∀ r ∈ [Reg64.rdi, .rsi, .rdx], c.data.regs.get64 r = m.regs.get64 r
   kept : Kept m.dmem c.data.dmem
   same : SameOutside m.dmem c.data.dmem (InRange (rspOf m - 8#64) 8)
+  saved : ∀ r ∈ edgeSaved, c.data.regs.get64 r = m.regs.get64 r
 
 /-- Directive `i` of `code` calls `l` from `S0`: the return address is the one write. -/
 def callOk (code : List Directive) (i : Nat) (S0 : SState) (l : Label) : Bool :=
@@ -40,7 +44,8 @@ def callOk (code : List Directive) (i : Nat) (S0 : SState) (l : Label) : Bool :=
     match stepOp op S0 with
     | some (S', .call l') => decide (l' = l) && decide (S'.mem = [⟨0, 0, 8, .retAddr⟩]) &&
         decide (S'.reg .rsp = some (.ptr 0 0)) &&
-        [Reg64.rdi, .rsi, .rdx].all fun r => decide (S'.reg r = some (.reg r))
+        ([Reg64.rdi, .rsi, .rdx].all fun r => decide (S'.reg r = some (.reg r))) &&
+        edgeSaved.all fun r => decide (S'.reg r = S0.reg r) && (S0.reg r).isSome
     | _ => false
   | _ => false
 
@@ -66,13 +71,13 @@ theorem callOk_step (hp : Placed code k) {S0 : SState} (hok : callOk code i S0 l
     split at hok
     · rename_i S' l' hs
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hok
-      obtain ⟨⟨⟨rfl, hmem⟩, hrsp⟩, hr⟩ := hok
+      obtain ⟨⟨⟨⟨rfl, hmem⟩, hrsp⟩, hr⟩, hsv⟩ := hok
       have hdp : [Kraken.Directive.instr (.regular .W64 w op)].IsInfixAt Host.prog (k + i) :=
         List.isInfixAt_iff_getElem?.mpr fun j hj => by
           obtain rfl : j = 0 := by simpa using hj
           exact hp.1.getElem?_of hi rfl
       refine step1_mono (stepOp_step1 hdp hwf.toWFRo hm hs fun _ _ => rfl) fun st ⟨hm', hpc⟩ => ?_
-      refine ⟨hpc.1, hpc.2, ?_, hm'.df, fun r hr' => hm'.regs _ _ (hr r hr'), hm'.kept hwf, fun p hp' => ?_⟩
+      refine ⟨hpc.1, hpc.2, ?_, hm'.df, fun r hr' => hm'.regs _ _ (hr r hr'), hm'.kept hwf, fun p hp' => ?_, fun r hr' => ?_⟩
       · show st.data.regs.get64 .rsp = _
         rw [hm'.regs _ _ hrsp]
         exact BitVec.add_zero _
@@ -84,6 +89,9 @@ theorem callOk_step (hp : Placed code k) {S0 : SState} (hok : callOk code i S0 l
         rw [Runtime.inRange_iff hnw]
         simp only [Nat.add_zero] at h1 h2
         exact ⟨h1, h2⟩
+      · obtain ⟨h1, h2⟩ := hsv r hr'
+        obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h2
+        exact (hm'.regs r v (h1.trans hv)).trans (hm.regs r v hv).symm
     · cases hok
   · cases hok
 

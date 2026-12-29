@@ -44,6 +44,10 @@ theorem s1' : Runs (sl pe 1038 12) fr0 fun S' x => x = .fall ∧ S'.reg .rsp = s
 def ObjsOff [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   ∀ o ∈ padObjs, ∀ q, InRange (o.at tb).1 (o.at tb).2 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ Fragment.InFrag m 2888 q
 
+/-- The slice holds no byte of the frame's first 2208 and of a GOT slot. -/
+def SliceOff [Kraken.Labels] (base : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
+  GotApart base (8 * n) ∧ ∀ q, InRange base (8 * n) q → ¬ InRange (rspOf m) 2208 q
+
 /-- **What the pad tail asks of the state at 1038**, for `n` words at `base`, with the runtime at `σ` and `T` threads: the runtime with its stack, the
 frame, the slice in RBX and R14, `IN_TASK` clear with its address at `128(%rsp)`, and `TOPOLOGY` detected. It says nothing of the pool. -/
 structure TailCut [Host] (k : Nat) (rt : Runtime) (S T : Nat) (tb : BitVec 64) (base : BitVec 64) (n : Nat) (σ : RtState) (s : MachineState) :
@@ -65,6 +69,7 @@ structure TailCut [Host] (k : Nat) (rt : Runtime) (S T : Nat) (tb : BitVec 64) (
   free : ¬ σ.own (tb + addrOf inTaskDtpoffLabel)
   topo : TopologyAt T s.data.dmem
   threads : T < 2 ^ 64
+  sliceOff : SliceOff base n s.data
 
 /-- **The state at 1050**, for `n` words at `base`, with the runtime at `σ` and `T` threads: all that `pad_warm` asks of the state. -/
 structure PadReady [Host] (k : Nat) (rt : Runtime) (S T : Nat) (tb : BitVec 64) (base : BitVec 64) (n : Nat) (σ : RtState) (s : MachineState) :
@@ -78,6 +83,7 @@ structure PadReady [Host] (k : Nat) (rt : Runtime) (S T : Nat) (tb : BitVec 64) 
   free : ¬ σ.own (tb + addrOf inTaskDtpoffLabel)
   topo : TopologyAt T s.data.dmem
   threads : T < 2 ^ 64
+  sliceOff : SliceOff base n s.data
 
 end
 
@@ -167,7 +173,8 @@ theorem TailCut.ready {rt : Runtime} {S T n : Nat} {tb base : BitVec 64} {σ : R
     inTask := ?_
     free := h.free
     topo := ?_
-    threads := h.threads }, rs, kp, so⟩
+    threads := h.threads
+    sliceOff := ⟨h.sliceOff.1, by rw [rs]; exact h.sliceOff.2⟩ }, rs, kp, so⟩
   · rw [rs]
     refine h.slot.of_agree fun i hi => ?_
     rw [show (128#64) = BitVec.ofNat 64 128 from rfl, ProverAsm.Runtime.add_ofNat_add]
@@ -251,12 +258,12 @@ theorem threads_lt [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc p
 theorem slice_facts {it : BitVec 64} {d : MachineData}
     (hP : PE rt S σs T pool wp cell sc a k tb it m0 g d) :
     ∃ σ, Past rt S σs T pool wp cell sc a it m0 σ d ∧ NoWrap (g 182) (8 * (g 183).toNat) ∧
-      ∀ q, InRange (g 182) (8 * (g 183).toNat) q → ¬ σ.own q ∧ (σs.own q ∨ Unm m0 q) ∧ (d.dmem.get? q).isSome := by
+      GotApart (g 182) (8 * (g 183).toNat) ∧ ∀ q, InRange (g 182) (8 * (g 183).toNat) q → ¬ σ.own q ∧ (σs.own q ∨ Unm m0 q) ∧ (d.dmem.get? q).isSome := by
   obtain ⟨-, wins, placed, -, e182, e183, σ, ba, P, B⟩ := hP
   refine ⟨σ, P, ?_⟩
   by_cases h0 : (g 183).toNat = 0
   · rw [h0]
-    exact ⟨Nat.le_of_lt (g 182).isLt, fun q hq => absurd hq (Nat.not_lt_zero _)⟩
+    exact ⟨Nat.le_of_lt (g 182).isLt, fun _ _ _ _ hq => absurd hq (Nat.not_lt_zero _), fun q hq => absurd hq (Nat.not_lt_zero _)⟩
   have hx : (g 95, 8 * (g 94).toNat) ∈ blocksE g ba (bufs0 (g 94).toNat (stepsOf a)) := by
     have hs : (bufs0 (g 94).toNat (stepsOf a)).q.size = (g 94).toNat := Array.size_replicate
     refine List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ?_)))
@@ -269,11 +276,12 @@ theorem slice_facts {it : BitVec 64} {d : MachineData}
     rw [e182, BitVec.toNat_add, BitVec.toNat_ofNat]
     omega
   have hn : (g 182).toNat + 8 * (g 183).toNat ≤ 2 ^ 64 := by omega
-  refine ⟨hn, fun q hq => ?_⟩
-  have hin : InRange (g 95) (8 * (g 94).toNat) q := by
+  have hin : ∀ q, InRange (g 182) (8 * (g 183).toNat) q → InRange (g 95) (8 * (g 94).toNat) q := fun q hq => by
     rw [NativeRustcX64.Sym.inRange_iff hn] at hq
     rw [NativeRustcX64.Sym.inRange_iff hnw]
     omega
+  refine ⟨hn, fun l hl i hi hq => P.rt.1.2.2.2.1 _ (B.byte hx (hin _ hq)).1 l hl i hi (hin _ hq), fun q hq => ?_⟩
+  replace hin := hin q hq
   obtain ⟨b1, b2, b3⟩ := B.byte hx hin
   refine ⟨fun ho => ?_, b2, b3⟩
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Layout.X64.Build.inRange_eq hin
@@ -301,7 +309,7 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
       (PE rt (S + 8) σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     ∃ σ, TailCut k rt S T tb (g 182) (g 183).toNat σ st ∧ Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st.data := by
   obtain ⟨rs, rbx, r14, hslot, htask⟩ := cut_regs hA
-  obtain ⟨σ, P, hnw, hsl⟩ := slice_facts hA.p
+  obtain ⟨σ, P, hnw, hgs, hsl⟩ := slice_facts hA.p
   have hrn' := frame_noWrap h
   have hin := frame_in h
   have itIn : InRange (tb + addrOf inTaskDtpoffLabel) 1 (tb + addrOf inTaskDtpoffLabel) := by
@@ -325,7 +333,8 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
     inTask := htask
     free := fun ho => (P.own _ ho).elim i2 fun hu => unm_none hu i1
     topo := P.rt.2.2.1.1.1
-    threads := threads_lt h }, P⟩
+    threads := threads_lt h
+    sliceOff := ⟨hgs, fun q hq hx => ?_⟩ }, P⟩
   · have hx' : scratchRet m0 (S + 8) q := by unfold scratchRet at hx ⊢; rwa [rs] at hx
     refine (hsl q hq).2.1.elim (h.rtPre.2.2.2.1 q hx') fun hu => unm_none hu ?_
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Layout.X64.Build.inRange_eq hx'
@@ -334,6 +343,9 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
     refine ⟨hq.elim (fun hq => (P.inFrag h (Nat.le_add_left _ _) (hin q hq)).1) fun hq => (hsl q hq).1, fun o ho hx => ?_⟩
     obtain ⟨o1, o2, o3⟩ := hO o ho q hx
     exact hq.elim (fun hq => o3 (hin q hq)) fun hq => (hsl q hq).2.1.elim o2 fun hu => unm_none hu o1
+  · rw [rs] at hx
+    have hf := hin q hx
+    exact (hsl q hq).2.1.elim (h.frame.byte hf).1 fun hu => unm_none hu (h.frame.isSome h.rtPre.1 (Nat.le_add_left _ _) hf)
 
 /-- **1038 to 1050 on the build's run.** -/
 theorem tail_ready (hp : NativeRustcX64.Placed pe k) (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc a m0) (hO : ObjsOff σs tb m0)

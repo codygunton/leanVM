@@ -42,19 +42,22 @@ abbrev jaeC : SBool :=
 /-- The chunk's length: the smaller of what is left and the chunk size. -/
 abbrev minS : Sym := .ite (.cmp .ult .W64 (.reg .rsi) (.reg .rcx)) (.reg .rsi) (.reg .rcx)
 
+/-- The loop's registers and the callee-saved ones, which no block writes. -/
+abbrev padSaved : List Reg64 := [.rbx, .r12, .r13, .r14, .r15]
+
 /-- What every block of the walk keeps from `1196` on. -/
-abbrev padRegs : List Reg64 := [.rsp, .rbp, .r15, .r8, .rcx, .rsi]
+abbrev padRegs : List Reg64 := [.rsp, .rbp, .r15, .r8, .rcx, .rsi] ++ padSaved
 
 theorem b1 : Runs (sl pe 1186 5)
     (init [8, 8] [] [] [] [(.bin .add .W64 (.reg .r14) (.lit 8), 0, 0), (.bin .add .W64 (.load 0 0 8) (.lit 8), 1, 0)])
     fun S' x => x = .cond (.cmp .eq .W64 (.bin .and .W64 (.load 1 0 8) (.load 1 0 8)) (.lit 0)) ".LCpuProveExecution_1200" ∧
-      S'.mem = [] ∧ Keeps [.rsp, .rbp, .r15] S' ∧ S'.reg .r8 = some (.load 0 0 8) ∧ S'.reg .rcx = some (.load 1 0 8) := by
+      S'.mem = [] ∧ Keeps ([.rsp, .rbp, .r15] ++ padSaved) S' ∧ S'.reg .r8 = some (.load 0 0 8) ∧ S'.reg .rcx = some (.load 1 0 8) := by
   decide +kernel
 
 theorem b2 : Runs (sl pe 1191 5) (init [8] [] [] [] [(.bin .add .W64 (.reg .r8) (.lit 16), 0, 0)])
     fun S' x => x = .cond (.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 0 0 8) (.reg .rcx)) (.lit 32)) (.lit 0))
         ".LCpuProveExecution_196" ∧
-      S'.mem = [] ∧ Keeps [.rsp, .rbp, .r15, .r8, .rcx] S' ∧ S'.reg .rsi = some (.load 0 0 8) := by
+      S'.mem = [] ∧ Keeps ([.rsp, .rbp, .r15, .r8, .rcx] ++ padSaved) S' ∧ S'.reg .rsi = some (.load 0 0 8) := by
   decide +kernel
 
 theorem b3 : Runs (sl pe 1196 2) (init []) fun S' x => x = .fall ∧ S'.mem = [] ∧ Keeps padRegs S' ∧
@@ -79,13 +82,13 @@ theorem b7 : Runs (sl pe 1208 4) (init []) fun S' x => x = .cond jaeC ".LCpuProv
 
 theorem b8 : Runs (sl pe 1212 5) (init []) fun S' x =>
     x = .cond (.cmp .eq .W64 (.reg .rsi) (.bin .mul .W64 (.reg .rcx) (.reg .r15))) ".LCpuProveExecution_192" ∧
-      S'.mem = [] ∧ Keeps [.rsp, .rbp, .r8, .rcx] S' ∧
+      S'.mem = [] ∧ Keeps ([.rsp, .rbp, .r8, .rcx] ++ padSaved) S' ∧
       S'.reg .rsi = some (.bin .sub .W64 (.reg .rsi) (.bin .mul .W64 (.reg .rcx) (.reg .r15))) ∧
       S'.reg .rdi = some (.bin .mul .W64 (.reg .rcx) (.reg .r15)) := by
   decide +kernel
 
 theorem b9 : Runs (sl pe 1217 8) (init [8] [] [] [] [(.reg .r8, 0, 0)]) fun S' x => x = .fall ∧ S'.mem = [] ∧
-    Keeps [.rsp, .rbp] S' ∧ S'.reg .rdx = some (.bin .shl .W64 minS (.lit 3)) ∧ S'.reg .rsi = some (.lit 0) ∧
+    Keeps ([.rsp, .rbp] ++ padSaved) S' ∧ S'.reg .rdx = some (.bin .shl .W64 minS (.lit 3)) ∧ S'.reg .rsi = some (.lit 0) ∧
     S'.reg .rdi = some (.bin .add .W64 (.load 0 0 8) (.bin .shl .W64 (.reg .rdi) (.lit 3))) := by
   decide +kernel
 
@@ -180,6 +183,7 @@ structure PadS [Kraken.Labels] (m0 : MachineData) (n t : Nat) (d : MachineData) 
   r8 : d.regs.get64 .r8 = rspOf m0 + 1344#64
   rcx : d.regs.get64 .rcx = BitVec.ofNat 64 65536
   rsi : d.regs.get64 .rsi = BitVec.ofNat 64 n
+  saved : ∀ r ∈ padSaved, d.regs.get64 r = m0.regs.get64 r
 
 theorem PadS.keep [Kraken.Labels] {m0 d d' : MachineData} {n t : Nat} (h : PadS m0 n t d) (hm : d'.dmem = d.dmem)
     (hdf : d'.df = d.df) (hr : ∀ r ∈ padRegs, d'.regs.get64 r = d.regs.get64 r) : PadS m0 n t d' where
@@ -191,6 +195,7 @@ theorem PadS.keep [Kraken.Labels] {m0 d d' : MachineData} {n t : Nat} (h : PadS 
   r8 := (hr .r8 (by simp)).trans h.r8
   rcx := (hr .rcx (by simp)).trans h.rcx
   rsi := (hr .rsi (by simp)).trans h.rsi
+  saved := fun r hs => (hr r (List.mem_append_right _ hs)).trans (h.saved r hs)
 
 section
 variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {st : MachineState} {m0 : MachineData} {n t : Nat}
@@ -275,7 +280,7 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
     exact (BitVec.add_zero _).symm
   have r8 : s1.data.regs.get64 .r8 = rspOf st.data + 1344#64 := (M1.regs _ _ h8).trans l0
   have rcx : s1.data.regs.get64 .rcx = BitVec.ofNat 64 65536 := (M1.regs _ _ hcx).trans l1
-  have kp : ∀ r ∈ [Reg64.rsp, .rbp, .r15], s1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
+  have kp : ∀ r ∈ [Reg64.rsp, .rbp, .r15] ++ padSaved, s1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
     M1.regs _ _ (hk1 r hr)
   have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 0 8) (.load 1 0 8)) (.lit 0)).eval (Env.ofMachine st.data
       [(rspOf st.data + 2200#64, 8), (rspOf st.data + 1352#64, 8)] (fun _ => 0) 0) = false := by
@@ -296,7 +301,7 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [r8, BitVec.add_assoc]
     exact (BitVec.add_zero _).symm
-  have kq : ∀ r ∈ [Reg64.rsp, .rbp, .r15, .r8, .rcx], s2.data.regs.get64 r = s1.data.regs.get64 r := fun r hr =>
+  have kq : ∀ r ∈ [Reg64.rsp, .rbp, .r15, .r8, .rcx] ++ padSaved, s2.data.regs.get64 r = s1.data.regs.get64 r := fun r hr =>
     M2.regs _ _ (hk2 r hr)
   have hc2 : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 0 0 8) (.reg .rcx)) (.lit 32)) (.lit 0)).eval
       (Env.ofMachine s1.data [(rspOf st.data + 1360#64, 8)] (fun _ => 0) 0) =
@@ -312,7 +317,8 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
       r15 := ((kq .r15 (by simp)).trans (kp .r15 (by simp))).trans h15
       r8 := (kq .r8 (by simp)).trans r8
       rcx := (kq .rcx (by simp)).trans rcx
-      rsi := (M2.regs _ _ hsi).trans l2 }
+      rsi := (M2.regs _ _ hsi).trans l2
+      saved := fun r hr => (kq r (List.mem_append_right _ hr)).trans (kp r (List.mem_append_right _ hr)) }
   refine .done _ ⟨I, ?_⟩
   simp only [PcOk, hc2] at hpc2
   by_cases h : n < 2 ^ 32
@@ -369,13 +375,14 @@ theorem pad_args (hp : NativeRustcX64.Placed pe k) (hn' : 8 * n ≤ 2 ^ 64) (ht 
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1225) ∧ s.data.dmem = m0.dmem ∧ s.data.df = false ∧
       rspOf s.data = rspOf m0 ∧ s.data.regs.get64 .rbp = (Kraken.label! "memset").toBitVec ∧
       s.data.regs.get64 .rdi = base + BitVec.ofNat 64 (8 * (65536 * t)) ∧ s.data.regs.get64 .rsi = 0 ∧
-      s.data.regs.get64 .rdx = BitVec.ofNat 64 (8 * min 65536 (n - 65536 * t))) st := by
+      s.data.regs.get64 .rdx = BitVec.ofNat 64 (8 * min 65536 (n - 65536 * t)) ∧
+      ∀ r ∈ padSaved, s.data.regs.get64 r = m0.regs.get64 r) st := by
   obtain ⟨S1, x1, hx1, rfl, hm1, hk1, hsi, hdi⟩ := b8
   have hmul : BinOp.apply .mul .W64 (st.data.regs.get64 .rcx) (st.data.regs.get64 .r15) =
       BitVec.ofNat 64 (65536 * t) := by rw [I.rcx, I.r15, mul_ofNat]
   refine blk (vars := fun _ => 0) (rs := []) hp hx1 (by decide) (by decide) nofun (Env.wf_nil _ _ _) (match_nil _ _) hm1
     hpc fun s1 M1 hd1 hdf1 hpc1 => ?_
-  have kp : ∀ r ∈ [Reg64.rsp, .rbp, .r8, .rcx], s1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
+  have kp : ∀ r ∈ [Reg64.rsp, .rbp, .r8, .rcx] ++ padSaved, s1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
     M1.regs _ _ (hk1 r hr)
   have esi : s1.data.regs.get64 .rsi = BitVec.ofNat 64 (n - 65536 * t) := by
     rw [M1.regs _ _ hsi]
@@ -405,10 +412,11 @@ theorem pad_args (hp : NativeRustcX64.Placed pe k) (hn' : 8 * n ≤ 2 ^ 64) (ht 
     subst hx
     exact ⟨hbs.1, word_noWrap h16 (by decide)⟩
   · exact ((kp .r8 (by simp)).trans I.r8).trans (BitVec.add_zero _).symm
-  have kq : ∀ r ∈ [Reg64.rsp, .rbp], s2.data.regs.get64 r = s1.data.regs.get64 r := fun r hr => M2.regs _ _ (hk2 r hr)
+  have kq : ∀ r ∈ [Reg64.rsp, .rbp] ++ padSaved, s2.data.regs.get64 r = s1.data.regs.get64 r := fun r hr => M2.regs _ _ (hk2 r hr)
   refine .done _ ⟨hpc2, hd2.trans (hd1.trans I.mem), hdf2.trans (hdf1.trans I.df),
     ((kq .rsp (by simp)).trans (kp .rsp (by simp))).trans I.rsp,
-    ((kq .rbp (by simp)).trans (kp .rbp (by simp))).trans I.rbp, ?_, M2.regs _ _ hsi2, ?_⟩
+    ((kq .rbp (by simp)).trans (kp .rbp (by simp))).trans I.rbp, ?_, M2.regs _ _ hsi2, ?_,
+    fun r hr => ((kq r (List.mem_append_right _ hr)).trans (kp r (List.mem_append_right _ hr))).trans (I.saved r hr)⟩
   · rw [M2.regs _ _ hdi2]
     show BinOp.apply .add .W64 ((Env.ofMachine s1.data [(rspOf m0 + 1344#64, 8)] (fun _ => 0) 0).load 0 0 8)
       (BinOp.apply .shl .W64 (s1.data.regs.get64 .rdi) (BitVec.ofNat 64 3)) = _
