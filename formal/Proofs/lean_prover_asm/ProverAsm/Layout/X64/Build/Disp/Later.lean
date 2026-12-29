@@ -34,16 +34,17 @@ public section
   { A with i := i, regs := regs, words := statW A.words, vregs := [], ret := ret }
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
     {a : BuildArgs} {k : Nat}
   {m0 : MachineData} {l l' : Nat → BitVec 64 × Nat} {fr fr' : List (BitVec 64 × Nat)} {Ex Ex' : BitVec 64 → Prop}
 
-theorem at_later (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem at_later (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {s st : MachineState} (hA : AtT k m0 A PA g s) (hrs : A.rs = rsE) (hAl : A.labels = labs1)
-    (hB : BaseK T k a tb (tb + addrOf inTaskDtpoffLabel) m0 g s.data)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)
-    (P' : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr' Ex' σ' st.data)
+    (hB : BaseK (threadsOf cold T) k a tb (tb + addrOf inTaskDtpoffLabel) m0 g s.data)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data)
+    (P' : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr' Ex' σ' st.data)
     (hEx : ∀ q, InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q → ¬ Ex q ∧ ¬ Ex' q)
     (hlv : ∀ x ∈ keptB g, Mapped st.data.dmem x.1 x.2)
     {i ret : Nat} {regs : List (Reg64 × Sym)} (hro : 0 ∉ A.ro ∧ 4 ∉ A.ro)

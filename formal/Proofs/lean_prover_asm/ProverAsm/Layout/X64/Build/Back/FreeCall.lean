@@ -27,7 +27,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr fr2 : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
       {g : Nat → BitVec 64}
@@ -61,7 +62,7 @@ theorem regF_cls (hA : AtT cd m0 A P g st) {rest : List (Nat × Nat)} (hAr : A.r
       exact .inl ⟨(addrOf ".LCPI325_1", 16), by simp [keptRegions], inR _ hi⟩
 
 /-- **`free` of the live block `y`** from a leaf of a walk from `A` that writes in `lim`, to the cut `B`. -/
-theorem free_call (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem free_call (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 A P g st) (h0 : A.rs[0]? = some (17, 2888 + 8)) (hdf : st.data.df = false)
     {lim : List (Nat × Nat × Nat)}
@@ -71,7 +72,8 @@ theorem free_call (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
     (hok : callT A lim { e := { B := B, call := some "free" } } lf.S = true) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     (hrs : B.rs.length ≤ pB (σB { B := B, call := some "free" } lf.S) [] A B) (hl : lf.Holds (A.envAt cd g st.data) cd
     st1)
-    (P0 : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ st.data) {y : BitVec 64 × Nat}
+    (P0 : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ st.data)
+    {y : BitVec 64 × Nat}
       (hrdi : reg st1.data .rdi = y.1)
     (hy : y ∈ σ.live) (hyl : ∀ q, InRange y.1 y.2 q → LooseF σ0 T sc fr2 m0 q) (hsub : ∀ b ∈ fr2, b ∈ a.taken)
     (hfr : ∀ b ∈ fr, b ∈ fr2)
@@ -79,7 +81,8 @@ theorem free_call (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt cd g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) ∨
         ¬ scratch m0 S (b + BitVec.ofNat 64 i) ∧ ∃ x ∈ σ.live, InRange x.1 x.2 (b + BitVec.ofNat 64 i) ∧ x ≠ y)
-    (hP : ∀ (σ2 : RtState) (st2 : MachineState), PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l
+    (hP : ∀ (σ2 : RtState) (st2 : MachineState), PastLAt cold rt S σ0 T pool wp cell sc a
+    (tb + addrOf inTaskDtpoffLabel) m0 l
     fr2 Ex σ2 st2.data →
       σ2.live = σ.live.erase y → st2.data.df = false →
       (∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratch m0 S q → ¬ InLim (A.envAt cd g st.data) lim q →

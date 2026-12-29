@@ -71,7 +71,8 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d d' : MachineData} {l : Nat → BitVec 64 × Nat} {fr xs ys : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
       {g g' : Nat → BitVec 64}
@@ -161,9 +162,9 @@ theorem late_bytes (hx : PoolLate σ0 pool wp T sc.tbs m0.dmem q) : PoolBytes σ
 
 /-- **A byte that no part of the build writes** is as at the start: data memory at the start, off the runtime, the
 stack, the pool, the scratches, the frame, `IN_TASK` and the blocks given back. -/
-theorem byte_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem byte_same (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     (hm : (m0.dmem.get? q).isSome)
     (ho : ¬ σ0.own q) (hs : ¬ scratchRet m0 S q) (hp : ¬ PoolLate σ0 pool wp T sc.tbs m0.dmem q)
     (hsc : ¬ InRegions (sc.regions T) q)
@@ -214,7 +215,7 @@ theorem given_listed {vr : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat}
 
 /-- A byte that the fragment reads of its caller's memory or of the constants is off the runtime, the stack, the pool
 with its statics and threads, the scratches and the frame. -/
-theorem given_byte (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
+theorem given_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem
       (off (proveBuildLoc.exec m0) 56) ++
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod))
@@ -233,7 +234,7 @@ theorem given_byte (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
 
 /-- A byte of the arguments is off the runtime, the stack, the pool with its statics and threads, the scratches and the
 frame. -/
-theorem arg_byte (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
+theorem arg_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem
     (off (proveBuildLoc.exec m0) 56))
     (hq : InRange r.1 r.2 q) : ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧
@@ -241,8 +242,8 @@ theorem arg_byte (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
       ¬ InRange (rspOf m0) 2888 q := given_byte h (List.mem_append_left _ hr) hq
 
 /-- **A byte of the arguments** that the build has not given back is as at the start. -/
-theorem arg_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
+theorem arg_same (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem
     (off (proveBuildLoc.exec m0) 56))

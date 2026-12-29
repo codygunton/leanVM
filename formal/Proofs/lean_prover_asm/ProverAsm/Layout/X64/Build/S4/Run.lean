@@ -26,12 +26,13 @@ open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 set_option Elab.async false
 
 /-- After table `t` is done: at the next table's head, or past the loop. -/
-@[expose] public def NextS [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+@[expose] public def NextS [Host] (cold : Option Nat) (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat)
+    (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (cd : Nat) (tb : BitVec 64) (m0 : MachineData) (t : Nat)
     (fr : List (BitVec 64 × Nat)) (s : MachineState) : Prop :=
-  (t < 5 ∧ ∃ g, AtT cd m0 (cH (t + 1)) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (HeadS m0)) g s) ∨
-    (t = 5 ∧ ∃ g, AtT cd m0 c2126 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr noS) g s)
+  (t < 5 ∧ ∃ g, AtT cd m0 (cH (t + 1)) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (HeadS m0)) g s) ∨
+    (t = 5 ∧ ∃ g, AtT cd m0 c2126 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr noS) g s)
 
 public section
 
@@ -39,14 +40,15 @@ variable {Stp : MachineState → Prop}
 
 section
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Sp Sf : Nat} {σ0 σ : RtState} {T : Nat}
+    {cold : Option Nat}
     {pool wp cell tb : BitVec 64}
   {sc : Scratches} {a : BuildArgs} {cd t : Nat} {m0 d : MachineData} {l : Nat → BitVec 64 × Nat}
   {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs} {ba : BufAddrs} {g : Nat → BitVec 64} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
 
 /-- **The program's buffer**, loaded from its `Vec`, that nothing of the build writes. -/
-theorem prog_ptr (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 cF2 P g st) (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) :
+theorem prog_ptr (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 cF2 P g st) (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) :
     (Sym.load 18 8 8).eval (cF2.envAt cd g st.data) = progB m0 := by
   have hb : (cF2.envAt cd g st.data).base 18 = proveBuildLoc.program m0 := hA.fixed.regs .r12
   obtain ⟨-, ⟨pb, ⟨cap, -, p2, -⟩, -⟩, -⟩ := h.args
@@ -67,10 +69,10 @@ theorem prog_ptr (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
     (arg_nfr h H.past.sub (r := (proveBuildLoc.program m0, 24)) (List.mem_append_left _ hr) hin)).same
 
 /-- **The tables' pairs written** (2027 to 2060). -/
-theorem f2_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem f2_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 cF2 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 fr noS) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 (cH 0) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 fr
+    (hA : AtT cd m0 cF2 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 fr noS) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 (cH 0) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 fr
       (HeadS m0)) g' s) st := by
   obtain ⟨wins, bP, l, ba, σ, H, -⟩ := id hA.p
   refine walk_step hp hA tgtF_cut cF2_ok (fun _ hx ↦ absurd hx Bool.false_ne_true) (fun lf tg s ht E hk ↦ ?_) fun lf tg
@@ -89,11 +91,11 @@ theorem f2_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp c
       exact absurd (show false = true from hk) Bool.false_ne_true
 
 /-- **An edge past a table**: to the next table's head, or past the loop. -/
-theorem next_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr wins bP l ba σ g st.data) (h221 : g 221 = progB m0)
+theorem next_edge (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr wins bP l ba σ g st.data) (h221 : g 221 = progB m0)
     (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) {lf : Leaf} {tg : Tgt} {s : MachineState}
     (ht : tgtT t tg.e.B.i = some tg) (E : EdgeAt 227 A g st.data cd lf tg s) (hk : edT A.i tg.e.B.i lf = true) :
-    NextS Q rt S σ0 T pool wp cell sc a cd tb m0 t fr s := by
+    NextS cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr s := by
   rcases tgtT_of ht with ⟨hi, -⟩ | ⟨hi, -⟩ | ⟨hi, -⟩ | ⟨hi, -⟩ | ⟨-, h5, rfl⟩ | ⟨-, h5, rfl⟩
   · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
   · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
@@ -105,10 +107,10 @@ theorem next_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
       ⟨wins, bP, l, ba, σ, h1, trivial⟩⟩
 
 /-- **After the padding row's `free`** (2125). -/
-theorem free_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem free_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (ht : t < 6) (hA : AtT cd m0 (cRf t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (HeadS m0)) g st) :
-    Eventually (step1 Host.exe) (NextS Q rt S σ0 T pool wp cell sc a cd tb m0 t fr) st := by
+    (ht : t < 6) (hA : AtT cd m0 (cRf t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (HeadS m0)) g st) :
+    Eventually (step1 Host.exe) (NextS cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr) st := by
   obtain ⟨wins, bP, l, ba, σ, H, h221⟩ := id hA.p
   refine walk_step hp hA tgtT_cut (walks ht).2.2.2.2 (fun _ hx ↦ absurd hx Bool.false_ne_true) (fun lf tg s htg E hk ↦
     .done _ (next_edge h hS8 H h221 hA rfl htg E hk)) fun lf tg lb s _ _ hk ↦ ?_
@@ -126,10 +128,10 @@ theorem filled_dead [Kraken.Labels] {env : Env} (h : env.vars 226 = env.vars 222
   exact absurd h1 (by decide)
 
 /-- **After a table's fill** (2113): the column count checked, the padding row freed. -/
-theorem done_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem done_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (ht : t < 6)
-    (hA : AtT cd m0 (cFl t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (DoneS σ0 T sc m0 t fr)) g st) :
-    Eventually (step1 Host.exe) (NextS Q rt S σ0 T pool wp cell sc a cd tb m0 t fr) st := by
+    (hA : AtT cd m0 (cFl t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 (t + 1) fr (DoneS σ0 T sc m0 t fr)) g st) :
+    Eventually (step1 Host.exe) (NextS cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨wins, bP, l, ba, σ, H, h221, h226, hown⟩ := id hA.p
   refine walk_step hp hA tgtT_cut (walks ht).2.2.2.1 (fun _ hx hc ↦ filled_dead h226 hx hc) (fun lf tg s htg E hk ↦
@@ -148,12 +150,12 @@ theorem done_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp
         h221⟩))
 
 /-- **A table**: its column count, its padding row, its fill; or a stop of `padding` or of the fill. -/
-theorem table_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem table_step (hp : Placed code cd) (h : BuildPreAt none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)
-    (hA : AtT cd m0 (cH t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ NextS Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) s ∨ Stp s) st :=
+    (hA : AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) :
+    Eventually (step1 Host.exe) (fun s ↦ NextS none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) s ∨ Stp s) st :=
   (count_step hp h (by omega) hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
     (pad_step hp h hst.fail hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
       (fill_step hp h hst hτ hSf hfs ht hA).bind fun _ hx ↦ hx.elim
@@ -161,12 +163,13 @@ theorem table_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool w
       fun hx ↦ .done _ (.inr hx)
 
 /-- **The tables from `t` on.** -/
-theorem loop_tables (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_tables (hp : Placed code cd) (h : BuildPreAt none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec)
     (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) : ∀ k t g st, t + k = 5 →
-    AtT cd m0 (cH t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st →
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 c2126 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a)
+    AtT cd m0 (cH t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st →
+    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 c2126 (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 6
+        (freed1 a)
       noS) g' s) ∨ Stp s) st := by
   intro k
   induction k with

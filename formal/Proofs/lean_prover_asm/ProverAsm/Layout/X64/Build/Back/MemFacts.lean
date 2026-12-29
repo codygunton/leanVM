@@ -71,7 +71,8 @@ end
 public section
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec
     64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS d d' : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
@@ -297,15 +298,15 @@ unwritten cell. -/
     (List.range a.mem.pages.size).map fun p ↦ (a.pages p, 32 * 2 ^ 16)
 
 /-- The unwritten cell at the start. -/
-theorem unwritten_at (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem unwritten_at (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     BytesAt m0.dmem (addrOf unwrittenCellLabel)
     (List.replicate 32 0) :=
   (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (unwrittenCellLabel, List.replicate 32 0) (by
       simp [buildTables, unwrittenCellTables])).1.1
 
 /-- **They are as at the start**, bytes that a job may use. -/
-theorem cell_src (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l (freed1 a) (fun _ ↦ False) σ d)
+theorem cell_src (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l (freed1 a) (fun _ ↦ False) σ d)
     (hq : InRegions (cellReads a m0) q) :
     SrcByte S σ0 T pool wp cell tb sc m0 l σ d q ∧ (m0.dmem.get? q).isSome := by
   obtain ⟨⟨-, -, ⟨cap, c0, -, -, c3⟩, -, -⟩, hc0, -⟩ := h.args.1

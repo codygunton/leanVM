@@ -53,7 +53,7 @@ theorem cut_stack (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a
 theorem lanes_2009 {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hL : a.LanesHeld) (hS8 : 8 ≤ S)
     (hmem : 0 < a.mem.len) (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data)
-    (hx : At2009 Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    (hx : At2009 none Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st) :
     Stp st ∨ st.pc = Host.addrOf (cd + 2009) ∧
       KsAt st.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList := by
   rcases S4.start_at h hL hS8 hmem hx with hx | ⟨g', hB⟩
@@ -91,7 +91,7 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
         BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
         StackAt (stackQ s.data) stop.data)) joined)) s :=
   (site_2009 (Stp := Stp) hp hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo hA).mono fun st hx ↦ by
-    have h9 : At2009 Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st :=
+    have h9 : At2009 none Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st :=
       hx.imp id fun hx ↦ ⟨g, s, cut_stack hA, hx⟩
     rcases lanes_2009 h hL (by omega) (by rw [hκ]; exact Nat.two_pow_pos κ) W h9 with h1 | ⟨h1, h2⟩
     · exact .inl h1

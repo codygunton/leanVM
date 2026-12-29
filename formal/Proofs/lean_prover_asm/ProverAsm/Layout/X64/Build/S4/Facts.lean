@@ -37,19 +37,20 @@ structure LinkP (a : BuildArgs) (qLen : Nat) (wins : Array Win) (bP : Bufs) : Pr
   states : qkeccakSlots * stepsOf a ≤ (wins.getD 5 Win.empty).len
 
 /-- **The state after the fills of tables `0` to `t - 1`.** -/
-structure SG [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec
+structure SG [Host] (cold : Option Nat) (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec
     64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (t : Nat) (fr : List (BitVec 64 × Nat)) (wins : Array Win) (bP : Bufs) (l : Nat →
     BitVec 64 × Nat) (ba : BufAddrs) (σ : RtState)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  base : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d
+  base : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d
   /-- The stack's length and address are those of `Q`, so the buffer is the one of 1856. -/
   sbuf : (g 94, g 95) = Q
   rows : g 214 = BitVec.ofNat 64 (nStepsLog a.trace.keccak.size)
   states : g 204 = g 95 + BitVec.ofNat 64 (8 * (wins.getD 5 Win.empty).off)
   link : LinkP a (g 94).toNat wins bP
-  past : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d
+  past : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d
   line : ∀ x ∈ blocksE g ba bP, ∀ i < T, x ≠ lineBlock (l i)
   bufs : BufMem σ0 m0 a g ba (fillsTo bP (winsB a wins) a.fill t) (winsB a wins) σ d
 
@@ -70,6 +71,7 @@ public section
 
 section
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat}
+    {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd t : Nat}
   {m0 d d' : MachineData} {l : Nat → BitVec 64 × Nat} {fr fr' : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs}
@@ -89,7 +91,7 @@ theorem blocks_ghosts (he : ∀ j < 200, g' j = g j) (b : Bufs) : blocksE g' ba 
   rw [he 22 (by omega), he 26 (by omega), he 98 (by omega), he 99 (by omega), he 173 (by omega)]
 
 /-- **A byte of the witness's blocks.** -/
-theorem SG.byte (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
+theorem SG.byte (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
     (hx : x ∈ blocksE g ba bP)
     (hq : InRange x.1 x.2 q) : x ∈ σ.live ∧ (σ0.own q ∨ Unm m0 q) ∧ (d.dmem.get? q).isSome ∧ ¬ σ.own q := by
   obtain ⟨h1, h2, h3⟩ := H.bufs.byte (by rw [blocks_fills]; exact hx) hq
@@ -97,11 +99,12 @@ theorem SG.byte (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l b
   exact ⟨h1, h2, h3, H.past.rt.1.2.1.1 x h1 i hi⟩
 
 /-- **`SG` at a later state**, the witness's blocks live and their bytes kept. -/
-theorem SG.next (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (he : ∀ j < 216, g' j = g j)
+theorem SG.next (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (he : ∀ j < 216, g' j = g
+    j)
     (hdf : d'.df = d.df)
-    (P2 : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr' (fun _ ↦ False) σ' d')
+    (P2 : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr' (fun _ ↦ False) σ' d')
     (hk : ∀ x ∈ blocksE g ba bP, 0 < x.2 → x ∈ σ'.live ∧ ∀ q, InRange x.1 x.2 q → d'.dmem.get? q = d.dmem.get? q) :
-    SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr' wins bP l ba σ' g' d' := by
+    SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr' wins bP l ba σ' g' d' := by
   have he2 : ∀ j < 200, g' j = g j := fun j hj ↦ he j (by omega)
   have hs : ∀ x ∈ blocksE g ba (fillsTo bP (winsB a wins) a.fill t), ∀ q, InRange x.1 x.2 q →
       d'.dmem.get? q = d.dmem.get? q := fun x hx q hq ↦ by
@@ -119,7 +122,8 @@ theorem SG.next (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l b
     exact ⟨(hk x hx' h0).1, (P2.rt.1.2.1.2.2 x (hk x hx' h0).1).1⟩
 
 /-- What a walk of S4 writes. -/
-theorem SG.lim (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG Q rt S σ0 T pool wp cell
+theorem SG.lim (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG cold Q rt S σ0 T pool wp
+    cell
     sc a cd
     tb
     m0 t fr wins bP l ba σ g st.data)
@@ -129,11 +133,11 @@ theorem SG.lim (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
 
 /-- **`SG` across a walk** that writes the frame and `IN_TASK`; each byte that the runtime could give at the start
 stays. -/
-theorem SG.walk (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
+theorem SG.walk (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) {lS : SState}
     (hm : Match (A.envAt cd g st.data) lS st1.data) (hw : writesWithin lS limF = true) (he : ∀ j < 216, g' j = g j) :
-    SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g' st1.data ∧
+    SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g' st1.data ∧
       ∀ q, σ0.own q ∨ Unm m0 q → st1.data.dmem.get? q = st.data.dmem.get? q := by
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
@@ -145,7 +149,8 @@ theorem SG.walk (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLo
     ⟨(H.byte hx (q := x.1) (by simp [InRange, h0])).1, fun q hq ↦ hl q (H.byte hx hq).2.1⟩, hl⟩
 
 /-- **A byte of the cut's regions** is of the start's regions or of a block of the witness's. -/
-theorem SG.regs (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
+theorem SG.regs (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data)
+    (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE)
     (hAl : A.labels = labs1) {r : Nat} {b : BitVec 64} {n : Nat} (hr : (A.envAt cd g st.data).regions[r]? = some (b, n))
     {i : Nat} (hi : i < n) :
@@ -156,9 +161,9 @@ theorem SG.regs (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l b
   rcases hx with rfl | rfl | rfl | rfl <;> simp [blocksE]
 
 /-- **`free` of the block `y`**, none of the witness's, from a leaf of a walk of S4. -/
-theorem SG.free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem SG.free (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
-    (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
+    (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) (hAl : A.labels = labs1)
     {lf : Leaf} (hstop : lf.stop = .call "free" B.i ∨ lf.stop = .callAt (.label "free") B.i)
     (hok : callT A limF { e := { B := B, call := some "free" } } lf.S = true) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
@@ -169,7 +174,8 @@ theorem SG.free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLo
     (hyl : ∀ q, InRange y.1 y.2 q → LooseF σ0 T sc fr' m0 q) (hsub : ∀ b ∈ fr', b ∈ a.taken) (hfr : ∀ b ∈ fr, b ∈ fr')
     (hy0 : y ∈ σ0.live → y ∉ sc.blocks T → y ∈ fr')
     (hline : ∀ i < T, y ≠ lineBlock (l i)) (hne : y ∉ blocksE g ba bP) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ ∃ σ2, SG Q rt S σ0 T pool wp cell sc a cd tb m0
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ ∃ σ2, SG cold Q rt S σ0 T pool wp cell sc a cd
+        tb m0
         t
         fr' wins bP l ba σ2 g' d ∧
       ∀ j < n, g' j = g j) g' st2) st1 := by

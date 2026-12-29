@@ -184,13 +184,13 @@ end
 /-! ## The machine's state -/
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ σ1 : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ σ1 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {cd : Nat} {m0 d : MachineData} {l1 : Nat → BitVec 64 × Nat} {ba : BufAddrs} {b bP : Bufs}
   {wins : Array Win} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
 /-- **Each block of the witness has a byte**: the memory has a cell, so `g_powers`' span is not zero. -/
-theorem blocks_pos (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hmem : 0 < a.mem.len)
+theorem blocks_pos (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hmem : 0 < a.mem.len)
     {it : BitVec 64} (hB : PB cd it m0 g d) {n : Nat} (hq : 0 < b.q.size) (hs : SameLen (bufs0 n (stepsOf a)) b) :
     ∀ x ∈ blocksE g ba b, 0 < x.2 := by
   have hspan : 0 < a.run.span := Nat.lt_of_le_of_lt (Nat.zero_le _) (BuildPreAt.counts h 0 hmem)
@@ -225,7 +225,7 @@ theorem blocks_pos (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
     omega
 
 /-- **The padding block's lanes at S4's start**: none, or a block of S4's own. -/
-theorem padV_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {L : Nat}
+theorem padV_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {L : Nat}
     (hp : Pad3 σ0 T sc m0 a L g σ ba b d) (hbl : blocksE g ba bP = blocksE g ba b)
     (hl : ∀ x ∈ σ.live, (∀ i < T, x ≠ lineBlock (sc.lines i)) → x ∈ σ1.live ∧ ∀ i < T, x ≠ lineBlock (l1 i)) :
     PadV σ0 T sc m0 l1 ba bP σ1 g st.data := by
@@ -256,10 +256,10 @@ theorem padV_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLo
     exact H.apart _ hx _ hin hin
 
 /-- **From D3's end to S4's first cut**, or a stop. -/
-theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hL : a.LanesHeld) (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
-    (hx : At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
-    Stp st ∨ ∃ g, AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
+    (hx : At2009 cold Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    Stp st ∨ ∃ g, AtT cd m0 c2009 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
   rcases hx with hx | ⟨g, s, hQ, L, σ, σ1, l1, hA, hR, hV, h3, E⟩
   · exact .inl hx
   refine .inr ⟨g, ?_⟩
@@ -322,7 +322,7 @@ theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T 
       (List.mem_cons_of_mem _ (List.mem_append_left _ List.mem_cons_self)))) _ hq ?_
     rw [w4, ← hb.q, add_ofNat_add]
     exact inR _ (by omega)
-  have hSG : SG Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] wins bP l1 ba σ1 g st.data :=
+  have hSG : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] wins bP l1 ba σ1 g st.data :=
     { base := hB.keep (fun _ _ ↦ rfl) (E.df.trans hB.base.1.symm) hgb
       sbuf := hQ
       rows := by rw [hR.lg, ← hR.log, hR.size]
@@ -344,7 +344,8 @@ theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T 
       have := D1.word_at hA hw r0 rfl
       rw [Fragment.fragBase_add m0 hc] at this
       rw [this.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine AtT.addWords (at_later (PB := PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) (i := 2009)
+  refine AtT.addWords (at_later (PB := PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) (i :=
+      2009)
     (ret := 2022) (regs := [(.rsp, .ptr 0 8), (.r13, .var 211), (.r14, progS), (.r15, .var 206)]) h hS8 hA rfl rfl hB
     P E.past (fun _ _ ↦ ⟨id, id⟩) (fun x hx ↦ ?_) c1856_ro c1856_move E.pc (fun p hp ↦ ?_)
     ⟨wins, bP, l1, ba, σ1, hSG, padV_of h hpad hbl E.live⟩) fun w hw i hi ↦ ?_

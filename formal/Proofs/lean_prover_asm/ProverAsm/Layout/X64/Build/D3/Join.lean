@@ -23,28 +23,30 @@ public section
 
 /-- **D3's site is done** (`st`, 2009), from the cut `s` at 1856 with the ghosts `g`: S3's facts `PD` at `s`, and `End3`
 from `s`. -/
-@[expose] def JoinedAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+@[expose] def JoinedAt [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (s st : MachineState) : Prop :=
-  ∃ L σ σ1 l1, AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
-    PV none rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ S3.Pad3 σ0 T sc m0 a L g σ' ba b d) g s.data
+  ∃ L σ σ1 l1, AtT cd m0 c1856 (S3.PD cold rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
+    PV cold rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ S3.Pad3 σ0 T sc m0 a L g σ' ba b d) g s.data
         ∧
-    D3.At3 none cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
+    D3.At3 cold cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
         (fun _ ↦ False) σ a.blocksBuf
         (g 204) (g 209)
       a.blocks.size L (g 208).toNat s ∧
-    D3.End3 none cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
+    D3.End3 cold cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
         (fun _ ↦ False) σ a.blocksBuf
         (g 204)
       a.blocks.size L s.data σ1 l1 st
 
 /-- **The state after D3's site** (2009), or a stop in `Stp`. The committed stack's length and address at 1856 are `Q`.
 -/
-@[expose] def At2009 [Host] (Stp : MachineState → Prop) (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat)
+@[expose] def At2009 [Host] (cold : Option Nat) (Stp : MachineState → Prop) (Q : BitVec 64 × BitVec 64) (rt : Runtime)
+    (S : Nat)
     (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
-  Stp st ∨ ∃ g s, (g 94, g 95) = Q ∧ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st
+  Stp st ∨ ∃ g s, (g 94, g 95) = Q ∧ JoinedAt cold rt S σ0 T pool wp cell sc a cd tb m0 g s st
 
 section
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Ss Sd S2 : Nat} {σ0 : RtState} {T : Nat}
@@ -62,7 +64,7 @@ theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856
         (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
   exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
     hy.imp (hs.fail _) fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
@@ -83,7 +85,7 @@ theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss)
     (hms : MemsetSpec Sr)
     (hbl : BlockLanesS Stp rt Sr) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
+    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
       ⟨m0, Host.addrOf (cd + 118)⟩ :=
   (build_1856 (Stp := Stp) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree hres hsort hms hbl).bind
       fun s hx ↦ by

@@ -53,7 +53,7 @@ theorem slice_of {d : DataMem} {p : BitVec 64} {xs : Array K} (hp : p ≠ 0 ∧ 
   exact nat8 this
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
@@ -191,9 +191,9 @@ theorem end_witness (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBui
     exact nat8 (wit_word hA (k := 304) (v := .var 29) (by decide +kernel))
 
 /-- `TABLES`' bytes are as at the start. -/
-theorem gpow_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem gpow_same (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) {i : Nat}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) {i : Nat}
     (hi : i < 56) :
     d.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = m0.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64
         i) := by
@@ -212,7 +212,7 @@ theorem gpow_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
       (List.mem_append_right _ (f1 _ hb)))), hx⟩
 
 /-- A buffer of `TABLES`: a live block of the start, of `2^16` words or more. -/
-theorem gp_block (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
+theorem gp_block (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
     (hb : b ∈ gPowBlocks m0.dmem) :
     b ∈ σ0.live ∧ 8 * 2 ^ 16 ≤ b.2 ∧ InRange b.1 b.2 b.1 := by
   obtain ⟨-, -, -, -, hst⟩ := h.gpow
@@ -267,9 +267,9 @@ theorem end_tabs (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
     exact Fragment.not_scratchRet_of_offStack h.rtPre.1 (hO b hb) hq
 
 /-- **`g_pow`'s `TABLES`** at the stop. -/
-theorem end_gpow (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem end_gpow (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) :
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) :
     GPowTablesAt σ d.dmem := by
   have hO := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hB := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
