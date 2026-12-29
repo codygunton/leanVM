@@ -14,8 +14,8 @@ import ProverAsm.Heavy
 # The placed code of the run, from the list of the ingested functions
 
 `ListPlaced`: each function of `ProverAsm.Statement.X64.proverFunctions` is in the program. `runCode`: then every
-premise on placed code of the run from `prove_execution`'s head to its commitment holds (`RunCode`): the build, its
-callees, the tables' methods, `layout_of`, the drop of the trace and the commitment.
+premise on placed code of the run from Prove's entry to the commitment holds (`RunCode`): the calls to
+`prove_execution`, the build, its callees, the tables' methods, `layout_of`, the drops and the commitment.
 
 **`layout_of` also runs code that the list does not have**: the drop of a `BTreeMap<usize, u64>` and the sort of its
 pairs. Their placement is a premise of its own, `MorePlaced`, on the small list `proverFunctionsMore`.
@@ -42,15 +42,21 @@ set_option Elab.async false
 /-- **Each ingested function of the pinned prover is in the program.** -/
 def ListPlaced [Host] : Prop := ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k
 
-/-- **The premises on placed code of the run of `prove_execution`**, whose own code is at `cd`. `build` has one place of
-`Keccak.WitnessXor` for the two records that name it. -/
+/-- **The premises on placed code of the run from Prove's entry to the commitment**, with `prove_execution` at `cd`.
+`build` has one place of `Keccak.WitnessXor` for the two records that name it. The first three are the functions that
+call `prove_execution`; the last three are the drops of the trace, of the layout and of its coordinates. -/
 structure RunCode [Host] (cd : Nat) : Prop where
+  entry : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code k
+  cpuProve : ∃ k, Placed ProverX64V3Clmul.Prove.CpuProve.code k
+  executeWith : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k
   build : ∃ kt kj kR kL kn kc km kr kf kb kl, BuildCode cd kt kj kR kL kn kc km ∧ Callees1856 kr kf kb kl kn
   alloc : ∃ ka, Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka
   fills : S4.FillsCode
   layout : LayoutCode
   commit : CodePlaced commitCode
   dropTrace : ∃ k, Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k
+  dropLayout : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutLayout.code k
+  dropCoords : ∃ k, Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k
 
 end
 
@@ -301,7 +307,7 @@ private theorem commitOnly_placed (h : ListPlaced) : CodePlaced commitOnlyCode :
 theorem commitPlaced (h : ListPlaced) : CodePlaced commitCode := fun F hF ↦
   (List.mem_append.mp hF).elim (absorb_placed h F) (commitOnly_placed h F)
 
-/-- **Every placed-code premise of the run of `prove_execution`** from the list, for each place `cd` of
+/-- **Every placed-code premise of the run to the commitment** from the list, for each place `cd` of
 `prove_execution`. The list lacks the functions of `MorePlaced`. -/
 theorem runCode (h : ListPlaced) (e : MorePlaced) {cd : Nat}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) : RunCode cd :=
@@ -316,21 +322,37 @@ theorem runCode (h : ListPlaced) (e : MorePlaced) {cd : Nat}
   let ⟨kf, c2⟩ := runtimeAt h 13 rfl
   let ⟨kb, c3⟩ := keccakGkrAt h 54 rfl
   let ⟨kl, c4⟩ := keccakGkrAt h 1 rfl
-  { build := ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, ⟨hp, h1, h2, h3, h4, h5, h6, h7⟩,
+  { entry := proveAt h 10 rfl
+    cpuProve := proveAt h 0 rfl
+    executeWith := executeAt h 9 rfl
+    build := ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, ⟨hp, h1, h2, h3, h4, h5, h6, h7⟩,
       ⟨c1, c2, sortPlaced h, c3, c4, h5⟩⟩
     alloc := isaAt h 42 rfl
     fills := fillsCode h
     layout := layoutCode h e
     commit := commitPlaced h
-    dropTrace := executeAt h 85 rfl }
+    dropTrace := executeAt h 85 rfl
+    dropLayout := witnessAt h 14 rfl
+    dropCoords := busAt h 61 rfl }
 
 /-- `prove_execution` is in the program. -/
 theorem execution_placed (h : ListPlaced) : ∃ cd, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd :=
   proveAt h 1 rfl
 
+/-- **The two lists give `RunCode`** at a place of `prove_execution`. -/
+theorem exists_runCode (h : ListPlaced) (e : MorePlaced) : ∃ cd, RunCode cd :=
+  let ⟨cd, hp⟩ := execution_placed h
+  ⟨cd, runCode h e hp⟩
+
+/-- `prove_execution` is at `cd`. -/
+theorem RunCode.main {cd : Nat} (K : RunCode cd) : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd :=
+  let ⟨_, _, _, _, _, _, _, _, _, _, _, hc, _⟩ := K.build
+  hc.main
+
 end
 
 #guard_axioms runCode
 #guard_axioms execution_placed
+#guard_axioms exists_runCode
 
 end ProverAsm.Contract.Prove.PlacedCode
