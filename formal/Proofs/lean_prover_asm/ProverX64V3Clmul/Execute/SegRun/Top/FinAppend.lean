@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinRan
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinModel
 public import ProverX64V3Clmul.Execute.SegRun.Top.OutFixed
-public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
+public import ProverAsm.Model.Segments.Indep
 public import ProverAsm.Model.Segments.PassFixups
 public import ProverX64V3Clmul.Pool.FinishCall.LeftBytes
 public import ProverX64V3Clmul.Pool.FinishCall.FinHole
@@ -282,7 +282,7 @@ theorem AtFin.appended (h : AtFin c s t yp p n es' bl own σ tb st)
       rw [← fixedRows_length t.idx _ (fun _ ↦ 0)]
       exact (List.getElem?_eq_some_iff.1 hfs).1
     have hSi : SegRows c.plan c.prog (p.stop ((Pass.bs n c.threads).getD (k + 1) 0)) (segInit si p (Pass.bs n c.threads) k) (Rk k) :=
-      runSegs_rows (ProverAsm.Model.Execute.arms GPow) hq hsz hrun (by omega) hat2 hSeg
+      runSegs_rows (ready_of_prep hq) hsz hrun (by omega) hat2 hSeg
     rw [Nat.zero_add] at hwi
     have hfx := congrArg Prod.fst (segWalk_fixups (tab := tableOf) hpos (fun i hi ↦ opTable_ins (hM i hi)) hwi hSi
       (trail_init si p (Pass.bs n c.threads) k))

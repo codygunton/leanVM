@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteKeep
 public import ProverX64V3Clmul.Execute.LoopEnv
-public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
+public import ProverAsm.Model.Segments.Indep
 public import ProverX64V3Clmul.Execute.SegRun.Launch.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopB
@@ -44,7 +44,7 @@ open ProverAsm.Model.Execute (WalkState Mem Cell)
 open ProverAsm.Model.Hints (GPow)
 
 open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs mergeAll segmentCount reach execDriver
-  segMachine segOut Walk segCells_owns runSegs_get runSegs_some runSegs_none runSegs_walk bounds
+  segMachine segOut Walk segCells_owns ready_of_prep runSegs_get runSegs_some runSegs_none runSegs_walk bounds
   bounds_length bounds_getD)
 
 open ProverX64V3Clmul.Hints (GPowHdr GPowAt gpowBytes inRange_off inRange_off0)
@@ -545,7 +545,6 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
           ∀ q, SegFixupsReads (slot ob i) fp ctrl g.2.1.fixups.size tt.mask cp nch q →
             InRange (slot ob i) outBytes q ∨ InRegions (obl i) q := by
   obtain ⟨v, hv, hyp⟩ := hR.pass
-  have Ar := ProverAsm.Model.Execute.arms GPow
   have hsz : c.plan.prog.size ≤ ProverAsm.Model.Execute.maxIndex := by
     obtain ⟨ph, hsh, -⟩ := hK.keep.env.1.shared
     have := c.K.shared_size _ _ _ _ _ hsh
@@ -557,7 +556,7 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
       SlotAt st.data.dmem (slot ob j) o → o ≠ none := by
     rintro j o hj hsl rfl
     exact hall j hj hsl
-  obtain ⟨s', gs, hrun, hlen⟩ := runSegs_some (yp := yp) Ar hv.prep hsz fun j hj ↦ by
+  obtain ⟨s', gs, hrun, hlen⟩ := runSegs_some (yp := yp) (ready_of_prep hv.prep) hsz fun j hj ↦ by
     obtain ⟨⟨r, hw, hsl, -⟩, -⟩ := hS.2.2.2.2 j hj
     refine ⟨r, hw, fun e ↦ some_of hj hsl ?_⟩
     rw [e]
@@ -570,7 +569,7 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
         ((Pass.bs n c.threads).getD (j + 1) 0) k
     · obtain ⟨j, hj, ho⟩ := ho
       obtain ⟨⟨r, hw, -, hcl, -⟩, -⟩ := hS.2.2.2.2 j hj
-      obtain ⟨x, g, hx, -, hxc⟩ := runSegs_walk Ar hv.prep hsz hrun hj hw
+      obtain ⟨x, g, hx, -, hxc⟩ := runSegs_walk (ready_of_prep hv.prep) hsz hrun hj hw
       rw [hxc k ho]
       exact hcl x g hx k ho
     · rw [hoff.1 k ?_]
@@ -581,7 +580,7 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
           rw [bounds_length] at hl
           omega
         refine ho ⟨j, hjs, ?_⟩
-        have := segCells_owns hv.prep hjs hc
+        have := segCells_owns (ready_of_prep hv.prep) hjs hc
         unfold Pass.bs
         rw [bounds_getD hjs.le, bounds_getD (Nat.succ_le_of_lt hjs)]
         exact this
@@ -594,7 +593,7 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
         have hl : j + 1 < (bounds n (segmentCount n c.threads)).length := hj
         rw [bounds_length] at hl
         omega
-      have ho := segCells_owns hv.prep hjs hc
+      have ho := segCells_owns (ready_of_prep hv.prep) hjs hc
       have := hv.owns_lt hyp hjs (k := k) (by
         unfold Pass.bs
         rw [bounds_getD hjs.le, bounds_getD (Nat.succ_le_of_lt hjs)]
@@ -607,7 +606,7 @@ theorem ran_segs (hR : Ran c s t yp p n es' bl own σ tb st)
   refine ⟨s', gs, hrun, hlen, hobj, fun i g hg ↦ ?_⟩
   have hi : i < segmentCount n c.threads := hlen ▸ (List.getElem?_eq_some_iff.mp hg).1
   obtain ⟨⟨r, hw, hsl, -, hhp, -⟩, r', hw', hfx⟩ := hS.2.2.2.2 i hi
-  obtain ⟨x, g', hx, hg', -⟩ := runSegs_walk Ar hv.prep hsz hrun hi hw
+  obtain ⟨x, g', hx, hg', -⟩ := runSegs_walk (ready_of_prep hv.prep) hsz hrun hi hw
   obtain rfl : g' = g := Option.some.inj (hg'.symm.trans hg)
   have hm : (segOut (segMachine c.plan) r).map (·.2) = some g' := by rw [hx]; rfl
   rw [hm] at hsl
@@ -634,7 +633,7 @@ theorem ran_failed (hR : Ran c s t yp p n es' bl own σ tb st)
       unfold ProverAsm.Model.Execute.maxIndex
       omega
     obtain ⟨⟨r, hw, -, -, hhp, -⟩, -⟩ := hS.2.2.2.2 j hj
-    refine .inl (runSegs_none (ProverAsm.Model.Execute.arms GPow) hv.prep hsz hj hw ?_)
+    refine .inl (runSegs_none (ready_of_prep hv.prep) hsz hj hw ?_)
     cases ho : segOut (segMachine c.plan) r with
     | none => rfl
     | some y =>

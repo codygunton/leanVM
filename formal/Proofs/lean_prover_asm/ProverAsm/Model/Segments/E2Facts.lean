@@ -587,11 +587,12 @@ omit [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] in
 theorem segInit_LB (x : WalkState T) (bs : List Nat) (c : Nat) :
     (toSegMem (segInit x p bs c)).LB := fun _ _ h ↦ by cases h
 
+omit [LawfulGPowTable T] in
 /-- **E2c's `hown`**: an own cell written at the segment's end is written in `mergeMem0'` with its
 word. Its cell there is the segment's (`cellsLater`, `hoff`); it is covered, by the segment's
 `used` if the segment changed it (`segWalk_keep`), else by `t`'s, where the segment's start holds
 it (`cellsNow`; own cells are no earlier segment's, `hsi`). -/
-theorem ownEnd_mergeMem0' (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem ownEnd_mergeMem0' (hq : DispatchReady plan threads p n v)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (htc : t.1.Clean) (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
@@ -613,7 +614,7 @@ theorem ownEnd_mergeMem0' (Ar : Arms T) (hq : prep (execDriver plan) threads s (
   have hcell : (mergeMem0' m.1 g.2.1).cells k = si'.1.cells k := by
     show (mergeUsed m.1 g.2.1).cells k = _
     rw [mergeUsed_cells, hrel.cellsLater k ⟨c, le_rfl, hlen, hseg⟩,
-      hoff.1 k (ownIn_not_later Ar hq hc k hko)]
+      hoff.1 k (ownIn_not_later hq hc k hko)]
   -- The cell is covered.
   have hlt : k < (mergeMem0' m.1 g.2.1).used := by
     have hu := le_mergeUsed_used m.1 g.2.1
@@ -624,7 +625,7 @@ theorem ownEnd_mergeMem0' (Ar : Arms T) (hq : prep (execDriver plan) threads s (
       have hsi' : si.1.cells k = (dispatchStart plan v p n).1.cells k := by
         refine hsi.1 k fun ⟨j, _, hj, hjk⟩ ↦ ?_
         have hjs : j < segmentCount n threads := by omega
-        have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hjk) ((ownIn_segOwn hc).1 hko)
+        have := owns_unique hq hjs hc (segCells_owns hq hjs hjk) ((ownIn_segOwn hc).1 hko)
         omega
       have ht : t.1.cells k = si'.1.cells k := by
         rw [hrel.cellsNow hlen k hseg, e, segInit_cells_congr hsi'.symm]
@@ -640,11 +641,12 @@ theorem ownEnd_mergeMem0' (Ar : Arms T) (hq : prep (execDriver plan) threads s (
       exact lt_of_lt_of_le this hu.2
   simp [Mem.isWritten, Mem.word, Mem.covered, hlt, hcell, hwk]
 
+omit [LawfulGPowTable T] in
 /-- **E2c's `hs`**: a store event on a held cell (the next segment's first frame) stored the word
 the merged memory holds there: the segment's overlay cell holds it at the end (`segWalk_keep`),
 which the merge checked against the next segment's predicted argument (`segMerge_some`), and the
 merged memory holds that (`held_merged`). -/
-theorem held_put_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem held_put_written (hq : DispatchReady plan threads p n v)
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
@@ -670,7 +672,7 @@ theorem held_put_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
       have hown : g.2.1.own = segOwn p bs c := (segWalk_frame hw).1.trans (segInit_own si p bs c)
       have hko : ownIn (segOwn p bs c) c' = true := by rw [← hown]; exact ho
       have h1 := segCells_owns hq hc1 (held_segCells hc hw c' hk)
-      have := owns_unique Ar hq hc1 hc h1 ((ownIn_segOwn hc).1 hko)
+      have := owns_unique hq hc1 hc h1 ((ownIn_segOwn hc).1 hko)
       omega
   -- The segment's overlay holds the stored word at its end.
   have hK := segWalk_keep hw (segInit_LB si bs c)
@@ -700,7 +702,7 @@ theorem held_put_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
     bounds_getD (Nat.succ_le_of_lt hc)
   have hpc : predCell p (bs.getD (c + 1) 0) c' = o.cell := by
     rw [hb]; exact hpred.symm
-  obtain ⟨h1, h2⟩ := held_merged Ar hq hr hrel hc hw hk (by rw [hpc, ← hview]; exact hws)
+  obtain ⟨h1, h2⟩ := held_merged hq hr hrel hc hw hk (by rw [hpc, ← hview]; exact hws)
   refine ⟨h1, ?_⟩
   rw [h2, hpc, ← hview, hww]
 
@@ -844,10 +846,11 @@ variable {T : Type} [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] {plan 
   {threads : Nat} {s v s' m t si si' : WalkState T} {p : Prediction Arg} {n c : Nat}
   {g : SegOut} {gs : List SegOut}
 
+omit [LawfulGPowTable T] in
 /-- **A later segment's cell written at the dispatch's start is written in the merged memory**,
 with its word: it is no predicted argument there (those lie in a next frame, untouched at the
 start), so the segment owning it starts with it and keeps it. -/
-theorem later_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem later_written (hq : DispatchReady plan threads p n v)
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
@@ -870,7 +873,7 @@ theorem later_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.rea
   simp only [Nat.zero_add] at hw1 hsi1 hoff1
   have hown := segCells_owns hq hjs hkj
   have huniq : ∀ j', j' < segs → SegCells p bs j' k → j' = j := fun j' hj' h ↦
-    owns_unique Ar hq hj' hjs (segCells_owns hq hj' h) hown
+    owns_unique hq hj' hjs (segCells_owns hq hj' h) hown
   have hm : m.1.cells k = si1'.1.cells k := by
     rw [hrel.cellsLater k ⟨j, by omega, hjl, hkj⟩]
     refine hoff1.1 k ?_
@@ -889,7 +892,7 @@ theorem later_written (Ar : Arms T) (hq : prep (execDriver plan) threads s (.rea
     -- A predicted argument at or above `low` lies in a next frame, unwritten at the start.
     obtain ⟨a, ha, hxa⟩ := List.mem_map.1 hx
     have hx1 : x.1 = (p.start (bs.getD j 0)).fp + a.1 := by rw [← hxa]
-    have hstr := (prep_args hq a ha).1
+    have hstr := (hq.args a ha).1
     have hb : bs.getD j 0 = bound n segs j := bounds_getD (by omega)
     rw [hb] at hx1
     have hin : p.InNext (bound n segs (j - 1 + 1)) k := by
@@ -917,12 +920,13 @@ theorem conn_of_rtg {A : Abs} {r : Nat → Nat → Prop} (hr : ∀ a b, r a b �
   | refl => exact Abs.Conn.rfl'
   | tail _ hab ih => exact ih.trans' (hr _ _ hab)
 
+omit [LawfulGPowTable T] in
 /-- **E1's `hbase`**: the record of the serial memory's statement memory is below the merge's
 record before its events. A value of a cell is the serial `t`'s, which the merged memory holds:
 `t`'s own (`cellsOut`), segment `c`'s start's, kept by its walk, or the dispatch start's of a later
 segment's cell (`later_written`). Two cells of a class without a value are joined by `t`'s links
 (`MemRel.conn`), which are paths of the merged memory's links (`linksOut`). -/
-theorem memAbs_sub_mergeRecord (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem memAbs_sub_mergeRecord (hq : DispatchReady plan threads p n v)
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
@@ -950,7 +954,7 @@ theorem memAbs_sub_mergeRecord (Ar : Arms T) (hq : prep (execDriver plan) thread
           have hsi' : si.1.cells x = (dispatchStart plan v p n).1.cells x := by
             refine hsi.1 x fun ⟨j, _, hj, hjk⟩ ↦ ?_
             have hjs : j < segs := by omega
-            have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hjk) (segCells_owns hq hc hsc)
+            have := owns_unique hq hjs hc (segCells_owns hq hjs hjk) (segCells_owns hq hc hsc)
             omega
           have ht : t.1.cells x = (segInit si p bs c).1.1.cells x := by
             rw [hrel.cellsNow hlen x hsc, segInit_cells_congr hsi'.symm]
@@ -960,14 +964,14 @@ theorem memAbs_sub_mergeRecord (Ar : Arms T) (hq : prep (execDriver plan) thread
               ⟨(h.cells x hp.1).1, (h.cells x hp.1).2.trans hp.2⟩) hw
             (show ((segInit si p bs c).1.1.cells x).state = .written ∧
                 ((segInit si p bs c).1.1.cells x).word = w from by rw [← ht]; exact ⟨hts, htw⟩)
-          rw [hrel.cellsLater x hL, hoff.1 x (ownIn_not_later Ar hq hc x hko)]
+          rw [hrel.cellsLater x hL, hoff.1 x (ownIn_not_later hq hc x hko)]
           exact hkeep
         · obtain ⟨j, hcj, hjl, hxj⟩ := hL
           have hjc : j ≠ c := fun e ↦ hsc (e ▸ hxj)
           have hL1 : Later p bs (c + 1) x := ⟨j, by omega, hjl, hxj⟩
           have ht := hrel.cellsAfter x hL1 hsc
           rw [ht] at hts htw
-          have := later_written Ar hq hr hrel hL1 hts
+          have := later_written hq hr hrel hL1 hts
           exact ⟨this.1, this.2.trans htw⟩
       · rw [hrel.cellsOut x hL]
         exact ⟨hts, htw⟩

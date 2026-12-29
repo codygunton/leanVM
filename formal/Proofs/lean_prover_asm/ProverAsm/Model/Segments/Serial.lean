@@ -260,15 +260,15 @@ theorem bounds_length (n segs : Nat) : (bounds n segs).length = segs + 1 := by
   simp only [bounds, List.length_map, List.length_range]
 
 /-- **The merges, segment by segment, with each segment's piece.** As
-`dispatchSound_of_merges_of`, where each merge also relates the serial piece through segment
+`dispatchSound_of_merges_of`, from the starts with `Ready p n v`, where each merge also relates the serial piece through segment
 `c`'s iterations by `P` from the merged state (`step`): a merged dispatch from a good start `v` has
 segments' runs to outs `gs` and state `s'`, and the serial run from `v` goes through a chain of such
 pieces, with the merges from `s'`, to a state `t` with `R v w t`. -/
 theorem dispatchSound_of_merges_chain {D : Driver S E C A} {M : SegMachine S E A G}
-    {threads : Nat} {R : S → S → S → Prop} (Good : S → Prop)
+    {threads : Nat} {R : S → S → S → Prop} (Good : S → Prop) (Ready : Prediction A → Nat → S → Prop)
     (Inv : S → Prediction A → Nat → List G → Nat → S → S → Prop)
     (P : S → Prediction A → Nat → List G → Nat → S → S → S → Prop)
-    (start : ∀ s p n v s' gs, Good v → prep D threads s (.ready p n v) →
+    (start : ∀ p n v s' gs, Good v → Ready p n v →
       RunSegs M p (bounds n (segmentCount n threads)) 0 (D.prepare v (reach p n))
         (some (s', gs)) → Inv v p n gs 0 s' v)
     (step : ∀ v p n gs c m t g m', Good v → Inv v p n gs c m t → gs[c]? = some g →
@@ -277,14 +277,14 @@ theorem dispatchSound_of_merges_chain {D : Driver S E C A} {M : SegMachine S E A
       ∃ t', Walk D.toInterp (p.stop (bound n (segmentCount n threads) (c + 1))) t
         (.ok (true, t')) ∧ Inv v p n gs (c + 1) m' t' ∧ P v p n gs c m t t')
     (fin : ∀ v p n gs m t, Good v → Inv v p n gs gs.length m t → R v (M.finish m gs) t) :
-    ∀ s p n v w, Good v → prep D threads s (.ready p n v) →
+    ∀ p n v w, Good v → Ready p n v →
       Dispatch M p (bounds n (segmentCount n threads)) (D.prepare v (reach p n)) (some w) →
       ∃ s' gs t m'', RunSegs M p (bounds n (segmentCount n threads)) 0 (D.prepare v (reach p n))
           (some (s', gs)) ∧ gs.length = segmentCount n threads ∧
         Reaches D.toInterp v t ∧ R v w t ∧ w = M.finish m'' gs ∧
         PChain (MergeLink M p n (segmentCount n threads) gs (P v p n gs)) 0 (s', v) (m'', t)
           gs.length := by
-  intro s p n v w hg hq hd
+  intro p n v w hg hq hd
   generalize hw : (some w : Option S) = d at hd
   cases hd with
   | failed => cases hw
@@ -299,7 +299,7 @@ theorem dispatchSound_of_merges_chain {D : Driver S E C A} {M : SegMachine S E A
       rw [hm, Option.map_some, Option.some.injEq] at hw
       subst hw
       obtain ⟨t'', hr, hi, hch⟩ := mergeAll_serial (Inv v p n gs) (P v p n gs)
-        (step v p n gs · · · · · hg) hlen gs 0 s' v m'' (start s p n v s' gs hg hq hrs)
+        (step v p n gs · · · · · hg) hlen gs 0 s' v m'' (start p n v s' gs hg hq hrs)
         (List.drop_zero) hm
       rw [Nat.zero_add] at hi
       exact ⟨s', gs, t'', m'', hrs, hlen, hr, fin v p n gs m'' t'' hg hi, rfl, hch⟩
@@ -325,11 +325,11 @@ theorem dispatchSound_of_merges {D : Driver S E C A} {M : SegMachine S E A G} {t
     DispatchSound D M threads R := by
   intro s p n v w hq hd
   obtain ⟨-, -, t, -, -, -, hr, hR, -⟩ := dispatchSound_of_merges_chain (fun _ ↦ True)
-    (fun v p n gs c m t ↦ Inv v p n gs c m t) (fun _ _ _ _ _ _ _ _ ↦ True)
-    (fun s p n v s' gs _ ↦ start s p n v s' gs)
+    (fun p n v ↦ ∃ s, prep D threads s (.ready p n v)) (fun v p n gs c m t ↦ Inv v p n gs c m t) (fun _ _ _ _ _ _ _ _ ↦ True)
+    (fun p n v s' gs _ ⟨s, hq⟩ ↦ start s p n v s' gs hq)
     (fun v p n gs c m t g m' _ hi hg hm ↦
       (step v p n gs c m t g m' hi hg hm).imp fun _ h ↦ ⟨h.1, h.2, trivial⟩)
-    (fun v p n gs m t _ ↦ fin v p n gs m t) s p n v w trivial hq hd
+    (fun v p n gs m t _ ↦ fin v p n gs m t) p n v w trivial ⟨s, hq⟩ hd
   exact ⟨t, hr, hR⟩
 
 /-- **`dispatchSound_of_merges` from good starts**: where the merges follow the serial run from
@@ -350,11 +350,11 @@ theorem dispatchSound_of_merges_of {D : Driver S E C A} {M : SegMachine S E A G}
   intro s p n v w hq hd
   by_cases hg : Good v
   case neg => exact ⟨v, .refl v, fun h ↦ absurd h hg⟩
-  obtain ⟨-, -, t, -, -, -, hr, hR, -⟩ := dispatchSound_of_merges_chain Good Inv
-    (fun _ _ _ _ _ _ _ _ ↦ True) start
+  obtain ⟨-, -, t, -, -, -, hr, hR, -⟩ := dispatchSound_of_merges_chain Good
+    (fun p n v ↦ ∃ s, prep D threads s (.ready p n v)) Inv (fun _ _ _ _ _ _ _ _ ↦ True) (fun p n v s' gs hg ⟨s, hq⟩ ↦ start s p n v s' gs hg hq)
     (fun v p n gs c m t g m' hgv hi hg' hm ↦
       (step v p n gs c m t g m' hgv hi hg' hm).imp fun _ h ↦ ⟨h.1, h.2, trivial⟩)
-    fin s p n v w hg hq hd
+    fin p n v w hg ⟨s, hq⟩ hd
   exact ⟨t, hr, fun _ ↦ hR⟩
 
 end

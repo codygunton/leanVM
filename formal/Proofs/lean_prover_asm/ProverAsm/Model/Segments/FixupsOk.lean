@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
+public import ProverAsm.Model.Segments.Indep
 public import ProverAsm.Model.Execute.EmitKeccak
 public import ProverAsm.Model.Execute.Equiv
 public import ProverAsm.Model.Segments.Frame

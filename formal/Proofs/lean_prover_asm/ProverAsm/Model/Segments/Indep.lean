@@ -2,6 +2,7 @@ module
 
 import ProverAsm.Heavy
 public import ProverAsm.Model.Segments.E3Links
+public import ProverAsm.Model.Segments.ReadyOf
 public import ProverAsm.Model.Segments.SegAt
 public import ProverAsm.Model.Segments.EmitSim
 public import ProverAsm.Model.Segments.SegEmits
@@ -33,8 +34,12 @@ open ProverAsm.Model.Execute (WalkState Plan Run Mem Cell CellState GPowTable La
   Machine Simulates Preserves Arms ExecError walkStepM walkStepM_sim walkStepM_pres walkStepM_steps
   maxSteps maxIndex)
 
-/-- The memories `m` and `n` agree but for their cells. -/
-@[expose] public def RestEq {T : Type} (m n : Mem T) : Prop := { m with cells := n.cells } = n
+/-- What a segment's machine reads of memory beside its cells. -/
+public structure RestEq {T : Type} (m n : Mem T) : Prop where
+  used : m.used = n.used
+  pages : m.pages = n.pages
+  counts : m.counts = n.counts
+  g : m.g = n.g
 
 /-- **Two segment machines that differ only in cells outside `A`**, where `A` holds the segment's own
 cells and those below `low` or `parLo`. -/
@@ -49,15 +54,15 @@ section Ops
 
 variable {T : Type} {A : Nat → Prop} {m n : SegMem T}
 
-theorem RestEq.eq {m n : Mem T} (h : RestEq m n) : { m with cells := n.cells } = n := h
+public theorem RestEq.symm {m n : Mem T} (h : RestEq m n) : RestEq n m := ⟨h.used.symm, h.pages.symm, h.counts.symm, h.g.symm⟩
 
-theorem RestEq.symm {m n : Mem T} (h : RestEq m n) : RestEq n m := by
-  have e := congrArg (fun q : Mem T ↦ { q with cells := m.cells }) h.eq.symm
-  exact e
+public theorem RestEq.trans {a b c : Mem T} (h : RestEq a b) (h' : RestEq b c) : RestEq a c :=
+  ⟨h.used.trans h'.used, h.pages.trans h'.pages, h.counts.trans h'.counts, h.g.trans h'.g⟩
 
-theorem RestEq.trans {a b c : Mem T} (h : RestEq a b) (h' : RestEq b c) : RestEq a c := by
-  have e := congrArg (fun q : Mem T ↦ { q with cells := c.cells }) h.eq
-  exact e.trans h'.eq
+/-- Memories that agree but for their cells. -/
+public theorem RestEq.of_cells {m n : Mem T} (h : { m with cells := n.cells } = n) : RestEq m n := by
+  rw [← h]
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 namespace Same
 
@@ -69,17 +74,11 @@ theorem symm (h : Same A m n) : Same A n m :=
 theorem own_eq (h : Same A m n) (c : Nat) : m.own c = n.own c := by
   simp only [SegMem.own, h.seg]
 
-theorem used (h : Same A m n) : m.mem.used = n.mem.used := by
-  have e := congrArg Mem.used h.rest.eq
-  exact e
+theorem used (h : Same A m n) : m.mem.used = n.mem.used := h.rest.used
 
-theorem pages (h : Same A m n) : m.mem.pages = n.mem.pages := by
-  have e := congrArg Mem.pages h.rest.eq
-  exact e
+theorem pages (h : Same A m n) : m.mem.pages = n.mem.pages := h.rest.pages
 
-theorem g (h : Same A m n) : m.mem.g = n.mem.g := by
-  have e := congrArg Mem.g h.rest.eq
-  exact e
+theorem g (h : Same A m n) : m.mem.g = n.mem.g := h.rest.g
 
 /-- An update of the segment that keeps its ranges. -/
 theorem upd (h : Same A m n) {g g' : Segment} (e : g = g') (ho : g.own = m.seg.own)
@@ -146,7 +145,7 @@ theorem setSlot (h : Same A m n) (c : Nat) (x : Cell) : Same A (m.setSlot c x) (
   unfold SegMem.setSlot
   rw [h.own_eq c]
   split
-  · refine ⟨h.seg, congrArg (fun q : Mem T ↦ q.setCell c x) h.rest, fun k hk ↦ ?_, h.own, h.low⟩
+  · refine ⟨h.seg, ⟨h.rest.used, h.rest.pages, h.rest.counts, h.rest.g⟩, fun k hk ↦ ?_, h.own, h.low⟩
     show (if k = c then x else m.mem.cells k) = if k = c then x else n.mem.cells k
     rw [h.cells k hk]
   · exact h.upd (by rw [h.seg]) rfl rfl
@@ -507,7 +506,7 @@ theorem segWalk_abandoned {plan : Plan} {stop : Stop} {x y : WalkState T × SegO
 
 /-- **A walk to its stop that did not give up is a walk from every machine that agrees on `A`**, with
 the same out, the memory it leaves agreeing on `A`. -/
-theorem segWalk_same {plan : Plan} (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
+public theorem segWalk_same {plan : Plan} (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
     {x y : WalkState T × SegOut} (hw : Walk (segInterp (T := T) plan) stop x (.ok (true, y)))
     (hy : y.2.2.1.abandoned = false) :
     ∀ {x' : WalkState T × SegOut}, Same A (toSegMem x') (toSegMem x) → x'.2.1 = x.2.1 →
@@ -561,7 +560,7 @@ theorem segWalk_same {plan : Plan} (hsz : plan.prog.size ≤ maxIndex) {stop : S
         rfl
 
 /-- **The rows of such a walk are the same from every machine that agrees on `A`.** -/
-theorem segRows_same {plan : Plan} {prog : LeanIsaProgram} (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
+public theorem segRows_same {plan : Plan} {prog : LeanIsaProgram} (hsz : plan.prog.size ≤ maxIndex) {stop : Stop}
     {x y : WalkState T × SegOut} (hw : Walk (segInterp (T := T) plan) stop x (.ok (true, y)))
     (hy : y.2.2.1.abandoned = false) {rs : List Execute.PassRow} (hrs : SegRows plan prog stop x rs) :
     ∀ {x' : WalkState T × SegOut}, Same A (toSegMem x') (toSegMem x) → x'.2.1 = x.2.1 →
@@ -674,16 +673,16 @@ end Ops
 section Runs
 
 variable {T : Type} [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T] {plan : Plan}
-  {threads : Nat} {s v yp : WalkState T} {p : Prediction Arg} {n : Nat}
+  {threads : Nat} {v yp : WalkState T} {p : Prediction Arg} {n : Nat}
 
 /-- The cells segment `j` reads: its own, and those below `low` or below every segment's. -/
 def SegReads (p : Prediction Arg) (bs : List Nat) (j k : Nat) : Prop :=
   ownIn (segOwn p bs j) k = true ∨ ¬ (low ≤ k ∧ parLo p bs ≤ k)
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **Two starts of segment `j` agree on what it reads**, from memories that differ only in earlier
 segments' cells. -/
-theorem segInit_same (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v)) {j : Nat}
+theorem segInit_same (hq : DispatchReady plan threads p n v) {j : Nat}
     (hj : j < segmentCount n threads) {si : WalkState T}
     (hoff : MemOff (fun k ↦ ∃ j' < j, SegCells p (bounds n (segmentCount n threads)) j' k)
       yp.1 si.1) :
@@ -693,19 +692,19 @@ theorem segInit_same (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
   refine ⟨rfl, ?_, fun k hk ↦ segInit_cells_congr (hoff.1 k ?_), fun k hk ↦ .inl hk,
     fun k hk ↦ .inr hk⟩
   · have h1 : RestEq (segInit si p (bounds n (segmentCount n threads)) j).1.1 si.1 :=
-      (segInit_frame si p _ j).1.2
+      .of_cells (segInit_frame si p _ j).1.2
     have h2 : RestEq (segInit yp p (bounds n (segmentCount n threads)) j).1.1 yp.1 :=
-      (segInit_frame yp p _ j).1.2
-    exact (h1.trans hoff.2).trans h2.symm
+      .of_cells (segInit_frame yp p _ j).1.2
+    exact (h1.trans (.of_cells hoff.2)).trans h2.symm
   · rintro ⟨j', hj', hc⟩
     have ho := segCells_owns hq (hj'.trans hj) hc
     rcases hk with hk | hk
-    · exact absurd (owns_unique Ar hq hj (hj'.trans hj) ((ownIn_segOwn hj).1 hk) ho) (by omega)
+    · exact absurd (owns_unique hq hj (hj'.trans hj) ((ownIn_segOwn hj).1 hk) ho) (by omega)
     · exact hk ⟨owns_low ho, parLo_le (hj'.trans hj) ho⟩
 
 omit [LawfulGPowTable T] in
 /-- **A segment's out from one start is its out from the other.** -/
-theorem segOut_same (hsz : plan.prog.size ≤ maxIndex) {A : Nat → Prop} {stop : Stop}
+public theorem segOut_same (hsz : plan.prog.size ≤ maxIndex) {A : Nat → Prop} {stop : Stop}
     {x x' : WalkState T × SegOut} (hs : Same A (toSegMem x') (toSegMem x)) (h2 : x'.2.1 = x.2.1)
     (h3 : x'.2.2.2 = x.2.2.2) {r r' : Except ExecError (Bool × (WalkState T × SegOut))}
     (hw : Walk (segMachine (T := T) plan).interp stop x r)
@@ -722,13 +721,14 @@ theorem segOut_same (hsz : plan.prog.size ≤ maxIndex) {A : Nat → Prop} {stop
 
 omit [GPowTable T] [LawfulGPowTable T] [SharedGPowTable T] in
 /-- The start's run and steps read only the run's streams. -/
-theorem segInit_run {si : WalkState T} (h : si.2 = yp.2) (p : Prediction Arg) (bs : List Nat)
+public theorem segInit_run {si : WalkState T} (h : si.2 = yp.2) (p : Prediction Arg) (bs : List Nat)
     (j : Nat) : (segInit si p bs j).2.1 = (segInit yp p bs j).2.1 := by
   simp only [segInit, h]
 
+omit [LawfulGPowTable T] in
 /-- **The segments' runs exist**; one that failed did so at a segment whose walk from the dispatch's
 memory fails too. -/
-theorem runSegs_total (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem runSegs_total (hq : DispatchReady plan threads p n v)
     (hsz : plan.prog.size ≤ maxIndex) : ∀ (d c : Nat) (si : WalkState T),
     c + d = segmentCount n threads → si.2 = yp.2 →
     MemOff (fun k ↦ ∃ j' < c, SegCells p (bounds n (segmentCount n threads)) j' k) yp.1 si.1 →
@@ -757,7 +757,7 @@ theorem runSegs_total (Ar : Arms T) (hq : prep (execDriver plan) threads s (.rea
       refine ⟨c, hcs, r0, hw0, ?_⟩
       rcases ho0 : segOut (segMachine (T := T) plan) r0 with _ | ⟨y, g⟩
       · rfl
-      · obtain ⟨y', hy', -⟩ := segOut_same hsz (segInit_same Ar hq hcs hoff)
+      · obtain ⟨y', hy', -⟩ := segOut_same hsz (segInit_same hq hcs hoff)
           (segInit_run h2 p _ c) rfl hw0 hw ho0
         rw [ho] at hy'
         cases hy'
@@ -771,9 +771,10 @@ theorem runSegs_total (Ar : Arms T) (hq : prep (execDriver plan) threads s (.rea
           (own1.mono fun k hc' ↦ ⟨c, by omega, hc'⟩))
       exact ⟨_, .ran hlt hw ho hx, fun h ↦ hn (Option.map_eq_none_iff.mp h)⟩
 
+omit [LawfulGPowTable T] in
 /-- **A segment's walk from the dispatch's memory, from the runs in order**: its out is the runs'
 `g`, and the runs' last memory holds, at the cells it owns, what the walk left. -/
-public theorem runSegs_walk (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+public theorem runSegs_walk (hq : DispatchReady plan threads p n v)
     (hsz : plan.prog.size ≤ maxIndex) {s' : WalkState T} {gs : List SegOut}
     (h : RunSegs (segMachine (T := T) plan) p (bounds n (segmentCount n threads)) 0 yp
       (some (s', gs))) {j : Nat} (hj : j < segmentCount n threads)
@@ -793,7 +794,7 @@ public theorem runSegs_walk (Ar : Arms T) (hq : prep (execDriver plan) threads s
   have hoi : segOut (segMachine (T := T) plan) (.ok (true, (si', g))) = some (si', g) := by
     simp only [segOut, segMachine, hab, Bool.false_eq_true, ↓reduceIte]
   obtain ⟨x, hx, hxc⟩ := segOut_same hsz
-    (segInit_same Ar hq hj (hoff.mono fun k ⟨j', _, hj', hc⟩ ↦ ⟨j', hj', hc⟩)).symm
+    (segInit_same hq hj (hoff.mono fun k ⟨j', _, hj', hc⟩ ↦ ⟨j', hj', hc⟩)).symm
     (segInit_run h2 p _ j).symm rfl hwi hw hoi
   refine ⟨x, g, hx, hg, fun k hk ↦ ?_⟩
   rw [bounds_getD hj.le, bounds_getD (Nat.succ_le_of_lt hj)] at hk
@@ -802,11 +803,12 @@ public theorem runSegs_walk (Ar : Arms T) (hq : prep (execDriver plan) threads s
   rintro ⟨j', hlt, hle, hc⟩
   rw [bounds_length] at hle
   have hj' : j' < segmentCount n threads := by omega
-  exact absurd (owns_unique Ar hq hj hj' hk (segCells_owns hq hj' hc)) (by omega)
+  exact absurd (owns_unique hq hj hj' hk (segCells_owns hq hj' hc)) (by omega)
 
+omit [LawfulGPowTable T] in
 /-- **A segment's rows from the dispatch's memory are its rows from the runs in order**, whose `j`th
 segment starts at `si`. -/
-public theorem runSegs_rows (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+public theorem runSegs_rows (hq : DispatchReady plan threads p n v)
     (hsz : plan.prog.size ≤ maxIndex) {s' : WalkState T} {gs : List SegOut}
     (h : RunSegs (segMachine (T := T) plan) p (bounds n (segmentCount n threads)) 0 yp
       (some (s', gs))) {j : Nat} (hj : j < segmentCount n threads) {si : WalkState T}
@@ -822,13 +824,14 @@ public theorem runSegs_rows (Ar : Arms T) (hq : prep (execDriver plan) threads s
   obtain ⟨si2, si', hwi, hab, h2, hoff, -, -, -, hat2⟩ := runSegs_getAt h j g hg
   obtain rfl := RunSegsAt.unique hat hat2
   rw [Nat.zero_add] at hwi hoff
-  have hs := segInit_same Ar hq hj (hoff.mono fun k ⟨j', _, hj', hc⟩ ↦ ⟨j', hj', hc⟩)
+  have hs := segInit_same hq hj (hoff.mono fun k ⟨j', _, hj', hc⟩ ↦ ⟨j', hj', hc⟩)
   have hrun := segInit_run h2 p (bounds n (segmentCount n threads)) j
   obtain ⟨y', hwy, -, e⟩ := segWalk_same hsz hwi hab hs.symm hrun.symm rfl
   exact segRows_same hsz hwy (by rw [e]; exact hab) hrs hs hrun rfl
 
+omit [LawfulGPowTable T] in
 /-- **The segments all ran**: every walk from the dispatch's memory gives an out. -/
-public theorem runSegs_some (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+public theorem runSegs_some (hq : DispatchReady plan threads p n v)
     (hsz : plan.prog.size ≤ maxIndex)
     (h : ∀ j < segmentCount n threads, ∃ r, Walk (segMachine (T := T) plan).interp
         (p.stop ((bounds n (segmentCount n threads)).getD (j + 1) 0))
@@ -836,7 +839,7 @@ public theorem runSegs_some (Ar : Arms T) (hq : prep (execDriver plan) threads s
       segOut (segMachine (T := T) plan) r ≠ none) :
     ∃ s' gs, RunSegs (segMachine (T := T) plan) p (bounds n (segmentCount n threads)) 0 yp
       (some (s', gs)) ∧ gs.length = segmentCount n threads := by
-  obtain ⟨x, hx, hn⟩ := runSegs_total (yp := yp) Ar hq hsz (segmentCount n threads) 0 yp
+  obtain ⟨x, hx, hn⟩ := runSegs_total (yp := yp) hq hsz (segmentCount n threads) 0 yp
     (Nat.zero_add _) rfl (MemOff.refl _ _)
   rcases x with _ | ⟨s', gs⟩
   · obtain ⟨j, hj, r, hw, ho⟩ := hn rfl
@@ -847,8 +850,9 @@ public theorem runSegs_some (Ar : Arms T) (hq : prep (execDriver plan) threads s
     rw [bounds_length] at this
     omega
 
+omit [LawfulGPowTable T] in
 /-- **A segment failed**: its walk from the dispatch's memory gives no out. -/
-public theorem runSegs_none (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+public theorem runSegs_none (hq : DispatchReady plan threads p n v)
     (hsz : plan.prog.size ≤ maxIndex) {j : Nat} (hj : j < segmentCount n threads)
     {r : Except ExecError (Bool × (WalkState T × SegOut))}
     (hw : Walk (segMachine (T := T) plan).interp
@@ -856,11 +860,11 @@ public theorem runSegs_none (Ar : Arms T) (hq : prep (execDriver plan) threads s
       ((segMachine plan).init yp p (bounds n (segmentCount n threads)) j) r)
     (ho : segOut (segMachine (T := T) plan) r = none) :
     RunSegs (segMachine (T := T) plan) p (bounds n (segmentCount n threads)) 0 yp none := by
-  obtain ⟨x, hx, -⟩ := runSegs_total (yp := yp) Ar hq hsz (segmentCount n threads) 0 yp
+  obtain ⟨x, hx, -⟩ := runSegs_total (yp := yp) hq hsz (segmentCount n threads) 0 yp
     (Nat.zero_add _) rfl (MemOff.refl _ _)
   rcases x with _ | ⟨s', gs⟩
   · exact hx
-  · obtain ⟨x, g, hx', -⟩ := runSegs_walk Ar hq hsz hx hj hw
+  · obtain ⟨x, g, hx', -⟩ := runSegs_walk hq hsz hx hj hw
     rw [ho] at hx'
     cases hx'
 

@@ -304,7 +304,7 @@ theorem runSegs_ownSteps {plan : Plan} {threads : Nat} {s0 v s s' : WalkState GP
     rw [(hg j hj).2] at o2
     have hi' : i < segmentCount n threads := hlen ▸ hi
     have hj' : j < segmentCount n threads := hlen ▸ hj
-    exact Nat.ne_of_lt hij (owns_unique (arms GPow) hq hi' hj' ((ownIn_segOwn hi').1 o1)
+    exact Nat.ne_of_lt hij (owns_unique (ready_of_prep hq) hi' hj' ((ownIn_segOwn hi').1 o1)
       ((ownIn_segOwn hj').1 o2))
   · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hgm
     exact (hg i hi).1

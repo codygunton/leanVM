@@ -137,7 +137,7 @@ theorem own_unique (hq : prep (execDriver plan) threads s (.ready p n v)) {i j k
     (hi : i < segmentCount n threads) (hj : j < segmentCount n threads)
     (h1 : ownIn (sOwn p (bounds n (segmentCount n threads)) i) k = true)
     (h2 : ownIn (sOwn p (bounds n (segmentCount n threads)) j) k = true) : i = j :=
-  owns_unique (arms GPow) hq hi hj ((ownIn_segOwn hi).1 h1) ((ownIn_segOwn hj).1 h2)
+  owns_unique (ready_of_prep hq) hi hj ((ownIn_segOwn hi).1 h1) ((ownIn_segOwn hj).1 h2)
 
 /-- **The counts a segment starts from** are at most the dispatch start's highest: `si` is the start
 `s0` but for earlier segments' cells, which the segment sees unwritten. -/
@@ -147,7 +147,7 @@ theorem segStart_le (hq : prep (execDriver plan) threads s (.ready p n v)) (hv :
       (dispatchStart plan v p n).1 si.1) (k : Nat) :
     (toSegMem (segInit si p (bounds n (segmentCount n threads)) c)).cnt k ≤ v.1.counts := by
   set bs := bounds n (segmentCount n threads) with hbs
-  have hargs := predArgs_count_le hq hv (m := v) (t := v) (Nat.le_refl _) rfl (bs.getD c 0)
+  have hargs := predArgs_count_le (ready_of_prep hq) hv (m := v) (t := v) (Nat.le_refl _) rfl (bs.getD c 0)
   have hcell : (∀ j, j < c → ¬ SegCells p bs j k) →
       ((segInit si p bs c).1.1.cells k).count ≤ v.1.counts := fun hn ↦ by
     have h1 : si.1.cells k = (dispatchStart plan v p n).1.cells k :=
@@ -160,7 +160,7 @@ theorem segStart_le (hq : prep (execDriver plan) threads s (.ready p n v)) (hv :
   | true =>
     rw [SegMem.view_of_own ho]
     refine hcell fun j hj hjk ↦ ?_
-    have := own_unique hq (by omega) hc (segCells_ownIn hq (by omega : j < _) k hjk) ho
+    have := own_unique hq (by omega) hc (segCells_ownIn (ready_of_prep hq) (by omega : j < _) k hjk) ho
     omega
   | false =>
     rw [SegMem.view_of_none ho rfl]
@@ -176,7 +176,7 @@ theorem segStart_le (hq : prep (execDriver plan) threads s (.ready p n v)) (hv :
         split
         · refine hcell fun j hj hjk ↦ hnf ?_
           have hjN : j < segmentCount n threads := by omega
-          have hO := segCells_owns hq hjN hjk
+          have hO := segCells_owns (ready_of_prep hq) hjN hjk
           have h1 := owns_low hO
           have h2 : parLo p bs ≤ k := parLo_le hjN hO
           cases hnx : inRange (toSegMem (segInit si p bs c)).seg.next k with
@@ -261,23 +261,23 @@ theorem CntInv.step (hsz : plan.prog.size ≤ 2 ^ 32)
   have hnotown : ∀ {k}, Later p bs (c + 1) k → ownIn (sOwn p bs c) k = false := fun {k} h ↦ by
     cases hk : ownIn (sOwn p bs c) k
     · rfl
-    · exact absurd h (ownIn_not_later (arms GPow) hq hc k hk)
+    · exact absurd h (ownIn_not_later (ready_of_prep hq) hc k hk)
   have hsplit : ∀ {k}, ¬ Later p bs (c + 1) k → ownIn (sOwn p bs c) k = false → ¬ Later p bs c k := by
     rintro k h1 h2 ⟨i, hi, hi', hik⟩
     rcases Nat.eq_or_lt_of_le hi with rfl | hi
-    · rw [segCells_ownIn hq hc k hik] at h2; cases h2
+    · rw [segCells_ownIn (ready_of_prep hq) hc k hik] at h2; cases h2
     · exact h1 ⟨i, hi, hi', hik⟩
   have hov : ∀ k o, g.2.1.overlay k = some o → ¬ Later p bs (c + 1) k ∨ mergeSkip g.2.1 last k = true :=
-    hovG_of hq hw hab
+    hovG_of (ready_of_prep hq) hw hab
   have hovO : ∀ {k o}, g.2.1.overlay k = some o → ownIn (sOwn p bs c) k = false := fun h ↦
     (hKM.keys _ _ h).1
   -- an own cell: what it started at and what the segments left
   have hsik : ∀ {k}, ownIn (sOwn p bs c) k = true → si.1.cells k = s0.1.cells k := fun {k} hk ↦
     hsi.1 k fun ⟨j, hj, hjk⟩ ↦ by
-      have := own_unique hq (by omega) hc (segCells_ownIn hq (by omega : j < _) k hjk) hk
+      have := own_unique hq (by omega) hc (segCells_ownIn (ready_of_prep hq) (by omega : j < _) k hjk) hk
       omega
   have hs'k : ∀ {k}, ownIn (sOwn p bs c) k = true → s'.1.cells k = si'.1.cells k := fun {k} hk ↦
-    hoff.1 k (ownIn_not_later (arms GPow) hq hc k hk)
+    hoff.1 k (ownIn_not_later (ready_of_prep hq) hc k hk)
   have hOwn : ∀ {k}, ownIn (sOwn p bs c) k = true →
       (s'.1.cells k).count = ((segInit s0 p bs c).1.1.cells k).count + r k := fun {k} hk ↦ by
     have h1 := hcnt k
@@ -321,7 +321,7 @@ theorem CntInv.step (hsz : plan.prog.size ≤ 2 ^ 32)
       unfold mergeSkip at h
       rw [hl] at h
       exact h
-    refine ⟨held_later hc hw k hk, h1, ?_, h3, ?_, (held_untouched hq hc hw k hk).2⟩
+    refine ⟨held_later hc hw k hk, h1, ?_, h3, ?_, (held_untouched (ready_of_prep hq) hc hw k hk).2⟩
     · unfold Prediction.InNext at h2
       omega
     · refine hchk hl k ?_
@@ -331,7 +331,7 @@ theorem CntInv.step (hsz : plan.prog.size ≤ 2 ^ 32)
   -- a later segment's cell: what the segments so far added is nothing but its predicted count
   have hE0 : ∀ {k}, Later p bs (c + 1) k → esCnt E k = 0 := fun {k} hk ↦
     I.after k hk fun h ↦ by
-      have := segCells_ownIn hq hc k h
+      have := segCells_ownIn (ready_of_prep hq) hc k h
       rw [hnotown hk] at this
       cases this
   constructor

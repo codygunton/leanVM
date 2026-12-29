@@ -26,7 +26,7 @@ public section
 
 /-- **The run in the slot is the serial walk's recorded execution, but for its pages** `P`, which cover the cells and are at least the serial walk's. -/
 theorem runExec_same {Block : Type} {x : Input} {program : ProverAsm.Model.Shim.Program} {m : ProverAsm.Model.Execute.Mem GPow} {y y' : WalkState GPow} {es es' : List Emit}
-    (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (h : SerialRun x program m y es) (h0 : y.1.unwrittenReads = #[]) {threads : Nat} {segments : Bool}
+    (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (h : SerialRun x program m y es) {threads : Nat} {segments : Bool}
     (h' : RunSteps GPow (onePlan program) x.prog threads segments (x.input.word0, x.input.word1) y' es') :
     let n := program.decoded.prog.length
     let P := y'.1.pages
@@ -36,7 +36,7 @@ theorem runExec_same {Block : Type} {x : Input} {program : ProverAsm.Model.Shim.
             1 + max ((bcCounts program y).foldl max 0) y.1.counts⟩⟩ ∧
       lanesOf y'.2.2 = ⟨y.2.2.toList⟩ ∧ y.1.pages ≤ P ∧ y.1.used ≤ P * page := by
   intro n P
-  obtain ⟨hs, rfl, hp1, hp2⟩ := run_same hv hsp h h0 h'
+  obtain ⟨hs, rfl, hp1, hp2⟩ := run_same hv hsp h h'
   obtain ⟨hn, hn2, -⟩ := prog_size hv hsp
   have key : ∀ k, (onePlan program).prog.size = k → runExec (Block := Block) y.1 y.2.1.steps k y.2.1.bytecodeCount (cntMax y.1 y.2.1 k) es' =
       (let e := toExecution y

@@ -7,12 +7,9 @@ import ProverAsm.Heavy
 /-!
 # A run with segments ends as the serial run
 
-Where the statement's executor halts, two runs of `execute_once` on one input, each with segments or without them, end alike (`RunSteps.same`): the same cells,
-`used`, highest count, unwritten reads, steps, instruction counts, trace steps and `KECCAK` states in their order. The memory's pages are not in `SameEnd`: a dispatch reserves
-pages up to the loop's last heap cell, which no run needs to touch. `runs_end`: each run ends in a state related to the one end of the statement's run.
-
-- `Mem.Tight`: the serial memory has no page past the one of its last cell, so the pages of the serial run are the fewest (`Mem.Tight.le`);
-- **`loops_no_error`**: `segments::run` does not fail there.
+- `SameEnd`: two runs of `execute_once` on one input end alike: the same cells, `used`, highest count, unwritten reads, steps, instruction counts, trace steps and `KECCAK` states in
+  their order. The memory's pages are not in it: a dispatch reserves pages up to the loop's last heap cell, which no run needs to touch;
+- `Mem.Tight`: the serial memory has no page past the one of its last cell, so the pages of the serial run are the fewest (`Mem.Tight.le`).
 -/
 
 namespace ProverAsm.Model.Execute.Mem
@@ -170,130 +167,8 @@ theorem startMem_tight {plan : Plan} {v0 v1 : E} {m : Mem T} (h : startMem T pla
     decide
   exact ((hn.ensure _).put h0).put h1
 
-variable [SharedGPowTable T] [LawfulGPowTable T] [LawfulSharedGPowTable T] {names : Array String} {C : Exec.Ctx} {plan : Plan} {prog : LeanIsaProgram}
-
-/-- **A run with segments keeps `CountsHit`**: a merge leaves the serial memory's cells and highest count. -/
-theorem loopsRows_countsHit (hg : GInj) (A : Arms T) (hP : PlanRel names plan C) (hsz : plan.prog.size ≤ 2 ^ 29) (hpos : 0 < plan.prog.size)
-    {threads : Nat} {s y : WalkState T} {rows : List CountRow} (h : LoopsRows plan prog threads s y rows) :
-    ∀ {σ : Exec.St}, StRelG names C s.1 s.2.1 σ → s.1.SerialOk → (∃ σf, specRun C σ = .ok σf) → s.1.CountsHit → y.1.CountsHit := by
-  have hsz' : plan.prog.size ≤ maxIndex := le_trans hsz (Nat.pow_le_pow_right (by decide) (by decide))
-  induction h with
-  | done hw _ => exact fun _ _ _ hh ↦ walk_countsHit hw hh
-  | brk hw _ hq _ =>
-    intro _ _ _ _ hh
-    have hq' := prep_serial hq
-    rw [execDriver_toInterp] at hq'
-    exact walk_countsHit hq' (walk_countsHit hw hh)
-  | cont hw _ _ hrr _ ih =>
-    intro σ hσ hc hok hh
-    have hr := hw.reaches.trans hrr.reaches
-    obtain ⟨σu, he, hu⟩ := reaches_run hg A hP hsz hpos hr hσ hok
-    exact ih hu (reaches_serialOk hr hc) (he ▸ hok) (reaches_pres mem_countsHit_preserves hr hh)
-  | dispatch hw _ hq hrr hd hrsg hsr _ ih =>
-    intro σ hσ hc hok hh
-    have hrv := hw.reaches.trans hrr.reaches
-    obtain ⟨σv, hev, hv⟩ := reaches_run hg A hP hsz hpos hrv hσ hok
-    have hcv := reaches_serialOk hrv hc
-    obtain ⟨t', ht', hwr, hgw, -⟩ := dispatch_countRows A hsz' prog hv hcv hq hd hrsg hsr
-    obtain ⟨σt, het, htr⟩ := reaches_run hg A hP hsz hpos ht' hv (hev ▸ hok)
-    refine ih (StRelG.of_rel htr hwr hgw) (Mem.SerialOk.of_rel (reaches_serialOk ht' hcv) hwr) (het ▸ hev ▸ hok) ?_
-    have h1 := reaches_pres mem_countsHit_preserves (hrv.trans ht') hh
-    unfold Mem.CountsHit at h1 ⊢
-    rw [hwr.1.cells, hwr.1.counts]
-    exact h1
-
-/-- **The end of each run is related to the one end of the statement's run**, with segments or without them. -/
-theorem runs_end {pi : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice} (hC : Exec.Ctx.of prog adv = .ok C)
-    (hP : PlanRel names plan C) (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
-    {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e) {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m) :
-    ∃ σf : Exec.St, ∀ {threads : Nat} {segments : Bool} {y : WalkState T} {es : List Trace.Emit}, RunSteps T plan prog threads segments (pi.word0, pi.word1) y es →
-      StRelG names C y.1 y.2.1 σf ∧ y.1.SerialOk ∧ y.1.CountsHit := by
-  have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Execute.Ctx.of_size hC)
-  have hsz : plan.prog.size ≤ 2 ^ 29 := by
-    rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega)
-  have hpos : 0 < plan.prog.size := by rw [hs]; exact Nat.two_pow_pos _
-  obtain ⟨σ, hσ, hso, -, σf, hσf, -⟩ := start_tracks hlog hC hP hstr hmf hex hm
-  have hh := startMem_countsHit hm
-  have hg := Execute.gInj
-  have A := Execute.arms T
-  refine ⟨σf, fun {threads segments y es} h ↦ ?_⟩
-  obtain ⟨m', hm', hrun⟩ := h
-  obtain rfl : m = m' := Except.ok.inj (hm.symm.trans hm')
-  cases segments with
-  | true =>
-    obtain ⟨rows, hrows, rfl⟩ := hrun
-    obtain ⟨-, h2, σ', h3, h4⟩ := loopsRows_lanes hg A hP hsz hpos hrows hσ hso ⟨σf, hσf⟩ (lanesAt_nil m)
-    obtain rfl := Except.ok.inj (h3.symm.trans hσf)
-    exact ⟨h4, h2, loopsRows_countsHit hg A hP hsz hpos hrows hσ hso ⟨_, hσf⟩ hh⟩
-  | false =>
-    obtain ⟨⟨b, hw⟩, -⟩ := hrun
-    have hW := walk_never (T := T) plan #[] m (run0 plan)
-    rw [hw] at hW
-    change Walk _ _ _ (.ok (b, y)) at hW
-    cases b with
-    | true => exact absurd hW never_stops
-    | false =>
-      obtain ⟨σ', h3, h4⟩ := halts_run hg A hP hsz hpos hW hσ ⟨σf, hσf⟩
-      obtain rfl := Except.ok.inj (h3.symm.trans hσf)
-      exact ⟨h4, walk_serialOk hW hso, walk_countsHit hW hh⟩
-
-/-- **Two runs on one input end alike, with the same steps.** -/
-theorem RunSteps.same {pi : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice} (hC : Exec.Ctx.of prog adv = .ok C)
-    (hP : PlanRel names plan C) (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
-    {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e) {threads threads' : Nat} {segments segments' : Bool} {y y' : WalkState T}
-    {es es' : List Trace.Emit} (h : RunSteps T plan prog threads segments (pi.word0, pi.word1) y es)
-    (h' : RunSteps T plan prog threads' segments' (pi.word0, pi.word1) y' es') : SameEnd y y' ∧ es' = es := by
-  obtain ⟨⟨m, hm, he⟩, hb, hc, hl, -⟩ := h.ends hlog hC hP hstr hmf hex
-  obtain ⟨⟨m', hm', he'⟩, hb', hc', hl', -⟩ := h'.ends hlog hC hP hstr hmf hex
-  obtain rfl : m = m' := Except.ok.inj (hm.symm.trans hm')
-  obtain rfl : es' = es := he'.trans he.symm
-  obtain ⟨σf, hall⟩ := runs_end hlog hC hP hstr hmf hex hm
-  obtain ⟨r, ho, hh⟩ := hall h
-  obtain ⟨r', ho', hh'⟩ := hall h'
-  have hcell : y'.1.cells = y.1.cells := funext fun c ↦ by
-    have h1 : (y'.1.cells c).word = (y.1.cells c).word := (r'.1.mem.word c).trans (r.1.mem.word c).symm
-    have h2 : (y'.1.cells c).state = (y.1.cells c).state := (r'.1.mem.state c).trans (r.1.mem.state c).symm
-    have h3 : (y'.1.cells c).count = (y.1.cells c).count := congrFun (hc'.trans hc.symm) c
-    generalize y'.1.cells c = a at h1 h2 h3 ⊢
-    generalize y.1.cells c = b at h1 h2 h3 ⊢
-    cases a
-    cases b
-    cases h1
-    cases h2
-    cases h3
-    rfl
-  -- the highest count is a cell's, and none is above it
-  have hle : ∀ {u v : Mem T}, u.cells = v.cells → u.CountsHit → v.SerialOk → u.counts ≤ v.counts := fun {u v} huv hu hv ↦ by
-    rcases hu with hu | ⟨k, hu⟩
-    · omega
-    · rw [← hu, huv]
-      exact hv.2.1 k
-  refine ⟨⟨hcell, r'.1.mem.used.trans r.1.mem.used.symm, Nat.le_antisymm (hle hcell hh' ho) (hle hcell.symm hh ho'), r'.1.mem.reads.trans r.1.mem.reads.symm,
-    r'.1.steps.trans r.1.steps.symm, hb'.trans hb.symm, ?_⟩, rfl⟩
-  have e1 := hl.eq
-  have e2 := hl'.eq
-  rw [hcell] at e2
-  exact Array.toList_inj.1 (e2.trans e1.symm)
-
-/-- **`segments::run` does not fail where the statement's executor halts.** -/
-theorem loops_no_error {pi : PublicInput} (hlog : prog.logSize < 30) {adv : Exec.Advice} (hC : Exec.Ctx.of prog adv = .ok C)
-    (hP : PlanRel names plan C) (hstr : StreamRel names C plan.streams ∅) (hmf : plan.mainFrame = adv.mainFrame)
-    {e : LeanVM.Semantics.Execution prog} (hex : Exec.execute prog pi adv = .ok e) {m : Mem T} (hm : startMem T plan (pi.word0, pi.word1) = .ok m)
-    {threads : Nat} {err : ExecError} : ¬ Loops (execDriver plan) (segMachine plan) threads (m, run0 plan, #[]) (.error err) := fun h ↦ by
-  have hs : plan.prog.size = 2 ^ prog.logSize := hP.size.trans (Execute.Ctx.of_size hC)
-  have hsz : plan.prog.size ≤ 2 ^ 29 := by
-    rw [hs]; exact Nat.pow_le_pow_right (by decide) (by omega)
-  have hpos : 0 < plan.prog.size := by rw [hs]; exact Nat.two_pow_pos _
-  obtain ⟨σ, hσ, hso, -, σf, hσf, -⟩ := start_tracks hlog hC hP hstr hmf hex hm
-  have hD : DispatchSoundRel names C plan (segMachine (T := T) plan) threads :=
-    dispatchSoundRel_segMachine (Execute.arms T) (le_trans hsz (Nat.pow_le_pow_right (by decide) (by decide)))
-  obtain ⟨e', he', -⟩ := loops_spec Execute.gInj (Execute.arms T) hP hsz hpos hD h (K := specKeccaks C σ) (σ := σ) (.inl ⟨hσ, by simp⟩) (.inr hso)
-  rw [hσf] at he'
-  cases he'
-
 end
 
 end ProverAsm.Model.Segments
 
-#guard_axioms ProverAsm.Model.Segments.RunSteps.same
-#guard_axioms ProverAsm.Model.Segments.loops_no_error
+#guard_axioms ProverAsm.Model.Segments.startMem_tight

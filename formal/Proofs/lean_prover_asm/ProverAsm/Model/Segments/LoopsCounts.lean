@@ -348,7 +348,7 @@ theorem loopsRows_eq (prog : LeanIsaProgram) {threads : Nat} {s y : WalkState T}
     have hrv : Reaches (execInterp plan) s v := hw.reaches.trans hrr.reaches
     obtain ⟨σv, hv, hokv⟩ := reaches_ok' hg A hP hsz hpos hrv hσ hok
     have hcv := reaches_serialOk hrv hc
-    obtain ⟨t', ht', hwr, hgw, hrows⟩ := dispatch_countRows A hsz' prog hv hcv hq hd hrsg hsr
+    obtain ⟨t', ht', hwr, hgw, hrows⟩ := dispatch_countRows hsz' prog hv hcv (ready_of_prep hq) hd hrsg hsr
     obtain ⟨σt, htr, hokt⟩ := reaches_ok' hg A hP hsz hpos ht' hv hokv
     have hwrel : StRelG names C w.1 w.2.1 σt := StRelG.of_rel htr hwr hgw
     have hcw : w.1.SerialOk := Mem.SerialOk.of_rel (reaches_serialOk ht' hcv) hwr

@@ -199,7 +199,7 @@ variable {T : Type} [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] {plan 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **A link of `m` is out of the segments from `c` on**: its ends are linked in `t` (`linksIn`,
 `linksSelf`, `MemRel`), and the segments from `c` on are not linked in `t`. -/
-theorem m_link_out (hq : prep (execDriver plan) threads s (.ready p n v)) (hv : v.1.LinkedLinks)
+theorem m_link_out (hq : DispatchReady plan threads p n v) (hv : v.1.LinkedLinks)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hσt : MemRel t.1 σt) (hc : c < segmentCount n threads) {x y : Nat} (h : y ∈ m.1.links x) :
     ¬ Later p (bounds n (segmentCount n threads)) c x ∧
@@ -226,11 +226,12 @@ theorem later_of_succ {bs : List Nat} {k : Nat} (h : Later p bs (c + 1) k) : Lat
   let ⟨j, hj, hj', hk⟩ := h
   ⟨j, by omega, hj', hk⟩
 
+omit [LawfulGPowTable T] in
 /-- **The merged memory is clean off the later segments' cells**, past its `used` and segment
 `c`'s: a cell out of the segments from `c` on is `t`'s (`cellsOut`); one of segment `c`'s is as the
 segment ended, which changed cells only below its `used` (`segWalk_keep`), the others being `t`'s
 (`cellsNow`). -/
-theorem merged_clean_off (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem merged_clean_off (hq : DispatchReady plan threads p n v)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (htc : t.1.Clean) (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
@@ -261,7 +262,7 @@ theorem merged_clean_off (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
       have hsi' : si.1.cells k = (dispatchStart plan v p n).1.cells k := by
         refine hsi.1 k fun ⟨j', _, hj', hjk⟩ ↦ ?_
         have hjs : j' < segmentCount n threads := by omega
-        have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hjk) (segCells_owns hq hc hkj)
+        have := owns_unique hq hjs hc (segCells_owns hq hjs hjk) (segCells_owns hq hc hkj)
         omega
       have hlen : j + 1 < bs.length := hjl
       rw [e, ← segInit_cells_congr hsi'.symm, ← hrel.cellsNow hlen k hkj,
@@ -273,9 +274,9 @@ theorem merged_clean_off (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
   · rw [hrel.cellsOut k hLc, htc k (by omega)]
     rfl
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- Segment `c`'s own cell at its start is `t`'s. -/
-theorem segInit_own_t (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem segInit_own_t (hq : DispatchReady plan threads p n v)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
@@ -285,14 +286,14 @@ theorem segInit_own_t (Ar : Arms T) (hq : prep (execDriver plan) threads s (.rea
   have hsi' : si.1.cells k = (dispatchStart plan v p n).1.cells k := by
     refine hsi.1 k fun ⟨j, _, hj, hjk⟩ ↦ ?_
     have hjs : j < segmentCount n threads := by omega
-    have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hjk) ((ownIn_segOwn hc).1 hk)
+    have := owns_unique hq hjs hc (segCells_owns hq hjs hjk) ((ownIn_segOwn hc).1 hk)
     omega
   rw [hrel.cellsNow (by rw [bounds_length]; omega) k (.inl hk), segInit_cells_congr hsi'.symm]
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **A cell written at segment `c`'s start lies below `t`'s `used`**: an own cell is `t`'s, and
 another is the one the segment would enter, which `t` holds written (`hfw`, `freshWritten`). -/
-theorem start_written_lt (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem start_written_lt (hq : DispatchReady plan threads p n v)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (htc : t.1.Clean) (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
@@ -317,12 +318,13 @@ theorem start_written_lt (Ar : Arms T) (hq : prep (execDriver plan) threads s (.
       rw [← segInit_own si p _ c]; exact ho
     simp only [SegMem.view, ho, ↓reduceIte] at hk
     change ((segInit si p (bounds n (segmentCount n threads)) c).1.1.cells k).state = _ at hk
-    rw [segInit_own_t Ar hq hrel hc hsi hk', htc k (Nat.le_of_not_lt hn)] at hk
+    rw [segInit_own_t hq hrel hc hsi hk', htc k (Nat.le_of_not_lt hn)] at hk
     cases hk
 
+omit [LawfulGPowTable T] in
 /-- **E2b's hypotheses at the merge**: `MergeHyps` on the cells out of the later segments, E2c's
 `hunX`, and `replay_recRel`'s. -/
-theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem mergeHyps_of (hq : DispatchReady plan threads p n v)
     (hvc : v.1.Clean) (hv : v.1.LinkedLinks)
     (hr : RunSegs (segMachine plan) p (bounds n (segmentCount n threads)) 0
       (dispatchStart plan v p n) (some (s', gs)))
@@ -352,7 +354,7 @@ theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
   intro bs skip E X
   have hoffL : MemOff (Later p bs (c + 1)) si'.1 s'.1 :=
     hoff.mono fun k ⟨j, hj, hj', hk⟩ ↦ ⟨j, by omega, hj', hk⟩
-  have hclean := segInit_cleanY Ar hq hvc hc hsi
+  have hclean := segInit_cleanY hq hvc hc hsi
   have hown : g.2.1.own = segOwn p bs c := (segWalk_frame hw).1.trans (segInit_own si p bs c)
   have hgown : ∀ k, g.2.1.ownIn k = true → ownIn (segOwn p bs c) k = true := fun k h ↦ by
     rw [← hown]; exact h
@@ -368,7 +370,7 @@ theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
   have hentX : ∀ k, (g.2.1.ownIn k = true ∨ (g.2.1.overlay k).isSome) → skip k = false → X k := by
     intro k hk hs
     rcases hk with hk | hk
-    · exact ownIn_not_later Ar hq hc k (hgown k hk)
+    · exact ownIn_not_later hq hc k (hgown k hk)
     · rcases overlay_not_later hq hw hab hk with h | h
       · exact h
       · exact absurd (hs.symm.trans h) Bool.false_ne_true
@@ -390,7 +392,7 @@ theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
   have hmL : ∀ x y, y ∈ m.1.links x → X x ∧ X y := fun x y h ↦
     let ⟨h1, h2⟩ := m_link_out hq hv hrel hσt hc h
     ⟨fun hl ↦ h1 (later_of_succ hl), fun hl ↦ h2 (later_of_succ hl)⟩
-  have hcX := merged_clean_off Ar hq hrel htc hc hsi hw hoffL
+  have hcX := merged_clean_off hq hrel htc hc hsi hw hoffL
   -- An own cell with links is linked in `m`.
   have hownLk : ∀ x, g.2.1.ownIn x = true → g.2.1.links x ≠ [] →
       (m.1.cells x).state = .linked := by
@@ -398,23 +400,23 @@ theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
     have h1 := hsym.2.1 x hne
     have hxo : (toSegMem (si', g)).own x = true := hx
     simp only [SegMem.view, hxo, ↓reduceIte] at h1
-    rw [own_m_cells Ar hq hrel hc hoff (hgown x hx)]
+    rw [own_m_cells hq hrel hc hoff (hgown x hx)]
     exact h1
-  refine ⟨⟨hcX, ?_, hl_of Ar hq hv hrel hσt hc hw hclean hoff, hr_of hq hv hrel hσt hc hw hclean,
+  refine ⟨⟨hcX, ?_, hl_of hq hv hrel hσt hc hw hclean hoff, hr_of hq hv hrel hσt hc hw hclean,
     fun c v hcv hs ↦ hentX c (hputE c v hcv) hs, ?_,
-    fun c v hcv hs ↦ held_put_written Ar hq hr hrel hc hw hm c v hcv hs⟩,
+    fun c v hcv hs ↦ held_put_written hq hr hrel hc hw hm c v hcv hs⟩,
     fun c hcv hs ↦ hentX c ((hP.2 c hcv).imp (fun h ↦ h) id) hs, ?_, ?_, ?_, ?_⟩
   · -- links0
     intro x y h
     rcases hm0 x y h with h | ⟨hx, hy⟩
     · exact ⟨(hmL x y h).1, .inl (hmL x y h).2⟩
-    · refine ⟨ownIn_not_later Ar hq hc x (hgown x hx), ?_⟩
+    · refine ⟨ownIn_not_later hq hc x (hgown x hx), ?_⟩
       by_cases hL : Later p bs (c + 1) y
-      · exact .inr (ownLink_later_written Ar hq hr hrel hc hw hab hm' hx hy hL)
+      · exact .inr (ownLink_later_written hq hr hrel hc hw hab hm' hx hy hL)
       · exact .inl hL
   · -- linkX
     intro a b hab' ha hb
-    obtain ⟨h1, h2⟩ := hlinkG_of Ar hq hw hab hc hm' a b hab'
+    obtain ⟨h1, h2⟩ := hlinkG_of hq hw hab hc hm' a b hab'
     refine ⟨h1.resolve_right fun h ↦ ?_, h2.resolve_right fun h ↦ ?_⟩
     · exact absurd (ha.symm.trans h.1) Bool.false_ne_true
     · exact absurd (hb.symm.trans h.1) Bool.false_ne_true
@@ -451,12 +453,12 @@ theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
       have hxo0 : (toSegMem (segInit si p bs j)).own x = true := by
         rw [show (toSegMem (segInit si p bs j)).own x = ownIn (segOwn p bs j) x from rfl]
         exact hko
-      rw [own_m_cells Ar hq hrel hc hoff hko] at hnw ⊢
+      rw [own_m_cells hq hrel hc hoff hko] at hnw ⊢
       have hv1 : (toSegMem (si', g)).view x = si'.1.cells x := by
         simp only [SegMem.view, hxo, ↓reduceIte]; rfl
       have hv0 : (toSegMem (segInit si p bs j)).view x = t.1.cells x := by
         simp only [SegMem.view, hxo0, ↓reduceIte]
-        exact segInit_own_t Ar hq hrel hc hsi hko
+        exact segInit_own_t hq hrel hc hsi hko
       have hwu := hK.wordU x (by rw [hv1]; exact hnw)
       rw [hv1, hv0] at hwu
       rw [hwu]
@@ -466,9 +468,10 @@ theorem mergeHyps_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
     · rw [hrel.cellsOut x hLc] at hnw ⊢
       exact word_zero_of_memRel hσt hnw
 
+omit [LawfulGPowTable T] in
 /-- **`replay_recRel`'s `hUlink`**: a `link` event's ends are below the segment's `used`, or written
 at its start (`LinkU`), below `t`'s `used` (`start_written_lt`). -/
-theorem hUlink_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem hUlink_of (hq : DispatchReady plan threads p n v)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (htc : t.1.Clean) (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
@@ -490,7 +493,7 @@ theorem hUlink_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p
     intro k hk
     rcases hk with hk | hk
     · exact lt_of_lt_of_le hk (le_max_right _ _)
-    · have := start_written_lt Ar hq hrel htc hc hsi hfw hk
+    · have := start_written_lt hq hrel htc hc hsi hfw hk
       omega
   exact ⟨hlt a h1, hlt b h2⟩
 
