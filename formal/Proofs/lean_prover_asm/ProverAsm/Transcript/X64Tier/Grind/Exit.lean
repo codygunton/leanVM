@@ -32,10 +32,17 @@ sym_walk wPush := run code (jumpTable code) cuts push.i push.S
 @[expose] public section
 
 /-- `grind` returned from the entry as `GrindSpec` says, or stopped. -/
-def Done [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+def Ret [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
+  st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     GrindPost c.rt c.S c.tb c.cell c.σ c.T c.p c.wp c.sc c.sponge c.proof c.openings c.h c.m0
-      st.data) ∨ AtStop st
+      st.data
+
+/-- `grind` returned as `GrindSpec` says, or the run is at `W` (the stops, a parameter). -/
+def DoneW [Kraken.Labels] (W : MachineState → Prop) (c : Call) (st : MachineState) : Prop :=
+  Ret c st ∨ W st
+
+/-- `grind` returned as `GrindSpec` says, or stopped. -/
+def Done [Kraken.Labels] (c : Call) (st : MachineState) : Prop := DoneW AtStop c st
 
 /-- `MovedD` reads the later memory only for the new block's mapping. -/
 theorem MovedD.kept {S : Nat} {σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
@@ -192,13 +199,13 @@ include he
 AL `0`, the return, as `GrindPost`'s found case says. -/
 theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R)) :
-    Eventually (step1 Host.exe) (Done c) st := by
+    Eventually (step1 Host.exe) (Ret c) st := by
   obtain ⟨⟨σ', pv, lines', mid, h41⟩, h40, h38⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   refine At2.walk hp hA wPush (by simp [AllOf, Stop.RetOk])
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp, hsavedR, hsame⟩ := hA.exit hm hpc (lim := pushLim) (by decide +kernel)
   -- The call may release the runtime's memory, the workers' old lines and the proof's old block it gave up.
   have hsaved : SavedOff (fun q => RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions (c.h.proof.block 1) q) c.m0 st'.data :=
@@ -470,7 +477,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
       ⟨[(.cmp .eq .W64 (.bin .sub .W64 (.var 32) (.lit 1)) (.lit 0), true),
         (.cmp .eq .W64 (.load 0 88 8) (.lit 18446744073709551615), true)], wJoinW.S0,
         .ret (.var 16)⟩ st') :
-    Done c st' := by
+    Ret c st' := by
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hex, hwin, hfw, hdec⟩ := ret_leafS
   obtain ⟨⟨-, hdf, -, -, h34, -, -, -, -, hold, σ', lines', hrt⟩, -⟩ := hA.p
@@ -604,7 +611,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
       exact hps _ (by unfold openingsOff psSize; omega)
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
       exact hob b hb i hi
-  exact .inl ⟨hpc', hrsp, σ', c.h.proof, lines', hrtO, hsaved, hso, fun b hb => hlive b hb, .inl rfl,
+  exact ⟨hpc', hrsp, σ', c.h.proof, lines', hrtO, hsaved, hso, fun b hb => hlive b hb, .inl rfl,
     hit', hm.df.trans hdf, fun q ⟨r, hr, hin⟩ => by
       rw [List.mem_singleton] at hr
       subst hr

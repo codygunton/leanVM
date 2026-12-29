@@ -111,21 +111,54 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
 end
 
 section
+variable [Host] {k : Nat} {c : Call}
+
+/-- What `do_reserve_and_handle` returns, from the entry `m`, as `ReserveSpec` says. -/
+abbrev RetCaseG (c : Call) (σ1 : RtState) (m : MachineData) (st2 : MachineState) : Prop :=
+  st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧ ReservePostFor 1 1 c.rt c.S σ1 c.h.proof m st2.data
+
+/-- **The call of `do_reserve_and_handle`** from `ground`'s leaf, as the leaf needs it: at the entry
+`m` of the callee (return address at `k + 499`, RDX `24`, RDI at the proof's `Vec`, its precondition
+on the runtime `σ1` after the hit path's dispatches), given that every return goes on to `grind`'s
+return, the run reaches the return of `grind` or `W`. `HCallG.of_spec` is the call as `ReserveSpec`
+has it (`W` the stops). -/
+def HCallG (W : MachineState → Prop) (c : Call) (k : Nat) : Prop :=
+  ∀ (σ1 : RtState) (m : MachineData), retOf m = Host.addrOf (k + 499) → reg m .rdx = 24#64 →
+    reg m .rdi = c.ps + BitVec.ofNat 64 proofOff → ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof m →
+    (∀ st2, RetCaseG c σ1 m st2 → Eventually (step1 Host.exe) (Ret c) st2) →
+    Eventually (step1 Host.exe) (fun s => Ret c s ∨ W s) ⟨m, Kraken.Labels.label! reserveSym⟩
+
+/-- `ReserveSpec`: the stops are `AtStop`. -/
+theorem HCallG.of_spec {c : Call} {k : Nat} (hR : ReserveSpec c.rt c.S) : HCallG AtStop c k :=
+  fun σ1 m _ _ _ hpre K => (hR σ1 c.h.proof m hpre).bind fun st2 h2 =>
+    h2.elim (fun r => (K st2 r).mono fun _ h => .inl h) fun s => .done _ (.inr s)
+
+theorem HCallG.mono {c : Call} {k : Nat} {W W' : MachineState → Prop} (hW : ∀ s, W s → W' s)
+    (h : HCallG W c k) : HCallG W' c k :=
+  fun σ1 m h1 h2 h3 h4 K => (h σ1 m h1 h2 h3 h4 K).mono fun _ h => h.imp id (hW _)
+
+end
+
+section
 variable [Host] {k : Nat} {c : Call} (he : Entry c)
 include he
 
 /-- **The call of `do_reserve_and_handle`** from `ground`'s leaf, with fewer than 24 bytes free: the
-challenge stored as the ground (`fsAt_ground`), then `ReserveSpec` on the runtime after the hit
-path's dispatches. The call stops, or returns to `grown` with `Mid`: the proof's block grown, the
-runtime after the dispatches and the swap (`DispatchRt.of_swap`, `.trans`). -/
-theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVec 64}
+challenge stored as the ground (`fsAt_ground`), then the call's interface on the runtime after the hit
+path's dispatches: the entry (`k + 499`, RDX `24`, RDI the proof's `Vec`, the precondition) and, for
+each return, `grown` with `Mid`: the proof's block grown, the runtime after the dispatches and the swap
+(`DispatchRt.of_swap`, `.trans`). -/
+theorem reserve_call {x : UInt64} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0))
     {st1 : MachineState} (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
         wGround.S0, .call reserveSym 499⟩ st1) :
-    Eventually (step1 Host.exe)
-      (fun st2 => (∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2 (rtRel c.R)) ∨ AtStop st2) st1 := by
+    ∃ σ1, ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof st1.data ∧
+      retOf st1.data = Host.addrOf (k + 499) ∧ reg st1.data .rdx = 24#64 ∧
+      reg st1.data .rdi = c.ps + BitVec.ofNat 64 proofOff ∧
+      ∀ st2, RetCaseG c σ1 st1.data st2 →
+        ∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2 (rtRel c.R) := by
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hrdi, hrsi, hrdx, hrsp, hlimS, hok, hcov, hfw⟩ := reserve_leafS
   obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
@@ -251,12 +284,14 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
     · intro l hl i hi hin
       rw [hrdi1] at hin
       exact he.gotPs l hl i hi (InRange.of_off hin (by decide) he.ps_nw)
-  -- The call: it stops, or returns as `ReservePost` says.
-  refine (At2.callS (Stp := AtStop) (hA.relax_rt fun _ h => Call.R0_R h) hm hpc (hR σ1 c.h.proof) hpre rfl (σ := []) (res := [])
-    (resM := []) (p := 2) (lim := limR) (clim := climR) (cp := [])
+  -- The call's interface; its returns.
+  refine ⟨σ1, hpre, hpc.2, (hm.regs .rdx _ hrdx).trans rfl, hrdi1, fun st2 ⟨hpc2, hsp2, hq⟩ => ?_⟩
+  refine ⟨_, At2.call_result (Qc := fun m m' => ReservePostFor 1 1 c.rt c.S σ1 c.h.proof m m')
+    (hA.relax_rt fun _ h => Call.R0_R h) hm rfl (σ := []) (res := []) (resM := []) (p := 2)
+    (lim := limR) (clim := climR) (cp := [])
     (Rc := fun q => σ1.own q ∨ scratch st1.data c.S q ∨ InRegions c.old q ∨
-      (st1.data.dmem.get? q).isNone) hok fun st2 hq => ?_).mono
-    fun st2 h => h.imp_left fun h => ⟨_, h⟩
+      (st1.data.dmem.get? q).isNone) hok (hpc2.trans hpc.2) hsp2 hq ?_⟩
+  intro st2 hq
   obtain ⟨σ2, pv, hpost, hraw2, hroom, -, -, hbl2, hby2, hlive2,
     hmoved, hvno, -, -, hdf2⟩ := hq
   have hso2 := hpost.frame
@@ -592,19 +627,23 @@ theorem grown_push (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨⟨σ', pv, lines', mid', h41⟩, h40, hx⟩)
 
-/-- **Without room**: from `ground`'s leaf at the call of `do_reserve_and_handle`, the call stops
-(`hstop`), or returns to `grown` and the walk goes on to `push` (`kP`). -/
-theorem reserve_leaf (hp : Placed code k) (hR : ReserveSpec c.rt c.S) {x : UInt64}
+/-- **Without room**: from `ground`'s leaf at the call of `do_reserve_and_handle`, the run reaches the
+return of `grind` (the call returned to `grown` and the walk went on to `push`, `kP`) or `W`
+(`hH`). -/
+theorem reserve_leaf (hp : Placed code k) {W : MachineState → Prop} (hH : HCallG W c k) {x : UInt64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0))
-    {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) R st)
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) (Ret c) st)
     (st1 : MachineState) (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
         wGround.S0, .call reserveSym 499⟩ st1) :
-    Eventually (step1 Host.exe) R st1 :=
-  (reserve_call he hR hA hl).bind fun _ h =>
-    h.elim (fun ⟨_, hA'⟩ => grown_push he hp hA' kP) fun h => .done _ (hstop _ h)
+    Eventually (step1 Host.exe) (DoneW W c) st1 := by
+  have hpcl : st1.pc = Kraken.label! reserveSym := hl.2.2.1
+  obtain ⟨σ1, hpre, hret, hrdx, hrdi, hcont⟩ := reserve_call he hA hl
+  obtain ⟨d, p⟩ := st1
+  simp only at hpcl
+  subst hpcl
+  exact hH σ1 d hret hrdx hrdi hpre fun st2 hr => (hcont st2 hr).elim fun _ hA' => grown_push he hp hA' kP
 
 end
 
