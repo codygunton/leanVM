@@ -25,6 +25,9 @@ open NativeRustcX64 LocalJob
 /-- The bytes of the cell: its word and its value's. -/
 def OnceCell.A (O : OnceCell) (q : BitVec 64) : Prop := InRange O.a 4 q ∨ O.V q
 
+/-- The bytes of the cell and the job's bytes `O.Z`: no block of a claim has one. -/
+def OnceCell.B (O : OnceCell) (q : BitVec 64) : Prop := O.A q ∨ O.Z q
+
 /-- Data memory at the dispatch's start off what the pool and the runtime use. -/
 def Free [Kraken.Labels] (D : Disp) (q : BitVec 64) : Prop := ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
   ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
@@ -55,9 +58,9 @@ def kept (g : OncePh) (c : Claim) : List (BitVec 64 × Nat) :=
 /-- The bytes that count as written by claim `c`. -/
 def W (g : OncePh) (O : OnceCell) (W : Claim → BitVec 64 → Prop) (c : Claim) (q : BitVec 64) : Prop := W c q ∨ g.owner = some c ∧ O.A q
 
-/-- What claim `c` leaves at its return with the blocks `bs`, those of the value that it published among them. -/
+/-- What claim `c` leaves at its return with the blocks `bs`, those of the value that it published among them and none of its own `bs'`. -/
 def Q (g : OncePh) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (bs : List (BitVec 64 × Nat)) (M : DataMem) : Prop :=
-  ∃ bs', bs = bs' ++ g.kept c ∧ Q c bs' M
+  ∃ bs', bs = bs' ++ g.kept c ∧ (∀ b ∈ bs', b ∉ g.kept c) ∧ Q c bs' M
 
 /-- What claim `c` may read besides its stack, its worker's number and its blocks. -/
 def rd (g : OncePh) (O : OnceCell) (R : Claim → BitVec 64 → Prop) (c : Claim) (q : BitVec 64) : Prop :=
@@ -107,6 +110,8 @@ structure OnceShape [Kraken.Labels] (D : Disp) (O : OnceCell) (R W : Claim → B
   read : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')
   entry : WordAt D.mem O.a 4 3 ∨ O.Built (O.H D.mem) D.mem ∧ ∀ q, InWords (O.H D.mem) q → Free D q ∧
     GotApart q 1 ∧ ∀ c, ClaimOf D.T D.job.tasks c → ¬ W c q ∧ ¬ R c q
+  other : ∀ q, O.Z q → Free D q
+  entryOff : O.Built (O.H D.mem) D.mem → ∀ q, InWords (O.H D.mem) q → ¬ O.Z q
 
 section
 variable [Kraken.Labels] {D : Disp} {U A : Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop}
@@ -181,8 +186,8 @@ theorem OnceShape.at (J : OnceShape D O R W Q n) (g : OncePh) : SlotShape D .non
   slot _ _ _ h := h.elim
   fixed c q hc h := h.elim (J.fixed c q hc) fun h ↦ J.cellFixed q h.2
   frame c bs d d' hc h he := by
-    obtain ⟨bs', rfl, h⟩ := h
-    refine ⟨bs', rfl, J.frame c bs' d d' hc h fun q hq ↦ he q ?_⟩
+    obtain ⟨bs', rfl, hn, h⟩ := h
+    refine ⟨bs', rfl, hn, J.frame c bs' d d' hc h fun q hq ↦ he q ?_⟩
     rcases hq with ⟨hq, hv⟩ | ⟨b, hb, hb', hq⟩
     · exact .inl ⟨hq.imp_right .inl, hv⟩
     · exact .inr ⟨b, List.mem_append_left _ hb, hb', hq⟩
@@ -349,9 +354,9 @@ def OwnRun (D : Disp) (U : Prop) (W' : Claim → BitVec 64 → Prop) (c : Claim)
   SameOutside d d' (fun q ↦ jWr D U W' c m0 γ q ∧ ¬ D.Id q) ∧ Kept d d'
 
 /-- **The published blocks `hs` are apart from what is claim `c`'s own**, with the blocks `tk` in its worker's hands: data memory in `d`, in none of the claims'
-stacks, of the claim's bytes, of its blocks or of the runtime's GOT slots. -/
-def OnceSeen [Kraken.Labels] (D : Disp) (R W : Claim → BitVec 64 → Prop) (c : Claim) (tk : List (BitVec 64 × Nat)) (d : DataMem) (hs : List (BitVec 64 × Nat)) : Prop :=
-  ∀ q, InWords hs q → (d.get? q).isSome ∧ ¬ D.Local q ∧ ¬ R c q ∧ ¬ W c q ∧ ¬ InWords tk q ∧ GotApart q 1
+stacks, of the claim's bytes, of its blocks, of the runtime's GOT slots or of the job's bytes `O.Z`. -/
+def OnceSeen [Kraken.Labels] (D : Disp) (O : OnceCell) (R W : Claim → BitVec 64 → Prop) (c : Claim) (tk : List (BitVec 64 × Nat)) (d : DataMem) (hs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ q, InWords hs q → (d.get? q).isSome ∧ ¬ D.Local q ∧ ¬ R c q ∧ ¬ W c q ∧ ¬ InWords tk q ∧ GotApart q 1 ∧ ¬ O.Z q
 
 /-- **A segment that ends at the cell**, at `st₁`, of a claim at its boundary `i` in the mode `md` with the blocks `tk` in its worker's hands; `Rd`, `Wr` are its
 footprint, `Seen` what it is told of the blocks of a value that it finds published. `next` is its next boundary. -/
@@ -404,7 +409,7 @@ structure OnceJob [Host] (D : Disp) (U A : Prop) (O : OnceCell) (R W : Claim →
     (∀ q, O.Rd md (fun _ ↦ False) q → (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ InWords (γ.tok c.worker) q) →
     Eventually (RunStepIn Host.exe D.rt (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ OwnRun D U W' c m0 γ st.data.dmem st₁.data.dmem ∧ i + 1 < n c ∧
-          OnceAt D O U c m0 (γ.tok c.worker) (OnceSeen D R W c (γ.tok c.worker) st.data.dmem) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) (B c m0 (i + 1)) st₁ md ∨
+          OnceAt D O U c m0 (γ.tok c.worker) (OnceSeen D O R W c (γ.tok c.worker) st.data.dmem) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) (B c m0 (i + 1)) st₁ md ∨
         SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st) ∨
@@ -476,7 +481,7 @@ theorem OAt.adv (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h : OA
       · cases h1
       · exact h1
   have hr := h.rep.rep.phase (Q' := g'.Q Q) hgW fun x bs hx ⟨bs', e, h1⟩ ↦ (⟨bs', by
-    rw [OncePh.kept_other hmv (c := x) fun e ↦ by rw [e, h.cnt] at hx; omega]; exact e, h1⟩ : g'.Q Q x bs st.data.dmem)
+    rw [OncePh.kept_other hmv (c := x) fun e ↦ by rw [e, h.cnt] at hx; omega]; exact ⟨e, h1⟩⟩ : g'.Q Q x bs st.data.dmem)
   have hh : SlotJob.Held D .none c m0 γ := fun _ hb ↦ absurd hb List.not_mem_nil
   have hH : ∀ b ∈ Slots.none.H c.worker m0.dmem, b ∈ Slots.none.H c.worker st.data.dmem := fun _ hb ↦ hb
   have hsame' : SameOutside st.data.dmem st'.data.dmem
@@ -680,7 +685,7 @@ theorem OAt.lift (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h : O
       exact ⟨hKl1 b h1, by rw [tokc, (e1 h2).1, List.append_nil]; exact hK1 b h1, .inr (hK b h1)⟩
   · by_cases e : i + 1 = n c
     · rw [ite_eq_left e] at hQ ⊢
-      exact ⟨bs, by rw [(e1 e).2], hQ⟩
+      exact ⟨bs, by rw [(e1 e).2], fun b hb h' ↦ (hbs b hb).2.2.elim (fun h ↦ h (hKl b h')) (hKn b h'), hQ⟩
     · rw [ite_eq_right e] at hQ ⊢
       rw [hQ, (e2 e).2]; rfl
 
@@ -751,11 +756,11 @@ theorem ORep.val_tok (J : OnceShape D O R W Q n) (h : ORep D U A O R W Q n st.da
 /-- **The published blocks are apart from the claim's own bytes and blocks.** -/
 theorem ORep.seen (E : LocalJob.EntryOk D) (J : OnceShape D O R W Q n) (h : ORep D U A O R W Q n st.data.dmem γ g s) (hc : ClaimOf D.T D.job.tasks c)
     (hso : Sole D n s.2 c) {o : Option Claim} {hs : List (BitVec 64 × Nat)} (hg : g = .built o hs) :
-    OnceSeen D R W c ((g.trim c γ).tok c.worker) st.data.dmem hs := by
+    OnceSeen D O R W c ((g.trim c γ).tok c.worker) st.data.dmem hs := by
   intro q hq
   have a := h.val E J hg (.inr (.inr hq))
   have b := h.val_tok J hc hso hg (.inr (.inr hq))
-  refine ⟨a.1, a.2.2.2.2.1, fun h1 ↦ ?_, fun h1 ↦ ?_, b, ?_⟩ <;> clear a b <;> subst hg <;> have ok := h.ok
+  refine ⟨a.1, a.2.2.2.2.1, fun h1 ↦ ?_, fun h1 ↦ ?_, b, ?_, fun h1 ↦ ?_⟩ <;> clear a b <;> subst hg <;> have ok := h.ok
   · match o, ok with
     | none, ok =>
       rcases J.entry with h3 | h3
@@ -779,12 +784,19 @@ theorem ORep.seen (E : LocalJob.EntryOk D) (J : OnceShape D O R W Q n) (h : ORep
     | some c', ok =>
       obtain ⟨b, hb, hq⟩ := hq
       exact fun l hl i hi hin ↦ h.rep.ghost.1.2.2.2.1 b (ok.2.2.2 b hb).1 l hl i hi (by rw [BarFix.one hin]; exact hq)
+  · match o, ok with
+    | none, ok =>
+      have e := ok.2.1.2.1
+      exact J.entryOff (e.symm ▸ ok.2.1) q (e.symm ▸ hq) h1
+    | some c', ok =>
+      obtain ⟨b, hb, hq⟩ := hq
+      exact (J.other q h1).2.2.1 (src_iff.1 ((ok.2.2.2 b hb).2.1 q hq))
 
 /-- **The end of a segment at the cell**, for each phase: `Once::call` begins on an INCOMPLETE word, returns on a COMPLETE one, and waits on a RUNNING one, whose holder
 runs; the initializer's return publishes. -/
 theorem OAt.once_end (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h : OAt D U A O R W Q n B c m0 i γ g on st s) (hin : i + 1 < n c) {md : OnceMode}
     {st₁ : MachineState} (hon : on = md.open?) (hf : g.Fits O c md) (hrun : OwnRun D U (g.wr O W) c m0 (g.trim c γ) st.data.dmem st₁.data.dmem)
-    (ho : OnceAt D O U c m0 ((g.trim c γ).tok c.worker) (OnceSeen D R W c ((g.trim c γ).tok c.worker) st.data.dmem) (oRd D U O R W c m0 γ g) (oWr D U O W c m0 γ g) (B c m0 (i + 1)) st₁ md)
+    (ho : OnceAt D O U c m0 ((g.trim c γ).tok c.worker) (OnceSeen D O R W c ((g.trim c γ).tok c.worker) st.data.dmem) (oRd D U O R W c m0 γ g) (oWr D U O W c m0 γ g) (B c m0 (i + 1)) st₁ md)
     {oR oW held Sh : BitVec 64 → Prop} (hoR : (∀ o hs, g ≠ .built o hs) → ∀ q, InRange O.a 4 q → ¬ oR q) (hoW : ∀ q, InRange O.a 4 q → Sh q ∧ ¬ oW q)
     (hheld : ∀ c', g = .run c' → c' ≠ c → held O.a) :
     SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (oRd D U O R W c m0 γ g) (oWr D U O W c m0 γ g) oR oW held Sh st₁

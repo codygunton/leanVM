@@ -127,19 +127,21 @@ theorem ArgsEnv.swap (h : ArgsEnv c σ d) (hown : ∀ p, σ'.own p → σ.own p 
   ⟨h.table.swap hown, h.tableWords, fun q hq ↦ ⟨(h.consts q hq).1.swap hown, (h.consts q hq).2⟩,
     h.groupPool⟩
 
-/-- **The objects with the runtime at `σ'`**, memory fixed, across a step's runtime. -/
-theorem ObjsHeld.swap {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow}
+/-- **The objects with the runtime at `σ'`**, memory fixed: what the runtime owns more is unmapped, the live blocks stay, and a new one is the runtime's or
+unmapped. -/
+theorem ObjsHeld.swapRt {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow}
     {es : List ProverAsm.Model.Trace.Emit} {bl : List Region} (ho : ObjsHeld c σ tb d w es bl)
-    (hs : Step c σ d σ' d') : ObjsHeld c σ' tb d w es bl := by
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) (hlive : ∀ x ∈ σ.live, x ∈ σ'.live)
+    (hfresh : ∀ x ∈ σ'.live, x ∉ σ.live → 0 < x.2 ∧ ∀ q, InRange x.1 x.2 q → σ.own q ∨ (d.get? q).isNone) : ObjsHeld c σ' tb d w es bl := by
   obtain ⟨hm, hs', ent, hc, pcs, rh, hk, hM, hR, hE, h240, hRS, hV, hH, hbl, ⟨hEG, hAl⟩⟩ := ho
   refine ⟨hm, hs', ent, hc, pcs, rh, hk, ?_, hR, hE, h240, hRS, hV, hH, hbl, ⟨?_, hAl⟩⟩
-  · refine hM.frame (d' := d) (fun _ _ ↦ rfl) (fun b hb ↦ hs.live b (hM.live b hb).1)
+  · refine hM.frame (d' := d) (fun _ _ ↦ rfl) (fun b hb ↦ hlive b (hM.live b hb).1)
       (fun g hg b hb ↦ ?_) (fun b hb hnb p hin hma ↦ ?_) (G := fun _ ↦ False)
-      (fun p ho ↦ (hs.own p ho).elim .inl fun h ↦ .inr (.inl h)) (fun _ h ↦ False.elim h)
+      (fun p ho ↦ (hown p ho).elim .inl fun h ↦ .inr (.inl h)) (fun _ h ↦ False.elim h)
     · subst hg
-      exact hs.live b ((tableBlocks_live hM.table) b hb).1
+      exact hlive b ((tableBlocks_live hM.table) b hb).1
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hma
-      rcases (hs.fresh b hb hnb).2 _ hin with ho | hn
+      rcases (hfresh b hb hnb).2 _ hin with ho | hn
       · exact hM.notOwned _ ⟨_, List.mem_cons_self, inRange_off0 hi⟩ ho
       · exact isSome_isNone (hM.mapped i hi) hn
   · intro ctrl h1 h2
@@ -154,7 +156,7 @@ theorem ObjsHeld.swap {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hin
       rw [List.mem_singleton] at hr
       subst hr
       obtain ⟨g1, g2⟩ := hgood p hin
-      exact (hs.own p ho).elim g1 (isSome_isNone g2)
+      exact (hown p ho).elim g1 (isSome_isNone g2)
     · rcases List.mem_append.mp hr with hr | hr
       swap
       · exact a5 _ (List.mem_append_right _ hr)
@@ -162,10 +164,15 @@ theorem ObjsHeld.swap {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hin
       · exact a5 _ (List.mem_append_left _ List.mem_cons_self)
       · by_cases hx : r ∈ σ.live
         · exact a5 _ (List.mem_append_left _ (List.mem_cons_of_mem _ hx))
-        · obtain ⟨hpos, hbad⟩ := hs.fresh r hr hx
+        · obtain ⟨hpos, hbad⟩ := hfresh r hr hx
           exact apart_of_inRange (by decide) hpos fun p h1 h2 ↦ by
             obtain ⟨g1, g2⟩ := hgood p h1
             exact (hbad p h2).elim g1 (isSome_isNone g2)
+
+/-- **The objects with the runtime at `σ'`**, memory fixed, across a step's runtime. -/
+theorem ObjsHeld.swap {w : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow}
+    {es : List ProverAsm.Model.Trace.Emit} {bl : List Region} (ho : ObjsHeld c σ tb d w es bl)
+    (hs : Step c σ d σ' d') : ObjsHeld c σ' tb d w es bl := ho.swapRt hs.own hs.live hs.fresh
 
 /-- **The callees' environment across a step.** -/
 theorem RunEnv.step (hL : Layout c) (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)

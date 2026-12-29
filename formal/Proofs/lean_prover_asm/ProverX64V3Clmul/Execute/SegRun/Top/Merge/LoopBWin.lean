@@ -78,7 +78,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 streams' window (`sw` bytes at stream `x`, the streams at the ghost `51`) and `B`'s (`sb` bytes at
 entry `x`, `B` the ghost `73`), output `j` (ghost `45`) at the frame's word `176`, with `HeadB` at
 the memory, `B` its last extra block. -/
-theorem fresh_loopB (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+theorem fresh_loopB [ObPin] (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {B : Cut2} {i : Nat} {regs : List (Reg64 × Sym)} {al : List (Sym × Nat × Int)} {sw sb : Nat}
     (hB : B = Serial.sc i regs hw [outR, (46, sw), (47, sb)] al [14])
     {σ : RtState} {ab : List Region} {m : MachineData}
@@ -184,7 +184,7 @@ theorem fresh_loopB (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg
 window of `sw` bytes at RDX less `off` (ghost `75`), `B`'s of `sb` bytes at `B + 8 i`, `i` the
 ghost `74`): `At2` at `B` from `LoopB` at the leaf's memory at entry `x`, the windows at stream
 `x` and entry `x`, the edge `hok` and its cover `hcov`. -/
-theorem loopB_next (hL : Layout c) {it : BitVec 64} {A : Cut2}
+theorem loopB_next [ObPin] (hL : Layout c) {it : BitVec 64} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hg : BaseG c it g) (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel) {S : SState}
     (hm : Match (A.envAt c.k g st.data) S st'.data) {B : Cut2} {i : Nat}

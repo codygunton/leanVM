@@ -24,7 +24,7 @@ call, directive 45), checked by `srel_labels`.
   view's registers, the guard's word and the tested bytes are hypotheses on the view `md`; for `SET`'s view `sview` they are
   `sview_entry`, `sview_guard` and `sview_vals`.
 - `sview_guard`, `sview_vals`: the guard's word at `F + 160` and the tested bytes at the view, the result mutex (and its poison
-  byte) and the payload from `PoolWayFree.result` at `POOL`'s test.
+  byte) and the payload from `PoolWayFreeNew.result` at `POOL`'s test.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -264,10 +264,10 @@ theorem sview_pool (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {st : Ma
   · unfold WinP InRange poolCounter poolExited poolJob at hw; bv_omega
 
 /-- **The tested bytes at the `SET` view** (`XVals`): the dispatch lock `1` (`WinG.lock`), `GLOBAL_PANIC_COUNT` `0` (the entry's
-`NoPanic`, a static where `PoolWay` holds), and the result mutex with its poison byte and the payload `0` as at `POOL`'s test
-(`PoolWayFree.result`), none of them written by the lock, the guard, the window's head, `xmW` or the return slot. -/
+`NoPanic`, a static where `PoolWayNew` holds), and the result mutex with its poison byte and the payload `0` as at `POOL`'s test
+(`PoolWayFreeNew.result`), none of them written by the lock, the guard, the window's head, `xmW` or the return slot. -/
 theorem sview_vals (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtState} {l : Nat → BitVec 64 × Nat}
-    {st : MachineState} (wf : PoolWayFree rt C m σ l st.data.dmem) {n : Nat} {mL : MachineData} {o : MachineState}
+    {st : MachineState} (wf : PoolWayFreeNew rt C m σ l st.data.dmem) {n : Nat} {mL : MachineData} {o : MachineState}
     (hd : mL.dmem = st.data.dmem) (x : OpenG C 160 .set n mL o.data) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false) :
     XVals C.p (sview K0 C Sd o.data).dmem := by
   have w := wf.way
@@ -287,7 +287,7 @@ theorem sview_vals (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : Rt
     wf.result.payload.of_agree (sview_pool h hT hd x (by omega) (by omega)), ?_⟩
   · exact wg.lock.of_agree fun i hi ↦ toX _ (pool_notLow h hT (BarFix.sub (Cfg.inRange_base_add hi)
       (show poolDispatchLock + 4 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide)))
-  · -- `GLOBAL_PANIC_COUNT`: a static, the entry's where `PoolWay` holds; off the `Pool` and the frame.
+  · -- `GLOBAL_PANIC_COUNT`: a static, the entry's where `PoolWayNew` holds; off the `Pool` and the frame.
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hnp⟩ := (h.pool hT).pool
     refine (hnp : WordAt m.dmem (addrOf globalPanicCountLabel) 8 0).of_agree fun i hi ↦ ?_
     have hq : InRange (addrOf globalPanicCountLabel) 8 (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=

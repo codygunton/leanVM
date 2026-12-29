@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.OnStep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+public import ProverX64V3Clmul.Execute.PopFail.Contract
 
 /-!
 # What the witness hints read beside `HandlerPre` (x86-64)
@@ -18,15 +19,8 @@ loop's frame than the other hints. Until a second consumer lifts them into `Hand
 - `WitnessPre`, `WitnessNext`: a witness hint's precondition, its entries' `Vec<F192>`s and its
   streams' names on the shared reads `rd` (`EntryVecAt`, the walk's kit's form; `StreamNameIn`),
   and its end at the next hint, the machine stepped writing also the popped stream's cursor;
-- `PopFailOk`: **the pop's failure, an open step** (user decision 7). `Stream::pop`'s failing
-  paths build a `Fault::Witness` message through `alloc::fmt::format`, whose contract is undecided.
-  The witness hints take this one contract of the failing call as a hypothesis: from the call, the
-  stream's pop failing in the model, it returns with the fault (`Witness`, tag `5`, its `String` at
-  `8`) at RDI, or stops. The handlers prove the rest, from the call's return on. Its precondition
-  (`PopFailPre`) holds what the failing paths read: the stream's 40 bytes, the entry at its cursor
-  (`EntryVecAt`: the code compares that `Vec`'s length word, not the model's entry, with `len`),
-  the stream's name (`StreamNameIn`) and the three templates (`PopTemplatesAt`).
-  `PopFailPre.entryLen`: the length word is the model entry's length.
+
+The pop's failing call is `PopFail.Contract`'s.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegWalk
@@ -39,18 +33,11 @@ open ProverAsm.Model.Segments (SegMem)
 
 @[expose] public section
 
-/-- `Stream::pop`. -/
-def popLabel : Label :=
-  "_RNvMs6_NtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7executeNtB5_6Stream3pop"
-
 /-- **The loop's other copies of the program and the pc** at RSP `R`, which the witness hints and
 the allocations pass to `ExecError::new`: the program at `88`, the pc (`u32`) at `12`. -/
 structure HintLocals2 (d : DataMem) (R : BitVec 64) (prog pc : Nat) : Prop where
   progW : WordAt d (R + 88#64) 8 prog
   pcW : WordAt d (R + 12#64) 4 pc
-
-/-- A `Stream`'s bytes. -/
-abbrev streamBytes : Nat := 40
 
 /-- **Stream `sid`'s cursor**, the streams at `sp`: the 8 bytes at `32` of its 40. -/
 def nextBytes (sp : BitVec 64) (sid : Nat) : BitVec 64 → Prop :=
@@ -120,68 +107,6 @@ structure WitnessNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept
     (fun p ↦ c.W p ∨ nextBytes sp c.sid p) σ' h' s' tb' c.m0 m
   streams : ∀ i (hi : i < streams'.size),
     StreamAt m.dmem (sp + BitVec.ofNat 64 (40 * i)) (es i) streams'[i]
-
-/-! ## The pop's failure -/
-
-/-- **`Stream::pop(out, self, len)`'s failing call** (RDI, RSI, EDX), the stream `st` with entries'
-slice `e` at RSI, on the reads `rd`: the runtime's precondition, the direction flag clear, RSP `8`
-modulo `16`; the result's 72 bytes (`OutOk`); `len` in EDX; the stream's 40 bytes on `rd`, not wrapping; the
-entry at the stream's cursor, if any, a `Vec<F192>` on `rd` (`EntryVecAt`: its length word, which
-the code compares with `len`, the model entry's length); the stream's name on `rd`
-(`StreamNameIn`); `Stream::pop`'s three templates (`PopTemplatesAt`); every byte of `rd` data
-memory, none of the runtime's, off the call's stack and apart from the result. -/
-def PopFailPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Stream)
-    (e : BitVec 64 × Nat) (len : Nat) (rd : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-    OutOk σ m S (reg m .rdi) faultBytes ∧ StreamAt m.dmem (reg m .rsi) e st ∧
-    u32Arg m .rdx = len ∧ (∀ q < streamBytes, rd (reg m .rsi + BitVec.ofNat 64 q)) ∧
-    (∀ ents, st.entries = some ents → ∀ hn : st.next < ents.size,
-      EntryVecAt rd m.dmem (e.1 + BitVec.ofNat 64 (24 * st.next)) ents[st.next]) ∧
-    StreamNameIn rd m.dmem (reg m .rsi) ∧ PopTemplatesAt σ m S ∧ NoWrap (reg m .rsi) streamBytes ∧
-    ∀ p, rd p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧
-      ¬ InRange (reg m .rdi) faultBytes p
-
-/-- **The entry at the cursor has its model length in memory**: under `PopFailPre`, the length
-word of the entry's `Vec` (at `16`, which `Stream::pop` compares with `len`) is the model entry's
-length, so the code takes the failing path exactly when the model's pop fails. -/
-theorem PopFailPre.entryLen [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {st : Stream}
-    {e : BitVec 64 × Nat} {len : Nat} {rd : BitVec 64 → Prop} {m : MachineData}
-    (h : PopFailPre rt S σ st e len rd m) {ents : Array (List LeanVM.Parameters.E)}
-    (he : st.entries = some ents) (hn : st.next < ents.size) :
-    WordAt m.dmem (e.1 + BitVec.ofNat 64 (24 * st.next) + 16#64) 8 ents[st.next].length := by
-  obtain ⟨-, -, -, -, -, -, -, hE, -⟩ := h
-  obtain ⟨_, hv, -⟩ := hE ents he hn
-  exact hv.2.2.1
-
-/-- **`Stream::pop`'s failing return**, the model's fault `f`: memory changed only in the result,
-which the runtime does not take; the result the fault `Witness` (its tag `faultTag f` at `0`, its
-message a new `String` at `8` owning the block `eb`, handed out and live); the direction flag
-clear. -/
-def PopFailPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Fault)
-    (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ' (InRange (reg m .rdi) faultBytes) m m' ∧
-    NotOwned σ' [(reg m .rdi, faultBytes)] ∧ WordAt m'.dmem (reg m .rdi) 4 (faultTag f) ∧
-    NewStringAt m'.dmem (reg m .rdi + 8#64) eb ∧ LiveSwap σ σ' [] eb ∧ HandedAll S σ σ' m m' eb
-
-/-- **The pop's failure, an open step** (user decision 7): `Stream::pop` called on a stream whose
-model pop fails with `f` returns that fault (`PopFailPost`), or stops. -/
-def PopFailOk [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
-    SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailPost rt S σ f)
-
-/-- `PopFailPost` with the hole left alone (`HoleKept`), `PopFailHoleOk`'s postcondition. -/
-def PopFailHolePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Fault)
-    (m m' : MachineData) : Prop :=
-  PopFailPost rt S σ f m m' ∧ HoleKept m m'
-
-/-- **The pop's failure, the hole left alone**: `PopFailOk` whose return also leaves the hole
-alone (`HoleKept`), which `PopFailPost` does not give (its `RtPost` lets unmapped bytes change).
-A LOCAL hypothesis of the walk's callees (`SegWalkCallees.popFailHole`), discharged inside the
-lane, never an end premise. Producer: the proof of `Stream::pop`'s failing path from the pinned
-asm (the error's construction, its frees, the exits); owner ProofSegHole2. -/
-def PopFailHoleOk [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
-    SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailHolePost rt S σ f)
 
 end
 

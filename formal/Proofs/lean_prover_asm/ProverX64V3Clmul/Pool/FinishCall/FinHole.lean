@@ -1,5 +1,7 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Runtime.GrowthAlloc
 public import ProverX64V3Clmul.Pool.FinishCall.ToDrops
 public import ProverX64V3Clmul.Runtime.HoleDispatch
 public import ProverX64V3Clmul.Runtime.HoleClaims
@@ -16,6 +18,7 @@ unmapped: `HoleKept`.
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverAsm.Model.Trace (RowSet)
@@ -130,28 +133,27 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) (e : F.FinEntry) (o : F.OutsHeap obl)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ HoleKept st.data st'.data ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ HoleKept st.data st'.data ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64) (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState)
         (l : Nat → BitVec 64 × Nat), (F.holed F.d).FixOut (holeRt rt F.d) σ1 l1 m1 ∧
-        (F.holed F.d).CntOut (holeRt rt F.d) σ1 l1 m1 σ2 l2 m2 b ∧ AtR k 4690 F.R st' ∧
-        (F.holed F.d).Left (holeRt rt F.d) l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW (withHole σE F.d) l st'.data.dmem ∧
+        ((F.holed F.d).CntOut (holeRt rt F.d) σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ AtR k 4690 F.R st' ∧
+        (F.holed F.d).LeftOff (holeRt rt F.d) l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW (withHole σE F.d) l st'.data.dmem ∧
         RtAt rt σE st'.data.dmem ∧
         (∀ r : RowSet, r.WF → RowSetIn F.d F.rows r.toTables →
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
         ∃ (d1 dS : DataMem) (hh : VecHdr), (F.holed F.d).Here (holeRt rt F.d) σ2 l2 m2 d1 dS σ' hh pp m ∧
           (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
-          BytesAt st'.data.dmem hh.ptr (((F.holed F.d).C σ2 m2).at d1).BE) st := by
+          BytesAt st'.data.dmem hh.ptr (((F.holed F.d).C σ2 m2).at d1).BE ∧ ((F.holed F.d).C σ2 m2).StepsAl hh) st := by
   have hsd : F.Sd + 128 ≤ F.Sap := h.stack.sd
   have hmal := malloc_hole (d0 := F.d) hmalSd
   have hre := realloc_hole (d0 := F.d) hreSd
   have key := finish_to_drops (F := F.holed F.d) (rt := holeRt rt F.d) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hdk
     (claimDrains_hole hd) h208 hbud
-    (X64.Reserve.reserve_core_spec hpR hpF hmal hre hSr (by decide) (by decide) (by decide)) hcpy (rust_alloc_hole halloc)
-    (X64.GrowOneCopies.event_spec hpE (X64.FinishGrow.fg_spec hpF hmal hre (S := F.Sd + 80) (Nat.le_refl _)) (by
-      show F.Sd + 80 + _ ≤ F.Sap; omega))
+    (ProverX64V3Clmul.Runtime.reserve_core_allocFor hpR hpF hmal hre hSr (by decide) (by decide) (by decide)) hcpy (rust_alloc_hole halloc)
+    (ProverX64V3Clmul.Runtime.event_alloc hpE hpF hmal hre hsd)
     (hmal.up (by show F.Sd ≤ F.Sap; omega))
-    (X64.Reserve.reserve_core_spec hpR hpF hmal hre hsd (by decide) (by decide) (by decide)) (tls_get_addr_hole htls) hplt
+    (ProverX64V3Clmul.Runtime.reserve_core_allocFor hpR hpF hmal hre hsd (by decide) (by decide) (by decide)) (tls_get_addr_hole htls) hplt
     (free_hole hfree) (free_hole hfreeO) hSf (FinG.FinPre.hole h) (FinG.FixPre.hole hx) (FinG.CntPre.hole hc) hpcs
     (FinG.FinEntry.hole e) (FinG.OutsHeap.hole o) hpc hrsp hdf hmem
   refine key.mono fun st' h' ↦ h'.imp_right ?_

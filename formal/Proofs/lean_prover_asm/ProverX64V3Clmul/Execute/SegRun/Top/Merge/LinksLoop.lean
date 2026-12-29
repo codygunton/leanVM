@@ -60,7 +60,7 @@ def leftBlocks (T : RawTable (List Nat)) (lvh : Nat → VecHdr) (v : Nat) : List
 
 /-- **The loop at directive `i`, `v` items moved.** `d0` is the memory at `Mid`: the table and the `Vec`s of the
 items left still hold what they held there. -/
-structure MoveAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure MoveAt [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d0 : DataMem) (ctrl : BitVec 64) (T : RawTable (List Nat)) (lvh : Nat → VecHdr)
     (v : Nat) (st : MachineState) : Prop where
@@ -178,7 +178,7 @@ theorem MergeEnv.ne_extra {xb : List Region} (hE : MergeEnv c i s t yp p n bl ow
   omega
 
 /-- **A window of the table taken**, writable. -/
-theorem MoveAt.winTab (hL : Layout c) (h : MoveAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T lvh v st)
+theorem MoveAt.winTab [ObPin] (hL : Layout c) (h : MoveAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T lvh v st)
     (h0 : T.mask ≠ 0) {ob : BitVec 64} {L : Nat} (hob : (ob, outBytes * L) ∈ own) (hj : j < L) {x sz : Nat}
     (hsz : 0 < sz) (hx : x + sz ≤ 33 * (T.mask + 1) + 16) :
     WinL c st.data.dmem (slot ob j) (ctrl - BitVec.ofNat 64 (32 * (T.mask + 1)) + BitVec.ofNat 64 x) sz := by
@@ -192,7 +192,7 @@ theorem MoveAt.winTab (hL : Layout c) (h : MoveAt c i s t yp p n j es' bl own ab
     (List.mem_append_left _ (List.mem_append_right _ hob)) (h.env.ne_extra hb hob) hj' hsz hx
 
 /-- **A group of the table taken**: its window and its bytes, 16-aligned; the first, or a whole one. -/
-theorem MoveAt.group_win (hL : Layout c) (hK : KitImage c)
+theorem MoveAt.group_win [ObPin] (hL : Layout c) (hK : KitImage c)
     (h : MoveAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T lvh v st) {links : Nat → List Nat}
     (hT : TakenTab T ctrl lvh links d0) {ob : BitVec 64} {L : Nat} (hob : (ob, outBytes * L) ∈ own) (hj : j < L)
     {G : Nat} (hG : G = 0 ∨ 16 * G + 16 ≤ T.mask + 1) :
@@ -227,7 +227,7 @@ theorem MoveAt.group_win (hL : Layout c) (hK : KitImage c)
         (show 32 * (T.mask + 1) + (16 * G + u) < 33 * (T.mask + 1) + 16 by omega)
 
 /-- **A bucket of the table taken**: its window, its key and its `Vec`'s header. -/
-theorem MoveAt.bucket_win (hL : Layout c)
+theorem MoveAt.bucket_win [ObPin] (hL : Layout c)
     (h : MoveAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T lvh v st) {links : Nat → List Nat}
     (hT : TakenTab T ctrl lvh links d0) {ob : BitVec 64} {L : Nat} (hob : (ob, outBytes * L) ∈ own) (hj : j < L)
     (h0 : T.mask ≠ 0) {x : Nat} (hx : x ≤ T.mask) (hf : (T.ctrl x).toNat < 0x80) :

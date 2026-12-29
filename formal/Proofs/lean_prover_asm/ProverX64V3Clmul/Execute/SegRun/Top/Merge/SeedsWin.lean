@@ -71,7 +71,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {σ : RtState} {d : DataMem} {o : BitVec 64}
 
 /-- Output `j`'s address is its slot, a window of the outputs' block, one of the function's. -/
-theorem HeadB.out_slot (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.out_slot [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) :
     ∃ (ob : BitVec 64) (L : Nat), o = slot ob j ∧ j < L ∧ (ob, outBytes * L) ∈ own ∧
       WordAt d (c.R + 24#64) 8 ob.toNat ∧ WordAt d (c.R + 16#64) 8 L := by
@@ -81,7 +81,7 @@ theorem HeadB.out_slot (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
 
 /-- **A window** (`sz` bytes at its byte `x`) of a block of the objects, or of one of the function's
 that is not the outputs'. -/
-theorem HeadB.winBlk (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winBlk [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) {b : BitVec 64} {N : Nat}
     (hK : (b, N) ∈ bl ∨ (b, N) ∈ own ∧ ∀ (ob : BitVec 64) (L : Nat),
       WordAt d (c.R + 24#64) 8 ob.toNat → WordAt d (c.R + 16#64) 8 L → (b, N) ≠ (ob, outBytes * L))
@@ -114,7 +114,7 @@ theorem HeadB.winBlk (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ
     apart_win nwB hsz hx (apart_swap hO)⟩
 
 /-- **A static empty group's window**: 16 bytes of the kit's read-only data. -/
-theorem HeadB.winRo (hKR : KitRoOff c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winRo [ObPin] (hKR : KitRoOff c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) {e : BitVec 64}
     (hro : ∀ q, InRange e 16 q → InRegions c.KS.ro q) (hal : e.toNat % 16 = 0) :
     WinOk c d o e 16 := by

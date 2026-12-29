@@ -60,7 +60,7 @@ theorem fixRun_off (d : DataMem) {q : BitVec 64} (hq : ¬ F.FixWrites q) : (F.fi
   exact Fixups.tasks_same F.fx (F.fixF fun _ ↦ False) _ d q hq
 
 /-- **The fixups' job, for the pool.** -/
-theorem FixPre.job (hx : F.FixPre sb) (h : F.FinPre rt) : F.JobPre (F.fixJob sb) where
+theorem FixPre.job (hx : F.FixPre sb) (h : F.FinPre rt) : F.JobPreWide (F.fixJob sb) where
   at_ q hq := (fixF_J hq).imp (fun hq ↦ by
     have ha := h.env_above hq
     have hh := h.stack.frame.hi
@@ -82,7 +82,7 @@ end
 theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {kt : Nat} {e : DataMem}
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
     (hx : F.FixPre sb) (h : F.FinPre rt) (hT : 2 ≤ F.T) (henv : FinishFixupsEnvAt (F.fixF sb) e) :
-    F.JobRuns rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) := fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
+    F.JobRunsIn rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) (fun _ ↦ False) := fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have henv1 : FinishFixupsEnvAt (F.fixF sb) m.dmem := env_keep henv fun q hq ↦ by
     have ha := h.env_above hq
     have eq : q = F.R + BitVec.ofNat 64 (q.toNat - F.R.toNat) := by
@@ -93,8 +93,8 @@ theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {
     exact P.fr _ (by omega) (by omega)
   have hcell : ∀ i < 8, ¬ (F.fixF sb).Reads (F.cell + BitVec.ofNat 64 i) := fun i hi hr ↦
     (hx.job h).job_free h.ctx hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
-  refine Eventually.mono (Fixups.fixups_dispatch hpT hd h208 (stop := AtStop) (F := F.fixF sb) (fx := F.fx) (vt := addrOf Fix.fixVt) (fun _ h ↦ h) hA (hx.inv h P.near henv1) (hx.fixApart h.cell_fix) hcell hJ)
-    fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦ ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ fixRun_off d hq) hE⟩, hk⟩
+  refine Eventually.mono (Fixups.fixups_dispatch hpT hd h208 (stop := fun _ ↦ False) (F := F.fixF sb) (fx := F.fx) (vt := addrOf Fix.fixVt) hA (hx.inv h P.near henv1) (hx.fixApart h.cell_fix) hcell hJ)
+    fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦ ⟨hpc, hI, hw, ⟨σ', l', SiteG.Pub.effect h.ctx (hx.job h) hT P hrspm hrdi (fun d _ hq ↦ fixRun_off d hq) hE⟩, hk⟩
 
 end
 

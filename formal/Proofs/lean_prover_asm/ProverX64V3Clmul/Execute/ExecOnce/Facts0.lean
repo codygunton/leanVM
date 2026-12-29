@@ -59,6 +59,7 @@ structure PI (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g24 : g 24 = BitVec.ofNat 64 (48 * (g 23).toNat)
   g25 : g 25 = c.entryAt (g 23).toNat
   none : c.NoTwiceBelow (g 23).toNat
+  g30 : g 30 = BitVec.ofNat 64 c.mf
 
 /-- At `headJ`: stream `j` (ghost 26, `48 j`) against `i`. -/
 structure PJ (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop extends PI c g d where
@@ -74,12 +75,13 @@ structure PC (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop extends
   cmp : (g 29).setWidth 32 = 0 ↔ c.nm ((g 26).toNat / 48) = c.nm (g 23).toNat
 
 /-- At `ok` (`.LBB475_11`): `main_frame` below `MAX_CELLS`, no name given twice; the runtime as at
-the entry. Part P1's start. -/
-structure POk (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop where
+the entry; ghost 30 is `main_frame`. Part P1's start. -/
+structure POk (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   rt : c.fr.RtNow c.σ [] d
   mf : c.mf < maxCells
   none : ¬ c.GivenTwice
+  g30 : g 30 = BitVec.ofNat 64 c.mf
 
 /-- After `format_inner`: a name given twice, the message a new `String` at frame offset `1504`. -/
 structure PF (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop where

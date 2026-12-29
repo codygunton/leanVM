@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountLoop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvFree
@@ -17,6 +18,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadNext
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverAsm.Model.Execute (WalkState Mem Run)
@@ -59,7 +61,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
 theorem end_env (hL : Layout c) (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hv : VecHdrAt st.data.dmem c.ra h m)
     (hb : h.block 40 ⊆ bl) (hk : Kept st.data.dmem d') (hag : ∀ q, ¬ RunEndW c h m q →
       d'.get? q = st.data.dmem.get? q) :
-    Sofar c σ (bl ++ own ++ ab) tb d' ∧ SiteAt c σ tb (bl ++ own ++ ab) d' ∧ RunEnv c σ tb d' ∧ ArgsEnv c σ d' ∧
+    Sofar c σ (bl ++ own ++ ab) tb d' ∧ SiteIn c σ tb (bl ++ own ++ ab) d' ∧ RunEnv c σ tb d' ∧ ArgsEnv c σ d' ∧
       ∀ q, RoByte c q → d'.get? q = st.data.dmem.get? q := by
   have hso := hE.base.sofar
   have hW : ∀ q, RunEndW c h m q → Wable c (bl ++ own ++ ab) q := fun q ↦
@@ -93,13 +95,13 @@ theorem end_env (hL : Layout c) (hE : MergeEnv c i s t yp p n bl own ab σ tb st
 
 /-- **After `end`'s free** (`Drops`): the call, the environments, the objects and the bytes the merge asks for. -/
 theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own ++ ab) tb d)
-    (hsite : SiteAt c σ tb (bl ++ own ++ ab) d) (henv : RunEnv c σ tb d)
+    (hsite : SiteIn c σ tb (bl ++ own ++ ab) d) (henv : RunEnv c σ tb d)
     (hargs : ArgsEnv c σ d) {w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     (ho : ObjsHeld c σ tb d w es bl) (hlv : ∀ b ∈ own ++ ab, b ∈ σ.live ∧ 0 < b.2)
     (hdj : Disjoint (bl ++ own ++ ab)) (hbs : ∀ b, b ∈ bs ↔ b ∈ ab) (D : Drops c [] σ d bs σ' d') :
-    Sofar c σ' (bl ++ own) tb d' ∧ SiteAt c σ' tb (bl ++ own) d' ∧ RunEnv c σ' tb d' ∧ ArgsEnv c σ' d' ∧ ObjsHeld c σ' tb d' w es bl ∧
+    Sofar c σ' (bl ++ own) tb d' ∧ SiteIn c σ' tb (bl ++ own) d' ∧ RunEnv c σ' tb d' ∧ ArgsEnv c σ' d' ∧ ObjsHeld c σ' tb d' w es bl ∧
       (∀ b ∈ own, b ∈ σ'.live) ∧
-      ∀ q, InRange c.R 2448 q ∨ InRegions own q ∨ RoByte c q ∨ InRange c.ra runBytes q → d'.get? q = d.get? q := by
+      ∀ q, InRange c.R 2448 q ∨ InRegions own q ∨ RoByte c q ∨ (∃ r ∈ objRegions c, InRange r.1 r.2 q) → d'.get? q = d.get? q := by
   have hsub : ∀ b ∈ bs, b ∈ bl ++ own ++ ab := fun b hb ↦ List.mem_append_right _ ((hbs b).mp hb)
   have hpw := List.pairwise_append.mp hdj.2
   have hno : ∀ b ∈ bl ++ own, b ∉ bs := fun b hb hbb ↦ by
@@ -137,7 +139,7 @@ theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own 
     · exact not_isNone_of_isSome h2 h'
     · exact roOff q (argsFoot_ro hq) h'
   · exact (mem_of_swap D.live b).mpr ⟨(hlv b (List.mem_append_left _ hb)).1, hno b (List.mem_append_right _ hb)⟩
-  · rcases hq with hq | ⟨r, hr, hq⟩ | hq | hq
+  · rcases hq with hq | ⟨r, hr, hq⟩ | hq | ⟨r, hr, hq⟩
     · exact getFr q hq
     · have hrσ := (hlv r (List.mem_append_left _ hr)).1
       obtain ⟨⟨h1, h2⟩, h3⟩ := hso.live_safe hrσ hq
@@ -145,11 +147,11 @@ theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own 
       exact KeccakGkr.not_inRange_of_apart' (hso.apart.2.2 r hrσ).2.1 (hso.apart.2.2 b (hbl b (hsub b hb))).2.1
         (hpw.2.2 r (List.mem_append_right _ hr) b ((hbs b).mp hb)) hq hin
     · exact getRo q hq
-    · obtain ⟨⟨h1, h2⟩, h3⟩ := hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) hq
+    · obtain ⟨⟨h1, h2⟩, h3⟩ := hso.obj_safe hL hr hq
       refine get q h1 h2 (fun h ↦ h3 (scratchRet_of_scratch (c.call_scratch h))) fun ⟨b, hb, hin⟩ ↦ ?_
       have hbσ := hbl b (hsub b hb)
-      exact KeccakGkr.not_inRange_of_apart' (hL.objs_noWrap (c.ra, runBytes) (by simp [objRegions]))
-        (hso.apart.2.2 b hbσ).2.1 (hso.objsLive (c.ra, runBytes) (by simp [objRegions]) b hbσ) hq hin
+      exact KeccakGkr.not_inRange_of_apart' (hL.objs_noWrap r hr)
+        (hso.apart.2.2 b hbσ).2.1 (hso.objsLive r hr b hbσ) hq hin
 
 /-! ## Output `j` merged -/
 
@@ -173,7 +175,7 @@ theorem OutsHeld.predOff {ob : BitVec 64} {obl : Nat → List Region} {L : Nat} 
   tauto
 
 /-- **Every count put**: the overlay's cells are the scan's full buckets. -/
-theorem itemsPut_all {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : Cut2} (hS : CountSt c x A q g st)
+theorem itemsPut_all [ObPin] {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : Cut2} (hS : CountSt c x A q g st)
     (hI : ItemsPut x q.m x.items.length) {s' w : WalkState GPow} {gs : List SegOut} {g0 : SegOut}
     (h1 : RunSegs (segMachine c.plan) x.p (Pass.bs x.n c.threads) 0 x.yp (some (s', gs))) (h2 : gs[x.j]? = some g0)
     (h3 : mergeAll (segMachine c.plan) x.p (Pass.bs x.n c.threads) ((Pass.bs x.n c.threads).length - 1) 0 s'
@@ -193,19 +195,19 @@ theorem itemsPut_all {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : 
     exact Worker.mem_fullList hy hf
 
 /-- **`OutDone j`** from the merge's facts at the end's memory `st0` and the bytes kept to `3620`. -/
-theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
-    (hnx : NextOut c j st.data.dmem) (hcb : CountsBy s) {s' w w' : WalkState GPow} {gs : List SegOut}
+theorem outDone_of [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
+    (hnx : NextOut c j st.data.dmem) (hcb : HeadBy s) {s' w w' : WalkState GPow} {gs : List SegOut}
     {g : SegOut} {ob : BitVec 64} {obl : Nat → List Region} (hO : MergeOuts c yp p n j own s' gs w g ob obl
       (g.1, taken (midSeg w.1 g (lastOf j gs.length)), g.2.2) st.data.dmem)
     (hmg : segMerge w g p (bnd n c.threads j) (lastOf j gs.length) = some w') {st' : MachineState}
     (hpc : st'.pc = Host.addrOf (c.k + 3620)) (hrsp : rspOf st'.data = c.R) (hdf : st'.data.df = false)
-    (hso : Sofar c σ' (bl ++ own) tb st'.data.dmem) (hsite : SiteAt c σ' tb (bl ++ own) st'.data.dmem)
+    (hso : Sofar c σ' (bl ++ own) tb st'.data.dmem) (hsite : SiteIn c σ' tb (bl ++ own) st'.data.dmem)
     (henv : RunEnv c σ' tb st'.data.dmem) (hargs : ArgsEnv c σ' st'.data.dmem)
     (hobj : ObjsHeld c σ' tb st'.data.dmem w' (c.es0 ++ es') bl) (hlive : ∀ b ∈ own, b ∈ σ'.live)
     (hfr : ∀ q, InRange c.R 2448 q → st'.data.dmem.get? q = st.data.dmem.get? q)
     (how : ∀ q, InRegions own q → st'.data.dmem.get? q = st.data.dmem.get? q)
     (hkit : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → st'.data.dmem.get? q = st.data.dmem.get? q)
-    (hra : AgreeAt st.data.dmem st'.data.dmem (c.ra + 40#64) 8) :
+    (hra : AgreeAt st.data.dmem st'.data.dmem (c.ra + 40#64) 8) (hlk : WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem) :
     OutDone c s t yp p n j es' bl own σ' tb st' := by
   have fa : ∀ {o k : Nat}, o + k ≤ 2448 → AgreeAt st.data.dmem st'.data.dmem (c.R + BitVec.ofNat 64 o) k :=
     fun hon x hx ↦ hfr _ (inRange_off (by omega))
@@ -214,7 +216,7 @@ theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : Pass
   have hoO : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q :=
     fun l hl q ⟨r, hr, hin⟩ ↦ how q ⟨r, hl hr, hin⟩
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1
-  have hO' := hO.move (fun o k ho ↦ fa ho.1) hra hoO hkit
+  have hO' := hO.move (fun o k ho ↦ fa ho.1) hra hoO hkit hlk
   have hbs : (Pass.bs n c.threads).length - 1 = gs.length := by
     unfold Pass.bs
     rw [bounds_length, hO.len, Nat.add_sub_cancel]
@@ -284,12 +286,12 @@ theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : Pass
 
 /-- **The end of output `j`'s merge** (`3480` to `3620`): every event replayed, the counts made serial, the run at `end`,
 `end`'s block freed: `OutDone j` (`kO`); or a stop (`hR`). -/
-theorem mergeEnd_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
-    (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcb : CountsBy s) {it : BitVec 64} {g : Nat → BitVec 64}
+    (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcb : HeadBy s) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {mm : Mem GPow} (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] mm st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kO : ∀ (bl' : List Region) (σ' : RtState) (tb' : Option GPowHdr) (st' : MachineState),
       OutDone c s t yp p n j es' bl' own σ' tb' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -378,13 +380,13 @@ theorem mergeEnd_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (fun b ↦ by rw [List.nil_append]) D
   refine kO q.bl σ3 q.tb st3 (outDone_of hE hS.ev.passE hS.ev.next hcb hO hmg' hpc3 D3.rsp D3.df
     hso3 hsite3 henv3 hargs3 hobj3 hlv3 (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy ↦ ?_)
-    fun y hy ↦ ?_)
+    (fun y hy ↦ ?_) (linksKept_of fun y hy ↦ ?_))
   · exact (hq3 y (.inl hy)).trans (hF.run.same y (C.frOff y hy))
   · obtain ⟨r, hr, hin⟩ := id hy
     exact (hq3 y (.inr (.inl hy))).trans (hF.run.same y (hE.endOff hv hb (.inr (List.mem_append_left _ hr)) hin))
   · exact (hq3 y (.inr (.inr (.inl (hK y hy))))).trans (hro1 y (hK y hy))
   · have hin : InRange c.ra runBytes (c.ra + 40#64 + BitVec.ofNat 64 y) := inRange_off (show 40 + y < 288 by omega)
-    refine (hq3 _ (.inr (.inr (.inr hin)))).trans (hF.run.same _ fun hw ↦ ?_)
+    refine (hq3 _ (.inr (.inr (.inr ⟨(c.ra, runBytes), by simp [objRegions], hin⟩)))).trans (hF.run.same _ fun hw ↦ ?_)
     rcases hw with hw | hw | ⟨k, hk, hw⟩
     · exact KeccakGkr.not_inRange_of_apart' C.nma C.nra C.mara
         (ProverX64V3Clmul.Hints.inRange_sub (o := 760) (show 760 + 4 ≤ 768 by decide) hw) hin
@@ -392,6 +394,16 @@ theorem mergeEnd_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
       exact off_word (o := 276) C.nra (show 40 + y < 288 by omega) (show 276 + 8 ≤ 288 by decide) (.inl (by omega)) hw
     · have hk0 := Nat.zero_lt_of_lt hk
       exact KeccakGkr.not_inRange_of_apart' C.nra (C.noWrap hk0) (C.offRa hk0) hin (C.next_in hk hw)
+  · -- the links' table's words: the end writes the `Mem`'s count of steps alone
+    have hin := linksW_in (a := c.ma) hy
+    refine (hq3 _ (.inr (.inr (.inr ⟨(c.ma, memBytes), by simp [objRegions], hin⟩)))).trans (hF.run.same _ fun hw ↦ ?_)
+    rcases hw with hw | hw | ⟨k, hk, hw⟩
+    · rw [BitVec.add_assoc, show (696#64 : BitVec 64) = BitVec.ofNat 64 696 from rfl, ← BitVec.ofNat_add] at hw
+      exact off_word (o := 760) C.nma (show 696 + y < 768 by omega) (show 760 + 4 ≤ 768 by decide) (.inl (by omega)) hw
+    · exact KeccakGkr.not_inRange_of_apart' C.nma C.nra C.mara hin
+        (ProverX64V3Clmul.Hints.inRange_sub (o := 276) (show 276 + 8 ≤ 288 by decide) hw)
+    · have hk0 := Nat.zero_lt_of_lt hk
+      exact KeccakGkr.not_inRange_of_apart' C.nma (C.noWrap hk0) (C.offMa hk0) hin (C.next_in hk hw)
 
 end
 

@@ -308,6 +308,17 @@ structure SegRunPre [Host] (K : MemWalkKit) (E : DispatchEnv) (rt : Runtime) (S 
   caller, from the process's start by `HoleKept`. -/
   hole : HoleUnmapped m.dmem
 
+/-- **A region of `SegRunPre`'s other read-only objects** (`segRunRoRegions`): data memory, not
+wrapping, off the stack and none of it the runtime's (the callees' `Area` form). -/
+theorem SegRunPre.segRoArea [Host] {K E rt S σ plan prog threads x es bl tb m}
+    (h : SegRunPre K E rt S σ plan prog threads x es bl tb m) {r : Region}
+    (hr : r ∈ segRunRoRegions) :
+    Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧
+      (∀ i < r.2, ¬ scratchRet m (S + segRunFrame) (r.1 + BitVec.ofNat 64 i)) ∧
+      ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) :=
+  let ⟨hm, hn, _, hi⟩ := h.segRo.2.1 r hr
+  ⟨hm, hn, fun i hi' ↦ (hi i hi').1, fun i hi' ↦ (hi i hi').2.1⟩
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce

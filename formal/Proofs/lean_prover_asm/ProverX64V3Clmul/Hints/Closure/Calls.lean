@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Run
 public import ProverX64V3Clmul.Hints.LogMiss.Index
 
@@ -20,7 +21,7 @@ open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib Lea
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
   )
 open ProverX64V3Clmul.Hints.NewProof (handed_mono idx_blocks)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 public section
 
@@ -176,7 +177,7 @@ abbrev withIndex (t : GPow) (ti : Index) : GPow := { t with index := ti }
 
 /-- **`Index::insert(&GPow.index, x, kk)`** from the frame's base, the key `x` (RSI) missed: the
 local `GPow` with `x` inserted at `kk`, in new blocks for its `index` if it grew. -/
-theorem insert_call (C : CCtx c) (hins : ExtendProof.InsertIn c.run AtAllocFailure (c.U + 1232)) {σ : RtState}
+theorem insert_call (C : CCtx c) (hins : ExtendProof.InsertIn c.run AllocAbort (c.U + 1232)) {σ : RtState}
     {h : GPowHdr} {t : GPow} {st : MachineState} (cr : CCarry c σ (h.blocks t) st.data)
     (hg : GPowAt st.data.dmem c.loc h t) (hinv : t.Inv) (hr : rspOf st.data = c.base)
     (hdf : st.data.df = false) (hrdi : reg st.data .rdi = c.idx)
@@ -184,7 +185,7 @@ theorem insert_call (C : CCtx c) (hins : ExtendProof.InsertIn c.run AtAllocFailu
     (hfind : t.index.find (FindProof.kOf (reg st.data .rsi)) = none) {kk : Nat}
     (hkk : ((reg st.data .rdx).setWidth 32).toNat = kk) {env : Env} {next : Int64}
     (hpc : PcOk env (.call indexInsertLabel) next st) {R : MachineState → Prop}
-    (hstop : ∀ st', AtAllocFailure st' → Eventually c.run.tr R st')
+    (hstop : ∀ st', AllocAbort st' → Eventually c.run.tr R st')
     (cont : ∀ st' σ' (hi : IndexHdr), st'.pc = next → rspOf st'.data = c.base + 8#64 →
       st'.data.df = false →
       CCarry c σ' ({ h with index := hi }.blocks

@@ -12,8 +12,8 @@ ONE PROOF FOR EVERY TABLE of what the pool's contract's `DrainEnd` says, from th
 wait's end (the runtime `σ2`, the lines `l2`), and after the release (`XRelL`):
 
 - `job_poolKeep`: a byte off `DrainEnd.run`'s exceptions (`drain`'s stack, the `Pool`, `LateFree`, `RtMem` at the view) is as in `doneTo`
-  of the view; `PoolWay.poolRt`: none of the `Pool`'s bytes is `RtMem`.
-- `job_wayOut`: `PoolWay` at `dout` for `σ2` and `l2`: the view's, then the dispatch's step (`CallSince.dispatch`); the `Pool`'s `workers`
+  of the view; `PoolWayNew.poolRt`: none of the `Pool`'s bytes is `RtMem`.
+- `job_wayOut`: `PoolWayNew` at `dout` for `σ2` and `l2`: the view's, then the dispatch's step (`CallSince.dispatch`); the `Pool`'s `workers`
   and `len` words, the vtables' `call` slots, the statics, `WORKER_ID`, the words only the threads read and the dispatcher's entry of the
   array are the view's (none is an exception or a row: a row's byte is `DSrc`, so `Loose` at the entry, and these are not).
 - `job_poolOut`: the `Pool`'s words from `p + 536` to `p + 560` at `dout` are the view's. `job_relFree`: so after the release the dispatch
@@ -42,9 +42,9 @@ variable [Host] {tb : Tbl} {K : BitVec 64 → Prop} {rt : Runtime} {S Sw Sd : Na
   {σT σ σL : RtState} {d0 dJ : DataMem} {m0 : MachineData} {hv hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
   {l : Nat → BitVec 64 × Nat} {job : Job} {pr : Reg64}
 
-/-- **A byte of the `Pool` is not `RtMem`** where `PoolWay` holds, for its runtime `σ` and lines `l`: mapped there (`pool_mapped`),
-and neither `σ`'s nor in a line of `l` (those are `Loose` at the entry, `PoolWay.since`; the `Pool`'s bytes are not). -/
-theorem PoolWay.poolRt (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {d : DataMem} (hway : PoolWay rt C m σ l d)
+/-- **A byte of the `Pool` is not `RtMem`** where `PoolWayNew` holds, for its runtime `σ` and lines `l`: mapped there (`pool_mapped`),
+and neither `σ`'s nor in a line of `l` (those are `Loose` at the entry, `PoolWayNew.since`; the `Pool`'s bytes are not). -/
+theorem PoolWayNew.poolRt (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {d : DataMem} (hway : PoolWayNew rt C m σ l d)
     {q : BitVec 64} (hq : InRange C.p ProverAsm.Runtime.poolBytes q) : ¬ RtMem σ C.T l d q := by
   have E := h.entry hT .xor
   have hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q := Or.inl (Or.inl ⟨hT, .inl hq⟩)
@@ -89,18 +89,18 @@ theorem job_poolKeep {md : MachineData} (hrdi : reg md .rdi = C.p) (hjob : job.t
     · exact hl hx
     · exact hrm hx
 
-/-- **`PoolWay` at the wait's `out`** (x86-64): from the view `md`'s `PoolWay` for the job's runtime `σ` and the loop's
+/-- **`PoolWayNew` at the wait's `out`** (x86-64): from the view `md`'s `PoolWayNew` for the job's runtime `σ` and the loop's
 lines `l`, the pool contract's `DrainEnd` to `dout` with the runtime `σ2` and the lines `l2`, and the workers' array as `Woken`
 says. -/
 theorem job_wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : JobLoop tb K rt S C m σT d0 m0 σL hv l)
     (hA : AState rt S m K (tblCtx C tb σT d0) σ hc cp (chunksOf (tblCtx C tb σT d0).E) (chunksOf (tblCtx C tb σT d0).E) dJ)
     {st : MachineData} (J : JobSt S C m tb hv dp cp σ st) {md : MachineData}
-    (w1 : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p) (hjob : job.tasks = (tLayout tb C hv dp cp).n) {dout : DataMem} {σ2 : RtState}
+    (w1 : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p) (hjob : job.tasks = (tLayout tb C hv dp cp).n) {dout : DataMem} {σ2 : RtState}
     {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff tb.kind cp (tLayout tb C hv dp cp).bytes (tLayout tb C hv dp cp).pos
       (tLayout tb C hv dp cp).len (tLayout tb C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
       { md with dmem := dout } σ2 l2)
-    (hwk : Woken C.T C.wp σ.thr md.dmem dout) : PoolWay rt C m σ2 l2 dout := by
+    (hwk : Woken C.T C.wp σ.thr md.dmem dout) : PoolWayNew rt C m σ2 l2 dout := by
   have hP := h.toAppendCallPre
   have E := h.entry hT .xor
   have PP := h.pool hT
@@ -271,6 +271,10 @@ theorem job_wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : Jo
   refine
     { since := w1.since.trans ds
       live := fun b hb hnl hnr ↦ hlive2 b (w1.live b hb hnl hnr) fun i hi e ↦ ?_
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ σ.live
+        · exact w1.new b hb' hn q hq
+        · exact w1.since.loose (.inl (hD.step.2.2.2.2.2.1 b hb hb' q hq))
       workers := w1.workers.of_agree fun i hi ↦
         poolW (by unfold poolWorkers; omega) (by unfold poolWorkers; omega) (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
       len := w1.len.of_agree fun i hi ↦
@@ -279,7 +283,7 @@ theorem job_wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : Jo
       ro := fun q hq ↦ (roEq q hq).trans (w1.ro q hq)
       rt := hrt2
       tls := htls2 }
-  -- A block live at the entry that `PoolWay` keeps is no line of `l`: a line's bytes are `Loose`, the block's are not.
+  -- A block live at the entry that `PoolWayNew` keeps is no line of `l`: a line's bytes are `Loose`, the block's are not.
   have hla := h.la
   have hpos : 0 < b.2 := (hla.2.2 _ hb).2.2.2.2.1
   have hq0 : InRange b.1 b.2 b.1 := by unfold InRange; simp; omega
@@ -300,7 +304,7 @@ theorem job_wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : Jo
 theorem job_poolOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : JobLoop tb K rt S C m σT d0 m0 σL hv l)
     (hA : AState rt S m K (tblCtx C tb σT d0) σ hc cp (chunksOf (tblCtx C tb σT d0).E) (chunksOf (tblCtx C tb σT d0).E) dJ)
     {st : MachineData} (J : JobSt S C m tb hv dp cp σ st) {md : MachineData}
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p) (hjob : job.tasks = (tLayout tb C hv dp cp).n) {dout : DataMem} {σ2 : RtState}
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p) (hjob : job.tasks = (tLayout tb C hv dp cp).n) {dout : DataMem} {σ2 : RtState}
     {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff tb.kind cp (tLayout tb C hv dp cp).bytes (tLayout tb C hv dp cp).pos
       (tLayout tb C hv dp cp).len (tLayout tb C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
@@ -357,7 +361,7 @@ mutex's poison bytes and payload are `0` (`hpz`, `hrf`), the dispatch's `DrainEn
 theorem job_relFree (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (hE : JobLoop tb K rt S C m σT d0 m0 σL hv l)
     (hA : AState rt S m K (tblCtx C tb σT d0) σ hc cp (chunksOf (tblCtx C tb σT d0).E) (chunksOf (tblCtx C tb σT d0).E) dJ)
     {st : MachineData} (J : JobSt S C m tb hv dp cp σ st) {md : MachineData}
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
     (hpz : WordAt md.dmem (C.p + BitVec.ofNat 64 540) 1 0) (hrf : ResultFree C md.dmem) (hjob : job.tasks = (tLayout tb C hv dp cp).n) {dout : DataMem} {σ2 : RtState}
     {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff tb.kind cp (tLayout tb C hv dp cp).bytes (tLayout tb C hv dp cp).pos
@@ -399,7 +403,7 @@ end
 
 end ProverX64V3Clmul.Trace.Append.Body
 
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.poolRt
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWayNew.poolRt
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.job_poolKeep
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.job_wayOut
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.job_poolOut

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndFree
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
 
@@ -18,6 +19,7 @@ The invariant, against `OutDone j`:
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 open ProverAsm.Runtime
@@ -42,10 +44,10 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The counts and the end of output `j`'s merge** (3480 to 3620): every event replayed, the counts are made serial, the
 run is set to `end`, `end`'s block is given back. -/
-theorem counts_stage (C : Callees c) (hcb : CountsBy s) (hg : BaseG c it g)
+theorem counts_stage [ObPin] (C : Callees c) (hcb : HeadBy s) (hg : BaseG c it g)
     (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       ∃ bl' σ' tb', OutDone c s t yp p n j es' bl' own σ' tb' st') st :=
   mergeEnd_walk C.code C.layout C.kit C.table0 C.grow C.free hcb hg h hA (fun _ ↦ .inl) fun bl' σ' tb' _ h ↦
     .done _ (.inr ⟨bl', σ', tb', h⟩)

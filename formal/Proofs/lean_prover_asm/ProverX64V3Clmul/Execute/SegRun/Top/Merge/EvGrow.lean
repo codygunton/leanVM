@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvStore
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.MemStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
@@ -15,6 +16,7 @@ kept; or a stop.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (WalkState Mem)
@@ -47,7 +49,7 @@ private theorem gMem_keep {E : Env} {d : MachineData} {x : Nat} (h1 : x ≠ 64) 
 /-- **`Mem::grow(k)`** from a leaf of the cut `A` that writes only scratch words, each of its
 windows in the function's blocks: `EvAt` at the return's join `evJ i'` with memory `m.grow k` (`kB`), the model's step `hstep` given; or a
 stop (`hR`). -/
-theorem EvAt.grow (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
+theorem EvAt.grow [ObPin] (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame)) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
     (hg : BaseG c it g) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel) {rest : List (Nat × Nat)}
@@ -71,7 +73,7 @@ theorem EvAt.grow (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.
         mergeEvs l m run ks (midSeg w.1 g (lastOf j gs.length)) p (bnd n c.threads j) (lastOf j gs.length) =
           mergeEvs l (m.grow k) run ks (midSeg w.1 g (lastOf j gs.length)) p (bnd n c.threads j)
             (lastOf j gs.length))
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kB : ∀ (bl' : List Region) (σ' : RtState) (tb' : Option GPowHdr) (g' : Nat → BitVec 64) (st' : MachineState),
       BaseG c it g' → EvAt c i' s t yp p n j es' bl' own ab σ' tb' l (m.grow k) st' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH (evJ i') (fun _ _ ↦ True) g' st' c.rel → g' 45 = g 45 →
@@ -124,7 +126,7 @@ theorem EvAt.grow (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.
   have hEr : ∀ r < 13, E.regions[r]? = (Top.baseRegions c)[r]? := fun r hr ↦ by
     show (A.regions g)[r]? = _
     rw [hRg, List.getElem?_append_left (by rw [baseRegions_length]; exact hr)]
-  refine (At2.callS (Stp := AtStop) (B := evJ i') (H' := NoH)
+  refine (At2.callS (Stp := AllocAbort) (B := evJ i') (H' := NoH)
     (Pc := fun m1 ↦ MemCallPre c.rt (c.S + walkFrame) σ (reg m1 .rdi) hm0 (gless m) tb m1 ∧
       (reg m1 .rsi).toNat < 2 ^ 32 ∧ (gless m).used ≤ (reg m1 .rsi).toNat)
     (Qc := fun m1 m' ↦ MemCallPost c.rt (c.S + walkFrame) σ (reg m1 .rdi) hm0 (gless m) tb
@@ -183,7 +185,7 @@ theorem EvAt.grow (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.
         simp only [List.mem_append]
         tauto
     have hE2 : EvAt c i' s t yp p n j es' (hm'.blocks (gless (m.grow k)) ++ rs) own ab σ' tb' l (m.grow k) st2 :=
-      hcont hB (List.suffix_refl _) hstep (base_of_at2 hA2 rfl hL hdf2 hsoF)
+      hcont hB ⟨List.suffix_refl _, h.room⟩ hstep (base_of_at2 hA2 rfl hL hdf2 hsoF)
     refine kB _ σ' tb' _ st2 hg' hE2 { hA2 with p := trivial } e45 hsv (fun o k ho x hx ↦ ?_)
       (fun l hl q ⟨b, hb, hin⟩ ↦ (hB.quiet q (quiet_live hL hso1 (List.mem_append_right _ (hl hb))
         (hrest b (List.mem_append_right _ (hl hb))) hin)).1) fun q hq ↦ (hB.quiet q (quiet_ro hso1 (hK q hq))).1

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegWalk.Held
 public import ProverX64V3Clmul.Execute.ErrConsts
 public import ProverAsm.Model.Execute.Emit
@@ -29,8 +30,8 @@ hypotheses of its proof (`Execute/SegWalk/Pieces.lean` lists every callee):
 A function on the segment is a call on its machine (`SegCallPre`, `SegCallPost`,
 `Execute/SegWalk/Held.lean`) that steps the model's `SegMem GPow`. Each contract is a
 `SpecOrStop` over the stack `S` its proof needs; a panic or an allocation failure ends the run at a
-stop entry (`KeccakInputSpec` and `PlaceValueSpec`, which stop at most on an allocation failure, are
-`SpecOrAlloc`s, `Shim/Spec.lean`'s, whose `SpecOrAlloc.orStop` makes them `SpecOrStop`s). The faults' bytes
+stop entry (`KeccakInputSpec` always returns: a `Spec`; `PlaceValueSpec` stops only at a failed allocation: a
+`SpecOrAbort`, `Runtime/AllocAbort.lean`'s). The faults' bytes
 (`enum Fault`, 72 bytes): the tag (`u32`) at `0`, `2` `NotInK`, `3` `NotAGPower`, `5` `Witness`,
 `9` `KeccakInput` (its cell, `u32`, at `4`); a `Result<_, Fault>`'s `Ok` is the tag's niche
 `u32::MAX`. An `ExecError` (104 bytes): the site's `String` at `0`, the fault at `24`, the pc
@@ -185,7 +186,7 @@ def SiteFormatPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m'
 `String`; its content is not assumed. A failed allocation ends at a stop entry. An instance of
 `FormatInnerSpec` (`Execute/FormatOf.lean`). -/
 def SiteFormatSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrStop (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
+  ∀ σ, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! formatInnerLabel) (SiteFormatPre rt S σ) (SiteFormatPost rt S σ)
 
 /-- **The program's sites' bytes are a call's to read**: none of the runtime's, none of the call's
 stack or its return address. -/
@@ -264,7 +265,7 @@ bytes `SitesOff`) and the strings `ExecError::new` reads (`ErrConstsAt`), as its
 asks; the result not the runtime's after, the hole left alone (`HoleKept`). Only the fault's first 8
 bytes are stated. -/
 def KeccakFaultSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (cell : Nat), SpecOrStop (Kraken.label! keccakFaultLabel)
+  ∀ σ (cell : Nat), ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! keccakFaultLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       OutOk σ m S (reg m .rdi) errBytes ∧ (reg m .r8).toNat ≤ 16 ∧
       WordAt m.dmem (reg m .rcx + BitVec.ofNat 64 (4 * (reg m .r8).toNat)) 4 cell ∧
@@ -392,10 +393,9 @@ changed only in the result, the hole left alone (`HoleKept`); `Ok` (tag `0` at `
 (tag `1`) of a cell's index, below 17, at `8`, where `keccakInputOf` has none. (`walk::<Mem>`'s
 `KECCAK` copies the fill from `672(%rsp)`, its result's `208`, to `2072(%rsp)` for the row.) The reads'
 272 bytes are, as the result, data memory off the stack and not the runtime's (`OutOk`): both callers have
-them in their frames. The call allocates nothing and its bounds check never fails, so it always returns
-(`SpecOrAlloc`). -/
+them in their frames. The call allocates nothing and its bounds check never fails, so it always returns. -/
 def KeccakInputSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (fl : KeccakFlags) (reads : List (K × K)), SpecOrAlloc (Kraken.label! keccakInputLabel)
+  ∀ σ (fl : KeccakFlags) (reads : List (K × K)), Spec (Kraken.label! keccakInputLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ OutOk σ m S (reg m .rdi) inputBytes ∧
       FlagsArg (reg m .rsi) fl ∧ reads.length = 17 ∧ OutOk σ m S (reg m .rdx) (16 * 17) ∧
       LimbsAt m.dmem (reg m .rdx) reads ∧
@@ -426,10 +426,10 @@ live), and the fills `[fill_b, part_b, part_a, fill_a]` (`keccak.rs:158-172`, `p
 (`keccak.rs:155`) never fails; a failed allocation is a stop. The call reads `prior`, the lanes and
 its pools (`placeValueTables`, `TablesAt`), each `ReadOk` and apart from the result.
 `.LCPI195_0`, read by an aligned move, is 32-byte aligned (`tableAlign`). The run stops only where
-an allocation fails (`SpecOrAlloc`), and leaves the hole alone (`HoleKept`). -/
+an allocation fails (`SpecOrAbort`), and leaves the hole alone (`HoleKept`). -/
 def PlaceValueSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (prior : List (K × K)) (lanes : KeccakState) (c : Fin 8),
-    SpecOrAlloc (Kraken.label! placeValueLabel)
+    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! placeValueLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
       OutOk σ m S (reg m .rdi) placedBytes ∧
       (reg m .rdx).toNat = prior.length ∧ LimbsAt m.dmem (reg m .rsi) prior ∧

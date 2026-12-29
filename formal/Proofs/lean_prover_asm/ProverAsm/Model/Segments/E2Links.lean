@@ -444,13 +444,13 @@ variable {T : Type} [GPowTable T] [SharedGPowTable T] [LawfulGPowTable T] {plan 
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **A segment's cell is not linked at the dispatch's start**: it has no link there
 (`unseenIsEmpty`), and a linked cell has one. -/
-theorem segCell_not_linked (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem segCell_not_linked (hq : DispatchReady plan threads p n v)
     (hv : v.1.LinkedLinks) {j k : Nat} (hj : j < segmentCount n threads)
     (hkj : SegCells p (bounds n (segmentCount n threads)) j k) :
     ((dispatchStart plan v p n).1.cells k).state ≠ .linked := by
   intro hlk
   have h := segCells_owns hq hj hkj
-  obtain ⟨_, _, -, -, -, -, -, -, hun⟩ := prep_ready hq
+  have hun := hq.unseen
   have hun' : unseenIsEmpty v p (bounds n (segmentCount n threads)) = true := hun
   unfold unseenIsEmpty at hun'
   simp only [Bool.and_eq_true, List.all_eq_true] at hun'
@@ -482,7 +482,7 @@ theorem segCell_not_linked (hq : prep (execDriver plan) threads s (.ready p n v)
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **No cell of a segment from `c` on is linked in the serial `t`**: segment `c`'s are as it
 started, the dispatch start's or written arguments, and the later ones the dispatch start's. -/
-theorem later_t_not_linked (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem later_t_not_linked (hq : DispatchReady plan threads p n v)
     (hv : v.1.LinkedLinks)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hc : c < segmentCount n threads) {k : Nat}
@@ -496,7 +496,7 @@ theorem later_t_not_linked (hq : prep (execDriver plan) threads s (.ready p n v)
     · rw [h]; exact segCell_not_linked hq hv hc hkc
     · rw [h]
       obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
-      rw [(prep_args hq a ha).2]; nofun
+      rw [(hq.args a ha).2]; nofun
   · obtain ⟨j, hj, hj', hkj⟩ := hk
     have hjc : c < j := by
       rcases Nat.eq_or_lt_of_le hj with rfl | h
@@ -508,7 +508,7 @@ theorem later_t_not_linked (hq : prep (execDriver plan) threads s (.ready p n v)
 omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- **A link of `m` joins two cells linked in `m`, out of the segments from `c` on, and goes back
 along `m`'s links.** -/
-theorem m_link (hq : prep (execDriver plan) threads s (.ready p n v)) (hv : v.1.LinkedLinks)
+theorem m_link (hq : DispatchReady plan threads p n v) (hv : v.1.LinkedLinks)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hσt : MemRel t.1 σt) (hc : c < segmentCount n threads) {x y : Nat} (h : y ∈ m.1.links x) :
     (m.1.cells x).state = .linked ∧ (m.1.cells y).state = .linked ∧
@@ -537,9 +537,9 @@ theorem m_link (hq : prep (execDriver plan) threads s (.ready p n v)) (hv : v.1.
   refine ⟨by rw [hrel.cellsOut x hnx]; exact hlx, by rw [hrel.cellsOut y hny]; exact hly, ?_⟩
   exact reflTransGen_of_steps (fun a b hab ↦ hrel.linksOut a b hab) (hσt.conn y x i hyi hi hiv)
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- Segment `c`'s own cell is, in the merged memory, as segment `c` ended. -/
-theorem own_m_cells (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem own_m_cells (hq : DispatchReady plan threads p n v)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hc : c < segmentCount n threads)
     (hoff : MemOff (fun k ↦ ∃ j, 0 + c < j ∧ j + 1 < (bounds n (segmentCount n threads)).length ∧
@@ -551,13 +551,13 @@ theorem own_m_cells (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready
   refine hoff.1 x ?_
   rintro ⟨j, hj, hj', hkj⟩
   have hjs : j < segmentCount n threads := by rw [bounds_length] at hj'; omega
-  have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hkj) hown
+  have := owns_unique hq hjs hc (segCells_owns hq hjs hkj) hown
   omega
 
-omit [SharedGPowTable T] in
+omit [SharedGPowTable T] [LawfulGPowTable T] in
 /-- Segment `c`'s own cells are not linked at its start: the dispatch start's, which are not, or
 written arguments. -/
-theorem segInit_own_not_linked (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem segInit_own_not_linked (hq : DispatchReady plan threads p n v)
     (hv : v.1.LinkedLinks) (hc : c < segmentCount n threads)
     (hsi : MemOff (fun k ↦ ∃ j, 0 ≤ j ∧ j < 0 + c ∧
       SegCells p (bounds n (segmentCount n threads)) j k) (dispatchStart plan v p n).1 si.1)
@@ -569,16 +569,17 @@ theorem segInit_own_not_linked (Ar : Arms T) (hq : prep (execDriver plan) thread
       refine hsi.1 k ?_
       rintro ⟨j, -, hj, hkj⟩
       have hjs : j < segmentCount n threads := by omega
-      have := owns_unique Ar hq hjs hc (segCells_owns hq hjs hkj) ((ownIn_segOwn hc).1 hk)
+      have := owns_unique hq hjs hc (segCells_owns hq hjs hkj) ((ownIn_segOwn hc).1 hk)
       omega
     rw [hsk]
     exact segCell_not_linked hq hv hc (.inl hk)
   · rw [h]
     obtain ⟨a, ha, rfl⟩ := List.mem_map.1 hx
-    rw [(prep_args hq a ha).2]; nofun
+    rw [(hq.args a ha).2]; nofun
 
+omit [LawfulGPowTable T] in
 /-- **E2c's `hl`**: a link of the merge's start joins two linked cells of `m`. -/
-theorem hl_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem hl_of (hq : DispatchReady plan threads p n v)
     (hv : v.1.LinkedLinks)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hσt : MemRel t.1 σt) (hc : c < segmentCount n threads)
@@ -600,12 +601,12 @@ theorem hl_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v
       rw [← segInit_own si, ← hown]; exact hx
     have hy' : ownIn (segOwn p (bounds n (segmentCount n threads)) c) y = true := by
       rw [← segInit_own si, ← hown]; exact hy
-    rw [own_m_cells Ar hq hrel hc hoff hx', own_m_cells Ar hq hrel hc hoff hy']
+    rw [own_m_cells hq hrel hc hoff hx', own_m_cells hq hrel hc hoff hy']
     exact ⟨h1, h2⟩
 
 omit [LawfulGPowTable T] in
 /-- **E2c's `hr`**: a link of the merge's start is reached back along its links. -/
-theorem hr_of (hq : prep (execDriver plan) threads s (.ready p n v)) (hv : v.1.LinkedLinks)
+theorem hr_of (hq : DispatchReady plan threads p n v) (hv : v.1.LinkedLinks)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (hσt : MemRel t.1 σt) (hc : c < segmentCount n threads)
     (hw : Walk (segInterp plan) (p.stop ((bounds n (segmentCount n threads)).getD (c + 1) 0))
@@ -636,11 +637,12 @@ theorem hr_of (hq : prep (execDriver plan) threads s (.ready p n v)) (hv : v.1.L
     simp only [hy', ↓reduceIte, List.mem_append, List.mem_filter]
     exact .inr ⟨hback, hx⟩
 
+omit [LawfulGPowTable T] in
 /-- **E3's `hm1Linked`**: a linked cell outside the later segments of the replay's result has a
 link. The merge's start has: a cell out of the segments from `c` on is `t`'s, whose link `m`
 reaches; one of segment `c`'s is as the segment ended, with its own links installed. The replay
 keeps it (`Mem.LinkedOn.replayAll`). -/
-theorem hm1Linked_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.ready p n v))
+theorem hm1Linked_of (hq : DispatchReady plan threads p n v)
     (hv : v.1.LinkedLinks)
     (hrel : MergeRel p (bounds n (segmentCount n threads)) gs c (dispatchStart plan v p n) s' m t)
     (htLL : t.1.LinkedLinks) (hc : c < segmentCount n threads)
@@ -662,7 +664,7 @@ theorem hm1Linked_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
     refine segWalk_pres SegMem.ownLinked_preserves hw fun k hk hl ↦ ?_
     have hk' : ownIn (segOwn p (bounds n (segmentCount n threads)) c) k = true := hk
     simp only [SegMem.view, hk, ↓reduceIte] at hl
-    exact absurd hl (segInit_own_not_linked Ar hq hv hc hsi hk')
+    exact absurd hl (segInit_own_not_linked hq hv hc hsi hk')
   intro x hx hl
   rw [mergeMem0_cells] at hl
   by_cases hxc : Later p (bounds n (segmentCount n threads)) c x
@@ -674,7 +676,7 @@ theorem hm1Linked_of (Ar : Arms T) (hq : prep (execDriver plan) threads s (.read
       · exact absurd ⟨j, h, hj', hkj⟩ hx
     subst hjc
     have ho := segCells_ownIn hq hc x hkj
-    rw [own_m_cells Ar hq hrel hc hoff ho] at hl
+    rw [own_m_cells hq hrel hc hoff ho] at hl
     have hog : g.2.1.ownIn x = true := by
       have : ownIn g.2.1.own x = true := by rw [hown]; exact ho
       exact this

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaMem
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldFree
@@ -20,6 +21,7 @@ segment used more than memory (`2766`), then the links' move (`2767`, `Merge.Mid
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
@@ -74,7 +76,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **`Mid` but the ensured memory**, at directive `i`: the scan's end. The objects hold the merged memory
 `w.1`, `end`'s block `ab` holds none of what the environments and the kit read. -/
-structure Ends (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure Ends [ObPin] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (mm : Mem GPow) (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own ab σ tb st
@@ -93,7 +95,7 @@ structure Ends (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg
       (c.es0 ++ es') bl
 
 /-- **The scan's end** at a cut `C` of the serial part's shape. -/
-theorem DeltaAt.ends (hL : Layout c) {C : Cut2} {i : Nat} {regs : List (Reg64 × Sym)}
+theorem DeltaAt.ends [ObPin] (hL : Layout c) {C : Cut2} {i : Nat} {regs : List (Reg64 × Sym)}
     {words : List Write} {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)} {ro born : List Nat}
     {vregs : List (RegMm × List Sym)} {ret : Nat} {labs : List (Label × Nat)}
     {bnds : List (Sym × Nat)} {dty : List (Nat × Nat × Nat)}
@@ -132,7 +134,7 @@ theorem DeltaAt.ends (hL : Layout c) {C : Cut2} {i : Nat} {regs : List (Reg64 ×
     exact hD.frame (o := 936) hD.word (by decide)
 
 /-- `Mid` when memory already covers the segment's cells. -/
-theorem Ends.mid {ab : List Region} {σ : RtState}
+theorem Ends.mid [ObPin] {ab : List Region} {σ : RtState}
     (h : Ends c 2767 s t yp p n j es' bl own ab σ tb mm st)
     (hu : ∀ (s' : WalkState GPow) (gs : List SegOut) (g : SegOut),
       RunSegs (segMachine c.plan) p
@@ -147,7 +149,7 @@ theorem Ends.mid {ab : List Region} {σ : RtState}
 
 /-- **The return of `Mem::grow`** from `Ends`, its model given (`hO`, `hmg`): the memory at the call `d1` is
 the cut's off the callee's stack; the caller gives the objects (`hobj`) and `Base` at `2767`. -/
-theorem Ends.grown (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : List Region}
+theorem Ends.grown [ObPin] (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : List Region}
     {σ σ' : RtState} {hm hm' : MemHdrs} {tb' : Option GPowHdr} {d1 : DataMem} {st' : MachineState}
     (h : Ends c i s t yp p n j es' bl own ab σ tb mm st)
     {s' w : WalkState GPow} {gs : List SegOut} {g : SegOut} {ob : BitVec 64}
@@ -160,7 +162,7 @@ theorem Ends.grown (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : List Reg
     (hbl : bl = hm.blocks (gless mm) ++ rs) (hrs : ∀ b ∈ rs, b ∉ hm.blocks (gless mm))
     (hs1 : ∀ q, ¬ c.callStk q → d1.get? q = st.data.dmem.get? q) (hk1 : Kept st.data.dmem d1)
     (hso1 : Sofar c σ (hm.blocks (gless mm) ++ (rs ++ (own ++ ab))) tb d1) (henv1 : RunEnv c σ tb d1)
-    (hargs1 : ArgsEnv c σ d1)
+    (hargs1 : ArgsEnv c σ d1) (hM : MemHeld σ d1 c.ma hm (gless mm) tb)
     (hB : MemBack c σ σ' hm hm' (gless mm) (gless (mm.grow (g.2.1.used - 1))) tb tb'
       (rs ++ (own ++ ab)) d1 st'.data.dmem)
     (hobj : ObjsHeld c σ' tb' st'.data.dmem (mm.grow (g.2.1.used - 1),
@@ -175,7 +177,9 @@ theorem Ends.grown (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : List Reg
     rw [hmm, ite_eq_left hlt, ite_eq_left (by omega)]
   refine ⟨⟨hE, h.passE, h.aEnd.agree (fun i hi ↦ hf 128 8 (by decide) i hi)
       (ho ab (List.subset_append_right _ _)), s', gs, w, g, ob, obl,
-    hO.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk, hmg,
+    hO.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk
+      ((linksKept_of fun i hi ↦ hs1 _ fun h' ↦ (h.env.base.sofar.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)).2
+        (scratchRet_of_scratch (c.call_scratch h'))).trans (hB.linksKept hM)), hmg,
     by rw [he]; exact hobj⟩, h.held.agree fun u hu ↦ ?_, fun ob' h' ↦ ?_⟩
   · have h1 := hf u 1 (by omega) 0 (by omega)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
@@ -293,14 +297,14 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`ensure`** (`2758` to `2767`): `Mid`, or a stop of `Mem::grow` stops the run (`hR`). -/
-theorem ensure_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem ensure_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame)) (hg : BaseG c it g)
     (hs : SeedsOk c p n j yp) (hh : HeldOk c p n j yp)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEnsure
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held
         (passed T (oview T).fullList.length) (DEndQ T mm held)) g st c.rel) {R : MachineState → Prop}
-    (hR : ∀ st', AtStop st' → R st')
+    (hR : ∀ st', AllocAbort st' → R st')
     (kM : ∀ (bl' ab : List Region) (σ' : RtState) (tb' : Option GPowHdr) (g' : Nat → BitVec 64)
       (st' : MachineState), BaseG c it g' → Mid c s t yp p n j es' bl' own ab σ' tb' st' →
       HeldW c p n j yp st'.data.dmem → NextOut c j st'.data.dmem →
@@ -431,7 +435,7 @@ theorem ensure_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     have hin := List.mem_append_left ab hO.blocks.1
     exact quiet_live hL hsoB (b := (ob, outBytes * gs.length)) (List.mem_append_right _ hin)
       (hrest _ (List.mem_append_right _ hin)) (by rw [h45]; exact slot_in hj hi)
-  refine (At2.callS (Stp := AtStop) (B := cLinks0) (H' := NoH)
+  refine (At2.callS (Stp := AllocAbort) (B := cLinks0) (H' := NoH)
     (Pc := fun m ↦ MemCallPre c.rt (c.S + walkFrame) σ (reg m .rdi) hm0 (gless mm) tb m ∧
       (reg m .rsi).toNat < 2 ^ 32 ∧ (gless mm).used ≤ (reg m .rsi).toNat)
     (Qc := fun m m' ↦ MemCallPost c.rt (c.S + walkFrame) σ (reg m .rdi) hm0 (gless mm) tb
@@ -466,7 +470,7 @@ theorem ensure_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     have hsoF : Sofar c σ' (hm'.blocks (gless (mm.grow (gj.2.1.used - 1))) ++ rs ++ own ++ ab) tb'
         st2.data.dmem := Sofar.congr hB.after fun _ ↦ mem_rotate
     obtain ⟨hMid, hHW, hNx⟩ := (hE.grown hL hK hO hmm hmg hlt hbl hrs0 hs1' hk1 hsoB henv1
-      hargs1 hB (hcont hsoB hB) (base_of_at2 hA2 rfl hL hdf2 hsoF))
+      hargs1 hM hB (hcont hsoB hB) (base_of_at2 hA2 rfl hL hdf2 hsoF))
     exact kM _ ab σ' tb' _ st2 hg' hMid hHW hNx hlo' hkit { hA2 with p := trivial }
 
 end

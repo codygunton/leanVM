@@ -5,10 +5,10 @@ public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushFin
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: a table before its row's push
 
-`PreRow d a y n`: table `y` at `a` before the push of row `n`, as `RowTableAt` but with
+`PreRow d a y n`: table `y` at `a` before the push of row `n`, as `RowTableAl` but with
 `n / 2^14 + 1` chunks, the last with room (`n % 2^14` rows). Both ways to the last chunk give it:
 `preRow_of` (no new chunk, `n % 2^14 ≠ 0`) and `preRow_new` (a new chunk, `n % 2^14 = 0`).
-`postRow y n`, the last chunk's length raised and the count `n + 1`, is `RowTableAt` where memory
+`postRow y n`, the last chunk's length raised and the count `n + 1`, is `RowTableAl` where memory
 holds those two words and agrees elsewhere on the table's headers (`postRow_at`); it has `y`'s
 blocks (`postRow_blocks`).
 -/
@@ -31,6 +31,7 @@ structure PreRow (d : DataMem) (a : BitVec 64) (y : RowTable) (n : Nat) : Prop w
   lens : ∀ i (hi : i < y.chunks.length), y.chunks[i].2 = min chunkRows (n - chunkRows * i)
   nChunks : y.chunks.length = n / chunkRows + 1
   cap : 24 * y.outer.cap.toNat < 2 ^ 63
+  align : y.Aligned
 
 /-- The last chunk's header (`VecHdr.cap` `0` for no chunk). -/
 def lastHdr (y : RowTable) (n : Nat) : VecHdr := (y.chunks[n / chunkRows]?.map Prod.fst).getD ⟨0, 0⟩
@@ -86,7 +87,7 @@ theorem postRow_at {d d' : DataMem} {a : BitVec 64} {y : RowTable} {n : Nat}
     (hagO : ∀ p, InRange y.outer.ptr (24 * y.chunks.length) p →
       ¬ InRange (y.outer.ptr + BitVec.ofNat 64 (24 * (n / chunkRows) + 16)) 8 p →
       d'.get? p = d.get? p) :
-    RowTableAt d' a (postRow y n) := by
+    RowTableAl d' a (postRow y n) := by
   have hL := hT.nChunks
   set k := n / chunkRows with hk
   have hkL : k < y.chunks.length := by omega
@@ -111,7 +112,7 @@ theorem postRow_at {d d' : DataMem} {a : BitVec 64} {y : RowTable} {n : Nat}
       omega
     · have : 24 * k + 24 ≤ 24 * i := by omega
       omega
-  refine ⟨?_, fun i hi ↦ ?_, hcnt, fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, hT.cap⟩
+  refine ⟨⟨?_, fun i hi ↦ ?_, hcnt, fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, hT.cap⟩, hT.align.1, fun ch hch ↦ ?_⟩
   · rw [hlenL]
     exact ProverX64V3Clmul.Hints.VecHdrAt.of_agree hT.outer fun p hp ↦ by
       rw [← base_off a p]; unfold InRange at hp; exact hagA _ hp
@@ -165,9 +166,13 @@ theorem postRow_at {d d' : DataMem} {a : BitVec 64} {y : RowTable} {n : Nat}
       omega
   · show (postRow y n).chunks.length = ((n + 1) + chunkRows - 1) / chunkRows
     rw [hlenL, hL, hk]; unfold chunkRows; omega
+  · rcases List.mem_or_eq_of_mem_set hch with h | rfl
+    · exact hT.align.2 ch h
+    · rw [show (lastHdr y n, n % chunkRows + 1).1 = _ from lastHdr_eq hkL]
+      exact hT.align.2 _ (List.getElem_mem hkL)
 
 /-- **No new chunk** (`n % 2^14 ≠ 0`): the table at the drain's end. -/
-theorem preRow_of {d : DataMem} {a : BitVec 64} {x : RowTable} {n : Nat} (h : RowTableAt d a x)
+theorem preRow_of {d : DataMem} {a : BitVec 64} {x : RowTable} {n : Nat} (h : RowTableAl d a x)
     (hn : x.count = n) (hm : n % chunkRows ≠ 0) : PreRow d a x n where
   outer := h.outer
   chunks := h.chunks
@@ -176,6 +181,7 @@ theorem preRow_of {d : DataMem} {a : BitVec 64} {x : RowTable} {n : Nat} (h : Ro
   lens i hi := hn ▸ h.lens i hi
   nChunks := by rw [h.nChunks, hn]; unfold chunkRows at *; omega
   cap := h.cap
+  align := h.align
 
 /-- The new chunk of `p`, empty. -/
 @[expose] def newChunk (p : BitVec 64) : VecHdr × Nat := (⟨BitVec.ofNat 64 chunkRows, p⟩, 0)
@@ -183,17 +189,18 @@ theorem preRow_of {d : DataMem} {a : BitVec 64} {x : RowTable} {n : Nat} (h : Ro
 /-- **A new chunk** (`n % 2^14 = 0`): the chunks' `Vec` now `o'`, the old chunks' headers
 (full) in it, the new chunk's header after them, the count `n`. -/
 theorem preRow_new {d d' : DataMem} {a : BitVec 64} {x : RowTable} {n : Nat}
-    (h : RowTableAt d a x) (hn : x.count = n) (hm : n % chunkRows = 0) {o' : VecHdr}
+    (h : RowTableAl d a x) (hn : x.count = n) (hm : n % chunkRows = 0) {o' : VecHdr}
     {p : BitVec 64} (hout : VecHdrAt d' a o' (x.chunks.length + 1))
     (hold : ∀ i (hi : i < x.chunks.length),
       VecHdrAt d' (o'.ptr + BitVec.ofNat 64 (24 * i)) x.chunks[i].1 x.chunks[i].2)
     (hnew : VecHdrAt d' (o'.ptr + BitVec.ofNat 64 (24 * x.chunks.length))
       ⟨BitVec.ofNat 64 chunkRows, p⟩ 0)
-    (hcnt : WordAt d' (a + 24#64) 8 n) (hcap : 24 * o'.cap.toNat < 2 ^ 63) :
-    PreRow d' a ⟨o', x.chunks ++ [newChunk p], n⟩ n := by
+    (hcnt : WordAt d' (a + 24#64) 8 n) (hcap : 24 * o'.cap.toNat < 2 ^ 63) (ho : o'.ptr ≠ 0 ∧ o'.ptr.toNat % 8 = 0)
+    (hp : p.toNat % 8 = 0) : PreRow d' a ⟨o', x.chunks ++ [newChunk p], n⟩ n := by
   have hL : x.chunks.length = n / chunkRows := by
     rw [h.nChunks, hn]; unfold chunkRows at *; omega
-  refine ⟨by simpa using hout, fun i hi ↦ ?_, hcnt, fun i hi ↦ ?_, fun i hi ↦ ?_, by simp [hL], hcap⟩
+  refine ⟨by simpa using hout, fun i hi ↦ ?_, hcnt, fun i hi ↦ ?_, fun i hi ↦ ?_, by simp [hL], hcap,
+    ho, fun ch hch ↦ (List.mem_append.1 hch).elim (h.align.2 ch) fun h' ↦ by rw [List.mem_singleton.1 h']; exact hp⟩
   · simp only [List.length_append, List.length_singleton] at hi
     simp only [List.getElem_append]
     split

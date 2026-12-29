@@ -89,7 +89,7 @@ theorem take_writes (hL : Layout c) (hg : BaseG c it g)
     exact .inr (.inr (inRange_part nw13 (lo := 440) (hi := 472) (by decide) h1 h2))
 
 /-- **A leaf of the take** leaves the links taken, at the directive `i` it stops at (`st2`: the leaf's memory). -/
-theorem take_leaf (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st)
+theorem take_leaf [ObPin] (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st)
     (hW : HeldW c p n j yp st.data.dmem) (hN : NextOut c j st.data.dmem) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (TakeQ c) g st c.rel) {S : SState}
     (hm : Match (cTake.envAt c.k g st.data) S st1.data) (hS : TakeLeaf S) (hd2 : st2.data.dmem = st1.data.dmem)

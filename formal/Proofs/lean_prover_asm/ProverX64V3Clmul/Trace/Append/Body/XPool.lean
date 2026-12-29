@@ -108,7 +108,7 @@ theorem XHead.pool {md : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp 
   exact (r.poolBytes h (i := 8 + i) (by unfold poolStaticBytes; omega)).1
 
 theorem AtXLock.way {K0 : Nat} {st : MachineState} (r : AtXLock K0 rt S C m st) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hx⟩ := r
   exact XHead.way hx h hT
 

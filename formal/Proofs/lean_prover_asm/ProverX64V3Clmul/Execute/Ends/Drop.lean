@@ -1,6 +1,5 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Execute.Ends.Basic
 
 /-!
@@ -35,7 +34,7 @@ the hole alone (`HoleKept me m`), as `walk::<Segment>`'s error exit needs.
 namespace ProverX64V3Clmul.Execute.Ends
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-
+open ProverX64V3Clmul.Hints (inRange_off0)
 open ProverX64V3Clmul.KeccakGkr (Frame eraseAll InBlocks free_call_off toNat_sub_of_le scratchRet_iff
   scratch_iff not_inRange_of_apart' eraseAll_concat not_isNone_of_isSome)
 
@@ -55,6 +54,10 @@ def denv [Kraken.Labels] (F : Nat) (R : BitVec 64) (m : MachineData) (ex : List 
 `ws` of the frame. -/
 def exitS (F : Nat) (ws : List Write := []) : SState :=
   { initRo [1, 2] [F, 8] [(.rsp, .ptr 0 8)] [(gotLabel "free", 1)] with known := ws }
+
+/-- **At a chunks' loop's body**: also a chunk's header (16 bytes: capacity, pointer) at `r - 8`. -/
+def exitChunkS (F : Nat) (r : Reg64) : SState :=
+  initRo [1, 2] [F, 8, 16] [(.rsp, .ptr 0 8), (r, .ptr 2 8)] [(gotLabel "free", 1)]
 
 /-- **What an exit needs of the loop's state `me`**: RSP `R`, the direction flag clear, the
 runtime's precondition for calls with `Sc` bytes of stack; the frame (`F` bytes from `R - 8`) data
@@ -104,7 +107,6 @@ end
 /-! ## Addresses around the frame -/
 
 public section
-
 variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ : RtState} {bl : List Region}
   {me : MachineData}
 
@@ -140,6 +142,13 @@ theorem Base.frame_iff (B : Base rt Sc F R σ bl me) {p : BitVec 64} :
   unfold NoWrap at hnw
   rw [ProverX64V3Clmul.Runtime.inRange_iff hnw, B.R8]
 
+/-- The callees' stack lies in the stack of a call from `R`. -/
+theorem Base.cs_scratch (B : Base rt Sc F R σ bl me) {p : BitVec 64} (hp : CS R Sc p) :
+    scratchRet me (Sc + 8) p := by
+  unfold scratchRet
+  rw [B.rsp]
+  exact LoopEnv.inRange_mono (n := Sc + 8) (by omega) hp
+
 /-- A byte of the frame at or above `R` is not the callees' stack. -/
 theorem Base.frame_not_cs (B : Base rt Sc F R σ bl me) {p : BitVec 64} (hp : R.toNat ≤ p.toNat) :
     ¬ CS R Sc p :=
@@ -168,6 +177,12 @@ theorem Base.block_off (B : Base rt Sc F R σ bl me) {b : Region} (hb : b ∈ bl
   · exact B.block_not_cs hb hp (B.cs_iff.mpr ⟨by omega, hq⟩)
   · exact B.frame_not_block (B.frame_iff.mpr ⟨by omega, by have := B.frameLe; omega⟩) ⟨b, hb, hp⟩
 
+/-- A byte of a block is in no other block. -/
+theorem Base.not_other (B : Base rt Sc F R σ bl me) {b x : Region} (hb : b ∈ bl) (hx : x ∈ bl)
+    (hne : x ≠ b) {p : BitVec 64} (hp : InRange b.1 b.2 p) : ¬ InRange x.1 x.2 p :=
+  not_inRange_of_apart' (B.live b hb).2.2 (B.live x hx).2.2
+    (ProverX64V3Clmul.KeccakGkr.apart_of_pairwise B.disj hb hx (Ne.symm hne)) hp
+
 /-- **A slot's byte**, as a number, in the frame. -/
 theorem Base.slot_byte (B : Base rt Sc F R σ bl me) {o i : Nat} (hoi : o + i + 8 < F) :
     (R + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = R.toNat + (o + i) ∧
@@ -186,7 +201,6 @@ end
 /-! ## The exit's run -/
 
 public section
-
 variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
   {bl d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
 
@@ -228,7 +242,7 @@ theorem DroppingH.congr (D : DroppingH rt Sc R σ EW X me d σ' m) {m' : Machine
 theorem Dropping.got (D : Dropping rt Sc R σ EW X me d σ' m) :
     WordAt m.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat ∧
       NoWrap (gotAddr "free") 8 :=
-  let h := D.frame.rtAt.2.2.1 "free" (by decide)
+  let h := D.frame.2.2.2.2.2.1.1 "free" (by decide)
   ⟨h.1, h.2.1⟩
 
 /-- `free`'s GOT slot is apart from the frame. -/
@@ -239,10 +253,9 @@ theorem Dropping.got_frame (D : Dropping rt Sc R σ EW X me d σ' m) (B : Base r
 
 /-- The frame is data memory at `m`. -/
 theorem Dropping.frame_mapped (D : Dropping rt Sc R σ EW X me d σ' m) (B : Base rt Sc F R σ bl me)
-    (hd : ∀ x ∈ d, x ∈ bl) : Mapped m.dmem (R - 8#64) F := fun i hi ↦
-  have hin : InRange (R - 8#64) F (R - 8#64 + BitVec.ofNat 64 i) := NativeRustcX64.inRange_lt hi
-  D.frame.kept_at (B.frameMapped i hi) (B.frameOwn _ hin) fun ⟨x, hx, hpx⟩ ↦
-    B.frame_not_block hin ⟨x, hd x hx, hpx⟩
+    (hd : ∀ b ∈ d, b ∈ bl) : Mapped m.dmem (R - 8#64) F := fun i hi ↦
+  let hp := inRange_off0 hi
+  D.frame.kept_at (B.frameMapped i hi) (B.frameOwn _ hp) fun ⟨b, hb, h⟩ ↦ B.frame_not_block hp ⟨b, hd b hb, h⟩
 
 /-- `free`'s address, as the exit walk's load of its GOT slot. -/
 theorem Dropping.free_got (D : Dropping rt Sc R σ EW X me d σ' m) {ex : List Region}
@@ -256,7 +269,7 @@ theorem Dropping.free_got (D : Dropping rt Sc R σ EW X me d σ' m) {ex : List R
 /-- **The exit's environment is well formed**, its extra regions (at most one) data memory, not
 wrapping around, apart from the frame. -/
 theorem Dropping.wf (D : Dropping rt Sc R σ EW X me d σ' m) (B : Base rt Sc F R σ bl me)
-    (hd : ∀ x ∈ d, x ∈ bl) {ex : List Region} {ret : BitVec 64} (hlen : ex.length ≤ 1)
+    (hd : ∀ b ∈ d, b ∈ bl) {ex : List Region} {ret : BitVec 64} (hlen : ex.length ≤ 1)
     (hex : ∀ e ∈ ex, Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ Apart (R - 8#64) F e.1 e.2) :
     (denv F R m ex ret).WFRo := by
   refine Env.wf_of_ro (LoopEnv.allOf_forall fun e he ↦ ?_)
@@ -307,12 +320,33 @@ theorem Dropping.dmatch (D : Dropping rt Sc R σ EW X me d σ' m) {ret : BitVec 
         (by show _ = (denv F R m [] ret).base 0 + BitVec.ofInt 64 8; rfl), trivial⟩
       ⟨rfl, trivial⟩ trivial trivial with known := hws }
 
+/-- **At a chunks' loop's body** (`exitChunkS`): `r` eight past the chunk's header `hdr`. -/
+theorem Dropping.cmatch (D : Dropping rt Sc R σ EW X me d σ' m) {ret hdr : BitVec 64} {r : Reg64}
+    (hr : reg m r = hdr + 8#64) :
+    Match (denv F R m [(hdr, 16)] ret) (exitChunkS F r) m :=
+  match_ofMachine_ro (m := m) (vars := fun _ ↦ 0) (ret := ret) (ro := [1, 2])
+    (sregions := [F, 8, 16]) (bounds := []) (aliases := [])
+    (known := [(.rsp, .ptr 0 8), (r, .ptr 2 8)]) (labels := [(gotLabel "free", 1)])
+    (LoopEnv.regionsOk_snd [(R - 8#64, F), (gotAddr "free", 8), (hdr, 16)])
+    ⟨(D.rsp.trans (R_sub_add R).symm).trans
+      (by show _ = (denv F R m [(hdr, 16)] ret).base 0 + BitVec.ofInt 64 8; rfl),
+      hr.trans (by show _ = (denv F R m [(hdr, 16)] ret).base 2 + BitVec.ofInt 64 8; rfl), trivial⟩
+    ⟨rfl, trivial⟩ trivial trivial
+
 /-- RSP at a leaf whose RSP is `.ptr 0 8`: `R`. -/
 theorem denv_rsp {ex : List Region} {ret : BitVec 64} :
     (Sym.ptr 0 8).eval (denv F R m ex ret) = R := by
   show (denv F R m ex ret).base 0 + BitVec.ofInt 64 8 = R
   rw [show (denv F R m ex ret).base 0 = R - 8#64 from Env.base_eq rfl]
   exact R_sub_add R
+
+/-- **A leaf that wrote nothing**, RSP `R`: the exit's run at it. -/
+theorem Dropping.of_leaf (D : Dropping rt Sc R σ EW X me d σ' m) {ex : List Region}
+    {ret : BitVec 64} (hwf : (denv F R m ex ret).WFRo) {lf : Leaf} {sp : LSpec} (his : LeafIs lf sp)
+    {m' : MachineData} (hm' : Match (denv F R m ex ret) lf.S m') (hmem : sp.mem = [])
+    (hrsp : (.rsp, .ptr 0 8) ∈ sp.regs) : Dropping rt Sc R σ EW X me d σ' m' :=
+  D.congr (hm'.dmem_eq_ro hwf (his.2.2.1.trans hmem))
+    ((his.reg hm' hrsp).trans (denv_rsp.trans D.rsp.symm)) hm'.df
 
 /-- **A leaf that wrote nothing**, RSP `R`: the exit's run at it, the hole kept. -/
 theorem DroppingH.of_leaf (D : DroppingH rt Sc R σ EW X me d σ' m) {ex : List Region}
@@ -327,7 +361,6 @@ end
 /-! ## A call of `free` -/
 
 public section
-
 variable [Host] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
   {bl d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
 
@@ -342,8 +375,8 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
     (ht : t.eval (denv F R m ex ret) = (Kraken.label! "free").toBitVec)
     (hmem : lf.S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     {x : Sym} (hrdi : lf.S.reg .rdi = some x) {b : Region}
-    (hx : x.eval (denv F R m ex ret) = b.1) (hbl : b ∈ bl) (hlive : b ∈ σ'.live)
-    {Q : MachineState → Prop}
+    (hx : x.eval (denv F R m ex ret) = b.1) (hbl : b ∈ bl)
+    (hlive : b ∈ σ'.live) {Q : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) → Dropping rt Sc R σ EW X me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
       HoleKept m st'.data → Eventually (step1 Host.exe) Q st') :
@@ -382,12 +415,12 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
       rw [scratchRet_iff (by rw [D.rsp]; omega) (by rw [D.rsp]; omega), D.rsp]
       omega
   have hpcf : st.pc = Kraken.label! "free" := by rw [hpc.1, ht]; simp
-  have hoff : ∀ i < b.2, ¬ scratchRet st.data Sc (reg st.data .rdi + BitVec.ofNat 64 i) := fun i hi hs ↦ by
-    refine B.block_not_cs hbl (p := b.1 + BitVec.ofNat 64 i) (NativeRustcX64.inRange_lt hi) ?_
-    unfold scratchRet at hs
-    rw [hrdi1, hrsp1, BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm 8] at hs
-    exact hs
-  refine free_call_off (n := b.2) hfree hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive) hoff
+  have hin8 : ∀ q, scratchRet st.data Sc q → scratchRet me (Sc + 8) q := fun q hq ↦ by
+    rw [scratchRet_iff (by rw [hrsp1, hR8]; omega) (by rw [hrsp1, hR8]; omega), hrsp1, hR8] at hq
+    rw [scratchRet_iff (by rw [B.rsp]; omega) (by rw [B.rsp]; omega), B.rsp]
+    omega
+  refine free_call_off (n := b.2) hfree hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
+    (fun i hi hs ↦ B.block_off hbl (by rw [hrdi1]; exact inRange_off0 hi) (hin8 _ hs))
     fun st' σ'' hpc' hrsp' hsv hdf' hf hl' hhk ↦
       cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv
         ((HoleKept.of_sameOutside hso fun q hq ↦ hpre.1.isSome_of_scratch (S' := 8) (by omega)
@@ -417,8 +450,8 @@ theorem DroppingH.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl m
     (ht : t.eval (denv F R m ex ret) = (Kraken.label! "free").toBitVec)
     (hmem : lf.S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
     {x : Sym} (hrdi : lf.S.reg .rdi = some x) {b : Region}
-    (hx : x.eval (denv F R m ex ret) = b.1) (hbl : b ∈ bl) (hlive : b ∈ σ'.live)
-    {Q : MachineState → Prop}
+    (hx : x.eval (denv F R m ex ret) = b.1) (hbl : b ∈ bl)
+    (hlive : b ∈ σ'.live) {Q : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + i) →
       DroppingH rt Sc R σ EW X me (d ++ [b]) σ'' st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
@@ -432,7 +465,6 @@ end
 /-! ## Memory along the exit's run -/
 
 public section
-
 variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
   {bl d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
 
@@ -456,6 +488,16 @@ theorem Dropping.slot (D : Dropping rt Sc R σ EW X me d σ' m) (B : Base rt Sc 
   obtain ⟨ht, hf⟩ := B.slot_byte (o := o) (i := i) (by omega)
   exact D.frame_eq B hd hf (by rw [ht]; omega) (hX i hi)
 
+/-- **A byte of a block not given back** keeps its value along the exit's run. -/
+theorem Dropping.block_eq (D : Dropping rt Sc R σ EW X me d σ' m) (B : Base rt Sc F R σ bl me)
+    (hd : ∀ x ∈ d, x ∈ bl) {b : Region} (hb : b ∈ bl) (hbd : b ∉ d) {p : BitVec 64}
+    (hp : InRange b.1 b.2 p) (hX : ¬ X p) : m.dmem.get? p = me.dmem.get? p := by
+  refine D.get_eq (B.own b hb p hp) (B.block_not_cs hb hp) hX
+    (fun ⟨x, hx, hpx⟩ ↦ B.not_other hb (hd x hx) (fun e ↦ hbd (e ▸ hx)) hp hpx) ?_
+  obtain ⟨-, hmap, -⟩ := B.live b hb
+  have := hmap _ hp
+  rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
+
 /-- A frame slot's word, as the exit walk's load from region 0. -/
 theorem denv_load_slot {ex : List Region} {ret : BitVec 64} {o n v : Nat}
     (h : WordAt m.dmem (R + BitVec.ofNat 64 o) n v) :
@@ -467,12 +509,177 @@ theorem denv_load_slot {ex : List Region} {ret : BitVec 64} {o n v : Nat}
   rw [BitVec.ofNat_add, BitVec.add_comm (BitVec.ofNat 64 o), ← BitVec.add_assoc,
     show BitVec.ofNat 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
 
+/-- A word of region `r` (base `b`), as the exit walk's load. -/
+theorem denv_load {ex : List Region} {ret : BitVec 64} {r : Nat} {b : BitVec 64}
+    (hb : (denv F R m ex ret).base r = b) {o n v : Nat}
+    (h : WordAt m.dmem (b + BitVec.ofNat 64 o) n v) :
+    (Sym.load r o n).eval (denv F R m ex ret) = BitVec.ofNat 64 v := by
+  show (denv F R m ex ret).load r o n = _
+  rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, ← h.2]
+  rfl
+
 /-- A slot's word at `me`, as the exit's load at `m`. -/
 theorem Dropping.load_slot (D : Dropping rt Sc R σ EW NoX me d σ' m) (B : Base rt Sc F R σ bl me)
     (hd : ∀ x ∈ d, x ∈ bl) {o n v : Nat} (hon : o + n + 8 ≤ F)
     (hw : WordAt me.dmem (R + BitVec.ofNat 64 o) n v) {ex : List Region} {ret : BitVec 64} :
     (Sym.load 0 (o + 8) n).eval (denv F R m ex ret) = BitVec.ofNat 64 v :=
   denv_load_slot (D.slot B hd hon hw fun _ _ h ↦ h)
+
+end
+
+/-! ## `bounded_dlog`'s table along the exit -/
+
+public section
+variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {R : BitVec 64} {σ σ' : RtState}
+  {d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
+
+/-- **`bounded_dlog`'s table stays along the exit's run**: `TABLE` and the blocks of the table
+built are off the callees' stack and the exit's own writes, apart from the blocks given back, and
+no block of the table is given back. -/
+theorem Dropping.dlogTable (D : Dropping rt Sc R σ EW X me d σ' m) (hla : LiveApart σ me.dmem)
+    {tb : Option Hints.GPowHdr} (ht : Hints.DlogTableAt σ me.dmem tb)
+    (hcs : ∀ p, Hints.TableMem tb p → ¬ CS R Sc p) (hX : ∀ p, Hints.TableMem tb p → ¬ X p)
+    (hd : ∀ p, Hints.TableMem tb p → ¬ InBlocks d p)
+    (hnd : ∀ hb, tb = some hb → ∀ b ∈ hb.blocks ProverAsm.Model.Hints.babyTable, b ∉ d) :
+    Hints.DlogTableAt σ' m.dmem tb := by
+  -- A byte of `TABLE`'s memory: data memory, not the runtime's.
+  have hfacts : ∀ p, Hints.TableMem tb p → (me.dmem.get? p).isSome ∧ ¬ σ.own p := by
+    rintro p (hp | ⟨hb, rfl, b, hbm, hin⟩)
+    · refine ⟨?_, fun ho ↦ ht.2.2.1 p ⟨_, List.mem_singleton_self _, hp⟩ ho⟩
+      have := ht.1 _ hp
+      rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
+    · obtain ⟨-, -, -, -, -, -, -, hbl, -⟩ := ht
+      obtain ⟨hlive, hmap, -⟩ := hbl b hbm
+      refine ⟨by have := hmap _ hin; rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this,
+        fun ho ↦ hla.1 b hlive _ hin ?_⟩
+      rwa [ProverX64V3Clmul.Execute.SegWalk.base_off]
+  have hag : ∀ p, Hints.TableMem tb p → m.dmem.get? p = me.dmem.get? p := fun p hp ↦
+    D.get_eq (hfacts p hp).2 (hcs p hp) (hX p hp) (hd p hp) (hfacts p hp).1
+  obtain ⟨hm, hnw, -, hgot, hw⟩ := Hints.DlogTableAt.of_agree ht hag
+  have hno : NotOwned σ' [(addrOf Hints.tableLabel, Hints.tableBytes)] := fun p ⟨r, hr, hin⟩ ho ↦ by
+    rw [List.mem_singleton.1 hr] at hin
+    rcases D.frame.2.2.2.2.1 p ho with h | h | h
+    · exact (hfacts p (.inl hin)).2 h
+    · exact not_isNone_of_isSome (hfacts p (.inl hin)).1 h
+    · exact hd p (.inl hin) h
+  cases tb with
+  | none => exact ⟨hm, hnw, hno, hgot, hw⟩
+  | some g =>
+    obtain ⟨hw0, hg, hgi, hbl, hdj, hco⟩ := hw
+    exact ⟨hm, hnw, hno, hgot, hw0, hg, hgi, fun b hb ↦ ⟨by
+      rw [D.live]; exact ProverX64V3Clmul.KeccakGkr.mem_eraseAll (hbl b hb).1 (hnd g rfl b hb),
+      (hbl b hb).2⟩, hdj, hco⟩
+
+end
+
+/-! ## The walk's end -/
+
+/-- **Where a block the walk comes to hold may lie**: the runtime's at the start `σ0`, unmapped then,
+or one of the start's blocks `bl0`; not the walk's stack (`S0` bytes below the entry's RSP). -/
+@[expose] public def Origin [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (S0 : Nat)
+    (bl0 : List Region) (p : BitVec 64) : Prop :=
+  (σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions bl0 p) ∧ ¬ scratchRet m0 S0 p
+
+public section
+variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ0 σ σ' : RtState}
+  {bl0 bl held ds : List Region} {m0 me m : MachineData} {S0 : Nat} {EW X W : BitVec 64 → Prop}
+
+/-- A byte of a block the walk holds was the runtime's, unmapped or a start's block's. -/
+theorem origin_byte {b : Region}
+    (h : b ∈ bl0 ∨ ∀ i < b.2, Origin σ0 m0 S0 bl0 (b.1 + BitVec.ofNat 64 i)) {p : BitVec 64}
+    (hp : InRange b.1 b.2 p) : σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions bl0 p := by
+  rcases h with hb0 | ho
+  · exact .inr (.inr ⟨b, hb0, hp⟩)
+  · have := (ho _ hp).1
+    rwa [ProverX64V3Clmul.Execute.SegWalk.base_off] at this
+
+/-- **A block the walk holds was not live at the start** unless it is one of the start's. -/
+theorem not_old (hla0 : LiveApart σ0 m0.dmem) (hbl0 : BlocksLive σ0 m0.dmem bl0) {b : Region}
+    (hpos : 0 < b.2) (hsrc : b ∈ bl0 ∨ ∀ i < b.2, Origin σ0 m0 S0 bl0 (b.1 + BitVec.ofNat 64 i))
+    (hbl : b ∈ σ0.live) (hb0 : b ∉ bl0) : False := by
+  have h0 : InRange b.1 b.2 b.1 := by
+    show (b.1 - b.1).toNat < b.2
+    rw [BitVec.sub_self]; exact hpos
+  rcases hsrc with h' | ho
+  · exact hb0 h'
+  have := (ho 0 hpos).1
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  rcases this with ho' | hu | ⟨c', hc, hin⟩
+  · exact hla0.1 b hbl 0 hpos (by rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
+  · have := (hla0.2.2 b hbl).1 0 hpos
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact not_isNone_of_isSome this hu
+  · have hne : b ≠ c' := fun e ↦ hb0 (e ▸ hc)
+    exact not_inRange_of_apart' (hla0.2.2 b hbl).2.1 (hbl0 c' hc).2.2
+      (ProverX64V3Clmul.KeccakGkr.apart_of_pairwise hla0.2.1 hbl (hbl0 c' hc).1 hne) h0 hin
+
+/-- **The walk's end**: from the run since the entry `m0` to the exit's state `me` (`F0`, the live
+blocks `held` in place of the start's `bl0`, each of them the start's or of `Origin`), and the
+exit's run to `m` giving back `ds` of them: the walk's `RtPost` with the gifts `G` (the start's
+blocks among them), given that memory the runs wrote (`W`, the callees' stack) is kept outside the
+walk's stack and `G` (`hkeep`); what the runtime owns; the live blocks `out` (those held but not
+given back) in place of `bl0`, each handed out or the start's. -/
+theorem ends_post (hla0 : LiveApart σ0 m0.dmem) (hbl0 : BlocksLive σ0 m0.dmem bl0)
+    (F0 : Frame rt σ0 σ W (InRegions bl0) m0 me) (L0 : LiveSwap σ0 σ bl0 held)
+    (src : ∀ b ∈ held, b ∈ bl0 ∨ ∀ i < b.2, Origin σ0 m0 S0 bl0 (b.1 + BitVec.ofNat 64 i))
+    (hlpw : σ.live.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2)
+    (D : Dropping rt Sc R σ EW X me ds σ' m) (hds : ∀ x ∈ ds, x ∈ held) (hpos : ∀ x ∈ ds, 0 < x.2)
+    (hXW : ∀ p, X p → W p) {G : BitVec 64 → Prop} (hG0 : ∀ p, InRegions bl0 p → G p)
+    {mf : MachineData} (hd : mf.dmem = m.dmem)
+    (hsv : ∀ r, calleeSaved r = true → mf.regs.get64 r = m0.regs.get64 r)
+    (hkeep : ∀ p, W p ∨ CS R Sc p → ¬ scratch m0 S0 p → ¬ G p → ¬ σ0.own p →
+      (m0.dmem.get? p).isSome → mf.dmem.get? p = m0.dmem.get? p)
+    {out : List Region} (hout : ∀ b, b ∈ out ↔ b ∈ held ∧ b ∉ ds) :
+    RtPostRel rt S0 σ0 σ' G (InRegions bl0) m0 mf ∧
+    (∀ p, σ'.own p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions bl0 p) ∧
+    LiveSwap σ0 σ' bl0 out ∧
+    (∀ b ∈ out, b ∈ bl0 ∨ Handed S0 σ0 σ' (InRegions bl0) m0 mf b.1 b.2) := by
+  have F1 := frame_absorb (G := InRegions bl0) (G' := InBlocks ds)
+    ((ProverX64V3Clmul.KeccakGkr.Frame.trans F0 D.frame).mono
+      (W' := fun p ↦ W p ∨ CS R Sc p) (fun p hp ↦ by
+        rcases hp with hp | hp | hx
+        · exact .inl hp
+        · exact .inr hp
+        · exact .inl (hXW p hx)) fun _ h ↦ h)
+    fun p ⟨x, hx, hp⟩ ↦ origin_byte (src x (hds x hx)) hp
+  have F2 := F1.congr hd
+  have hlive : LiveSwap σ0 σ' bl0 out := by
+    intro b
+    rw [D.live, mem_eraseAll_iff hlpw hpos, L0 b, hout]
+    constructor
+    · rintro ⟨hA | hH, hnd⟩
+      · exact .inl hA
+      · exact .inr ⟨hH, hnd⟩
+    · rintro (hA | ⟨hH, hnd⟩)
+      · refine ⟨.inl hA, fun hd' ↦ ?_⟩
+        have hH := hds b hd'
+        exact not_old hla0 hbl0 (hpos b hd') (src b hH) hA.1 hA.2
+      · exact ⟨.inr hH, hnd⟩
+  refine ⟨⟨⟨hsv, F2.1⟩, F2.2.1, F2.2.2.1, fun p hp ↦ ?_, fun p ho ↦ ?_, F2.2.2.2.2.2⟩,
+    fun p ho ↦ F2.2.2.2.2.1 p ho, hlive, fun b hb ↦ ?_⟩
+  · by_cases hW : W p ∨ CS R Sc p
+    · have hm : (m0.dmem.get? p).isSome := by
+        cases h : m0.dmem.get? p with
+        | none => exact absurd (by rw [h]; rfl) (fun h' ↦ hp (.inr (.inr (.inr h'))))
+        | some _ => rfl
+      exact hkeep p hW (fun h ↦ hp (.inr (.inl h))) (fun h ↦ hp (.inr (.inr (.inl h))))
+        (fun h ↦ hp (.inl h)) hm
+    · exact F2.2.2.2.1 p fun h' ↦ by
+        rcases h' with h' | h' | h' | h'
+        · exact hp (.inl h')
+        · exact hW h'
+        · exact hp (.inr (.inr (.inl (hG0 p h'))))
+        · exact hp (.inr (.inr (.inr h')))
+  · rcases F2.2.2.2.2.1 p ho with h' | h' | h'
+    · exact .inl h'
+    · exact .inr (.inl h')
+    · exact .inr (.inr (hG0 p h'))
+  · rcases src b ((hout b).mp hb).1 with h0 | ho
+    · exact .inl h0
+    have hl : b ∈ σ'.live := (hlive b).mpr (.inr hb)
+    obtain ⟨hown, -, hlm⟩ := F2.2.2.1
+    obtain ⟨hmap, hnw, -⟩ := hlm b hl
+    exact .inr ⟨hmap, hnw, fun i hi ↦ ⟨(ho i hi).1, hown b hl i hi, (ho i hi).2⟩⟩
 
 end
 

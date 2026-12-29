@@ -11,7 +11,7 @@ public meta import ProverX64V3Clmul.Runtime.DispKit.InitCall
 With two threads or more and no pool, `POOL`'s test (`2024`) takes the edge `2027` to `4380`: the call of `OnceLock<&Pool>::initialize` (back at `4382`),
 then the jump to the lock (`2028`).
 
-- `sI` (`2024`): the test, to the call; `sJ` (`4382`): the jump back;
+- `sIc` (`2024`): the test, to the call; `sJc` (`4382`): the jump back;
 - `sLB` (`2028`): the lock from after the test, `segLockCold`;
 - `segCodeCold`: the site's dispatch code with this lock.
 -/
@@ -38,8 +38,8 @@ end
 
 set_option Elab.async false
 
-sym_walk sI := run code coldJt coldCuts 2024 (onceS coldFrame)
-sym_walk sJ := run code coldJt [2028] 4382 (callS coldFrame)
+sym_walk sIc := run code coldJt coldCuts 2024 (onceS coldFrame)
+sym_walk sJc := run code coldJt [2028] 4382 (callS coldFrame)
 sym_walk sLB := run code jt cuts 2028 lockS
 
 @[expose] public section
@@ -49,19 +49,19 @@ def ends : Option (List Leaf) → List Leaf
   | some l => l
   | none => []
 
-theorem sI_run : run code coldJt coldCuts 2024 (onceS coldFrame) = some (ends (run code coldJt coldCuts 2024 (onceS coldFrame))) := by
-  rw [sI]; rfl
+theorem sIc_run : run code coldJt coldCuts 2024 (onceS coldFrame) = some (ends (run code coldJt coldCuts 2024 (onceS coldFrame))) := by
+  rw [sIc]; rfl
 
-theorem sJ_run : run code coldJt [2028] 4382 (callS coldFrame) = some (ends (run code coldJt [2028] 4382 (callS coldFrame))) := by
-  rw [sJ]; rfl
+theorem sJc_run : run code coldJt [2028] 4382 (callS coldFrame) = some (ends (run code coldJt [2028] 4382 (callS coldFrame))) := by
+  rw [sJc]; rfl
 
 /-- `POOL`'s test: the setup's call, or an end that `PoolUninit` refutes. -/
-theorem sI_ok : initOk poolInitLabel [.rbx] 4382 (ends (run code coldJt coldCuts 2024 (onceS coldFrame))) = true := by
-  rw [sI]; decide +kernel
+theorem sIc_ok : initOk poolInitLabel [.rbx] 4382 (ends (run code coldJt coldCuts 2024 (onceS coldFrame))) = true := by
+  rw [sIc]; decide +kernel
 
 /-- The setup's return: the jump to the lock. -/
-theorem sJ_ok : jmpOk 2028 [.rbx] (ends (run code coldJt [2028] 4382 (callS coldFrame))) = true := by
-  rw [sJ]; decide +kernel
+theorem sJc_ok : jmpOk 2028 [.rbx] (ends (run code coldJt [2028] 4382 (callS coldFrame))) = true := by
+  rw [sJc]; decide +kernel
 
 /-- **The segments' lock from after `POOL`'s test.** -/
 def segLockCold : LockCode where

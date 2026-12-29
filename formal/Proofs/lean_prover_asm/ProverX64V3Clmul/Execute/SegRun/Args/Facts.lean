@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Args.Glue
 public import ProverX64V3Clmul.Execute.SegRun.Args.Model
 public import ProverX64V3Clmul.Execute.SegRun.Args.Values
@@ -33,6 +34,7 @@ measure.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.FieldE
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (Prediction Arg predArgs foldHash)
@@ -315,10 +317,10 @@ def μ (c : Call) : Nat → (Nat → BitVec 64) → MachineData → Nat
   | 14, g, _ => (c.nArgs - (g 25).toNat) * itW + 1
   | _, _, _ => 0
 
-/-- The return `ArgsSpec` asks for, or a stop. -/
+/-- The return that the contract asks for, or a stop of the run. -/
 def Q (c : Call) (st : MachineState) : Prop :=
   (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    ArgsPost c.rt c.S c.σ c.p c.m0 st.data) ∨ AtStop st
+    ArgsPost c.rt c.S c.σ c.p c.m0 st.data) ∨ c.ρ.Stp st
 
 end
 
@@ -328,7 +330,7 @@ variable [Host]
 
 /-- From cut `j` at `st`: the return, a stop, or a cut of lower measure. -/
 def Goal (k : Nat) (c : Call) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
+  Eventually c.ρ.tr (fun st' ↦ Q c st' ∨ ∃ j' g',
     AtC k c (heap c j') (node j') (fact c j') g' st' ∧
       μ c j' g' st'.data < μ c j g st.data) st
 

@@ -408,6 +408,12 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
     obtain ⟨i, hi, rfl⟩ := range_offset hin
     exact (N.grow _ (.inl hp)).elim (free_off H.rtp.2.2.1 hb hm hin) (H.live_not_src hb (fr_not_blk H hb hm) hi)
   have hblive : ∀ b ∈ σ0.live, ¬ Meets H0 b → b ∈ σ1.live := fun b hb hm ↦ N.keeps b hb (fr_not_blk H hb hm)
+  -- Such a block is off the `Vec`'s buffer, which was handed out since the entry.
+  have hbufo : ∀ b ∈ σ0.live, ¬ Meets H0 b → ∀ i < b.2, ∀ q ∈ onceBuf d,
+      ¬ InRange q.1 q.2 (b.1 + BitVec.ofNat 64 i) := fun b hb hm i hi q hq h ↦ by
+    rw [hB] at hq
+    obtain ⟨j, hj, he⟩ := range_offset h
+    exact H.live_not_src hb (fr_not_blk H hb hm) hi (he ▸ (N.out.2 q hq).2.2.2 j hj)
   obtain ⟨hbm, wbl, hwit, hw⟩ := H.inputs
   have hwk : ∀ b ∈ wbl, ∀ i < b.2,
       d.dmem.get? (b.1 + BitVec.ofNat 64 i) = m0.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
@@ -448,7 +454,9 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
         fun b hb i hi ↦ hfix _ (H.fix_blk hb hi)
     blLive := fun b hb ↦ hblive b (H.pre.2.2.2.1 b hb) (hbm b hb)
     blOff := fun b hb i hi ↦ ⟨fun h ↦ H.pre.2.2.2.2.1 b hb i hi (hcall _ h), fun q hq h ↦
-      (hwr q hq _ h).elim (H.pre.2.2.2.2.1 b hb i hi) (H.vec.blocks b hb i hi)⟩
+      (List.mem_append.mp hq).elim
+        (fun hq ↦ (hwr q hq _ h).elim (H.pre.2.2.2.2.1 b hb i hi) (H.vec.blocks b hb i hi))
+        fun hq ↦ hbufo b (H.pre.2.2.2.1 b hb) (hbm b hb) i hi q hq h⟩
     slice := by rw [hrdx]; exact hwit _ hwk
     len := by rw [hrcx]; exact H.pre.2.2.2.2.2.2.2.1
     pub := fun j hj ↦ by
@@ -493,16 +501,20 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
       · exact hsp (o := 8) (n := 1) (by decide) (by decide) _ hq2.1 hq2.2.1
     got := fun q hq l hl i hi h ↦ (hwr q hq _ h).elim (H.rtp.2.2.2.2.2 l hl i hi)
       (H.vec.got _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)) l hl i hi)
+    progGot := by rw [hrsi]; exact H.vec.prog
     shared := ⟨N.state, fun p hp ↦ ⟨fun h ↦ (N.mine H (.inl (hcall _ h))).2.1 hp,
       fun q hq h ↦ (N.mine H (hmine q hq _ h)).2.1 hp⟩⟩
     inputs := ⟨fun b hb ↦ hinp b (H.pre.2.2.2.1 b hb) (hbm b hb), wbl,
       fun d' hd' ↦ by rw [hrdx]; exact hwit d' fun b hb i hi ↦ (hd' b hb i hi).trans (hwk b hb i hi),
       fun b hb ↦ ⟨hblive b (hw b hb).1 (hw b hb).2.1, hinp b (hw b hb).1 (hw b hb).2.1, fun i hi ↦
-        ⟨fun h ↦ ((hw b hb).2.2 i hi).1 (hcall _ h), fun ⟨q, hq, h⟩ ↦
-          (hwr q hq _ h).elim ((hw b hb).2.2 i hi).1 ((hw b hb).2.2 i hi).2⟩⟩⟩
+        ⟨fun h ↦ ((hw b hb).2.2 i hi).1 (hcall _ h), fun ⟨q, hq, h⟩ ↦ (List.mem_append.mp hq).elim
+          (fun hq ↦ (hwr q hq _ h).elim ((hw b hb).2.2 i hi).1 ((hw b hb).2.2 i hi).2)
+          fun hq ↦ hbufo b (hw b hb).1 (hw b hb).2.1 i hi q hq h⟩⟩⟩
     run := ⟨N.seg, fun q hq ↦ hq.elim (fun h ↦ H.seg.2 q (.inl (hcall q h))) fun ⟨o, ho, h⟩ ↦
       H.seg.2 q ((hwr o ho q h).imp_right fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩)⟩
-    held := fun q hq ↦ (N.grow q hq).elim (H.held q) fun h ↦ (H.src_seg h).heap }
+    reads := by rw [hR]; exact H.reads
+    held := fun q hq ↦ (N.grow q hq).elim (H.held q) fun h ↦ (H.src_seg h).heap
+    notSrc := fun q hq ↦ H.notSrc q (hq.imp (hcall q) fun h ↦ hr9 ▸ h) }
 
 /-- **The state after a call of `execute_once`**, from its contract: what the callee could take or hand out, the
 function could (`Src`). -/
@@ -604,9 +616,10 @@ variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σz : RtState} {mz : M
   {bl : List HeapBlock} {m0 : MachineData} {k : Nat}
 
 /-- **The entry's walk**: the call of `execute_once` with segments. -/
-theorem entry_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt Sc x Z σz mz)
+theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
+    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
     (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ g',
       At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
         (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g' st' (rtRel (Rl V H0 σ0 m0)))
       ⟨m0, Host.addrOf k⟩ := by
@@ -672,7 +685,7 @@ theorem entry_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt S
       (hvar .rdx (by heavy_decide)) (hvar .rcx (by heavy_decide)) (hvar .r8 (by heavy_decide)) hr9
       hrdi (by decide) (by decide) ((hvk 2 (by decide)).trans H.pre.2.2.2.2.2.2.2.2.2.2.1)
           (by rw [hv0']; decide) (by rw [hvk 1 (by decide)]; exact H.vec.ptr) hkb hflag
-  refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
     (Pc := ExecuteOncePre V Z σz mz PR rt Sc σ0 H0 x program bl true)
     (Qc := ExecuteOncePost V R XR rt Sc σ0 H0 program true)
     (hone σ0 H0 program bl true) hPre rfl
@@ -900,13 +913,14 @@ theorem ghost30 {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g
 
 /-- **After the first `execute_once`**: `None` truncates the `Vec` (to `0`) and calls
 `execute_once` without segments; an error or an execution returns. -/
-theorem after1_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt Sc x Z σz mz)
+theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
+    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
     (hrun : OnceRuns C R x program) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
       (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0))) :
     Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∨
-      AtAllocFailure st' ∨ ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
+      Stp st' ∨ ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
         (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g' st' (rtRel (Rl V H0 σ0 m0))) st := by
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 672 := rfl
@@ -1001,7 +1015,7 @@ theorem after1_step (hp : Placed code k) (hone : ExecuteOnceShared V PR R XR rt 
       once_pre H hS N1 hrsp hk01 hfix (hvar .rsi (by heavy_decide)) (hvar .rdx (by heavy_decide))
         (hvar .rcx (by heavy_decide)) (hvar .r8 (by heavy_decide)) hr9 hrdi (by decide) (by decide) hv2
         (by rw [hvf 0 (by decide)]; exact hcap) (by rw [hvf 1 (by decide)]; exact XR.lanesAt_ptr hlanes) hkb hflag
-    refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
+    refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
       (Pc := ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false)
       (Qc := ExecuteOncePost V R XR rt Sc σ1 H1 program false)
       (hone σ1 H1 program bl false) hPre rfl
@@ -1102,14 +1116,15 @@ end
 
 /-- **`execute_with` meets `ExecuteWithShared`**, from `execute_once`'s contract with the callees' stack `Sc`,
 `Sc + 672 ≤ S` (the frame: the six pushes, the 616 bytes, the callees' return address), and from what `execute_with`'s
-run is in terms of `execute_once`'s results (`OnceRuns`). -/
+run is in terms of `execute_once`'s results (`OnceRuns`). `Stp`: where `execute_once`'s contract may end. -/
 theorem execute_with_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k) {V : ExecVocab}
     {Z : BitVec 64 → Prop} {σz : RtState} {mz : MachineData} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
     {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S Sc : Nat} {x : Input}
-    (hrun : ∀ program, OnceRuns C R x program) (hone : ExecuteOnceShared V PR R XR rt Sc x Z σz mz)
-    (hS : Sc + 672 ≤ S) : ExecuteWithShared V PR C XR rt S x Z σz mz := by
-  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5⟩
-  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5⟩
+    {Stp : MachineState → Prop} (hrun : ∀ program, OnceRuns C R x program)
+    (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz) (hS : Sc + 672 ≤ S) :
+    ExecuteWithShared Stp V PR C XR rt S x Z σz mz := by
+  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5, h6, h7⟩
   have hS' : Sc + frameSize ≤ S := hS
   have hS1 : frameSize ≤ S := by omega
   rw [show Kraken.label! executeWithLabel = Host.addrOf k from hp.label (j := 0) rfl]

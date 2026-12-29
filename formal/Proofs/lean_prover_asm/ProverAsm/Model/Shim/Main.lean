@@ -276,28 +276,30 @@ theorem lookup_getD_eq {l₁ l₂ : List (Nat × List Exec.Hint)}
     · exact (key h₂ h₁ (fun pc v hv ↦ (hm pc v hv).symm) hb).symm
   · exact key h₁ h₂ hm ha
 
+/-- The executor's context depends on the advice's hints only through the table by pc. -/
+theorem ctxOf_congr {prog : LeanIsaProgram} {a b : Exec.Advice} (hst : a.streams = b.streams)
+    (ht : ProverAsm.Model.Hints.hintTable (2 ^ prog.logSize) a.hints = ProverAsm.Model.Hints.hintTable (2 ^ prog.logSize) b.hints) :
+    Exec.Ctx.of prog a = Exec.Ctx.of prog b := by
+  unfold Exec.Ctx.of
+  unfold ProverAsm.Model.Hints.hintTable at ht
+  rw [ht, hst]
+
 /-- Execution depends on the advice's hints only through the table by pc. -/
 theorem execute_congr {prog : LeanIsaProgram} {pi : PublicInput} {a b : Exec.Advice}
     (hmf : a.mainFrame = b.mainFrame) (hst : a.streams = b.streams)
     (ht : ProverAsm.Model.Hints.hintTable (2 ^ prog.logSize) a.hints = ProverAsm.Model.Hints.hintTable (2 ^ prog.logSize) b.hints) :
     Exec.execute prog pi a = Exec.execute prog pi b := by
-  have hC : Exec.Ctx.of prog a = Exec.Ctx.of prog b := by
-    unfold Exec.Ctx.of
-    unfold ProverAsm.Model.Hints.hintTable at ht
-    rw [ht, hst]
   unfold Exec.execute
-  rw [hC, hmf]
+  rw [ctxOf_congr hst ht, hmf]
 
-/-- **The advice the compiled program exports is the statement's**, up to the hint lists' order:
-the same execution. -/
-theorem execute_advice_eq {x : Input} {hints' : List (Nat × List RHint)} {ops : List Op}
+/-- **The advice the compiled program exports has the statement's table of hints by pc.** -/
+theorem advice_table_eq {x : Input} {hints' : List (Nat × List RHint)} {ops : List Op}
     {hs : List (Nat × List Exec.Hint)}
     (hnd : (x.adv.hints.map (·.1)).Nodup)
     (hperm : hs.Perm (x.adv.hints.filter (!·.2.isEmpty)))
-    (hp : hints'.Perm (hs.map fun e ↦ (e.1, e.2.map RHint.ofExec))) :
-    Exec.execute x.prog x.input
-      (Compiled.advice ⟨ops.toArray, x.adv.mainFrame, hints'⟩ x.adv.streams) =
-    Exec.execute x.prog x.input x.adv := by
+    (hp : hints'.Perm (hs.map fun e ↦ (e.1, e.2.map RHint.ofExec))) (n : Nat) :
+    ProverAsm.Model.Hints.hintTable n (Compiled.advice ⟨ops.toArray, x.adv.mainFrame, hints'⟩ x.adv.streams).hints =
+      ProverAsm.Model.Hints.hintTable n x.adv.hints := by
   have hadv : (hints'.map fun e ↦ (e.1, e.2.filterMap RHint.toExec)).Perm
       (x.adv.hints.filter (!·.2.isEmpty)) := by
     have h := hp.map fun e ↦ (e.1, e.2.filterMap RHint.toExec)
@@ -315,7 +317,6 @@ theorem execute_advice_eq {x : Input} {hints' : List (Nat × List RHint)} {ops :
       hnd.sublist (List.Sublist.map _ List.filter_sublist)
     have := (hadv.map (·.1)).nodup_iff.mpr hn
     exact List.pairwise_map.mp this
-  refine execute_congr rfl rfl ?_
   apply Array.ext_getElem?
   intro pc
   dsimp only [Compiled.advice]
@@ -326,6 +327,18 @@ theorem execute_advice_eq {x : Input} {hints' : List (Nat × List RHint)} {ops :
   rw [hadv.mem_iff, List.mem_filter]
   have : (!v.isEmpty) = true := by simpa using hv
   simp [this]
+
+/-- **The advice the compiled program exports is the statement's**, up to the hint lists' order:
+the same execution. -/
+theorem execute_advice_eq {x : Input} {hints' : List (Nat × List RHint)} {ops : List Op}
+    {hs : List (Nat × List Exec.Hint)}
+    (hnd : (x.adv.hints.map (·.1)).Nodup)
+    (hperm : hs.Perm (x.adv.hints.filter (!·.2.isEmpty)))
+    (hp : hints'.Perm (hs.map fun e ↦ (e.1, e.2.map RHint.ofExec))) :
+    Exec.execute x.prog x.input
+      (Compiled.advice ⟨ops.toArray, x.adv.mainFrame, hints'⟩ x.adv.streams) =
+    Exec.execute x.prog x.input x.adv :=
+  execute_congr rfl rfl (advice_table_eq hnd hperm hp _)
 
 /-! ## `start` -/
 

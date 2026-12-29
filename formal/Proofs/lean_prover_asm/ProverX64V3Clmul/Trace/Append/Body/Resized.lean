@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.ResizeXor
 public import ProverX64V3Clmul.Runtime.EntryLater
 -- `PartsBytes` is not exposed.
@@ -14,7 +16,7 @@ import all ProverX64V3Clmul.Trace.Append.Tasks
 
 The resize is the first code of the body that gives back a block that the CALLER gave: the table's old chunks' buffer, which
 `do_reserve_and_handle` may move, so that `realloc` or `free` may unmap it. `EntrySince` says what is left of the entry after
-that, and `EntrySince.way` that it is enough for the pool (`PoolWay`): the old buffer is one of the regions (`CallG.regs`) that
+that, and `EntrySince.way` that it is enough for the pool (`PoolWayNew`): the old buffer is one of the regions (`CallG.regs`) that
 the pool's contract lets the call give back. It is the first block of `CallG.sfBlk .xor`, `((hc0 .xor).ptr, 24 * capacity)`,
 through `CallG.sfBlks`; with capacity `0` there is none.
 
@@ -24,6 +26,8 @@ that a later table keeps, in no worker's scratch, and in none of the pool's byte
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -204,7 +208,7 @@ theorem EntrySince.of_resize (h : AppendCallPre rt S Sw Sd C m) {dS dT d : DataM
 /-- **The way to a cut after a table's resize.** The old buffer that the resize gave back is one of `CallG.regs`, and no byte that
 the pool uses is in it, in the table's header or on the call's stack. -/
 theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb : Tbl} {σ : RtState} {d : DataMem}
-    (e : EntrySince rt S C tb m σ d) : PoolWay rt C m σ C.lines d := by
+    (e : EntrySince rt S C tb m σ d) : PoolWayNew rt C m σ C.lines d := by
   have E := h.entry hT .xor
   -- The old buffer and the header are regions that the call may give back or write.
   have regB : ∀ {b}, b ∈ (C.hc0 tb).block 24 → b ∈ C.regs := fun hb ↦
@@ -242,6 +246,8 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
         fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
           fun hq ↦ .inr (.inl hq)⟩
       live := fun b hb _ hn ↦ e.live b hb fun hb' ↦ hn (regB hb')
+      new := fun b hb hn q hq ↦ (e.grow b hb hn q hq).elim (fun ho ↦ .inl (.inl ho)) fun hw ↦
+        hw.elim (fun hn ↦ .inl (.inr (.inl hn))) fun hb ↦ .inr (bufR hb)
       workers := (h.pool hT).pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := (h.pool hT).pool.2.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by
@@ -410,27 +416,27 @@ end
 
 /-- **`RowSet::append` resizes the `XOR` table** (x86-64): from the end of the table's tasks' loop (`AtTasksEnd`), for a call with
 `AppendCallPre`, the pinned code, placed at `K0`, reaches the point where it copies the chunks' pointers, or with no chunk the job
-(`AtResized`); or a stop entry (`AtStop`: an allocation fails).
+(`AtResized`); or an allocation failure's entry (`Stp`: an allocation fails).
 
 - `hmal`: `malloc`'s contract, assumed of the C library, on the call's stack `S`;
 - `hres`: the contract of the `do_reserve_and_handle` that the resize calls. `Reserve.reserve_core_spec` proves it from the
   placements of the pinned copy and of its `finish_grow` and from `malloc`'s and `realloc`'s contracts at `Sr` bytes of stack,
   `Sr + 128 ≤ S`. -/
-theorem append_resize (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
+theorem append_resize {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : AtTasksEnd K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtResized K0 rt S C m st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtResized K0 rt S C m st' ∨ Stp st') st := by
   obtain ⟨dS, hso, ⟨hpc, σT, hv, hl, hfr, hdone⟩, hsv⟩ := hs
   obtain ⟨hy, hx, hi⟩ := rsz_start h hl (d := st.data) rfl rfl rfl hfr
   have hT := xorTab_at hcode
   -- The tasks' end and the resize's start are one label.
   have hpc' : st.pc = Host.addrOf (K0 + b11Offset + 0) :=
     hpc.trans (((xorTSeg_placed hcode).label (j := Tbl.xor.iEnd) rfl).symm.trans (hT.seg.label (j := 0) rfl))
-  exact (xresize_spec hT.seg hT.fail hT.rsv hmal hres hy hx hi ⟨hpc', hfr.rsp, hfr.df, rfl⟩).mono fun _ h' ↦
+  exact (xresize_spec (Stp := Stp) hT.seg hT.fail hT.rsv hmal hres hy hx hi ⟨hpc', hfr.rsp, hfr.df, rfl⟩).mono fun _ h' ↦
     h'.imp_left (resized_of h hso hsv hl hfr hdone)
 
 /-- With two threads or more, what the pool's contract needs of the way from the entry holds at the resize's end. -/
 theorem AtResized.way {st : MachineState} (h : AtResized K0 rt S C m st) (hc : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc', cp, r⟩ := h
   exact ⟨σ, (EntrySince.of_resize hc.toAppendCallPre r.start r.loop r.rsz).way hc hT⟩
 

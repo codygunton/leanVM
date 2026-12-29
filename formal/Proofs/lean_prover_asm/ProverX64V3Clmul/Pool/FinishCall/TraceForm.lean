@@ -7,12 +7,12 @@ import ProverAsm.Heavy
 /-!
 # The run's tables after `finish` are the build's (x86-64)
 
-`Left.tables`: once `finish` has appended the outputs' rows, the six tables of the run's `RowSet` are `Contract.Layout`'s
+`LeftOff.tables`: once `finish` has appended the outputs' rows, the six tables of the run's `RowSet` are `Contract.Layout`'s
 (`RowsAt`), their blocks are the first of `traceBlocks`, and their chunks have the form (`RowSetForm`) that the next `finish`
 asks for.
 
 It is CONDITIONAL on `RowSetForm` at `L567`. The run's `RowSet` starts empty (`RowSet::new`, `ChunksForm.empty`); then `finish`
-appends to it (`Left.tables`), and the serial steps push rows (`Rows::push`: `Vec::with_capacity(1 << 14)` at each full chunk).
+appends to it (`LeftOff.tables`), and the serial steps push rows (`Rows::push`: `Vec::with_capacity(1 << 14)` at each full chunk).
 NOTHING ON THIS BASE SAYS WHAT A SERIAL PUSH LEAVES IN MEMORY; its producer is the proof of `execute_once`'s arms.
 -/
 
@@ -52,11 +52,11 @@ theorem Here.form (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (e : F.FinEntry) (
     (List.mem_flatMap.mpr ⟨tb, Tbl.mem_all tb, List.mem_append_left _ (by
       simp only [VecHdr.block, h0, ↓reduceIte, List.mem_singleton])⟩) hq
 
-/-- **The six tables that `finish` leaves**, holding the rows `t` in the readers' terms (`RowSetIn`, which `Left.rows` gives):
+/-- **The six tables that `finish` leaves**, holding the rows `t` in the readers' terms (`RowSetIn`, which `LeftOff.rows` gives):
 `TraceAt`'s six tables; the trace's blocks, each table's `outBlk` in order and then the bytecode counts'; and each table's chunks
 in the form again, for the rows that it now has. -/
-theorem Left.tables {S Sw Sd : Nat} (hS : AppendCallPre rt S Sw Sd (F.callG m2 l2 σ' pp) m)
-    (w : F.Left rt l2 m2 σ' pp m D W σ l d) (f : F.RowSetForm m.dmem) {t : ProverAsm.Model.Witness.Tables.Trace}
+theorem LeftOff.tables {S Sw Sd : Nat} (hS : AppendCallPre rt S Sw Sd (F.callG m2 l2 σ' pp) m)
+    (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) (f : F.RowSetForm m.dmem) {t : ProverAsm.Model.Witness.Tables.Trace}
     (hR : RowSetIn d F.rows t) :
     (RowsAt 24 XrowAt d F.rows t.xor ∧ RowsAt 24 XrowAt d (off F.rows 32) t.mul ∧
       RowsAt 16 SrowAt d (off F.rows 64) t.set ∧ RowsAt 24 DrowAt d (off F.rows 96) t.deref ∧
@@ -75,4 +75,4 @@ end
 end ProverX64V3Clmul.Pool.FinishCall.FinG
 
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Here.form
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.tables
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.tables

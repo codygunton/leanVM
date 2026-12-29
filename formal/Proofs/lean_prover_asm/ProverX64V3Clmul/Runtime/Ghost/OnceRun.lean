@@ -39,11 +39,11 @@ def OnceMode.blocks (F : List (BitVec 64 × Nat)) : OnceMode → List (BitVec 64
   | .seen hs => F ++ hs
   | _ => F
 
-/-- The cell's bytes that a claim in the mode `md` may not use. -/
+/-- The cell's bytes that a claim in the mode `md` may not use, and the job's bytes `O.Z`: a claim uses such a byte only if it is among its own. -/
 def OnceCell.Held (O : OnceCell) : OnceMode → BitVec 64 → Prop
-  | .closed => O.A
-  | .run _ => InRange O.a 4
-  | .seen _ => fun _ ↦ False
+  | .closed => O.B
+  | .run _ => fun q ↦ InRange O.a 4 q ∨ O.Z q
+  | .seen _ => O.Z
 
 /-- The cell's bytes that tell the mode `md`. -/
 def OnceCell.ModeByte (O : OnceCell) : OnceMode → BitVec 64 → Prop
@@ -80,11 +80,11 @@ section
 variable [Kraken.Labels] {O : OnceCell} {F : List (BitVec 64 × Nat)} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
 
 omit [Kraken.Labels] in
-theorem OnceCell.held_A {md : OnceMode} {q : BitVec 64} (h : O.Held md q) : O.A q := by
+theorem OnceCell.held_B {md : OnceMode} {q : BitVec 64} (h : O.Held md q) : O.B q := by
   cases md with
   | closed => exact h
-  | run o => exact .inl h
-  | seen hs => exact h.elim
+  | run o => exact h.imp_left .inl
+  | seen hs => exact .inr h
 
 omit [Kraken.Labels] in
 /-- What the claim reads in the machine: its own bytes and the cell's, and the blocks that it may only read. -/
@@ -96,20 +96,20 @@ theorem OnceCell.rd_eq (md : OnceMode) : O.Rd md (RdF R F) = fun q ↦ O.Rg md R
   | seen hs => simp only [OnceCell.Rd, OnceCell.Rg, OnceMode.blocks, inWords_append, OnceCell.A, eq_iff_iff]; tauto
 
 /-- **A claim's base is the same in each mode.** -/
-theorem OnceCell.base_mode {md : OnceMode} {q : BitVec 64} : GBase S (O.Rg md R) (O.Wr md W) (O.Held md) m q ↔ GBase S R W O.A m q := by
-  cases md <;> simp only [GBase, AllocRd, OnceCell.Rg, OnceCell.Wr, OnceCell.Held, OnceCell.A, OnceMode.open?, Option.isSome] <;> tauto
+theorem OnceCell.base_mode {md : OnceMode} {q : BitVec 64} : GBase S (O.Rg md R) (O.Wr md W) (O.Held md) m q ↔ GBase S R W O.B m q := by
+  cases md <;> simp only [GBase, AllocRd, OnceCell.Rg, OnceCell.Wr, OnceCell.Held, OnceCell.B, OnceCell.A, OnceMode.open?, Option.isSome] <;> tauto
 
 theorem GInv.congr {R' W' X X' : BitVec 64 → Prop} (hb : ∀ q, GBase S R W X m q ↔ GBase S R' W' X' m q) {σ : RtState} {d : DataMem}
     (h : GInv S tb R W X m σ d) : GInv S tb R' W' X' m σ d :=
   ⟨fun q ↦ by rw [h.own q, hb q], h.hole, fun q hq ↦ h.base q ((hb q).mpr hq), h.marks, h.full, h.tls, h.thr⟩
 
 theorem OnceCell.ginv_mode {md : OnceMode} {σ : RtState} {d : DataMem} :
-    GInv S tb (O.Rg md R) (O.Wr md W) (O.Held md) m σ d ↔ GInv S tb R W O.A m σ d :=
+    GInv S tb (O.Rg md R) (O.Wr md W) (O.Held md) m σ d ↔ GInv S tb R W O.B m σ d :=
   ⟨GInv.congr fun _ ↦ OnceCell.base_mode, GInv.congr fun _ ↦ OnceCell.base_mode.symm⟩
 
 /-- **The ghost runtime is the same in each mode.** -/
-theorem OnceCell.ghostRt_mode {rt : Runtime} {md : OnceMode} : ghostRt rt S tb (O.Rg md R) (O.Wr md W) (O.Held md) m = ghostRt rt S tb R W O.A m := by
-  have h : GInv S tb (O.Rg md R) (O.Wr md W) (O.Held md) m = GInv S tb R W O.A m := funext fun σ ↦ funext fun d ↦ propext OnceCell.ginv_mode
+theorem OnceCell.ghostRt_mode {rt : Runtime} {md : OnceMode} : ghostRt rt S tb (O.Rg md R) (O.Wr md W) (O.Held md) m = ghostRt rt S tb R W O.B m := by
+  have h : GInv S tb (O.Rg md R) (O.Wr md W) (O.Held md) m = GInv S tb R W O.B m := funext fun σ ↦ funext fun d ↦ propext OnceCell.ginv_mode
   simp only [ghostRt, h]
 
 /-- The mode is told by bytes that the claim does not write. -/
@@ -117,8 +117,8 @@ theorem OnceCell.Ok.byte (hO : O.Ok S R W m) {md : OnceMode} {q : BitVec 64} (hq
     GBase S (O.Rg md R) (O.Wr md W) (O.Held md) m q ∧ ¬ O.Wr md W q ∧ ¬ scratchRet m S q ∨ InWords (md.blocks F) q := by
   have key : ∀ q, O.A q → ¬ W q ∧ ¬ scratchRet m S q := fun q hq ↦ ⟨fun h ↦ hO.off q (.inr (.inl h)) hq, fun h ↦ hO.off q (.inr (.inr (.inl h))) hq⟩
   cases md with
-  | closed => exact .inl ⟨.inr (.inr (.inl hq)), fun h ↦ h.elim (key q (.inl hq)).1 fun h ↦ (nomatch h.1), (key q (.inl hq)).2⟩
-  | run o => exact .inl ⟨.inr (.inr hq), fun h ↦ h.elim (key q (.inl hq)).1 fun h ↦ hO.word q hq h.2, (key q (.inl hq)).2⟩
+  | closed => exact .inl ⟨.inr (.inr (.inl (.inl hq))), fun h ↦ h.elim (key q (.inl hq)).1 fun h ↦ (nomatch h.1), (key q (.inl hq)).2⟩
+  | run o => exact .inl ⟨.inr (.inr (.inl hq)), fun h ↦ h.elim (key q (.inl hq)).1 fun h ↦ hO.word q hq h.2, (key q (.inl hq)).2⟩
   | seen hs =>
     rcases hq with hq | hq | hq
     · exact .inl ⟨.inl (.inl (.inr (.inl hq))), fun h ↦ h.elim (key q (.inl hq)).1 fun h ↦ (nomatch h.1), (key q (.inl hq)).2⟩
@@ -230,7 +230,7 @@ theorem once_run (hO : O.Ok S R W m) (hE : ∀ bs st d', End bs st → (∀ q, A
       rw [OnceGo]
       refine .done _ (.inr ⟨.refl _, .alloc (hcall.mono fun bs' st' h' hoff ↦ ?_)⟩)
       obtain ⟨⟨i, rfl⟩, h'⟩ := h'
-      obtain ⟨g', h1, h2, h3⟩ := h' fun b hb q hq hh ↦ hoff q ⟨b, hb, hq⟩ (OnceCell.held_A hh)
+      obtain ⟨g', h1, h2, h3⟩ := h' fun b hb q hq hh ↦ hoff q ⟨b, hb, hq⟩ (OnceCell.held_B hh)
       exact hK (st', i) ⟨g', h2, hs.next hO h1 fun q hq ↦ h3 q ((hO.byte hq).imp_left fun h ↦ ⟨h.1, h.2.2⟩)⟩
 
 end

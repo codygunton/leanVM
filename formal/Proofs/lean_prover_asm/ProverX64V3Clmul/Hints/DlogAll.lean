@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.ClosureAll
 public import ProverX64V3Clmul.Hints.Dlog.Spec
 
@@ -13,7 +14,7 @@ public import ProverX64V3Clmul.Hints.Dlog.Spec
 namespace ProverX64V3Clmul.Hints
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier
 open DlogProof (DlogIn DlogOut dlogStack)
 
@@ -29,7 +30,7 @@ variable [Host] {S : Nat}
 /-- **`bounded_dlog` under the run `C`**, given the moves at `TABLE`'s `Once` word, `S` bytes of stack for the closure. -/
 theorem dlog_run_all {C : RunCfg} {V : TableView} (P : DlogPlaced) (hC : C.Ok) (hS : C.rt.budget + 1584 ≤ S) (T : TableRun C V S)
     (σ : RtState) (tb : Option GPowHdr) :
-    C.FnS AtAllocFailure (dlogStack S) (Kraken.label! boundedDlogLabel) (DlogIn C V S σ tb)
+    C.FnS AllocAbort (dlogStack S) (Kraken.label! boundedDlogLabel) (DlogIn C V S σ tb)
       (fun m m' ↦ m'.df = false ∧ ∃ σ' h, DlogOut C V S σ σ' tb h m m') := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩⟩ := And.intro P.dlog P.init
   exact DlogProof.dlog_run hC h1 T

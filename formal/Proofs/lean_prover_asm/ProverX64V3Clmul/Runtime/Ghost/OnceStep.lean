@@ -33,7 +33,7 @@ structure Came [Kraken.Labels] (O : OnceCell) (S : Nat) (tb : BitVec 64) (R W : 
   same : ∀ q, ¬ InHole q → ¬ O.Val hs q → ¬ Y q → d'.get? q = d.get? q
   full : ∀ q, (d'.get? q).isSome
   got : ∀ b ∈ hs, GotApart b.1 b.2
-  live : ∃ σ σ', GInv S tb R W O.A m σ d ∧ LiveApart σ d ∧ GInv S tb R W O.A m σ' d' ∧ LiveApart σ' d' ∧ σ'.live = σ.live ++ hs
+  live : ∃ σ σ', GInv S tb R W O.B m σ d ∧ LiveApart σ d ∧ GInv S tb R W O.B m σ' d' ∧ LiveApart σ' d' ∧ σ'.live = σ.live ++ hs
 
 /-- **The ghost run is at the entry of `Once::call`**, for the closure `f` with `S'` bytes of stack. -/
 structure GEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (f : Int64) (g : MachineState) : Prop where
@@ -69,7 +69,7 @@ structure GRet [Kraken.Labels] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S :
   frame : ∀ q, InRange (rspOf g1.data) ((rspOf g.data - rspOf g1.data).toNat + 8) q → g2.data.dmem.get? q = g1.data.dmem.get? q
   blocks : O.H g2.data.dmem = hs
   value : O.I g2.data.dmem
-  mine : ∀ σ, GInv S tb R W O.A m σ g2.data.dmem → LiveApart σ g2.data.dmem → ∀ b ∈ hs, b ∈ σ.live ∧ b ∉ F
+  mine : ∀ σ, GInv S tb R W O.B m σ g2.data.dmem → LiveApart σ g2.data.dmem → ∀ b ∈ hs, b ∈ σ.live ∧ b ∉ F
 
 /-- **`Once::call` has published and returned** to `g3`, from the initializer's return `g2`: the live blocks are the same, and the claim may only read the value's
 from then on. -/
@@ -96,7 +96,7 @@ structure ModeOk [Kraken.Labels] (O : OnceCell) (F : List (BitVec 64 × Nat)) (S
     (d : DataMem) : Prop where
   open_ : md.open? = none
   mode : O.ModeAt md d
-  live : ∃ σ, GInv S tb R W O.A m σ d ∧ BlocksGood σ.live ∧ ∃ bs, σ.live.Perm (bs ++ md.blocks F)
+  live : ∃ σ, GInv S tb R W O.B m σ d ∧ BlocksGood σ.live ∧ ∃ bs, σ.live.Perm (bs ++ md.blocks F)
 
 /-- **A step of a claim's ghost run that uses the cell** (see the module's docstring). All claims share the blocks `F`. -/
 inductive OnceStep [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) (g : MachineState)
@@ -113,7 +113,7 @@ inductive OnceStep [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (rt : Run
           (WordAt dv O.a 4 0 → ∀ hs d', Came O S tb R W m (fun _ ↦ False) g.data.dmem d' hs → mid ⟨{ g'.data with dmem := d' }, g'.pc⟩))
   | call (closed : ¬ WordAt g.data.dmem O.a 4 0) {S' : Nat} {f : Int64} (entry : GEntry O rt S S' R W m f g)
       (begin : ∀ g1, GBegun O S' f g g1 →
-        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (InRange O.a 4) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ mid g2) ∨
+        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ mid g2) ∨
           ∃ hs, GRet O F S tb R W m g g1 g2 hs ∧ ∀ g3, GPub O S' g g2 g3 hs → mid g3) g1)
       (done : ∀ hs g3, GDone O S S' tb R W m g g3 hs → mid g3)
 
@@ -121,7 +121,7 @@ inductive OnceStep [Host] (O : OnceCell) (F : List (BitVec 64 × Nat)) (rt : Run
 def OEnds [Kraken.Labels] (S : Nat) (tb : BitVec 64) (O : OnceCell) (F : List (BitVec 64 × Nat)) (R W : BitVec 64 → Prop) (m : MachineData) (Q : MachineState → Prop)
     (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   ∃ g, Q g ∧ st.data = { g.data with dmem := st.data.dmem } ∧ st.pc = g.pc ∧ (∀ q, AllocRd S (RdF R F) W m bs q → st.data.dmem.get? q = g.data.dmem.get? q) ∧
-    ∃ md σ, md.open? = none ∧ O.ModeAt md g.data.dmem ∧ GInv S tb R W O.A m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm (bs ++ md.blocks F)
+    ∃ md σ, md.open? = none ∧ O.ModeAt md g.data.dmem ∧ GInv S tb R W O.B m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm (bs ++ md.blocks F)
 
 end
 
@@ -215,7 +215,7 @@ theorem allocRd_append {L L' : List (BitVec 64 × Nat)} {q : BitVec 64} : AllocR
 
 /-- The ghost state of a claim, in the terms that no mode changes. -/
 theorem OSim.state {md : OnceMode} {g st : MachineState} {bs : List (BitVec 64 × Nat)} (h : OSim O F S tb R W m md g st bs) :
-    ∃ σ, GInv S tb R W O.A m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm (bs ++ md.blocks F) := by
+    ∃ σ, GInv S tb R W O.B m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm (bs ++ md.blocks F) := by
   obtain ⟨σ, hi, hla, hp⟩ := h.sim.own
   exact ⟨σ, OnceCell.ginv_mode.mp hi, hla, hp⟩
 
@@ -227,20 +227,20 @@ theorem OSim.came (hO : O.Ok S R W m) {g st st' : MachineState} {bs hs : List (B
     ∃ d', Came O S tb R W m Y g.data.dmem d' hs ∧ OSim O F S tb R W m (.seen hs) ⟨{ st'.data with dmem := d' }, st'.pc⟩ st' bs := by
   obtain ⟨σ, hi, hla, hp⟩ := h.state
   have hp : σ.live.Perm (bs ++ F) := hp
-  have base_hole : ∀ q, GBase S R W O.A m q → ¬ InHole q := fun q hq hh ↦ ((hi.own q).mp (hi.hole q hh)).1 hq
+  have base_hole : ∀ q, GBase S R W O.B m q → ¬ InHole q := fun q hq hh ↦ ((hi.own q).mp (hi.hole q hh)).1 hq
   have rdF : ∀ q, AllocRd S (RdF R F) W m bs q ↔ AllocRd S R W m [] q ∨ InWords σ.live q := fun q ↦ by
     rw [show AllocRd S (RdF R F) W m bs q ↔ _ from allocRd_shared, allocRd_iff]
     exact or_congr .rfl ⟨fun h ↦ h.perm hp.symm, fun h ↦ h.perm hp⟩
   obtain ⟨hbp, hbb⟩ := hO.blocks _ hb.2.2
   rw [hb.2.1] at hbp hbb
   have offA : ∀ q, InWords hs q → ¬ O.A q := fun q hq ↦ hO.apart _ hb.2.2 q (hb.2.1.symm ▸ hq)
-  have hs_base : ∀ q, InWords hs q → ¬ GBase S R W O.A m q := by
+  have hs_base : ∀ q, InWords hs q → ¬ GBase S R W O.B m q := by
     rintro q hq (h' | ⟨l, hl, h'⟩ | h')
     · exact hv.off q hq ((rdF q).mpr (.inl h'))
     · obtain ⟨b, hb', hq'⟩ := hq
       obtain ⟨i, hi', rfl⟩ := range_idx h'
       exact hv.got b hb' l hl i hi' hq'
-    · exact offA q hq h'
+    · exact h'.elim (offA q hq) (hv.other q hq)
   have hs_live : ∀ q, InWords hs q → ¬ InWords σ.live q := fun q hq h' ↦ hv.off q hq ((rdF q).mpr (.inr h'))
   obtain ⟨d', σ', hs', hi', hla', hL, h1, -, h3, h4⟩ := reghost (tb := tb) (S := S) (R' := O.Rg (.seen hs) R) (W' := O.Wr (.seen hs) W) (X' := O.Held (.seen hs))
     (m := m) (d := g.data.dmem) (st' := st') (bs' := bs ++ OnceMode.blocks F (.seen hs)) (L' := σ.live ++ hs)
@@ -325,7 +325,7 @@ theorem OSim.begun (hO : O.Ok S R W m) {S' : Nat} {f : Int64} {g st st1 : Machin
     rcases OnceCell.rd_open.mp hr with hr | hr
     · rcases allocRd_iff.mp hr with hr | hr
       · exact hO.off _ hr (.inl hq)
-      · exact hi.base _ (.inr (.inr (.inl hq))) (hr.perm hp.symm)
+      · exact hi.base _ (.inr (.inr (.inl (.inl hq)))) (hr.perm hp.symm)
     · exact hO.word _ hq hr
 
 /-- **The initializer's return in the machine** (`OnceRet`), from the ghost run's. -/
@@ -494,7 +494,7 @@ theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → stop st
         (show ∀ (s : MachineState) d p, s.data = d → s.pc = p → s = ⟨d, p⟩ by rintro ⟨_, _⟩ _ _ rfl rfl; rfl) st _ _ hs.sim.data hs.sim.pc
       have rd : ∀ q, AllocRd S (RdF R F) W m bs q → st.data.dmem.get? q = g.data.dmem.get? q := fun q hq ↦ hs.own_rd hq
       have offw : ∀ q, AllocRd S (RdF R F) W m bs q → ¬ InRange O.a 4 q := fun q hq hw ↦ (allocRd_iff.mp (allocRd_shared.mp hq)).elim (fun h ↦ hO.off q h (.inl hw))
-        fun h ↦ hi.base q (.inr (.inr (.inl hw))) (h.perm hp.symm)
+        fun h ↦ hi.base q (.inr (.inr (.inl (.inl hw)))) (h.perm hp.symm)
       have grd : ∀ q, GRd S R W m g.data.dmem q → AllocRd S (RdF R F) W m bs q := fun q hq ↦ allocRd_shared.mpr (allocRd_iff.mpr (hq.imp_right fun h ↦ (hi.marked.mp h).perm hp))
       refine ⟨K1 + K2 + 1, ?_⟩
       rw [OnceGo]

@@ -59,12 +59,13 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The merge's outputs where memory agrees** on the frame (`hf`), the counts' length (`hr`), the
 function's own blocks (`ho`) and the kit's data (`hk`). -/
-theorem MergeOuts.agree {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
+theorem MergeOuts.agree [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
     {obl : Nat → List Region} (h : MergeOuts c yp p n j own s' gs w g ob obl gj d)
     (hf : ∀ o k, o + k ≤ 2448 → AgreeAt d d' (c.R + BitVec.ofNat 64 o) k)
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → d'.get? q = d.get? q)
-    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q) :
+    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q)
+    (hl : WalkMem.LinksKept c.ma d d') :
     MergeOuts c yp p n j own s' gs w g ob obl gj d' := by
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp h.gj').1
   have hag : ∀ i < gs.length, ∀ q, InRange ob (outBytes * gs.length) q ∨ InRegions (obl i) q ∨
@@ -80,8 +81,8 @@ theorem MergeOuts.agree {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOu
   refine { h with
     others := fun i g' hne hg' ↦ ?_
     out := ?_
-    blocks := ⟨h.blocks.1, OutsRan.agree h.blocks.2 (hf 1744 gpowBytes (by decide)) (hf 192 8 (by decide))
-      (fun r hr' ↦ hf r.1 r.2 (heldW_le r hr')) hr ho⟩
+    blocks := ⟨h.blocks.1, OutsPin.agree h.blocks.2 (hf 1744 gpowBytes (by decide)) (hf 192 8 (by decide))
+      (fun r hr' ↦ hf r.1 r.2 (heldW_le r hr')) hr ho hl⟩
     words := ⟨w8 h.words.1 (by decide), w8 h.words.2.1 (by decide), w8 h.words.2.2.1 (by decide),
       w8 h.words.2.2.2.1 (by decide), w8 h.words.2.2.2.2 (by decide)⟩ }
   · have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg').1
@@ -168,9 +169,9 @@ theorem MergeEnv.memBack (hL : Layout c) (hK : KitImage c) {i i' : Nat} {st st' 
     · exact apart_of_inRange (show 0 < 2456 by decide) (hnw b hb').2 fun q h1 h2 ↦
         (hso'.live_safe (hlv b hb') h2).2 (hso'.frame_stack h1)
     · exact hso'.objsLive r (by simpa [objRegions] using hr') b (hlv b hb')
-  have hsite : SiteAt c σ' tb' (hm'.blocks x' ++ rs ++ own ++ ab) st'.data.dmem := by
+  have hsite : SiteIn c σ' tb' (hm'.blocks x' ++ rs ++ own ++ ab) st'.data.dmem := by
     have hso := hE.base.sofar
-    have h1 : SiteAt c σ tb (hm.blocks x ++ rs ++ own ++ ab) d1 :=
+    have h1 : SiteIn c σ tb (hm.blocks x ++ rs ++ own ++ ab) d1 :=
       hE.site.write hL hso (W := c.callStk) (fun _ h ↦ .inl (c.call_scratch h)) hs1 hk1 fun i hi ↦
         hs1 _ (hso.not_callStk (inRange_off (show 64 + i < 2448 by omega)))
     exact (hB.site henv1 (h1.sub fun b hb ↦ by simpa only [List.append_assoc] using hb)).sub fun b hb ↦ by

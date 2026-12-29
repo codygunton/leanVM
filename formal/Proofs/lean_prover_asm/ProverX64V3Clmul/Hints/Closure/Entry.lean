@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Calls
 
 /-!
@@ -20,7 +21,7 @@ open ProverX64V3Clmul.Execute.HintsGPowClosure02
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim not_inRange_of_apart apart_of_pred
   wordAt_write load_word alignAt_eval)
 open ProverX64V3Clmul.Hints.NewProof (handed_mono)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -97,7 +98,7 @@ variable [Host] {k : Nat} {c : CCall}
 
 /-- `GPow::new` below `MAX_INDEX` under the run `R`, its stops allocation failures. -/
 @[expose] def NewIn (R : RunCfg) (S : Nat) : Prop :=
-  ∀ σ, R.FnS AtAllocFailure (S + gpowNewFrame) (Kraken.label! gpowNewLabel)
+  ∀ σ, R.FnS AllocAbort (S + gpowNewFrame) (Kraken.label! gpowNewLabel)
     (fun m ↦ (GPowNewPre R.rt S σ m ∧ (reg m .rsi).toNat < 2 ^ 30) ∧
       (∀ q, InRange (reg m .rdi) gpowBytes q → R.Mine q) ∧ ∀ q, ConstByte q → ∀ d, R.Rd d q) (GPowNewPost R.rt S σ)
 
@@ -105,7 +106,7 @@ variable [Host] {k : Nat} {c : CCall}
 theorem entry_step (hp : Placed code k) (C : CCtx c)
     (hlink : 0 < c.tab.toNat) (hnew : NewIn c.run c.U)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ LAt k c 0 b11Offset st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ LAt k c 0 b11Offset st') st := by
   obtain ⟨st0, pc0⟩ := st
   simp only at hpc hst
   subst hst hpc

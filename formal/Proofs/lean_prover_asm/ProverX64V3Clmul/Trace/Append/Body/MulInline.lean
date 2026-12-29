@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.TabRaw
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -36,6 +38,8 @@ WHAT IS NOT HERE. `.LBB507_203` on: `IN_TASK`'s clear and the rows' fix-up (`Mul
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -228,12 +232,12 @@ table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSit
 `grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts: the `MUL` table's tasks' loop, resize, copy, job's words and
 `IN_TASK`'s test, then with fewer than two tasks or threads every task's rows written, to `.LBB507_203` (`XDoneL` for
 `tLayout .mul`), `IN_TASK` still `1`; or `POOL`'s test (`MPool`, the pooled path's opening, an end cut); or a stop. -/
-theorem mul_xdropped_inline (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
+theorem mul_xdropped_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ hv dp cp md, XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st' ∧
       WordAt st'.data.dmem C.it 1 1) ∨ (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨
-      AtStop st') st := by
+      Stp st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by
@@ -242,7 +246,7 @@ theorem mul_xdropped_inline (hcode : Placed code K0) (hgrow : GrowOneSpecFor eve
     decide
   have itLow : ¬ low C.F S C.it := fun hl' ↦
     (hP.fixed C.it (.inl (CallG.fixed_of (.inr (.inr (.inl hii)))))).2.2.2.1 (hP.low_scr hl')
-  refine (mul_xdropped_pub hcode hgrow hmal hres h hs).bind fun st1 h1 ↦ ?_
+  refine (mul_xdropped_pub (Stp := Stp) hcode hgrow hmal hres h hs).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σT, d0, ⟨m0, σL, hv, hE⟩, h1 | h1⟩ | h1
   · obtain ⟨dp, cp, σ, J, hn, offOf, itNL, -⟩ := MInline.jobSt hP hE h1
     exact (mul_inline_loop (X := mulCtx C σT d0) (L := tLayout .mul C hv dp cp) hcode hF itLow h1 (tabCtx rfl hP J) rfl

@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.TabFree
 
 `TabIn tb`: what the entry of the table after `tb` takes, for any way of `tb`'s dispatch and its frees. `NextAt tb nx`: the
 machine at that entry (`kF`) with it, for the last runtime `σF` and the workers' lines `l`; with two threads or more the pool
-between two dispatches (`PoolWayFree`) and `l` none of the blocks of the tables from `nx` on or the parts' (`LinesOff`). Both the
+between two dispatches (`PoolWayFreeNew`) and `l` none of the blocks of the tables from `nx` on or the parts' (`LinesOff`). Both the
 inline path (`AtTDroppedAt.next`) and the pooled one end there.
 -/
 
@@ -25,7 +25,7 @@ variable [Kraken.Labels]
 the bytes that `tb`'s resize keeps (`Krd tb` but `IN_TASK`) as at the entry `m`, not the runtime's, in no live block; the parts'
 blocks and the later tables' blocks live, their bytes as at the entry; `IN_TASK` `0`, not the runtime's, in no live block; the
 frame's words that a table's loop keeps (`IN_TASK`'s address, the `RowSet`, the parts, their end and count); the tables up to
-`tb` finished, the entry's saved registers and return address and the bytes that the call does not touch as at the entry (`OutAt`). -/
+`tb` finished, the entry's saved registers and return address and the bytes that the call does not touch as at the entry (`OutAtOff`). -/
 structure TabIn (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σF : RtState) (d : DataMem) : Prop where
   rs : RsRt rt S m C.F (fun _ ↦ False) (C.sf + BitVec.ofNat 64 tb.H) σF d
   kr : ∀ q, (C.ghost m.dmem).Krd tb q ∧ ¬ InRange C.it 1 q →
@@ -40,7 +40,7 @@ structure TabIn (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData
   wPp : WordAt d (slot C.F 88) 8 (C.Q tb).pp.toNat
   wLast : WordAt d (slot C.F 128) 8 ((C.Q tb).ent (C.Q tb).P).toNat
   wP : WordAt d (slot C.F 152) 8 (C.Q tb).P
-  saved : OutAt (tb.idx + 1) S C m σF d
+  saved : OutAtOff (tb.idx + 1) S C m σF d
 
 end
 
@@ -48,12 +48,12 @@ section
 variable [Host]
 
 /-- **At the entry `kF` of the table `nx` after `tb`** (`TabIn tb` there), the runtime at `σF`, the workers' lines `l`: RSP `F`,
-RBX the `RowSet`, R14 the parts' array; with two threads or more `PoolWayFree` and the lines `l` none of the blocks of the tables
+RBX the `RowSet`, R14 the parts' array; with two threads or more `PoolWayFreeNew` and the lines `l` none of the blocks of the tables
 from `nx` on or the parts'. -/
 structure NextAt (tb nx : Tbl) (kF : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σF : RtState)
     (l : Nat → BitVec 64 × Nat) (st : MachineState) : Prop where
   tin : TabIn tb rt S C m σF st.data.dmem
-  way : 2 ≤ C.T → PoolWayFree rt C m σF l st.data.dmem ∧ LinesOff C l nx
+  way : 2 ≤ C.T → PoolWayFreeNew rt C m σF l st.data.dmem ∧ LinesOff C l nx
   pc : st.pc = Host.addrOf kF
   rsp : reg st.data .rsp = C.F
   df : st.data.df = false
@@ -75,10 +75,10 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m m0 : MachineData} 
   {fc : FixCuts} {kE kF : Nat} {ln : Nat → BitVec 64 × Nat}
 
 /-- **What the next table's entry takes after a table's inline path and frees** (`AtTDroppedAt`, whose resize keeps `Krd tb` but
-`IN_TASK`), with the machine's registers and `PoolWay` for two threads or more. -/
+`IN_TASK`), with the machine's registers and `PoolWayNew` for two threads or more. -/
 theorem AtTDroppedAt.tabIn {st : MachineState} (hs : AtTDroppedAt fc kE kF tb K rt S C m m0 ln st)
     (hK : ∀ q, (C.ghost m.dmem).Krd tb q ∧ ¬ InRange C.it 1 q → K q) :
-    ∃ σF, TabIn tb rt S C m σF st.data.dmem ∧ (2 ≤ C.T → PoolWay rt C m σF ln st.data.dmem ∧ LinesOff C ln tb) ∧
+    ∃ σF, TabIn tb rt S C m σF st.data.dmem ∧ (2 ≤ C.T → PoolWayNew rt C m σF ln st.data.dmem ∧ LinesOff C ln tb) ∧
       st.pc = Host.addrOf kF ∧ reg st.data .rsp = C.F ∧ st.data.df = false ∧ reg st.data .rbx = C.sf ∧
       reg st.data .r14 = (C.Q tb).pp := by
   obtain ⟨σT, dT, σL, hv, σ, hc, cp, dp, dJ, md, d203, stE, σ1, d1, σF, hE, -, -, -, hx, -, -, hpc, hrsp, hdf, hrbx,

@@ -60,7 +60,7 @@ def TakeWr [Kraken.Labels] (c : Ctx) (o q : BitVec 64) : Prop :=
 /-- **The links taken** at directive `i`, `d0` the memory at `Mid`: output `j` holds its segment without
 links; the table taken, `t` at `ctrl`, and its `Vec`s `lvh` are among the extra blocks and hold what they held in
 `d0`, the segment's links. -/
-structure TakenAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure TakenAt [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d0 : DataMem) (ctrl : BitVec 64)
     (T : ProverAsm.Model.Segments.RawTable (List Nat)) (lvh : Nat → VecHdr) (st : MachineState) : Prop where
@@ -117,7 +117,7 @@ theorem takeW_below : Below takeW := by decide
 
 /-- **Memory across a leaf of the take**: the caller's own words, objects and blocks are as before but output
 `j`'s links' header, and with them the merge's shared facts. -/
-theorem MergeEnv.takeWr (hL : Layout c)
+theorem MergeEnv.takeWr [ObPin] (hL : Layout c)
     (hE : MergeEnv c i s t yp p n bl own ab σ tb st) {s' w : WalkState GPow} {gs : List SegOut}
     {g gj : SegOut} {ob : BitVec 64} {obl : Nat → List Region}
     (hO : MergeOuts c yp p n j own s' gs w g ob obl gj st.data.dmem) (hat : c.At i' st')
@@ -131,8 +131,9 @@ theorem MergeEnv.takeWr (hL : Layout c)
         st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InRegions ab q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, RoByte c q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∀ {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit},
-        ObjsHeld c σ tb st.data.dmem x es bl → ObjsHeld c σ tb st'.data.dmem x es bl := by
+      (∀ {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit},
+        ObjsHeld c σ tb st.data.dmem x es bl → ObjsHeld c σ tb st'.data.dmem x es bl) ∧
+      WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem := by
   have hso := hE.base.sofar
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1
   obtain ⟨hob, hR⟩ := hO.blocks
@@ -224,7 +225,8 @@ theorem MergeEnv.takeWr (hL : Layout c)
         hE.disj, hE.objs.1,
     fun u hu ↦ hk _ (hE.objs.2.1 u hu), fun u hu ↦ hk _ (hE.objs.2.2.1 u hu),
     fun u hu ↦ hk _ (hE.objs.2.2.2 u hu)⟩, fun o k h1 h2 ↦ fa h1 h2, agRa,
-    fun q ⟨r, hr, hq⟩ h2 ↦ lvl r hr q hq h2, agAb, ro, fun hobj ↦ ?_⟩
+    fun q ⟨r, hr, hq⟩ h2 ↦ lvl r hr q hq h2, agAb, ro, fun hobj ↦ ?_,
+    linksKept_of fun u hu ↦ obj (c.ma, memBytes) (by simp [objRegions]) (objA _ (by simp)) _ (linksW_in hu)⟩
   · -- the saved registers
     have hlen : savedRegs.length = 6 := rfl
     refine WordAt.of_agree (hsv.1 u hu) (fa (by omega) fun x hx ↦ .inr ?_)
@@ -317,7 +319,7 @@ theorem MergeEnv.takeWr (hL : Layout c)
 
 /-- **Blocks `ys` moved from the function's `own` to the extra ones**: the merge's named blocks stay in `own'`
 (its outputs' facts `hO`). -/
-theorem MergeEnv.repart (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp : own.Perm (own' ++ ys))
+theorem MergeEnv.repart [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp : own.Perm (own' ++ ys))
     {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
     {obl : Nat → List Region} (hO : MergeOuts c yp p n j own' s' gs w g ob obl gj st.data.dmem) :
     MergeEnv c i s t yp p n bl own' (ab ++ ys) σ tb st := by
@@ -376,7 +378,7 @@ theorem MergeEnv.repart (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp : 
 
 /-- **The take**: a leaf from `Mid` that writes frame words and hashbrown's empty table over output `j`'s
 links' header (`hw0`, `hwz`). -/
-theorem Mid.take (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st)
+theorem Mid.take [ObPin] (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st)
     (hW : HeldW c p n j yp st.data.dmem) (hN : NextOut c j st.data.dmem) {o : BitVec 64}
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) (hat : c.At i' st')
     (hdf : st'.data.df = false) (hk : Kept st.data.dmem st'.data.dmem)
@@ -391,7 +393,7 @@ theorem Mid.take (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' b
   have hE := h.env
   have hso := hE.base.sofar
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1
-  obtain ⟨hE1, fa, hra, hown, hab, ro, hobj'⟩ := hE.takeWr hL hO hat hdf hk hs
+  obtain ⟨hE1, fa, hra, hown, hab, ro, hobj', hlk⟩ := hE.takeWr hL hO hat hdf hk hs
   have fw : ∀ {u k v : Nat}, WordAt st.data.dmem (c.R + BitVec.ofNat 64 u) k v → u + k ≤ 2448 →
       OffW takeW u k → WordAt st'.data.dmem (c.R + BitVec.ofNat 64 u) k v := fun hw h1 h2 ↦
     WordAt.of_agree hw (fa _ _ h1 h2)
@@ -412,7 +414,7 @@ theorem Mid.take (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' b
     hO.take hdO (fun b hb ↦ (hE.ownLive b (List.mem_append_left _ hb)).2)
       (fun b hb ↦ (hso.apart.2.2 b (hE.ownLive b (List.mem_append_left _ hb)).1).2.2.2.2.2) hfix
       (fun r hr ↦ fa _ _ (hf r hr).1 (hf r hr).2) hra
-      (fun q ⟨r, hr, hq⟩ ↦ hown q ⟨r, List.mem_append_left _ hr, hq⟩) (fun q hq ↦ ro q (hK q hq))
+      (fun q ⟨r, hr, hq⟩ ↦ hown q ⟨r, List.mem_append_left _ hr, hq⟩) (fun q hq ↦ ro q (hK q hq)) hlk
       (e := addrOf emptyGroupLabel) hw0
       (by have := hwz 0 (by decide); rwa [BitVec.add_assoc] at this)
       (by have := hwz 1 (by decide); rwa [BitVec.add_assoc] at this)

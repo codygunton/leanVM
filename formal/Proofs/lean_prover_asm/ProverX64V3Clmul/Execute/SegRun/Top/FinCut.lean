@@ -16,7 +16,7 @@ it, for `finish`'s values `finG`:
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
-open ProverX64V3Clmul.Execute.ExecOnce (SegRunPre segRunRoRegions segRunFrame AppendRoAt appendRoRegions)
+open ProverX64V3Clmul.Execute.ExecOnce (segRunRoRegions segRunFrame AppendRoAt appendRoRegions)
 open ProverX64V3Clmul.Execute.WalkMem (RowsHdr RowsAt rowSetBlocks tableHdr memBytes)
 open ProverX64V3Clmul.Pool.FinishCall (ASrc FinG SiteG outA live_eq live_mapped inRange_first)
 open ProverX64V3Clmul.Trace.Append (Tbl centry chunksOf InLive)
@@ -52,7 +52,7 @@ structure FinCut [Host] (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → Bi
   wCap : WordAt d (c.R + 192#64) 8 (wordOf d (c.R + 16#64) 8)
   slots : ∃ it, HeadSlots c it d
   append : AppendRoAt d
-  pre : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0
+  pre : EntryHeld c
   fit : z.Fit (c.S + WalkMem.walkFrame) P.Sd
 
 /-- **The blocks that the passes write in**: a chunk of an output's rows, an output's counts, the run's counts. -/
@@ -250,9 +250,7 @@ theorem ro_live (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X
     (hq : InRange r.1 r.2 q) : ¬ InLive σ q := fun ⟨b, hb, hin⟩ ↦ by
   obtain ⟨s1, s2, -, s4⟩ := (K.so.image q (roByte_of hr hq)).1
   have h1 := (K.so.swap.old hb hin s1 s2 fun ⟨x, hx, hq⟩ ↦ s4 ⟨x, List.mem_append_right _ hx, hq⟩).1
-  have h2 := (K.pre.segRo.2.1 r hr).2.2.2 (q - r.1).toNat hq
-  rw [addr_of_sub'] at h2
-  exact h2.2.2.2.2.2.2 b h1 hin
+  exact K.pre.live r hr q hq b h1 hin
 
 /-- A read-only byte of the call is in none of its objects. -/
 theorem ro_obj (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs n hd) {r : Region} (hr : r ∈ segRunRoRegions) {q : BitVec 64}

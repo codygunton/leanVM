@@ -67,14 +67,14 @@ theorem argsFoot_ro {q : BitVec 64} (h : ArgsFoot q) : RoByte c q := by
       (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, ha, rfl⟩))) h
 
 /-- The error's blocks are apart from the function's. -/
-theorem EvMid.ebApart (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
+theorem EvMid.ebApart [ObPin] (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
     ∀ r ∈ bl ++ own ++ ab, ∀ b ∈ eb, Apart r.1 r.2 b.1 b.2 := by
   have hd := h.env.disj.2
   rw [← List.append_assoc] at hd
   exact (List.pairwise_append.mp hd).2.2
 
 /-- The error's blocks are none of the function's. -/
-theorem EvMid.ebNe (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
+theorem EvMid.ebNe [ObPin] (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
     ∀ r ∈ bl ++ own ++ ab, r ∉ eb := fun r hr hb ↦ by
   have h1 := h.ebApart r hr r hb
   have h2 := (h.env.ownLive r (List.mem_append_right _ (List.mem_append_right _ hb))).2
@@ -83,7 +83,7 @@ theorem EvMid.ebNe (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st)
 
 /-- **The state inside an event after the error's blocks `eb` are given back**: memory changed only in the runtime's,
 on the callees' stack and in `eb`. -/
-theorem EvMid.frees (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st)
+theorem EvMid.frees [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st)
     (F : Frame c.rt σ σ' c.callStk (InRegions eb) (c.virt st.data.dmem) (c.virt st'.data.dmem))
     (hlive : LiveSwap σ σ' eb []) (hhole : HoleKept (c.virt st.data.dmem) (c.virt st'.data.dmem))
     (hat : c.At i' st') (hdf : st'.data.df = false) (hsv : Saved c st'.data.dmem) :
@@ -173,8 +173,11 @@ theorem EvMid.frees (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n 
     (fun x hx ↦ hlvσ x (List.mem_append_left _ (List.mem_append_left _ hx)))
     (fun x hx ↦ hne x (List.mem_append_left _ (List.mem_append_left _ hx))) F' hlive
   refine ⟨⟨hE', h.passE, h.kitOff, h.aEnd.agree (fun x hx ↦ hf 128 8 (by decide) x hx)
-      (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_,
-    s', gs, w, g, ob, obl, hO.move hf hra40 (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hkit, hl, hmg,
+      (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_, h.room,
+    s', gs, w, g, ob, obl, hO.move hf hra40 (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hkit
+    (linksKept_of fun i hi ↦ keep _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)) fun ⟨b, h1, h2⟩ ↦
+      not_inRange_of_apart' (hso.objsLive (c.ma, memBytes) (by simp [objRegions]) b (hbσ b h1))
+        (hL.objs_noWrap (c.ma, memBytes) (by simp [objRegions])) (hnw b h1) (linksW_in hi) h2), hl, hmg,
     hobj'⟩, hfr⟩
   · have h0 := hf u 1 (by unfold OffE; omega) 0 (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0
@@ -189,7 +192,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **A call that frees the error's blocks `eb`** from its block `i`, whose callee's run is `hcall`'s: the return's cut
 `B`, no error's block left, the callee-saved registers and the frame as at the call. -/
-theorem EvM.freeCall (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat} (h : EvM F (evB i r) eb l m mo g st)
+theorem EvM.freeCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat} (h : EvM F (evB i r) eb l m mo g st)
     {S : SState} (hm : Match ((evB i r).envAt F.c.k g st.data) S st1.data) (hwr : writesWithin S scrLim = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) {lab : Label}
     (hpc : Stop.Ok ((evB i r).envAt F.c.k g st.data) F.c.k st1 (.call lab r)) {B : Cut2} (hBi : B.i = r)

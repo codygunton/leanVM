@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FailWalks
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.InDrop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.TailModel
@@ -27,9 +28,10 @@ Open hypothesis: `drop_glue::<Out>`'s contract (`OutDropSpec`).
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (allocFailureEntries)
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 
@@ -60,7 +62,7 @@ def enterSp : List LSpec :=
 far, the function's blocks `bl` (the objects'), `own` and `xb` (the merge's, to free), the dispatch
 failed, the objects holding some state, and the outputs, every one `Some`, their base at the frame's
 word `24`, their end at `104`, their count at `16`. -/
-structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+structure MergeFail [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) : Prop where
   sofar : Sofar c σ (bl ++ own ++ xb) tb d
@@ -75,6 +77,8 @@ structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction A
   live : ∀ b ∈ own ++ xb, b ∈ σ.live ∧ 0 < b.2
   disj : Disjoint (bl ++ own ++ xb)
   kitOff : ∀ b ∈ xb, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
+  pool : SiteIn c σ tb (bl ++ own ++ xb) d
+  links : ObPin.links → ExecOnce.LinksStatic d c.ma
   outs : ∃ (ob : BitVec 64) (obl : Nat → List Region),
     (ob, outBytes * segmentCount n c.threads) ∈ own ∧
     OutsHeld c yp own ob obl (segmentCount n c.threads) d ∧
@@ -115,7 +119,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 /-! ## From the failed merge -/
 
 /-- **`MergeFail` where the merge of output `j` failed.** -/
-theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl own ab xb σ tb st) :
+theorem MergeFailed.toFail [ObPin] {i : Nat} (h : MergeFailed c i s t yp p n j es' bl own ab xb σ tb st) :
     MergeFail c s t yp p n es' bl own xb σ tb st.data.dmem := by
   obtain ⟨s', gs, w, g, gj, ob, obl, hO, hno, r, hobj⟩ := h.model
   have hlen := hO.len
@@ -134,24 +138,24 @@ theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl ow
       obtain ⟨⟨x, hx, -⟩, hH, -⟩ := ho
       exact ⟨_, ⟨x, hx⟩, hH⟩
   refine ⟨h.env.base.sofar, h.env.env.1, h.env.base.saved, h.env.pass, h.passE, h.env.slots, hfail,
-    ⟨_, _, hobj⟩, h.env.ownLive, h.env.disj, h.kitOff, ob, obl, ?_⟩
+    ⟨_, _, hobj⟩, h.env.ownLive, h.env.disj, h.kitOff, h.env.site, hO.blocks.2.links, ob, obl, ?_⟩
   rw [← hlen]
   exact ⟨hO.blocks.1, hO.blocks.2.toOutsHeld, hsome, hO.words.1, hO.words.2.1, hO.words.2.2.1⟩
 
 /-- A block to free is none of the function's others. -/
-theorem MergeFail.not_own (h : MergeFail c s t yp p n es' bl own xb σ tb d) {z : Region}
+theorem MergeFail.not_own [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb d) {z : Region}
     (hz : z ∈ xb) : z ∉ own := fun hzo ↦
   not_apart_self (h.live z (List.mem_append_right _ hz)).2
     ((List.pairwise_append.mp h.disj.2).2.2 z (List.mem_append_right _ hzo) z hz)
 
 /-- The blocks to free are distinct. -/
-theorem MergeFail.nodup (h : MergeFail c s t yp p n es' bl own xb σ tb d) : xb.Nodup :=
+theorem MergeFail.nodup [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb d) : xb.Nodup :=
   (List.pairwise_append.mp h.disj.2).2.1.imp_of_mem fun {a b} ha _ hab e ↦ by
     subst e
     exact not_apart_self (h.live a (List.mem_append_right _ ha)).2 hab
 
 /-- **The drops' site.** -/
-theorem MergeFail.site (h : MergeFail c s t yp p n es' bl own xb σ tb d) {ob : BitVec 64}
+theorem MergeFail.site [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb d) {ob : BitVec 64}
     {obl : Nat → List Region} (hob : (ob, outBytes * segmentCount n c.threads) ∈ own)
     (hO : OutsHeld c yp own ob obl (segmentCount n c.threads) d) :
     DropSite c (segmentCount n c.threads) ob obl xb (bl ++ own ++ xb) σ tb d := by
@@ -163,12 +167,12 @@ theorem MergeFail.site (h : MergeFail c s t yp p n es' bl own xb σ tb d) {ob : 
 
 /-- **From 4345** (`MergeFail`), the blocks `xb` freed since `d` (`hrun`, no frame word written):
 every output dropped, to `Fail`; or a stop. -/
-theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
+theorem MergeFail.drop [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : MergeFail c s t yp p n es' bl own xb σ tb d) (hpc : st.pc = Host.addrOf (c.k + 4345))
     (hrsp : rspOf st.data = c.R) (hdf : st.data.df = false)
     (hrun : ∃ bs σ1, (∀ b, b ∈ bs ↔ b ∈ xb) ∧ Drops c [] σ d bs σ1 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   obtain ⟨ob, obl, hob, hO, hs, h24, h104, h16⟩ := h.outs
   have hX := h.site hob hO
@@ -212,7 +216,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
   rcases h2 with h2 | ⟨hpc2, hD2⟩
   · exact .inl h2
   obtain ⟨w, es'', hw⟩ := h.objs
-  obtain ⟨own', σ', hsub, hF⟩ := hD2.post hL hW (fun _ _ _ h ↦ (List.not_mem_nil h).elim)
+  obtain ⟨own', σ', hsub, hsite, hl, hF⟩ := hD2.post hL hW (fun _ _ _ h ↦ (List.not_mem_nil h).elim)
     (fun _ _ _ h ↦ (List.not_mem_nil h).elim) hX
     (fun x ↦ by simp only [List.mem_append, or_assoc]) h.saved h.slots hO.sub
     (fun y hy z hz ↦ by
@@ -224,7 +228,7 @@ theorem MergeFail.drop (hp : Placed code c.k) (hL : Layout c)
     (LoopEntry.disjoint_append_iff.mp h.disj).1 hO.held hw
     (fun i hi ↦ .inl (.inr hi)) hpc2
   exact .inr ⟨own', σ', hsub, hF.base, h.pass, h.passE, hF.slots, h.failed, hF.env,
-    ⟨w, es'', hF.objs⟩, hF.ownLive, hF.disj, hF.held⟩
+    ⟨w, es'', hF.objs⟩, hF.ownLive, hF.disj, hF.held, hsite h.pool, fun hk ↦ (h.links hk).kept hl⟩
 
 /-! ## The frees -/
 
@@ -288,7 +292,7 @@ theorem free_step (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + WalkMem.w
         fun st2 σ2 hpc2 D2 _ ↦ cont st2 σ2 hpc2 D2
 
 /-- **From 4339**, the blocks `ds` freed since `me`: `end`'s block `ab` freed, then the drops. -/
-theorem failA_run (hp : Placed code c.k) (hL : Layout c)
+theorem failA_run [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {st0 : MachineState}
     (h : MergeFail c s t yp p n es' bl own xb σ tb st0.data.dmem)
@@ -300,7 +304,7 @@ theorem failA_run (hp : Placed code c.k) (hL : Layout c)
     (D : Ends.DroppingH c.rt (c.S + WalkMem.walkFrame) c.R σ EW Ends.NoX st0.data ds σ1 st.data)
     (hds : ∀ x, x ∈ ds ++ ab ↔ x ∈ xb) (hno : ∀ x ∈ ab, x ∉ ds)
     (hpc : st.pc = Host.addrOf (c.k + 4339)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hd : ∀ x ∈ ds, x ∈ xb := fun x hx ↦ (hds x).mp (List.mem_append_left _ hx)
   obtain ⟨a, h128, h0, h1, -⟩ := hA
@@ -330,11 +334,11 @@ theorem failA_run (hp : Placed code c.k) (hL : Layout c)
       ((hds _).mp (List.mem_append_right _ hm)))).1 (hno _ hm)
 
 /-- **From `FailA`** (4339): to `Fail`, or a stop. -/
-theorem FailA.next (hp : Placed code c.k) (hL : Layout c)
+theorem FailA.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailA c s t yp p n j es' bl own ab σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h
   have hb := h.env.base
@@ -344,11 +348,11 @@ theorem FailA.next (hp : Placed code c.k) (hL : Layout c)
     hb.at'.1
 
 /-- **From `FailB`** (4332): `start_of(r)`'s block freed, then as from `FailA`. -/
-theorem FailB.next (hp : Placed code c.k) (hL : Layout c)
+theorem FailB.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailB c s t yp p n j es' bl own ab bb σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ ∃ own' σ', own' ⊆ own ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ own' σ', own' ⊆ own ∧
       Fail c s t yp p n es' bl own' σ' tb st') st := by
   have hF := MergeFailed.toFail h.failed
   have hb := h.failed.env.base

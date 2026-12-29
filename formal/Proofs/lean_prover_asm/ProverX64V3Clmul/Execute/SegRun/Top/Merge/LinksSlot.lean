@@ -26,7 +26,7 @@ open ProverAsm.Runtime.HashTable.RawTable (firstSpecial_some firstSpecial_none p
 
 open ProverX64V3Clmul.Execute.SegmentsRun
 
-open ProverX64V3Clmul.Execute.Links
+open ProverX64V3Clmul.Execute.Links hiding grpL zeroOf eval_zeroOf toNat_ofNat_toNat
 
 open ProverX64V3Clmul.Execute.SegRun.Args (bit_top top_lt first_ctz eval_cz cz probe_ends slotFrom_first)
 

@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.JobEndPooled
 public import ProverX64V3Clmul.Trace.Append.Body.KecDispatch
 public import ProverX64V3Clmul.Trace.Append.Body.KecFix
@@ -15,12 +17,14 @@ public meta import ProverX64V3Clmul.Trace.Append.Body.KecFix
 - `KRaw.toT`, `kec_clG`: the `KECCAK` table's job for the shared end (`TRaw`), and what its end reads (`XClG`).
 - `append_ret`: the return (block 783): the frame popped, the callee-saved registers restored, `retq`.
 - `kec_end`: from `.LRowSetAppend_634` with the rows done by either path (`JobDone`), the end's writes (`kec_fix_run`), the two frees
-  (`tab_frees`) and the return: `AppendRet`.
-- `kec_finish`: from the `KECCAK` table's entry (`NextAt .jump .kec`), by either path, to `AppendRet`, or a stop.
+  (`tab_frees`) and the return: `AppendRetOff`.
+- `kec_finish`: from the `KECCAK` table's entry (`NextAt .jump .kec`), by either path, to `AppendRetOff`, or a stop.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -129,15 +133,15 @@ theorem kec_clG (h : AppendCallPre rt S Sw Sd C m) (hE : TLoopEndAt .kec (tabKr 
 
 /-- **The `KECCAK` table's end and `RowSet::append`'s return** (x86-64): from `.LRowSetAppend_634` with the rows done by either path
 (`JobDone`, with the frame's words that the end reads) and, with two threads or more, the pool between two dispatches: the end's writes,
-the two frees and the return, to `AppendRet` for the frees' last runtime and the lines `lF`. No other end. -/
+the two frees and the return, to `AppendRetOff` for the frees' last runtime and the lines `lF`. No other end. -/
 theorem kec_end (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
     (hE : TLoopEndAt .kec (tabKr .kec C m) rt S C m σT dT m0 σL hv l)
     (r : TRaw .kec (tabKr .kec C m) rt S C m σT dT hv σ hc cp dp dJ md) {fr : Nat → Prop} {dM : DataMem} {σ2 : RtState}
     {lF : Nat → BitVec 64 × Nat} {st : MachineState} (jd : JobDone .kec rt S C m l σ md hv cp dp fr dM st.data.dmem σ2 lF)
     (hfr : ∀ o, fr o → o + 8 ≤ 168) (hfr' : ∀ o ∈ [8, 16, 56, 64, 80, 104, 112], fr o)
-    (hwf : 2 ≤ C.T → PoolWayFree rt C m σ2 lF st.data.dmem) (hpc : st.pc = Kraken.label! ".LRowSetAppend_634")
+    (hwf : 2 ≤ C.T → PoolWayFreeNew rt C m σ2 lF st.data.dmem) (hpc : st.pc = Kraken.label! ".LRowSetAppend_634")
     (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σF, AppendRet rt S C m σF lF st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ σF, AppendRetOff rt S C m σF lF st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have w := fun o ho ↦ hfr' o ho
@@ -193,21 +197,21 @@ theorem kec_end (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hf
 /-- **The `KECCAK` table's dispatch to `RowSet::append`'s return** (x86-64): from the table's entry (`NextAt .jump .kec`), for a call with
 `AppendCallSite`, the pinned code placed, under the callees' contracts and the pool's: the tasks' loop, the resize, the copy and the job;
 then the inline path or the pooled one; the end's writes, the two frees and the return. It ends at the entry's return address with
-`AppendRet`, or at a stop entry (`AtStop`; nothing is said of why). -/
-theorem kec_finish {KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hcode : Placed code K0)
+`AppendRetOff`, or at an allocation failure's entry (`Stp`). -/
+theorem kec_finish {Stp : MachineState → Prop} [AllocEnds Stp] {KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     {st : MachineState} {σF : RtState} (hs : NextAt .jump .kec (K0 + b651Offset) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C m σ' l' st')
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C m σ' l' st')
       st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
-  refine (kec_next_tasks hcode hgrow h hs).bind fun s1 h1 ↦ ?_
+  refine (kec_next_tasks (Stp := Stp) hcode hgrow h hs).bind fun s1 h1 ↦ ?_
   rcases h1 with h1 | h1
   swap
   · exact .done _ (.inl h1)
-  obtain ⟨σT, hv, hl, hfr, hdone, hev⟩ := kec_end_pub hcode hmal hres h h1
+  obtain ⟨σT, hv, hl, hfr, hdone, hev⟩ := kec_end_pub (Stp := Stp) hcode hmal hres h h1
   have hE := h1.loopOf hl hfr hdone
   have hw0 := h1.2.2.2.2.2.2
   refine hev.bind fun s2 h2 ↦ ?_

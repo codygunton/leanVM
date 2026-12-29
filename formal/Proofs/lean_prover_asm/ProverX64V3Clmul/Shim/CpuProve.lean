@@ -103,11 +103,49 @@ it. -/
 def FromEntry (σ0 : RtState) (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop :=
   KeptOff σ0.own m0.dmem m.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ (m0.dmem.get? a).isNone
 
-/-- `execute_with`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry`. -/
-def ExecuteWithFrom [Host] (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block))
-    (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl, SpecOrAlloc (Kraken.label! executeWithLabel)
-    (fun m ↦ ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m) (ExecuteWithPostM C XR rt S σ x program)
+/-- **The call of `execute_with`** at `m` in the run of `cpu::prove` from `m0`: its stack, its arguments, and the memory written since the entry, which is on the
+call's stack. -/
+structure ExecuteCall (S : Nat) (m0 m : MachineData) : Prop where
+  rsp : rspOf m = base m0
+  rdi : reg m .rdi = base m0 + BitVec.ofNat 64 384
+  r9 : reg m .r9 = base m0 + BitVec.ofNat 64 8
+  rsi : reg m .rsi = reg m0 .rsi
+  r8 : reg m .r8 = reg m0 .r8
+  same : ∀ a, ¬ scratchRet m0 S a → m.dmem.get? a = m0.dmem.get? a
+  kept : Kept m0.dmem m.dmem
+
+/-- `execute_with`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry` and
+`ExecuteCall`, where `S0` is the stack of the call of `cpu::prove`. The run
+may also end in `Stp`. -/
+def ExecuteWithFrom [Host] (S0 : Nat) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m ∧ ExecuteCall S0 m0 m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ExecuteWithPostM C XR rt S σ x program m st.data) ∨ Stp st)
+    ⟨m, Kraken.label! executeWithLabel⟩
+
+/-- `ExecuteWithPostM` with one more fact `B` of the run's blocks and the lanes'. -/
+def ExecuteWithPostB [Kraken.Labels] (B : List HeapBlock → List HeapBlock → Prop) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
+    (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
+  let res := reg m .rdi; let v := reg m .r9
+  let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
+  ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange v 24 p) m m' ∧ m'.df = false ∧
+    SlotsKept σ' [(res, 296), (v, 24)] ∧ KeepsLive σ σ' ∧ ∃ ebl kbl, B ebl kbl ∧ XR.vecAt m'.dmem v run.2 kbl ∧
+        Owned σ m σ' (ebl ++ kbl) ∧
+    match run.1 with
+    | .ok e => fieldOf m'.dmem res 0 ≠ 2 ^ 64 - 1 ∧ XR.execAt m'.dmem res e ebl
+    | .error e => fieldOf m'.dmem res 0 = 2 ^ 64 - 1 ∧
+      ResultAt (fun e : (EntryTypes Trace Block).ExecError ↦ e.pc)
+        (fun e : (EntryTypes Trace Block).ExecError ↦ e.fault)
+        (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
+
+/-- `ExecuteWithFrom` with one more fact `Ex` of the call (the program's blocks, its state), its return and the blocks that it hands out. -/
+def ExecuteWithFromAnd [Host] (S0 : Nat) (Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m ∧ ExecuteCall S0 m0 m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ExecuteWithPostB (Ex bl m st.data) C XR rt S σ x program m st.data) ∨ Stp st)
+    ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- The model's run of `execute_with` on the program. -/
 def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
@@ -119,13 +157,13 @@ def runOf (C : Callees (EntryTypes Trace Block)) (x : Input)
 rate in `1..=4`, the runtime at some `σ1`, every block live at the entry live, the run's and the
 lanes' blocks handed out since the entry; the lanes' `Vec` the ghosts `20` to `22` (capacity,
 buffer, length), its lanes the model's; the run or its error at `off`. -/
-def RunP [Kraken.Labels] (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
+def RunP [Kraken.Labels] (B : List HeapBlock → List HeapBlock → Prop) (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (off : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   let a := base m0 + BitVec.ofNat 64 off
   d.df = false ∧ 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4 ∧
-  ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ KeepsLive σ0 σ1 ∧ ∃ ebl kbl, Owned σ0 m0 σ1 (ebl ++ kbl) ∧
+  ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ KeepsLive σ0 σ1 ∧ ∃ ebl kbl, B ebl kbl ∧ Owned σ0 m0 σ1 (ebl ++ kbl) ∧
     (g 22).toNat ≤ (g 20).toNat ∧ 200 * (g 20).toNat < 2 ^ 63 ∧
     XR.lanesAt d.dmem (g 21) (g 22).toNat (runOf C x program).2 ∧
     kbl = vecBlock 200 (g 20).toNat (g 21).toNat ∧
@@ -252,11 +290,11 @@ theorem free_mem : "free" ∈ runtimeSyms := by decide
 
 /-- **The regions of every cut**: not wrapping, the function's, pairwise apart. -/
 theorem frame_facts {PR : ProgramRepr} {x : Input} {program : ProverAsm.Model.Shim.Program}
-    {bl : List HeapBlock} {ρ : Nat} (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
+    {bl : List HeapBlock} {ρ : Nat} (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
     (hS : frameSize ≤ S) :
     (∀ q ∈ frameRs m0, NoWrap q.1 q.2 ∧ ∀ i < q.2, Ent σ0 S m0 (q.1 + BitVec.ofNat 64 i)) ∧
       (frameRs m0).Pairwise fun q q' ↦ Apart q.1 q.2 q'.1 q'.2 := by
-  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, hgap, -⟩ := hpre
+  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, ⟨hgap, -⟩, -⟩ := hpre
   obtain ⟨⟨hS0, hS1, -⟩, -, -, -, ⟨hgs, -, hgpair⟩, hgoff⟩ := id hrt
   have hb := base_toNat (m0 := m0) (by omega)
   obtain ⟨hmr, hnwr, hor⟩ := hobjs _ (List.mem_cons_self ..)
@@ -349,11 +387,11 @@ theorem inLim_w0 {env : Env} (he : env.regions = frameRs m0) {L : List (Nat × N
 
 /-- **The function's writable bytes are its own**: the function's, none of a GOT slot's, on the
 scratch stack or the result. -/
-theorem w0_facts (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem w0_facts (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {a : BitVec 64} (h : W0 m0 a) :
     Ent σ0 S m0 a ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) ∧
       (scratch m0 S a ∨ InRange (reg m0 .rdi) 296 a) := by
-  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, hgap, -⟩ := id hpre
+  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobjs, ⟨hgap, -⟩, -⟩ := id hpre
   obtain ⟨⟨hS0, hS1, -⟩, -, -, -, -, hgoff⟩ := id hrt
   have hb := base_toNat (m0 := m0) (by omega)
   obtain ⟨hmr, hnwr, hor⟩ := hobjs _ (List.mem_cons_self ..)
@@ -393,7 +431,7 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ
     ⟨ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1.1 hso hgot, hrt.2.2.1.2⟩, hrt.2.2.2⟩
 
 /-- `RtAt` across a walk's writes. -/
-theorem RtAt.walk (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem RtAt.walk {rt0 : Runtime} (hpre : CpuProvePreGot PR rt0 S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 σ1 d)
     (hso : SameOutside d.dmem d'.dmem (W0 m0)) (hk : Kept d.dmem d'.dmem) :
     RtAt rt σ0 m0 σ1 d' :=
@@ -432,7 +470,7 @@ theorem ent_kept {d : MachineData} (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
   hk.getRt (fun ho ↦ h.2 (.inl ho)) h.1
 
 /-- **A callee's precondition**: entered at the frame's base, the runtime at `σ1`. -/
-theorem rtpre_callee (hrt : RtPre rt S σ0 m0) (hS : Sc + frameSize ≤ S) {d : MachineData}
+theorem rtpre_callee {rt0 : Runtime} (hrt : RtPre rt0 S σ0 m0) (hS : Sc + frameSize ≤ S) {d : MachineData}
     (hd : rspOf d = base m0) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {σ1 : RtState}
     (h1 : RtAt rt σ0 m0 σ1 d) : RtPre rt Sc σ1 d := by
   obtain ⟨⟨hS0, hS1, hmap⟩, -, -, -, -, hoff⟩ := id hrt
@@ -584,13 +622,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
 
 /-- The regions of an environment that are `frameRs` are the function's bytes. -/
-theorem regions_ent (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem regions_ent (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {rs : List (BitVec 64 × Nat)} (he : rs = frameRs m0) {r : Nat} {b : BitVec 64} {n : Nat}
     (h : rs[r]? = some (b, n)) : NoWrap b n ∧ ∀ i < n, Ent σ0 S m0 (b + BitVec.ofNat 64 i) := by
   rw [he] at h
   exact (frame_facts hpre hS).1 _ (List.mem_of_getElem? h)
 
-theorem entry_wf (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S) :
+theorem entry_wf (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   have he : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
   obtain ⟨h1, h2⟩ := frame_facts hpre hS
@@ -598,7 +636,7 @@ theorem entry_wf (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frame
     (by rw [he]; exact fun q hq i hi ↦ ((h1 q hq).2 i hi).1) (by rw [he]; exact h2)
 
 /-- **The entry.** -/
-theorem entry_at (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S) :
+theorem entry_at (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S) :
     At2 k m0 frameSize (Out σ0 S m0) NoH entry (fun _ d ↦ d.df = false) (g0 m0)
       ⟨m0, Host.addrOf k⟩ :=
   At2.entry2 (rest := [(5, 296)]) (labs := gotLabs ["memcpy", "free"])
@@ -622,7 +660,7 @@ theorem base0 {env : Env} (he : env.regions = frameRs m0) : env.base 0 = base m0
   Env.base_eq (region0 he)
 
 /-- A range of the frame's bytes is a range of region `0`. -/
-theorem inLim_frame (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem inLim_frame (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {env : Env} (he : env.regions = frameRs m0) {L : List (Nat × Nat × Nat)} {o n : Nat}
     (hq : (0, o, o + n) ∈ L) {a : BitVec 64} (h : InRange (base m0 + BitVec.ofNat 64 o) n a)
     (hn : 0 < n) (hon : o + n ≤ frameSize + 8) : InLim env L a := by
@@ -635,7 +673,7 @@ theorem inLim_frame (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : fr
     show a.toNat < (base m0).toNat + (o + n) by omega⟩
 
 /-- A byte a walk wrote is the function's writable memory. -/
-theorem inLim_w0' (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem inLim_w0' (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {env : Env} (he : env.regions = frameRs m0) {L : List (Nat × Nat × Nat)}
     (hL : L.all okq = true) {a : BitVec 64} (h : InLim env L a) : W0 m0 a :=
   inLim_w0 he hL h ((frame_facts hpre hS).1 _ (List.mem_cons_self ..)).1
@@ -643,7 +681,7 @@ theorem inLim_w0' (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : fram
 
 /-- **A frame object of a callee**: `n` bytes from the frame's offset `o ≥ 8`, mapped, not
 wrapping, not the runtime's, off the callee's stack. -/
-theorem frame_obj (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : Sc + frameSize ≤ S)
+theorem frame_obj (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : Sc + frameSize ≤ S)
     {d : MachineData} (hd : rspOf d = base m0) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {σ1 : RtState}
     (h1 : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {o n : Nat} (ho : 8 ≤ o) (hn : 0 < n)
     (hon : o + n ≤ frameSize + 8) :
@@ -663,7 +701,7 @@ theorem frame_obj (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : Sc +
   omega
 
 /-- **A caller's object of a callee**: off the function's stack, so off the callee's. -/
-theorem caller_obj (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : Sc + frameSize ≤ S)
+theorem caller_obj (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : Sc + frameSize ≤ S)
     {d : MachineData} (hd : rspOf d = base m0) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {σ1 : RtState}
     (h1 : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {q : BitVec 64 × Nat}
     (hq : q ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)]) :
@@ -680,7 +718,7 @@ theorem caller_obj (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : Sc 
     cases this
 
 /-- A byte off the function's stack is kept by writes to the frame. -/
-theorem keep_off (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem keep_off (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {env : Env} (he : env.regions = frameRs m0) {d d' : DataMem} {L : List (Nat × Nat × Nat)}
     (hso : SameOutside d d' (InLim env L))
     (hL : L.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ frameSize)) = true) {a : BitVec 64}
@@ -700,7 +738,7 @@ theorem keep_off (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frame
 
 /-- **A `ret` leaf**: the return, DF clear, the runtime at `σ1`, `RtPostW` with the result as the
 gift; the leaf wrote only the function's writable bytes. -/
-theorem exit_rt (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem exit_rt (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH c P g st (rtRel σ0.own)) (hreg : c.regions g = frameRs m0)
@@ -754,10 +792,12 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
 
 /-- **The entry's walk**: a rate outside `1..=4` returns `InvalidRate`; else the call of
 `execute_with`. -/
-theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt Sc x)
-    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨ AtAllocFailure st' ∨
-      ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP XR C rt σ0 m0 x program 384) g' st' (rtRel σ0.own))
+theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
+    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ (¬ (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) ∧ Done C rt S σ0 m0 x program st') ∨ Stp st' ∨
+      ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
+        (fun g d ↦ RunP (fun ebl kbl ↦ ∃ m, ExecuteCall S m0 m ∧ Ex bl m d ebl kbl) XR C rt σ0 m0 x program 384 g d) g' st' (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS1 : frameSize ≤ S := by omega
   have hA := (entry_at (k := k) hpre hS1).toRel (rel := rtRel σ0.own)
@@ -780,7 +820,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
       (rtAt_entry hpre.1)
     have hw := wordOf_at hm (region1 hreg) (off := 0) (v := .lit 9223372036854775808) (by decide)
       (by heavy_decide)
-    refine .done _ (.inl ⟨h1, h2, σ0, hpost, hdf', fun _ h _ ↦ h, [], ?_,
+    refine .done _ (.inl ⟨hρ, h1, h2, σ0, hpost, hdf', fun _ h _ ↦ h, [], ?_,
       List.nodup_nil, fun _ h ↦ absurd h (List.not_mem_nil)⟩)
     rw [proveBytes_rate hρ]
     exact ⟨hw, rfl⟩
@@ -899,7 +939,8 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
           unfold Apart at h ⊢
           rw [h8]
           omega
-        refine ⟨fun o ho ↦ ?_, fun o ho l hl i hi hin ↦ ?_, fun b hb i hi h ↦ hoffs b hb i hi (hvs _ h), ?_⟩
+        refine ⟨fun o ho ↦ ?_, fun o ho l hl i hi hin ↦ ?_, fun b hb i hi h ↦ hoffs b hb i hi (hvs _ h), ?_,
+          by rw [hrsi]; exact hpre.2.2.2.2.2.2.2.2.2.2.2.1.2⟩
         · simp only [hr9, hrdi, hrsi, hr8, List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
           rcases ho with rfl | rfl | rfl
           · unfold Apart
@@ -921,17 +962,17 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
             rfl
           rw [e]
           decide
-    refine Eventually.mono (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-      (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m)
-      (Qc := ExecuteWithPostM C XR rt Sc σ0 x program) (hex σ0 program bl)
-      ⟨hPre, hk1r.off, fun _ h ↦ .inl h⟩ rfl
+    refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
+      (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m)
+      (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') (hex σ0 program bl)
+      ⟨hPre, ⟨hk1r.off, fun _ h ↦ .inl h⟩, hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩ rfl
       (σ := []) (res := []) (resM := [(0, 8, 20), (0, 16, 21), (0, 24, 22)]) (p := 4)
       (lim := [(0, 0, frameSize)]) (clim := [(0, 8, 32), (0, 384, 680)]) (cp := [])
       (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
-      (B := afterExec) (P' := RunP XR C rt σ0 m0 x program 384) (by heavy_decide) ?_)
+      (B := afterExec) (P' := fun g d ↦ RunP (fun ebl kbl ↦ ∃ m, ExecuteCall S m0 m ∧ Ex bl m d ebl kbl) XR C rt σ0 m0 x program 384 g d) (by heavy_decide) ?_)
       fun st2 h ↦ h.elim (fun h ↦ .inr (.inr ⟨_, h⟩)) fun h ↦ .inr (.inl h)
     intro st2 hq
-    obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl, ebl, kbl, hvec, hO, hrun⟩ := hq
+    obtain ⟨σ', ⟨hpost, hown'⟩, hdf2, -, hkl, ebl, kbl, hEx, hvec, hO, hrun⟩ := hq
     have hk2 : KeptRel (rtRel σ0.own) m0.dmem st2.data.dmem :=
       hk1r.trans_rt hpost.keep (fun _ h ↦ h) fun _ h ↦ .inl h
     refine ⟨⟨hpost.2.2.2.1.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b n hr i hi h ↦ ?_,
@@ -995,7 +1036,7 @@ theorem entry_step (hp : Placed code k) (hex : ExecuteWithFrom σ0 m0 PR C XR rt
       rw [← h20, ← h22] at hle
       rw [← h20] at hcap
       exact ⟨hdf2, hρ.1, hρ.2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2,
-        fun a ha ↦ (hown' a ha).imp_right (unm_of_kept hk1)⟩, hkl, ebl, kbl, owned_up hk1r hO,
+        fun a ha ↦ (hown' a ha).imp_right (unm_of_kept hk1)⟩, hkl, ebl, kbl, ⟨st1.data, ⟨hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩, hEx⟩, owned_up hk1r hO,
         hle, hcap, hlanes, hkbl, hrun⟩
 
 end
@@ -1151,7 +1192,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
 
 /-- A frame range of a walk's is on the call stack. -/
-theorem inLim_stack (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem inLim_stack (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {env : Env} (he : env.regions = frameRs m0) {L : List (Nat × Nat × Nat)}
     (hL : L.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ frameSize + 8)) = true) {a : BitVec 64}
     (h : InLim env L a) : scratchRet m0 S a := by
@@ -1170,7 +1211,7 @@ theorem inLim_stack (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : fr
 
 /-- **A byte off the call stack, data memory and not the runtime's at the entry, is the entry's at
 a cut before the result is written.** -/
-theorem stable (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem stable (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 frameSize (Out σ0 S m0) NoH c P g st (rtRel σ0.own))
     (hreg : c.regions g = frameRs m0)
@@ -1190,7 +1231,7 @@ theorem stable (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSi
 
 /-- **A byte the runtime owned or that was not data memory**, kept by a leaf's writes to the
 function's writable bytes. -/
-theorem leaf_keep_fr (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem leaf_keep_fr (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d : MachineData}
     (hm : Match env S' d) (hwf : env.WFRo) {L : List (Nat × Nat × Nat)}
     (hw : writesWithin S' L = true) (hL : L.all okq = true) {a : BitVec 64}
@@ -1198,7 +1239,7 @@ theorem leaf_keep_fr (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : f
   hm.sameOutside_within hwf hw a fun h ↦ not_ent ha (w0_facts hpre hS (inLim_w0' hpre hS he hL h)).1
 
 /-- **A byte off the call stack**, kept by a leaf's writes to the frame. -/
-theorem leaf_keep (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem leaf_keep (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d : MachineData}
     (hm : Match env S' d) (hwf : env.WFRo) {L : List (Nat × Nat × Nat)}
     (hw : writesWithin S' L = true)
@@ -1214,7 +1255,7 @@ theorem inLim_res {env : Env} (he : env.regions = frameRs m0) {L : List (Nat × 
   exact ⟨_, hq, reg m0 .rdi, 296, region1 he, by simp only; omega, by simp only; omega⟩
 
 /-- A frame byte is the function's: not the runtime's nor unmapped at the entry. -/
-theorem frame_not_fr (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+theorem frame_not_fr (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {a : BitVec 64} (h : InRange (base m0) (frameSize + 8) a) : ¬(σ0.own a ∨ Unm m0 a) := by
   obtain ⟨⟨hS0, hS1, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
@@ -1225,22 +1266,30 @@ theorem frame_not_fr (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hS : f
 
 end
 
+/-- `RunP` with a weaker property of the blocks. -/
+theorem RunP.imp [Kraken.Labels] {B B' : List HeapBlock → List HeapBlock → Prop} {XR : ExecRepr Trace Block}
+    {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
+    {x : Input} {program : ProverAsm.Model.Shim.Program} {off : Nat} {g : Nat → BitVec 64} {d : MachineData}
+    (h : RunP B XR C rt σ0 m0 x program off g d) (hB : ∀ ebl kbl, B ebl kbl → B' ebl kbl) : RunP B' XR C rt σ0 m0 x program off g d := by
+  obtain ⟨h1, h2, h3, σ1, h4, h5, ebl, kbl, h6, h7⟩ := h
+  exact ⟨h1, h2, h3, σ1, h4, h5, ebl, kbl, hB _ _ h6, h7⟩
+
 /-- `RunP` in memory with the same bytes and DF. -/
-theorem RunP.congr [Kraken.Labels] {XR : ExecRepr Trace Block}
+theorem RunP.congr [Kraken.Labels] {B : List HeapBlock → List HeapBlock → Prop} {XR : ExecRepr Trace Block}
     {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {x : Input} {program : ProverAsm.Model.Shim.Program} {off : Nat} {g : Nat → BitVec 64}
     {d d' : MachineData}
-    (h : RunP XR C rt σ0 m0 x program off g d) (hdf : d'.df = d.df) (hdm : d'.dmem = d.dmem) :
-    RunP XR C rt σ0 m0 x program off g d' := by
+    (h : RunP B XR C rt σ0 m0 x program off g d) (hdf : d'.df = d.df) (hdm : d'.dmem = d.dmem) :
+    RunP B XR C rt σ0 m0 x program off g d' := by
   simp only [RunP, RtAt, hdf, hdm] at h ⊢
   exact h
 
 /-- `RunP` reads ghosts `20` to `22` only. -/
-theorem RunP.ghosts [Kraken.Labels] {XR : ExecRepr Trace Block}
+theorem RunP.ghosts [Kraken.Labels] {B : List HeapBlock → List HeapBlock → Prop} {XR : ExecRepr Trace Block}
     {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {x : Input} {program : ProverAsm.Model.Shim.Program} {off : Nat} {g g' : Nat → BitVec 64}
     {d : MachineData} (h20 : g' 20 = g 20) (h21 : g' 21 = g 21) (h22 : g' 22 = g 22)
-    (h : RunP XR C rt σ0 m0 x program off g d) : RunP XR C rt σ0 m0 x program off g' d := by
+    (h : RunP B XR C rt σ0 m0 x program off g d) : RunP B XR C rt σ0 m0 x program off g' d := by
   unfold RunP at h ⊢
   rw [h20, h21, h22]
   exact h
@@ -1262,29 +1311,41 @@ theorem niche_spec [Kraken.Labels] {env : Env} :
 def copyRes : List (Nat × Nat × Nat) := (List.range 37).map fun j ↦ (0, 680 + 8 * j, 30 + j)
 
 /-- After `execute_with`'s result is checked: an `Execution`. -/
-def OkP [Kraken.Labels] (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
+def OkP [Kraken.Labels] (B : List HeapBlock → List HeapBlock → Prop) (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  RunP XR C rt σ0 m0 x program 680 g d ∧ ∃ e, (runOf C x program).1 = .ok e
+  RunP B XR C rt σ0 m0 x program 680 g d ∧ ∃ e, (runOf C x program).1 = .ok e
 
 /-- After `execute_with`'s result is checked: an error. -/
-def ErrP [Kraken.Labels] (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
+def ErrP [Kraken.Labels] (B : List HeapBlock → List HeapBlock → Prop) (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  RunP XR C rt σ0 m0 x program 680 g d ∧ ∃ e, (runOf C x program).1 = .error e
+  RunP B XR C rt σ0 m0 x program 680 g d ∧ ∃ e, (runOf C x program).1 = .error e
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : MachineData}
   {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
-/-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. -/
-theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + frameSize ≤ S)
-    (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
+/-- **From the entry to the return of `execute_with`** (directive 23). -/
+theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k) (hex : ExecuteWithFrom S Stp σ0 m0 PR C XR rt Sc x)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
+    Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨ Stp st' ∨
+      ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP (fun _ _ ↦ True) XR C rt σ0 m0 x program 384) g' st' (rtRel σ0.own))
+      ⟨m0, Host.addrOf k⟩ :=
+  (entry_step_and (Ex := fun _ _ _ _ _ ↦ True) hp (fun σ p b m h ↦ (hex σ p b m h).mono fun _ h ↦ h.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, by
+    obtain ⟨σ', h1, h2, h3, h4, ebl, kbl, h5⟩ := c
+    exact ⟨σ', h1, h2, h3, h4, ebl, kbl, trivial, h5⟩⟩) hS hpre).mono
+    fun _ h ↦ h.imp (·.2) (·.imp_right fun ⟨g, h⟩ ↦ ⟨g, h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, RunP.imp h.p fun _ _ _ ↦ trivial⟩)
+
+/-- **The call of `memcpy`**: `execute_with`'s result copied from `376(%rsp)` to `672(%rsp)`. The entry's facts may be at a runtime
+`rt0` with weaker invariants than the run's. -/
+theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + frameSize ≤ S)
+    (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
-      At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP XR C rt σ0 m0 x program 680) g' st' (rtRel σ0.own)) st := by
+      At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP B XR C rt σ0 m0 x program 680) g' st' (rtRel σ0.own)) st := by
   have hS1 : frameSize ≤ S := by omega
   have hfs : frameSize = 1024 := rfl
   have hreg : (afterExec.envAt k g st.data).regions = frameRs m0 := mk_regions hA
@@ -1294,7 +1355,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterExec ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
-  obtain ⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩ := hA.p
+  obtain ⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hB, hO, hle, hcap, hlanes, hkbl, hrun⟩ := hA.p
   have hptr : ∀ {r : Reg64} {o : Nat}, wAfterExec.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = base m0 + BitVec.ofNat 64 o := fun h ↦ by
     show st1.data.regs.get64 _ = _
@@ -1357,7 +1418,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
       rw [toNat_add_ofNat _ _ (by omega)]
       omega
   refine Eventually.mono (At2.call hA hm hpc hmc hPc rfl (B := afterCopy) (H' := NoH)
-    (P' := RunP XR C rt σ0 m0 x program 680) (σ := []) (res := []) (resM := copyRes) (p := 4)
+    (P' := RunP B XR C rt σ0 m0 x program 680) (σ := []) (res := []) (resM := copyRes) (p := 4)
     (lim := [(0, 0, 8)]) (clim := [(0, 680, 976)]) (cp := [])
     (Rc := fun a ↦ scratch st1.data Sc a) (by heavy_decide) ?_) fun st2 h ↦ ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hby, hsame, hsv⟩, hsc⟩, hk2⟩, hdf2⟩
@@ -1437,7 +1498,7 @@ theorem afterExec_step (hp : Placed code k) (hmc : MemcpySpec Sc) (hS : Sc + fra
         st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦
       hfr2 _ (owned_fr hO (List.mem_append_left _ hb) hi)
     refine RunP.ghosts (hg 20 (by decide)) (hg 21 (by decide)) (hg 22 (by decide)) ?_
-    refine ⟨hdf2, hr1, hr4, σ1, hrt2, hkl, ebl, kbl, hO, hle, hcap,
+    refine ⟨hdf2, hr1, hr4, σ1, hrt2, hkl, ebl, kbl, hB, hO, hle, hcap,
       XR.lanesAt_frame hlanes fun i hi ↦ hfr2 _ ?_, hkbl, ?_⟩
     · -- a lane's byte is the lanes' block's
       have hc0 : (g 20).toNat ≠ 0 := fun h ↦ by
@@ -1469,11 +1530,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
 /-- **The niche test**: an `Execution` to `okRun`, an error to `errRun`. -/
-theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP XR C rt σ0 m0 x program 680) g st (rtRel σ0.own)) :
+theorem afterCopy_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterCopy (RunP B XR C rt σ0 m0 x program 680) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨
-      (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)))
+      (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP B XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨
+      (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP B XR C rt σ0 m0 x program) g' st' (rtRel σ0.own)))
       st := by
   have hreg : (afterCopy.envAt k g st.data).regions = frameRs m0 := mk_regions hA
   have h30 : (g 30).toNat = fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 680) 0 := by
@@ -1483,7 +1544,7 @@ theorem afterCopy_step (hp : Placed code k) {g : Nat → BitVec 64} {st : Machin
     rw [this]
     rfl
   have hP := hA.p
-  obtain ⟨-, -, -, σ1, -, -, ebl, kbl, -, -, -, -, -, hrun⟩ := id hP
+  obtain ⟨-, -, -, σ1, -, -, ebl, kbl, -, -, -, -, -, -, hrun⟩ := id hP
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfterCopy ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · -- the niche: an error
@@ -1533,10 +1594,10 @@ theorem frame_word {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d 
 
 /-- **The call of `prove_execution`**: the run moved to `80(%rsp)`, the lanes' `Vec` to
 `376(%rsp)`, then `prove_execution`'s contract to `tail 67`. -/
-theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc x)
-    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+theorem okRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc x)
+    (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH okRun (OkP B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 67)
       (FinP C rt σ0 m0 x program) g' st' (rtRel σ0.own)) ∨ AtAllocFailure st') st := by
   have hS1 : frameSize ≤ S := by omega
@@ -1545,7 +1606,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
   have hb0 := base0 hreg
   obtain ⟨⟨hS0, hS2, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
-  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ := hA.p
+  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, -, hO, hle, hcap, hlanes, hkbl, hrun⟩, e, he⟩ := hA.p
   rw [he] at hrun
   obtain ⟨-, hexec⟩ := hrun
   obtain ⟨-, -, hprog, hlive, hoffs, -, -, -, hpub, -, hobjs, -⟩ := id hpre
@@ -1751,7 +1812,7 @@ theorem okRun_step (hp : Placed code k) (hpe : ProveExecutionSpec PR C XR rt Sc 
 
 
 /-- **The return from a cut after the result**: `FinP` is `cpu::prove`'s contract. -/
-theorem tail_step (hp : Placed code k) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+theorem tail_step (hp : Placed code k) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
     (hS : frameSize ≤ S) {i : Nat} (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH (tail i) (FinP C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done C rt S σ0 m0 x program) st := by
@@ -1793,10 +1854,10 @@ theorem err_fields {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d 
 
 /-- **An error**: `Execution`'s error copied to the result, the lanes' buffer freed when its
 capacity is not `0`. -/
-theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + frameSize ≤ S)
-    (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
+theorem errRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + frameSize ≤ S)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 96) (FinP C rt σ0 m0 x program) g' st' (rtRel σ0.own)) st := by
   have hS1 : frameSize ≤ S := by omega
@@ -1804,7 +1865,7 @@ theorem errRun_step (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + fra
   have hreg : (errRun.envAt k g st.data).regions = frameRs m0 := mk_regions hA
   obtain ⟨⟨hS0, hS2, -⟩, -⟩ := id hpre.1
   have hbt := base_toNat (m0 := m0) (by omega)
-  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, hO, hle, hcap, -, hkbl, hrun⟩, e, he⟩ := hA.p
+  obtain ⟨⟨hdf, hr1, hr4, σ1, hrt, hkl, ebl, kbl, -, hO, hle, hcap, -, hkbl, hrun⟩, e, he⟩ := hA.p
   rw [he] at hrun
   obtain ⟨-, hres⟩ := hrun
   have hpb : proveBytes C x.prog x.input program program.decoded.witness (reg m0 .r9).toNat =

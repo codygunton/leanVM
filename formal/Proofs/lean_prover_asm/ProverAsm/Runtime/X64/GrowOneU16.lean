@@ -114,7 +114,7 @@ theorem u16_err_alloc [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} 
   refine ⟨hpc.1, ?_⟩
   obtain ⟨-, hn, htag⟩ := hA.p
   rw [show reg st'.data .rdi = g 22 from hm.regs .rdi _ rfl]
-  rcases htag with ⟨-, he⟩ | ⟨h0, -⟩
+  rcases htag with ⟨-, he, -⟩ | ⟨h0, -⟩
   · exact he (by rw [hn]; omega)
   · exfalso
     have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval

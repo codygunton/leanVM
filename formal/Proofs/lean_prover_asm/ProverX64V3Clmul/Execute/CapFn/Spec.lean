@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Runtime.X64.AllocWalk
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.PlanCallees
 public import ProverX64V3Clmul.Execute.CapFn.Values
@@ -25,7 +26,7 @@ open ProverAsm.Runtime.Hrk (word_written inRange_at apart_of_off inRange_off)
 open ProverAsm.Runtime.Topo.HashSet (Fr fr wenv Win StackAt zero64 ne64 retsTo limOk aboveOk pushedOk poppedOk)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (HeapSeen BlocksIn)
 open ProverX64V3Clmul.Std.AllocGlobal (code jumpTargets entryLabel)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -146,7 +147,7 @@ theorem at97 (hp : NativeRustcX64.Placed code k) (h : CapPre S R W [] m0) (hS : 
     exact ⟨hB.ne, hB.pos, fun i hi ↦ hk _ (hB.mapped i hi), hB.noWrap, hB.top⟩
 
 /-- **After `malloc`**: its failure stops the run; else the control bytes are filled. -/
-theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AtAllocFailure st → stop st) (h : CapPre S R W [] m0)
+theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st → stop st) (h : CapPre S R W [] m0)
     (hbu : rt.budget ≤ Sc) (hS : 64 + Sc ≤ S) (hb : Body S W m0 st.data) (hn : BkOk (reg m0 .rdx).toNat n)
     (h13 : (reg st.data .r13).toNat = n) (h14 : (reg st.data .r14).toNat = n + 16)
     (hbp : reg st.data .rbp = BitVec.ofNat 64 (ctrlOff (reg m0 .rsi).toNat n))
@@ -171,7 +172,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AtAllocFailure
       fun lf hlf st2 hh _ _ _ ↦ goStop (hstop _ ?_)
     rw [List.mem_singleton] at hlf
     subst hlf
-    exact ⟨_, List.mem_cons_self, hh.2.2.1⟩
+    exact .of_alloc hh.2.2.1
   · rw [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨hm, hc, hpc1⟩ := hh
@@ -233,7 +234,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AtAllocFailure
     · exact (congrArg BitVec.toNat ((hreg .rbp rfl).trans (hm.regs .rbp (capS (.reg .r13)) rfl))).trans hcapv.1
 
 /-- **The allocation**, from the bucket count in R13. -/
-theorem at34 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AtAllocFailure st → stop st) (h : CapPre S R W [] m0)
+theorem at34 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st → stop st) (h : CapPre S R W [] m0)
     (hbu : rt.budget ≤ Sc) (hS : 64 + Sc ≤ S) (hb : Body S W m0 st.data) (hsi : reg st.data .rsi = reg m0 .rsi)
     (hn : BkOk (reg m0 .rdx).toNat (reg st.data .r13).toNat)
     (hpc : st.pc = Host.addrOf (k + 34)) : Go rt S tb R W m0 stop 1 [] st := by
@@ -297,7 +298,7 @@ theorem at34 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AtAllocFailure
     exact absurd ((layout_of h1 h2).symm.trans hh.2.1.1) (by decide)
 
 /-- **`fallible_with_capacity` in a claim**, with one segment end, the call of `malloc`. -/
-theorem capFn (hp : NativeRustcX64.Placed code k) (hS : rt.budget + 64 ≤ S) (hstop : ∀ st, AtAllocFailure st → stop st) :
+theorem capFn (hp : NativeRustcX64.Placed code k) (hS : rt.budget + 64 ≤ S) (hstop : ∀ st, AllocAbort st → stop st) :
     AllocFn rt S tb stop 1 (Kraken.label! entryLabel) (CapPre S) CapPost := by
   intro R W cs m0 h
   obtain rfl := h.none

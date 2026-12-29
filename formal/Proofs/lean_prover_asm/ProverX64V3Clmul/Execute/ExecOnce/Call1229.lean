@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 With the flag `segments` and no print hint, the code calls `segments::run`.
 
 - `SegIn`: the call's state `d` against the state `d0` at 1216: the arguments, and what is the same in memory
-  (`FrAbove`: the frame above the return address);
+  (`FrAbove`: the frame above the return address and the stop of the call at 1249);
 - `to_call`: the walk to the call;
 - `CallMem`, `callMem_1216`: the plan, the streams, the counts, the `Mem` and the `Run` at the call, as at 1216.
 -/
@@ -34,13 +34,14 @@ open LeanVM.Parameters (E)
 /-- `segments::run`. -/
 def segRunLabel : Label := "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run"
 
-/-- `d'` has `d`'s bytes in the frame above the return address of a call. -/
+/-- `d'` has `d`'s bytes in the frame from offset `112` on: above the return address of a call, and above the 24 bytes
+of `walk::<Mem>`'s stop (from `88`), which the code writes before the other call (1249). -/
 def FrAbove (c : Call) (d d' : DataMem) : Prop :=
-  ∀ j, 8 ≤ j → j < frameSize + 8 → d'.get? (c.fr.base + BitVec.ofNat 64 j) = d.get? (c.fr.base + BitVec.ofNat 64 j)
+  ∀ j, 112 ≤ j → j < frameSize + 8 → d'.get? (c.fr.base + BitVec.ofNat 64 j) = d.get? (c.fr.base + BitVec.ofNat 64 j)
 
 /-- **At the call**, against the state `d0` at 1216: RDI the result (`216`), RSI the plan (`600`), RDX the `Mem`, RCX
-the `Run`, R8 the caller's `Vec<Lanes>`. The code writes only the return address, so the frame above it, the
-function's blocks and the entry's areas have the same bytes. -/
+the `Run`, R8 the caller's `Vec<Lanes>`. The code writes the return address (and at 1249 the stop), so the frame above,
+the function's blocks and the entry's areas have the same bytes. -/
 structure SegIn [Kraken.Labels] (c : Call) (d0 d : MachineData) : Prop where
   rsp : rspOf d = c.fr.base
   df : d.df = d0.df
@@ -88,10 +89,12 @@ theorem ok_call : writesWithin wv1216.S2 [(0, 0, 8)] = true ∧ writesWithin wv1
 variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 g : Nat → BitVec 64} {st : MachineState}
   {P : (Nat → BitVec 64) → MachineData → Prop}
 
-/-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`). -/
-theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
+/-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`), with the walk's leaf for the
+return. -/
+theorem to_call_leaf (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
     (hA : AtD k c D c1216 P g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data ∧
+      Match (c1216.envAt k g st.data) wv1216.S2 st'.data ∧ retOf st'.data = Host.addrOf (k + 1230)) st := by
   have hrs : c1216.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   refine At2.walk hp hA wv1216 ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_,
     fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -115,7 +118,7 @@ theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 :
       keeps := hA.kept.trans (hm.kept_ro hA.wf)
       frame := fun j h1 h2 ↦ ?_
       rt := fun σ' bl hrt ↦ ⟨rtNow_leaf hA hrt hm ok_call.2 (frame_writes he hrs hA hrt), fun a ha ↦
-        held_leaf he hrs hA hm ok_call.2 hrt ha⟩ }⟩
+        held_leaf he hrs hA hm ok_call.2 hrt ha⟩ }, hm, hpc.2⟩
   · rw [show reg st'.data .r8 = _ from hm.regs .r8 _ r6]
     show (c1216.envAt k g st.data).base 4 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (show (c1216.envAt k g st.data).regions[4]? = some (g Reg64.r9.idx, 24) from rfl),
@@ -128,6 +131,12 @@ theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 :
     dsimp only at h3 h4
     omega
 
+/-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`). -/
+theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
+    (hA : AtD k c D c1216 P g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data) st :=
+  (to_call_leaf hp he h175 h67 hA).mono fun _ h ↦ ⟨h.1, h.2.1⟩
+
 #guard_axioms to_call
 
 /-! ## The memory at the call -/
@@ -139,7 +148,7 @@ variable {d d' : DataMem}
 /-- The `Run`'s words lie in the frame from `808` on. -/
 theorem RunW.same (h : RunW c g d) (hs : FrAbove c d d') : RunW c g d' := by
   have hF : frameSize = 2896 := rfl
-  have key : ∀ {o n v : Nat}, 8 ≤ o → o + n ≤ 2904 → WordAt d (c.fr.base + BitVec.ofNat 64 o) n v →
+  have key : ∀ {o n v : Nat}, 112 ≤ o → o + n ≤ 2904 → WordAt d (c.fr.base + BitVec.ofNat 64 o) n v →
       WordAt d' (c.fr.base + BitVec.ofNat 64 o) n v := fun h1 h2 hw ↦ word_same hw fun i hi ↦ by
     rw [addr_add]
     exact hs _ (by omega) (by omega)

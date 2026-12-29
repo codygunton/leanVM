@@ -73,7 +73,7 @@ variable [Host] {c : Ctx} {yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
 /-- **The outputs once output `j`'s links are taken**: memory as before but the links' header, now the empty
 table's (`e` its static group). The table taken, `t` at `ctrl` with the `Vec`s `lvh`, is in the old memory; its
 blocks leave `obl j` and `own`. `hlow`: no block of the function's ends at `2 ^ 64`. -/
-theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut}
+theorem MergeOuts.take [ObPin] {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut}
     {ob : BitVec 64} {obl : Nat → List Region}
     (h : MergeOuts c yp p n j own s' gs w g ob obl gj d)
     (hdj : Disjoint own) (hpos : ∀ b ∈ own, 0 < b.2) (hlow : ∀ b ∈ own, b.1.toNat + b.2 < 2 ^ 64)
@@ -82,7 +82,7 @@ theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOu
       AgreeAt d d' (c.R + BitVec.ofNat 64 r.1) r.2)
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ q, InRegions own q → ¬ InRange (slot ob j + 440#64) 32 q → d'.get? q = d.get? q)
-    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q)
+    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q) (hlk : WalkMem.LinksKept c.ma d d')
     {e : BitVec 64} (w0 : WordAt d' (slot ob j + 440#64) 8 e.toNat)
     (w8 : WordAt d' (slot ob j + 448#64) 8 0) (w16 : WordAt d' (slot ob j + 456#64) 8 0)
     (w24 : WordAt d' (slot ob j + 464#64) 8 0) (hal : e.toNat % 16 = 0)
@@ -208,7 +208,7 @@ theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOu
       (1744, gpowBytes)] ++ heldW → WordAt d (c.R + BitVec.ofNat 64 o) 8 v →
       WordAt d' (c.R + BitVec.ofNat 64 o) 8 v := fun hm hw ↦ WordAt.of_agree hw (hf _ hm)
   -- the outputs held
-  have hRan : OutsRan c yp p n own' ob obl' gs.length d' := by
+  have hRan : OutsPin c yp p n own' ob obl' gs.length d' := by
     obtain ⟨hh, buf, hH, eob, ecap⟩ := hSh.held
     have hH' := hH.agree (fun r hr' ↦ hf r (List.mem_append_right _ hr')) hr
       fun q ⟨r, hr', hin⟩ ↦ agOwn r ((hmem' r).mp (hH.table_sub hr')).1 (by
@@ -221,7 +221,9 @@ theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOu
       cap := fw (List.mem_append_left _ (by simp)) hSh.cap
       held := ⟨hh, buf, hH', eob, ecap⟩
       counts := ⟨m, hm1.of_agree hr, fun i hi ↦ (hm2 i hi).of_agree fun k hk' ↦ ?_⟩
-      rows := fun i hi ↦ ?_ }
+      rows := fun i hi ↦ ?_
+      pin := hR.pin
+      links := fun h ↦ (hR.links h).kept hlk }
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hsl hi (show 40 + k < 584 by omega) fun _ ↦ .inl (by omega)
     · by_cases hij : i = j

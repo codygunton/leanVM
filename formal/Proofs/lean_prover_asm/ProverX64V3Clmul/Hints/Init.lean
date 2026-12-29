@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.OnceSlot
 public import ProverX64V3Clmul.Hints.TableRun
@@ -32,7 +33,7 @@ namespace ProverX64V3Clmul.Hints.Init
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.HintsGPowClosure0 ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -130,7 +131,7 @@ structure InitPre (C : RunCfg) (V : TableView) (S : Nat) (σ : RtState) (tb : Op
 
 /-- **`OnceLock::initialize` for `TABLE` under the run `C`.** -/
 def InitIn [Host] (C : RunCfg) (V : TableView) (S : Nat) : Prop :=
-  ∀ σ tb, C.FnS AtAllocFailure (initStack S) (Kraken.label! tableInitLabel) (InitPre C V S σ tb)
+  ∀ σ tb, C.FnS AllocAbort (initStack S) (Kraken.label! tableInitLabel) (InitPre C V S σ tb)
     (fun m m' ↦ m'.df = false ∧ ∃ σ' h, RtPost C.rt (initStack S) σ σ' (TableMem (some h)) m m' ∧
       TabOut C V (initStack S) σ σ' tb h m m')
 

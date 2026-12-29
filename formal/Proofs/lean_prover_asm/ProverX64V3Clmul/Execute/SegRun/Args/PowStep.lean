@@ -19,14 +19,14 @@ public section
 variable {c : Call} [Host] {k : Nat}
 
 /-- **The low bit's test and the product.** -/
-theorem powMul_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem powMul_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 3) powMul (Pp c) g st) : Goal k c 3 g st := by
   obtain ⟨hok1, -, hok2, -⟩ := ok_powMul
   obtain ⟨i, t, σ', hit, h26, hpw⟩ := hA.p
   have hbg : BaseG c g := BaseG.of (more := [(26, 48)]) rfl rfl hA
   have he32 : g 32 = BitVec.ofNat 64 (g 32).toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have turn := kOf_pow_turn (g 30) (g 31) (g 32).toNat
-  refine At2.walk hp hA wPowMul ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hr hp hA (in_arg he hr rfl rfl hbg h26 hit.lt) wPowMul ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     set E := powMul.envAt k g st.data with hE
@@ -66,7 +66,7 @@ theorem powMul_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} 
     exact Nat.lt_succ_self _
 
 /-- **The square and the halving.** -/
-theorem powSq_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem powSq_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 4) powSq (Pp2 c) g st) : Goal k c 4 g st := by
   obtain ⟨hok1, -, hok2, -⟩ := ok_powSq
   obtain ⟨i, t, σ', hit, h26, hpw⟩ := hA.p
@@ -74,7 +74,7 @@ theorem powSq_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {
   have he32 : g 32 = BitVec.ofNat 64 (g 32).toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hlt := (g 32).isLt
   have hinv := hpw.inv
-  refine At2.walk hp hA wPowSq ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hr hp hA (in_arg he hr rfl rfl hbg h26 hit.lt) wPowSq ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     set E := powSq.envAt k g st.data with hE

@@ -410,9 +410,9 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         refine newLines_ne hlaH hK hE.step.2.2.1 (fun j hj hp ↦ hE0.live _ ((hP.scratch hT j hj).2.1 hp) fun hb' ↦
           hP.linesB hT j hj (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb')))) o.1 (fun j hj _ e' ↦
           src_line hP hT (o.2 _ self).1 j hj (e' ▸ self)) i hi e)
-      (fun b fb q hq ↦
+      (fun b fb q hq ho ↦
         have xs := fb.safe hP hq
-        (r.safeKeep hP xs (voff q (xs.off hP) (fb.pool hT q hq).1 (fb.pool hT q hq).2 fun i hi hl ↦
+        (r.safeKeep hP xs (voff q (xs.off hP) (ho hT).1 (ho hT).2 fun i hi hl ↦
           inRange_live_apart hP.la (lineLiveE hP hT hi hl) fb.live (fun e ↦ fb.lineNe hP hT i hi e.symm) hl hq)).1)
       (fun _ l hl b fb i hi _ ↦ by
         rw [lines_eq hl hwayF.tls hi]

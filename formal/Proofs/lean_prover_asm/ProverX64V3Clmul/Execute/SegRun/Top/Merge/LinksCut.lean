@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksTpl
 
 /-!
@@ -16,6 +18,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksTpl
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort SpecOrAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 open ProverAsm.Statement.TranscriptTier
@@ -164,8 +167,8 @@ theorem run_spec {e : Int64} {P : MachineData → Prop} {Q : MachineData → Mac
   exact (hs m hP).bind fun st' ⟨h1, h2, h3⟩ ↦ k st' h1 h2 h3
 
 /-- A call that may stop, by its contract. -/
-theorem run_stop {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hs : SpecOrStop e P Q)
-    {st : MachineState} (hpc : st.pc = e) (hP : P st.data) {R : MachineState → Prop} (kS : ∀ st', AtStop st' → R st')
+theorem run_stop {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hs : SpecOrAbort e P Q)
+    {st : MachineState} (hpc : st.pc = e) (hP : P st.data) {R : MachineState → Prop} (kS : ∀ st', AllocAbort st' → R st')
     (k : ∀ st', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st

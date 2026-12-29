@@ -171,7 +171,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {σ : RtState} {d : DataMem}
 
 /-- **The overlay's table** from `HeadB`, output `j` at the frame's word `176`. -/
-theorem HeadB.overF (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
+theorem HeadB.overF [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) :
     ∃ (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over),
       OverF c p n j yp own d o ctrl T := by

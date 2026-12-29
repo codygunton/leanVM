@@ -1,5 +1,8 @@
 module
 
+public import ProverAsm.Model.Segments.SizesBy
+public import ProverX64V3Clmul.Runtime.FailStop
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.KeccakGkr.Frame
 
@@ -40,18 +43,15 @@ it writes the frame only elsewhere, and `fp`, `next_free` and the rows through `
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
-open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf)
+open ProverX64V3Clmul.Runtime (FailStop)
+open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
+  rowCounts_three esCnt_append esBc_append)
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-
 open LeanVM LeanVM.Parameters LeanVM.Semantics
-
 open ProverAsm.Model.Execute (Mem Run Plan Stop ExecError RHint Op Fault runHint runOp hintWF)
-
 open ProverAsm.Model.Hints (GPow)
-
 open ProverX64V3Clmul.Hints
-
 open ProverX64V3Clmul.Execute.SegRun (RunAt StreamAt runBytes walkResBytes ErrAt)
 
 @[expose] public section
@@ -108,6 +108,9 @@ def slot (o : Nat) : BitVec 64 := c.R + BitVec.ofNat 64 o
 `Vec<Lanes>`'s header. (The `Run` it writes only at the exits.) -/
 def fixedRegs : List Region :=
   [c.frameReg, (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes), (c.la, 24)]
+
+/-- The call with the pass's pc's words `o`. -/
+def withPc (o : Option Nat) : Ctx := { c with pc := o }
 
 /-- **The pass's pc in the frame** (`20`, `80`, `u32`), which an error's call reads. -/
 def pcWords : List (Nat × Nat × Nat) :=
@@ -220,11 +223,26 @@ def slotBytes (c : Ctx) (p : BitVec 64) : Prop :=
     InRange (c.slot 1480) 4 p ∨ InRange (c.slot 1356) 4 p ∨ InRange (c.slot 1792) 8 p ∨
     InRange (c.slot 2112) 8 p ∨ InRange (c.slot 2104) 8 p ∨ InRange (c.slot 2632) 56 p
 
+/-- **An iteration's locals**, from the loop's head to the step's end: the pc (`20` and `80`,
+`u32`; `432`), the step count (`1232`), `fp` zero-extended (`48`), the program (`72`), the
+product's reduction constant `27` (`128`, an `xmm` spill). -/
+def IterLocals (c : Ctx) (pc steps fp : Nat) (d : DataMem) : Prop :=
+  WordAt d (c.slot 20) 4 pc ∧ WordAt d (c.slot 80) 4 pc ∧ WordAt d (c.slot 432) 8 pc ∧
+    WordAt d (c.slot 1232) 8 steps ∧ WordAt d (c.slot 48) 8 fp ∧
+    WordAt d (c.slot 72) 8 c.ph.program.toNat ∧ WordAt d (c.slot 128) 8 27 ∧
+    WordAt d (c.slot 136) 8 0
+
 /-- The iteration's locals' bytes. -/
 def iterBytes (c : Ctx) (p : BitVec 64) : Prop :=
   InRange (c.slot 20) 4 p ∨ InRange (c.slot 80) 4 p ∨ InRange (c.slot 432) 8 p ∨
     InRange (c.slot 1232) 8 p ∨ InRange (c.slot 48) 8 p ∨ InRange (c.slot 72) 8 p ∨
     InRange (c.slot 128) 8 p ∨ InRange (c.slot 136) 8 p
+
+/-- **The hint loop's locals**: the hint's index `i` (`448`), the hints' count (`1016`), the hints'
+pointer `hp` (`744`), the hints' streams' pointer `sp` (`968`). -/
+def HintLoop (c : Ctx) (i n : Nat) (hp sp : BitVec 64) (d : DataMem) : Prop :=
+  WordAt d (c.slot 448) 8 i ∧ WordAt d (c.slot 1016) 8 n ∧ WordAt d (c.slot 744) 8 hp.toNat ∧
+    WordAt d (c.slot 968) 8 sp.toNat
 
 /-- The hint loop's locals' bytes. -/
 def hintLoopBytes (c : Ctx) (p : BitVec 64) : Prop :=
@@ -257,6 +275,10 @@ structure Held [Host] (c : Ctx) (s : LS) (d : DataMem) : Prop where
   nextFree : WordAt d (c.slot 956) 4 s.r.nextFree
   taken : TakenAt c s d
   rows : RowSetAt d c.rows s.rh
+  /-- The rows' chunks lie as the build reads them. -/
+  rowsForm : RowSetForm s.rh
+  /-- The counts' and the Keccak steps' buffers lie as the build reads them. -/
+  vecsForm : VecsForm s.hc s.hk
   lanes : VecHdrAt d c.la s.hk s.ks.size
   held : c.K.Held d c.rows c.la s.es s.ks (rowSetBlocks s.rh ++ s.hk.block lanesBytes)
   places : RunTaken d c.ra
@@ -336,6 +358,176 @@ structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : 
 too). -/
 def KeepsLocals (c : Ctx) (hl : Bool) (m m' : MachineData) : Prop :=
   ∀ p, slotBytes c p ∨ iterBytes c p ∨ (hl ∧ hintLoopBytes c p) → m'.dmem.get? p = m.dmem.get? p
+
+/-- An op handler leaves the fixed locals (the iteration's it may reuse: the loop's head writes
+them again). -/
+def KeepsSlots (c : Ctx) (m m' : MachineData) : Prop :=
+  ∀ p, slotBytes c p → m'.dmem.get? p = m.dmem.get? p
+
+/-- **An error at the result that names its fault's variant and its pc**: `ErrAt` owning `eb`, the
+fault's tag `t` and, in a pass, the pass's pc at the words `ErrIs` reads. -/
+def ErrFor (c : Ctx) (d : DataMem) (eb : List Region) (t : Nat) : Prop :=
+  ErrAt d c.res eb ∧ ∀ q, c.pc = some q →
+    wordOf d (c.res + BitVec.ofNat 64 (8 * 3)) 8 % 2 ^ 32 = t ∧
+      wordOf d (c.res + BitVec.ofNat 64 (8 * 12)) 8 % 2 ^ 32 = q
+
+/-! ## The hint handlers -/
+
+/-- **The run's streams are enough**: the plan's, so that a mark and a hint's stream number (`PlanWF.streams`) are in range, and
+the one that a `Stop::At` names. -/
+def StreamsOk (plan : Plan) (stop : Stop) (r : Run) : Prop :=
+  plan.streams.size ≤ r.streams.size ∧ ∀ p q n, stop = .at p q n → q < r.streams.size
+
+theorem StreamsOk.of_size {plan : Plan} {stop : Stop} {r r' : Run} (h : StreamsOk plan stop r) (he : r'.streams.size = r.streams.size) :
+    StreamsOk plan stop r' :=
+  ⟨he ▸ h.1, fun p q n hs ↦ he ▸ h.2 p q n hs⟩
+
+/-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp + 40 i` in the plan's list
+at the pc, its stream `sid`, the loop in `s`: RSP `R` (`On`), R14 the hint (also at `96`), EBX its
+stream, RBP the `Mem`, EAX the tag, its fields (`hintFields`), `hintWF` and no print; the iteration's locals
+and the hint loop's. -/
+structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVec 64)
+    (h : RHint) (sid : Nat) (m : MachineData) : Prop where
+  on : On c s L m
+  iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
+  loop : HintLoop c i n hp sp m.dmem
+  r14 : reg m .r14 = hp + BitVec.ofNat 64 (40 * i)
+  w96 : WordAt m.dmem (c.slot 96) 8 (hp + BitVec.ofNat 64 (40 * i)).toNat
+  rbx : (reg m .rbx).toNat = sid
+  sidLt : sid < 2 ^ 32
+  /-- A witness hint's stream is one of the run's. -/
+  sidIn : h.streamName.isSome → sid < s.r.streams.size
+  rbp : reg m .rbp = c.ma
+  rax : (reg m .rax).toNat = hintTag h
+  wf : hintWF h
+  noPrint : h.isPrint = false
+  hint : hintFields m.dmem (hp + BitVec.ofNat 64 (40 * i)) h ∧
+    WordAt m.dmem (hp + BitVec.ofNat 64 (40 * i)) 4 (hintTag h)
+  hintMapped : Mapped m.dmem (hp + BitVec.ofNat 64 (40 * i)) 40
+  hintReads : NoWrap (hp + BitVec.ofNat 64 (40 * i)) 40 ∧
+    ∀ j < 40, c.K.reads (hp + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 j)
+  refReads : ∀ p, hintRefs m.dmem (hp + BitVec.ofNat 64 (40 * i)) h p → c.K.reads p
+
+/-- **A hint handler's end**: at the hint loop's next hint (`.LBB484_26`, 242) with RSP `R`, the
+loop in a state `s'` whose model is `runHint`'s, the Keccak steps, the steps handed and the rows'
+headers kept; or at the error exit (`.LBB484_1099`, 7658) with the error, owning `eb`, written to
+the result, its fault the model's and its pc the pass's (`ErrFor`), and `runHint` failing; either
+way a `Step`, the locals kept. -/
+def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Nat)
+    (m : MachineData) (st : MachineState) : Prop :=
+  (KeepsLocals c true m st.data ∧
+  ((st.pc = Host.addrOf (k + 242) ∧ ∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
+      runHint s.mem s.r h sid = .ok (s'.mem, s'.r) ∧ s'.ks = s.ks ∧ s'.es = s.es ∧
+      s'.rh = s.rh ∧ s'.hk = s.hk) ∨
+    (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
+      On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
+      (∀ b ∈ eb, b ∉ s'.blocks) ∧ runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
+    FailStop (∃ f, runHint s.mem s.r h sid = .error f) st
+
+/-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, the target of `.LJTI484_0`'s entry `t`),
+for the walk's kit `K`, runtime `rt` and callees' stack `S` (a call from the loop's RSP `R - 8` has
+`S` bytes below): from its entry in `HintPre`, the machine reaches `HintPost`. -/
+def HintOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L i n hp sp h sid m, c.K = K → c.rt = rt →
+    c.S = S → hintTag h = t →
+    HintPre c s L i n hp sp h sid m →
+    Eventually (step1 Host.exe) (HintPost c k s L h sid m) ⟨m, Host.addrOf (k + jtTarget 0 t)⟩
+
+/-! ## The op handlers -/
+
+/-- The op `48 pc` bytes past `ops`, as the dispatch loads it: RAX `ops`, RCX `48 pc`, R13
+`pc + 2`; the tag and the next byte, the `u32` at `4`, the words at `8`, `16`, `24`. -/
+def OpRegs (d : DataMem) (ops : BitVec 64) (pc : Nat) (m : MachineData) : Prop :=
+  let a := ops + BitVec.ofNat 64 (48 * pc)
+  reg m .rax = ops ∧ reg m .rcx = BitVec.ofNat 64 (48 * pc) ∧
+    reg m .r13 = BitVec.ofNat 64 (pc + 2) ∧ Mapped d a 48 ∧
+    WordAt d a 1 (reg m .r15).toNat ∧ WordAt d (a + 1#64) 1 (reg m .r10).toNat ∧
+    WordAt d (a + 4#64) 4 (reg m .r9).toNat ∧ WordAt d (a + 8#64) 8 (reg m .rbx).toNat ∧
+    reg m .r8 = reg m .rbx >>> 32 ∧ WordAt d (a + 16#64) 8 (reg m .rbp).toNat ∧
+    WordAt d (a + 24#64) 8 (reg m .r14).toNat
+
+/-- **At an op handler's entry**, the op `op` at the pc, the loop in `s` (the model past the hints,
+the g-power cover and the bytecode count: the state the op runs from): RSP `R` (`On`), RAX and RCX
+the op's place, its bytes in R15, R10, R9, RBX, R8, RBP, R14 (`OpRegs`); the iteration's locals, the count before
+(`1264`); the counts in range, the step count below the limit; the cells' counts the steps handed
+so far's (`esCnt`), the pc's count theirs and this step's (`esBc`); nothing past `used` (`clean`). -/
+structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) : Prop where
+  on : On c s L m
+  iter : IterLocals c s.r.pc s.r.steps s.r.fp m.dmem
+  pcLt : s.r.pc < c.plan.prog.size
+  ins : OpIns op (ProverAsm.Model.Trace.insAt c.prog s.r.pc)
+  op : c.plan.prog[s.r.pc]? = some op
+  regs : OpRegs m.dmem c.ph.ops s.r.pc m
+  opReads : NoWrap (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) 48 ∧
+    ∀ j < 48, c.K.reads (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc) + BitVec.ofNat 64 j)
+  count : WordAt m.dmem (c.slot 1264) 8 (s.r.bytecodeCount s.r.pc - 1)
+  cnt : s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s.r.steps ∧ (∀ i, s.r.bytecodeCount i ≤ s.r.steps + 1) ∧
+    s.r.steps < ProverAsm.Model.Execute.maxSteps
+  rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = cntBump (esBc s.es) s.r.pc
+  clean : s.mem.Clean
+  /-- The run's lists are within its steps. -/
+  sizes : ProverAsm.Model.Segments.SizesBy (s.mem, s.r, s.ks)
+
+/-- The loop's head's registers: EDI the pc, EDX `ending_pc`, RCX the step count, RAX the lists'
+count, RBP the `Mem`, R14 the `Run`. -/
+def HeadRegs (c : Ctx) (r : Run) (m : MachineData) : Prop :=
+  reg m .rdi = BitVec.ofNat 64 r.pc ∧ reg m .rdx = BitVec.ofNat 64 (c.plan.prog.size - 1) ∧
+    reg m .rcx = BitVec.ofNat 64 r.steps ∧ reg m .rax = BitVec.ofNat 64 c.ph.nLists ∧
+    reg m .rbp = c.ma ∧ reg m .r14 = c.ra
+
+/-- **An op handler's end**, the op `op` run from `s`: the model's `runOp` gives `(mem', r', ks')`
+and the step's row is handed the trace (`emitOf`); then either at the back edge `.LBB484_856`
+(5720), EDI the pc, the loop in `s'` with that model, `r'`'s pc the next one; or at the loop's head
+(126), its registers, `s'` with the step counted; the new pc and `fp` `u32`s, the counts in range
+(`CountsIn`, the step counted); or at the error
+exit with `runOp` failing; each a `Step`, the fixed locals kept (`KeepsSlots`). -/
+def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineData)
+    (st : MachineState) : Prop :=
+  (KeepsSlots c m st.data ∧
+  ((∃ s' : LS, On c s' L st.data ∧ Step c s s' [] m st.data ∧
+      runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, s'.r, s'.ks) ∧
+      s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
+      st.pc = Host.addrOf (k + 5720) ∧ reg st.data .rdi = BitVec.ofNat 64 s.r.pc ∧
+      s'.r.pc = s.r.pc + 1 ∧ s'.r.fp < 2 ^ 32 ∧ WordAt st.data.dmem (c.slot 1232) 8 s.r.steps ∧
+      CountsIn s'.mem { s'.r with steps := s.r.steps + 1 }) ∨
+    (∃ (s' : LS) (r' : Run), On c s' L st.data ∧ Step c s s' [] m st.data ∧
+      runOp c.plan s.ks s.mem s.r op = .ok (s'.mem, r', s'.ks) ∧ s'.r = { r' with steps := s.r.steps + 1 } ∧
+      s'.es = s.es ++ [ProverAsm.Model.Execute.emitOf c.prog s.mem s.r op] ∧
+      st.pc = Host.addrOf (k + 126) ∧ HeadRegs c s'.r st.data ∧ s'.r.pc < 2 ^ 32 ∧
+      s'.r.fp < 2 ^ 32 ∧ CountsIn s'.mem s'.r) ∨
+    (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
+      On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
+      (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f))) ∨
+    FailStop (∃ f, runOp c.plan s.ks s.mem s.r op = .error f) st
+
+/-- **Op handler `t`'s obligation** (`Op`'s tag `t`, the target of `.LJTI484_2`'s entry `t`), for
+`K`, `rt` and `S` as `HintOk`'s: from its entry in `OpPre`, the machine reaches `OpPost`. -/
+def OpOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
+  ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L op m, c.K = K → c.rt = rt → c.S = S →
+    opTag op = t → OpPre c s L op m →
+    Eventually (step1 Host.exe) (OpPost c k s L op m) ⟨m, Host.addrOf (k + jtTarget 2 t)⟩
+
+/-- The handlers: the hints' sixteen and the ops' six. -/
+inductive Handler where
+  | hint (t : Fin 16)
+  | op (t : Fin 6)
+
+/-- **A handler's obligation.** -/
+def HandlerOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) : Handler → Prop
+  | .hint t => HintOk K rt S t
+  | .op t => OpOk K rt S t
+
+/-- **The pc's count before the step** (as `1264` holds it) is the steps' (`esBc`), below `2^32`. -/
+theorem OpPre.bc_prev [Host] {c : Ctx} {s : LS} {L : Nat} {op : Op} {m : MachineData}
+    (h : OpPre c s L op m) :
+    s.r.bytecodeCount s.r.pc - 1 = esBc s.es s.r.pc ∧ s.r.bytecodeCount s.r.pc - 1 < 2 ^ 32 := by
+  have h1 : s.r.bytecodeCount s.r.pc = esBc s.es s.r.pc + 1 := by rw [h.rows.2]; simp [cntBump]
+  have h2 := h.cnt.2.2.1 s.r.pc
+  have h3 := h.cnt.2.2.2
+  have hm : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
+  rw [hm] at h3
+  rw [h1, Nat.add_sub_cancel]
+  exact ⟨rfl, by omega⟩
 
 end
 

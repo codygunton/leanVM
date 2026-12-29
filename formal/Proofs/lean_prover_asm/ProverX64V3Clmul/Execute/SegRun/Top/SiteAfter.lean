@@ -132,7 +132,7 @@ end PoolSite
 /-- **`AtSite` at `2131`**, after the segments' dispatch or its inline path, from the pool where it started (`hwit`: the frame's word `64` has `IN_TASK`'s address): for the runtime's state and the scratches' lines that the dispatch leaves, and each list of the
 call's blocks and each `TABLE` that are none of the pool's there. The rest of `SegOut.next` is with them. -/
 theorem PoolSite.seg_next (h : PoolSite c P σ l tb lv d) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat) (so : Sofar c σ lv tb d) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
-    (hj : (site c P σ l d).JobPre (segJob n J Rd Wr W))
+    (hj : (site c P σ l d).JobPreWide (segJob n J Rd Wr W))
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {b : BitVec 64} {st : MachineData}
     (ho : SegOut (site c P σ l d) c.rt (segJob n J Rd Wr W) End b st) :
     ∃ σ' l' d2, RtReach c.threads P.p P.wp σ l d σ' l' st.dmem ∧ SameOutside d2 st.dmem (InRange (site c P σ l d).it 1) ∧

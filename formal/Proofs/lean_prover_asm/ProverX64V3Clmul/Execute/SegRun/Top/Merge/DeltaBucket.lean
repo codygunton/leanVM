@@ -119,7 +119,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 /-! ## The memory now -/
 
 /-- A word of the caller's objects or of the objects' blocks at the scan's start is one now. -/
-theorem DeltaAt.objW (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m)
+theorem DeltaAt.objW [ObPin] (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m)
     {y : Region} (hy : y ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes),
       (c.ra, SegRun.runBytes), (c.la, 24)] ++ bl) {o k v : Nat}
     (hw : WordAt m1.dmem (y.1 + BitVec.ofNat 64 o) k v) (ho : o + k ≤ y.2) :
@@ -128,7 +128,7 @@ theorem DeltaAt.objW (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T m
   exact wAgreeOff hw (hH.delta_objs h.facts h.wr hy) ho
 
 /-- A full bucket's key and the count the segment found, now. -/
-theorem DeltaAt.entry (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m)
+theorem DeltaAt.entry [ObPin] (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m)
     (hi : i ≤ T.mask) (hf : (T.ctrl i).toNat < 0x80) :
     WordAt m.dmem (bucketAt ctrl i) 4 (T.key i) ∧
       WordAt m.dmem (bucketAt ctrl i + 40#64) 4 (T.val i).init := by
@@ -139,7 +139,7 @@ theorem DeltaAt.entry (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T 
   exact ⟨wAgree0 h1 ha (by decide), wAgreeLit 40 h3 ha (by decide)⟩
 
 /-- A bucket is apart from a window of a block of the objects. -/
-theorem DeltaAt.apart_bl
+theorem DeltaAt.apart_bl [ObPin]
     (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m)
     (h0 : T.mask ≠ 0) (hi : i ≤ T.mask) {b : BitVec 64} {N x sz : Nat} (hb : (b, N) ∈ bl)
     (hsz : 0 < sz) (hx : x + sz ≤ N) :
@@ -158,7 +158,7 @@ theorem DeltaAt.apart_bl
 
 /-- **A leaf without writes to a template with the bucket's window and one** of `sz` bytes (region 15,
 ghost `47`) in a block of the objects (`cDeltaPage`, `cDeltaCell`). -/
-theorem to_win2 (hL : Layout c) (hg : BaseG c it g) {A C : Cut2}
+theorem to_win2 [ObPin] (hL : Layout c) (hg : BaseG c it g) {A C : Cut2}
     {Q' : (Nat → BitVec 64) → MachineData → Prop} {st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q) g st c.rel) {S : SState}
@@ -246,7 +246,7 @@ theorem DBkt.win_eq {E : Env} (hSc : DScan T mm held ctrl g G j0 v) (B : DBkt ct
 
 /-- **A bucket** (`2741`): its cell in `held`, done (`kN`); past `used`, its count `0` (`kS`); else its
 page (`kP`). -/
-theorem dbucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
         (DBucketQ T mm held ctrl G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -419,7 +419,7 @@ theorem dbucket_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     exact (noPage hc.1 (Nat.lt_of_not_le fun h ↦ absurd ((ltU hc.2.1).mp h) (by decide))).elim
 
 /-- **The page** (`2714`): the cell's address. -/
-theorem dpage_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaPage
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
         (DPageQ T mm held ctrl hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -471,7 +471,7 @@ theorem dpage_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       omega) e47 rfl ⟨hSc', B', hin, hlt, e47⟩)
 
 /-- **The cell's count** (`2716`). -/
-theorem dcell_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dcell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaCell
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
         (DCellQ T mm held ctrl hd G j0 v i)) g st c.rel) {R : MachineState → Prop}

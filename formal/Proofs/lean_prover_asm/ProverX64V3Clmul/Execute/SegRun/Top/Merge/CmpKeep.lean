@@ -148,7 +148,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 leaves, `bcmp`), the runtime unchanged, the frame's bytes kept but the words at `684`, `936`,
 `944`, `36` and `160` (`hfr`): `Sofar` by `Sofar.write`; the function's blocks, the objects, the environments' and the
 kit's bytes are safe, so off the call's stack. -/
-theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : DataMem}
+theorem HeadB.keepFr [ObPin] (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d0) (hk : Kept d0 d) {W : BitVec 64 → Prop}
     (hso : SameOutside d0 d W) (hW : ∀ q, W q → scratch c.m0 (c.S + segRunFrame) q)
     (hfr : ∀ t, t < 2448 → (t < 684 ∨ 688 ≤ t) → (t < 936 ∨ 952 ≤ t) →
@@ -222,11 +222,12 @@ theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : D
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits,
       hobj.agree fun x hx ↦ ag x (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2,
       fun i g hg ↦ ?_, hob,
-      OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsPin.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr)
           ((by decide : ∀ r ∈ heldW, (r.1 + r.2 ≤ 684 ∨ 688 ≤ r.1) ∧ (r.1 + r.2 ≤ 936 ∨ 952 ≤ r.1) ∧
           (r.1 + r.2 ≤ 36 ∨ 40 ≤ r.1) ∧ (r.1 + r.2 ≤ 160 ∨ 168 ≤ r.1)) r hr))
-        (fun i hi ↦ ag _ (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
+        (fun i hi ↦ ag _ (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn
+        (linksKept_of fun i hi ↦ ag _ (hso0.obj_safe hL (r := (c.ma, WalkMem.memBytes)) (by simp [objRegions]) (linksW_in hi)).2),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
@@ -250,7 +251,7 @@ theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : D
 
 /-- **Output `j`'s bytes are in a live block** (output `j` at `o`, the frame's word `176`: the
 outputs' block, one of the function's). -/
-theorem HeadB.out_live {xb : List Region} {σ : RtState} {d : DataMem}
+theorem HeadB.out_live [ObPin] {xb : List Region} {σ : RtState} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) :
     ∀ i < 584, ∃ x ∈ σ.live, InRange x.1 x.2 (o + BitVec.ofNat 64 i) := by
@@ -605,7 +606,7 @@ fact alone (`HeadOk`'s second half), so no write touches it. -/
 
 /-- **`StartOk` as the walks decide it** (`StartIs` at a memory with `HeadB`): output `j`'s run is
 the model's segment `j` (`HeadB.model`), the segments' runs are unique (`RunSegs.det`). -/
-theorem HeadB.startOk_iff [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg}
+theorem HeadB.startOk_iff [ObPin] [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg}
     {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d : DataMem} (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {ok : Prop}
     (h : StartIs c p (bnd n c.threads j) d ok) : StartOk c p n j yp ↔ ok := by

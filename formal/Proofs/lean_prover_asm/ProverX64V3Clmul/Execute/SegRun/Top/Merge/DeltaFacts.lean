@@ -72,7 +72,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The scan's facts** from `HeadB`, output `j` at the frame's word `176`, `held`'s ends in the
 frame. -/
-theorem HeadB.deltaF (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
+theorem HeadB.deltaF [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) (hw : HeldW c p n j yp d) :
     ∃ (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over) (mm : Mem GPow) (hd : MemHdrs)
       (held : Nat × Nat), DeltaF c p n j yp bl own d o ctrl T mm hd held := by

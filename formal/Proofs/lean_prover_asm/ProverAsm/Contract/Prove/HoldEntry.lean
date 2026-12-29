@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.HoldProve
 public import ProverX64V3Clmul.Shim.Main
+public import ProverX64V3Clmul.Shim.ProgramApart
 public meta import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
@@ -42,9 +43,14 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch ProverX64V3Cl
 
 /-! ## The entry whose runtime says which blocks are live -/
 
+/-- What the watched runtime says of the live blocks: `H.LiveOk`, and that they are off the entry's stack if those of the
+entry's runtime are. -/
+def _root_.ProverX64V3Clmul.Shim.Ctx.LiveOk (b : Ctx) (H : HoldSet) (σ : RtState) : Prop :=
+  H.LiveOk σ ∧ (b.OffStack b.σ₀ → b.OffStack σ)
+
 /-- The entry `b` with the runtime that says what is live and that the held bytes of the hole are unmapped. -/
 def _root_.ProverX64V3Clmul.Shim.Ctx.watch (b : Ctx) (H : HoldSet) : Ctx :=
-  { b with rt := (b.rt.hold H.holes).watch H.LiveOk, σ₀ := b.σ₀.hold H.holes }
+  { b with rt := (b.rt.hold H.holes).watch (b.LiveOk H), σ₀ := b.σ₀.hold H.holes }
 
 /-- The entry's objects that its code or its callees write or that the caller owns: the stack, the input's words, the
 output's struct and its buffer. -/
@@ -109,7 +115,7 @@ theorem HoldEntry.hyp (K : HoldEntry b H R) (he : EntryHyp b x R) : EntryHyp (b.
     stack := he.stack
     align := he.align
     rt := ⟨hr.1, ⟨hr.2.1, ⟨fun l hl ↦ (holes_live b.σ₀).symm ▸ (K.held.hid l hl).1,
-      fun l hl ↦ K.held.vis l ((holes_live b.σ₀) ▸ hl), K.held.threads⟩⟩, hr.2.2⟩
+      fun l hl ↦ K.held.vis l ((holes_live b.σ₀) ▸ hl), K.held.threads⟩, fun h l hl ↦ h l ((holes_live b.σ₀) ▸ hl)⟩, hr.2.2⟩
     df := he.df
     jt := he.jt
     noWrap := he.noWrap
@@ -142,7 +148,7 @@ theorem HoldEntry.hyp (K : HoldEntry b H R) (he : EntryHyp b x R) : EntryHyp (b.
 /-! ## Between the two runtimes -/
 
 theorem rtNow_base (K : HoldEntry b H R) (hc : c = b.watch H) {σ : RtState} {d : DataMem} (h : RtNow c σ d) :
-    ∃ r : RtState, σ = r.hold H.holes ∧ RtNow b r d ∧ H.LiveOk r ∧ ∀ q, H.F q → InHole q → (d.get? q).isNone := by
+    ∃ r : RtState, σ = r.hold H.holes ∧ RtNow b r d ∧ b.LiveOk H r ∧ ∀ q, H.F q → InHole q → (d.get? q).isNone := by
   subst hc
   obtain ⟨⟨⟨r, rfl, h1, hH⟩, hX⟩, h2, h5, h8⟩ := h
   refine ⟨r, rfl, ⟨h1, liveApart_unhold h2 hH, (gotSlots_unhold h5 hH).1, fun a ho ↦ ?_⟩, ?_,
@@ -151,9 +157,10 @@ theorem rtNow_base (K : HoldEntry b H R) (hc : c = b.watch H) {σ : RtState} {d 
     · exact .inl hx
     · exact .inr (K.held.isNone hx.1 hx.2)
     · exact .inr hx
-  · exact ⟨fun l hl ↦ holes_live r ▸ hX.1 l hl, fun l hl ↦ hX.2.1 l ((holes_live r).symm ▸ hl), hX.2.2⟩
+  · exact ⟨⟨fun l hl ↦ holes_live r ▸ hX.1.1 l hl, fun l hl ↦ hX.1.2.1 l ((holes_live r).symm ▸ hl), hX.1.2.2⟩,
+      fun h l hl ↦ hX.2 h l ((holes_live r).symm ▸ hl)⟩
 
-theorem rtNow_watch (K : HoldEntry b H R) {σ : RtState} {d : DataMem} (h : RtNow b σ d) (hX : H.LiveOk σ)
+theorem rtNow_watch (K : HoldEntry b H R) {σ : RtState} {d : DataMem} (h : RtNow b σ d) (hX : b.LiveOk H σ)
     (hh : ∀ q, H.F q → InHole q → (d.get? q).isNone) : RtNow (b.watch H) (σ.hold H.holes) d := by
   have hH : Held H.holes σ d := {
     same := fun q hq ↦ by
@@ -167,9 +174,10 @@ theorem rtNow_watch (K : HoldEntry b H R) {σ : RtState} {d : DataMem} (h : RtNo
       exact isNone_not_some (hh _ hq.1 hq.2) h1
     hid := fun l hl ↦ by cases hl
     disj := h.2.1.2.1
-    threads := hX.2.2 }
+    threads := hX.1.2.2 }
   exact ⟨⟨⟨σ, rfl, h.1, hH⟩,
-    fun l hl ↦ (holes_live σ).symm ▸ hX.1 l hl, fun l hl ↦ hX.2.1 l (holes_live σ ▸ hl), hX.2.2⟩,
+    ⟨fun l hl ↦ (holes_live σ).symm ▸ hX.1.1 l hl, fun l hl ↦ hX.1.2.1 l (holes_live σ ▸ hl), hX.1.2.2⟩,
+    fun h l hl ↦ hX.2 h l (holes_live σ ▸ hl)⟩,
     liveApart_hold h.2.1 hH,
     gotSlots_hold h.2.2.1 fun l hl i hi hq ↦ K.got l hl i hi hq.1,
     fun a ho ↦ ho.elim (fun ho ↦ (h.2.2.2 a ho).imp_left .inl) fun ho ↦ .inl (.inr ho)⟩
@@ -281,9 +289,13 @@ structure HeldHyps (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : B
   hdrop : ProgramDropSpec PR b.rt b.S
 
 /-- **At the call of `cpu::prove`**, with `H` held: `CpuProveHeldPre`,
-    for a program that `start` made from the input. -/
+for a program that `start` made from the input, its bytes off its heap blocks and the result's slot (`ProgramApart`); the call's stack
+and its three objects are off each live block if the blocks live at the entry are off its stack. -/
 def AtCpuProve (H : HoldSet) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) : Prop :=
   st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, StartProgram x program ∧
+    ProgramApart bl st.data ∧
+    (b.OffStack b.σ₀ → ∀ q, scratchRet st.data b.S q ∨ (∃ o ∈ [(reg st.data .rdi, 296), (reg st.data .rsi, 216), (reg st.data .r8, 48)], InRange o.1 o.2 q) →
+      ∀ l ∈ σ.live, ¬ InRange l.1 l.2 q) ∧
     CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data
 
 /-- `QStarted` with what `H` says of the live blocks and of the hole, at `start`'s call and at its return. -/
@@ -291,8 +303,8 @@ def QStartedLive (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (g : Nat
     Prop :=
   d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', RtNow b σ m1.dmem ∧
     KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧ RtNow b σ' d.dmem ∧ StartPost PR x b.outp b.res σ m1 σ' d.dmem ∧
-    (H.LiveOk σ ∧ ∀ q, H.F q → InHole q → (m1.dmem.get? q).isNone) ∧
-    H.LiveOk σ' ∧ ∀ q, H.F q → InHole q → (d.dmem.get? q).isNone
+    (b.LiveOk H σ ∧ ∀ q, H.F q → InHole q → (m1.dmem.get? q).isNone) ∧
+    b.LiveOk H σ' ∧ ∀ q, H.F q → InHole q → (d.dmem.get? q).isNone
 
 theorem QStartedLive.hole {g : Nat → BitVec 64} {d : MachineData} (h : QStartedLive PR b H x g d) :
     ∀ q, H.F q → InHole q → (d.dmem.get? q).isNone := by
@@ -394,12 +406,12 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
   have hfs : frameSize = 912 := rfl
   obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
     hp.rt
-  obtain ⟨σ, hn1, ht1, hF1⟩ : ∃ σ, RtNow c σ s1.data.dmem ∧ TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem ∧
-      Held H σ s1.data.dmem := by
+  obtain ⟨σ, hn1, ht1, hF1, hoS⟩ : ∃ σ, RtNow c σ s1.data.dmem ∧ TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem ∧
+      Held H σ s1.data.dmem ∧ (c.OffStack c.σ₀ → c.OffStack σ) := by
     obtain ⟨⟨σw, hnw, htw⟩, -, -⟩ := leaf_rt (K.hyp he) rfl hAw hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
       hrw
     obtain ⟨σ, rfl, hn, hX, hh⟩ := rtNow_base K rfl hnw
-    exact ⟨σ, hn, todo_base K rfl htw, held_call K he hA hsame hn hX hh⟩
+    exact ⟨σ, hn, todo_base K rfl htw, held_call K he hA hsame hn hX.1 hh, hX.2⟩
   have hb0 : (callProve.envAt c.k g s.data).regions[0]? = some (c.base, frameSize + 8) :=
     base0 hA0 hA.fixed s.data _
   have hrsp1 : rspOf s1.data = c.base := by
@@ -447,7 +459,7 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
       rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]
       exact witness_frame hr fun b hb i hi ↦
         (hd' b hb i hi).trans ((ht1.2 b (List.mem_append_left _ hb)).2.2.1 i hi)
-  have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
+  have hpre : CpuProvePreGot PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive,
       fun b hb ↦ hfresh b (by simp [hb]), ?_,
       ⟨r.elems 0 ++ r.wb, hwitn, fun b hb ↦
@@ -472,18 +484,20 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
       · exact ⟨48, 296, rfl, by decide, by decide, by decide⟩
       · exact ⟨424, 216, rfl, by decide, by decide, by decide⟩
       · exact ⟨376, 48, rfl, by decide, by decide, by decide⟩
-    · -- The slot is the frame's, apart from the GOT slots.
-      intro l hl i hi hin
-      have := he.rsp
-      have hbt := Ctx.base_toNat he
-      have hs := stack_toNat he
-      have hfs : frameSize = 912 := rfl
-      rw [hrdi, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-        toNat_add_ofNat _ _ (by omega)] at hin
-      apply he.gotApart _ objs_stack l hl i hi
-      dsimp only
-      rw [inRange_iff (by omega), hs]
-      omega
+    · -- The slot and the program are the frame's, apart from the GOT slots.
+      have hfg : ∀ {o n : Nat}, o + n ≤ frameSize → GotApart (c.base + BitVec.ofNat 64 o) n := by
+        intro o n hon l hl i hi hin
+        have := he.rsp
+        have hbt := Ctx.base_toNat he
+        have hs := stack_toNat he
+        have hfs : frameSize = 912 := rfl
+        rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hin
+        apply he.gotApart _ objs_stack l hl i hi
+        dsimp only
+        rw [inRange_iff (by omega), hs]
+        omega
+      rw [hrdi, hrsi]
+      exact ⟨hfg (by decide), hfg (by decide)⟩
   -- The held bytes and blocks at the call.
   have hstk : ∀ q, scratchRet s1.data c.S q → InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) q := by
     intro q h
@@ -514,7 +528,8 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
     · exact K.held.own _ h3 h4 hx
     · exact isNone_not_some hx (K.held.isSome h3 h4)
   exact .done _ ⟨hpc.1, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
-    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
+    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, programApart_call he hr hrdi hrsi hr8,
+    fun h _ hq ↦ (hoS h).call he hrsp1 hrdi hrsi hr8 hq, hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
         hfresh b (List.mem_append_left _ hb)⟩⟩
 
@@ -847,9 +862,11 @@ theorem entry_held (G : HeldHyps PR c H x R) :
       fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
         (h.elim id False.elim)),
       hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
-      hk1, hn2, hpost, ⟨⟨fun l hl ↦ (G.off.held.hid l hl).1, G.off.held.vis, G.off.held.threads⟩, hh1⟩,
-      ⟨fun l hl ↦ hkl l (G.off.held.hid l hl).1, fun l hl hL i hi hq ↦ ?_,
+      hk1, hn2, hpost, ⟨⟨⟨fun l hl ↦ (G.off.held.hid l hl).1, G.off.held.vis, G.off.held.threads⟩, id⟩, hh1⟩,
+      ⟨⟨fun l hl ↦ hkl l (G.off.held.hid l hl).1, fun l hl hL i hi hq ↦ ?_,
         hrp.2.2.2.2.2.2.1.trans G.off.held.threads.1, hrp.2.2.2.2.2.2.2.trans G.off.held.threads.2⟩,
+        fun h0 l hl q hq ↦ (hnl l hl).elim (fun hl ↦ h0 l hl q hq) fun hl ↦ fresh_off_stack he (fun i hi ↦
+          (hl i hi).elim .inl fun hx ↦ hk1.isNoneRt hx) hq⟩,
       fun q hq hh ↦ hhk q hh (hh1 q hq hh)⟩
     -- The call's writes: the slot and the output's `length` and `fault_pc`.
     · rcases h with h | h | h

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAStep
 
 /-!
@@ -14,9 +15,10 @@ result. `mergeHead_toSteps` composes them.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (allocFailureEntries)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
@@ -40,7 +42,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 (`head_b`); `HeadA` with no block (`HeadA.of_leaf`, the leaf's `j + 1` at `240`:
 `wHead_load248_0`); `AEnd` with no block, the frame's word `128` some word (the leaf's load
 there); the workers' lines as at `MergeHead` (`hlo`). -/
-theorem head0_stepsP (hL : Layout c) (hM : MergeHead c s t yp p n j es' bl own σ tb st)
+theorem head0_stepsP [ObPin] (hL : Layout c) (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     {g : Nat → BitVec 64} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead (headP c j) g st c.rel)
     (hlo : LinesOffLv c.threads lines (bl ++ own)) (st' : MachineState)
     (h0n : min p.at2.cursors.length p.dcur.length = 0)
@@ -70,12 +72,12 @@ theorem head0_stepsP (hL : Layout c) (hM : MergeHead c s t yp p n j es' bl own �
 (`head0_stepsP`), else `__rust_alloc` (`mergeHead_toA`) and the copy loops (`allocA_toSteps`,
 the ghosts past the call `BaseG` by `baseG_of_low`); a null result stops the run (`hR`). The
 workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `MergeHead`'s caller. -/
-theorem mergeHead_toSteps (hp : Placed code c.k) (hL : Layout c)
+theorem mergeHead_toSteps [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
-    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kS : ∀ (it : BitVec 64) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → Eventually (step1 Host.exe) R st') :

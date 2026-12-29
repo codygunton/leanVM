@@ -45,7 +45,7 @@ variable [Host] {k : Nat}
 theorem res_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
     (hrs : B.rs = baseRs ++ more) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H B P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
+    (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     {d : MachineData} (hrt : RtNow c σ' bl d) :
     ∀ q ∈ limF, ∀ b n, (B.envAt k g st.data).regions[q.1]? = some (b, n) →
       q.2.2 ≤ n ∧ ∀ i < n, ByteSafe σ' (b + BitVec.ofNat 64 i) := fun q hq b n hb => by
@@ -62,7 +62,7 @@ theorem res_writes (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
 
 /-- **At the result**: with no cursors the return, `OwnPost`; else `free(B)`, then `tail`. -/
 theorem fin_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c 7) fin (Pf c) g st)
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c 7) fin (Pf c) g st c.fr.rel)
     (hp : Placed code k) : Goal ρ k c 7 g st := by
   obtain ⟨hokX, hokC, hcvC, hrspC, hrdiC, hlo, hhi⟩ := ok_fin
   have hP := hA.p
@@ -93,10 +93,10 @@ theorem fin_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVe
     obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc (lim := limF) hokX
     have hrt1 : RtNow c σ' [] st'.data :=
       RtNow.leaf hA hrt0 hm (exitOk_within hokX) (res_writes he fin_rs hA hrt0)
-    have hf := frame_of hrt1 e3.2 (leaf_same he fin_rs hA fin_lim hm (exitOk_within hokX) fin_lim)
+    have hf := frame_of hrt1 e3.kept (leaf_same he fin_rs hA fin_lim hm (exitOk_within hokX) fin_lim)
     have bl := hm.bytesAt_write h1 (o := 0) (by decide) hlo
     have bh := hm.bytesAt_write h1 (o := 8) (by decide) hhi
-    refine .done _ (.inl (.inl ⟨e1, e2, own_post he e3.1 e3.2 hf hrt1.own (by rw [hrt1.list]; rfl)
+    refine .done _ (.inl (.inl ⟨e1, e2, own_post he e3.regs (he.out_clean.mapped e3.kept) hf hrt1.own (by rw [hrt1.list]; rfl)
       hbase.g25 hbase.g26 (fun i hi => ?_) (fun i hi => ?_) (hm.df.trans hbase.df) hrt1.hole⟩))
     · have := bl i (by simpa using hi)
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, eLo] at this
@@ -116,7 +116,7 @@ theorem fin_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVe
       · exact h
     have hrt1 : RtNow c σ' [(g 35, c.blk), (g 21, c.blk)] st1.data :=
       RtNow.leaf hA hrt0 hm (callOk2_within hokC) (res_writes he fin_rs hA hrt0)
-    have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk1 : c.fr.Keeps st1.data := hA.kept.trans (hm.kept_ro hA.wf)
     have hb : rspOf st1.data = c.base := by
       rw [rsp_of fin_rs hA hm hrspC]; exact BitVec.add_zero _
     have hrdi : reg st1.data .rdi = g 35 := hm.regs .rdi _ hrdiC
@@ -145,7 +145,7 @@ theorem fin_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVe
       gC_keep rfl (lookup_lt (m := 45) (by decide) hj)
     have hbg' : BaseG c g' := hbg.keep fun j hj => hg j (by
       simp at hj; rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> decide)
-    refine ⟨callEff_rt he hrt1 hb hk1 hG hp2 (hρ.kept hrt1.at'.1 hp2 fun _ h => ⟨_, hlive1, h⟩)
+    refine ⟨callEff_rt he hrt1 hb hk1 hG (fun _ h => h) hp2
         (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
         (fun r b n hr i hi => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -172,7 +172,7 @@ theorem fin_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → BitVe
 /-- **The tail call of `free(A)`**: `free` returns to the caller, `OwnPost` (from `tail`, at any
 index of the table past `fin`). -/
 theorem tail_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {j : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) tail (Pt c) g st)
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) (heap c j) tail (Pt c) g st c.fr.rel)
     (hp : Placed code k) : Goal ρ k c j g st := by
   obtain ⟨hrspT, hrdiT, hsvT, hmemT⟩ := ok_tail
   have hP := hA.p
@@ -192,7 +192,7 @@ theorem tail_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {j : Nat} {g : Na
   have hsame := hm.sameOutside_within hA.wf hW
   have hdeq : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a :=
     fun a => hsame a fun ⟨q, hq, _⟩ => by cases hq
-  have hk1 : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : c.fr.Keeps st'.data := hA.kept.trans (hm.kept_ro hA.wf)
   have hrt1 : RtNow c σ' [(g 21, c.blk)] st'.data :=
     RtNow.keep hrt hsame (hm.kept_ro hA.wf) (fun a ⟨q, hq, _⟩ => by cases hq) fun a ⟨q, hq, _⟩ => by cases hq
   have hrsp : rspOf st'.data = rspOf c.m0 := by
@@ -236,7 +236,6 @@ theorem tail_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {j : Nat} {g : Na
     rcases hpost with ⟨h0', -⟩ | ⟨-, h2, h3⟩
     · exact absurd (hrdi ▸ h0') hP.a0
     · rw [hrdi] at h2 h3; exact ⟨h2, h3⟩
-  have hk2 : Kept c.m0.dmem st2.data.dmem := hk1.trans (hρ.kept hrt1.at'.1 hp2 fun _ h => ⟨_, hlive, h⟩)
   have hf2 := Frame.of_postRel hp2 fun _ h => h
   -- the result's bytes, in the cut's words and kept by `free`
   have hkeep : ∀ i < 16, st2.data.dmem.get? (c.out + BitVec.ofNat 64 i) =
@@ -244,7 +243,7 @@ theorem tail_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {j : Nat} {g : Na
     rw [← hdeq]
     refine Frame.get_eq hf2 (not_own_clean hrt1.own he.out_clean hi) (fun h => ?_)
       (fun h => heapish_not_clean (hrt1.heapish_in hq h) he.out_clean hi rfl)
-      (hk1 _ (he.out i hi))
+      (he.out_clean.mapped hk1 i hi)
     refine out_off_stack he hi ?_
     rw [scratch_iff (by rw [hrsp]; omega), hrsp] at h
     unfold scratchRet
@@ -266,12 +265,12 @@ theorem tail_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {j : Nat} {g : Na
       simpa using this
     rw [hm.regs r _ hreg]
     exact hA.fixed.regs r
-  refine own_post he hsv hk2
+  refine own_post he hsv (fun i hi => by rw [hkeep i hi]; exact he.out_clean.mapped hA.kept i hi)
     (Frame.shrink ((hf1.trans hf2).mono (fun p h => h.elim id fun h => ?_) fun _ h => h)
       fun p h => h.elim .inl fun h => (hrt1.heapish_in hq h).elim (fun h => .inr (.inl h))
         fun h => .inr (.inr h))
     (fun p hp => (hf2.2.2.2.2.1 p hp).elim (hrt1.own p) fun h => h.elim
-      (fun h => .inr (unm_of_kept hk1 h)) (hrt1.heapish_in hq))
+      (Fr.Keeps.heapish hk1) (hrt1.heapish_in hq))
     (by rw [hl2, hrt1.list, List.cons_append, List.nil_append, List.erase_cons_head])
     hbase.g25 hbase.g26 (fun i hi => ?_) (fun i hi => ?_) hdf2 (hrt1.hole.trans hh2)
   · rw [scratch_iff (by rw [hrsp]; omega), hrsp] at h

@@ -20,7 +20,7 @@ namespace ProverX64V3Clmul.Hints.DlogProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.HintsBoundedDlog
 open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib
-open ProverX64V3Clmul.Hints.FindProof (Co Co.At kOf load_eq_wordOf add_ofNat_add')
+open ProverX64V3Clmul.Hints.FindProof (Co Co.At CoRd kOf load_eq_wordOf add_ofNat_add')
 open ProverX64V3Clmul.KeccakGkr (toNat_add_of_lt inRange_num toNat_sub_of_le)
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt)
 
@@ -85,7 +85,7 @@ theorem setup (hp : Placed code k) (hC : C.Ok) {σ : RtState} {h : GPowHdr} {st 
     {R : MachineState → Prop} {sp out s x nb : BitVec 64} (hpc : st.pc = Host.addrOf (k + b1Offset))
     (hrsp : reg st.data .rsp = sp) (hrdi : reg st.data .rdi = out) (hrsi : reg st.data .rsi = x)
     (hrdx : reg st.data .rdx = nb) (hr13 : reg st.data .r13 = s) (hdf : st.data.df = false)
-    {V : TableView} {Sc : Nat} (T : TableRun C V Sc) (hTnw : NoWrap (addrOf tableLabel) tableBytes) (htab : TabSeen V σ st.data.dmem h)
+    {V : TableView} {Sc : Nat} (T : TableRun C V Sc) (hTnw : NoWrap (addrOf tableLabel) tableBytes) (htab : TabSeen V σ st.data.dmem h) (hrt : RtAt C.rt σ st.data.dmem)
     (hlr : ∀ i < 16, ∀ d, C.Rd d (addrOf lookupL + BitVec.ofNat 64 i))
     (hlk : BytesAt st.data.dmem (addrOf lookupL) Field.Inv.spillBytes)
     (hal : (addrOf lookupL).toNat % 16 = 0) (hlnw : NoWrap (addrOf lookupL) 16)
@@ -95,8 +95,8 @@ theorem setup (hp : Placed code k) (hC : C.Ok) {σ : RtState} {h : GPowHdr} {st 
       reg st'.data .r14 = BitVec.ofNat 64 0 → reg st'.data .rsi = x →
       Eventually C.tr R st') :
     Eventually C.tr R st := by
-  obtain ⟨hview, hTmap, -, hg, hgiant, -, hdis, -⟩ := htab
-  have hTr := T.rd hview
+  have hTr := T.rd htab hrt
+  obtain ⟨-, hTmap, -, hg, hgiant, -, hdis, -⟩ := htab
   set T0 := addrOf tableLabel with hT
   set L := addrOf lookupL with hL
   have hinv := babyTable_inv

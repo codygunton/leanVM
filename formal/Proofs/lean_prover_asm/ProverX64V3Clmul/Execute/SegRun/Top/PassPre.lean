@@ -52,6 +52,13 @@ structure FinIs (c : Ctx) (σ : RtState) (d : DataMem) (obl : Nat → List Regio
   seg : ∀ j < F.L, F.seg j = F.A.op j
   Bs : F.A.Bs = (F.base, 584 * F.L) :: outsBlocks obl F.L
 
+/-- **What `finish` takes from the call's entry**: the values of the read-only objects (`SegRunRoAt`), that no live block holds a byte of them, and `TABLE`. A setup of the
+pool in the call keeps it (`EntryHeld.rebase`), as it does not keep `SegRunPre`. -/
+structure EntryHeld (c : Ctx) : Prop where
+  ro : ExecOnce.SegRunRoAt c.m0.dmem
+  live : ∀ r ∈ segRunRoRegions, ∀ q, InRange r.1 r.2 q → ∀ b ∈ c.σ0.live, ¬ InRange b.1 b.2 q
+  table : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0
+
 /-- The ranges that the passes read or write outside the outputs: the fixups' jump table, the two jobs' vtables' `call` slots, the run's
 counts' pointer and length, the run's counts. -/
 def PassFixed (F : FinG) (rs q : BitVec 64) : Prop :=
@@ -198,12 +205,21 @@ theorem ro_cntVt : (addrOf Pool.FinishCall.Cnt.cntVt + BitVec.ofNat 64 vtableCal
 theorem ro_jt : (addrOf fixupsJT, 24) ∈ segRunRoRegions :=
   List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
 
+/-- They are so by the call's precondition. -/
+theorem entryHeld_of_pre (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) : EntryHeld c where
+  ro := h0.segRo.1
+  table := h0.table.1
+  live r hr q hq b hb hin := by
+    have h := (h0.segRo.2.1 r hr).2.2.2 (q - r.1).toNat hq
+    rw [ProverX64V3Clmul.Runtime.addr_of_sub'] at h
+    exact h.2.2.2.2.2.2 b hb hin
+
 /-- **`finish`'s read-only objects at `AtFin`** are as at the entry. -/
 theorem AtFin.finRo (h : AtFin c s t yp p n es' bl own σ tb st)
-    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) : FinishRoAt st.data.dmem := by
+    (h0 : EntryHeld c) : FinishRoAt st.data.dmem := by
   have same : ∀ {a : BitVec 64} {k v : Nat}, (∀ i < k, RoByte c (a + BitVec.ofNat 64 i)) → WordAt c.m0.dmem a k v →
       WordAt st.data.dmem a k v := fun hq hw ↦ hw.of_agree fun i hi ↦ (h.base.sofar.image _ (hq i hi)).2.2
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h0.segRo.1.2.2.2.2.1
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h0.ro.2.2.2.2.1
   refine ⟨same (fun i hi ↦ roByte_of ro_fixVt (inRange_ofLt hi)) h1, h2, same (fun i hi ↦ roByte_of ro_cntVt (inRange_ofLt hi)) h3, h4,
     fun i hi ↦ ?_, h6⟩
   obtain ⟨v, hv, he⟩ := h5 i hi
@@ -422,10 +438,10 @@ theorem word_eq {a q : BitVec 64} {P i j : Nat} (ha : a.toNat + 4 * P < 2 ^ 64) 
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e2] at h2
   omega
 
-/-- **What `finish`'s passes need, from `AtFin`** and the call's precondition at its entry: `finish`'s values `F` that are the cut's (`Parts`, `FinIs`)
+/-- **What `finish`'s passes need, from `AtFin`** and the call's read-only objects at its entry: `finish`'s values `F` that are the cut's (`Parts`, `FinIs`)
 have `FinEntry`, `FixPre` and `CntPre`, given `FinPre` and what `AtFin` does not say (`PassOff`). -/
 theorem AtFin.passPre (h : AtFin c s t yp p n es' bl own σ tb st)
-    (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) {ob : BitVec 64} {obl : Nat → List Region} {L : Nat}
+    (h0 : EntryHeld c) {ob : BitVec 64} {obl : Nat → List Region} {L : Nat}
     {fx : Nat → List (BitVec 64 × Nat)} {sb : BitVec 64 → Prop} {tot : BitVec 64} {P : Nat} {rh : List RowsHdr}
     (hP : Parts c st.data.dmem bl own ob obl L fx sb tot P rh) {F : FinG} {rt : Runtime} (I : FinIs c σ st.data.dmem obl fx tot P F)
     (hF : F.FinPre rt) (O : PassOff F c.ra) : F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra := by

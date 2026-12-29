@@ -43,6 +43,12 @@ structure FrameOk (m : MachineData) (J : BitVec 64 → Prop) (d : DataMem) : Pro
   noWrap : NoWrap (stackBelow m 208) 216
   apart : ∀ p, InFrame m p → ¬ J p
 
+/-- XMM0 is the same. -/
+def X0Same (a b : MachineData) : Prop := ∀ j < 8, lane64 (b.zmms.get512 .mm0) j = lane64 (a.zmms.get512 .mm0) j
+
+/-- **XMM0's bytes are `EMPTY`**, as the entry sets them. -/
+def X0Empty (m : MachineData) : Prop := ∀ j < 2, lane64 (m.zmms.get512 .mm0) j = BitVec.allOnes 64
+
 /-- Memory `d` is `D` outside the frame; `D` keeps what the trampoline reads as in `m`, and `m`'s
 mapped bytes. -/
 structure MemAt [Kraken.Labels] (m : MachineData) (F : FixupsLayout) (D d : DataMem) : Prop where
@@ -53,6 +59,14 @@ structure MemAt [Kraken.Labels] (m : MachineData) (F : FixupsLayout) (D d : Data
 end
 
 public section
+
+theorem X0Same.refl (a : MachineData) : X0Same a a := fun _ _ ↦ rfl
+
+theorem X0Same.trans {a b c : MachineData} (h1 : X0Same a b) (h2 : X0Same b c) : X0Same a c :=
+  fun j hj ↦ (h2 j hj).trans (h1 j hj)
+
+theorem X0Empty.of_same {a b : MachineData} (h : X0Empty a) (hs : X0Same a b) : X0Empty b :=
+  fun j hj ↦ (hs j (by omega)).trans (h j hj)
 
 /-! ## Words and loads -/
 
@@ -369,6 +383,26 @@ theorem frame_keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 6
     rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
     omega
 
+/-- A leaf that has a vector register's atoms keeps its lanes. -/
+theorem leaf_vreg [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hm : Match (fenv m st rs ro vars ret) S st') {r : RegMm} (h : S.vreg r = some (mkLanes 8 (Sym.vreg r))) :
+    ∀ j < 8, lane64 (st'.zmms.get512 r) j = lane64 (st.zmms.get512 r) j := fun j hj ↦ by
+  rw [hm.vregs r _ h j (by rw [show AvxWidth.W512.bits = 512 from rfl]; omega)]
+  simp [vlaneAt, mkLanes, hj, Sym.eval]
+  rfl
+
+/-- A leaf that has XMM0's atoms keeps it. -/
+theorem leaf_x0 [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hm : Match (fenv m st rs ro vars ret) S st') (h : S.vreg .mm0 = some x0L) : X0Same st st' :=
+  leaf_vreg hm h
+
+/-- The start of a walk, with XMM0's atoms. -/
+theorem match0 [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} {S : SState} (h : Match (fenv m st rs ro vars ret) S st) : Match (fenv m st rs ro vars ret) (with0 S) st :=
+  h.withVReg .mm0 (vecOk_vreg .mm0)
+
 /-- **A leaf's standard facts** (`LeafOk`). -/
 theorem leaf_std [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
@@ -380,12 +414,12 @@ theorem leaf_std [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 
       (∀ i, i < 216 → (i < lo ∨ hi ≤ i) →
         st'.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i) =
           st.dmem.get? (stackBelow m 208 + BitVec.ofNat 64 i)) ∧
-      (∀ r ∈ keep, reg st' r = reg st r) ∧ st'.df = st.df := by
+      (∀ r ∈ keep, reg st' r = reg st r) ∧ st'.df = st.df ∧ X0Same st st' := by
   simp only [LeafOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨hrsp, hb⟩, hk⟩ := hok
+  obtain ⟨⟨⟨hrsp, hb⟩, hk⟩, hx⟩ := hok
   obtain ⟨h1, h2⟩ := frame_keep hwf hm hnf hb216 hb
   exact ⟨leaf_rsp hm hrsp, leaf_frame hm hwf hf, h1, h2,
-    fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk hr, hm.df⟩
+    fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk hr, hm.df, leaf_x0 hm hx⟩
 
 /-- **A write's word**: where a write of `v` covers the `n` bytes at `off` of region `r`, they are
 `v`'s value's word. -/

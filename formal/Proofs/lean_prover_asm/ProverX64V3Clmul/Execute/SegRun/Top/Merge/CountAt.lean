@@ -60,7 +60,7 @@ structure CountObj where
 abbrev CountCtx.items (x : CountCtx) : List Nat := (oview x.T).fullList
 
 /-- **The scan's state at the cut `A`.** -/
-structure CountSt [Host] (c : Ctx) (x : CountCtx) (A : Cut2) (q : CountObj) (g : Nat → BitVec 64)
+structure CountSt [ObPin] [Host] (c : Ctx) (x : CountCtx) (A : Cut2) (q : CountObj) (g : Nat → BitVec 64)
     (st : MachineState) : Prop where
   base : BaseG c x.it g
   o45 : g 45 = x.o
@@ -201,19 +201,19 @@ variable [Host] {c : Ctx} {x : CountCtx} {A B : Cut2} {q : CountObj} {g g' : Nat
   {S : SState}
 
 /-- The template's frame region. -/
-theorem CountSt.reg0 (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.reg0 [ObPin] (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by
   rw [regions_of h.base hrs]
   rfl
 
 /-- The frame's words off the scratch words across a leaf that writes scratch words only. -/
-theorem CountSt.frame (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.frame [ObPin] (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) : FrameE c st.data.dmem st'.data.dmem :=
   leaf_frame h.at2 (h.reg0 hrs) (h.ev.env.objs.1.1 (c.R - 8#64, 2456) (by simp)) hm hw
 
 /-- **The table's facts across the leaf.** -/
-theorem CountSt.tabLeaf (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.tabLeaf [ObPin] (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) :
     CountF c x.p x.n x.j x.yp x.own st'.data.dmem x.o x.ctrl x.T x.ov x.held := by
@@ -227,7 +227,7 @@ theorem CountSt.tabLeaf (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (fun p hp ↦ hsafe (h.ev.env.env.1.kit_safe (.inl hp)).2) (hf 160 4 (by decide)) (hf 36 4 (by decide))
 
 /-- **The state at the next cut** `B`, from a leaf that writes scratch words only and `B`'s template. -/
-theorem CountSt.leaf (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.leaf [ObPin] (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)} {ro born : List Nat} {vregs : List (RegMm × List Sym)}
@@ -246,7 +246,7 @@ theorem CountSt.leaf (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Na
     at2 := hA' }
 
 /-- **To a join** (`evJ`), which has no window. -/
-theorem CountSt.join (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.join [ObPin] (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) {i : Nat} (hpc : st'.pc = Host.addrOf (c.k + i))
     (hok : edgeOk2 [] A (evJ i) 14 S Serial.writable = true)
@@ -269,7 +269,7 @@ theorem CountSt.join (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Na
   exact (h.frame hrs hm hw).word h.h176 (by decide)
 
 /-- **To a cut with one read-only window** of `sz` bytes (ghost `46`), its alias `a`. -/
-theorem CountSt.window (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.window [ObPin] (hL : Layout c) (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
     {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)} {ro born : List Nat} {vregs : List (RegMm × List Sym)}

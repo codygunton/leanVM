@@ -199,6 +199,27 @@ theorem p17_mem : p17.out.mem = [] := by decide +kernel
 theorem p18_exit : p18.exit = .call panicLabel := by decide +kernel
 theorem p19_exit : p19.exit = .call panicLabel := by decide +kernel
 
+/-! The executor refuses a store to the regions `ro`, which the run only reads. -/
+
+theorem pE_ro : exec b0 { entryS with roRegions := [1] } = some ({ pE.out with roRegions := [1] }, pE.exit) ∧ pE.out.roRegions = [] := by
+  decide +kernel
+theorem p7_ro : exec b7 { gpS with roRegions := [0] } = some ({ p7.out with roRegions := [0] }, p7.exit) ∧ p7.out.roRegions = [] := by
+  decide +kernel
+theorem p10_ro : exec b10 { stkS with roRegions := [] } = some ({ p10.out with roRegions := [] }, p10.exit) ∧ p10.out.roRegions = [] := by
+  decide +kernel
+theorem p11_ro : exec b11 { tagS with roRegions := [0] } = some ({ p11.out with roRegions := [0] }, p11.exit) ∧ p11.out.roRegions = [] := by
+  decide +kernel
+theorem p12_ro : exec b12 { stkS with roRegions := [] } = some ({ p12.out with roRegions := [] }, p12.exit) ∧ p12.out.roRegions = [] := by
+  decide +kernel
+theorem p13_ro : exec b13 { slotS with roRegions := [0] } = some ({ p13.out with roRegions := [0] }, p13.exit) ∧ p13.out.roRegions = [] := by
+  decide +kernel
+theorem p14_ro : exec b14 { stkS with roRegions := [] } = some ({ p14.out with roRegions := [] }, p14.exit) ∧ p14.out.roRegions = [] := by
+  decide +kernel
+theorem p15_ro : exec b15 { stkS with roRegions := [] } = some ({ p15.out with roRegions := [] }, p15.exit) ∧ p15.out.roRegions = [] := by
+  decide +kernel
+theorem p16_ro : exec b16 { slotS with roRegions := [0] } = some ({ p16.out with roRegions := [0] }, p16.exit) ∧ p16.out.roRegions = [] := by
+  decide +kernel
+
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_1_eq : label_1Offset = b7Offset := by decide +kernel
 theorem label_2_eq : label_2Offset = b10Offset := by decide +kernel

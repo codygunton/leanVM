@@ -37,6 +37,30 @@ inductive RunSegsAt (M : SegMachine S E A G) (p : Prediction A) (bs : List Nat) 
       segOut M r = some (s1, g) → RunSegsAt M p bs (c + 1) s1 i si →
       RunSegsAt M p bs c s (i + 1) si
 
+/-- **Where a segment starts is unique.** -/
+theorem RunSegsAt.unique {M : SegMachine S E A G} {p : Prediction A} {bs : List Nat} {c : Nat}
+    {s : S} {i : Nat} {si si' : S} (h : RunSegsAt M p bs c s i si)
+    (h' : RunSegsAt M p bs c s i si') : si = si' := by
+  induction h with
+  | here => cases h'; rfl
+  | there hw ho _ ih =>
+    cases h' with
+    | there hw' ho' h'' =>
+      rw [Walk.det hw hw', ho'] at ho
+      cases ho
+      exact ih h''
+
+/-- The next segment's start. -/
+theorem RunSegsAt.snoc {M : SegMachine S E A G} {p : Prediction A} {bs : List Nat} {c : Nat}
+    {s : S} {i : Nat} {si s1 : S} {g : G} {r : Except E (Bool × (S × G))}
+    (h : RunSegsAt M p bs c s i si)
+    (hw : Walk M.interp (p.stop (bs.getD (c + i + 1) 0)) (M.init si p bs (c + i)) r)
+    (ho : segOut M r = some (s1, g)) : RunSegsAt M p bs c s (i + 1) s1 := by
+  induction h with
+  | here => exact .there hw ho .here
+  | there hw0 ho0 _ ih =>
+    exact .there hw0 ho0 (ih (by simpa [Nat.add_assoc, Nat.add_comm 1] using hw))
+
 /-- **The segments' runs are unique.** -/
 theorem RunSegs.det {M : SegMachine S E A G} {p : Prediction A} {bs : List Nat} {c : Nat} {s : S}
     {x x' : Option (S × List G)} (h : RunSegs M p bs c s x) (h' : RunSegs M p bs c s x') :

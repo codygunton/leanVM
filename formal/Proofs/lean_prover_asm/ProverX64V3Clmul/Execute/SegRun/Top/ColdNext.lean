@@ -17,7 +17,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
 open ProverAsm.Contract.Prove.EntryImage
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame segRunRoRegions)
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (ColdStop poolInit_cold)
 open ProverX64V3Clmul.Pool.FinishCall (RtReach inRange_first live_mapped)
 open ProverX64V3Clmul.Trace.Append (not_own_of_live)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
@@ -59,7 +59,8 @@ theorem ColdHeld.of_off (h : ColdSite I c σ tb off line d) (hoff : ColdOff I c 
     exact (hoff b.1 (.inr (e ▸ hin))).1 ⟨b, List.mem_append_right _ hb, hin⟩
 
 /-- **After the setup the call has the pool**, seen from the runtime with the pool. `src`: where the pool's bytes come from (`cold_setup`). `hW`, `hWoff`:
-the statics that the setup writes are among what the pool's environment writes, and none of what the environment and the call read. -/
+the statics that the setup writes are among what the pool's environment writes, and none of what the environment and the call read. A byte of the call's in no
+object of the setups (`Plain`) is then none of the pool's. -/
 theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d').CtxStack)
     (H : SetupStep c W σ d σ' d') (home : PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') (main : σ'.tls 0 = tb)
     (fresh : ∀ q, PoolMem p wp c.threads d' q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone)
@@ -69,7 +70,8 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
     (hWoff : ∀ q, W q → ¬ TableMem tbl q ∧ ¬ c.E.reads (c.virt d) q ∧ ¬ RoByte c q) (hO : ∀ r ∈ objRegions c, 0 < r.2 ∧ NoWrap r.1 r.2)
     (hok : c.E.Ok σ' (c.virt d') c.threads) :
     ∃ pn, (∀ b ∈ pn, b ∈ σ'.live ∧ b ∉ σ.live) ∧ Sofar (c.rebase σ' pn) σ' lv tbl d' ∧
-      PoolSite (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) tbl lv d' := by
+      PoolSite (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) tbl lv d' ∧
+      ∀ q, Plain c σ tb line d q → QuietRo (site (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') q := by
   obtain ⟨pn, h1, so'⟩ := so.setup H hT hW hWoff (fun q hq ↦ (held.objs q (.inr hq)).1.2.2.2.1) hO hok
   have away : ∀ {q}, Plain c σ tb line d q → Away c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d' q := fun {q} ⟨k1, k2, k3, k4, k5, k6⟩ ↦ by
     have nf : ¬ (σ.own q ∨ (d.get? q).isNone) := fun h ↦ h.elim k2 (not_none k1)
@@ -82,7 +84,7 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
   have home' : PoolHome (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d' :=
     ⟨home.ready, home.start, home.tlt, home.nw, home.bytes, home.scr, home.image, home.itOff⟩
   refine ⟨pn, h1, so', home'.site so' ⟨hs.frame, hs.align, hs.sd, hs.low⟩ (fun q hq ↦ away (held.ro q hq)) (fun q hq ↦ ⟨away (held.objs q hq).1, fun _ ↦ (held.objs q hq).2⟩)
-    fun b hb hn ↦ ?_⟩
+    fun b hb hn ↦ ?_, fun q hq ↦ (away hq : Away (c.rebase σ' pn) _ _ _ _ q).quietRo⟩
   have hl := so.live_of_lv hb
   have hp : 0 < b.2 := (so.apart.2.2 b hl).2.2.2.2.1
   -- a byte of the block is none that the setup could take
@@ -106,6 +108,29 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
     exact nf hin (fresh _ (.inl ⟨hT, .inr (.inr ⟨i, hi, ho, inRange_first (b := (threadOf d' wp i + BitVec.ofNat 64 threadParker, 4)) (show 0 < 4 by decide)⟩)⟩))
   · have e : b = (σ'.thr i, threadBytes) := e
     exact nf first (fresh _ (.inr (.inl ⟨i, h0, hi, .inl (e ▸ first)⟩)))
+
+/-- **What the first dispatch may change of the pool set up in the call, the call may write.** `hEi`, `hEl`: the environment writes `IN_TASK`, the statics of a thread's
+start, the dispatcher's `SCRATCH` and its line; the rest was the runtime's or unmapped. `fresh`, `scr`: where the pool's bytes come from (`cold_setup`). -/
+theorem cold_wr (so : Sofar c σ lv tbl d) (main : σ'.tls 0 = tb)
+    (fresh : ∀ q, PoolMem p wp c.threads d' q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone)
+    (scr : ∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q)
+    (hEi : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → c.E.writes c.m0 q)
+    (hEl : ∀ q, StartStatic q ∨ InRange (tb + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
+    (pn : List Region) {q : BitVec 64} (hq : SiteW (site (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') q) : EnvW (c.rebase σ' pn) q := by
+  have free : ∀ q, σ.own q ∨ (d.get? q).isNone → EnvW (c.rebase σ' pn) q := fun q hq ↦ by
+    rcases so.free_src hq with h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inr (.inl h))
+    · exact .inr ((rebase_bl h).imp_right .inr)
+  rcases hq with hq | ⟨hT, hq | hq⟩ | ⟨i, hi, hq⟩
+  · exact .inl (hEi q (by rw [← main]; exact hq))
+  · exact free q (fresh q (.inl hq))
+  · rcases lateMem_iff.1 hq with hq | hq
+    · exact free q (fresh q (.inr hq))
+    · exact .inl (hEl q (.inl hq))
+  · rcases scr q (Pool.FinishCall.inScratch_regions (sc := setUpScratches σ' off line) hi hq) with hq | hq
+    · exact free q hq
+    · exact .inl (hEl q (.inr hq))
 
 /-- **The segments' dispatch in a process with no pool**: from the site's start (`2006`), with two threads or more, through the pool's setup and the
 dispatch, to a stop of the setup (`ColdStop`), a stop of a claim (`AtStop`), or the site's end (`2131`) with `AtSite` of the rebased call, for each list of
@@ -138,22 +163,23 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
             SameOutside e d2 (InRange P.p poolBytes)) ∧
           ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
             (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st := by
-  refine (cold_setup (Sd := Sd) hp hdk hpool h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, H⟩
+  refine (cold_setup_src (Sd := Sd) hp (poolInit_cold hdk hpool) h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, -, H⟩
   · exact .done _ (.inl h1)
   have word : ∀ {o v : Nat}, o + 8 ≤ 2448 → WordAt d (c.R + BitVec.ofNat 64 o) 8 v → WordAt st1.data.dmem (c.R + BitVec.ofNat 64 o) 8 v :=
     fun ho hw ↦ hw.of_agree fun i hi ↦ by
       rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
       exact hfr1 _ (by omega)
   have hs : (site c (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem).CtxStack := ⟨hF, hal, hsd, fun q hq ↦ (stk_iff c _ q).1 hq⟩
-  obtain ⟨pn, hpn, so1, S1⟩ := cold_next so hs H home main fresh src held hT (fun q hq ↦ (hW q hq).1) (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
+  obtain ⟨pn, hpn, so1, S1, -⟩ := cold_next so hs H home main fresh src held hT (fun q hq ↦ (hW q hq).1) (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
   obtain ⟨hj, hrun⟩ := job pn _ _ _ _ so1 S1
+  have hj := hj.wide
   have hwit1 : WordAt st1.data.dmem (c.R + BitVec.ofNat 64 64) 8
       (site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem).it.toNat := by
     show WordAt _ _ 8 (σ1.tls 0 + addrOf inTaskDtpoffLabel).toNat
     rw [main]
     exact word (by decide) hwit
-  refine (Pool.SegRun.seg_pass (F := site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem) Pool.SegRun.segCodeCold
+  refine (Pool.SegRun.seg_pass (stop := AtStop) (F := site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem) Pool.SegRun.segCodeCold
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ hp hbud S1.ctx h.two hwit1 (word (by decide) hn) hj hrun hpc1 hrsp1 hdf1 (fun _ hq ↦ hq) fun _ _ ↦ rfl).mono fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, ho⟩
   · exact .inr (.inl h2)

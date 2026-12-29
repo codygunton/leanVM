@@ -60,13 +60,13 @@ theorem probe_lt {a b p : Nat} (h : b ≤ 2 ^ 64 * 2 ^ 20) (hp : 2 ^ 64 * 2 ^ 20
     a + 2 * p + b + 2 ^ 19 + 2 < a + 3 * p := by omega
 
 /-- **The scaled cell and the hash**, on to the probe's first group. -/
-theorem scaled_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem scaled_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 6) scaled (Ps c) g st) : Goal k c 6 g st := by
   obtain ⟨hok, -⟩ := ok_scaled
   obtain ⟨i, t, σ', hit, hG⟩ := hA.p
   have hbg : BaseG c g := BaseG.of (more := []) rfl rfl hA
   have hi := hit.lt
-  refine At2.walk hp hA wScaled ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkA hr hp hA (in_base he hr rfl rfl hbg) wScaled ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E := scaled.envAt k g st.data with hE
   have hm : Match E wScaled.S0 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + group.i) := hpc
@@ -135,25 +135,27 @@ theorem scaled_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} 
 abbrev probeJs : List Nat := [22, 23, 24, 25, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 62]
 
 /-- **The group's bytes.** -/
-theorem group_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem group_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 7) group (Pg c) g st) : Goal k c 7 g st := by
   obtain ⟨hok, -⟩ := ok_group
   obtain ⟨i, t, σ', n, hit, hK, hP⟩ := hA.p
   have hbg : BaseG c g := BaseG.of (more := [(60, 16)]) rfl rfl hA
   obtain ⟨s1, s2, -, -⟩ := hit.tbl.small
   have hm64 : t.mask < 2 ^ 64 := by omega
-  refine At2.walk hp hA wGroup ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hple := HashTable.RawTable.probeAt_le t (hashN c i) n
+  have h7 : (group.envAt k g st.data).base 7 = g 34 + BitVec.ofNat 64 (t.probeAt (hashN c i) n) := by
+    have h1 := hA.m.aliases groupS 7 0 rfl
+    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
+    exact h1.symm.trans (eval_groupAt (p := .var 47) hit.tbl.mask hm64 hP.pos)
+  have h60 : g 60 = g 34 + BitVec.ofNat 64 (t.probeAt (hashN c i) n) := (win_base (mB := [(60, 16)]) (r := 0) rfl hbg rfl).symm.trans h7
+  refine At2.walkA hr hp hA (in_blk he hr (more := [(60, 16)]) rfl (by decide) rfl hA hbg hit.tbl.rt fun p hp => by
+    rw [List.mem_singleton.mp hp, h60]; exact blk_ctrl hit.tbl.noWrap (n := 16) (by omega) (by decide)) wGroup ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E := group.envAt k g st.data with hE
   have hm : Match E wGroup.S0 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + loaded.i) := hpc
   have hkp := gOf_keeps (σ := σLoad) (js := probeJs) rfl E
   have hit' := Iter.leaf he (more := [(60, 16)]) rfl hA hm (edgeOk2_within hok) hit
     (g' := gOf σLoad E) fun j hj => hkp j (by simp [probeJs] at hj ⊢; omega)
-  have hple := HashTable.RawTable.probeAt_le t (hashN c i) n
-  have h7 : E.base 7 = g 34 + BitVec.ofNat 64 (t.probeAt (hashN c i) n) := by
-    have h1 := hA.m.aliases groupS 7 0 rfl
-    rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
-    exact h1.symm.trans (eval_groupAt (p := .var 47) hit.tbl.mask hm64 hP.pos)
   have hG : GroupG c (gOf σLoad E) i t n := by
     refine ⟨?_, fun q hq => ?_⟩
     · show BinOp.apply .and .W64 (g 47) (g 35) = _
@@ -193,14 +195,14 @@ theorem key_win {ctrl : BitVec 64} {m I : Nat} (h : NoWrap (cellTableBlock ctrl 
 end
 
 /-- **The group's matches of `h2`.** -/
-theorem loaded_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem loaded_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 8) loaded (Pl c) g st) : Goal k c 8 g st := by
   obtain ⟨hok1, -, hok2, -⟩ := ok_loaded
   obtain ⟨i, t, σ', n, hit, hK, hP, hG⟩ := hA.p
   have hbg : BaseG c g := BaseG.of (more := []) rfl rfl hA
   obtain ⟨s1, s2, -, -⟩ := hit.tbl.small
   have hm64 : t.mask < 2 ^ 64 := by omega
-  refine At2.walk hp hA c_loaded ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hr hp hA (in_base he hr rfl rfl hbg) c_loaded ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     set E := loaded.envAt k g st.data with hE
@@ -281,7 +283,7 @@ theorem and_pred_lt (h : 1 ≤ R) : R &&& (R - 1) < R := Nat.lt_of_le_of_lt Nat.
 end
 
 /-- **A match**: its bucket holds another key; the next match, or the group's done. -/
-theorem hits_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem hits_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 9) hits (Pm c) g st) : Goal k c 9 g st := by
   obtain ⟨hok1, -, hok2, -⟩ := ok_hits
   obtain ⟨i, t, σ', n, hit, hK, hP, hG, h0, hlt, hb⟩ := hA.p
@@ -324,7 +326,9 @@ theorem hits_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h7, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact congrArg _ hwd.2
   obtain ⟨e1, e2⟩ := eval_nextHit (E := hits.envAt k g st.data) h51 (Nat.pos_of_ne_zero h0) hlt
-  refine At2.walk hp hA wHits ⟨trivial, trivial, trivial, trivial⟩
+  have h61 := (win_base (mB := [(61, 4)]) (r := 0) (d := st.data) (k := k) rfl hbg rfl).symm.trans h7
+  refine At2.walkA hr hp hA (in_blk he hr (more := [(61, 4)]) rfl (by decide) rfl hA hbg hit.tbl.rt fun p hp => by
+    rw [List.mem_singleton.mp hp, h61]; exact key_win hit.tbl.noWrap hle) wHits ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · refine absurd ?_ hne
     have hc1 : (SBool.cmp .eq .W32 (.var 40) (.load 7 0 4)).eval (hits.envAt k g st.data) = true := hc.1

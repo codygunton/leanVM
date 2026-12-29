@@ -151,19 +151,19 @@ structure E [Kraken.Labels] (x : HX) : Prop where
   hiW : WordAt x.d (x.c.R + 36#64) 4 x.hi
 
 /-- A cut's predicate in the scan, `Q` its own. -/
-def P [Host] (x : HX) (Q : (Nat → BitVec 64) → MachineData → Prop) :
+def P [ObPin] [Host] (x : HX) (Q : (Nat → BitVec 64) → MachineData → Prop) :
     (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   MapP x.c x.s x.t x.yp x.p x.n x.j x.es' x.bl x.own x.tb x.lines g m ∧ m.dmem = x.d ∧
     g 45 = x.o ∧ g 54 = x.oc ∧ g 55 = BitVec.ofNat 64 x.OT.mask ∧ g 67 = x.ac ∧
     g 68 = BitVec.ofNat 64 x.T.mask ∧ g 69 = BitVec.ofNat 64 x.T.items ∧ Q g m
 
 /-- **At the scan's cut `B`.** -/
-def At [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def At [ObPin] [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   BaseG x.c x.it g ∧ At2 x.c.k x.c.m0 Serial.frameSize (Out x.c) NoH B (x.P Q) g st x.c.rel
 
 /-- From `B` with `Q` the machine reaches `R`. -/
-def Co [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def Co [ObPin] [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (R : MachineState → Prop) : Prop :=
   ∀ (g : Nat → BitVec 64) (st : MachineState), x.At B Q g st → Eventually (step1 Host.exe) R st
 
@@ -281,7 +281,7 @@ variable {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
   {σ : RtState} {d : DataMem} {o : BitVec 64}
 
 /-- **A window of an extra block** (`HeadB.winBlk`'s twin). -/
-theorem HeadB.winXb (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winXb [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) {b : BitVec 64} {N : Nat} (hK : (b, N) ∈ xb)
     {x sz : Nat} (hsz : 0 < sz) (hx : x + sz ≤ N) : WinOk c d o (b + BitVec.ofNat 64 x) sz := by
   obtain ⟨ob, L, rfl, hj, hob, -, -⟩ := hH.out_slot h176
@@ -302,7 +302,7 @@ theorem HeadB.winXb (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ 
     apart_win nwB hsz hx (apart_swap hO)⟩
 
 /-- **The overlay's table** as the probe reads it. -/
-theorem OverF.probe (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem OverF.probe [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) {oc : BitVec 64}
     {OT : ProverAsm.Model.Segments.RawTable Over} (F : OverF c p n j yp own d o oc OT)
     {mo : Nat → Option Over} (hr : OT.Rep mo) :
@@ -333,7 +333,7 @@ theorem OverF.probe (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ 
   winB h0 i hi := hH.winBucket hL h176 (a := 408) F.tab hH.strOff.2.2 h0 (by decide) hi
 
 /-- **The arguments' table** as the probe reads it, its block an extra one. -/
-theorem argsProbe (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem argsProbe [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) {a ac : BitVec 64} {T : RawTable Nat Cell}
     {mp : Nat → Option Cell} (F : SeedTableAt d a ac T mp)
     (hblk : T.mask ≠ 0 → cellTableBlock ac T.mask ∈ xb) : ProbeF c d o ac 40 T mp where
@@ -377,7 +377,7 @@ end
 /-! ## `MapP` -/
 
 /-- `MapP` where memory, the direction flag and its ghosts are the same. -/
-theorem MapP.move {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem MapP.move [ObPin] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {tb : Option GPowHdr}
     {lines : Nat → BitVec 64 × Nat} {g g' : Nat → BitVec 64} {m m' : MachineData}
     (h : MapP c s t yp p n j es' bl own tb lines g m) (hd : m'.dmem = m.dmem) (hdf : m'.df = m.df)
@@ -388,7 +388,7 @@ theorem MapP.move {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j 
   exact h
 
 /-- **The scan's facts** from `MapP` (output `j` not the last): its data `x`, its own ghosts. -/
-theorem MapP.env {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem MapP.env [ObPin] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {tb : Option GPowHdr}
     {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64} {m : MachineData} (hL : Layout c)
     (h : MapP c s t yp p n j es' bl own tb lines g m) (hne : j + 1 ≠ segmentCount n c.threads)
@@ -438,7 +438,7 @@ variable {x : HX}
 
 /-- **A leaf without writes into one of the scan's templates** `B`, its windows `rest` read-only at
 `d`: the facts at every cut stay, its own (`Q'`) given. -/
-theorem next (hL : Layout x.c) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+theorem next [ObPin] (hL : Layout x.c) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} (hA : x.At A Q g st) {S : SState}
     (hm : Match (A.envAt x.c.k g st.data) S st'.data) (hmem : S.mem = [])
     {rest : List (Nat × Nat)} {ro : List Nat} {al : List (Sym × Nat × Int)}

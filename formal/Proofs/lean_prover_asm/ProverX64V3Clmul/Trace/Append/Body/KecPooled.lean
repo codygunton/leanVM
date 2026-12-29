@@ -23,10 +23,10 @@ section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0 : Nat} {σ : RtState}
   {l : Nat → BitVec 64 × Nat} {st o : MachineState} {mL : MachineData} {n : Nat}
 
-/-- **From the `KECCAK` table's `POOL` test to its opening store** (x86-64): with `PoolWayFree` at `st`, two threads or more and the
+/-- **From the `KECCAK` table's `POOL` test to its opening store** (x86-64): with `PoolWayFreeNew` at `st`, two threads or more and the
 task count `n` at `F + 128`. No other end. -/
 theorem kec_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
-    (wf : PoolWayFree rt C m σ l st.data.dmem) (hown : ∀ q, low C.F S q → ¬ σ.own q)
+    (wf : PoolWayFreeNew rt C m σ l st.data.dmem) (hown : ∀ q, low C.F S q → ¬ σ.own q)
     (hn : WordAt st.data.dmem (slot C.F 128) 8 n) (hpc : st.pc = Host.addrOf (K0 + b701Offset)) (hsp : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun o ↦ ∃ mL, kecSite.At K0 rt S C m σ l st mL n o) st :=

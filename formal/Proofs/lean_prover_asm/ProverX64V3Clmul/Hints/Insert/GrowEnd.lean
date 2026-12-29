@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowLoop
 import ProverAsm.Heavy
 
@@ -19,7 +20,7 @@ for the key (`probe_spec`).
 
 namespace ProverX64V3Clmul.Hints.Insert
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -437,7 +438,7 @@ for the key, the key placed in the table's blocks; past half full, the table reg
 the key placed. A run that does not return is at an allocation failure, or at `capacity_overflow` from
 `2 ^ 58` slots on. -/
 theorem insert_grow (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : C.rt.budget ≤ S)
-    (hpre : InsertPre C.rt S σ hc t m0) {Stp : MachineState → Prop} (hal : ∀ st, AtAllocFailure st → Stp st)
+    (hpre : InsertPre C.rt S σ hc t m0) {Stp : MachineState → Prop} (hal : ∀ st, AllocAbort st → Stp st)
     (hstop : 2 ^ 58 ≤ t.slots.size → ∀ st, AtStop st → Stp st) :
     Eventually C.tr (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       InsertPost C.rt S σ hc t m0 st.data) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
@@ -463,12 +464,12 @@ theorem insert_run_spec (hC : C.OkW) (hp : Placed code k) (hSb : C.rt.budget ≤
       (fun m ↦ InsertPre C.rt S σ hc t m ∧ ∀ q, InRange (reg m .rdi) indexBytes q → C.Mine q) (InsertPost C.rt S σ hc t) := by
   intro m0 ⟨hpre, hix⟩ hstk
   rw [entry_addr hp]
-  exact insert_grow hC ⟨hstk, hix⟩ hp hSb hpre (fun _ ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure) fun _ _ h ↦ h
+  exact insert_grow hC ⟨hstk, hix⟩ hp hSb hpre (fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun _ _ h ↦ h
 
 /-- **`Index::insert` below `2 ^ 58` slots, under the run `C`**: it stops only on an allocation failure. -/
 theorem insert_alloc_run_spec (hC : C.OkW) (hp : Placed code k) (hSb : C.rt.budget ≤ S) (σ : RtState) (hc : IndexHdr) (t : Index)
     (h58 : t.slots.size < 2 ^ 58) :
-    C.FnS AtAllocFailure (S + insertFrame) (Kraken.label! indexInsertLabel)
+    C.FnS AllocAbort (S + insertFrame) (Kraken.label! indexInsertLabel)
       (fun m ↦ InsertPre C.rt S σ hc t m ∧ ∀ q, InRange (reg m .rdi) indexBytes q → C.Mine q) (InsertPost C.rt S σ hc t) := by
   intro m0 ⟨hpre, hix⟩ hstk
   rw [entry_addr hp]

@@ -41,7 +41,7 @@ theorem drow_lockOut (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤
     (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l)
     {st : MachineState} (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st)
     (r : JRaw D.t (tabKr D.t C m) rt S C m σT d0 σ hc cp dp dJ st.data) {md : MachineData} (hKv : Kept st.data.dmem md.dmem)
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
     (hpz : WordAt md.dmem (C.p + BitVec.ofNat 64 540) 1 0) (hrf : ResultFree C md.dmem)
     {job : Job} (hjob : job.tasks = (tLayout D.t C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout D.t C hv dp cp).bytes (tLayout D.t C hv dp cp).pos
@@ -128,7 +128,7 @@ variable [Host] {D : DrowTab} {P : DrowPool D} {rt : Runtime} {S Sw Sd : Nat} {C
 /-- **The pooled publication from its opening `o` to the next table's entry** (x86-64), for any later table `nx`: with the
 result mutex free and the dispatch lock's poison byte `0` at the opening, `AtDOpen.dropped` (the one dispatch, the release,
 the fix-up and the frees) reaches the next table's entry (`NextAt D.t nx`) for the frees' last runtime `σF` and the lines
-`l2` that the dispatch's `DrainEnd` returns: `PoolWayFree` (`drow_poolWay`, `drow_lockOut`), the lines none of the blocks of
+`l2` that the dispatch's `DrainEnd` returns: `PoolWayFreeNew` (`drow_poolWay`, `drow_lockOut`), the lines none of the blocks of
 the tables from `nx` on nor the parts' (`drow_linesOff`), and what the next table's entry takes (`drow_tabIn`). -/
 theorem AtDOpen.next (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m)
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)

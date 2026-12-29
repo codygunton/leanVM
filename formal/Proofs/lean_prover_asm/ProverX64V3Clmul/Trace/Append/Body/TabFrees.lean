@@ -12,7 +12,7 @@ ONE PROOF FOR EVERY TABLE AND BOTH PATHS of what the end of a table's dispatch l
   kept; the frame is there; the live blocks but the lines are live. `jobDone_inline`: the inline path gives it.
 - `tab_frees`: from there, after the end's writes (`FixMem`), the frees of `dst` and of the tasks (`XDropCode`, each unless its capacity is
   `0`) reach directive 13 of the frees' code with `TabFreed`: the runtime's state, the table's bytes as after the end's writes, the frame's
-  words, `PoolWay`, the `Pool`'s bytes, and the table finished (`OutAt`). No table need follow, so it holds for `KECCAK`.
+  words, `PoolWayNew`, the `Pool`'s bytes, and the table finished (`OutAtOff`). No table need follow, so it holds for `KECCAK`.
 - `tab_drop_at`: with it, the inline path's frees of a table that another table follows (`AtTDroppedAt`).
 -/
 
@@ -47,13 +47,13 @@ structure JobDone (tb : Tbl) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineDa
   notLive : ∀ q, (md.dmem.get? q).isSome → ¬ σ.own q → ¬ InLive σ q → ¬ InLive σ2 q
   live : ∀ b ∈ σ.live, (2 ≤ C.T → ∀ i < C.T, 0 < (ln i).2 → lineBlock (ln i) ≠ b) → b ∈ σ2.live
   lines : 2 ≤ C.T → ∀ b ∈ σ.live, (∀ i < C.T, 0 < (ln i).2 → lineBlock (ln i) ≠ b) → ∀ i < C.T, 0 < (lF i).2 → lineBlock (lF i) ≠ b
-  way : 2 ≤ C.T → PoolWay rt C m σ2 lF d
+  way : 2 ≤ C.T → PoolWayNew rt C m σ2 lF d
 
 /-- **After the two frees** (directive 13 of the frees' code at `kD`), from the state `st` after the end's writes, the rows done in memory
 `d` with the runtime at `σ2`: `dst` freed to the runtime `σ1` and memory `d1`, or its capacity `0`; the tasks freed from there to `σF`, or
 their capacity `0`; RSP the frame, RBX and R14 kept; what the runtime's state keeps; the table's bytes as at `st`, not the runtime's; the
-frame's words `fr` as at the job; with two threads or more `PoolWay` for the lines `lF` and the `Pool`'s bytes as in `d`; and the tables up
-to this one finished (`OutAt`). -/
+frame's words `fr` as at the job; with two threads or more `PoolWayNew` for the lines `lF` and the `Pool`'s bytes as in `d`; and the tables up
+to this one finished (`OutAtOff`). -/
 structure TabFreed (tb : Tbl) (kD : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σ : RtState) (md : MachineData)
     (hv hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (fr : Nat → Prop) (d : DataMem) (σ2 : RtState)
     (lF : Nat → BitVec 64 × Nat) (st : MachineState) (σF : RtState) (st' : MachineState) : Prop where
@@ -70,9 +70,9 @@ structure TabFreed (tb : Tbl) (kD : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m
   tab : ∀ q, TTab tb C hc cp q → st'.data.dmem.get? q = st.data.dmem.get? q ∧ ¬ σF.own q
   word : ∀ o v, fr o → WordAt md.dmem (slot C.F o) 8 v → WordAt st'.data.dmem (slot C.F o) 8 v
   notLive : ∀ q, (md.dmem.get? q).isSome → ¬ σ.own q → ¬ InLive σ q → ¬ InLive σF q
-  way : 2 ≤ C.T → PoolWay rt C m σF lF st'.data.dmem
+  way : 2 ≤ C.T → PoolWayNew rt C m σF lF st'.data.dmem
   pool : 2 ≤ C.T → ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → st'.data.dmem.get? q = d.get? q
-  out : OutAt (tb.idx + 1) S C m σF st'.data.dmem
+  out : OutAtOff (tb.idx + 1) S C m σF st'.data.dmem
 
 end
 
@@ -159,7 +159,7 @@ theorem TRaw.tabAt (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
     · have ob := r.outBlks hE hb
       exact ⟨GotApart.mono ((r.rtAt hP hE).2.2.2.1 _ ob.1) fun p hp ↦ by rw [eq_of_inRange_one hp]; exact hin, ob.2 q hin⟩
 
-/-- **`dst`'s block**, with two threads or more: none of the lines, and none of the blocks live at the entry that `PoolWay` keeps. It is
+/-- **`dst`'s block**, with two threads or more: none of the lines, and none of the blocks live at the entry that `PoolWayNew` keeps. It is
 made of bytes `Fresh` at the tasks' end, where those blocks are live and none is the old buffer. -/
 theorem TRaw.dstNe (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln)
     (r : TRaw tb K rt S C m σT dT hv σ hc cp dp dJ md) (hT : 2 ≤ C.T) :
@@ -167,7 +167,7 @@ theorem TRaw.dstNe (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K rt 
       ∀ b0 ∈ C.σ.live, (∀ i < C.T, b0 ≠ lineBlock (C.lines i)) → b0 ∉ C.regs →
         b0 ≠ (dp, 8 * (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0))) := by
   obtain ⟨hl, -, -, -, -, g, -, -, -, -, -, -, -, -, hw, -, -⟩ := id hE
-  have wT := PoolWay.of_loop h hT (hw hT).1 hl
+  have wT := PoolWayNew.of_loop h hT (hw hT).1 hl
   have laT : LiveApart σT dT := hl.rt.2.1
   have key : ∀ {b0 : BitVec 64 × Nat}, b0 ∈ σT.live → (∀ b' ∈ (C.hc0 tb).block 24, b0 ≠ b') →
       b0 ≠ (dp, 8 * (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0))) := fun {b0} hb0 hnb e ↦ by
@@ -190,7 +190,7 @@ theorem task_mem (h0 : hv.cap.toNat ≠ 0) : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.
   have hc0 : hv.cap ≠ 0 := fun e ↦ h0 (by rw [e]; rfl)
   simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
 
-/-- **The tasks' block**, with two threads or more: none of the lines, and none of the blocks live at the entry that `PoolWay` keeps. It is
+/-- **The tasks' block**, with two threads or more: none of the lines, and none of the blocks live at the entry that `PoolWayNew` keeps. It is
 made of bytes the runtime's at the loop's start or unmapped there, where those blocks are live. -/
 theorem TRaw.taskNe (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv ln) (hT : 2 ≤ C.T) (h0 : hv.cap.toNat ≠ 0) :
     (∀ i < C.T, 0 < (ln i).2 → lineBlock (ln i) ≠ (hv.ptr, 32 * hv.cap.toNat)) ∧
@@ -264,7 +264,7 @@ theorem jobDone_inline (h : AppendCallSite rt S Sw Sd C m) (hE : TLoopEndAt tb K
       notLive := fun _ _ _ hn ↦ hn
       live := fun _ hb _ ↦ hb
       lines := fun _ _ _ hne ↦ hne
-      way := fun hT ↦ PoolWay.of_writeL h hT tb (r.way h hT hE) hk hs fun q hq ↦ ⟨by
+      way := fun hT ↦ PoolWayNew.of_writeL h hT tb (r.way h hT hE) hk hs fun q hq ↦ ⟨by
         rcases hq with hq | hq
         · exact .inl (hP.low_scr (slot_range_low hF (by omega) hq))
         · rcases rowT hq with h' | h'
@@ -412,21 +412,21 @@ theorem tab_frees (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) {s
     have k := frees_keep hdst htask (hf.kept q (tabD hq).2.1) (tabD hq).2.2 t.2.2.1 t.2.2.2.2.2.1 t.2.2.2.2.2.2
     ⟨k.1, k.2.2⟩
   -- The pool's way: the end's writes, then each free.
-  have wayF : 2 ≤ C.T → PoolWay rt C m σF lF st2.data.dmem := fun hT ↦ by
+  have wayF : 2 ≤ C.T → PoolWayNew rt C m σF lF st2.data.dmem := fun hT ↦ by
     obtain ⟨-, -, -, lds, ltk⟩ := r.loose h hT hE
-    have wE : PoolWay rt C m σ2 lF st.data.dmem := PoolWay.of_writeL h hT tb (jd.way hT) hf.kept hf.same fun q hq ↦ ⟨by
+    have wE : PoolWayNew rt C m σ2 lF st.data.dmem := PoolWayNew.of_writeL h hT tb (jd.way hT) hf.kept hf.same fun q hq ↦ ⟨by
       rcases fixT q hq with h' | h'
       · exact .inr (.inr (.inl h'))
       · exact .inr (.inl (r.outPool h hT hE h').1), (tabD (fixT q hq)).2.2, (r.tabAt h hE (fixT q hq)).2.2.2.2.1⟩
-    have w1 : PoolWay rt C m σ1 lF st1.data.dmem := by
+    have w1 : PoolWayNew rt C m σ1 lF st1.data.dmem := by
       rcases hdst with ⟨-, rfl, hd⟩ | ⟨h0, x⟩
       · rw [hd]; exact wE
       · have o := r.dstNe h hE hT
-        exact PoolWay.of_freeW h hT wE x (hl1 h0) lds o.2 (jd.lines hT _ (r.dst.live (Nat.pos_of_ne_zero h0)) o.1)
+        exact PoolWayNew.of_freeW h hT wE x (hl1 h0) lds o.2 (jd.lines hT _ (r.dst.live (Nat.pos_of_ne_zero h0)) o.1)
     rcases htask with ⟨-, rfl, hd⟩ | ⟨h0, x⟩
     · rw [hd]; exact w1
     · have o := TRaw.taskNe hE hT h0
-      exact PoolWay.of_freeW h hT w1 x (hl2 h0) ltk o.2 (jd.lines hT _ (r.job.tlive _ (task_mem h0)).1 o.1)
+      exact PoolWayNew.of_freeW h hT w1 x (hl2 h0) ltk o.2 (jd.lines hT _ (r.job.tlive _ (task_mem h0)).1 o.1)
   refine ⟨σF, ⟨σ1, st1.data.dmem, hdst, htask⟩, hpc2, hrsp2, hdf2, hrbx2.trans hrbx1, hr142.trans hr141, hrF, tabF,
     fun o v ho hw ↦ w2 (hfr o ho) (w1 (hfr o ho) (fw ho hw)), notLiveF, wayF, fun hT q hq ↦ ?_, ?_⟩
   · -- The `Pool`'s bytes: not `Loose`, so none of the table's, `dst`'s or the tasks'.
@@ -460,7 +460,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **A table's frees** (x86-64): from the end of its dispatch on the inline path (`XJEndGC fc` at `kE`, after `TLoopEndAt`
 and `TRaw`), for a call with `AppendCallSite`, under `free`'s contract `FreeSpec` at the call's stack, the frees' code `seg`
 (the `XOR` table's, `XDropCode`), placed at `kD` with its first test at `kE + fc.iEnd`, frees `dst` and the tasks (each unless its
-capacity is `0`) and reaches directive 13 (`AtTDroppedAt`), with `PoolWay` kept for the lines `ln`: `tab_frees` after `jobDone_inline`.
+capacity is `0`) and reaches directive 13 (`AtTDroppedAt`), with `PoolWayNew` kept for the lines `ln`: `tab_frees` after `jobDone_inline`.
 `tb` is not `KECCAK`: the clauses for the next table do not hold for it. -/
 theorem tab_drop_at (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) {tb : Tbl} (hne : tb ≠ .kec) {K : BitVec 64 → Prop}
     {ln : Nat → BitVec 64 × Nat} (hpcO : tb.kind.pcOff + 4 ≤ tb.kind.size) (hbrO : tb.kind.brOff + 4 ≤ tb.kind.size)

@@ -83,7 +83,7 @@ theorem drow_poolKeep (hX : P.Ok) {md : MachineData} (hrdi : reg md .rdi = C.p) 
   exact job_poolKeep hrdi hjob hD hR hs hp hl hrm
 
 /-- **The pooled dispatch's end** (`D.lEnd`) (x86-64): for `drain`'s view `md` (kept from `POOL`'s test `st`, its memory
-`st`'s but for the `Pool`, `F - 8` and `F + 24`, `PoolWay` there for the job's runtime `σ` and the loop's lines `l`), the
+`st`'s but for the `Pool`, `F - 8` and `F + 24`, `PoolWayNew` there for the job's runtime `σ` and the loop's lines `l`), the
 contract's `DrainEnd` from `md` to `dout` with the job's effect, and the release's writes (`XRelW`) to the state `s` at the
 dispatch's end (`D.lEnd`): each byte of the job is `doneTo .drow L 0 n 0` of `md`'s; the frame's words from `F + 8` (but the
 guard's) are `POOL`'s test's; the fix-up runs (`mf_run`) to `XJEndG`. -/
@@ -93,7 +93,7 @@ theorem drow_poolEnd (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite rt
     {md : MachineData} (hKv : Kept st.data.dmem md.dmem)
     (hst : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
       md.dmem.get? q = st.data.dmem.get? q)
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
     {job : Job} (hjob : job.tasks = (tLayout D.t C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout D.t C hv dp cp).bytes (tLayout D.t C hv dp cp).pos
       (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md

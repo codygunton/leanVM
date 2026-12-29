@@ -64,7 +64,7 @@ open ProverX64V3Clmul.Trace (ofNat_toNat')
 /-! ## The cut and the walk -/
 
 /-- **`OutDone j` (3620, `.LBB485_566`)**: output `j` merged, the next output's address at `936`. -/
-structure OutDone [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure OutDone [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
   at' : MergeAt c 3620 s t yp p n (j + 1) es' bl own σ tb st
@@ -123,7 +123,7 @@ def CountsSpec [Host] (c : Ctx) : Prop :=
     ob.toNat + outBytes * L < 2 ^ 64 → CountsOff d ob L obl fx
 
 /-- **`finish`'s head's site**: `IN_TASK` (at `it`) clear, it and `TOPOLOGY` off the frame and each other
-(`SiteAt.fin`, from the pool's site). -/
+(`SiteIn.fin`, from the pool's site). -/
 structure FinSite [Host] (c : Ctx) (it : BitVec 64) (d : DataMem) : Prop where
   frameTopo : Apart (c.R - 8#64) 2456 (addrOf topologyLabel) topoBytes
   frameIt : Apart (c.R - 8#64) 2456 it 1
@@ -236,10 +236,10 @@ variable [Host] {c : Ctx} {σ : RtState} {tb : Option GPowHdr} {s t yp : WalkSta
   {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
   {st : MachineState}
 
-/-- **`finish`'s head's site**, from the pool's (`SiteAt`): the statics and `IN_TASK` are off the call's stack. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteAt.fin {lv : List Region} {d : DataMem} {it : BitVec 64}
-    (h : SiteAt c σ tb lv d) (so : Sofar c σ lv tb d) (hsl : HeadSlots c it d) : FinSite c it d := by
-  obtain ⟨P, l, h⟩ := h
+/-- **`finish`'s head's site**, from the pool's (`SiteIn`): the statics and `IN_TASK` are off the call's stack. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteIn.fin {lv : List Region} {d : DataMem} {it : BitVec 64}
+    (h : SiteIn c σ tb lv d) (so : Sofar c σ lv tb d) (hsl : HeadSlots c it d) : FinSite c it d := by
+  obtain ⟨P, l, h, -⟩ := h
   obtain rfl : it = (site c P σ l d).it := BitVec.eq_of_toNat_eq (hsl.inTask.2.symm.trans h.inTask.2)
   have stk : ∀ {q}, InRange (c.R - 8#64) 2456 q → Pool.FinishCall.stk c.R (c.S + WalkMem.walkFrame) q := fun hq ↦
     (stk_iff c d _).2 (so.frame_stack hq)
@@ -250,7 +250,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteAt.fin {lv : List Region}
     h.ctx.T59, h.clear, apart_of_inRange (by decide) (by decide) fun q h1 h2 ↦ (topo h2).it h1⟩
 
 /-- **`AtFin` from `MergeAt`** at 3625 with every output merged. -/
-theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) es' bl own σ tb st)
+theorem MergeAt.atFin [ObPin] (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) es' bl own σ tb st)
     (hCnt : CountsSpec c) :
     AtFin c s t yp p n es' bl own σ tb st := by
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
@@ -354,13 +354,22 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       fun i g hg ↦ (fun ho ↦ ⟨ho.1, ho.2.1, by
         obtain ⟨fx, fp, ctrl, tt, cp, nch, addr, hA, -⟩ := ho.2.2
         exact ⟨fx, fp, ctrl, tt, cp, nch, addr, hA⟩⟩) (houts i g hg),
-      hM.own, hM.held, hM.base, hM.stop, hM.num, hM.held.cap,
+      hM.own, hM.held.toOutsRan, hM.base, hM.stop, hM.num, hM.held.cap,
       it, fx, _, hcut, fun q ⟨k, hk, _, _, _, _, _, _, _, hA, hq⟩ ↦ (hA.2 q hq).imp (slot_sub hk) fun hq ↦ ⟨k, hk, hq⟩⟩,
     h.ownLive, h.disj, h.objs⟩
 
+/-- **What the merge carries** (`ObPin`): the outputs' array's address, at the word that has it, and the links' static empty group. -/
+theorem MergeAt.pinned [ObPin] {i k : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) :
+    (∀ ob : BitVec 64, WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
+      (ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) := by
+  obtain ⟨_, _, _, ob', _, hM⟩ := h.model
+  refine ⟨fun ob h24 ↦ ?_, hM.held.links⟩
+  obtain rfl : ob = ob' := BitVec.eq_of_toNat_eq (h24.2.symm.trans hM.base.2)
+  exact hM.held.pin
+
 /-- **Part (e)**: from output `j` merged to the next merge head, or past the last output to
 `finish`. -/
-theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
+theorem outDone_next [ObPin] (hp : Placed code c.k) (hL : Layout c) {j : Nat}
     (hO : OutDone c s t yp p n j es' bl own σ tb st)
     (hCnt : CountsSpec c) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -368,7 +377,8 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
         MergeHead c s t yp p n (j + 1) es' bl own σ tb st') ∨
       (j + 1 = segmentCount n c.threads ∧ AtFin c s t yp p n es' bl own σ tb st' ∧
-        SiteAt c σ tb (bl ++ own) st'.data.dmem)) st := by
+        SiteIn c σ tb (bl ++ own) st'.data.dmem ∧ (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
+          (ObPin.links → ExecOnce.LinksStatic st'.data.dmem c.ma))) st := by
   have h := hO.at'
   have hso := h.base.sofar
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
@@ -398,7 +408,7 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
   · rw [ite_eq_left (hx.mpr hlast)] at hat
     have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     rw [hlast, hlen] at hA
-    exact .inr ⟨hlast.trans hlen, hA.atFin hCnt, hA.site⟩
+    exact .inr ⟨hlast.trans hlen, hA.atFin hCnt, hA.site, hA.pinned⟩
   · rw [ite_eq_right (fun e ↦ hlast (hx.mp e))] at hat
     have hA := h.leaf hL hWb (by decide) (by decide) (by decide) hat hdf hk hs
     have hj : j + 1 < segmentCount n c.threads := by omega

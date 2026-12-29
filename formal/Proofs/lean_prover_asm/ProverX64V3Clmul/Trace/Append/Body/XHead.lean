@@ -23,7 +23,7 @@ public meta import ProverX64V3Clmul.Trace.Append.States
 The state at both cuts is `XHead`: the TLS cut's (`Tlsd`) at the return's memory `d2` (`TlsStep`, `AState`, its runtime state), and
 from `d2` memory changed only at `F + 8` and `IN_TASK`. What the resize keeps is `RsRt` but for `IN_TASK` (`RsRt.write`).
 
-The way to a dispatch (`PoolWay`) still holds: `EntrySince` lets `IN_TASK` change (it is one of `CallG.regs`, which the pool's
+The way to a dispatch (`PoolWayNew`) still holds: `EntrySince` lets `IN_TASK` change (it is one of `CallG.regs`, which the pool's
 contract lets the call write). `POOL`'s test, the lock, the window and the inline path are not here.
 -/
 
@@ -198,17 +198,17 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 /-- With two threads or more, what the pool's contract needs of the way from the entry holds after the head. -/
 theorem XHead.way {dS dT dJ d2 : DataMem} {σT σ σ' : RtState} {hv hc : VecHdr} {cp : Nat → BitVec 64} {dp : BitVec 64}
     {md : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 md) (h : AppendCallSite rt S Sw Sd C m)
-    (hT : 2 ≤ C.T) : ∃ σ, PoolWay rt C m σ C.lines md.dmem :=
+    (hT : 2 ≤ C.T) : ∃ σ, PoolWayNew rt C m σ C.lines md.dmem :=
   ⟨σ', (((EntrySince.of_resize h.toAppendCallPre r.start r.loop r.rsz).tls h.toAppendCallPre r.call r.rt2).head
     h.toAppendCallPre r.kept r.same r.rs.rt).way h hT⟩
 
 theorem AtXPool.way {st : MachineState} (r : AtXPool K0 rt S C m st) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hx⟩ := r
   exact XHead.way hx h hT
 
 theorem AtXInline.way {st : MachineState} (r : AtXInline rt S C m st) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, hx⟩ := r
   exact XHead.way hx h hT
 

@@ -40,7 +40,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **The ways of a link's store**, from the cell's cut `i`: to the join, to `Mem::spread`'s block, to
 `Mem::conflict`'s. -/
-theorem EvM.putKit (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} (h : EvM F (evCl i .rdx .rcx) [] (v :: l) m mo g st)
+theorem EvM.putKit [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} (h : EvM F (evCl i .rdx .rcx) [] (v :: l) m mo g st)
     (hput : EvPutOf F v m mo x w) (hlt : x < mo.used) (hc : ClAt x g st.data.dmem) {X : Reg64}
     (hx : reg st.data X = BitVec.ofNat 64 x) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data) :
@@ -94,7 +94,7 @@ theorem EvM.putKit (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} (h : EvM F (e
       exact h.leaf_reg hL hrs hm hw e14 hcur
 
 /-- **The store to a link's second cell**, from its page's slot. -/
-theorem putB_step (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3269 .rax) [] (v :: l) m mo g st) (hlt : x < mo.used) (hput : EvPutOf F v m mo x w) (hg : PgAt x g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 x))
     (hx : reg st.data .r12 = BitVec.ofNat 64 x) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
@@ -171,7 +171,7 @@ theorem putB_step (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     exact kC _ _ q1 hcf q2 q3 q4 q5
 
 /-- **The store to a link's first cell**, from its page's slot. -/
-theorem putA_step (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3334 .rax) [] (v :: l) m mo g st) (hlt : x < mo.used) (hput : EvPutOf F v m mo x w) (hg : PgAt x g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 x))
     (hx : reg st.data .rbx = BitVec.ofNat 64 x) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)

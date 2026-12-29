@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Extend
 public import Bridge.ProverX64V3Clmul.Code.Execute.GPowNew
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.GPowNew
@@ -358,8 +359,6 @@ theorem label_16_eq : label_16Offset = b19Offset := by decide +kernel
 theorem label_19_eq : label_19Offset = b22Offset := by decide +kernel
 theorem label_27_eq : label_27Offset = b33Offset := by decide +kernel
 theorem label_28_eq : label_28Offset = b30Offset := by decide +kernel
-theorem allocErr_stop : allocErr ∈ ProverAsm.Statement.allocFailureEntries := by
-  simp [ProverAsm.Statement.allocFailureEntries, allocErr]
 
 end
 

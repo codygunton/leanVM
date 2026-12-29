@@ -39,18 +39,18 @@ variable [Host] {F : SiteG} {rt : Runtime} {k ko n : Nat} {J Rd Wr : BitVec 64 �
 `hrun1`: the same at the entry of the one claim. -/
 theorem seg_both (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt)
     (hit : WordAt F.d F.it 1 0) (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n)
-    (hj : F.JobPre (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
+    (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
     (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8) (alone : F.T = 1 → AloneOk F rt ko ids J O)
-    (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem →
+    {stop : MachineState → Prop} (hst : StopsOk stop) (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem →
       rspOf m = F.R - 8#64 → reg m .rdi = F.p →
-        ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N AtStop m.dmem ∧
+        ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
           OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem)
-    (hrun1 : F.T = 1 → ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N AtStop m.dmem ∧
+    (hrun1 : F.T = 1 → ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
       OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2131) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + 2131) ∧
       SegOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) (reg st.data .rbx) st'.data)) st := by
-  refine (seg_dispatch hp hbud h hit hwit hn hj (fun hT e h1 h2 ↦ cell_runs hd h hj hn0 hT hhu hew hnw (hrun hT e h1 h2)) hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  refine (seg_dispatch_in hp hbud h hit hwit hn hj hst (fun hT e h1 h2 ↦ cell_runs hd h hj hn0 hT hhu hew hnw (hrun hT e h1 h2)) hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hT, hrsp1, hdf1, hbx1, hk1, hs1⟩ | ⟨h1, -, h2⟩
   · exact .done _ (.inl h1)
   swap

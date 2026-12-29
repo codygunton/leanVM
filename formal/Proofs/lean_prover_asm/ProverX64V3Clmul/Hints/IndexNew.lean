@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Hints.Hole
@@ -33,7 +34,7 @@ and region 3 `calloc`'s GOT slot.
 
 namespace ProverX64V3Clmul.Hints.IndexNewProof
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.IndexNew
 open ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
@@ -138,7 +139,8 @@ theorem fail2_exit : fail2.exit = .call handleError := by decide +kernel
 theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_6_eq : label_6Offset = b5Offset := by decide +kernel
 theorem label_2_eq : label_2Offset = b6Offset := by decide +kernel
-theorem handleError_stop : handleError ∈ allocFailureEntries := by decide
+theorem fail1_rdi : fail1.out.reg .rdi = some (.lit 8) := by decide +kernel
+theorem fail2_rdi : fail2.out.reg .rdi = some (.lit 1) := by decide +kernel
 theorem saved_list : ∀ q ∈ Reg64.rbx :: Reg64.r14 :: untouched, calleeSaved q = true := by decide
 theorem mem_saved_list (q : Reg64) (h : calleeSaved q = true) :
     q ∈ Reg64.rbx :: Reg64.r14 :: untouched := by
@@ -329,7 +331,7 @@ variable [Host] {C : RunCfg} {k : Nat}
 
 /-- **`Index::new` under the run `C`**, `out` among the run's bytes. -/
 theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.budget ≤ S) (σ : RtState) :
-    C.FnS AtAllocFailure (S + indexNewFrame) (Kraken.label! indexNewLabel)
+    C.FnS AllocAbort (S + indexNewFrame) (Kraken.label! indexNewLabel)
       (fun m ↦ IndexNewPre C.rt S σ m ∧ ∀ q, InRange (reg m .rdi) indexBytes q → C.Mine q) (IndexNewPost C.rt S σ) := by
   intro m ⟨hpre, hmo⟩ hstk
   obtain ⟨hrt, hdf, hheap⟩ := hpre
@@ -478,9 +480,9 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
       simp only [h0, beq_self_eq_true, ↓reduceIte] at hpc3
       rw [hpc3, hp.label label_6_at, label_6_eq]
     have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine run_blk hC.toOk hk5 fail1.run hwf1 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc3 hm3 fun st4 _ hpc4 _ ↦ .done _ (.inr ?_)
+    refine run_blk hC.toOk hk5 fail1.run hwf1 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 _ ↦ .done _ (.inr ?_)
     rw [fail1_exit] at hpc4
-    exact ⟨handleError, handleError_stop, hpc4.1⟩
+    exact .of_raw hpc4.1 fun h ↦ absurd ((hm4.regs .rdi _ fail1_rdi).symm.trans h) (show BitVec.ofNat 64 8 ≠ 0 by decide)
   -- `malloc` succeeded: the block `buf`.
   set buf := reg st2.data .rax with hbuf
   replace hpc3 : st3.pc = Host.addrOf (k + b2Offset) := by
@@ -647,9 +649,9 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
       simp only [h0, beq_self_eq_true, ↓reduceIte] at hpc6
       rw [hpc6, hp.label label_2_at, label_2_eq]
     have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine run_blk hC.toOk hk6 fail2.run hwf3 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc6 hm6 fun st7 _ hpc7 _ ↦ .done _ (.inr ?_)
+    refine run_blk hC.toOk hk6 fail2.run hwf3 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc6 hm6 fun st7 hm7 hpc7 _ ↦ .done _ (.inr ?_)
     rw [fail2_exit] at hpc7
-    exact ⟨handleError, handleError_stop, hpc7.1⟩
+    exact .of_raw hpc7.1 fun h ↦ absurd ((hm7.regs .rdi _ fail2_rdi).symm.trans h) (show BitVec.ofNat 64 1 ≠ 0 by decide)
   -- `calloc` succeeded: the tags' block `tags`; the header's stores and the return.
   set tags := reg st5.data .rax with htags
   replace hpc6 : st6.pc = Host.addrOf (k + b4Offset) := by

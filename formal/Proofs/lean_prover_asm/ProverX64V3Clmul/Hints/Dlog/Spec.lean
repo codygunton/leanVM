@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Hints.Dlog.Call
 public import ProverX64V3Clmul.Hints.Init.Seq
@@ -17,7 +18,7 @@ namespace ProverX64V3Clmul.Hints.DlogProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Execute.HintsBoundedDlog
 open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints.FindProof (kOf kOf_eq add_sub_toNat)
 
 public section
@@ -50,7 +51,7 @@ structure DlogOut (C : RunCfg) (V : TableView) (S : Nat) (σ σ' : RtState) (tb 
 /-- **`bounded_dlog` under the run `C`**, given the moves at `TABLE`'s `Once` word and `OnceLock::initialize`'s run. -/
 theorem dlog_run (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : Init.InitIn C V Sc) (σ : RtState)
     (tb : Option GPowHdr) :
-    C.FnS AtAllocFailure (dlogStack Sc) (Kraken.label! boundedDlogLabel) (DlogIn C V Sc σ tb)
+    C.FnS AllocAbort (dlogStack Sc) (Kraken.label! boundedDlogLabel) (DlogIn C V Sc σ tb)
       (fun m m' ↦ m'.df = false ∧ ∃ σ' h, DlogOut C V Sc σ σ' tb h m m') := by
   intro m0 H hstk
   obtain ⟨hrt, -, -, hcs, ⟨-, homap, hdis, hnown, hgot⟩, hom, -, htab0, -, -, -, -, hct, hrd⟩ := id H
@@ -82,7 +83,7 @@ theorem dlog_run (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit :
   obtain ⟨-, hal, hlA⟩ := hcs.1 lookupL hlkm
   refine to_b1 hC hp T hinit H hstk (fun st h ↦ .inr h) fun st σ1 h M ↦ ?_
   set d1 := st.data.dmem with hd1
-  refine setup hp hC M.pc M.rsp M.rdi M.rsi M.rdx M.r13 M.df T htab0.1.1 M.out.tab.2
+  refine setup hp hC M.pc M.rsp M.rdi M.rsi M.rdx M.r13 M.df T htab0.1.1 M.out.tab.2 ⟨M.frame.2.1, M.frame.2.2.1, M.frame.2.2.2.2.2.1⟩
     (fun i hi d ↦ hrd _ (.inl (.inl ⟨_, hlkm, inRange_off0 hi⟩)) d) M.lookup hal hlA.1
     (hct.lookups lookupL hlkm) fun st2 hin hco hcr hr14 hrsi ↦ ?_
   set nb := ((reg m0 .rdx).setWidth 32).toNat with hnb

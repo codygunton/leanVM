@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.Tasks
 
 /-!
@@ -21,6 +23,8 @@ the `SET` table's: they say nothing of the live blocks, of what may be unmapped 
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -849,12 +853,12 @@ theorem push_only {S : Nat} {F : BitVec 64} (hF : FrameFit S F) {env : Env} {S' 
     exact hin hin'
 
 /-- `raw_vec::handle_error`'s block (`.LBB507_691`) reaches the stop, RSP the frame's. -/
-theorem fail_stop {T : Tab} {L : Leaf} (hw : run T.fail (jumpTable T.fail) [] 0 frS = some [L])
+theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {L : Leaf} (hw : run T.fail (jumpTable T.fail) [] 0 frS = some [L])
     (hL : L.stop = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 4)
     (hl : T.fail[0]? = some (.label T.lFail)) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by
@@ -866,7 +870,7 @@ theorem fail_stop {T : Tab} {L : Leaf} (hw : run T.fail (jumpTable T.fail) [] 0 
   rintro st' ⟨-, -, hst⟩
   rw [hL] at hst
   obtain ⟨hpc', -⟩ := hst
-  exact .done _ ⟨_, by simp [stopEntries], hpc'⟩
+  exact .done _ (AllocEnds.alloc ⟨_, by simp [allocFailureEntries], hpc'⟩)
 
 end
 

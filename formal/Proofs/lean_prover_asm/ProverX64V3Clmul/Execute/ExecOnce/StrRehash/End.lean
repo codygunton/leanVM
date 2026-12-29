@@ -141,7 +141,7 @@ theorem end_off (he : Ent S N ctrl t mp R W m0) (h0 : t.mask ≠ 0) {ret : BitVe
 theorem end_hdr (he : Ent S N ctrl t mp R W m0) (hn : New S R W ctrl t m0 nb b) (hS : 128 ≤ S)
     (h : Done S N R W ctrl t mp m0 nb b u m) {ret : BitVec 64} {S1 : SState} (hm : Match (envE m0 m ret) S1 m1)
     (hk : Kept m.dmem m1.dmem) (hs : SameOutside m.dmem m1.dmem (InLim (envE m0 m ret) [(0, 0, 8), (1, 0, 24)]))
-    (hoff : Off S m0 [(reg m0 .rdi, 32)] m.dmem m1.dmem) (f0 : ∀ i < 8, findWrite 1 (0 + i) S1.mem = some (.reg .rsi, i))
+    (hoff : OffWs S m0 [(reg m0 .rdi, 32)] m.dmem m1.dmem) (f0 : ∀ i < 8, findWrite 1 (0 + i) S1.mem = some (.reg .rsi, i))
     (f8 : ∀ i < 8, findWrite 1 (8 + i) S1.mem = some (.reg .rax, i))
     (f16 : ∀ i < 8, findWrite 1 (16 + i) S1.mem = some (.bin .sub .W64 (.load 0 32 8) (.load 0 16 8), i)) : Hdr N m0 nb b u m1.dmem := by
   have hble := hn.le

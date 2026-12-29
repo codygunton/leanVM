@@ -64,7 +64,7 @@ theorem WinW.kept [Kraken.Labels] {c : Ctx} {b : BitVec 64} {sz : Nat}
 
 /-- **A writable window** (`sz` bytes at its byte `x`) of a block of the objects, or of one of the
 function's that is not the outputs' (`HeadB.winBlk`). -/
-theorem HeadB.winBlkW (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winBlkW [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) {b : BitVec 64} {N : Nat}
     (hK : (b, N) ∈ bl ∨ (b, N) ∈ own ∧ ∀ (ob : BitVec 64) (L : Nat),
       WordAt d (c.R + 24#64) 8 ob.toNat → WordAt d (c.R + 16#64) 8 L → (b, N) ≠ (ob, outBytes * L))
@@ -81,7 +81,7 @@ theorem HeadB.winBlkW (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb �
     (win_of_live hL hH.sofar hlv (hH.sofar.live_of_lv hlv) hwrs hsz hx).2.2.1⟩
 
 /-- **A bucket's window** of output `j`'s table at `o + a`, writable (`HeadB.winBucket`). -/
-theorem HeadB.winBucketW (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winBucketW [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     {ctrl : BitVec 64} {a size : Nat}
     {T : ProverAsm.Runtime.HashTable.RawTable Nat ProverAsm.Model.Execute.Cell}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat)

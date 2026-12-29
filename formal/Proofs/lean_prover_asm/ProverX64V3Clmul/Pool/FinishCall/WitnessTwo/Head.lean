@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.WitnessTwo.Image
 public import ProverX64V3Clmul.Pool.FinishCall.FixSite
 
@@ -17,6 +18,7 @@ placement of the code.
 
 namespace ProverX64V3Clmul.Pool.FinishCall.WitnessTwo
 
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Trace (apart_of_not_inRange)
@@ -69,9 +71,9 @@ variable [Host] {k L : Nat}
 /-- **The branch.** RBX holds the task count. -/
 theorem head_branch (hL : L ≤ 65) (hp : Placed code k) (ht : addrOf topologyLabel = 0x10600#64) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : reg st.data .rsp = (F L).R) (hmem : st.data.dmem = (F L).d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (reg st'.data .rbx = BitVec.ofNat 64 (F L).nT ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (reg st'.data .rbx = BitVec.ofNat 64 (F L).nT ∧
       ((st'.pc = Host.addrOf (k + 3735) ∧ 2 ≤ (F L).nT) ∨ (st'.pc = Host.addrOf (k + 3839) ∧ (F L).nT < 2)))) st := by
-  refine (Fix.head_spec hp hpc hrsp (by rw [hmem]; exact headPre hL ht)).bind fun st1 h1 ↦ ?_
+  refine (Fix.head_spec (Stp := AtAllocFailure) hp hpc hrsp (by rw [hmem]; exact headPre hL ht)).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, H⟩
   · exact .done _ (.inl h1)
   have hn : (F L).nT < 2 ^ 64 := by
@@ -99,7 +101,7 @@ theorem head_branch (hL : L ≤ 65) (hp : Placed code k) (ht : addrOf topologyLa
 /-- **With 65 outputs the pinned code takes the pool's path**: a stop entry, or `POOL`'s test with two tasks in RBX, not the inline call. -/
 theorem pooled_branch (hp : Placed code k) (ht : addrOf topologyLabel = 0x10600#64) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = (F 65).R) (hmem : st.data.dmem = (F 65).d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 3735) ∧ reg st'.data .rbx = 2#64)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Host.addrOf (k + 3735) ∧ reg st'.data .rbx = 2#64)) st := by
   have hn : (F 65).nT = 2 := by decide
   refine (head_branch (by decide) hp ht hpc hrsp hmem).mono fun st' h ↦ h.imp_right fun ⟨hb, h⟩ ↦ ?_
   rw [hn] at hb h
@@ -108,7 +110,7 @@ theorem pooled_branch (hp : Placed code k) (ht : addrOf topologyLabel = 0x10600#
 /-- With two outputs it takes the path in place. -/
 theorem inline_branch (hp : Placed code k) (ht : addrOf topologyLabel = 0x10600#64) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
     (hrsp : reg st.data .rsp = (F 2).R) (hmem : st.data.dmem = (F 2).d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 3839) ∧ reg st'.data .rbx = 1#64)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨ (st'.pc = Host.addrOf (k + 3839) ∧ reg st'.data .rbx = 1#64)) st := by
   have hn : (F 2).nT = 1 := by decide
   refine (head_branch (by decide) hp ht hpc hrsp hmem).mono fun st' h ↦ h.imp_right fun ⟨hb, h⟩ ↦ ?_
   rw [hn] at hb h

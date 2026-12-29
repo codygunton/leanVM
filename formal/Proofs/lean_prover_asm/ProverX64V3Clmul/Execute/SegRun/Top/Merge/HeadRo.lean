@@ -129,7 +129,7 @@ theorem cHead_ro (hL : Layout c) {σ : RtState} {lv : List Region} {tb : Option 
 /-- **`wHead`'s call of `__rust_alloc` from `MergeHead j`** (`allocA_step` with `MergeHead`'s
 facts and `headP`'s): with `nn` the cursors' count (`0 < nn`, `head_step`'s), the call returns to
 `cAllocA` with the facts `P'` (`hP'`). -/
-theorem mergeHead_allocA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
+theorem mergeHead_allocA [ObPin] (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)

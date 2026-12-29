@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.TabFrees
 public import ProverX64V3Clmul.Trace.Append.Body.DrowTab
 public import ProverX64V3Clmul.Trace.Append.Body.MulFix
@@ -20,6 +22,8 @@ The pooled path from `TabPool` on is not here.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -32,20 +36,20 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 `AppendCallSite`, the pinned code placed at `K0`, under `grow_one`'s, `malloc`'s and `do_reserve_and_handle`'s contracts: the inline
 path (`TabInline`) or `POOL`'s test (`TabPool`), for the resize's context at the tasks' end, with the loop's end facts from the
 machine `st.data` at the entry, the runtime `σF` and the lines `l` there (`TLoopEndAt`); or a stop. -/
-theorem DrowTab.Ok.pub_at (O : D.Ok) (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
-    (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m)
+theorem DrowTab.Ok.pub_at {Stp : MachineState → Prop} [AllocEnds Stp] (O : D.Ok) (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
+    (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {tb : Tbl} (hnx : D.t.idx = tb.idx + 1) {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt tb D.t (K0 + D.oT) rt S C m σF l st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 st.data σF hv l ∧
       (TabInline D.lIn (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st' ∨
-        TabPool (K0 + D.oP) (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st')) ∨ AtStop st') st := by
+        TabPool (K0 + D.oP) (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st')) ∨ Stp st') st := by
   have hp := O.pT hcode
   have hA := O.at_ hcode
   obtain ⟨lb, h1, h2⟩ := O.endT
   refine (tab_start_of h hnx hp O.ent O.rPart hs).bind fun st1 hs1 ↦ ?_
-  refine (tab_tasks_at hp O.loop hgrow hs1).bind fun st2 hs2 ↦ ?_
+  refine (tab_tasks_at (Stp := Stp) hp O.loop hgrow hs1).bind fun st2 hs2 ↦ ?_
   rcases hs2 with ⟨-, hE, hhdr, hit, hown, g, hw⟩ | hs2
-  · have x := tab_end_pub O.H O.cbT O.rsz O.mal O.copy hA ((hp.label h1).symm.trans (hA.seg.label h2)) O.job O.pub
+  · have x := tab_end_pub (Stp := Stp) O.H O.cbT O.rsz O.mal O.copy hA ((hp.label h1).symm.trans (hA.seg.label h2)) O.job O.pub
       (O.pP hcode) (by rw [Nat.add_assoc, O.kJob]) hmal hres h (K := tabKr D.t C m) (fun _ hk hi ↦ ⟨hk, hi⟩) hE hhdr g hown hit
       fun hT ↦ ⟨(hw hT).1.way, (hw hT).2⟩
     rw [O.inM] at x

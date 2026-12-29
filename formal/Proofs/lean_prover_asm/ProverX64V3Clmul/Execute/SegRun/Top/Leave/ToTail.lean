@@ -15,7 +15,7 @@ public import ProverAsm.Runtime.X64.CallR
 public import ProverX64V3Clmul.Execute.Ends.Basic
 public import ProverX64V3Clmul.Execute.LoopEntry
 public import ProverX64V3Clmul.Execute.SegRun.Frame
-public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
+public import ProverAsm.Model.Segments.Indep
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Cut
@@ -131,9 +131,9 @@ public section
 variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
   {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
   {tb : Option GPowHdr} {st : MachineState}
-/-- **From 4690 to the tail** (4693): BPL is set, for `testb %bl, %bl` at 4717. -/
+/-- **From 4690 to the tail** (4693): BPL is set, for `testb %bl, %bl` at 4717; memory is the same. -/
 theorem DropsDone.to_tail (hp : Placed code c.k) (h : DropsDone c s t yp p n es' bl own σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ buf, TailAt c s t yp p n es' bl own buf σ tb st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ ∃ buf, TailAt c s t yp p n es' bl own buf σ tb st') st := by
   obtain ⟨hpass, hpassE, w, es'', hP, hdisp, hrows⟩ := h
   have hwf := base_wf hP.base 0
   refine walk_meets hp set_meets hwf (r := 0) rfl rfl hP.base.at'.1 (frEnv_match hP.base.at'.2)
@@ -146,7 +146,8 @@ theorem DropsDone.to_tail (hp : Placed code c.k) (h : DropsDone c s t yp p n es'
       (his.reg hM (r := .rsp) (v := .ptr 0 8) (by simp)).trans (frEnv_rsp _ _)⟩
       (hM.df.trans hP.base.df) (hM.dmem_eq_ro hwf his.2.2.1)
   obtain ⟨buf, hT⟩ := DropPost.carry hP1 hpassE.1 (segs_ne hpass)
-  refine .done _ ⟨buf, hP1.base, hpass, hpassE, hP1.slots, hT, .inr ⟨?_, w, es'', hdisp, hP1.objs, hrows⟩⟩
+  refine .done _ ⟨hM.dmem_eq_ro hwf his.2.2.1, buf, hP1.base, hpass, hpassE, hP1.slots, hT,
+    .inr ⟨?_, w, es'', hdisp, hP1.objs, hrows⟩⟩
   rw [his.reg hM (r := .rbp) (v := .bin .merge .W8 (.reg .rbp) (.lit 1)) (by simp)]
   show ((reg st.data .rbp).replaceLow (low .W8 (BitVec.ofNat 64 1))).setWidth 8 = 1#8
   apply BitVec.eq_of_toNat_eq

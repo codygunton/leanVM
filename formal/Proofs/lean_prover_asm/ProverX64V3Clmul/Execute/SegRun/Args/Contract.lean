@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.PredictionArgs
 public import ProverX64V3Clmul.Execute.SegRun.HashTableEraseMem
@@ -37,13 +39,14 @@ as `RawTableAtBy` with 40-byte buckets (`seedEntryAt`), its control bytes 16-ali
 control bytes the static empty group) and the live blocks unchanged. `SeedTableAt.toCell`: such a table is the segments' `CellTableAt` of
 `t.toSeg`.
 
-The contract is a `SpecOrStop`: `capacity_overflow` (more than `2 ^ 60` cursors) and a failed
-allocation in `reserve_rehash` stop. The callee is the seeds' `reserve_rehash`
+The contract is a `SpecOrAbort`: a failed allocation in `reserve_rehash` is its only stop
+(`capacity_overflow` needs `2 ^ 60` cursors, `ArgsPre.cursors`). The callee is the seeds' `reserve_rehash`
 (`SeedsReserveSpec`, `Seeds/Contract.lean`: the only table that it grows is the static empty one).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Args
 
+open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Cell)
 open ProverAsm.Model.Segments (Prediction Arg predArgs foldHash)
@@ -123,8 +126,9 @@ def ArgsArea [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : Bit
     (∀ i < n, ¬ scratchRet m (S + argsFrame) (a + BitVec.ofNat 64 i)) ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
-/-- **`Prediction::args`' precondition**, iteration `k` (RDX) of the prediction `p` at RSI. -/
-structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
+/-- **`Prediction::args`' precondition** but for the hole, iteration `k` (RDX) of the prediction `p` at RSI: what a claim's ghost run has too, whose memory
+keeps its marks in the hole. -/
+structure ArgsPreG [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
     (hc hd ha : VecHdr) (m : MachineData) : Prop where
   rt : RtPre rt (S + argsFrame) σ m
   df : m.df = false
@@ -148,8 +152,14 @@ structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : P
     (addrOf q.1).toNat % 16 = 0 ∧ Apart (reg m .rdi) 32 (addrOf q.1) 16
   groupPool : Apart (addrOf emptyGroupLabel) 16 (addrOf seedsPoolLabel) 16
   k2 : 2 ≤ (reg m .rdx).toNat
+  /-- The shorter of the predicted cursors and their steps: a `Vec<u64>`'s buffer is below `2 ^ 63` bytes. So `capacity_overflow` is not reached. -/
+  cursors : min p.at2.cursors.length p.dcur.length < 2 ^ 60
   nodup : (p.args.map (·.1)).Nodup
   fits : ∀ a ∈ p.args, (p.start (reg m .rdx).toNat).fp + a.1 < 2 ^ 32
+
+/-- **`Prediction::args`' precondition**. -/
+structure ArgsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Prediction Arg)
+    (hc hd ha : VecHdr) (m : MachineData) : Prop extends ArgsPreG rt S σ p hc hd ha m where
   /-- No byte of the hole is data memory (`SeedsReserveSpec`). -/
   hole : HoleUnmapped m.dmem
 
@@ -172,7 +182,7 @@ def ArgsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : Predic
 
 /-- **The contract of `Prediction::args`** (`SeedsReserveSpec` its callee's). -/
 def ArgsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (p : Prediction Arg) hc hd ha, SpecOrStop (Kraken.label! PredictionArgs.entryLabel)
+  ∀ σ (p : Prediction Arg) hc hd ha, SpecOrAbort (Kraken.label! PredictionArgs.entryLabel)
     (ArgsPre rt S σ p hc hd ha) (ArgsPost rt S σ p)
 
 end

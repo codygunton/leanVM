@@ -80,8 +80,10 @@ def onceRd [Kraken.Labels] (m : MachineData) : List HeapBlock := [(reg m .rsi, 2
 
 /-- `execute_once(slot, &program, witness, len, &public, &mut lanes, segments)`'s precondition (RDI, RSI, RDX, RCX, R8,
 R9, the flag in the byte at `8(%rsp)`): `ExecuteWithPre`'s arguments, the `Vec` of length `0` with any capacity, its
-buffer not null, 8-byte aligned, live; what the call writes apart from each other and from what it reads; the shared
-memory `H`; `SegCall`.
+buffer not null, 8-byte aligned, live; what the call writes apart from each other and from what it reads; the program's
+and the witness's blocks off what it writes and off the `Vec`'s buffer; the program off the runtime's GOT slots; the
+shared memory `H`; `SegCall`, and `SegReads` for the program and the public input; the call's stack and the `Vec` have no `SrcByte` of
+`m0` (`notSrc`), so no live block has a byte of them.
 
 `align`: the code stores its frame's vectors with aligned moves (179548, `vmovaps %xmm0, 112(%rsp)`), and the set-ups of
 `TOPOLOGY` and `POOL` and `drain` ask the same of their calls. That the program is `start`'s on `x`, so that each hint's
@@ -95,7 +97,7 @@ structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop
   prog : PR.programAt m.dmem (reg m .rsi) program bl
   blLive : ∀ b ∈ bl, b ∈ σ.live
   blOff : ∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i) ∧
-    ∀ o ∈ onceWr m, ¬ InRange o.1 o.2 (b.1 + BitVec.ofNat 64 i)
+    ∀ o ∈ onceWr m ++ onceBuf m, ¬ InRange o.1 o.2 (b.1 + BitVec.ofNat 64 i)
   slice : SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness
   len : (reg m .rcx).toNat = program.decoded.witness.length
   pub : ∀ j < 6, fieldOf m.dmem (reg m .r8) j = (publicInputWords x.input).getD j 0
@@ -110,10 +112,13 @@ structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop
   apart : (onceWr m).Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
   apartRd : ∀ o ∈ onceWr m, ∀ o' ∈ onceRd m, Apart o.1 o.2 o'.1 o'.2
   got : ∀ o ∈ onceWr m, GotApart o.1 o.2
+  progGot : GotApart (reg m .rsi) 216
   shared : SharedAt V S σ H (onceWr m ++ onceRd m) m
-  inputs : InputsOff PR H (fun p ↦ ∃ o ∈ onceWr m, InRange o.1 o.2 p) S σ program bl m
+  inputs : InputsOff PR H (fun p ↦ ∃ o ∈ onceWr m ++ onceBuf m, InRange o.1 o.2 p) S σ program bl m
   run : SegCall Z σ0 m0 S (onceWr m) σ m
+  reads : SegReads Z σ0 m0 (onceRd m)
   held : HeldIn Z σ0 m0 σ H
+  notSrc : ∀ q, scratchRet m S q ∨ InRange (reg m .r9) 24 q → ¬ SrcByte σ0 m0 q
 
 /-- `execute_once`'s postcondition: `SharedStep`, the slot, the `Vec` and its buffer written, the buffer and the named
 blocks of the shared memory perhaps freed; a result `o` with lanes `ks` that `R` allows, in the slot and in the `Vec`;

@@ -9,7 +9,7 @@ public meta import ProverX64V3Clmul.Pool.FinishCall.TailWalks
 
 From `RowSet::append`'s return (`4669`) to `L752` (`4679`), where `finish` ends: `free(parts)` unless there is no output
 (`[R + 24] = [R + 104]`), then `free(buffer)` (`[R + 536]`) unless its capacity (`[R + 528]`) is `0`. `run_free` is a test of
-`run` and the `free` that it guards, for any such pair in the frame at `R`. `finish_frees` runs both: `L752` with `Left`, the
+`run` and the `free` that it guards, for any such pair in the frame at `R`. `finish_frees` runs both: `L752` with `LeftOff`, the
 two blocks freed.
 -/
 
@@ -20,7 +20,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Trace (apart_of_not_inRange eq_apply ofNat_toNat')
 open ProverX64V3Clmul.Trace.Append (InLive slot frame_load fb_add8)
-open ProverX64V3Clmul.Trace.Append.Body (XFree RsRt RHyp got_free_byte xd_push xd_free AppendRet)
+open ProverX64V3Clmul.Trace.Append.Body (XFree RsRt RHyp got_free_byte xd_push xd_free AppendRetOff)
 
 @[expose] public section
 
@@ -202,7 +202,7 @@ section
 variable [Kraken.Labels]
 
 /-- `run`'s frame after the append takes a `free`. -/
-theorem Left.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D W σ l d) :
+theorem LeftOff.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) :
     FreeAt rt F.Sap F.R σ d := by
   have h := H.pre
   have hsap := h.stack.sap
@@ -211,7 +211,7 @@ theorem Left.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l
     (h.stk_off (q := gotAddr l + BitVec.ofNat 64 i) (h.frame_stk hq)).2.2.1 l hl i hi (BarFix.self _)⟩
 
 /-- A word of the frame that `finish` set before the call, after the append. -/
-theorem Left.frameW (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l2 m2 σ' pp m D W σ l d) {o v : Nat}
+theorem LeftOff.frameW (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) {o v : Nat}
     (ho : o + 8 ≤ 2448) (hn : ∀ i < 8, ¬ W (F.R + BitVec.ofNat 64 o + BitVec.ofNat 64 i))
     (hw : WordAt m2 (F.R + BitVec.ofNat 64 o) 8 v) :
     WordAt d (F.R + BitVec.ofNat 64 o) 8 v :=
@@ -220,12 +220,12 @@ theorem Left.frameW (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.Left rt l
 end
 
 /-- **`finish` from `RowSet::append`'s return to its end `L752`** (`4669` to `4679`): the parts' array and the count pass's buffer
-freed, unless there is no output; the rest is what the append left (`Left`). -/
+freed, unless there is no output; the rest is what the append left (`LeftOff`). -/
 theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt F.Sap) (hF : F.FixOut rt σ1 l1 m1)
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (cl : F.Called k rt σ2 l2 m2 σ' pp m) {st : MachineState}
-    (r : AppendRet rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
+    (r : AppendRetOff rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtR k 4679 F.R st' ∧
-      ∃ σE, F.Left rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σE l st'.data.dmem) st := by
+      ∃ σE, F.LeftOff rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σE l st'.data.dmem) st := by
   obtain ⟨d1, dS, hh, H⟩ := cl.here
   have h := H.pre
   have w0 := H.left r
@@ -247,7 +247,7 @@ theorem finish_frees [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt 
     omega
   · exact (r.regs .rbx rfl).trans H.cm.rbx
   -- The buffer, with what the first test left.
-  have w1 : ∃ σE, F.Left rt l2 m2 σ' pp m (if F.L = 0 then [] else [(pp, 24 * F.L)]) (fun _ ↦ False) σE l st1.data.dmem := by
+  have w1 : ∃ σE, F.LeftOff rt l2 m2 σ' pp m (if F.L = 0 then [] else [(pp, 24 * F.L)]) (fun _ ↦ False) σE l st1.data.dmem := by
     rcases h1 with ⟨hL, e⟩ | ⟨hL, σE, x⟩
     · rw [ite_eq_left hL, e]
       exact ⟨σ, w0⟩
@@ -289,5 +289,5 @@ end ProverX64V3Clmul.Pool.FinishCall
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.tF2_eq
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.tF_S
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.run_free
-#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.Left.freeAt
+#guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.LeftOff.freeAt
 #guard_axioms ProverX64V3Clmul.Pool.FinishCall.FinG.finish_frees

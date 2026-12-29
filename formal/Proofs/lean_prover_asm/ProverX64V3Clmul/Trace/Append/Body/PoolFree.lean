@@ -7,13 +7,13 @@ public import ProverX64V3Clmul.Runtime.Publish
 # The dispatch lock free between two dispatches (x86-64)
 
 A table's lock (`lock_run`) and guard (`guard_run`) read the `Pool`'s dispatch lock at `p + 536`: the attempt's
-`lock cmpxchg` its futex word (4 bytes, `lockFree_cond`), the guard its poison byte (`p + 540`, `noPoison_cond`). `PoolWay` says
+`lock cmpxchg` its futex word (4 bytes, `lockFree_cond`), the guard its poison byte (`p + 540`, `noPoison_cond`). `PoolWayNew` says
 nothing of them: it holds while a dispatch holds the lock too. `LockFree` says both are `0`. A dispatch's opening needs
-`Pool::entry` closed (`EntryClosed`, `XOpenSt.shut`), which `PoolWay` does not say either; its release tests the result mutex
-and the payload (`ResultFree`). `PoolWayFree` is `PoolWay` with `LockFree`, `EntryClosed` and `ResultFree`, the state between
+`Pool::entry` closed (`EntryClosed`, `XOpenSt.shut`), which `PoolWayNew` does not say either; its release tests the result mutex
+and the payload (`ResultFree`). `PoolWayFreeNew` is `PoolWayNew` with `LockFree`, `EntryClosed` and `ResultFree`, the state between
 two dispatches.
 
-`LockFree.of_agree`, `EntryClosed.of_agree` and `PoolWayFree.keep` are the one way they are kept: memory that agrees on the
+`LockFree.of_agree`, `EntryClosed.of_agree` and `PoolWayFreeNew.keep` are the one way they are kept: memory that agrees on the
 `Pool`'s bytes they read (they are the pool's memory, so the keeping lemmas of a write or a free that leave the pool's memory
 alone give it). Where they come from: at the entry the pool's `PoolAt` and `PoolPre.closed`; after the `XOR` table's pooled
 dispatch the release's futex word, the poison byte that the dispatch keeps (`XHead.lockFreeOut`) and the dispatch's `Waited`
@@ -51,6 +51,14 @@ structure ResultFree (C : CallG) (d : DataMem) : Prop where
 structure PoolWayFree (rt : Runtime) (C : CallG) (m : MachineData) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) :
     Prop where
   way : PoolWay rt C m σ l d
+  free : LockFree C d
+  closed : EntryClosed C d
+  result : ResultFree C d
+
+/-- **`PoolWayFree`, its way with the new live blocks' bytes** (`PoolWayNew`). -/
+structure PoolWayFreeNew (rt : Runtime) (C : CallG) (m : MachineData) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) :
+    Prop where
+  way : PoolWayNew rt C m σ l d
   free : LockFree C d
   closed : EntryClosed C d
   result : ResultFree C d
@@ -118,10 +126,13 @@ omit [Kraken.Labels] in
 theorem EntryClosed.of_waited {j : Nat} (h : Waited C.p j d) : EntryClosed C d :=
   ⟨_, Nat.le_add_right _ _, h.1⟩
 
-/-- **`PoolWayFree` kept**: a new `PoolWay` and memory that agrees on the `Pool`'s bytes. -/
-theorem PoolWayFree.keep {rt : Runtime} {m : MachineData} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat}
-    (x : PoolWayFree rt C m σ l d) (w : PoolWay rt C m σ' l' d')
-    (h : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → d'.get? q = d.get? q) : PoolWayFree rt C m σ' l' d' :=
+theorem PoolWayFreeNew.toFree {rt : Runtime} {m : MachineData} {σ : RtState} {l : Nat → BitVec 64 × Nat} (x : PoolWayFreeNew rt C m σ l d) :
+    PoolWayFree rt C m σ l d := ⟨x.way.toPoolWay, x.free, x.closed, x.result⟩
+
+/-- **`PoolWayFreeNew` kept**: a new `PoolWayNew` and memory that agrees on the `Pool`'s bytes. -/
+theorem PoolWayFreeNew.keep {rt : Runtime} {m : MachineData} {σ σ' : RtState} {l l' : Nat → BitVec 64 × Nat}
+    (x : PoolWayFreeNew rt C m σ l d) (w : PoolWayNew rt C m σ' l' d')
+    (h : ∀ q, InRange C.p ProverAsm.Runtime.poolBytes q → d'.get? q = d.get? q) : PoolWayFreeNew rt C m σ' l' d' :=
   ⟨w, x.free.of_agree fun q hq ↦ h q (BarFix.sub hq (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide)
     (by decide)), x.closed.of_agree fun q hq ↦ h q (BarFix.sub hq (show poolEntry + 8 ≤ ProverAsm.Runtime.poolBytes by decide)
     (by decide)), x.result.of_agree fun q hq ↦ h q (BarFix.sub hq (show 544 + 16 ≤ ProverAsm.Runtime.poolBytes by decide)
@@ -136,7 +147,7 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.lockByte_pool
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.LockFree.of_agree
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.LockFree.of_five
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWayFree.keep
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWayFreeNew.keep
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.EntryClosed.of_agree
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.ResultFree.of_agree
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.EntryClosed.of_waited

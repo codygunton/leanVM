@@ -105,7 +105,7 @@ theorem set_tabIn (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {o : M
     {l2 : Nat → BitVec 64 × Nat} (dd : SDispatched K0 rt Sd C hv l σ cp dp o s σ2 l2)
     {s' stE stD : MachineState} {σ1 σF : RtState} {d1 : DataMem} (hR : XRelW C.p C.F s.data.dmem s'.data)
     (fr : SFreed K0 rt S C m σT d0 hv st hc cp dp s'.data.dmem σ2 stE σ1 d1 σF stD)
-    (hwF : PoolWay rt C m σF l2 stD.data.dmem) : TabIn .set rt S C m σF stD.data.dmem := by
+    (hwF : PoolWayNew rt C m σF l2 stD.data.dmem) : TabIn .set rt S C m σF stD.data.dmem := by
   have hT : 2 ≤ C.T := w.pool.2.2.1
   obtain ⟨hE, -, r, hKv, hst, hway, hrsp, -, -, -⟩ := id w
   have hP := h.toAppendCallPre

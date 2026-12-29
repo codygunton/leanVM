@@ -1,7 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.Acc
 public import ProverX64V3Clmul.Execute.WalkMem.Handler
+public import ProverX64V3Clmul.Execute.WalkMem.Acc
 
 /-!
 # `walk::<Mem>`'s steps compose (x86-64)
@@ -15,12 +15,9 @@ locals kept across both.
 namespace ProverX64V3Clmul.Execute.WalkMem
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
-
 open ProverX64V3Clmul.Hints
-
-open ProverX64V3Clmul.KeccakGkr (Frame not_isNone_of_isSome apart_of_pairwise
+open ProverX64V3Clmul.KeccakGkr (Frame isNone_of_kept not_isNone_of_isSome apart_of_pairwise
   not_inRange_of_apart')
-
 open ProverX64V3Clmul.Execute.SegWalk (handed_byte tableMem_mono tableStep_trans tableNew_trans
   mem_tableNew base_off inRange_of_lt)
 
@@ -60,13 +57,17 @@ theorem Step.gift_src (h1 : Step c s1 s2 eb m1 m2) {p : BitVec 64}
     s1.σ.own p ∨ (m1.dmem.get? p).isNone ∨ InRegions s1.blocks p := by
   rcases hp with hp | hp | ⟨b, hb, hin⟩
   · exact h1.frame.2.2.2.2.1 p hp
-  · rcases h1.frame.none_at hp with (h | h) | h
-    · exact .inl h
-    · exact .inr (.inr h)
-    · exact .inr (.inl h)
+  · exact or_assoc.1 (or_right_comm.1 (h1.frame.none_at hp))
   · rcases h1.handed b (by simp [hb]) with hb1 | hd
     · exact .inr (.inr ⟨b, hb1, hin⟩)
     · exact (handed_byte hd hin).1
+
+/-- **A step hands out the same blocks**, in any order. -/
+theorem Step.eb_iff {eb eb' : List Region} (h : Step c s1 s2 eb m1 m2) (he : ∀ b, b ∈ eb' ↔ b ∈ eb) : Step c s1 s2 eb' m1 m2 :=
+  { h with
+    live := fun b ↦ by rw [h.live b]; simp only [List.mem_append, he]
+    handed := fun b hb ↦ h.handed b (by simpa only [List.mem_append, he] using hb)
+    errNew := fun b hb ↦ h.errNew b ((he b).1 hb) }
 
 /-- **Two steps in turn**, from loop states the machine holds, the first handing out the blocks
 `eb1` (live after it, none of its state's, not empty), the second `eb2`: one step handing out
@@ -140,11 +141,9 @@ theorem Step.trans_eb {eb1 eb2 : List Region} (hon1 : On c s1 L1 m1) (hon2 : On 
       Handed (c.S + 8) s1.σ s2.σ (InRegions s1.blocks) m1 m2 b.1 b.2 →
       Handed (c.S + 8) s1.σ s3.σ (InRegions s1.blocks) m1 m3 b.1 b.2 := by
     intro b hb hd
-    refine ⟨fun i hi ↦ ?_, hd.2.1, fun i hi ↦ ?_⟩
-    · have := (hla3.2.2 b ((hlive b).2 (.inr hb))).1 i hi
-      exact this
+    refine ⟨(hla3.2.2 b ((hlive b).2 (.inr hb))).1, hd.2.1, fun i hi ↦ ?_⟩
     obtain ⟨hs, -, hsr⟩ := hd.2.2 i hi
-    exact ⟨hs, fun ho ↦ hnown b hb _ (ProverX64V3Clmul.Execute.SegWalk.inRange_of_lt b.1 hi) ho, hsr⟩
+    exact ⟨hs, fun ho ↦ hnown b hb _ (inRange_of_lt b.1 hi) ho, hsr⟩
   -- A handed block of the second step, handed by the composed one.
   have hlift2 : ∀ b : Region, Handed (c.S + 8) s2.σ s3.σ (InRegions s2.blocks) m2 m3 b.1 b.2 →
       Handed (c.S + 8) s1.σ s3.σ (InRegions s1.blocks) m1 m3 b.1 b.2 := by
@@ -200,10 +199,10 @@ theorem Step.trans_eb {eb1 eb2 : List Region} (hon1 : On c s1 L1 m1) (hon2 : On 
     · have hl : b ∈ s2.σ.live := (h1.live b).2 (.inr (by simp [ht1]))
       rcases h2.handed b (by simp [he2]) with hb2 | hd
       · exact htab2 b ht1 hb2
-      · exact Step.not_handed hon2 hl (htab2 b ht1) (hpos2 b hl) hd
+      · exact Step.not_handed hon2 hl (htab2 b ht1) (hpos2 b hl) hd (hpos2 b hl)
     · rcases h2.handed b (by simp [ht2]) with hb2 | hd
       · exact (hf b he1).1 hb2
-      · exact Step.not_handed hon2 (hlive1 b he1) (hf b he1).1 (hf b he1).2 hd
+      · exact Step.not_handed hon2 (hlive1 b he1) (hf b he1).1 (hf b he1).2 hd (hf b he1).2
     · exact h2.errNew b he2 ht2
 
 /-- **Two steps in turn**, from loop states the machine holds, the first without an error

@@ -10,20 +10,20 @@ public import ProverAsm.Runtime.PoolCarry
 
 `XHead.poolWay`: with the frees' end `XPoolDropped` (`XHead.poolDrop`) for the runtime `σ2` and the lines `l2` that the pool
 contract's `DrainEnd` returns, and the workers' array as `Woken` says from the view to the wait's `out`, what the code must keep for
-the next dispatch (`PoolWay`) holds at `.LBB507_105` for the frees' last runtime `σF` and the lines `l2`:
+the next dispatch (`PoolWayNew`) holds at `.LBB507_105` for the frees' last runtime `σF` and the lines `l2`:
 
-- at `out` (`XHead.wayOut`): the view's `PoolWay` (`XHead.wayView`), then the dispatch's step (`CallSince.dispatch`, from `RtStep`
+- at `out` (`XHead.wayOut`): the view's `PoolWayNew` (`XHead.wayView`), then the dispatch's step (`CallSince.dispatch`, from `RtStep`
   and `DrainEnd.saved`); the `Pool`'s `workers` and `len` words, the vtables' `call` slots, the statics, `WORKER_ID` and the words
   only the threads read are the view's (`DrainEnd.run`: none is a row, on `drain`'s stack, the counter or the counts, `LateFree` or
   `RtMem` at the view), the dispatcher's entry of the array too, so `Woken` gives the workers that started (`Woken.started`);
-- the release (`PoolWay.of_release`: its writes are `Pool` words from `p + 536`, none that `PoolWay` reads);
-- the fix-up (`PoolWay.of_writeL`: `IN_TASK`, the `XOR` table's length, its chunks' entries; not `σ2`'s by `XHead.tabRt`);
-- `dst`'s and the tasks' frees (`PoolWay.of_freeL`): each block is live at `σ2`, its bytes fresh at the entry, and no line of `l2`
+- the release (`PoolWayNew.of_release`: its writes are `Pool` words from `p + 536`, none that `PoolWayNew` reads);
+- the fix-up (`PoolWayNew.of_writeL`: `IN_TASK`, the `XOR` table's length, its chunks' entries; not `σ2`'s by `XHead.tabRt`);
+- `dst`'s and the tasks' frees (`PoolWayNew.of_freeL`): each block is live at `σ2`, its bytes fresh at the entry, and no line of `l2`
   (a line of `l2` is `RtMem` at the view, `RtStep`; the block's bytes are not).
 
-`PoolWay.of_writeL` (`XWay`) and `PoolWay.of_freeL` (`XDropWay`) are the writes and frees for any lines `l`; `of_writeG` and
+`PoolWayNew.of_writeL` (`XWay`) and `PoolWayNew.of_freeL` (`XDropWay`) are the writes and frees for any lines `l`; `of_writeG` and
 `of_freeG` are their `C.lines` instances. `xor_release'` keeps `Woken` of `ClaimRunIn.dispatch`; `xor_dropW` (`XPoolLines`) is
-`xor_drop` that ends in `XPoolDroppedW` (`XPoolDropped` and `PoolWay`).
+`xor_drop` that ends in `XPoolDroppedW` (`XPoolDropped` and `PoolWayNew`).
 
 Map for later shared pooled proofs (MUL, not used here): from its `POOL` test, MUL's pooled path is XOR's instruction for
 instruction, labels shifted by `+106` (`_45→_151`, `_46→_152`, `_48→_154`, `_50→_156`, `_52→_158`, `_54→_160`, `_55→_161`,
@@ -43,11 +43,11 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 
-/-- **`PoolWay` survives the release's writes**: words of the `Pool` from `p + 536` to `p + 560` (its locks and the panic's
-payload), none of which `PoolWay` reads; the runtime owns none (a byte it owns was loose at the entry, the pool's were not). -/
-theorem PoolWay.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtState} {l : Nat → BitVec 64 × Nat}
-    {d d' : DataMem} {W : BitVec 64 → Prop} (w : PoolWay rt C m σ l d) (hk : Kept d d') (hs : SameOutside d d' W)
-    (hW : ∀ q, W q → InRange (C.p + BitVec.ofNat 64 536) 24 q) : PoolWay rt C m σ l d' := by
+/-- **`PoolWayNew` survives the release's writes**: words of the `Pool` from `p + 536` to `p + 560` (its locks and the panic's
+payload), none of which `PoolWayNew` reads; the runtime owns none (a byte it owns was loose at the entry, the pool's were not). -/
+theorem PoolWayNew.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtState} {l : Nat → BitVec 64 × Nat}
+    {d d' : DataMem} {W : BitVec 64 → Prop} (w : PoolWayNew rt C m σ l d) (hk : Kept d d') (hs : SameOutside d d' W)
+    (hW : ∀ q, W q → InRange (C.p + BitVec.ofNat 64 536) 24 q) : PoolWayNew rt C m σ l d' := by
   have E := h.entry hT .xor
   have PP := h.pool hT
   have pnw : NoWrap C.p ProverAsm.Runtime.poolBytes := PP.pool.2.2.2.1
@@ -79,6 +79,7 @@ theorem PoolWay.of_release (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
   refine
     { since := w.since.trans (CallSince.write hk anw fun q hq ↦ hs q (hq.elim wkOff arrOff))
       live := w.live
+      new := w.new
       workers := w.workers.of_agree fun i hi ↦
         hs _ (wordOff (by unfold poolWorkers; omega) (by unfold poolWorkers; omega) i hi)
       len := w.len.of_agree fun i hi ↦
@@ -109,7 +110,7 @@ end
 
 @[expose] public section
 
-/-- **The pooled frees' end with the pool's way** (`XPoolDropped` and `PoolWay` for its last runtime `σF` and the lines `l2`). -/
+/-- **The pooled frees' end with the pool's way** (`XPoolDropped` and `PoolWayNew` for its last runtime `σF` and the lines `l2`). -/
 def XPoolDroppedW [Host] (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (hv hc : VecHdr) (dp : BitVec 64)
     (cp : Nat → BitVec 64) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (s95 stD : MachineState) : Prop :=
   ∃ (stE : MachineState) (σ1 : RtState) (d1 : DataMem) (σF : RtState),
@@ -123,7 +124,7 @@ def XPoolDroppedW [Host] (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : Ma
       stD.pc = Host.addrOf (K0 + b129Offset) ∧ reg stD.data .rsp = C.F ∧ stD.data.df = false ∧ reg stD.data .rbx = C.sf ∧
       reg stD.data .r14 = (C.Q .xor).pp ∧ RtAt rt σF stD.data.dmem ∧
       ∀ q, XTab C hc cp q → stD.data.dmem.get? q = stE.data.dmem.get? q) ∧
-    PoolWay rt C m σF l2 stD.data.dmem
+    PoolWayNew rt C m σF l2 stD.data.dmem
 
 end
 
@@ -215,7 +216,7 @@ theorem XHead.tabGot (hP : AppendCallPre rt S Sw Sd C m) {mL : MachineData}
       simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
     exact (r.liveW (by rw [r.call.live]; exact (r.rsz.live _ hmem).1) hq).2
 
-/-- **`PoolWay` at the wait's `out`** (x86-64): from the view `md` of `drain`'s call, whose `PoolWay` is the head's
+/-- **`PoolWayNew` at the wait's `out`** (x86-64): from the view `md` of `drain`'s call, whose `PoolWayNew` is the head's
 (`XHead.wayView`), the pool contract's `DrainEnd` to `dout` with the runtime `σ2` and the lines `l2`, and the workers' array as
 `Woken` says. -/
 theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW md0 md : MachineData}
@@ -226,11 +227,11 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
     (hE : DrainEnd Sd C.T job 0 (appendEff .drow cp (xLayout C hv dp cp).bytes (xLayout C hv dp cp).pos
       (xLayout C hv dp cp).len (xLayout C hv dp cp).n) (LateFree σ' C.wp C.T C.tbs) rt σ' C.tbs C.off C.lines md
       { md with dmem := dout } σ2 l2)
-    (hwk : Woken C.T C.wp σ'.thr md.dmem dout) : PoolWay rt C m σ2 l2 dout := by
+    (hwk : Woken C.T C.wp σ'.thr md.dmem dout) : PoolWayNew rt C m σ2 l2 dout := by
   have hP := h.toAppendCallPre
   have E := h.entry hT .xor
   have PP := h.pool hT
-  have w1 : PoolWay rt C m σ' C.lines md.dmem := r.wayView h hT x w hk hsm
+  have w1 : PoolWayNew rt C m σ' C.lines md.dmem := r.wayView h hT x w hk hsm
   have hE0 : EntrySince rt S C .xor m σ' mL.dmem :=
     ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
   have hthr : σ'.thr = C.σ.thr := hE0.threads.2
@@ -402,6 +403,10 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
   exact
     { since := w1.since.trans ds
       live := fun b hb hnl hnr ↦ hlive2 b (w1.live b hb hnl hnr) hnl
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ σ'.live
+        · exact w1.new b hb' hn q hq
+        · exact w1.since.loose (.inl (hE.step.2.2.2.2.2.1 b hb hb' q hq))
       workers := w1.workers.of_agree fun i hi ↦
         poolW (by unfold poolWorkers; omega) (by unfold poolWorkers; omega) (NativeRustcX64.Sym.Cfg.inRange_base_add hi)
       len := w1.len.of_agree fun i hi ↦
@@ -411,9 +416,9 @@ theorem XHead.wayOut (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW
       rt := hrt2
       tls := htls2 }
 
-/-- **`PoolWay` at the pooled frees' end** (x86-64): from `.LBB507_95` (`s95`, after the release `XRelW` from `dout`), with the view's
+/-- **`PoolWayNew` at the pooled frees' end** (x86-64): from `.LBB507_95` (`s95`, after the release `XRelW` from `dout`), with the view's
 `DrainEnd` to `dout` returning `σ2` and `l2` and the workers' array as `Woken` says, the frees' end `XPoolDropped` for that `σ2`
-has `PoolWay` for its last runtime `σF` and the lines `l2`. -/
+has `PoolWayNew` for its last runtime `σF` and the lines `l2`. -/
 theorem XHead.poolWay (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL mW md0 md : MachineData}
     (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL) (x : XWin C ((C.Q .xor).idx (C.Q .xor).P 0) mL mW)
     (w : XWoken C Sw mW md0) (hk : Kept md0.dmem md.dmem) (hsm : SameOutside md0.dmem md.dmem (InRange (C.F - 8#64) 8))
@@ -433,8 +438,8 @@ theorem XHead.poolWay (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
   obtain ⟨-, -, hlines2, hlive2, hown2, -, -⟩ := hE.step
   -- At the release's end.
   have pnw : NoWrap C.p ProverAsm.Runtime.poolBytes := PP.pool.2.2.2.1
-  have w95 : PoolWay rt C m σ2 l2 s95.data.dmem :=
-    PoolWay.of_release h hT (r.wayOut h hT x w hk hsm hrsp hrdi hjob hE hwk) hR.kept hR.same fun q hq ↦ by
+  have w95 : PoolWayNew rt C m σ2 l2 s95.data.dmem :=
+    PoolWayNew.of_release h hT (r.wayOut h hT x w hk hsm hrsp hrdi hjob hE hwk) hR.kept hR.same fun q hq ↦ by
       unfold NoWrap ProverAsm.Runtime.poolBytes at pnw
       rcases hq with hq | hq | hq <;> (unfold InRange at hq ⊢; bv_omega)
   -- At the fix-up's end.
@@ -453,8 +458,8 @@ theorem XHead.poolWay (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
     unfold NoWrap at this
     unfold InRange at *
     bv_omega
-  have wE : PoolWay rt C m σ2 l2 stE.data.dmem := by
-    refine PoolWay.of_writeL h hT .xor w95 hkE hsE fun q hq ↦ ?_
+  have wE : PoolWayNew rt C m σ2 l2 stE.data.dmem := by
+    refine PoolWayNew.of_writeL h hT .xor w95 hkE hsE fun q hq ↦ ?_
     have ht : XTab C hc cp q := by
       rcases hq with hq | hq | ⟨c, -, hc', hq⟩
       · exact .inl hq
@@ -489,11 +494,11 @@ theorem XHead.poolWay (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
     · exact .inl h1
     · exact .inr (.inl h1)
     · exact .inr (.inr ⟨b, CallG.mem_sfBlks (CallG.buf_sfBlk hb), hin⟩)
-  have w1 : PoolWay rt C m σ1 l2 d1 := by
+  have w1 : PoolWayNew rt C m σ1 l2 d1 := by
     rcases hdst with ⟨-, rfl, rfl⟩ | ⟨h0, x1⟩
     · exact wE
     · obtain ⟨hb2, hlb⟩ := blk (r.dst.live (Nat.pos_of_ne_zero h0)) dstF
-      exact PoolWay.of_freeL h hT wE x1 hb2 (fun q hq ↦ fresh_loose' (dstF q hq)) (fresh_ne hP dstF) hlb
+      exact PoolWayNew.of_freeL h hT wE x1 hb2 (fun q hq ↦ fresh_loose' (dstF q hq)) (fresh_ne hP dstF) hlb
   -- The tasks' free.
   rcases htask with ⟨-, rfl, rfl⟩ | ⟨h0, x2⟩
   · exact w1
@@ -508,13 +513,13 @@ theorem XHead.poolWay (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {mL m
       rcases hdst with ⟨-, rfl, -⟩ | ⟨-, x1⟩
       · exact hb2
       · rw [x1.live]; exact (List.mem_erase_of_ne h3).mpr hb2
-    exact PoolWay.of_freeL h hT w1 x2 hb1 (fun q hq ↦ fresh_loose' (tF q hq)) (fresh_ne hP tF) hlb
+    exact PoolWayNew.of_freeL h hT w1 x2 hb1 (fun q hq ↦ fresh_loose' (tF q hq)) (fresh_ne hP tF) hlb
 
 end
 
 end
 
-#guard_axioms PoolWay.of_release
+#guard_axioms PoolWayNew.of_release
 #guard_axioms XHead.wayOut
 #guard_axioms XHead.poolWay
 

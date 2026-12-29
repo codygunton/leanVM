@@ -80,7 +80,7 @@ theorem load_arg (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.r
     exact At2.clean_eq hrs hdA hA hb hcl hf _ (by omega))
 
 /-- **The argument's cell**: its lanes, the products with the power, the key's hash. -/
-theorem cell_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem cell_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 5) cell (Pc c) g st) : Goal k c 5 g st := by
   obtain ⟨hok, -⟩ := ok_cell
   obtain ⟨i, t, σ', hit, h26, hpow⟩ := hA.p
@@ -93,7 +93,7 @@ theorem cell_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
     rw [ofNat_toNat_lt (by omega)] at h1
     have h2 : t.growth = 0 := h1
     omega
-  refine At2.walk hp hA wCell ⟨rfl, trivial, trivial⟩
+  refine At2.walkA hr hp hA (in_arg he hr rfl rfl hbg h26 hit.lt) wCell ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · refine absurd ?_ hg0
     have hc1 : (SBool.cmp .eq .W64 (.var 36) (.lit 0)).eval (cell.envAt k g st.data) = true := hc.1

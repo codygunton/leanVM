@@ -11,7 +11,7 @@ next table's entry. The runtime's state for the frees is the one `DrainEnd` retu
 
 - `chunk_dsrc`: a byte of a chunk is `DSrc` (an old chunk of the `RowSet`, the old buffer's, or `Fresh` at the resize).
 - `RsRt` at the fix-up's end for `σ2`: `RtAt` from `RtStep` at the dispatch's end, through the release's writes (the `Pool`'s
-  words from `p + 536`, not `RtMem` at the view: `PoolWay.since`) and the fix-up's (`IN_TASK`, the table's length, the chunks'
+  words from `p + 536`, not `RtMem` at the view: `PoolWayNew.since`) and the fix-up's (`IN_TASK`, the table's length, the chunks'
   entries: the table's bytes, `TTab D.t`, not `RtMem` at the view). The frame and the header: mapped (`DrainEnd.saved`), not
   `σ2`'s, in no block live at `σ2`.
 - `dst` and the tasks' block are live at `σ2` (`RtStep`: live at `σ`, and no worker's line: their bytes are `DSrc`, `src_off`).
@@ -60,7 +60,7 @@ theorem drow_poolDrop (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite r
     {md : MachineData} (hKv : Kept st.data.dmem md.dmem)
     (hst : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
       md.dmem.get? q = st.data.dmem.get? q)
-    (hway : PoolWay rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
+    (hway : PoolWayNew rt C m σ l md.dmem) (hrsp : rspOf md = C.F - 8#64) (hrdi : reg md .rdi = C.p)
     {job : Job} (hjob : job.tasks = (tLayout D.t C hv dp cp).n) {dout : DataMem} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat}
     (hD : DrainEnd Sd C.T job 0 (appendEff .drow cp (tLayout D.t C hv dp cp).bytes (tLayout D.t C hv dp cp).pos
       (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
@@ -357,7 +357,7 @@ theorem AtDOpen.dropped (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell
       TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l ∧ DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st ∧
       JRaw D.t (tabKr D.t C m) rt S C m σT d0 σ hc cp dp dJ st.data ∧ Kept st.data.dmem (P.view K0 C Sd o.data).dmem ∧
       (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
-        (P.view K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWay rt C m σ l (P.view K0 C Sd o.data).dmem ∧
+        (P.view K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWayNew rt C m σ l (P.view K0 C Sd o.data).dmem ∧
       rspOf (P.view K0 C Sd o.data) = C.F - 8#64 ∧ reg (P.view K0 C Sd o.data) .rdi = C.p ∧
       Eventually (step1 Host.exe) (fun stD ↦ ∃ (s s' : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
         s'.pc = Kraken.label! D.lEnd ∧ DOut P K0 C.p C.F s ∧ XRelW C.p C.F s.data.dmem s'.data ∧

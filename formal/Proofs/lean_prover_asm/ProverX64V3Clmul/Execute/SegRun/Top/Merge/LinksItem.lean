@@ -90,7 +90,7 @@ structure Vecs (x : Nat) (d : DataMem) : Prop where
   len : WordAt d (P.c.R + 168#64) 8 (P.T.val x).length
 
 /-- **At `2882`**: item `v`, bucket `x`, is the segment's own; its key's hash in the registers. -/
-structure Probe (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
+structure Probe [ObPin] (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
   at' : P.At d0 2882 v v (v + 1) st
   scan : LScan P.T P.ctrl (gh st.data []) G j0 (v + 1)
   item : (lview P.T).fullList[v]? = some x
@@ -108,7 +108,7 @@ structure Probe (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
   mm0 : ∃ a, Vec2 (st.data.zmms.get512 .mm0) a a ∧ H2W a (itemKey P.T x).toNat
 
 /-- **At `2968`**: item `v`'s links moved, its `Vec` not freed yet. -/
-structure Moved (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
+structure Moved [ObPin] (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
   at' : P.At d0 2968 v (v + 1) (v + 1) st
   scan : LScan P.T P.ctrl (gh st.data []) G j0 (v + 1)
   item : (lview P.T).fullList[v]? = some x
@@ -203,7 +203,7 @@ theorem LoopP.links_skip (hP : P.Ok d0) (hx : (lview P.T).fullList[v]? = some x)
   exact ite_eq_right fun h ↦ absurd h.1 (by decide)
 
 /-- **The item's block is live** while its `Vec` is not freed. -/
-theorem LoopP.St.item_blk {bl : List Region} {σ : RtState} {tb : Option GPowHdr} {mo : Mem GPow}
+theorem LoopP.St.item_blk [ObPin] {bl : List Region} {σ : RtState} {tb : Option GPowHdr} {mo : Mem GPow}
     (h : P.St i bl σ tb (P.left v) mo st) (hx : (lview P.T).fullList[v]? = some x) (hc : (P.lvh x).cap ≠ 0) :
     ((P.lvh x).ptr, 4 * (P.lvh x).cap.toNat) ∈ P.left v ∧
       ((P.lvh x).ptr, 4 * (P.lvh x).cap.toNat) ∈ σ.live := by
@@ -215,7 +215,7 @@ theorem LoopP.St.item_blk {bl : List Region} {σ : RtState} {tb : Option GPowHdr
   exact ⟨h1, h.env.base.sofar.live_of_lv (List.mem_append_right _ (List.mem_append_right _ h1))⟩
 
 /-- **The item** (`2848`): the probe next if its key is the segment's own (`kP`), else its `Vec`'s free (`kM`). -/
-theorem LoopP.Item.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
+theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
     (h : P.Item d0 v G j0 x st) (kP : ∀ st', P.Probe d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kM : ∀ st', P.Moved d0 v G j0 x st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
@@ -393,7 +393,7 @@ theorem LoopP.Item.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImag
     exact own wItem_own hm hpc (hown.mpr (.inr ⟨by omega, e1⟩))
 
 /-- **The item's `Vec` freed** (`2968` to `2822`): the head, one more item done. -/
-theorem LoopP.Moved.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.Moved.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (hfree : FreeSpec P.c.rt (P.c.S + walkFrame)) (hP : P.Ok d0) (h : P.Moved d0 v G j0 x st)
     (kH : ∀ st', P.Head d0 (v + 1) G j0 st' → Eventually (step1 Host.exe) R st') : Eventually
         (step1 Host.exe) R st := by

@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.TabEntry
 public meta import ProverX64V3Clmul.Trace.Append.Body.TabEntry
 
@@ -17,6 +19,8 @@ fourth of `Tbl.all`). Its entry and tasks' loop are blocks 391 to 401, with bloc
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -93,11 +97,11 @@ theorem deref_next_start (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd
 
 /-- **From the `DEREF` table's entry to its tasks' end** (x86-64): `deref_next_start`, then `tab_tasks_at` under `grow_one`'s
 contract: the tasks' end `.LBB507_330` (`TabEndAt`, from the machine `st.data` at the entry), or a stop. -/
-theorem deref_next_tasks (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S)
+theorem deref_next_tasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt .set .deref (K0 + b391Offset) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt .deref (K0 + b391Offset) rt S C m st.data σF l st' ∨ AtStop st') st :=
-  (deref_next_start hcode h hs).bind fun _ h1 ↦ tab_tasks_at (derefTSeg_placed hcode) deref_loopCode hgrow h1
+    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt .deref (K0 + b391Offset) rt S C m st.data σF l st' ∨ Stp st') st :=
+  (deref_next_start hcode h hs).bind fun _ h1 ↦ tab_tasks_at (Stp := Stp) (derefTSeg_placed hcode) deref_loopCode hgrow h1
 
 end
 

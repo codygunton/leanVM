@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.MulResize
 public import ProverX64V3Clmul.Trace.Append.Body.Tls
 public import Elf.X64.Sym.WalkCmd
@@ -27,6 +29,8 @@ public meta import ProverX64V3Clmul.Trace.Append.States
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -77,15 +81,15 @@ variable [Host]
 
 /-- **A table's resize and copy, to the job**, or a stop: its code placed (`Tab.At`), its walks at the layout `Y` (`RszAs`,
 `CopyAs`). -/
-theorem tab_to_jobR {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hC : CopyAs Y.c T Y.cc) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
-    (hfail : FailStops T) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem tab_to_jobR {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hC : CopyAs Y.c T Y.cc) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
+    (hfail : FailStops Stp T) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJobR Y k rt S m0 K X st' ∨ AtStop st') st := by
-  refine Eventually.bind (tab_resizeR hR hfail hT.seg hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
+    Eventually (step1 Host.exe) (fun st' ↦ MJobR Y k rt S m0 K X st' ∨ Stp st') st := by
+  refine Eventually.bind (tab_resizeR (Stp := Stp) hR hfail hT.seg hT.rsv hmal hres hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, hc, cp, hs, hrsp, hdf, hr12, ⟨hpc, h0, hrbp, hr13⟩ | ⟨hpc, h0, hrax, hr13⟩⟩ | h1
-  · refine (copy_specR hC hT.seg hT.fail2 hmal hy
+  · refine (copy_specR (Stp := Stp) hC hT.seg hT.fail2 hmal hy
       ⟨hpc, h0, σ, hc, cp, hs, hrsp, hdf, hrbp, hr13⟩ rfl).mono fun st' h' ↦ h'.imp_left ?_
     rintro ⟨dp, hpc', σ', hc', cp', hcs, hrsp', hdf', hrax', hr13', -, hr12'⟩
     exact ⟨hpc', σ', hc', cp', dp, hcs.ast, hcs.dstOk', hrsp', hdf', hrax', hr13', fun hb ↦ hr12'.trans (hr12 hb)⟩
@@ -93,22 +97,22 @@ theorem tab_to_jobR {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hC : CopyAs Y.c T Y
   · exact .done _ (.inr h1)
 
 /-- `tab_to_jobR` for a table with no register renamed: its walks `Tab.RszOk`, `MalOk`, `Tab.CopyOk`. -/
-theorem tab_to_job {T : Tab} (hR : T.RszOk) (hM : MalOk T) (hC : T.CopyOk) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
+theorem tab_to_job {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hR : T.RszOk) (hM : MalOk T) (hC : T.CopyOk) {k k1 k2 k3 : Nat} (hT : T.At k k1 k2 k3)
     {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob k rt S m0 K X st' ∨ AtStop st') st :=
-  (tab_to_jobR (hR.as hM) (tab_copyOk hC).as hT (hR.failStops hT.fail) hmal hres hy hx hi h).mono fun _ h' ↦ h'.imp_left fun
+    Eventually (step1 Host.exe) (fun st' ↦ MJob k rt S m0 K X st' ∨ Stp st') st :=
+  (tab_to_jobR (Stp := Stp) (hR.as hM) (tab_copyOk hC).as hT (hR.failStops (Stp := Stp) hT.fail) hmal hres hy hx hi h).mono fun _ h' ↦ h'.imp_left fun
     ⟨hpc, σ, hc, cp, dp, h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨hpc, σ, hc, cp, dp, h1, h2, h3, h4, h5, h6, h7 rfl⟩
 
 /-- **`MUL`'s resize and copy, to the job** (`tab_to_job` at the `MUL` table's code), or a stop. -/
-theorem mul_to_job {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem mul_to_job {Stp : MachineState → Prop} [AllocEnds Stp] {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b141Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ AtStop st') st :=
-  tab_to_job mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode) hmal hres hy hx hi h
+    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b141Offset) rt S m0 K X st' ∨ Stp st') st :=
+  tab_to_job (Stp := Stp) mulTab_rszOk mulMalOk mulTab_copyOk (mulTab_at hcode) hmal hres hy hx hi h
 
 /-- **A table's job's words**: from the job to `IN_TASK`'s test (directive 214), R12 kept, for a table's code `seg` whose walk
 there is `MUL`'s (`hW`). -/

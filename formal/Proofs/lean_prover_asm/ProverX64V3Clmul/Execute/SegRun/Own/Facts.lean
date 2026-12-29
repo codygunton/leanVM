@@ -191,7 +191,7 @@ variable {A : Type} [Host]
 /-- From cut `j` at `st`: the return, a stop, or a cut of lower measure. -/
 def Goal (ρ : RunCfg) (k : Nat) (c : Call A) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually ρ.tr (fun st' ↦ Q ρ c st' ∨ ∃ j' g',
-    At2 k c.m0 frameSize (Out c) (heap c j') (node j') (fact c j') g' st' ∧
+    At2 k c.m0 frameSize (Out c) (heap c j') (node j') (fact c j') g' st' c.fr.rel ∧
       μ c j' g' st'.data < μ c j g st.data) st
 
 end

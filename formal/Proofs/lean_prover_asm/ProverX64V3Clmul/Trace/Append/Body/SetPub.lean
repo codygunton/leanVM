@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.SetJob
 public import ProverX64V3Clmul.Trace.Append.Publish
 public import Elf.X64.Sym.WalkCmd
@@ -22,12 +24,14 @@ stored there (`SJobAt`), not in R15; R13 and R15 are kept. The memory changes on
 `wSetPub` on `pubSeg` (the main branch's segment, blocks 305 to 315).
 
 `set_end_pub`: from the `SET` table's tasks' end (`SetEndAt`), `set_end_words` and then `set_pub_head`: to `SInline` or `SPool`,
-with two threads or more `PoolWay` at the job's runtime there; or a stop. `TOPOLOGY`'s bytes are among the bytes the resize keeps
+with two threads or more `PoolWayNew` at the job's runtime there; or a stop. `TOPOLOGY`'s bytes are among the bytes the resize keeps
 (`setKr`, from `PubEntry.pubK`, not `IN_TASK` by `PubPre.itStatics`), so they are the entry's (`PubPre.topo`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -120,9 +124,9 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 `AppendCallSite`, the pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the loop's end
 (`LoopRt`, `TFrame`, `DoneAt` at the runtime `σT`); then the resize, the copy, the job's head and `IN_TASK`'s test, to the `SET`
 table's inline path (`SInline`) or `POOL`'s test (`SPool`), for the resize's context `tblCtx C .set` at the tasks' end and the
-job's runtime `σ`, with two threads or more `PoolWay` at `σ`; or a stop. -/
-theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
+job's runtime `σ`, with two threads or more `PoolWayNew` at `σ`; or a stop. -/
+theorem set_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
@@ -131,7 +135,7 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
       Eventually (step1 Host.exe) (fun st' ↦ (∃ σ,
         (SInline K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st' ∨
           SPool K0 rt S m (setKr C m) (tblCtx C .set σT st.data.dmem) C.T σ st') ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
+        (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -151,7 +155,7 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
     ⟨hpe.pubK _ (.inl (.inl (inRange_off0 hi (by decide)))), fun hin ↦ by
       have e := eq_of_inRange_one hin
       exact hitSt (e ▸ .inl (inRange_off0 hi (by decide)))⟩
-  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_words hcode hmal hres h hE
+  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_words (Stp := Stp) hcode hmal hres h hE
   refine ⟨σT, hv, hl, hfr, hdone, hw.bind fun st4 h4 ↦ ?_⟩
   rcases h4 with ⟨r15, σ, h4, hway, hit4, hown4⟩ | h4
   swap
@@ -160,8 +164,8 @@ theorem set_end_pub (hcode : Placed code K0) (hmal : MallocSpec rt S)
     SJobAt.keepK h4 hF (g.keepLow _ (hK i hi')) (hK i hi')
   refine (set_pub_head hcode hF h4 hit4 htopo4 hpe.tlt hpub.topoNw hitLow (fun i hi' ↦ g.keepLow _ (hK i hi'))
     hitSt).mono fun st5 ⟨h5, hk5, hs5⟩ ↦ .inl ⟨σ, h5.symm, fun hT2 ↦ ?_⟩
-  -- `PoolWay` after `IN_TASK`'s write: `IN_TASK` is not `σ`'s and is apart from the GOT slots.
-  refine PoolWay.of_writeL h hT2 .set (hway hT2) hk5 hs5 fun q hq ↦ ?_
+  -- `PoolWayNew` after `IN_TASK`'s write: `IN_TASK` is not `σ`'s and is apart from the GOT slots.
+  refine PoolWayNew.of_writeL h hT2 .set (hway hT2) hk5 hs5 fun q hq ↦ ?_
   have e : q = C.it := eq_of_inRange_one hq
   subst e
   exact ⟨.inr (.inr (.inl hii)), hown4, hfx.2.2.2.2⟩

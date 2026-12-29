@@ -46,7 +46,7 @@ theorem RtNow.heapish_in {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : Mac
 
 /-- **The runtime after `free`** of the function's block `q`. -/
 theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVec 64 × Nat)}
-    {d1 d2 : MachineData} {S : Nat} (hrt : RtNow c σ' (q :: bl) d1) (hk : Kept c.m0.dmem d1.dmem)
+    {d1 d2 : MachineData} {S : Nat} (hrt : RtNow c σ' (q :: bl) d1) (hk : c.fr.Keeps d1)
     (hpost : RtPostRel c.rt S σ' σ'' (InRange q.1 q.2) (InRange q.1 q.2) d1 d2) (hlive : σ''.live = σ'.live.erase q)
     (hh : HoleKept d1 d2) : RtNow c σ'' bl d2 := by
   have hl : σ''.live = bl ++ c.σ.live := by
@@ -55,7 +55,7 @@ theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVe
     hrt.hole.trans hh, hrt.threads.trans hpost.threads⟩, hl⟩
   · rcases hpost.2.2.2.2.1 p hp with h | h | h
     · exact hrt.own p h
-    · exact .inr (unm_of_kept hk h)
+    · exact Fr.Keeps.heapish hk h
     · exact hrt.heapish_in (List.mem_cons_self ..) h
   · obtain ⟨h1, h2, h3⟩ := hrt.handed b (List.mem_cons_of_mem _ hb)
     have hbl : b ∈ σ''.live := by rw [hl]; exact List.mem_append_left _ hb
@@ -93,16 +93,16 @@ theorem out_gift {p : BitVec 64} (h : InRange c.out 16 p) : ¬scratchRet c.m0 (c
 omit he in
 /-- **The runtime's `Frame` from the entry** to a state with the runtime at `σ'`, whose memory changed only where the call may write. -/
 theorem frame_of {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
-    (hrt : RtNow c σ' bl d) (hk : Kept c.m0.dmem d.dmem) (hs : Same c d) :
+    (hrt : RtNow c σ' bl d) (hk : c.fr.Keeps d) (hs : Same c d) :
     Frame c.rt c.σ σ' (scratch c.m0 (c.S + ownFrame)) (InRange c.out 16) c.m0 d :=
-  ⟨fun p _ ↦ hk p, hrt.at'.1, hrt.at'.2.1, hs, fun p hp => (hrt.own p hp).imp_right .inl, hrt.at'.2.2, hrt.threads⟩
+  ⟨fun _ hp ↦ hk.getRt fun h ↦ hp (.inl h), hrt.at'.1, hrt.at'.2.1, hs, fun p hp => (hrt.own p hp).imp_right .inl, hrt.at'.2.2, hrt.threads⟩
 
 /-- **`OwnPost`** from the runtime's `Frame` to `d`, its bytes heapish and its live blocks the
-caller's, the callee-saved registers kept, the result's two words `resLoV`, `resHiV` at the
+caller's, the callee-saved registers kept, the result data memory, the result's two words `resLoV`, `resHiV` at the
 result, the hole left alone. -/
 theorem own_post {σ' : RtState} {d : MachineData}
     (hsv : ∀ r, calleeSaved r = true → d.regs.get64 r = c.m0.regs.get64 r)
-    (hk : Kept c.m0.dmem d.dmem) (hf : Frame c.rt c.σ σ' (scratch c.m0 (c.S + ownFrame)) (InRange c.out 16) c.m0 d)
+    (hk : Mapped d.dmem c.out 16) (hf : Frame c.rt c.σ σ' (scratch c.m0 (c.S + ownFrame)) (InRange c.out 16) c.m0 d)
     (hown : ∀ p, σ'.own p → Heapish c p) (hlive : σ'.live = c.σ.live) {g : Nat → BitVec 64}
     (h25 : g 25 = BitVec.ofNat 64 (wordOf c.m0.dmem (c.pr + BitVec.ofNat 64 24) 8))
     (h26 : g 26 = BitVec.ofNat 64 (wordOf c.m0.dmem (c.pr + BitVec.ofNat 64 88) 8))
@@ -117,7 +117,9 @@ theorem own_post {σ' : RtState} {d : MachineData}
   have m2 : max (nf32 c.p (reg c.m0 .rdx).toNat) ProverAsm.Model.Segments.low < 2 ^ 32 := by
     have : nf32 c.p (reg c.m0 .rdx).toNat < 2 ^ 32 := Nat.mod_lt _ (by decide)
     omega
-  exact ⟨σ', RtPost.of_frame_rt hsv hf (fun _ h => h) fun p _ hp => hk p hp, fun a ha => hown a ha,
+  exact ⟨σ', RtPost.of_frame_rt hsv hf (fun _ h => h) fun p hp _ => by
+    obtain ⟨i, hi, rfl⟩ := inRange_addr hp
+    exact hk i hi, fun a ha => hown a ha,
     fun b => by rw [hlive],
     own32_words hlo hhi m0 m2 (resLoV_toNat he h25 h26) (resHiV_toNat he h25 h26), hdf, hh⟩
 

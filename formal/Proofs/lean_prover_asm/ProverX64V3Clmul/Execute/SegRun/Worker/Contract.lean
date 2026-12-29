@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Worker.OutRows
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Pools
@@ -387,6 +388,9 @@ structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (
   /-- The segment fresh, as `segInit` builds it: no rows recorded (the prologue's empty `RowSet`
   matches it), no pending counts, no bump. -/
   fresh : x.2.2.1.rows = (fun _ ↦ 0) ∧ x.2.2.1.pending = #[] ∧ x.2.2.1.nbump = 0
+  /-- The run's six tables of rows new: the chunks' `Vec` of each is `Vec::new`'s, at the dangling address `8`. So the tables that
+  the walk leaves are aligned (`RowTable.Aligned`), which `ObjsAt`'s heap does not say. -/
+  rowsNew : ∀ t < 6, WordAt m.dmem (reg m .rcx + BitVec.ofNat 64 (56 + 32 * t)) 8 8
   live : BlocksLive σ m.dmem bl
   disj : Disjoint ([(reg m .rdi, walkResBytes), (reg m .rdx, segBytes), (reg m .rcx, runBytes),
     (reg m .r8, 24)] ++ bl)
@@ -589,7 +593,7 @@ stack, the runtime's memory and each other (`OutPlace`), the runtime takes the b
 alone (`HoleKept`: its only calls are `free`'s, whose post states it, and its own writes are to
 data memory). -/
 def OutDropSpec [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (g : SegOut) bl, SpecOrAlloc (Kraken.label! ExecuteRunVec2.entryLabel)
+  ∀ σ (g : SegOut) bl, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! ExecuteRunVec2.entryLabel)
     (fun m ↦ RtPre rt S σ m ∧ m.df = false ∧ (∃ x, OutAt m.dmem (reg m .rdi) x g) ∧
       K.Heap m.dmem (reg m .rdi) (reg m .rdi + 288#64) (reg m .rdi + 560#64) g.1 g.2.1 g.2.2 bl ∧
       BlocksLive σ m.dmem bl ∧ Disjoint bl ∧ OutPlace σ m S bl)

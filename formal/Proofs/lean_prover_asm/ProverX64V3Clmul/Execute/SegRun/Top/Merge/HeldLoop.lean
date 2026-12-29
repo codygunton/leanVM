@@ -49,7 +49,7 @@ def StopQ [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (
     (hi ≤ k ∧ HeldOk c p n j yp ∨ k < hi ∧ ¬ HeldOk c p n j yp)
 
 /-- At `cEndScan`. -/
-def EndP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def EndP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   MapP c s t yp p n j es' bl own tb lines g m ∧ StopQ c yp p n j g m.dmem
@@ -91,7 +91,7 @@ variable {x : HX} {k : Nat} {g : Nat → BitVec 64} {st : MachineState} {R : Mac
     k < x.hi ∧ ¬ HeldOk x.c x.p x.n x.j x.yp)
 
 /-- **The comparison**: the next cell (`kL`) or the scan's end at a difference (`kE`). -/
-theorem cmp_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem cmp_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cCmpCells (x.CmpQ k) g st) (kE : x.Co cEndScan x.EndQ R)
     (kL : x.Co cHeldLoop (fun g _ ↦ x.Lp (k + 1) g) R) : Eventually (step1 Host.exe) R st := by
   obtain ⟨-, -, -, -, -, -, -, -, hI, h1, h2⟩ := id hA.2.p
@@ -162,7 +162,7 @@ theorem cmp_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
 
 /-- **The loop's head**: the end (`kE`), or cell `k`: the overlay's probe (`kO`), the arguments' if
 the overlay is empty (`kA`), the comparison if both are (`kC`). -/
-theorem loop_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem loop_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cHeldLoop (fun g _ ↦ x.Lp k g) g st) (kE : x.Co cEndScan x.EndQ R)
     (kO : ∀ n, x.Co cOvProbe0
       (x.Ov0Q k (x.OT.mask + 1) n (foldHash k &&& x.OT.mask) 0) R)
@@ -257,7 +257,7 @@ theorem loop_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     rw [eval_foldS hkey hk32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (foldHash_lt k)]
 
 /-- **The scan** from its head, by induction on the cells left. -/
-theorem loop_walk (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem loop_walk [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kE : x.Co cEndScan x.EndQ R) :
     ∀ N k, x.fin - k < N → x.Co cHeldLoop (fun g _ ↦ x.Lp k g) R := by
   intro N
@@ -293,7 +293,7 @@ variable {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
   {lines : Nat → BitVec 64 × Nat} {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The scan of `held`'s cells** (`2543` to `2683`), output `j` not the last. -/
-theorem held_scan (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem held_scan [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hne : j + 1 ≠ segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cArgsRet
       (MapP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}

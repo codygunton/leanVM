@@ -129,28 +129,28 @@ theorem wrs_eq (c : Ctx) : wrs c = [(c.R - 8#64, 2456), (c.res, walkResBytes),
     (c.ma, WalkMem.memBytes), (c.ra, runBytes), (c.la, 24)] := rfl
 
 /-- **`A` is apart from the writable regions** (`HeadA.objs`). -/
-theorem HeadA.wrs_A {σ : RtState} {a : BitVec 64} {d : DataMem}
+theorem HeadA.wrs_A [ObPin] {σ : RtState} {a : BitVec 64} {d : DataMem}
     (hH : HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb d) :
     ∀ w ∈ wrs c, Apart w.1 w.2 a (8 * min p.at2.cursors.length p.dcur.length) := fun w hw ↦
   (List.pairwise_append.mp hH.objs.1.2).2.2 w
     (List.mem_append_left _ (List.mem_append_left _ (wrs_eq c ▸ hw))) _ (List.mem_singleton_self _)
 
 /-- **A function block is apart from the writable regions** (`HeadA.objs`). -/
-theorem HeadA.wrs_own {σ : RtState} {xb : List Region} {d : DataMem}
+theorem HeadA.wrs_own [ObPin] {σ : RtState} {xb : List Region} {d : DataMem}
     (hH : HeadA c s t yp p n j es' bl own xb σ tb d) {K : Region} (hK : K ∈ own) :
     ∀ w ∈ wrs c, Apart w.1 w.2 K.1 K.2 := fun w hw ↦
   (List.pairwise_append.mp (List.pairwise_append.mp hH.objs.1.2).1).2.2 w
     (List.mem_append_left _ (wrs_eq c ▸ hw)) K hK
 
 /-- **`A`'s bytes are outer memory.** -/
-theorem HeadA.out_A (hL : Layout c) {σ : RtState} {a : BitVec 64} {d : DataMem}
+theorem HeadA.out_A [ObPin] (hL : Layout c) {σ : RtState} {a : BitVec 64} {d : DataMem}
     (hH : HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb d)
     {q : BitVec 64} (hq : InRange a (8 * min p.at2.cursors.length p.dcur.length) q) : Out c q :=
   out_of_apart hL (x := (a, 8 * min p.at2.cursors.length p.dcur.length))
     (hH.objs.1.1 _ (List.mem_append_right _ (List.mem_singleton_self _))) hH.wrs_A hq
 
 /-- **No byte of the frame's first `2448` is `A`'s** (`HeadA.objs`). -/
-theorem HeadA.frameA {σ : RtState} {a : BitVec 64} {d : DataMem}
+theorem HeadA.frameA [ObPin] {σ : RtState} {a : BitVec 64} {d : DataMem}
     (hH : HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb d)
     {u : Nat} (hu : u < 2448) :
     ¬ InRange a (8 * min p.at2.cursors.length p.dcur.length) (c.R + BitVec.ofNat 64 u) :=
@@ -161,7 +161,7 @@ theorem HeadA.frameA {σ : RtState} {a : BitVec 64} {d : DataMem}
     (hH.sofar.frame_hi (inRange_off0 hu))
 
 /-- **A frame word off `128` stays across `AWrites`.** -/
-theorem HeadA.frame_keep {σ : RtState} {a : BitVec 64} {d0 d : DataMem}
+theorem HeadA.frame_keep [ObPin] {σ : RtState} {a : BitVec 64} {d0 d : DataMem}
     (hH : HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb d0)
     (hso : SameOutside d0 d (AWrites c a (min p.at2.cursors.length p.dcur.length))) {o k v : Nat}
     (hw : WordAt d0 (c.R + BitVec.ofNat 64 o) k v) (hon : o + k ≤ 2448)
@@ -175,7 +175,7 @@ theorem HeadA.frame_keep {σ : RtState} {a : BitVec 64} {d0 d : DataMem}
 
 /-- **`LoopA` now**: `HeadA` (`HeadA.keep`) and the frame's words (`HeadA.frame_keep`) at the
 machine's memory. -/
-theorem LoopA.now (hL : Layout c) {x : Nat} {g : Nat → BitVec 64} {m : MachineData}
+theorem LoopA.now [ObPin] (hL : Layout c) {x : Nat} {g : Nat → BitVec 64} {m : MachineData}
     (h : LoopA c s t yp p n j es' bl own tb lines x g m) :
     ∃ (σ' : RtState) (a wd wc : BitVec 64), a ≠ 0 ∧
       HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ' tb
@@ -233,7 +233,7 @@ theorem win_of_live (hL : Layout c) {σ : RtState} {lv : List Region} {d : DataM
 /-- **The copy loops' windows are fresh** (`Fresh2` from region `14`) at a template with windows
 of `sz` bytes at byte offset `x` over `dcur` (`wd`, the frame's word `256`), `at2.cursors` (`wc`,
 `480`) and `A`, output `j` (ghost `45`) at the frame's word `176`, with `HeadA` at the memory. -/
-theorem fresh_loopA (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+theorem fresh_loopA [ObPin] (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {B : Cut2} {i : Nat} {regs : List (Reg64 × Sym)} {al : List (Sym × Nat × Int)}
     {vregs : List (RegMm × List Sym)} {sz : Nat}
     (hB : B = Serial.sc i regs hw [outR, (46, sz), (47, sz), (48, sz)] al [14, 15] [] vregs)
@@ -387,7 +387,7 @@ theorem fresh_loopA (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg
 /-- **A store's value is `start(b)`'s cursor**: over a template's windows at byte offset `x` (region
 `14` over `dcur`, `15` over `at2.cursors`, ghost `50` `b`) with `HeadA` at its memory, the value
 at window offset `o` is entry `(x + o) / 8`'s. -/
-theorem store_entry {E : Env} {xb : List Region} {σ : RtState}
+theorem store_entry [ObPin] {E : Env} {xb : List Region} {σ : RtState}
     (hH : HeadA c s t yp p n j es' bl own xb σ tb E.mem0) {wd wc : BitVec 64}
     (h256 : WordAt E.mem0 (c.R + 256#64) 8 wd.toNat) (h480 : WordAt E.mem0 (c.R + 480#64) 8 wc.toNat)
     {x o i : Nat} (hxo : x + o = 8 * i) (hi : i < min p.at2.cursors.length p.dcur.length)
@@ -420,7 +420,7 @@ theorem store_entry {E : Env} {xb : List Region} {σ : RtState}
 (memory `m'`) that changes only `A`'s window (`sz` bytes at ghost `48`) and stores `k` entries from
 entry `x / 8`: `A` filled to `x / 8 + k`, memory since `cAllocA` changed only in `AWrites`, the
 frame's words. -/
-theorem LoopA.write {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
+theorem LoopA.write [ObPin] {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
     (h : LoopA c s t yp p n j es' bl own tb lines x g m) {sz k : Nat}
     (hxs : x + sz ≤ 8 * min p.at2.cursors.length p.dcur.length) (hk' : Kept m.dmem m'.dmem)
     (hso' : SameOutside m.dmem m'.dmem fun q ↦ ∃ i < sz, q = g 48 + BitVec.ofNat 64 i)
@@ -481,7 +481,7 @@ theorem LoopA.write {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
 /-- **`LoopA` at the next offset** `x' = x + 8 k` after a loop's leaf (`LoopA.write`), the ghosts
 `g'` with output `j`'s and `b` kept and the windows at the frame's words plus `x'` (`hwin`, at the
 leaf's source memory `m`). -/
-theorem LoopA.next {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
+theorem LoopA.next [ObPin] {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
     (h : LoopA c s t yp p n j es' bl own tb lines x g m) {sz k : Nat}
     (hxs : x + sz ≤ 8 * min p.at2.cursors.length p.dcur.length) (hk' : Kept m.dmem m'.dmem)
     (hso' : SameOutside m.dmem m'.dmem fun q ↦ ∃ i < sz, q = g 48 + BitVec.ofNat 64 i)
@@ -506,7 +506,7 @@ theorem LoopA.next {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
 /-- **The loops' end** after a loop's leaf that fills the last entries (`x + 8 k = 8 nn`, `0 < nn`):
 `HeadA` at the leaf's memory (`HeadA.keep`), `end`'s block filled (`AEnd`), the lines off the
 blocks, `A`'s bytes off the environments and the kit, output `j` at the frame's word `176`, `b`. -/
-theorem LoopA.final (hL : Layout c) {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
+theorem LoopA.final [ObPin] (hL : Layout c) {x : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
     (h : LoopA c s t yp p n j es' bl own tb lines x g m) {sz k : Nat}
     (hxs : x + sz ≤ 8 * min p.at2.cursors.length p.dcur.length) (hk' : Kept m.dmem m'.dmem)
     (hso' : SameOutside m.dmem m'.dmem fun q ↦ ∃ i < sz, q = g 48 + BitVec.ofNat 64 i)
@@ -556,7 +556,7 @@ theorem cov_win {A B : Cut2} {E E' : Env} {g g' : Nat → BitVec 64} {w : Nat ×
 /-- **A leaf into a copy loop's template** `B` (`cVecA` or `cOneA`: windows of `sz` bytes at the
 frame's words `256`, `480`, `128` plus `X`): `At2` at `B` from `LoopA` at the leaf's memory with
 `X` at the byte offset `x`, the edge `hok` and its cover `hcov`. -/
-theorem loopA_next (hL : Layout c) {it : BitVec 64} {A : Cut2}
+theorem loopA_next [ObPin] (hL : Layout c) {it : BitVec 64} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hg : BaseG c it g) (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel) {S : SState}
     (hm : Match (A.envAt c.k g st.data) S st'.data) {B : Cut2} {i : Nat}

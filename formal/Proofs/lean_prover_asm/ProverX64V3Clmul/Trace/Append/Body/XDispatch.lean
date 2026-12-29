@@ -18,8 +18,8 @@ of block 54 (`AtXOpen`, reached by `append_xopen`). Its sequential view of `drai
 view), a `drain` entry (`AtXOpen.viewEntry`). It is no state of a run: the opening's `QuietOpen` says what the real runs reach.
 
 `xor_dispatch` applies the contract (`Opening.dispatchAt`, `ClaimRunIn.dispatch`) from `o`, for the caller's lock state (`XHead`,
-`XOpenSt`: one runtime state `σ'` and one set of lines `C.lines` for the opening, the wake, `PoolWay`, `JobOk` and the end). All of
-`Opening` is proved at the view: `PoolWay` (`XHead.wayView`), `SiteOn` (the wait's slots `F + 8` and `F + 24`: `xwait_slots`; no
+`XOpenSt`: one runtime state `σ'` and one set of lines `C.lines` for the opening, the wake, `PoolWayNew`, `JobOk` and the end). All of
+`Opening` is proved at the view: `PoolWayNew` (`XHead.wayView`), `SiteOn` (the wait's slots `F + 8` and `F + 24`: `xwait_slots`; no
 `priv`), `QuietOpen` (`AtXOpen.quietOpen`), `QuietWait` (`xor_quiet`, its `hJ` by `Open.saved_of`, its site by `xwaitCtx_ok`), the
 job's words, the counter, `entry` and `exited` (`AtXDrainEntry.facts`), the counter's room, `StopsOk` (`stopsOk_false`: the claims
 have no stop). The claims' side is the `XOR` trampoline's: `ClaimRunIn` (`Drow.trampoline_in`), `Confined` (`XHead.confinedR`), the

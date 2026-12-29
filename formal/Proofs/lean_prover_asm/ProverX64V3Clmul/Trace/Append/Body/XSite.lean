@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.XPost
 the wait. `PSite.Ok` is what is checked of the pinned code there, each a decision on the code. `PSite.Code`: the walks of `POOL`'s test, the lock,
 the guard and the window's head, for a window whose frame is region 1.
 
-`PSite.At`: at the opening store, from `POOL`'s test `st` with `PoolWayFree` there, the lock's machine `mL` and `OpenL`.
+`PSite.At`: at the opening store, from `POOL`'s test `st` with `PoolWayFreeNew` there, the lock's machine `mL` and `OpenL`.
 `PSite.open_run`: the lock, the guard and the window's head reach it, from `POOL`'s test. No other end: the lock is free and not poisoned,
 `GLOBAL_PANIC_COUNT` is `0`. `PSite.At.quietOpen`: `QuietOpen` there, by the certificate.
 -/
@@ -107,13 +107,13 @@ structure Code (P : PSite) (oP iG iO oN : Nat) : Prop where
 section
 variable [Host]
 
-/-- **At the opening store**, for `n` tasks: `POOL`'s test `st` with two threads or more and `PoolWayFree` there, `IN_TASK`'s
+/-- **At the opening store**, for `n` tasks: `POOL`'s test `st` with two threads or more and `PoolWayFreeNew` there, `IN_TASK`'s
 address at `F + 8` when the window reads it, the runtime owning no byte of the frame's stack; the lock's machine `mL` (its memory
 `st`'s, RSP the frame, DF clear) and `OpenL` from there. -/
 structure At (K0 : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m : MachineData) (σ : RtState) (l : Nat → BitVec 64 × Nat)
     (st : MachineState) (mL : MachineData) (n : Nat) (o : MachineState) : Prop where
   two : 2 ≤ C.T
-  free : PoolWayFree rt C m σ l st.data.dmem
+  free : PoolWayFreeNew rt C m σ l st.data.dmem
   it8 : 8 ∈ P.cert.rd → WordAt st.data.dmem (slot C.F 8) 8 C.it.toNat
   own : ∀ q, low C.F S q → ¬ σ.own q
   dmem : mL.dmem = st.data.dmem
@@ -153,10 +153,10 @@ theorem PSite.At.same (x : P.At K0 rt S C m σ l st mL n o) : SameOutside mL.dme
 
 /-! ## From `POOL`'s test to the opening -/
 
-/-- **From `POOL`'s test to the opening store** (x86-64), with `PoolWayFree` at `st`, two threads or more and the task count `n` at
+/-- **From `POOL`'s test to the opening store** (x86-64), with `PoolWayFreeNew` at `st`, two threads or more and the task count `n` at
 `F + oN`: `POOL` is set up, the attempt succeeds, the guard is set up and the window's head writes the job's words. -/
 theorem PSite.open_run {oP iG iO oN : Nat} (hX : P.Ok) (hW : P.Code oP iG iO oN) (hcode : Placed code K0)
-    (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (wf : PoolWayFree rt C m σ l st.data.dmem)
+    (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) (wf : PoolWayFreeNew rt C m σ l st.data.dmem)
     (hit : 8 ∈ P.cert.rd → WordAt st.data.dmem (slot C.F 8) 8 C.it.toNat) (hown : ∀ q, low C.F S q → ¬ σ.own q)
     (hn : WordAt st.data.dmem (slot C.F oN) 8 n) (hpc : st.pc = Host.addrOf (K0 + oP)) (hsp0 : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) :
@@ -164,7 +164,7 @@ theorem PSite.open_run {oP iG iO oN : Nat} (hX : P.Ok) (hW : P.Code oP iG iO oN)
   have hF : FrameFit S C.F := h.frameFit
   have hgs := hX.gs
   have hoN := hW.oN
-  have w : PoolWay rt C m σ l st.data.dmem := wf.way
+  have w : PoolWayNew rt C m σ l st.data.dmem := wf.way
   have hfree4 : WordAt st.data.dmem (C.p + BitVec.ofNat 64 poolDispatchLock) 4 0 := wf.free.word
   have lockOff : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q → ¬ InRange (slot C.F P.L.gs) 8 q :=
     fun q hq hs' ↦ pool_notLow h hT (BarFix.sub hq (show poolDispatchLock + 4 ≤ ProverAsm.Runtime.poolBytes by decide)
@@ -189,14 +189,14 @@ theorem PSite.open_run {oP iG iO oN : Nat} (hX : P.Ok) (hW : P.Code oP iG iO oN)
   · -- `GLOBAL_PANIC_COUNT` is `0`: a static, off the lock's word.
     refine absurd ((gpc_zero h hT w).of_agree fun i hi ↦ (x.same _ fun hl ↦ ?_).trans (by rw [hd1])) hp3
     exact (h.pool hT).not_statics ⟨hT, .inl (xlockIn hl)⟩ (.inr (.inr (inRange_off0 hi (by decide))))
-  · -- The poison byte is `0`: `PoolWayFree.free`, off the lock's word.
+  · -- The poison byte is `0`: `PoolWayFreeNew.free`, off the lock's word.
     refine absurd (wf.free.poison.of_agree fun i hi ↦ (x.same _ fun hl ↦ ?_).trans (by rw [hd1])) hp3
     unfold InRange poolDispatchLock at hl
     bv_omega
   have gsame : SameOutside s1.data.dmem s3.data.dmem
       (fun q ↦ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q ∨ InRange (slot C.F P.L.gs) 8 q) :=
     fun q hq ↦ g.same q fun h ↦ hq (h.imp_right fun h ↦ Nat.lt_of_lt_of_le h P.L.guard_n)
-  -- `Pool::entry` closed at the guard's end: `d`'s (`PoolWayFree.closed`), off the lock's word and the guard's.
+  -- `Pool::entry` closed at the guard's end: `d`'s (`PoolWayFreeNew.closed`), off the lock's word and the guard's.
   have hshut : ∃ v, entryClosed ≤ v ∧ WordAt s3.data.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v := by
     obtain ⟨v, hv1, hw⟩ := wf.closed
     refine ⟨v, hv1, hw.of_agree fun i hi ↦ ?_⟩
@@ -270,7 +270,7 @@ theorem PSite.At.slot8 (hX : P.Ok) (ho : P.At K0 rt S C m σ l st mL n o) (h : A
     bv_omega
   · exact pool_notLow h hT hw.win.pool.1 hl
 
-/-- **A byte of the pool's or a worker's memory at the opening** is mapped and off `low`: mapped where `PoolWay` holds
+/-- **A byte of the pool's or a worker's memory at the opening** is mapped and off `low`: mapped where `PoolWayNew` holds
 (not loose at the entry), kept by the lock, the guard and the window's head. -/
 theorem PSite.At.pb (_ : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At K0 rt S C m σ l st mL n o) {q : BitVec 64}
     (hpb : PoolBytes C.σ C.T C.p C.wp C.cell C.tbs m.dmem q) : (o.data.dmem.get? q).isSome ∧ ¬ low C.F S q := by
@@ -283,7 +283,7 @@ theorem PSite.At.pb (_ : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At K0
   exact ⟨x.kept q (by rw [hd]; exact way_mapped wf.way (E.poolBytes_mapped hT hpb) h'.2.1 h'.2.2.2),
     fun hl ↦ h'.1 (h.toAppendCallPre.low_scr hl)⟩
 
-/-- **A low byte at the opening is mapped**: `PoolWay` at `POOL`'s test (`stack_since`), kept. -/
+/-- **A low byte at the opening is mapped**: `PoolWayNew` at `POOL`'s test (`stack_since`), kept. -/
 theorem PSite.At.lowMapped (_ : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At K0 rt S C m σ l st mL n o) {q : BitVec 64}
     (hl : low C.F S q) : (o.data.dmem.get? q).isSome := by
   have hT : 2 ≤ C.T := ho.two
@@ -314,7 +314,7 @@ theorem PSite.At.cert (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At
   have hrspL := ho.rsp
   have hdfL := ho.df
   have hgs := hX.gs
-  have w : PoolWay rt C m σ l st.data.dmem := wf.way
+  have w : PoolWayNew rt C m σ l st.data.dmem := wf.way
   have hT : 2 ≤ C.T := ho.two
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
@@ -346,7 +346,7 @@ theorem PSite.At.cert (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At
     omega
   have hArr : ∀ q, InRange C.wp (workerBytes * C.T) q → o.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
     eqO q (Or.inl (Or.inl ⟨hT, .inr (.inl hq)⟩)) (fun hl ↦ arrOff q hq (lockPool hl)) fun hw ↦ arrOff q hq hw.win.pool.1
-  -- `syscall`'s GOT slot: `PoolWay.rt` at `POOL`'s test, kept to the opening.
+  -- `syscall`'s GOT slot: `PoolWayNew.rt` at `POOL`'s test, kept to the opening.
   have hgs := w.rt.2.2.1 "syscall" hsys
   have hgot : WordAt o.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=
     hgs.1.of_agree fun i hi ↦ by
@@ -403,7 +403,7 @@ theorem PSite.At.cert (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At
       have hq : InRange (gotAddr "syscall") 8 q := hq
       have := hgot.1 (q - gotAddr "syscall").toNat hq
       rwa [Open.at_off] at this
-  · -- A started worker's handle: `PoolWay.since.started` from the entry's `PoolLive`; the array `POOL`'s test's.
+  · -- A started worker's handle: `PoolWayNew.since.started` from the entry's `PoolLive`; the array `POOL`'s test's.
     have ho0 : WordAt st.data.dmem (onceAddr C.wp i) 4 0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
     have hthr : threadOf st.data.dmem C.wp i = C.σ.thr i := by
       rcases w.since.started i hi ho0 with ⟨hm, e⟩ | ⟨-, e⟩

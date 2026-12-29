@@ -163,7 +163,7 @@ theorem PSite.At.entry (hX : P.Ok) (ho : P.At K0 rt S C m σ l st mL n o) :
     exact ho.op.fr
 
 /-- **The vtable's `call` slot at the window's end** is the entry's (`set_vtSlot` for the table). -/
-theorem PSite.vtSlot (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {d : DataMem} (w : PoolWay rt C m σ l d)
+theorem PSite.vtSlot (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {d : DataMem} (w : PoolWayNew rt C m σ l d)
     {md : MachineData} (hd : mL.dmem = d) (wg : WinL C P.L.guard P.tb n mL md) :
     WordAt md.dmem (Tbl.vt P.tb + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! (Tbl.kind P.tb).trampoline).toBitVec.toNat := by
   refine (h.vt P.tb).of_agree fun i hi ↦ ?_
@@ -243,10 +243,10 @@ theorem PSite.wait_slots (hX : P.Ok) (h : AppendCallPre rt S Sw Sd C m) {p : Bit
   unfold InRange at *
   constructor <;> bv_omega
 
-/-- **`PoolWay` at the view** for the runtime and lines of `POOL`'s test: `PoolWay.of_winLow` through the lock, the guard, the
+/-- **`PoolWayNew` at the view** for the runtime and lines of `POOL`'s test: `PoolWayNew.of_winLow` through the lock, the guard, the
 window's head, `xmWr`'s `Pool` words and the return slot. -/
 theorem PSite.At.way (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At K0 rt S C m σ l st mL n o) :
-    PoolWay rt C m σ l (P.view K0 C Sd o.data).dmem := by
+    PoolWayNew rt C m σ l (P.view K0 C Sd o.data).dmem := by
   have hF : FrameFit S C.F := h.toAppendCallPre.frameFit
   have hmem := PSite.view_mem (C := C) (Sd := Sd) hX K0 o.data
   have hT := ho.two
@@ -256,7 +256,7 @@ theorem PSite.At.way (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At 
   have hK : Kept st.data.dmem (P.view K0 C Sd o.data).dmem := fun q hq ↦ by
     rw [hmem]
     exact Open.put_kept (Open.put_kept (Open.put_kept (ho.op.kept q (by rw [hd]; exact hq))))
-  refine PoolWay.of_winLow (W := fun q ↦ (WinW C.p q ∨ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q) ∨ low C.F S q)
+  refine PoolWayNew.of_winLow (W := fun q ↦ (WinW C.p q ∨ InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 4 q) ∨ low C.F S q)
     h hT w hK (fun q hq ↦ ?_) (fun _ hq ↦ hq) ho.own
   have hl : ¬ low C.F S q := fun hl ↦ hq (.inr hl)
   have hw : ¬ WinW C.p q := fun hw ↦ hq (.inl (.inl hw))

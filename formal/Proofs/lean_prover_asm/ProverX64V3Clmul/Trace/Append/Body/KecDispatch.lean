@@ -26,7 +26,7 @@ section
 variable [Host]
 
 /-- **The `KECCAK` dispatch's result at `.LRowSetAppend_634`** (`st'`), for the job's runtime `σ`, the loop's lines `l` and `POOL`'s test's
-memory `d`: `drain`'s call's view `md` (its memory `d` but for the `Pool`, the return slot at `F - 8` and the flag at `F + 88`; `PoolWay`
+memory `d`: `drain`'s call's view `md` (its memory `d` but for the `Pool`, the return slot at `F - 8` and the flag at `F + 88`; `PoolWayNew`
 there, the lock's and the mutex's poison bytes and the payload `0`); the wait's end's memory `dout` with the workers' array as `Woken` says, `Pool::entry` closed and the pool contract's `DrainEnd` of
 the job's effect to the runtime `σ2` and the lines `l2`; and the release's writes from there. -/
 structure KDispatched (rt : Runtime) (Sd : Nat) (C : CallG) (m : MachineData) (hv : VecHdr) (l : Nat → BitVec 64 × Nat) (σ : RtState)
@@ -35,7 +35,7 @@ structure KDispatched (rt : Runtime) (Sd : Nat) (C : CallG) (m : MachineData) (h
   kept : Kept d md.dmem
   same : ∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 88) 4 q →
     md.dmem.get? q = d.get? q
-  way : PoolWay rt C m σ l md.dmem
+  way : PoolWayNew rt C m σ l md.dmem
   rsp : rspOf md = C.F - 8#64
   rdi : reg md .rdi = C.p
   poison : WordAt md.dmem (C.p + BitVec.ofNat 64 540) 1 0
@@ -63,9 +63,9 @@ dispatches at the tasks' loop's start, under the pool's contract, to `.LRowSetAp
 theorem kec_dispatch (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite rt S Sw Sd C m) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ C.T) (hE : JobLoop .kec (tabKr .kec C m) rt S C m σT dT m0 σL hv l)
-    (hle : (C.Q .kec).idx (C.Q .kec).P 0 ≤ hv.cap.toNat) (hwf : PoolWayFree rt C m σL l m0.dmem) {st : MachineState}
+    (hle : (C.Q .kec).idx (C.Q .kec).P 0 ≤ hv.cap.toNat) (hwf : PoolWayFreeNew rt C m σL l m0.dmem) {st : MachineState}
     (r : KRaw rt S C m σT dT σ hc cp dp dJ st.data) (J : JobSt S C m .kec hv dp cp σ st.data)
-    (hw : PoolWay rt C m σ l st.data.dmem) (hpc : st.pc = Host.addrOf (K0 + b701Offset)) (hrsp : reg st.data .rsp = C.F)
+    (hw : PoolWayNew rt C m σ l st.data.dmem) (hpc : st.pc = Host.addrOf (K0 + b701Offset)) (hrsp : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_634" ∧
       ∃ md dout σ2 l2, KDispatched rt Sd C m hv l σ cp dp st.data.dmem md dout σ2 l2 st'.data) st := by

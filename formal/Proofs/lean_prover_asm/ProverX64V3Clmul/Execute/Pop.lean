@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.Word
 public import ProverAsm.Runtime.LibcWitness.Heap
+public import Elf.X64.Sym.Cfg.Acc
 public import Bridge.ProverX64V3Clmul.Code.Execute.StreamPop
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.StreamPop
 public meta import Elf.X64.Sym.WalkCmd
@@ -145,9 +146,14 @@ end
 section
 variable [Host] {k : Nat}
 
-/-- **`Stream::pop` meets its contract** on its success path. -/
-theorem pop_spec (hp : Placed code k) : Spec (Kraken.label! entryLabel) PopPre PopPost := by
-  intro m h
+/-- **`Stream::pop`'s run on its success path**, every step within `Rd` and `Wr`: these hold the frame, the result
+and the stream, and `Rd` the next entry's `Vec`. -/
+theorem pop_acc (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} {m : MachineData} (h : PopPre m)
+    (hs : ∀ q, scratchRet m popFrame q ∨ InRange (reg m .rdi) 24 q ∨ InRange (reg m .rsi) 40 q → Rd q ∧ Wr q)
+    (he : ∀ q, InRange (entryOf m) 24 q → Rd q) :
+    Eventually (step1Acc Rd Wr Host.exe)
+      (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PopPost m st.data)
+      ⟨m, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 by decide +kernel]
   let env : Env := { frameEnv m m popFrame [(reg m .rdi, 24), (reg m .rsi, 40), (entryOf m, 24)]
     with roRegions := [3] }
@@ -175,7 +181,22 @@ theorem pop_spec (hp : Placed code k) : Spec (Kraken.label! entryLabel) PopPre P
       simp only [entryA, Sym.eval]
       rw [hent, hnext, entry_off, add64_eval, add_ofInt_zero']
       rfl
-  refine walk_then hp wPop hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ rfl hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
+  have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      Rd (b + BitVec.ofNat 64 i) ∧ (r ∉ env.roRegions → Wr (b + BitVec.ofNat 64 i)) := by
+    intro r b n hr i hi
+    have hin := Cfg.inRange_base_add (b := b) hi
+    rcases r with _ | _ | _ | _ | r
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact (hs _ (.inl hin)).imp id fun h _ ↦ h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact (hs _ (.inr (.inl hin))).imp id fun h _ ↦ h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact (hs _ (.inr (.inr hin))).imp id fun h _ ↦ h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+      exact ⟨he _ hin, fun h ↦ absurd (List.mem_singleton_self 3) h⟩
+    · exact absurd hr (by simp [env, frameEnv, Env.ofMachine])
+  refine walk_thenAcc hp wPop hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ (fun r b n hr i hi ↦ (hreg r b n hr i hi).1)
+    (fun r b n hr hro i hi ↦ (hreg r b n hr i hi).2 hro) rfl hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- No entries.
     rintro st ⟨-, ⟨hc, -⟩, -⟩
     exfalso
@@ -250,6 +271,10 @@ theorem pop_spec (hp : Placed code k) : Spec (Kraken.label! entryLabel) PopPre P
       all_goals
         unfold popFrame at h1 h2
         exact .inl ((inRange_iff (by omega)).2 ⟨by omega, by omega⟩)
+
+/-- **`Stream::pop` meets its contract** on its success path. -/
+theorem pop_spec (hp : Placed code k) : Spec (Kraken.label! entryLabel) PopPre PopPost := fun _ h ↦
+  (pop_acc hp (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) h (fun _ _ ↦ ⟨trivial, trivial⟩) fun _ _ ↦ trivial).step1
 
 end
 

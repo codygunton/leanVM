@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.MulJob
 public import ProverX64V3Clmul.Trace.Append.Body.MulEntry
 
@@ -27,6 +29,8 @@ the tasks' loop (`append_mulTasks`) and then `mul_end_job`.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -150,23 +154,23 @@ theorem mul_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
 /-- **From the `MUL` table's tasks' end to its job** (x86-64): from `MulEnd` (its `MulGap`), under `malloc`'s and
 `do_reserve_and_handle`'s contracts, `mul_rstart` and `mul_to_job` reach the job (`MJob`, for the context `mulCtx` at the tasks'
 end, R12 `C.it`) or a stop. -/
-theorem mul_end_job (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S)
+theorem mul_end_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : MulEnd K0 rt S C m st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ Stp st') st := by
   obtain ⟨m0, σL, -, hT, hhdr, g, -⟩ := hs
   obtain ⟨σT, -, hst, hy, hx, hi, -⟩ := mul_rstart hcode h hT hhdr g
-  exact (mul_to_job hcode hmal hres hy hx hi hst).mono fun _ h' ↦ h'.imp_left fun hj ↦ ⟨σT, _, hj⟩
+  exact (mul_to_job (Stp := Stp) hcode hmal hres hy hx hi hst).mono fun _ h' ↦ h'.imp_left fun hj ↦ ⟨σT, _, hj⟩
 
 /-- **From the `MUL` table's tasks' loop's start to its job** (x86-64): the loop (`append_mulTasks`), the resize's start
 (`mul_rstart`) and the resize and copy (`mul_to_job`), or a stop. -/
-theorem mul_start_job (hcode : Placed code K0) (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
+theorem mul_start_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : MulStart K0 rt S C m st) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ AtStop st') st :=
-  Eventually.bind (append_mulTasks hcode hgrow h hs) fun _ h' ↦
-    h'.elim (mul_end_job hcode hmal hres h.toAppendCallPre) fun hst ↦ .done _ (.inr hst)
+      (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ Stp st') st :=
+  Eventually.bind (append_mulTasks (Stp := Stp) hcode hgrow h hs) fun _ h' ↦
+    h'.elim (mul_end_job (Stp := Stp) hcode hmal hres h.toAppendCallPre) fun hst ↦ .done _ (.inr hst)
 
 end
 
@@ -176,17 +180,17 @@ public section
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **`PoolWay` survives a resize** (`AState`) from its start `X` (the runtime `X.σ0`, memory `X.d0`) with `PoolWay` there: the
+/-- **`PoolWayNew` survives a resize** (`AState`) from its start `X` (the runtime `X.σ0`, memory `X.d0`) with `PoolWayNew` there: the
 resize's frame the call's, its old buffer a block of the `RowSet` live at its start, its header in the `RowSet`'s words. A byte
 the resize writes is `low`, its header's or `Fresh` (the runtime's at the start, unmapped there or the old buffer's): none is a
-byte that `PoolWay` reads; a block live since is made of `Fresh` bytes. For any lines `l`, none of them the old buffer
+byte that `PoolWayNew` reads; a block live since is made of `Fresh` bytes. For any lines `l`, none of them the old buffer
 (`hlB`, from `LinesOff.buf`): a line is live at the start and not the old buffer, so the resize keeps it. -/
-theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem PoolWayNew.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem} {l : Nat → BitVec 64 × Nat}
-    (w : PoolWay rt C m X.σ0 l X.d0) (hlB : ∀ i < C.T, 0 < (l i).2 → ∀ b ∈ X.hc0.block 24, lineBlock (l i) ≠ b)
+    (w : PoolWayNew rt C m X.σ0 l X.d0) (hlB : ∀ i < C.T, 0 < (l i).2 → ∀ b ∈ X.hc0.block 24, lineBlock (l i) ≠ b)
     (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
     (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
-    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ l d := by
+    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWayNew rt C m σ l d := by
   have E := h.entry hT .xor
   have hla0 : LiveApart X.σ0 X.d0 := w.rt.2.1
   have since := w.since
@@ -249,6 +253,14 @@ theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
             (by decide))) fun hq ↦ .inr (.inl hq)⟩)
       live := fun b0 hb0 hnl hnr ↦ a.blk b0 (w.live b0 hb0 hnl hnr) fun hb ↦ hnr
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (hold b0 hb))))
+      new := fun b hb hn q hq ↦ by
+        by_cases hb' : b ∈ X.σ0.live
+        · exact w.new b hb' hn q hq
+        · refine since.loose ?_
+          rcases a.growR b hb hb' q hq with h1 | h1 | h1
+          · exact .inl (.inl h1)
+          · exact .inl (.inr (.inl h1))
+          · exact .inr (regsOf h1)
       workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by
@@ -332,13 +344,13 @@ theorem PoolWay.of_resizeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) 
           · exact notNew q (t6 q hq).1 (t6 q hq).2.1 (t7 q (.inr hq)) }
 
 
-/-- **`PoolWay` survives a resize**, for the entry's lines (`PoolWay.of_resizeL` at `C.lines`). -/
-theorem PoolWay.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
+/-- **`PoolWayNew` survives a resize**, for the entry's lines (`PoolWayNew.of_resizeL` at `C.lines`). -/
+theorem PoolWayNew.of_resize (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} {σ : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat} {d : DataMem}
-    (w : PoolWay rt C m X.σ0 C.lines X.d0) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
+    (w : PoolWayNew rt C m X.σ0 C.lines X.d0) (a : AState rt S m0 K X σ hc cp j len d) (hF : X.F = C.F)
     (hold : ∀ b ∈ X.hc0.block 24, b ∈ C.sfBlks) (hbufL : ∀ b ∈ X.hc0.block 24, b ∈ X.σ0.live)
-    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWay rt C m σ C.lines d :=
-  PoolWay.of_resizeL h hT w (fun i hi _ b hb e ↦ h.linesB hT i hi (List.mem_append_left _ (e ▸ hold b hb))) a hF hold hbufL
+    (hhdr : ∀ q, hdr X.hb q → ∃ t, C.Hdr t q) : PoolWayNew rt C m σ C.lines d :=
+  PoolWayNew.of_resizeL h hT w (fun i hi _ b hb e ↦ h.linesB hT i hi (List.mem_append_left _ (e ▸ hold b hb))) a hF hold hbufL
     hhdr
 
 end
@@ -351,5 +363,5 @@ end ProverX64V3Clmul.Trace.Append.Body
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_rstart
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_end_job
 #guard_axioms ProverX64V3Clmul.Trace.Append.Body.mul_start_job
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resizeL
-#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resize
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWayNew.of_resizeL
+#guard_axioms ProverX64V3Clmul.Trace.Append.Body.PoolWayNew.of_resize

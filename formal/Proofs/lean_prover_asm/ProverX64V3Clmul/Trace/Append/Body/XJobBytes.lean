@@ -276,7 +276,7 @@ theorem XHead.jobBytes (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
   have hP := h.toAppendCallPre
   have E := h.entry hT .xor
   have J := r.jobSt hP
-  have w : PoolWay rt C m σ' C.lines mL.dmem :=
+  have w : PoolWayNew rt C m σ' C.lines mL.dmem :=
     (((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt).way h hT
   have hw := fun {q} (hq : (xLayout C hv dp cp).J .drow q) ↦ r.jWhere hP hq
   refine ⟨fun q hq ↦ ?_, fun q hq hs ↦ ?_, fun q hq hp ↦ ?_, fun q hq ↦ ?_, fun q hq hp ↦ ?_, fun q ⟨i, h0, hi, hr⟩ ↦ ?_⟩

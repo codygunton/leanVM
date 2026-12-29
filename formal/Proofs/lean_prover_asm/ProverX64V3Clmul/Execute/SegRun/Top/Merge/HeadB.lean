@@ -77,14 +77,14 @@ theorem AEnd.agree {p : Prediction Arg} {b : Nat} {ab : List Region} {d d' : Dat
 
 /-- **`HeadB` (from `cSteps`'s leaf on)**: `HeadA`'s facts, the objects holding `w` with its run's
 steps `w`'s plus segment `j`'s (`g`, output `j`'s run's), `run.steps += r.steps`. -/
-structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure HeadB [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) : Prop where
   sofar : Sofar c σ (xb ++ (bl ++ own)) tb d
   saved : Saved c d
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   passE : PassE c p n yp es'
-  site : SiteAt c σ tb (xb ++ (bl ++ own)) d
+  site : SiteIn c σ tb (xb ++ (bl ++ own)) d
   slots : ∃ it, HeadSlots c it d
   env : RunEnv c σ tb d ∧ ArgsEnv c σ d
   fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)
@@ -127,7 +127,7 @@ structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : 
       ∃ fx fp ctrl tt cp nch addr, SegFixupsAt d (slot ob i) g'.2.1 fp ctrl tt cp nch addr fx ∧
         ∀ q, SegFixupsReads (slot ob i) fp ctrl g'.2.1.fixups.size tt.mask cp nch q →
           InRange (slot ob i) outBytes q ∨ InRegions (obl i) q) ∧
-    (ob, outBytes * gs.length) ∈ own ∧ OutsRan c yp p n own ob obl gs.length d ∧
+    (ob, outBytes * gs.length) ∈ own ∧ OutsPin c yp p n own ob obl gs.length d ∧
     WordAt d (c.R + 24#64) 8 ob.toNat ∧
     WordAt d (c.R + 104#64) 8 (ob + BitVec.ofNat 64 (outBytes * gs.length)).toNat ∧
     WordAt d (c.R + 16#64) 8 gs.length ∧
@@ -153,7 +153,7 @@ memory kept, changed only at `W`, which is the `Run`'s steps word or the call's 
 frame's bytes kept but the word at `88` (`hfr`); the steps word now `v`, the sum of the `Run`'s
 steps and output `j`'s run's modulo `2 ^ 64` (`hv`), which is the model's sum (`Fits`). The
 links' static empty group, if used, is apart from the `Run` (`ObjsHeld`'s `EmptyGroupOk`). -/
-theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadA.setSteps [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d0 d : DataMem} (hH : HeadA c s t yp p n j es' bl own xb σ tb d0)
     (hk : Kept d0 d) {W : BitVec 64 → Prop} (hso : SameOutside d0 d W)
@@ -309,10 +309,12 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
       (fun x hx hs ↦ ag x hs (ObjsFoot.safe hL hso0 hH.env.1 hobj hbl hx).2) hex hnwR hn
     rw [hsum] at hobj'
     refine ⟨s', gs, w, gs[j], ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_, hob,
-      OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsPin.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 88 ∨ 92 ≤ r.1) r hr))
         (fun i hi ↦ ag _ (countsLen_off hi) (hso0.obj_safe hL (r := (c.ra, runBytes))
-          (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
+          (by simp [objRegions]) (countsLen_in hi)).2) inOwn
+        (linksKept_of fun i hi ↦ ag _ (notRun hnwM apMR _ (linksW_in hi))
+          (hso0.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)).2),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by
@@ -338,7 +340,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
 bytes `1024` to `1055`, where `Prediction::args` returns its map (`hfr`), with `Sofar` at `d'` for the
 new blocks `nb` too (`hsoX`), live, disjoint and new (their bytes were the runtime's or unmapped,
 `hnbA`): `__rust_alloc`'s and `Prediction::args`'. As `HeadA.of_step`. -/
-theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadB.of_step [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d : DataMem} (hB : HeadB c s t yp p n j es' bl own xb σ tb d)
     {σ' : RtState} {d' : DataMem} (hS : Step c σ d σ' d')
@@ -440,9 +442,10 @@ theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
       · exact hS.safe x (hB.env.1.kit_safe (.inr hx))
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj.step hL hso hB.env.1 hbl hS,
       fun i g hg ↦ ?_, hob,
-      OutsRan.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
+      OutsPin.agree hobl (fa (by decide) (by decide)) (fa (by decide) (by decide))
         (fun r hr ↦ fa (heldW_le r hr) ((by decide : ∀ r ∈ heldW, r.1 + r.2 ≤ 1024 ∨ 1056 ≤ r.1) r hr))
-        (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))) inOwn,
+        (fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))) inOwn
+        (linksKept_of fun i hi ↦ hS.safe _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi))),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega), fw h16 (by omega) (by omega),
       fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by

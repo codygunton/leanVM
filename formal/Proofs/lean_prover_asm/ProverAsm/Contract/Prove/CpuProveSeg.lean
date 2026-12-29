@@ -65,13 +65,16 @@ def ExecuteWithEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (XR : 
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
 /-- **`execute_with`'s contract with the two clauses**: a new live block comes from the runtime's memory, unmapped
-memory or a block that was live, and the hole stays unmapped. -/
-def ExecuteWithSeg [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
-    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl, SpecOrAlloc (Kraken.label! executeWithLabel)
-    (fun m ↦ ExecuteWithPre PR rt S σ x program bl m ∧
-      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m)
-    (fun m m' ↦ ∃ σ', ExecuteWithEnd C XR rt S σ σ' x program m m' ∧ NewLiveFrom σ m σ' ∧ HoleKept m m')
+memory or a block that was live, and the hole stays unmapped. The run may also end in `Stp`. -/
+def ExecuteWithSeg [Host] (S0 : Nat) (Stp : MachineState → Prop) (Z : BitVec 64 → Prop) (σ0 : RtState)
+    (m0 : MachineData) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
+    (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧
+      SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧
+      SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ CpuProve.ExecuteCall S0 m0 m →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ∃ σ', ExecuteWithEnd C XR rt S σ σ' x program m st.data ∧ NewLiveFrom σ m σ' ∧ HoleKept m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- `ProveExecutionFreedPost` with its state `σ'` named. -/
 def ProveExecutionFreedEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
@@ -129,24 +132,27 @@ theorem segCall_mine {σ : RtState} {m : MachineData} {L L' : List (BitVec 64 ×
     · exact absurd hq (hL.range (hsub o ho) q h)
 
 /-- **`execute_with`'s contract with the two clauses at `rt` gives the one at `segRt` for its call in this run.** -/
-theorem ExecuteWithSeg.spec (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem)
-    (h : ExecuteWithSeg Z σ0 m0 PR C XR rt S x) :
-    CpuProve.ExecuteWithFrom (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) S x := by
-  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, hK⟩
+theorem ExecuteWithSeg.spec {S0 : Nat} {Stp : MachineState → Prop} (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem)
+    (h : ExecuteWithSeg S0 Stp Z σ0 m0 PR C XR rt S x) :
+    CpuProve.ExecuteWithFrom S0 Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) S x := by
+  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, hK, hcall⟩
   obtain ⟨r, rfl, hr, hH, hs⟩ := rtPre_unseg hu hg0 h1 hK.1 hK.2
   obtain ⟨hc, hL⟩ := callerObjs_unseg h12
   have hobj : ∀ {o : HeapBlock}, o ∈ _ → ∀ {q}, InRange o.1 o.2 q → (m.dmem.get? q).isSome ∧ ¬ SegKeep Z σ0 m0 q :=
     fun ho _ hx ↦ ⟨callerObjs_some hc ho hx, fun hq ↦ hL.range ho _ hq hx⟩
   obtain ⟨wbl, h7, h7'⟩ := h7
   refine (h r program bl m ⟨⟨hr, h2, h3, fun b hb ↦ mem_seg.mp (h4 b hb), h5, h6,
-    ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mp (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩, hs,
-    segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩).mono fun _ ht ↦
+    ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mp (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩,
+    ⟨hs, segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩, fun q ⟨o, ho, hq⟩ ↦ ?_, hcall⟩).mono fun _ ht ↦
         ht.imp_left fun ⟨a, b, σ', ⟨hp, e1, e2, e3, ebl, kbl, e4, e5, e6⟩, hl, hk⟩ ↦
       ⟨a, b, segSt Z σ0 m0 σ', rtPostW_seg hp hH hs (fun q hx ↦ ?_) hl hk, e1,
         slotsKept_seg e2 hc hL hH fun o ho ↦ ?_, fun b hb ↦ mem_seg.mpr (e3 b (mem_seg.mp hb)), ebl, kbl, e4,
             owned_seg e5, e6⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
     exact ho.imp id fun h ↦ .inr (.inr h)
+  · refine (byte_cases Z σ0 m0 q).imp_right fun h ↦ h.resolve_right fun h ↦ hL.range (b := o) ?_ q h hq
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+    rcases ho with rfl | rfl <;> simp
   · rcases hx with hx | hx
     · exact hobj (o := (reg m .rdi, 296)) (by simp) hx
     · exact hobj (o := (reg m .r9, 24)) (by simp) hx
@@ -224,14 +230,14 @@ theorem execute_with_seg_of_rt {σ : RtState} {m : MachineData} {program : Prove
 
 /-- **A call of `cpu::prove` with `RunSeg` from its entry `m0` at `prove_execution`'s entry and at its return.** `Z`
 holds the call's stack and its three objects. The hole is unmapped at `m0` (`RunSeg.holeUnmapped`, from the entry). The
-run may also end in `Stp`, where `prove_execution`'s contract may end. -/
+run may also end in `Stp`, where the contracts of `execute_with` and `prove_execution` may end. -/
 theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
-    (hex : CpuProve.ExecuteWithFrom (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
-    {Stp : MachineState → Prop} (hStp : ∀ st, AtAllocFailure st → Stp st)
+    {Stp : MachineState → Prop}
+    (hex : CpuProve.ExecuteWithFrom S Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
     (hpe : CpuProve.ProveExecutionFrom Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x program bl ρ)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -242,7 +248,7 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
   refine (CpuProve.cpu_prove_freed_from hp (σ0 := segSt Z σ0 m0 σ0) (program := program) (bl := bl) (ρ := ρ)
     ⟨rtPre_seg h1 hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (h4 b hb), h5, h6,
       ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mpr (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, callerObjs_seg h11 hu hO, h12⟩
-          hex hStp hpe hmc (freeSpec_seg hfree) hS).mono fun _ ht ↦
+          hex hpe hmc (freeSpec_seg hfree) hS).mono fun _ ht ↦
       ht.imp_left fun ⟨a, b, σ', hp, e1, e2, bl', e3, e4⟩ ↦ ?_
   obtain ⟨r, rfl, hp, hs⟩ := rtPostW_unseg h1 hu hZ hp
   exact ⟨a, b, r, ⟨hp, e1, fun b hb h0 ↦ mem_seg.mp (e2 b (mem_seg.mpr hb) h0), bl', e3, owned_unseg hu e4 hs⟩, hs⟩
@@ -250,15 +256,15 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
 /-- **The same, from the contract of `execute_with` with the two clauses at `rt`.** -/
 theorem cpu_prove_seg_of_clauses {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
-    (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
-    (hex : ExecuteWithSeg Z σ0 m0 PR C XR rt Sc x) (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
+    (hex : ExecuteWithSeg S AtAllocFailure Z σ0 m0 PR C XR rt Sc x) (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ AtAllocFailure st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
-  cpu_prove_seg hp hpre hu hZ hO (hex.spec hu hpre.1.2.2.2.2.1) (fun _ h ↦ h)
+  cpu_prove_seg hp hpre hu hZ hO (hex.spec hu hpre.1.2.2.2.2.1)
       (hpe.spec hu hpre.1.2.2.2.2.1) hmc hfree hS
 
 end

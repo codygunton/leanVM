@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Own.Walks
 public import ProverX64V3Clmul.Execute.SegRun.Frame
+public import ProverX64V3Clmul.Execute.ExecOnce.LoopKit
 
 /-!
 # `Prediction::own` (x86-64): the call and its entry facts
@@ -19,7 +20,7 @@ bytes that are none of the runtime's or a GOT slot's (`ByteSafe`) keeps it (`RtN
 
 The frame's facts are `SegRun.Fr`'s, at `ownFrame` (`Call.fr`). Every call into the runtime is made with RSP at the
 frame's base (`rtPre_call`, `callEff_rt`), so the callee's stack of `S` bytes is the outer memory below the frame. The
-function's run keeps the memory of its entry (`RunCfg.Full`), so its cuts release nothing.
+cuts hold what the runtime may release: its own memory at the entry (`Fr.rel`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Own
@@ -163,8 +164,8 @@ theorem scratch_sub {d : MachineData} (hd : rspOf d = c.base) {a : BitVec 64}
 
 /-- **The runtime's precondition at a call** from the frame's base. -/
 theorem rtPre_call {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
-    (hrt : RtNow c σ' bl d) (hd : rspOf d = c.base) (hk : Kept c.m0.dmem d.dmem) :
-    RtPre c.rt c.S σ' d := Fr.Ok.rtPre_call (f := c.fr) he.rt hrt.toRtNow hd (Kept.toRel hk)
+    (hrt : RtNow c σ' bl d) (hd : rspOf d = c.base) (hk : c.fr.Keeps d) :
+    RtPre c.rt c.S σ' d := Fr.Ok.rtPre_call (f := c.fr) he.rt hrt.toRtNow hd hk
 
 /-- A byte of a clean region is not on the callee's stack below the frame. -/
 theorem not_scratch_clean {d : MachineData} (hd : rspOf d = c.base) {b : BitVec 64} {n : Nat}
@@ -194,38 +195,36 @@ theorem RtNow.keep {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : Machin
 
 /-- **The runtime after no new block**: the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
-    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : Kept c.m0.dmem d1.dmem)
+    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : c.fr.Keeps d1)
     {S : Nat} (hpost : RtPost c.rt S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live)
     (hh : HoleKept d1 d2) : RtNow c σ'' bl d2 :=
-  ⟨hrt.toRtNow.same (Kept.toRel hk) hpost hlive hh, hlive.trans hrt.list⟩
+  ⟨hrt.toRtNow.same hk hpost hlive hh, hlive.trans hrt.list⟩
 
 /-- **After an allocation**: `malloc` from `d1` handed out `p`, `n` bytes, and took the runtime
 from `σ'` to `σ''`; `RtNow` with the block live. -/
 theorem RtNow.alloc (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1)
-    (hk : Kept c.m0.dmem d1.dmem) (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2)
+    (hk : c.fr.Keeps d1) (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2)
     {p : BitVec 64} {n : Nat} (hH : Handed c.S σ' σ'' (fun _ ↦ False) d1 d2 p n)
     (hlive : σ''.live = (p, n) :: σ'.live) (hh : HoleKept d1 d2) :
     RtNow c σ'' ((p, n) :: bl) d2 :=
-  ⟨hrt.toRtNow.alloc he.rt (Kept.toRel hk) hpost hH hlive hh, by rw [hlive, hrt.list]; rfl⟩
+  ⟨hrt.toRtNow.alloc he.rt hk hpost hH hlive hh, by rw [hlive, hrt.list]; rfl⟩
 
-/-- **A call into the runtime is a `CallEff`** that releases nothing: from `d1` (RSP the frame's base, `RtNow`), its
+/-- **A call into the runtime is a `CallEff`**: from `d1` (RSP the frame's base, `RtNow`), its
 return with `G` given, `G` heapish; the caller's regions mapped and none of their bytes the
 runtime's, on the callee's stack or in `G`. -/
 theorem callEff_rt (he : Entry c) {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
     {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hd : rspOf d1 = c.base)
-    (hk0 : Kept c.m0.dmem d1.dmem) {G R : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a)
-    (hpost : RtPostRel c.rt c.S σ' σ'' G R d1 d2) (hk : Kept d1.dmem d2.dmem)
+    (hk0 : c.fr.Keeps d1) {G R : BitVec 64 → Prop} (hG : ∀ a, G a → Heapish c a) (hR : ∀ a, R a → G a)
+    (hpost : RtPostRel c.rt c.S σ' σ'' G R d1 d2)
     {E : Env} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)}
     (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     (happ : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, ¬σ'.own (b + BitVec.ofNat 64 i) ∧ ¬scratch d1 c.S (b + BitVec.ofNat 64 i) ∧
         ¬G (b + BitVec.ofNat 64 i)) :
-    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1 G) d1 d2 :=
-  have h := Fr.callEff_rt (f := c.fr) (B := B) (g' := g') (p := p) (clim := clim) he.rt hrt.toRtNow hd (Kept.toRel hk0) hG
-    ⟨⟨hpost.1.1, fun p _ hp ↦ hk p hp⟩, hpost.2⟩ hmapped happ
-  ⟨h.frame, h.rc, h.apart, hk, h.saved⟩
+    CallEff E (Out c) c.m0 B g' p clim (rtFoot c σ' d1 G) d1 d2 c.fr.rel :=
+  Fr.callEff_free (f := c.fr) he.rt hrt.toRtNow hd hk0 hG hR hpost hmapped happ
 
 end
 

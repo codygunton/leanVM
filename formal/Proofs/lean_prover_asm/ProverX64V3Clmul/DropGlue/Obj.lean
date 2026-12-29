@@ -19,13 +19,16 @@ first test), `Test`, `Call`, `FreeTail` and `Ret`. Each has its step here:
   capacity's test and after it;
 - `Cx.glue`: a call of the drop of a field, by its `GlueSpecH`;
 - `Cx.freeTail`, `Cx.ret`: the end, by a tail call of `free` or the return;
-- `glueH`: the contract, from a run in `Shim.Drop.Run`'s form.
+- `glueE`, `GlueSpecE.placedH`: the contract, from a run in `Shim.Drop.Run`'s form; the program's own.
+
+The run is any `ρ : RunCfg` whose bytes the drop has (`Grant`), so a claim's as well.
 -/
 
 namespace ProverX64V3Clmul.DropGlue.Obj
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Shim.Drop ProverAsm.Model.End
+open NativeRustcX64.Sym.Cfg (SpecR)
 open ProverX64V3Clmul.DropGlue.RowSet (Runs Same cz cz_eval wordOf_lt8 take_next take_all vecFree_zero
   vecFree_ne kept_of_same bytes_of_wordAt)
 
@@ -47,9 +50,9 @@ abbrev tRegs (F : Fr) : List Reg64 := .rsp :: .rbx :: kRegs F
 def eS (F : Fr) (N : Nat) : SState :=
   init [F.P + 16, N] [(.rsp, .ptr 0 ((F.P + 8 : Nat) : Int)), (.rdi, .ptr 1 0)]
 
-/-- After the pushes: region 1 the value, at RBX, region 2 `free`'s GOT slot. -/
+/-- After the pushes: region 1 the value, at RBX, region 2 `free`'s GOT slot, only read. -/
 def tS (F : Fr) (N : Nat) : SState :=
-  (init [F.P + 16, N, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)]).withKnownBytes
+  SState.withKnownBytes { init [F.P + 16, N, 8] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)] [] [] [(.label "free@GOTPCREL", 2, 0)] with roRegions := [2] }
     2 0 8 (.label "free")
 
 /-- The prologue, `n` directives, and its first test `c`, the registers `xs` set. -/
@@ -99,17 +102,16 @@ abbrev vObj (N : Nat) (m0 : MachineData) : List Blk := [(reg m0 .rdi, N)]
 abbrev eEnv [Kraken.Labels] (F : Fr) (N : Nat) (m0 : MachineData) : Env :=
   Env.ofMachine m0 [frm F m0, (reg m0 .rdi, N)] (fun _ ↦ 0) 0
 
-/-- The environment after the pushes: the frame, the value and `free`'s GOT slot. -/
+/-- The environment after the pushes: the frame, the value and `free`'s GOT slot, only read. -/
 abbrev tEnv [Kraken.Labels] (F : Fr) (N : Nat) (m0 m : MachineData) (ret : BitVec 64) : Env :=
-  Env.ofMachine m [frm F m0, (reg m0 .rdi, N), (gotAddr "free", 8)] (fun _ ↦ 0) ret
+  { Env.ofMachine m [frm F m0, (reg m0 .rdi, N), (gotAddr "free", 8)] (fun _ ↦ 0) ret with roRegions := [2] }
 
-/-- **A run of the drop**: the code placed, `free`'s contract with `Sf ≤ S` bytes of stack, the
+/-- **A drop in the run `ρ`**: the code placed, the bytes that it takes and `free`'s contract with `Sf ≤ S` bytes of stack, the
 precondition at the entry `m0`, the pushes done at `mp`, the blocks `bl` at the addresses `A`. -/
-structure Cx [Host] (code : List Directive) (F : Fr) (N k : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState)
+structure Cx [Host] (ρ : RunCfg) (code : List Directive) (F : Fr) (N k : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState)
     (A : List (BitVec 64)) (bl : List Blk) (m0 mp : MachineData) : Prop where
   hp : Placed code k
-  hdk : DfKept
-  hfree : FreeSpec rt Sf
+  G : Grant ρ Sf F rt S σ (vObj N m0) bl m0
   hSf : Sf ≤ S
   hN : 0 < N
   V : Pre F rt S σ (vObj N m0) bl m0
@@ -267,25 +269,25 @@ theorem within_seg {σ : RtState} {bl seg : List Blk} (hdisj : LiveDisjoint σ) 
     unfold Apart at hap
     omega
 
-/-- **A callee drop's contract, in `Tail.callDrop`'s form**, its value at `c`. -/
-theorem glue_callee [Host] {entry : Label} {size : Nat} {ok : DataMem → BitVec 64 → Prop}
+/-- **A callee drop's contract, in `Tail.callDropR`'s form**, its value at `c`. -/
+theorem glue_callee [Host] {ρ : RunCfg} {entry : Label} {size : Nat} {ok : DataMem → BitVec 64 → Prop}
     {free : DataMem → BitVec 64 → List (BitVec 64)} {reads : DataMem → BitVec 64 → List HeapBlock}
-    {rt : Runtime} {Sc : Nat} (h : GlueSpecH entry size ok free reads rt (Sc + 8)) (c : BitVec 64)
+    {rt : Runtime} {Sc : Nat} (h : GlueSpecE ρ entry size ok free reads rt (Sc + 8)) (c : BitVec 64)
     (bl : List Blk) (σ : RtState) :
-    Spec (Kraken.label! entry) (fun m ↦ Pre cF rt Sc σ [(c, size)] bl m ∧ GlueX ok free reads c bl m)
+    SpecR ρ.tr (Kraken.label! entry) (fun m ↦ Pre cF rt Sc σ [(c, size)] bl m ∧ GlueX ok free reads c bl m ∧ Perm ρ cF Sc σ [(c, size)] bl m)
       (fun m m' ↦ Post cF rt Sc σ bl m m' ∧ HoleKept m m') := by
-  intro m ⟨V, hrdi, hok, hmap, hpos, hreads⟩
+  intro m ⟨V, ⟨hrdi, hok, hmap, hpos, hreads⟩, W⟩
   subst hrdi
-  exact h σ bl m ⟨hok, V.pre, V.df, fun q hq ↦ ⟨(V.obj q hq).1, (V.obj q hq).2.1, (V.obj q hq).2.2.1⟩,
+  exact h σ bl m ⟨⟨hok, V.pre, V.df, fun q hq ↦ ⟨(V.obj q hq).1, (V.obj q hq).2.1, (V.obj q hq).2.2.1⟩,
     fun o ho ↦ (V.obj o ho).2.2.2, hmap, V.nodup, fun b hb ↦ ⟨V.live b hb, hpos b hb⟩,
-    fun b hb i hi ↦ ⟨(V.blocks b hb i hi).2, (V.blocks b hb i hi).1⟩, hreads⟩
+    fun b hb i hi ↦ ⟨(V.blocks b hb i hi).2, (V.blocks b hb i hi).1⟩, hreads⟩, W.stk, W.obj, W.thaw⟩
 
 end
 
 /-! ## The run -/
 
 public section
-variable [Host] {code : List Directive} {F : Fr} {N k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState}
+variable [Host] {ρ : RunCfg} {code : List Directive} {F : Fr} {N k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState}
   {A : List (BitVec 64)} {bl : List Blk} {m0 mp : MachineData} {n : Nat} {st : MachineState}
   {R : MachineState → Prop}
 
@@ -299,7 +301,7 @@ theorem eload (V : Pre F rt S σ (vObj N m0) bl m0) {o : Nat} (ho : o + 8 ≤ N)
     (within_add (V.obj _ vObj_mem).2.1 ho (by decide)) (by decide)).1.1, rfl⟩
 
 section
-variable (C : Cx code F N k rt S Sf σ A bl m0 mp) (I : Inv F rt S σ bl m0 mp n st)
+variable (C : Cx ρ code F N k rt S Sf σ A bl m0 mp) (I : Inv F rt S σ bl m0 mp n st)
 include C
 
 theorem Cx.within {o w : Nat} (h : o + w ≤ N) (hw : 0 < w) :
@@ -316,8 +318,8 @@ theorem Cx.wf (ret : BitVec 64) : (tEnv F N m0 st.data ret).WF := by
   have hk := I.tail.kept C.P
   have ho := C.V.area_obj hk vObj_mem within_self C.hN
   have hg := C.V.area_got hk
-  refine wf_of_list (fun x hx ↦ ?_)
-    (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)))
+  refine wf_ro (wf_of_list (fun x hx ↦ ?_)
+    (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))))
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl
     · exact ⟨C.V.frm_mapped hk, C.V.frm_noWrap⟩
@@ -332,6 +334,11 @@ theorem Cx.wf (ret : BitVec 64) : (tEnv F N m0 st.data ret).WF := by
     subst he
     exact C.V.apart_og vObj_mem within_self C.hN
 
+/-- The bytes of the environment after the pushes are the run's. -/
+theorem Cx.tin (dm : DataMem) (m : MachineData) (ret : BitVec 64) : EnvIn (ρ.Rd dm) (ρ.Wr dm) (tEnv F N m0 m ret) :=
+  C.G.toPerm.env_in C.V C.G.acc ⟨fun i hi ↦ have h := C.G.toPerm.obj_in C.V vObj_mem within_self dm i hi; ⟨h.1, fun _ ↦ h.2⟩,
+    fun i hi ↦ ⟨C.G.got_in dm i hi, fun h ↦ absurd (List.mem_singleton_self 2) h⟩, trivial⟩
+
 /-- `free`'s GOT slot holds `free`'s address, at any state of the run. -/
 theorem Cx.got {d : List Blk} (T : Tail F rt S σ bl m0 mp d st) : ∀ i < 8,
     st.data.dmem.get? (gotAddr "free" + BitVec.ofNat 64 i) =
@@ -341,7 +348,7 @@ theorem Cx.got {d : List Blk} (T : Tail F rt S σ bl m0 mp d st) : ∀ i < 8,
 include I in
 /-- **`tS` matches** a state of the run. -/
 theorem Cx.mt (ret : BitVec 64) : Match (tEnv F N m0 st.data ret) (tS F N) st.data := by
-  have hm := match_ofMachine (m := st.data)
+  have hm := match_ofMachine_ro (m := st.data) (ro := [2])
     (regions := [frm F m0, (reg m0 .rdi, N), (gotAddr "free", 8)])
     (vars := fun _ ↦ 0) (ret := ret) (sregions := [F.P + 16, N, 8])
     (known := [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]) (labels := []) (bounds := [])
@@ -350,8 +357,8 @@ theorem Cx.mt (ret : BitVec 64) : Match (tEnv F N m0 st.data ret) (tS F N) st.da
     ⟨(BitVec.add_zero _).symm, trivial⟩
   apply hm.withKnownBytes (r := 2) (off := 0) (n := 8) (v := .label "free")
   intro i hi
-  simpa only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
-    List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval] using C.got I.tail i hi
+  rw [Nat.zero_add]
+  exact C.got I.tail i hi
 
 include I in
 /-- A word of the value at a state of the run: its entry value. -/
@@ -381,10 +388,10 @@ theorem Cx.test {a w : Nat} {c : SBool} {l : Label} {xs : List (Reg64 × Sym)} (
     (cont : ∀ st', Inv F rt S σ bl m0 mp n st' → st'.data.dmem = st.data.dmem →
       (∀ x ∈ xs, st'.data.regs.get64 x.1 = x.2.eval (tEnv F N m0 st.data 0)) →
       st'.pc = (if c.eval (tEnv F N m0 st.data 0) then Kraken.label! l else Host.addrOf (k + (a + w))) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st') : Eventually ρ.tr R st := by
   obtain ⟨S', x, hx, rfl, hmem, hsame, hxs⟩ := hT
   have hm := C.mt I 0
-  refine I.tail.test C.hdk (sl_in C.hp hlen hw) hx (C.wf I 0) hm rfl hmem (hsame .rsp (by simp)) hpc
+  refine I.tail.testR C.G.acc (C.tin _ _ _) (sl_in C.hp hlen hw) hx (C.wf I 0) hm rfl hmem (hsame .rsp (by simp)) hpc
     fun st1 B1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ tRegs F, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
   refine cont st1 ⟨B1, (kp .rbx (by simp)).trans I.rbx,
@@ -398,10 +405,10 @@ theorem Cx.free {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length 
     (hpre : pre ++ [x] <+: A) (hv : ∀ ret, v.eval (tEnv F N m0 st.data ret) = x)
     (hpc : st.pc = Host.addrOf (k + a))
     (cont : ∀ st', Inv F rt S σ bl m0 mp (pre ++ [x]).length st' → st'.pc = Host.addrOf (k + (a + w)) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually ρ.tr R st') : Eventually ρ.tr R st := by
   obtain ⟨b, rr, hbe, hb1, hbt⟩ := take_next C.hA hpre
   obtain ⟨S', y, hx, rfl, hmem, hrsp, hkeep, hrdi⟩ := hT
-  refine I.tail.call C.V C.P C.hdk C.hSf C.hfree (sl_in C.hp hlen hw) hx (C.wf I _) rfl (C.mt I _) rfl rfl
+  refine I.tail.callR C.V C.P C.G C.hSf (C.tin _ _ _) (sl_in C.hp hlen hw) hx (C.wf I _) rfl (C.mt I _) rfl rfl
     hmem hrsp hkeep hrdi ((hv _).trans hb1.symm) hpc (r := rr) ⟨[], by rw [List.append_nil, hbe]⟩
     fun st3 B3 hpc3 hsv3 _ ↦ cont st3 ⟨by rw [hbt]; exact B3, (hsv3 .rbx rfl).trans I.rbx,
       fun r hr ↦ (hsv3 r (kRegs_saved hr)).trans (I.kept r hr)⟩ ?_
@@ -416,8 +423,8 @@ theorem Cx.vecTail {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.leng
     (hpc : st.pc = if fieldOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 0 = 0 then Kraken.label! l
       else Host.addrOf (k + a))
     (cont : ∀ st', Inv F rt S σ bl m0 mp (pre ++ vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).length st' →
-      st'.pc = Host.addrOf (k + i) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + i) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   subst hp hi
   by_cases hz : fieldOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 0 = 0
   · simp only [hz, ↓reduceIte] at hpc
@@ -433,8 +440,8 @@ theorem Cx.vec {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length s
     (hl : code[i]? = some (.label l)) (ho : o + 16 ≤ N)
     (hpre : pre ++ vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) <+: A) (hpc : st.pc = Host.addrOf (k + a))
     (cont : ∀ st', Inv F rt S σ bl m0 mp (pre ++ vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).length st' →
-      st'.pc = Host.addrOf (k + i) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + i) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   refine C.test I hT (by omega) hw hpc fun st1 I1 _ _ hpc1 ↦ C.vecTail I1 hT' hp hi hlen hw' hl ho hpre ?_ cont
   rw [cz_eval (C.cap I (by omega) 0) (wordOf_lt8 _ _), ha] at hpc1
   simpa only [decide_eq_true_eq] using hpc1
@@ -447,8 +454,8 @@ theorem Cx.optVec {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.lengt
     (hpre : pre ++ optVecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) <+: A) (hpc : st.pc = Host.addrOf (k + a))
     (cont : ∀ st', Inv F rt S σ bl m0 mp
         (pre ++ optVecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).length st' →
-      st'.pc = Host.addrOf (k + i) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + i) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   subst hp hi
   refine C.test I hT (by omega) hw hpc fun st1 I1 _ _ hpc1 ↦ ?_
   rw [sle_eval (C.cap I (by omega) 0) (wordOf_lt8 _ _), ha] at hpc1
@@ -467,15 +474,15 @@ left alone: the field's blocks given back. -/
 theorem Cx.glue {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length st) {entry : Label} {size : Nat}
     {ok : DataMem → BitVec 64 → Prop} {free : DataMem → BitVec 64 → List (BitVec 64)}
     {reads : DataMem → BitVec 64 → List HeapBlock} (L : Lay size ok free reads) {Sc : Nat}
-    (hs : GlueSpecH entry size ok free reads rt (Sc + 8)) (hSc : Sc + 8 ≤ S) {o a w i : Nat}
+    (hs : GlueSpecE ρ entry size ok free reads rt (Sc + 8)) (hSc : Sc + 8 ≤ S) {o a w i : Nat}
     (hT : Call code F N a w entry (.ptr 1 (o : Int))) (hi : a + w = i) (hlen : i ≤ code.length) (hw : 0 < w)
     (ho : o + size ≤ N) (hsz : 0 < size) (hpos : ∀ b ∈ bl, 0 < b.2)
     (hok : ok m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o))
     (hreads : ∀ r ∈ reads m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2)
     (hpre : pre ++ free m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) <+: A) (hpc : st.pc = Host.addrOf (k + a))
     (cont : ∀ st', Inv F rt S σ bl m0 mp (pre ++ free m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).length st' →
-      st'.pc = Host.addrOf (k + i) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + i) → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   subst hi
   obtain ⟨S', x, hx, rfl, hmem, hrsp, hkeep, hrdi⟩ := hT
   have V := C.V
@@ -537,9 +544,9 @@ theorem Cx.glue {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length 
     show m.regs.get64 .rdi = _
     rw [hmS.regs .rdi _ hrdi]
     exact congrArg (reg m0 .rdi + ·) (BitVec.ofInt_natCast 64 o)
-  refine I.tail.callDrop V C.P C.hdk (Fc := cF) (Sc := Sc) (by show Sc + 0 + 8 ≤ S; omega) cF_ok
+  refine I.tail.callDropR V C.P C.G (Fc := cF) (Sc := Sc) (by show Sc + 0 + 8 ≤ S; omega) cF_ok
     (X := GlueX ok free reads T seg) (fun σc ↦ glue_callee hs T seg σc) hobjs
-    (List.pairwise_singleton _ _) (sl_in C.hp hlen hw) hx (C.wf I _) rfl (C.mt I _) rfl rfl hmem hrsp hkeep hpc
+    (List.pairwise_singleton _ _) (C.tin _ _ _) (sl_in C.hp hlen hw) hx (C.wf I _) rfl (C.mt I _) rfl rfl hmem hrsp hkeep hpc
     (r := (bl.drop n2).drop Ln) ⟨[], by rw [List.append_nil, hsplit]⟩
     hX fun st3 B3 hpc3 hsv3 _ ↦ cont st3 ⟨?_, (hsv3 .rbx rfl).trans I.rbx,
       fun r hr ↦ (hsv3 r (kRegs_saved hr)).trans (I.kept r hr)⟩ (by rw [hpc3, sl_len hlen, Nat.add_assoc])
@@ -566,25 +573,25 @@ theorem Inv.cover {Sx : SState} (hk : ∀ r ∈ kRegs F, Sx.reg r = some (.reg r
 /-- **The return**, the blocks all given back. -/
 theorem Cx.ret (I : Inv F rt S σ bl m0 mp A.length st) {a w : Nat} (hT : Ret code F N a w)
     (hlen : a + w ≤ code.length) (hw : 0 < w) (hpc : st.pc = Host.addrOf (k + a)) :
-    Eventually (step1 Host.exe) (Done F rt S σ bl m0) st := by
+    Eventually ρ.tr (Done F rt S σ bl m0) st := by
   obtain ⟨SR, x, hx, rfl, hmem, hrsp, hsv, hk⟩ := hT
   have B := I.tail
   rw [take_all C.hA] at B
-  exact ret_done C.V C.P C.hdk B (rest := [(reg m0 .rdi, N), (gotAddr "free", 8)]) (sl_in C.hp hlen hw)
+  exact ret_doneR C.V C.P C.G.acc B (rest := [(reg m0 .rdi, N), (gotAddr "free", 8)]) (ro := [2]) (C.tin _ _ _) (sl_in C.hp hlen hw)
     hx (C.wf I 0) (C.mt I 0) hmem hrsp hsv (I.cover hk) hpc
 
 /-- **The tail call of `free` on the last block**, at the address `x`. -/
 theorem Cx.freeTail {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length st) {a w : Nat} {v : Sym}
     {x : BitVec 64} (hT : FreeTail code F N a w v) (hlen : a + w ≤ code.length) (hw : 0 < w)
     (hA : pre ++ [x] = A) (hv : v.eval (tEnv F N m0 st.data 0) = x) (hpc : st.pc = Host.addrOf (k + a)) :
-    Eventually (step1 Host.exe) (Done F rt S σ bl m0) st := by
+    Eventually ρ.tr (Done F rt S σ bl m0) st := by
   obtain ⟨SR, y, hx, rfl, hmem, hrsp, ⟨hsv, hk⟩, hrdi⟩ := hT
   obtain ⟨b, -, -, hb1, hbt⟩ := take_next C.hA (by rw [hA])
   have hend : bl.take pre.length ++ [b] = bl := by
     rw [← hbt, hA]
     exact take_all C.hA
-  exact free_done C.V C.P C.hdk C.hSf C.hfree hend I.tail (rest := [(reg m0 .rdi, N), (gotAddr "free", 8)])
-    (sl_in C.hp hlen hw) hx (C.wf I 0) (C.mt I 0) hmem hrsp hsv (I.cover hk) hrdi (hv.trans hb1.symm) hpc
+  exact free_done_memR C.V C.P C.G C.hSf hend I.tail (stx := st) rfl (rest := [(reg m0 .rdi, N), (gotAddr "free", 8)]) (ro := [2])
+    (C.tin _ _ _) (sl_in C.hp hlen hw) hx (C.wf I 0) (C.mt I 0) hmem hrsp hsv (I.cover hk) hrdi (hv.trans hb1.symm) hpc
 
 /-- **The end with a `Vec`'s buffer** (the `Vec` at `o`): its capacity's test, then the tail call of
 `free` or the return. -/
@@ -593,7 +600,7 @@ theorem Cx.vecEnd {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.lengt
     (hR : Ret code F N b w2) (hp : o + 8 = p) (ha : a + w = a') (hw : 0 < w) (hlen : a' + w' ≤ code.length) (hw' : 0 < w')
     (hl : code[b]? = some (.label l)) (hlen2 : b + w2 ≤ code.length) (hw2 : 0 < w2) (ho : o + 16 ≤ N)
     (hA : pre ++ vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) = A) (hpc : st.pc = Host.addrOf (k + a)) :
-    Eventually (step1 Host.exe) (Done F rt S σ bl m0) st := by
+    Eventually ρ.tr (Done F rt S σ bl m0) st := by
   subst hp
   refine C.test I hT (by omega) hw hpc fun st1 I1 _ _ hpc1 ↦ ?_
   rw [cz_eval (C.cap I (by omega) 0) (wordOf_lt8 _ _), ha] at hpc1
@@ -610,16 +617,16 @@ end
 /-! ## The prologue and the contract -/
 
 /-- **The prologue**, to its first test's exits: `Cx` and `Inv … 0`. -/
-theorem enter (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hN : 0 < N)
-    (V : Pre F rt S σ (vObj N m0) bl m0) (hA : bl.map (·.1) = A) {entry l : Label} {w : Nat} {c : SBool}
+theorem enter (hp : Placed code k) (V : Pre F rt S σ (vObj N m0) bl m0) (G : Grant ρ Sf F rt S σ (vObj N m0) bl m0) (hSf : Sf ≤ S) (hN : 0 < N)
+    (hA : bl.map (·.1) = A) {entry l : Label} {w : Nat} {c : SBool}
     {xs : List (Reg64 × Sym)} (l0 : code[0]? = some (.label entry)) (hT : Enter code F N w c l xs)
     (hlen : w ≤ code.length) (hw : 0 < w)
-    (cont : ∀ st, Cx code F N k rt S Sf σ A bl m0 st.data →
+    (cont : ∀ st, Cx ρ code F N k rt S Sf σ A bl m0 st.data →
       Inv F rt S σ bl m0 st.data ([] : List (BitVec 64)).length st →
       (∀ x ∈ xs, st.data.regs.get64 x.1 = x.2.eval (eEnv F N m0)) →
       st.pc = (if c.eval (eEnv F N m0) then Kraken.label! l else Host.addrOf (k + w)) →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Kraken.label! entry⟩ := by
+      Eventually ρ.tr R st) :
+    Eventually ρ.tr R ⟨m0, Kraken.label! entry⟩ := by
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hk1, hxs⟩ := hT
   have hL : Left σ bl [] m0 (⟨m0, 0⟩ : MachineState).data.dmem := Left.of_kept fun _ h ↦ h
   have hTa := V.area_obj hL vObj_mem within_self hN
@@ -636,32 +643,33 @@ theorem enter (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf 
         (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   rw [hp.label l0]
   have hlen' : 0 + w ≤ code.length := by omega
-  refine df_then hdk (exec_then (R := fun st ↦ Match (eEnv F N m0) S1 st.data ∧
-      PcOk (eEnv F N m0) (.cond c l) (Host.addrOf (k + 0 + (sl code 0 w).length)) st)
-    (sl_in hp hlen' hw) hx hwf (fun _ h ↦ by cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
-    fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
+  have hin : EnvIn (ρ.Rd m0.dmem) (ρ.Wr m0.dmem) (eEnv F N m0) := G.toPerm.env_in V G.acc (ro := [])
+    ⟨fun i hi ↦ have h := G.toPerm.obj_in V vObj_mem within_self m0.dmem i hi; ⟨h.1, fun _ ↦ h.2⟩, trivial⟩
+  refine G.acc.exec (st := ⟨m0, _⟩) (sl_in hp hlen' hw) hx hwf.toWFRo hin (fun _ h ↦ by cases h) rfl hm0 fun st1 hm1 hpc1 ↦ ?_
+  have hdf1 : st1.data.df = m0.df := hm1.df.trans hm0.df.symm
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   simp only [PcOk] at hpc1
   rw [sl_len hlen', Nat.add_zero] at hpc1
-  exact cont st1 ⟨hp, hdk, hfree, hSf, hN, V, P, hA⟩
+  exact cont st1 ⟨hp, G, hSf, hN, V, P, hA⟩
     ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, fun r hr ↦ by rw [hm1.regs r _ (hk1 r hr)]; rfl⟩
     (fun x hx ↦ hm1.regs _ _ (hxs x hx)) hpc1
 
 /-- **The contract from a run in `Shim.Drop.Run`'s form**, `F.P + 8` bytes of its stack the drop's own. -/
-theorem glueH {entry : Label} {ok : DataMem → BitVec 64 → Prop} {free : DataMem → BitVec 64 → List (BitVec 64)}
+theorem glueE (hρ : ρ.Acc) (hrt : rt = ρ.rt) (hfree : ∀ σ n, FreeFn ρ rt Sf σ n) {entry : Label} {ok : DataMem → BitVec 64 → Prop} {free : DataMem → BitVec 64 → List (BitVec 64)}
     {reads : DataMem → BitVec 64 → List HeapBlock} (hF : F.Ok) (hS : F.P + 8 ≤ S)
     (h : ∀ σ bl m0, ok m0.dmem (reg m0 .rdi) → Pre F rt (S - (F.P + 8)) σ (vObj N m0) bl m0 →
+      Grant ρ Sf F rt (S - (F.P + 8)) σ (vObj N m0) bl m0 →
       bl.map (·.1) = free m0.dmem (reg m0 .rdi) → (∀ b ∈ bl, 0 < b.2) →
       (∀ r ∈ reads m0.dmem (reg m0 .rdi), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2) →
-      Eventually (step1 Host.exe) (Done F rt (S - (F.P + 8)) σ bl m0) ⟨m0, Kraken.label! entry⟩) :
-    GlueSpecH entry N ok free reads rt S := by
-  intro σ bl m0 ⟨hok, hrt, hdf, hobj, hga, hmap, hnd, hlive, hbl, hreads⟩
+      Eventually ρ.tr (Done F rt (S - (F.P + 8)) σ bl m0) ⟨m0, Kraken.label! entry⟩) :
+    GlueSpecE ρ entry N ok free reads rt S := by
+  intro σ bl m0 ⟨⟨hok, hpre, hdf, hobj, hga, hmap, hnd, hlive, hbl, hreads⟩, hI⟩
   have eS' : S - (F.P + 8) + F.P + 8 = S := by omega
   obtain ⟨hm, hnw, hown⟩ := hobj _ List.mem_cons_self
   have V : Pre F rt (S - (F.P + 8)) σ (vObj N m0) bl m0 :=
     { ok := hF
-      pre := by rw [eS']; exact hrt
+      pre := by rw [eS']; exact hpre
       df := hdf
       obj := fun o ho ↦ by
         rw [List.mem_singleton] at ho
@@ -671,7 +679,7 @@ theorem glueH {entry : Label} {ok : DataMem → BitVec 64 → Prop} {free : Data
       live := fun b hb ↦ (hlive b hb).1
       nodup := hnd
       blocks := fun b hb i hi ↦ ⟨by rw [eS']; exact (hbl b hb i hi).2, (hbl b hb i hi).1⟩ }
-  refine Eventually.mono (h σ bl m0 hok V hmap (fun b hb ↦ (hlive b hb).2) hreads) fun st hd ↦ ?_
+  refine Eventually.monoR (h σ bl m0 hok V { hI.perm F eS' with acc := hρ, rtE := hrt, free := hfree } hmap (fun b hb ↦ (hlive b hb).2) hreads) fun st hd ↦ ?_
   obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
   unfold Shim.Drop.Post at hpost
   rw [eS'] at hpost

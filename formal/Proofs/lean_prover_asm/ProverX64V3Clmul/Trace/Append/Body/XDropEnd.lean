@@ -18,7 +18,7 @@ What survives the frees, which may unmap the blocks:
 - the `XOR` table's `RowSet` words, `IN_TASK`, its chunks' rows and its chunks' buffer (`XTab`): their bytes are as at the dispatch's
   end (in `AtXDropped`), so `IN_TASK` is still `0` (`AtXDropped.inTask`);
 - the runtime's state (`RtAt`, in `AtXDropped`);
-- with two threads or more, the way to a dispatch (`AtXDropped.way`): `PoolWay.of_free`, the blocks made of bytes that the runtime
+- with two threads or more, the way to a dispatch (`AtXDropped.way`): `PoolWayNew.of_free`, the blocks made of bytes that the runtime
   owned at the entry, that were unmapped there or that were the old chunks' buffer's (`DstOk.fresh`, `LoopRt.freshT`).
 
 `XHead.endW` gathers the writes from the head's end to the dispatch's end: the spill slot, the inline rows, `IN_TASK`, the table's
@@ -375,21 +375,21 @@ theorem AtXDropped.inTask {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
   obtain ⟨⟨-, -, -, -, -, -, hit, -⟩, -⟩ := hx
   exact hit.of_agree fun i hi ↦ htab _ (.inl (inRange_off0 hi (by decide)))
 
-/-- **The pool's way after the frees** (x86-64): with two threads or more, for a call with `AppendCallSite`, `PoolWay` holds at
+/-- **The pool's way after the frees** (x86-64): with two threads or more, for a call with `AppendCallSite`, `PoolWayNew` holds at
 `AtXDropped`, for the runtime's state after the frees. -/
 theorem AtXDropped.way {st : MachineState} (hs : AtXDropped K0 rt S C m st) (h : AppendCallSite rt S Sw Sd C m)
-    (hT : 2 ≤ C.T) : ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    (hT : 2 ≤ C.T) : ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, d95, stE, σ1, d1, σF, -, r, hk, hm, hx, hdst, htask, -⟩ := hs
   obtain ⟨⟨-, -, -, -, hk2, hs2, -⟩, -⟩ := hx
   have hP := h.toAppendCallPre
   obtain ⟨hkE, hsE, hW⟩ := r.endW hP hk hm hk2 hs2
-  have w0 : PoolWay rt C m σ' C.lines m0.dmem :=
+  have w0 : PoolWayNew rt C m σ' C.lines m0.dmem :=
     (((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt).way h hT
-  have wE := PoolWay.of_write h hT w0 hkE hsE fun q hq ↦ ⟨(hW q hq).1, (hW q hq).2.1, (hW q hq).2.2.1⟩
-  have w1 : PoolWay rt C m σ1 C.lines d1 := by
+  have wE := PoolWayNew.of_write h hT w0 hkE hsE fun q hq ↦ ⟨(hW q hq).1, (hW q hq).2.1, (hW q hq).2.2.1⟩
+  have w1 : PoolWayNew rt C m σ1 C.lines d1 := by
     rcases hdst with ⟨-, rfl, rfl⟩ | ⟨h0, x⟩
     · exact wE
-    · exact PoolWay.of_free h hT wE x (r.dst.live (Nat.pos_of_ne_zero h0)) fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)
+    · exact PoolWayNew.of_free h hT wE x (r.dst.live (Nat.pos_of_ne_zero h0)) fun q hq ↦ r.loop.fresh_entry (r.dst.fresh q hq)
   rcases htask with ⟨-, rfl, hd⟩ | ⟨h0, x⟩
   · exact ⟨σF, by rw [hd]; exact w1⟩
   · obtain ⟨h1, -, h3⟩ := r.tasksIn hP h0
@@ -400,7 +400,7 @@ theorem AtXDropped.way {st : MachineState} (hs : AtXDropped K0 rt S C m st) (h :
     have hc0 : hv.cap ≠ 0 := fun e ↦ h0 (by rw [e]; rfl)
     have hmem : (hv.ptr, 32 * hv.cap.toNat) ∈ hv.block 32 := by
       simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
-    exact ⟨σF, PoolWay.of_free h hT w1 x hl fun q hq ↦
+    exact ⟨σF, PoolWayNew.of_free h hT w1 x hl fun q hq ↦
       (r.loop.freshT q ⟨_, hmem, hq⟩).elim .inl fun h' ↦ .inr (.inl h')⟩
 
 end

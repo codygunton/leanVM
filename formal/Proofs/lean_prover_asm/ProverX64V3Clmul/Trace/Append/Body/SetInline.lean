@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.SetLoopIn
 public import ProverX64V3Clmul.Trace.Append.Body.JobMem
 
@@ -20,6 +22,8 @@ test (`SPool`, an end cut); or a stop.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -103,14 +107,14 @@ theorem SRaw.ctx (h : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMe
 the pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the resize, the copy, the job's head,
 `IN_TASK`'s test and set, then with fewer than two tasks or threads every task's rows written, to `.LRowSetAppend_311` (`SDone`
 for `tLayout .set`, before `SET`'s `IN_TASK` clear), `IN_TASK` still `1`; or `POOL`'s test (`SPool`, the pooled path's opening,
-an end cut), with two threads or more `PoolWay` at the job's runtime; or a stop. -/
-theorem set_end_inline (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
+an end cut), with two threads or more `PoolWayNew` at the job's runtime; or a stop. -/
+theorem set_end_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ hv dp cp md, SDone (tLayout .set C hv dp cp) C.F md st' ∧
       WordAt st'.data.dmem C.it 1 1) ∨
       (∃ σT d0 σ, SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st' ∧
-        (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem)) ∨ AtStop st') st := by
+        (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem)) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by
@@ -123,7 +127,7 @@ theorem set_end_inline (hcode : Placed code K0) (hmal : MallocSpec rt S)
   have hm0 : (m0.dmem.get? C.it).isSome := by
     have := hit0.1 0 (by decide)
     rwa [add_ofNat_zero] at this
-  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub hcode hmal hres h hE
+  obtain ⟨σT, hv, hl, hfr, hdone, hw⟩ := set_end_pub (Stp := Stp) hcode hmal hres h hE
   refine hw.bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨σ, h1 | h1, hway⟩ | h1
   · obtain ⟨hc, cp, dp, dJ, r⟩ := SInline.raw hP hfr.wn h1

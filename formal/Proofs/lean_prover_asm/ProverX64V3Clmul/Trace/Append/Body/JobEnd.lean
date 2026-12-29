@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.JobHead
 public import ProverX64V3Clmul.Trace.Append.Body.JobMem
 public import ProverX64V3Clmul.Trace.Append.Body.TabEntry
@@ -10,11 +12,13 @@ public import ProverX64V3Clmul.Trace.Append.Body.TabEntry
 `count_end_pub`: from the tasks' loop's end of a table `t` (`TabEndAt`), given its code's resize, copy and job's head (`CountAt`) and
 its `IN_TASK` test's leaves (`PubCheck`), `RowSet::append` reaches the table's inline path (fewer than two tasks or threads) or
 `POOL`'s test, with the job there (`JobMem`), the task count at `F + o`, and with two threads or more the pool between two
-dispatches (`PoolWay`) at the job's runtime; or a stop. `TOPOLOGY`'s bytes are among those the resize keeps.
+dispatches (`PoolWayNew`) at the job's runtime; or a stop. `TOPOLOGY`'s bytes are among those the resize keeps.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -46,11 +50,11 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **From a table's tasks' end to its `IN_TASK` test and beyond** (x86-64): see the head. `hjob`: the code from the resize's start
 `k` to `IN_TASK`'s test at `kQ + i`; `hw`, `hl`: the test's walk and its leaves' check. -/
-theorem count_end_pub (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) {kT k : Nat}
+theorem count_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (hH : t.H = T.H) (hcb : t.cb = T.cb) {kT k : Nat}
     (hlab : Host.addrOf (kT + t.iEnd) = Host.addrOf (k + 0)) {o i j kQ : Nat} (ho : o + 8 ≤ 168) {ri : Reg64}
     (hjob : ∀ {X : RCtx} {st : MachineState}, RHyp S X.F (tabKr t C m) X.hb → RFacts T X →
       RInit rt S m (tabKr t C m) X X.d0 → RStart k X st →
-      Eventually (step1 Host.exe) (fun st' ↦ CountAt (kQ + i) o ri rt S m (tabKr t C m) X st' ∨ AtStop st') st)
+      Eventually (step1 Host.exe) (fun st' ↦ CountAt (kQ + i) o ri rt S m (tabKr t C m) X st' ∨ Stp st') st)
     {seg : List Directive} (hp : Placed seg kQ) {cuts : List Nat} {Ls : List Leaf}
     (hw : run seg (jumpTable seg) cuts i (pubSR ri) = some Ls) {rs : List Reg64} {lI : Label}
     (hl : ∀ lf ∈ Ls, PubCheck ri rs o lI j lf) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
@@ -61,9 +65,9 @@ theorem count_end_pub (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (h
       Eventually (step1 Host.exe) (fun st' ↦ (∃ σ hc cp dp dJ,
         JobMem t (tabKr t C m) (cJobW o C.F) rt S C m σT st.data.dmem σ hc cp dp dJ st'.data ∧
         WordAt st'.data.dmem (slot C.F o) 8 ((C.Q t).idx (C.Q t).P 0) ∧ reg st'.data .rsp = C.F ∧ st'.data.df = false ∧
-        ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
+        ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem) ∧
         ((st'.pc = Host.addrOf (kQ + j) ∧ 2 ≤ (C.Q t).idx (C.Q t).P 0 ∧ 2 ≤ C.T) ∨
-          (st'.pc = Kraken.label! lI ∧ ((C.Q t).idx (C.Q t).P 0 < 2 ∨ C.T < 2)))) ∨ AtStop st') st := by
+          (st'.pc = Kraken.label! lI ∧ ((C.Q t).idx (C.Q t).P 0 < 2 ∨ C.T < 2)))) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hA := append_call_pre hP
   have hF : FrameFit S C.F := hP.frameFit
@@ -123,13 +127,13 @@ theorem count_end_pub (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (h
   have htopo4 : TopologyAt C.T st4.data.dmem := TopologyAt.of_agree htopo0 fun i hi' ↦ by
     rw [hsame _ fun h' ↦ hy.keepLow _ (hK i hi') (wlow h')]
     exact (a.rs.keep _ (hK i hi')).1
-  have hway4 : 2 ≤ C.T → PoolWay rt C m σ l st4.data.dmem := fun hT2 ↦ by
+  have hway4 : 2 ≤ C.T → PoolWayNew rt C m σ l st4.data.dmem := fun hT2 ↦ by
     -- The resize writes `low`, its header and fresh bytes; the job's head `low`.
-    have w1 := PoolWay.of_resizeL (X := tblCtx C t σT st.data.dmem) h hT2 (PoolWay.of_loop h hT2 (hw0 hT2).1.way hlr)
+    have w1 := PoolWayNew.of_resizeL (X := tblCtx C t σT st.data.dmem) h hT2 (PoolWayNew.of_loop h hT2 (hw0 hT2).1.way hlr)
       (fun _ hi hp _ hb ↦ (hw0 hT2).2.buf (t' := t) (Nat.le_refl _) hi hp hb) a rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hlr.liveL b (g.bufLive b hb))
       fun q hq ↦ ⟨t, hdr32 hq⟩
-    refine PoolWay.of_writeL h hT2 t w1 hk hsame fun q hq ↦ ?_
+    refine PoolWayNew.of_writeL h hT2 t w1 hk hsame fun q hq ↦ ?_
     have hlow : low C.F S q := wlow hq
     exact ⟨.inl (hP.low_scr hlow), (a.rs.lowOk q hlow).2.1,
       GotApart.mono hP.got fun p hp ↦ by rw [eq_of_inRange_one hp]; exact inRange_le hlow (by omega)⟩
@@ -144,8 +148,8 @@ theorem count_end_pub (h : AppendCallSite rt S Sw Sd C m) {t : Tbl} {T : Tab} (h
       (hs5 q fun hin ↦ hq (.inr (.inr hin))).trans (hsame q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (.inl h'))),
       ⟨ws (by omega) hxw.data, ws (by omega) hxw.dcap, ws (by omega) hxw.dptr, ws (by omega) hxw.dlen, ws (by omega) hxw.tasks,
         ws (by omega) hxw.dst⟩, hit5⟩
-  · -- `PoolWay` after `IN_TASK`'s write: `IN_TASK` is not `σ`'s and is apart from the GOT slots.
-    refine PoolWay.of_writeL h hT2 t (hway4 hT2) hk5 hs5 fun q hq ↦ ?_
+  · -- `PoolWayNew` after `IN_TASK`'s write: `IN_TASK` is not `σ`'s and is apart from the GOT slots.
+    refine PoolWayNew.of_writeL h hT2 t (hway4 hT2) hk5 hs5 fun q hq ↦ ?_
     have e : q = C.it := eq_of_inRange_one hq
     subst e
     exact ⟨.inr (.inr (.inl hii)), hown4, hfx.2.2.2.2⟩

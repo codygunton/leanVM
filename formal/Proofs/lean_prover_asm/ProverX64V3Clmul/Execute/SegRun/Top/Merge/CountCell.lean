@@ -98,7 +98,7 @@ variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} 
   {G j0 v y N : Nat} {m0 : Mem GPow}
 
 /-- **To a cut with one writable window** of `sz` bytes (ghost `46`), its aliases `al`. -/
-theorem CountSt.windowW (hL : Layout c) {A B : Cut2} (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
+theorem CountSt.windowW [ObPin] (hL : Layout c) {A B : Cut2} (h : CountSt c x A q g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) {S : SState} {st' : MachineState}
     (hm : Match (A.envAt c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
@@ -142,7 +142,7 @@ theorem CountSt.windowW (hL : Layout c) {A B : Cut2} (h : CountSt c x A q g st) 
     omega
 
 /-- **The cell's address** (`3526` to `3539`). -/
-theorem cpage_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3526) q g st)
+theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3526) q g st)
     (hP : CountPut c x G j0 v y m0 q.m st.data) {R : MachineState → Prop}
     (kC : ∀ (N : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountCell q g' st' →
       CountCellAt x G j0 v y N m0 q.m g' st'.data → Eventually (step1 Host.exe) R st') :
@@ -250,7 +250,7 @@ theorem cpage_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h :
     exact hw2
 
 /-- **The count stored** (`3539`): the scan done (`kE`), or the next item (`kT`). -/
-theorem ccell_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountCell q g st)
+theorem ccell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountCell q g st)
     (hC : CountCellAt x G j0 v y N m0 q.m g st.data) (hI : ItemsPut x m0 v) {R : MachineState → Prop}
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
       ItemsPut x q'.m x.items.length → Eventually (step1 Host.exe) R st')
@@ -357,7 +357,7 @@ theorem ccell_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h :
     exact {
       base := hg'
       o45 := h.o45
-      ev := hcont hBk (List.suffix_refl _) (fun s' gs w g' r1 r2 r3 run ks ↦ by
+      ev := hcont hBk ⟨List.suffix_refl _, fun k ↦ by rw [ProverAsm.Model.Segments.putCount_links]; exact h.ev.room k⟩ (fun s' gs w g' r1 r2 r3 run ks ↦ by
         obtain ⟨e1, e2, e3⟩ := h.tab.seg s' w gs g' r1 r2 r3
         have hk := e3 (x.T.key y) (by rw [h.tab.rep y hy hf]; rfl)
         have h' := (mergeEnd_put (m := q.m) (run := run) (ks := ks) (p := x.p) (b := bnd x.n c.threads x.j)

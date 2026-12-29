@@ -70,7 +70,7 @@ theorem EvReg.cur {K : Nat} (hr : EvReg F.c (K + 1) (g 46) st.data) (h13 : reg s
   exact hr.next
 
 /-- **`Unwritten a`** at its read. -/
-theorem readU_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.unwritten a :: l) m g st)
+theorem readU_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.unwritten a :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.unwritten a)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →
@@ -178,7 +178,7 @@ theorem readU_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.u
     exact toP hm hpc (Nat.not_le.mp fun h' ↦ absurd ((cU hc.2.1).mp h') (by decide)) hs
 
 /-- A word of memory's lanes as `Put`'s event holds them, copied to the frame's word `o` by a leaf. -/
-theorem put_word {w : E} {S : SState} {st' : MachineState} (h : EvS F cEv l m g st)
+theorem put_word [ObPin] {w : E} {S : SState} {st' : MachineState} (h : EvS F cEv l m g st)
     (hv : EventAt st.data.dmem (g 46) (.put a w)) (hm : Match (cEv.envAt F.c.k g st.data) S st'.data)
     {ws : List Write} (hmem : S.mem = ws) (hws : writesWords ws (wsOf ws) = true) {o : Nat} (ho : o + 32 ≤ 2456)
     (i0 : (⟨0, o + 8, 8, .load 14 8 8⟩ : Write) ∈ ws) (i1 : (⟨0, o + 16, 8, .load 14 16 8⟩ : Write) ∈ ws)
@@ -203,7 +203,7 @@ theorem put_word {w : E} {S : SState} {st' : MachineState} (h : EvS F cEv l m g 
     exact one (by omega) i2 v24
 
 /-- The two leaves of a store to a cell not skipped: the word at the frame's `448` and `704`. -/
-theorem put_words {w : E} {st' : MachineState} (h : EvS F cEv l m g st) (hv : EventAt st.data.dmem (g 46) (.put a w))
+theorem put_words [ObPin] {w : E} {st' : MachineState} (h : EvS F cEv l m g st) (hv : EventAt st.data.dmem (g 46) (.put a w))
     {S : SState} (hS : S = wEv.S0 ∨ S = wEv.S2) (hm : Match (cEv.envAt F.c.k g st.data) S st'.data) :
     WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 448) w ∧ WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 704) w := by
   have hmem : S.mem = [⟨0, 464, 8, .load 14 16 8⟩, ⟨0, 456, 8, .load 14 8 8⟩, ⟨0, 472, 8, .load 14 24 8⟩,
@@ -218,7 +218,7 @@ theorem put_words {w : E} {st' : MachineState} (h : EvS F cEv l m g st) (hv : Ev
 
 /-- **`Put a w`** at its read: skipped, the next event (`kL`); past `used`, `Mem::grow`'s block (`kG`); or the cell's
 page's slot (`kP`). -/
-theorem readP_step (hp : Placed code F.c.k) (hL : Layout F.c) {w : E} (h : EvS F cEv (.put a w :: l) m g st)
+theorem readP_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {w : E} (h : EvS F cEv (.put a w :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.put a w)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →

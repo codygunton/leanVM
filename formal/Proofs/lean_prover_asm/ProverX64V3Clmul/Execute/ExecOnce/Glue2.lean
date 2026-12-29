@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps1
 public import ProverX64V3Clmul.Execute.ExecOnce.Inv2
+import ProverAsm.Heavy
 
 /-!
 # `execute_once` (x86-64): the hint map's facts from the program's laws (part of the glue)
@@ -44,7 +45,7 @@ structure HintMapAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat) : Prop where
   ctrlW : WordAt d (a + 72#64) 8 ctrl.toNat
   nmod : N % 16 = 0
-  count : (fullPos d ctrl N).length = hs.length
+  count : hs.length ≤ (fullPos d ctrl N).length
   al : hs ≠ [] → ctrl.toNat % 16 = 0
   bytes : hs ≠ [] → NoWrap ctrl N ∧ Mapped d ctrl N ∧ ReadsIn R ctrl N
   bkt : ∀ t (ht : t < hs.length),
@@ -176,5 +177,8 @@ theorem Entry2.of_map [Kraken.Labels] {c : Call} {R : BitVec 64 → Prop} {nc : 
       hR.apartVec (by decide) h3, h4, hw⟩
 
 end
+
+#guard_axioms hintMapAt_of
+#guard_axioms Entry2.of_map
 
 end ProverX64V3Clmul.Execute.ExecOnce

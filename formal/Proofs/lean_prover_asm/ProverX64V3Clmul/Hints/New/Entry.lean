@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Copy
 
 /-!
@@ -14,7 +15,7 @@ public import ProverX64V3Clmul.Hints.New.Copy
 
 namespace ProverX64V3Clmul.Hints.NewProof
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
@@ -113,7 +114,7 @@ theorem malloc_rt : ("malloc" : Label) ∈ runtimeSyms := by decide
 /-- **From the entry to `b25`**, or a stop. -/
 theorem entry_step (hp : Placed code k) (C : NCtx c)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b0Offset)) (hst : st.data = c.m0) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ AtTail k c st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ AtTail k c st') st := by
   obtain ⟨st0, pc0⟩ := st
   simp only at hpc hst
   subst hst hpc
@@ -230,7 +231,7 @@ theorem entry_step (hp : Placed code k) (C : NCtx c)
       (fun _ _ ↦ rfl) hpc3 (frEnv_match ((er3 .rsp).trans ersp2) _)
       fun st4 _ hpc4 _ ↦ .done _ (.inl ?_)
     rw [q32_exit] at hpc4
-    exact ⟨allocErr, allocErr_stop, hpc4.1⟩
+    exact .of_alloc hpc4.1
   -- `malloc` succeeded: the stride's block `p`.
   set p := reg st2.data .rax with hpdef
   replace hpc3 : st3.pc = Host.addrOf (k + b2Offset) := by

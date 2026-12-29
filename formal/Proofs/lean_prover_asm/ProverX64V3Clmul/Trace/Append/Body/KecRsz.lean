@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.MulJob
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -20,6 +22,8 @@ the allocation loop on) and at its own directives (`kecLay`); R12 (its R15) does
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -230,18 +234,18 @@ theorem kecRszAs : RszAs kecTab kecLay where
   cbPos := by decide
 
 /-- A chunk's failed allocation ends at a stop. -/
-theorem kecFailStops {k1 : Nat} (hp : Placed kecTab.fail k1) : FailStops kecTab :=
-  fun h1 h2 h3 h4 ↦ fail_stop kWFail rfl rfl hp h1 h2 h3 h4
+theorem kecFailStops {Stp : MachineState → Prop} [AllocEnds Stp] {k1 : Nat} (hp : Placed kecTab.fail k1) : FailStops Stp kecTab :=
+  fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) kWFail rfl rfl hp h1 h2 h3 h4
 
 /-- **The `KECCAK` table's resize and copy, to its job**, or a stop (`tab_to_jobR` at `kecLay`): from the resize's start
 (`.LBB507_546`), the function placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts. -/
-theorem kec_to_job {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem kec_to_job {Stp : MachineState → Prop} [AllocEnds Stp] {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts kecTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b663Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJobR kecLay (K0 + b663Offset) rt S m0 K X st' ∨ AtStop st') st :=
+    Eventually (step1 Host.exe) (fun st' ↦ MJobR kecLay (K0 + b663Offset) rt S m0 K X st' ∨ Stp st') st :=
   have hT := kecTab_at hcode
-  tab_to_jobR kecRszAs kecCopyAs hT (kecFailStops hT.fail) hmal hres hy hx hi h
+  tab_to_jobR (Stp := Stp) kecRszAs kecCopyAs hT (kecFailStops (Stp := Stp) hT.fail) hmal hres hy hx hi h
 
 end
 

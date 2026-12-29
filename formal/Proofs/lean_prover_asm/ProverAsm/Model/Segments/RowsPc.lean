@@ -25,6 +25,12 @@ theorem walkHead_pc_le {plan : Plan} {r : Run} (h : walkHead plan r = .ok false)
   dsimp only at h
   split_ifs at h <;> omega
 
+/-- The hints of a pass keep the pc. -/
+theorem hints_pc {M : Type} [Machine M] (hs : List (RHint × Nat)) (r : Run) :
+    ResS (fun r' : Run ↦ r'.pc = r.pc) (hs.foldlM (fun r (h, sid) ↦ runHintS r h sid) r : MachineM M Run) :=
+  ResS.foldlM (M := M) (E' := fun r : Run ↦ r.pc) (f := fun (r : Run) (x : RHint × Nat) ↦ runHintS r x.1 x.2)
+    (fun r x m a m' h ↦ (runHintS_bc r x.1 x.2 m a m' h).2) hs r
+
 /-- **A pass that succeeds emits at its run's pc.** -/
 theorem walkStepM_passEmit_pc {M : Type} [Machine M] {plan : Plan} (prog : LeanIsaProgram)
     {ks : Array KeccakState} {m : M} {r : Run} {y : M × Run × Array KeccakState}

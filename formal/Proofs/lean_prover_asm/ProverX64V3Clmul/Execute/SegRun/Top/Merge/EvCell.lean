@@ -34,7 +34,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
   {l : List Event} {m mo : Mem GPow} {st : MachineState} {hm : MemHdrs} {o : BitVec 64}
 
 /-- **The `Mem` in the events' state**: its headers, and the objects' other blocks. -/
-theorem EvMid.heldMem (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st) :
+theorem EvMid.heldMem [ObPin] (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st) :
     ∃ (hm : MemHdrs) (rs : List Region), bl = hm.blocks (gless mo) ++ rs ∧
       MemHeld σ st.data.dmem c.ma hm (gless mo) tb := by
   obtain ⟨_, _, _, _, _, _, -, -, -, hobj⟩ := h.model
@@ -45,7 +45,7 @@ theorem EvMid.heldMem (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo 
 
 /-- **A covered cell's windows**: its page's slot in the page table, which holds the page's address, and the cell's own
 32 bytes. -/
-theorem EvMid.cell (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
+theorem EvMid.cell [ObPin] (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
     (hbl : bl = hm.blocks (gless mo) ++ rs) (hM : MemHeld σ st.data.dmem c.ma hm (gless mo) tb)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) {a : Nat} (ha : a < mo.used) :
     a / pageCells < mo.pages ∧

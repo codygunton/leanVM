@@ -417,35 +417,43 @@ theorem AtSite.alloc {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so
     exact h.call so (nb := [(q, n)]) so' hO hsc (fun _ hg ↦ False.elim hg) hpost hgift
       (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH) (fun x ↦ by rw [hl]; simp) hw
 
+/-- **Giving back the blocks `bs`** of the call's own (`Sofar.frees`' hypotheses) is such a step. -/
+theorem SiteStep.of_frees {bs : List Region} (hb : ∀ b ∈ bs, b ∈ lv)
+    (hf : KeccakGkr.Frame c.rt σ σ' (scratch c.m0 (c.S + segRunFrame)) (InRegions bs) (c.virt d) (c.virt d')) (hlive : LiveSwap σ σ' bs []) :
+    SiteStep c σ tb lv bs d σ' d' := by
+  obtain ⟨hk, -, -, hso, hown, -, hthr⟩ := hf
+  exact
+    { sub := hb
+      kept := hk
+      own := hown
+      same := fun q hq ↦ hso q fun hp ↦ by
+        rcases hp with hp | hp | ⟨b, hb', hp⟩ | hp
+        · exact hq (.inl hp)
+        · exact hq (.inr (.inr (.inl (Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)))))
+        · exact hq (.inr (.inr (.inr (.inl ⟨b, List.mem_append_right _ (hb b hb'), hp⟩))))
+        · exact hq (.inr (.inl hp))
+      live := fun b hb hn ↦ (hlive b).2 (.inl ⟨hb, hn⟩)
+      new := fun b hb hn ↦ absurd (((hlive b).1 hb).resolve_right List.not_mem_nil).1 hn
+      threads := hthr }
+
 /-- **`AtSite` after giving back the blocks `bs`** of the call's own (`Sofar.frees`' hypotheses). -/
 theorem AtSite.frees {bs : List Region} (h : AtSite c P σ l tb lv d) (so : Sofar c σ lv tb d) (so' : Sofar c σ' lv' tb d')
     (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) (hb : ∀ b ∈ bs, b ∈ lv) (hlv : ∀ x ∈ lv', x ∈ lv)
     (hf : KeccakGkr.Frame c.rt σ σ' (scratch c.m0 (c.S + segRunFrame)) (InRegions bs) (c.virt d) (c.virt d')) (hlive : LiveSwap σ σ' bs [])
-    (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat) : AtSite c P σ' l tb lv' d' := by
-  obtain ⟨hk, -, -, hso, hown, -, hthr⟩ := hf
-  refine h.step so (rs := bs)
-    { sub := hb
-      kept := hk
-      own := hown
-      same := fun q hq ↦ hso q fun hp ↦ ?_
-      live := fun b hb hn ↦ (hlive b).2 (.inl ⟨hb, hn⟩)
-      new := fun b hb hn ↦ absurd (((hlive b).1 hb).resolve_right List.not_mem_nil).1 hn
-      threads := hthr } so' hO hw (fun b hb _ hq ↦ .inr (.inr ⟨b, hlv b hb, hq⟩)) fun _ hq ↦ .inl hq
-  rcases hp with hp | hp | ⟨b, hb', hp⟩ | hp
-  · exact hq (.inl hp)
-  · exact hq (.inr (.inr (.inl (Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)))))
-  · exact hq (.inr (.inr (.inr (.inl ⟨b, List.mem_append_right _ (hb b hb'), hp⟩))))
-  · exact hq (.inr (.inl hp))
+    (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (site c P σ l d).it.toNat) : AtSite c P σ' l tb lv' d' :=
+  h.step so (.of_frees hb hf hlive) so' hO hw (fun b hb _ hq ↦ .inr (.inr ⟨b, hlv b hb, hq⟩)) fun _ hq ↦ .inl hq
 
-/-- **`AtSite` across a call that swaps the blocks `bl` for `nb` and may build `TABLE`** (`Sofar.swapT`'s hypotheses). -/
-theorem AtSite.swapT {bl own nb : List Region} {m m' : MachineData} (h : AtSite c P σ l tb (bl ++ own) m.dmem) (so : Sofar c σ (bl ++ own) tb m.dmem)
-    (so' : Sofar c σ' (own ++ nb) tb' m'.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) {S' : Nat} {G : BitVec 64 → Prop}
+/-- **A call that swaps the blocks `bl` for `nb` and may build `TABLE`** (`Sofar.swapT`'s hypotheses) is such a step; then where the call's blocks
+after it and `TABLE`'s memory come from (`PoolSite.step`'s `hlv`, `htb`). -/
+theorem SiteStep.of_swapT {bl own nb : List Region} {m m' : MachineData} {S' : Nat} {G : BitVec 64 → Prop}
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c (bl ++ own) p ∨ TableMem tb' p)
     (hstep : TableStep tb tb') (hpost : RtPostRel c.rt S' σ σ' G (InRegions bl) m m')
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p)
     (hnew : ∀ b ∈ nb ++ tableNew tb tb', b ∈ bl ∨ Handed S' σ σ' (InRegions bl) m m' b.1 b.2)
-    (hswap : LiveSwap σ σ' bl (nb ++ tableNew tb tb'))
-    (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) : AtSite c P σ' l tb' (own ++ nb) m'.dmem := by
+    (hswap : LiveSwap σ σ' bl (nb ++ tableNew tb tb')) : SiteStep c σ tb (bl ++ own) bl m.dmem σ' m'.dmem ∧
+      (∀ b ∈ own ++ nb, ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (bl ++ own) q) ∧
+      ∀ q, TableMem tb' q → TableMem tb q ∨ ∃ b ∈ σ'.live, InRange b.1 b.2 q ∧
+        ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (bl ++ own) q := by
   obtain ⟨hsv, -, -, hso, -, -, hthr⟩ := hpost
   have hN : ∀ b ∈ nb ++ tableNew tb tb', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q := fun b hb q hq ↦ by
     rcases hnew b hb with h1 | h1
@@ -461,14 +469,14 @@ theorem AtSite.swapT {bl own nb : List Region} {m m' : MachineData} (h : AtSite 
     · cases tb with
       | none => subst e; exact .inr ⟨b, hb, hin⟩
       | some g' => exact .inl (.inr ⟨g, (hstep rfl) ▸ e, b, hb, hin⟩)
-  refine h.step so (rs := bl)
+  refine ⟨
     { sub := fun b hb ↦ List.mem_append_left _ hb
       kept := hsv.2
       own := hgift
       same := fun q hq ↦ hso q fun hp ↦ ?_
       live := fun b hb hn ↦ (hswap b).2 (.inl ⟨hb, hn⟩)
       new := fun b hb hn ↦ hN b (((hswap b).1 hb).resolve_left fun h1 ↦ hn h1.1)
-      threads := hthr } so' hO hw (fun b hb q hq ↦ ?_) fun q hq ↦ ?_
+      threads := hthr }, fun b hb q hq ↦ ?_, fun q hq ↦ ?_⟩
   · have bad : σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bl q → False := fun h1 ↦ by
       rcases h1 with h1 | h1 | ⟨b, hb, h1⟩
       · exact hq (.inl h1)
@@ -489,6 +497,18 @@ theorem AtSite.swapT {bl own nb : List Region} {m m' : MachineData} (h : AtSite 
   · refine (hT q hq).imp_right fun ⟨b, hb, hin⟩ ↦ ?_
     have hb := List.mem_append_right nb hb
     exact ⟨b, (hswap b).2 (.inr hb), hin, fun q hq ↦ hL (hN b hb q hq)⟩
+
+/-- **`AtSite` across a call that swaps the blocks `bl` for `nb` and may build `TABLE`** (`Sofar.swapT`'s hypotheses). -/
+theorem AtSite.swapT {bl own nb : List Region} {m m' : MachineData} (h : AtSite c P σ l tb (bl ++ own) m.dmem) (so : Sofar c σ (bl ++ own) tb m.dmem)
+    (so' : Sofar c σ' (own ++ nb) tb' m'.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2) {S' : Nat} {G : BitVec 64 → Prop}
+    (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c (bl ++ own) p ∨ TableMem tb' p)
+    (hstep : TableStep tb tb') (hpost : RtPostRel c.rt S' σ σ' G (InRegions bl) m m')
+    (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p)
+    (hnew : ∀ b ∈ nb ++ tableNew tb tb', b ∈ bl ∨ Handed S' σ σ' (InRegions bl) m m' b.1 b.2)
+    (hswap : LiveSwap σ σ' bl (nb ++ tableNew tb tb'))
+    (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) : AtSite c P σ' l tb' (own ++ nb) m'.dmem :=
+  have H := SiteStep.of_swapT (own := own) hsc hG hstep hpost hgift hnew hswap
+  h.step so H.1 so' hO hw H.2.1 H.2.2
 
 /-- **`AtSite` for fewer blocks.** -/
 theorem AtSite.sub (h : AtSite c P σ l tb lv d) (hs : ∀ b ∈ lv', b ∈ lv) : AtSite c P σ l tb lv' d :=

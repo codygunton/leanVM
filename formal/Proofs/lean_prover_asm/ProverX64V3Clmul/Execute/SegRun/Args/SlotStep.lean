@@ -126,7 +126,7 @@ theorem toInsert (he : Entry c) {A : Cut2} {mA : List (Nat × Nat)} (hrsA : A.rs
       exact h65.symm) (fun _ h => .inl h) ⟨i, t, σ', s, hit, hK, hs, h57, h58⟩
 
 /-- **The insert slot's control byte.** -/
-theorem slot_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem slot_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 11) slot (Pt c) g st) : Goal k c 11 g st := by
   obtain ⟨hok0, -, hok1, -⟩ := ok_slot
   obtain ⟨i, t, σ', s, hit, hK, hs, h55⟩ := hA.p
@@ -154,7 +154,13 @@ theorem slot_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
     ProverX64V3Clmul.Pool.Fixups.eval_zext8 (load_byte (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
       (by rw [h7]; exact hctl s (by omega))) (UInt8.toNat_lt _)
   have hjns := eval_jns hbyte
-  refine At2.walk hp hA wSlot ⟨trivial, trivial, trivial⟩
+  have h63 : g 63 = g 34 + BitVec.ofNat 64 s := (win_base (mB := [(63, 1), (34, 16)]) (r := 0) rfl hbg rfl).symm.trans h7
+  have hw0 := blk_ctrl hit.tbl.noWrap (j := 0) (n := 16) (by omega) (by decide)
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hw0
+  refine At2.walkA hr hp hA (in_blk he hr (more := [(63, 1), (34, 16)]) rfl (by decide) rfl hA hbg hit.tbl.rt fun p hp => by
+    rcases List.mem_cons.mp hp with rfl | hp
+    · rw [h63]; exact blk_ctrl hit.tbl.noWrap (n := 1) (by omega) (by decide)
+    · rw [List.mem_singleton.mp hp]; exact hw0) wSlot ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- a full bucket: the first group's lowest special byte
     have hm : Match E wSlot.S0 st'.data := hm
@@ -222,22 +228,25 @@ theorem slot_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {s
     omega
 
 /-- **The fix-up's slot's control byte.** -/
-theorem fixup_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem fixup_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 12) fixup (Pf c) g st) : Goal k c 12 g st := by
   obtain ⟨hok, -⟩ := ok_fixup
   obtain ⟨i, t, σ', s, hit, hK, hs, h56⟩ := hA.p
   have hbg : BaseG c g := BaseG.of (more := [(64, 1)]) rfl rfl hA
   have hle := (hit.tbl.rep.findInsertSlot_spec hs).1
-  refine At2.walk hp hA wFixup ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  set E := fixup.envAt k g st.data with hE
-  have hm : Match E wFixup.S0 st'.data := hm
-  have h7 : E.base 7 = g 34 + BitVec.ofNat 64 s := by
+  have h7 : (fixup.envAt k g st.data).base 7 = g 34 + BitVec.ofNat 64 s := by
     have h1 := hA.m.aliases (.bin .add .W64 (.var 34) (.var 56)) 7 0 rfl
     rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
     rw [← h1]
     show BinOp.apply .add .W64 (g 34) (g 56) = _
     rw [h56]
     simp only [BinOp.apply, low_W64, ext_W64]
+  have h64 := (win_base (mB := [(64, 1)]) (r := 0) (d := st.data) (k := k) rfl hbg rfl).symm.trans h7
+  refine At2.walkA hr hp hA (in_blk he hr (more := [(64, 1)]) rfl (by decide) rfl hA hbg hit.tbl.rt fun p hp => by
+    rw [List.mem_singleton.mp hp, h64]; exact blk_ctrl hit.tbl.noWrap (n := 1) (by omega) (by decide)) wFixup ⟨trivial, trivial⟩
+    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  set E := fixup.envAt k g st.data with hE
+  have hm : Match E wFixup.S0 st'.data := hm
   have hbyte : byteT.eval E = BitVec.ofNat 64 (t.ctrl s).toNat :=
     ProverX64V3Clmul.Pool.Fixups.eval_zext8 (load_byte (by rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])
       (by rw [h7]; exact hit.tbl.body.ctrlBytes s (by simp only [HashTable.ctrlLen]; omega))) (UInt8.toNat_lt _)
@@ -287,7 +296,7 @@ theorem heap_lim {bl : List (BitVec 64 × Nat)} {σ' : RtState} {d : MachineData
   ⟨hmn, fun i hi => (hrt.within hq hw i hi).1⟩
 
 /-- **The slot's control byte stored.** -/
-theorem insert_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem insert_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 13) insert (Pi c) g st) : Goal k c 13 g st := by
   obtain ⟨hok, -⟩ := ok_insert
   obtain ⟨hlim, hwr⟩ := insert_lim
@@ -297,23 +306,25 @@ theorem insert_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} 
   have hrep := hit.tbl.rep
   obtain ⟨hle, hnf, -⟩ := hrep.findInsertSlot_spec hs
   obtain ⟨b, hb⟩ := hrep.pow2
-  refine At2.walk hp hA wInsert ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  set E := insert.envAt k g st.data with hE
-  have hm : Match E wInsert.S0 st'.data := hm
-  have hpc : st'.pc = Host.addrOf (k + mirror.i) := hpc
-  have h7 : E.base 7 = g 34 + BitVec.ofNat 64 s := by
+  have h7 : (insert.envAt k g st.data).base 7 = g 34 + BitVec.ofNat 64 s := by
     have h1 := hA.m.aliases (.bin .add .W64 (.var 34) (.var 57)) 7 0 rfl
     rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
     rw [← h1]
     show BinOp.apply .add .W64 (g 34) (g 57) = _
     rw [h57]
     simp only [BinOp.apply, low_W64, ext_W64]
+  have h65 := (win_base (mB := [(65, 1)]) (r := 0) (d := st.data) (k := k) rfl hbg rfl).symm.trans h7
+  have hw7 := blk_ctrl hit.tbl.noWrap (j := s) (n := 1) (by omega) (by decide)
+  refine At2.walkA hr hp hA (in_blk he hr (more := [(65, 1)]) rfl (by decide) rfl hA hbg hit.tbl.rt fun p hp => by
+    rw [List.mem_singleton.mp hp, h65]; exact hw7) wInsert ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  set E := insert.envAt k g st.data with hE
+  have hm : Match E wInsert.S0 st'.data := hm
+  have hpc : st'.pc = Host.addrOf (k + mirror.i) := hpc
   have hr7 : E.regions[7]? = some (g 34 + BitVec.ofNat 64 s, 1) := by
     have h1 : E.regions[7]? = some (g 65, 1) := by
       show (insert.regions g)[7]? = _
       rw [regions_tail (more := [(65, 1)]) rfl hbg (le_refl _)]; rfl
     rw [h1, ← h7, Env.base_eq h1]
-  have hw7 := blk_ctrl hit.tbl.noWrap (j := s) (n := 1) (by omega) (by decide)
   have hkp := gOf_keeps (σ := σMirror) (js := slotJs ++ [57]) rfl E
   have hrt' : RtNow c σ' [cellTableBlock (g 34) t.mask] st'.data :=
     RtNow.leaf7 he (more := [(65, 1)]) rfl hA hit.tbl.rt hm (edgeOk2_within hok) fun q hq => by

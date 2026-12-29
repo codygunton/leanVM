@@ -5,16 +5,16 @@ public import ProverX64V3Clmul.Trace.Append.Body.XDrop
 /-!
 # The pool's way across a free (x86-64)
 
-`PoolWay.of_free`: what the code from the entry to a dispatch must keep for the pool (`PoolWay`) survives a call of `free`
+`PoolWayNew.of_free`: what the code from the entry to a dispatch must keep for the pool (`PoolWayNew`) survives a call of `free`
 (`XFree`) of a block live at the call and made of bytes that the runtime owned at the entry, that were unmapped there or that were
-the `XOR` table's old chunks' buffer's (`CallG.regs`). The block may be unmapped: no byte that `PoolWay` reads is in it. A byte of
+the `XOR` table's old chunks' buffer's (`CallG.regs`). The block may be unmapped: no byte that `PoolWayNew` reads is in it. A byte of
 the pool, a static the pool reads, an image's word the pool's threads read or a `SCRATCH` cell was mapped at the entry, not the
 runtime's, not on the stack and in no region of the call; a worker's line is a live block at the entry other than the `RowSet`'s,
 so the freed block is none of them.
 
-`PoolWay.of_freeL` (for any lines, none the block; `of_freeG` its `C.lines` instance) takes the block's bytes `Loose` at the
+`PoolWayNew.of_freeL` (for any lines, none the block; `of_freeG` its `C.lines` instance) takes the block's bytes `Loose` at the
 entry and no block live at the entry but the `RowSet`'s the block;
-`PoolWay.of_free` is its `XOR` instance. `CallSince.trans'` joins two `CallSince` whose regions differ, the second's loose at
+`PoolWayNew.of_free` is its `XOR` instance. `CallSince.trans'` joins two `CallSince` whose regions differ, the second's loose at
 the first's start.
 -/
 
@@ -103,14 +103,14 @@ end
 section
 variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-/-- **`PoolWay` survives a free, for any lines `l`** (`XFree` of a block `b` live at `σ`, its bytes `Loose` at the entry, none of
-the blocks live at the entry that `PoolWay` keeps live (`PoolWay.live`: none of the entry's lines or regions), and no line of
+/-- **`PoolWayNew` survives a free, for any lines `l`** (`XFree` of a block `b` live at `σ`, its bytes `Loose` at the entry, none of
+the blocks live at the entry that `PoolWayNew` keeps live (`PoolWayNew.live`: none of the entry's lines or regions), and no line of
 `l`). -/
-theorem PoolWay.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {l : Nat → BitVec 64 × Nat}
-    {d d2 : DataMem} {b : BitVec 64 × Nat} (w : PoolWay rt C m σ l d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+theorem PoolWayNew.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {l : Nat → BitVec 64 × Nat}
+    {d d2 : DataMem} {b : BitVec 64 × Nat} (w : PoolWayNew rt C m σ l d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
     (hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q)
     (hne : ∀ b0 ∈ C.σ.live, (∀ i < C.T, b0 ≠ lineBlock (C.lines i)) → b0 ∉ C.regs → b0 ≠ b)
-    (hlb : ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) : PoolWay rt C m σ2 l d2 := by
+    (hlb : ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) : PoolWayNew rt C m σ2 l d2 := by
   have E := h.entry hT .xor
   have hla := h.la
   have hla' : LiveApart σ d := w.rt.2.1
@@ -168,6 +168,7 @@ theorem PoolWay.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
       live := fun b0 hb0 hnl hnr ↦ by
         rw [x.live]
         exact (List.mem_erase_of_ne fun e ↦ hne b0 hb0 hnl hnr e).mpr (w.live b0 hb0 hnl hnr)
+      new := fun b0 hb0 hn ↦ w.new b0 (List.mem_of_mem_erase (x.live ▸ hb0)) hn
       workers := w.workers.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := w.len.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by
@@ -214,32 +215,32 @@ theorem PoolWay.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {�
         (fun i hi hp h ↦ hlb i hi hp (List.mem_singleton.mp h)) fun i hi q hq hs ↦
         (h.fixed q (.inr ⟨hT, i, hi, hq⟩)).2.2.2.1 (h.low_scr (inRange_le hs (by omega))) }
 
-/-- **`PoolWay` survives a free, for any lines `l`** (`PoolWay.of_freeW`), no block live at the entry but the `RowSet`'s. -/
-theorem PoolWay.of_freeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {l : Nat → BitVec 64 × Nat}
-    {d d2 : DataMem} {b : BitVec 64 × Nat} (w : PoolWay rt C m σ l d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+/-- **`PoolWayNew` survives a free, for any lines `l`** (`PoolWayNew.of_freeW`), no block live at the entry but the `RowSet`'s. -/
+theorem PoolWayNew.of_freeL (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {l : Nat → BitVec 64 × Nat}
+    {d d2 : DataMem} {b : BitVec 64 × Nat} (w : PoolWayNew rt C m σ l d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
     (hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q)
     (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b)
-    (hlb : ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) : PoolWay rt C m σ2 l d2 :=
-  PoolWay.of_freeW h hT w x hbl hbL (fun b0 hb0 _ hnr ↦
+    (hlb : ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) : PoolWayNew rt C m σ2 l d2 :=
+  PoolWayNew.of_freeW h hT w x hbl hbL (fun b0 hb0 _ hnr ↦
     hne b0 hb0 fun hm ↦ hnr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hm)))) hlb
 
-/-- **`PoolWay` survives a free** (`PoolWay.of_freeL` for the entry's lines `C.lines`: a worker's line is a block live at the
+/-- **`PoolWayNew` survives a free** (`PoolWayNew.of_freeL` for the entry's lines `C.lines`: a worker's line is a block live at the
 entry, none of the `RowSet`'s, so not `b`). -/
-theorem PoolWay.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
-    {b : BitVec 64 × Nat} (w : PoolWay rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+theorem PoolWayNew.of_freeG (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
+    {b : BitVec 64 × Nat} (w : PoolWayNew rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
     (hbL : ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q)
-    (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b) : PoolWay rt C m σ2 C.lines d2 := by
-  refine PoolWay.of_freeL h hT w x hbl hbL hne fun i hi hp e ↦ ?_
+    (hne : ∀ b0 ∈ C.σ.live, b0 ∉ C.sfBlks → b0 ≠ b) : PoolWayNew rt C m σ2 C.lines d2 := by
+  refine PoolWayNew.of_freeL h hT w x hbl hbL hne fun i hi hp e ↦ ?_
   exact hne _ (((h.scratch hT) i hi).2.1 hp) (fun hm ↦ h.linesB hT i hi (List.mem_append_left _ hm)) e
 
-/-- **`PoolWay` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call and made of
+/-- **`PoolWayNew` survives a free** (`XFree`, the frame at `C.F`, a stack of `S` bytes) of a block `b` live at the call and made of
 bytes that the runtime owned at the entry, that were unmapped there or that were the `XOR` table's old chunks' buffer's. -/
-theorem PoolWay.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
-    {b : BitVec 64 × Nat} (w : PoolWay rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
+theorem PoolWayNew.of_free (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σ2 : RtState} {d d2 : DataMem}
+    {b : BitVec 64 × Nat} (w : PoolWayNew rt C m σ C.lines d) (x : XFree rt S C.F σ d σ2 d2 b) (hbl : b ∈ σ.live)
     (hb : ∀ q, InRange b.1 b.2 q → C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q) :
-    PoolWay rt C m σ2 C.lines d2 := by
+    PoolWayNew rt C m σ2 C.lines d2 := by
   have hla := h.la
-  refine PoolWay.of_freeG h hT w x hbl (fun q hq ↦ ?_) fun b0 hb0 hn e ↦ ?_
+  refine PoolWayNew.of_freeG h hT w x hbl (fun q hq ↦ ?_) fun b0 hb0 hn e ↦ ?_
   · rcases hb q hq with h1 | h1 | ⟨b', hb', hin⟩
     · exact .inl (.inl h1)
     · exact .inl (.inr (.inl h1))
@@ -258,9 +259,9 @@ end
 
 end
 
-#guard_axioms PoolWay.of_freeW
-#guard_axioms PoolWay.of_freeL
-#guard_axioms PoolWay.of_freeG
-#guard_axioms PoolWay.of_free
+#guard_axioms PoolWayNew.of_freeW
+#guard_axioms PoolWayNew.of_freeL
+#guard_axioms PoolWayNew.of_freeG
+#guard_axioms PoolWayNew.of_free
 
 end ProverX64V3Clmul.Trace.Append.Body

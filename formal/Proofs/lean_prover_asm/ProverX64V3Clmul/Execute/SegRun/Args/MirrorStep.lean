@@ -67,7 +67,7 @@ theorem count_lt [Kraken.Labels] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : (
 variable [Host] {k : Nat}
 
 /-- **The bucket written**: one more seed; the next argument, or the result. -/
-theorem mirror_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem mirror_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtC k c (heap c 14) mirror (Pz c) g st) : Goal k c 14 g st := by
   obtain ⟨hok1, -, hok2, -⟩ := ok_mirror
   obtain ⟨w7, wk, w0, w1, w2, wn, ws⟩ := mirror_mem
@@ -233,7 +233,12 @@ theorem mirror_step (he : Entry c) (hp : Placed code k) {g : Nat → BitVec 64} 
       ofNat_toNat_lt (by omega)]
   have hmaskT : g 35 = BitVec.ofNat 64 (t.setSlot s (keyN c i) (seed c i).2 (HashTable.h2 (hashN c i))).mask :=
     hit.tbl.mask
-  refine At2.walk hp hA wMirror ⟨trivial, trivial, trivial⟩
+  have h66 : g 66 = g 34 + BitVec.ofNat 64 (mirrorPos t.mask s) := (win_base (mB := [(66, 1), (67, 40)]) (r := 0) rfl hbg rfl).symm.trans h7
+  have h67 : g 67 = bucketAt (g 34) 40 s := (win_base (mB := [(66, 1), (67, 40)]) (r := 1) rfl hbg rfl).symm.trans h8
+  refine At2.walkA hr hp hA (in_blk he hr (more := [(66, 1), (67, 40)]) rfl (by decide) rfl hA hbg hrt fun p hp => by
+    rcases List.mem_cons.mp hp with rfl | hp
+    · rw [h66]; exact hw7
+    · rw [List.mem_singleton.mp hp, h67]; exact hbW) wMirror ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     have hm : Match E wMirror.S0 st'.data := hm

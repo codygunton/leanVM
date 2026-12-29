@@ -22,7 +22,7 @@ none of the fixed bytes (`IN_TASK`, the `RowSet`'s words); and off the `Pool` (`
 - to the opening, `XOpenSt`: kept mapped (`kept`), and as at the lock off the lock's word, the guard's and `WinP` (`same`): the
   first and the last are the `Pool`'s, the guard's is the frame's (`low`, the call's stack).
 
-No `PoolWay` after the lock is claimed.
+No `PoolWayNew` after the lock is claimed.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body

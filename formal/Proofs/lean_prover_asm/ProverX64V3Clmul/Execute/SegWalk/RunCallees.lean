@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RunIn
+public import ProverX64V3Clmul.Execute.SegWalk.Callee.CacheInsert.Confined
 public import ProverX64V3Clmul.Execute.SegWalk.Step
 public import ProverX64V3Clmul.Execute.SegWalk.Swap
 public import Bridge.ProverAsm.Statement.RawVec
@@ -71,12 +72,12 @@ def LinkE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb
       (s.link (u32Arg m .rsi) (u32Arg m .rdx)) (fun _ ↦ False) (fun _ _ ↦ True) m m')
 
-/-- **`heap_base`'s contract under the run `E`** (`HeapBaseSpec`). -/
+/-- **`heap_base`'s contract under the run `E`** (`HeapBaseSpec`), of a sound cache, which the cache's insert asks. -/
 def HeapBaseE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb, E.SpecStop (Kraken.label! heapBaseLabel)
     (fun m ↦ (SegCallPre rt S σ (reg m .rsi) h s pg pgt ga n gh tb m ∧
       SegOutOk σ m S (reg m .rsi) ga pgt n pg h gh s.mem.g tb (reg m .rdi) faultBytes) ∧
-      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes))
+      SegIn E S (reg m .rsi) h s pg pgt ga n gh m ∧ Owns E (InRange (reg m .rdi) faultBytes) ∧ CacheSound s)
     (fun m m' ↦
       let post (s' : SegMem GPow) (ret : MachineData → Prop) :=
         SegCallPost rt S σ (reg m .rsi) h s pg pgt ga n gh tb s' (InRange (reg m .rdi) faultBytes)

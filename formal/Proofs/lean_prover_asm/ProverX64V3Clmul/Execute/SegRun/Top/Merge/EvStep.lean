@@ -47,7 +47,7 @@ structure EvFix [Host] where
 
 /-- **The state at cut `A`** inside an event (`EvMid`): the events `l` left on the model's memory `m`, the objects at
 `mo`, an error's blocks `xb`; the template, output `j` at ghost `45`. -/
-structure EvM [Host] (F : EvFix) (A : Cut2) (xb : List Region) (l : List Event) (m mo : Mem GPow)
+structure EvM [ObPin] [Host] (F : EvFix) (A : Cut2) (xb : List Region) (l : List Event) (m mo : Mem GPow)
     (g : Nat → BitVec 64) (st : MachineState) : Prop where
   base : BaseG F.c F.it g
   ev : ∃ bl σ tb, EvMid F.c A.i F.s F.t F.yp F.p F.n F.j F.es' bl F.own F.ab xb σ tb l m mo st
@@ -55,7 +55,7 @@ structure EvM [Host] (F : EvFix) (A : Cut2) (xb : List Region) (l : List Event) 
   out : WordAt st.data.dmem (F.c.R + 176#64) 8 (g 45).toNat
 
 /-- **The state at cut `A` with one memory** (`EvAt`): the events `l` left on memory `m`. -/
-abbrev EvS [Host] (F : EvFix) (A : Cut2) (l : List Event) (m : Mem GPow) (g : Nat → BitVec 64)
+abbrev EvS [ObPin] [Host] (F : EvFix) (A : Cut2) (l : List Event) (m : Mem GPow) (g : Nat → BitVec 64)
     (st : MachineState) : Prop := EvM F A [] l m m g st
 
 /-- Ghost `46` is cell `k`'s page's slot in the page table (ghost `65`). -/
@@ -83,7 +83,7 @@ theorem EvReg.next {c : Ctx} {K : Nat} {a : BitVec 64} {m : MachineData} (h : Ev
     show 32 * (N - (K + 1)) + 32 = 32 * (N - K) by omega]
 
 /-- **The registers across a step** that keeps the frame's word `176`, the function's blocks and R14. -/
-theorem EvReg.keep {F : EvFix} {A : Cut2} {xb : List Region} {l : List Event} {m mo : Mem GPow}
+theorem EvReg.keep [ObPin] {F : EvFix} {A : Cut2} {xb : List Region} {l : List Event} {m mo : Mem GPow}
     {g : Nat → BitVec 64} {st : MachineState} (h : EvM F A xb l m mo g st) {K : Nat} {a : BitVec 64}
     {m1 m2 : MachineData} (hr : EvReg F.c K a m1)
     (hd : m1.dmem = st.data.dmem) (h176 : WordAt m2.dmem (F.c.R + 176#64) 8 (g 45).toNat)
@@ -115,7 +115,7 @@ variable {F : EvFix} {A : Cut2} {xb : List Region} {l : List Event} {m mo : Mem 
 
 /-- **What a leaf of scratch writes leaves**: the state at its memory (at the cut's directive), and the bytes off the
 frame; the frame's words off the scratch ones; output `j`'s address. -/
-theorem EvM.leaf (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.leaf [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true) :
     (∃ bl σ tb, EvMid F.c A.i F.s F.t F.yp F.p F.n F.j F.es' bl F.own F.ab xb σ tb l m mo
       { st with data := { st.data with dmem := st'.data.dmem } }) ∧
@@ -131,7 +131,7 @@ theorem EvM.leaf (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Se
     hf.word h.out (by decide)⟩
 
 /-- The function's blocks across a leaf of scratch writes. -/
-theorem EvM.leaf_own (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.leaf_own [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true) :
     ∀ l : List Region, l ⊆ F.own ++ (F.ab ++ xb) → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q := by
   obtain ⟨-, hoff, -, -⟩ := h.leaf hL hrs hm hw
@@ -140,14 +140,14 @@ theorem EvM.leaf_own (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs 
     (hE.env.base.sofar.live_safe (hE.env.ownLive r (hl hr)).1 hin).2 (hE.env.base.sofar.frame_stack hq)
 
 /-- **The loop's registers across a leaf** of scratch writes that keeps R14. -/
-theorem EvM.leaf_reg (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.leaf_reg [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true)
     (h14 : S.reg .r14 = some (.reg .r14)) {K : Nat} {a : BitVec 64} (hr : EvReg F.c K a st.data) :
     EvReg F.c K a st'.data :=
   hr.keep h rfl (h.leaf hL hrs hm hw).2.2.2 (h.leaf_own hL hrs hm hw) (hm.regs .r14 _ h14)
 
 /-- **A leaf of scratch writes to a cut with one window** `w` of `sz` bytes: the window given at the leaf's memory. -/
-theorem EvM.toWin (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.toWin [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true) {i sz : Nat} {ro : List Nat}
     {al : List (Sym × Int)} (hpc : st'.pc = Host.addrOf (F.c.k + i)) {gs : List (Nat × Sym)}
     (hσ : ∀ q ∈ gs, 45 ≤ q.1) (hok : edgeOk2 gs A (evT i ro [(sz, al)]) 14 S Serial.writable = true)
@@ -194,7 +194,7 @@ theorem EvM.toWin (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = S
     by rw [h45]; exact h176⟩
 
 /-- **A leaf of scratch writes to a cut without a window**, a join or a call's block, whose return site is `r`. -/
-theorem EvM.toBlock (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.toBlock [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true) {i r : Nat}
     (hpc : st'.pc = Host.addrOf (F.c.k + i)) (hok : edgeOk2 [] A (evB i r) 14 S Serial.writable = true)
     (hcov : (A.dirty ++ Serial.writable).all (covered [] [] A (evB i r)) = true) : EvM F (evB i r) xb l m mo g st' := by
@@ -215,7 +215,7 @@ theorem EvM.toBlock (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs =
     hA', h176⟩
 
 /-- **A leaf of scratch writes to a cut without a window** (`evJ`). -/
-theorem EvM.toJoin (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.toJoin [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true) {i : Nat}
     (hpc : st'.pc = Host.addrOf (F.c.k + i)) (hok : edgeOk2 [] A (evJ i) 14 S Serial.writable = true)
     (hcov : (A.dirty ++ Serial.writable).all (covered [] [] A (evJ i)) = true) : EvM F (evJ i) xb l m mo g st' :=
@@ -224,7 +224,7 @@ theorem EvM.toJoin (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = 
 /-! ## A page's slot and a cell -/
 
 /-- **The `Mem`'s words at a cut** (ghosts `64` to `66`) and a covered cell's windows. -/
-theorem EvM.cell (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.cell [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hmw : ∀ w ∈ memW, w ∈ A.words) :
     g 64 = BitVec.ofNat 64 mo.used ∧ g 66 = BitVec.ofNat 64 mo.pages ∧ mo.used < 2 ^ 64 ∧ mo.pages < 2 ^ 64 ∧
       ∀ k < mo.used, k / pageCells < mo.pages ∧ ∃ pa : BitVec 64,
@@ -242,7 +242,7 @@ theorem EvM.cell (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Se
 
 /-- **A leaf of scratch writes to a covered cell's page's slot** (`evPg i b`): the base register holds the page table's
 address, RDI the page's index. -/
-theorem EvM.toPage (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.toPage [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hmw : ∀ w ∈ memW, w ∈ A.words) (hm : Match (A.envAt F.c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) {i : Nat} {b : Reg64} (hpc : st'.pc = Host.addrOf (F.c.k + i))
     {gs : List (Nat × Sym)} (hσ : ∀ q ∈ gs, 45 ≤ q.1)
@@ -267,7 +267,7 @@ theorem EvM.toPage (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = 
 
 /-- **A leaf of scratch writes to a covered cell** (`evCl i pg of`): the page register holds the page's address `pa`,
 the offset register the cell's place in it. -/
-theorem EvM.toCell (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
+theorem EvM.toCell [ObPin] (hL : Layout F.c) (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hmw : ∀ w ∈ memW, w ∈ A.words) (hm : Match (A.envAt F.c.k g st.data) S st'.data)
     (hw : writesWithin S scrLim = true) {i : Nat} {pg of : Reg64} (hpc : st'.pc = Host.addrOf (F.c.k + i))
     {gs : List (Nat × Sym)} (hσ : ∀ q ∈ gs, 45 ≤ q.1)

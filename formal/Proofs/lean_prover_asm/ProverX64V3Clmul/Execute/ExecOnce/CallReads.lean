@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 `eoReads c pb`: the bytes that the walk reads and does not write: the `Program` and its heap's blocks, the witness's
 elements' blocks, the plan's words `8` to `80` in the frame, and the plan's buffers `pb`. `reads_call` is the clause
 `reads` of `CallRest` for them: data memory, none of the runtime's, off the call's stack, not written by the run, no GOT
-slot's byte, none of the read-only regions. `EntryReads`: what it asks of the entry.
+slot's byte, none of the read-only regions. `EntryReads`: what it asks of the entry. `eoReadsOf` and `EntryReadsOf` take
+the witness's blocks as an argument.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -39,15 +40,46 @@ structure EntryReads [Host] (c : Call) (L : List Region) : Prop where
   image : ∀ p, InRegions segRunImageRegions p → ¬ InRange c.prog 216 p
   lanes : ∀ b ∈ L, ∀ p, InRange c.prog 216 p → ¬ InRange b.1 b.2 p
 
+/-! ## With the witness's blocks as an argument -/
+
+/-- **The caller's blocks the walk reads**: the program's and the witness's `wb`. -/
+def callerBlksOf (c : Call) (wb : List Region) : List Region := programBlocks c.m0.dmem c.prog ++ wb
+
+/-- **The walk's shared reads**, the plan's buffers `pb`. -/
+def eoReadsOf (c : Call) (wb pb : List Region) (q : BitVec 64) : Prop :=
+  InRange c.prog 216 q ∨ InRegions (callerBlksOf c wb) q ∨ InRange (c.fr.base + BitVec.ofNat 64 608) 72 q ∨
+    InRegions pb q
+
+/-- **What the shared reads ask of the entry**: the caller's blocks live, none of them the lanes' buffers `L`; the
+program's 216 bytes off the GOT slots, the read-only regions and `L`. -/
+structure EntryReadsOf [Host] (c : Call) (wb L : List Region) : Prop where
+  live : ∀ b ∈ callerBlksOf c wb, b ∈ c.σ.live ∧ b ∉ L
+  got : GotApart c.prog 216
+  image : ∀ p, InRegions segRunImageRegions p → ¬ InRange c.prog 216 p
+  lanes : ∀ b ∈ L, ∀ p, InRange c.prog 216 p → ¬ InRange b.1 b.2 p
+
 end
 
 public section
+
+/-- `eoReads` is the form with the elements' blocks at the entry. -/
+theorem eoReads_eq (c : Call) (pb : List Region) :
+    eoReads c pb = eoReadsOf c (elemsBlocks c.m0.dmem c.wit 0 c.n) pb := rfl
+
+/-- `EntryReads` is the form with the elements' blocks at the entry. -/
+theorem EntryReads.of [Host] {c : Call} {L : List Region} (h : EntryReads c L) :
+    EntryReadsOf c (elemsBlocks c.m0.dmem c.wit 0 c.n) L := ⟨h.live, h.got, h.image, h.lanes⟩
 
 /-- The program's bytes are among the shared reads. -/
 theorem eoReads_program {c : Call} {pb : List Region} {q : BitVec 64} (h : ProgIn c q) : eoReads c pb q :=
   h.imp id fun ⟨b, hb, hq⟩ ↦ .inl ⟨b, List.mem_append_left _ hb, hq⟩
 
-variable [Host] {c : Call} {d0 d : MachineData} {σ' : RtState} {B F L pb : List Region}
+/-- The program's bytes are among the shared reads. -/
+theorem eoReadsOf_program {c : Call} {wb pb : List Region} {q : BitVec 64} (h : ProgIn c q) :
+    eoReadsOf c wb pb q :=
+  h.imp id fun ⟨b, hb, hq⟩ ↦ .inl ⟨b, List.mem_append_left _ hb, hq⟩
+
+variable [Host] {c : Call} {d0 d : MachineData} {σ' : RtState} {B F L wb pb : List Region}
 
 omit [Host] in
 /-- Two windows of the frame share no byte. -/
@@ -95,9 +127,9 @@ theorem block_not_entry (he : Entry c) (hrt : c.fr.RtNow σ' B d) {X : Region} (
 
 /-- **The shared reads at the call**: `CallRest`'s clause `reads`. `hpb`: the plan's buffers are the function's blocks,
 none of the objects'. -/
-theorem reads_call (he : Entry c) (hE : EntryLive c) (hO : EntryRo c) (hQ : EntryReads c L)
+theorem reads_call (he : Entry c) (hE : EntryLive c) (hO : EntryRo c) (hQ : EntryReadsOf c wb L)
     (hrt : c.fr.RtNow σ' B d) (hd : SegIn c d0 d) (hb : CallBlks c B F L) (hpb : ∀ b ∈ pb, b ∈ B ∧ b ∉ F ++ L)
-    {n : Nat} (hn : n = c.S) : ∀ p, eoReads c pb p → (d.dmem.get? p).isSome ∧ ¬ σ'.own p ∧ ¬ scratchRet d n p ∧
+    {n : Nat} (hn : n = c.S) : ∀ p, eoReadsOf c wb pb p → (d.dmem.get? p).isSome ∧ ¬ σ'.own p ∧ ¬ scratchRet d n p ∧
       ¬ WalkW d (F ++ L) p ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i) ∧
       ¬ InRegions segRunImageRegions p := by
   subst hn
@@ -153,6 +185,7 @@ theorem reads_call (he : Entry c) (hE : EntryLive c) (hO : EntryRo c) (hQ : Entr
     obtain ⟨a1, a2, a3, a4, a5⟩ := live_reads he hE hrt hd hb hl h2 h
     exact ⟨a1, a2, a3, a4, a5, hro X hl p h⟩
 
+#guard_axioms EntryReads.of
 #guard_axioms reads_call
 
 end

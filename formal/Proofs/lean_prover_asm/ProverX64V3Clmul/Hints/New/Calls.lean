@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Entry
 
 /-!
@@ -15,7 +16,7 @@ public import ProverX64V3Clmul.Hints.New.Entry
 
 namespace ProverX64V3Clmul.Hints.NewProof
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
@@ -115,7 +116,7 @@ variable [Host] {c : NCall}
 
 /-- `Index::new` under the run `R`. -/
 @[expose] def IndexNewIn (R : RunCfg) (S : Nat) : Prop :=
-  ∀ σ, R.FnS AtAllocFailure (S + indexNewFrame) (Kraken.label! indexNewLabel)
+  ∀ σ, R.FnS AllocAbort (S + indexNewFrame) (Kraken.label! indexNewLabel)
     (fun m ↦ IndexNewPre R.rt S σ m ∧ ∀ q, InRange (reg m .rdi) indexBytes q → R.Mine q) (IndexNewPost R.rt S σ)
 
 /-- **`Index::new` at the frame's `o`**, from the frame's base. -/
@@ -124,7 +125,7 @@ theorem index_call (C : NCtx c) (hidx : IndexNewIn c.run (c.T + 80)) {o : Nat} (
     (cr : NCarry c σ B st.data) (hr : rspOf st.data = c.base)
     (hrdi : reg st.data .rdi = c.base + BitVec.ofNat 64 o) (hdf : st.data.df = false) {env : Env}
     {next : Int64} (hpc : PcOk env (.call indexNewLabel) next st) {R : MachineState → Prop}
-    (hstop : ∀ st', AtAllocFailure st' → Eventually c.run.tr R st')
+    (hstop : ∀ st', AllocAbort st' → Eventually c.run.tr R st')
     (cont : ∀ st' σ' (h : IndexHdr), st'.pc = next → rspOf st'.data = c.base + 8#64 →
       st'.data.df = false → NCarry c σ' (B ++ h.blocks 16) st'.data →
       IndexAt st'.data.dmem (c.base + BitVec.ofNat 64 o) h Index.new →

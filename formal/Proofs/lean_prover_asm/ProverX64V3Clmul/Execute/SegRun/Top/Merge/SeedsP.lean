@@ -61,7 +61,7 @@ theorem headOk_of [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp
 first two checks passed (`HeadOk`); output `j` (ghost `45`) at the frame's word `176`; `HeadB` with
 `end`'s block `ab` filled (`AEnd`), `start_of`'s freed; the workers' lines off the blocks; `end`'s `fp`
 and `next_free` in the frame (`EndW`); `ab`'s bytes read by neither environment nor the kit. -/
-@[expose] def SeedsP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def SeedsP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧ HeadOk c p n j yp ∧

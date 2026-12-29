@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.SetEntry
 public import ProverX64V3Clmul.Trace.Append.Set
 public import ProverX64V3Clmul.Trace.Append.Body.JobHead
@@ -25,12 +27,14 @@ at 214) and, unlike the `MUL` table, stores the task count (the word at `F + 72`
 the count into R15). `set_job_words` states it as it is (`SJobAt`, the write set `sJobW`).
 
 `set_end_words`: from `SetEndAt`, the job's words at `IN_TASK`'s test, R12 the frame's word at `F + 8`, for the body's `AState`;
-with two threads or more `PoolWay` at the job's runtime (`PoolWay.of_loop`, `PoolWay.of_resizeL`, `PoolWay.of_writeL`); `IN_TASK`
+with two threads or more `PoolWayNew` at the job's runtime (`PoolWayNew.of_loop`, `PoolWayNew.of_resizeL`, `PoolWayNew.of_writeL`); `IN_TASK`
 still `0`: not the runtime's at the loop's start (`SetEndAt`), so kept by the loop, the resize and the job's head.
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -127,28 +131,28 @@ theorem set_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
     ((setTab_at hcode).seg.label (j := 0) rfl)) h hT hhdr g
 
 /-- **`SET`'s resize and copy, to the job** (`tab_to_job` at the `SET` table's code), or a stop. -/
-theorem set_to_job (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
+theorem set_to_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts setTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b271Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b271Offset) rt S m0 K X st' ∨ AtStop st') st :=
-  tab_to_job setTab_rszOk setMalOk setTab_copyOk (setTab_at hcode) hmal hres hy hx hi h
+    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b271Offset) rt S m0 K X st' ∨ Stp st') st :=
+  tab_to_job (Stp := Stp) setTab_rszOk setMalOk setTab_copyOk (setTab_at hcode) hmal hres hy hx hi h
 
 /-- **From the `SET` table's tasks' end to its `IN_TASK` test** (x86-64): from `SetEndAt`, for a call with `AppendCallSite`, the
 pinned code placed at `K0`, under `malloc`'s and `do_reserve_and_handle`'s contracts: the loop's end (`LoopRt`, `TFrame`,
 `DoneAt` at the runtime `σT`); then the resize, the copy and the job's head, to `SJobAt` for the context `tblCtx C .set` at the
-tasks' end, the bytes `setKr C m` kept, with two threads or more `PoolWay` at the job's runtime `σ`, and `IN_TASK` `0`, not
+tasks' end, the bytes `setKr C m` kept, with two threads or more `PoolWayNew` at the job's runtime `σ`, and `IN_TASK` `0`, not
 `σ`'s; or a stop. -/
-theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
-    (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
+theorem set_end_words {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S)
+    (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData}
     {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hE : SetEndAt K0 rt S C m m0 σL l st) :
     ∃ σT hv, LoopRt rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] σT hv st.data.dmem ∧
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
         (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
       Eventually (step1 Host.exe) (fun st' ↦ (∃ r15 σ, SJobAt (K0 + b271Offset) rt S m (setKr C m)
-          (tblCtx C .set σT st.data.dmem) r15 σ st' ∧ (2 ≤ C.T → PoolWay rt C m σ l st'.data.dmem) ∧
-          WordAt st'.data.dmem C.it 1 0 ∧ ¬ σ.own C.it) ∨ AtStop st') st := by
+          (tblCtx C .set σT st.data.dmem) r15 σ st' ∧ (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem) ∧
+          WordAt st'.data.dmem C.it 1 0 ∧ ¬ σ.own C.it) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   obtain ⟨-, hT, hhdr, hit0, hown, g, hw0, -⟩ := hE
@@ -183,9 +187,9 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
       rw [add_ofNat_zero] at this
       exact isSome_not_isNone this hn
     · exact hfx.2.2.1 ⟨b, hP.blk_live (List.mem_append_left _ (CallG.mem_sfBlks (CallG.buf_sfBlk hb))), hin⟩
-  -- `PoolWay` at the tasks' end.
-  have hwT : 2 ≤ C.T → PoolWay rt C m σT l st.data.dmem := fun hT2 ↦ PoolWay.of_loop h hT2 (hw0 hT2).1 hl
-  refine (set_to_job hcode hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
+  -- `PoolWayNew` at the tasks' end.
+  have hwT : 2 ≤ C.T → PoolWayNew rt C m σT l st.data.dmem := fun hT2 ↦ PoolWayNew.of_loop h hT2 (hw0 hT2).1 hl
+  refine (set_to_job (Stp := Stp) hcode hmal hres hy hx hi hst).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | h3
   swap
   · exact .done _ (.inr h3)
@@ -195,11 +199,11 @@ theorem set_end_words (hcode : Placed code K0) (hmal : MallocSpec rt S)
   obtain ⟨-, hc, cp, dp, dJ, hs, -, hk, hsame, -⟩ := h4'
   refine .inl ⟨_, σ, h4, fun hT2 ↦ ?_, ?_, fun ho ↦ hnotFresh (hs.ownR _ ho)⟩
   · -- The resize writes `low`, its header and fresh bytes; the job's head `low`.
-    have w1 := PoolWay.of_resizeL (X := tblCtx C .set σT st.data.dmem) h hT2 (hwT hT2)
+    have w1 := PoolWayNew.of_resizeL (X := tblCtx C .set σT st.data.dmem) h hT2 (hwT hT2)
       (fun _ hi hp _ hb ↦ (hw0 hT2).2.buf (t' := .set) (Nat.le_refl _) hi hp hb) hs rfl
       (fun b hb ↦ CallG.mem_sfBlks (CallG.buf_sfBlk hb)) (fun b hb ↦ hl.liveL b (g.bufLive b hb))
       fun q hq ↦ ⟨.set, hdr32 hq⟩
-    refine PoolWay.of_writeL h hT2 .set w1 hk hsame fun q hq ↦ ?_
+    refine PoolWayNew.of_writeL h hT2 .set w1 hk hsame fun q hq ↦ ?_
     have hlow : low C.F S q := hq.elim (sJobW_low hF) (callSt_low hF)
     exact ⟨.inl (hP.low_scr hlow), (hs.rs.lowOk q hlow).2.1,
       GotApart.mono hP.got fun p hp ↦ by rw [eq_of_inRange_one hp]; exact inRange_le hlow (by omega)⟩

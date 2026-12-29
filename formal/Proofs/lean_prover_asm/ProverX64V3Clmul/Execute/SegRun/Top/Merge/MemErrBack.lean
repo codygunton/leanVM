@@ -199,7 +199,7 @@ private theorem errRan (hL : Layout c) {m m' : MachineData} {ret : MemHdrs → M
         (¬ InRange (c.R + 1024#64) errBytes q → m'.dmem.get? q = m.dmem.get? q) ∧ Good σ' m'.dmem q ∧
           ¬ TableMem tb' q ∧ ∀ b ∈ σ'.live, InRange b.1 b.2 q → b ∈ σ.live ∧ b ∉ hm.blocks x) ∧
       ((∀ i < 8, m'.dmem.get? (c.R + 64#64 + BitVec.ofNat 64 i) = m.dmem.get? (c.R + 64#64 + BitVec.ofNat 64 i)) →
-        SiteAt c σ tb (hm.blocks x ++ rest) m.dmem → SiteAt c σ' tb' (rest ++ (hm'.blocks x' ++ eb)) m'.dmem) ∧
+        SiteIn c σ tb (hm.blocks x ++ rest) m.dmem → SiteIn c σ' tb' (rest ++ (hm'.blocks x' ++ eb)) m'.dmem) ∧
       ret hm' m' := by
   obtain ⟨hdf, σ', hm', tb', hrt, hkept, hown, hheld, hts, hE, hls, hnew, htn, hret⟩ := hP
   obtain ⟨hlen, hebn⟩ := heb hm' hret
@@ -316,7 +316,7 @@ theorem memErrBack (hL : Layout c) {m m' : MachineData} {ret : MemHdrs → Machi
       Kept d2 m'.dmem ∧
       (∀ b ∈ eb, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, MemQuiet c σ tb hm x m.dmem q → ¬ InRange b.1 b.2 q) ∧
       Disjoint (hm'.blocks x' ++ eb) ∧
-      (SiteAt c σ tb (hm.blocks x ++ rest) m.dmem → SiteAt c σ' tb' (rest ++ (hm'.blocks x' ++ eb)) m'.dmem) ∧
+      (SiteIn c σ tb (hm.blocks x ++ rest) m.dmem → SiteIn c σ' tb' (rest ++ (hm'.blocks x' ++ eb)) m'.dmem) ∧
       ret hm' m' ∧
       RtPostRel c.rt (c.S + walkFrame) σ σ'
         (fun q ↦ MemW c.ma hm x q ∨ InRange (c.R + 1024#64) errBytes q ∨ TableMem tb' q) (InRegions (hm.blocks x))

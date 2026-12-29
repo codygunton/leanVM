@@ -149,7 +149,7 @@ read by neither environment nor the kit (`XbOff`); memory since kept and changed
 `start(b)`'s cursors (`b = bounds[j + 1]`, ghost `50`); the windows (ghosts `46`, `47`, `48`) at
 `dcur`, `at2.cursors` (the frame's words `256`, `480`) and `A` plus `x`; output `j`'s address
 (ghost `45`) at the frame's word `176`. -/
-@[expose] def LoopA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def LoopA [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) (x : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   let nn := min p.at2.cursors.length p.dcur.length
@@ -167,7 +167,7 @@ read by neither environment nor the kit (`XbOff`); memory since kept and changed
 
 /-- **At `cVecA`** (`2275`): `LoopA` at the byte offset (ghost `71`), a multiple of `64` below
 the vector loop's end `64 ⌊nn / 8⌋`, `nn ≥ 8`; the direction flag clear. -/
-@[expose] def VecAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def VecAP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopA c s t yp p n j es' bl own tb lines (g 71).toNat g m ∧
@@ -176,7 +176,7 @@ the vector loop's end `64 ⌊nn / 8⌋`, `nn ≥ 8`; the direction flag clear. -
 
 /-- **At `cOneA`** (`2306`): `LoopA` at entry `i` (ghost `72`), `i < nn`; the direction flag
 clear. -/
-@[expose] def OneAP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def OneAP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopA c s t yp p n j es' bl own tb lines (8 * (g 72).toNat) g m ∧

@@ -84,7 +84,7 @@ theorem drained_hdr (P : r.Loc) (hTr : r.T = T) (W : DW T)
     rw [show r.T.stg = [] from hTr ▸ W.noStg] at hs; cases hs⟩
   have H := Push.init P hb
   obtain ⟨RA, -⟩ := hb.rows P
-  have hTa : RowTableAt st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
+  have hTa : RowTableAl st'.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
   have hcnt : r.xT.count = r.nR := (RA.counts r.t r.Tok.ht).trans (by rw [r.sZ_rows])
   have pre := preRow_of hTa hcnt hmod
   obtain ⟨hptr, hlen, hle⟩ := drained_outer P hTr hA
@@ -165,7 +165,7 @@ theorem drained_mret {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (
     rw [show r.T.stg = [] from hTr ▸ W.noStg] at hs; cases hs⟩
   have H0 : r.Push b σ1 r.ob st1.data := (Push.init P hb).congr rfl
   obtain ⟨RA, -⟩ := hb.rows P
-  have hTa : RowTableAt st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
+  have hTa : RowTableAl st1.data.dmem r.tA r.xT := RA.tables r.t r.Tok.ht
   have hrdi1 : (reg st1.data .rdi).toNat = r.cb := by
     show (st1.data.regs.get64 .rdi).toNat = _
     rw [hm.regs .rdi _ hrdi, ← hTr]
@@ -189,10 +189,11 @@ theorem drained_mret {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (
   · obtain ⟨⟨σ', hal⟩, -⟩ := hq
     have h48 : gC [] [(.rax, 48)] [] V st2.data 48 = reg st2.data .rax := by simp [gC]
     rw [h48] at hp0 ⊢
-    rcases hal.2.1 with ⟨h0, -⟩ | ⟨-, hd, -, hl⟩
+    rcases hal.2.1 with ⟨h0, -⟩ | ⟨-, hd, hal8, hl⟩
     · exact absurd h0 hp0
     rw [hrdi1] at hd hl
-    refine ⟨b, σ', hb, Push.malloc P hb H0 hr1 (hrt ▸ hal.1) (hkm hal.1) hd hl r.cb_pos hal.2.2, ?_⟩
+    refine ⟨b, σ', hb, Push.malloc P hb H0 hr1 (hrt ▸ hal.1) (hkm hal.1) hd hl r.cb_pos hal.2.2, ?_,
+      hal8 3 (by decide) (by rw [hrdi1]; exact Nat.le_trans (by decide) (Nat.le_mul_of_pos_right chunkRows (rowBytes_bounds r.t).1))⟩
     refine rowTableAt_agree (t := r.t) hTa fun p hp ↦ hal.1.2.2.2.1 p fun hc ↦ ?_
     obtain ⟨n1, n2, n3⟩ := H0.stable P hb hr1 hp
     rcases hc with h | h | h | h

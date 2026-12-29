@@ -58,7 +58,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Run
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassPre
 public import ProverX64V3Clmul.Execute.SegRun.Top.PreKeep
-public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.CallTail
+public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Go
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Inv
@@ -87,7 +87,6 @@ public import ProverX64V3Clmul.Hints.Extend.Keep
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverX64V3Clmul.Pool.FinishCall.CutTail
-public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Runtime.Publish

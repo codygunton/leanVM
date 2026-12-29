@@ -25,9 +25,9 @@ public section
 
 /-- **A table where memory agrees** on its 32 bytes at `a` and its blocks. -/
 theorem rowTableAt_agree {d d' : DataMem} {a : BitVec 64} {x : RowTable} {t : Nat}
-    (h : RowTableAt d a x)
+    (h : RowTableAl d a x)
     (hag : ∀ p, (InRange a 32 p ∨ InRegions (x.blocks t) p) → d'.get? p = d.get? p) :
-    RowTableAt d' a x := by
+    RowTableAl d' a x := by
   have hhdr : ∀ o < 32, d'.get? (a + BitVec.ofNat 64 o) = d.get? (a + BitVec.ofNat 64 o) :=
     fun o ho ↦ hag _ (.inl (inRange_off0 ho))
   refine { h with
@@ -111,7 +111,7 @@ theorem liveSwap (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc 
 /-- **The rows' tables at the push's end**: table `t` in place as `x`, the count `n + 1`, its
 blocks the push's; the rows' tables in place for `sR` (`RowsAt`, table `t` replaced by `x`). -/
 theorem rows (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
-    (hT : RowTableAt d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
+    (hT : RowTableAl d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
     RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) := by
   obtain ⟨RA, -⟩ := hb.rows P
   have F := hb.frameOk P
@@ -179,7 +179,7 @@ theorem rows (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.b
 
 /-- **The push's end**: the rows' tables (`rows`), and the handler's `OpStep` from its entry. -/
 theorem finish (P : r.Pre) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
-    (hT : RowTableAt d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
+    (hT : RowTableAl d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
     RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
       OpStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
         r.c.tb r.c.W (rowBlocks r.c.rs) σc b.h1 r.sR b.tb1
@@ -267,7 +267,7 @@ piece's entry `r.m` (its runtime, tables and machine), writing the callees' stac
 handler that reached the piece by its own steps (`KECCAK`'s `keccak_steps` push) composes it with
 them. -/
 theorem finishL (P : r.Loc) (hb : r.BaseOk b) {x : RowTable} (H : r.Push b σc (x.blocks r.t) d)
-    (hT : RowTableAt d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
+    (hT : RowTableAl d.dmem r.tA x) (hcnt : x.count = r.s.seg.rows r.t + 1) :
     RowsAt σc d.dmem r.c.R r.sR.seg (Function.update r.c.rs r.t x) ∧
       OpStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb
         (fun p ↦ scratchRet r.m (r.c.S + 8) p ∨ InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p)

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRun
@@ -22,9 +23,10 @@ starts at `start(b)` (`StartOk`) and `start_of(r)`'s block `B` is freed, unless 
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverAsm.Statement (allocFailureEntries)
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
@@ -104,7 +106,7 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
 the live blocks without `b`): `Sofar.free`; the frame is above the callee's stack
 (`Sofar.free_frame`), the function's other blocks and the objects apart from `b`, the environments'
 and the kit's bytes off it (`XbOff`). -/
-theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
+theorem HeadB.free [ObPin] (hL : Layout c) {ab : List Region} {b : Region}
     (hH : HeadB c s t yp p n j es' bl own (ab ++ [b]) σ tb d)
     (hoff : ∀ q, InRange b.1 b.2 q → XbOff c tb q)
     (F : Frame c.rt σ σ' c.callStk (InRange b.1 b.2) (c.virt d) (c.virt d'))
@@ -225,9 +227,11 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
     have hobj' := ObjsHeld.frees hL hso hH.env.1 hbs hobj (fun x hx ↦ hbl x (List.mem_append_left _ hx))
       (fun x hx h ↦ neO x (List.mem_append_left _ hx) (List.mem_singleton.mp h)) F' hsw
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
-      hob, OutsRan.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
+      hob, OutsPin.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
         (fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))
-          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
+          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn
+        (linksKept_of fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi))
+          (notB (c.ma, memBytes) (by simp) _ (linksW_in hi))),
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by
@@ -266,7 +270,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
 passed (`StepsOk`, `StartOk`): it returns to `cSeedsIn` with `SeedsP`, `B` freed (`HeadB.free`).
 The callee writes its own stack, the runtime's memory and `B`: outer memory, off the template's
 regions. -/
-theorem bcmp_free (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
+theorem bcmp_free [ObPin] (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st st1 : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp (BcmpP c s t yp p n j es' bl own tb lines)
       g st c.rel) (hst : StepsOk c p n j yp) (hok : StartOk c p n j yp) (h52 : g 52 ≠ 0#64)
@@ -401,7 +405,7 @@ theorem bcmp_free (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFram
 /-- **`wBcmp` from `cBcmp`** (`BcmpP`), the steps within `MAX_STEPS` (`StepsOk`): a result of
 `bcmp` other than zero reaches `cFailB` with `FailBP` (`kF`); zero, the seeds' check at `cSeedsIn`
 with `SeedsP` (`kS`), `start_of(r)`'s block freed (`bcmp_free`) if there is one. -/
-theorem bcmp_walk (hp : Placed code c.k) (hL : Layout c)
+theorem bcmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) (hst : StepsOk c p n j yp) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp (BcmpP c s t yp p n j es' bl own tb lines)
@@ -465,14 +469,14 @@ theorem bcmp_walk (hp : Placed code c.k) (hL : Layout c)
 null allocation (`hR`), reaches `4339` with `FailA` past `MAX_STEPS` (`kA`), `4332` with `FailB`
 when segment `j` does not stop where `b` starts (`kB`), or `cSeedsIn` with `SeedsP` (`kS`). The
 workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `MergeHead`'s caller. -/
-theorem mergeHead_toSeeds (hp : Placed code c.k) (hL : Layout c)
+theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept) {st : MachineState}
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
-    {R : MachineState → Prop} (hR : ∀ st', AtAllocFailure st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
       FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) R st')
     (kB : ∀ (σ1 : RtState) (ab bb : List Region) (st' : MachineState),

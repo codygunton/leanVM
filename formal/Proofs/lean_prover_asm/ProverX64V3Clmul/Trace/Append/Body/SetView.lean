@@ -158,7 +158,7 @@ theorem sview_entry {n : Nat} {mL : MachineData} {o : MachineState} (x : OpenG C
 layout's task count, the counter, `Pool::entry` and `exited` `0`, room for the counter. -/
 theorem sview_job (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ σT σL : RtState} {l : Nat → BitVec 64 × Nat}
     {d0 : DataMem} {m0 : MachineData} {hv : VecHdr} (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l) {st : MachineState}
-    (w : PoolWay rt C m σ l st.data.dmem) {n : Nat} (hnL : n = (C.Q .set).idx (C.Q .set).P 0) {mL : MachineData}
+    (w : PoolWayNew rt C m σ l st.data.dmem) {n : Nat} (hnL : n = (C.Q .set).idx (C.Q .set).P 0) {mL : MachineData}
     {o : MachineState} (hd : mL.dmem = st.data.dmem) (hrspL : reg mL .rsp = C.F) (hdfL : mL.df = false)
     (x : OpenG C 160 .set n mL o.data) :
     JobAt C.p (setJob C n) (sview K0 C Sd o.data).dmem ∧

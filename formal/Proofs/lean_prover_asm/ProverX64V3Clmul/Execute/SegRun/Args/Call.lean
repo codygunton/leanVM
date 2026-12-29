@@ -2,15 +2,16 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Args.Walks
 public import ProverX64V3Clmul.Execute.SegRun.Frame
+public import ProverX64V3Clmul.Runtime.Ghost.Acc
 public import Mathlib.Data.Finset.Card
 
 /-!
 # `Prediction::args` (x86-64): the call and its entry facts
 
-A call of `Prediction::args` (`Call`): the runtime, the callee's stack `S`, the runtime's state, the
+A call of `Prediction::args` (`Call`): the run, the runtime, the callee's stack `S`, the runtime's state, the
 prediction and its `Vec`s' headers, the entry state. Its outer memory `Out` is the runtime's and the
 `S` bytes below the frame that `reserve_rehash` uses; `Heapish` the bytes an allocator may hand
-out. `Entry` is `ArgsPre`; the regions the function reads or writes are clean (`Clean`): not
+out. `Entry` is `ArgsPreG` and the bytes that the call takes of its run; the regions the function reads or writes are clean (`Clean`): not
 wrapping, data memory, none of their bytes outer memory.
 
 `RtNow c σ' blocks d`: the runtime at `σ'` in `d`, its memory heapish, the function's live blocks
@@ -29,8 +30,9 @@ open ProverAsm.Model.Segments (Prediction Arg)
 
 @[expose] public section
 
-/-- A call of `Prediction::args`. -/
+/-- A call of `Prediction::args` in the run `ρ`. -/
 structure Call where
+  ρ : RunCfg
   rt : Runtime
   S : Nat
   σ : RtState
@@ -84,8 +86,17 @@ abbrev AtC [Host] (k : Nat) (c : Call) (H : (Nat → BitVec 64) → BitVec 64 �
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel
 
-/-- **The entry's facts**: `ArgsPre`. -/
-abbrev Entry [Kraken.Labels] (c : Call) : Prop := ArgsPre c.rt c.S c.σ c.p c.hc c.hd c.ha c.m0
+/-- **The entry's facts**: `ArgsPreG`; the runtime is the run's; the bytes that the call takes: its stack and the result to write; to read, the prediction, its
+arguments, the empty table and the constants. Nothing that it may write is frozen. -/
+structure Entry [Kraken.Labels] (c : Call) : Prop extends ArgsPreG c.rt c.S c.σ c.p c.hc c.hd c.ha c.m0 where
+  rtE : c.rt = c.ρ.rt
+  stkE : c.ρ.OnStk (c.S + argsFrame) c.m0
+  outE : ∀ d q, InRange c.out 32 q → c.ρ.Rd d q ∧ c.ρ.Wr d q
+  predE : ∀ d q, InRange c.pr predBytes q → c.ρ.Rd d q
+  argsE : ∀ d q, InRange c.ha.ptr (argBytes * c.p.args.length) q → c.ρ.Rd d q
+  tableE : ∀ d q, InRange (addrOf emptyTableLabel) 32 q → c.ρ.Rd d q
+  constsE : ∀ x ∈ argsConsts, ∀ d q, InRange (addrOf x.1) 16 q → c.ρ.Rd d q
+  thaw : Thaw c.ρ c.σ (c.S + argsFrame) c.m0 (InRange c.out 32)
 
 /-- **The runtime at `σ'` in `d`** (`Fr.RtNow`), the live blocks the function's `blocks` and the caller's in some
 order, as `ArgsPost` counts them. -/

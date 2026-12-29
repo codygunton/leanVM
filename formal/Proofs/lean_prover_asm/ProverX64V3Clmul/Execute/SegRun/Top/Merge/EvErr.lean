@@ -257,7 +257,7 @@ variable [Host] {F : EvFix} {A : Cut2} {l : List Event} {m mo : Mem GPow} {g : N
   {v : Event} {eb : List Region}
 
 /-- The frame's region at a cut. -/
-theorem EvM.reg0 (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)}
+theorem EvM.reg0 [ObPin] (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) :
     (A.envAt F.c.k g st.data).regions[0]? = some (F.c.R - 8#64, 2456) := by
   show (A.regions g)[0]? = _
@@ -265,13 +265,13 @@ theorem EvM.reg0 (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)}
   rfl
 
 /-- The frame is data memory. -/
-theorem EvM.frameMapped (h : EvM F A eb l m mo g st) :
+theorem EvM.frameMapped [ObPin] (h : EvM F A eb l m mo g st) :
     ∀ i < 2456, (st.data.dmem.get? (F.c.R - 8#64 + BitVec.ofNat 64 i)).isSome := by
   obtain ⟨_, _, _, hE⟩ := h.ev
   exact fun i hi ↦ hE.env.objs.2.1 i hi
 
 /-- **A `Put` whose `Mem::spread` failed**, from its return (`3152`): the error dropped, the failure's exit. -/
-theorem putSpreadErr (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evB 3152 3166) eb (v :: l) m mo g st) (he : ErrRes F.c st.data.dmem eb)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -306,7 +306,7 @@ theorem putSpreadErr (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c
 
 /-- **A `Put` whose cell held another word**, from `Mem::conflict`'s return (`3394`): the error dropped, the failure's
 exit. -/
-theorem putConflictErr (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evJ 3394) eb (v :: l) m mo g st) (he : ErrRes F.c st.data.dmem eb)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -373,7 +373,7 @@ theorem putConflictErr (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F
     WordAt m.dmem (c.R + BitVec.ofNat 64 496) 8 ptr ∧ WordAt m.dmem (c.R + BitVec.ofNat 64 284) 4 0
 
 /-- **A link's error in its parts**, across a leaf of the calls' returns. -/
-theorem EvM.errParts (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)}
+theorem EvM.errParts [ObPin] (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)}
     (hrs : A.rs = Serial.baseRs ++ outR :: rest) (he : ErrRes F.c st.data.dmem eb) {S : SState} {m' : MachineData}
     (hm : Match (A.envAt F.c.k g st.data) S m') (hax : S.reg .rax = some (.load 0 1032 8)) {ws : List Write}
     (hmem : S.mem = ws) (hws : writesWords ws (wsOf ws) = true) (i1 : (⟨0, 504, 8, .load 0 1040 8⟩ : Write) ∈ ws)
@@ -391,7 +391,7 @@ theorem EvM.errParts (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)}
     frame_written hm h0 hmem hws i2 (by decide) (frame_loadK hb0 (o := 1048) (at' 24 ▸ ht)) (by decide) (by decide)⟩
 
 /-- **A link's error** from the join (`3383`): its block freed, the failure's exit. -/
-theorem linkErr (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem linkErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evJ 3383) eb (v :: l) m mo g st) (he : LinkErr F.c eb st.data)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :

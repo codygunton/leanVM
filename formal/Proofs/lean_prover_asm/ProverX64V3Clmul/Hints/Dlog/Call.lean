@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Dlog.Ends
 public import ProverX64V3Clmul.Hints.Addr
 public import ProverX64V3Clmul.Hints.IndexNew
@@ -21,7 +22,7 @@ open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.Hints.FindProof (not_both add_sub_toNat)
 open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -128,7 +129,7 @@ variable [Host] {C : RunCfg} {V : TableView} {k Sc : Nat}
 /-- **From the entry to `b1`**, through `OnceLock::initialize` when the table is not seen. -/
 theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : Init.InitIn C V Sc) {σ : RtState}
     {tb : Option GPowHdr} {m0 : MachineData} {R : MachineState → Prop} (H : DlogIn C V Sc σ tb m0) (hstk : C.OnStk (dlogStack Sc) m0)
-    (hstop : ∀ st, AtAllocFailure st → R st)
+    (hstop : ∀ st, AllocAbort st → R st)
     (cont : ∀ st σ1 h, Mid C V k (dlogStack Sc) σ σ1 tb h m0 st → Eventually C.tr R st) :
     Eventually C.tr R ⟨m0, Kraken.label! boundedDlogLabel⟩ := by
   obtain ⟨hrt, hdf, h16, hcs, ⟨-, homap, hdis, hnown, -⟩, -, hofft, htab, htoff, htboff, hvt, hvoff, hct, hrd⟩ := id H
@@ -190,11 +191,11 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
     | some g =>
       cases hstep rfl
       refine ⟨fun p hs hp ↦ hTo p hp hs, fun i hi ⟨b, hb, hin⟩ ↦ ?_, fun p hp ht ↦ ?_⟩
-      · exact not_both ((htab.2.coff b hb).1 lookupL hlkm) hlkA.1 (htab.2.blk b hb).2.1 (inRange_off0 hi) hin
+      · exact FindProof.not_both ((htab.2.coff b hb).1 lookupL hlkm) hlkA.1 (htab.2.blk b hb).2.1 (inRange_off0 hi) hin
       · rcases ht with ht | ⟨g', hg, b, hb, hin⟩
-        · exact not_both hTap honw hTnw hp ht
+        · exact FindProof.not_both hTap honw hTnw hp ht
         · cases hg
-          exact not_both (hbap h rfl b hb) honw (htab.2.blk b hb).2.1 hp hin
+          exact FindProof.not_both (hbap h rfl b hb) honw (htab.2.blk b hb).2.1 hp hin
     | none =>
       have key : ∀ p, ¬ σ.own p → (m0.dmem.get? p).isSome → ¬ InRegions (h.blocks babyTable) p := fun p ho hm hb ↦
         (hfr rfl p hb).elim ho (not_isNone_of_isSome hm)
@@ -204,7 +205,7 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
         · exact hTo p (.inl ht) hs
         · cases hg; exact key p (hsown0 p hs) (hsmap p hs) hb
       · rcases ht with ht | ⟨g', hg, hb⟩
-        · exact not_both hTap honw hTnw hp ht
+        · exact FindProof.not_both hTap honw hTnw hp ht
         · cases hg
           exact key p (hnown p ⟨_, List.mem_singleton_self _, hp⟩) (homap.isSome_of_inRange hp) hb
   -- `b0`: the pushes.
@@ -282,21 +283,22 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
     have O : TabOut C V S σ σ2 tb h m0 st3.data :=
       (hread.out T hrt1 htab2).from hrt hk01 hh01 hd3
     obtain ⟨hgS, hlkB, hoO⟩ := hblkS htab2 O.step O.fresh
-    have hag2 : ∀ p, ¬ TableMem (some h) p → st3.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ↦ by
+    have hag2 : ∀ p, ¬ TableMem (some h) p → ¬ σ.own p → st3.data.dmem.get? p = st1.data.dmem.get? p := fun p hp ho ↦ by
       rw [hd3]
       rcases hread with ⟨-, -, hd⟩ | ⟨-, g, hg, H'⟩
       · rw [hd]
-      · cases hg; exact H'.same p hp
+      · cases hg; exact H'.same p fun h ↦ h.elim hp ho
     refine cont st3 σ2 h ⟨by rw [hpc3]; congr 1, e_rsp3, r3 .rdi (by simp), r3 .rsi (by simp),
       r3 .rdx (by simp), r3 .r13 (by simp), hdf3', ((hF01.trans (hread.frame hrt1)).congr hd3).mono (fun p hp ↦ hp.elim (hW01' p) False.elim)
         fun p hp ↦ hp.elim False.elim id, fun p _ _ hm ↦ by rw [hd3]; exact hread.kept p (hk01 p hm), O, ?_, fun i hi ↦ ?_, hoO⟩
-    · refine hpu1.of_agree (by omega) htop fun p h1 h2 ↦ hag2 p (hgS p ?_)
-      rw [hsr]; omega
+    · refine hpu1.of_agree (by omega) htop fun p h1 h2 ↦ ?_
+      have hs : scratchRet m0 S p := by rw [hsr]; omega
+      exact hag2 p (hgS p hs) (hrt.2.2.2.1 p hs)
     · have hi' : i < 16 := by simpa [Field.Inv.spillBytes] using hi
-      rw [hag2 _ fun ht ↦ ?_, hag01 _ (hcS _ (hlkC i hi'))]
+      rw [hag2 _ (fun ht ↦ ?_) (hlkA.2.2 i hi'), hag01 _ (hcS _ (hlkC i hi'))]
       · exact hlk0 i hi
       · rcases ht with ht | ⟨g, hg, ht⟩
-        · exact not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
+        · exact FindProof.not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
         · cases hg; exact hlkB i hi' ht
   -- The table is not seen: `OnceLock::initialize`.
   obtain ⟨rfl, rfl, rfl, hd2⟩ : tb' = none ∧ tb = none ∧ σ = σ2 ∧ st2.data.dmem = st1.data.dmem := by
@@ -358,7 +360,7 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
     have hap : Apart (addrOf tableLabel) tableBytes (E - BitVec.ofNat 64 S) (S + 8) := htoff
     show Apart _ _ _ _
     unfold Apart at hap ⊢; rw [hstkN] at hap; rw [hstk4N]; omega
-  refine fnS_then hpc4 (show C.FnS AtAllocFailure _ (Kraken.label! initL) _ _ from hinit σ none) hpre4
+  refine fnS_then hpc4 (show C.FnS AllocAbort _ (Kraken.label! initL) _ _ from hinit σ none) hpre4
     (hstk.below (j := 48) e_rsp4 (Nat.le_refl _) hT htop) (fun st5 hpc5 hrsp5 hpost ↦ ?_) fun st5 hs ↦ .done _ (hstop _ hs)
   obtain ⟨hdf5, σ1, h, hrp, O'⟩ := hpost
   have hh04 : HoleKept m0 st4.data := holeKept_of_writes hrt hs04 hW04
@@ -402,7 +404,7 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
       (by rw [hlk0 i hi]; rfl)]
     · exact hlk0 i hi
     · rcases ht with ht | ⟨g, hg, ht⟩
-      · exact not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
+      · exact FindProof.not_both (hct.lookups lookupL hlkm) hlkA.1 hTnw (inRange_off0 hi') ht
       · cases hg; exact hlkB i hi' ht
 
 end

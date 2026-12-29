@@ -254,7 +254,7 @@ theorem sharedHold_got {V : ExecVocab} (h : CallImage proveImageAll σ tb off n 
 
 /-- **What `cpu::prove`'s call has**, `m` its entry with the runtime at `σ`, `σs`, `ms` Prove's entry:
 
-- `shared`, `inputs`, `hole`: what `cpu_prove_ready` asks beside `CpuProvePre`;
+- `shared`, `inputs`, `hole`: what `cpu_prove_ready` asks beside `CpuProvePreGot`;
 - `image`: the loaded image, at this call;
 - `off`: the call's stack, its objects and the shared memory have no byte that the image fixes. -/
 structure SharedCall (PR : ProgramRepr) (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData)
@@ -267,6 +267,8 @@ structure SharedCall (PR : ProgramRepr) (tb cell : BitVec 64) (off : Nat) (σs :
   image : CallImage proveImageAll σ tb off S 0 (fun _ ↦ False) 0 0 m
   off : ∀ q, (scratchRet m S q ∨ ∃ o ∈ [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)], InRange o.1 o.2 q) ∨
     HeldMem σ H q → ¬ InRegions proveImageAll.fixed q
+  live : ∀ q, (scratchRet m S q ∨ ∃ o ∈ [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)], InRange o.1 o.2 q) →
+    ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
 
 end
 
@@ -280,7 +282,9 @@ theorem sharedCall_of_held {PR : ProgramRepr} {rt : Runtime} {x : ProverAsm.Stat
     (h : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
     (hA : (readyVocab tb cell off σ0 m0).Sh.At σ0 m0.dmem H) (hh0 : HoleUnmapped m0.dmem)
     (hfix : ∀ q, HeldMem σ0 H q → ¬ InRegions proveImageAll.fixed q)
-    (hp : CpuProveHeldPre (sharedHold σ0 H m0.dmem) PR rt S σ x program bl ρ m) :
+    (hp : CpuProveHeldPre (sharedHold σ0 H m0.dmem) PR rt S σ x program bl ρ m)
+    (hl : ∀ q, (scratchRet m S q ∨ ∃ o ∈ [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)], InRange o.1 o.2 q) →
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
     SharedCall PR tb cell off σ0 m0 H S σ program bl m := by
   obtain ⟨hpre, hat, hobj, hbl, wbl, hw, hw'⟩ := hp
   have hla : LiveApart σ m.dmem := hpre.1.2.2.1
@@ -354,7 +358,8 @@ theorem sharedCall_of_held {PR : ProgramRepr} {rt : Runtime} {x : ProverAsm.Stat
       rcases hq with (hq | ⟨o, ho, hq⟩) | hq
       · exact (hoff h1).1 hq
       · exact (hoff h1).2 o ho hq
-      · exact hfix q (hmem hq) hx }
+      · exact hfix q (hmem hq) hx
+    live := hl }
 
 end
 
@@ -425,13 +430,23 @@ theorem sharedHold_entry {V : ExecVocab} {H : BitVec 64 → Prop} {tb : BitVec 6
       have hm := (he.output.2.2.2.2 hcap).2.2.1 i (by rw [Nat.one_mul]; exact hi)
       exact hc _ hm hq (.inr (.inr (.inl (by rw [Nat.one_mul]; exact inRange_offset hi))))
 
+omit [Host] in
+/-- No block live at the entry is on its stack: the caller's premise that the live blocks are off the call's bytes. -/
+theorem offStack_of_callByte
+    (h : ∀ q, CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q → ∀ l ∈ b.σ₀.live, ¬ InRange l.1 l.2 q) :
+    b.OffStack b.σ₀ := fun l hl q hq hs ↦ by
+  refine h q (.inr (.inr (.inr ?_))) l hl hq
+  have hb : rspOf b.m0 - BitVec.ofNat 64 (frameSize + b.S) = b.base - BitVec.ofNat 64 b.S := by
+    rw [ProverX64V3Clmul.Shim.Ctx.base, BitVec.ofNat_add, BitVec.sub_sub]
+  rwa [scratchRet, hb, Nat.add_comm frameSize]
+
 /-- **From Prove's entry to `cpu::prove`'s**, with the shared memory's state there: `cpu_prove_ready`'s premises on the
-state (`CpuProvePre`, `SharedCall`). Else the call returns with an error of the input, or an allocation fails (`Final`).
+state (`CpuProvePreGot`, `SharedCall`), and the place of the program's 216 bytes (`ProgramApart`). Else the call returns with an error of the input, or an allocation fails (`Final`).
 
 `he` to `ht` are the legal call's: `EntryHyp`; the loaded image; the ready state that the process or an earlier call
     left;
 its memory `M`, safe and data memory, with `TABLE`, built or not (`ReadyCall`). `hcall`: the shared memory and its blocks are off the
-call's objects. -/
+call's objects. `hoff` (StackOffLive): the blocks live at the entry are off its stack. -/
 theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)}
     {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr} (he : EntryHyp b x R)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hh : HoleUnmapped b.m0.dmem)
@@ -439,19 +454,20 @@ theorem prove_to_cpu_prove {Trace Block : Type} {PR : ProgramRepr} {C : Callees 
     (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
-    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hstart : StartSpecLive PR b.rt b.S)
+    (hoff : b.OffStack b.σ₀) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hstart : StartSpecLive PR b.rt b.S)
     (hfree : FreeSpec b.rt b.S) (hdrop : ProverX64V3Clmul.Shim.ProgramDropSpec PR b.rt b.S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧
       ∃ σ program bl, ProverX64V3Clmul.Shim.StartProgram x program ∧
-        ProverX64V3Clmul.Shim.CpuProvePre PR b.rt b.S σ x program bl x.rho st.data ∧
-        SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl st.data) ∨
+        ProverX64V3Clmul.Shim.CpuProvePreGot PR b.rt b.S σ x program bl x.rho st.data ∧
+        SharedCall PR tb cell off b.σ₀ b.m0 (sharedMem tb M t) b.S σ program bl st.data ∧
+        ProverX64V3Clmul.Shim.ProgramApart bl st.data) ∨
       ProverX64V3Clmul.Shim.Final C b x st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have hla := he.rt.2.2.1
   have ht := hr.table
   have hA := readyVocab_entry himg hr hs hm hla he.rt.2.2.2.2.1 hcw
   refine (entry_held (C := C) ⟨he, sharedHold_entry himg hA hh he hR hcall, hp, hstart, hfree, hdrop⟩).mono fun st hs' ↦
-    hs'.imp_left fun ⟨hpc, σ, program, bl, h1, h2⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
-      sharedCall_of_held himg hA hh (fun q hq ↦ shared_fixed himg hs ht hq) h2⟩
+    hs'.imp_left fun ⟨hpc, σ, program, bl, h1, ha, ho, h2⟩ ↦ ⟨hpc, σ, program, bl, h1, h2.1,
+      sharedCall_of_held himg hA hh (fun q hq ↦ shared_fixed himg hs ht hq) h2 (ho hoff), ha⟩
 
 end
 
@@ -460,6 +476,7 @@ end
 #guard_axioms readyVocab_entry
 #guard_axioms ReadyCall.first
 #guard_axioms sharedCall_of_held
+#guard_axioms offStack_of_callByte
 #guard_axioms prove_to_cpu_prove
 
 end ProverAsm.Contract.Prove.EntryImage

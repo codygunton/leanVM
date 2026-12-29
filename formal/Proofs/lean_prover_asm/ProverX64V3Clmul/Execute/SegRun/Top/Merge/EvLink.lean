@@ -103,7 +103,7 @@ variable [Host] {F : EvFix} {l : List Event} {m : Mem GPow} {g : Nat → BitVec 
 
 /-- **`Link a b`** at its read (module docstring): to `Mem::link`'s block (`kL`), the second cell's page's slot
 (`kB`), the first one's (`kA`), the first one's when one cell lies in the held frame (`kH`), or the failure (`kF`). -/
-theorem readL_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.link a b :: l) m g st)
+theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.link a b :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.link a b)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3058 3064) (.link a b :: l) m g' st' → m.used ≤ a →

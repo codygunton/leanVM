@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 public section
 
 /-- **Row `n` of a table lies in its chunk's block.** -/
-theorem row_in {d : DataMem} {a : BitVec 64} {x : RowTable} {t n : Nat} (h : RowTableAt d a x)
+theorem row_in {d : DataMem} {a : BitVec 64} {x : RowTable} {t n : Nat} (h : RowTableAl d a x)
     (hn : n < x.count) : ∃ hk : n / chunkRows < x.chunks.length,
       (x.chunks[n / chunkRows].1.ptr, rowBytes t * chunkRows) ∈
         x.chunks[n / chunkRows].1.block (rowBytes t) ∧
@@ -43,7 +43,7 @@ theorem chunk_mem {x : RowTable} {t k : Nat} (hk : k < x.chunks.length) {y : Reg
 
 /-- **The rows where memory keeps their blocks.** -/
 theorem RowsOld.of_bytes {d d' : DataMem} {rs : Nat → RowTable} {a : Nat → BitVec 64}
-    (hT : ∀ t < 6, RowTableAt d (a t) (rs t))
+    (hT : ∀ t < 6, RowTableAl d (a t) (rs t))
     (h : ∀ p, InRegions (rowBlocks rs) p → d'.get? p = d.get? p) : RowsOld d d' rs rs :=
   fun u hu n hn ↦ ⟨rfl, fun i hi ↦ by
     obtain ⟨hk, hmem, hin⟩ := row_in (t := u) (hT u hu) hn
@@ -52,7 +52,7 @@ theorem RowsOld.of_bytes {d d' : DataMem} {rs : Nat → RowTable} {a : Nat → B
 /-- **A pushed row where memory keeps the rows' blocks after the push** (the new row's among them). -/
 theorem RowNew.keep {d0 d d' : DataMem} {rs rs' : Nat → RowTable} {t : Nat}
     {fs : List (Nat × Nat × Nat)} {a : Nat → BitVec 64} (ht : t < 6) (h : RowNew d0 d rs rs' t fs)
-    (hT : ∀ u < 6, RowTableAt d (a u) (rs' u))
+    (hT : ∀ u < 6, RowTableAl d (a u) (rs' u))
     (hb : ∀ p, InRegions (rowBlocks rs') p → d'.get? p = d.get? p) : RowNew d0 d' rs rs' t fs where
   old u hu n hn := by
     obtain ⟨h1, h2⟩ := h.old u hu n hn
@@ -71,7 +71,7 @@ theorem RowNew.keep {d0 d d' : DataMem} {rs rs' : Nat → RowTable} {t : Nat}
 /-- **A row pushed from `d`, where the rows' bytes are `d0`'s**, is one pushed from `d0`. -/
 theorem RowNew.from_entry {d0 d d' : DataMem} {rs rs' : Nat → RowTable} {t : Nat}
     {fs : List (Nat × Nat × Nat)} {a : Nat → BitVec 64} (h : RowNew d d' rs rs' t fs)
-    (hT : ∀ u < 6, RowTableAt d0 (a u) (rs u))
+    (hT : ∀ u < 6, RowTableAl d0 (a u) (rs u))
     (hb : ∀ p, InRegions (rowBlocks rs) p → d.get? p = d0.get? p) : RowNew d0 d' rs rs' t fs where
   old u hu n hn := by
     obtain ⟨h1, h2⟩ := h.old u hu n hn

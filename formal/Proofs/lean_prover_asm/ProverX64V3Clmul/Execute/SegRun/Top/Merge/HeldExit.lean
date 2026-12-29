@@ -110,7 +110,7 @@ variable {x : HX} {k : Nat} {A : Cut2} {Q : (Nat → BitVec 64) → MachineData 
   {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **The arguments' `items` tested** (`test; je`). -/
-theorem items_cond (HE : x.E) (hA : x.At A Q g st) {b : Bool}
+theorem items_cond [ObPin] (HE : x.E) (hA : x.At A Q g st) {b : Bool}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 69) (.var 69)) (.lit 0)).eval
       (A.envAt x.c.k g st.data) = b) : x.T.items = 0 ↔ b = true := by
   obtain ⟨-, -, -, -, -, -, -, e69, -⟩ := hA.2.p
@@ -119,7 +119,7 @@ theorem items_cond (HE : x.E) (hA : x.At A Q g st) {b : Bool}
   refine ⟨fun h0 ↦ h1.mp (by rw [h0]), fun hb ↦ ofNat64_inj HE.itemsLt (by norm_num) (h1.mpr hb)⟩
 
 /-- **To the comparison**, both cells in the ghosts. -/
-theorem to_cmp (hL : Layout x.c) (hA : x.At A Q g st) {S : SState}
+theorem to_cmp [ObPin] (hL : Layout x.c) (hA : x.At A Q g st) {S : SState}
     (hm : Match (A.envAt x.c.k g st.data) S st'.data) (hmem : S.mem = [])
     (hpc : st'.pc = Host.addrOf (x.c.k + cCmpCells.i)) {σ : List (Nat × Sym)}
     (hσ : ∀ q ∈ σ, 45 ≤ q.1) (hok : edgeOk2 σ A cCmpCells 14 S Serial.writable = true)
@@ -135,7 +135,7 @@ theorem to_cmp (hL : Layout x.c) (hA : x.At A Q g st) {S : SState}
     (fun q hq ↦ absurd hq List.not_mem_nil) hQ
 
 /-- **To the arguments' probe**, the overlay's cell in the ghosts, the key the term `s`. -/
-theorem to_arg (hL : Layout x.c) (HE : x.E) (hA : x.At A Q g st) {S : SState}
+theorem to_arg [ObPin] (hL : Layout x.c) (HE : x.E) (hA : x.At A Q g st) {S : SState}
     (hm : Match (A.envAt x.c.k g st.data) S st'.data) (hmem : S.mem = [])
     (hpc : st'.pc = Host.addrOf (x.c.k + cArgProbe0.i)) {σ : List (Nat × Sym)}
     (hσ : ∀ q ∈ σ, 45 ≤ q.1) (hok : edgeOk2 σ A cArgProbe0 14 S Serial.writable = true)

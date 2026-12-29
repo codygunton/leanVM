@@ -85,7 +85,7 @@ theorem XHead.poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
   have hSw := hP.sw
   have hE0 : EntrySince rt S C .xor m σ' mL.dmem :=
     ((EntrySince.of_resize hP r.start r.loop r.rsz).tls hP r.call r.rt2).head hP r.kept r.same r.rs.rt
-  have w0 : PoolWay rt C m σ' C.lines mL.dmem := hE0.way h hT
+  have w0 : PoolWayNew rt C m σ' C.lines mL.dmem := hE0.way h hT
   -- The contract's run: the tasks `0` to `n` of the view, outside its exceptions.
   obtain ⟨cs, ht, hso⟩ := hE.run
   rw [hjob] at ht

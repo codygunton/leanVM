@@ -150,12 +150,13 @@ def FgCore [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (h : Vec
     GotApart out 24
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, with the error's
-alignment word (ghost 22) not `0` when the layout is valid (`AllocError`), or `0` and the pointer
+alignment word (ghost 22) not `0` when the layout is valid (`AllocError`) and the live blocks kept, or `0` and the pointer
 (ghost 22) the new block. -/
 def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
+    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0) ∧
+        ∃ σ1, rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ σ1.live = σ0.live) ∨
       (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
       size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
@@ -430,7 +431,8 @@ theorem callLeaf_regs {env : Env} {m : MachineData} (hreg : env.regions = frameR
 theorem entry_call {al : Nat} {tr : MachineState → (MachineState → Prop) → Prop} {Pre : MachineData → Prop}
     (hfg : SpecR tr (Kraken.label! fgL) Pre (FgPostAl al rt Sf size σ0)) (hfa : 0 < al ∧ al ≤ 8)
     (hbr : ∀ m, FgCore rt Sf size σ0 h m → rspOf m = rspOf m0 - BitVec.ofNat 64 48 →
-      reg m .rdi = rspOf m0 - BitVec.ofNat 64 48 + 8#64 → reg m .r8 = BitVec.ofNat 64 a8 →
+      reg m .rdi = rspOf m0 - BitVec.ofNat 64 48 + 8#64 → ProverAsm.Runtime.X64.FinishGrow.old size m = h.block size →
+      SameOutside m0.dmem m.dmem (scratch m0 48) → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre m)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hpre : GrowOnePreFor size rt S σ0 h m0)
     {st1 : MachineState} (hlf : (callLeaf fgL a8 r9 n).Holds ((entry n).envAt k (g0R m0) m0) k st1) :
@@ -472,7 +474,11 @@ theorem entry_call {al : Nat} {tr : MachineState → (MachineState → Prop) →
     rw [hrcx1, hncap]
     exact Nat.le_trans (by decide) (Nat.mul_le_mul hsz (Nat.le_max_right (2 * h.cap.toNat) 4))
   have hFg : Pre st1.data := by
-    refine hbr st1.data ?_ hrsp hrdi1 hr8 hr9
+    refine hbr st1.data ?_ hrsp hrdi1 hold1 (fun a ha => hso1 a fun hin => ha (by
+      unfold scratch
+      rw [inRange_iff (by rw [h48]; omega), h48]
+      have := hfr a hin
+      omega)) hr8 hr9
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
     refine ⟨hm.df.trans hA.p, hPc, by rw [hrcx1]; exact hncap, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -571,8 +577,8 @@ theorem entry_call {al : Nat} {tr : MachineState → (MachineState → Prop) →
     rw [hg21, hg22, hg20]
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf size st1.data = size * (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]
-    rcases hres with ⟨hw, -, he, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
-    · exact .inl ⟨hw, fun hb => he (by rw [hnb']; have := hfa.2; omega)⟩
+    rcases hres with ⟨hw, hle, he, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
+    · exact .inl ⟨hw, fun hb => he (by rw [hnb']; have := hfa.2; omega), σ1, hpost.2.1, hpost.2.2.1, hle⟩
     have hhk2 : HoleKept m0 st2.data :=
       (HoleKept.of_sameOutside hso1 fun a hin => (stack_okG hpre (by have := (hfr a hin).1; omega)
         (by have := (hfr a hin).2; omega)).1).trans hhk
@@ -630,7 +636,7 @@ theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
       ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g' st' (rtRel (Reserve.RlsR σ0 size h)))
       ⟨m0, Host.addrOf k⟩ := by
   refine At2.walk hp (entry_atG (k := k) hpre (by omega)) (cuts := []) (jt := jt) hE ⟨rfl, trivial⟩ ⟨fun st1 h1 => ?_, trivial⟩
-  exact entry_call (hfg σ0) hfa (fun m hc _ _ => hbr σ0 m hc) hS hsz hpre h1
+  exact entry_call (hfg σ0) hfa (fun m hc _ _ _ _ => hbr σ0 m hc) hS hsz hpre h1
 
 /-- **The return** from the walk after `finish_grow`, whose leaf took the tag `0`. -/
 theorem post_ret

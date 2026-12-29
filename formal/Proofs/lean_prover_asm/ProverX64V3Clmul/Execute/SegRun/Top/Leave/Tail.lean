@@ -82,6 +82,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Head
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Model
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Next
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Objs
+public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Pool
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.PreOf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Ret
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Run
@@ -134,7 +135,7 @@ public meta import ProverAsm.Heavy
 
 `tail_run`: from `TailAt`, `continue 'loops` (`AgainAt` at 4753) with the merged state, or the epilogue
 (`Ret`) with `Ok(false)`. Its callees are `free`, `memcpy` and `GPow`'s drop (`tail_of_contracts`: from
-the runtime's contracts).
+the runtime's contracts). The pool's state (`PoolAt`) stays.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Leave
@@ -233,15 +234,17 @@ theorem failed_dispatch (h : Failed c p n yp) :
   · have := Dispatch.ran h
     rw [hm] at this
     exact this
-/-- **The tail**, from 4693. -/
+/-- **The tail**, from 4693. A pool's state at the tail (`PoolAt`) is there at `continue` and at the epilogue too. -/
 theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
     (hT : TailAt c s t yp p n es' bl own buf σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
-        ∃ i es' bl buf σ tb, AgainAt c i w es' bl buf σ tb st') ∨
-      ∃ σ bl eb tb, Ret c σ bl eb tb st') st := by
+        ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧
+          (PoolAt c σ tb (bl ++ own) st.data.dmem → PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem)) ∨
+      ∃ σ' bl' eb tb', Ret c σ' bl' eb tb' st' ∧
+        (PoolAt c σ tb (bl ++ own) st.data.dmem → PoolAt c σ' tb' (bl' ++ eb) st'.data.dmem)) st := by
   have hso := hT.base.sofar
   have henv := hT.into.env
   obtain ⟨it, hsl⟩ := hT.slots
@@ -280,9 +283,10 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     have hn3 : ((hm.base w.1 ++ (h.hg.blocks yp.1.g ++ rest)) ++ []).Nodup := by
       rw [List.append_nil]
       exact (List.nodup_append.mp (List.nodup_append.mp hnd).2.1).1
-    refine ⟨σ3, _, [], tb, ⟨⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso S.sub D3 hT.base.saved, hs3⟩,
+    refine ⟨σ3, _, [], tb, ⟨⟨⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso S.sub D3 hT.base.saved, hs3⟩,
       ⟨fun x hx ↦ (hs3.apart.2.2 x (hs3.live_of_lv hx)).2.1,
-        pairwise_live hs3 (fun x hx ↦ hs3.live_of_lv hx) hn3⟩, .ok none, ?_, ?_⟩⟩
+        pairwise_live hs3 (fun x hx ↦ hs3.live_of_lv hx) hn3⟩, .ok none, ?_, ?_⟩,
+      D3.pool hL hso S.sub hs3 fun x hx ↦ ((hl3 x).mp hx).1⟩⟩
     · refine hP.cont _ (Loops.abort hP.walk (body_of_ready hP.prep (d := none) ?_))
       rw [← hy]
       exact failed_dispatch hfl
@@ -325,7 +329,7 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
     have hra : WordAt st3.data.dmem (c.ra + 40#64) 8 c.plan.prog.size :=
       hT.into.len.of_agree fun i hi ↦ ((Quiet.runVec hL hso hsub (r := (c.ra, SegRun.runBytes))
         List.mem_cons_self (Hints.inRange_off (o := 40) (n := 288) (by omega))).eq D3).1
-    exact
+    refine ⟨
       { site := .inr rfl
         base := ⟨⟨hpc3, D3.rsp⟩, D3.df, saved_along hL hso hsub D3 hT.base.saved, hs3⟩
         pre := pre_of hpre hL hs3 hoff ⟨o1, hgo, o2, hra, dispatch_fp hP.prep hd, o3, o4, o5⟩
@@ -340,6 +344,6 @@ theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
           exact ⟨f, D3.slot hL hso hsub (o := 7) (by decide) hf, hfb.imp_right fun ⟨h0, b, hb, hq⟩ ↦
             ⟨h0, b, hb, D3.slot hL hso hsub (o := 48) (by decide) hq⟩⟩
         ptr := fun h ↦ absurd h (by decide)
-        disj := hdj3 }
+        disj := hdj3 }, D3.pool hL hso hsub hs3 fun x hx ↦ ((hl3 x).mp hx).1⟩
 end
 end ProverX64V3Clmul.Execute.SegRun.Top.Leave

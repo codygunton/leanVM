@@ -1,0 +1,181 @@
+module
+
+public import ProverX64V3Clmul.Execute.Links.Find
+public import ProverX64V3Clmul.Execute.SegWalk.Callee.Link.Slot
+
+/-!
+# `link` under a run (x86-64): the key found, or room made for it
+
+- `find_stage`: from the probe's first group for the key `x`, the machine reaches `x`'s bucket or the miss, `x` absent.
+- `room_stage`: from the miss, the machine reaches the insert slot's search with room for one more entry: `reserve_rehash` called when none is left.
+-/
+
+namespace ProverX64V3Clmul.Execute.SegWalk.Callee.Link
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
+open ProverAsm.Runtime.HashTable (foldHash32 linksRehashLabel)
+open ProverX64V3Clmul.Execute.Links ProverX64V3Clmul.Execute.SegWalk
+open ProverX64V3Clmul.Execute.SegRun (linkBucket)
+open ProverX64V3Clmul.Pool.Fixups (H2At load_eval)
+
+public section
+
+variable {c : LCtx} {x y : UInt32} {r9 ctrl : BitVec 64} {g : LinkG} {m m' : MachineData}
+
+variable [Host] {E : RunCfg} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k : Nat}
+  {σ : RtState} {mp : UInt32 → Option (List Nat)} {lvh : Nat → VecHdr}
+
+/-- **The table's groups and full buckets are the run's.** -/
+theorem LE.pacc {d : DataMem} (H : LE E c σ d ctrl g mp lvh) (A : LAcc E c) (G : c.Geo) : PAcc E c.L c.F c.a ctrl (segT g) d :=
+  ⟨⟨A.ok, A.frame G, A.self, fun _ hp _ hi ↦ H.grp A hp hi⟩, fun _ hI hf _ hi ↦ (H.bucket A (H.mask_ne hI hf) hI hi).1⟩
+
+/-- **The links held where memory changed only on the callees' stack.** -/
+theorem LE.keepE (H : LE E c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hk : Kept m.dmem m'.dmem)
+    (hw : SameOutside m.dmem m'.dmem (InRange c.stk.1 (c.S + 8))) :
+    LStep c σ (lb ctrl g lvh) σ (lb ctrl g lvh) m m' ∧ LE E c σ m'.dmem ctrl g mp lvh :=
+  have h := H.keep G hk hw
+  ⟨h.1, H.step h.1 h.2 fun h0 ↦ ⟨h0, rfl⟩⟩
+
+/-- **`reserve_rehash` on the links held.** -/
+theorem LE.rehashE (H : LE E c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hrsp : rspOf m = c.F) (hrdi : reg m .rdi = c.hdr)
+    (hp : HashTable.TablePost 32 (HashTable.bytesE HashTable.enc32) foldHash32 1 c.rt c.S σ ctrl (withVal g (bytesV m.dmem ctrl))
+      (valMap g (bytesV m.dmem ctrl)) m m') (hhole : HoleKept m m') :
+    ∃ σ' ctrl' g' lvh', LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') m m' ∧ LE E c σ' m'.dmem ctrl' g' mp lvh' ∧ 1 ≤ g'.growth := by
+  obtain ⟨σ', ctrl', g', lvh', hs, H', hg⟩ := H.rehash G hrsp hrdi hp hhole
+  exact ⟨σ', ctrl', g', lvh', hs, H.step hs H' fun h0 ↦ by have := (H'.tab.rep.empty h0).2.1; omega, hg⟩
+
+/-- **The key found, or absent.** -/
+theorem find_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo) (A : LAcc E c)
+    (st : MachineState) (H : LE E c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
+    (T : TabRegs c ctrl g x st.data) (hpc : st.pc = Host.addrOf (k + c.L.grp))
+    (hrsi : reg st.data .rsi = BitVec.ofNat 64 (foldHash32 x)) (hrdx : reg st.data .rdx = 0#64)
+    (h2 : H2At (st.data.zmms.get512 .mm0) (HashTable.h2 (foldHash32 x)).toNat)
+    (h1 : H2At (st.data.zmms.get512 .mm1) 0xFF) :
+    Eventually E.tr (fun st' ↦ st'.data.dmem = st.data.dmem ∧ Body c x y r9 st'.data ∧
+      TabRegs c ctrl g x st'.data ∧
+      ((∃ i ≤ g.mask, g.Full i ∧ g.key i = x ∧ st'.pc = Host.addrOf (k + c.L.hit) ∧
+          reg st'.data c.L.bR = ctrl - BitVec.ofNat 64 (32 * i)) ∨
+        (mp x = none ∧ st'.pc = Host.addrOf (k + c.L.miss)))) st := by
+  have hA := H.toLH.probeAt G B.rsp T.r14 T.rax T.rcx B.kR h2 h1
+  have hrep := rep_segT H.tab.rep
+  have hlt : foldHash32 x < 2 ^ 64 := ProverAsm.Model.Segments.RawTable.foldHash_lt _
+  obtain ⟨n, hn, j, hj, hje⟩ := WalkMem.Spread.hasEmpty_of_gen H.tab.gen (foldHash32 x)
+  refine (group_loop hp W hA (H.pacc A G) (g.mask + 1) (foldHash32 x &&& g.mask) 0 st hpc (.refl _)
+    (by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]; rfl) (by rw [hrdx]; rfl)
+    ⟨n, hn, j, hj, hje⟩).monoR fun st' h ↦ ?_
+  rcases h with ⟨i, hi, hpc', hs, hb⟩ | ⟨hi, hpc', hs⟩
+  · refine ⟨hs.mem, B.pk hs, T.pk hs, .inl ⟨i, ?_⟩⟩
+    have hf : (segT g).find x.toNat = some i := hi
+    obtain ⟨p, hpp, j, hj, hh, rfl⟩ := ProverAsm.Model.Segments.RawTable.probe_some _ _ _ _ _ _
+      Nat.and_le_right hf
+    have hk := (ProverAsm.Model.Segments.RawTable.find_some hrep hf).1
+    simp only [ProverAsm.Model.Segments.RawTable.hit, Bool.and_eq_true, beq_iff_eq] at hh
+    have hfb : ((segT g).ctrl (p + j)).toNat < 0x80 := by
+      rw [hh.1]; exact ProverAsm.Model.Segments.RawTable.h2_lt _
+    exact ⟨Nat.and_le_right, hA.fullOf p hpp j hj hfb, UInt32.toNat_inj.mp hk, hpc', hb⟩
+  · refine ⟨hs.mem, B.pk hs, T.pk hs, .inr ⟨?_, hpc'⟩⟩
+    have hf : (segT g).find x.toNat = none := hi
+    rcases hx : mp x with _ | v
+    · rfl
+    · obtain ⟨i, hi', -⟩ := ProverAsm.Model.Segments.RawTable.find_of_mem hrep
+        (k := x.toNat) (v := v) (by rw [natMap_toNat]; exact hx)
+      rw [hf] at hi'
+      cases hi'
+
+/-- **Room made for one more entry.** -/
+theorem room_stage (hp : Placed code k) (W : Walks code jt cuts c.L) (G : c.Geo) (A : LAcc E c)
+    (hreh : LinksRehashFor E (2 ^ 32) c.S)
+    (st : MachineState) (H : LE E c σ st.data.dmem ctrl g mp lvh) (B : Body c x y r9 st.data)
+    (T : TabRegs c ctrl g x st.data) (hpc : st.pc = Host.addrOf (k + c.L.miss)) :
+    Eventually E.tr (fun st' ↦ (∃ σ' ctrl' g' lvh',
+      LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st'.data ∧
+      LE E c σ' st'.data.dmem ctrl' g' mp lvh' ∧ 0 < g'.growth ∧ Body c x y r9 st'.data ∧
+      TabRegs c ctrl' g' x st'.data ∧ st'.pc = Host.addrOf (k + c.L.slot)) ∨ E.Stp st') st := by
+  have hwfb := W.wf
+  simp only [Lay.wfB, Bool.and_eq_true, List.all_cons, List.all_nil, and_true] at hwfb
+  obtain ⟨⟨⟨⟨csk, csy, csh, cst, csb, csi, cs14, cs15, cs13⟩, -⟩, -⟩, -⟩ := hwfb
+  let env := lenv c.F c.a c.L.sz st.data [] [] (Host.addrOf (k + c.L.rehRet)).toBitVec
+  have hwf : env.WFRo := lenv_wf (H.base G) (by simp) (fun i hi ↦ absurd hi (by simp))
+  have hin : OIn E env := lenv_in (A.frame G) A.self .nil
+  have hm : Match env c.L.plainS st.data := match_body (rs := []) (noSelf := false) trivial B.rsp
+    (fun _ ↦ T.r14) trivial trivial trivial trivial
+  refine walk_acc A.ok hp W.miss hwf hin ⟨rfl, trivial, trivial⟩ hpc hm
+    ⟨fun S hS st1 hm1 hc hpc1 ↦ ?_, fun S hS st1 hm1 hc hpc1 ↦ ?_, trivial⟩
+  · -- No room: `reserve_rehash`.
+    have O := OkAt.of hm1 hS
+    obtain ⟨hk1, hw1⟩ := ret_writes hwf G.top O
+    have hrsp1 : rspOf st1.data = c.F := by rw [O.rsp, lenv_base0]; exact ofInt0 _
+    have hrdi1 : reg st1.data .rdi = c.hdr := by
+      rw [O.rv (.rdi, .ptr 1 c.L.o) List.mem_cons_self]
+      show env.base 1 + BitVec.ofInt 64 (c.L.o : Int) = _
+      rw [lenv_base1, BitVec.ofInt_natCast]; rfl
+    have hdf1 : st1.data.df = false := hm1.df.trans B.df
+    obtain ⟨hs1, H1⟩ := H.keepE G hk1 fun p hp ↦ hw1 p fun h ↦ hp (ret_wr G h)
+    obtain ⟨hlab, hret⟩ := hpc1
+    have hpre := H1.tablePre G hrsp1 hdf1 hrdi1
+    rw [A.rt] at hpre
+    have hrun := hreh σ ctrl _ _ (items_le32 (hpre.2.2.2.1)) st1.data ⟨⟨hpre, H1.tblIn A G hrsp1 hrdi1⟩, A.onStk hrsp1⟩
+    rw [show st1 = ⟨st1.data, Kraken.label! linksRehashLabel⟩ from by rw [← hlab]]
+    refine hrun.bindR fun st2 h2 ↦ ?_
+    rcases h2 with ⟨hpc2, hrsp2, hpost, hhole⟩ | hstop
+    swap
+    · exact .done _ (.inr hstop)
+    rw [hret] at hpc2
+    rw [hrsp1] at hrsp2
+    have hdf2 : st2.data.df = false := hpost.1
+    have hsv : (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) := by
+      obtain ⟨-, _, _, _, hrp, -⟩ := hpost
+      exact hrp.1.1
+    obtain ⟨σ', ctrl', g', lvh', hs2, H2, hgr⟩ := H1.rehashE G hrsp1 hrdi1 (A.rt ▸ hpost) hhole
+    have hreg : ∀ r ∈ [c.L.kR, c.L.yR, c.L.hR, c.L.tR], calleeSaved r = true →
+        reg st2.data r = reg st.data r := fun r hr hcs ↦ (hsv r hcs).trans (O.ks r hr)
+    have h142 : reg st2.data .r14 = c.a :=
+      (hsv _ cs14).trans ((O.r14 rfl).trans lenv_base1)
+    -- The registers reloaded.
+    let env2 := lenv c.F c.a c.L.sz st2.data [] []
+    have hwf2 : env2.WFRo := lenv_wf (H2.base G) (by simp) (fun i hi ↦ absurd hi (by simp))
+    have hin2 : OIn E env2 := lenv_in (A.frame G) A.self .nil
+    have hm2 : Match env2 c.L.plainS st2.data := match_body (rs := []) (noSelf := false) trivial
+      hrsp2 (fun _ ↦ h142) trivial trivial trivial trivial
+    refine walk_acc A.ok hp W.reh hwf2 hin2 (by simp [Lay.rehE, AllOf, Stop.RetOk]) hpc2 hm2
+      ⟨fun S hS st3 hm3 _ hpc3 ↦ ?_, trivial⟩
+    have O3 := OkAt.of hm3 hS
+    have hs3 := leaf_same hwf2 O3 hrsp2 h142
+    have hd3 := hs3.mem
+    have hs : LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st2.data :=
+      hs1.trans H.la H.live hs2
+    have hs' : LStep c σ (lb ctrl g lvh) σ' (lb ctrl' g' lvh') st.data st3.data := by
+      refine ⟨hs.frame.congr hd3, hs.live, hs.src, fun p h1 h2 ↦ ?_⟩
+      rw [hd3]; exact hs.hole p h1 h2
+    refine .done _ (.inl ⟨σ', ctrl', g', lvh', hs', hd3 ▸ H2, by omega,
+      ⟨hs3.rsp.trans hrsp2, ?_, ?_, fun h9 ↦ ?_, hs3.df.trans hdf2⟩,
+      ⟨hs3.r14.trans h142, ?_, ?_, ?_, ?_⟩, hpc3⟩)
+    · rw [hs3.ks _ (by simp), hreg _ (by simp) csk]; exact B.kR
+    · rw [hs3.ks _ (by simp), hreg _ (by simp) csy]; exact B.yR
+    · rw [O3.rv (.r9, .reg .r15) (by simp [h9])]
+      show reg st2.data .r15 = _
+      refine (hsv _ cs15).trans ?_
+      show reg st1.data .r15 = _
+      rw [O.rv (.r15, .reg .r9) (by simp [h9])]
+      exact B.r9 h9
+    · rw [O3.rv (.rax, _) List.mem_cons_self]
+      refine (load_eval (v := ctrl'.toNat) ?_).trans (toNat_ofNat_toNat _)
+      rw [lenv_base1]; exact H2.tab.tab.ptr
+    · rw [O3.rv (.rcx, _) (List.mem_cons_of_mem _ List.mem_cons_self)]
+      refine load_eval ?_
+      rw [lenv_base1, BitVec.ofNat_add, ← BitVec.add_assoc]
+      exact H2.tab.tab.mask
+    · rw [hs3.ks _ (by simp), hreg _ (by simp) csh]; exact T.hR
+    · rw [hs3.ks _ (by simp), hreg _ (by simp) cst]; exact T.tR
+  · -- Room.
+    have O := OkAt.of hm1 hS
+    have hs := leaf_same hwf O B.rsp T.r14
+    have hg : ¬ g.growth = 0 := of_decide_eq_false ((room_eval H.toLH).symm.trans hc.1)
+    have hd := hs.mem
+    obtain ⟨hs1, H1⟩ := H.keepE (m' := st1.data) G (by rw [hd]; exact fun _ h ↦ h)
+      fun p _ ↦ by rw [hd]
+    exact .done _ (.inl ⟨σ, ctrl, g, lvh, hs1, H1, by omega, B.pk hs, T.pk hs, hpc1⟩)
+
+end
+
+end ProverX64V3Clmul.Execute.SegWalk.Callee.Link

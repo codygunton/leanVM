@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.TailWalks
 public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import Bridge.ProverAsm.Statement.RawVec
@@ -24,6 +26,8 @@ appended, or a stop.
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -118,6 +122,9 @@ structure SMem (rt : Runtime) (C : SCtx) (len : Nat) (B : List UInt8) (σ : RtSt
   liveIn : ∀ b ∈ σ.live, b ∈ C.σ0.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i)
   threads : SameThreads C.σ0 σ
 
+/-- **`steps`' buffer is the start's, or an aligned one.** -/
+def SCtx.StepsAl (C : SCtx) (h : VecHdr) : Prop := h = C.h0 ∨ (h.ptr ≠ 0 ∧ h.ptr.toNat % 8 = 0)
+
 end
 
 section
@@ -129,12 +136,12 @@ def StepsAt (k : Nat) (rt : Runtime) (C : SCtx) (j : Nat) (st : MachineState) : 
   st.pc = Host.addrOf (k + 4591) ∧ reg st.data .rsp = C.R ∧ reg st.data .r15 = outA C.base j ∧
     st.data.df = false ∧ ∃ σ h, reg st.data .r13 = h.cap ∧
       reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j) ∧
-      SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ h st.data.dmem
+      SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ h st.data.dmem ∧ C.StepsAl h
 
 /-- **At `L739`** (`4613`), every output's lanes appended. -/
 def StepsDone (k : Nat) (rt : Runtime) (C : SCtx) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 4613) ∧ reg st.data .rsp = C.R ∧ st.data.df = false ∧ ∃ σ h,
-    SMem rt C (C.len0 + lanesLen C.nl C.L) (C.B0 ++ lanesBytes C.d0 C.ln C.nl C.L) σ h st.data.dmem
+    SMem rt C (C.len0 + lanesLen C.nl C.L) (C.B0 ++ lanesBytes C.d0 C.ln C.nl C.L) σ h st.data.dmem ∧ C.StepsAl h
 
 /-- **Inside output `j`'s step**, at `pc` (`4576` before the copy, `4584` after it), `steps`' bytes
 `B`: R14 the lanes' count, R12 their address, RBX `steps`' length, R13 its capacity, at least the
@@ -144,7 +151,8 @@ def StepsMid (k pc : Nat) (rt : Runtime) (C : SCtx) (j : Nat) (B : List UInt8) (
   st.pc = Host.addrOf (k + pc) ∧ reg st.data .rsp = C.R ∧ reg st.data .r15 = outA C.base j ∧
     st.data.df = false ∧ reg st.data .r14 = BitVec.ofNat 64 (C.nl j) ∧ reg st.data .r12 = C.ln j ∧
     reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j) ∧ ∃ σ h, reg st.data .r13 = h.cap ∧
-      C.len0 + lanesLen C.nl (j + 1) ≤ h.cap.toNat ∧ SMem rt C (C.len0 + lanesLen C.nl j) B σ h st.data.dmem
+      C.len0 + lanesLen C.nl (j + 1) ≤ h.cap.toNat ∧ SMem rt C (C.len0 + lanesLen C.nl j) B σ h st.data.dmem ∧
+        C.StepsAl h
 
 end
 
@@ -320,7 +328,7 @@ theorem mid_next (hp : Placed code k) (h : SFix rt C) {j : Nat} (hj : j < C.L) {
     (hm : StepsMid k 4584 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1)) st) :
     Eventually (step1 Host.exe) (fun st' ↦ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
-  obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs⟩ := hm
+  obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs, hal⟩ := hm
   have hF := h.frame
   have hsvnw := h.svNw
   unfold NoWrap at hsvnw
@@ -391,12 +399,12 @@ theorem mid_next (hp : Placed code k) (h : SFix rt C) {j : Nat} (hj : j < C.L) {
     rw [c_last] at hc
     obtain ⟨-, -, -, h4, h5, h6⟩ := post hm2
     exact .done _ (.inl ⟨of_decide_eq_true hc, hpc2, h4, h5, σ, hh,
-      by rw [← of_decide_eq_true hc]; exact h6⟩)
+      by rw [← of_decide_eq_true hc]; exact h6, hal⟩)
   · rintro st2 ⟨hm2, ⟨hc, -⟩, hpc2⟩
     rw [c_last] at hc
     have hne := of_decide_eq_false hc
     obtain ⟨h1, h2, h3, h4, h5, h6⟩ := post hm2
-    exact .done _ (.inr ⟨by omega, hpc2, h4, h3, h5, σ, hh, h2, h1, h6⟩)
+    exact .done _ (.inr ⟨by omega, hpc2, h4, h3, h5, σ, hh, h2, h1, h6, hal⟩)
 
 end
 
@@ -422,7 +430,7 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {j : Nat} (hj : j < C.L)
     (hn0 : 0 < C.nl j) {st : MachineState} (hm : StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st) :
     Eventually (step1 Host.exe) (StepsMid k 4584 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1))) st := by
-  obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs⟩ := hm
+  obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs, hal⟩ := hm
   have hF := h.frame
   have hfb := hF.fb
   have hlo := hF.lo
@@ -575,7 +583,7 @@ theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {
     exact (hsv.1 r hcs).trans (reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hk0 hr)
   refine .done _ ⟨hpc2, hrsp2', (hregs .r15 (by simp)).trans hr15, hdf2, (hregs .r14 (by simp)).trans hr14,
     (hregs .r12 (by simp)).trans hr12, (hregs .rbx (by simp)).trans hrbx, σ, hh,
-    (hregs .r13 (by simp)).trans hr13, hcap, ?_⟩
+    (hregs .r13 (by simp)).trans hr13, hcap, ?_, hal⟩
   have hsvW : ∀ q, InRange C.sv 24 q → ¬ W q := by
     rintro q hq (hw | hw | hw)
     · exact (h.svOff q hq).2 (hretStk q hw)
@@ -680,14 +688,15 @@ theorem mem_of_mem_foldl_erase {α : Type} [BEq α] [LawfulBEq α] {b : α} :
 
 /-- **`steps` grown** (`L737`, `4601`, to `L733`, `4576`): `do_reserve_and_handle(steps, len, n)`
 makes room for output `j`'s lanes, or stops. -/
-theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) {j : Nat} (hj : j < C.L)
+theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) {j : Nat} (hj : j < C.L)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4601)) (hrsp : reg st.data .rsp = C.R)
     (hr15 : reg st.data .r15 = outA C.base j) (hdf : st.data.df = false)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (C.nl j)) (hr12 : reg st.data .r12 = C.ln j)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j)) {σ : RtState} {hh : VecHdr}
-    (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem)
+    (hn : 0 < C.nl j) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st') st := by
   have hF := h.frame
   have hfb := hF.fb
@@ -941,6 +950,13 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
         · exact hunm0 _ (hunm _ hu)
         · exact hs.born _ hg
     · exact hs.liveIn b (mem_of_mem_foldl_erase hb)
+  have hal' : h'.ptr ≠ 0 := by
+    have h0 : h'.cap ≠ 0 := fun h0 ↦ by
+      have : h'.cap.toNat = 0 := by rw [h0]; rfl
+      omega
+    have hb : (h'.ptr, 200 * h'.cap.toNat) ∈ h'.block 200 := by
+      simp only [VecHdr.block, h0, ↓reduceIte, List.mem_singleton]
+    exact (hla.2.2 _ (hbl' _ hb).1).2.2.1
   have hs2 : SMem rt C len B σ' h' st2.data.dmem :=
     ⟨⟨hinv, hla, hgs⟩, hBorn', hlive', ⟨hrw.1, hrw.2, hlen16, by omega⟩, hbl', h63', hborn',
       hbytes', by omega, fun q hb hq ↦ hk2 q hb (hs.kept q hb hq), fun q hq ↦ (hkeep q hq).trans (hs.same q hq),
@@ -968,7 +984,7 @@ theorem steps_reserve (hp : Placed code k) (h : SFix rt C)
   refine .done _ (.inr ⟨hpc3, (hm3.regs .rsp _ hsp3).trans ((renv_rsp hrsp2').symm.trans hrsp2'),
     (hregs3 .r15 (by simp)).trans hr15, hm3.df.trans hdf2, (hregs3 .r14 (by simp)).trans hr14,
     (hregs3 .r12 (by simp)).trans hr12, (hm3.regs .rbx _ hbx3).trans hlenv, σ', h',
-    (hm3.regs .r13 _ hr133).trans hcapv, by rw [lanesLen_succ]; omega, hd3 ▸ hs2⟩)
+    (hm3.regs .r13 _ hr133).trans hcapv, by rw [lanesLen_succ]; omega, hd3 ▸ hs2, .inr ⟨hal', hal⟩⟩)
 
 end
 
@@ -979,12 +995,12 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 
 /-- **Output `j`'s step** (`L735`, `4591`): its lanes appended, growing `steps` when short, to the
 next output or past the last; or a stop. -/
-theorem steps_one (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) {j : Nat}
+theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) {j : Nat}
     (hj : j < C.L) {st : MachineState} (hat : StepsAt k rt C j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
-  obtain ⟨hpc, hrsp, hr15, hdf, σ, hh, hr13, hrbx, hs⟩ := hat
+  obtain ⟨hpc, hrsp, hr15, hdf, σ, hh, hr13, hrbx, hs, hsal⟩ := hat
   have hF := h.frame
   set len := C.len0 + lanesLen C.nl j with hlen
   -- The output's words.
@@ -1063,11 +1079,11 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
     have hregs2 : ∀ r ∈ [Reg64.rbx, .rbp, .r13], reg st2.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hk0 hr
     have hd2 := hd hm2 hmem0
-    refine Eventually.bind (steps_reserve hp h hres hj hpc2
+    refine Eventually.bind (steps_reserve (Stp := Stp) hp h hres hj hpc2
       ((hm2.regs .rsp _ hsp0).trans ((renv_rsp hrsp).symm.trans hrsp))
       ((hm2.regs .r15 _ hr150).trans (by show _ = _; exact (ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl))
       (hm2.df.trans hdf) ((hm2.regs .r14 _ hr140).trans hnlv) ((hm2.regs .r12 _ hr120).trans hlnv)
-      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs)) fun st3 h3 ↦ ?_
+      ((hregs2 .rbx (by simp)).trans hrbx) (hd2 ▸ hs) (by omega)) fun st3 h3 ↦ ?_
     rcases h3 with hs3 | h3
     · exact .done _ (.inl hs3)
     have hn0 : 0 < C.nl j := by omega
@@ -1084,7 +1100,7 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
       (hm2.regs .r15 _ hr151).trans ((ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl), hm2.df.trans hdf,
       (hm2.regs .r14 _ hr141).trans hnlv, (hm2.regs .r12 _ hr121).trans hlnv,
       (hregs2 .rbx (by simp)).trans hrbx, σ, hh, (hregs2 .r13 (by simp)).trans hr13,
-      by rw [lanesLen_succ]; omega, (hd hm2 hmem1) ▸ hs⟩).bind fun st4 h4 ↦
+      by rw [lanesLen_succ]; omega, (hd hm2 hmem1) ▸ hs, hsal⟩).bind fun st4 h4 ↦
       (mid_next hp h hj h4).mono fun st5 h5 ↦ .inr h5
   · -- No lanes: nothing to copy.
     rintro st2 ⟨hm2, ⟨hc1, -⟩, hpc2⟩
@@ -1098,21 +1114,21 @@ theorem steps_one (hp : Placed code k) (h : SFix rt C)
       (hm2.regs .r15 _ hr151).trans ((ProverX64V3Clmul.Trace.add_ofInt_zero _).trans rfl), hm2.df.trans hdf,
       (hm2.regs .r14 _ hr141).trans (hnlv.trans (by rw [hn0])), (hm2.regs .r12 _ hr121).trans hlnv,
       (hregs2 .rbx (by simp)).trans hrbx, σ, hh, (hregs2 .r13 (by simp)).trans hr13,
-      by rw [lanesLen_succ, hn0]; omega, by rw [hB, hd hm2 hmem1]; exact hs⟩).mono
+      by rw [lanesLen_succ, hn0]; omega, by rw [hB, hd hm2 hmem1]; exact hs, hsal⟩).mono
       fun st5 h5 ↦ .inr h5
 
 /-- **The steps loop** (`L735` to `L739`): from output `j`, every output's lanes appended, or a stop. -/
-theorem steps_loop (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveSpecFor coreReserveSym 200 8 true rt C.Sr) (hcpy : MemcpySpec C.Sm) :
+theorem steps_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (h : SFix rt C)
+    (hres : ReserveStopFor Stp coreReserveSym 200 8 rt C.Sr) (hcpy : MemcpySpec C.Sm) :
     ∀ n j (st : MachineState), j + n = C.L → 0 < n → StepsAt k rt C j st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ StepsDone k rt C st') st
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ StepsDone k rt C st') st
   | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | n + 1, j, st, hjn, _, hat => by
-    refine Eventually.bind (steps_one hp h hres hcpy (by omega) hat) fun st' h' ↦ ?_
+    refine Eventually.bind (steps_one (Stp := Stp) hp h hres hcpy (by omega) hat) fun st' h' ↦ ?_
     rcases h' with hs | ⟨-, hd⟩ | ⟨hlt, hat'⟩
     · exact .done _ (.inl hs)
     · exact .done _ (.inr hd)
-    · exact steps_loop hp h hres hcpy n (j + 1) st' (by omega) (by omega) hat'
+    · exact steps_loop (Stp := Stp) hp h hres hcpy n (j + 1) st' (by omega) (by omega) hat'
 
 end
 

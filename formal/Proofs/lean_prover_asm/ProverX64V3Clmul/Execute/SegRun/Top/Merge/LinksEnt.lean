@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.Links.Extend
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksFind
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksPut
@@ -16,11 +18,13 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksPut
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (ReserveAlloc)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 open ProverAsm.Statement.TranscriptTier
 
-open ProverAsm.Statement.RawVec (ReserveSpecFor ReservePostFor GrownPost coreReserveSym)
+open ProverAsm.Statement.RawVec (ReservePostFor GrownPost coreReserveSym)
 
 open ProverAsm.Runtime.HashTable (foldHash32)
 
@@ -76,7 +80,7 @@ variable [Host] {X : LX} {s : LG} {I : Nat} {st st' : MachineState} {R : Machine
 /-- **`reserve_rehash`**, and back to the insert's probe. -/
 theorem LX.NoRoom.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.NoRoom s st)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
-    (kS : ∀ st', AtStop st' → R st')
+    (kS : ∀ st', AllocAbort st' → R st')
     (kM : ∀ s' st', X.Miss s' st' → X.MapOk f s'.mp → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hI := h.inn
@@ -121,8 +125,9 @@ theorem LX.bkt_cut (hL : Layout X.c) (hX : X.S) (h : X.In s st.data) {i : Nat} (
 
 /-- **The entry** (`2949`): room for the item's list, or `do_reserve_and_handle`. -/
 theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
-    (hrs : ReserveSpecFor coreReserveSym 4 4 true X.c.rt (X.c.S + walkFrame)) (h : X.Hit s I st)
-    (kS : ∀ st', AtStop st' → R st') (k : ∀ lvh' σ' st', X.Got 2957 ⟨σ', s.ctrl, s.g, s.mp, lvh'⟩ I l st' →
+    (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame)) (h : X.Hit s I st)
+    (hB : (s.g.val I).length + l.length < 2 ^ 59)
+    (kS : ∀ st', AllocAbort st' → R st') (k : ∀ lvh' σ' st', X.Got 2957 ⟨σ', s.ctrl, s.g, s.mp, lvh'⟩ I l st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hI := h.inn
   have h0 := hI.lh.mask_ne h.le h.full
@@ -178,8 +183,10 @@ theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
     have hrdx : (reg st1.data .rdx).toNat = l.length := by
       refine (congrArg BitVec.toNat ((hr .rdx rfl).trans vl)).trans ?_
       exact Nat.mod_eq_of_lt hl64
-    refine run_stop (hrs _ _) hpc.1 (reservePre hI1.lh hX.geo hrsp hI1.df h.le h.full hrdi hrsi
-      (congrArg BitVec.toNat (hr .rcx rfl)) (congrArg BitVec.toNat (hr .r8 rfl))) kS
+    have hno : (s.lvh I).cap.toNat - (s.g.val I).length < l.length := of_decide_eq_true (hcond.symm.trans hc.1)
+    refine run_stop (hrs _ _) hpc.1 ⟨reservePre hI1.lh hX.geo hrsp hI1.df h.le h.full hrdi hrsi
+      (congrArg BitVec.toNat (hr .rcx rfl)) (congrArg BitVec.toNat (hr .r8 rfl)), by rw [hrsi, hrdx]; omega,
+      by rw [hrsi, hrdx]; exact hB⟩ kS
       fun st2 h1 h2 hP ↦ ?_
     obtain ⟨σ', lvh', hs, H, hroom⟩ := hI1.lh.reserved hX.geo hrsp h.le h.full hrdi hrsi hP
     unfold ReservePostFor GrownPost at hP
@@ -429,16 +436,24 @@ theorem LX.Got.len (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X
       refine hf.2 (s.g.key i) _ (fun e ↦ hne ?_) (hrep.full i hi hfi)
       exact hrep.uniq i hi I h.le hfi h.full (e.trans h.key.symm)
 
+/-- The bucket's list is the key's links. -/
+theorem LX.Hit.short (h : X.Hit s I st) {f : Nat → List Nat} (hf : X.MapOk f s.mp) {n : Nat} (hB : (f X.key.toNat).length + n < 2 ^ 59) :
+    (s.g.val I).length + n < 2 ^ 59 := by
+  have hv := h.inn.lh.tab.rep.full I h.le h.full
+  rw [h.key] at hv
+  rwa [← hf.1, linksOf_some hv] at hB
+
 /-- **An item of the segment's own**, from the probe (`2882`) to `2968`: its list appended to its key's links. -/
 theorem LX.item_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame))
-    (hrs : ReserveSpecFor coreReserveSym 4 4 true X.c.rt (X.c.S + walkFrame))
-    (hcp : MemcpySpec (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp) {F n pos stride : Nat}
-    (h : X.Ml s F n pos stride st) (kS : ∀ st', AtStop st' → R st')
+    (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame))
+    (hcp : MemcpySpec (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
+    (hB : (f X.key.toNat).length + l.length < 2 ^ 59) {F n pos stride : Nat}
+    (h : X.Ml s F n pos stride st) (kS : ∀ st', AllocAbort st' → R st')
     (k : ∀ s' st', X.Dn (fun c ↦ if c = X.key.toNat then f c ++ l else f c) s' st' → R st') :
     Eventually (step1 Host.exe) R st := by
   have hit : ∀ {s' I' st'}, X.MapOk f s'.mp → X.Hit s' I' st' → Eventually (step1 Host.exe) R st' := fun hf' h' ↦
-    h'.step hp hL hX hW hrs kS fun _ _ _ h1 ↦ h1.copy hp hL hX hW hcp fun _ h2 ↦ h2.len hp hL hX hW hf' k
+    h'.step hp hL hX hW hrs (h'.short hf' hB) kS fun _ _ _ h1 ↦ h1.copy hp hL hX hW hcp fun _ h2 ↦ h2.len hp hL hX hW hf' k
   have miss : ∀ {s' st'}, X.MapOk f s'.mp → X.Miss s' st' → Eventually (step1 Host.exe) R st' := fun {s' st'} hf' h' ↦
     (LX.slot_walk (R := fun st1 ↦ ∃ I, X.InsW s' I st1) hp hL hX h' fun I _ h1 ↦ ⟨I, h1⟩).bind fun st1 ⟨I, h1⟩ ↦
       (h1.step (R := fun st2 ↦ ∃ s2, X.Hit s2 I st2 ∧ X.MapOk f s2.mp) hp hL hX hW hf' fun s2 _ h2 h3 ↦

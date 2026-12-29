@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.ExecCopy
 public import ProverX64V3Clmul.Pool.FinishCall.Scan
 
@@ -17,6 +19,8 @@ off the buffer is `d0`'s, mapped memory kept. `copy_step`: a step of any of the 
 
 namespace ProverX64V3Clmul.Pool.FinishCall.Cnt
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Execute.SegmentsRun
 open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get inRange_add)
@@ -795,13 +799,13 @@ theorem copy_v16 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Mach
 
 /-- **The copy** (`3860`, after `__rust_alloc`): a null block, to `handle_alloc_error` (a stop);
 else the `L ≥ 1` outputs' words copied to the block, by whichever loops `run` picks, to `L636`. -/
-theorem copy_spec (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3860))
+theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3860))
     (hrsp : reg st.data .rsp = R) (hL : 0 < L)
     (hctx : reg st.data .rax ≠ 0 → CopyCtx R it (reg st.data .rax) base L st.data.dmem)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
     (hL55 : L < 2 ^ 55) :
-    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Runtime.AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (reg st.data .rax ≠ 0 ∧
         CopyEnd (k := k) R (reg st.data .rax) base L st.data.dmem st st')) st := by
   set b := reg st.data .rax with hb
@@ -840,7 +844,7 @@ theorem copy_spec (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.a
         reg st'.data .rax = b → (∀ r ∈ copyKeep, reg st'.data r = reg st.data r) →
         st'.data.df = st.data.df →
         Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L st'.data.dmem st) st') →
-      Eventually (step1 Host.exe) (fun st'' ↦ ProverAsm.Runtime.AtStop st'' ∨
+      Eventually (step1 Host.exe) (fun st'' ↦ Stp st'' ∨
         (b ≠ 0 ∧ CopyEnd (k := k) R b base L st.data.dmem st st'')) st' := by
     intro S st' hm' hmem hk hb0 cont
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
@@ -886,7 +890,7 @@ theorem copy_spec (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.a
       rw [hrsp' hm' hs0, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
     refine walk_then hp kE_eq hwf1.toWFRo ⟨rfl, trivial⟩ hpc1 hm1 ⟨?_, trivial⟩
     rintro st2 ⟨-, -, hpc2, -⟩
-    exact .done _ (.inl ⟨_, by decide, hpc2⟩)
+    exact .done _ (.inl (AllocEnds.alloc ⟨_, by decide, hpc2⟩))
   · rintro st1 ⟨hm', ⟨hc1, hc2, -⟩, hpc1⟩
     rw [c_null] at hc2
     have hb0 : b ≠ 0 := of_decide_eq_false hc2

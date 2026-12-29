@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Ret
 public import ProverX64V3Clmul.Hints.TableRun
 
@@ -22,7 +23,7 @@ functions it calls: `GPow::new`, `Index::insert`, `memcpy` and `F64::inv`. `U` i
 
 namespace ProverX64V3Clmul.Hints
 
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 ProverAsm.Runtime ClosureProof
 open ProverX64V3Clmul.Execute.HintsGPowClosure02
 
@@ -34,7 +35,7 @@ variable [Host] {k : Nat}
 word, the slot, `TABLE`'s value and the constants among the run's bytes: it returns `TABLE` built, or stops on an allocation
 failure. -/
 theorem closure_run {C : RunCfg} (hC : C.OkW) (hp : Placed code k) {U : Nat} (hU : C.rt.budget ≤ U) (hnew : NewIn C U)
-    (hins : ExtendProof.InsertIn C AtAllocFailure (U + 1232)) (hinv : InvAcc) : ClosureIn C (U + 1312) := by
+    (hins : ExtendProof.InsertIn C AllocAbort (U + 1232)) (hinv : InvAcc) : ClosureIn C (U + 1312) := by
   intro hlink σ slot m ⟨hpre, hself, hdat, hrd⟩ hstk
   let c : CCall := ⟨C, U, σ, slot, m⟩
   have X : CCtx c := ⟨hpre, hC, hU, hstk, hself, hdat, hrd⟩

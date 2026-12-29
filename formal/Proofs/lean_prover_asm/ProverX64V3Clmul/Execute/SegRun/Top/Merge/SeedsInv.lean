@@ -79,7 +79,7 @@ structure Bkt (T : RawTable Nat Cell) (ctrl : BitVec 64) (g : Nat → BitVec 64)
 /-- **The facts at the seeds' scan's cuts**: `SeedsP`; the seeds' table and memory (`SeedF`); the
 next output's address at the frame's word `936` (`OutDone.next` at the merge's end); the cut's own
 facts `Q`. -/
-def SeedAt [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def SeedAt [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) (ctrl : BitVec 64) (T : RawTable Nat Cell) (mm : Mem GPow)
     (hm : MemHdrs) (Q : (Nat → BitVec 64) → MachineData → Prop) :
@@ -225,7 +225,7 @@ theorem TabF.mask_ne {ro : List Region} {q : BitVec 64} (hT : TabF ro own d q ct
   exact absurd hv (Nat.not_lt_zero v)
 
 /-- **A window of a table of output `j`**: `sz` bytes at byte `x` of its block. -/
-theorem HeadB.winTab (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winTab [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (hT : TabF c.KS.ro own d (o + BitVec.ofNat 64 a) ctrl size T) (hoff : TabOff c j a size d)
     (h0 : T.mask ≠ 0) {x sz : Nat} (hsz : 0 < sz)
@@ -242,7 +242,7 @@ theorem HeadB.winTab (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ
 
 /-- **A group's window**: the 16 control bytes from `16 G`, the group whole or the first; the first
 group of a table of one bucket is hashbrown's static empty one. -/
-theorem HeadB.winGroup (hL : Layout c) (hKR : KitRoOff c)
+theorem HeadB.winGroup [ObPin] (hL : Layout c) (hKR : KitRoOff c)
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (hT : TabF c.KS.ro own d (o + BitVec.ofNat 64 a) ctrl size T) (hoff : TabOff c j a size d)
     {G : Nat} (hG : G = 0 ∨ T.mask ≠ 0 ∧ 16 * G + 16 ≤ T.mask + 1) :
@@ -257,7 +257,7 @@ theorem HeadB.winGroup (hL : Layout c) (hKR : KitRoOff c)
     rwa [sub_add_off] at h
 
 /-- **A bucket's window**: bucket `i`'s `size` bytes. -/
-theorem HeadB.winBucket (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.winBucket [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (hT : TabF c.KS.ro own d (o + BitVec.ofNat 64 a) ctrl size T) (hoff : TabOff c j a size d)
     (h0 : T.mask ≠ 0) (hsz : 0 < size) {i : Nat} (hi : i ≤ T.mask) :
@@ -275,7 +275,7 @@ theorem HeadB.winBucket (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb
 variable {lines : Nat → BitVec 64 × Nat}
 
 /-- `SeedsP` where memory, the direction flag and its two ghosts are the same. -/
-theorem SeedsP.move {g g' : Nat → BitVec 64} {m m' : MachineData}
+theorem SeedsP.move [ObPin] {g g' : Nat → BitVec 64} {m m' : MachineData}
     (h : SeedsP c s t yp p n j es' bl own tb lines g m) (e50 : g' 50 = g 50) (e45 : g' 45 = g 45)
     (hd : m'.dmem = m.dmem) (hdf : m'.df = m.df) :
     SeedsP c s t yp p n j es' bl own tb lines g' m' := by
@@ -288,7 +288,7 @@ theorem SeedsP.move {g g' : Nat → BitVec 64} {m m' : MachineData}
 
 /-- **`SeedsP` across writes on the call's stack** (`W`) off the frame but its words `936`, `36`
 and `160` (`hfr`), the runtime unchanged (`HeadB.keepFr`). -/
-theorem SeedsP.keep (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
+theorem SeedsP.keep [ObPin] (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
     (h : SeedsP c s t yp p n j es' bl own tb lines g m) (hdf : m'.df = m.df)
     (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop} (hso : SameOutside m.dmem m'.dmem W)
     (hW : ∀ q, W q → scratch c.m0 (c.S + ExecOnce.segRunFrame) q)
@@ -310,7 +310,7 @@ theorem SeedsP.keep (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
 
 /-- **`SeedsP` at a leaf** of a template `A` (the frame its region `0`) whose writes `lim` are the
 frame's word `936` (as `BlkP.leaf`). -/
-theorem SeedsP.leaf (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem SeedsP.leaf [ObPin] (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel)
     (h : SeedsP c s t yp p n j es' bl own tb lines g st.data)
@@ -330,7 +330,7 @@ theorem SeedsP.leaf (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → Mach
 
 /-- **`SeedsP` at a leaf that writes `held`'s ends** (the frame's words `160` and `36`, four bytes
 each) and nothing else; the frame's word `936` stays. -/
-theorem SeedsP.leafHeld (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem SeedsP.leafHeld [ObPin] (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel)
     (h : SeedsP c s t yp p n j es' bl own tb lines g st.data)

@@ -135,7 +135,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **The loop's registers across a call** of the events: R13 and R14 are callee-saved, the frame's word `176` and the
 function's blocks as they were. -/
-theorem EvCur.call {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st) {K : Nat} (hcur : EvCur F K st.data)
+theorem EvCur.call [ObPin] {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st) {K : Nat} (hcur : EvCur F K st.data)
     {st' : MachineState} (h13 : reg st'.data .r13 = reg st.data .r13) (h14 : reg st'.data .r14 = reg st.data .r14)
     (h176 : WordAt st'.data.dmem (F.c.R + 176#64) 8 (g 45).toNat)
     (ho : ∀ l : List Region, l ⊆ F.own ++ F.ab → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q)
@@ -169,7 +169,7 @@ theorem call_frame {c : Ctx} {A : Cut2} {P : (Nat → BitVec 64) → MachineData
 
 /-- **A call on the `Mem`** from its block `i`, whose callee's return, or stop, is `hcall`'s: at the return's cut `r`,
 the objects at the memory `mo'` it left, its error's blocks `eb` beside; its result `ret`. -/
-theorem EvM.memCall (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : EvM F (evB i r) [] l m mo g st)
+theorem EvM.memCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : EvM F (evB i r) [] l m mo g st)
     {S : SState} (hm : Match ((evB i r).envAt F.c.k g st.data) S st1.data) (hmem : S.mem = [⟨0, 0, 8, .retAddr⟩])
     (e13 : S.reg .r13 = some (.reg .r13)) (e14 : S.reg .r14 = some (.reg .r14)) {K : Nat}
     (hcur : EvCur F K st.data) (hrsp : S.reg .rsp = some (.ptr 0 0)) {lab : Label}
@@ -180,12 +180,12 @@ theorem EvM.memCall (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : Ev
     (hcov : ((evB i r).dirty ++ Serial.writable ++ clim).all
       (covered [] (exOf [] memRes) (evB i r) (evB r r')) = true)
     {ret : Mem GPow → List Region → MachineData → Prop}
-    (hcall : ∀ {σ : RtState} {hm0 : MemHdrs} {tb : Option GPowHdr} {rest : List Region},
+    {Stp : MachineState → Prop} (hcall : ∀ {σ : RtState} {hm0 : MemHdrs} {tb : Option GPowHdr} {rest : List Region},
       AtCall F.c σ hm0 (gless mo) tb rest st1.data → Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ ∃ (mo' : Mem GPow) (eb : List Region),
-          CallBack F.c σ hm0 (gless mo) (gless mo') tb rest eb W st1.data st'.data ∧ ret mo' eb st'.data) ∨ AtStop st')
+          CallBack F.c σ hm0 (gless mo) (gless mo') tb rest eb W st1.data st'.data ∧ ret mo' eb st'.data) ∨ Stp st')
         ⟨st1.data, Kraken.Labels.label! lab⟩)
-    {R : MachineState → Prop} (hR : ∀ st', AtStop st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', Stp st' → R st')
     (kB : ∀ (mo' : Mem GPow) (eb : List Region) (g' : Nat → BitVec 64) (st' : MachineState),
       EvM F (evB r r') eb l m mo' g' st' → ret mo' eb st'.data →
       (∀ q, calleeSaved q = true → S.reg q = some (.reg q) → reg st'.data q = reg st.data q) →
@@ -231,7 +231,7 @@ theorem EvM.memCall (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : Ev
     have hin := List.mem_append_left F.ab hO.blocks.1
     exact quiet_live hL hso1 (b := (ob, outBytes * gs.length)) (List.mem_append_right _ hin)
       (hrest _ (List.mem_append_right _ hin)) (by rw [h45]; exact slot_in hj hx)
-  refine (At2.callS (Stp := AtStop) (B := evB r r') (H' := NoH) (Pc := fun m1 ↦ m1 = st1.data)
+  refine (At2.callS (Stp := Stp) (B := evB r r') (H' := NoH) (Pc := fun m1 ↦ m1 = st1.data)
     (Qc := fun m1 m' ↦ ∃ (mo' : Mem GPow) (eb : List Region),
       CallBack F.c σ hm0 (gless mo) (gless mo') tb (rs ++ (F.own ++ F.ab)) eb W m1 m' ∧ ret mo' eb m')
     (P' := fun g' m' ↦ BaseG F.c F.it g' ∧ g' 45 = g 45 ∧

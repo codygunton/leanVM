@@ -1,11 +1,13 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.FixSite
 
 /-!
 # The first pass of `finish` in the pinned `segments::run` (x86-64)
 
-`FinG.first_pass`: from `L567` (directive `3625`) the pinned code reaches a stop entry, or `L608` (`3847`) with `FixOut`: the state after the fixups
+`FinG.first_pass`: from `L567` (directive `3625`) the pinned code reaches an allocation failure's entry, or `L608` (`3847`) with `FixOut`: the state after the fixups
 that `append_call_of_passes` takes. Two paths:
 - two tasks and two threads or more: the pool's dispatch (`pool_pass`, under `ClaimDrains`);
 - else the trampoline in place on the range `0 … nT` (`pass_inline`); without a segment the code calls nothing.
@@ -15,6 +17,8 @@ that `append_call_of_passes` takes. Two paths:
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Trace (apart_of_not_inRange)
@@ -26,10 +30,10 @@ namespace FinG
 
 variable [Kraken.Labels] (F : FinG)
 
-/-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, and `FixOut` for some state of the runtime and lines of the
-workers' scratches. -/
+/-- **What the first pass leaves in the state `m` at `L608`**: RSP, the direction flag clear, and `FixOut` for some state of the runtime, the lines of the
+workers' scratches the same. -/
 def PassEnd (rt : Runtime) (m : MachineData) : Prop :=
-  reg m .rsp = F.R ∧ m.df = false ∧ ∃ σ1 l1, F.FixOut rt σ1 l1 m.dmem
+  reg m .rsp = F.R ∧ m.df = false ∧ ∃ σ1 l1, F.FixOut rt σ1 l1 m.dmem ∧ F.SameLines l1
 
 end
 
@@ -79,13 +83,13 @@ public section
 variable [Host] {k kt : Nat} {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop}
 
 /-- **The fixups in place**, from the test at `3839` to `L608`. -/
-theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (h208 : 208 ≤ F.Sd)
+theorem pass_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (h208 : 208 ≤ F.Sd)
     (h : F.FinPre rt) (hx : F.FixPre sb) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3839)) (hrsp : reg st.data .rsp = F.R)
     (hdf : st.data.df = false) (hrbx : reg st.data .rbx = BitVec.ofNat 64 F.nT)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (F.L + Fix.chunkW F.L F.T - 1)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 (Fix.chunkW F.L F.T))
     (N : F.Near st.data.dmem) (henv : FinishFixupsEnvAt (F.fixF sb) st.data.dmem) (hW : FWords F.R F.d st.data.dmem)
     (hpool : 2 ≤ F.T → ∀ q, InRange F.p poolBytes q → st.data.dmem.get? q = F.d.get? q) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
   have hF := h.stack.frame
   have hlo := hF.lo
   have hhi := hF.hi
@@ -102,7 +106,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
     have ho := fixOut_local (d' := st1.data.dmem) h hx N hW hpool (by rw [hm1]; exact fun _ hq ↦ hq) fun q _ ↦ by
       rw [hm1, fixRun, hn]
       rfl
-    exact .done _ (.inr ⟨hpc1, hrsp1, hdf1.trans hdf, _, _, ho⟩)
+    exact .done _ (.inr ⟨hpc1, hrsp1, hdf1.trans hdf, _, _, ho, fun _ _ ↦ rfl⟩)
   · have hn : 0 < F.nT := Nat.div_pos hle hwp
     have hnL : F.nT ≤ F.L := Fixups.nTasks_le (F.fixF sb)
     have hbelow : ∀ {q}, scratchRet st1.data 208 q → stk F.R F.S q ∧ q.toNat < F.R.toNat := fun {q} hq ↦ by
@@ -138,8 +142,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
     have est : st1 = ⟨st1.data, Kraken.label! finishFixupsTrampoline⟩ := by rw [← hpc1]
     rw [est]
     refine hrun.mono fun st2 h2 ↦ ?_
-    rcases h2 with h2 | ⟨hpc2, hrsp2, hso, hsv, hdf2⟩
-    · exact .inl h2
+    obtain ⟨hpc2, hrsp2, hso, hsv, hdf2⟩ := h2
     refine .inr ⟨hpc2.trans hret, ?_, hdf2.trans (hdf1.trans hdf), ?_⟩
     · show rspOf st2.data = _
       rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
@@ -151,7 +154,7 @@ theorem pass_inline (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pl
         (fun hT q hq ↦ (hs1 q fun hin ↦ ((h.ctx.sitePlace hT).pool q hq).1 (hret8 hin).1).trans (hpool hT q hq)) hsv.2 fun q hq ↦ by
           rw [fixRun, ← regionsEff_whole _ F.nT 0]
           exact hso q fun hs ↦ hq (hbelow (BarFix.toRet hs))
-      exact ⟨_, _, ho⟩
+      exact ⟨_, _, ho, fun _ _ ↦ rfl⟩
 
 /-! ## The pass -/
 
@@ -167,7 +170,7 @@ theorem FixPre.head (hx : F.FixPre sb) (h : F.FinPre rt) : Fix.HeadPre F.R F.it 
   exact h.it_stk
 
 /-- **The first pass of `finish`.** From `L567` (directive `3625`) in the pinned `segments::run`, with `FinPre` and the fixups' job at its site
-(`FixPre`), RSP the frame's address and the direction flag clear, the code reaches a stop entry (`AtStop`; nothing is said of why), or `L608` (`3847`)
+(`FixPre`), RSP the frame's address and the direction flag clear, the code reaches an allocation failure's entry (`Stp`), or `L608` (`3847`)
 with `FixOut` for some state of the runtime and lines of the workers' scratches (`PassEnd`).
 
 Premises:
@@ -175,14 +178,14 @@ Premises:
 - `hd`: the pool's one contract on the machine, at this thread's `WORKER_ID` and the stack `F.Sd`;
 - `h208`, `hbud`: that stack holds the trampoline's 208 bytes, and a call of the runtime;
 - `h`, `hx`: INPUT facts about `L567`'s memory; their docstrings name the suppliers, or say that there is none on this base. -/
-theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
+theorem first_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
     (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.FinPre rt) (hx : F.FixPre sb)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
   have hF := h.stack.frame
   have hhi := hF.hi
   have ht : ∀ i < topoBytes, F.Still (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi ↦ h.ctx.stat (.inl (.inl (inRange_add (by decide) hi)))
-  refine (Fix.head_spec hp hpc hrsp (hmem ▸ hx.head h)).bind fun st1 h1 ↦ ?_
+  refine (Fix.head_spec (Stp := Stp) hp hpc hrsp (hmem ▸ hx.head h)).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, H⟩
   · exact .done _ (.inl h1)
   have hrsp1 : reg st1.data .rsp = F.R := H.rsp
@@ -225,17 +228,16 @@ theorem first_pass (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Pla
     refine (SiteG.pool_pass Fix.passCode rfl rfl hp hbud h.ctx (hx.job h) hT hpc2 hrsp2 (hdf2.trans hdf1)
       (.inl ⟨rfl, (hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx⟩) (hm2 ▸ N1)
       (fun i hi ↦ by rw [hm2]; exact hpool1 hT _ ⟨hT, .inl (inRange_ofLt hi)⟩)
-      (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _))).mono fun st3 h3 ↦ h3.imp_right fun ⟨hpc3, ho⟩ ↦ ?_
+      (hx.runs hpT hd h208 h hT (hm2 ▸ H.env _)) noStop_ok).mono fun st3 h3 ↦ h3.elim (fun h ↦ h.elim) fun ⟨hpc3, ho⟩ ↦ .inr ?_
     obtain ⟨hrsp3, hdf3, -, hfr3, -⟩ := id ho
-    obtain ⟨σ', l', dm, hr3, hrt3, htl3, hN3, hby3⟩ := ho.effect h.ctx hT
+    obtain ⟨σ', l', dm, hr3, hrt3, htl3, hL3, hN3, hby3⟩ := ho.effect h.ctx hT
     have hfr4 : FWords F.R F.d st3.data.dmem := hW3.trans fun o ho ↦
       hfr3 _ (by omega) (by
         show o < 80 ∨ 80 + 8 ≤ o
         omega)
-    exact ⟨hpc3, hrsp3, hdf3, σ', l', hr3, hrt3,
-      htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩
+    exact ⟨hpc3, hrsp3, hdf3, σ', l', ⟨hr3, hrt3, htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩, hL3⟩
   · -- In place.
-    exact pass_inline hp hpT h208 h hx hpc2 hrsp2 (hdf2.trans hdf1) ((hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx)
+    exact pass_inline (Stp := Stp) hp hpT h208 h hx hpc2 hrsp2 (hdf2.trans hdf1) ((hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx)
       ((hreg2 .r14 (by simp [Fix.pubKeep])).trans H.r14)
       ((hreg2 .r15 (by simp [Fix.pubKeep])).trans H.r15) (hm2 ▸ N1) (hm2 ▸ H.env _) (hm2 ▸ hW1) fun hT q hq ↦ by
         rw [hm2]

@@ -41,7 +41,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get (load_of eq64)
 /-- **At `cDelta0`** (`2698`): the first four checks passed; the next output's address at the frame's
 word `936`; `held`'s ends in the frame (`HeldW`); the window (ghost `46`) at the overlay's control
 bytes. -/
-def DeltaP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def DeltaP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   SeedsP c s t yp p n j es' bl own tb lines g m ∧ SeedsOk c p n j yp ∧ HeldOk c p n j yp ∧
@@ -57,7 +57,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {lines : Nat → BitVec 64 × Nat} {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The last segment's fourth check** (`2528` to `2698`). -/
-theorem held0_last (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem held0_last [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     (hlast : j + 1 = segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0
       (HeldP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}

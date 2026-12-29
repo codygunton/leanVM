@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.New.Calls
 
 /-!
@@ -15,7 +16,7 @@ indexed in `coarse` (`b28`, `Index::insert`): at `b29`, the local `GPow` holds `
 
 namespace ProverX64V3Clmul.Hints.NewProof
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.GPowNew ProverAsm.FieldE
@@ -232,12 +233,12 @@ theorem agree_of_call {B : List Region} {d d' : DataMem} {o : Nat}
 
 /-- **From `b25` to `b29`**, or a stop. -/
 theorem tail_step (hp : Placed code k) (C : NCtx c)
-    (hidx : IndexNewIn c.run (c.T + 80)) (hins : ExtendProof.InsertIn c.run AtAllocFailure (c.T + 32)) {st : MachineState} (H : AtTail k c st) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ AtGP k c st') st := by
+    (hidx : IndexNewIn c.run (c.T + 80)) (hins : ExtendProof.InsertIn c.run AllocAbort (c.T + 32)) {st : MachineState} (H : AtTail k c st) :
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ AtGP k c st') st := by
   obtain ⟨hpc, hrsp, hdf, σ, p, cr, rg, hp1, hpows⟩ := H
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
-  have hstop : ∀ st', AtAllocFailure st' →
-      Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ AtGP k c st') st' :=
+  have hstop : ∀ st', AllocAbort st' →
+      Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ AtGP k c st') st' :=
     fun st' h ↦ .done _ (.inl h)
   have hpB : ∀ i < 8, InRegions [(p, 8)] (p + BitVec.ofNat 64 i) :=
     fun i hi ↦ ⟨_, List.mem_cons_self, inRange_off0 hi⟩

@@ -29,13 +29,13 @@ variable [Host] {F : SiteG} {rt : Runtime} {k ko n N0 : Nat} {J Rd Wr : BitVec 6
 around. `hnw`, `hnj`: if the claim reads its worker's number, the word does not wrap around and is none of the job's bytes. `hrun`: the claim's confined walk,
 and what the job shows of its bytes and of the cell. -/
 theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (h : F.PassCtx rt) (hT : F.T = 1)
-    (hj : F.JobPre (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
+    (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8)
     (hem : ∀ q, InRange (gotAddr "__errno_location") 8 q → (F.d.get? q).isSome ∧ ¬ F.σ.own q ∧ ¬ stk F.R F.S q ∧ ¬ InRange F.it 1 q ∧ ¬ InRange O.a 4 q)
     (hnw : ids → NoWrap (F.tbs 0 + addrOf workerIdDtpoffLabel) 8) (hcw : F.cell = F.tbs 0 + addrOf workerIdDtpoffLabel)
     (hnj : ids → ∀ q, Num (F.tbs 0) q → ¬ J q)
-    (hrun : ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N AtStop m.dmem ∧
+    {stop : MachineState → Prop} (hrun : ∀ m, InlIn F k n m → ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
       OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) {m : MachineData} (I : InlIn F k n m) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ InlOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) m st) ⟨m, Kraken.label! segTrampoline⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ InlOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) m st) ⟨m, Kraken.label! segTrampoline⟩ := by
   obtain ⟨hwalk, hU⟩ := hrun m I
   have hF := h.stack.frame
   have hsd := h.stack.sd
@@ -58,7 +58,7 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     rcases hj.at_ q hq with hin | hS
     · obtain ⟨o, ho, rfl⟩ := range_exists hin
       rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
-      obtain ⟨e, hs⟩ := h.frame_byte (o := 448 + o) (by omega)
+      obtain ⟨e, hs⟩ := h.frame_byte (o := 24 + o) (by omega)
       exact ⟨near (h.stk_off hs).1, (h.stk_off hs).2, fun hx ↦ by have := (hstk hx).2; omega⟩
     · exact ⟨near hS.m, hS.off, fun hx ↦ hS.stk (hstk hx).1⟩
   have hWJ : ∀ {q}, W c q ∨ O.A q → J q := fun hq ↦ (hj.wrJ _ (hj.wr c _ hq)).1
@@ -80,10 +80,11 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
       exact Nat.mod_eq_of_lt (by omega)
     · omega
   have hgo := hwalk c hc m hcp hgs (fun hi ↦ ⟨by rw [← hcw]; exact hcellw, hnw hi, fun q hq hs ↦ (hnum hq).2.2 (hstk hs).1, hnj hi⟩)
-    (fun q hq ↦ (hJ hq).1) fun _ _ ↦ rfl
+    (fun q hq ↦ (hJ hq).1) (near_hole h N hhu) fun _ _ ↦ rfl
   have h0 : OnceLonePre O rt F.Sd F.σ (RdNum ids (F.tbs 0) Rd) (W c) m := by
     refine ⟨⟨hso, hrt.1, hrt.2.1, fun q hq ↦ (h.stk_off (hstk hq).1).2.1, hrt.2.2, fun l hl i hi hs ↦ ?_⟩, fun p hp ↦ ?_, fun l hl i hi hp ↦ ?_, fun q hq ha ↦ ?_,
-      hU.word, hU.noWrap, hU.read, near_hole h N hhu, ⟨hew, fun q hq ↦ ?_⟩, hU.entry.imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b hb ↦ ⟨fun l hl i hi hin ↦ ?_, fun q hq ↦ ?_⟩⟩⟩
+      hU.word, hU.noWrap, hU.read, near_hole h N hhu, ⟨hew, fun q hq ↦ ?_⟩, hU.entry.imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b hb ↦ ⟨fun l hl i hi hin ↦ ?_, fun q hq ↦ ?_⟩⟩,
+      fun q hq ↦ have h' := hJ (hU.other q hq); ⟨h'.1, h'.2.1.1⟩, hU.valueOff⟩
     · exact (hgs.2 _ hs) l hl i hi (BarFix.self _)
     · rcases hp with (hp | ⟨-, hp⟩) | hp | hp
       · have := hJ (hj.rd p hp); exact ⟨this.1, this.2.1.1⟩
@@ -122,6 +123,12 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
     have ha := (List.pairwise_append.mp hp).2.2 b hb' b hb0
     have hpos := (hB.at_.2.1.2.2 b hl).2.2.2.2.1
     unfold Apart at ha
+    omega
+  have off : ∀ {b}, b ∈ bs → b ∉ pub := fun {b} hb hb' ↦ by
+    have hl : b ∈ σ'.live := hH.live.mem_iff.mpr (List.mem_append_left _ hb)
+    have hp := (hH.live.pairwise_iff fun {_ _} h ↦ Or.symm h).mp hB.at_.2.1.2.1
+    have ha := (List.pairwise_append.mp hp).2.2 b hb b (List.mem_append_left _ hb')
+    have hpos := (hB.at_.2.1.2.2 b hl).2.2.2.2.1
     omega
   have notLine : ∀ {b}, b ∉ F.σ.live → ∀ w < F.T, b ∉ lineTok (F.lines w) := fun hb w hw hx ↦ by
     obtain ⟨rfl, hpos⟩ := mem_lineTok.1 hx
@@ -168,7 +175,7 @@ theorem cell_inline (L : LoneLib rt (F.tbs 0)) (hop : NativeRustcX64.Placed Prov
   have fin : ∀ new, (∀ b, b ∈ new ↔ b ∈ pub) → ((new = [] ∧ (WordAt m.dmem O.a 4 3 ∧ WordAt st.data.dmem O.a 4 3 ∧
         (∀ q, O.V q → st.data.dmem.get? q = m.dmem.get? q) ∨ ∃ hs, O.Built hs st.data.dmem ∧ O.Built hs m.dmem)) ∨
       WordAt m.dmem O.a 4 3 ∧ O.Built new st.data.dmem) → CellOut F n O Q m st.data.dmem σ' F.lines := fun new hnew hv ↦ by
-    refine ⟨[c], fun _ ↦ bs, new, ⟨rfl, hn0, Nat.le_refl _, hc.2.2, Nat.le_refl _⟩, fun x hx ↦ ?_, fun b hb ↦ ?_, fun x hx y hy hne ↦ ?_, fun b hb hn ↦ ?_,
+    refine ⟨[c], fun _ ↦ bs, new, ⟨rfl, hn0, Nat.le_refl _, hc.2.2, Nat.le_refl _⟩, fun x hx ↦ ?_, fun b hb ↦ ?_, fun x hx y hy hne ↦ ?_, fun _ _ b hb h' ↦ off hb ((hnew b).1 h'), fun b hb hn ↦ ?_,
       fun p hp hh ↦ hB.hole p hp hh, fun _ _ ↦ rfl, hv⟩
     · rw [List.mem_singleton.mp hx]; exact p5
     · have hb' : b ∈ bs ∨ b ∈ pub := hb.imp (fun ⟨_, _, hb⟩ ↦ hb) (hnew b).1

@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Pool.FinishCall.Steps
 
 /-!
@@ -18,6 +20,8 @@ memory with the parts: a live block, `Born`, not the runtime's and apart from `s
 
 namespace ProverX64V3Clmul.Pool.FinishCall
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.SegmentsRun
@@ -663,13 +667,13 @@ open ProverX64V3Clmul.Trace (add_apply mul_apply add_ofNat_apply ofNat_toNat' ad
 /-- **The parts** (`L739`, `4613`, to `RowSet::append`'s call site, `4663`) for some output:
 `__rust_alloc(24 L, 8)`, a null block to `handle_error` (a stop), the pairs (`parts_pairs`) for two
 outputs or more, the last entry alone for one (`parts_last`). -/
-theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
+theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat} (pf : PFix C Sa)
     (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
-  obtain ⟨hpc, hrsp, hdf, σ, hh, hs⟩ := hd
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtStop st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+      (st'.data.df = false ∧ ∃ σ hh pp, C.StepsAl hh ∧ FillEnd k rt C σ hh pp st')) st := by
+  obtain ⟨hpc, hrsp, hdf, σ, hh, hs, hsal⟩ := hd
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ Stp st' ∨ ∃ σ hh pp, C.StepsAl hh ∧ FillEnd k rt C σ hh pp st') ?_).mono
     fun s ⟨hs', hsdf⟩ ↦ hs'.imp id fun hc ↦ ⟨hsdf.trans hdf, hc⟩
   have hF := h.frame
   have hfb := hF.fb
@@ -801,7 +805,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       match_ofMachine_ro ⟨rfl, trivial⟩ ⟨renv_rsp hrsp3, trivial⟩ trivial trivial trivial
     refine walk_then hp tE_eq hwf3 (by walk_ret) hpc3 hm3' ⟨?_, trivial⟩
     rintro st4 ⟨-, -, hpc4, -⟩
-    exact .done _ (.inl ⟨_, by decide, hpc4⟩)
+    exact .done _ (.inl (AllocEnds.alloc ⟨_, by decide, hpc4⟩))
   · -- Two outputs or more: the pairs.
     rintro st3 ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     rw [c_null] at hc2
@@ -820,7 +824,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       ⟨hpc3, (hm3.regs .rsp _ hsa1).trans ((renv_rsp hrsp2').symm.trans hrsp2'),
         (hm3.regs .rax _ hax1).trans rfl, (hm3.regs .rbx _ hbx1).trans rfl, hcx, ?_, ?_,
         hpm'.write h (hm3.kept_ro hwf2) (fun q _ ↦ hm3.dmem_eq_ro hwf2 hma1 ▸ rfl) fun i hi ↦
-          absurd hi (Nat.not_lt_zero _)⟩ |>.mono fun s hs ↦ .inr ⟨σ', hh, pp, hs⟩
+          absurd hi (Nat.not_lt_zero _)⟩ |>.mono fun s hs ↦ .inr ⟨σ', hh, pp, hsal, hs⟩
     · refine (hm3.regs .rdx _ hdx1).trans ?_
       show BinOp.apply .add .W64 (BitVec.ofNat 64 40) pp = _
       rw [ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm]
@@ -840,7 +844,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       ((hm3.regs .rax _ hax2).trans rfl) ((hm3.regs .rbx _ hbx2).trans rfl)
       (hpm'.write h (hm3.kept_ro hwf2) (fun q _ ↦ hm3.dmem_eq_ro hwf2 hma2 ▸ rfl) fun i hi ↦
           absurd hi (Nat.not_lt_zero _))).mono
-      fun st4 ⟨g1, g2, g3, g4⟩ ↦ .inr ⟨σ', hh, pp, g1, g2, g3, by rw [hL1]; exact g4⟩
+      fun st4 ⟨g1, g2, g3, g4⟩ ↦ .inr ⟨σ', hh, pp, hsal, g1, g2, g3, by rw [hL1]; exact g4⟩
 
 end
 

@@ -3,13 +3,14 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Own.Glue
 public import ProverX64V3Clmul.Execute.SegWalk.RunIn
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # `Prediction::own` (x86-64) under a run: the bytes that it takes
 
 `On ρ c`: the call `c` in the run `ρ` (`RunCfg`): its stack, what it reads and what it writes are the run's bytes, and nothing that it may write is frozen.
 
-- `On.malloc`, `On.free`, `On.kept`, `On.onStk`: the C library's contracts at the call's runtime; a call into the runtime keeps the memory;
+- `On.malloc`, `On.free`, `On.onStk`: the C library's contracts at the call's runtime;
 - `cut_same`, `leaf_same`: from the entry to a cut or a leaf, memory changed only where the call may write (`CallW`);
 - `On.unfrozen`, `On.window`: a window of the function's blocks is the run's to read and to write;
 - `On.cut`, `On.cut0`: the regions of a cut are the run's (`Cut.In`), the base ones from the ghosts.
@@ -20,15 +21,21 @@ namespace ProverX64V3Clmul.Execute.SegRun.Own
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.SegWalk (Reads Owns)
 open ProverX64V3Clmul.KeccakGkr (scratch_iff)
+open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
 variable {A : Type}
 
+/-- The run `ρ`, which may also stop at any allocation failure: what `RunCfg.Ok` asks of a run. -/
+abbrev orAlloc [Kraken.Labels] (ρ : RunCfg) : RunCfg := { ρ with Stp := fun st ↦ ρ.Stp st ∨ AtAllocFailure st }
+
 /-- **The call `c` in the run `ρ`** (see the module's docstring). -/
 structure On [Host] (ρ : RunCfg) (c : Call A) : Prop where
-  ok : ρ.Ok
-  full : ρ.Full
+  ok : (orAlloc ρ).Ok
+  /-- The function stops only at a failed allocation, not at a capacity overflow. -/
+  abort : ∀ st, AllocAbort st → ρ.Stp st
   rt : c.rt = ρ.rt
   budget : c.rt.budget ≤ c.S
   stk : ρ.OnStk (c.S + ownFrame) c.m0
@@ -100,13 +107,13 @@ include he
 /-- **From the entry to a cut**, whose dirty ranges are the frame and the result. -/
 theorem cut_same {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more) {j : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c j) B P g st) (hL : ∀ q ∈ B.dirty, q = (0, 0, frameSize) ∨ q = (1, 0, 16)) :
+    (hA : At2 k c.m0 frameSize (Out c) (heap c j) B P g st c.fr.rel) (hL : ∀ q ∈ B.dirty, q = (0, 0, frameSize) ∨ q = (1, 0, 16)) :
     Same c st.data := same_of (fun _ h => inLim_res he (region0 hrs hA) (region1 hrs hA) hL h) hA.frame
 
 /-- **From the entry to a leaf** that writes in the frame and the result. -/
 theorem leaf_same {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more) {j : Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (heap c j) B P g st) (hL : ∀ q ∈ B.dirty, q = (0, 0, frameSize) ∨ q = (1, 0, 16))
+    (hA : At2 k c.m0 frameSize (Out c) (heap c j) B P g st c.fr.rel) (hL : ∀ q ∈ B.dirty, q = (0, 0, frameSize) ∨ q = (1, 0, 16))
     {S : SState} {d' : MachineData} (hm : Match (B.envAt k g st.data) S d') {lim : List (Nat × Nat × Nat)} (hW : writesWithin S lim = true)
     (hl : ∀ q ∈ lim, q = (0, 0, frameSize) ∨ q = (1, 0, 16)) : Same c d' :=
   ((cut_same he hrs hA hL).trans (hm.sameOutside_within hA.wf hW)).mono fun _ h => h.elim id fun h =>
@@ -133,11 +140,6 @@ theorem free (hρ : On ρ c) (σ : RtState) (n : Nat) : SpecR ρ.tr (Kraken.labe
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.free _ hb σ n
-
-/-- **A call into the runtime keeps the memory**, what the callee may release in live blocks. -/
-theorem kept (hρ : On ρ c) {S : Nat} {σ σ' : RtState} {G R : BitVec 64 → Prop} {m m' : MachineData} (hp : c.rt.Inv σ m.dmem)
-    (hrt : RtPostRel c.rt S σ σ' G R m m') (hR : ∀ q, R q → InWords σ.live q := by exact fun _ h ↦ h.elim) : Kept m.dmem m'.dmem :=
-  hρ.full.kept (hρ.rt ▸ hp) (hρ.rt ▸ hrt.2.1) hrt.2.2.1 hR hrt.1.2
 
 /-- A callee's stack, from RSP at the frame's base. -/
 theorem onStk (hρ : On ρ c) (he : Entry c) {d : MachineData} (hd : rspOf d = c.base) : ρ.OnStk c.S d := fun q hq ↦
@@ -170,7 +172,7 @@ variable {k : Nat}
 /-- **The regions of a cut are the run's**: the base ones from the ghosts, the others by `hmore`. -/
 theorem cut (hρ : On ρ c) (he : Entry c) {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more) (hlab : B.labels = baseLabels)
     (hro : ∀ r ∈ baseRo, r ∈ B.ro) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel)
     (hmore : ∀ r, 6 ≤ r → ∀ b n, (B.regions g)[r]? = some (b, n) → ∀ i < n,
       ρ.Rd st.data.dmem (b + BitVec.ofNat 64 i) ∧ (r ∉ B.ro → ρ.Wr st.data.dmem (b + BitVec.ofNat 64 i))) :
     B.In (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) g := by
@@ -198,7 +200,7 @@ theorem cut (hρ : On ρ c) (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
 /-- **The regions of a cut without a window are the run's.** -/
 theorem cut0 (hρ : On ρ c) (he : Entry c) {B : Cut2} (hrs : B.rs = baseRs ++ []) (hlab : B.labels = baseLabels)
     (hro : ∀ r ∈ baseRo, r ∈ B.ro) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H B P g st c.fr.rel) :
     B.In (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) g :=
   hρ.cut he hrs hlab hro hA fun r h6 b n hb ↦ by
     have := regions_lt (B := B.toCut) (g' := g) hb

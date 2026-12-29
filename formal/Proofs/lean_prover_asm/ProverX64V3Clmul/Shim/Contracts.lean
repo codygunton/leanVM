@@ -128,10 +128,31 @@ def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ 
     (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧ (rspOf m).toNat % 16 = 8
 
-/-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
-theorem CpuProvePre.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
+/-- **`CpuProvePre`, and the program off the runtime's GOT slots.** -/
+def CpuProvePreGot [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+    (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
+    (m : MachineData) : Prop :=
+  let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
+  RtPre rt S σ m ∧ m.df = false ∧ PR.programAt m.dmem pa program bl ∧ (∀ b ∈ bl, b ∈ σ.live) ∧
+    (∀ b ∈ bl, ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+    SliceAt 48 8 PR.witnessElem m.dmem (reg m .rdx).toNat program.decoded.witness ∧
+    (∃ wbl, WitnessIn PR m.dmem (reg m .rdx).toNat program.decoded.witness wbl ∧
+      ∀ b ∈ wbl, b ∈ σ.live ∧ ∀ i < b.2, ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)) ∧
+    (reg m .rcx).toNat = program.decoded.witness.length ∧
+    (∀ j < 6, fieldOf m.dmem pi j = (publicInputWords x.input).getD j 0) ∧ (reg m .r9).toNat = ρ ∧
+    CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ (GotApart res 296 ∧ GotApart pa 216) ∧
+    (rspOf m).toNat % 16 = 8
+
+theorem CpuProvePreGot.toPre [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
-    (h : CpuProvePre PR rt S σ x program bl ρ m) : (rspOf m).toNat % 16 = 8 := h.2.2.2.2.2.2.2.2.2.2.2.2
+    (h : CpuProvePreGot PR rt S σ x program bl ρ m) : CpuProvePre PR rt S σ x program bl ρ m :=
+  have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.1, h13⟩
+
+/-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
+theorem CpuProvePreGot.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
+    {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
+    (h : CpuProvePreGot PR rt S σ x program bl ρ m) : (rspOf m).toNat % 16 = 8 := h.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- A call from a frame of `n` bytes, the return address among them, keeps RSP `8` off a multiple of 16 if `16` divides
 `n`. -/
@@ -176,7 +197,7 @@ def StartProgram (x : Input) (program : ProverAsm.Model.Shim.Program) : Prop :=
 def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
   ∀ σ program bl ρ, StartProgram x program →
-    SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePre PR rt S σ x program bl ρ)
+    SpecOrAlloc (Kraken.label! cpuProveLabel) (CpuProvePreGot PR rt S σ x program bl ρ)
     (CpuProvePostM C rt S σ x program ρ)
 
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's

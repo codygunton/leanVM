@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.GrowOneAborts
 public import ProverX64V3Clmul.Execute.GrowLoop
 import ProverAsm.Heavy
 
@@ -20,7 +21,7 @@ public theorem grow_spec_alloc [Host] {k kg kf : Nat} (hp : Placed ProverX64V3Cl
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf)
     {rt : Runtime} {S Sr : Nat} (hcalloc : CallocSpec rt S) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) : Grow.GrowSpec rt S :=
-  Grow.grow_spec hp hcalloc (ProverAsm.Runtime.X64.GrowOneAlloc.cell_alloc hpg hpf hmal hre hS)
+  Grow.grow_spec hp hcalloc (ProverX64V3Clmul.Runtime.cell_abort hpg hpf hmal hre hS)
 
 #guard_axioms grow_spec_alloc
 

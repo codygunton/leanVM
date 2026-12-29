@@ -11,9 +11,9 @@ public import ProverAsm.Runtime.ThereOf
 A dispatch asks the pool's contract `DrainSpecMachine` for three things: `DispatchAt` (the site and the pool), `JobOk` (the job's
 bytes) and the claims' walk (`ClaimRunIn`). This module says what of them the call's entry gives, and what is left.
 
-- `PoolWay`: what the code from the entry to a dispatch must keep. `LoopRt.way` proves it of a cut of the `XOR` table's
+- `PoolWayNew`: what the code from the entry to a dispatch must keep. `LoopRt.way` proves it of a cut of the `XOR` table's
   tasks' loop, so it holds at the body's first cut (`AtStart.way`) and still at the tasks' end.
-- `Opening`: `PoolWay`, and what the publication itself must show at the instruction that opens the dispatch.
+- `Opening`: `PoolWayNew`, and what the publication itself must show at the instruction that opens the dispatch.
 - `Opening.dispatchAt`: they give `DispatchAt`. `Opening.jobOk`: with the places of the job's bytes (`JobBytes`), `JobOk`.
 
 NO DISPATCH OF THE BODY IS PROVED HERE, and nothing says that the code reaches an `Opening`. Of the `XOR` table, the
@@ -51,6 +51,11 @@ structure PoolWay (rt : Runtime) (C : CallG) (m : MachineData) (σ : RtState) (l
   rt : RtAt rt σ d
   tls : TlsScratch σ C.T C.tbs C.off lines d
 
+/-- **`PoolWay`, and what the new live blocks are made of**: each byte of a block that is not live at the entry is loose there. -/
+structure PoolWayNew (rt : Runtime) (C : CallG) (m : MachineData) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop
+    extends PoolWay rt C m σ lines d where
+  new : ∀ b ∈ σ.live, b ∉ C.σ.live → ∀ q, InRange b.1 b.2 q → Loose C.σ C.T C.lines C.regs m.dmem q
+
 /-- **The places of the job's bytes `J`** at the sequential view `md` of `drain`'s call, of them `Wr` those that a claim
 writes: data memory, off `drain`'s stack, the runtime's state, the scratches and the bytes that the site keeps for itself
 (`priv`), and none of the pool's or its threads' bytes at the entry `m`; a written byte is also none of the vtable's slot, of
@@ -67,13 +72,13 @@ structure JobBytes (C : CallG) (tb : Tbl) (Sd : Nat) (m : MachineData) (σ : RtS
 end
 
 /-- **What `RowSet::append`'s publication must show at the opening `o` of table `tb`'s dispatch**, `md` the sequential view of
-its call of `drain`, for `n` tasks whose environment is at `data`: the way from the entry (`PoolWay`); `drain`'s stack within
+its call of `drain`, for `n` tasks whose environment is at `data`: the way from the entry (`PoolWayNew`); `drain`'s stack within
 the call's, 16-byte aligned, the direction flag clear; the job's words in the `Pool`, its three counts `0`, room for the
 counter; and the site's code before and after the call (`QuietOpen`, `QuietWait`). -/
 structure Opening [Host] (rt : Runtime) (S Sd : Nat) (C : CallG) (tb : Tbl) (data : BitVec 64) (n : Nat) (m : MachineData)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (o : MachineState) (md : MachineData) (slot priv : BitVec 64 → Prop)
     (out : Int64) (J I stop : MachineState → Prop) : Prop where
-  way : PoolWay rt C m σ lines md.dmem
+  way : PoolWayNew rt C m σ lines md.dmem
   site : SiteOn m md (S + 224) Sd C.p slot priv
   align : (rspOf md).toNat % 16 = 8
   df : md.df = false
@@ -102,7 +107,7 @@ variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : Machine
 that the pool uses is as at the entry. `dS` is the memory at the loop's start, which differs from the entry's in the frame. -/
 theorem LoopRt.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : RtState} {hv : VecHdr} {dS d : DataMem}
     {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} (l : LoopRt rt S m C.σ dS C.F K Z B σ hv d)
-    (hs : SameOutside m.dmem dS (InRange (C.F - 8#64) 232)) : PoolWay rt C m σ C.lines d := by
+    (hs : SameOutside m.dmem dS (InRange (C.F - 8#64) 232)) : PoolWayNew rt C m σ C.lines d := by
   have E := h.entry hT .xor
   -- A byte of the entry's data memory, off the call's stack and not the runtime's, is as it was.
   have same : ∀ {q}, (m.dmem.get? q).isSome → ¬ C.σ.own q → ¬ scratchRet m (S + 224) q → d.get? q = m.dmem.get? q :=
@@ -128,6 +133,7 @@ theorem LoopRt.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {σ : Rt
         fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
           fun hq ↦ .inr (.inl hq)⟩
       live := fun b hb _ _ ↦ l.liveL b hb
+      new := fun b hb hn q hq ↦ .inl ((l.growL b hb hn q hq).imp_right .inl)
       workers := (h.pool hT).pool.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       len := (h.pool hT).pool.2.2.2.2.2.2.2.2.1.of_agree fun i hi ↦ pool _ (inPool (by decide) i hi)
       stat := fun q hq ↦ by
@@ -161,7 +167,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 
 /-- **The way to the body's first cut.** -/
 theorem AtStart.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {st : MachineState} (hs : AtStart K0 rt S C m st) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨h1, -, -, -, h5⟩ := hs
   rcases h1 with ⟨-, -, σ, _, hl, -⟩ | ⟨-, σ, _, hl, -⟩
   · exact ⟨σ, hl.way h hT h5⟩

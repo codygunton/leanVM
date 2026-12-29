@@ -423,7 +423,7 @@ theorem append_tls (hcode : Placed code K0) (htls : TlsGetAddrSpec rt S C.tbk) (
 
 /-- With two threads or more, what the pool's contract needs of the way from the entry holds back from the call. -/
 theorem AtTls.way {st : MachineState} (h : AtTls K0 rt S C m st) (hc : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) :
-    ∃ σ, PoolWay rt C m σ C.lines st.data.dmem := by
+    ∃ σ, PoolWayNew rt C m σ C.lines st.data.dmem := by
   obtain ⟨dS, σT, hv, dT, σ, hc', cp, dp, dJ, σ', r⟩ := h
   exact ⟨σ', ((EntrySince.of_resize hc.toAppendCallPre r.start r.loop r.rsz).tls hc.toAppendCallPre r.call r.rs.rt).way hc hT⟩
 

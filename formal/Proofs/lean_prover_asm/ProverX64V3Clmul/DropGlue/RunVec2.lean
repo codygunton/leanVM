@@ -12,8 +12,8 @@ keeps the value in it (`GPow.bF`). It drops the `Run` in line (the `Vec`s at `0`
 at `48` by its drop, the `Option<Vec>` at `240`), the `Segment` at `288` by its drop, and the `Vec` at
 `560` by a tail call of `free`.
 
-- `runVec2DropH_spec`: the contract, from the two callees' contracts; `runVec2DropH_placed`: with the
-  three drops placed.
+- `runVec2DropE_spec`: the contract in a run `ρ`, from the two callees' contracts; `runVec2DropE_placed`: with the
+  three drops placed; `runVec2DropH_placed`: the program's own run.
 -/
 
 namespace ProverX64V3Clmul.DropGlue.RunVec2
@@ -49,18 +49,19 @@ theorem chk : Chk := by and_intros <;> decide +kernel
 
 /-! ## The contract -/
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat}
+variable [Host] {ρ : RunCfg} {k : Nat} {rt : Runtime} {S Sf : Nat}
 
 /-- **`drop_glue::<(Run, Segment, Vec<[u64; 25]>)>` meets its contract**, placed at `k`, using `free`'s
 contract with `Sf ≤ S - 16` bytes of stack and the `RowSet`'s and the segment's drops' with `Sc + 8`,
 `Sc + 24 ≤ S`. -/
-theorem runVec2DropH_spec (hp : Placed oCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf + 16 ≤ S)
-    {Sc : Nat} (hrs : RowSetDropSpecH rt (Sc + 8)) (hsg : Seg.SegmentDropSpecH rt (Sc + 8)) (hSc : Sc + 24 ≤ S) :
-    RunVec2DropSpecH rt S := by
-  refine glueH (F := bF) bF_ok (by show 8 + 8 ≤ S; omega) fun σ bl m0 hok V hA hpos hreads ↦ ?_
+theorem runVec2DropE_spec (hp : Placed oCode k) (hρ : ρ.Acc) (hrt : rt = ρ.rt) (hfree : ∀ σ n, FreeFn ρ rt Sf σ n) (hSf : Sf + 16 ≤ S) {Sc : Nat}
+    (hrs : GlueSpecE ρ ProverX64V3Clmul.Execute.TraceRowSetRowSet.entryLabel 184 RowSetOk rowSetFree rowSetReads rt (Sc + 8))
+    (hsg : GlueSpecE ρ ProverX64V3Clmul.Execute.SegmentsSegmentSegment.entryLabel 208 SegOk segFree segReads rt (Sc + 8)) (hSc : Sc + 24 ≤ S) :
+    GlueSpecE ρ entryLabel 584 RunVec2Ok runVec2Free runVec2Reads rt S := by
+  refine glueE hρ hrt hfree (F := bF) bF_ok (by show 8 + 8 ≤ S; omega) fun σ bl m0 hok V G hA hpos hreads ↦ ?_
   obtain ⟨hl, l0, l7, l12, l19, l27, h0, h5, h7, h10, h12, h15, h17, h19, h22, h24, h27⟩ := chk
   have hS' : Sc + 8 ≤ S - (bF.P + 8) := by show Sc + 8 ≤ S - (8 + 8); omega
-  refine enter hp hdk hfree (by show Sf ≤ S - (8 + 8); omega) (by decide) V hA l0 h0 (by omega) (by decide)
+  refine enter hp V G (by show Sf ≤ S - (8 + 8); omega) (by decide) hA l0 h0 (by omega) (by decide)
     fun s1 C I1 _ p1 ↦ ?_
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := pfx6 (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 0))
     (vecFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 24)) (rowSetFree m0.dmem (reg m0 .rdi + BitVec.ofNat 64 48))
@@ -82,15 +83,20 @@ theorem runVec2DropH_spec (hp : Placed oCode k) (hdk : DfKept) (hfree : FreeSpec
 
 /-- **The output's drop with its two callees placed**, using `free`'s contract with `Sf ≤ S - 80` bytes of
 stack. -/
+theorem runVec2DropE_placed (hp : Placed oCode k) {kr ks : Nat} (hr : Placed RowSet.rsCode kr) (hs : Placed Seg.sCode ks) (hρ : ρ.Acc)
+    (hrt : rt = ρ.rt) (hfree : ∀ σ n, FreeFn ρ rt Sf σ n) (hS : Sf + 80 ≤ S) : GlueSpecE ρ entryLabel 584 RunVec2Ok runVec2Free runVec2Reads rt S :=
+  runVec2DropE_spec hp hρ hrt hfree (by omega) (Sc := S - 24) (RowSet.rowSetDropE_spec hr hρ hrt hfree (by omega))
+    (Seg.segDropE_spec hs hρ hrt hfree (by omega)) (by omega)
+
+/-- **The same for the program's own run.** -/
 theorem runVec2DropH_placed (hp : Placed oCode k) {kr ks : Nat} (hr : Placed RowSet.rsCode kr)
-    (hs : Placed Seg.sCode ks) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) :
+    (hs : Placed Seg.sCode ks) (_hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 80 ≤ S) :
     RunVec2DropSpecH rt S :=
-  runVec2DropH_spec hp hdk hfree (by omega) (Sc := S - 24)
-    (RowSet.rowSetDropH_spec hr hdk hfree (by omega)) (Seg.segDropH_spec hs hdk hfree (by omega)) (by omega)
+  (runVec2DropE_placed hp hr hs (seqCfg_acc rt) rfl (freeFn_seq hfree) hS).seq
 
 end
 
-#guard_axioms runVec2DropH_spec
+#guard_axioms runVec2DropE_placed
 #guard_axioms runVec2DropH_placed
 
 end ProverX64V3Clmul.DropGlue.RunVec2

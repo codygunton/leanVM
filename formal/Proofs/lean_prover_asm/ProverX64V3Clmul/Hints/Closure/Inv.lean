@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Loop
 
 /-!
@@ -19,7 +20,7 @@ namespace ProverX64V3Clmul.Hints.ClosureProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.HintsGPowClosure02
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim apart_of_pred load_word
   align_eval not_inRange_of_apart)
 open ProverX64V3Clmul.Hints (apart_symm apart_of_notIn)
@@ -133,7 +134,7 @@ theorem pow_last (t : GPow) (h1 : 2047 < t.strides.size) (h2 : 63 < t.first.size
 /-- **From `b3` to `b6`**: the copy, the check, the giant step and its inverse. -/
 theorem inv_step (hp : Placed code k) (C : CCtx c) (hinv : InvAcc) {st : MachineState}
     (H : LAt k c 131072 b3Offset st) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ AtB6 k c st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ AtB6 k c st') st := by
   obtain ⟨hpc, hr, hdf, L, -, -, hsl, σ, h, cr, hg⟩ := H
   obtain ⟨hinvT, hcovT⟩ := tAt_inv 131072 le_rfl
   rw [← babyTable_eq] at cr hg hinvT hcovT

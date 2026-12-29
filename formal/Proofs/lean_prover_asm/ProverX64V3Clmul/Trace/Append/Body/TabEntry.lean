@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.StopIn
+public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.Body.TblEnt
 public import ProverX64V3Clmul.Trace.Append.Body.TabNext
 
@@ -20,6 +22,8 @@ The code is placed at `kT`, the address of the table's entry.
 
 namespace ProverX64V3Clmul.Trace.Append.Body
 
+open ProverX64V3Clmul.Runtime (AllocEnds ReserveStopFor GrowOneStopFor)
+open ProverAsm.Statement (AtAllocFailure)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Trace
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Clmul.Execute.RowSetAppend
 
@@ -35,7 +39,7 @@ variable [Host]
 /-- **A table's tasks' loop's start**, at `TOut` part `0` or `TEnd` with no part, against the machine `m0` at the table's entry
 and the runtime `σL` there: `THyp` at `m0`; the table's `RowSet` words as at the entry `m`; the frame's word at `F + 8`, `IN_TASK`'s
 address; `IN_TASK` `0`, not the runtime's; what the table's resize needs (`TabGap`, its kept bytes `tabKr`); with two threads or
-more the pool between two dispatches (`PoolWayFree`) for the lines `l`, none of them a block of the table or a later one. -/
+more the pool between two dispatches (`PoolWayFreeNew`) for the lines `l`, none of them a block of the table or a later one. -/
 def TabStartAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
     (l : Nat → BitVec 64 × Nat) (st : MachineState) : Prop :=
   THyp t.H S m0 C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) ∧
@@ -43,7 +47,7 @@ def TabStartAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 :
       TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st) ∧
     (∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem (slot C.F 8) 8 C.it.toNat ∧
     WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧ TabGap t S C m m0 σL (tabKr t C m) ∧
-    (2 ≤ C.T → PoolWayFree rt C m σL l m0.dmem ∧ LinesOff C l t)
+    (2 ≤ C.T → PoolWayFreeNew rt C m σL l m0.dmem ∧ LinesOff C l t)
 
 /-- **A table's tasks' loop's end** (`TEnd`), as `TabStartAt` says it from `m0` and `σL`. -/
 def TabEndAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
@@ -51,7 +55,7 @@ def TabEndAt (t : Tbl) (kT : Nat) (rt : Runtime) (S : Nat) (C : CallG) (m m0 : M
   THyp t.H S m0 C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) ∧
     TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st ∧
     (∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) ∧ WordAt m0.dmem C.it 1 0 ∧ ¬ σL.own C.it ∧
-    TabGap t S C m m0 σL (tabKr t C m) ∧ (2 ≤ C.T → PoolWayFree rt C m σL l m0.dmem ∧ LinesOff C l t)
+    TabGap t S C m m0 σL (tabKr t C m) ∧ (2 ≤ C.T → PoolWayFreeNew rt C m σL l m0.dmem ∧ LinesOff C l t)
 
 end
 
@@ -173,14 +177,14 @@ theorem tab_start_of (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx
     fun _ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩ ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hs.way⟩
 
 /-- **A table's tasks' loop** (x86-64): from `TabStartAt` at `m0` and `σL`, under `grow_one`'s contract, `part_loop` with the
-table's `LoopCode` runs the loop to its end (`TabEndAt` at the same `m0`, `σL` and `l`) or a stop entry (`AtStop`). -/
-theorem tab_tasks_at {t : Tbl} {seg : List Directive} {kT : Nat} (hp : Placed seg kT) (hX : LoopCode t seg)
-    (hgrow : GrowOneSpecFor eventGrowOneSym 32 8 rt S) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
+table's `LoopCode` runs the loop to its end (`TabEndAt` at the same `m0`, `σL` and `l`) or an allocation failure's entry (`Stp`). -/
+theorem tab_tasks_at {Stp : MachineState → Prop} [AllocEnds Stp] {t : Tbl} {seg : List Directive} {kT : Nat} (hp : Placed seg kT) (hX : LoopCode t seg)
+    (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
     {st : MachineState} (hs : TabStartAt t kT rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt t kT rt S C m m0 σL l st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt t kT rt S C m m0 σL l st' ∨ Stp st') st := by
   obtain ⟨hy, hcut, hhdr, -, hit, hown, g, hw⟩ := hs
   rcases hcut with hcut | hcut
-  · exact (part_loop hX hp hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦
+  · exact (part_loop (Stp := Stp) hX hp hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦
       h'.imp_left fun ht ↦ ⟨hy, ht, hhdr, hit, hown, g, hw⟩
   · exact .done _ (.inl ⟨hy, hcut, hhdr, hit, hown, g, hw⟩)
 

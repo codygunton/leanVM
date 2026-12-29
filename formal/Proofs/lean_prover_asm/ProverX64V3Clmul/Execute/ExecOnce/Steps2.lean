@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.Inv2
 public import ProverX64V3Clmul.Execute.ExecOnce.Walks2
+import ProverAsm.Heavy
 
 /-!
 # `execute_once` (x86-64): the hint map's loop's entry steps (134, 146)
@@ -177,7 +178,7 @@ omit [Host] in
 /-- At least one group when the map has entries. -/
 theorem grp_first (he2 : Entry2 c nc hs ctrl N) (hne : hs ≠ []) : 16 * 0 + 16 ≤ N := by
   have h1 := fullPos_length_le (d := c.m0.dmem) (ctrl := ctrl) (N := N)
-  rw [he2.count] at h1
+  have h3 := he2.count
   have h2 : hs.length ≠ 0 := fun h => hne (List.eq_nil_of_length_eq_zero h)
   have := he2.nmod
   omega
@@ -212,7 +213,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
     exact .done _ (.inr ⟨_, At2.next hA hm hpc' hk0 (fresh2_none (by decide))
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (frame_cov (A := hloop) (B := p231) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl))
-      { toP1Base := ⟨hm.df.trans hH.df, hH.mf, hH.none, hH.g31⟩
+      { toP1Base := ⟨hm.df.trans hH.df, hH.mf, hH.none, hH.g31, hH.g30, hH.g36⟩
         g33 := hH.g33
         g43 := rfl
         g45 := rfl
@@ -267,7 +268,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
       (fun q hq => by cases hq)
       (align10 hreg10 (he2.al hne))
       (frame_cov (A := hloop) (B := grp0) (mA := []) (mB := [(42, 16)]) rfl rfl rfl rfl (by rfl))
-      { toP1Base := ⟨hm.df.trans hH.df, hH.mf, hH.none, hH.g31⟩
+      { toP1Base := ⟨hm.df.trans hH.df, hH.mf, hH.none, hH.g31, hH.g30, hH.g36⟩
         ne := hne
         g33 := hH.g33
         g35 := h35
@@ -305,7 +306,7 @@ theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
   exact .done _ ⟨_, At2.next hA hm hpc' ok_grp0 (fresh2_none (by decide))
     (fun q hq => by cases hq) (fun q hq => by cases hq)
     (frame_cov (A := grp0) (B := item) (mA := [(42, 16)]) (mB := []) rfl rfl rfl rfl (by rfl))
-    ⟨{ toP1Base := ⟨hm.df.trans hG.df, hG.mf, hG.none, hG.g31⟩
+    ⟨{ toP1Base := ⟨hm.df.trans hG.df, hG.mf, hG.none, hG.g31, hG.g30, hG.g36⟩
        ne := hG.ne
        g33 := hG.g33
        tLe := Nat.zero_le _
@@ -334,5 +335,8 @@ theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
         exact hmask⟩⟩
 
 end
+
+#guard_axioms hloop_step
+#guard_axioms grp0_step
 
 end ProverX64V3Clmul.Execute.ExecOnce

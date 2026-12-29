@@ -1,0 +1,173 @@
+module
+
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Predict
+public import ProverX64V3Clmul.Execute.WalkMem.WalkIn
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoPred
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.HeadBounds
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PartCounts
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Faces
+public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.ShortBy
+public import ProverX64V3Clmul.Runtime.FailStop
+
+/-!
+# `segments::run`'s serial part (x86-64): any pass
+
+- `head_any`: any pass from the loop's head (44) to the return of the walk to iteration 2 (373), or its end before that;
+- `pass_any`: any pass from the loop's head to the dispatch (1873), or its end: the loop's head or the epilogue (4843), where the pass has no dispatch, or a stop;
+- `pass_ready`: a pass that dispatches, to its dispatch;
+- `turns_serial`: `Turns.serial`, `pass_any` for each call of a family.
+
+The model's state at the loop's head has its sizes within its steps (`SizesBy`, a part of `LoopBy`) and short streams (`ShortBy`).
+
+`WalkFails`: `walk::<Mem>`'s contract with an error in the model: the run may then end at an allocation-failure entry. A stop of the pass is a failed allocation, or an
+allocation-failure entry where this pass of the model gives an error (`PassErr`, `PassStop`), which is the run's error (`PassErr.run`).
+-/
+
+namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
+
+open NativeRustcX64 ProverAsm.Runtime
+open ProverAsm.Model.Execute (WalkState)
+open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Segments
+open ProverX64V3Clmul.Runtime (AllocAbort FailStop)
+open ProverX64V3Clmul.Execute.WalkMem (WalkIn streams_reaches)
+
+@[expose] public section
+
+/-- **`walk::<Mem>` to any stop that its state permits (`WalkIn`)**: it returns with its postcondition, or an allocation fails, or the model's walk gives an
+error and the machine is at an allocation-failure entry (`FailStop`). -/
+def WalkFails [Host] (c : Ctx) : Prop :=
+  ∀ (x : WalkState GPow) stop, WalkIn stop x → WalkFrom c x stop (FailStop (∃ e, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e))
+
+/-- **The model's pass from `s` gives the error `e`**: in the walk to the marked stream, or in the walks before a dispatch. -/
+def PassErr [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (e : ProverAsm.Model.Execute.ExecError) : Prop :=
+  Walk (execInterp c.plan) .first s (.error e) ∨
+    ∃ y, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ prep (execDriver (T := GPow) c.plan) c.threads y (.exit (.err e))
+
+/-- **The stops of the pass from `s`**: a failed allocation, or an allocation-failure entry where the pass gives an error. -/
+def PassStop [Host] (c : Ctx) (s : WalkState GPow) : MachineState → Prop := FailStop (∃ e, PassErr c s e)
+
+end
+
+public section
+
+variable [Host] {c : Ctx} {st : MachineState} {s x : WalkState GPow}
+
+/-- **The pass's error is the run's.** -/
+theorem PassErr.run {e : ProverAsm.Model.Execute.ExecError} (h : PassErr c s e) (hc : Cont c s) : c.Run' c.x0 (.error e) := by
+  rcases h with hw | ⟨_, hw, hp⟩
+  · exact hc _ (Loops.fault hw)
+  · exact hc _ (Loops.err hw (body_of_exit hp))
+
+/-- **A walk whose error is the pass's** stops at a stop of the pass. -/
+theorem WalkFails.pass (W : WalkFails c) {stop : ProverAsm.Model.Segments.Stop} (hin : WalkIn (toExecStop stop) x)
+    (h : ∀ e, Walk (execInterp c.plan) stop x (.error e) → PassErr c s e) : WalkFrom c x (toExecStop stop) (PassStop c s) :=
+  fun σ es bl tb m hm ↦ (W x _ hin σ es bl tb m hm).mono fun _ h' ↦ h'.imp_right fun h' ↦ h'.imp fun ⟨e, he⟩ ↦ ⟨e, h e (walk_error he)⟩
+
+/-- **Any pass from the loop's head** (44) to the return of the walk to iteration 2 (373), or to its end. -/
+theorem head_any (G : Lib c) (W : WalkFails c) (hz : SizesBy s) {es' : List ProverAsm.Model.Trace.Emit} {bl : List ProverAsm.Statement.TranscriptTier.Region}
+    {σ : RtState} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (h : Head c s es' bl σ tb st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st := by
+  have hcl : s.1.Clean := (going_of_pre h.pre).go.counts.2
+  refine (head_next G.placed G.pre G.layout (W.pass (stop := .first) (.first hz) fun _ he ↦ .inl he) G.pre.table.1 h).bind fun st1 h1 ↦ ?_
+  rcases h1 with h1 | ⟨it, g, hit, h1⟩
+  · exact .done _ (.inr (.inr h1))
+  obtain rfl : it = itOf c := hit
+  refine (w1_next G.placed G.layout h.cont h.contE hcl rfl h1).bind fun st2 h2 ↦ ?_
+  rcases h2 with h2 | ⟨y, bl2, σ2, tb2, h2⟩
+  · exact .done _ (.inr (.inl ⟨.inl h2.1, h2.2⟩))
+  have hwk := h2.walk
+  have hwf := h.pre.planWF
+  have hsy := (going_of_pre h.pre).go.streams.trans_eq (streams_reaches hwk.reaches).symm
+  have hzy := hz.reaches hwk.reaches
+  refine (mark_next G.placed G.pre G.layout (fun mk hm ↦ W.pass (stop := .at y.2.1.pc mk 1) (.at_mark hwf hsy hm hzy) fun _ he ↦
+    .inr ⟨_, hwk, (prep_eq (execDriver c.plan) c.threads hm _).mpr (walkThen_err he)⟩) G.pre.table.1 h2).bind fun st3 h3 ↦ ?_
+  rcases h3 with h3 | h3
+  · exact .done _ (.inr (.inr h3))
+  refine (w2_next G.placed G.pre G.layout h.cont h.contE hcl hwk rfl h3).bind fun st4 h4 ↦ ?_
+  rcases h4 with h4 | h4
+  · exact .done _ (.inr (.inl ⟨.inl h4.1, h4.2⟩))
+  refine (iter1_curs G h.cont h.contE hcl h4).bind fun st5 h5 ↦ ?_
+  rcases h5 with h5 | h5
+  swap
+  · exact .done _ (.inr (.inr (.inl h5)))
+  refine (one_go G h5).bind fun st6 h6 ↦ ?_
+  rcases h6 with h6 | h6 | h6
+  · obtain ⟨y1, t1, mk1, _, _, _, _, _, _, _, hO, -, -, hF⟩ := id h6
+    refine (two_walk G h6 (Stp := PassStop c s) fun y' t mk h1 hm h2 ↦ W.pass (stop := .at y'.2.1.pc mk 2)
+      (by cases Walk.det hwk h1; exact .at_mark hwf (hsy.trans_eq (streams_reaches h2.reaches).symm) hm (hzy.reaches h2.reaches)) fun e he ↦ ?_).mono fun _ h ↦
+      h.imp_right .inr
+    cases Walk.det hO.it1.walk1 h1
+    obtain rfl : mk1 = mk := Option.some.inj (hO.it1.mark.symm.trans hm)
+    cases Walk.det hO.it1.walk2 h2
+    exact .inr ⟨_, h1, (prep_eq (execDriver c.plan) c.threads hm _).mpr
+      (walkThen_ok h2 (kAt1_go (Nat.not_lt.mpr hF.small) (walkThen_err he)))⟩
+  · exact .done _ (.inr (.inl ⟨.inr h6.1, h6.2⟩))
+  · exact .done _ (.inr (.inr (.inl h6)))
+
+/-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end. `hsh`: the streams are short (`ShortBy.short`). -/
+theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st := by
+  have G := J.lib
+  obtain ⟨es', bl, σ, tb, h⟩ := h
+  refine (head_any G W hz h).bind fun st1 h1 ↦ ?_
+  rcases h1 with h1 | h1
+  swap
+  · exact .done _ (.inr h1)
+  refine (two_any G J.reserve hsh h1).bind fun st2 h2 ↦ ?_
+  rcases h2 with ⟨X, σ2, g2, rfl, h2⟩ | h2 | h2 | h2
+  · refine (Pred.predict_step G.placed G.pre G.layout G.free J.push J.inv h2).bind fun st3 h3 ↦ ?_
+    rcases h3 with ⟨p, own, σ3, h3⟩ | ⟨hq, σ3, h3⟩ | h3
+    · refine (A2.checks_any G J.counts hz (Stp := PassStop c X.s) (fun k w _ h5 hr hin ↦ W.pass (stop := p.stop k) hin fun e he ↦
+        .inr ⟨_, h3.walk, hr.err h5 he⟩) h3).mono fun st4 h4 ↦ ?_
+      rcases h4 with h4 | h4 | h4 | h4
+      · exact .inl h4
+      · exact .inr (.inl h4)
+      · exact .inr (.inr h4)
+      · exact .inr (.inr (.inl h4))
+    · exact .done _ (.inr (.inl ⟨.inr ⟨_, _, _, _, _, _, h2.model.walk, hq, h3⟩, .of_exit h2.model.walk hq⟩))
+    · exact .done _ (.inr (.inr (.inl h3)))
+  · exact .done _ (.inr (.inl ⟨.inl h2.1, h2.2⟩))
+  · exact .done _ (.inr (.inl ⟨.inr h2.1, h2.2⟩))
+  · exact .done _ (.inr (.inr (.inl h2)))
+
+/-- **A pass that dispatches**, from the loop's head (44) to the dispatch (1873), or to a failed allocation. `hw`, `hp`: the model's pass has its dispatch of `p`; then the
+other ends of a pass (`A2.Leaves`) and an error do not occur, and the machine's prediction is the model's. -/
+theorem pass_ready {t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s)
+    (hw : Walk (execInterp c.plan) .first s (.ok (true, t))) (hp : prep (execDriver (T := GPow) c.plan) c.threads t (.ready p n v)) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ es' bl own σ tb,
+      Ready c s t ((execDriver c.plan).prepare v (reach p n)) p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) st := by
+  refine (pass_any J W hz (short_of_ready hw hp) h).mono fun st1 h1 ↦ ?_
+  rcases h1 with ⟨t', yp, p', n', es', bl, own, σ, tb, hR, hP⟩ | ⟨-, hn⟩ | h1 | ⟨⟨e, he⟩, -⟩
+  · obtain ⟨v', hv, rfl⟩ := id hR.pass
+    cases Walk.det hw hv.walk
+    cases prep_det hp hv.prep
+    exact .inr ⟨es', bl, own, σ, tb, hR, hP⟩
+  · exact absurd hp (hn _ _ _ _ hw)
+  · exact .inl h1
+  · rcases he with he | ⟨y, hy, he⟩
+    · cases Walk.det hw he
+    · cases Walk.det hw hy
+      cases prep_det hp he
+
+/-- **`Turns.serial`**, for the calls `G` and an invariant `I` with the bounds of the loop's head: each call with the callees' contracts (`JoinLib`) and
+`walk::<Mem>`'s (`WalkFails`), and its passes' stops in `Stop`. -/
+theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFails c)
+    (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
+    (hc : G c) (hs : I s) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ AtRet c st' ∨ Stop st') st :=
+  (pass_any (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦ by
+    rcases h' with h' | ⟨h' | h', -⟩ | h'
+    · exact .inl h'
+    · exact .inr (.inr (.inl h'))
+    · exact .inr (.inl h')
+    · exact .inr (.inr (.inr (hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont h')))
+
+end
+
+#guard_axioms head_any
+#guard_axioms pass_any
+#guard_axioms pass_ready
+#guard_axioms turns_serial
+
+end ProverX64V3Clmul.Execute.SegRun.Top.Serial

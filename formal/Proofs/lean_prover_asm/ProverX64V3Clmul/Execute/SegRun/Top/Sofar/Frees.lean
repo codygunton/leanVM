@@ -50,11 +50,10 @@ theorem scratch_stk {m : MachineData} {n : Nat} {p : BitVec 64} (hp : scratch m 
   Nat.lt_of_lt_of_le hp (Nat.le_add_right _ _)
 
 /-- `TABLE`'s memory is in none of the function's blocks. -/
-theorem table_off_blocks (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+theorem table_off_own (h : Sofar c σ lv tb d) (ht : DlogTableAt σ d tb)
     (hb : ∀ b ∈ bs, b ∈ lv) {p : BitVec 64} (hp : TableMem tb p) :
     ¬ σ.own p ∧ (d.get? p).isSome ∧ ¬ InRegions bs p := by
   have hla := h.apart
-  obtain ⟨ht, -, -⟩ := henv.table
   rcases hp with hp | ⟨hg, hge, x, hx, hpx⟩
   · obtain ⟨i, hi, rfl⟩ := InRange.exists hp
     refine ⟨ht.2.2.1 _ ⟨_, List.mem_singleton_self _, hp⟩, ht.1 i hi, fun ⟨b, hbs, hin⟩ ↦ ?_⟩
@@ -69,10 +68,17 @@ theorem table_off_blocks (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
     exact not_inRange_of_apart' (Apart.symm (((h.fresh b (hb b hbs)).2.2.1 b
       (List.mem_singleton_self _)).2 hg rfl x hx)) hxl.2.2 hbm.2.1 hpx hin
 
+/-- `TABLE`'s memory is in none of the function's blocks, in the callees' environment. -/
+theorem table_off_blocks (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d)
+    (hb : ∀ b ∈ bs, b ∈ lv) {p : BitVec 64} (hp : TableMem tb p) :
+    ¬ σ.own p ∧ (d.get? p).isSome ∧ ¬ InRegions bs p :=
+  table_off_own h henv.table.1 hb hp
+
 /-- **`Sofar` after giving back the blocks `bs`** of the function's own: from memory `d` to `d'` the
 runtime went from `σ` to `σ'` (`Frame`) writing only the call's scratch stack and taking `bs` back,
-the hole left alone; `lv'` is `lv` without `bs`. -/
-theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀ b ∈ bs, b ∈ lv)
+the hole left alone; `lv'` is `lv` without `bs`. `htab`: the facts on `TABLE` (`RunEnv.table`, `SegRunPre.table`). -/
+theorem Sofar.freesT (h : Sofar c σ lv tb d) (htab : DlogTableAt σ d tb ∧ TableOffStack (c.virt d) (c.S + segRunFrame) ∧
+    TableBlocksOffStack tb (c.virt d) (c.S + segRunFrame)) (hb : ∀ b ∈ bs, b ∈ lv)
     (hlv : ∀ x, x ∈ lv' ↔ x ∈ lv ∧ x ∉ bs)
     (hf : Frame c.rt σ σ' (scratch c.m0 (c.S + segRunFrame)) (InRegions bs) (c.virt d) (c.virt d'))
     (hlive : LiveSwap σ σ' bs []) (hhole : HoleKept (c.virt d) (c.virt d')) (hL : Layout c) :
@@ -122,11 +128,11 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
     · exact h.unmapped hp
     · exact hbB p hp
   -- `TABLE`'s memory keeps its bytes and is not the runtime's.
-  obtain ⟨ht, -, -⟩ := henv.table
-  have hbT := fun (p : BitVec 64) (hp : TableMem tb p) ↦ table_off_blocks h henv hb hp
+  have ht := htab.1
+  have hbT := fun (p : BitVec 64) (hp : TableMem tb p) ↦ table_off_own h ht hb hp
   have hag : ∀ p, TableMem tb p → d'.get? p = d.get? p := fun p hp ↦ by
     obtain ⟨h1, h2, h3⟩ := hbT p hp
-    exact hf.get_eq h1 (fun hs ↦ henv.table_off h hp (scratch_stk hs)) h3 h2
+    exact hf.get_eq h1 (fun hs ↦ table_off_stk htab h hp (scratch_stk hs)) h3 h2
   refine
     { inv := hf.2.1
       apart := hf.2.2.1
@@ -229,6 +235,14 @@ theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀
         · obtain ⟨hrl, hne⟩ := (hlv r).mp hr
           exact hoff r (hlv0 r hrl) hne p hpr
     exact ⟨hnew p h1 h5 hnb, h2, fun hq ↦ h3 ((c.E.reads_frame _ _ hR p).mp hq), h4, hkp p h1 hnb h5⟩
+
+/-- **`Sofar` after giving back `bs`**, in the callees' environment (`Sofar.freesT`). -/
+theorem Sofar.frees (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : ∀ b ∈ bs, b ∈ lv)
+    (hlv : ∀ x, x ∈ lv' ↔ x ∈ lv ∧ x ∉ bs)
+    (hf : Frame c.rt σ σ' (scratch c.m0 (c.S + segRunFrame)) (InRegions bs) (c.virt d) (c.virt d'))
+    (hlive : LiveSwap σ σ' bs []) (hhole : HoleKept (c.virt d) (c.virt d')) (hL : Layout c) :
+    Sofar c σ' lv' tb d' :=
+  h.freesT henv.table hb hlv hf hlive hhole hL
 
 /-- **`Sofar` after freeing `b`**, a block of the function's own (`Sofar.frees`). -/
 theorem Sofar.free {b : Region} (h : Sofar c σ lv tb d) (henv : RunEnv c σ tb d) (hb : b ∈ lv)

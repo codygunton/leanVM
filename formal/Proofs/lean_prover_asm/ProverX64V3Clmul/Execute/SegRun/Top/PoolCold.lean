@@ -44,10 +44,36 @@ theorem fresh_of_post (hq : PoolInitPost rt S off σ T m m' σ' p wp) (hb : Pool
   · exact ((hw i h0 hi).2.2.1 q (.inr ⟨h0, l, hl', hq⟩)).1
   · exact ((hw i h0 hi).2.2.1 q (.inl hq)).1
 
+/-- **Where a scratch's byte comes from after a setup** (`setUpScratches`): the runtime's or unmapped memory before it, the dispatcher's `SCRATCH` or its line. -/
+@[expose] def ScrSrc (σ : RtState) (d : DataMem) (tb : BitVec 64) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
+  (σ.own q ∨ (d.get? q).isNone) ∨ InRange (tb + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q
+
+/-- **The scratches after a setup.** -/
+theorem scrSrc_of_post (h : ColdAt I rt σ tb off line m) (hq : PoolInitPost rt S off σ T m m' σ' p wp)
+    (hb : ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions T) q) : ScrSrc σ m.dmem tb line q := by
+  obtain rfl := h.main
+  obtain ⟨-, hmain, -, -, -, -, -, -, -, -, hw, -, -, -⟩ := hq
+  obtain ⟨r, hr, hin⟩ := hb
+  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hr
+  have hi := List.mem_range.1 hi
+  rcases List.mem_cons.1 hr with rfl | hr
+  · have hin : InRange (scratchCell (σ'.tls i) off) scratchCellBytes q := hin
+    rcases Nat.eq_zero_or_pos i with rfl | h0
+    · rw [hmain, scratchCell_obj h.loader.scratch] at hin
+      exact .inr (.inl hin)
+    · exact .inl ((hw i h0 hi).2.1 q hin).1
+  · rw [List.mem_singleton.1 hr] at hin
+    have hin : InRange (lineBlock (if i = 0 then line else scratchEmpty)).1 (lineBlock (if i = 0 then line else scratchEmpty)).2 q := hin
+    rcases Nat.eq_zero_or_pos i with rfl | h0
+    · exact .inr (.inr hin)
+    · rw [ite_eq_right (by omega)] at hin
+      exact absurd hin scratchEmpty_byte
+
 /-- **The pool's bytes and the scratches after a setup.** -/
 theorem coldSrc_of_post (h : ColdAt I rt σ tb off line m) (hq : PoolInitPost rt S off σ T m m' σ' p wp)
     (hb : PoolBytes σ' T p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls m'.dmem q ∨
       ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions T) q) : ColdSrc σ m.dmem tb line q := by
+  have hp := hq
   obtain rfl := h.main
   obtain ⟨-, hmain, -, -, -, -, -, -, hfr, hlive, hw, -, -, -⟩ := hq
   have obj : ∀ {q}, (∃ o ∈ setupObjs, o ≠ .cell (scratchDtpoffLabel, scratchCellBytes) ∧ o ≠ .cell (inTaskDtpoffLabel, 1) ∧
@@ -70,20 +96,7 @@ theorem coldSrc_of_post (h : ColdAt I rt σ tb off line m) (hq : PoolInitPost rt
       exact obj (ImageHere.worker hq)
     · exact .inl ((hw i h0 hi).2.2.1 q (.inl hq)).1
   · exact late hT (.inl hq)
-  · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hr
-    have hi := List.mem_range.1 hi
-    rcases List.mem_cons.1 hr with rfl | hr
-    · have hin : InRange (scratchCell (σ'.tls i) off) scratchCellBytes q := hin
-      rcases Nat.eq_zero_or_pos i with rfl | h0
-      · rw [hmain, scratchCell_obj h.loader.scratch] at hin
-        exact .inr (.inl ⟨_, scratch_obj, hin⟩)
-      · exact .inl ((hw i h0 hi).2.1 q hin).1
-    · rw [List.mem_singleton.1 hr] at hin
-      have hin : InRange (lineBlock (if i = 0 then line else scratchEmpty)).1 (lineBlock (if i = 0 then line else scratchEmpty)).2 q := hin
-      rcases Nat.eq_zero_or_pos i with rfl | h0
-      · exact .inr (.inr hin)
-      · rw [ite_eq_right (by omega)] at hin
-        exact absurd hin scratchEmpty_byte
+  · exact (scrSrc_of_post h hp ⟨r, hr, hin⟩).imp_right (.imp_left fun h ↦ ⟨_, scratch_obj, h⟩)
 
 end
 
