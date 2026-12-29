@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowCuts
 
 /-!
@@ -13,7 +14,7 @@ writes zero slots in a window of the new block keeps `ZI`.
 
 namespace ProverX64V3Clmul.Hints.Insert
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -291,7 +292,7 @@ theorem zi_fresh {B : Cut2} {g' : Nat → BitVec 64} {d' : MachineData} {j w : N
 /-- **From `28`, after `malloc`**: a stop (no block), the unrolled loop, or the remainder loop. -/
 theorem edgeM (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtI k S σ m0 (hc.blocks t.slots.size) mC (PM C.rt S σ hc t m0) g st) :
-    Eventually C.tr (fun st' ↦ AtAllocFailure st' ∨
+    Eventually C.tr (fun st' ↦ AllocAbort st' ∨
       (∃ g', AtI k S σ m0 (hc.blocks t.slots.size) l13C (P13 C.rt S σ hc t m0) g' st') ∨
       ∃ g', AtI k S σ m0 (hc.blocks t.slots.size) l14C (P14 C.rt S σ hc t m0) g' st') st := by
   obtain ⟨hpre, h21, h58, hdf, hz⟩ := hA.p
@@ -313,7 +314,8 @@ theorem edgeM (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {g : Nat �
       (fun h ↦ absurd h (Nat.lt_irrefl 0)) rfl e21 e29
   refine At2.walkE hC.toOk hp hA (cut_in (c := mC) hC hac hpre rfl (by decide) (by decide) hB (fun b n h ↦ by cases h)) wM ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
-        hm wM_S0_rsp s177 (L := allocFailureEntries) (by simp [allocFailureEntries]) hpc).monoR fun _ h ↦ .inl h,
+        hm wM_S0_rsp s177 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 fun h0 ↦
+          let ⟨_, hv, hne⟩ := s177_rdi; hne ((h.2 _ hv).symm.trans h0)),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have h29 : g 29 ≠ 0 := by
@@ -599,7 +601,7 @@ theorem edge14 (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {R : Machi
     exact (hcal h1' st' hm hpc).monoR fun _ h ↦ .inr h
 
 /-- **The zeroing**: from `28`, a stop or `calloc`'s call after the last slot (`hcal`). -/
-theorem zero_run (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
+theorem zero_run (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     (hcal : ∀ g st0, AtI k S σ m0 (hc.blocks t.slots.size) l14C (P14 C.rt S σ hc t m0) g st0 →
       (g 40).toNat = 1 → ∀ st', Match (l14C.envAt k g st0.data) w14.S1 st'.data →
       Stop.Ok (l14C.envAt k g st0.data) k st' (.call "calloc" 78) → Eventually C.tr R st')

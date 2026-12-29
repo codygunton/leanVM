@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowCal
 
 /-!
@@ -18,7 +19,7 @@ re-insertion loop (`100`, `rC`) at the first old slot, the `Index` the empty tab
 
 namespace ProverX64V3Clmul.Hints.Insert
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -190,7 +191,7 @@ theorem tags_loads {env : Env} (hb : env.base 1 = aOf m0) {c p : BitVec 64} {len
 theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : C.rt.budget ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtI k S σ m0 (hc.blocks t.slots.size) cC (PC C.rt S σ hc t m0) g st) :
-    Eventually C.tr (fun st' ↦ AtAllocFailure st' ∨
+    Eventually C.tr (fun st' ↦ AllocAbort st' ∨
       ∃ g', AtI k S σ m0 (hc.blocks t.slots.size) fC (FI C.rt S σ hc t m0) g' st') st := by
   obtain ⟨hpre, h21, h58, -, h34, h37, -, hci⟩ := hA.p
   have hB := base5_ghosts hA rfl rfl
@@ -205,7 +206,8 @@ theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : 
     exact h
   refine At2.walkE hC.toOk hp hA (cut_in (c := cC) hC hac hpre rfl (by decide) (by decide) hB (fun b n h ↦ by cases h)) wC ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
-        hm wC_S0_rsp s181 (L := allocFailureEntries) (by simp [allocFailureEntries]) hpc).monoR fun _ h ↦ .inl h,
+        hm wC_S0_rsp s181 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 fun h0 ↦
+          let ⟨_, hv, hne⟩ := s181_rdi; hne ((h.2 _ hv).symm.trans h0)),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   · -- The old tags' capacity is `n`, never `0`.
     exfalso

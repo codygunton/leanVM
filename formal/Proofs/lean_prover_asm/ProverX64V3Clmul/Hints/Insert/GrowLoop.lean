@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Insert.GrowFree
 
 /-!
@@ -16,7 +17,7 @@ From `86` (`FI`) the code writes the new tags' header and the length `0` and ent
 
 namespace ProverX64V3Clmul.Hints.Insert
 
-open ProverAsm.Statement (AtAllocFailure allocFailureEntries)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Model.Hints
 open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.KeccakGkr LeanVM.Parameters
 open ProverX64V3Clmul.Execute.IndexInsert
@@ -310,7 +311,7 @@ re-inserted by `Index::insert` (back at `106`), or a stop. -/
 theorem stepR (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hS : insertFrame ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtI k S σ m0 (hc.blocks t.slots.size) rC (PR C.rt S σ hc t m0) g st) :
-    Eventually C.tr (fun st' ↦ AtAllocFailure st' ∨
+    Eventually C.tr (fun st' ↦ AllocAbort st' ∨
       (∃ g', AtI k S σ m0 (hc.blocks t.slots.size) rC (PR C.rt S σ hc t m0) g' st' ∧
         (g 35).toNat < (g' 35).toNat) ∨
       (∃ g', AtI k S σ m0 (hc.blocks t.slots.size) jC (PJ C.rt S σ hc t m0) g' st' ∧
@@ -479,7 +480,7 @@ theorem stepR (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hS : inser
       Host.addrOf k := entry_addr hp
   have hac' : InsIn C (S - insertFrame) st'.data := ⟨by
     rw [hSS]; exact hac.stk.below hr1 (Nat.le_refl _) gc1.pre.1.1.1 gc1.pre.1.1.2.1, fun q hq ↦ hac.idx q (hrdi ▸ hq)⟩
-  refine Eventually.monoR (At2.callRS (Stp := AtAllocFailure) hA hm hpc
+  refine Eventually.monoR (At2.callRS (Stp := AllocAbort) hA hm hpc
     (Pc := fun m ↦ (InsIn C (S - insertFrame) m ∧ BasePre C.rt (S - insertFrame) σc (hN g) (t.regrow i) m) ∧
       2 * ((t.regrow i).len + 1) ≤ (t.regrow i).slots.size)
     (Qc := InsertPost C.rt (S - insertFrame) σc (hN g) (t.regrow i))
@@ -559,7 +560,7 @@ theorem stepR (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hS : inser
 
 /-- **The re-insertion loop**: from `100`, a stop or `107`. -/
 theorem loop_run (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hS : insertFrame ≤ S) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st)
+    (hstop : ∀ st, AllocAbort st → R st)
     (hk : ∀ g st, AtI k S σ m0 (hc.blocks t.slots.size) kC (PK C.rt S σ hc t m0) g st →
       Eventually C.tr R st) :
     ∀ g st, AtI k S σ m0 (hc.blocks t.slots.size) rC (PR C.rt S σ hc t m0) g st →

@@ -259,6 +259,10 @@ sym_walk s18 := run code (jumpTable code) [] 18 stopS
 sym_walk s177 := run code (jumpTable code) [] 177 stopS
 sym_walk s181 := run code (jumpTable code) [] 181 stopS
 
+/-- `handle_error` gets a layout's alignment in RDI. -/
+public theorem s177_rdi : ∃ v, s177.S0.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0 := ⟨_, rfl, by decide⟩
+public theorem s181_rdi : ∃ v, s181.S0.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0 := ⟨_, rfl, by decide⟩
+
 
 @[expose] public section
 

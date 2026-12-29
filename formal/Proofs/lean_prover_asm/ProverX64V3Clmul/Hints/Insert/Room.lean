@@ -311,8 +311,8 @@ theorem entry_step (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hpre 
         Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (by omega), Nat.div_eq_of_lt hlt,
         Nat.zero_mod]
     exact (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [g0_17]; exact hac.frame hC hrt.1.1 hrt.1.2.1 (by omega)) hm wE_S3_rsp s18
-        (L := stopEntries) (by simp [stopEntries]) hpc).monoR
-      fun _ h ↦ hstop hg h58 _ h
+        hpc).monoR
+      fun _ h ↦ hstop hg h58 _ ⟨_, by simp [stopEntries], h.1⟩
 
 omit [Host] in
 /-- `place` keeps the slot count. -/
