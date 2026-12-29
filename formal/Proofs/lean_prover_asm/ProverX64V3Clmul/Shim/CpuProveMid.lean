@@ -53,7 +53,7 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
   subst hr9
   have hS' : Sc + frameSize ≤ S := hS
   rw [show Kraken.label! cpuProveLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  refine (entry_step_and (K := fun _ ↦ True) (XR := XR) hp (fun _ _ _ _ _ _ _ ↦ trivial) hex hS' hpre).mono fun st h ↦ ?_
+  refine (entry_step_and (K := fun _ ↦ True) (Ex := Ex) (XR := XR) hp (fun _ _ _ _ _ _ _ ↦ trivial) (hex σ0 program bl) hS' hpre).mono fun st h ↦ ?_
   rcases h with ⟨h, -⟩ | h | ⟨g, h⟩
   · exact absurd hρ h
   · exact .inl h

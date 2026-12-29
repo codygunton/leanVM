@@ -802,10 +802,13 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
   exact fixedG_reg m0 frameSize r
 
 /-- **The entry's walk**: a rate outside `1..=4` returns `InvalidRate`; else the call of
-`execute_with`. -/
+`execute_with`. `hex`: the contract of `execute_with` for this program (`ExecuteWithFromAnd` at `program`). -/
 theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
     (hEx : ∀ m d ebl kbl, Ex bl m d ebl kbl → ∀ e, (runOf C x program).1 = .ok e → K d.dmem)
-    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
+    (hex : ∀ m, ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        ExecuteWithPostB (Ex bl m st.data) C XR rt Sc σ0 x program m st.data) ∨ Stp st)
+        ⟨m, Kraken.label! executeWithLabel⟩)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
     Eventually (step1 Host.exe) (fun st' ↦ (¬ (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) ∧ Done C rt S σ0 m0 x program st') ∨ Stp st' ∨
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
@@ -976,7 +979,7 @@ theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → 
           decide
     refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
       (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m)
-      (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') (hex σ0 program bl)
+      (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') hex
       ⟨hPre, ⟨hk1r.off, fun _ h ↦ .inl h⟩, hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩ rfl
       (σ := []) (res := []) (resM := [(0, 8, 20), (0, 16, 21), (0, 24, 22)]) (p := 4)
       (lim := [(0, 0, frameSize)]) (clim := [(0, 8, 32), (0, 384, 680)]) (cp := [])
@@ -1355,7 +1358,7 @@ theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K (fun _ _ ↦ True) XR C rt σ0 m0 x program 384) g' st'
         (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ :=
   (entry_step_and (Ex := fun _ _ d _ _ ↦ ∀ e, (runOf C x program).1 = .ok e → K d.dmem) hp
-    (fun _ _ _ _ h ↦ h) (fun σ p b m h ↦ (hex σ p b m h).mono fun _ h ↦ h.imp_left fun ⟨a, b, c, hk⟩ ↦ ⟨a, b, by
+    (fun _ _ _ _ h ↦ h) (fun m h ↦ (hex σ0 program bl m h).mono fun _ h ↦ h.imp_left fun ⟨a, b, c, hk⟩ ↦ ⟨a, b, by
       obtain ⟨σ', h1, h2, h3, h4, ebl, kbl, h5⟩ := c
       exact ⟨σ', h1, h2, h3, h4, ebl, kbl, hk, h5⟩⟩) hS hpre).mono
     fun _ h ↦ h.imp (·.2) (·.imp_right fun ⟨g, h⟩ ↦ ⟨g, h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born,
