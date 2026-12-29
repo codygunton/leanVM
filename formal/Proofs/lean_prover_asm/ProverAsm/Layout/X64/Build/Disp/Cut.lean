@@ -26,16 +26,17 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' σ1 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' σ1 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
     {a : BuildArgs} {k : Nat}
   {m0 d d' : MachineData} {l l' l1 : Nat → BitVec 64 × Nat} {fr fr' : List (BitVec 64 × Nat)}
       {Ex Ex' : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- **Two states along the build agree** on a byte of the start's regions that is none of the frame, of the slot below
 it, of `IN_TASK`, and of what the build gave back. -/
-theorem kept_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
-    (P' : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr' Ex' σ' d')
+theorem kept_same (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
+    (P' : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr' Ex' σ' d')
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) (hfr : ¬ InRegions fr q ∧ ¬ InRegions fr' q)
     (hEx : ¬ Ex q ∧ ¬ Ex' q)
       (hf : ¬ Fragment.InFrag m0 2888 q)
@@ -57,8 +58,8 @@ theorem kept_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
   exact (P'.same q (hx hfr.2 hEx.2)).trans (P.same q (hx hfr.1 hEx.1)).symm
 
 /-- **`IN_TASK`'s byte** is a job's byte. -/
-theorem JobByte.inTask (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
+theorem JobByte.inTask (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
     (hq : InRange (tb + addrOf inTaskDtpoffLabel) 1 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by
   obtain ⟨-, h2, h3⟩ := P.inTask h hS8 hq

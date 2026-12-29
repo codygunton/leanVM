@@ -25,7 +25,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc
+    : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
   {Stp : MachineState → Prop} [StopOk Stp a]
@@ -35,7 +36,8 @@ theorem ofNat_inj {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 n) (hn : n 
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
 /-- **An output or input word's buffer** (ghosts from 101 and 137), as its `Vec` says it. -/
-theorem vec_ghost (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
+theorem vec_ghost (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb
+    (tb + addrOf inTaskDtpoffLabel) m0) g st)
     {r j i : Nat} {p : BitVec 64} {n : Nat}
     (hw : (⟨r, 24 * i + 8, 8, .var j⟩ : Write) ∈ c1552.words) (hv : VecAt st.data.dmem
     (off ((c1552.envAt cd g st.data).base r) (24 * i)) p n) : g j = p := by
@@ -56,12 +58,12 @@ theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
   rfl
 
 /-- **From D2's end**: the words' windows redirected, `q_keccak`'s taken. -/
-theorem first_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem first_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
+    (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
   obtain ⟨⟨hB0, b, wins, hsp, σ, ba, P0, hb⟩, h91⟩ := hA.p
-  have hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data := ⟨hB0, h91⟩
+  have hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data := ⟨hB0, h91⟩
   have hP := P0.toL h
   have hsz := hb.wins.1
   obtain ⟨h96, h61⟩ := hB.steps
@@ -216,11 +218,11 @@ theorem first_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool w
     all_goals rw [hs1] at hs; rcases hs with hs | hs <;> cases hs
 
 /-- **Spare slot `k`.** -/
-theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem slot_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hk : k < 49)
-    (hA : AtT cd m0 (c1781 k) (PW rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
-    Eventually (step1 Host.exe) (AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
+    (hA : AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
+    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
   obtain ⟨hB, b, wins, hsp, hsz, hle, -, h204, ⟨hkn, h202, h203⟩, σ, ba, hP, hb⟩ := hA.p
   obtain ⟨h96, h61⟩ := hB.steps
   have hs0 : 0 < stepsOf a := Nat.two_pow_pos _
@@ -341,24 +343,27 @@ theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp
 
 /-- **The facts with `build`'s windows**: `wins` are `split_stack`'s, `q_keccak`'s window (at ghost 204) holds the
 states; `X` says more. -/
-@[expose] def PV (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+@[expose] def PV (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (X : RtState → BufAddrs → Bufs → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ ∃ b wins,
+  BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ ∃ b wins,
     splitStack (bufs0 (g 94).toNat (stepsOf a)) a.stackLayout.placements = some (b, wins) ∧ wins.size = nCols ∧
     qkeccakSlots * stepsOf a ≤ (wins.getD 5 Win.empty).len ∧ g 204 = g 95 + BitVec.ofNat 64
         (8 * (wins.getD 5 Win.empty).off) ∧
-    ∃ σ ba, PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d ∧
+    ∃ σ ba, PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
+        (fun _ ↦ False) σ d ∧
       BufMem σ0 m0 a g ba b (spareWindows (winsV (stepsOf a) wins) (wins.getD 5 Win.empty) (stepsOf a)) σ d ∧ X σ ba b d
 
 /-- No more said. -/
 abbrev noX : RtState → BufAddrs → Bufs → MachineData → Prop := fun _ _ _ _ ↦ True
 
-theorem loop_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_run (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
-    ∀ n k st, 49 - k < n → AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe) (fun st ↦
-      (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ Stp st) st := by
+    ∀ n k st, 49 - k < n → AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe)
+        (fun st ↦
+      (∃ g, AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ Stp st) st := by
   intro n
   induction n with
   | zero => intro k st hn; omega
@@ -372,10 +377,11 @@ theorem loop_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp 
     · exact .done _ (.inr hx)
 
 /-- **S3's windows, run**: from D2's end to 1790, or a stop. -/
-theorem wins_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem wins_run (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨
+    (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790
+        (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨
         Stp st) st :=
   Eventually.bind (first_step (Stp := Stp) hp h hS8 hA) fun st1 h1 ↦ loop_run hp h hS8 _ 0 st1 (Nat.lt_succ_self _) h1
 

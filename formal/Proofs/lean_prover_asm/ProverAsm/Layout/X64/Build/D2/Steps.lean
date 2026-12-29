@@ -25,27 +25,30 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64} {sc
+    : Scratches}
     {a : BuildArgs} {k : Nat}
   {tb : BitVec 64} {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
       {st st1 : MachineState} {J : Nat}
 
 /-- D2's facts, for the thread's block `tb`. -/
-abbrev TailT (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+abbrev TailT (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (k : Nat) (tb : BitVec 64)
     (m0 : MachineData) (J : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Tail rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0 J g d
+  Tail cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0 J g d
 
 /-- **D2's facts across writes** in the frame, in `IN_TASK`, on the callees' stack, and in the rest's words from `J` on.
 -/
-theorem Tail.write (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem Tail.write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {d d1 : MachineData}
-    (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g d) (hJ : J ≤ (g 183).toNat) (hdf : d1.df = d.df)
+    (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g d) (hJ : J ≤ (g 183).toNat) (hdf : d1.df = d.df)
     (hk : Kept d.dmem d1.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d1.dmem W)
     (hW : ∀ q, W q → (Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ scratchRet m0 S q) ∨
       ∃ i, J ≤ i ∧ i < (g 183).toNat ∧ InRange (g 182 + BitVec.ofNat 64 (8 * i)) 8 q) {J' : Nat}
-    (hz : ∀ i < J', J ≤ i → WordAt d1.dmem (g 182 + BitVec.ofNat 64 (8 * i)) 8 0) : TailT rt S σ0 T pool wp cell sc a k
+    (hz : ∀ i < J', J ≤ i → WordAt d1.dmem (g 182 + BitVec.ofNat 64
+        (8 * i)) 8 0) : TailT cold rt S σ0 T pool wp cell sc a k
     tb m0 J' g d1 := by
   have lo : ∀ {q}, σ0.own q ∨ Unm m0 q → ¬ (Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
       scratchRet m0 S q) := fun hq hx ↦
@@ -89,14 +92,15 @@ theorem Tail.write (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
         omega
 
 /-- **An edge of D2.** -/
-theorem edge_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem edge_step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT k m0 A P g st)
-    (hAr : A.rs = rsE) (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g st.data) (hJ : J ≤ (g 183).toNat) {lf : Leaf}
+    (hAr : A.rs = rsE) (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g st.data) (hJ : J ≤
+        (g 183).toNat) {lf : Leaf}
     {t : Tgt}
     (ho : oldTo 260 A tgtD lf = true) (hs : lf.stop = .at t.e.B.i) (ht : tgtD t.e.B.i = some t) (hn : t.na = [] ∧
     t.nb = [] ∧ t.e.res = [] ∧ t.e.resM = [])
     (hok : edgeT A limF t lf.S = true) (hl : lf.Holds (A.envAt k g st.data) k st1) :
-    AtT k m0 t.e.B (fun g' d ↦ TailT rt S σ0 T pool wp cell sc a k tb m0 J g' d ∧ (∀ j < 260, g' j = g j) ∧
+    AtT k m0 t.e.B (fun g' d ↦ TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g' d ∧ (∀ j < 260, g' j = g j) ∧
       g' = gOf (σB t.e lf.S) (A.envAt k g st.data)) (gOf (σB t.e lf.S) (A.envAt k g st.data)) st1 := by
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hs] at hpc
@@ -110,7 +114,7 @@ theorem edge_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
     fun i hi hij ↦ absurd hi (by omega)).congr he
 
 /-- The rest's length: `q`'s block does not wrap around. -/
-theorem rest_le (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g st.data) : (g 183).toNat ≤ 2 ^ 61 := by
+theorem rest_le (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g st.data) : (g 183).toNat ≤ 2 ^ 61 := by
   rcases Nat.eq_zero_or_pos (g 183).toNat with h0 | h0
   · omega
   · obtain ⟨placed, h1, h2, σ, P, hl, -⟩ := H.word h0
@@ -121,13 +125,15 @@ omit [Host] in
 theorem self_ofNat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The loop's facts** at task `t`: the ghost, a task left, the chunks before it zeroed. -/
-abbrev LoopAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+abbrev LoopAt (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (k : Nat) (tb : BitVec 64)
     (m0 : MachineData) (t J : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  TailT rt S σ0 T pool wp cell sc a k tb m0 J g d ∧ g 260 = BitVec.ofNat 64 t ∧ t < nT (g 183).toNat ∧ J ≤ (g 183).toNat
+  TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g d ∧ g 260 = BitVec.ofNat 64 t ∧ t < nT (g 183).toNat ∧ J ≤
+      (g 183).toNat
 
 /-- A word of the rest is loose and in `q`'s block. -/
-theorem word_loose (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g st.data) {i : Nat} (hi : i < (g 183).toNat)
+theorem word_loose (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g st.data) {i : Nat} (hi : i < (g 183).toNat)
     {q : BitVec 64}
     (hq : InRange (g 182 + BitVec.ofNat 64 (8 * i)) 8 q) : InRange (g 95) (8 * (g 94).toNat) q ∧
     (σ0.own q ∨ Unm m0 q) := by
@@ -139,16 +145,16 @@ theorem word_loose (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g st.data) 
   exact ⟨this, ho _ this⟩
 
 /-- **A chunk's `memset`**, from the leaf that calls it. -/
-theorem memset_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem memset_step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec Sr) {t : Nat}
-    (hA : AtT k m0 cMS (LoopAt rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) {lf : Leaf}
+    (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) {lf : Leaf}
     (ho : oldTo 260 cMS tgtD lf = true)
     (hstop : lf.stop = .call "memset" 1226) (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrdi : lf.S.reg .rdi = some atU)
     (hrdx : lf.S.reg .rdx = some bytesU)
     (hrsi : lf.S.reg .rsi = some (.lit 0)) (hσ : σB { B := cMR, call := some "memset" } lf.S = [])
     (hok : callT cMS limF { e := { B := cMR, call := some "memset" } } lf.S = true)
     (hl : lf.Holds (cMS.envAt k g st.data) k st1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt rt S σ0 T pool wp cell sc a k tb m0 t
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g 183).toNat)) g' st2 ∧
       g' 183 = g 183) st1 := by
   have hS8 : 8 ≤ S := by omega
@@ -169,7 +175,7 @@ theorem memset_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBui
   have hk01 := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf (callT_writes hok)
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := H.base.base.2.2.2.1
-  have H1 : TailT rt S σ0 T pool wp cell sc a k tb m0 (65536 * t) g st1.data :=
+  have H1 : TailT cold rt S σ0 T pool wp cell sc a k tb m0 (65536 * t) g st1.data :=
     H.write h hS8 hJ hm.df hk01 hso (fun q hq ↦ .inl ((inLimF h hA rfl rfl h56 hq).imp_right .inl)) fun i hi hij ↦
         absurd hi (by omega)
   -- The chunk's bytes.
@@ -207,7 +213,8 @@ theorem memset_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBui
     rw [hrsp1]
     exact Nat.lt_of_lt_of_le (inR _ hi) (by decide)
   obtain ⟨o1, -⟩ := oldTo_spec ho (.inr (.inl ⟨_, hstop⟩)) (t := { e := { B := cMR, call := some "memset" } }) rfl
-  refine (hA.call (P' := fun g' d ↦ LoopAt rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1)) (g 183).toNat)
+  refine (hA.call (P' := fun g' d ↦ LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1))
+      (g 183).toNat)
       g' d ∧ g' 183 = g 183)
     hm hok hpc rfl hms hmp fun st2 hq ↦ ?_).mono fun st2 ⟨g', _, hA'⟩ ↦ ⟨g', hA'.imp hA'.p.1, hA'.p.2⟩
   obtain ⟨⟨⟨dm, ⟨-, hz, hs1, hsv⟩, hs2⟩, hk12⟩, hdf2⟩ := hq

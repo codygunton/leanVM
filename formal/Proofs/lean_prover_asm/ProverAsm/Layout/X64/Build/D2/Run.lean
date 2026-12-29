@@ -24,22 +24,24 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64} {sc
+    : Scratches}
     {a : BuildArgs} {k : Nat}
   {tb : BitVec 64} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **D2's end**: the facts after it. -/
-abbrev EndAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+abbrev EndAt (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (k : Nat) (tb : BitVec 64)
     (m0 : MachineData) (st : MachineState) : Prop :=
-  ∃ g, AtT k m0 c1552 (PSk rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
+  ∃ g, AtT k m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
 
 /-- The loop's body, from its head to its `memset`. -/
-theorem body_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec Sr) {t : Nat}
-    (hA : AtT k m0 cMS (LoopAt rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt rt S σ0 T pool wp cell sc a k tb m0 t
+    (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) :
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g 183).toNat)) g' st2 ∧
       g' 183 = g 183) st := by
   obtain ⟨H, h260, htn, hJ⟩ := hA.p
@@ -47,7 +49,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp 
   obtain ⟨n, hnd⟩ : ∃ n, n = (g 183).toNat := ⟨_, rfl⟩
   have hlt : 65536 * t < (g 183).toNat := by unfold nT at htn; omega
   -- the `div`'s quotient and remainder as ghosts 261 and 262
-  have keep : ∀ {g' : Nat → BitVec 64}, (∀ j < 261, g' j = g j) → LoopAt rt S σ0 T pool wp cell sc a k tb m0 t
+  have keep : ∀ {g' : Nat → BitVec 64}, (∀ j < 261, g' j = g j) → LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
       (65536 * t) g' st.data := fun he ↦
     ⟨H.congr fun j hj ↦ he j (by omega), (he 260 (by omega)).trans h260, by rw [he 183 (by omega)]; exact htn, by
         rw [he 183 (by omega)]; exact hJ⟩
@@ -67,7 +69,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp 
   have fin : ∀ {S : SState} {i : Nat} {st1 : MachineState}, walkT cMS cutsD2 limF false tgtD chkM i (afterD S) = true →
       st1.pc = Host.addrOf (k + i) →
       Match (cMS.envAt k g1 st.data) (afterD S) st1.data → Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR
-          (LoopAt rt _ σ0 T pool wp cell sc a k tb m0 t
+          (LoopAt cold rt _ σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g1 183).toNat)) g' st2 ∧ g' 183 = g1 183) st1 := fun hw hpc hm ↦ by
     refine AtT.walk hp hA1 hw hpc hm fun lf hc hlf st' hl ↦ ?_
     unfold chkM at hc
@@ -141,13 +143,13 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp 
           rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms'
 
 /-- After a chunk: the next task, or D2's end. -/
-theorem next_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {t : Nat}
-    (hA : AtT k m0 cMR (LoopAt rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1)) (g 183).toNat)) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT k m0 cMS (LoopAt rt S σ0 T pool wp cell sc a k tb m0 (t + 1)
+    (hA : AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1)) (g 183).toNat)) g st) :
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 (t + 1)
         (65536 * (t + 1))) g' st2 ∧
-      g' 183 = g 183) ∨ EndAt rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
+      g' 183 = g 183) ∨ EndAt cold rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
   obtain ⟨H, h260, htn, hJ⟩ := hA.p
   have hn := rest_le H
   refine AtT.walk hp hA next_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
@@ -183,12 +185,13 @@ theorem next_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp 
   · rcases hc with ⟨hs, -⟩ | ⟨⟨hs, -⟩, -⟩ <;> rw [hs] at h' <;> rcases h' with h' | h' <;> cases h'
 
 /-- **The inline loop**, by the tasks left. -/
-theorem loop_run (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec Sr) :
-    ∀ m t g st, nT (g 183).toNat - t < m → AtT k m0 cMS (LoopAt rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st
+    ∀ m t g st, nT (g 183).toNat - t < m → AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
+        (65536 * t)) g st
         →
-      Eventually (step1 Host.exe) (EndAt rt S σ0 T pool wp cell sc a k tb m0) st := by
+      Eventually (step1 Host.exe) (EndAt cold rt S σ0 T pool wp cell sc a k tb m0) st := by
   intro m
   induction m with
   | zero => intro t g st hm; omega
@@ -205,7 +208,7 @@ theorem loop_run (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp c
     · exact .done _ h2
 
 /-- **The caller's word** at `472(%rsp)` is as at the start at a cut whose frame says so. -/
-theorem pub_word (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem pub_word (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 A P g st) (h0 : A.rs[0]? = some (17, 2888 + 8))
     (hb : 0 ∉ A.born) (hro : 0 ∉ A.ro)
@@ -256,13 +259,13 @@ theorem pub_word (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
     · exact unm_none hx hm
 
 /-- **From S2's end** to the publication, with two threads, or inline to D2's end. -/
-theorem start_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
-    (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PE rt S σ0 T pool wp cell sc a k tb
+    (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt cold rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (2 ≤ T ∧ ∃ g', 0 < (g' 183).toNat ∧
-        AtT k m0 c1066 (TailT rt S σ0 T pool wp cell sc a k tb m0 0) g' st2) ∨
-      EndAt rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
+    Eventually (step1 Host.exe) (fun st2 ↦ (2 ≤ threadsOf cold T ∧ ∃ g', 0 < (g' 183).toNat ∧
+        AtT k m0 c1066 (TailT cold rt S σ0 T pool wp cell sc a k tb m0 0) g' st2) ∨
+      EndAt cold rt S σ0 T pool wp cell sc a k tb m0 st2) st := by
   have hS8 : 8 ≤ S := by omega
   have hA := At2.update hA (j := 91) (x := pubW m0) (by decide) (by decide) (by decide +kernel) (fun _ ↦ Iff.rfl)
       (pe_set91 hA.p)
@@ -270,7 +273,7 @@ theorem start_step (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp
   generalize setG g 91 (pubW m0) = g at hA hg
   have h91 : g 91 = pubW m0 := hg
   have H := Tail.of_PE h hA.p h91
-  have hA : AtT k m0 c1038T (PE rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
+  have hA : AtT k m0 c1038T (PEAt cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st :=
       ((At2.toT rfl hA).addWords fun w hw i hi ↦
         pub_word h hS8 (A := c1038) hA rfl (by decide) (by decide) (by decide +kernel) h91 w hw i hi).addAlias alC fun q
             r z hq ↦ by

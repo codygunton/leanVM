@@ -8,17 +8,22 @@ public import ProverAsm.Model.Witness.Columns.Model
 /-!
 # What `split_stack` (S2) leaves at the pad tail's dispatch (D2) (x86-64)
 
-**The regions of all later cuts** (`rsE`): the dispatch's (0 to `rD - 1`, S1's and `.LCPI325_0`), the output words' `Vec`s (`rOut`), the input
-words' (`rIn`), `.LCPI325_1` (`rCon1`), the windows (`rWin`). A later cut can add regions from `rE` on; it does not change these. No region is
+**The regions of all later cuts** (`rsE`): the dispatch's (0 to `rD - 1`, S1's and `.LCPI325_0`), the output words'
+`Vec`s (`rOut`), the input
+words' (`rIn`), `.LCPI325_1` (`rCon1`), the windows (`rWin`). A later cut can add regions from `rE` on; it does not
+change these. No region is
 the pool: with one thread there is none. `rsE` is the regions of `c1038` (`c1038_rs`).
 
 `PE` is the facts at `c1038` (`.LBB325_164`, 1038), where S2 ends and D2 starts, for every thread count:
 
-- the start's ghosts (`PB`), the thread's block (ghost 23), `TOPOLOGY`'s counts (84, 85), the constants' places (87, 165);
+- the start's ghosts (`PB`), the thread's block (ghost 23), `TOPOLOGY`'s counts (84, 85), the constants' places (87,
+165);
 - `g_powers`' buffer holds its words (`Done`);
 - the runtime and the pool from the start (`Past`): S2 does not dispatch, and changes no worker's line;
-- the model: `q`'s length `committed_len` (ghost 94), `carve`'s windows on `placedOrder`, `q`'s rest at ghosts 182 and 183, the steps (96);
-- the buffers and the windows in memory (`BufMem`): the blocks are handed out along the fragment (`FreshK`), and with `g_powers`' buffer they are
+- the model: `q`'s length `committed_len` (ghost 94), `carve`'s windows on `placedOrder`, `q`'s rest at ghosts 182 and
+183, the steps (96);
+- the buffers and the windows in memory (`BufMem`): the blocks are handed out along the fragment (`FreshK`), and with
+`g_powers`' buffer they are
   pairwise apart (`blocksE`).
 
 `PS` is the same after D2: `splitStack`'s buffers, with the tail zeroed. D2 has to give it.
@@ -94,7 +99,8 @@ def BufsAt (d : DataMem) (ba : BufAddrs) (b : Bufs) : Prop :=
 /-- `build`'s slots of each output and input word: `2^{taus[KECCAK]}`. -/
 def stepsOf (a : BuildArgs) : Nat := 2 ^ a.stackLayout.taus.getD opKeccak 0
 
-/-- **`build`'s buffers before `split_stack`**: `qLen` unwritten slots of the stack, `steps` of each output and input word. -/
+/-- **`build`'s buffers before `split_stack`**: `qLen` unwritten slots of the stack, `steps` of each output and input
+word. -/
 def bufs0 (qLen steps : Nat) : Bufs :=
   ⟨Array.replicate qLen none, Array.replicate keccakOutputWords (Array.replicate steps none),
     Array.replicate keccakInputWords (Array.replicate steps none)⟩
@@ -105,16 +111,19 @@ def BlockApart (x y : BitVec 64 × Nat) : Prop := ∀ q, InRange x.1 x.2 q → �
 /-- `g_powers`' buffer: its `n` words (ghost 26) at ghost 22. -/
 def gbOf (g : Nat → BitVec 64) : BitVec 64 × Nat := (g 22, 8 * (g 26).toNat)
 
-/-- The blocks of the build from S2's end on: `g_powers`' buffer, the two arrays of `Vec`s, the windows, the model's buffers. -/
+/-- The blocks of the build from S2's end on: `g_powers`' buffer, the two arrays of `Vec`s, the windows, the model's
+buffers. -/
 def blocksE (g : Nat → BitVec 64) (ba : BufAddrs) (b : Bufs) : List (BitVec 64 × Nat) :=
   gbOf g :: (g 98, 864) :: (g 99, 648) :: (g 173, 16 * nCols) :: ba.blocks b
 
 /-- A `Vec` of `len` words at `x` whose capacity is its length. -/
 def VecX (d : DataMem) (x ptr : BitVec 64) (len : Nat) : Prop := VecAt d x ptr len ∧ UsizeAt d x len
 
-/-- **The model's buffers `b` and windows `wins` in memory**, at the addresses `ba`, with the runtime at `σ` in `d`: `q` at ghost 95; output word
+/-- **The model's buffers `b` and windows `wins` in memory**, at the addresses `ba`, with the runtime at `σ` in `d`:
+`q` at ghost 95; output word
 `w`'s buffer is the pointer of the `Vec` at `24 w` into ghost 98, input word `v`'s at `24 v` into ghost 99. -/
-structure BufMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64) (ba : BufAddrs) (b : Bufs) (wins : Array Win)
+structure BufMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
+    (ba : BufAddrs) (b : Bufs) (wins : Array Win)
     (σ : RtState) (d : MachineData) : Prop where
   q : ba.q = g 95
   words : ∀ w < keccakOutputWords, VecX d.dmem (off (g 98) (24 * w)) (ba.words w) (stepsOf a)
@@ -129,10 +138,12 @@ structure BufMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildAr
 section
 variable [Host]
 
-/-- **What all facts from S2's end on have**: the start's ghosts, the constants' places, the steps (ghost 96), `g_powers`' words,
+/-- **What all facts from S2's end on have**: the start's ghosts, the constants' places, the steps (ghost 96),
+`g_powers`' words,
 the memory's length's trailing zeros (ghost 100), the addresses of
 `q` (ghost 95) and of the words' arrays (ghosts 98, 99). -/
-structure BaseE (T k : Nat) (a : BuildArgs) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure BaseE (T k : Nat) (a : BuildArgs) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64)
+    (d : MachineData) : Prop where
   base : PB k it m0 g d
   tls : g 23 = tb
   counts : (g 84).toNat + (g 85).toNat = T
@@ -149,10 +160,12 @@ variable (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) 
     (sc : Scratches) (a : BuildArgs) (k : Nat)
   (tb it : BitVec 64) (m0 : MachineData)
 
-/-- **The facts at `c1038`**, S2's end: `q`'s rest starts at ghost 182, past the `placed` slots, and has ghost 183 slots. -/
+/-- **The facts at `c1038`**, S2's end: `q`'s rest starts at ghost 182, past the `placed` slots, and has ghost 183
+slots. -/
 def PEAt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseE (threadsOf cold T) k a tb it m0 g d ∧ ∃ wins placed,
-    carve (g 94).toNat (placedOrder a.stackLayout.placements) (Array.replicate a.stackLayout.placements.length Win.empty) 0 = some (wins, placed) ∧
+    carve (g 94).toNat (placedOrder a.stackLayout.placements)
+        (Array.replicate a.stackLayout.placements.length Win.empty) 0 = some (wins, placed) ∧
     g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ (g 183).toNat = (g 94).toNat - placed ∧
     ∃ σ ba, PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d ∧ BufMem σ0 m0 a g ba (bufs0 (g 94).toNat (stepsOf a))
         wins σ d
@@ -162,17 +175,20 @@ abbrev PE (g : Nat → BitVec 64) (d : MachineData) : Prop := PEAt none rt S σ0
 
 /-- **The facts after D2**: `splitStack`'s buffers and windows. -/
 def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseE T k a tb it m0 g d ∧ ∃ b wins, splitStack (bufs0 (g 94).toNat (stepsOf a)) a.stackLayout.placements = some (b, wins) ∧
-    ∃ σ ba, Past rt S σ0 T pool wp cell sc a it m0 σ d ∧ BufMem σ0 m0 a g ba b wins σ d
+  BaseE (threadsOf cold T) k a tb it m0 g d ∧ ∃ b wins, splitStack (bufs0 (g 94).toNat
+      (stepsOf a)) a.stackLayout.placements = some (b, wins) ∧
+    ∃ σ ba, PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d ∧ BufMem σ0 m0 a g ba b wins σ d
 
 end
 
 /-! ## What the parts from S2's end on give -/
 
 section
-variable [Kraken.Labels] {σ0 σ : RtState} {m0 d : MachineData} {a : BuildArgs} {g : Nat → BitVec 64} {ba : BufAddrs} {b : Bufs} {wins : Array Win}
+variable [Kraken.Labels] {σ0 σ : RtState} {m0 d : MachineData} {a : BuildArgs} {g : Nat → BitVec 64} {ba : BufAddrs} {b
+    : Bufs} {wins : Array Win}
 
-/-- A byte of a block is the runtime's at the start or was not data memory then, so no cut's region from the start holds it. -/
+/-- A byte of a block is the runtime's at the start or was not data memory then, so no cut's region from the start
+holds it. -/
 theorem BufMem.byte (h : BufMem σ0 m0 a g ba b wins σ d) {x : BitVec 64 × Nat} (hx : x ∈ blocksE g ba b) {q : BitVec 64}
     (hq : InRange x.1 x.2 q) : x ∈ σ.live ∧ (σ0.own q ∨ Unm m0 q) ∧ (d.dmem.get? q).isSome := by
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq

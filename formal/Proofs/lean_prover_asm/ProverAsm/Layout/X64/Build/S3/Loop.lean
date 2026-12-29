@@ -82,18 +82,19 @@ theorem rest0_eval (h93 : E.vars 93 = BitVec.ofNat 64 l) (h96 : E.vars 96 = BitV
 end
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc
+    : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **After the windows' walk**: the loop at slot `k`, its end, or a stop. -/
-@[expose] def AfterW (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+@[expose] def AfterW (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=
-  (k < 49 ∧ ∃ g, AtT cd m0 (c1781 k) (PW rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) ∨
-    (∃ g, AtT cd m0 c1790 (PW rt S σ0 T pool wp cell sc a cd tb m0 (fun _ qk ↦ k = nSp (stepsOf a) qk) k) g st) ∨
+  (k < 49 ∧ ∃ g, AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) ∨
+    (∃ g, AtT cd m0 c1790 (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (fun _ qk ↦ k = nSp (stepsOf a) qk) k) g st) ∨
     Stp st
 
 omit [Host] in
@@ -106,14 +107,16 @@ theorem tgtW_plain {i : Nat} {t : Tgt} (h : tgtW k i = some t) : t.na = [] ∧ t
   · cases h
 
 /-- **To a cut of the windows' walks**, `k` slots handed out there. -/
-theorem wins_to (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem wins_to (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
+    (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) (hB : BaseK (threadsOf cold T) cd a tb
+        (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     {σ : RtState} {ba : BufAddrs}
     {b : Bufs} {wins w0 : Array Win} (hsp : splitStack (bufs0 (g 94).toNat (stepsOf a)) a.stackLayout.placements = some
     (b, wins)) (hsz : wins.size = nCols)
     (hle : qkeccakSlots * stepsOf a ≤ (wins.getD 5 Win.empty).len)
-    (hP : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st.data)
+    (hP : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
+        (fun _ ↦ False) σ st.data)
     (hb : BufMem σ0 m0 a g ba b w0 σ st.data) {lf : Leaf} {st1 : MachineState} (hl : lf.Holds (A.envAt cd g st.data) cd
     st1) {t : Tgt}
     (ht : tgtW k t.e.B.i = some t) (hs : lf.stop = .at t.e.B.i) (hok : edgeT A lim3 t lf.S = true)
@@ -132,7 +135,8 @@ theorem wins_to (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLo
     (hk : k ≤ nSp (stepsOf a) (wins.getD 5 Win.empty)) {X : (Nat → BitVec 64) → Win → Prop}
     (h204 : gOf (σB t.e lf.S) (A.envAt cd g st.data) 204 = g 95 + BitVec.ofNat 64 (8 * (wins.getD 5 Win.empty).off))
     (hX : X (gOf (σB t.e lf.S) (A.envAt cd g st.data)) (wins.getD 5 Win.empty)) :
-    AtT cd m0 t.e.B (PW rt S σ0 T pool wp cell sc a cd tb m0 X k) (gOf (σB t.e lf.S) (A.envAt cd g st.data)) st1 := by
+    AtT cd m0 t.e.B (PW cold rt S σ0 T pool wp cell sc a cd tb m0 X k) (gOf (σB t.e lf.S)
+        (A.envAt cd g st.data)) st1 := by
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hs] at hpc
   obtain ⟨n1, n2, n3, n4⟩ := tgtW_plain ht

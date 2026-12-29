@@ -48,7 +48,7 @@ theorem build_cut {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb sc 
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m c1856
-      (S3.PD rt S σ T pool wp cell sc a cd tb m) g st) ∨ FailStop st)
+      (S3.PD none rt S σ T pool wp cell sc a cd tb m) g st) ∨ FailStop st)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hl : ProverAsm.Statement.Keccak.linearStack = 40984 := rfl
   obtain ⟨Sl, hSl⟩ : ∃ Sl, Sl = max Sr ProverAsm.Statement.Keccak.linearStack := ⟨_, rfl⟩
@@ -74,7 +74,7 @@ theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool w
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m c1856
-      (S3.PD rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m) cd tb m) g st) ∨ FailStop st)
+      (S3.PD none rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m) cd tb m) g st) ∨ FailStop st)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
   exact build_cut F.buildPre ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory,

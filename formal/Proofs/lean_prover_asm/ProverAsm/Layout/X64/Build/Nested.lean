@@ -37,7 +37,7 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ0 σw : RtState} {T : Na
 def stackQ (m : MachineData) : BitVec 64 × BitVec 64 := (BitVec.ofNat 64 (frameWord m 904), stackBuf m)
 
 /-- They are the cut's ghosts. -/
-theorem cut_stack (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s) :
+theorem cut_stack (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
     (g 94, g 95) = stackQ s.data := by
   have hrsp : rspOf s.data = rspOf m0 := rsp_cut hA rfl rfl
   have r0 : (c1856.envAt cd g s.data).base 0 = Fragment.fragBase m0 := ProverAsm.Commit.X64.Keep.base0 hA rfl s.data
@@ -83,7 +83,7 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
     (hτ : TausFit a.layout) (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
-    (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s)
+    (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s)
     (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data) :
     Eventually (step1 Host.exe) (fun joined ↦ Stp joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
       KsAt joined.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧

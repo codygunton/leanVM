@@ -20,22 +20,24 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
   {Stp : MachineState → Prop}
 
 /-- **The facts after `block_lanes_into`** (1829). -/
-@[expose] def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+@[expose] def PL (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ L, RowsAt a L g ∧ g 215 = BitVec.ofNat 64 (64 - L) ∧ Past3 a L ∧ PV rt S σ0 T pool wp cell sc a cd tb m0
+  ∃ L, RowsAt a L g ∧ g 215 = BitVec.ofNat 64 (64 - L) ∧ Past3 a L ∧ PV cold rt S σ0 T pool wp cell sc a cd tb m0
     (PadAt σ0 T sc m0 g) g d
 
 /-- **`block_lanes_into`'s call**, from the leaf that calls it. -/
-theorem lanes_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem lanes_step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
-    (hA : AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) {lf : Leaf} {t : Tgt}
+    (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) {lf : Leaf} {t : Tgt}
     (ht : tgtE 1829 = some t)
     (hstop : lf.stop = .call blockLanes 1829) (hok : callT c1790 lim3 t lf.S = true) (ho : oldTo 200 c1790 tgtE lf =
     true)
@@ -48,7 +50,8 @@ theorem lanes_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
     (c1 : lf.conds.contains (eqR, false) = true) (c2 : lf.conds.contains (eqE, false) = true) (c3 : lf.conds.contains
     (pastR, false) = true)
     (hl : lf.Holds (c1790.envAt cd g st.data) cd st1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT cd m0 c1829 (PL rt S σ0 T pool wp cell sc a cd tb m0) g' st2) ∨
+    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT cd m0 c1829
+        (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g' st2) ∨
         Stp st2) st1 := by
   obtain rfl := Option.some.inj ht
   have hS8 : 8 ≤ S := by omega
@@ -122,7 +125,7 @@ theorem lanes_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
       · unfold Apart
         rw [toN _ (by decide), toN _ (by decide)]
         omega
-  refine (hA.callS (Stp := Stp) (P' := PL rt S σ0 T pool wp cell sc a cd tb m0) (l := blockLanes)
+  refine (hA.callS (Stp := Stp) (P' := PL cold rt S σ0 T pool wp cell sc a cd tb m0) (l := blockLanes)
     (t := { e := { B := c1829, call := some blockLanes, resM := resBL, clim := [(0, 2200, 2224)] } }) hm hok hpc rfl
     (hbl σ 12) hpreB
     fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) id
@@ -189,7 +192,7 @@ theorem lanes_step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
   have kb : ∀ x ∈ keptB g, x ∈ blocksE g ba b := fun x hx ↦ by
     simp only [keptB, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl <;> simp [blocksE]
-  have P2 : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ'
+  have P2 : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ'
       st2.data :=
     P.call h (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ hb ↦ hb) hSr hrsp1 hpost (fun q hq ↦ .inl (hG q hq))
         (fun _ hx ↦ hx.elim)

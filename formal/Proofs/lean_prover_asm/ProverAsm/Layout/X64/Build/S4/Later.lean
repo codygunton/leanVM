@@ -238,7 +238,7 @@ theorem fill_past (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
     · exact (hR q hx).elim nl fun hx ↦ hq (.inr (.inl hx))
   have weak : ∀ {q}, Loose σ T l [] d1.dmem q → Loose σ T l a.taken d1.dmem q := loose_mono fun _ hb ↦
       absurd hb List.not_mem_nil
-  refine ⟨σ2, PastL.congr_lines (l := l2) h (.of_parts h P.sub P.tab hrt (fun b hb h1 h2 ↦
+  refine ⟨σ2, PastLAt.congr_lines (l := l2) h (.of_parts h P.sub P.tab hrt (fun b hb h1 h2 ↦
       (hlive b).2 (P.live b hb h1 h2)) (fun q hq ↦ ?_)
     (fun i hi q hq ↦ P.lines i hi q (by rwa [hl i hi] at hq)) (fun b hb hn ↦ P.new b ((hlive b).1 hb) hn)
     ⟨hth.1.trans P.threads.1, hth.2.trans P.threads.2⟩ (fun q hh hu ↦ hhole q hh (P.hole q hh hu))

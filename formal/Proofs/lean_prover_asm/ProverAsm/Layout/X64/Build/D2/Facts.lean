@@ -27,15 +27,16 @@ open ProverAsm.Model.Witness.Columns (Win Bufs splitStack committedLen carve pla
 @[expose] public section
 
 /-- **The facts of D2's cuts**, the first `J` words of `q`'s rest zeroed. -/
-structure Tail [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure Tail [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (J : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
-  base : BaseK T k a tb it m0 g d
+  base : BaseK (threadsOf cold T) k a tb it m0 g d
   rest : ∃ wins placed, carve (g 94).toNat (placedOrder a.stackLayout.placements)
       (Array.replicate a.stackLayout.placements.length Win.empty) 0 =
       some (wins, placed) ∧ g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ (g 183).toNat = (g 94).toNat - placed ∧
     ∃ σc dc ba σ, BufMem σ0 m0 a g ba (bufs0 (g 94).toNat (stepsOf a)) wins σc dc ∧
-      PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d ∧
+      PastLAt cold rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d ∧
       (∀ x ∈ blocksE g ba (bufs0 (g 94).toNat (stepsOf a)), 0 < x.2 → x ∈ σ.live) ∧
       (∀ x ∈ keptB g, ∀ q, InRange x.1 x.2 q → d.dmem.get? q = dc.dmem.get? q)
   zero : ∀ i < J, WordAt d.dmem (g 182 + BitVec.ofNat 64 (8 * i)) 8 0
@@ -45,12 +46,14 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches}
     {a : BuildArgs} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData} {J J' : Nat}
 
 /-- `PE` reads nothing of ghost 91. -/
-theorem pe_set91 {x : BitVec 64} (hP : PE rt S σ0 T pool wp cell sc a k tb it m0 g d) : PE rt S σ0 T pool wp cell sc a k
+theorem pe_set91 {x : BitVec 64} (hP : PEAt cold rt S σ0 T pool wp cell sc a k tb it m0 g d) : PEAt cold rt S σ0 T pool
+    wp cell sc a k
     tb it m0 (setG g 91 x) d := by
   obtain ⟨⟨⟨b1, b2, b3, b4, b5, b6⟩, c1, c2, c3, c4, c5, c5', c6, c7, c8, c9⟩, wins, placed, h1, h2, h3, σ, ba, P,
       ⟨x1, x2, x3, x4, x5, x6, x7⟩⟩ := hP
@@ -59,20 +62,21 @@ theorem pe_set91 {x : BitVec 64} (hP : PE rt S σ0 T pool wp cell sc a k tb it m
     fun j hj ↦ by rw [setG_ne (by rintro rfl; revert hj; decide)]; exact c9 j hj⟩, wins, placed, h1, h2, h3, σ, ba,
     P, ⟨x1, x2, x3, x4, x5, x6, x7⟩⟩
 
-theorem Tail.of_PE (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hP : PE rt S σ0 T pool wp
+theorem Tail.of_PE (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hP : PEAt cold rt S σ0 T pool wp
     cell sc a k
     tb it m0 g d) (h91 : g 91 = pubW m0) :
-    Tail rt S σ0 T pool wp cell sc a k tb it m0 0 g d := by
+    Tail cold rt S σ0 T pool wp cell sc a k tb it m0 0 g d := by
   obtain ⟨hB, wins, placed, h1, h2, h3, σ, ba, P, hb⟩ := hP
   exact ⟨⟨hB, h91⟩, ⟨wins, placed, h1, h2, h3, σ, d, ba, σ, hb, P.toL h, fun x hx h0 ↦ (hb.fresh x hx h0).1,
       fun _ _ _ _ ↦ rfl⟩,
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **With all of the rest zeroed** the memory holds `splitStack`'s buffers. -/
-theorem Tail.done (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : Tail rt S σ0 T pool wp
+theorem Tail.done (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : Tail cold rt S σ0 T pool wp
     cell sc a k
     tb it m0 J g d)
-    (hJ : (g 183).toNat ≤ J) : PSk rt S σ0 T pool wp cell sc a k tb it m0 g d := by
+    (hJ : (g 183).toNat ≤ J) : PSk cold rt S σ0 T pool wp cell sc a k tb it m0 g d := by
   obtain ⟨hB, ⟨wins, placed, h1, h2, h3, σc, dc, ba, σ, hb, P, hl, hs⟩, hz⟩ := H
   obtain ⟨b, hsp, hbm⟩ := padTail_bufMem (σ' := σ) (d' := d) hb h1 h2 h3
     (fun x hx h0 ↦ ⟨hl x hx h0, (P.rt.1.2.1.2.2 x (hl x hx h0)).1⟩)
@@ -80,9 +84,10 @@ theorem Tail.done (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
   exact ⟨⟨hB.toBaseE, b, wins, hsp, σ, ba, P.toPast h, hbm⟩, hB.pub⟩
 
 /-- A word of the rest is in `q`'s block. -/
-theorem Tail.word (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) (h0 : 0 < (g 183).toNat) :
+theorem Tail.word (H : Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g d) (h0 : 0 < (g 183).toNat) :
     ∃ placed, g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ placed + (g 183).toNat = (g 94).toNat ∧ ∃ σ,
-      PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d ∧ (g 95, 8 * (g 94).toNat) ∈ σ.live ∧
+      PastLAt cold rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d ∧ (g 95,
+          8 * (g 94).toNat) ∈ σ.live ∧
       ∀ q, InRange (g 95) (8 * (g 94).toNat) q → σ0.own q ∨ Unm m0 q := by
   obtain ⟨hB, ⟨wins, placed, h1, h2, h3, σc, dc, ba, σ, hb, P, hl, hs⟩, hz⟩ := H
   have hm : (g 95, 8 * (g 94).toNat) ∈ blocksE g ba (bufs0 (g 94).toNat (stepsOf a)) := by
@@ -93,7 +98,8 @@ theorem Tail.word (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) (h0 :
   exact ⟨placed, h2, by omega, σ, P, hl _ hm (by show 0 < 8 * (g 94).toNat; omega), fun q hq ↦ (hb.byte hm hq).2.1⟩
 
 /-- **The kept blocks' bytes** were the runtime's at the start or not data memory, and are none of `q`'s. -/
-theorem Tail.blocks (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) {x : BitVec 64 × Nat} (hx : x ∈ keptB g)
+theorem Tail.blocks (H : Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g d) {x : BitVec 64 × Nat}
+    (hx : x ∈ keptB g)
     {q : BitVec 64}
     (hq : InRange x.1 x.2 q) : (σ0.own q ∨ Unm m0 q) ∧ ¬ InRange (g 95) (8 * (g 94).toNat) q := by
   obtain ⟨-, ⟨wins, placed, -, -, -, σc, dc, ba, σ, hb, -, -, -⟩, -⟩ := H
@@ -119,14 +125,15 @@ theorem Tail.blocks (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) {x 
 across code that keeps the
 blocks' bytes but for words of the rest, the ghosts below `260` kept, the runtime and the live blocks as the code leaves
 them. -/
-theorem Tail.open (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) :
-    ∃ σ, PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d ∧
+theorem Tail.open (H : Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g d) :
+    ∃ σ, PastLAt cold rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d ∧
       (∀ x, x ∈ keptB g ∨ x = (g 95, 8 * (g 94).toNat) → 0 < x.2 → x ∈ σ.live ∧ ∃ dc σc, FreshK σ0 σc m0 x dc) ∧
       ∀ {J' g' d'}, (∀ j < 260, g' j = g j) → d'.df = d.df →
-        (∃ σ', PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ' d' ∧
+        (∃ σ', PastLAt cold rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ' d' ∧
           ∀ b ∈ σ.live, (∃ dc σc, FreshK σ0 σc m0 b dc) → 0 < b.2 → b ∈ σ'.live) →
         (∀ x ∈ keptB g, ∀ q, InRange x.1 x.2 q → d'.dmem.get? q = d.dmem.get? q) →
-        (∀ i < J', WordAt d'.dmem (g 182 + BitVec.ofNat 64 (8 * i)) 8 0) → Tail rt S σ0 T pool wp cell sc a k tb it m0
+        (∀ i < J', WordAt d'.dmem (g 182 + BitVec.ofNat 64 (8 * i)) 8 0) → Tail cold rt S σ0 T pool wp cell sc a k tb
+            it m0
             J' g' d' := by
   obtain ⟨hB, ⟨wins, placed, h1, h2, h3, σc, dc, ba, σ, hb, P, hl, hsd⟩, -⟩ := H
   refine ⟨σ, P, fun x hx h0 ↦ ?_, ?_⟩
@@ -164,21 +171,23 @@ theorem Tail.open (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) :
     exact (hs x hx q hq).trans (hsd x hx q hq)
 
 /-- `Tail.open` for code that the facts at any runtime allow. -/
-theorem Tail.step (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) (he : ∀ j < 260, g' j = g j)
+theorem Tail.step (H : Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g d) (he : ∀ j < 260, g' j = g j)
     (hdf : d'.df = d.df)
-    (hP : ∀ σ, PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d →
-      (0 < (g 94).toNat → (g 95, 8 * (g 94).toNat) ∈ σ.live) → ∃ σ', PastL rt S σ0 T pool wp cell sc a it m0 sc.lines []
+    (hP : ∀ σ, PastLAt cold rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d →
+      (0 < (g 94).toNat → (g 95, 8 * (g 94).toNat) ∈ σ.live) → ∃ σ',
+          PastLAt cold rt S σ0 T pool wp cell sc a it m0 sc.lines []
           (fun _ ↦ False) σ' d' ∧
         ∀ b ∈ σ.live, (∃ dc σc, FreshK σ0 σc m0 b dc) → 0 < b.2 → b ∈ σ'.live)
     (hs : ∀ x ∈ keptB g, ∀ q, InRange x.1 x.2 q → d'.dmem.get? q = d.dmem.get? q)
-    (hz : ∀ i < J', WordAt d'.dmem (g 182 + BitVec.ofNat 64 (8 * i)) 8 0) : Tail rt S σ0 T pool wp cell sc a k tb it m0
+    (hz : ∀ i < J', WordAt d'.dmem (g 182 + BitVec.ofNat 64 (8 * i)) 8 0) : Tail cold rt S σ0 T pool wp cell sc a k tb
+        it m0
     J' g' d' := by
   obtain ⟨σ, P, hl, K⟩ := H.open
   exact K he hdf (hP σ P fun h0 ↦ (hl _ (.inr rfl) (by show 0 < 8 * (g 94).toNat; omega)).1) hs hz
 
 /-- The facts in other ghosts from `260` on. -/
-theorem Tail.congr (H : Tail rt S σ0 T pool wp cell sc a k tb it m0 J g d) (he : ∀ j < 260, g' j = g j) :
-    Tail rt S σ0 T pool wp cell sc a k tb it m0 J g' d :=
+theorem Tail.congr (H : Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g d) (he : ∀ j < 260, g' j = g j) :
+    Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g' d :=
   H.step he rfl (fun σ P _ ↦ ⟨σ, P, fun _ hb _ _ ↦ hb⟩) (fun _ _ _ _ ↦ rfl) H.zero
 
 end

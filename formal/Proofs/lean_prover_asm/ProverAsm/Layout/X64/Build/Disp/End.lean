@@ -80,16 +80,18 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+    : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData} {l l' : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
 
 /-- `PastL` reads the lines of the `T` workers only. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.congr_lines (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.congr_lines (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
     proveBuildLoc a
     m0)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (he : ∀ i < T, l' i = l i) :
-    PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr Ex σ d := by
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (he : ∀ i < T,
+        l' i = l i) :
+    PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr Ex σ d := by
   refine .of_parts h P.sub P.tab P.rt.1 P.live P.own (fun i hi q hq ↦ P.lines i hi q (by rwa [he i hi] at hq)) P.new
       P.threads P.hole P.kept
     (fun hT ↦ ?_) (fun i hi ↦ ?_) P.idle (fun q hq hm ↦ P.same q ?_) P.same
@@ -111,10 +113,11 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.congr_lines (h : BuildPreAt .non
     · exact hf.2 (P.tab q hy)
 
 /-- **No line now is a live block of the start** that is none of its lines and that the fragment has not given back. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.live_ne (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.live_ne (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+    proveBuildLoc
     a m0)
     {it : BitVec 64}
-    (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ0.live)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ0.live)
     (h1 : b ∉ sc.blocks T) (h2 : b ∉ fr) {i : Nat}
     (hi : i < T) : b ≠ lineBlock (l i) := fun he ↦ by
   obtain ⟨hla, hld, hlm⟩ := h.rtPre.2.2.1
@@ -136,14 +139,15 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.live_ne (h : BuildPreAt .none rt
 end
 
 section
-variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ σ1 : RtState} {T : Nat}
+variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 σ σ1 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {l l1 : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)}
       {Ex : BitVec 64 → Prop} {s : MachineData}
   {st : MachineState} {q : BitVec 64}
 
 /-- The live blocks of the start but its lines and the blocks of `a.taken` are live. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.liveT {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.liveT {it : BitVec 64}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr
     Ex σ s) :
     ∀ b ∈ σ0.live, (∀ i < T, b ≠ lineBlock (sc.lines i)) → b ∉ a.taken → b ∈ σ.live := fun b hb h1 h2 ↦
   P.live b hb (fun hx ↦ by

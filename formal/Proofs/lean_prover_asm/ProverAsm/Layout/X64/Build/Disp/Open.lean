@@ -11,7 +11,8 @@ pool as `PastL` says, at any lines and with any blocks given back.
 
 - `JobByte`: a byte that a job's claims may use at such a point; `JobByte.frame`, `JobByte.live`, `JobByte.fresh`: a
 byte of the frame, of a live block, of a block handed out along the fragment.
-- `PastL.fixedAt`, `PastL.statics`: what the fragment's code left as at the start, with the words that a dispatch reads.
+- `PastLAt.fixedAt`, `PastLAt.statics`: what the fragment's code left as at the start, with the words that a dispatch
+reads.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Disp
@@ -46,12 +47,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+    : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- **What the fragment's code leaves as at the start.** -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.fixedAt {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a it m0 l
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.fixedAt {it : BitVec 64}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l
     fr Ex σ d)
     (hm : (m0.dmem.get? q).isSome)
     (hb : ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange it 1 q)
@@ -83,9 +86,10 @@ theorem vt_in {x : BitVec 64} (hq : InRange (x + BitVec.ofNat 64 vtableCall) 8 q
     (by decide)
 
 /-- The pool's memory is data memory off `POOL`, the statics and the words of the threads' code. -/
-theorem pool_off (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+theorem pool_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     {v : Label × Label}
     (hv : v ∈ buildJobVtables) (hq : ReadOnly cell v.1 q) : ¬ PoolMem pool wp T m0.dmem q := by
+  obtain rfl := h.2.2.2.2.1.two hT
   have PP := h.2.2.2.2.1.1.2.1 hT
   intro hin
   rcases hq with hq | hq | hq | hq
@@ -98,13 +102,15 @@ theorem pool_off (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
 
 /-- **What a dispatch reads and nobody writes** is at any point as at the start: data memory, and none of the runtime's,
 of the frame and of `IN_TASK`. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.statics (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.statics (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+    proveBuildLoc
     a m0)
     (hS8 : 8 ≤ S) (hT : 2 ≤ T)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) {v : Label × Label}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) {v : Label × Label}
     (hv : v ∈ buildJobVtables)
     (hq : ReadOnly cell v.1 q) : d.dmem.get? q = m0.dmem.get? q ∧ (m0.dmem.get? q).isSome ∧ ¬ Fragment.InFrag m0 2888
     q := by
+  obtain rfl := h.2.2.2.2.1.two hT
   have hpo := pool_off h hS8 hT hv hq
   have stat : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨
@@ -153,12 +159,13 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.statics (h : BuildPreAt .none rt
 /-! ## The bytes of a job -/
 
 /-- The frame's byte at `F + c`. -/
-theorem frame_iff (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem frame_iff (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     InRange (rspOf m0) 2888 q ↔ (rspOf m0).toNat ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 2888 :=
         Sym.inRange_iff h.frame.2.1
 
 /-- What is not on the runtime's side at the start, and not loose, is off the runtime at a later point. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.offRt {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.offRt {it : BitVec 64}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr
     Ex σ d)
     (hl : ¬ LooseF σ0 T sc fr m0 q)
     (hg : GotApart q 1) (hr : ¬ InRegions (sc.regions T) q) : OffRt σ T sc.tbs sc.off l q :=
@@ -167,9 +174,9 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.offRt {it : BitVec 64} (P : Past
     fun hs ↦ hl (P.lines i hi q hs)⟩
 
 /-- **A byte of the frame.** -/
-theorem JobByte.frame (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem JobByte.frame (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {it : BitVec 64}
-    (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) (hq : InRange (rspOf m0) 2888 q) :
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) (hq : InRange (rspOf m0) 2888 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by
   have hf : Fragment.InFrag m0 2888 q := h.frame.inFrag_iff.2 (by have := (frame_iff h).1 hq; omega)
   obtain ⟨-, h2, h3⟩ := P.inFrag h hS8 hf
@@ -180,7 +187,8 @@ theorem JobByte.frame (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveB
     omega⟩
 
 /-- **A byte of a live block** that is no worker's line. -/
-theorem JobByte.live {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat}
+theorem JobByte.live {it : BitVec 64} (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 ×
+    Nat}
     (hb : b ∈ σ.live)
     (hn : ∀ i < T, b ≠ lineBlock (l i)) (hq : InRange b.1 b.2 q) (hp : ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q)
     (hs : ¬ ((rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat)) : JobByte S σ0 T pool wp cell sc m0 l σ d
@@ -197,13 +205,17 @@ theorem JobByte.live {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a it
     · exact live_not_both P.rt.1.2.1 hb (t2 (line_pos hin)) (hn i hi) hq hin
 
 /-- The pool's bytes are data memory at the start, for every thread count. -/
-theorem pool_isSome (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : PoolBytes σ0 T pool wp
+theorem pool_isSome (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : PoolBytes σ0 T pool wp
     cell
     sc.tbs m0.dmem q) :
     (m0.dmem.get? q).isSome := by
   by_cases hT : 2 ≤ T
   · exact pool_mapped h hT hq
-  obtain ⟨⟨_, _, ht0, ht8, ht16, -, -⟩, -, hid, htls, -, -, -, hpm, hnp⟩ := h.2.2.2.2.1.1
+  obtain ⟨_, _, ht0, ht8, ht16, -, -⟩ := h.2.2.2.2.1.topo
+  have hpm := h.2.2.2.2.1.mapped
+  have hnp := h.2.2.2.2.1.noPanic
+  have hid := h.2.2.2.2.1.worker
+  have htls := h.2.2.2.2.1.tls
   rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, ⟨h2, -⟩ | hq⟩ | ⟨h2, -⟩
   · exact absurd hq.1 hT
   · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
@@ -224,8 +236,8 @@ theorem pool_isSome (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBui
   · exact absurd h2 hT
 
 /-- **A byte of a block handed out along the fragment.** -/
-theorem JobByte.fresh (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
-    (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
+theorem JobByte.fresh (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     (hn : ∀ i < T, b ≠ lineBlock (l i)) (hq : InRange b.1 b.2 q) (hl : LooseF σ0 T sc fr m0 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by
   have ha := loose_mono P.sub hl

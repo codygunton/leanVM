@@ -26,12 +26,15 @@ from `s`. -/
 @[expose] def JoinedAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (s st : MachineState) : Prop :=
-  ∃ L σ σ1 l1, AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
-    PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ S3.Pad3 σ0 T sc m0 a L g σ' ba b d) g s.data ∧
-    D3.At3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ a.blocksBuf
+  ∃ L σ σ1 l1, AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s ∧ RowsAt a L g ∧
+    PV none rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ S3.Pad3 σ0 T sc m0 a L g σ' ba b d) g s.data
+        ∧
+    D3.At3 none cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
+        (fun _ ↦ False) σ a.blocksBuf
         (g 204) (g 209)
       a.blocks.size L (g 208).toNat s ∧
-    D3.End3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ a.blocksBuf
+    D3.End3 none cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
+        (fun _ ↦ False) σ a.blocksBuf
         (g 204)
       a.blocks.size L s.data σ1 l1 st
 
@@ -57,7 +60,8 @@ theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed
     proveBuildLoc a m0)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s) :
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856
+        (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
   exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦

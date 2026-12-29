@@ -24,7 +24,8 @@ open ProverAsm.Commit.X64.Keep (ksAt_agree)
 public section
 
 section
-variable [Host] {σ0 σ σ' : RtState} {T k : Nat} {a : BuildArgs} {tb it : BitVec 64} {m0 d d' : MachineData}
+variable [Host] {σ0 σ σ' : RtState} {T k : Nat} {cold : Option Nat} {a : BuildArgs} {tb it : BitVec 64} {m0 d d'
+    : MachineData}
     {g g' : Nat → BitVec 64}
 
 /-- The caller's frame word `472(%rsp)` (the prover's `&public_input`), which the build keeps. -/
@@ -63,10 +64,11 @@ theorem BaseK.keep (hB : BaseK T k a tb it m0 g d) (he : ∀ j < 200, g' j = g j
   ⟨hB.toBaseE.keep he hdf hs, (he 91 (by omega)).trans hB.pub⟩
 
 /-- **D2's end's facts** (`PS`), with the caller's word. -/
-@[expose] def PSk (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+@[expose] def PSk (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches)
     (a : BuildArgs) (k : Nat)
     (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS rt S σ0 T pool wp cell sc a k tb it m0 g d ∧ g 91 = pubW m0
+  PS cold rt S σ0 T pool wp cell sc a k tb it m0 g d ∧ g 91 = pubW m0
 
 end
 

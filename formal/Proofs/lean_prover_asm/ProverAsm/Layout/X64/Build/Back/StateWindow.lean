@@ -321,10 +321,10 @@ theorem past_frame (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
 /-- **The window at 1856**, before the KECCAK states' writer runs. `hP`, `hpl`: the pool's places at the start. -/
 theorem state_window (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem)
-    (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g st) :
+    (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     ∃ σ, StateWindow rt S σ0 σ T pool wp cell tb sc a m0 st.data := by
   obtain ⟨L, hR, hx⟩ := hA.p
-  have hV : PV rt S σ0 T pool wp cell sc a cd tb m0 noX g st.data := by
+  have hV : PV none rt S σ0 T pool wp cell sc a cd tb m0 noX g st.data := by
     rcases hx with ⟨-, -, hV⟩ | ⟨-, -, hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩
     · exact hV
     · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, trivial⟩

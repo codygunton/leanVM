@@ -31,21 +31,23 @@ and in R13 (ghost 211). -/
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
 /-- **S3's end is D3's start**, with the witness's buffers at the same runtime state `σ`. -/
-theorem at3_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c1856 (PD rt S σ0 T pool wp cell sc a cd tb m0) g st) :
+theorem at3_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 c1856 (PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     ∃ L σ, RowsAt a L g ∧
-      PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ Pad3 σ0 T sc m0 a L g σ' ba b d) g st.data ∧
-      D3.At3 cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦
+      PV cold rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ Pad3 σ0 T sc m0 a L g σ' ba b d) g st.data
+          ∧
+      D3.At3 cold cd rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦
         False) σ a.blocksBuf (g 204)
       (g 209)
       a.blocks.size L (g 208).toNat st := by
   obtain ⟨L, hR, hx⟩ := hA.p
-  have hV : PV rt S σ0 T pool wp cell sc a cd tb m0 (Pad3 σ0 T sc m0 a L g) g st.data := by
+  have hV : PV cold rt S σ0 T pool wp cell sc a cd tb m0 (Pad3 σ0 T sc m0 a L g) g st.data := by
     rcases hx with ⟨h0, h1, hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩ | ⟨h1, h0, hB, b, wins, w1, w2, w3, w4, σ,
         ba, P, hb, hp⟩
     · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, .inl ⟨h1, h0⟩⟩

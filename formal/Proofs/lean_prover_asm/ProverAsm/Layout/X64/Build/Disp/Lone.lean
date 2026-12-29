@@ -6,10 +6,10 @@ public import ProverAsm.Runtime.X64.LoneAlloc
 /-!
 # A job of the build that the fragment runs itself (x86-64)
 
-On the path without a dispatch the fragment calls a job's trampoline, with all tasks as one claim. `PastL.loneRoom`:
+On the path without a dispatch the fragment calls a job's trampoline, with all tasks as one claim. `PastLAt.loneRoom`:
 what
-`ClaimRunAlloc.lone` asks of the caller at the trampoline's entry. `PastL.lone_bytes`: the bytes of the job for that
-claim, from `JobByte`. `PastL.lone`: at the trampoline's return `PastL` holds, at the lines that the claim left.
+`ClaimRunAlloc.lone` asks of the caller at the trampoline's entry. `PastLAt.lone_bytes`: the bytes of the job for that
+claim, from `JobByte`. `PastLAt.lone`: at the trampoline's return `PastL` holds, at the lines that the claim left.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Disp
@@ -20,23 +20,25 @@ open ProverAsm.Statement.Build.X64
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+    : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 s e : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
       {q : BitVec 64}
 
 /-- The build has a thread. -/
-theorem one_le (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : 0 < T := by
-  obtain ⟨_, _, -, -, -, -, h0⟩ := h.2.2.2.2.1.1.1
-  exact h0
+theorem one_le (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : 0 < T := by
+  exact h.2.2.2.2.1.pos
 
 /-- **At a trampoline's entry** the fragment has given only the return address's row. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.entered (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.entered (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+    proveBuildLoc
     a m0)
     (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) (hk : Kept s.dmem e.dmem)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
+        (hk : Kept s.dmem e.dmem)
     (hs : SameOutside s.dmem e.dmem (InRange (rspOf m0 - 8#64) 8)) :
-    PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e :=
+    PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e :=
   P.write h (fun _ hq ↦ hq) P.tab hk hs fun q hq ↦ by
     have hf : Fragment.InFrag m0 2888 q := by
       have h8 := h.frame.1
@@ -48,7 +50,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.entered (h : BuildPreAt .none rt
     exact ⟨h1, h2, h3, .inl hf⟩
 
 /-- A byte of the stack that the caller gives the trampoline. -/
-theorem lone_stk (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {Sc : Nat} (hSc : Sc + 768 ≤ S)
+theorem lone_stk (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {Sc : Nat} (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) (hq : LoneStk Sc e q) :
     (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 8 := by
   have h1 := h.rtPre.1.1
@@ -58,9 +60,9 @@ theorem lone_stk (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
   omega
 
 /-- **What the fragment has at a trampoline's entry**, with `Sc` bytes of stack for the claim. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.loneRoom (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) : LoneRoom rt Sc sc.tbs sc.off cell σ l e := by
   have hS8 : 8 ≤ S := by omega
@@ -70,7 +72,8 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPreAt .none r
   have e1 : (rspOf m0 - 8#64).toNat = (rspOf m0).toNat - 8 := Fragment.sub_toNat (n := 8) (by omega)
   have one : ∀ {q}, OffRt σ T sc.tbs sc.off l q → OffRt σ 1 sc.tbs sc.off l q := fun hx ↦
     ⟨hx.1, hx.2.1, fun i hi ↦ hx.2.2 i (by omega)⟩
-  refine ⟨P.rt.1, fun i hi ↦ ?_, fun i hi ↦ P.rt.2.2.1.2.1 i (by omega), by rw [hsp, e1]; omega, by rw [hsp, e1]; omega,
+  refine ⟨P.rt.1, fun i hi ↦ ?_, fun i hi ↦ P.rt.2.2.1.cellsGot i (by omega), by rw [hsp, e1]; omega,
+      by rw [hsp, e1]; omega,
       fun q hq ↦ ?_,
     fun q hq ↦ ?_⟩
   · obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := P.tls i (by omega)
@@ -89,7 +92,10 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPreAt .none r
       exact ⟨one (P.offRt hl (gotApart_byte (a := q) (n := 1) (fun x hx i hi hin ↦ h.rtPre.2.2.2.2.2 x hx i hi
           (BarFix.one hin ▸ hs))
         (by unfold InRange; simp)) fun hr ↦ h.frame.stackScratch hs hr), P.kept q hl m1⟩
-  · obtain ⟨⟨_, _, ht0, ht8, ht16, -, -⟩, -, hid, -, -, -, -, hpm, hnp⟩ := P.rt.2.2.1.1
+  · obtain ⟨_, _, ht0, ht8, ht16, -, -⟩ := P.rt.2.2.1.topo
+    have hid := P.rt.2.2.1.worker
+    have hpm := P.rt.2.2.1.mapped
+    have hnp := P.rt.2.2.1.noPanic
     have hq' : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
         InRange cell 8 q ∨
         InRange (addrOf globalPanicCountLabel) 8 q := by
@@ -128,10 +134,10 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPreAt .none r
       omega
 
 /-- **The bytes of a job for the claim that the fragment runs itself**, from what a dispatch of it needs (`JobByte`). -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone_bytes (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.lone_bytes (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
     proveBuildLoc a
     m0)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) {stop : MachineState → Prop} {job : Job} {J Wr : BitVec 64 → Prop}
     {R W : Claim → BitVec 64 → Prop}
@@ -169,9 +175,9 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone_bytes (h : BuildPreAt .none
 
 /-- **At the trampoline's return**: the runtime at `σ1` with the workers' lines `l1`, every byte that a job may use and
 that the claim does not write as at its entry. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.lone (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a
     m0)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) {stop : MachineState → Prop} {job : Job} {W : Claim → BitVec 64 → Prop}
     {Q : Claim → List (BitVec 64 × Nat) →
@@ -180,7 +186,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPreAt .none rt S 
     T W Q
     c e st)
     (hW : ∀ q, W c q → LooseF σ0 T sc fr m0 q) :
-    ∃ σ1 l1, PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l1 fr Ex σ1 st.data ∧
+    ∃ σ1 l1, PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l1 fr Ex σ1 st.data ∧
       (∀ b ∈ σ.live, (∀ i < T, b ≠ lineBlock (l i)) → b ∈ σ1.live ∧ ∀ i < T, b ≠ lineBlock (l1 i)) ∧
       ∀ q, JobByte S σ0 T pool wp cell sc m0 l σ e q → (st.data.dmem.get? q).isSome ∧
           (¬ W c q → st.data.dmem.get? q = e.dmem.get? q) := by
@@ -239,7 +245,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPreAt .none rt S 
     · exact rl (g6 b hb hb1 q hq)
   · exact .of_agree (fun q hn hm ↦ hkept q (fun hx ↦ hn (.inl hx)) hm) (fun q hq ↦ .inl (g5 q hq)) (fun i hi q hq ↦
       .inl (g3 i hi q hq)) g7
-      (h.2.2.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ pm hT (.inl (.inl ⟨hT, hq.elim
+      (h.2.2.2.2.1.pre hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ pm hT (.inl (.inl ⟨hT, hq.elim
         (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))) fun hq ↦
             .inr (.inl hq)⟩))
   · have hb : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := .inl (.inr hq)
@@ -294,8 +300,8 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPreAt .none rt S 
 
 end
 
-#guard_axioms ProverAsm.Layout.X64.Build.PastL.loneRoom
-#guard_axioms ProverAsm.Layout.X64.Build.PastL.lone_bytes
-#guard_axioms ProverAsm.Layout.X64.Build.PastL.lone
+#guard_axioms ProverAsm.Layout.X64.Build.PastLAt.loneRoom
+#guard_axioms ProverAsm.Layout.X64.Build.PastLAt.lone_bytes
+#guard_axioms ProverAsm.Layout.X64.Build.PastLAt.lone
 
 end ProverAsm.Layout.X64.Build.Disp

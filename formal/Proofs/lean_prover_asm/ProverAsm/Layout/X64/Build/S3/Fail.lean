@@ -43,7 +43,8 @@ theorem build_1856_fail [Host] {rt : Runtime} {S Sl Sr Ss Sd : Nat} {σ0 : RtSta
     (hcalL : CallocSpec rt Sl) (hreL : ReallocSpec rt Sl) (hfreeL : FreeSpec rt Sl) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hms : MemsetSpec Sr) :
-    Eventually (step1 Host.exe) (At1856 FailStop rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0, Host.addrOf (cd + 118)⟩ :=
+    Eventually (step1 Host.exe) (At1856 FailStop none rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0,
+        Host.addrOf (cd + 118)⟩ :=
   haveI := StopOk.failStop hf
   build_1856 hp hpT hpJ h hSr hSs hmal htls hplt hd hbud hSd hal hfree
     (.of_placed hc.reserve hc.grow hmalL hreL (by omega)) (.of_placed hc.sort hSo) hms
