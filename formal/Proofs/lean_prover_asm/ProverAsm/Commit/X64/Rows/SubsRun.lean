@@ -56,6 +56,8 @@ structure Rebuilt (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep maxG nl
   lanes : ∀ t, lane t = laneMsg msg nl n (2 ^ (N - start)) t
   dim0 : 0 < N
   fits : n * 2 ^ N ≤ 2 ^ 61
+  nl0 : 0 < nl
+  nl_le : nl ≤ n
 
 /-- **With the plan on the frame**, and `i` numbers there. -/
 def CapS (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep maxG nl n : Nat) (ps : List Nat) (i : Nat)
@@ -139,7 +141,8 @@ theorem Rebuilt.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
       res := fun r hr => (List.pairwise_cons.mp hreg.2).1 r (List.mem_append_left _ (hsub r hr))
       arg := hm.arg, size := by rw [Nat.mul_comm n]; exact hm.size
       tag := h2, startAt := hst, deepAt := hdeep, maxAt := hmax, lanesAt := hnl, start_le := hsd, deep_le := hdN
-      N_le := hN63, msgLen := hr8, words := hks, lanes := hlane, dim0 := hm.dim, fits := hm.fits }⟩
+      N_le := hN63, msgLen := hr8, words := hks, lanes := hlane, dim0 := hm.dim, fits := hm.fits
+      nl0 := (hm.lanes h2 nl hnl).1, nl_le := (hm.lanes h2 nl hnl).2 }⟩
 
 /-! ## The words -/
 

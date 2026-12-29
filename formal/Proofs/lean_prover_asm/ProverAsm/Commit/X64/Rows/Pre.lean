@@ -59,7 +59,8 @@ end
 - `dim`: the domain has more than one row. `run_layers` asks it;
 - `fits`: the whole codeword is at most `2^61` words, so no product of a row's number and `num_ntts` wraps;
 - `subBlocks`: the words of a codeword kept before its deep layers (tag 1) are `2^e` rows, and no fewer than the
-  `2^(N - deep)` rows of a sub-block. A claim takes one sub-block of them, and it panics if the words end inside it. -/
+  `2^(N - deep)` rows of a sub-block. A claim takes one sub-block of them, and it panics if the words end inside it;
+- `lanes`: the message of a codeword that keeps nothing (tag 2) has one lane or more, and no more than `num_ntts`. -/
 structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (N numNtts : Nat) (positions : List Nat) (m : MachineData) : Prop where
   dispatch : InlineDispatchPre S σ T pool wp sc rowsVtables m
@@ -84,6 +85,8 @@ structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp :
   fits : numNtts * 2 ^ N ≤ 2 ^ 61
   subBlocks : UsizeAt m.dmem (reg m .rdx) 1 → ∀ deep, UsizeAt m.dmem (off (reg m .rdx) 32) deep →
     ∃ e, N - deep ≤ e ∧ wordOf m.dmem (off (reg m .rdx) 64) 8 = numNtts * 2 ^ e
+  lanes : UsizeAt m.dmem (reg m .rdx) 2 → ∀ nLanes, UsizeAt m.dmem (off (reg m .rdx) 48) nLanes →
+    0 < nLanes ∧ nLanes ≤ numNtts
 
 end
 
