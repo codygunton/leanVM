@@ -88,11 +88,11 @@ theorem launch_joined_start {ks : Nat} {W : BitVec 64 → Prop} (hps : Placed Ex
     (hEl : ∀ q, StartStatic q ∨ InRange (c.σ0.tls 0 + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
     (hoff : ScratchDtpoff off) (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads)
     (hSd : Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt Sd (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off)
-    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {P σ1 d1}, ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem d1 → ClaimCallees (coldCtx c P σ1 (coldLines line) (bl ++ own) tb d1) S) :
     Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
       Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨
-        JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st') warm) st := by
+        JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   have hw : ∀ {q}, c.E.writes c.m0 q → W q := fun h ↦ by rwa [hE] at h
   refine (launch_setup hp L hdk hpool hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦ ?_
   have K : ColdStart I c (coldPlace σ1 (c.σ0.tls 0) p' wp off Sd) σ σ1 off line (bl ++ own) tb st.data.dmem st1.data.dmem :=
@@ -104,9 +104,10 @@ theorem launch_joined_start {ks : Nat} {W : BitVec 64 → Prop} (hps : Placed Ex
         rw [hE] at h1
         exact h1⟩
   refine ⟨_, σ1, h.at', K, ?_⟩
-  exact lock_joined (c := coldCtx c (coldPlace σ1 (c.σ0.tls 0) p' wp off Sd) σ1 (coldLines line) (bl ++ own) tb st1.data.dmem) (P := coldPlace σ1 (c.σ0.tls 0) p' wp off Sd)
-    (l := coldLines line) hp hps (h.launch.fresh K.entry K.start) hcnt K.pool K.held h.wit hSd hbud hdr (fun q hq ↦ ro_quiet K.start K.pool K.held rfl (K.roOff hR) hq)
-    (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (hls.kept h.links) (fun q hq ↦ K.pool.ctx.stat (.inl (.inl hq))) (h.rbx.trans hbx) hal (hcal K) h.at'.1
+  exact (lock_joined (c := coldCtx c (coldPlace σ1 (c.σ0.tls 0) p' wp off Sd) σ1 (coldLines line) (bl ++ own) tb st1.data.dmem) (P := coldPlace σ1 (c.σ0.tls 0) p' wp off Sd)
+    (l := coldLines line) hp hps (h.launch.fresh K.entry K.start) hcnt K.pool K.held.wr (fun _ ↦ K.held.fit) h.wit hSd hbud hdr (fun q hq ↦ ro_quiet K.start K.pool K.held rfl (K.roOff hR) hq)
+    (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ K.pool.ctx.stat (.inl (.inl hq))) (h.rbx.trans hbx) hal (hcal K) h.at'.1).mono
+    fun _ h1 ↦ h1.imp_right (·.from fun hl ↦ hl.kept h.links)
 
 end
 

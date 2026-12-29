@@ -36,7 +36,7 @@ theorem SiteIn.write (h : SiteIn c σ tb lv d) (hL : Layout c) (so : Sofar c σ 
     (hag : ∀ i < 8, d'.get? (c.R + 64#64 + BitVec.ofNat 64 i) = d.get? (c.R + 64#64 + BitVec.ofNat 64 i)) :
     SiteIn c σ tb lv d' :=
   h.imp fun _ ⟨l, h, k⟩ ↦ ⟨l, h.write so (so.write hW hso hk) hL.objs_noWrap hW hso hk (h.inTask.of_agree hag),
-    k.step h.toPoolSite so (.of_write hW hso hk)⟩
+    fun hr ↦ (k hr).step h.toPoolSite so (.of_write hW hso hk)⟩
 
 /-- A step (`Step`: a leaf on the stack, a call of the runtime that takes no block back): the blocks after it are the
 call's before it or new. -/
@@ -59,7 +59,7 @@ theorem SiteIn.step (h : SiteIn c σ tb lv d) (hL : Layout c) (so : Sofar c σ l
       threads := hS.threads }
   exact h.imp fun _ ⟨l, h, k⟩ ↦ ⟨l, h.step so H so' hL.objs_noWrap (h.inTask.of_agree hag)
     (fun b hb q hq ↦ (hlv b hb).elim (fun h ↦ .inr (.inr ⟨b, h, hq⟩)) fun h ↦ (h q hq).imp_right .inl)
-    fun _ hq ↦ .inl hq, k.step h.toPoolSite so H⟩
+    fun _ hq ↦ .inl hq, fun hr ↦ (k hr).step h.toPoolSite so H⟩
 
 /-- Frees of the call's own blocks `bs`. -/
 theorem SiteIn.frees {bs : List Region} (h : SiteIn c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d)
@@ -69,7 +69,7 @@ theorem SiteIn.frees {bs : List Region} (h : SiteIn c σ tb lv d) (hL : Layout c
     (hag : ∀ i < 8, d'.get? (c.R + 64#64 + BitVec.ofNat 64 i) = d.get? (c.R + 64#64 + BitVec.ofNat 64 i)) :
     SiteIn c σ' tb lv' d' :=
   h.imp fun _ ⟨l, h, k⟩ ↦ ⟨l, h.frees so so' hL.objs_noWrap hb hlv hf hlive (h.inTask.of_agree hag),
-    k.step h.toPoolSite so (.of_frees hb hf hlive)⟩
+    fun hr ↦ (k hr).step h.toPoolSite so (.of_frees hb hf hlive)⟩
 
 /-- A call that swaps the blocks `bl` for `nb` and may build `TABLE` (`Sofar.swapT`). -/
 theorem SiteIn.swapT {bl own nb : List Region} {m m' : MachineData} (h : SiteIn c σ tb (bl ++ own) m.dmem)
@@ -84,7 +84,7 @@ theorem SiteIn.swapT {bl own nb : List Region} {m m' : MachineData} (h : SiteIn 
     SiteIn c σ' tb' (own ++ nb) m'.dmem :=
   h.imp fun _ ⟨l, h, k⟩ ↦
     ⟨l, h.swapT so so' hL.objs_noWrap hsc hG hstep hpost hgift hnew hswap (h.inTask.of_agree hag),
-      k.step h.toPoolSite so (SiteStep.of_swapT hsc hG hstep hpost hgift hnew hswap).1⟩
+      fun hr ↦ (k hr).step h.toPoolSite so (SiteStep.of_swapT hsc hG hstep hpost hgift hnew hswap).1⟩
 
 end
 

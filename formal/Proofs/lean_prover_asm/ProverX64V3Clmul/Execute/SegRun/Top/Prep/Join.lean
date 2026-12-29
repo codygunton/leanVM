@@ -42,10 +42,11 @@ def ClaimCallees [Host] (c : Ctx) (S : Nat) : Prop :=
     LIn c s t yp p n es' bl own σ tb ob pg r st → LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs → RoomIn yp p →
       JobCallees c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem
 
-/-- **The merge's first cut with the model's segments**: `Merge.AtRan`, the outputs at `ob`, which the frame's word `536` has, output `i` the model's segment `i`. -/
+/-- **The merge's first cut with the model's segments**: `Merge.AtRan`, the outputs at `ob`, which the frame's word `536` has, output `i` the model's segment `i`. An empty links'
+table has the static group (`LinksStatic`) if it had it in the memory `d`, before the dispatch. -/
 def JoinedAt [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (ob : BitVec 64)
-    (st' : MachineState) : Prop :=
-  ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteIn c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧ ExecOnce.LinksStatic st'.data.dmem c.ma ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
+    (d : DataMem) (st' : MachineState) : Prop :=
+  ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteIn c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧ (ExecOnce.LinksStatic d c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
     WordAt st'.data.dmem (c.R + 536#64) 8 ob.toNat ∧
     ∀ (s' : WalkState GPow) (gs : List SegOut), RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       ∀ i g, gs[i]? = some g → SegRun.SlotAt st'.data.dmem (slot ob i) (some g)
@@ -67,21 +68,28 @@ theorem launch_room [Kraken.Labels] {c : Ctx} {s t v yp : WalkState GPow} {p : P
 variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n S : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own lv : List Region} {σ : RtState}
   {tb : Option GPowHdr} {ob : BitVec 64} {pg : Nat → BitVec 64} {r : Fx} {st : MachineState} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {d : DataMem}
 
+/-- The links' fact from an earlier memory `d1`. -/
+theorem JoinedAt.from {d1 : DataMem} {st' : MachineState} (h : JoinedAt c s t yp p n es' bl own ob d st')
+    (hd : ExecOnce.LinksStatic d1 c.ma → ExecOnce.LinksStatic d c.ma) : JoinedAt c s t yp p n es' bl own ob d1 st' :=
+  have ⟨nb, σ', tb', h1, h2, h3, h4⟩ := h
+  ⟨nb, σ', tb', h1, h2, h3 ∘ hd, h4⟩
+
 /-- **The segments' dispatch, from the launch to the merge's first cut** (see the module's docstring). -/
 theorem launch_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s)
-    (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hh : PoolHeld c P σ l st.data.dmem) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+    (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q)
+    (hfit : ReadsOff c → ScratchDtpoff P.off) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
-    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
+    (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : ClaimCallees c S) :
-    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
   refine (launch_dispatch hp hps L hH hR A hSd hbud hdr hro hal (hcal L hH hR)).mono fun st' h ↦ h.imp_right fun ho ↦ ?_
-  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A.toPoolSite A.inTask hro hgr hls hh hEr hbx hcnt ho
+  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A.toPoolSite A.inTask hro hgr hw hfit hEr hbx hcnt ho
   exact ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3, fun _ _ hrun ↦ ran_slots h1 h2 hrun⟩
 
 /-! ## In a process with no pool -/
@@ -123,20 +131,21 @@ theorem setupW_obj {tls : BitVec 64} {T : Nat} {q : BitVec 64} (h : PoolWrites t
 /-- **The segments' dispatch from the lock (2028)**, where the pool has just been set up: `launch_joined`, for the context that goes on from there. `L`: the launch's facts,
 at 2006 with the data of the lock. -/
 theorem lock_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
-    (L : LIn c s t yp p n es' bl own σ tb ob pg r ⟨st.data, Host.addrOf (c.k + 2006)⟩) (hcnt : CountsBy s) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (hh : PoolHeld c P σ l st.data.dmem)
+    (L : LIn c s t yp p n es' bl own σ tb ob pg r ⟨st.data, Host.addrOf (c.k + 2006)⟩) (hcnt : CountsBy s) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
+    (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → ScratchDtpoff P.off)
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
     (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
-      ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q) (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
+      ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : ClaimCallees c S)
     (hpc : st.pc = Host.addrOf (c.k + 2028)) :
-    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
   refine (launch_dispatch_cold (st := ⟨st.data, Host.addrOf (c.k + 2006)⟩) hp hps L hH hR A hwit hSd hbud hdr hro hal (hcal L hH hR) hpc rfl).mono
     fun st' h ↦ h.imp_right fun ho ↦ ?_
-  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A hwit hro hgr hls hh hEr hbx hcnt ho
+  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A hwit hro hgr hw hfit hEr hbx hcnt ho
   exact ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3, fun _ _ hrun ↦ ran_slots h1 h2 hrun⟩
 
 /-- **What the setup writes is off `TOPOLOGY`.** -/
@@ -267,17 +276,17 @@ theorem launch_joined_cold {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.Segm
       c.E.writes c.m0 q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ Top.RoByte c q)
     (hEl : ∀ q, StartStatic q ∨ InRange (tls + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
     (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads) (hEr : ∀ d q, c.E.reads (c.virt d) q → InRange (addrOf topologyLabel) topoBytes q)
-    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {σ1 pn warm}, c.At 2028 warm → (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) →
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem → ClaimCallees (c.rebase σ1 pn) S) :
     Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨ ∃ σ1 pn, (c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
       SetupStep c (fun q ↦ PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q) σ st.data.dmem σ1 warm.data.dmem) ∧
-      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st') warm) st := by
+      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   refine (launch_setup hp L hdk hpool hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
     ⟨σ1, pn, ⟨h.at', h.new, h.step⟩, ?_⟩
-  exact lock_joined (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hp hps h.launch hcnt h.pool ⟨C.cold.loader.scratch, h.wr⟩ h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
-    (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (hls.kept h.links) (fun q hq ↦ h.pool.ctx.stat (.inl (.inl (hEr _ q hq)))) (h.rbx.trans hbx) hal
-    (hcal h.at' h.new h.step) h.at'.1
+  exact (lock_joined (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hp hps h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
+    (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ h.pool.ctx.stat (.inl (.inl (hEr _ q hq)))) (h.rbx.trans hbx) hal
+    (hcal h.at' h.new h.step) h.at'.1).mono fun _ h1 ↦ h1.imp_right (·.from fun hl ↦ hl.kept h.links)
 
 end
 

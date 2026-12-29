@@ -55,14 +55,14 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {lv lv' rs : List Region} {tb tb' :
 theorem PoolAt.warm {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (h : PoolAt c σ tb lv d) (hP : PoolSite c P σ l tb lv d)
     (h0 : P.tbs 0 = c.σ0.tls 0) (hh : PoolHeld c P σ l d) : SiteIn c σ tb lv d := by
   have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0
-  exact ⟨P, l, ⟨hP, e ▸ h.inTask, e ▸ h.clear⟩, hh⟩
+  exact ⟨P, l, ⟨hP, e ▸ h.inTask, e ▸ h.clear⟩, fun _ ↦ hh⟩
 
 /-- **A cut after a dispatch has the pool's state.** -/
-theorem SiteIn.poolAt (h : SiteIn c σ tb lv d) (so : Sofar c σ lv tb d) (hT : 0 < c.threads) (hls : ExecOnce.LinksStatic d c.ma) : PoolAt c σ tb lv d := by
+theorem SiteIn.poolAt (h : SiteIn c σ tb lv d) (hr : ReadsOff c) (so : Sofar c σ lv tb d) (hT : 0 < c.threads) (hls : ExecOnce.LinksStatic d c.ma) : PoolAt c σ tb lv d := by
   obtain ⟨P, l, h, hh⟩ := h
   have h0 : P.tbs 0 = c.σ0.tls 0 := (h.ctx.tls 0 hT).2.2.2.2.1.symm.trans (congrFun so.threads.1 0)
   have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0
-  exact ⟨.inl ⟨P, l, h.toPoolSite, h0, hh⟩, e ▸ h.inTask, e ▸ h.clear, hls⟩
+  exact ⟨.inl ⟨P, l, h.toPoolSite, h0, hh hr⟩, e ▸ h.inTask, e ▸ h.clear, hls⟩
 
 /-- The frame's word names `IN_TASK`. -/
 theorem PoolAt.it_eq (h : PoolAt c σ tb lv d) (hs : HeadSlots c it d) : it = itOf c :=

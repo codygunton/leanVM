@@ -54,9 +54,10 @@ public section
 variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n off S : Nat}
   {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState}
 
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinedAt.joined {ob : BitVec 64} (h : Prep.JoinedAt c s t yp p n es bl own ob st) : Joined c s st := by
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinedAt.joined {ob : BitVec 64} {d : DataMem} (h : Prep.JoinedAt c s t yp p n es bl own ob d st)
+    (hls : ExecOnce.LinksStatic d c.ma) : Joined c s st := by
   obtain ⟨nb, σ', tb', h1, h2, hl, -, h3, -⟩ := h
-  exact ⟨t, yp, p, n, es, bl, own ++ nb, σ', tb', ob, h1, h2, hl, h3⟩
+  exact ⟨t, yp, p, n, es, bl, own ++ nb, σ', tb', ob, h1, h2, hl hls, h3⟩
 
 /-- **The launch's facts**, from the cut and what the preparation leaves. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Prep.LIn.of_launch {σ0 : RtState} {d0 : DataMem} {lv0 bl0 : List Region} {it bp ob : BitVec 64} {hm : WalkMem.MemHdrs}
@@ -136,8 +137,8 @@ theorem launch_warm (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
     rw [hcell]
     exact F.drain
   have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
-  refine (Prep.launch_joined L0.join.lib.placed hps L hs.counts AS hh' rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1) hls
-    (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx F.table F.claim).mono fun st' h ↦ h.imp_right fun h ↦ h.joined
+  refine (Prep.launch_joined L0.join.lib.placed hps L hs.counts AS hh'.wr (fun _ ↦ hh'.fit) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+    (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx F.table F.claim).mono fun st' h ↦ h.imp_right fun h ↦ h.joined hls
   rw [hE] at hq
   exact hq
 
@@ -174,8 +175,8 @@ theorem launch_cold (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hline q hq
   refine (Prep.launch_joined_start hps hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L L0.merge.df hinit hSi C held F.room
-    (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain hls
-    hbx F.table fun K ↦ (F.cold K).claim).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.joined)⟩
+    (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
+    hbx F.table fun K ↦ (F.cold K).claim).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.joined hls)⟩
 
 end
 

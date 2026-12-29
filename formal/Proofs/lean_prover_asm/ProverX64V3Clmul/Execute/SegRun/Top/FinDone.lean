@@ -211,7 +211,7 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
   have owns : ∀ b0 ∈ own', b0 ∈ σE.live := fun b0 hb ↦ hso.live_of_lv (List.mem_append_left _ hb)
   have site : SiteIn c σE tb ((hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own') st'.data.dmem :=
     ⟨P, l0, K.site_end L I.env hso2 (fun b0 hb hl ↦ (List.mem_append.1 hb).elim
-      (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1), ⟨S0.fit, FinCut.siteW_end L S0.wr⟩⟩
+      (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1), fun _ ↦ ⟨S0.fit, FinCut.siteW_end L S0.wr⟩⟩
   refine ⟨es', _, own', ⟨hpass, hpassE, segFinish w gs, rows.map (·.emit), ?_, hdisp, s', gs, rows, R.run, H.segRows, rfl⟩, site, hls.kept (linksKept_of fun i hi ↦ mem (linksW_in hi))⟩
   exact
     { base := base

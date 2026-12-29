@@ -99,9 +99,13 @@ named. From the segments' dispatch on; producer at `Ran`: the end of that dispat
 def SiteAt [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
   ∃ P l, AtSite c P σ l tb lv d
 
-/-- **The pool at a cut of the merge**: `SiteAt`, and `PoolHeld` for the same places. -/
+/-- **No dispatch may change what the environment reads.** `finish` needs it. An environment that writes `TOPOLOGY`, which it reads, does not have it. -/
+def ReadsOff [Kraken.Labels] (c : Ctx) : Prop := ∀ m q, c.E.reads m q → ¬ EnvW c q
+
+/-- **The pool at a cut of the merge**: `SiteAt`, and for the same places `PoolHeld`, where the environment is one that `finish` takes (`ReadsOff`): the merge runs in
+each environment, and has no use of `PoolHeld`. -/
 def SiteIn [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
-  ∃ P l, AtSite c P σ l tb lv d ∧ PoolHeld c P σ l d
+  ∃ P l, AtSite c P σ l tb lv d ∧ (ReadsOff c → PoolHeld c P σ l d)
 
 /-- **The rows' continuation** (`SegRunPost`'s `LoopsRows`): the steps `es'` pushed since the entry
 are the emits of rows `rs`, and the rows of every run with segments from `s` follow `rs` to make

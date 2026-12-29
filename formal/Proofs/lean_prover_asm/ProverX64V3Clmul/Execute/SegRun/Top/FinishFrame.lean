@@ -95,7 +95,7 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
     Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
-        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ PoolHeld c P σ' l fin.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
+        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ (ReadsOff c → PoolHeld c P σ' l fin.data.dmem) ∧ z.Fit (c.S + walkFrame) P.Sd ∧
         F.base = ob ∧ F.L = gs.length ∧ 0 < F.L ∧ WordAt fin.data.dmem (c.R + 984#64) 8 (2 ^ 55 - 2) ∧ InsMatch c.plan c.prog ∧ F.FinPre c.rt ∧
         F.OutsHeap obl ∧ PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧ F.RowSetForm fin.data.dmem) st := by
   obtain ⟨P0, l0, S0, -⟩ := id hsi
@@ -118,7 +118,7 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
   have hL : wordOf fin.data.dmem (c.R + 16#64) 8 = gs.length := h16.2
   obtain rfl : ob2 = ob := hpin ob2 h24
   obtain ⟨it, hs⟩ := hA.slots
-  refine .inr ⟨bl', own', σ', tb', _, l1, obl, fx, sb, hA.base.at', hA, S, ⟨F1.fit, F1.wr⟩, hz0, ?_, hL, ?_, ?_, hA.ins, f1, f6, f8, f5, f2, f3, f4, f7⟩
+  refine .inr ⟨bl', own', σ', tb', _, l1, obl, fx, sb, hA.base.at', hA, S, fun hr ↦ ⟨(F1 hr).fit, (F1 hr).wr⟩, hz0, ?_, hL, ?_, ?_, hA.ins, f1, f6, f8, f5, f2, f3, f4, f7⟩
   · show BitVec.ofNat 64 (wordOf fin.data.dmem (c.R + 24#64) 8) = ob2
     rw [h24.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · show 0 < wordOf fin.data.dmem (c.R + 16#64) 8
@@ -138,7 +138,7 @@ theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt
     Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
-        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ PoolHeld c P σ' l fin.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
+        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ (ReadsOff c → PoolHeld c P σ' l fin.data.dmem) ∧ z.Fit (c.S + walkFrame) P.Sd ∧
         F.base = ob ∧ F.L = gs.length ∧ 0 < F.L ∧ WordAt fin.data.dmem (c.R + 984#64) 8 (2 ^ 55 - 2) ∧ InsMatch c.plan c.prog ∧ F.FinPre c.rt ∧
         F.OutsHeap obl ∧ PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧ F.RowSetForm fin.data.dmem) st := by
   obtain ⟨_, _, S0⟩ := h.ran.site

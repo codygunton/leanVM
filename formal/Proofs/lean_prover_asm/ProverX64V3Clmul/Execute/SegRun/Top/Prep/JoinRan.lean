@@ -11,8 +11,9 @@ import ProverAsm.Heavy
 - `launch_ran`: from the launch (`LIn`, `LHdrs`, `PoolSite`, RBX) and the end of the dispatch (`SegOut` with `CellOut`), the merge's first cut `Merge.AtRan`, the outputs at `ob`, which the frame's word `536` has.
 - `ran_slots`: each output holds the model's segment.
 
-Premises that are not facts of the launch: `hro`, the read-only data is quiet w.r.t. the pool; `hgr`, the links' static empty group too; `hh`: the pool's
-environment (`Ctx.E`) writes the bytes that a dispatch may change (`SiteW`), or they were free at the entry (`EnvW`); `hEr`: what it reads no dispatch changes.
+Premises that are not facts of the launch: `hro`, the read-only data is quiet w.r.t. the pool; `hgr`, the links' static empty group too; `hw`: the pool's
+environment (`Ctx.E`) writes the bytes that a dispatch may change (`SiteW`), or they were free at the entry (`EnvW`); `hEr`: what it reads no dispatch changes. `hfit` is
+for `SiteIn` only.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
@@ -213,10 +214,10 @@ theorem launch_ran (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdr
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
-    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hh : PoolHeld c P σ l st.data.dmem) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
+    (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → ScratchDtpoff P.off) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hcnt : CountsBy s) {st' : MachineState} (ho : SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') :
     ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteIn c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧
-      ExecOnce.LinksStatic st'.data.dmem c.ma ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
+      (ExecOnce.LinksStatic st.data.dmem c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
       WordAt st'.data.dmem (c.R + 536#64) 8 ob.toNat := by
   obtain ⟨hpc, ho⟩ := ho
   obtain ⟨σ', l', tb', cs, gs, J⟩ := launch_out L hH hR A hwit hro ho
@@ -253,7 +254,7 @@ theorem launch_ran (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdr
   have hS : Sofar c σ' (bl ++ own ++ nb) tb' st'.data.dmem := by
     refine hso.callT (S' := 0) (m := M) (m' := st'.data) (Wp := SiteW (site c P σ l st.data.dmem))
       (G := fun q ↦ (scratch c.m0 (c.S + segRunFrame) q ∨ WorkerW yp p (Pass.bs n c.threads) ob 0 (segmentCount n c.threads) pg yp.1.pages q) ∨
-        TableMem tb' q ∨ SiteW (site c P σ l st.data.dmem) q) rfl (fun _ h ↦ (h0 h).elim) (fun q hq ↦ ?_) hh.wr (fun q hq h ↦ quiet_siteW (hEr q h) hq)
+        TableMem tb' q ∨ SiteW (site c P σ l st.data.dmem) q) rfl (fun _ h ↦ (h0 h).elim) (fun q hq ↦ ?_) hw (fun q hq h ↦ quiet_siteW (hEr q h) hq)
       (fun q hq ↦ quiet_siteW (hro q hq).1) hT0 J.step J.table (fun q hq ↦ hso.tabReads q hq)
       ⟨⟨fun _ _ ↦ rfl, fun q hq hm ↦ E.kept q (fun h ↦ hq (.inl h)) hm⟩, J.rt.1, hla, fun q hq ↦ E.same q fun h ↦ hq ?_, fun q hq ↦ (E.own q hq).imp_right .inl, J.rt.2.2, J.reach.threads⟩
       E.own (fun q hq _ ↦ J.hole q hq) (fun b hb hn ↦ ?_) (fun b hb ↦ ((hnb b).mp hb).2) E.tableNew (fun x hx ↦ ?_)
@@ -353,7 +354,7 @@ theorem launch_ran (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdr
         exact ⟨hl, (hla.2.2 b hl).2.2.2.2.1⟩ }
     rbx := ho.rbx.trans hbx
     outs := ⟨ob, pg, obl, hsegs, hrk, hcounts⟩
-    counts := hcnt }, ⟨P, l', hsite, hh.reach hso J.reach⟩, hls.kept (.of_same fun q hq ↦ Ag.objs _ (mem_obj c) q hq), ⟨pg, obl, hsegs⟩, hrk.keep.outVec.2⟩
+    counts := hcnt }, ⟨P, l', hsite, fun hr ↦ PoolHeld.reach ⟨hfit hr, hw⟩ hso J.reach⟩, fun hls ↦ hls.kept (.of_same fun q hq ↦ Ag.objs _ (mem_obj c) q hq), ⟨pg, obl, hsegs⟩, hrk.keep.outVec.2⟩
 
 /-- **Each output holds the model's segment**, at a cut that holds the segments' results, for the segments' run of the model. -/
 theorem ran_slots {σ' : RtState} {tb' : Option GPowHdr} {bl own : List Region} {st' : MachineState} {pg : Nat → BitVec 64} {obl : Nat → List Region}
