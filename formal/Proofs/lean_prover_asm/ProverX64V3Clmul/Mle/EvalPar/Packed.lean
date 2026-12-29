@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Mle.EvalPar.Entry
 public import ProverX64V3Clmul.Mle.PackedEq.Call
+public import ProverX64V3Clmul.Mle.RoomSpec
 import ProverAsm.Heavy
 
 /-!
@@ -22,7 +23,7 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Statement ProverAs
   ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqPost CallAt)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqIn PackedEqPost CallAt)
 
 @[expose] public section
 
@@ -33,7 +34,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {k : Nat} {rt rt' : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 theorem AtPacked.callAt {st : MachineState} (h : AtPacked k m st) (hS : 304 ≤ S) :
@@ -43,12 +44,13 @@ theorem AtPacked.callAt {st : MachineState} (h : AtPacked k m st) (hS : 304 ≤ 
 /-- **`mle_eval_par`'s call of `packed_eq`**: from the call (`AtPacked`), under `packed_eq`'s contract
 for the dispatch `mleDisp`, the machine returns to directive `46` with
 `packed_eq`'s postcondition on the point's first `low_vars` coordinates, or stops. -/
-theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr)) (hS : stackNeed Sc ≤ S)
+theorem packed_call {Stp : MachineState → Prop} (hPE : PackedEqIn Stp rt rt' Sc (mleDisp T pool wp cell sc σ.thr)
+      (point.take (min point.length 10))) (hS : stackNeed Sc ≤ S)
     (hSc : 160 ≤ Sc) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {st : MachineState} (h : AtPacked k m st)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, Stp st → R st)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 46) → rspOf st'.data = rspOf st.data + 8#64 →
-      PackedEqPost rt (S - 304) σ (mleDisp T pool wp cell sc σ.thr) sc.lines
+      PackedEqPost rt' (S - 304) σ (mleDisp T pool wp cell sc σ.thr) sc.lines
         ((mleDisp T pool wp cell sc σ.thr).W sc.lines st.data.dmem)
         (point.take (min point.length 10)) st.data st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -99,8 +101,8 @@ theorem packed_call (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr)
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Kraken.label! Field.MultilinearPackedEq.entryLabel := h.pc
   subst hpc
-  exact Eventually.bind (hPE (S - 304) σ sc.lines _ (point.take lv) d hpre') fun st' h' ↦
-    h'.elim (fun ⟨h1, h2, h3⟩ ↦ cont st' (h1.trans h.ret) h2 h3) fun hs ↦ .done _ (hR _ hs)
+  exact Eventually.bind (hPE (S - 304) σ sc.lines _ d hpre') fun st' h' ↦
+    h'.elim (fun ⟨h1, h2, h3⟩ ↦ cont st' (h1.trans h.ret) h2 h3) fun hs ↦ .done _ (hR _ hs.2)
 
 end
 

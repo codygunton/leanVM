@@ -48,7 +48,7 @@ def preCuts : List Cut2 := [
 
 /-- A row's cuts, from its head `cW`, in an order every edge within the row goes down. -/
 def rowCuts : List Cut2 := [
-    cW, rZ0, rT0, rM0, rG0, rZ1, rT1, rM1, rG1, rZ2, rT2, rM2, rG2, rZ3, rT3, rM3, rG3, rZ4,
+    cW, rO, rZ0, rT0, rM0, rG0, rZ1, rT1, rM1, rG1, rZ2, rT2, rM2, rG2, rZ3, rT3, rM3, rG3, rZ4,
     rT4, rM4, rG4, rZ5, rT5, rM5, rG5, rZ6, rT6, rM6, rG6, rZ7, rT7, rM7, rG7, rZ8, rT8, rM8,
     rG8, rZ9, rT9, rM9, rG9, rZ10, rT10, rM10, rG10, rZ11, rT11, rM11, rG11, rWin, rWi, rWo, rC2,
     rTq0, rRq0, rGq0, rTq1, rRq1, rGq1, rTq2, rRq2, rGq2, rTq3, rRq3, rGq3, rTq4, rRq4,
@@ -84,7 +84,7 @@ def μ (n : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat :=
   else 0
 
 theorem preCuts_length : preCuts.length = 100 := by decide +kernel
-theorem rowCuts_length : rowCuts.length = 182 := by decide +kernel
+theorem rowCuts_length : rowCuts.length = 183 := by decide +kernel
 theorem node_nE {n : Nat} (h : nE ≤ n) : node n = cE := by
   unfold node nE at *
   rw [preCuts_length, rowCuts_length] at *
@@ -136,6 +136,7 @@ structure Start [Kraken.Labels] (J : Job) : Prop where
   pre : J.Pre shape
   got : GotAt J.S J.m0
   s8 : 8 ≤ J.S
+  stops : J.Stops
 
 section
 variable [Host]
@@ -202,9 +203,9 @@ theorem keccakBlockIn_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (hE : ∀ J : Job, ∀ n, nE ≤ n → ∀ g m, fact J n g m → EAt J g m)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Start J → ∀ n < nE, StepOk fact k J n) :
     KeccakBlockIn rt S := by
-  intro k hp y a tb t m0 hpre
-  let J : Job := ⟨rt, S, y, a, tb, t, m0⟩
-  have hJ : Start J := ⟨⟨hpre.1.1, hpre.2⟩, hpre.1.2, hS8⟩
+  intro k hp y a tb t m0 Stp hst hpre
+  let J : Job := ⟨rt, S, y, a, tb, t, m0, Stp⟩
+  have hJ : Start J := ⟨⟨hpre.1.1, hpre.2⟩, hpre.1.2, hS8, hst⟩
   have hA := c0_at hJ.pre hJ.got hS8 (k := k) (H := H0) (P := fact J 0) (h0 J hJ)
   refine Cfg.spec2R (tr := J.tr shape) node (fun _ => H0) (fact J) μ (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < nE

@@ -250,6 +250,9 @@ theorem wP_ok : callOk2 σM [(.rax, 42)] [] cP cM 5 wP.S4 limP [] [] = true ∧
 
 /-! ### The windows' loop: `cM` to `cL` -/
 
+/-- At the failed allocation's stop, RDI has the alignment `8`. -/
+theorem wM_rdi : wM.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 /-- `wM`'s leaves: `handle_error` (3487) and the panics (7211, 7851) with RSP as at the start; the division of the
 window's words (ghost 43) by `row_words` (ghost 33, RDI), 32-bit (`S3`, RAX truncated) or 64-bit (`S4`), RDX zero;
 the panic (7219) after either with RSP as at the start. -/

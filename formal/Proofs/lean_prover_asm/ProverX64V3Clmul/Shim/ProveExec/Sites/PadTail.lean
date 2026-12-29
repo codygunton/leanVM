@@ -34,7 +34,8 @@ theorem build_pad_zero {kt Sr Ss Sd : Nat} (hp : NativeRustcX64.Placed pe k)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) (hsort : IpnsortHoleSpec rt Ss)
     (hl : ImageLink proveImage tb) (hset : MemsetSpec S) :
     Eventually (step1 Host.exe) (fun s => TailEnd k rt S T tb a m0 s ∨ AtStop s) ⟨m0, Host.addrOf (k + 118)⟩ :=
-  cut_zero hp h hO hl hset (build_1038 hp hpT h (by omega) (by omega) hmal htls hplt hd h40 (by omega) hbud hal hfree hres hsort)
+  cut_zero hp h hO hl hset (build_1038 hp hpT h.held.1 (by omega) (by omega) hmal htls hplt hd h40 (by omega)
+    hbud hal hfree (.of_spec hres) (.of_spec hsort))
 
 end
 

@@ -62,13 +62,13 @@ theorem OAt.keep [Kraken.Labels] {p : Nat} {g g' : Nat → BitVec 64} {m m' : Ma
 omit [Host] in
 /-- `PostW` with its ghosts kept. -/
 theorem PostW.keep [Kraken.Labels] {g g' : Nat → BitVec 64} (h : PostW J g)
-    (hk : ∀ x ∈ [1006, 1007, 1040, 1043, 1117], g' x = g x) : PostW J g' := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+    (hk : ∀ x ∈ [1006, 1007, 1040, 1043, 1117, 107], g' x = g x) : PostW J g' := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨(hk _ (by decide)).trans h1, (hk _ (by decide)).trans h2, (hk _ (by decide)).trans h3,
-    (hk _ (by decide)).trans h4, (hk _ (by decide)).trans h5⟩
+    (hk _ (by decide)).trans h4, (hk _ (by decide)).trans h5, (hk _ (by decide)).trans h6⟩
 
 omit [Host] in
-theorem mem_postKeep {x : Nat} (h : x ∈ [1006, 1007, 1040, 1043, 1117]) : x ∈ postKeep :=
+theorem mem_postKeep {x : Nat} (h : x ∈ [1006, 1007, 1040, 1043, 1117, 107]) : x ∈ postKeep :=
   List.mem_append_right _ h
 
 omit [Host] in

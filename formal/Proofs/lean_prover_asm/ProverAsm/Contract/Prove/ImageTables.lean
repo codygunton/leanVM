@@ -72,24 +72,24 @@ end
 
 /-! ## The Keccak functions' tables -/
 
-theorem hashManyTables_sub : hashManyTables ⊆ proveImage.tables := fun _ ht =>
+theorem hashManyTables_sub : hashManyTables ⊆ proveImageAll.tables := fun _ ht =>
   absorb_mem (by unfold ProverAsm.Contract.Commit.Merkle.absorbTables; exact List.mem_cons_of_mem _ ht)
 
-theorem keccakFTables_sub : keccakFTables ⊆ proveImage.tables := fun t ht => by
+theorem keccakFTables_sub : keccakFTables ⊆ proveImageAll.tables := fun t ht => by
   obtain rfl : t = (rcLabel, ProverAsm.Statement.Keccak.rcBytes) := List.mem_singleton.mp ht
   exact hashManyTables_sub List.mem_cons_self
 
-theorem firstNonceTables_sub : firstNonceTables ⊆ proveImage.tables := fun t ht => by
+theorem firstNonceTables_sub : firstNonceTables ⊆ proveImageAll.tables := fun t ht => by
   refine List.mem_append_right _ ?_
-  show t ∈ proveOnly.tables
-  unfold proveOnly
+  show t ∈ proveOnlyAll.tables
+  unfold proveOnlyAll
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 
-theorem linearTables_sub : linearTables ⊆ proveImage.tables := fun t ht => by
+theorem linearTables_sub : linearTables ⊆ proveImageAll.tables := fun t ht => by
   refine List.mem_append_right _ ?_
-  show t ∈ proveOnly.tables
-  unfold proveOnly
+  show t ∈ proveOnlyAll.tables
+  unfold proveOnlyAll
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 

@@ -48,11 +48,12 @@ variable [Host] {k : Nat}
 frame. -/
 theorem deref_run (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure23.code k) {rt : Runtime} {S Sb Sm : Nat}
     (hspec : FillJobDeref.DerefBlockIn rt Sb) (hmc : rt.budget ≤ Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat) (y : FillEnv)
-    (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64) :
+    (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
+    {Stp : MachineState → Prop} (hst : FillStop a.trace a.prog Stp) :
     ClaimRunIn rt S T (fillJob .deref y.data vt a.height) cell (FillInv .deref y a tb) (FillBytes .deref y a tb)
-      (fillEff .deref a) (fillW .deref a) (fun _ ↦ FillRd .deref y a tb) AtStop :=
+      (fillEff .deref a) (fillW .deref a) (fun _ ↦ FillRd .deref y a tb) Stp :=
   tramp_run hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
-    (fun h ↦ absurd h (by decide)) frameAt (hspec k hp) T y vt a tb cell
+    (fun h ↦ absurd h (by decide)) frameAt (hspec k hp) T y vt a tb cell hst
 
 end
 

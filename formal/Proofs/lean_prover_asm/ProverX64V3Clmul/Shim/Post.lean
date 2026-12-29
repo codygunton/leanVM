@@ -109,7 +109,7 @@ theorem resF_congr {g g' : Nat → BitVec 64} (hg : ∀ j, 70 ≤ j → j < 83 �
 /-- **At a drop loop's entry**: a leaf of a cut past `start` at the loop's entry, the blocks of the
 witness and the program left to give back, as in `dp`, which agrees with `start`'s memory on them;
 the status (`29`, the second loop's) the entry's, the buffer's bytes the entry's. -/
-theorem to_entry (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {L : LoopIdx}
+theorem to_entry (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {L : LoopIdx}
     {st : Bool} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem}
     (hrt : Rt c (r.elems 0 ++ r.wb ++ r.bl) dp s.data.dmem)
@@ -167,7 +167,7 @@ theorem PF.mono {dp : DataMem} {rb pend pend' : List HeapBlock} {L F L' F' : Nat
 
 /-- **An edge between cuts past `cpu::prove`**: `PF` across a leaf at `B`, under `σ` keeping the
 ghosts `PF` reads, `B`'s aliases the output's. -/
-theorem PF.next (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem PF.next (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hB : B.rs.length = 6) (hB2 : B.rs[2]? = some (Reg64.rsi.idx, 32))
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem} {rb pend : List HeapBlock}
@@ -194,7 +194,7 @@ theorem PF.next (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
         (by omega)).trans hp.outp) hrsi) hbd fun hrt hdf _ ↦ hP (hp.mono hrt hdf hσ hL hF hlt)
 
 /-- **`free` of a result's block past `cpu::prove`**: the first of `pend`, its address in RDI. -/
-theorem PF.free (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
+theorem PF.free (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) (hA6 : A.rs.length = 6)
     (hB : B.rs.length = 6) (hB2 : B.rs[2]? = some (Reg64.rsi.idx, 32))
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}

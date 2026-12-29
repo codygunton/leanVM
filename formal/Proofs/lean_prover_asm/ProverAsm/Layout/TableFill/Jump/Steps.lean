@@ -8,9 +8,9 @@ public import ProverAsm.Layout.TableFill.Set.Steps
 /-!
 # `JumpTable::fill`: from its entry to `__tls_get_addr`'s return
 
-`toHead`: the prologue's walk takes the entry to the head. `toJ`: from the head, the run reaches a stop or the windows'
-checks' end (`cJ`) with every window tested (`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, a stop (the
-padding row's `panic_bounds_check`) or, through `memcpy` of the padding block (`frame_memcpy`, `At2.copied`) and
+`toHead`: the prologue's walk takes the entry to the head. `toJ`: from the head, the run reaches the windows'
+checks' end (`cJ`) with every window tested (`WinSite.headStep`, then `WinSite.chain`). `toT`: from `cJ`, past the
+padding row's bound check, which never fails, through `memcpy` of the padding block (`frame_memcpy`, `At2.copied`) and
 `__tls_get_addr` (`tls_call`), `__tls_get_addr`'s return (`cT`). Memory since the entry is the call's stack and the
 bytes the fill writes (`MemAt`) all the way. The ghosts: the trace's rows' count, its rows' address and the context's
 words the closure copies from the head on (`GX`), the padding row's words and the tasks' count at `cT` (`GT`); `TP`, the
@@ -145,16 +145,15 @@ theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz 
 /-- **From the head to the windows' checks' end**. -/
 theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) (hmem : MemAt c st.data) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
       (fun g d => WinsP W.G c 14 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk
-    (fun _ hd => absurd hd List.not_mem_nil) (X := fun g d => MemAt c d ∧ GX c g) hA
+  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk (X := fun g d => MemAt c d ∧ GX c g)
+      hA
     fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
-  rcases h with h | ⟨ne, g1, h⟩
-  · exact .done _ (.inl h)
-  · exact W.chain he hS W_ok hn hG hp walks (fun _ hd => absurd hd List.not_mem_nil) (gx_stable he hk hS) 13 1 ne
+  obtain ⟨ne, g1, h⟩ := h
+  · exact W.chain he hS W_ok hn hG hp walks (gx_stable he hk hS) 13 1 ne
       g1 st1 rfl (by decide) (by decide) h
 
 /-- **From the windows' checks' end to `__tls_get_addr`'s return**: ghost `63` the thread's block. -/
@@ -162,7 +161,7 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ (fun g d => WinsP W.G c 14 none g ∧ MemAt c d ∧ GX c g)
       g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
       (TP c Sr) g' st' (rtRel c.σ.own)) st := by
   have hO := offsOk hk
   have hsh : HeadShape O cJ := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩
@@ -224,7 +223,7 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : 
         (fun q hq => by simp only [σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; decide)
         (by decide) (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq)
         wM_1 wM_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_, ?_⟩).mono
-        fun _ h => .inr ⟨_, h⟩
+        fun _ h => ⟨_, h⟩
       · refine ⟨by rw [gC_T_keep (by decide) (by decide)]; exact hW2.1, fun i hi => ?_, fun _ h => by cases h⟩
         exact (hW2.2.1 i hi).congr (gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))
           (gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))

@@ -173,7 +173,7 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 (cL j) (LAt J j) g st) :
     Eventually (J.tr shape) (fun st' => (j + 1 < J.n ∧ ∃ g', At2 k J.m0 8 J.Out H0 (cG (j + 1)) (GAt J (j + 1)) g' st') ∨
       ∃ g', At2 k J.m0 8 J.Out H0 cC1 (OAt J 0) g' st') st := by
-  obtain ⟨⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117⟩, hbuf⟩, hGW, hjn, hL⟩, hlanes⟩ := hA.p
+  obtain ⟨⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117, h107⟩, hbuf⟩, hGW, hjn, hL⟩, hlanes⟩ := hA.p
   have hpre := hJ.pre
   obtain ⟨hn1, hn32, hnh⟩ := Job.n_bounds hJ hlt
   have hrr : runRows = 32 := rfl
@@ -245,7 +245,7 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
       ⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hwf) fun x hx =>
           ek x (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem 17 hx))), hlt,
         ⟨(ek 1006 (by decide)).trans h1006, (ek 1007 (by decide)).trans h1007, (ek 1040 (by decide)).trans h1040,
-          (ek 1043 (by decide)).trans h1043, (ek 1117 (by decide)).trans h1117⟩,
+          (ek 1043 (by decide)).trans h1043, (ek 1117 (by decide)).trans h1117, (ek 107 (by decide)).trans h107⟩,
         buf_keep hbuf fun i hi => hs3 _ (by simp only [bufOff, frameSize, runRows] at hi ⊢; omega)
           (.inr (by simp only [bufOff]; omega))⟩,
         by rw [ek 40 (by decide)]; exact GatherW.keep hGW ek, by omega,
@@ -257,9 +257,9 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
     simp only [Bool.false_eq, Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq] at hlast
     rw [hs] at hpc
     set σ := cσ cRes (cL j) cC1 lf.S
-    have hfind : ∀ x ∈ keepL ++ [1006, 1007, 1040, 1043, 1117], cRes.find? (fun q => q.2 == x) = none := by
+    have hfind : ∀ x ∈ keepL ++ [1006, 1007, 1040, 1043, 1117, 107], cRes.find? (fun q => q.2 == x) = none := by
       decide
-    have ek : ∀ (d : MachineData), ∀ x ∈ keepL ++ [1006, 1007, 1040, 1043, 1117], gC σ cRes [] E d x = g x :=
+    have ek : ∀ (d : MachineData), ∀ x ∈ keepL ++ [1006, 1007, 1040, 1043, 1117, 107], gC σ cRes [] E d x = g x :=
       fun d x hx => (gC_of_find (hfind x hx)).trans (gOf_svKeep hkp (env := E) hx)
     have hs1 : ∀ o, o < frameSize → ((816 ≤ o + 8 ∧ o + 8 < 3600 + 200 * j) ∨ 3800 + 200 * j ≤ o + 8) →
         st'.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) = st.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) :=
@@ -318,7 +318,8 @@ theorem step_cL_of (hJ : Start J) (hp : Placed code k) {Sm : Nat} (hmc : J.rt.bu
             (List.mem_cons_of_mem 17 hx)), hlt,
         ⟨(ek _ 1006 (by decide)).trans h1006, (ek _ 1007 (by decide)).trans h1007,
           (ek _ 1040 (by decide)).trans h1040, (ek _ 1043 (by decide)).trans h1043,
-          (ek _ 1117 (by decide)).trans h1117⟩,
+          (ek _ 1117 (by decide)).trans h1117,
+          (ek _ 107 (by decide)).trans h107⟩,
         buf_keep hbuf fun i hi => (hs2 _ (by simp only [bufOff, frameSize, runRows] at hi ⊢; omega)
           (.inr (by simp only [bufOff]; omega))).trans (hs1 _ (by simp only [bufOff, frameSize, runRows] at hi ⊢; omega)
             (.inr (by simp only [bufOff]; omega)))⟩,

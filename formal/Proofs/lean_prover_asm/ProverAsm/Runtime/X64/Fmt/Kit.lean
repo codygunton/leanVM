@@ -43,8 +43,8 @@ def SpecOr [Host] (tr : Steps) (Stp : MachineState → Prop) (entry : Int64) (P 
 /-- No stop. -/
 def Never (_ : MachineState) : Prop := False
 
-/-- **`format_inner`'s stop**, for a template of `M` bytes and a text of `n`: an allocation failure's entry; with both at
-most `2 ^ 60`, a failed allocation and not a capacity overflow. -/
+/-- **`format_inner`'s stop**, for a template of `M` bytes and a text of `n`: an allocation failure's entry; with both
+at most `2 ^ 60`, a failed allocation and not a capacity overflow. -/
 def FStop [Kraken.Labels] (M n : Nat) (st : MachineState) : Prop :=
   AtAllocFailure st ∧ (M ≤ 2 ^ 60 ∧ n ≤ 2 ^ 60 → AllocStop st)
 
@@ -57,14 +57,15 @@ def FormatInnerSpecS [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
 def Out (σ0 : RtState) (S F : Nat) (X : BitVec 64 → Prop) (m0 : MachineData) (a : BitVec 64) : Prop :=
   σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - F) a ∨ X a ∨ Unm m0 a
 
-/-- The bytes a function may release to the operating system: the runtime's at the entry, and the buffer `Y` it regrows. -/
+/-- The bytes a function may release to the operating system: the runtime's at the entry, and the buffer `Y` it
+regrows. -/
 def Rl (σ0 : RtState) (Y : BitVec 64 → Prop) (p : BitVec 64) : Prop := σ0.own p ∨ Y p
 
 /-- No heap memory is dirty. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
-/-- The runtime at `σ` in `d`: its state, the threads as at the entry, and its memory what it owned at the entry, what was not data memory then,
-or in `Y`. -/
+/-- The runtime at `σ` in `d`: its state, the threads as at the entry, and its memory what it owned at the entry, what
+was not data memory then, or in `Y`. -/
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (Y : BitVec 64 → Prop) (σ : RtState)
     (d : DataMem) : Prop :=
   (RtAt rt σ d ∧ SameThreads σ0 σ) ∧ ∀ p, σ.own p → σ0.own p ∨ Unm m0 p ∨ Y p

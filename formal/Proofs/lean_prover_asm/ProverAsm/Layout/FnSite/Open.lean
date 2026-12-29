@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.FnSite.Cfg
 public import ProverX64V3Clmul.Runtime.EntryLater
 public import ProverAsm.Runtime.PoolCarry
+public import ProverAsm.Runtime.BarNet
 public import ProverAsm.Runtime.Fragment
 public import ProverX64V3Clmul.Trace.Append.Body.Dispatch
 
@@ -36,7 +37,8 @@ def ReadOnly [Kraken.Labels] (cell vt q : BitVec 64) : Prop :=
 structure Caller [Kraken.Labels] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (rs : List (BitVec 64 × Nat)) (entry : Int64) (m0 : MachineData) (F : BitVec 64) : Prop where
   ok : EntryOk rt S σ0 T pool wp cell sc rs (addrOf C.vt) m0
-  vtFree : ∀ q, InRange (addrOf C.vt + BitVec.ofNat 64 vtableCall) 8 q → ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q
+  vtFree : ∀ q, InRange (addrOf C.vt + BitVec.ofNat 64 vtableCall) 8 q → ¬ BarFix.PoolNet σ0 T pool wp cell sc.tbs
+      m0.dmem q
   vtWord : WordAt m0.dmem (addrOf C.vt + BitVec.ofNat 64 vtableCall) 8 entry.toBitVec.toNat ∧ NoWrap (addrOf C.vt) (vtableCall + 8)
   panicNw : NoWrap (addrOf globalPanicCountLabel) 8
   low : (rspOf m0).toNat - S + (Sd + drainFrame + 8) ≤ F.toNat
@@ -58,7 +60,7 @@ function's stack below the frame. -/
 structure JByte [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (F : BitVec 64)
     (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop where
   mapped : (d.get? q).isSome
-  pool : ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q
+  pool : ¬ BarFix.PoolNet σ0 T pool wp cell sc.tbs m0.dmem q
   off : OffRt σ T sc.tbs sc.off l q
   stack : ¬ ((rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < F.toNat)
 
@@ -86,11 +88,12 @@ end
 
 public section
 
-theorem lateMem_bytes [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64} {d : DataMem} (hT : 2 ≤ T)
-    {q : BitVec 64} (hq : LateMem σ T tbs q) : PoolBytes σ T pool wp cell tbs d q := by
+theorem lateMem_net [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+    {d : DataMem} (hT : 2 ≤ T)
+    {q : BitVec 64} (hq : LateMem σ T tbs q) : BarFix.PoolNet σ T pool wp cell tbs d q := by
   rcases hq with hq | ⟨w, -, hw, hq⟩
-  · exact .inr (.inr ⟨hT, hq⟩)
-  · exact .inr (.inl ⟨w, hw, .inr hq⟩)
+  · exact .inr (.inr (.inr ⟨hT, hq⟩))
+  · exact .inr (.inr (.inl ⟨w, hw, .inr hq⟩))
 
 /-- A byte of a word at an offset. -/
 theorem in_iff {x q : BitVec 64} {c w : Nat} (h : x.toNat + c + w ≤ 2 ^ 64) (hw : 0 < w) :
@@ -143,7 +146,7 @@ theorem readOnly (h : Caller C rt S Sd σ0 T pool wp cell sc rs entry m0 F) (hT 
   · have hb := pb (.inl hq)
     exact ⟨E.poolBytes_mapped hT hb, fun hx ↦ (PP.statics q hx).1 hq, (E.shared.2.2.2.1 q hb).1⟩
   · exact ⟨(E.shared.2.2.2.2.2 hT).1 q (.inr hq), ((E.ready.2.2.2 hT).2.2 q hq).1, (E.shared.2.2.2.2.1 hT q hq).1⟩
-  · exact ⟨(E.vt q hq).1, fun hx ↦ h.vtFree q hq (.inl (.inl hx)), (E.vt q hq).2.2.1⟩
+  · exact ⟨(E.vt q hq).1, fun hx ↦ h.vtFree q hq (.inl hx), (E.vt q hq).2.2.1⟩
   · have hb := pb (.inr hq)
     exact ⟨E.poolBytes_mapped hT hb, fun hx ↦ (PP.statics q hx).2 hq, (E.shared.2.2.2.1 q hb).1⟩
 
@@ -165,7 +168,7 @@ theorem frame {vt : BitVec 64} (W : Way rt σ0 T pool wp cell vt sc rs m0 l σ d
     (hq : InRange F C.fsz q) : JByte S σ0 T pool wp cell sc m0 F l σ d q := by
   have hs := h.frame_stk hq
   obtain ⟨h1, h2⟩ := ProverX64V3Clmul.Trace.Append.Body.stack_since (md := { m0 with dmem := d }) h.ok W.since hs
-  refine ⟨h1, fun hb ↦ (h.ok.shared.2.2.2.1 q hb).1 hs, h2, fun hx ↦ ?_⟩
+  refine ⟨h1, fun hb ↦ (h.ok.shared.2.2.2.1 q hb.bytes).1 hs, h2, fun hx ↦ ?_⟩
   have := h.frame_iff.1 hq
   omega
 

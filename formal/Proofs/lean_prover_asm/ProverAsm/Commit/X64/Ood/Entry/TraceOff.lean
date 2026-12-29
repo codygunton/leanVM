@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Ood.Entry.FromDrop
 public import ProverAsm.Contract.Layout.BuildCallees
+public import ProverAsm.Layout.X64.Build.PoolStart
 public import ProverAsm.Commit.X64.Keep.ImageSource
 import ProverAsm.Heavy
 
@@ -14,8 +15,9 @@ import ProverAsm.Heavy
   facts: a worker's thread-local words are in no live block (`TlsScratch`).
 - `TraceOff.build`: it goes through code that dispatches, as `layout::build` does (118 to 2656).
 - `TraceOff.lendOff`: with the pool ready, it gives `LendOff`.
-- `lendOff_build`: `LendOff` at 2656 from `BuildPre` and `BuildPost`'s clauses. What remains: the trace has the same
-  blocks as at the build's start (`hsame`: the code moves the trace's 224 bytes), and there its blocks are off the
+- `lendOff_build`: `LendOff` at 2656 from `BuildPreAt none` and `BuildPostTabs`'s clauses. What remains: the trace
+  has the
+  same blocks as at the build's start (`hsame`: the code moves the trace's 224 bytes), and there its blocks are off the
   pool's memory and the static data (`hpool`, `hstat`).
 -/
 
@@ -25,7 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood
 open ProverAsm.Commit.X64.Keep (dispatchStatics threadStatics)
-open ProverAsm.Contract.Layout (traceBlocks BuildPre BuildArgs proveBuildLoc witnessBlocks vecBlock)
+open ProverAsm.Contract.Layout (traceBlocks BuildPreAt BuildArgs proveBuildLoc witnessBlocks vecBlock)
 open ProverAsm.Transcript.X64Tier (inRange_add)
 open LeanVM.Parameters
 
@@ -34,7 +36,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+variable [Kraken.Labels] {rt rt₀ : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs : List (BitVec 64 × Nat)} {d : DataMem}
 
 /-- The static data that the commitment's facts speak of: the dispatcher's `IN_TASK` byte, the word of the claim's
@@ -119,13 +121,13 @@ theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolRead
           · exact hstat hq (hD (List.mem_append_right _ hr)) hx
 
 /-- **`LendOff` at 2656** from `layout::build`'s contract: `hpre` is its precondition at 118, `hD`, `hlive` and
-`hfresh` are clauses of `BuildPost` (`Fresh` gives the form of `hfresh`), and `hcap` is a part of its `WitnessAt`: a
+`hfresh` are clauses of `BuildPostTabs` (`Fresh` gives the form of `hfresh`), and `hcap` is a part of its `WitnessAt`: a
 `Vec`'s length is within its capacity.
 
 Open premises. `hsame`: the trace at `536(%rsp)` has the blocks that it has at 118. `hpool`, `hstat`: at 118 these
 blocks are off the pool's memory and the static data. -/
 theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
-    (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) (hrsp : rspOf m' = rspOf m)
+    (hpre : BuildPreAt none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m) (hrsp : rspOf m' = rspOf m)
     (hD : DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m')
     (hlive : ∀ b ∈ traceBlocks m'.dmem (frameAt m' 536), b ∈ σ'.live)
     (hfresh : ∀ b ∈ witnessBlocks m'.dmem (frameAt m 1824),
@@ -147,7 +149,7 @@ theorem lendOff_build {tb : BitVec 64} {a : BuildArgs} {lines' : Nat → BitVec 
     exact hscr q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
       ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))), hq⟩
   have h1 := h0.build hD hla hlt fun q ⟨b, hb, hq⟩ ⟨f, hf, hx⟩ => by
-    have hp := (List.pairwise_append.mp (List.pairwise_append.mp hrs.1.2).1).2.2 f (List.mem_append_right _ hf) b hb
+    have hp := (List.pairwise_append.mp hrs.1.2).2.2 f (List.mem_append_right _ hf) b hb
     exact Fragment.not_apart (hla.2.2 f (hlv f (List.mem_append_left _ hf))).2.1 (hla.2.2 b (hlt b hb)).2.1 hx hq hp
   rw [← hsame] at h1
   refine h1.lendOff hD.2.2.1 hlive fun q ⟨b, hb, hq⟩ hx => ?_

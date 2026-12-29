@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S2BChk
-public import ProverAsm.Layout.X64.Build.CallFast
+public import Elf.X64.Sym.Cfg.CallFast
 
 /-!
 # `split_stack` (S2), its placements: `walkOkBG`'s form for the kernel

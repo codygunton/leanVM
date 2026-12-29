@@ -218,7 +218,7 @@ omit [Host] in
 theorem LaneG.of_low {g g' : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : LaneG a g s i c)
     (he : ∀ j < 94, g' j = g j) : LaneG a g' s i c := by
   obtain ⟨h57, hrow, h76, hs⟩ := hL
-  refine ⟨(he 57 (by omega)).trans h57, fun j hj => (he _ (by omega)).trans (hrow j hj),
+  refine ⟨h57.of_eq fun j _ => he j (by omega), fun j hj => (he _ (by omega)).trans (hrow j hj),
     (he 76 (by omega)).trans h76, ?_⟩
   revert hs
   cases a.src with
@@ -438,7 +438,7 @@ theorem LaneG.next8 {g g' : Nat → BitVec 64} {s : Bool} {i c : Nat} (hL : Lane
     (he : ∀ j, j ≠ 76 → j ≠ 77 → j ≠ 78 → g' j = g j) (h76 : g' 76 = g 76 + BitVec.ofNat 64 8) :
     LaneG a g' s i (c + 8) := by
   obtain ⟨h57, hrow, e76, hs⟩ := hL
-  refine ⟨(he 57 (by omega) (by omega) (by omega)).trans h57,
+  refine ⟨h57.of_eq fun j _ => he j (by omega) (by omega) (by omega),
     fun j hj => (he _ (by omega) (by omega) (by omega)).trans (hrow j hj),
     h76.trans (by rw [e76, ← BitVec.ofNat_add]), ?_⟩
   revert hs

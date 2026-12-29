@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassPre
 public import ProverX64V3Clmul.Execute.SegRun.Top.Sofar.Stack
 public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
+public import ProverX64V3Clmul.Execute.SegRun.Top.SiteDef
 
 /-!
 # `segments::run`'s pool at one of its dispatches (x86-64)
@@ -26,44 +27,13 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
 @[expose] public section
 
-/-- **Where the pool and its threads are**: the `Pool`, its workers, `WORKER_ID`, the threads' blocks of thread-local storage, `SCRATCH`'s `@DTPOFF`; and
-`drain`'s stack. None of it changes in the call once the pool is set up. -/
-structure PoolPlace where
-  p : BitVec 64
-  wp : BitVec 64
-  cell : BitVec 64
-  tbs : Nat → BitVec 64
-  off : Nat
-  Sd : Nat
-
 variable [Kraken.Labels]
-
-/-- **The call's dispatch site** at memory `d`, the runtime at `σ`, the scratches' lines `l`: `segments::run`'s frame, and the stack of the call itself. -/
-abbrev site (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) : SiteG where
-  m0 := c.virt d
-  S0 := c.S + segRunFrame
-  R := c.R
-  T := c.threads
-  p := P.p
-  wp := P.wp
-  cell := P.cell
-  tbs := P.tbs
-  off := P.off
-  lines := l
-  σ := σ
-  S := c.S + WalkMem.walkFrame
-  Sd := P.Sd
 
 /-- **The live blocks that the pool needs**: the scratches' lines and, with two threads or more, the `Pool`, its workers' array and the threads' records. -/
 def SiteNeeds (F : SiteG) (b : Region) : Prop :=
   (∃ i < F.T, b = lineBlock (F.lines i)) ∨
     (2 ≤ F.T ∧ (b = (F.p, poolBytes) ∨ b = (F.wp, workerBytes * F.T) ∨
       (∃ i < F.T, WordAt F.d (onceAddr F.wp i) 4 0 ∧ b = (threadOf F.d F.wp i, threadBytes)) ∨ ∃ i, 0 < i ∧ i < F.T ∧ b = (F.σ.thr i, threadBytes)))
-
-/-- **The image's and the dispatcher's words that no heap block holds**: the statics that a dispatch reads or a thread's start writes, `IN_TASK`, and
-with two threads or more the read-only words of the threads' code. -/
-def ImageWord (F : SiteG) (q : BitVec 64) : Prop :=
-  Statics q ∨ InRange F.it 1 q ∨ 2 ≤ F.T ∧ (ThreadRo q ∨ ∃ l ∈ startStatics, InRange (addrOf l.1) l.2 q)
 
 /-- A byte that no dispatch reads or writes but by its job: `Still`, and none of the words that the pool's code reads. -/
 def Quiet (F : SiteG) (q : BitVec 64) : Prop := F.Still q ∧ ¬ Statics q ∧ ¬ InRange F.cell 8 q ∧ (2 ≤ F.T → ¬ ThreadRo q)
@@ -116,15 +86,6 @@ structure AtSite (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64
 end
 
 public section
-
-/-- **`finish`'s stack is the call's own.** -/
-theorem stk_iff [Kraken.Labels] (c : Ctx) (d : DataMem) (q : BitVec 64) :
-    Pool.FinishCall.stk c.R (c.S + WalkMem.walkFrame) q ↔ scratchRet (c.virt d) (c.S + segRunFrame) q := by
-  have e : c.R - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) = rspOf (c.virt d) - BitVec.ofNat 64 (c.S + segRunFrame) := by
-    show rspOf c.m0 - BitVec.ofNat 64 2440 - BitVec.ofNat 64 (c.S + WalkMem.walkFrame + 8) = rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame)
-    rw [BitVec.sub_sub, ← BitVec.ofNat_add, show 2440 + (c.S + WalkMem.walkFrame + 8) = c.S + segRunFrame by unfold segRunFrame; omega]
-  unfold Pool.FinishCall.stk scratchRet
-  rw [e, show c.S + WalkMem.walkFrame + 2456 = c.S + segRunFrame + 8 by unfold segRunFrame; omega]
 
 section
 variable [Host] {c : Ctx} {P : PoolPlace} {σ : RtState} {l : Nat → BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d : DataMem}

@@ -7,12 +7,12 @@ public import Elf.X64.Sym.Cfg.Rt
 # The windows' checks, by a checker
 
 A fill's windows' checks (`WinSite`): after window `j`'s test (`1 ≤ j < n`), the cut `cw j ne` (`ne` for a nonempty
-window); after the last, `cJ`. Each cut's walk ends at the next window's cuts, at the checks' end, or at a stop call
-(the `assert_eq!`'s, `stops`), or at a panic site that `Entry` makes unreachable (`panics`, the leaf's conditions
-contradicting it: a nonempty window's length not the height, the column count not `n`). `WinSite.leafOk` checks a leaf: a stop call with RSP 8 into the frame, or an edge to the
-next cut with the ghosts `σW` (window `j`'s tag and address, the next window's length), its frame covered, the leaf's
-conditions saying what the next cut's test is. `WinSite.chain`: from `cw 1 ne` the run reaches a stop or `cJ` with every
-window tested, when each walk's leaves pass `leafOk` (`WinSite.Walks`).
+window); after the last, `cJ`. Each cut's walk ends at the next window's cuts, at the checks'
+end, or at a panic site that `Entry` makes unreachable (`panics`, the leaf's conditions contradicting it: a nonempty
+window's length not the height, the column count not `n`). `WinSite.leafOk` checks a leaf: an edge to the next cut with
+the ghosts `σW` (window `j`'s tag and address, the next window's length), its frame covered, the leaf's conditions
+saying what the next cut's test is. `WinSite.chain`: from `cw 1 ne` the run reaches `cJ` with every window tested, when
+each walk's leaves pass `leafOk` (`WinSite.Walks`).
 -/
 
 namespace ProverAsm.Layout.TableFill
@@ -23,7 +23,7 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 @[expose] public section
 
 /-- **A fill's windows' checks**: its frame (`O`), its windows' count, their ghosts, the cut after window `j`'s test
-(`cw j ne`), the checks' end (`cJ`), the ghosts an empty window `j` leaves (`σE j`, its address's), the stop calls; the
+(`cw j ne`), the checks' end (`cJ`), the ghosts an empty window `j` leaves (`σE j`, its address's); the
 head (`head`), the ghosts its edges give besides the windows' (`xH`); the panic sites the entry's facts refute
 (`panics`). -/
 structure WinSite where
@@ -33,7 +33,6 @@ structure WinSite where
   cw : Nat → Bool → Cut2
   cJ : Cut2
   σE : Nat → List (Nat × Sym)
-  stops : List Nat
   head : Cut2
   xH : List (Nat × Sym)
   panics : List Nat := []
@@ -63,12 +62,11 @@ def condOk (cs : List (SBool × Bool)) (b : SBool) (v : Bool) : Bool :=
   cs.contains (b, v) || cs.contains (.not b, !v)
 
 /-- **A leaf of window `j`'s walk**: at a panic site, window `j` nonempty and its length not the height (no run gets
-there: `Entry`'s windows are empty or of the height); a stop call, RSP 8 into the frame; or an edge to the
+there: `Entry`'s windows are empty or of the height); or an edge to the
 next cut. -/
 def leafOk (j : Nat) (ne : Bool) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i => if W.panics.contains i then ne && condOk lf.conds (cmpH W.G j) false else
-    if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
     match W.target j i with
     | some (B, nx) =>
       let σ := W.σW j ne nx
@@ -89,14 +87,13 @@ def rowsGt : SBool :=
   (SBool.cmp .ult .W64 (.load 8 0 8) (.load 1 88 8)).not.and (SBool.cmp .eq .W64 (.load 8 0 8) (.load 1 88 8)).not
 
 /-- **A leaf of the head's walk**: at a panic site, the column count (RCX at the entry, ghost `2`) not `n`, window
-`0` nonempty and its length not the height, or the trace's rows above the height (no run gets there); a stop call; or
+`0` nonempty and its length not the height, or the trace's rows above the height (no run gets there); or
 an edge to window `1`'s cut, window `0` empty or not (`ne`) as the leaf's conditions say. -/
 def headLeafOk (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i => if W.panics.contains i then
       condOk lf.conds (.cmp .eq .W64 (.var 2) (.lit W.n)) false ||
         (condOk lf.conds (cmpZ 0) false && condOk lf.conds cmpH0 false) || condOk lf.conds rowsGt true else
-    if W.stops.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
     [false, true].any fun ne => [false, true].any fun ne' =>
       let B := W.cw 1 ne'
       let σ := W.σHd ne
@@ -186,21 +183,6 @@ def XStable (O : Offs) (c : Call) (G : Gh) (X : (Nat → BitVec 64) → MachineD
 section
 variable [Host] {k : Nat} {c : Call} (he : Entry c) {W : WinSite} (hS : W.O.fsz ≤ c.S)
 include he hS
-
-omit he hS in
-/-- **A leaf at a stop call** of a fill's cut whose first region is the frame: the run is at a stop. -/
-theorem fill_stop {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) A P g st)
-    (hA0 : A.rs[0]? = some (17, W.O.fsz + 8)) (hf0 : 0 < W.O.fsz) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat}
-    (hs : ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
-    (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) AtStop st' := by
-  have h0 : (A.envAt k g st.data).regions[0]? = some (g 17, W.O.fsz + 8) := by
-    change (A.regions g)[0]? = _
-    rw [Cut.regions_get, hA0]
-    rfl
-  exact hA.stop_leaf h0 (by omega) hm hrsp hs hpc
 
 omit hS in
 /-- **No run reaches a panic leaf of window `j`'s walk**: its conditions say window `j` is nonempty and its length not
@@ -295,18 +277,16 @@ theorem pad_panic {O : Offs} (hO : O.fsz ≤ c.S) {A : Cut2} {P : (Nat → BitVe
   simp only [decide_eq_true_eq] at hv
   omega
 
-/-- **A step of the windows' checks**: from window `j`'s cut, the run reaches a stop, the next window's cut or, after
+/-- **A step of the windows' checks**: from window `j`'s cut, the run reaches the next window's cut or, after
 the last, the checks' end, every window up to the next tested. -/
 theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (hws : W.Walks code jt cuts)
-    (hs : ∀ d ∈ W.stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XStable W.O c W.G X) {j : Nat} {ne : Bool} (hj1 : 1 ≤ j) (hjn : j < W.n)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw j ne) (fun g d => WinsP W.G c j (some ne) g ∧ X g d)
       g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      (∃ ne' g', j + 1 < W.n ∧ At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw (j + 1) ne')
+    Eventually (step1 Host.exe) (fun st' => (∃ ne' g', j + 1 < W.n ∧ At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
+        (W.cw (j + 1) ne')
         (fun g d => WinsP W.G c (j + 1) (some ne') g ∧ X g d) g' st') ∨
       (j + 1 = W.n ∧ ∃ g', At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) W.cJ
         (fun g d => WinsP W.G c W.n none g ∧ X g d) g' st')) st := by
@@ -340,10 +320,6 @@ theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code
         dsimp only at h hpc
         split at h
         · exact (win_panic he hn hjn hA hcs h).elim
-        split at h
-        · rename_i hst
-          exact (fill_stop hA (by rw [hAr]; rfl) hf0 hm (by simpa using h) (hs i (by simpa using hst)) hpc).mono
-            fun _ h => .inl h
         · split at h
           · rename_i B nx htg
             simp only [Bool.and_eq_true] at h
@@ -423,10 +399,10 @@ theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code
                 rcases hσ q hq with h | h | h <;> omega) hfs hA.p.2
             have hpc' : st'.pc = Host.addrOf (k + B.i) := by rw [hBi]; exact hpc
             rcases hBt with ⟨hlt, ne', rfl, rfl⟩ | ⟨heq, rfl, rfl⟩
-            · exact .done _ (.inr (.inl ⟨ne', _, hlt, win_edge he hS hG (by omega)
+            · exact .done _ (.inl ⟨ne', _, hlt, win_edge he hS hG (by omega)
                 (fun _ _ => by rw [← hn]; exact hlt) hA hAr hAa hAd hBr hBa hBb hm hpc' hσ hed hcov ht ha hl hc
-                hcz hX'⟩))
-            · refine .done _ (.inr (.inr ⟨heq, gOf (W.σW j ne none) ((W.cw j ne).envAt k g st.data), ?_⟩))
+                hcz hX'⟩)
+            · refine .done _ (.inr ⟨heq, gOf (W.σW j ne none) ((W.cw j ne).envAt k g st.data), ?_⟩)
               rw [← heq]
               exact (win_edge he hS hG (by omega)
                 (fun _ h => by cases h) hA hAr hAa hAd hBr hBa hBb hm hpc' hσ hed hcov ht ha hl hc hcz hX')
@@ -434,37 +410,32 @@ theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code
       | _ => cases h
   · cases hok
 
-/-- **The windows' checks**: from window `j`'s cut, the run reaches a stop or the checks' end, every window tested. -/
+/-- **The windows' checks**: from window `j`'s cut, the run reaches the checks' end, every window tested. -/
 theorem WinSite.chain (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (hws : W.Walks code jt cuts)
-    (hs : ∀ d ∈ W.stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XStable W.O c W.G X) :
     ∀ d j ne g st, W.n = j + d → 1 ≤ j → j < W.n →
       At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw j ne) (fun g d => WinsP W.G c j (some ne) g ∧ X g d)
         g st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
+      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
         W.cJ (fun g d => WinsP W.G c W.n none g ∧ X g d) g' st') st
   | d, j, ne, g, st, hd, hj1, hjn, hA => by
-    refine Eventually.bind (W.step he hS hW hn hG hp hws hs hX hj1 hjn hA) fun st' h => ?_
-    rcases h with h | ⟨ne', g', hlt, h⟩ | ⟨-, g', h⟩
-    · exact .done _ (.inl h)
-    · exact WinSite.chain hW hn hG hp hws hs hX (d - 1) (j + 1) ne' g' st' (by omega) (by omega) hlt h
-    · exact .done _ (.inr ⟨g', h⟩)
+    refine Eventually.bind (W.step he hS hW hn hG hp hws hX hj1 hjn hA) fun st' h => ?_
+    rcases h with ⟨ne', g', hlt, h⟩ | ⟨-, g', h⟩
+    · exact WinSite.chain hW hn hG hp hws hX (d - 1) (j + 1) ne' g' st' (by omega) (by omega) hlt h
+    · exact .done _ ⟨g', h⟩
   termination_by d => d
 
-/-- **The head's step**: from the head, the run reaches a stop or window `1`'s cut, window `0` tested; the facts `X` of
+/-- **The head's step**: from the head, the run reaches window `1`'s cut, window `0` tested; the facts `X` of
 the head's other ghosts (`xH`) from the caller, at their values in the head's environment. -/
 theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n)
     (hrows : W.O.rowsLen = traceRowsOff c.kind + 24) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (hhw : W.HeadWalk code jt cuts)
-    (hs : ∀ d ∈ W.stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
     {X : (Nat → BitVec 64) → MachineData → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) W.head P g st)
     (hX : ∀ (g' : Nat → BitVec 64) (d : MachineData), (∀ q ∈ W.xH, g' q.1 = q.2.eval (W.head.envAt k g st.data)) →
       FrameStep W.O c st.data d → X g' d) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ ne' g', At2 k c.m0 W.O.fsz (Out W.O c)
+    Eventually (step1 Host.exe) (fun st' => ∃ ne' g', At2 k c.m0 W.O.fsz (Out W.O c)
       (fun _ _ => False) (W.cw 1 ne') (fun g d => WinsP W.G c 1 (some ne') g ∧ X g d) g' st') st := by
   have hW' := hW
   simp only [WinSite.Ok, Bool.and_eq_true, List.all_eq_true, List.mem_range', List.mem_range,
@@ -523,10 +494,6 @@ theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n)
         dsimp only at h hpc
         split at h
         · exact (head_panic he hS hn (by omega) hrows hA hAr hAa hAd' hcs h).elim
-        split at h
-        · rename_i hst
-          exact (fill_stop hA (by rw [hAr]; rfl) (by omega) hm (by simpa using h) (hs i (by simpa using hst))
-            hpc).mono fun _ h => .inl h
         · obtain ⟨ne, -, h⟩ := List.any_eq_true.mp h
           obtain ⟨ne', -, h⟩ := List.any_eq_true.mp h
           simp only [Bool.and_eq_true, beq_iff_eq] at h
@@ -587,9 +554,9 @@ theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n)
             exact lookup_of_mem (by simpa using hnd) hq
           have gv : ∀ {j : Nat} {e : Sym}, (W.σHd ne).lookup j = some e → gOf (W.σHd ne) env j = e.eval env :=
             fun h => by show (sv _ _).eval env = _; rw [sv, h]; rfl
-          refine .done _ (.inr ⟨ne', _, head_edge he hS hA hAr hAa hBr hBa hBb hm (by rw [← hi]; exact hpc) (hσ26 ne)
+          refine .done _ ⟨ne', _, head_edge he hS hA hAr hAa hBr hBa hBb hm (by rw [← hi]; exact hpc) (hσ26 ne)
             hed hcov fun hfs => ⟨wins_first lh hht lt la hadr hw0 hw01.1 hh64 (condOk_eval hcs hz0) ?_ ll hw1 hw11.1
-              (condOk_eval hcs hz1), hX _ _ (fun q hq => gv (lx q hq)) hfs⟩⟩)
+              (condOk_eval hcs hz1), hX _ _ (fun q hq => gv (lx q hq)) hfs⟩⟩
           intro hne
           subst hne
           exact condOk_eval (b := WinSite.cmpH0) hcs (by simpa using hc)

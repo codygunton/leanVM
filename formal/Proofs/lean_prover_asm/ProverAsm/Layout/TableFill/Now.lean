@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Layout.TableFill
+public import ProverAsm.Contract.Layout.PoolAtStartKept
 public import ProverAsm.Layout.FnSite.End
 public import ProverAsm.Layout.FillJob.Inv
 
@@ -30,7 +31,7 @@ def Moved [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
 /-- **The runtime and the pool since the entry**, in memory `d`. -/
 structure Now [Kraken.Labels] (c : Call) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d : DataMem) : Prop where
   rt : RtAt c.rt σ1 d
-  ready : PoolReady σ1 c.T c.pool c.wp c.cell { c.sc with lines := l1 } d
+  ready : PoolAtStart c.cold σ1 c.T c.pool c.wp c.cell { c.sc with lines := l1 } d
   live : ∀ b, b ∈ σ1.live ↔ b ∈ c.σ.live
   lines : ∀ i < c.T, l1 i = c.sc.lines i
   since : 2 ≤ c.T → CallSince c.T c.pool c.wp [] c.σ c.sc.lines c.m0.dmem σ1 l1 d
@@ -59,11 +60,13 @@ theorem Entry.scr_byte {i : Nat} (hi : i < c.T) {q : BitVec 64} (h : InScratch (
       fun h ↦ ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h⟩),
     fun hw ↦ (he.wsUse q hw).1.off.2.2 i hi h⟩
 
-/-- **The entry's facts for a dispatch site**, whose job's vtable is one of the fills'. -/
-theorem Entry.ok {v : Kraken.Label × Kraken.Label} (hv : v ∈ tableFillVtables) :
+/-- **The entry's facts for a dispatch site**, with the pool ready, whose job's vtable is one of the fills'. -/
+theorem Entry.ok (hw : c.cold = none) {v : Kraken.Label × Kraken.Label} (hv : v ∈ tableFillVtables) :
     EntryOk c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc [] (addrOf v.1) c.m0 where
   rt := he.rtPre
-  ready := he.ready
+  ready := by
+    have h := he.ready
+    rwa [hw] at h
   shared := he.shared
   scr := he.scr
   given q hq := absurd hq.choose_spec.1 List.not_mem_nil
@@ -82,7 +85,7 @@ theorem Entry.ok {v : Kraken.Label × Kraken.Label} (hv : v ∈ tableFillVtables
 theorem Entry.pool_byte {q : BitVec 64} (h : PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ ¬ InRegions c.ws q ∧ ∀ i < c.T, ¬ InScratch (scratchCell (c.sc.tbs i) c.sc.off) (c.sc.lines i) q := by
   obtain ⟨h1, h2, -, h4⟩ := he.shared.2.2.2.1 q h
-  refine ⟨h1, h2, fun hw ↦ (he.wsUse q hw).1.pool h, fun i hi hs ↦ h4 ?_⟩
+  refine ⟨h1, h2, fun hw ↦ (he.wsUse q hw).2.1 h, fun i hi hs ↦ h4 ?_⟩
   rw [List.append_nil]
   exact hs.elim (fun h ↦ ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩, h⟩)
     fun h ↦ ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h⟩
@@ -92,7 +95,7 @@ theorem Entry.static_not_moved {q : BitVec 64} (h : InRange (addrOf topologyLabe
     InRange c.cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : ¬ Moved c q := by
   have hb : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inr h
   obtain ⟨h1, h2, h3, h4⟩ := he.pool_byte (.inl hb)
-  have hm := ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl hb)
+  have hm := he.ready.static_mapped h
   have st : DispatchStatics c.cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q := by
     rcases h with h | h | h | h
     · exact .inl (.inl h)
@@ -102,12 +105,12 @@ theorem Entry.static_not_moved {q : BitVec 64} (h : InRange (addrOf topologyLabe
   rintro (h | ⟨hT, h⟩ | (h | h | ⟨i, hi, h⟩) | h)
   · exact h1 (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
   · have pm : ¬ PoolMem c.pool c.wp c.T c.m0.dmem q := fun hx ↦ by
-      obtain ⟨a, b⟩ := (he.ready.1.2.1 hT).statics q hx
+      obtain ⟨a, b⟩ := ((he.ready.warm hT).1.2.1 hT).statics q hx
       exact st.elim a b
     rcases h with h | h | h
     · exact pm ⟨hT, .inl h⟩
     · exact pm ⟨hT, .inr (.inl h)⟩
-    · obtain ⟨-, -, a, b⟩ := he.ready.2.2.1 hT q h
+    · obtain ⟨-, -, a, b⟩ := (he.ready.warm hT).2.2.1 hT q h
       exact st.elim a b
   · exact h2 h
   · exact not_none hm h
@@ -119,7 +122,7 @@ omit he in
 theorem Call.Usable.not_moved {q : BitVec 64} (h : c.Usable q) (hw : ¬ InRegions c.ws q) : ¬ Moved c q := by
   rintro (hx | ⟨hT, hx⟩ | (hx | hx | ⟨i, hi, hx⟩) | hx)
   · exact h.stack (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))
-  · exact h.pool (hx.bytes hT)
+  · exact h.pool (hx.net hT)
   · exact h.off.1 hx
   · exact not_none h.mapped hx
   · exact h.off.2.2 i hi (.inr hx)
@@ -203,8 +206,10 @@ theorem write (N : Now c σ1 l1 d) {W : BitVec 64 → Prop} (hk : Kept d d') (hs
     exact (hW q hx).elim (fun h ↦ h1 (hret h)) h2
   have hm0 : ∀ q, W q → (c.m0.dmem.get? q).isSome := fun q hq ↦
     (hW q hq).elim (fun h ↦ (he.stack_byte (hret h)).1) fun h ↦ (he.wsUse q h).1.mapped
-  refine ⟨hrt, PoolReady.of_agree N.ready ⟨rfl, rfl⟩ hrt.2.1 (fun q _ h ↦ hk q h) (fun q hq _ ↦ hrd q hq) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ .inl h),
-    N.live, N.lines, fun hT ↦ (N.since hT).trans (CallSince.write hk (he.ready.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦
+  refine ⟨hrt, N.ready.of_agree ⟨rfl, rfl⟩ N.rt.2.1 hrt.2.1 (fun q _ h ↦ hk q h) (fun q hq _ ↦ hrd q hq) (fun _ h ↦ h)
+      (fun _ h ↦ h) (fun _ h ↦ .inl h),
+    N.live, N.lines, fun hT ↦ (N.since hT).trans (CallSince.write hk ((he.ready.warm hT).1.2.1
+        hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦
       hrd q (.inl (.inl ⟨hT, ?_⟩))), N.own, N.threads, fun q hq hn ↦ ?_, fun q hn hm ↦ hk q (N.kept q hn hm), fun q hn ↦ ?_⟩
   · rcases hq with hq | hq
     · exact .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (show poolBytes ≤ 2 ^ 32 by decide))
@@ -239,21 +244,22 @@ theorem start (he : Entry c) {σc : RtState} {Sr : Nat} {d1 m1 : MachineData} (h
       · obtain ⟨a, b, e, -⟩ := he.pool_byte (.inl hq)
         exact ⟨a, e, b⟩
       · obtain ⟨a, b⟩ := he.scr_byte hi (.inl hq)
-        exact ⟨a, b, ((he.ready.1.2.2.2.1 i hi).2.2.2.1 q hq).1⟩
+        exact ⟨a, b, ((he.ready.tls i hi).2.2.2.1 q hq).1⟩
     refine hs q ?_
     rintro (h | h | h | h)
     · exact hx.1 (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
     · exact hx.2.1 (filled h)
     · exact hx.2.2 h
     · exact not_none hm h
-  refine ⟨hrt, PoolReady.of_agree he.ready hthr hrt.2.1 hk hrd (fun b h ↦ by rw [hlive]; exact h) (fun b h ↦ by rw [← hlive]; exact h) hown,
+  refine ⟨hrt, he.ready.of_agree hthr he.rtPre.2.2.1 hrt.2.1 hk hrd (fun b h ↦ by rw [hlive]; exact h) (fun b h ↦ by
+      rw [← hlive]; exact h) hown,
     fun b ↦ by rw [hlive], fun _ _ ↦ rfl, fun hT ↦ ?_, fun q hq ↦ (hown q hq).imp_right .inl, hthr, fun q hq hn ↦ hhole q hq ?_, fun q hn hm ↦ hk q (fun h ↦ hn (.inl h)) hm,
     fun q hn ↦ hs q fun hx ↦ hn ?_⟩
   · refine CallSince.call (G := fun _ ↦ False) (Rel := fun _ ↦ False) (fun q hn hm ↦ hk q (fun h ↦ hn (.inl h)) hm) (fun q hq ↦ (hown q hq).imp_right .inl) hthr
-      (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (he.ready.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ ?_
+      (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ((he.ready.warm hT).1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ ?_
     have hp : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inl ⟨hT, hq.elim
       (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (show poolBytes ≤ 2 ^ 32 by decide))) fun hq ↦ .inr (.inl hq)⟩
-    exact hrd q (.inl hp) (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl hp))
+    exact hrd q (.inl hp) (ProverAsm.Runtime.PoolReady.reads_mapped (he.ready.warm hT) (.inl hp))
   · rw [hs1 q (fun h ↦ not_none (he.stack_byte h).1 hn) fun h ↦ not_none (he.wsUse q h).1.mapped hn]
     exact hn
   · rcases hx with h | h | h | h
@@ -298,7 +304,8 @@ theorem post {m' : MachineData} (N : Now c σ1 l1 m'.dmem) (hdf : m'.df = false)
   have hnew : ∀ b ∈ σ1.live, b ∉ c.σ.live → False := fun b hb hn ↦ hn ((N.live b).1 hb)
   obtain ⟨t1, t2, t3⟩ := N.tables he
   refine ⟨σ1, l1, ⟨⟨N.rt, fun b hb _ _ ↦ (N.live b).2 hb, N.ready, fun q hq ↦ ?_, fun i hi p hp ↦ ?_, fun b hb hn ↦ (hnew b hb hn).elim,
-    fun p hp ↦ ?_, N.threads⟩, ⟨hsv, N.kept⟩, hdf, fun q hn ↦ ?_⟩, N.lines, N.live, N.hole, hit, hfl, hcol, t1, t2, t3⟩
+    fun p hp ↦ ?_, N.threads⟩, ⟨hsv, N.kept⟩, hdf, fun q hn ↦ ?_⟩, N.lines, N.live, N.hole, hit, hfl, hcol, t1, t2, t3,
+        N.since⟩
   · exact poolMem_thr hq.1 (N.since hq.1) hq
   · rw [N.lines i hi] at hp
     exact .inl (.inr (.inr ⟨i, hi, hp⟩))

@@ -15,6 +15,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Worker.PoolsAt
 public import ProverX64V3Clmul.Execute.SegRun.Args.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunShim
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteRunClosure0.Names
+public import ProverX64V3Clmul.Execute.SegRun.Top.CtxDef
 
 /-!
 # `segments::run`'s precondition (x86-64)
@@ -41,59 +42,6 @@ open ProverX64V3Clmul.Pool.FinishCall.Fix (fixVt)
 open ProverX64V3Clmul.Pool.FinishCall.Cnt (cntVt)
 
 @[expose] public section
-
-/-- The stack `segments::run` needs below the caller's `S`: its own frame (six pushes and `2392`
-bytes, the return address) and `walk::<Mem>`'s. -/
-abbrev segRunFrame : Nat := 2448 + walkFrame
-
-/-- **The pool's environment for a dispatch** (instantiated by `cpu::prove`'s `ProveEnv`): `Ok σ m T`,
-the pool is ready for a dispatch on `T` threads in `m` (`TopologyAt T`, `PoolPre`, `PoolLive`), the
-calling thread is not a pool task (`IN_TASK` `0`) and no thread panics; `writes m` the bytes a
-dispatch writes (the pool's memory, its statics); `reads m` the bytes `Ok` reads, `needs m b` a live
-block `Ok` needs kept (one holding bytes it reads, a worker's scratch line), `fresh_ok b` what `Ok`
-asks of a block that becomes live (apart from the read-only data it reads). `keep`: the threads
-the same, every live block mapped (`LiveApart`, as the runtime keeps them), the bytes `Ok` reads the
-same, the blocks it needs live, new blocks
-`fresh_ok`, the runtime owning none of what it reads that it did not own or was unmapped, the hole
-left alone, keeps `Ok`; `reads_frame`, `writes_frame`: what `Ok` reads and what a dispatch writes are fixed by
-those bytes. -/
-structure DispatchEnv [Kraken.Labels] where
-  Ok : RtState → MachineData → Nat → Prop
-  writes : MachineData → BitVec 64 → Prop
-  reads : MachineData → BitVec 64 → Prop
-  needs : MachineData → BitVec 64 × Nat → Prop
-  fresh_ok : BitVec 64 × Nat → Prop
-  one_le : ∀ σ m T, Ok σ m T → 1 ≤ T
-  keep : ∀ σ σ' m m' T, Ok σ m T → SameThreads σ σ' →
-    LiveApart σ' m'.dmem →
-    (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
-    (∀ b ∈ σ.live, needs m b → b ∈ σ'.live) →
-    (∀ b ∈ σ'.live, b ∉ σ.live → fresh_ok b) →
-    (∀ q, reads m q → σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone) →
-    HoleKept m m' → Ok σ' m' T
-  reads_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
-    ∀ q, reads m' q ↔ reads m q
-  /-- What a dispatch writes is fixed by the bytes `Ok` reads. -/
-  writes_frame : ∀ m m', (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) →
-    ∀ q, writes m' q → writes m q
-  /-- A block the allocator hands out (each byte the runtime's or not data memory), not empty and
-  not wrapping, is `fresh_ok`. -/
-  fresh_ok_of : ∀ σ m T b, Ok σ m T → 0 < b.2 → NoWrap b.1 b.2 →
-    (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
-    fresh_ok b
-  /-- What `Ok` needs is fixed by the bytes it reads. -/
-  needs_frame : ∀ m m' b, (∀ q, reads m q → m'.dmem.get? q = m.dmem.get? q) → needs m' b → needs m b
-  /-- A block whose bytes the runtime owns or are not data memory, not empty, is not needed (the
-  live blocks apart, `LiveApart`, as the runtime keeps them). -/
-  not_needs : ∀ σ m T b, Ok σ m T → LiveApart σ m.dmem → 0 < b.2 →
-    (∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) →
-    ¬ needs m b
-  /-- What `Ok` reads is data memory and never the runtime's. -/
-  reads_own : ∀ σ m T q, Ok σ m T → reads m q → ¬ σ.own q ∧ (m.dmem.get? q).isSome
-  /-- `parallel::num_threads()`, which `segments::run` reads inline: `TOPOLOGY` holds `T`, its
-  bytes among what `Ok` reads. -/
-  topo : ∀ σ m T, Ok σ m T → TopologyAt T m.dmem
-  topoReads : ∀ σ m T, Ok σ m T → ∀ i < topoBytes, reads m (addrOf topologyLabel + BitVec.ofNat 64 i)
 
 /-- `segments::run`'s constant pools (`.rodata.cst16`): the GF(2^64) reduction table, the
 `Stop::At` template, a mask; each 16 bytes, 16-aligned (`tableAlign`). -/

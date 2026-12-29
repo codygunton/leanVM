@@ -33,7 +33,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
   {R : BitVec 64 → Prop} {r : Run}
 
 /-- Past the columns' buffer's `free`: the next element, or past the elements. -/
-theorem colsFreed1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem colsFreed1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {i : Nat}
     (KH : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lHead L1 false) (PHead C c x r false (i + 1)) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) (Final C c x) s)
@@ -49,7 +49,7 @@ theorem colsFreed1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
         (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)), trivial⟩
 
 /-- Past the columns: the columns' buffer's `free`, then the next element or past the elements. -/
-theorem cols1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem cols1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     {i : Nat}
     (KH : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lHead L1 false) (PHead C c x r false (i + 1)) g s (rtRel c.σ₀.own) →
@@ -69,7 +69,7 @@ theorem cols1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
           colsFreed1 he hr hp KH KD h, trivial⟩
 
 /-- Past column `j`'s `free`: the next column or past the columns. -/
-theorem col1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem col1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) {i j : Nat}
     (KI : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L1 false) (PInner C c x r false i (j + 1))
       g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) (Final C c x) s)
@@ -84,7 +84,7 @@ theorem col1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
         (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)), trivial⟩
 
 /-- **The columns' loop**, by induction on the columns left. -/
-theorem inner1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem inner1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     {i : Nat}
     (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lColsHead L1 false) (PCols C c x r false i) g s (rtRel c.σ₀.own) →
@@ -107,7 +107,7 @@ theorem inner1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
           fun _ h ↦ col1 he hr hp KI KC h, trivial⟩
 
 /-- **The elements' loop**, by induction on the elements left. -/
-theorem head1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem head1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (KD : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH (lDone L1 false) (PDone C c x r false) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) (Final C c x) s) :
@@ -138,7 +138,7 @@ theorem head1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
           fun _ h ↦ KN _ _ h, trivial⟩
 
 /-- **The first drop loop**: from its entry to the return. -/
-theorem entry1 (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem entry1 (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (hfree : FreeSpec c.rt c.S)
     (hdrop : ProgramDropSpec PR c.rt c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L1 false) (PEntry C c x r false) g s (rtRel c.σ₀.own)) :

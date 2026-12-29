@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.WalkFast
+public import ProverAsm.Layout.X64.Build.Stops
 
 /-!
 # `split_stack` (S2), its placements: the leaves' ghosts and conditions
@@ -72,9 +73,6 @@ def σIs (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool :=
 /-- The conditions `l` among `cs`. -/
 def hasC (cs : List (SBool × Bool)) (l : List (SBool × Bool)) : Bool := l.all cs.contains
 
-/-- A stop call's leaf. -/
-def stopLf (lf : Leaf) : Bool := match lf.stop with | .at i => stopSites.contains i | _ => false
-
 /-- The leaf is at directive `i`. -/
 def atI (lf : Leaf) (i : Nat) : Bool := lf.stop == .at i
 
@@ -122,13 +120,13 @@ def callTo (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) (c : Label) (r : 
 
 /-- `c829P`: to `cA 0`, the placements' base (ghost 171) `R15 - 5040`, the start's ghost 40. -/
 def f829 (lf : Leaf) : Bool :=
-  stopLf lf ||
+  failLf lf ||
     edgeTo c829P tgt829 lf 839 [(171, .bin .sub .W64 (.bin .add .W64 (.var 40) (.lit 5040)) (.lit 5040))] (rD + 2)
 
 /-- `cA k`: placement `k` `None`, on to `cA (k + 1)`; `Some`, `malloc` of `96` bytes, its words 169, 170; past the
 last, to the join with no pairs (the dangling `8`, length and capacity `0`). -/
 def fA (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf ||
+  failLf lf ||
     (decide (k < 210) && edgeTo (cA k) (tgtA k) lf 839 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
     (decide (k < 210) && callTo (cA k) (tgtA k) lf "malloc" 853 (plW k) (rD + 3) &&
       hasC lf.conds [(tagC k, false)] && regIs lf .rdi (.lit 96)) ||
@@ -137,11 +135,11 @@ def fA (k : Nat) (lf : Leaf) : Bool :=
 
 /-- `cM1 k`: the block not null, on to `cM1b k`. -/
 def fM1 (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf || (edgeTo (cM1 k) (tgtM1 k) lf 855 [] (rD + 3) && hasC lf.conds [(zeroC 166, false)])
+  failLf lf || (edgeTo (cM1 k) (tgtM1 k) lf 855 [] (rD + 3) && hasC lf.conds [(zeroC 166, false)])
 
 /-- `cM1b k`: the first pair `(k, 169, 170)` written, capacity `4`, length `1`, on to `cB (k + 1)`. -/
 def fM1b (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf ||
+  failLf lf ||
     (edgeTo (cM1b k) (tgtM1b k) lf 865 [(167, .lit 4), (166, .ptr (rD + 3) 0), (168, .lit 1)] (rD + 3) &&
       pairIn lf.S (rD + 3) 0 k)
 
@@ -149,7 +147,7 @@ def fM1b (k : Nat) (lf : Leaf) : Bool :=
 `do_reserve_and_handle` of the pairs' `Vec` (RDI) by one (RSI the length, RDX `1`, RCX `8`, R8 `24`); past the
 last, to the sort (two pairs or more) or the join. -/
 def fB (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf ||
+  failLf lf ||
     (decide (k < 210) && edgeTo (cB k) (tgtB k) lf 865 [] (rD + 3) && hasC lf.conds [(tagC k, true)]) ||
     (decide (k < 210) && edgeTo (cB k) (tgtB k) lf 885 ((172, slotS) :: plW k) (rD + 3) &&
       hasC lf.conds [(lenC, true), (tagC k, false)]) ||
@@ -163,11 +161,11 @@ def fB (k : Nat) (lf : Leaf) : Bool :=
 
 /-- `cRv k`: on to the push, its slot. -/
 def fRv (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf || edgeTo (cRv k) (tgtRv k) lf 885 [(172, slotS)] (rD + 3)
+  failLf lf || edgeTo (cRv k) (tgtRv k) lf 885 [(172, slotS)] (rD + 3)
 
 /-- `cPush k`: the pair `(k - 1, 169, 170)` written at the slot, the length one more, on to `cB k`. -/
 def fP (k : Nat) (lf : Leaf) : Bool :=
-  stopLf lf ||
+  failLf lf ||
     (edgeTo (cPush k) (tgtP k) lf 865 [(168, .bin .add .W64 (.var 168) (.lit 1))] (rD + 3) &&
       pairIn lf.S (rD + 3) 0 (k - 1))
 

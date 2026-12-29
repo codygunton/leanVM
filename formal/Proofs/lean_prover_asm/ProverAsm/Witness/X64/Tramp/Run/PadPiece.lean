@@ -199,7 +199,7 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
   refine ⟨hrsi, w48, wpd, wpd8, w40, wcp, wcp8, wcp16, hFr, ?_, ?_, ?_, ?_,
     fun p hp ↦ ?_, hx.colNoWrap, fun i hi ↦ hk _ (hP.padOff _ (inRange_at hi)).2.1 (hP.padMapped i hi),
     hP.padNoWrap, hP.colPad, ?_, ⟨fun l hl ↦ ?_, by simp⟩, ?_,
-    hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hdf⟩
+    hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hP.padNe, hP.padLen_eq.ge, hdf⟩
   · refine ⟨by rw [hrsp]; unfold padStack; omega, ?_⟩
     rw [hrsp]
     intro i hi
@@ -319,11 +319,11 @@ theorem Ok.colBlock_disj [Kraken.Labels] (hx : Ok x) {t t' : Nat} (ht : t < x.nB
   exact hne this.symm
 
 /-- **The padding task by its contract**: from `c749`, `PadSpec` takes the machine to `c34` with
-the task's block of the column the model's, or to a stop entry. -/
+the task's block of the column the model's. -/
 theorem pad_step (hx : Ok x) (hspec : PadSpec x.rt k x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.Oth)) :
     Eventually (x.tr [])
-      (fun st' ↦ At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st' (rtRel x.Oth) ∧ x.Ran [] st st' ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st' (rtRel x.Oth) ∧ x.Ran [] st st') st := by
   have hpre := padPre hx rfl hA
   obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hcol, hdf⟩, hwr⟩ := hA.p
   have hP := hx.padOk (by have := ht.2.1; have := hx.stopLe; omega)
@@ -418,7 +418,7 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec x.rt k x.S') {g : Nat → BitVec 6
       | 1, _ => exact ⟨x.n, by simp [Ctx.ws, runWords]⟩
       | 2, _ => exact ⟨x.slots, by simp [Ctx.ws, runWords]⟩
   rw [hst]
-  refine (hspec _ _ st.data hin hpre).monoR fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+  refine (hspec _ _ st.data hin hpre).monoR fun st' ⟨hpc, hpost⟩ ↦ ?_
   obtain ⟨hrsp', hrbp', hdf', hcolw, hloop, hso, hkept⟩ := hpost x.c.toNat x.pd.toNat x.pad.toNat
     x.padLen x.cp.toNat x.col.toNat x.n x.slots
     (by simpa using hrsi) (by simpa using hws (x.c + 48#64, x.pd.toNat) (by simp [Ctx.ws, runWords]))

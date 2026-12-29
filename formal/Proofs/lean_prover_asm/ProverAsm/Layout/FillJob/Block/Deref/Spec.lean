@@ -53,12 +53,13 @@ theorem pgA_run (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {Sc 
     (h.elim (pgB_run hp hpre hS8 hcl hSc) (celA_run hp hpre hS8 hcl hSc)).monoR fun _ h => h.rebase e
 
 /-- **A row**: from its head to the end, a stop, or the next row's head. -/
-theorem row_run (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul shape Sc)
+theorem row_run (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {Sc : Nat}
+    (hcl : B.Clmul shape Sc)
     (hSc : Sc + 8 ≤ B.S) (g : Nat → BitVec 64) (st : MachineState)
     (hA : AtC shape B k loopC (AtLoop shape B) g st) : Eventually (B.tr shape) (RowNext B k g) st := by
   refine (loop_step hp hpre hS8 hA).bindR fun st1 h => h.elim (fun h => .done _ (.inl h)) fun ⟨g1, h1, e1⟩ => ?_
-  refine (row_step hp hpre hS8 h1).bindR fun st2 h => h.elim (fun h => .done _ (.inl h)) fun ⟨g2, h2, e2⟩ => ?_
-  refine (op_step hp hpre hS8 h2).bindR fun st3 h => h.elim (fun h => .done _ (.inl h)) fun ⟨g3, h3, e3⟩ => ?_
+  refine (row_step hst hp hpre hS8 h1).bindR fun st2 h => h.elim (fun h => .done _ (.inl h)) fun ⟨g2, h2, e2⟩ => ?_
+  refine (op_step hst hp hpre hS8 h2).bindR fun st3 h => h.elim (fun h => .done _ (.inl h)) fun ⟨g3, h3, e3⟩ => ?_
   exact (h3.elim (pgA_run hp hpre hS8 hcl hSc) fun h => h.elim (pgB_run hp hpre hS8 hcl hSc)
     (celA_run hp hpre hS8 hcl hSc)).monoR fun _ h => h.rebase (e3.trans (e2.trans e1))
 
@@ -85,13 +86,13 @@ theorem atHd_start [Kraken.Labels] {B : Blk} (hpre : B.Pre shape) : AtHd B (star
 /-- **`DEREF`'s block closure's contract**, `clmul` placed, with 56 bytes of stack below the piece's frame. -/
 theorem derefBlockIn [Host] {rt : Runtime} {S kc : Nat} (hc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
     (hS : 56 ≤ S) : FillJobDeref.DerefBlockIn rt S := by
-  intro k hp y a tb t m hpre
-  let B : Blk := ⟨rt, S, y, a, tb, t, m⟩
+  intro k hp y a tb t m Stp hst hpre
+  let B : Blk := ⟨rt, S, y, a, tb, t, m, Stp⟩
   have hpre' : B.Pre shape := hpre
   have hS8 : 8 ≤ B.S := by show 8 ≤ S; omega
   have hcl : B.Clmul shape 48 := ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_specR (B.lift shape) hc le_rfl
   exact (hd_step hp hpre' hS8 (hd_at hpre hS8 (atHd_start hpre'))).bindR fun st' h =>
-    h.elim (fun h => .done _ h) fun ⟨_, h'⟩ => rows_run (row_run hp hpre' hS8 hcl hS) h'
+    h.elim (fun h => .done _ h) fun ⟨_, h'⟩ => rows_run (row_run hst hp hpre' hS8 hcl hS) h'
 
 #guard_axioms derefBlockIn
 

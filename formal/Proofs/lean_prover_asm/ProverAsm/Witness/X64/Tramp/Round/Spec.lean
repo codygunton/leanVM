@@ -469,7 +469,8 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
       rw [e]
       exact (hchi5.done j hj).congr fun t _ ↦ by rw [hmem6]
   refine (toRun (iota_loop hp 64 (a := 0) (by omega) hio ⟨hist, fun i hi ↦ hin.rc _ (by
-      rw [hrcAddr]; exact ProverAsm.Runtime.inRange_ofNat (by rw [hrcl]; omega) (by rw [hrcl]; decide)), fun i hi ↦ (hin.frame _ (hfrFB i (by omega))).1⟩)).monoR fun s7 ⟨hpc7, hio7, hf7⟩ ↦ .inl ⟨hpc7, ?_⟩
+      rw [hrcAddr]; exact ProverAsm.Runtime.inRange_ofNat (by rw [hrcl]; omega) (by rw [hrcl]; decide)), fun i hi ↦
+          (hin.frame _ (hfrFB i (by omega))).1⟩)).monoR fun s7 ⟨hpc7, hio7, hf7⟩ ↦ ⟨hpc7, ?_⟩
   have hkeepI : ∀ r, r ∉ chiRegs → r ∉ iotaRegs → reg s7.data r = reg d3 r := fun r h1 h2 ↦
     ((hf7.2.1 r h2).trans (hkeep6 r h2)).trans (hf35.2.1 r h1)
   simp only [RoundPost, hst, hu]

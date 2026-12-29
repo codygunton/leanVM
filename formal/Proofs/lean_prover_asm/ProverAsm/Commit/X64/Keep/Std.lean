@@ -18,6 +18,7 @@ return slot, `standard` the table's slot, the runtime's memory and its stack), a
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -64,15 +65,16 @@ theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bi
 
 /-- **`standard`'s call to `cS`**: from `wN`'s leaf at the call, `standard`'s contract (with `Sr + 8 ≤ S` bytes of
 stack) returns at `cS` with `PS`, or the run stops. -/
-theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hstd : StandardSpecC rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
+theorem std_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    (hstd : StandardSpecAt rt rt' F Sr (codeLogOf m0)) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own))
     (hm : Match (cN.envAt k g st.data) wN.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! standardLabel) (hret : retOf st1.data = Host.addrOf (k + 3317)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
-      (PS rt σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨ AtStop
-        st2) st1 := by
+      (PS rt' σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨
+        KeepStop F m0 st2) st1 := by
   obtain ⟨hdf, hG, σ, hrt, np, up, ups, hb⟩ := hA.p
   have hF := h.2.2.1
   have hRt : RtPre rt S σ0 m0 := h.2.2.2.1
@@ -118,10 +120,14 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         standardTables_pos
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       exact (h.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)).2.1
-  refine At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
+  replace h := h.weak hw
+  replace hrt := hrt.weak hw
+  replace hrt1 := hrt1.weak hw
+  refine (At2.callS (σ := []) (res := []) (resM := []) (p := 5) (lim := [(0, 0, 8)]) (clim := [(0, 1720, 1768)])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
-    (Qc := fun m m' => StandardPost rt Sr σ (codeLogOf m0) m m' ∧ StandardCaps (codeLogOf m0) m m')
-    hA hm ⟨hpc, hret⟩ (hstd σ _) hpre rfl hok fun st2 hq => ?_
+    (Qc := fun m m' => StandardPost rt' Sr σ (codeLogOf m0) m m' ∧ StandardCaps (codeLogOf m0) m m')
+    hA hm ⟨hpc, hret⟩ (hstd σ) hpre rfl hok fun st2 hq => ?_).mono fun _ =>
+      Or.imp_right fun ⟨h1, h2⟩ => ⟨h1, .inl h2⟩
   obtain ⟨⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb, hhk⟩, hc1, hc2⟩ := hq
   rw [hrdi] at hpost hntt hc1 hc2
   -- the builder's bytes: the walk writes the callees' return slot, `standard` the table's slot

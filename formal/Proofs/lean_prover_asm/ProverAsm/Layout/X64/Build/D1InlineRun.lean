@@ -21,24 +21,28 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **At an inline cut** `A` with `PD` and the cut's facts `Q`. -/
-abbrev AtI (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches) (a : BuildArgs) (tb : BitVec 64) (m0 : MachineData)
+abbrev AtI (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches)
+    (a : BuildArgs) (tb : BitVec 64) (m0 : MachineData)
     (A : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop :=
-  ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 A (fun g d => PDI rt S σs T k tb m0 g d ∧ Q g d) g st
+  ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 A (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧
+      Q g d) g st
 
 /-- **Past task `t`**: the tasks' loop's head at task `t + 1`, or `split_stack`'s start with every word written. -/
-abbrev NextI (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches) (a : BuildArgs) (tb : BitVec 64) (m0 : MachineData)
+abbrev NextI (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (sc : Scratches)
+    (a : BuildArgs) (tb : BitVec 64) (m0 : MachineData)
     (t : Nat) (st : MachineState) : Prop :=
-  AtI k rt S σs T sc a tb m0 c377 (TaskAt (t + 1)) st ∨ AtI k rt S σs T sc a tb m0 c339 (fun g d => Done g d (nOf g)) st
+  AtI cold k rt S σs T sc a tb m0 c377 (TaskAt (t + 1)) st ∨ AtI cold k rt S σs T sc a tb m0 c339 (fun g d =>
+      Done g d (nOf g)) st
 
 /-- **The seed's loop** (`c436`, `c444`) ends at the fill's start, by the exponent. -/
-theorem seed_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem seed_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
-    ∀ n e st, e < n → AtI k rt S σs T sc a tb m0 c436 (Sd t e) st →
-      Eventually (step1 Host.exe) (AtI k rt S σs T sc a tb m0 c466 (Seeded t)) st := by
+    ∀ n e st, e < n → AtI cold k rt S σs T sc a tb m0 c436 (Sd t e) st →
+      Eventually (step1 Host.exe) (AtI cold k rt S σs T sc a tb m0 c466 (Seeded t)) st := by
   intro n
   induction n with
   | zero => intro e st he; omega
@@ -55,10 +59,10 @@ theorem seed_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       · exact .done _ hs'
 
 /-- **The unrolled loop** (`c501`) ends past its task, by `4096 - j`. -/
-theorem unr_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem unr_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
-    ∀ n j st, 4096 - j < n → AtI k rt S σs T sc a tb m0 c501 (Unr t j) st →
-      Eventually (step1 Host.exe) (NextI k rt S σs T sc a tb m0 t) st := by
+    ∀ n j st, 4096 - j < n → AtI cold k rt S σs T sc a tb m0 c501 (Unr t j) st →
+      Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) st := by
   intro n
   induction n with
   | zero => intro j st hj; omega
@@ -72,10 +76,10 @@ theorem unr_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · exact .done _ (.inr hs)
 
 /-- **The remainder loop** (`c479`) ends past its task, by `4 - j`. -/
-theorem rem_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem rem_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (t : Nat) :
-    ∀ n j st, 4 - j < n → AtI k rt S σs T sc a tb m0 c479 (Rem t j) st →
-      Eventually (step1 Host.exe) (NextI k rt S σs T sc a tb m0 t) st := by
+    ∀ n j st, 4 - j < n → AtI cold k rt S σs T sc a tb m0 c479 (Rem t j) st →
+      Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) st := by
   intro n
   induction n with
   | zero => intro j st hj; omega
@@ -90,12 +94,12 @@ theorem rem_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · exact .done _ (.inr hs)
 
 /-- **A task** from the tasks' loop's head: its seed, then its chunk's words. -/
-theorem task_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) {t : Nat} {st : MachineState} (hA : AtI k rt S σs T sc a tb m0 c377 (TaskAt t) st) :
-    Eventually (step1 Host.exe) (NextI k rt S σs T sc a tb m0 t) st := by
+theorem task_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {t : Nat} {st : MachineState} (hA : AtI cold k rt S σs T sc a tb m0 c377 (TaskAt t) st) :
+    Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) st := by
   obtain ⟨g, hA⟩ := hA
-  have fill : ∀ s, AtI k rt S σs T sc a tb m0 c466 (Seeded t) s →
-      Eventually (step1 Host.exe) (NextI k rt S σs T sc a tb m0 t) s := fun s ⟨g, hA⟩ =>
+  have fill : ∀ s, AtI cold k rt S σs T sc a tb m0 c466 (Seeded t) s →
+      Eventually (step1 Host.exe) (NextI cold k rt S σs T sc a tb m0 t) s := fun s ⟨g, hA⟩ =>
     (c466_step hp h hS8 hA).bind fun s hs => by
       rcases hs with hs | hs | hs | hs
       · exact rem_run hp h hS8 t _ _ s (Nat.lt_succ_self _) hs
@@ -108,11 +112,11 @@ theorem task_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   · exact fill s hs
 
 /-- **The tasks' loop** from task `t` ends at `split_stack`'s start with every word written, by `2^64 - t`. -/
-theorem tasks_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem tasks_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
-    ∀ n t st, 2 ^ 64 - t < n → AtI k rt S σs T sc a tb m0 c377 (TaskAt t) st →
+    ∀ n t st, 2 ^ 64 - t < n → AtI cold k rt S σs T sc a tb m0 c377 (TaskAt t) st →
       Eventually (step1 Host.exe)
-        (AtI k rt S σs T sc a tb m0 c339 (fun g d => Done g d (nOf g))) st := by
+        (AtI cold k rt S σs T sc a tb m0 c339 (fun g d => Done g d (nOf g))) st := by
   intro n
   induction n with
   | zero => intro t st ht; omega
@@ -134,12 +138,15 @@ theorem taskAt_zero {g : Nat → BitVec 64} {d : MachineData} (h93 : g 93 = 0) :
   · rw [Nat.mul_zero, Nat.zero_min] at hi
     exact absurd hi (Nat.not_lt_zero _)
 
-/-- **The inline path**: from the tasks' loop's head with ghost 93 `0` to `split_stack`'s start, every word of the buffer `gWord`. -/
-theorem inline_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+/-- **The inline path**: from the tasks' loop's head with ghost 93 `0` to `split_stack`'s start, every word of the
+buffer `gWord`. -/
+theorem inline_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377 (fun g d => PDI rt S σs T k tb m0 g d ∧ g 93 = 0) g st) :
+    (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377 (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d
+    ∧ g 93 = 0) g st) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2) st :=
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2) st :=
   tasks_run hp h hS8 _ 0 st (Nat.lt_succ_self _) ⟨g, { hA with p := ⟨hA.p.1, taskAt_zero hA.p.2⟩ }⟩
 
 end

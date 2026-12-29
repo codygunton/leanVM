@@ -65,7 +65,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 
 /-- **The jump table's target**: at the dispatch, RAX the index `j` below `5`, the jump's
 address is the `j`th target's. -/
-theorem jump_target (he : EntryHyp c x R) {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem jump_target (he : EntryBase c x R) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH dispatch P g s (rtRel c.σ₀.own))
     {j : Nat} (hj : j < 5) (h47 : g 47 = BitVec.ofNat 64 j) :
     Int64.ofBitVec ((Sym.bin .add .W64 (.label ".LJTI32_0") (.un (.sext .W32) .W64

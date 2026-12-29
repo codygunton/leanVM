@@ -50,7 +50,7 @@ def LeafIn [Host] {α : Type} (l : Label) (Pre : Nat → α → MachineData → 
     Pre (rt.budget + N0) a m → NttAt m.dmem (self a) ev tb (dim a) →
     (∀ q, LeafRd (rt.budget + N0) (nttRegionsL (self a) ev tb (dim a) ++ cells a) (blk a) (src a) m q → Rd q) →
     (∀ q, InRange (blk a).1 (blk a).2 q ∨ scratchRet m (rt.budget + N0) q → Wr q) →
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨ s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       Post (rt.budget + N0) a m s.data) ⟨m, Kraken.label! l⟩
 
 /-- `s0`'s contract: a block of three layers. -/
@@ -587,7 +587,8 @@ theorem oct_call {N0 : Nat} (hL : OctIn N0) (hN : N0 + 512 ≤ N) : BlockCall 3 
   have hP : OctPre S a st.data := by
     refine ⟨Q.df, C.align, C.stack, hdi, ?_, hcells, fun r hr => C.cell r (hregs r hr), ⟨X.y.ev, X.y.tb,
       H.loop.inv.2.1, C.ntt⟩, (C.tabs ".LCPI635_0" (by simp)).1, (C.tabs ".LCPI635_0" (by simp)).2, C.got,
-      T.lane.dim, hlt, dom_lt F.lo F.dom F.blk, ?_, ?_, ?_, (by decide : 64 < 2 ^ 64), ?_, ?_, C.map, C.off, trivial⟩
+      T.lane.dim, hlt, dom_lt F.lo F.dom F.blk, ?_, ?_, ?_, (by decide : 64 < 2 ^ 64),
+      Nat.mul_pos (Nat.two_pow_pos _) (show 0 < 64 by decide), ?_, ?_, C.map, C.off, trivial⟩
     · show (reg st.data .rsi).toNat = b
       rw [hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt n4]
     · exact n1
@@ -611,8 +612,7 @@ theorem oct_call {N0 : Nat} (hL : OctIn N0) (hN : N0 + 512 ≤ N) : BlockCall 3 
     rfl
   rw [es] at R
   refine Eventually.monoR R fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl (T.stop s hs)
+  obtain ⟨p1, p2, P⟩ := hs
   · refine .inr ⟨p1, p2, ?_⟩
     -- the rows
     refine C.finish T hw F Q hbe hblk P.2.1 P.2.2.1 P.2.2.2 fun s' hs' l hl => ?_
@@ -711,7 +711,8 @@ theorem quad_call {N0 : Nat} (hL : QuadIn N0) (hN : N0 + 512 ≤ N) : BlockCall 
   have hP : QuadPre S a st.data := by
     refine ⟨Q.df, C.align, C.stack, hdi, ?_, hcells, fun r hr => C.cell r (hregs r hr), ⟨X.y.ev, X.y.tb,
       H.loop.inv.2.1, C.ntt⟩, (C.tabs ".LCPI636_0" (by simp)).1, (C.tabs ".LCPI636_0" (by simp)).2, C.got,
-      T.lane.dim, hlt, dom_lt F.lo F.dom F.blk, ?_, ?_, ?_, (by decide : 64 < 2 ^ 64), ?_, ?_, C.map, C.off, trivial⟩
+      T.lane.dim, hlt, dom_lt F.lo F.dom F.blk, ?_, ?_, ?_, (by decide : 64 < 2 ^ 64),
+      Nat.mul_pos (Nat.two_pow_pos _) (show 0 < 64 by decide), ?_, ?_, C.map, C.off, trivial⟩
     · show (reg st.data .rsi).toNat = b
       rw [hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt n4]
     · exact n1
@@ -735,8 +736,7 @@ theorem quad_call {N0 : Nat} (hL : QuadIn N0) (hN : N0 + 512 ≤ N) : BlockCall 
     rfl
   rw [es] at R
   refine Eventually.monoR R fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl (T.stop s hs)
+  obtain ⟨p1, p2, P⟩ := hs
   · refine .inr ⟨p1, p2, ?_⟩
     -- the rows
     refine C.finish T hw F Q hbe hblk P.2.1 P.2.2.1 P.2.2.2 fun s' hs' l hl => ?_
@@ -859,8 +859,7 @@ theorem lone_call {N0 : Nat} (hL : LoneIn N0) (hN : N0 + 512 ≤ N) : BlockCall 
     rfl
   rw [es] at R
   refine Eventually.monoR R fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl (T.stop s hs)
+  obtain ⟨p1, p2, P⟩ := hs
   · refine .inr ⟨p1, p2, ?_⟩
     -- the rows
     have hlo : ∀ r < 2 ^ (X.y.left L - 1), ∀ l < 64,

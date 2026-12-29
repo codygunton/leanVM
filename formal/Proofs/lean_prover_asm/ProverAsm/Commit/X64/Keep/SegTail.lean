@@ -138,7 +138,7 @@ theorem tail_back (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBui
       (PX rt S σ m (Xa m st' np up ups (some fl)) (Xn m st' np up ups) st' (some fl) done first xs) g s
       (rtRel σ.own)) ⟨d, Host.addrOf (ka + Absorb.cO.i)⟩ := by
   obtain ⟨g, hF⟩ := hO.to_cO hS hst h
-  exact Absorb.claim_tailR hlift hpa h hS (.inl hF)
+  exact (Absorb.claim_tailR hlift hpa h hS (.inl hF)).monoR fun _ h ↦ h.imp_left And.left
 
 /-- **From a load of `0` to the claim's `xchgb`** (`tail_back`), from `c13`. -/
 theorem tail_found (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
@@ -151,7 +151,7 @@ theorem tail_found (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBu
       (PX rt S σ m (Xa m st' np up ups (some fl)) (Xn m st' np up ups) st' (some fl) done first xs) g s
       (rtRel σ.own)) ⟨d, Host.addrOf (ka + Absorb.c13.i)⟩ := by
   obtain ⟨g, hF⟩ := hO.to_cO hS hst h
-  exact Absorb.claim_tailR hlift hpa h hS (.inr (c13_of_cO hF))
+  exact (Absorb.claim_tailR hlift hpa h hS (.inr (c13_of_cO hF))).monoR fun _ h ↦ h.imp_left And.left
 
 end
 

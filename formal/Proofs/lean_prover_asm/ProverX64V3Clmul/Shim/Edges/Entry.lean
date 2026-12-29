@@ -31,7 +31,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
   {R : BitVec 64 → Prop} {r : Run}
 
 /-- **The first element**, from the loop's entry. -/
-theorem entry_head (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
+theorem entry_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lEntry L st).envAt c.k g s.data) S s1.data)
@@ -75,7 +75,7 @@ theorem entry_head (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
     exact alias_elem rfl hp.wptr rfl h41
 
 /-- **No element**: the loop's entry past the elements. -/
-theorem entry_done (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
+theorem entry_done (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lEntry L st).envAt c.k g s.data) S s1.data)

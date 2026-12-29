@@ -15,21 +15,16 @@ public meta import ProverX64V3Clmul.Shim.Start
 /-!
 # From `leanvm_prover_prove`'s entry to `cpu::prove`'s, with bytes of the caller held
 
-`entry_held`: the entry's code up to `cpu::prove`'s entry (`AtCpuProve`), for an entry with a set `H` of held bytes and
-blocks (`HoldEntry`), which are held there. A call that does not get there ends in `entry_spec`'s own `Final`. The run
-of `cpu::prove` is not here: it dispatches, so it does not leave `H` alone.
+The entry's code from `start`'s return to `cpu::prove`'s entry (`AtCpuProve`), for an entry with a set `H` of held bytes
+and blocks (`HoldEntry`), which are held there. A call that does not get there ends in `entry_spec`'s own `Final`. The
+code before, with `start`'s call, is in `HoldStarted.lean`. The run of `cpu::prove` is not here: it dispatches, so it
+does not leave `H` alone.
 
-**`start`** is a premise with three more clauses at its return (`StartSpecLive`): each live block stays live, the bytes
-of a new one are the runtime's or were unmapped, and the hole stays unmapped. With them no contract of `start` at
-another runtime is needed. `start` reads static data (`StartStatics`) that must not be the runtime's, so `H` cannot be
-held through it with `Runtime.hold`.
-
-**Why the four steps are done again.** The cuts of the entry's proof do not say which blocks are live. `Ctx.watch H` is
-the same entry with a runtime whose invariant says it: no live block but those of `H.L` has a byte of `H.F`, those of
+**Why the steps are done again.** The cuts of the entry's proof do not say which blocks are live. `Ctx.watch H Q`
+is the same entry with a runtime whose invariant says it: no live block but those of `H.L` has a byte of `H.F`, those of
 `H.L` are live, and the held bytes of the hole are unmapped. The steps from `start`'s return to the call of `cpu::prove`
 (`started_held`, `startOk_held`: those of `Shim/Started.lean`) run there, and each exit goes back to the entry's runtime
-(`at_base`). The first step (`entry_held`, `Shim/Main.lean`) and the call of `cpu::prove` (`prove_call`,
-`Shim/Prove.lean`) are at the entry's runtime.
+(`at_base`). The call of `cpu::prove` (`prove_call`, `Shim/Prove.lean`) is at the entry's runtime.
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -43,14 +38,10 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch ProverX64V3Cl
 
 /-! ## The entry whose runtime says which blocks are live -/
 
-/-- What the watched runtime says of the live blocks: `H.LiveOk`, and that they are off the entry's stack if those of the
-entry's runtime are. -/
-def _root_.ProverX64V3Clmul.Shim.Ctx.LiveOk (b : Ctx) (H : HoldSet) (σ : RtState) : Prop :=
-  H.LiveOk σ ∧ (b.OffStack b.σ₀ → b.OffStack σ)
-
-/-- The entry `b` with the runtime that says what is live and that the held bytes of the hole are unmapped. -/
-def _root_.ProverX64V3Clmul.Shim.Ctx.watch (b : Ctx) (H : HoldSet) : Ctx :=
-  { b with rt := (b.rt.hold H.holes).watch (b.LiveOk H), σ₀ := b.σ₀.hold H.holes }
+/-- The entry `b` with the runtime that says what is live (`H.LiveOk`, and `Q` of the live blocks) and that the held
+bytes of the hole are unmapped. -/
+def _root_.ProverX64V3Clmul.Shim.Ctx.watch (b : Ctx) (H : HoldSet) (Q : List HeapBlock → Prop) : Ctx :=
+  { b with rt := (b.rt.hold H.holes).watch fun σ ↦ H.LiveOk σ ∧ Q σ.live, σ₀ := b.σ₀.hold H.holes }
 
 /-- The entry's objects that its code or its callees write or that the caller owns: the stack, the input's words, the
 output's struct and its buffer. -/
@@ -68,7 +59,7 @@ structure HoldEntry [Kraken.Labels] (b : Ctx) (H : HoldSet) (R : BitVec 64 → P
   areas : ∀ p, R p → H.F p → ¬ InHole p
 
 section
-variable [Host] {b c : Ctx} {H : HoldSet} {R : BitVec 64 → Prop} {x : Input}
+variable [Host] {b c : Ctx} {H : HoldSet} {Q : List HeapBlock → Prop} {R : BitVec 64 → Prop} {x : Input}
 
 /-- The hint map's jump table is one of `start`'s statics. -/
 theorem hjt_static : (b.hjt, 64) ∈ staticRegions := by
@@ -101,21 +92,13 @@ theorem HoldEntry.mapped_off (K : HoldEntry b H R) {q : BitVec 64} (hm : (b.m0.d
     ¬ (H.F q ∧ InHole q) := fun h ↦ K.held.not_hole h.1 hm h.2
 
 /-- **The entry's state at the watched runtime.** -/
-theorem HoldEntry.hyp (K : HoldEntry b H R) (he : EntryHyp b x R) : EntryHyp (b.watch H) x R := by
-  have hF : HeldAt H.holes b.S b.σ₀ b.m0 :=
-    { toHeld := holes_held K.held
-      stack := fun q hq hs ↦ K.mapped_off (by
-        obtain ⟨i, hi, rfl⟩ := range_offset hs
-        exact he.rt.1.2.2 i hi) hq
-      got := fun l hl i hi hq ↦ K.got l hl i hi hq.1 }
-  have hr := he.rt.hold hF
+theorem HoldEntry.hyp (K : HoldEntry b H R) (he : EntryBase b x R) :
+    EntryBase (b.watch H Q) x R := by
   exact {
     input := he.input
     output := he.output
     stack := he.stack
     align := he.align
-    rt := ⟨hr.1, ⟨hr.2.1, ⟨fun l hl ↦ (holes_live b.σ₀).symm ▸ (K.held.hid l hl).1,
-      fun l hl ↦ K.held.vis l ((holes_live b.σ₀) ▸ hl), K.held.threads⟩, fun h l hl ↦ h l ((holes_live b.σ₀) ▸ hl)⟩, hr.2.2⟩
     df := he.df
     jt := he.jt
     noWrap := he.noWrap
@@ -133,22 +116,17 @@ theorem HoldEntry.hyp (K : HoldEntry b H R) (he : EntryHyp b x R) : EntryHyp (b.
     hintsJtApart := he.hintsJtApart
     hintsJtOwn := fun i hi hx ↦ hx.elim (he.hintsJtOwn i hi) (K.mapped_off (K.statics (b.hjt, 64) hjt_static i hi))
     hintsJtGot := he.hintsJtGot
-    statics := by
-      obtain ⟨h1, gb, h2, h3, h4⟩ := he.statics
-      have hc : ∀ d, StaticsContent b.σ₀ d → StaticsContent (b.watch H).σ₀ d := fun d hd ↦
-        ⟨⟨fun i hi ho ↦ ho.elim (hd.1.1 i hi) (K.mapped_off (K.statics _ tables_static i hi)), by
-          have := hd.1.2
-          rwa [show (b.watch H).σ₀.live = b.σ₀.live from holes_live b.σ₀]⟩, hd.2⟩
-      exact ⟨hc _ h1, gb, fun d' hd ↦ hc _ (h2 d' hd), h3,
-        fun r hr i hi hx ↦ hx.elim (h4 r hr i hi) (K.mapped_off (K.statics r hr i hi))⟩
     areas := fun p hp ↦
       have ⟨h1, h2, h3, h4⟩ := he.areas p hp
-      ⟨h1, h2, h3, fun hx ↦ hx.elim h4 fun hx ↦ K.areas p hp hx.1 hx.2⟩ }
+      ⟨h1, h2, h3, fun hx ↦ hx.elim h4 fun hx ↦ K.areas p hp hx.1 hx.2⟩
+    got := gotSlots_hold he.got fun l hl i hi hq ↦ K.got l hl i hi hq.1
+    gotStack := he.gotStack }
 
 /-! ## Between the two runtimes -/
 
-theorem rtNow_base (K : HoldEntry b H R) (hc : c = b.watch H) {σ : RtState} {d : DataMem} (h : RtNow c σ d) :
-    ∃ r : RtState, σ = r.hold H.holes ∧ RtNow b r d ∧ b.LiveOk H r ∧ ∀ q, H.F q → InHole q → (d.get? q).isNone := by
+theorem rtNow_base (K : HoldEntry b H R) (hc : c = b.watch H Q) {σ : RtState} {d : DataMem} (h : RtNow c σ d) :
+    ∃ r : RtState, σ = r.hold H.holes ∧ RtNow b r d ∧ (H.LiveOk r ∧ Q r.live) ∧ ∀ q, H.F q → InHole q →
+      (d.get? q).isNone := by
   subst hc
   obtain ⟨⟨⟨r, rfl, h1, hH⟩, hX⟩, h2, h5, h8⟩ := h
   refine ⟨r, rfl, ⟨h1, liveApart_unhold h2 hH, (gotSlots_unhold h5 hH).1, fun a ho ↦ ?_⟩, ?_,
@@ -158,10 +136,10 @@ theorem rtNow_base (K : HoldEntry b H R) (hc : c = b.watch H) {σ : RtState} {d 
     · exact .inr (K.held.isNone hx.1 hx.2)
     · exact .inr hx
   · exact ⟨⟨fun l hl ↦ holes_live r ▸ hX.1.1 l hl, fun l hl ↦ hX.1.2.1 l ((holes_live r).symm ▸ hl), hX.1.2.2⟩,
-      fun h l hl ↦ hX.2 h l ((holes_live r).symm ▸ hl)⟩
+      holes_live r ▸ hX.2⟩
 
-theorem rtNow_watch (K : HoldEntry b H R) {σ : RtState} {d : DataMem} (h : RtNow b σ d) (hX : b.LiveOk H σ)
-    (hh : ∀ q, H.F q → InHole q → (d.get? q).isNone) : RtNow (b.watch H) (σ.hold H.holes) d := by
+theorem rtNow_watch (K : HoldEntry b H R) {σ : RtState} {d : DataMem} (h : RtNow b σ d) (hX : H.LiveOk σ ∧ Q σ.live)
+    (hh : ∀ q, H.F q → InHole q → (d.get? q).isNone) : RtNow (b.watch H Q) (σ.hold H.holes) d := by
   have hH : Held H.holes σ d := {
     same := fun q hq ↦ by
       rw [Option.isNone_iff_eq_none.mp (hh q hq.1 hq.2)]
@@ -177,14 +155,14 @@ theorem rtNow_watch (K : HoldEntry b H R) {σ : RtState} {d : DataMem} (h : RtNo
     threads := hX.1.2.2 }
   exact ⟨⟨⟨σ, rfl, h.1, hH⟩,
     ⟨fun l hl ↦ (holes_live σ).symm ▸ hX.1.1 l hl, fun l hl ↦ hX.1.2.1 l (holes_live σ ▸ hl), hX.1.2.2⟩,
-    fun h l hl ↦ hX.2 h l (holes_live σ ▸ hl)⟩,
+      (holes_live σ).symm ▸ hX.2⟩,
     liveApart_hold h.2.1 hH,
     gotSlots_hold h.2.2.1 fun l hl i hi hq ↦ K.got l hl i hi hq.1,
     fun a ho ↦ ho.elim (fun ho ↦ (h.2.2.2 a ho).imp_left .inl) fun ho ↦ .inl (.inr ho)⟩
 
 variable {todo : List HeapBlock} {dh d : DataMem}
 
-theorem todo_base (K : HoldEntry b H R) (hc : c = b.watch H) {r : RtState} (h : TodoOk c (r.hold H.holes) todo dh d) :
+theorem todo_base (K : HoldEntry b H R) (hc : c = b.watch H Q) {r : RtState} (h : TodoOk c (r.hold H.holes) todo dh d) :
     TodoOk b r todo dh d := by
   subst hc
   refine ⟨h.1, fun l hl ↦ ⟨by simpa using (h.2 l hl).1, fun i hi ↦ ?_, (h.2 l hl).2.2⟩⟩
@@ -193,13 +171,13 @@ theorem todo_base (K : HoldEntry b H R) (hc : c = b.watch H) {r : RtState} (h : 
   · exact .inr (K.held.isNone hx.1 hx.2)
   · exact .inr hx
 
-theorem rt_base (K : HoldEntry b H R) (hc : c = b.watch H) (h : Rt c todo dh d) : Rt b todo dh d := by
+theorem rt_base (K : HoldEntry b H R) (hc : c = b.watch H Q) (h : Rt c todo dh d) : Rt b todo dh d := by
   obtain ⟨σ, hn, ht⟩ := h
   obtain ⟨r, rfl, hr, -⟩ := rtNow_base K hc hn
   exact ⟨r, hr, todo_base K hc ht⟩
 
 /-- The held bytes of the hole are as at the entry. -/
-theorem rt_held (K : HoldEntry b H R) (hc : c = b.watch H) (h : Rt c todo dh d) :
+theorem rt_held (K : HoldEntry b H R) (hc : c = b.watch H Q) (h : Rt c todo dh d) :
     ∀ q, H.F q → InHole q → d.get? q = b.m0.dmem.get? q := fun q hq hh ↦ by
   obtain ⟨σ, hn, -⟩ := h
   obtain ⟨-, -, -, -, hN⟩ := rtNow_base K hc hn
@@ -207,7 +185,7 @@ theorem rt_held (K : HoldEntry b H R) (hc : c = b.watch H) (h : Rt c todo dh d) 
 
 variable {PR : ProgramRepr} {r : Run}
 
-theorem runOk_base (K : HoldEntry b H R) (hc : c = b.watch H) (hr : RunOk PR c x r)
+theorem runOk_base (K : HoldEntry b H R) (hc : c = b.watch H Q) (hr : RunOk PR c x r)
     (h : Rt c (r.elems 0 ++ r.wb ++ r.bl) dh d) : RunOk PR b x r := by
   have hf : ∀ l ∈ r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap, FreshB b l := fun l hl ↦ by
     obtain ⟨σ, -, -, h2⟩ := rt_base K hc h
@@ -217,12 +195,12 @@ theorem runOk_base (K : HoldEntry b H R) (hc : c = b.watch H) (hr : RunOk PR c x
   exact ⟨hr.encodes, hr.mainFrame, hr.areas, hr.start, hr.pbytes, hr.prog, hr.pslot, hr.pok, hr.pbl, hr.witness,
     hr.wlen, hr.wcap, hr.wptrLt, hr.shape, hf, hr.nodup⟩
 
-theorem slot_base (hc : c = b.watch H) (h : SlotOk c x r) : SlotOk b x r := by
+theorem slot_base (hc : c = b.watch H Q) (h : SlotOk c x r) : SlotOk b x r := by
   subst hc
   exact ⟨h.prog, h.wcap, h.wptr, h.wlen, h.outp, h.pub⟩
 
 /-- **A cut of the watched entry is one of the entry**, if the held bytes of the hole are as at the entry. -/
-theorem at_base (hc : c = b.watch H) {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+theorem at_base (hc : c = b.watch H Q) {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) (hb : A.born = [])
     (hF : ∀ q, H.F q → InHole q → s.data.dmem.get? q = b.m0.dmem.get? q) (hP : P' g s.data) :
     At2 b.k b.m0 frameSize b.Out NoH A P' g s (rtRel b.σ₀.own) := by
@@ -245,7 +223,7 @@ theorem at_base (hc : c = b.watch H) {A : Cut2} {P P' : (Nat → BitVec 64) → 
 theorem at_watch {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 b.k b.m0 frameSize b.Out NoH A P g s (rtRel b.σ₀.own)) (hb : A.born = [])
     (hF : ∀ q, H.F q → InHole q → (s.data.dmem.get? q).isNone) (hP : P' g s.data) :
-    At2 (b.watch H).k (b.watch H).m0 frameSize (b.watch H).Out NoH A P' g s (rtRel (b.watch H).σ₀.own) := by
+    At2 (b.watch H Q).k (b.watch H Q).m0 frameSize (b.watch H Q).Out NoH A P' g s (rtRel (b.watch H Q).σ₀.own) := by
   refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, KeptOff.rel fun p hp hm ↦ hA.kept.off p (fun hx ↦ hp (.inl hx)) hm,
     fun p hp ↦ hA.frame p fun hx ↦ hp (hx.imp_right (Or.imp_right (Or.imp_left (Or.imp_left .inl)))),
     fun r a n hr hn i hi ho ↦ ?_, fun r hr ↦ ?_, hP⟩
@@ -262,60 +240,51 @@ end
 
 section
 variable [Host] {Trace Block : Type} {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {b c : Ctx} {x : Input}
-  {H : HoldSet} {R : BitVec 64 → Prop} {r : Run}
+  {H : HoldSet} {Q : List HeapBlock → Prop} {R : BitVec 64 → Prop} {r : Run}
 
-/-- `start`'s postcondition with what it leaves live: `StartPostM`, and each live block is still live, the bytes of a
-new one are the runtime's or were unmapped at the call, and the hole is left alone. -/
-def StartPostLive (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
-  let res := reg m .rdi; let outp := reg m .rdx
-  ∃ σ', (RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ (fun _ ↦ False) p) m m' ∧
-      m'.df = false ∧ OutputWritten m'.dmem outp 0 0 ∧ StartPost PR x outp res σ m σ' m'.dmem) ∧ KeepsLive σ σ' ∧
-    (∀ l ∈ σ'.live, l ∈ σ.live ∨ ∀ i < l.2, σ.own (l.1 + BitVec.ofNat 64 i) ∨
-      (m.dmem.get? (l.1 + BitVec.ofNat 64 i)).isNone) ∧ HoleKept m m'
-
-/-- **`start`'s contract with what it leaves live.** -/
-def StartSpecLive (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x R buf cap, SpecOrAlloc (Kraken.label! startLabel) (StartPre rt S (fun _ ↦ False) σ x R buf cap)
-    (StartPostLive PR rt S σ x)
-
-/-- **The hypotheses of the entry that holds `H`**: `Hyps` without the contracts of the code from
-`cpu::prove` on, with `start`'s as `StartSpecLive`, and `H`'s place at the entry. -/
-structure HeldHyps (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : BitVec 64 → Prop) : Prop where
-  he : EntryHyp b x R
+/-- **What the steps after `start`'s call need**, at an entry that holds `H`: nothing of `start`. -/
+structure HeldStarted (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : BitVec 64 → Prop) : Prop where
+  he : EntryBase b x R
   off : HoldEntry b H R
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k
-  hstart : StartSpecLive PR b.rt b.S
   hfree : FreeSpec b.rt b.S
   hdrop : ProgramDropSpec PR b.rt b.S
 
-/-- **At the call of `cpu::prove`**, with `H` held: `CpuProveHeldPre`,
-for a program that `start` made from the input, its bytes off its heap blocks and the result's slot (`ProgramApart`); the call's stack
-and its three objects are off each live block if the blocks live at the entry are off its stack. -/
-def AtCpuProve (H : HoldSet) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) : Prop :=
+/-- **The arguments of `cpu::prove`'s call** in the frame of the entry `b`: the result, the program and the public
+input. -/
+structure AtSlots (b : Ctx) (m : MachineData) : Prop where
+  rsp : rspOf m = b.base
+  res : reg m .rdi = b.base + BitVec.ofNat 64 48
+  prog : reg m .rsi = b.base + BitVec.ofNat 64 424
+  pub : reg m .r8 = b.base + BitVec.ofNat 64 376
+
+/-- **At the call of `cpu::prove`**, with `H` held: `CpuProveHeldPre`, for a program that `start` made from the input;
+`Q` of the live blocks; where the arguments are; and that the program is apart from the other objects. -/
+def AtCpuProve (H : HoldSet) (Q : List HeapBlock → Prop) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) :
+    Prop :=
   st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, StartProgram x program ∧
-    ProgramApart bl st.data ∧
-    (b.OffStack b.σ₀ → ∀ q, scratchRet st.data b.S q ∨ (∃ o ∈ [(reg st.data .rdi, 296), (reg st.data .rsi, 216), (reg st.data .r8, 48)], InRange o.1 o.2 q) →
-      ∀ l ∈ σ.live, ¬ InRange l.1 l.2 q) ∧
-    CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data
+    CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data ∧ Q σ.live ∧ AtSlots b st.data ∧
+    ProgramApart bl st.data
 
 /-- `QStarted` with what `H` says of the live blocks and of the hole, at `start`'s call and at its return. -/
-def QStartedLive (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (g : Nat → BitVec 64) (d : MachineData) :
+def QStartedLive (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (Q : List HeapBlock → Prop) (x : Input)
+    (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
-  d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', RtNow b σ m1.dmem ∧
+  d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', (∀ a, σ.own a → b.Fresh a) ∧
     KeptRel (rtRel b.σ₀.own) b.m0.dmem m1.dmem ∧ RtNow b σ' d.dmem ∧ StartPost PR x b.outp b.res σ m1 σ' d.dmem ∧
-    (b.LiveOk H σ ∧ ∀ q, H.F q → InHole q → (m1.dmem.get? q).isNone) ∧
-    b.LiveOk H σ' ∧ ∀ q, H.F q → InHole q → (d.dmem.get? q).isNone
+    (H.LiveOk σ' ∧ Q σ'.live) ∧ ∀ q, H.F q → InHole q → (d.dmem.get? q).isNone
 
-theorem QStartedLive.hole {g : Nat → BitVec 64} {d : MachineData} (h : QStartedLive PR b H x g d) :
+theorem QStartedLive.hole {g : Nat → BitVec 64} {d : MachineData} (h : QStartedLive PR b H Q x g d) :
     ∀ q, H.F q → InHole q → (d.dmem.get? q).isNone := by
-  obtain ⟨-, -, -, σ, m1, σ', -, -, -, -, -, -, h⟩ := h
+  obtain ⟨-, -, -, σ, m1, σ', -, -, -, -, -, h⟩ := h
   exact h
 
 /-- `start`'s return at the watched runtime. -/
 theorem QStartedLive.watch (K : HoldEntry b H R) {g : Nat → BitVec 64} {d : MachineData}
-    (h : QStartedLive PR b H x g d) : QStarted PR (b.watch H) x g d := by
-  obtain ⟨h1, h2, h3, σ, m1, σ', h4, h5, h6, h7, ⟨h8, h9⟩, h10, h11⟩ := h
-  refine ⟨h1, h2, h3, σ.hold H.holes, m1, σ'.hold H.holes, rtNow_watch K h4 h8 h9,
+    (h : QStartedLive PR b H Q x g d) : QStarted PR (b.watch H Q) x g d := by
+  obtain ⟨h1, h2, h3, σ, m1, σ', h4, h5, h6, h7, h10, h11⟩ := h
+  refine ⟨h1, h2, h3, σ.hold H.holes, m1, σ'.hold H.holes, fun a ha ↦ ha.elim
+    (fun ha ↦ (h4 a ha).imp_left .inl) fun ha ↦ .inl (.inr ha),
     KeptOff.rel fun p hp hm ↦ h5.off p (fun hx ↦ hp (.inl hx)) hm, rtNow_watch K h6 h10 h11, ?_⟩
   obtain ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, h7⟩ := h7
   refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, ?_⟩
@@ -332,7 +301,7 @@ theorem QStartedLive.watch (K : HoldEntry b H R) {g : Nat → BitVec 64} {d : Ma
 /-! ## The entry's steps -/
 
 /-- The frame that the cut before `cpu::prove` has written is off the held bytes. -/
-theorem dirty_off (K : HoldEntry c H R) (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem dirty_off (K : HoldEntry c H R) (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {g : Nat → BitVec 64} (hfx : Fixed c.m0 frameSize g) {d : MachineData} {q : BitVec 64} (hq : H.F q) :
     ¬ InLim (A.envAt c.k g d) dirty0 q := by
   rintro ⟨w, hw, a, n, hb, h1, h2⟩
@@ -363,7 +332,7 @@ theorem dirty_off (K : HoldEntry c H R) (he : EntryHyp c x R) {A : Cut2} (hrs : 
     omega
 
 /-- **`H` is held at the call of `cpu::prove`**, `d` the memory there: from the cut, and from the watched runtime. -/
-theorem held_call (K : HoldEntry c H R) (he : EntryHyp c x R) {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem held_call (K : HoldEntry c H R) (he : EntryBase c x R) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) {d : DataMem}
     (hs : SameOutside s.data.dmem d (InLim (callProve.envAt c.k g s.data) [(0, 0, 8)])) {σ : RtState}
@@ -393,21 +362,23 @@ theorem held_call (K : HoldEntry c H R) (he : EntryHyp c x R) {P : (Nat → BitV
       omega
 
 /-- **From the cut at the call of `cpu::prove` to `cpu::prove`'s entry**, with `H` held there. -/
-theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
+theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k) (K : HoldEntry c H R) {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own))
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hAw : At2 (c.watch H).k (c.watch H).m0 frameSize (c.watch H).Out NoH callProve P g s (rtRel (c.watch H).σ₀.own))
-    (hrw : Rt (c.watch H) (r.elems 0 ++ r.wb ++ r.bl) r.dh s.data.dmem) :
-    Eventually (step1 Host.exe) (AtCpuProve H PR c x) s := by
+    (hAw : At2 (c.watch H Q).k (c.watch H Q).m0 frameSize (c.watch H Q).Out NoH callProve P g s
+    (rtRel (c.watch H Q).σ₀.own))
+    (hrw : Rt (c.watch H Q) (r.elems 0 ++ r.wb ++ r.bl) r.dh s.data.dmem) :
+    Eventually (step1 Host.exe) (AtCpuProve H Q PR c x) s := by
   have hp := hA.p
   refine At2.walk hpl hA wCallProve ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
   have hfs : frameSize = 912 := rfl
   obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
     hp.rt
-  obtain ⟨σ, hn1, ht1, hF1, hoS⟩ : ∃ σ, RtNow c σ s1.data.dmem ∧ TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem ∧
-      Held H σ s1.data.dmem ∧ (c.OffStack c.σ₀ → c.OffStack σ) := by
+  obtain ⟨σ, hn1, ht1, hF1, hQ⟩ : ∃ σ, RtNow c σ s1.data.dmem ∧ TodoOk c σ
+    (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem ∧
+      Held H σ s1.data.dmem ∧ Q σ.live := by
     obtain ⟨⟨σw, hnw, htw⟩, -, -⟩ := leaf_rt (K.hyp he) rfl hAw hm (lim := [(0, 0, 8)]) (by heavy_decide) (by rfl)
       hrw
     obtain ⟨σ, rfl, hn, hX, hh⟩ := rtNow_base K rfl hnw
@@ -528,15 +499,14 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
     · exact K.held.own _ h3 h4 hx
     · exact isNone_not_some hx (K.held.isSome h3 h4)
   exact .done _ ⟨hpc.1, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
-    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, programApart_call he hr hrdi hrsi hr8,
-    fun h _ hq ↦ (hoS h).call he hrsp1 hrdi hrsi hr8 hq, hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
+    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, ⟨hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
-        hfresh b (List.mem_append_left _ hb)⟩⟩
+        hfresh b (List.mem_append_left _ hb)⟩⟩, hQ, ⟨hrsp1, hrdi, hrsi, hr8⟩, programApart_call he hr hrdi hrsi hr8⟩
 
 /-- **At the call of `cpu::prove`**, from the watched entry. -/
-theorem prove_watched (hc : c = b.watch H) (G : HeldHyps PR b H x R) (hr : RunOk PR b x r) {g : Nat → BitVec 64}
+theorem prove_watched (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) (hr : RunOk PR b x r) {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (AtCpuProve H PR b x) s := by
+    Eventually (step1 Host.exe) (AtCpuProve H Q PR b x) s := by
   have hq := hA.p
   have hAb := at_base (P' := QCall b x r) hc hA rfl (rt_held G.off hc hq.rt)
     ⟨rt_base G.off hc hq.rt, hq.df, hq.gw, hq.rate, hq.g23, by subst hc; exact hq.buf,
@@ -546,11 +516,11 @@ theorem prove_watched (hc : c = b.watch H) (G : HeldHyps PR b H x R) (hr : RunOk
   exact prove_call G.he hr G.hp G.off hAb hA hq.rt
 
 /-- **`startOk_final` with `H` held** at the call of `cpu::prove`. -/
-theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
+theorem startOk_held (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s := by
+    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ Final C b x st) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
-  have he : EntryHyp c x R := by rw [hc]; exact G.off.hyp G.he
+  have he : EntryBase c x R := by rw [hc]; exact G.off.hyp G.he
   have hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k := by rw [hc]; exact G.hp
   have hrb := runOk_base G.off hc hr hrt
   have hAb := at_base (P' := QStartOk PR b x) hc hA rfl (rt_held G.off hc hrt)
@@ -575,7 +545,7 @@ theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat →
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigBad [] startOk (lEntry L2 true)) =
         true →
       r.W C b x = ⟨ProverAsm.Model.Shim.statusBadInput, 0, 0, none⟩ →
-      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s1 := by
+      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ Final C b x st) s1 := by
     intro S s1 hm hpc hok hcv hW
     rw [show c.k = b.k by rw [hc]; rfl] at hm hpc
     obtain ⟨hgw, -, -, -⟩ := start_ghosts G.he hrb (slot_base hc hso) (σ := sigBad)
@@ -589,7 +559,7 @@ theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat →
       edgeOk2 sigStart startOk callProve 6 S [(0, 0, frameSize)] = true →
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigStart [] startOk callProve) = true →
       x.rho < 2 ^ 32 → ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0) →
-      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s1 := by
+      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ Final C b x st) s1 := by
     intro S s1 hm hpc hok hcv hrho hbuf
     obtain ⟨hgw, h22, h23, hpub⟩ := start_ghosts he hr hso (σ := sigStart) (fun _ _ h ↦ h) rfl rfl
       hA hg66 hg67 hd
@@ -641,11 +611,12 @@ theorem startOk_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat →
     exact toCall hm hpc (edgeOk2_of_edgeOkF (k0 := 18) (by heavy_decide)) (by heavy_decide)
       (by simpa using h3) fun h ↦ (by simpa using h1 : ¬ c.buf.toNat = 0) h.2
 
-/-- **`started_final` with `H` held** at the call of `cpu::prove`. -/
-theorem started_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
+/-- **`started_final` with `H` held** at the call of `cpu::prove`, which is not reached if `start` failed. -/
+theorem started_held (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR b x st ∨ Final C b x st) s := by
-  have he : EntryHyp c x R := by rw [hc]; exact G.off.hyp G.he
+    Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
+      Final C b x st) s := by
+  have he : EntryBase c x R := by rw [hc]; exact G.off.hyp G.he
   have hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k := by rw [hc]; exact G.hp
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,
     hmf, hI, hH, hAr, hNB, hNL, hS, hE, hV, hm0⟩ := hA.p
@@ -723,184 +694,12 @@ theorem started_held (hc : c = b.watch H) (G : HeldHyps PR b H x R) {g : Nat →
       (by rw [gOf_nil]; exact align344 he rfl hA.fixed)
       fun hrt' hdf' _ ↦ ⟨r, hr, hrt', hdf', hg66, hg67, hd, hso⟩
     rw [gOf_nil] at hstep
-    exact startOk_held hc G hstep
-
-/-- **`leanvm_prover_prove` from its entry to the call of `cpu::prove`, with `H` held there**; or to its return with an
-error of `start` or of the rate and the buffer; or to an allocation failure. -/
-theorem entry_held (G : HeldHyps PR c H x R) :
-    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H PR c x st ∨ Final C c x st) ⟨c.m0, Host.addrOf c.k⟩ := by
-  have he := G.he
-  have hA := (entry_at he).toRel (rel := rtRel c.σ₀.own)
-  refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  have hA0 : entry.rs[0]? = some (17, frameSize + 8) := rfl
-  have hfs : frameSize = 912 := rfl
-  have := he.rsp
-  have hbt := Ctx.base_toNat he
-  obtain ⟨hstk, hinv, hla, -, hgot, -⟩ := he.rt
-  have hn0 : RtNow c c.σ₀ c.m0.dmem := ⟨hinv, hla, hgot, fun _ h ↦ .inl h⟩
-  have hrt0 : Rt c [] c.m0.dmem c.m0.dmem := ⟨c.σ₀, hn0, List.nodup_nil, fun _ h ↦ by cases h⟩
-  obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, frameSize)]) (by heavy_decide)
-    rfl hrt0
-  have hb0 : (entry.envAt c.k (gE c) c.m0).regions[0]? = some (c.base, frameSize + 8) :=
-    base0 hA0 hA.fixed c.m0 _
-  -- The leaf writes the frame only.
-  have hframe : ∀ p, ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p →
-      s1.data.dmem.get? p = c.m0.dmem.get? p := fun p hp ↦ hsame p fun ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ by
-    simp only [List.mem_singleton] at hq
-    subst hq
-    dsimp only at hb h1 h2
-    rw [hb0, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, -⟩ := hb
-    have hs := stack_toNat he
-    exact hp (by rw [inRange_iff (by omega)]; omega)
-  have hn1 : RtNow c c.σ₀ s1.data.dmem := hn0.frame (hm.kept_ro hA.wf) fun a hne ↦
-    (steady_lim he rfl hA.fixed (lim := [(0, 0, frameSize)]) rfl
-      (Classical.byContradiction fun h ↦ hne (hsame a h))).calm
-  have hrsp1 : rspOf s1.data = c.base := by
-    rw [show c.base = c.base + BitVec.ofNat 64 0 by simp]
-    exact leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
-  have hrdi : reg s1.data .rdi = c.res := leaf_ptr0 hA0 hA.fixed hm (by heavy_decide)
-  have hrsi : reg s1.data .rsi = c.inp := by
-    rw [show reg s1.data .rsi = _ from hm.regs .rsi (.ptr 1 0) (by heavy_decide)]
-    show (entry.envAt c.k (gE c) c.m0).base 1 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq (b := c.inp) (n := 192) (by rw [show (entry.envAt c.k (gE c) c.m0).regions =
-      entry.regions (gE c) from rfl, entry_regions]; rfl)]
-    simp
-  have hb2 : (entry.envAt c.k (gE c) c.m0).base 2 = c.outp :=
-    Env.base_eq (base2 rfl hA.fixed c.m0 _)
-  have hrdx : reg s1.data .rdx = c.outp := by
-    rw [show reg s1.data .rdx = _ from hm.regs .rdx (.ptr 2 0) (by heavy_decide)]
-    show (entry.envAt c.k (gE c) c.m0).base 2 + BitVec.ofInt 64 0 = _
-    rw [hb2]
-    simp
-  have hdf1 : s1.data.df = false := hm.df.trans he.df
-  obtain ⟨⟨hsi, hso, -, -, -, -, -, -, -, -⟩, hnwS, hnwi, hnwo, -, -⟩ := objs_apart he
-  have hres : ∀ p, InRange c.res 296 p →
-      InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p :=
-    fun p h ↦ stack_of_frame he (o := 48) (n := 296) (by omega) h
-  have hscr : ∀ p, scratchRet s1.data c.S p →
-      InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p := fun p h ↦ by
-    unfold scratchRet at h
-    rw [hrsp1] at h
-    have hs := stack_toNat he
-    rw [inRange_iff (by omega)] at h ⊢
-    omega
-  -- The held bytes of the hole are still unmapped at the call.
-  have hh1 : ∀ q, H.F q → InHole q → (s1.data.dmem.get? q).isNone := fun q hq hh ↦ by
-    rw [hframe q fun hx ↦ G.off.objs.range (b := (c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8))
-      (by simp [Ctx.callObjs]) q hq hx]
-    exact G.off.held.isNone hq hh
-  have hpre : StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap s1.data := by
-    refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, ?_, fun q hq ↦ ?_, ?_, ?_, ?_, fun p hp ↦ ?_, ?_,
-      fun _ h ↦ h.elim⟩
-    · rw [hrsi]
-      exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
-    · rw [hrdx]
-      refine OutputAt.congr he.output (hm.kept_ro hA.wf) fun i hi ↦ hframe _ ?_
-      exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS (by omega)
-    · rw [hrdi, hrdx] at hq
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-      rcases hq with rfl | rfl
-      · exact callerObj_frame he hn1 hk1 hrsp1 (o := 48) (n := 296) (by omega) (by omega)
-          (by omega) _ (List.mem_singleton_self _)
-      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1,
-          he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
-          fun i hi ↦ ⟨fun h ↦ (held_outp he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
-        exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
-    · rw [hrdi, hrdx]
-      exact apart_frame he (o := 48) (n := 296) (by omega) (by omega) hso
-    · -- The slot lies in the stack, apart from the GOT slots.
-      rw [hrdi]
-      exact fun l hl i hi h ↦ he.gotApart _ objs_stack l hl i hi (hres _ h)
-    · rw [hrdx]
-      exact he.gotApart (c.outp, 32) (by simp [Ctx.objs])
-    · obtain ⟨h1, -, h3, h4⟩ := he.areas p hp
-      rw [hrdi, hrdx]
-      exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩
-    · -- The read-only data: apart from the whole stack at the entry, kept by the frame's writes.
-      rw [hrdi, hrdx]
-      refine he.statics.frame hframe (fun p hp ↦ hscr p hp) fun o' ho' p hp ↦ ?_
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
-      rcases ho' with rfl | rfl
-      · exact .inl (hres p hp)
-      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
-  -- The call.
-  have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
-    fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
-      hA.fixed.base⟩
-  refine Eventually.bind (At2.callS (Stp := AtAllocFailure) (H' := NoH) hA hm hpc
-    (Pc := StartPre c.rt c.S (fun _ ↦ False) c.σ₀ x R c.buf c.cap)
-    (Qc := StartPostLive PR c.rt c.S c.σ₀ x)
-    (G.hstart c.σ₀ x R c.buf c.cap) hpre rfl (σ := []) (res := []) (resM := resS) (p := 6)
-    (lim := [(0, 0, frameSize)]) (clim := [(0, 48, 344), (2, 16, 32)]) (cp := [])
-    (Rc := Rc c c.σ₀ (fun _ ↦ False) s1.data) (B := started) (P' := QStartedLive PR c H x)
-    (by heavy_decide) ?_) fun s2 h ↦ ?_
-  · intro s2 hq
-    obtain ⟨σ', ⟨⟨hrp, hown'⟩, hdf2, hout2, hpost⟩, hkl, hnl, hhk⟩ := hq
-    rw [hrdi, hrdx] at hrp hpost
-    rw [hrdx] at hout2
-    have hn2 : RtNow c σ' s2.data.dmem := rtNow_post hrp hn1.2.2.2 hk1 fun a ha _ hns hsome ↦ by
-      rcases hown' a ha with h | h
-      · exact absurd h hns
-      · rw [Option.isNone_iff_eq_none.mp h] at hsome
-        cases hsome
-    have hzero : ∀ o, (o = 16 ∨ o = 24) → WordAt (fun _ ↦ True) s2.data.dmem (at' c.outp o) 0 →
-        word s2.data.dmem ((entry.envAt c.k (gE c) c.m0).base 2 + BitVec.ofNat 64 o) = 0#64 :=
-      fun o _ hw ↦ by
-        rw [hb2]
-        have hmap : Mapped s2.data.dmem (c.outp + BitVec.ofNat 64 o) 8 := fun i hi ↦ by
-          rw [hw.2.1 i (by simp [leBytes]; omega)]
-          rfl
-        rw [word_eq hmap, natAt_wordOf hw]
-    refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
-        (fun a h ↦ .inl ?_) (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
-          show ¬ r' < 6
-          omega)),
-      fun _ hcd ↦ (List.not_mem_nil hcd).elim, fresh2_none (by decide),
-      fun _ hq ↦ (List.not_mem_nil hq).elim,
-      by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he rfl (hfx' _),
-      fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
-        (h.elim id False.elim)),
-      hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
-      hk1, hn2, hpost, ⟨⟨⟨fun l hl ↦ (G.off.held.hid l hl).1, G.off.held.vis, G.off.held.threads⟩, id⟩, hh1⟩,
-      ⟨⟨fun l hl ↦ hkl l (G.off.held.hid l hl).1, fun l hl hL i hi hq ↦ ?_,
-        hrp.2.2.2.2.2.2.1.trans G.off.held.threads.1, hrp.2.2.2.2.2.2.2.trans G.off.held.threads.2⟩,
-        fun h0 l hl q hq ↦ (hnl l hl).elim (fun hl ↦ h0 l hl q hq) fun hl ↦ fresh_off_stack he (fun i hi ↦
-          (hl i hi).elim .inl fun hx ↦ hk1.isNoneRt hx) hq⟩,
-      fun q hq hh ↦ hhk q hh (hh1 q hq hh)⟩
-    -- The call's writes: the slot and the output's `length` and `fault_pc`.
-    · rcases h with h | h | h
-      · refine ⟨(0, 48, 344), by simp, c.base, frameSize + 8, hb0, ?_⟩
-        unfold Ctx.res at h
-        rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-          toNat_add_ofNat _ _ (by omega)] at h
-        dsimp only
-        constructor <;> omega
-      · refine ⟨(2, 16, 32), by simp, c.outp, 32, base2 rfl hA.fixed c.m0 _, ?_⟩
-        unfold NoWrap at hnwo
-        rw [at', inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-          toNat_add_ofNat _ _ (by omega)] at h
-        dsimp only
-        constructor <;> omega
-      · exact h.elim
-    -- A block live after the call has no held byte.
-    · have hl' := hl
-      rcases hnl l hl with hl | hl
-      · exact G.off.held.vis l hl hL i hi hq
-      · have hm := (hn2.2.1.2.2 l hl').1 i hi
-        by_cases hh : InHole (l.1 + BitVec.ofNat 64 i)
-        · exact isNone_not_some (hhk _ hh (hh1 _ hq hh)) hm
-        · rcases hl i hi with hx | hx
-          · exact G.off.held.own _ hq hh hx
-          · exact isNone_not_some hx (hk1.getRt (G.off.held.own _ hq hh) (G.off.held.isSome hq hh))
-  · rcases h with h | h
-    · exact started_held rfl G (at_watch h rfl h.p.hole (h.p.watch G.off))
-    · exact .done _ (.inr (.inr h))
+    exact (startOk_held hc G hstep).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h, h0⟩
 
 end
 
 end
 
-#guard_axioms entry_held
+#guard_axioms started_held
 
 end ProverAsm.Contract.Prove

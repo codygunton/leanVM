@@ -24,18 +24,18 @@ set_option Elab.async false
 
 /-- **A key's placement**: from `K` to its entry (`PG`), counted in the map, or a stop entry. -/
 def PlaceStep [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (PK rt r cj w) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (PK rt r cj w) fun st ↦ PnStop st ∨
     r.In S PG (PPG rt r cj w) st
 
 /-- **The empty map's placement**: from `K` with the root `0`. -/
 def PlaceEmpty [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (fun g d ↦ PK rt r cj w g d ∧ g 69 = 0)
-    fun st ↦ AtStop st ∨ r.In S PG (PPG rt r cj w) st
+    fun st ↦ PnStop st ∨ r.In S PG (PPG rt r cj w) st
 
 /-- **The descent's placement**: from `K` with a root node. -/
 def PlaceDescend [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (fun g d ↦ PK rt r cj w g d ∧ g 69 ≠ 0)
-    fun st ↦ AtStop st ∨ r.In S PG (PPG rt r cj w) st
+    fun st ↦ PnStop st ∨ r.In S PG (PPG rt r cj w) st
 
 section
 variable [Host] {rt : Runtime} {S : Nat}

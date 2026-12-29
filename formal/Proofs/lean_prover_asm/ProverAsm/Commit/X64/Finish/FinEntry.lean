@@ -46,12 +46,13 @@ def PFl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitV
   PFh rt σ0 st np fp m0 g d ∧ (g 21).toNat < (g 20).toNat ∧ g 22 = g 19 + g 21
 
 /-- After `realloc`: the builder's words (ghosts 24, 26, 27, 28), the tree, and `realloc`'s result
-(ghost 23): null with the runtime's live blocks as they were, or the nodes' new buffer. -/
-def PFrv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
+(ghost 23): null, which only `Full` allows, with the runtime's live blocks as they were, or the nodes' new buffer. -/
+def PFrv [Kraken.Labels] (rt : Runtime) (Full : Prop) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option
+    (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 24).toNat = lenOf st ∧ g 26 = np ∧ (g 27).toNat = st.cut ∧
     (g 28).toNat = st.numLeaves ∧ st.finish.isSome ∧ (∃ f nf, fp = some (f, nf)) ∧
-    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ Full ∧ σ1.live = σ0.live) ∨
       (g 23 ≠ 0 ∧ σ1.live = (g 23, 32 * lenOf st) :: σ0.live.erase (np, 32 * lenOf st) ∧
         BytesAt d.dmem (g 23) (bytesOf m0.dmem np (32 * lenOf st)) ∧ NoWrap (g 23) (32 * lenOf st) ∧
         (g 23).toNat % 16 = 0 ∧
@@ -175,9 +176,9 @@ theorem panic_stop {st : MachineState} {i : Nat} {env : Env}
     (hpc : Stop.Ok env k st (.call "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt" i)) : AtStop st :=
   ⟨_, by simp [stopEntries], hpc.1⟩
 
-/-- **From the entry to `h`**, or a panic. -/
+/-- **From the entry to `h`**, or a panic when the flags are not initialized. -/
 theorem fentry_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨
+    Eventually (step1 Host.exe) (fun s => (AtStop s ∧ ¬ FlagsSet m0.dmem fp) ∨
       ∃ g, AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g s)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := fpre_rt h
@@ -191,7 +192,16 @@ theorem fentry_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up 
     rw [fentry_regions]; rfl
   have hbase := Env.base_eq hb2
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wfEntry ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl (panic_stop hpc)), fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨panic_stop hpc, fun ⟨f, n, hf, _⟩ => ?_⟩), fun s ⟨hm, hc, hpc⟩ => ?_,
+    trivial⟩
+  · -- the flags are there: their word is not the one of a missing buffer
+    obtain ⟨h304, -⟩ := bAt_some (hf ▸ hB)
+    have hl : (entry.envAt k (fg0 m0) m0).load 2 304 4 = BitVec.ofNat 64 0 :=
+      load_of_wordAt (by rw [hbase]; exact h304)
+    have hc1 := hc.1
+    simp only [SBool.eval, Sym.eval] at hc1
+    rw [hl] at hc1
+    exact absurd hc1 (by decide)
   have hc1 := hc.1
   simp only [SBool.eval, Sym.eval, Bool.not_eq_false'] at hc1
   -- the flags are initialized
@@ -223,7 +233,8 @@ theorem fentry_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up 
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨(df_leaf hm).trans (fpre_df h), rtIn_leaf hrt hS hX hA hreg hm (lim := [(0, 0, 64)])
-      (by decide +kernel) (by decide +kernel) (got_not_frame hrt hS hA rfl (by decide)) ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a h => .inl h⟩,
+      (by decide +kernel) (by decide +kernel) (got_not_frame hrt hS hA rfl
+        (by decide)) ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a h => .inl h⟩,
       fun i hi => hso _ fun ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_, by rw [e19, e20]; exact hfp,
       by rw [e21]; omega, fun i hi => by rw [e21] at hi; omega⟩⟩)
   -- the frame is not the nodes' buffer

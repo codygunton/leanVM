@@ -115,12 +115,12 @@ variable [Host] (rt : Runtime) (S : Nat)
 
 /-- **The collect**: the `Vec` allocated, the map's entries moved into it, its nodes freed. -/
 def CollectStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ PnStop st ∨
     r.In S srt (PSrt rt r cj) st
 
 /-- **The sort** by the entries' lengths: insertion below 21, `driftsort_main` from 21. -/
 def SortStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S srt (PSrt rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S srt (PSrt rt r cj) fun st ↦ PnStop st ∨
     r.In S psh (PPsh rt r cj) st
 
 /-- **The push** onto `bytecode.blocks`, to the next block or `fin`. -/

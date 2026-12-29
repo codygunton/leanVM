@@ -74,8 +74,9 @@ theorem liftL_call {m1 : MachineData} (ht : Sink.Tail m m1) :
   · rw [ht.2.2.1] at hq; exact .inr (.inr (.inl hq))
   · exact .inr (.inr (.inr hq))
 
-/-- **From the closure's entry to `absorb`'s cut `c13`, or to its call of `OnceLock::initialize`**, or a stop, writing
-only the call's stack. The `Once` word at the entry decides: `c13` if the flags are allocated there, else the call. -/
+/-- **From the closure's entry to `absorb`'s cut `c13`, or to its call of `OnceLock::initialize`**, or a stop for a
+block that is not `Absorb.Whole`, writing only the call's stack. The `Once` word at the entry decides: `c13` if the
+flags are allocated there, else the call. -/
 theorem claim_to_once {kc ka Sr : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
@@ -83,7 +84,8 @@ theorem claim_to_once {kc ka Sr : Nat}
     (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
     (hSr : Sr + Absorb.fsz ≤ S) :
-    Eventually (step1Acc (prefixRd S m) (scratchRet m S) Host.exe) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧
+    Eventually (step1Acc (prefixRd S m) (scratchRet m S) Host.exe)
+      (fun s ↦ (AtStop s ∧ ¬ Absorb.Whole st first xs fp) ∨ ∃ m1, Sink.Tail m m1 ∧
       SameOutside m.dmem s.data.dmem (scratchRet m S) ∧
       ((OnceDone (word m.dmem (reg m .rdi)) m.dmem ∧ ∃ g, AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.c13
           (PO rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s (rtRel σ0.own)) ∨
@@ -124,8 +126,8 @@ theorem claim_to_once {kc ka Sr : Nat}
     exact .done _ (.inr ⟨m1, ht, hsm, .inr
       ⟨fun ho ↦ absurd (ho.symm.trans (hw.symm.trans h3)) (by decide), hi⟩⟩)
 
-/-- **Warm: from the closure's entry to the claim's `xchgb`**, or a stop, the flags allocated at the entry: the
-program's own instructions, no `Once::call`, writing only the call's stack. -/
+/-- **Warm: from the closure's entry to the claim's `xchgb`**, or a stop for a block that is not `Absorb.Whole`, the
+flags allocated at the entry: the program's own instructions, no `Once::call`, writing only the call's stack. -/
 theorem claim_warm {kc ka : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
@@ -134,7 +136,7 @@ theorem claim_warm {kc ka : Nat}
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
     (hS : Absorb.fsz ≤ S) (hwarm : OnceDone (word m.dmem (reg m .rdi)) m.dmem) :
     Eventually (step1Acc (prefixRd S m) (scratchRet m S) Host.exe)
-      (fun s ↦ AtStop s ∨ ClaimAt rt S σ0 st np up ups fp done first xs ka m s)
+      (fun s ↦ (AtStop s ∧ ¬ Absorb.Whole st first xs fp) ∨ ClaimAt rt S σ0 st np up ups fp done first xs ka m s)
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
   refine (claim_to_once (Sr := 0) hpc hkc hpa hst hdm hdnw hpre (by rwa [Nat.zero_add])).bindR fun s hs ↦ ?_
   rcases hs with hs | ⟨m1, ht, -, ⟨-, g, hA⟩ | ⟨hcold, -⟩⟩

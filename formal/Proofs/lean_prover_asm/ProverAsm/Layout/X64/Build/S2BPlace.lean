@@ -84,13 +84,15 @@ theorem X919.congr {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- `.LCPI325_1`'s place at a cut that has it as region `rD + 2` at its label. -/
 theorem g165_of {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
-    (hA : At2 k m0 8 Out H A P g st rel) (hAl : A.S.aliases.lookup (.label ".LCPI325_1") = some (rD + 2, 0)) {zs : List (Nat × Nat)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option
+        (BitVec 64 → Prop)}
+    (hA : At2 k m0 8 Out H A P g st rel) (hAl : A.S.aliases.lookup (.label ".LCPI325_1") = some (rD + 2,
+        0)) {zs : List (Nat × Nat)}
     (hAr : A.rs = rsB ((165, 16) :: zs)) : g 165 = addrOf ".LCPI325_1" := by
   rw [← lcpi1_base hA.m hAl]
   unfold Env.base
@@ -99,9 +101,10 @@ theorem g165_of {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 6
 
 /-- **A region of a cut of the windows below `rD + 3`**, `g'` the source's below `166` with `.LCPI325_1` at 165:
 the start's bytes, or one of the `Vec`s' buffers, apart from a block `y` apart from those. -/
-theorem hregLo (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem hregLo (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option
+        (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -157,9 +160,10 @@ theorem X907.pairsB {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx
 
 /-- **The windows' last turn to the placement loop** (`cWinV 12` to `cL2`, pair `0`), with pairs: windows `192` to
 `209` the empty slice, so all `210` `initW`; the first pair region `rD + 4`, inside the pairs' block. -/
-theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
+theorem cWinV12_cL2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {g : Nat → BitVec 64}
     {st st1 : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
     (hm : Match ((cWinV 12).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cWinV 12).envAt k g st.data) lf.conds)
     (hl : leafOkB (cWinV 12) (tgtWinV 12) (limS2 (cWinV 12)) lf = true)
     (hpc : Stop.Ok ((cWinV 12).envAt k g st.data) k st1 lf.stop)
@@ -168,7 +172,7 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
       [(176, .var 166), (177, sortEndS), (179, .var 95), (180, .var 94), (178, .lit 0)] (rD + 4) = true)
     (hC : hasC lf.conds [(zeroC 168, false)] = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a 0) g st2) st1 := by
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a 0) g st2) st1 := by
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := cL2 }) rfl hl hE (by decide)
   rw [hs] at hpc
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ0, hr0, hbuf, hx0⟩ := id hA.p
@@ -202,7 +206,8 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
   obtain ⟨hP1, hkb, hk1⟩ := runB_walk h hS8 hA (cWinV_rs 12) (cWinV_dirty 12) hB.2.2.2.1 hr0 hD hbuf hbx hm hw'
   have hbl := hx0.1.2.1
   have hy : Blk σs m0 (gbOf g) (g 166, 24 * (g 167).toNat) σ0 st1.data :=
-    (hbl.1 _ (by simp [blksPairs]) (by show 0 < 24 * (g 167).toNat; omega)).keep hkb (hbl.1 _ (by simp [blksPairs]) (by show 0 < 24 * (g 167).toNat; omega)).1.1.1
+    (hbl.1 _ (by simp [blksPairs]) (by show 0 < 24 * (g 167).toNat; omega)).keep hkb (hbl.1 _ (by simp [blksPairs])
+        (by show 0 < 24 * (g 167).toNat; omega)).1.1.1
   have hap := List.pairwise_append.mp hbl.2
   have hap1 := List.pairwise_append.mp (show (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]).Pairwise BlockApart
     from hap.1)
@@ -217,7 +222,8 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
       (by have := noWrap_slot (o := 0) (m := 24) hy.1.1.2.2.2.1 (by omega); simpa using this)
       (y := (g 166, 24 * (g 167).toNat)) (fun j hj => inR _ (by omega)) hy.1 fun r2 b2 n2 hne2 hb2 => ?_
     rcases (show r2 < rD + 3 ∨ r2 = rD + 3 ∨ rD + 4 < r2 by omega) with hlt | rfl | hgt
-    · exact hregLo h hS8 hA (cWinV_rs 12) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 (B := cL2) (ys := [(173, 3360), (176, 24)])
+    · exact hregLo h hS8 hA (cWinV_rs 12) rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 (B := cL2) (ys := [(173, 3360),
+        (176, 24)])
         cL2_rs (fun j hj => hlow j (by omega)) ((hlow 165 (by omega)).trans (g165_of hA (cWinV_lcpi 12) (cWinV_rs 12)))
         (fun q h1 h2 => hap1.2.2 (g 98, 864) (by simp [LU, LO, L1]) _ (List.mem_singleton_self _) q h2 h1)
         (fun q h1 h2 => hap1.2.2 (g 99, 648) (by simp [LU]) _ (List.mem_singleton_self _) q h2 h1) r2 b2 n2 hlt hb2
@@ -235,9 +241,11 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
   change XL2 σs m0 a 0 g' σ st1.data
   have hx919 := X919.walk h hS8 hA (cWinV_rs 12) (cWinV_dirty 12) hB.2.2.2.1 hx.1 hm hw' hkb'
   have hwins : ∀ c < 210, WinE st1.data.dmem (g 173) c := fun c hc =>
-    winsE_leaf hm (cWinV_rs 12) hx.2 (by omega) (show noW lf.S (rD + 3) 0 (16 * 192) = true from hnw) (show 16 * 210 ≤ 3360 by omega) hwin c hc
+    winsE_leaf hm (cWinV_rs 12) hx.2 (by omega) (show noW lf.S (rD + 3) 0 (16 * 192) = true from hnw)
+        (show 16 * 210 ≤ 3360 by omega) hwin c hc
       (by omega)
-  refine ⟨hx919.congr fun j hj => hlow j (by omega), hpos, (hlow 165 (by omega)).trans (g165_of hA (cWinV_lcpi 12) (cWinV_rs 12)), by rw [h176, hlow 166 (by omega)]; simp,
+  refine ⟨hx919.congr fun j hj => hlow j (by omega), hpos, (hlow 165 (by omega)).trans (g165_of hA (cWinV_lcpi 12)
+      (cWinV_rs 12)), by rw [h176, hlow 166 (by omega)]; simp,
     by rw [h177, hlow 166 (by omega)], initW, 0, by simp [carve], h178, ?_, ?_, ?_⟩
   · rw [h179, hlow 95 (by omega)]
     simp
@@ -249,7 +257,8 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 omit [Host] in
 /-- `Blks` across a step that keeps the blocks handed out and `TABLES`' buffers, each block still live. -/
 theorem Blks.keep' {gb : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
-    (hb : Blks σs m0 gb L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ x ∈ L, 0 < x.2 → x ∈ σ'.live) : Blks σs m0 gb L σ' d' :=
+    (hb : Blks σs m0 gb L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ x ∈ L,
+        0 < x.2 → x ∈ σ'.live) : Blks σs m0 gb L σ' d' :=
   ⟨fun x hx hp => (hb.1 x hx hp).keep hkb (hl x hx hp), hb.2⟩
 
 omit [Host] in
@@ -261,9 +270,10 @@ theorem c1038_aliases : c1038.aliases = aliasD ++ [] := rfl
 
 /-- **The windows' last turn to the placements' end** (`cWinV 12` to `c1038`), with no pairs and no pairs' block:
 the windows `initW`. -/
-theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
+theorem cWinV12_end (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {g : Nat → BitVec 64}
     {st st1 : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
     (hm : Match ((cWinV 12).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cWinV 12).envAt k g st.data) lf.conds)
     (hl : leafOkB (cWinV 12) (tgtWinV 12) (limS2 (cWinV 12)) lf = true)
     (hpc : Stop.Ok ((cWinV 12).envAt k g st.data) k st1 lf.stop)
@@ -271,7 +281,7 @@ theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hE : edgeTo (cWinV 12) (tgtWinV 12) lf 1038 [(182, .var 95), (183, .var 94)] (rD + 4) = true)
     (hC : hasC lf.conds [(plCap0, true), (zeroC 168, true)] = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st1 := by
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st1 := by
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ0, hr0, hbuf, hx0⟩ := id hA.p
   set env := (cWinV 12).envAt k g st.data
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := c1038, call := some "free" }) rfl hl hE (by decide)
@@ -317,7 +327,8 @@ theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     change XEnd σs m0 a g' σ st1.data
     have hx919 := X919.walk h hS8 hA (cWinV_rs 12) (cWinV_dirty 12) hB.2.2.2.1 hx.1 hm hw' hkb'
     have he : ∀ j < 182, g' j = g j := fun j hj => hlow j (by omega) (by omega)
-    refine ⟨hx919.1.1.congr fun j hj => he j (by omega), (he 165 (by omega)).trans (g165_of hA (cWinV_lcpi 12) (cWinV_rs 12)), ?_, ?_, initW, 0, by rw [he 94 (by omega)]; exact hcv,
+    refine ⟨hx919.1.1.congr fun j hj => he j (by omega), (he 165 (by omega)).trans (g165_of hA (cWinV_lcpi 12)
+        (cWinV_rs 12)), ?_, ?_, initW, 0, by rw [he 94 (by omega)]; exact hcv,
       by rw [h182, he 95 (by omega)]; simp, by rw [h183, he 94 (by omega)]; simp, ?_⟩
     · rw [LU_congr_lt fun i hi => he i (by omega), he 173 (by omega), gbOf_lt he (by omega)]
       exact hx919.2.1.sub hsub

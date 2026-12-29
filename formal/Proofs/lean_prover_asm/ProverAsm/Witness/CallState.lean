@@ -71,26 +71,26 @@ variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs : List (BitVe
 /-! ## Free bytes -/
 
 omit [Kraken.Labels] in
-theorem table_label {t : Label × List UInt8} (h : t ∈ proveImage.tables) : t.1 ∈ proveLabels :=
+theorem table_label {t : Label × List UInt8} (h : t ∈ proveImageAll.tables) : t.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, h, rfl⟩))))
 
 omit [Kraken.Labels] in
-theorem slot_label {s : Label × Nat × Label} (h : s ∈ proveImage.slots) : s.1 ∈ proveLabels :=
+theorem slot_label {s : Label × Nat × Label} (h : s ∈ proveImageAll.slots) : s.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _
     (List.mem_map.mpr ⟨s, h, rfl⟩))))
 
 omit [Kraken.Labels] in
-theorem jump_label {j : Label × List Label} (h : j ∈ proveImage.jumps) : j.1 ∈ proveLabels :=
+theorem jump_label {j : Label × List Label} (h : j ∈ proveImageAll.jumps) : j.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
     (List.mem_map.mpr ⟨j, h, rfl⟩)))))
 
 omit [Kraken.Labels] in
-theorem read_label {l : Label × Nat} (h : l ∈ proveImage.reads) : l.1 ∈ proveLabels :=
+theorem read_label {l : Label × Nat} (h : l ∈ proveImageAll.reads) : l.1 ∈ proveLabels :=
   fixed_label (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_map.mpr ⟨l, h, rfl⟩)))))
 
 omit [Kraken.Labels] in
-theorem tls_label {l : Label} (h : l ∈ proveImage.tls) : l ∈ proveLabels := fixed_label (List.mem_append_right _ h)
+theorem tls_label {l : Label} (h : l ∈ proveImageAll.tls) : l ∈ proveLabels := fixed_label (List.mem_append_right _ h)
 
 theorem free_own (hF : HostFacts G C) {q : BitVec 64} (h : Free q) : ¬ sT.own q := fun ho => by
   have := own_at ho
@@ -172,7 +172,7 @@ theorem StackAt.off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (hw : NoWra
 
 omit [Kraken.Labels] in
 /-- A region of the image is off the stack. -/
-theorem StackAt.low_off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (ho : a.toNat + n ≤ 0x3000000) :
+theorem StackAt.low_off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (ho : a.toNat + n ≤ 0x5000000) :
     OffStack m S a n := h.off (by unfold NoWrap; omega) (.inl (by have := h.low; omega))
 
 /-! ## The labels' objects -/
@@ -180,10 +180,10 @@ theorem StackAt.low_off (h : StackAt m S lo R) {a : BitVec 64} {n : Nat} (ho : a
 /-- A part of a label's object, by address. -/
 theorem part_at (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) {o n : Nat} (hn : o + n ≤ 0x4000) :
     (addrOf l + BitVec.ofNat 64 o).toNat = idxAddr proveLabels l + o ∧ 0x1000000 ≤ idxAddr proveLabels l ∧
-      idxAddr proveLabels l + o + n ≤ 0x3000000 := by
+      idxAddr proveLabels l + o + n ≤ 0x5000000 := by
   have hx : proveLabels.idxOf l < proveLabels.length := List.idxOf_lt_length_of_mem hl
   have hf := hF.few
-  have hb : 0x1000000 ≤ idxAddr proveLabels l ∧ idxAddr proveLabels l + 0x4000 ≤ 0x3000000 := by
+  have hb : 0x1000000 ≤ idxAddr proveLabels l ∧ idxAddr proveLabels l + 0x4000 ≤ 0x5000000 := by
     unfold idxAddr
     omega
   rw [hF.data l hl, nat_add (by omega)]
@@ -292,7 +292,7 @@ theorem scratch_at (hT : ThreadFacts C) {q : BitVec 64} (h : InRegions ((scW C).
 /-- `GLOBAL_PANIC_COUNT`'s label is the pool's. -/
 theorem panic_addr : ProverAsm.Statement.TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
 
-theorem panic_low (hF : HostFacts G C) : (addrOf globalPanicCountLabel).toNat + 8 ≤ 0x3000000 ∧
+theorem panic_low (hF : HostFacts G C) : (addrOf globalPanicCountLabel).toNat + 8 ≤ 0x5000000 ∧
     0x1000000 ≤ (addrOf globalPanicCountLabel).toNat := by
   obtain ⟨e, h1, h2, -⟩ := static_at hF (busy_labels _ dispatch_mem.2.2)
   dsimp only at e h1 h2
@@ -347,7 +347,7 @@ theorem StackAt.rtPre (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C 
 
 /-- **`RodataSafe`** for objects of the image. -/
 theorem rodata_safe (hD : Data es) {rl : List (BitVec 64 × Nat)}
-    (h : ∀ r ∈ rl, ∀ q, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x3000000) :
+    (h : ∀ r ∈ rl, ∀ q, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x5000000) :
     RodataSafe sT pE wE 2 (dT G C es) rl := fun r hr =>
   ⟨fun i hi => dT_some hD (by have := h r hr _ (ProverAsm.Runtime.inRange_add hi); omega), fun i hi =>
     ⟨fun ho => by
@@ -401,7 +401,7 @@ theorem busy_at (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {q : Bi
 
 omit [End] in
 /-- A byte of the image that the program only reads is off the GOT slots of the runtime. -/
-theorem fixed_got (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) {q : BitVec 64}
+theorem fixed_got (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : GotApart q 1 := fun l hl i hi h => by
   have e := byte_one h
   exact (link_ok hF).got r (List.mem_append_left _ hr) l hl i hi (by rw [e]; exact hq)
@@ -418,7 +418,7 @@ theorem busy_got (hF : HostFacts G C) {q : BitVec 64} (h : Busy q) : GotApart q 
 /-- **`SharedApart`**: what a dispatch reads, and what the threads use, is off all that the call writes. -/
 theorem FreeRegs.shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hm : m.dmem = dT G C es)
     (h : FreeRegs rs) (hs : StackAt m S lo R) : SharedApart sT S pE wE 2 cellW (scW C) rs m := by
-  have hw : ∀ l q, Win l q → q.toNat < 0x3000000 := fun _ _ h => (win_low hF h).2
+  have hw : ∀ l q, Win l q → q.toNat < 0x5000000 := fun _ _ h => (win_low hF h).2
   have hlow : ∀ l ∈ dispatchStatics, NoWrap (addrOf l.1) l.2 := fun l hl => by
     obtain ⟨e, h1, h2, h3⟩ := static_at hF (dispatch_statics l hl)
     unfold NoWrap
@@ -526,10 +526,10 @@ theorem it_used (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
 
 /-- **The tables of the image.** -/
 theorem StackAt.tables (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C es) (hs : StackAt m S lo R)
-    {ts : List (Label × List UInt8)} (ht : ∀ t ∈ ts, t ∈ proveImage.tables) : TablesAt m S ts := fun t h => by
+    {ts : List (Label × List UInt8)} (ht : ∀ t ∈ ts, t ∈ proveImageAll.tables) : TablesAt m S ts := fun t h => by
   obtain ⟨A, e, h1⟩ := region_at hF (List.mem_append_left _ (table_fixed (ht t h)))
   have e : addrOf t.1 = BitVec.ofNat 64 A := e
-  have h1 : A + t.2.length ≤ 0x3000000 := h1
+  have h1 : A + t.2.length ≤ 0x5000000 := h1
   have ho : OffStack m S (addrOf t.1) t.2.length := hs.low_off (by rw [e, nat_ofNat (by omega)]; exact h1)
   refine ⟨by rw [hm]; exact (file_at hF hD).table t (ht t h), fun i hi => ?_, ho.1, ho.2⟩
   rw [hm]
@@ -539,7 +539,7 @@ theorem StackAt.tables (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C
   omega
 
 /-- **A `tls_index` of the image.** -/
-theorem index_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ proveImage.tls) :
+theorem index_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ proveImageAll.tls) :
     ProverAsm.Statement.TlsIndexAt (dT G C es) (addrOf l) := by
   have h := part_at hF (tls_label hl) (o := 0) (n := 16) (by decide)
   have e0 : (addrOf l).toNat = idxAddr proveLabels l + 0 := (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
@@ -563,7 +563,7 @@ theorem pass_table (hF : HostFacts G C) (hD : Data es) : ProverAsm.Contract.Comm
 
 /-- **The vtables of the image.** -/
 theorem vtables_at (hF : HostFacts G C) (hD : Data es) {vs : List (Label × Label)} {o : Nat}
-    (ho : ∀ v ∈ vs, (v.1, o, v.2) ∈ proveImage.slots) {v : Label × Label} (hv : v ∈ vs) :
+    (ho : ∀ v ∈ vs, (v.1, o, v.2) ∈ proveImageAll.slots) {v : Label × Label} (hv : v ∈ vs) :
     VtableSlotAt (dT G C es) (addrOf v.1) o (Kraken.label! v.2) := by
   have hw : ProverAsm.Runtime.WordAt (dT G C es) (addrOf v.1 + BitVec.ofNat 64 o) 8 (addrOf v.2).toNat :=
     (file_at hF hD).slot (v.1, o, v.2) (ho v hv)

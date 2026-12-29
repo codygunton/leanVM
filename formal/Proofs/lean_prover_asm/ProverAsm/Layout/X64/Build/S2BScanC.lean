@@ -75,8 +75,9 @@ theorem zeroC_false {env : Env} {j : Nat} (h : (zeroC j).eval env = false) : env
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 /-- What a cut of the placements with no extra dirty range asks of its blocks, from the allocations' (`X829`). -/
@@ -114,11 +115,12 @@ omit [Host] in
 theorem cB_aliases (n : Nat) : (cB n).aliases = aliasD ++ [] := rfl
 
 /-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
-theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {n : Nat}
+theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XM1 σs m0 a n g σ st.data → BlksB σs m0 ((cM1 n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1
@@ -129,16 +131,7 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fM1 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -160,7 +153,8 @@ theorem cM1_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       set e : EdgeB := { B := cM1b n }
       have hg' : gOf (σB e lf.S) ((cM1 n).envAt k g st.data) = g := σIs_nil hσ _
       obtain ⟨-, hD, σ, hr, hbuf, hx⟩ := id hA.p
-      obtain ⟨hP1, hkb, hk1⟩ := runB_walk h hS8 hA (cM1_rs n) (cM1_dirty n) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
+      obtain ⟨hP1, hkb, hk1⟩ := runB_walk h hS8 hA (cM1_rs n) (cM1_dirty n) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm
+          (writes_of_edgeOk2 hok)
       have hblk : Blk σs m0 (gbOf g) (g 166, 96) σ st1.data ∧ ∀ y ∈ LU a g 27, 0 < y.2 → y ≠ (g 166, 96) := by
         rcases hx.2.2.2.2.2.1 with h0 | ⟨hb1, hn1⟩
         · exact absurd h0 hne
@@ -244,11 +238,12 @@ theorem pl_lt {d : DataMem} {b : BitVec 64} (hpl : PlAt a m0 b a.layout.placemen
   exact ⟨h.2.1.1, h.2.2.1⟩
 
 /-- **The first pair** (`cM1b n`): `(n, p)` written in the block, capacity `4`, length `1`, on to `cB (n + 1)`. -/
-theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {n : Nat}
+theorem cM1b_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1b n) (tgtM1b n) (fM1b n) = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨ AtStop st2)
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨ Stp st2)
       st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XM1b σs m0 a n g σ st.data →
@@ -263,16 +258,7 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fM1b at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hpair⟩ := hf
     unfold edgeTo atI at hE

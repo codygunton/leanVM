@@ -117,7 +117,7 @@ theorem c2567_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
 
 /-- What a claim reaches: the return with `KPost`, or a stop entry. -/
 def ClaimEnd (x : Ctx) (st' : MachineState) : Prop :=
-  (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ KPost x st'.data) ∨ AtStop st'
+  (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧ KPost x st'.data) ∨ x.Stp st'
 
 /-- **The claim's tasks**, from the loop's head to the return. -/
 theorem claim_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockIn x.rt x.Sb)
@@ -151,14 +151,15 @@ variable [Host] {k : Nat}
 /-- **`KECCAK`'s fill's trampoline's claims, confined**, under its block closure's contract with `Sb` bytes of stack. -/
 theorem keccak_run (hp : Placed code k) {rt : Runtime} {S Sb : Nat} (hspec : KeccakBlockIn rt Sb)
     (hmc : rt.budget ≤ Sb) (hS : Sb + 51600 ≤ S) (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs)
-    (tb : List (BitVec 64 × Nat)) (cell : BitVec 64) :
+    (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
+    {Stp : MachineState → Prop} (hstp : FillStop a.trace a.prog Stp) :
     ClaimRunIn rt S T (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a tb) (FillBytes .keccak y a tb)
-      (fillEff .keccak a) (fillW .keccak a) (fun _ ↦ FillRd .keccak y a tb) AtStop := by
+      (fillEff .keccak a) (fillW .keccak a) (fun _ ↦ FillRd .keccak y a tb) Stp := by
   intro cl hcl m ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, _, hinv, _, hdf⟩ hgot
-  let x : Ctx := ⟨m, rt, S, Sb, cl, y, a, tb⟩
+  let x : Ctx := ⟨m, rt, S, Sb, cl, y, a, tb, Stp⟩
   have hx : Ok x :=
     { rdi := hrdi, rsi := hrsi, rdx := hrdx, claim := hcl.1, stopLe := hcl.2.1, stack := hst, align := hal,
-      big := hS, noJ := hnoJ, inv := hinv, got := hgot, df := hdf }
+      big := hS, noJ := hnoJ, inv := hinv, got := hgot, df := hdf, stops := hstp }
   have hentry : (fillJob .keccak y.data vt a.height).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hentry]
   refine (keccak_walk (x := x) hp hx hspec hmc).monoR fun st' h ↦

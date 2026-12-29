@@ -11,7 +11,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 /-!
 # `Program::new`'s sort (`SortStep`)
 
-From `srt`: below two entries to `psh`; from 21, `driftsort_main` (`DriftsortBcSpec`); from 2 to
+From `srt`: below two entries to `psh`; from 21, `driftsort_main` (`DriftsortBcFail`); from 2 to
 20, the insertion sort's outer loop (`ss`), each entry taken out (`si`, `si2`) and put back at
 its place (`sw`). The buffer ends a permutation of the entries (`PPsh`).
 -/
@@ -552,10 +552,10 @@ theorem da_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
 
 /-- **From `srt`**: `psh` below two entries; the insertion sort from 2 to 20; `driftsort_main`
 from 21, which may stop on an allocation failure. -/
-theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S)
+theorem srt_step {Sd : Nat} (hdrift : DriftsortBcFail rt Sd) (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S)
     {cj : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S srt (PSrt rt r cj) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
-      r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st' ∨ AtStop st') st := by
+      r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st' ∨ PnStop st') st := by
   have hS : fsz ≤ S := by omega
   obtain ⟨es, hv⟩ := hA.p
   have hv0 := hv
@@ -618,14 +618,14 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
         simp only [List.length_map, hrdi]
         refine ⟨hmap1, hnw, fun i hi => ⟨hrtA.2.1.1.1 _ hxl i hi, fun h => ?_⟩⟩
         refine live_off_stack hr.2 hnf hxl hi (scratch_call hr.2 hSd hrsp h)
-    refine Eventually.mono (At2.callS (Stp := ProverAsm.Statement.AtAllocFailure) (B := da)
+    refine Eventually.mono (At2.callS (Stp := FailStop) (B := da)
       (P' := PDa rt r cj)
       (H' := Hp r.σ0 r.m0) hA hm hpc (hdrift σ1 (es.map entBytes)) hPc rfl (σ := []) (res := [])
       (resM := []) (p := 11) (lim := [(0, 0, fsz)]) (clim := []) (cp := [])
       (Rc := fun a => σ1.own a ∨ scratch st1.data Sd a ∨ InRange (g 73) (32 * es.length) a ∨
         (st1.data.dmem.get? a).isNone) (by decide +kernel) ?_)
       fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h⟩))) fun h => .inr (.inr (.inr
-        (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h)))
+        (.of_fail h)))
     intro st2 ⟨σ2, es', hdf2, ⟨hpost, hng⟩, hkl, hlv, hperm, hbytes2, hhq⟩
     rw [hrdi, List.length_map] at hpost
     rw [hrdi] at hbytes2
@@ -712,7 +712,7 @@ theorem srt_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤
         (hst hm (by decide +kernel))) (List.Perm.refl _)⟩⟩)
 
 /-- **The sort** (`SortStep`), `driftsort_main` by its contract. -/
-theorem sort_step {Sd : Nat} (hdrift : DriftsortBcSpec rt Sd) (hSd : Sd + fsz ≤ S) :
+theorem sort_step {Sd : Nat} (hdrift : DriftsortBcFail rt Sd) (hSd : Sd + fsz ≤ S) :
     SortStep rt S := by
   intro r hr cj g st hA
   have hS : fsz ≤ S := by omega

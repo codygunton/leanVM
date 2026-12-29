@@ -130,7 +130,8 @@ theorem TabOut.rowsBlocks (h : TabOut tb C m hc cp d)
 section
 variable {hc : Tbl → VecHdr} {cp : Tbl → Nat → BitVec 64}
 
-/-- **The six finished tables are the trace's**: `TraceAt`'s six tables at `self`, from the rows as the trace's readers take
+/-- **The six finished tables are the trace's**: `TraceAt`'s six tables at `self`, from the rows as the trace's
+readers take
 them (`RowsIn`). -/
 theorem tablesAt_of_out {t : ProverAsm.Model.Witness.Tables.Trace} (h : ∀ tb, TabOut tb C m (hc tb) (cp tb) d)
     (f : ∀ tb, ChunksForm m.dmem (C.hc0 tb) (C.cp0 tb) (C.c0 tb) (C.start tb)) (hnw : NoWrap C.sf 192)

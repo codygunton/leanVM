@@ -63,7 +63,8 @@ abbrev AtB [Host] (k : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (a : Buil
   At2 k m0 8 (OutA it m0) (fun _ _ ↦ False) A P g st (rtRel (LooseA σ0 T sc a m0))
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell tb it : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt rt₀ : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb it : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 d d1 d2 : MachineData}
 
 omit [Kraken.Labels] in
@@ -150,23 +151,17 @@ theorem Along.call (h : Along rt S σ0 it m0 σ d1) (hstk : StackOk m0 S) (hSr :
 
 /-! ## The regions of the cuts -/
 
-/-- **A byte of `labR`'s regions** is one of the statics a dispatch reads (`TOPOLOGY`'s 20 bytes, `POOL`'s 12,
-`GLOBAL_PANIC_COUNT`) or of the vtables and tables the fragment keeps. -/
-theorem lab_in {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64}
+/-- A byte of `labR`'s regions past its three statics is of the vtables and tables the fragment keeps. -/
+theorem lab_fixed {x : Label × Nat × Nat} (hx : x ∈ labR.drop 3) {q : BitVec 64}
     (hq : InRange (addrOf x.1) x.2.2 q) :
-    (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
-      InRange (addrOf globalPanicCountLabel) 8 q) ∨
     InRegions (vtableRegions buildVtables ++ buildRod) q := by
   have vt : ∀ l, l ∈ [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel] →
       InRange (addrOf l) 56 q → InRegions (vtableRegions buildVtables ++ buildRod) q :=
     fun l hl hin => ⟨(addrOf l, 56), List.mem_append_left _ (List.mem_map_of_mem
       (f := fun v : Label × Nat => (addrOf v.1, v.2))
       (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l => (l, 56)) hl)))), hin⟩
-  simp only [labR, List.mem_cons, List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact .inl (.inl hq)
-  · exact .inl (.inr (.inl hq))
-  · exact .inl (.inr (.inr hq))
+  simp only [labR, List.drop_succ_cons, List.drop_zero, List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
   · -- `GLOBAL_COLUMN_BASES`: one of the tables
     have hts : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
         buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
@@ -175,12 +170,28 @@ theorem lab_in {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64}
         (List.mem_append_left _ (List.mem_append_left _
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))
     have hlen : ([6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 48 := by decide
-    refine .inr ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map_of_mem
+    refine ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_map_of_mem
       (f := fun t : Label × List UInt8 => ((Kraken.label! t.1).toBitVec, t.2.length)) hts)), ?_⟩
     dsimp only
     rw [hlen]
     exact hq
-  all_goals exact .inr (vt _ (by simp) hq)
+  all_goals exact vt _ (by simp) hq
+
+/-- **A byte of `labR`'s regions** is one of the statics a dispatch reads (`TOPOLOGY`'s 20 bytes, `POOL`'s 12,
+`GLOBAL_PANIC_COUNT`) or of the vtables and tables the fragment keeps. -/
+theorem lab_in {x : Label × Nat × Nat} (hx : x ∈ labR) {q : BitVec 64}
+    (hq : InRange (addrOf x.1) x.2.2 q) :
+    (InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
+      InRange (addrOf globalPanicCountLabel) 8 q) ∨
+    InRegions (vtableRegions buildVtables ++ buildRod) q := by
+  rcases List.mem_cons.1 (show x ∈ (topologyLabel, 80, 20) :: (poolLabel, 81, 12) :: (globalPanicCountLabel, 82, 8) ::
+      labR.drop 3 from hx) with rfl | hx
+  · exact .inl (.inl hq)
+  rcases List.mem_cons.1 hx with rfl | hx
+  · exact .inl (.inr (.inl hq))
+  rcases List.mem_cons.1 hx with rfl | hx
+  · exact .inl (.inr (.inr hq))
+  exact .inr (lab_fixed hx hq)
 
 /-- `.LCPI325_0`'s bytes are among `buildRod`'s. -/
 theorem lcpi_rod {q : BitVec 64} (h : InRange (addrOf ".LCPI325_0") 16 q) :
@@ -200,13 +211,14 @@ theorem lcpi1_rod : (addrOf ".LCPI325_1", 16) ∈ buildRod :=
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))
 
 /-- `BuildPre`'s tables. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.tables (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.tables (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0) :
     ProverAsm.Statement.TablesAt m0 S (buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
       tableFillTables ++ keccakPaddingTables ++ ProverAsm.Statement.Keccak.keccakFTables) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **`.LCPI325_1`'s 16 bytes** are a `LabOk` region. -/
-theorem lcpi1_ok (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) :
+theorem lcpi1_ok (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) :
     LabOk σ0 S (tb + addrOf inTaskDtpoffLabel) m0 (addrOf ".LCPI325_1") 16 :=
   lab_rod h hS (List.mem_append_right _ lcpi1_rod)
     (h.tables _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -226,7 +238,7 @@ theorem mem_back {q : BitVec 64} (h : InRegions (vtableRegions buildVtables ++ b
   exact ⟨r, (List.mem_append.1 hr).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _), hin⟩
 
 /-- **The cuts' regions at the start** are none of the runtime's, data memory, and above the stack that the fragment's callees use. -/
-theorem keep_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+theorem keep_off (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) :
     ¬ σ0.own q ∧ (m0.dmem.get? q).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q := by
   obtain ⟨r, hr, hin⟩ := hq
@@ -242,7 +254,7 @@ theorem keep_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     exact ⟨(ho i hi).1, hm i hi, fun hb ↦ (ho i hi).2 (inRange_mono hb (by omega))⟩
 
 /-- **The cuts' regions hold no byte that the runtime may get**: they are off the workers' lines and the blocks that the fragment frees. -/
-theorem keep_loose (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) : ¬ LooseA σ0 T sc a m0 q := by
   obtain ⟨ho, hs, -⟩ := keep_off h hS hq
   have hF := h.frame
@@ -251,7 +263,7 @@ theorem keep_loose (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   have line : ∀ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → InRegions (sc.regions T) q := fun i hi hin ↦
     ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
   have lineL : ∀ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → lineBlock (sc.lines i) ∈ σ0.live := fun i hi hin ↦
-    (h.2.2.2.2.1.1.2.2.2.1 i hi).2.1 (Nat.pos_of_ne_zero fun h0 ↦ by
+    (h.2.2.2.2.1.tls i hi).2.1 (Nat.pos_of_ne_zero fun h0 ↦ by
       unfold InRange lineBlock at hin
       simp only [h0, Nat.mul_zero, Nat.not_lt_zero] at hin)
   have tak : ∀ b ∈ a.taken, b ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
@@ -304,7 +316,7 @@ theorem keep_loose (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   · exact rd (by simp [buildReads]) hin
 
 /-- What the runtime may get is outer memory. -/
-theorem outA_loose (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+theorem outA_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : LooseA σ0 T sc a m0 q) : OutA (tb + addrOf inTaskDtpoffLabel) m0 q := fun hk ↦ keep_loose h hS hk hq
 
 omit [Kraken.Labels] in
@@ -312,7 +324,8 @@ theorem loose_own {q : BitVec 64} (h : σ0.own q ∨ Unm m0 q) : LooseA σ0 T sc
   .inl (h.imp_right .inl)
 
 /-- A byte of a block handed out along the fragment is outer memory. -/
-theorem freshK_out (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {b : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 b d)
+theorem freshK_out (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {b : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 b d)
     {q : BitVec 64} (hq : InRange b.1 b.2 q) : OutA (tb + addrOf inTaskDtpoffLabel) m0 q := by
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq
   exact outA_loose h hS (loose_own (hf.2.2.2.2 i hi))
@@ -340,13 +353,14 @@ end
 /-! ## At a cut -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {k : Nat} {rt rt₀ : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **The frame's aligned slots at the cut `B` after an edge** from a cut of the fragment, `B`'s region 0 the frame
 and its facts `frameAligned`, the ghost 17 kept. -/
-theorem aligned_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem aligned_at (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896)) (hb : B.bounds = frameAligned)
     {g' : Nat → BitVec 64} (h17 : g' 17 = g 17) (d : MachineData) :
     ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := by
@@ -364,14 +378,15 @@ theorem writes_of_callOk2 {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {
   exact h.1.1.1.1.2
 
 /-- A frame byte may be written along the fragment. -/
-theorem Along.inFrag {it : BitVec 64} {d : MachineData} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem Along.inFrag {it : BitVec 64} {d : MachineData} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc
+    a m0) (hS : 8 ≤ S)
     (hr : Along rt S σ0 it m0 σ d) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) : ¬ σ.own q ∧ GotApart q 1 ∧ (d.dmem.get? q).isSome := by
   have hF := h.frame
   exact ⟨hF.not_own h.rtPre.1 hS (X := fun _ ↦ False) (fun _ h ↦ h.elim) (fun p h ↦ (hr.own p h).elim .inl fun u ↦ .inr (.inl u)) hq,
     fun l hl i hi hin ↦ hF.gotApart l hl i hi (BarFix.one hin ▸ hq), hr.kept q (hF.byte hq).1 (hF.isSome h.rtPre.1 hS hq)⟩
 
 /-- **A walk that writes only frame bytes.** -/
-theorem Along.walk (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem Along.walk (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2888 + 8))
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
@@ -387,7 +402,7 @@ theorem Along.pre {it : BitVec 64} {d : MachineData} (hr : Along rt S σ0 it m0 
 
 /-- **A call into the runtime** given nothing, entered at the frame's base with `Sr + 8 ≤ S` bytes, every byte of the cut's regions one of the
 start's (`keptRegions`): its `RtPost` as a `CallEff`. -/
-theorem callEffA (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem callEffA (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i))
@@ -412,6 +427,102 @@ theorem lab_mem [Kraken.Labels] {it : BitVec 64} {m : MachineData} {q : Label ×
   List.mem_append_left _
     (List.mem_append_right _ (List.mem_map_of_mem (f := fun q : Label × Nat × Nat => (addrOf q.1, q.2.2)) hq))
 
+/-- **S1's regions**, the first 19 of a cut's, over the start's ghosts 18, 19 and 56 and `labR`'s labels, are regions of
+the start. -/
+theorem s1_region_mem {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {rest : List (Nat × Nat)}
+    (hrs : A.rs = rs1 ++ rest) (hl : A.labels = labs1)
+    (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
+      g 56 = tb + addrOf inTaskDtpoffLabel) {r : Nat}
+    (hr19 : r < 19) {b : BitVec 64} {n : Nat}
+    (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) :
+    (b, n) ∈ buildRegions (tb + addrOf inTaskDtpoffLabel) m0 := by
+  have hb := ProverAsm.Commit.X64.Keep.base_of_get hr
+  have hr' := hr
+  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
+  match r, hr' with
+  | 0, hr' =>
+    cases hr'
+    rw [← hb, ProverAsm.Commit.X64.Keep.base0 hA (by rw [hrs]; rfl)]
+    exact List.mem_cons_self
+  | 1, hr' =>
+    cases hr'
+    rw [hg.1]
+    exact List.mem_cons_of_mem _ List.mem_cons_self
+  | 2, hr' =>
+    cases hr'
+    rw [hg.2.1]
+    exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  | 3, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels (gotLabel "malloc") 3 (by show A.labels.lookup (gotLabel "malloc") = some 3; rw [hl]; rfl)]
+    simp [buildRegions, gotAddr]
+  | 4, hr' =>
+    cases hr'
+    rw [hg.2.2]
+    simp [buildRegions]
+  | 5, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels (gotLabel "free") 5 (by show A.labels.lookup (gotLabel "free") = some 5; rw [hl]; rfl)]
+    simp [buildRegions, gotAddr, gotS1]
+  | 6, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels (gotLabel "syscall") 6
+      (by show A.labels.lookup (gotLabel "syscall") = some 6; rw [hl]; rfl)]
+    simp [buildRegions, gotAddr, gotS1]
+  | 7, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels (gotLabel "memset") 7
+      (by show A.labels.lookup (gotLabel "memset") = some 7; rw [hl]; rfl)]
+    simp [buildRegions, gotAddr, gotS1]
+  | 8, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels (gotLabel "memcpy") 8
+      (by show A.labels.lookup (gotLabel "memcpy") = some 8; rw [hl]; rfl)]
+    simp [buildRegions, gotAddr, gotS1]
+  | 9, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels topologyLabel 9 (by show A.labels.lookup topologyLabel = some 9; rw [hl]; rfl)]
+    exact lab_mem (q := (topologyLabel, 80, 20)) (by decide)
+  | 10, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels poolLabel 10 (by show A.labels.lookup poolLabel = some 10; rw [hl]; rfl)]
+    exact lab_mem (q := (poolLabel, 81, 12)) (by decide)
+  | 11, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels globalPanicCountLabel 11
+      (by show A.labels.lookup globalPanicCountLabel = some 11; rw [hl]; rfl)]
+    exact lab_mem (q := (globalPanicCountLabel, 82, 8)) (by decide)
+  | 12, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels globalColumnBasesLabel 12
+      (by show A.labels.lookup globalColumnBasesLabel = some 12; rw [hl]; rfl)]
+    exact lab_mem (q := (globalColumnBasesLabel, 76, 48)) (by decide)
+  | 13, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels arithVtableLabel 13 (by show A.labels.lookup arithVtableLabel = some 13; rw [hl]; rfl)]
+    exact lab_mem (q := (arithVtableLabel, 71, 56)) (by decide)
+  | 14, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels setVtableLabel 14 (by show A.labels.lookup setVtableLabel = some 14; rw [hl]; rfl)]
+    exact lab_mem (q := (setVtableLabel, 72, 56)) (by decide)
+  | 15, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels derefVtableLabel 15 (by show A.labels.lookup derefVtableLabel = some 15; rw [hl]; rfl)]
+    exact lab_mem (q := (derefVtableLabel, 73, 56)) (by decide)
+  | 16, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels jumpVtableLabel 16 (by show A.labels.lookup jumpVtableLabel = some 16; rw [hl]; rfl)]
+    exact lab_mem (q := (jumpVtableLabel, 74, 56)) (by decide)
+  | 17, hr' =>
+    cases hr'
+    rw [← hb, hA.m.labels keccakVtableLabel 17 (by show A.labels.lookup keccakVtableLabel = some 17; rw [hl]; rfl)]
+    exact lab_mem (q := (keccakVtableLabel, 75, 56)) (by decide)
+  | 18, hr' =>
+    cases hr'
+    rw [hA.fixed.regs .r12]
+    exact List.mem_append_right _ List.mem_cons_self
+  | _ + 19, _ => omega
+
 /-- **A byte of S1's regions** (the frame, `buildReads`, the GOT slots, `IN_TASK`'s byte, over the start's ghosts
 17 to 20 and 56 and R12's, `labR`'s at their labels), the first 19 of a cut's, is one of the start's. -/
 theorem s1_regionOf {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {rest : List (Nat × Nat)} (hrs : A.rs = rs1 ++ rest)
@@ -419,96 +530,8 @@ theorem s1_regionOf {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧ g 56 = tb + addrOf inTaskDtpoffLabel) {r : Nat}
     (hr19 : r < 19) {b : BitVec 64} {n : Nat}
     (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
-    InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) := by
-  have hnw := hA.wf.noWrap r b n hr
-  have hb := ProverAsm.Commit.X64.Keep.base_of_get hr
-  have hr' := hr
-  rw [show (A.envAt k g st.data).regions = A.regions g from rfl, Cut.regions_get, hrs] at hr'
-  have key : (b, n) ∈ buildRegions (tb + addrOf inTaskDtpoffLabel) m0 := by
-    match r, hr' with
-    | 0, hr' =>
-      cases hr'
-      rw [← hb, ProverAsm.Commit.X64.Keep.base0 hA (by rw [hrs]; rfl)]
-      exact List.mem_cons_self
-    | 1, hr' =>
-      cases hr'
-      rw [hg.1]
-      exact List.mem_cons_of_mem _ List.mem_cons_self
-    | 2, hr' =>
-      cases hr'
-      rw [hg.2.1]
-      exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-    | 3, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels (gotLabel "malloc") 3 (by show A.labels.lookup (gotLabel "malloc") = some 3; rw [hl]; rfl)]
-      simp [buildRegions, gotAddr]
-    | 4, hr' =>
-      cases hr'
-      rw [hg.2.2]
-      simp [buildRegions]
-    | 5, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels (gotLabel "free") 5 (by show A.labels.lookup (gotLabel "free") = some 5; rw [hl]; rfl)]
-      simp [buildRegions, gotAddr, gotS1]
-    | 6, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels (gotLabel "syscall") 6
-        (by show A.labels.lookup (gotLabel "syscall") = some 6; rw [hl]; rfl)]
-      simp [buildRegions, gotAddr, gotS1]
-    | 7, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels (gotLabel "memset") 7
-        (by show A.labels.lookup (gotLabel "memset") = some 7; rw [hl]; rfl)]
-      simp [buildRegions, gotAddr, gotS1]
-    | 8, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels (gotLabel "memcpy") 8
-        (by show A.labels.lookup (gotLabel "memcpy") = some 8; rw [hl]; rfl)]
-      simp [buildRegions, gotAddr, gotS1]
-    | 9, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels topologyLabel 9 (by show A.labels.lookup topologyLabel = some 9; rw [hl]; rfl)]
-      exact lab_mem (q := (topologyLabel, 80, 20)) (by decide)
-    | 10, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels poolLabel 10 (by show A.labels.lookup poolLabel = some 10; rw [hl]; rfl)]
-      exact lab_mem (q := (poolLabel, 81, 12)) (by decide)
-    | 11, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels globalPanicCountLabel 11
-        (by show A.labels.lookup globalPanicCountLabel = some 11; rw [hl]; rfl)]
-      exact lab_mem (q := (globalPanicCountLabel, 82, 8)) (by decide)
-    | 12, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels globalColumnBasesLabel 12
-        (by show A.labels.lookup globalColumnBasesLabel = some 12; rw [hl]; rfl)]
-      exact lab_mem (q := (globalColumnBasesLabel, 76, 48)) (by decide)
-    | 13, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels arithVtableLabel 13 (by show A.labels.lookup arithVtableLabel = some 13; rw [hl]; rfl)]
-      exact lab_mem (q := (arithVtableLabel, 71, 56)) (by decide)
-    | 14, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels setVtableLabel 14 (by show A.labels.lookup setVtableLabel = some 14; rw [hl]; rfl)]
-      exact lab_mem (q := (setVtableLabel, 72, 56)) (by decide)
-    | 15, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels derefVtableLabel 15 (by show A.labels.lookup derefVtableLabel = some 15; rw [hl]; rfl)]
-      exact lab_mem (q := (derefVtableLabel, 73, 56)) (by decide)
-    | 16, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels jumpVtableLabel 16 (by show A.labels.lookup jumpVtableLabel = some 16; rw [hl]; rfl)]
-      exact lab_mem (q := (jumpVtableLabel, 74, 56)) (by decide)
-    | 17, hr' =>
-      cases hr'
-      rw [← hb, hA.m.labels keccakVtableLabel 17 (by show A.labels.lookup keccakVtableLabel = some 17; rw [hl]; rfl)]
-      exact lab_mem (q := (keccakVtableLabel, 75, 56)) (by decide)
-    | 18, hr' =>
-      cases hr'
-      rw [hA.fixed.regs .r12]
-      exact List.mem_append_right _ List.mem_cons_self
-    | _ + 19, _ => omega
-  exact ⟨(b, n), key, ProverAsm.Commit.X64.inRange_add b hi⟩
+    InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i) :=
+  ⟨(b, n), s1_region_mem hA hrs hl hg hr19 hr, ProverAsm.Commit.X64.inRange_add b hi⟩
 
 /-- **A byte of S1's cuts' regions** is one of the start's. -/
 theorem s1_region {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs = rs1) (hl : A.labels = labs1)

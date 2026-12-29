@@ -15,6 +15,7 @@ public import ProverAsm.Model.Execute.Equiv
 public import ProverAsm.Model.Execute.EmitKeccak
 public import ProverAsm.Model.Segments.Exec
 public import ProverX64V3Clmul.Execute.SegWalk.Kit.Walk
+public import ProverX64V3Clmul.Execute.SegRun.Top.CtxDef
 
 /-!
 # `segments::run` at `finish`'s first block (x86-64): the cut `AtFin`
@@ -64,28 +65,6 @@ open ProverAsm.Statement.RawVec
 
 /-! ## The call -/
 
-/-- **A call of `segments::run`**: what `SegmentsRunSpec` quantifies, the machine `m0` at the
-entry and the code's place `k`. -/
-structure Ctx [Kraken.Labels] where
-  K : MemWalkKit
-  /-- The segment workers' kit's shared reads (`Ctx.KS`). -/
-  KSreads : BitVec 64 → Prop
-  /-- The segment workers' kit's streams' entries' predicate (`Ctx.KS`). -/
-  KSentries : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop
-  E : DispatchEnv
-  rt : Runtime
-  S : Nat
-  σ0 : RtState
-  plan : Plan
-  prog : LeanIsaProgram
-  threads : Nat
-  x0 : WalkState GPow
-  es0 : List ProverAsm.Model.Trace.Emit
-  bl0 : List Region
-  tb0 : Option GPowHdr
-  m0 : MachineData
-  k : Nat
-
 namespace Ctx
 
 variable [Kraken.Labels] (c : Ctx)
@@ -95,19 +74,12 @@ what an output's blocks hold is `HeapAt walkConsts` (`Heap`) whatever its shared
 kit (`workerKit` of other reads) has the same `Heap` by `rfl`. -/
 noncomputable def KS : WalkKit GPow := SegWalk.Kit.workerKit c.KSreads c.KSentries
 
-/-- RSP in the body: the entry's less the six pushes and the 2392 bytes of locals. -/
-def R : BitVec 64 := rspOf c.m0 - 2440#64
-
 /-- The `Mem`, the `Run`, the Keccak steps' `Vec`, the result, the plan: the entry's arguments. -/
 def ma : BitVec 64 := reg c.m0 .rdx
 def ra : BitVec 64 := reg c.m0 .rcx
 def la : BitVec 64 := reg c.m0 .r8
 def res : BitVec 64 := reg c.m0 .rdi
 def pl : BitVec 64 := reg c.m0 .rsi
-
-/-- The entry's machine with the memory `d`: the machine the precondition's facts are about, at a
-cut. -/
-def virt (d : DataMem) : MachineData := { c.m0 with dmem := d }
 
 /-- The machine at directive `i`. -/
 def At [Host] (i : Nat) (st : MachineState) : Prop :=

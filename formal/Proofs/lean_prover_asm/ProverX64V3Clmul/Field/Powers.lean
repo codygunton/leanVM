@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Shim.Spec
+public import ProverAsm.Runtime.X64.AllocStop
 import ProverAsm.Heavy
 
 /-!
@@ -11,7 +12,8 @@ import ProverAsm.Heavy
 **`powers_spec`**: rustc's `field::powers`, placed anywhere in the program, with `malloc` meeting
 the runtime's contract, meets its contract (`PowersPre`, `PowersPost`) or stops on an allocation
 failure (`Shim.SpecOrAlloc`): `capacity_overflow` is dead below `PowersPre.nLt` (`edgeE`), and the
-only other stop is `handle_error` after a null `malloc` (`edgeM`).
+only other stop is `handle_error` after a null `malloc` (`edgeM`). `powers_run` is the same with the
+exact stop, `AllocStop`.
 -/
 
 namespace ProverX64V3Clmul.Field.Powers
@@ -336,13 +338,14 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
 
 theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ProverAsm.Statement.AtAllocFailure st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦
-        .done _ (.inl ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc.1⟩),
+    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+        rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
+        decide⟩)),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval
@@ -630,11 +633,12 @@ theorem at_entry (hpre : PowersPre rt S σ x m0) :
 
 /-! ## The contract -/
 
-/-- **`field::powers` meets its contract** or stops on an allocation failure, `malloc` meeting
-the runtime's. -/
-theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
-    Shim.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
-      (PowersPost rt S σ x) := by
+/-- **`field::powers`' run**: from its entry state it returns with its result, or stops at a failed
+allocation, `malloc` meeting the runtime's contract. -/
+theorem powers_run (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
+    ∀ m, PowersPre rt S σ x m → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PowersPost rt S σ x m st.data) ∨ AllocStop st)
+      ⟨m, Kraken.Labels.label! FieldPowers.entryLabel⟩ := by
   intro m0 hpre
   rw [hp.label FieldPowers.entry_at, show FieldPowers.entryOffset = 0 from rfl, Nat.add_zero]
   refine Eventually.bind (edgeE hpre hp (at_entry hpre)) fun _ ⟨_, h⟩ ↦ ?_
@@ -644,8 +648,18 @@ theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState)
     h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ ?_
   exact Eventually.bind (edgeX hpre hp h) fun _ ⟨_, h⟩ ↦ (loop_spec hpre hp h).mono fun _ h ↦ .inl h
 
+/-- **`field::powers` meets its contract** or stops on an allocation failure, `malloc` meeting
+the runtime's. -/
+theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
+    Shim.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
+      (PowersPost rt S σ x) := fun m0 hpre ↦
+  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim
+    (fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, handleAllocErrorLabel], h⟩)
+    fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, rawVecHandleErrorLabel], h.1⟩
+
 end
 
+#guard_axioms powers_run
 #guard_axioms powers_spec
 
 end ProverX64V3Clmul.Field.Powers

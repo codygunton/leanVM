@@ -238,7 +238,7 @@ theorem fresh_tab (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} {g' : Nat → BitV
   unfold NoWrap at hnwB
   -- the entry's buffers: live then; the others: not live then, handed out since
   have hcase : (g' 74, 8 * cap) ∈ gPowBlocks r.m0.dmem ∨ (g' 74, 8 * cap) ∉ r.σ0.live :=
-    htf.2 _ hblk
+    htf.2.1 _ hblk
   have hentry : (g' 74, 8 * cap) ∈ gPowBlocks r.m0.dmem → (g' 74, 8 * cap) ∈ r.σ0.live :=
     fun h => gPowBlocks_live (pre_tables hpre).1 h
   intro q hq bb n hb
@@ -451,7 +451,7 @@ theorem arm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc j : Nat} {g : Nat → Bit
 theorem ini_step (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgi : GInitCall rt Sc) {pc j : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S (ini j) (Pini rt r pc j) g st) :
     Eventually (step1 Host.exe) (fun s' ↦
-      (∃ g', r.At S (rin j) (F rt r pc j (known0 j) true) g' s') ∨ AtStop s') st := by
+      (∃ g', r.At S (rin j) (F rt r pc j (known0 j) true) g' s') ∨ PnStop s') st := by
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
   obtain ⟨⟨hcore, hop, htup, -⟩, hn⟩ := hA.p

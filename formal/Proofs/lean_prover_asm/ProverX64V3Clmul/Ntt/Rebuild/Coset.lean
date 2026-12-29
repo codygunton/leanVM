@@ -457,8 +457,7 @@ theorem layers_call (R : CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i st
       rw [L.pc]
     rw [es] at G
     refine Eventually.monoR G fun s hs => ?_
-    rcases hs with hs | ⟨p1, p2, Q⟩
-    · exact .inl (C.at_.stop s hs)
+    obtain ⟨p1, p2, Q⟩ := hs
     have hsame2 : SameOutside s1.data.dmem s.data.dmem fun q =>
         InRange (x.scr line.1) (8 * (x.rows * 64)) q ∨ scratch s1.data (D.rt.budget + N0) q := by
       have h := Q.same

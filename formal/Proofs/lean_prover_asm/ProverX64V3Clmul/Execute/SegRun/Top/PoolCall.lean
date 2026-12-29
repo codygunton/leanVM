@@ -36,14 +36,6 @@ theorem cells_sub (hs : J.Sub I) : J.cells tb ⊆ I.cells tb := fun r hr ↦ by
 theorem imageRegions_sub (hs : J.Sub I) : imageRegions J tb ⊆ imageRegions I tb := fun _ hr ↦
   (List.mem_append.1 hr).elim (fun h ↦ List.mem_append_left _ (hs.all h)) fun h ↦ List.mem_append_right _ (cells_sub hs h)
 
-theorem ImageLink.of_sub (h : ImageLink I tb) (hs : J.Sub I) : ImageLink J tb where
-  link := h.link.of_sub hs
-  cellsNoWrap r hr := h.cellsNoWrap r (cells_sub hs hr)
-  cellsGot r hr := h.cellsGot r (cells_sub hs hr)
-  cellsOff r hr c hc := h.cellsOff r (hs.all hr) c (cells_sub hs hc)
-  cellsApart a ha b hb := h.cellsApart a (hs.locals ha) b (hs.locals hb)
-  path := h.path
-
 /-- **A part of the image is here.** -/
 theorem ImageHere.of_sub (h : ImageHere I S σ tb off m) (hs : J.Sub I) (hJ : setupImage.Sub J) : ImageHere J S σ tb off m where
   sub := hJ

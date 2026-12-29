@@ -29,7 +29,7 @@ still clear after the last two stages.
 
 **Open.** `NewLiveFrom`: a heap block that a call leaves live is one that was live, or its bytes were the runtime's,
 unmapped or in a live block. `StartPostM`, `ExecuteWithPostM` and `LayoutOfFragOk` do not say it. `HoleKept`:
-`StartPostM`, `ExecuteWithPostM`, `FragRt`, `BuildPost` and `AnnouncePost` do not say that the hole stays unmapped,
+`StartPostM`, `ExecuteWithPostM`, `FragRt`, `BuildPostTabs` and `AnnouncePost` do not say that the hole stays unmapped,
 while each contract of the C library does.
 -/
 
@@ -193,20 +193,20 @@ theorem start_seg {iv pi : LeanVM.Protocol.Digest256} {pv : ProverAsm.Statement.
       omega
 
 /-- **`layout::build`**, from its contract. `hpool`: what a dispatch may write is `HeapByte` of the start. `hold`: the
-workers' old lines are `SrcByte`. `hframe`, `hstat`: the frame's slots, the dispatcher's `IN_TASK` and `g_pow`'s table
-are in `Z`. The blocks that the stage frees are live by `BuildPre`. -/
+workers' old lines are `SrcByte`. `hframe`, `hstat`: the frame's slots and the dispatcher's `IN_TASK` are in `Z`. The
+blocks that the stage frees are live by `BuildPre`. -/
 theorem build_seg {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs}
-    (hlive : ∀ b ∈ a.taken, b ∈ σ.live) (hh : HoleKept m m') (h : BuildPostRt rt S σ T pool wp cell tb sc loc a m m')
+    (hlive : ∀ b ∈ a.taken, b ∈ σ.live) (hh : HoleKept m m')
+    (h : BuildPostRtTabs rt S σ T pool wp cell tb sc loc a m m')
     (hpool : ∀ q, DispatchMem S σ pool wp T sc m q → HeapByte Z σ m q)
     (hold : ∀ q, RtMem σ T sc.lines m.dmem q → SrcByte σ m q) (hframe : ∀ q, InRegions (loc.frame m) q → Z q)
-    (hstat : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨
-      InRange (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel) 56 q → Z q) :
+    (hstat : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → Z q) :
     ∃ σ', RunSeg Z σ m σ' m' ∧ ∃ lines', ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' pool wp cell T sc a.taken
       lines' m m' := by
   obtain ⟨σ', _, _, -, -, -, -, ⟨lines', hrt, -⟩, hk, -, -, hs, -⟩ := h
   have hF : ∀ q, InRegions a.taken q → SrcByte σ m q := fun q ⟨b, hb, hin⟩ =>
     .inr (.inr ⟨b, hlive b hb, hin⟩)
-  refine ⟨σ', ⟨fun q hq => ?_, fun b hb q hq => ?_, fun q hq => ?_, hs.mono fun q hq => ?_, hh⟩, lines', hrt⟩
+  refine ⟨σ', ⟨⟨fun q hq => ?_, fun b hb q hq => ?_, fun q hq => ?_, hs.mono fun q hq => ?_⟩, hh⟩, lines', hrt⟩
   · rcases hrt.2.2.2.2.2.2.1 q hq with hq | hq | ⟨b, hb, hin⟩
     · exact .inl hq
     · exact .inr (.inl hq)
@@ -224,12 +224,11 @@ theorem build_seg {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {loc 
         rw [Option.isNone_iff_eq_none.mp hq] at this
         cases this
     · exact .inr (.inl (by simpa using hx))
-  · rcases hq with hq | hq | hq | hq | hq
+  · rcases hq with hq | hq | hq | hq
     · exact hpool q hq
-    · exact .inr (.inr (.inr (hstat q (.inl hq))))
+    · exact .inr (.inr (.inr (hstat q hq)))
     · exact .inr (.inr (.inr (hframe q hq)))
     · exact (hF q hq).heap
-    · exact .inr (.inr (.inr (hstat q (.inr hq))))
 
 end
 

@@ -153,8 +153,7 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 /-- The cuts `c306`'s walk reaches, below the measure `M`. -/
 def After306 (k S : Nat) (a : QuadArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c330 (P330 S a m0 false) g st ∧ μLane 2 a g < M) ∨
+  (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c330 (P330 S a m0 false) g st ∧ μLane 2 a g < M) ∨
     (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c320 (P330 S a m0 true) g st ∧ μLane 2 a g < M)
 
 set_option maxHeartbeats 1000000 in
@@ -165,24 +164,16 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c306 s) (P306 S a m0 s) g st) :
     Eventually tr (After306 k S a m0 (μLane 1 a g)) st := by
   obtain ⟨hq, i, hi, c, hc, hL, hrows⟩ := hA.p
-  obtain ⟨⟨hb0, hG⟩, -, -, -, hn0⟩ := id hq
-  obtain ⟨h41, h42, h43, h44, h45, h58, -⟩ := id hL
+  obtain ⟨⟨hb0, hG⟩, -, -, h56, hn0⟩ := id hq
+  obtain ⟨-, h42, h43, h44, h45, h58, -⟩ := id hL
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hR := rs13_R (B := (c306 s).toCut) rfl hA.fixed.base_eq
     ((hA.fixed.regs .rdi).trans (pre_parts h).2.2.1) hG
   let E := (c306 s).envAt k g st.data
-  have hR4 : E.regions[4]? = some (fBase 680 m0, 680) := by
-    show ((c306 s).regions g)[4]? = _
-    rw [hR]
-    rfl
   have hk : ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data → Kept m0.dmem st'.data.dmem :=
     fun hm => hA.kept.trans (hm.kept_ro hA.wf)
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (After306 k S a m0 (μLane 1 a g)) st' :=
-    fun hw hl _ _ hm hpc hrsp => (su_stop C h hS hp hA hR4 hm hw hl hpc hrsp).monoR fun _ h => .inl (.inr h)
+  have hd := dead_eq h58 (y := BitVec.ofNat 64 18446744073709551608) rfl (by omega) (by decide) (by omega)
+  have hd8 := dead_ugt (sub_wrap h58) h56 hnw hc
   have hlt : ∀ g' : Nat → BitVec 64, g' 41 = g 41 → g' 58 = g 58 → μLane 2 a g' < μLane 1 a g :=
     fun g' e41 e58 => μLane_lt e41 h58 (e58.trans h58) hnw (by omega) (by omega) (by decide)
       (by omega)
@@ -191,24 +182,24 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
     obtain ⟨hs, h46, -⟩ := hL.src_false
     refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w306n
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-    refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1447 (by simp [stopEntries]) hm hpc (by decide),
+    refine ⟨fun _ ⟨_, hc', _⟩ => (hd hc'.1).elim,
       fun st' ⟨hm, _, hpc⟩ => ?_,
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
     · have hL' : LaneG a (gOf σ330 E) false i c := hL.of_eq fun j hj =>
         hj.elim (fun hj => gOf_below (σ := σ330) hj (by decide))
           fun hj => gOf_above (σ := σ330) hj.1 (by decide)
-      refine .done _ (.inr (.inl (Lone.At2.split (to_rsD h hS hA hb0 hG hm hpc e306_330
+      refine .done _ (.inl (Lone.At2.split (to_rsD h hS hA hb0 hG hm hpc e306_330
         (fun x hx => (not_inLim_nil hx).elim)
         (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c306_330 hx)) rfl rfl rfl rfl rfl
         (fun j hj => gOf_below hj (by decide)) hi hc hL' (chunk_σ (E := E) sv330 h58 h42 h43 h44 h45)
         fun hb' _ => ⟨⟨hq.of_low hb' (fun j hj => gOf_below hj (by decide)) rfl rfl, i, hi, c, hc, hL',
           chunk_σ (E := E) sv330 h58 h42 h43 h44 h45, fun h => absurd h (by decide),
           rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_330) (fun x hx => (not_inLim_nil hx).elim)
-            hrows⟩, hlt _ rfl rfl⟩))))
+            hrows⟩, hlt _ rfl rfl⟩)))
     · obtain ⟨-, -, -, -, c4, -⟩ := hc
       have c4' : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 46) (g 46)) (BitVec.ofNat 64 0) =
           false := c4
@@ -217,12 +208,12 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
     obtain ⟨p, len, hs, h46, -, h61, h62, h63, -, -, -, h59, h60⟩ := hL.src_true
     refine At2.walkR C.lift hp hA (in13 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w306s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-    refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP1447 (by simp [stopEntries]) hm hpc (by decide),
+    refine ⟨fun _ ⟨_, hc', _⟩ => (hd hc'.1).elim,
       fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP1441 (by simp [stopEntries]) hm hpc (by decide),
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
       fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
     · obtain ⟨c0, -⟩ := hc
       exact (srow_ne h hs hi (by simp) hn0 (h46.symm.trans ((and_zero _ c0).mpr rfl))).elim
@@ -230,7 +221,7 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
       have hsrc : SrcG a g' i c := ⟨p, len, hs, fun r hr => by
         interval_cases r
         exacts [a8_eval h46 h58, a8_eval h61 h58, a8_eval h62 h58, a8_eval h63 h58]⟩
-      refine .done _ (.inr (.inr (Lone.At2.split (to_lp h hS hA hb0 hG hm hpc e306_320
+      refine .done _ (.inr (Lone.At2.split (to_lp h hS hA hb0 hG hm hpc e306_320
         (fun x hx => (not_inLim_nil hx).elim)
         (fun x hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c306_320 hx))
         (X := [(64, 64), (65, 64), (66, 64), (67, 64), (68, 64), (69, 64), (70, 64), (71, 64)])
@@ -243,7 +234,7 @@ theorem c306_step (C : QConf tr Rd Wr S a m0)
             fun hj => gOf_above hj.1 (by decide),
           chunk_σ (E := E) sv320 h58 h42 h43 h44 h45, fun _ => hsrc,
           rows_of_scr h hA.wf hm (writes_of_edgeOkF e306_320) (fun x hx => (not_inLim_nil hx).elim)
-            hrows⟩, hlt g' rfl rfl⟩))))
+            hrows⟩, hlt g' rfl rfl⟩)))
       · refine fresh_chunks h hS R13_ok (hk hm) hR' (nR := 13) rfl (by decide) hi hc (by decide) fun r b n hr hb => ?_
         obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hr
         have hch := chunk_σ (E := E) sv320 h58 h42 h43 h44 h45

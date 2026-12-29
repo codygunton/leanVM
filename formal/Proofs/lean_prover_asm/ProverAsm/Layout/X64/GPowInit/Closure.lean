@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.GPowInit.Stops
 public import ProverAsm.Contract.Layout.GPowInit
 public import ProverAsm.Commit.X64.Absorb.OnceInit
 public import ProverAsm.Layout.X64.GPowInit.FromIter.Facts
@@ -80,6 +81,12 @@ def GClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T :
 /-- **The closure's contract.** -/
 def GClosureSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ σ c T, SpecOrStop (Kraken.label! gPowInitLabel) (GClosurePre rt Sc σ c T) (GClosurePost rt Sc σ c T)
+
+/-- **The closure's contract with its stops**: in `Stp`, or at `unwrap_failed` when `T` is `0`, which the closure takes for `None`. -/
+def GClosureTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) : Prop :=
+  ∀ σ c T m, GClosurePre rt Sc σ c T m →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ GClosurePost rt Sc σ c T m st.data) ∨
+      (T = 0 ∧ AtStop st) ∨ Stp st) ⟨m, Kraken.label! gPowInitLabel⟩
 
 /-- The state at entry: region 0 the frame (the push, the locals, the return slot of `spec_from_iter`'s calls, the
 return address), 1 the data word at RDI, 2 `c`'s first word, 3 `T`'s 48 bytes; the words the closure loads known. -/
@@ -371,8 +378,8 @@ section Proof
 variable [Host] {k : Nat}
 
 /-- **The closure meets its contract**, using `spec_from_iter`'s. -/
-theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
-    (hfi : FromIterSpec rt Sc) : GClosureSpec rt Sc := by
+theorem closure_to (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat} {Stp : MachineState → Prop}
+    (hfi : FromIterTo Stp 65536 rt Sc) : GClosureTo Stp rt Sc := by
   intro σ c T m ⟨hrt, hdf, h16, hwd, hwc, hTm, hreg, htab, hsafe, htc⟩
   rw [show gPowInitLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
   set S := Sc + gFrame with hSdef
@@ -470,7 +477,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
       rw [hm1.regs _ _ q0_rsp]; rfl
     refine (stop_call hp w5 (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc
-      (by rw [hrsp1, hFo 8 (by omega)]; omega) (fun i hi ↦ ?_)).mono fun _ h ↦ .inr h
+      (by rw [hrsp1, hFo 8 (by omega)]; omega) (fun i hi ↦ ?_)).mono fun _ h ↦ .inr (.inl ⟨hz, h⟩)
     rw [hrsp1, BitVec.add_sub_cancel]
     exact hm1.kept hwf _ (hfm i (by omega))
   have hpc1' : st1.pc = Host.addrOf (k + b1Offset) := by
@@ -577,10 +584,10 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
     · exact ProverAsm.Bus.X64.LayoutTables.tablesAt_below htab hS (by omega) hrsp2' fun t ht i hi ↦
         hso2 _ fun h ↦ (hW01 _ h).elim (fun h ↦ htabS t ht i hi (hss _ h)) (htc t ht i hi)
   -- the first `spec_from_iter`
-  refine eventually_at hpc2.1 (Eventually.bind (hfi σ 1 g _ 65536 st2.data hpre1) fun st3 h3 ↦ ?_)
+  refine eventually_at hpc2.1 (Eventually.bind (hfi σ 1 g _ st2.data hpre1) fun st3 h3 ↦ ?_)
   rcases h3 with ⟨hpc3, hrsp3, hpost1⟩ | hstop
   swap
-  · exact .done _ (.inr hstop)
+  · exact .done _ (.inr (.inr hstop))
   obtain ⟨σ1, p1, cap1, hdf3, hrp1, hng1, hlive1, hle1, hc1, hp1, hl1, hfr1, hks1, hhk1⟩ := hpost1
   simp only [erdi2] at hrp1 hc1 hp1 hl1
   -- the closure's writes up to the second call: its stack and `c`
@@ -742,10 +749,10 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
           · exact h
           · exact not_isNone_of_isSome ((htab t ht).2.1 i hi) h
   -- the second `spec_from_iter`
-  refine eventually_at hpc4.1 (Eventually.bind (hfi σ1 1 (g ^ 2 ^ 16) _ 65536 st4.data hpre2) fun st5 h5 ↦ ?_)
+  refine eventually_at hpc4.1 (Eventually.bind (hfi σ1 1 (g ^ 2 ^ 16) _ st4.data hpre2) fun st5 h5 ↦ ?_)
   rcases h5 with ⟨hpc5, hrsp5, hpost2⟩ | hstop
   swap
-  · exact .done _ (.inr hstop)
+  · exact .done _ (.inr (.inr hstop))
   obtain ⟨σ2, p2, cap2, hdf5, hrp2, hng2, hlive2, hle2, hc2, hp2, hl2, hfr2, hks2, hhk2⟩ := hpost2
   simp only [erdi4] at hrp2 hc2 hp2 hl2
   have f5 : Frame rt σ σ2 V0 (fun _ ↦ False) m st5.data := frame_callStep f4 hrp2 hng2 (hcallW _ 96 ersp4 (by omega))
@@ -955,6 +962,11 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
       rw [addr_add]; exact tw 32 104 _ (by omega) p2.isLt e104 (by rw [q4_mem]; decide)
     · show UsizeAt _ (T + BitVec.ofNat 64 24 + BitVec.ofNat 64 16) _
       rw [addr_add, hlen2]; exact tw 40 112 _ (by omega) (by decide) e112 (by rw [q4_mem]; decide)
+
+/-- **The closure meets `GClosureSpec`**, given `spec_from_iter`'s contract. -/
+theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Nat} (hfi : FromIterSpec rt Sc) : GClosureSpec rt Sc :=
+  fun σ c T m h ↦ (closure_to hp hdk (fun σ x s ps m h ↦ hfi σ x s ps 65536 m h) σ c T m h).mono fun _ h ↦
+    h.imp_right fun h ↦ h.elim And.right id
 
 end Proof
 

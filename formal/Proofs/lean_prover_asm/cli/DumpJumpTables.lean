@@ -38,7 +38,7 @@ open Lean Meta
 def roots : Array Name :=
   #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite,
     `Bridge.ProverAsm.Statement.Runtime, `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve,
-    `ProverAsm.Contract.Prove.ImageLists, `ProverAsm.Commit.X64.Keep.ImageSource]
+    `ProverAsm.Contract.Prove.ImageListsAll, `ProverAsm.Commit.X64.Keep.ImageSource]
 
 /-- The modules the scans read: the statement's and the proofs', not the ingested code. -/
 def scannedModule (m : Name) : Bool :=
@@ -222,9 +222,10 @@ def jumpTabSites (env : Environment) : MetaM (Array String) := do
     out := out.push (jtLine n t.1 t.2)
   return out
 
-/-- The image lists of the end theorems: `executeImage` and `proveImage` are sums of these. -/
+/-- The image lists: `proveImage` and `proveImageAll` are sums of these. -/
 def imageLists : List Name :=
-  [`startImage, `setupImage, `runImage, `proveOnly].map (`ProverAsm.Contract.Prove.EntryImage ++ ·)
+  [`startImage, `setupImage, `runImage, `proveOnly, `runImageAll, `proveOnlyAll].map
+    (`ProverAsm.Contract.Prove.EntryImage ++ ·)
 
 /-- A pair: a literal, or one a step makes so. -/
 partial def pairE (e : Expr) : MetaM (Expr × Expr) := do

@@ -50,7 +50,6 @@ def W : WinSite where
     | 6 => [(56, .var 76)]
     | 7 => [(57, .var 60)]
     | _ => []
-  stops := []
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 64) (.load 1 24 8))]
   panics := [449, 456, 461]

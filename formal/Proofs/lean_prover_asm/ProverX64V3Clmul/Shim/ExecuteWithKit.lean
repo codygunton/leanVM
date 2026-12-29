@@ -544,14 +544,15 @@ theorem Now.walk (N : Now V Z σz mz rt σ0 H0 m0 σ1 H1 hd d) (H : In V Z σz m
         fun _ hb ↦ .inl hb
       next := fun p hp ↦ N.next p (hc1 p hp)
       nextFrees := fun b hb ↦ N.nextFrees b (hc2 b hb)
-      seg := ⟨N.seg.own, N.seg.live, fun q hq ↦ N.seg.gone q (by
+      seg := ⟨⟨N.seg.own, N.seg.live, fun q hq ↦ N.seg.gone q (by
           cases h : d.dmem.get? q with
           | none => rfl
           | some v =>
             have h1 := hk q (by rw [h]; rfl)
             rw [Option.isNone_iff_eq_none.mp hq] at h1
             cases h1),
-        fun q hq ↦ (hso q fun hw ↦ hq (w0_facts H hS hw).2.2.2).trans (N.seg.same q hq), N.seg.hole.trans hh⟩ }
+        fun q hq ↦ (hso q fun hw ↦ hq (w0_facts H hS hw).2.2.2).trans (N.seg.same q hq)⟩,
+          N.seg.hole.trans hh⟩ }
 
 end
 

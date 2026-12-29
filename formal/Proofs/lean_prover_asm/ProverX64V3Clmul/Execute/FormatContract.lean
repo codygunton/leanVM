@@ -16,10 +16,9 @@ the ones that the prover's proofs meet: the call returns a new `String` holding 
 
 **Proved from the pinned code**, not assumed of the runtime: no conjunct of `ProverAsm.Runtime.Contracts` states it;
 `formatInner_spec` (`ProverAsm/Runtime/X64/Fmt/Spec.lean`) gives it from `malloc`'s, `realloc`'s and `memcpy`'s
-contracts and the placed code. The code is ingested
-(`Bridge/ProverX64V3Clmul/Code/Runtime/`: `FormatInner`, `FmtWrite`, `StringWriteStr`, `ReserveAlloc`, `FmtPad`, `FmtStr*`, `FmtString`, `FmtUsize`,
-`FmtU32`, `FmtPadIntegral`, `FmtWritePrefix`; `finish_growB7_` is `Isa/RawVecInnerFinishGrow`). The contracts of
-the call sites follow from it: the executor's in `ProverX64V3Clmul/Execute/FormatOf.lean`.
+contracts and the placed code (`FmtPlaced`). The code is ingested (`Bridge/ProverX64V3Clmul/Code/Runtime/`:
+`FormatInner`, `FmtWrite`, `StringWriteStr`, `ReserveAlloc`, `FmtPad`, `FmtStr*`, `FmtString`, `FmtUsize`,
+`FmtU32`, `FmtPadIntegral`, `FmtWritePrefix`; `finish_growB7_` is `Isa/RawVecInnerFinishGrow`).
 
 What the precondition says of the packed arguments, as the pinned code reads them:
 
@@ -30,8 +29,7 @@ What the precondition says of the packed arguments, as the pinned code reads the
   one, and `format_inner` then copies RDX / 2 bytes from RSI (its first test is of RDX's low bit). The
   array is aligned to `8`, so a call with arguments has RDX even;
 - the two constants of the program that the code reads (`FmtConstsAt`), facts of the linked image: the 100 pairs of
-  decimal digits, and in `String`'s table of `fmt::Write` functions the word of `write_str`. The executor's
-  producer is `SegRunImage.errBytes` (`errConsts` holds both).
+  decimal digits, and in `String`'s table of `fmt::Write` functions the word of `write_str`.
 
 It asks neither the stack's alignment nor a bound on the text: the code needs no alignment, and a length past
 `2^63` ends at `handle_error`, a stop.
@@ -49,7 +47,7 @@ def fmtInnerLabel : Label := "_RNvNvNtCsgFX3jaOk65H_5alloc3fmt6format12format_in
 
 /-! ## The two constants -/
 
-/-- The table of decimal digits, `"000102…99"` (200 bytes, pinned `prover-x86v3clmul.s`, line 446467). -/
+/-- The table of decimal digits, `"000102…99"` (200 bytes). -/
 def fmtDigitsLabel : Label := ".Lanon.0f363c1c2085502831f1e7e323c26323.194"
 
 /-- The table's bytes: the two digits of each number below `100`. -/
@@ -58,7 +56,7 @@ def fmtDigits : List UInt8 :=
 
 theorem fmtDigits_length : fmtDigits.length = 200 := by decide +kernel
 
-/-- `String`'s table of `fmt::Write` functions (pinned `prover-x86v3clmul.s`, line 445843): its drop glue, its size
+/-- `String`'s table of `fmt::Write` functions: its drop glue, its size
 `24` and alignment `8`, `write_str`, then `write_char` and `write_fmt`, which no covered template reaches. -/
 def strWriteVtLabel : Label := ".Lanon.5b0891c04f682e9f79adc2d5f0bf2573.38"
 
@@ -210,8 +208,9 @@ theorem FmtArg.exists_textAt_u32 {d : DataMem} {p : Nat} (h : Mapped d (BitVec.o
 /-! ## The contract -/
 
 /-- **`format_inner`'s precondition**, for the template `ps`, the arguments `args` and their texts `ts`, with `S`
-bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template, below `2 ^ 62` bytes (its literals' sum is a capacity), RDX, even, as many arguments
-as it takes; the program's two constants (`FmtConstsAt`); RDI the 24 bytes of the returned `String`, data memory
+bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template, below `2 ^ 62` bytes (its literals'
+sum is a capacity), RDX, even, as many arguments as it takes; the program's two constants (`FmtConstsAt`); RDI the 24
+bytes of the returned `String`, data memory
 that does not wrap around, none of the runtime's, apart from its GOT slots and from the call's stack; every byte the
 call reads for its caller, and the constants', data memory that does not wrap around, none of the
 runtime's, off the call's stack and its return address and not the result's. -/
@@ -243,8 +242,9 @@ def FormatInnerPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tex
     ((cap = 0 ∧ eb = []) ∨ (cap ≠ 0 ∧ eb = [(ptr, cap)])) ∧
     σ'.live = eb ++ σ.live ∧ (∀ b ∈ eb, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧ HoleKept m m'
 
-/-- **`format_inner`'s contract**: a new `String` holding the text, or a stop at an allocation failure's entry (a failed allocation, a text that no
-`String` can hold: `SpecOrAlloc`). Proved from the pinned code (module doc). -/
+/-- **`format_inner`'s contract**: a new `String` holding the text, or a stop at an allocation
+failure's entry (a failed allocation, a text that no `String` can hold: `SpecOrAlloc`). Proved from the pinned code
+(module doc). -/
 def FormatInnerSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ ps args ts, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
     (FormatInnerPost rt S σ (fmtText ps ts))

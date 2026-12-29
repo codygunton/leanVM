@@ -28,17 +28,6 @@ set_option Elab.async false
 
 sym_walk w78 := run code jt cuts c78.i c78.S
 
-/-- The table's evaluations, `n - i` words for each row `i < n`. -/
-theorem length_nttEvals (n : Nat) : (nttEvals n).length = ((List.range n).map fun i ↦ n - i).sum := by
-  simp [nttEvals, evalRow, List.length_flatMap]
-
-/-- **The rows fit in the evaluations**: row `n - l - 2`'s first two words and row `n - l - 3`'s
-first three. -/
-theorem row_fit : ∀ n < 64, ∀ l < 64, l + 3 ≤ n →
-    rowOff n (n - l - 2) + 2 ≤ ((List.range n).map fun i ↦ n - i).sum ∧
-      rowOff n (n - l - 3) + 3 ≤ ((List.range n).map fun i ↦ n - i).sum := by
-  heavy_decide
-
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
   {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
@@ -115,7 +104,7 @@ theorem c78_step (C : OConf tr Rd Wr S a m0)
     (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out 1384 S m0) NoH c78 (P78 S a m0) g st) :
     Eventually tr
-      (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨ AtStop st) st := by
+      (fun st => ∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, hrdi, -, -, -, -, -, -⟩ := pre_parts h
   obtain ⟨hN, hlN, -, -, -, -, -, hbe, hbuf⟩ := pre_nums h
@@ -125,25 +114,26 @@ theorem c78_step (C : OConf tr Rd Wr S a m0)
   have h5 : g 5 = a.env := (hA.fixed.regs .rdi).trans hrdi
   have hR := rs14_R (B := c78.toCut) rfl h17 h5 hG
   have h4 := g4_eq h hA.fixed
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match (c78.envAt k g st.data) Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (fun st => (∃ g, At2 k m0 48 (Out 1384 S m0) NoH c98 (P98 S a m0) g st) ∨
-        AtStop st) st' := fun hw hl _ _ hm hpc hrsp =>
-    (At2.stop C.lift hA hm hp hw hl hpc hrsp (b := fBase 1384 m0) (n := 1384) (by rw [hR]; rfl) (by decide)
-      (by decide) (frame_in C h hS)).monoR fun _ h => .inr h
+  let E := c78.envAt k g st.data
+  have vbe : (Sym.load 7 0 8).eval E = BitVec.ofNat 64 a.be :=
+    load_cell h hR hb0 (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
+      (by rw [show a.pBe + BitVec.ofNat 64 0 = a.pBe by simp]; simp [OctArgs.cells])
+  have vlen : (Sym.load 1 40 8).eval E = BitVec.ofNat 64 a.bufLen :=
+    load_cell h hR hb0 (x := (a.env, 72)) (by simp [offs]) rfl (by omega) (by simp [OctArgs.cells])
+  have hend : a.be + a.b * a.be ≤ a.bufLen := by
+    rw [Nat.add_mul, Nat.one_mul] at hbe
+    omega
+  have vst := mul_val h4 vbe
   refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w78
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP3021 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP3025 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP3030 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP3010 (by simp [stopEntries]) hm hpc (by decide),
-    fun st' ⟨hm, _, hpc⟩ => hstop wP3010 (by simp [stopEntries]) hm hpc (by decide),
+  refine ⟨fun _ ⟨_, hc, _⟩ => (dead_ult h37 rfl (by omega) (Nat.le_add_left 2 _) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ule_one h38 (by omega) (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_eq h38 rfl (by omega) (by decide) (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_addC vbe vst (by omega) hc.1).elim,
+    fun _ ⟨_, hc, _⟩ => (dead_ugt (add_val vbe vst) vlen (by omega) hend hc.1).elim,
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by heavy_decide)
     fun x hx => (not_inLim_nil hx).elim
-  let E := c78.envAt k g st.data
   let g' := gOf σ98 E
   have hlow : ∀ i < 41, g' i = g i := fun i hi => gOf_below hi fun q hq => by
     simp only [σ98, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -155,9 +145,6 @@ theorem c78_step (C : OConf tr Rd Wr S a m0)
       (hlow 25 (by omega)).trans g25, (hlow 26 (by omega)).trans g26, (hlow 27 (by omega)).trans g27,
       (hlow 28 (by omega)).trans g28⟩, (hlow 23 (by omega)).trans g23, (hlow 24 (by omega)).trans g24,
       (hlow 29 (by omega)).trans g29⟩
-  have vbe : (Sym.load 7 0 8).eval E = BitVec.ofNat 64 a.be :=
-    load_cell h hR hb0 (x := (a.pBe, 8)) (by simp [offs]) rfl (by omega)
-      (by rw [show a.pBe + BitVec.ofNat 64 0 = a.pBe by simp]; simp [OctArgs.cells])
   have hst : a.start + a.be < 2 ^ 64 := by
     have e : (a.b + 1) * a.be = a.b * a.be + a.be := Nat.succ_mul _ _
     unfold OctArgs.start; omega
@@ -185,7 +172,7 @@ theorem c78_step (C : OConf tr Rd Wr S a m0)
   rw [← length_nttEvals] at fit1 fit2
   have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have ho := offs_ok h
-  refine .done _ (.inl ⟨_, hA.nextF (B := c98) hm hpc (k0 := 18) (σ := σ98) (p := 14) (lim := [])
+  refine .done _ ⟨_, hA.nextF (B := c98) hm hpc (k0 := 18) (σ := σ98) (p := 14) (lim := [])
     e78 ?_ ?_ (bnds_ok h hS (base_of hR' 4) (base_of hR' 3))
     (fun x hx => hx.elim (fun hx => .inl (covered_all (ex := []) (fun _ _ => rfl) c78c hx))
       fun hx => hx.elim)
@@ -193,7 +180,7 @@ theorem c78_step (C : OConf tr Rd Wr S a m0)
       (hlow 34 (by omega)).trans h34, ⟨(hlow 35 (by omega)).trans h35, (hlow 36 (by omega)).trans h36,
         (hlow 37 (by omega)).trans h37, (hlow 38 (by omega)).trans h38, (hlow 39 (by omega)).trans h39⟩,
       (hlow 30 (by omega)).trans h30⟩, (hlow 31 (by omega)).trans h31⟩, (hlow 32 (by omega)).trans h32⟩,
-      g41, g42, g43, g44, g45⟩⟩)
+      g41, g42, g43, g44, g45⟩⟩
   · have hlen : ∀ {r b n}, (c98.regions g')[r]? = some (b, n) → r < 16 := fun hb =>
       regions_lt (B := c98.toCut) hb
     have hro : ∀ r < 14, r ∈ c98.ro ↔ r ≠ 0 ∧ r ≠ 4 := by decide

@@ -348,7 +348,42 @@ theorem env_loads (hJ : Start J) {env : Env} (hmem : ∀ p, Rd J p → env.mem0.
 omit [Host] in
 theorem al_cR : cR.S.aliases.lookup keyRow = some (11, 0) := by decide
 
-/-- **`cR`'s step**: past the row's chunk, entry and `pc` checks (else `panic_bounds_check`), to `cO`. -/
+/-- **The row's chunk and the row are there**, at `cR`: the chunks' count is above `i / 2^14` and the chunk's length
+above `i mod 2^14`, `i = 32 t + j` the row's index. -/
+theorem chunk_lens (hJ : Start J) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k J.m0 8 J.Out H0 cR P g st) (hC : Common J g st.data) {j : Nat} (h27 : (g 27).toNat = j)
+    (hj : j < J.len) : ∃ i n l : Nat, i < 2 ^ 64 ∧ rowS.eval (cR.envAt k g st.data) = BitVec.ofNat 64 i ∧
+      (cR.envAt k g st.data).load 2 16 8 = BitVec.ofNat 64 n ∧ n < 2 ^ 64 ∧ i / 2 ^ 14 < n ∧
+      (cR.envAt k g st.data).load 10 16 8 = BitVec.ofNat 64 l ∧ l < 2 ^ 64 ∧ i % 2 ^ 14 < l := by
+  have hlt : J.t * runRows + j < J.a.trace.jump.size := by
+    have := hj; simp only [Job.len, blen] at this; omega
+  obtain ⟨-, hsz, cp, nc, ⟨-, -, hcp, hncw, -⟩, hr⟩ := rowsAt_reads hJ.pre.2.1
+  obtain ⟨hnc, -, p, len, ⟨-, -, -, hlw, -⟩, hil, -, -⟩ := hr _ hlt
+  have hi64 : J.t * runRows + j < 2 ^ 64 := Nat.lt_trans hlt hsz.1
+  have hmv : ∀ {a : BitVec 64} {v : Nat}, UsizeAt (restrictTo J.m0.dmem J.a.reads) a v → UsizeAt st.data.dmem a v :=
+    fun h => usizeAt_agree (UsizeAt.of_restrictTo h).1 fun i hi =>
+      reads_same hJ rowCut_cR hA (.inr ((UsizeAt.of_restrictTo h).2 i hi))
+  have h2 : (cR.envAt k g st.data).base 2 = off J.y.ta 128 :=
+    (base_envAt (show cR.rs[2]? = some (19, 24) from rfl) k g st.data).trans (hC.2.2 19 (by decide))
+  have h213 : g 213 = BitVec.ofNat 64 (runRows * J.t) := (hC.2.2 213 (by decide)).trans (startG_213 hJ)
+  have hi : (g 27 + g 213).toNat = J.t * runRows + j := by
+    rw [BitVec.toNat_add, h27, h213, BitVec.toNat_ofNat, Nat.add_mod_mod, Nat.add_comm, Nat.mul_comm]
+    exact Nat.mod_eq_of_lt hi64
+  have hl8 : (cR.envAt k g st.data).load 2 8 8 = cp :=
+    (load8_of_usizeAt (by rw [h2]; exact hmv hcp)).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  have h10 : (cR.envAt k g st.data).base 10 = off cp (24 * ((J.t * runRows + j) / 2 ^ 14)) := by
+    have hal := hA.m.aliases keyChunk 10 0 (by decide)
+    rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero, eval_keyChunk, hl8] at hal
+    rw [← hal, ← hi]
+    rfl
+  refine ⟨J.t * runRows + j, nc, len, hi64, ?_, load8_of_usizeAt (by rw [h2]; exact hmv hncw), hncw.1, hnc,
+    load8_of_usizeAt (by rw [h10]; exact hmv hlw), hlw.1, hil⟩
+  rw [rowS, eval_mkBin]
+  show BinOp.apply .add .W64 (g 27) (g 213) = _
+  rw [ProverAsm.Bus.X64.Coarsen.add64, ← hi, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- **`cR`'s step**: past the row's chunk and entry checks, which never fail, and its `pc`'s (else
+`panic_bounds_check`), to `cO`. -/
 theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
   intro g st hA
   change At2 k J.m0 8 J.Out H0 cR (RAt J) g st at hA
@@ -362,12 +397,15 @@ theorem step_cR (hp : Placed code k) (hJ : Start J) : StepOk k J 1 := by
     (base_envAt (show cR.rs[11]? = some (33, 24) from rfl) k g st.data) hB.2.2.2.2.2.2.1 hB.2.2.2.2.2.2.2
   rw [hpb] at h3
   have hrsp := rsp_wR
-  simp only [Bool.and_eq_true, beq_iff_eq] at hrsp
   refine walkJ hp hJ rowCut_cR hA wR ⟨trivial, trivial, trivial, trivial, trivial⟩ ⟨fun st' hl => ?_, fun st' hl => ?_,
     fun st' hl => ?_, fun st' hl => ?_, trivial⟩
-  · exact (stop_leaf hp hJ rowCut_cR hA hl.1 hrsp.1.1 (.inl rfl) hl.2.2).monoR fun _ h => .inl (.inr h)
-  · exact (stop_leaf hp hJ rowCut_cR hA hl.1 hrsp.1.2 (.inl rfl) hl.2.2).monoR fun _ h => .inl (.inr h)
-  · exact (stop_leaf hp hJ rowCut_cR hA hl.1 hrsp.2 (.inl rfl) hl.2.2).monoR fun _ h => .inl (.inr h)
+  · obtain ⟨i, n, l, hi, hs, hl2, hn, hin, -⟩ := chunk_lens hJ hA hB.1 hB.2.1 hB.2.2.1
+    exact (chunk_dead (l := .load 2 16 8) hs hi hl2 hn hin hl.2.1.1).elim
+  · obtain ⟨i, n, l, -, hs, -, -, -, hl10, hln, hil⟩ := chunk_lens hJ hA hB.1 hB.2.1 hB.2.2.1
+    exact (entry_dead (l := .load 10 16 8) hs hl10 hln hil hl.2.1.1).elim
+  · refine (panic_leaf hp hJ rowCut_cR hA hl.1 hrsp hl.2.2 fun hf => ?_).monoR fun _ h => .inl (.inr h)
+    exact absurd (row_op hf hB.2.2.1).1 (Nat.not_lt_of_le (of_decide_eq_true
+      ((leCond_eval (a := .load 3 8 8) (b := .load 11 0 4) h3s h11 hsz.1 hpc64).symm.trans hl.2.1.1)))
   obtain ⟨hm, ⟨hc1, -⟩, hpc⟩ := hl
   -- the row's `pc` below the program's length
   have hlt : (J.r j).pc < J.a.prog.size := by

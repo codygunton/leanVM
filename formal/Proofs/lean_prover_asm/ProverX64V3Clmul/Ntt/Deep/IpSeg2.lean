@@ -29,11 +29,27 @@ section
 variable [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat} {P : SinkParts Loc} {Bad : BitVec 64 → Prop}
   {c : Claim} {m0 : MachineData} {γ : Ghost} {st s : MachineState} {i : Nat} {line : BitVec 64 × Nat} {len : Nat}
 
-/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
+/-- The most bytes that a task asks of the allocator, for its lines. -/
+@[expose] def askMost (x : IpArgs) : Nat := 64 * (2 * x.need + 4)
+
+/-- **At the return of a failed `posix_memalign`**, in the growth. -/
+@[expose] def Refused (m0 : MachineData) (st : MachineState) : Prop :=
+  rspOf st.data = gbase m0 + 8#64 ∧ (reg st.data .rax).setWidth 32 ≠ 0#32
+
+omit [Host] in
+/-- With the lines ready, RSP is not the growth's. -/
+theorem not_refused (h : rspOf st.data = fr m0 8) : ¬ Refused m0 st := fun hr => by
+  have h := h.symm.trans hr.1
+  rw [← gbase_fr] at h
+  bv_omega
+
+/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the task needs `2 ^ 55`
+lines or more. -/
 theorem reserve_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ s.data.dmem)
     (A : AtReserve k x m0 i (cellOf D c) line len s) :
     Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s1 => X64.Reserve.AtHandleError s1 ∨ ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧
+      (fun s1 => (X64.Reserve.AtHandleError s1 ∧ 2 ^ 55 ≤ x.need) ∨
+        ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧ nc.toNat ≤ 2 * x.need + 4 ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf 98 nc
             (reg s.data .r12) s.data.dmem s1) ∨
           (line.2 ≠ 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf 66 nc 64#64
@@ -64,15 +80,22 @@ theorem reserve_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ s.data.dmem)
         show ReservePcsSeg.W8 s.data.dmem (cellOf D c + 8#64 + 8#64) line.1
         rw [BitVec.add_assoc]
         exact hptr, hret⟩
-  have hrun := ReservePcsSeg.to_memalign_or (C := X64.Conf.claim D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) C.at_.reserve
+  have htop : X64.Reserve.newCap (BitVec.ofNat 64 len).toNat (BitVec.ofNat 64 (x.need - len)).toNat
+      (BitVec.ofNat 64 line.2).toNat 64 ≤ 2 * x.need + 4 := by
+    rw [e1, e2, e3]
+    unfold X64.Reserve.newCap
+    simp only [show ¬ (64 : Nat) = 1 by decide, ite_false]
+    omega
+  have hrun := ReservePcsSeg.to_memalign (C := X64.Conf.claim D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) C.at_.reserve
     C.at_.grow (A.pc.trans (C.at_.reserve.label reserve_at)) hS (by rw [e1, e2]; omega) (by
       show (BitVec.ofNat 64 line.2).toNat < 2 ^ 63
       rw [e3]
       omega) hR C.racc
   refine Eventually.monoR hrun fun s1 h => ?_
-  rcases h with h | ⟨nc, h1, _, h3, h4, h5⟩
-  · exact .inl h
-  refine .inr ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r12, A.task⟩, h3, ?_⟩
+  rcases h with ⟨h, h'⟩ | ⟨nc, h1, _, h3, h4, ht, h5⟩
+  · have h' : 2 ^ 57 ≤ 2 * x.need + 4 := Nat.le_trans h' htop
+    exact .inl ⟨h, by omega⟩
+  refine .inr ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.r12, A.task⟩, h3, Nat.le_trans ht htop, ?_⟩
   · rw [e1, e2] at h1
     omega
   · rcases h5 with ⟨h5, h6⟩ | ⟨h5, h6, h7⟩
@@ -114,7 +137,7 @@ theorem alloc_keep (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) {m m' :
     · exact C.cell_stk hq (out q h')
     · exact hO.cell_src C.co.2.2 hq (src_iff.2 h')
 
-/-- **The end of segment 2 at `posix_memalign`**: `RtCallIn`, with boundary 3 at each return. -/
+/-- **The end of segment 2 at `posix_memalign`**: `AlignedIn`, with boundary 3 at each return. -/
 theorem asked_call (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (htok : γ.tok c.worker = lineTok line) {sv : Reg64 → BitVec 64} {nc v : BitVec 64} {j : Nat} {d : DataMem}
     (hN : Nums x i line len sv nc) (h4 : 4 ≤ nc.toNat)
@@ -123,7 +146,7 @@ theorem asked_call (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : 
       ReservePcsSeg.W8 s.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2)))
     (hS : Grows x m0 (cellOf D c) len s.data.dmem) (hF : ScratchF s.data.dmem (cellOf D c) line (2 ^ 64 - 1) len)
     (hc : SegCall D True (fun _ _ => False) c m0 γ st.data.dmem D.rt.budget s.data) :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+    AlignedIn (D.rt.at γ.rt) 6 (64 * nc.toNat) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
       (Post0 D (IpBd k ka kf D x i) c m0 2 γ st fun _ => False) := by
   have hroom := C.at_.roomRt
   have h0 := C.pre.stack
@@ -165,7 +188,7 @@ theorem asked_call (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : 
     · rw [← gbase_fr]
       exact hfr _ (by omega) (by omega) (by omega)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
-  refine hc.posix trivial (fun h => h) (Nat.succ_ne_zero 2) (Nat.le_refl _) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_
+  refine hc.posixIn trivial (fun h => h) (Nat.succ_ne_zero 2) (Nat.le_refl _) hM.pc (by decide) ?_ hrdx (by omega) ?_
     (fun q hq => ?_) (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_)
     fun σ' st' hp _ hax hpc hsp hdf => ?_
   · rw [hM.rsi]
@@ -215,30 +238,33 @@ theorem borrow_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hdf : 
         (h2 q fun h => hq (wr q h)).trans (s7 q fun h => hq (jWr_cell h)), h3⟩
   · exact (take_run C hpc hsp hbx hdf h12 hT hF hline).monoR fun s' ⟨h1, h2, h3⟩ => ⟨h1, h2.mono wr, h3⟩
 
-/-- **Segment 2.** -/
+/-- **Segment 2**: to the lines ready, to `posix_memalign`, or to `handle_error` if the task needs `2 ^ 55` lines or
+more. -/
 theorem seg2 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (hdf : st.data.df = false) (h : At2 k D x c m0 i (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s => D.stop s ∨ Post0 D (IpBd k ka kf D x i) c m0 2 γ st (fun _ => False) s ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+      (fun s => (D.stop s ∧ 2 ^ 55 ≤ x.need) ∨
+        (Post0 D (IpBd k ka kf D x i) c m0 2 γ st (fun _ => False) s ∧ ¬ Refused m0 s) ∨
+        ∃ n ≤ askMost x, AlignedIn (D.rt.at γ.rt) 6 n (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (IpBd k ka kf D x i) c m0 2 γ st fun _ => False)) st := by
   obtain ⟨⟨line, hline, htok⟩, hsp, hpc, hbx, h12, hT, hF⟩ := h
   have h0 := C.pre.stack
   refine (toRun (borrow_run C hdf hsp hpc hbx h12 hT hF hline)).bindR ?_
   rintro s ⟨hkept, hsame, len, R | R⟩
   · -- no call
-    exact .done _ (.inr (.inl (C.here rfl hkept hsame ⟨C.pre, hlo, R.df, hi, line, len, .inl ⟨htok, R⟩⟩)))
+    exact .done _ (.inr (.inl ⟨C.here rfl hkept hsame ⟨C.pre, hlo, R.df, hi, line, len, .inl ⟨htok, R⟩⟩,
+      not_refused R.rsp⟩))
   · -- `do_reserve_and_handle`
     have C1 := C.move hkept hsame
     refine Eventually.monoR (reserve_run C1 R) fun s1 hrun => ?_
-    rcases hrun with hrun | ⟨nc, hN, h4, hs1⟩
-    · exact .inl (C.at_.stop s1 (X64.Reserve.AtHandleError.atStop hrun))
-    refine .inr (.inr ?_)
+    rcases hrun with ⟨hrun, hx⟩ | ⟨nc, hN, h4, htop, hs1⟩
+    · exact .inl ⟨C.at_.stop s1 (X64.Reserve.AtHandleError.atStop hrun), hx⟩
+    refine .inr (.inr ⟨64 * nc.toNat, Nat.mul_le_mul_left _ htop, ?_⟩)
     have go : ∀ (j : Nat) (v : BitVec 64),
         ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf j nc v s.data.dmem s1 →
         ((line.2 = 0 ∧ j = 98 ∧ v = reg s.data .r12) ∨ (line.2 ≠ 0 ∧ j = 66 ∧ v = 64#64 ∧
           ReservePcsSeg.W8 s1.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))) →
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s1
+        AlignedIn (D.rt.at γ.rt) 6 (64 * nc.toNat) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s1
           (Post0 D (IpBd k ka kf D x i) c m0 2 γ st fun _ => False) := by
       intro j v hM hv
       -- the growth wrote its own frames only

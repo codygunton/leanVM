@@ -21,6 +21,7 @@ open ProverAsm.Runtime ProverAsm.Contract.Transcript NativeProver.Transcript
 open ProverAsm.Statement.Commit.X64 (frameAt frameWord)
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open ProverAsm.Runtime.X64.ReserveFs (ReserveGrowSpec)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 @[expose] public section
@@ -243,26 +244,29 @@ theorem start_step (hp : Placed code k) (hS : 16 ≤ S) (h : AnnouncePre rt S σ
 
 /-- Runs one after the other, each to its goal or a stop. -/
 theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
-    (h : Eventually (step1 Host.exe) (fun st ↦ P st ∨ AtStop st) st)
-    (f : ∀ st, P st → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AtStop st) st) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AtStop st) st :=
+    (h : Eventually (step1 Host.exe) (fun st ↦ P st ∨ AllocStop st) st)
+    (f : ∀ st, P st → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocStop st) st) :
+    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocStop st) st :=
   h.bind fun st1 h1 => h1.elim (f st1) fun hs => .done _ (.inr hs)
 
 /-- **One scalar**, the new sponge and proof as variables. -/
-theorem one_step (hp : Placed code k) (hRS : ReserveSpec rt Sr) (hSr : Sr + 16 ≤ S) (hb : Base rt S σ m)
+theorem one_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hSr : Sr + 16 ≤ S) (hb : Base rt S σ m) {j : Nat}
     {v : Nat → BitVec 64} {s : Site} {T1 T2 TR TW : SState} (ok : SiteOk s T1 T2 TR TW) (hwf : s.wf = true)
     (hw : WordsHold m v s.words m) {σ1 : RtState} {pv : VecHdr} {proof : List UInt8} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + s.i)) (hst : St rt S σ m σ1 sponge proof pv st.data)
-    (hr : RegsHold m v (rspR :: s.regs) st.data) (hg : sponge.ground = none) (hn : sponge.pending.length = s.n) :
+    (hr : RegsHold m v (rspR :: s.regs) st.data) (hg : sponge.ground = none) (hn : sponge.pending.length = s.n)
+    (hj : proof.length = 24 * j) (hj8 : j < 8) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ s' p' σ' pv', st'.pc = Host.addrOf (k + s.iN) ∧
       St rt S σ m σ' s' p' pv' st'.data ∧ RegsHold m v (rspR :: s.regsN) st'.data ∧
       s' = observed sponge (sizeE (v s.val)) ∧ p' = proof ++ (sizeE (v s.val)).toBytes ∧ s'.ground = none ∧
-      s'.pending.length = s.n + 1) ∨ AtStop st') st := by
+      s'.pending.length = s.n + 1 ∧ p'.length = 24 * (j + 1)) ∨ AllocStop st') st := by
   have h4 := (Site.wf_spec hwf).1
-  refine (store_step hp hRS hSr hb ok hwf hw hpc hst hr hg hn).mono fun st' h => h.imp_left
+  refine (store_step hp hRS (by omega) hSr hb ok hwf hw hpc hst hr hg hn).mono fun st' h => h.imp_left
     fun ⟨p1, ⟨σ', pv', h1⟩, h2⟩ =>
-    ⟨_, _, σ', pv', p1, h1, h2, rfl, rfl, (AddRoot.observed_ground _ _).trans hg, ?_⟩
-  exact (AddRoot.observed_length (by omega) _).trans (congrArg (· + 1) hn)
+    ⟨_, _, σ', pv', p1, h1, h2, rfl, rfl, (AddRoot.observed_ground _ _).trans hg, ?_, ?_⟩
+  · exact (AddRoot.observed_length (by omega) _).trans (congrArg (· + 1) hn)
+  · rw [List.length_append, hj, sizeE_length]
+    omega
 
 omit [Host] in
 theorem wf0 : s0.wf = true := by decide +kernel
@@ -282,36 +286,36 @@ omit [Host] in
 theorem wf7 : s7.wf = true := by decide +kernel
 
 /-- **The eight scalars**, from the state before the first (3014) to 3265. -/
-theorem sites_step (hp : Placed code k) (hD : DuplexSpec) (hRS : ReserveSpec rt Sr) (hSr : Sr + 16 ≤ S)
+theorem sites_step (hp : Placed code k) (hD : DuplexSpec) (hRS : ReserveGrowSpec rt Sr) (hSr : Sr + 16 ≤ S)
     (hSd : duplexStack + 16 ≤ S) (hb : Base rt S σ m) {v : Nat → BitVec 64} (hw : WordsHold m v [w6, w7] m)
     (hg : sponge.ground = none) (hn : sponge.pending = []) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3014))
     (hst : St rt S σ m σ sponge [] ⟨0, 1⟩ st.data) (hr : RegsHold m v (rspR :: s0.regs) st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 3265) ∧
       After rt S σ m v (announced sponge [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27])
-        (announcedBytes [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27]) r8 st'.data) ∨ AtStop st') st := by
+        (announcedBytes [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27]) r8 st'.data) ∨ AllocStop st') st := by
   have hw7 : WordsHold m v [w7] m := fun w hm => hw w (List.mem_cons_of_mem _ hm)
   have n0 : sponge.pending.length = 0 := by rw [hn]; rfl
-  refine ev_then (one_step hp hRS hSr hb ok0 wf0 hw hpc hst hr hg n0)
-    fun st1 ⟨a1, b1, _, _, p1, h1, r1', ea1, eb1, g1, n1⟩ => ?_
-  refine ev_then (one_step hp hRS hSr hb ok1 wf1 hw p1 h1 r1' g1 n1)
-    fun st2 ⟨a2, b2, _, _, p2, h2, r2', ea2, eb2, g2, n2⟩ => ?_
-  refine ev_then (one_step hp hRS hSr hb ok2 wf2 hw p2 h2 r2' g2 n2)
-    fun st3 ⟨a3, b3, _, _, p3, h3, r3', ea3, eb3, g3, n3⟩ => ?_
-  refine ev_then (one_step hp hRS hSr hb ok3 wf3 hw p3 h3 r3' g3 n3)
-    fun st4 ⟨a4, b4, _, _, p4, h4, r4', ea4, eb4, g4, n4⟩ => ?_
+  refine ev_then (one_step hp hRS hSr hb ok0 wf0 hw hpc hst hr hg n0 (j := 0) rfl (by decide))
+    fun st1 ⟨a1, b1, _, _, p1, h1, r1', ea1, eb1, g1, n1, l1⟩ => ?_
+  refine ev_then (one_step hp hRS hSr hb ok1 wf1 hw p1 h1 r1' g1 n1 l1 (by decide))
+    fun st2 ⟨a2, b2, _, _, p2, h2, r2', ea2, eb2, g2, n2, l2⟩ => ?_
+  refine ev_then (one_step hp hRS hSr hb ok2 wf2 hw p2 h2 r2' g2 n2 l2 (by decide))
+    fun st3 ⟨a3, b3, _, _, p3, h3, r3', ea3, eb3, g3, n3, l3⟩ => ?_
+  refine ev_then (one_step hp hRS hSr hb ok3 wf3 hw p3 h3 r3' g3 n3 l3 (by decide))
+    fun st4 ⟨a4, b4, _, _, p4, h4, r4', ea4, eb4, g4, n4, l4⟩ => ?_
   refine ev_then ((dup_step hp hD hSd hb hw p4 h4 r4' g4 n4).mono fun _ h => .inl h) fun st5 ⟨p5, h5, r5'⟩ => ?_
   obtain ⟨a5, e5⟩ : ∃ a, a = duplexed a4 := ⟨_, rfl⟩
   have g5 : a5.ground = none := by rw [e5, Duplex.duplexed_eq]; exact g4
   have n5 : a5.pending.length = 0 := by rw [e5, Duplex.duplexed_eq]; rfl
   rw [← e5] at h5
-  refine ev_then (one_step hp hRS hSr hb ok4 wf4 hw p5 h5 r5' g5 n5)
-    fun st6 ⟨a6, b6, _, _, p6, h6, r6', ea6, eb6, g6, n6⟩ => ?_
-  refine ev_then (one_step hp hRS hSr hb ok5 wf5 hw p6 h6 r6' g6 n6)
-    fun st7 ⟨a7, b7, _, _, p7, h7, r7', ea7, eb7, g7, n7⟩ => ?_
-  refine ev_then (one_step hp hRS hSr hb ok6 wf6 hw p7 h7 r7' g7 n7)
-    fun st8 ⟨a8, b8, _, _, p8, h8, r8', ea8, eb8, g8, n8⟩ => ?_
-  refine (one_step hp hRS hSr hb ok7 wf7 hw7 p8 h8 r8' g8 n8).mono fun st9 h => h.imp_left
-    fun ⟨a9, b9, σ9, pv9, p9, h9, r9', ea9, eb9, _, _⟩ => ⟨p9, ⟨σ9, pv9, ?_⟩, r9'⟩
+  refine ev_then (one_step hp hRS hSr hb ok4 wf4 hw p5 h5 r5' g5 n5 l4 (by decide))
+    fun st6 ⟨a6, b6, _, _, p6, h6, r6', ea6, eb6, g6, n6, l6⟩ => ?_
+  refine ev_then (one_step hp hRS hSr hb ok5 wf5 hw p6 h6 r6' g6 n6 l6 (by decide))
+    fun st7 ⟨a7, b7, _, _, p7, h7, r7', ea7, eb7, g7, n7, l7⟩ => ?_
+  refine ev_then (one_step hp hRS hSr hb ok6 wf6 hw p7 h7 r7' g7 n7 l7 (by decide))
+    fun st8 ⟨a8, b8, _, _, p8, h8, r8', ea8, eb8, g8, n8, l8⟩ => ?_
+  refine (one_step hp hRS hSr hb ok7 wf7 hw7 p8 h8 r8' g8 n8 l8 (by decide)).mono fun st9 h => h.imp_left
+    fun ⟨a9, b9, σ9, pv9, p9, h9, r9', ea9, eb9, _, _, _⟩ => ⟨p9, ⟨σ9, pv9, ?_⟩, r9'⟩
   rw [e5, observed_duplexed n4] at ea6
   replace ea1 : a1 = observed sponge (sizeE (v 20)) := ea1
   replace ea2 : a2 = observed a1 (sizeE (v 21)) := ea2

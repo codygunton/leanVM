@@ -2,13 +2,13 @@ module
 
 public import ProverAsm.Layout.X64.Build.S2BScanD
 public import ProverAsm.Layout.X64.Build.S2BChkR
-public import Bridge.ProverAsm.Statement.RawVec
+public import ProverAsm.Layout.X64.Build.Callees
 
 /-!
 # `split_stack` (S2), its placements' scan: the pairs' `Vec` grown
 
 At `cB k` with placement `k` stacked and the pairs' block full, `split_stack` calls `do_reserve_and_handle` on the
-pairs' `Vec` (its `RawVecInner` at `1352(%rsp)`, `fBR`) by one: its contract (`ReserveSpecFor`) moves the pairs to
+pairs' `Vec` (its `RawVecInner` at `1352(%rsp)`, `fBR`) by one: its contract (`ReserveS`) moves the pairs to
 a block of a larger capacity, handed out along the fragment, the runtime's invariant kept (`callP`). The
 scan goes on at `cRv (k + 1)` (`XRv`).
 
@@ -101,12 +101,13 @@ theorem elems_move {d d' : DataMem} {v v' : BitVec 64} {xs : List (Nat × Nat ×
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop}
 
 /-- **A byte of a callee's stack** (its `Sr` bytes and return address, entered at the frame's base) is below the
 frame or a frame byte. -/
-theorem stack_cases (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem stack_cases (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     {d : MachineData} (hd : rspOf d = Fragment.fragBase m0) {q : BitVec 64} (hq : scratchRet d Sr q) :
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∨ Fragment.InFrag m0 2888 q := by
   have hstk := h.rtPre.1
@@ -146,9 +147,10 @@ theorem toNat_addNoCarry {b : BitVec 64} {x : Nat} (h : b.toNat + x < 2 ^ 64) :
 
 /-- **A byte of a cut of the placements' regions is none of the pairs' block's**: each region's bytes are the
 start's (`StartByte`), an allocated `Vec` buffer's (apart from the block) or the placements'. -/
-theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regB_notPairs (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option
+        (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB rsP) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -158,7 +160,8 @@ theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat}
     (hi : i < n) : ¬ InRange x.1 x.2 (b + BitVec.ofNat 64 i) := by
   intro hin
-  have hstart : ¬ σs.own (b + BitVec.ofNat 64 i) → (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome → False := fun ho hs => by
+  have hstart : ¬ σs.own (b + BitVec.ofNat 64 i) → (m0.dmem.get?
+      (b + BitVec.ofNat 64 i)).isSome → False := fun ho hs => by
     obtain ⟨j, hj, he⟩ := inRange_eq hin
     rw [he] at ho hs
     exact src_quiet (hf.1.2.2.2.2 j hj) ho hs
@@ -185,10 +188,10 @@ theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 
 /-- **`do_reserve_and_handle` on the pairs' `Vec`** from `cB n`, placement `n` stacked and the block full: the
 pairs move to a block of a larger capacity, handed out along the fragment, to `cRv (n + 1)`; or a stop. -/
-theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) {n : Nat} (hn : n < 210)
+theorem cB_reserve (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat} (hn : n < 210)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) {lf : Leaf} {st1 : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) {lf : Leaf} {st1 : MachineState}
     (hm : Match ((cB n).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cB n).envAt k g st.data) lf.conds)
     (hpc : Stop.Ok ((cB n).envAt k g st.data) k st1 (.call coreReserveSym 883))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hCl : hasC lf.conds [(lenC, false)] = true)
@@ -205,7 +208,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         (exOf [] [(0, 1352, 167), (0, 1360, 166)]) (cB n) (cRv (n + 1))) = true)
     (hw1 : wordsIn lf.S 0 1352 (.var 167) = true) (hw2 : wordsIn lf.S 0 1360 (.var 166) = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ AtStop st2)
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ Stp st2)
       st1 := by
   set env := (cB n).envAt k g st.data with henv
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
@@ -316,7 +319,8 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         cases hb') hpl hlen hr1
   have hoff : ∀ {r : Nat} {b : BitVec 64} {nb : Nat}, env.regions[r]? = some (b, nb) → ∀ {j : Nat}, j < nb →
       ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 j) := fun {_ _ _} hrb {_} hj =>
-    regs_off h hS8 hA (by rw [cB_rs]; exact rsB_eq rsP) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 (extraB h hS8 (cB_rs n) hla1 hb1 hxo) hrb hj
+    regs_off h hS8 hA (by rw [cB_rs]; exact rsB_eq rsP) rfl ⟨hB.2.1, hB.2.2.1,
+        hg56⟩ h87 hr1 (extraB h hS8 (cB_rs n) hla1 hb1 hxo) hrb hj
   have hPre : ReservePreFor 24 8 true rt Sr σ ⟨g 167, g 166⟩ st1.data := by
     refine ⟨hm.df.trans hB.1, hpre, ⟨?_, ?_⟩, ?_, ?_, fun _ => ⟨?_, ?_⟩, ?_, ?_, ?_⟩
     · show WordAt st1.data.dmem (reg st1.data .rdi) 8 (g 167).toNat
@@ -373,6 +377,12 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · intro l hl i hi hin
       rw [hrdiV] at hin
       exact h.frame.gotApart l hl i hi (hR1F _ hin)
+  have hfit : PairsFit ⟨g 167, g 166⟩ st1.data := by
+    unfold PairsFit
+    rw [hrsiV, hrdxV, h168]
+    show 24 * max (len + 1) (max (2 * (g 167).toNat) 4) + 8 ≤ 2 ^ 63
+    have hlen210 : len ≤ 210 := by rw [hlenDef]; exact Nat.le_trans (pairsUpTo_len _ _) (Nat.le_of_lt hn)
+    omega
   have hblkIn : ∀ {q : BitVec 64}, InRange (g 166) (24 * (g 167).toNat) q → σs.own q ∨ Unm m0 q := fun {q} hq => by
     obtain ⟨j, hj, rfl⟩ := inRange_eq hq
     exact hblk1.1.1.2.2.2.2 j hj
@@ -380,13 +390,13 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       gC (σB (eR (n + 1)) lf.S) [] [(0, 1352, 167), (0, 1360, 166)] env d2 j = g j := fun {d2} j hj =>
     (gC_gok _ _ _ _ d2 j (by simp [exOf]; omega)).trans
       (gOf_low (σB_ge (e := eR (n + 1)) fun _ h => absurd h List.not_mem_nil) _ hj)
-  refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 167, g 166⟩) hPre rfl
+  refine Eventually.mono (At2.callS hA hm hpc (hres σ ⟨g 167, g 166⟩) ⟨hPre, hfit⟩ rfl
       (σ := σB (eR (n + 1)) lf.S) (res := []) (resM := [(0, 1352, 167), (0, 1360, 166)])
       (lim := limS2 (cB n)) (clim := [(0, 1352, 1368)]) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange (g 166) (24 * (g 167).toNat) q ∨
         (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => OutP a (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q)
-      (P' := PA (XRv σs m0 a (n + 1)) rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
+      (P' := PA (XRv σs m0 a (n + 1)) cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
     fun _ h2 => h2.elim (fun h2 => .inl ⟨_, atP_of h2⟩) .inr
   rintro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hal', -, hby, hlive, hmv, hno, -, hdf2⟩
   have hG : (fun q => InRange (reg st1.data .rdi) 16 q ∨
@@ -425,7 +435,8 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     rw [List.mem_singleton] at hr
     subst hr
     exact hq
-  have hG' : ∀ q, InRange (g 166) (24 * (g 167).toNat) q → (σs.own q ∨ Unm m0 q) ∧ ¬ InRange (g 22) (8 * (g 26).toNat) q :=
+  have hG' : ∀ q, InRange (g 166) (24 * (g 167).toNat) q → (σs.own q ∨ Unm m0 q) ∧ ¬ InRange (g 22) (8 *
+      (g 26).toNat) q :=
     fun q hq => ⟨hblkIn hq, hblk1.2.1 q hq⟩
   have hin : ∀ b, b ∈ σ.live → b ≠ (g 166, 24 * (g 167).toNat) → b ∈ σ'.live := fun b hb hne => by
     rw [hlive']
@@ -464,7 +475,8 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         omega
       exact live_disj hla1 hl hblk1.1.1.1 hne (inR _ hpos') hq'
   have hnewF : FreshB σs σ' m0 (h'.ptr, 24 * h'.cap.toNat) st2.data :=
-    ⟨hr1.handed h (fun q hq => hblkIn (hin1 hq)) hH (by rw [hlive']; exact List.mem_cons_self) (by omega), by show 0 < 24 * _; omega⟩
+    ⟨hr1.handed h (fun q hq => hblkIn (hin1 hq)) hH (by rw [hlive']; exact List.mem_cons_self) (by omega),
+        by show 0 < 24 * _; omega⟩
   -- the allocations' blocks stay live
   have hLUlive : ∀ y ∈ LU a g 27, 0 < y.2 → y ∈ σ'.live := fun y hy hp => by
     have hyl := (hx829.2.2.1 y hy hp).1.1.1
@@ -472,8 +484,10 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     refine List.mem_cons_of_mem _ ((List.mem_erase_of_ne fun e => ?_).mpr hyl)
     subst e
     exact hLUap _ hy _ (inR _ hcapP) (inR _ hcapP)
-  refine ⟨callEffP h hSr (outP_ok h hS8) hr1 hrsp1 hpost (G' := InRange (g 166) (24 * (g 167).toNat)) (fun q hq => hq.imp_left fun hq => ?_)
-      (fun q hq => hin1 hq) (fun q hq => (hG' q hq).1) (fun r b nb hrb i hi => ⟨hk _ (hA.wf.mapped r b nb hrb i hi), (hoff hrb hi).1, (hoff hrb hi).2,
+  refine ⟨callEffP h hSr (outP_ok h hS8) hr1 hrsp1 hpost (G' := InRange (g 166) (24 * (g 167).toNat))
+      (fun q hq => hq.imp_left fun hq => ?_)
+      (fun q hq => hin1 hq) (fun q hq => (hG' q hq).1) (fun r b nb hrb i hi => ⟨hk _ (hA.wf.mapped r b nb hrb i hi),
+          (hoff hrb hi).1, (hoff hrb hi).2,
         regB_notPairs h hS8 hA (cB_rs n) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 (by rw [h171]; exact hpl0)
         hblk1.1 (fun q h1 h2 => hLUap (g 98, 864) (by simp [LU, LO, L1]) q h1 h2)
         (fun q h1 h2 => hLUap (g 99, 648) (by simp [LU]) q h1 h2) hrb hi⟩),
@@ -564,7 +578,8 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
             (fun e => hnewL (by rw [e]; exact hf.1)) h1 h2
     refine hA.p.move (fun j hj => he' j (by omega)) (hdf2.2.trans hB.1.symm) hD2 hR' hbuf' ?_
     have hLU : LU a g2 27 = LU a g 27 := LU_congr_lt fun i hi => he' i (by omega)
-    refine ⟨X829.congr ⟨hx829.1, hx829.2.1, ⟨fun y hy hp => (hx829.2.2.1 y hy hp).keep hkb12 (hLUlive y hy hp), hx829.2.2.2⟩⟩ he',
+    refine ⟨X829.congr ⟨hx829.1, hx829.2.1, ⟨fun y hy hp => (hx829.2.2.1 y hy hp).keep hkb12 (hLUlive y hy hp),
+        hx829.2.2.2⟩⟩ he',
       (hlow 171 (by decide) (by decide) (by decide) (by decide)).trans
         (h171.trans (hlow 40 (by decide) (by decide) (by decide) (by decide)).symm), by omega, by omega,
       ?_, ?_, ⟨?_, ?_, ?_⟩, ⟨p, by simpa using hpn', h169, h170⟩⟩

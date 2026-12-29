@@ -19,6 +19,7 @@ more dispatch on (`DispatchRt.trans`), the table and the window's buffer kept, `
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -396,8 +397,19 @@ def CallAt (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cel
     TransformPre Host.exe rt Sr Ss σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j Jb H d
 
 /-- **`transform`'s run for one job at `commit_keeping`'s calls**: what the proof of the windows uses of `transform`.
-From each state at a call (`CallAt`), `transform` runs to its return with `TransformPost` and the hole left alone, or to
-a stop. The caller proves `CallAt` at its call (`cL_step`). -/
+From each state at a call (`CallAt` at `rt`) where the invariant of `rtC` holds, `transform` runs to its return with
+`TransformPost` at `rt'` and the hole left alone, or to a stop `Stp`. The caller proves `CallAt` at its call
+(`cL_stepIn`). -/
+def TransformRunIn (Stp : MachineState → Prop) (rtC rt rt' : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop)
+    (H : DataMem → List (BitVec 64 × Nat)) (J : JRel) : Prop :=
+  ∀ (b w : Nat) (buf ev tb : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : MachineData),
+    CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines d → rtC.Inv σ d.dmem →
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
+      TransformPost rt' Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d s.data ∧
+        HoleKept d s.data) ∨ Stp s) ⟨d, Kraken.label! transformLabel⟩
+
+/-- `TransformRunIn` at one runtime, with each stop. -/
 def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat))
     (J : JRel) : Prop :=
@@ -406,6 +418,36 @@ def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool 
       (CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines)
       fun d d' ↦ TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d d' ∧
         HoleKept d d'
+
+theorem TransformRun.toIn {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {J : JRel} (h : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
+    TransformRunIn AtStop rt rt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J :=
+  fun b w buf ev tb σ lines d hd _ => h b w buf ev tb σ lines d hd
+
+/-- **From `cL` to the entry of `transform`**: `wL` calls it at 3567, and the state there is `CallAt`, for the next
+window. Nothing of `transform` itself is a premise. The facts there are at a runtime `rt'` with a weaker invariant, and
+`rt`'s own invariant, which can say how much room the heap has, holds there too. -/
+theorem cL_call_room {rt' : Runtime} (hw : Weaker rt rt') (hp : Placed code k)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {J : JRel} (hJF : JFrame σ0 T sc m0 J) (hJR : SinkReadyAt S rt' Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! transformLabel ∧
+      retOf s.data = Host.addrOf (k + 3568) ∧ ∃ b w buf ev tb σ lines,
+        CallAt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data ∧
+          rt.Inv σ s.data.dmem) st := by
+  obtain ⟨-, -, -, hfl, -, -, -, -, hw0, hwb, -⟩ := hA.p
+  have hb1 : (g 38).toNat ≤ 1 := hfl.elim (fun e => by rw [e]; decide) fun e => by rw [e.1]; decide
+  have hrs : cL.rs[0]? = some (17, 2888 + 8) := rfl
+  obtain ⟨rdi, rsi, -, -, -, -, rsp⟩ := wL_regs
+  obtain ⟨-, -, hwr⟩ := wL_ok
+  refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  obtain ⟨σ, lines, ev, tb, hrt1, hN, hfb1, -, hJ1, hAw, hpre⟩ := transform_preAt hw h hSr hJF hJR hA hm
+  exact .done _ ⟨hpc.1, hpc.2, (g 38).toNat, (g 48).toNat, g 42, ev, tb, σ, lines, ⟨hb1, hw0, hwb,
+    rsp_frag hA hrs hm rsp, reg_frame hA hrs hm rdi rfl, reg_frame hA hrs hm rsi rfl, hrt1.weak hw,
+    fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, hN, hfb1, hJ1, hAw, hpre⟩, hrt1.1.1⟩
 
 /-- **From `cL` to the entry of `transform`**: `wL` calls it at 3567, and the state there is `CallAt`, for the next
 window. Nothing of `transform` itself is a premise. -/
@@ -417,34 +459,28 @@ theorem cL_call (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧ ∃ b w buf ev tb σ lines,
-        CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data) st := by
-  obtain ⟨-, -, -, hfl, -, -, -, -, hw0, hwb, -⟩ := hA.p
-  have hb1 : (g 38).toNat ≤ 1 := hfl.elim (fun e => by rw [e]; decide) fun e => by rw [e.1]; decide
-  have hrs : cL.rs[0]? = some (17, 2888 + 8) := rfl
-  obtain ⟨rdi, rsi, -, -, -, -, rsp⟩ := wL_regs
-  obtain ⟨-, -, hwr⟩ := wL_ok
-  refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, ev, tb, hrt1, hN, hfb1, -, hJ1, hAw, hpre⟩ := transform_preAt h hSr hJF hJR hA hm
-  exact .done _ ⟨hpc.1, hpc.2, (g 38).toNat, (g 48).toNat, g 42, ev, tb, σ, lines, hb1, hw0, hwb,
-    rsp_frag hA hrs hm rsp, reg_frame hA hrs hm rdi rfl, reg_frame hA hrs hm rsi rfl, hrt1,
-    fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, hN, hfb1, hJ1, hAw, hpre⟩
+        CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines s.data) st :=
+  (cL_call_room .rfl hp h hSr hJF hJR hA).mono fun _ ⟨h1, h2, b, w, buf, ev, tb, σ, lines, hc, _⟩ =>
+    ⟨h1, h2, b, w, buf, ev, tb, σ, lines, hc⟩
 
 /-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
-`Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops. `transform`'s run is
-`TransformRun` for the sink's job; `J`'s bridge gives the sink's
+`Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops (`Stp`).
+`transform`'s run is `TransformRunIn` for the sink's job, from the runtime `rtC` to `rt'`, its premises at `rt`; `J`'s
+bridge gives the sink's
 clauses and the window's words off its `Fresh` (`SinkReadyAt`), its footprint (`SinkFoot`) and its step
 (`SinkStep`). -/
-theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
+theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker rtC rt) (hw' : Weaker rtC rt')
+    (hp : Placed code k) (h : CommitPre rtC S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    {J : JRel} (htr : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    {J : JRel} (htr : TransformRunIn Stp rtC rt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
-    (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
+    (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt' Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rtC σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
-      (PT rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ AtStop s)
+      (PT rt' σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ Stp s)
         st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p
   have hF := h.2.2.1
@@ -457,7 +493,9 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   obtain ⟨rdi, rsi, -, -, -, -, rsp⟩ := wL_regs
   obtain ⟨hok, hcov, hwr⟩ := wL_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wL ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨σ, lines, ev, tb, hrt1, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_preAt h hSr hJF hJR hA hm
+  obtain ⟨σ, lines, ev, tb, hrt0, ⟨hN1, hft⟩, hfb1, hlb, hJ1, hAw, hpre⟩ := transform_preAt hw h hSr hJF hJR hA hm
+  have hrt1 := hrt0.weak hw'
+  replace h := h.weak hw'
   rw [hb38] at hft hfb1 hlb hJ1 hAw hpre
   have e48 : ∀ d, (gC σT [] [] (cL.envAt k g st.data) d 48).toNat = (g 48).toNat - 1 := fun d => by
     rw [gC_gok σT [] [] _ d 48 (by simp [exOf])]
@@ -468,13 +506,17 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
   have hk1 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem st1.data.dmem :=
     hA.kept.off.trans_kept (hm.kept_ro hA.wf)
-  refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
+  refine (At2.callS (Stp := Stp) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data)
-    (Qc := fun d d' => TransformPost rt Sr σ T pool wp cell { sc with lines := lines }
+    (Pc := fun d => CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b (g 48).toNat (g 42) ev tb σ lines d ∧
+      rtC.Inv σ d.dmem)
+    (Qc := fun d d' => TransformPost rt' Sr σ T pool wp cell { sc with lines := lines }
       (keepArgs m0 msg b (g 48).toNat (g 42)) j H d d' ∧ HoleKept d d') hA hm hpc
-    (htr b (g 48).toNat (g 42) ev tb σ lines) ⟨hb1, hw0, hwb, hrsp, hrdi, reg_frame hA hrs hm rsi rfl,
-      hrt1, fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩ rfl hok
+    (fun d hd => htr b (g 48).toNat (g 42) ev tb σ lines d hd.1 hd.2) ⟨⟨hb1, hw0, hwb, hrsp, hrdi,
+      reg_frame hA hrs hm rsi rfl, hrt0.weak hw, fragSame_leaf h hA hrs (by decide) hm (by decide) hwr,
+      ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩,
+      hrt0.1.1⟩ rfl hok
       fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24,
     u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩, hhole⟩ := hq

@@ -173,7 +173,7 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) {l : Label} 
   refine Eventually.mono (At2.callS hA hm hpc (hres σ1 ⟨BitVec.ofNat 64 cap, p⟩) hPre hi hok (P' := P')
     (H' := Hp σ0 m0) (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ InRange p (size * cap) a ∨
       (st1.data.dmem.get? a).isNone) ?_) fun st2 h => h.imp_left fun h => ⟨_, h⟩
-  intro st2 ⟨σ2, h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hnoO, _, _, hdf2⟩
+  intro st2 ⟨σ2, h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hnoO, _, hhk, hdf2⟩
   have gk : ∀ q ∈ keep7, gC σs [] [(0, o, a), (0, o + 8, b)] (c.envAt k g st.data) st2.data q = g q := fun q hq =>
     hgk _ _ q hq
   have ha' := hga (c.envAt k g st.data) st2.data
@@ -201,7 +201,7 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) {l : Label} 
       (h'.ptr, size * h'.cap.toNat) :: (bs ++ σ0.live)
     rw [List.erase_cons_head]
   have hrt2 : RtOk rt σ0 m0 σ2 st2.data := by
-    refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_,
+    refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_, hrt1.hole.trans hhk,
       hpost.threads.1.trans hrt1.threads.1, hpost.threads.2.trans hrt1.threads.2⟩
     rcases hpost.owns a h with h' | h' | h' | h'
     · exact hrt1.own a h'

@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.Hole
 public import ProverAsm.Commit.X64.Keep.Hold
 public import ProverAsm.Commit.X64.Keep.Stops
 public import ProverAsm.Commit.X64.Keep.Walks
+public import ProverAsm.Commit.X64.Keep.Asserts
 public import ProverAsm.Heavy
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
@@ -21,6 +22,7 @@ fragment (`BuilderK`, `new_call`).
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -65,33 +67,57 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
-theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) g st (rtRel σ0.own))
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
-    (hnew : ∀ st1 : MachineState, Match (c0.envAt k g st.data) w0.S5 st1.data →
+/-- **From the start to `new`'s call**: the asserts of `commit_keeping` on `log_n`, the rate and the message's length.
+Only `log_n < 16` fails one, below `CommitPre`. -/
+theorem c0_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own))
+    {F : Prop} {R : MachineState → Prop} (hR : ∀ st, KeepStop F m0 st → R st)
+    (hnew : ∀ st1 : MachineState, Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data →
       st1.pc = Kraken.Labels.label! newLabel → retOf st1.data = Host.addrOf (k + 3314) →
       Eventually (step1 Host.exe) R st1) :
     Eventually (step1 Host.exe) R st := by
   have hrs : c0.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA w0 ⟨trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
-  obtain ⟨r0, r1, r2, r3, r4⟩ := w0_stop_rsp
-  refine ⟨fun s h => (stop_leaf hp hA hrs h.1 r0 (by decide) h.2.2).mono fun _ h => hR _ h,
-    fun s h => (stop_leaf hp hA hrs h.1 r1 (by decide) h.2.2).mono fun _ h => hR _ h,
-    fun s h => (stop_leaf hp hA hrs h.1 r2 (by decide) h.2.2).mono fun _ h => hR _ h,
-    fun s h => (stop_leaf hp hA hrs h.1 r3 (by decide) h.2.2).mono fun _ h => hR _ h,
-    fun s h => (stop_leaf hp hA hrs h.1 r4 (by decide) h.2.2).mono fun _ h => hR _ h,
+  obtain ⟨r0, -⟩ := w0_stop_rsp
+  obtain ⟨h22, h25, h24, hL, hN, hnl1, hnl64⟩ := start_vals h
+  have hB : proveCommitLoc.logN m0 - 6 < 64 := by unfold codeLogOf at hN; omega
+  have hrate : 1 ≤ proveCommitLoc.rate m0 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hlen : (startG m0 24).toNat = (startG m0 26).toNat * 2 ^ (proveCommitLoc.logN m0 - 6) := by
+    have hF := h.2.2.1
+    have e24 : (startG m0 24).toNat = frameWord m0 1840 := word_frameAt hF.2.2.1 (by omega)
+    have e26 : (startG m0 26).toNat = frameWord m0 2000 := word_frameAt hF.2.2.1 (by omega)
+    rw [e24, e26]
+    exact h.2.2.2.2.2.1.2.2
+  obtain ⟨d1, d2, d3, d4⟩ := start_asserts (env := c0.envAt k (startG m0) st.data) h22 h25 h24 hlen hL hB hrate hnl1
+    hnl64
+  refine ⟨fun s hs => (stop_leaf hp hA hrs hs.1 r0 (by decide) hs.2.2).mono fun _ h' => hR _ ⟨h', .inr fun hz => ?_⟩,
+    fun s hs => (dead hs.2.1.1 d1).elim, fun s hs => (dead hs.2.1.1 d2).elim,
+    fun s hs => (dead hs.2.1.1 d3).elim, fun s hs => (dead hs.2.1.1 d4).elim,
     fun s h => hnew s h.1 h.2.2.1 h.2.2.2, trivial⟩
+  have h15 : ((SBool.cmp .ult .W64 (.var 25) (.lit 15)).or (.cmp .eq .W64 (.var 25) (.lit 15))).eval
+      (c0.envAt k (startG m0) st.data) = true := hs.2.1.1
+  have hv : (startG m0 25) = BitVec.ofNat 64 (proveCommitLoc.logN m0) := by
+    rw [← h25, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hlt := (startG m0 25).isLt
+  rw [h25] at hlt
+  have h15 : (CmpOp.apply .ult .W64 (startG m0 25) (BitVec.ofNat 64 15) ||
+    CmpOp.apply .eq .W64 (startG m0 25) (BitVec.ofNat 64 15)) = true := h15
+  rw [hv, ult_nat hlt (by decide), eq_nat hlt (by decide), Bool.or_eq_true, decide_eq_true_iff,
+    decide_eq_true_iff] at h15
+  have := hz.1
+  omega
 
 /-- **`new`'s call to `cN`**: from `w0`'s leaf at the call, `new`'s contract (with `Sr + 8 ≤ S` bytes of stack)
 returns at `cN` with `PN`, or the run stops. -/
-theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hnew : NewSpec rt Sr lanes) {st st1 : MachineState}
+theorem new_call {rt' : Runtime} (hw : Weaker rt rt') {F : Prop}
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    (hnew : NewSpecAt rt rt' F Sr lanes (2 ^ codeLogOf m0)) {st st1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own))
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
-      (PN rt σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 (rtRel σ0.own)
-        ∨ AtStop st2)
+      (PN rt' σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 (rtRel σ0.own)
+        ∨ KeepStop F m0 st2)
       st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
@@ -175,9 +201,14 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       rfl
     · exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.min_le_right _ _)) (by decide)
     · exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 hnl64) (by decide)
-  refine At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
+  have h57 : proveCommitLoc.logN m0 - 6 + proveCommitLoc.rate m0 ≤ 57 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hargs : NewArgs (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 := new_args h57 hnl1 hnl64
+  replace h := h.weak hw
+  replace hrt1 := hrt1.weak hw
+  refine (At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
-    hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _ _) hpre rfl hok fun st2 hq => ?_
+    hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ =>
+      Or.imp_right fun ⟨h1, h2⟩ => ⟨h1, h2.imp_right fun hn => absurd hargs hn⟩
   obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh, hpw, hhk, hal⟩ := hq
   rw [hrdi] at hbuild hfresh hpw
   refine ⟨CallEff.of_rt_in hpost hk1.rel (fun _ ha => .inl ha) (fun a ha => .inl (outK_own h hS8 ha))
@@ -186,7 +217,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cN] at hq,
     fun q hq => by simp [cN] at hq, fun a ha => .inl (covered_all (gC_gok σN [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl hhk
+    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl hhk
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1344) (n := 328) (by decide) (by rw [hrdi] at ha; exact ha))
       (new_of_fresh hnl), np, up, ups, hbuild,
     fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn,
@@ -219,6 +250,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [rowS_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl64, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt
         (show rowWordsOf (nLanesOf m0) ≤ 64 from Nat.min_le_right _ _) (by decide : 64 < 2 ^ 64))]
+  · show lanes1S.eval (c0.envAt k (startG m0) m0) = _
+    exact lanes1S_eval h24 h25 hL (by unfold codeLogOf at hN; omega) hnl1
 
 end
 

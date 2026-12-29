@@ -8,8 +8,9 @@ public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 # `run`'s trampoline: a block task's allocations
 
 `head_step`: from the task loop's head, a task at or past `written` goes to the padding task
-(`c749`); a task below `written` calls `calloc` for the block's state (`c88`); the failed checks'
-calls of stop entries end the run. `c88_step`: a failed allocation ends the run, else `calloc` for
+(`c749`); a task below `written` calls `calloc` for the block's state (`c88`). The checks of the
+block's instances do not fail: there are at most `512`, up to at most the inputs' end. `c88_step`: a failed allocation
+ends the run, else `calloc` for
 `u` (`c94`). `c94_step`: a failed allocation ends the run, else `block`'s first loop's start
 (`c98`), the claim holding the state and `u`, `u` zeros.
 
@@ -75,34 +76,48 @@ theorem load5 {A : Cut2} (hrs : A.rs = rs9) {g : Nat → BitVec 64} {d : Machine
     (A.envAt k g d).load 5 o 8 = BitVec.ofNat 64 v :=
   load_word (by rw [(base_rs9 hrs).2.1, h21]) (hws _ hq)
 
-/-- The block's instances, as the head computes them. -/
-theorem eval_σ33 (hx : Ok x) {A : Cut2} (hrs : A.rs = rs9) {g : Nat → BitVec 64}
+/-- The block's first instance and the end of its instances, as the head computes them. -/
+theorem eval_ends (hx : Ok x) {A : Cut2} (hrs : A.rs = rs9) {g : Nat → BitVec 64}
     {d : MachineData} (h21 : g 21 = x.c) (hws : ∀ q ∈ x.ws, WordAt d.dmem q.1 8 q.2)
     (ht : (g 25).toNat < x.written) :
-    σ33.eval (A.envAt k g d) = BitVec.ofNat 64 (min 512 (x.nInputs - 512 * (g 25).toNat)) := by
+    firstS.eval (A.envAt k g d) = BitVec.ofNat 64 (512 * (g 25).toNat) ∧
+      endS.eval (A.envAt k g d) = BitVec.ofNat 64 (min x.nInputs (512 * (g 25).toNat + 512)) ∧
+      512 * (g 25).toNat < x.nInputs ∧ 512 * (g 25).toNat + 512 < 2 ^ 64 := by
   have hL : (A.envAt k g d).load 5 16 8 = BitVec.ofNat 64 x.nInputs :=
     load5 hrs h21 hws (o := 16) (by simp [Ctx.ws, runWords])
   have hN : 200 * x.nInputs ≤ 2 ^ 64 := by have := hx.inpNoWrap; unfold NoWrap at this; omega
   have hb : 512 * (g 25).toNat + 512 ≤ x.nInputs + 511 := by
     have := hx.written_eq; omega
-  have hs : g 25 <<< 9 = BitVec.ofNat 64 (512 * (g 25).toNat) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-    omega
-  simp only [σ33, Sym.eval, SBool.eval, BinOp.apply, CmpOp.apply, low, ext, Width.bits,
-    BitVec.setWidth_eq, hL]
+  have hs : firstS.eval (A.envAt k g d) = BitVec.ofNat 64 (512 * (g 25).toNat) := by
+    have h : g 25 <<< 9 = BitVec.ofNat 64 (512 * (g 25).toNat) := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+      omega
+    simp only [firstS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+    exact h
   have hN' : x.nInputs < 2 ^ 64 := by omega
   have hT : 512 * (g 25).toNat + 512 < 2 ^ 64 := by omega
-  have hs' : (A.envAt k g d).vars 25 <<< shiftCount Width.W64 9#64 =
-      BitVec.ofNat 64 (512 * (g 25).toNat) := hs
+  refine ⟨hs, ?_, by omega, hT⟩
   have hu : (BitVec.ofNat 64 x.nInputs).ult (BitVec.ofNat 64 (512 * (g 25).toNat + 512)) =
       decide (x.nInputs < 512 * (g 25).toNat + 512) := by
     simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hN', Nat.mod_eq_of_lt hT]
-  rw [hs', ← BitVec.ofNat_add, hu]
-  by_cases hc : x.nInputs < 512 * (g 25).toNat + 512 <;> simp only [hc, decide_true,
-      decide_false, Bool.false_eq_true, ↓reduceIte] <;>
-    apply BitVec.eq_of_toNat_eq <;>
-    simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits] <;> omega
+  simp only [endS, Sym.eval, SBool.eval, BinOp.apply, CmpOp.apply, low, ext, Width.bits,
+    BitVec.setWidth_eq, hL, hs]
+  rw [← BitVec.ofNat_add, hu]
+  by_cases hc : x.nInputs < 512 * (g 25).toNat + 512
+  · rw [decide_eq_true hc, ite_eq_left rfl, Nat.min_eq_left (Nat.le_of_lt hc)]
+  · rw [decide_eq_false hc, ite_eq_right Bool.false_ne_true, Nat.min_eq_right (Nat.not_lt.1 hc)]
+
+/-- The block's instances, as the head computes them. -/
+theorem eval_σ33 (hx : Ok x) {A : Cut2} (hrs : A.rs = rs9) {g : Nat → BitVec 64}
+    {d : MachineData} (h21 : g 21 = x.c) (hws : ∀ q ∈ x.ws, WordAt d.dmem q.1 8 q.2)
+    (ht : (g 25).toNat < x.written) :
+    σ33.eval (A.envAt k g d) = BitVec.ofNat 64 (min 512 (x.nInputs - 512 * (g 25).toNat)) := by
+  obtain ⟨h1, h2, h3, h4⟩ := eval_ends (k := k) hx hrs h21 hws ht
+  simp only [σ33, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, h1, h2]
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits]
+  omega
 
 /-- **A walk that ends at a call of the allocator with the claim holding `bs`**: what it left, and `Next` in every state that the
 call's return allows, with the blocks that the claim then holds. -/
@@ -110,28 +125,19 @@ def AtCall (x : Ctx) (tb : BitVec 64) (bs : List (BitVec 64 × Nat)) (Next : Lis
     (st st1 : MachineState) : Prop :=
   x.Ran bs st st1 ∧ AllocCall x.rt x.S tb x.R x.W x.m0 bs st1 Next
 
-/-- **From the head**: the padding task, the first allocation, or a stop entry. -/
+/-- **From the head**: the padding task, or the first allocation. -/
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth)) :
-    Eventually (x.tr []) (fun st' ↦ AtStop st' ∨
+    Eventually (x.tr []) (fun st' ↦
       (∃ g', At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ x.Ran [] st st') ∨
       (g 25).toNat < x.written ∧ AtCall x tb [] (fun bs st2 ↦
         ∃ g', At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs) g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) st st') st := by
   obtain ⟨hB, ht, hcol, hdf⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) wHead
-    ⟨trivial, trivial, trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inl (head_749 hx hA hm hc hpc))),
-    fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_hstop.1 (by decide) hpc).monoR
-      fun _ h ↦ .inl h,
-    fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_hstop.2 (by decide) hpc).monoR
-      fun _ h ↦ .inl h,
-    fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  let env := head.envAt k g st.data
-  -- the task is below `written`
-  have hwr : (g 25).toNat < x.written := by
-    have h := hc.2.2.1
+  -- a task that does not go to the padding is below `written`
+  have below : (SBool.not (.cmp .ult .W64 (.var 25) (.load 6 0 8))).eval (head.envAt k g st.data) = false →
+      (g 25).toNat < x.written := fun h ↦ by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
       Bool.not_eq_false'] at h
     rw [load_word (a := x.w) (by show g 22 + _ = _; rw [f22, BitVec.add_zero]) (hws _ w_mem)] at h
@@ -142,6 +148,30 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
       exact this
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at h
     exact h
+  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 []) (cuts := cuts) (jt := jumpTable code) wHead
+    ⟨trivial, trivial, trivial, rfl, trivial⟩ ?_
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (head_749 hx hA hm hc hpc)),
+    fun _ ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun _ ⟨_, hc, _⟩ ↦ (?_ : False).elim,
+    fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- the block's first instance is not past the end
+    obtain ⟨h1, h2, h3, h4⟩ := eval_ends (k := k) (A := head) (d := st.data) hx rfl f21 hws (below hc.2.1)
+    have h : (endS.eval (head.envAt k g st.data)).ult (firstS.eval (head.envAt k g st.data)) = true := by
+      have h := hc.1
+      simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq] at h
+      exact h
+    rw [h1, h2] at h
+    simp only [BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq] at h
+    omega
+  · -- the block has at most `512` instances
+    have h : (!(σ33.eval (head.envAt k g st.data)).ult (BitVec.ofNat 64 513)) = true := by
+      have h := hc.1
+      simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq] at h
+      exact h
+    rw [eval_σ33 hx rfl f21 hws (below hc.2.2.1)] at h
+    simp only [BitVec.ult, BitVec.toNat_ofNat, Bool.not_eq_true', decide_eq_false_iff_not] at h
+    omega
+  let env := head.envAt k g st.data
+  have hwr : (g 25).toNat < x.written := below hc.2.2.1
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_hcall.1
   have hWs : ∀ a, InLim env [(4, 0, 1320)] a → scratchRet x.m0 x.S a := fun a h ↦ hx.limFrame rfl f20 h
   have hk1 : KeptOff x.Oth x.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
@@ -150,9 +180,9 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
   have hrdi : reg st1.data .rdi = 102400#64 := hm.regs .rdi (.lit 102400) chk_hcall.2.2.1
   have hrsi : reg st1.data .rsi = 1#64 := hm.regs .rsi (.lit 1) chk_hcall.2.2.2.1
   have hn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = blockBytes := by rw [hrdi, hrsi]; rfl
-  refine .done _ (.inr (.inr ⟨hwr, ⟨hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩,
+  refine .done _ (.inr ⟨hwr, ⟨hW.mono fun a h ↦ .inr (.inl (hWs a h)), hm.kept_ro hA.wf⟩,
     .calloc (hx.heapCall hr hk1 (hm.df.trans hdf)) hpc.1 (by rw [hn]; decide) fun st2 bs' hq ↦
-      ⟨gC σ88 [(.rax, 32)] [] env st2.data, ?_, rfl⟩⟩))
+      ⟨gC σ88 [(.rax, 32)] [] env st2.data, ?_, rfl⟩⟩)
   refine At2.call_result (B := c88) (σ := σ88) (res := [(.rax, 32)]) (resM := []) (p := 9) (lim := [(4, 0, 1320)])
     (clim := []) (cp := []) (Qc := fun _ d ↦ d = st2.data) (Rc := fun q ↦ scratch st1.data x.S' q ∨ ¬ AllocRd x.S x.R x.W x.m0 [] q)
     hA hm rfl chk_hcall.2.2.2.2 (hq.1.pc.trans hpc.2) hq.1.rsp rfl fun st3 h3 ↦ ?_
@@ -180,7 +210,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
 /-- **After the first allocation**: a failed one ends the run, else `calloc` for `u`. -/
 theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs) g st (rtRel x.Oth)) :
-    Eventually (x.tr bs) (fun st' ↦ AtStop st' ∨ AtCall x tb bs (fun bs' st2 ↦
+    Eventually (x.tr bs) (fun st' ↦ FailStop st' ∨ AtCall x tb bs (fun bs' st2 ↦
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) st st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
@@ -230,7 +260,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
 /-- **After the second allocation**: a failed one ends the run, else `block`'s first loop's start. -/
 theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs) g st (rtRel x.Oth)) :
-    Eventually (x.tr bs) (fun st' ↦ AtStop st' ∨ x.Ran bs st st' ∧
+    Eventually (x.tr bs) (fun st' ↦ FailStop st' ∨ x.Ran bs st st' ∧
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = blks g') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB

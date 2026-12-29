@@ -123,7 +123,7 @@ theorem apart_got {a : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap a n) (hg 
     omega
 
 /-- A range within the stack object is apart from what the stack object is apart from. -/
-theorem apart_frame (he : EntryHyp c x R) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ frameSize + 8)
+theorem apart_frame (he : EntryBase c x R) {o n : Nat} (hn : 0 < n) (hon : o + n ≤ frameSize + 8)
     {a : BitVec 64}
     {m : Nat} (hap : Apart (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) a m) :
     Apart (c.base + BitVec.ofNat 64 o) n a m := by
@@ -138,10 +138,10 @@ theorem apart_frame (he : EntryHyp c x R) {o n : Nat} (hn : 0 < n) (hon : o + n 
 theorem Apart.symm' {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := Or.symm h
 
 /-- **The entry's regions**: not wrapping, data memory, the writable ones apart from the others. -/
-theorem entry_wf (he : EntryHyp c x R) :
+theorem entry_wf (he : EntryBase c x R) :
     (entry.envAt c.k (gE c) c.m0).WFRo := by
   obtain ⟨⟨hsi, hso, hsj, -, hio, hij, -, hoj, -, -⟩, hnwS, hnwi, hnwo, hnwj, -⟩ := objs_apart he
-  obtain ⟨-, -, -, -, ⟨hgs, -⟩, -⟩ := he.rt
+  have hgs := he.got.1
   have hfree : "free" ∈ runtimeSyms := by decide
   have hmemcpy : "memcpy" ∈ runtimeSyms := by decide
   have hnwg1 := (hgs _ hfree).2.1
@@ -217,7 +217,7 @@ theorem entry_wf (he : EntryHyp c x R) :
     exact this
 
 /-- The entry's regions miss the outer memory. -/
-theorem entry_out (he : EntryHyp c x R) :
+theorem entry_out (he : EntryBase c x R) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (entry.regions (gE c))[r]? = some (b, n) →
       ∀ i < n, ¬ c.Out (b + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, -, -, -, -, -, hib, -, hob, hjb⟩, -, hnwi, hnwo, hnwj, hnwb⟩ := objs_apart he
@@ -247,10 +247,10 @@ theorem entry_out (he : EntryHyp c x R) :
   · exact hheld.2 h1
 
 /-- The GOT slots' words at the entry. -/
-theorem entry_words (he : EntryHyp c x R) :
+theorem entry_words (he : EntryBase c x R) :
     ∀ w ∈ gotW, ∀ i < w.n, c.m0.dmem.get? ((entry.envAt c.k (gE c) c.m0).base w.r +
       BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (entry.envAt c.k (gE c) c.m0)) i) := by
-  obtain ⟨-, -, -, -, ⟨hgs, -⟩, -⟩ := he.rt
+  have hgs := he.got.1
   have hslot : ∀ l ∈ runtimeSyms, ∀ i < 8, c.m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       some (byteOf (Kraken.label! l).toBitVec i) := fun l hl i hi ↦ by
     obtain ⟨⟨hm, hv⟩, -, -⟩ := hgs l hl
@@ -266,7 +266,7 @@ theorem entry_words (he : EntryHyp c x R) :
     exact hslot "memcpy" (by decide) i hi
 
 /-- **The entry**: the caller's state at the entry's address is at `entry`. -/
-theorem entry_at (he : EntryHyp c x R) :
+theorem entry_at (he : EntryBase c x R) :
     At2 c.k c.m0 frameSize c.Out NoH entry (fun _ _ ↦ True) (gE c) ⟨c.m0, Host.addrOf c.k⟩ :=
   At2.entry2 (entry_wf he) (entry_words he) (entry_out he) trivial
 
@@ -282,7 +282,7 @@ theorem gC_low [Kraken.Labels] (env : Env) (d : MachineData) {j : Nat} (hj : j <
   interval_cases j <;> rfl
 
 /-- A byte of `n` from the frame's offset `o` is a byte of the stack object. -/
-theorem stack_of_frame (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize + 8)
+theorem stack_of_frame (he : EntryBase c x R) {o n : Nat} (hon : o + n ≤ frameSize + 8)
     {p : BitVec 64} (h : InRange (c.base + BitVec.ofNat 64 o) n p) :
     InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) p := by
   have := he.rsp
@@ -301,14 +301,14 @@ theorem stack_of_frame (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameS
 failure. -/
 theorem entry_final (G : Hyps PR C c x R) :
     Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
-  have he := G.he
+  have he := G.he.toEntryBase
   have hA := (entry_at he).toRel (rel := rtRel c.σ₀.own)
   refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : entry.rs[0]? = some (17, frameSize + 8) := rfl
   have hfs : frameSize = 912 := rfl
   have := he.rsp
   have hbt := Ctx.base_toNat he
-  obtain ⟨hstk, hinv, hla, -, hgot, -⟩ := he.rt
+  obtain ⟨hstk, hinv, hla, -, hgot, -⟩ := G.he.rt
   have hn0 : RtNow c c.σ₀ c.m0.dmem := ⟨hinv, hla, hgot, fun _ h ↦ .inl h⟩
   have hrt0 : Rt c [] c.m0.dmem c.m0.dmem := ⟨c.σ₀, hn0, List.nodup_nil, fun _ h ↦ by cases h⟩
   obtain ⟨-, hk1, hsame⟩ := leaf_rt he rfl hA hm (lim := [(0, 0, frameSize)]) (by heavy_decide)
@@ -370,7 +370,8 @@ theorem entry_final (G : Hyps PR C c x R) :
       rcases hq with rfl | rfl
       · exact callerObj_frame he hn1 hk1 hrsp1 (o := 48) (n := 296) (by omega) (by omega)
           (by omega) _ (List.mem_singleton_self _)
-      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1, he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
+      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1,
+          he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
           fun i hi ↦ ⟨fun h ↦ (held_outp he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
         exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
     · rw [hrdi, hrdx]
@@ -385,11 +386,11 @@ theorem entry_final (G : Hyps PR C c x R) :
       exact ⟨h4, fun h ↦ h3 (hscr p h), fun h ↦ h3 (hres p h), h1⟩
     · -- The read-only data: apart from the whole stack at the entry, kept by the frame's writes.
       rw [hrdi, hrdx]
-      refine he.statics.frame hframe (fun p hp ↦ hscr p hp) fun o' ho' p hp ↦ ?_
+      refine G.he.statics.frame hframe (fun p hp ↦ hscr p hp) fun o' ho' p hp ↦ ?_
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho'
       rcases ho' with rfl | rfl
       · exact .inl (hres p hp)
-      · exact .inr ⟨(c.outp, 32), by simp [Ctx.objs], hp⟩
+      · exact .inr ⟨(c.outp, 32), by simp [Ctx.written], hp⟩
   -- The call.
   have hfx' : ∀ d, Fixed c.m0 frameSize (gC [] [] resS (entry.envAt c.k (gE c) c.m0) d) :=
     fun d ↦ ⟨fun r ↦ (gC_low _ d (by cases r <;> decide)).trans (hA.fixed.regs r), hA.fixed.ret,
@@ -427,7 +428,7 @@ theorem entry_final (G : Hyps PR C c x R) :
       by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he rfl (hfx' _),
       fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
         (h.elim id False.elim)),
-      hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1,
+      hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, c.σ₀, s1.data, σ', hn1.2.2.2,
       hk1, hn2, hpost⟩
     -- The call's writes: the slot and the output's `length` and `fault_pc`.
     rcases h with h | h | h

@@ -21,7 +21,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The ghosts past the gather that every cut keeps: `keepL` and `PostW`'s. -/
-def postKeep : List Nat := keepL ++ [1006, 1007, 1040, 1043, 1117]
+def postKeep : List Nat := keepL ++ [1006, 1007, 1040, 1043, 1117, 107]
 
 /-- The groups' count, as `cC1` computes it in RBX: `n & 60`, 32 bits. -/
 def grSym : Sym := .bin .and .W32 (.un .trunc .W32 (.var 1006)) (.lit 60)
@@ -64,7 +64,8 @@ gather writes the loop's slots and the 4-way lanes. -/
 def M1Ok (q : Nat) (lv : List Leaf) : Bool :=
   lv.all fun lf => lf.stop == .at 502 &&
     lf.S.reg .rax == some (.lit 8) && lf.S.reg .rcx == some (.label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142") &&
-    lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rbx == some (.var 101) && lf.S.reg .r14 == some (.var 114) &&
+    lf.S.reg .rsp == some (.ptr 0 8) && lf.S.reg .rbx == some (.var 101) && lf.S.reg .rbp == some (.var 107) &&
+    lf.S.reg .r14 == some (.var 114) &&
     lf.S.reg .r12 == some (.ptr 0 (10000 + 800 * q)) &&
     (List.finRange 25).all (fun i => (List.range 4).all fun j => locHas lf.S inLoc[i] j (grLane q j i)) &&
     (List.finRange 5).all (fun x => (List.range 4).all fun j =>

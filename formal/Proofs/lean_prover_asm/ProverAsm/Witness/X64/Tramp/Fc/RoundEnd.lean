@@ -226,19 +226,18 @@ theorem end_call (hx : Ok x) (hlanes : FcLanesSpec x.rt x.S') {g : Nat → BitVe
   · exact .inl (covered_all (gC_gok _ _ _ _ _) hcov h)
   · exact .inr (.inl h)
 
-/-- What a round's end reaches: the next round's start, the frees, or a stop entry. -/
+/-- What a round's end reaches: the next round's start, or the frees. -/
 def EndR [Kraken.Labels] (x : Ctx) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
   (∃ g', At2 k x.m0 48 x.Out (Hb x) c725 (P725 x) g' st' (rtRel x.Oth) ∧ (g' 38).toNat = (g 38).toNat + 1 ∧
-    SameT g g') ∨ (∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g') ∨
-    AtStop st'
+    SameT g g') ∨ ∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g'
 
 /-- **After a `lanes` call** (`c879`): on to the next round or the frees. -/
 theorem c879_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hb x) c879 (P853 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g)) (EndR x k g) st := by
   refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl rfl hA.p.1.1.1 (blks g)) (cuts := cuts) (jt := jumpTable code) w879 ⟨trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.inl (end_27 hx (.inr rfl) hA hm hpc w879_within
-      w879_edge27 w879_cov27 ((cond24 hc).mpr rfl)))),
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (end_27 hx (.inr rfl) hA hm hpc w879_within
+      w879_edge27 w879_cov27 ((cond24 hc).mpr rfl))),
     fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (end_next hx (.inr rfl) hA hm hpc w879_within
       w879_edge725 w879_cov725 fun h ↦ absurd ((cond24 hc).mp h) (by decide))), trivial⟩
 
@@ -256,8 +255,8 @@ theorem c853_step (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.
       (c853.dirty ++ endL).all (covered [] [] c853 c27) = true →
       Match env S st2.data → CondsOk env ((SBool.cmp .eq .W64 (.var 38) (.lit 24), b) :: rest) →
       b = true → st2.pc = Host.addrOf (k + 27) → Eventually (x.tr (blks g)) (EndR x k g) st2 :=
-    fun hw he hc hm hcs hb hpc ↦ .done _ (.inr (.inl (end_27 hx (.inl rfl) hA hm hpc hw he hc
-      ((cond24 hcs).mpr hb))))
+    fun hw he hc hm hcs hb hpc ↦ .done _ (.inr (end_27 hx (.inl rfl) hA hm hpc hw he hc
+      ((cond24 hcs).mpr hb)))
   have l725 : ∀ {S : SState} {b : Bool} {rest : List (SBool × Bool)} {st2 : MachineState},
       writesWithin S endL = true → edgeOkF 18 σNext c853 c725 9 S endL = true →
       (c853.dirty ++ endL).all (covered σNext [] c853 c725) = true →
@@ -347,23 +346,21 @@ theorem c853_step (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x.
           hpc2, trivial⟩
 
 /-- **The round loop**: from a round's start (`c725`), by induction on the rounds left, the frees
-(`c27`) with the slot's `25` rounds done, or a stop entry. -/
+(`c27`) with the slot's `25` rounds done. -/
 theorem round_loop (hp : Placed code k) (hx : Ok x) (hlin : FcLinearSpec x.rt k)
     (hchi : FcChiSpec x.rt k) (hlanes : FcLanesSpec x.rt x.S') (n : Nat) :
     ∀ (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hb x) c725 (P725 x) g st (rtRel x.Oth) → 24 - (g 38).toNat ≤ n →
       Eventually (x.tr (blks g)) (fun st' ↦
-        (∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g') ∨ AtStop st') st := by
+        ∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g') st := by
   induction n with
   | zero => ?_
   | succ n ih => ?_
   all_goals
     intro g st hA hn
-    refine (c725_step hx hlin hA).bindR fun s1 h1 ↦ h1.elim (fun hA1 ↦
-      (c730_step hp hx hA1).bindR fun s2 hA2 ↦ (c774_step hx hchi hA2).bindR fun s3 h3 ↦
-        h3.elim (fun hA3 ↦ (c853_step hp hx hlanes hA3).bindR fun s4 h4 ↦ ?_)
-          (fun h ↦ .done _ (.inr h))) (fun h ↦ .done _ (.inr h))
-    rcases h4 with ⟨g', hA', h38, h25⟩ | ⟨g', hA', h25⟩ | h
+    refine (c725_step hx hlin hA).bindR fun s1 hA1 ↦ (c730_step hp hx hA1).bindR fun s2 hA2 ↦
+      (c774_step hx hchi hA2).bindR fun s3 hA3 ↦ (c853_step hp hx hlanes hA3).bindR fun s4 h4 ↦ ?_
+    rcases h4 with ⟨g', hA', h38, h25⟩ | ⟨g', hA', h25⟩
     · have hle : (g' 38).toNat ≤ 24 := hA'.p.2.1.2.1
       have h38' : (g' 38).toNat = (g 38).toNat + 1 := h38
       have h25' : SameT g g' := h25
@@ -371,9 +368,8 @@ theorem round_loop (hp : Placed code k) (hx : Ok x) (hlin : FcLinearSpec x.rt k)
       | exact absurd hn (by
           show ¬ 24 - (g 38).toNat ≤ 0
           omega)
-      | exact h25'.2 ▸ (ih g' s4 hA' (by omega)).monoR fun st' h ↦ h.imp_left fun ⟨g'', h1, h2⟩ ↦ ⟨g'', h1, h25'.trans h2⟩
-    · exact .done _ (.inl ⟨g', hA', h25⟩)
-    · exact .done _ (.inr h)
+      | exact h25'.2 ▸ (ih g' s4 hA' (by omega)).monoR fun st' ⟨g'', h1, h2⟩ ↦ ⟨g'', h1, h25'.trans h2⟩
+    · exact .done _ ⟨g', hA', h25⟩
 
 end
 

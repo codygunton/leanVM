@@ -34,7 +34,8 @@ theorem build_pad {kt Sr Ss Sd : Nat} (hp : NativeRustcX64.Placed pe k)
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) (hsort : IpnsortHoleSpec rt Ss) :
     Eventually (step1 Host.exe) (fun s => (rspOf s.data = rspOf m0 ∧ ∃ base n σ, PadReady k rt S T tb base n σ s ∧
       Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 118)⟩ :=
-  cut_ready hp h hO (build_1038 hp hpT h (by omega) (by omega) hmal htls hplt hd h40 (by omega) hbud hal hfree hres hsort)
+  cut_ready hp h hO (build_1038 hp hpT h.held.1 (by omega) (by omega) hmal htls hplt hd h40 (by omega)
+    hbud hal hfree (.of_spec hres) (.of_spec hsort))
 
 /-- **The build from its start (118) to the first zeroed chunk** on the inline route (1226); or the publication's start (1066); or 1552 with no word; or
 a stop. -/

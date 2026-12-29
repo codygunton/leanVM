@@ -9,16 +9,15 @@ import ProverAsm.Heavy
 # `ExecRepr`'s instance: the pinned build's `Execution` and Keccak lanes in memory
 
 `runRepr`: a run of 296 bytes as `cpu::Execution` lies in memory (`RunAt`, `Statement.ExecutionAt`'s offsets), its trace
-a
-`cpu::trace::Trace` (`RunTrace`, `Contract.Layout.TraceAt`), and the lanes of the `KECCAK` steps, 200 bytes each. The
-run's
-heap blocks are its pages, their `Vec`'s buffer, its unconstrained reads' buffer and its trace's blocks, in the order of
-`BuildArgs.taken` and `traceBlocks` (`runBlocks`).
+a `cpu::trace::Trace` (`RunTrace`, `Contract.Layout.TraceAt`), and the lanes of the `KECCAK` steps, 200 bytes each. The
+run's heap blocks are its pages, their `Vec`'s buffer, its unconstrained reads' buffer and its trace's blocks, in the
+order of `BuildArgs.taken` and `traceBlocks` (`runBlocks`).
 
 `ExecRepr.execAt_move` moves the 296 bytes to any address, so `RunAt` cannot say that they do not wrap around, which
-`CellsAt`
-and `RowsAt` say of their own structs. `RunAt` is those layouts without that clause (`RowsBody`, `TraceBody`), and the
-clause comes back from the 296 bytes' own `NoWrap` (`TraceBody.traceAt`).
+`CellsAt` and `RowsAt` say of their own structs. `RunAt` is those layouts without that clause (`RowsBody`, `TraceBody`).
+
+The proofs use the weaker `runRepr`, `RunAt` and `TraceBody`: the counts' buffer has the alignment `4`, as in
+`TraceAt`. `TraceBody.traceAt` gets the clause back from the 296 bytes' own `NoWrap`.
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -324,6 +323,7 @@ def runRepr (Block : Type) : ExecRepr RunTrace Block where
 
 end
 
+#guard_axioms RunAt.move
 #guard_axioms RunAt.move
 #guard_axioms runRepr
 

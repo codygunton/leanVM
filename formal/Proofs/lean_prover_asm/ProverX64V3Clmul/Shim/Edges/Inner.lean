@@ -71,7 +71,7 @@ theorem inner_skip (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i j : Nat} {
   exact { hA with p := ⟨htodo ▸ hp, hcol⟩ }
 
 /-- **A column's `free`**: the column's call leaf to the cut past it. -/
-theorem inner_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
+theorem inner_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
     {L : LoopIdx} {st : Bool} {i j : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i j) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lInnerHead L st).envAt c.k g s.data) S s1.data)
@@ -151,7 +151,7 @@ theorem left_test {i j : Nat} {g : Nat → BitVec 64} (hcol : ColAt r i j g) {A 
   rw [eval_cmp, eval_sub, h44, eval_lit, eval_lit]
 
 /-- **To the next column.** -/
-theorem inner_next (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
+theorem inner_next (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i j : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lInner a ret st) (PCol C c x r st i j) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lInner a ret st).envAt c.k g s.data) S s1.data)
@@ -219,7 +219,7 @@ theorem inner_next (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
     · exact alias_col rfl (by rw [h45, h46])
 
 /-- **Past the columns.** -/
-theorem inner_cols (he : EntryHyp c x R) {L : LoopIdx} {st : Bool}
+theorem inner_cols (he : EntryBase c x R) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i j : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lInner a ret st) (PCol C c x r st i j) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lInner a ret st).envAt c.k g s.data) S s1.data)

@@ -219,7 +219,7 @@ theorem lock_pt (he : Entry c) (h : HeadS c tb d1 s) (R : RealAt rt c tb off Sh 
   have E := lock_entry he h R hv hm hn hT hvt
   exact
     { two := hT
-      entry := E
+      entry := ⟨_, E⟩
       top := by rw [n1, hN]; omega
       low := by rw [n1]; omega
       align := by rw [n1]; omega

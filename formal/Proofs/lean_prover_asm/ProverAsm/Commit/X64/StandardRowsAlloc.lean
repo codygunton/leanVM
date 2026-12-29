@@ -17,6 +17,7 @@ From `b18` with the basis written (`AtB18`) to `memcpy`'s return (`AtB26`): the 
 namespace ProverAsm.Commit.X64.Standard
 
 open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Ntt.AdditiveNttF64Standard
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 
 @[expose] public section
@@ -142,7 +143,7 @@ section
 variable [Kraken.Labels] [Host]
 
 /-- **At the rows' `malloc`'s return** (`b20`), with the runtime at `σ`, at `σ1` before the call. -/
-structure AM2 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ1 : RtState)
+structure AM2 (k : Nat) (rt : Runtime) (F : Prop) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ1 : RtState)
     (B : BitVec 64) (σ : RtState) (st : MachineState) : Prop extends Core rt S σ0 dim m0 σ st.data where
   pc : st.pc = Host.addrOf (k + b20Offset)
   slotB : W st.data.dmem (fbase m0 + BitVec.ofNat 64 8) B
@@ -154,7 +155,7 @@ structure AM2 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0
   r12 : reg st.data .r12 = BitVec.ofNat 64 (8 * dim)
   r15 : reg st.data .r15 = reg m0 .rdi
   live1 : σ1.live = (B, 8 * dim) :: σ0.live
-  res : MallocRes σ0 σ1 σ m0 (reg st.data .rax) (8 * nOf dim)
+  res : MallocRes F σ0 σ1 σ m0 (reg st.data .rax) (8 * nOf dim)
 
 end
 
@@ -167,9 +168,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
   {B : BitVec 64}
 
 /-- **From `b18` to the rows' `malloc`'s return.** -/
-theorem alloc2_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmal : MallocSpec rt Sc)
+theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0)
+    {Sc : Nat} (hmal : MallocTo rt rt' F Sc (8 * nOf dim))
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AtB18 k rt S σ0 dim m0 σ B st) :
-    Eventually (step1 Host.exe) (fun s => ∃ σ', AM2 k rt S σ0 dim m0 σ B σ' s) st := by
+    Eventually (step1 Host.exe) (fun s => ∃ σ', AM2 k rt' F S σ0 dim m0 σ B σ' s) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS
@@ -241,12 +243,13 @@ theorem alloc2_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    by rw [hdi8]; omega, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨σ', hal⟩, hdf3⟩ => ?_
+    hdi8, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+  replace ht2 := ht2.weak hw
+  replace c := c.weak hw
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
     rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
-  rw [hdi8] at hal
   refine .done _ ⟨σ', {
     rsp := by rw [hrsp3, hrsp2, fbase_eq]
     traj := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
@@ -280,7 +283,7 @@ theorem alloc2_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     live1 := h.live
     res := by
       rcases hal.2 with ⟨h0, hl'⟩ | ⟨h0, hh, hal', hl'⟩
-      · exact .inl ⟨h0, hl'⟩
+      · exact .inl ⟨h0, hfull h0, hl'⟩
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl'⟩
         rcases (hh.2.2 i hi).1 with h' | h' | h'
         · exact ht2.own _ h'
@@ -337,9 +340,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
   {B : BitVec 64}
 
 /-- **From the rows' `malloc`'s return to `memcpy`'s**, or `handle_error` when the block is null. -/
-theorem copy_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmc : MemcpySpec Sc)
-    (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AM2 k rt S σ0 dim m0 σ1 B σ st) :
-    Eventually (step1 Host.exe) (fun s => (∃ P, AtB26 k rt S σ0 dim m0 σ B P s) ∨ AtStop s) st := by
+theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmc : MemcpySpec Sc)
+    (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AM2 k rt F S σ0 dim m0 σ1 B σ st) :
+    Eventually (step1 Host.exe) (fun s => (∃ P, AtB26 k rt S σ0 dim m0 σ B P s) ∨
+      (AtStop s ∧ F ∧ AllocStop s)) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS
@@ -367,9 +371,13 @@ theorem copy_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmc 
     have ht1 : Traj rt S σ0 m0 σ s1.data.dmem := hd1 ▸ h.traj
     refine exec_at (b140_in_code.trans hp.1 (by simp [b140])) stop2.run
       (frame_wf c ht1 (Host.addrOf (k + b140Offset + b140.length)).toBitVec) (fun _ _ => rfl)
-      (hpc1.trans (hp.label label_110_at)) (frame_match hrsp1 _) fun s' _ hpc' => ?_
+      (hpc1.trans (hp.label label_110_at)) (frame_match hrsp1 _) fun s' hm' hpc' => ?_
     rw [stop2_exit] at hpc'
-    exact .done _ (.inr ⟨_, by simp [stopEntries], hpc'.1⟩)
+    have hF : F := by
+      rcases h.res with ⟨-, h', -⟩ | ⟨h', -⟩
+      · exact h'
+      · exact absurd hP0 h'
+    exact .done _ (.inr (stop_alloc hF hpc'.1 (hm'.regs .rdi _ stop2_rdi)))
   simp only [hP0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   set P := reg st.data .rax with hPdef
   obtain ⟨hPne, hPnw, hPfr, hPal, hlive⟩ : P ≠ 0 ∧ NoWrap P (8 * nOf dim) ∧

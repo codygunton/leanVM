@@ -50,26 +50,33 @@ theorem workerMem_mapped (h : PoolReady σ T pool wp cell sc d) (hl : LiveMapped
   · exact ((h.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hq)).1
   · exact (hs h2).1 q (.inl hq)
 
-/-- **The memory that a dispatch reads, with the hole owned.** -/
-theorem sharedApart_hole (h : SharedApart σ S pool wp T cell sc rs m ro) (hp : PoolReady σ T pool wp cell sc m.dmem)
-    (hl : LiveMapped σ m.dmem) (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) :
+/-- **What a dispatch reads and the threads use is data memory** where the pool is ready and a worker can start. -/
+theorem poolBytes_mapped_of (hp : PoolReady σ T pool wp cell sc d) (hl : LiveMapped σ d) (hs : StartReady σ T sc.tbs d)
+    :
+    ∀ q, DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q → (d.get? q).isSome := fun _ hq ↦
+  hq.elim (fun hq ↦ ProverAsm.Runtime.PoolReady.reads_mapped hp (.inl hq)) (workerMem_mapped hp hl hs)
+
+/-- **The memory that a dispatch reads, with the hole owned.** `hm`: it is data memory (`poolBytes_mapped_of`). -/
+theorem sharedApart_hole (h : SharedApart σ S pool wp T cell sc rs m ro)
+    (hm : ∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → (m.dmem.get? q).isSome)
+    (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) :
     SharedApart (withHole σ d0) S pool wp T cell sc rs m ro := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun hT q hq ↦ ?_, h6⟩
   · obtain ⟨a, b, c⟩ := h4 q hq
-    exact ⟨a, not_own_withHole hn (hq.elim (fun hq ↦ ProverAsm.Runtime.PoolReady.reads_mapped hp (.inl hq))
-        (workerMem_mapped hp hl h6)) b, c⟩
+    exact ⟨a, not_own_withHole hn (hm q hq) b, c⟩
   · obtain ⟨a, b, c⟩ := h5 hT q hq
     exact ⟨a, not_own_withHole hn ((h6 hT).1 q (.inr hq)) b, c⟩
 
 /-- **A fragment's frame, with the hole owned**: the frame and the return address's 8 bytes below it are mapped. -/
 theorem fragmentFrame_hole {size : Nat} (h : FragmentFrame σ pool wp cell T sc S size rs m ro) (hS : 8 ≤ S)
-    (hr : RtPre rt S σ m) (hp : PoolReady σ T pool wp cell sc m.dmem)
+    (hr : RtPre rt S σ m)
+    (hm : ∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → (m.dmem.get? q).isSome)
     (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) :
     FragmentFrame (withHole σ d0) pool wp cell T sc S size rs m ro := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
   refine ⟨h1, h2, h3, fun i hi ↦ ⟨not_own_withHole hn ?_ (h4 i hi).1, (h4 i hi).2⟩,
-    sharedApart_hole h5 hp hr.2.2.1.2.2 hn, h6, h7, h8⟩
+    sharedApart_hole h5 hm hn, h6, h7, h8⟩
   by_cases h8i : i < 8
   · refine mapped_of_scratchRet hr.1 (?_ : scratchRet m S _)
     have := hr.1.1

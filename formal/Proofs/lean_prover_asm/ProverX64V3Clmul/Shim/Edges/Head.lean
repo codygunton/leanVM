@@ -51,7 +51,7 @@ theorem Run.nameB_cons {r : Run} {i : Nat} (h : r.ef i 0 ≠ 0) :
   simp only [Run.nameB, vecBlock, h, ↓reduceIte]
 
 /-- **No block for the name**: the head's leaf at the name's cut. -/
-theorem head_skip (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
+theorem head_skip (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lHead L st).envAt c.k g s.data) S s1.data)
@@ -79,7 +79,7 @@ theorem head_skip (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st 
   rwa [gOf_nil] at h
 
 /-- **The name's `free`**: the head's call leaf to the name's cut. -/
-theorem head_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
+theorem head_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
     {L : LoopIdx} {st : Bool} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lHead L st).envAt c.k g s.data) S s1.data)

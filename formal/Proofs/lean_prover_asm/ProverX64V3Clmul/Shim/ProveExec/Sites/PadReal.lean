@@ -230,6 +230,7 @@ theorem cut_regs (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
 /-- The runtime's precondition at a state of the build with the start's RSP. -/
 theorem past_rtPre (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64} {d : MachineData}
     (P : Past rt S σs T pool wp cell sc a it m0 σ d) (hr : rspOf d = rspOf m0) : RtPre rt S σ d := by
+  replace h := h.held.1
   have hst := h.rtPre.1
   have scr : ∀ q, scratchRet d S q ↔ scratchRet m0 S q := fun q => by unfold scratchRet; rw [hr]
   have some0 : ∀ q, scratchRet m0 S q → (m0.dmem.get? q).isSome := fun q hq => by
@@ -248,7 +249,7 @@ omit [Host] in
 /-- The threads' count fits a word. -/
 theorem threads_lt [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : T < 2 ^ 64 := by
   by_cases hT : 2 ≤ T
-  · have h1 := (h.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 hT).2.1).2.2.2.1
+  · have h1 := (h.held.1.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 hT).2.1).2.2.2.1
     have h2 : T ≤ workerBytes * T := Nat.le_mul_of_pos_left _ (by decide)
     dsimp only at h1
     omega
@@ -290,7 +291,7 @@ theorem slice_facts {it : BitVec 64} {d : MachineData}
 omit [Host] in
 /-- The frame's first 2208 bytes do not wrap around. -/
 theorem frame_noWrap [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : NoWrap (rspOf m0) 2208 := by
-  have hrn : NoWrap (rspOf m0) 2888 := h.frame.2.1
+  have hrn : NoWrap (rspOf m0) 2888 := h.held.1.frame.2.1
   unfold NoWrap at hrn ⊢
   omega
 
@@ -300,7 +301,7 @@ theorem frame_in [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc pro
     Fragment.InFrag m0 2888 q := by
   have hrn' := frame_noWrap h
   rw [NativeRustcX64.Sym.inRange_iff hrn'] at hq
-  rw [h.frame.inFrag_iff]
+  rw [h.held.1.frame.inFrag_iff]
   omega
 
 /-- **The build's run has the tail's facts at 1038.** -/
@@ -308,6 +309,7 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
       (PE rt (S + 8) σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     ∃ σ, TailCut k rt S T tb (g 182) (g 183).toNat σ st ∧ Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st.data := by
+  have h' := h.held.1
   obtain ⟨rs, rbx, r14, hslot, htask⟩ := cut_regs hA
   obtain ⟨σ, P, hnw, hgs, hsl⟩ := slice_facts hA.p
   have hrn' := frame_noWrap h
@@ -321,8 +323,9 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
     rt := past_rtPre h P rs
     align := by rw [rs]; exact h.2.1
     df := hA.p.1.base.1
-    frame := ⟨by rw [rs]; exact fun i hi => (P.inFrag h (Nat.le_add_left _ _) (hin _ (ProverAsm.Runtime.inRange_add hi))).2.2, by rw [rs]; exact hrn'⟩
-    got := fun l hl i hi hx => h.frame.gotApart l hl i hi (hin _ (by rwa [rs] at hx))
+    frame := ⟨by rw [rs]; exact fun i hi => (P.inFrag h' (Nat.le_add_left _ _)
+      (hin _ (ProverAsm.Runtime.inRange_add hi))).2.2, by rw [rs]; exact hrn'⟩
+    got := fun l hl i hi hx => h'.frame.gotApart l hl i hi (hin _ (by rwa [rs] at hx))
     rbx := rbx
     r14 := congrArg BitVec.toNat r14
     map := fun i hi => (hsl _ (ProverAsm.Runtime.inRange_add hi)).2.2
@@ -332,20 +335,22 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
     slot := by rw [rs]; exact hslot
     inTask := htask
     free := fun ho => (P.own _ ho).elim i2 fun hu => unm_none hu i1
-    topo := P.rt.2.2.1.1.1
+    topo := P.rt.2.2.1.topo
     threads := threads_lt h
     sliceOff := ⟨hgs, fun q hq hx => ?_⟩ }, P⟩
   · have hx' : scratchRet m0 (S + 8) q := by unfold scratchRet at hx ⊢; rwa [rs] at hx
-    refine (hsl q hq).2.1.elim (h.rtPre.2.2.2.1 q hx') fun hu => unm_none hu ?_
+    refine (hsl q hq).2.1.elim (h'.rtPre.2.2.2.1 q hx') fun hu => unm_none hu ?_
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Layout.X64.Build.inRange_eq hx'
-    exact h.rtPre.1.2.2 i hi
+    exact h'.rtPre.1.2.2 i hi
   · rw [rs] at hq
-    refine ⟨hq.elim (fun hq => (P.inFrag h (Nat.le_add_left _ _) (hin q hq)).1) fun hq => (hsl q hq).1, fun o ho hx => ?_⟩
+    refine ⟨hq.elim (fun hq => (P.inFrag h' (Nat.le_add_left _ _) (hin q hq)).1) fun hq => (hsl q hq).1,
+      fun o ho hx => ?_⟩
     obtain ⟨o1, o2, o3⟩ := hO o ho q hx
     exact hq.elim (fun hq => o3 (hin q hq)) fun hq => (hsl q hq).2.1.elim o2 fun hu => unm_none hu o1
   · rw [rs] at hx
     have hf := hin q hx
-    exact (hsl q hq).2.1.elim (h.frame.byte hf).1 fun hu => unm_none hu (h.frame.isSome h.rtPre.1 (Nat.le_add_left _ _) hf)
+    exact (hsl q hq).2.1.elim (h'.frame.byte hf).1 fun hu =>
+      unm_none hu (h'.frame.isSome h'.rtPre.1 (Nat.le_add_left _ _) hf)
 
 /-- **1038 to 1050 on the build's run.** -/
 theorem tail_ready (hp : NativeRustcX64.Placed pe k) (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc a m0) (hO : ObjsOff σs tb m0)
@@ -355,9 +360,10 @@ theorem tail_ready (hp : NativeRustcX64.Placed pe k) (h : BuildPre rt (S + 8) σ
       Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ s.data) st := by
   obtain ⟨rs, -⟩ := cut_regs hA
   obtain ⟨σ, hC, P⟩ := tail_cut h hO hA
-  refine (hC.ready hp).mono fun s ⟨hR, r, kp, so⟩ => ⟨r.trans rs, σ, hR, P.write h kp so fun q hq => ?_⟩
+  refine (hC.ready hp).mono fun s ⟨hR, r, kp, so⟩ => ⟨r.trans rs, σ, hR,
+    P.write h.held.1 kp so fun q hq => ?_⟩
   rw [rs] at hq
-  obtain ⟨h1, h2, h3⟩ := P.inFrag h (Nat.le_add_left _ _) (frame_in h q hq)
+  obtain ⟨h1, h2, h3⟩ := P.inFrag h.held.1 (Nat.le_add_left _ _) (frame_in h q hq)
   exact ⟨h1, h2, h3, .inl (frame_in h q hq)⟩
 
 /-- **The pad tail's end** from `PadReady`, by `pad_warm`. -/
@@ -423,7 +429,8 @@ theorem pad_setupObj : ∀ o ∈ padObjs, o ∈ setupObjs := by decide +kernel
 what the runtime owns or maps. -/
 theorem objsOff_at118 (W : WarmBase σ mx tb off (S + hF.P + 8) 0 (fun _ => False) 0 0 T pool wp cell sc) (hst : StackOk mx (S + hF.P + 8))
     (h1 : At118 rt H m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1) : ObjsOff σ1 tb m1 := fun o ho q hq => by
-  have hr : o.at tb ∈ imageRegions proveImage tb := Obj.region (setupObj_in setup_sub_prove (pad_setupObj o ho))
+  have hr : o.at tb ∈ imageRegions proveImageAll tb := Obj.region (setupObj_in (setup_sub_prove.trans prove_sub_all)
+    (pad_setupObj o ho))
   have hx : (mx.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet mx (S + hF.P + 8) q := by
     have key := (List.mem_append.1 hr).elim (W.image.held.held _) (W.image.held.cells _)
     have hb := key.2 q hq

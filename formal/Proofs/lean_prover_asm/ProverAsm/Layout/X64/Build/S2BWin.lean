@@ -76,8 +76,9 @@ theorem X907.blksPL {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 /-- **The pairs across a step** whose writes `W` miss their block: the same pairs. -/
@@ -91,9 +92,11 @@ theorem pairs_keep {σ : RtState} {d d' : MachineData} {ps : List (Nat × Placem
 
 /-- **A byte of the pairs' block** across a call from a cut of the placements: off the walk's writes, the runtime's
 memory, the callee's stack, and data memory. -/
-theorem pairs_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
+theorem pairs_call (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {rel : Option (BitVec 64 → Prop)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {rel : Option
+        (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ []) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hx : X829 σs m0 a g σ st.data) {ps : List (Nat × Placement)}
@@ -129,16 +132,17 @@ theorem pairs_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 omit [Host] in
 /-- `.LCPI325_1`'s bytes at the start: `8` and `0`. -/
-theorem lcpi1_bytes [Kraken.Labels] (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) :
+theorem lcpi1_bytes [Kraken.Labels] (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) :
     BytesAt m0.dmem (addrOf ".LCPI325_1") (LeanVM.Protocol.KeccakHash.wordBytes 8 ++ List.replicate 8 0) :=
-  (h.tables _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+  (h.tables _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+      (List.mem_append_left _
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))).1.1
 
 /-- **`.LCPI325_1`'s words at the join**: the read-only data hold them. -/
-theorem atB_c907 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem atB_c907 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c907b X g st) :
-    AtQ rt S σs T pool wp cell sc a k tb m0 c907 X g st := by
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b X g st) :
+    AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 X g st := by
   obtain ⟨-, hD, σ, hr, hbuf, -⟩ := id hA.p
   have hal0 : (Sym.label ".LCPI325_1").eval (c907b.envAt k g st.data) =
       (c907b.envAt k g st.data).base (rD + 2) + BitVec.ofInt 64 0 :=
@@ -166,8 +170,10 @@ theorem atB_c907 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
 
 /-- **The regions past the allocations' of a cut of the windows**, each byte `.LCPI325_1`'s or one of a block handed
 out along the fragment: none of the runtime's and off the callees' stack. -/
-theorem extraOff_win (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {env : Env} {σ : RtState}
-    {d : MachineData} (hr : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hla : LiveApart σ d.dmem)
+theorem extraOff_win (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {env : Env}
+    {σ : RtState}
+    {d : MachineData} (hr : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
+    (hla : LiveApart σ d.dmem)
     (hreg : ∀ r, rD + 2 ≤ r → ∀ b n, env.regions[r]? = some (b, n) → ∀ i < n,
       InRange (addrOf ".LCPI325_1") 16 (b + BitVec.ofNat 64 i) ∨
         ∃ x, FreshB σs σ m0 x d ∧ InRange x.1 x.2 (b + BitVec.ofNat 64 i)) :
@@ -223,8 +229,9 @@ end
 /-! ## The windows' allocation -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 theorem c907_rs : c907.rs = rsB rsC := rfl
@@ -260,12 +267,13 @@ theorem lcpi1_base {env : Env} {S' : SState} {d : MachineData} (hm : Match env S
   simp
 
 /-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block. -/
-theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st2) st := by
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X907 σs m0 a g σ st.data → BlksB σs m0 (c907.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1
@@ -308,7 +316,8 @@ theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       (gC_gok _ _ _ _ d2 j (by simp [exOf, hj])).trans (congrFun hg' j)
     refine allocB h hSr (outP_ok h hS8) (l := rustAllocLabel)
       (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
-      (al := fun m p => p.toNat % (reg m .rsi).toNat = 0) hal (B := c916) (xs := rsC) (ys := rsC) (dx := []) (ax := alC) c907_rs c907_dirty
+      (al := fun m p => p.toNat % (reg m .rsi).toNat = 0) hal (B := c916) (xs := rsC) (ys := rsC) (dx := [])
+          (ax := alC) c907_rs c907_dirty
       rfl c907_alookup c907_dirtyIn c916_rs c916_bounds c916_aliases rfl (res := 173) (by decide) (lf := lf)
       (σB_ge (e := e) fun q hq => absurd hq List.not_mem_nil)
       (fun d2 q hq => by
@@ -354,11 +363,12 @@ theorem c907_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
 
 /-- **The windows null, a stop; else a new block** (`c916`): to `c919`, the windows region `rD + 3`. -/
-theorem c916_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c916_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   have hb : ∀ σ, X916 σs m0 a g σ st.data → BlksB σs m0 (c916.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1.1
@@ -371,16 +381,7 @@ theorem c916_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold f916 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE

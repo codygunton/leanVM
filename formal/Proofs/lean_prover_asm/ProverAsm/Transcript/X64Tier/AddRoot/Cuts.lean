@@ -171,9 +171,11 @@ def store2S (c : Nat) : SState := stuck2.setReg .rdi (some (.lit (4 * c)))
 /-! ## The call -/
 
 /-- A call of `add_root`: the runtime and the stack its callees take, the runtime's state, the
-sponge, the proof's bytes, the openings and their heap, the root, the entry state. -/
+sponge, the proof's bytes, the openings and their heap, the root, the entry state; `Cap`, what is known of the capacity
+of the proof's `Vec` at the return. -/
 structure Call extends PsCall where
   root : Digest256
+  Cap : Nat → Prop
 
 instance : CoeOut Call PsCall := ⟨Call.toPsCall⟩
 
@@ -263,6 +265,7 @@ structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : Mach
   root : BytesAt d.dmem c.ra c.bs
   vec : BytesVecAt σ' d.dmem (c.ps + BitVec.ofNat 64 proofOff) pv c.proof
   room : c.proof.length + digestSize ≤ pv.cap.toNat
+  cap : c.Cap pv.cap.toNat
   openings : VecHdrAt d.dmem (c.ps + BitVec.ofNat 64 openingsOff) c.h.openings c.openings.length
   oblocks : BlocksLive σ' d.dmem (c.h.openings.block vecSize)
   slotsLen : c.h.slots.length = c.openings.length

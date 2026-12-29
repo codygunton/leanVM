@@ -54,23 +54,27 @@ def a14 : Cut2 := mkA 14 2012 [] [(.rbx, .ptr 2 0), (.rax, .var 40)] [] []
 /-- The heights' buffer. -/
 def a16 : Cut2 := mkA 16 0 [(40, 48)] [(.rbx, .ptr 2 0), (.rax, .ptr 13 0)] [] []
 
+/-- The sign bit in four lanes at `672(%rsp)`, which the filter of the columns reads. -/
+def sgW : List Write := [⟨0, 680, 8, .lit (2 ^ 63)⟩, ⟨0, 688, 8, .lit (2 ^ 63)⟩, ⟨0, 696, 8, .lit (2 ^ 63)⟩,
+  ⟨0, 704, 8, .lit (2 ^ 63)⟩]
+
 /-- The first four row counts, less one. -/
 def a26 : Cut2 := mkA 26 0 [(40, 48)] [(.rbx, .ptr 2 0), (.rax, .ptr 13 0)]
   [(.mm0, [.var 50, .var 51, .var 52, .var 53]),
-    (.mm1, [.lit 0x0101010102020304, .lit 0, .lit 0x0101010102020304, .lit 0])] []
+    (.mm1, [.lit 0x0101010102020304, .lit 0, .lit 0x0101010102020304, .lit 0])] sgW
 
 /-- Past the vector part, the vector registers forgotten. -/
-def b48 : Cut2 := mkA 48 88 [(40, 48)] [(.rbx, .ptr 2 0), (.rax, .ptr 13 0)] [] []
+def b48 : Cut2 := mkA 48 88 [(40, 48)] [(.rbx, .ptr 2 0), (.rax, .ptr 13 0)] [] sgW
 
 /-- Their leading zeros, in two parts, and the registers' upper lanes. -/
 def a48 : Cut2 := mkA 48 88 [(40, 48)] [(.rbx, .ptr 2 0), (.rax, .ptr 13 0)]
   [(.mm0, [.var 54, .var 55, .var 56, .var 57, .var 62, .var 63, .var 64, .var 65]),
-    (.mm1, [.var 58, .var 59, .var 60, .var 61, .var 66, .var 67, .var 68, .var 69])] []
+    (.mm1, [.var 58, .var 59, .var 60, .var 61, .var 66, .var 67, .var 68, .var 69])] sgW
 
 /-- The frame's words from the second `malloc` on: the row counts' address, the heights' buffer (ghost 42), `taus`
-(ghosts 70 to 75). -/
+(ghosts 70 to 75), the sign bits. -/
 def wsT : List Write := [⟨0, 328, 8, .ptr 2 0⟩, ⟨0, 584, 8, .var 42⟩, ⟨0, 776, 8, .var 70⟩, ⟨0, 784, 8, .var 71⟩,
-  ⟨0, 792, 8, .var 72⟩, ⟨0, 800, 8, .var 73⟩, ⟨0, 808, 8, .var 74⟩, ⟨0, 816, 8, .var 75⟩]
+  ⟨0, 792, 8, .var 72⟩, ⟨0, 800, 8, .var 73⟩, ⟨0, 808, 8, .var 74⟩, ⟨0, 816, 8, .var 75⟩] ++ sgW
 
 /-- `push` and `pull` empty. -/
 def wsV : List Write := [⟨0, 136, 8, .lit 0⟩, ⟨0, 144, 8, .lit 8⟩, ⟨0, 152, 8, .lit 0⟩, ⟨0, 160, 8, .lit 0⟩,

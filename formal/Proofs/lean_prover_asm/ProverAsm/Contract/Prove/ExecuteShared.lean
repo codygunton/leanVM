@@ -372,7 +372,7 @@ theorem call_not_src {m : MachineData} (hrt : RtPre rt S σ0 m0) (hS : Sc + 1024
 theorem ExecuteWithShared.seg {S0 : Nat} {Stp : MachineState → Prop}
     (hn : ∀ m, CpuProve.ExecuteCall S0 m0 m → ∀ q, scratchRet m S q ∨ InRange (reg m .r9) 24 q → ¬ SrcByte σ0 m0 q)
     (h : ExecuteWithShared Stp V PR C XR rt S x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) :
-    ExecuteWithSeg S0 Stp Z (view σ0 H0 (outKept σ0 m0 H0)) m0 PR C XR
+    ExecuteWithSeg (fun d ↦ ∃ T, TopologyAt T d) S0 Stp Z (view σ0 H0 (outKept σ0 m0 H0)) m0 PR C XR
       (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S x := by
   rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, h14, h15, hcall⟩
   obtain ⟨r, H, rfl, hr, hs, hx, hst⟩ := rtPre_unview h1
@@ -395,7 +395,7 @@ theorem ExecuteWithShared.seg {S0 : Nat} {Stp : MachineState → Prop}
     fun b hb ↦ hS0.keepsView hs hr.2.2.1 (fun _ hc ↦ absurd hc List.not_mem_nil) hb List.not_mem_nil, ebl, kbl, e4,
     ⟨e5, fun b hb ↦ ⟨(e6 b hb).1, mem_view.mpr ⟨(e6 b hb).2.1, (e6 b hb).2.2.1⟩, fun i hi ↦ source_nil
       (source_view (F := []) hs (by simpa only [List.not_mem_nil, false_or] using (e6 b hb).2.2.2 i hi))⟩⟩, ?_⟩,
-    hS0.newLive hs fun b hb ↦ absurd hb List.not_mem_nil, hS.hole⟩
+    hS0.newLive hs fun b hb ↦ absurd hb List.not_mem_nil, hS.hole, fun e he ↦ ?_⟩
   · have e : InBlocks ([] : List HeapBlock) = fun _ ↦ False :=
       funext fun p ↦ propext ⟨fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, False.elim⟩
     rw [e] at hpost
@@ -409,6 +409,9 @@ theorem ExecuteWithShared.seg {S0 : Nat} {Stp : MachineState → Prop}
     · rename_i he
       simp only [he]
       exact e7
+  · have he : (C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)).1 = .ok e := he
+    rw [he] at e7
+    exact e7.2.2
 
 /-- **`prove_execution`'s contract gives the plain one for its call in the run from `m0`, at `sharedRt`.** -/
 theorem ProveExecutionShared.seg
@@ -466,7 +469,8 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     {Stp : MachineState → Prop} (hex : ExecuteWithShared Stp V PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpe : GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem →
-      CpuProve.ProveExecutionFrom Stp (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0)))
+      CpuProve.ProveExecutionFrom (fun d ↦ ∃ T, TopologyAt T d) Stp
+        (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0)))
           m0 PR C
         XR (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) Sc x
         program bl ρ)
@@ -492,7 +496,10 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
           h10,
       callerObjs_view h11 fun p hp ↦ (hsh.2 p (hp.elim id fun hp ↦ .inl hp.1)).2, h12⟩
   have hg := hv.2.2.2.2.1
-  refine (cpu_prove_seg hp hpre' hu hZ hO ((hex.seg fun _ hc ↦ call_not_src h1 hS hc hl).spec hu hg) (hpe hg) hmc (hfree.shared V.Sh _ _) hS).mono fun _
+  refine (cpu_prove_seg hp hpre' hu hZ hO (fun d d' he ⟨T, ht⟩ ↦ ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht
+    fun i hi ↦ he _ (.inl (.inl (.inr (.inl (.inl (V.topology hsh.1 _ (inRange_add
+      (Nat.lt_of_lt_of_le hi (by decide)))))))))⟩) ((hex.seg fun _ hc ↦ call_not_src h1 hS hc hl).spec hu hg) (hpe hg)
+        hmc (hfree.shared V.Sh _ _) hS).mono fun _
       ht ↦
     ht.imp_left fun ⟨a, b, σ', ⟨hr, e1, e2, e3⟩, hs⟩ ↦ ?_
   obtain ⟨r', H', rfl, hc, hs', hx'⟩ := rtPostRel_unview hr.1

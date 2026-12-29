@@ -15,7 +15,8 @@ chunks, and goes to the inline loop (1178) with at most one chunk or one thread,
 - `PadAt`: what the pad tail's `memset`s need at a state: the runtime with its stack, the job's words in the frame, the slice;
 - `PadAt.pass`: it survives a stretch that writes the call's stack, `IN_TASK`, `TOPOLOGY` and what `TOPOLOGY`'s setup writes (`SetupKept`);
 - `pad_warm`: the route with `TOPOLOGY` detected;
-- `pad_cold`: the route that calls `TOPOLOGY`'s setup (1466), in a process with no pool (`PadCold`), or a stop inside it (`ColdStop`);
+- `pad_cold`: the route that calls `TOPOLOGY`'s setup (1466), in a process with no pool (`PadCold`), or a stop of the
+  setup (`SetupStops`);
 - `pad_first`: from 1178, the first chunk zero (`pad_enter`, `pad_zero`).
 
 The first dispatch of the function tests `TOPOLOGY` before (215) and calls its setup there (1300), so a run from the entry takes `pad_warm` here.
@@ -26,7 +27,7 @@ namespace ProverX64V3Clmul.Shim.ProveExec.Sites
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit.X64 (InRegions)
-open ProverX64V3Clmul.DispKit (ColdStop ColdCall TopoInitPre TopoInitPost callS coldOk jmpOk AtSetupCall cold_call topoInitIn_of_cold)
+open ProverX64V3Clmul.DispKit (SetupStops ColdCall TopoInitPre TopoInitPost callS coldOk jmpOk AtSetupCall cold_call)
 open ProverX64V3Clmul.Shim.Drop (apart_of_off)
 open ProverX64V3Clmul.Shim.Drop.Trace (sl Runs)
 open ProverAsm.Runtime.LibcWitness (wordAt_of_write)
@@ -578,11 +579,14 @@ theorem setup_pre {off : Nat} {line : BitVec 64 × Nat} {d m : MachineData} (hS 
   · rw [show addrOf topologyLabel + 16#64 + BitVec.ofNat 64 i = addrOf topologyLabel + BitVec.ofNat 64 (16 + i) from ProverAsm.Runtime.add_ofNat_add _ 16 _]
     exact ProverAsm.Runtime.inRange_add (show 16 + i < 24 by omega)
 
-/-- **`TOPOLOGY`'s setup** (1464 to 1467 and back to 1057): a stop inside it, or `TOPOLOGY` detected, what it writes in `SetupKept`. -/
-theorem pad_setup (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat} (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hp : NativeRustcX64.Placed pe k)
+/-- **`TOPOLOGY`'s setup** (1464 to 1467 and back to 1057): a stop of the setup, in any `Stp` that
+takes the setups' stops, or `TOPOLOGY` detected, what it writes in `SetupKept`. -/
+theorem pad_setup {Stp : MachineState → Prop} (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat}
+    (hset : SetupStops Stp rt tb off) (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hp : NativeRustcX64.Placed pe k)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) (hpc : st.pc = Host.addrOf (k + 1464)) (hrt : RtPre rt (S + 8) σ st.data)
     (hal : (rspOf st.data).toNat % 16 = 0) (hdf : st.data.df = false) (hC : PadCold I rt S σ tb off line st.data) :
-    Eventually (step1 Host.exe) (fun s => ColdStop s ∨ ∃ σ' T, T < 2 ^ 64 ∧ s.pc = Host.addrOf (k + 1057) ∧ rspOf s.data = rspOf st.data ∧
+    Eventually (step1 Host.exe) (fun s => Stp s ∨ ∃ σ' T, T < 2 ^ 64 ∧ s.pc = Host.addrOf (k + 1057) ∧
+      rspOf s.data = rspOf st.data ∧
       s.data.df = false ∧ (∀ r ∈ setupRegs, reg s.data r = reg st.data r) ∧ RtAt rt σ' s.data.dmem ∧ TopologyAt T s.data.dmem ∧
       SetupKept (S + 8) σ σ' tb (.static (topologyLabel, 24) :: topoObjs) st.data s.data) st := by
   have hst := hrt.1
@@ -600,7 +604,7 @@ theorem pad_setup (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat} (hspec : 
   have hQ : ∀ m m' : MachineData, ((∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m m' σ' T) ∧ m'.df = false) →
       ∀ q, InRange (rspOf st.data - 16#64) 16 q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome := fun m m' ⟨⟨_, _, hpost⟩, _⟩ q hq hm =>
     hpost.1.keepOff q (hrt.2.2.2.1 q (hlow q hq)) hm
-  have hc := cold_call hp hlv ok1 hlv' ok2 (topoInitIn_of_cold (off := off) (line := line) hdk hspec hl hI σ) hQ (Nat.le_refl 16) hnw hpc
+  have hc := cold_call hp hlv ok1 hlv' ok2 (hset.topoCold (line := line) hdk hspec hl hI σ) hQ (Nat.le_refl 16) hnw hpc
     (BitVec.sub_add_cancel _ _).symm (fun i hi => hlm _ (ProverAsm.Runtime.inRange_add hi)) fun m A => setup_pre hS hl hI hrt hal hdf hC A
   refine hc.mono fun s hs => hs.imp_right fun ⟨m, m', A, ⟨⟨σ', T, post⟩, hdf'⟩, p2, rsp2, mem2, regs2, df2⟩ => ?_
   obtain ⟨hp', hg, hlv2, htop, hlt, hh, hn2, -, -⟩ := post
@@ -677,14 +681,16 @@ theorem inTask_after [Kraken.Labels] {I : Image} {S : Nat} {σ σ' : RtState} {t
   exact k.same _ (mem_byte hw.1 hin) ho hs fun o ho' =>
     obj_disjoint hl (setupObj_in hI inTask_mem) (setupObj_in hI (topo_other o ho').1) (topo_other o ho').2 hin
 
-/-- **1050 to an end through `TOPOLOGY`'s setup**, in a process with no pool: a stop inside the setup, or an end. `hspec`: the setup's contract
-with `S` bytes of stack; `hdk`: no step sets the direction flag. -/
-theorem pad_cold (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat} (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hp : NativeRustcX64.Placed pe k)
+/-- **1050 to an end through `TOPOLOGY`'s setup**, in a process with no pool: a stop of the setup (`hset`: `Stp`
+takes them), or an end. `hspec`: the setup's contract with `S` bytes of stack; `hdk`: no step sets the direction flag. -/
+theorem pad_cold {Stp : MachineState → Prop} (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat}
+    (hset : SetupStops Stp rt tb off) (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hp : NativeRustcX64.Placed pe k)
     (hpc : st.pc = Host.addrOf (k + 1050)) (h : PadAt rt S σ base n st.data) (h14 : (reg st.data .r14).toNat = n) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) (hoff : PadOff σ tb base n st.data) (hC : PadCold I rt S σ tb off line st.data)
     (hw : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 128#64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
     (h0 : ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) :
-    Eventually (step1 Host.exe) (fun s => ColdStop s ∨ ∃ σ' T, T < 2 ^ 64 ∧ PadDone k rt S tb base n σ st.data σ' T s) st := by
+    Eventually (step1 Host.exe) (fun s => Stp s ∨
+      ∃ σ' T, T < 2 ^ 64 ∧ PadDone k rt S tb base n σ st.data σ' T s) st := by
   have hreg : (addrOf topologyLabel, 24) ∈ imageRegions I tb := Obj.region (setupObj_in hI topology_obj)
   have hri : (tb + addrOf inTaskDtpoffLabel, 1) ∈ imageRegions I tb := Obj.region (setupObj_in hI inTask_mem)
   have hnt : NoWrap (addrOf topologyLabel) 20 := ProverX64V3Clmul.DispKit.noWrap_le (hl.noWrap hreg) (show 20 ≤ 24 by decide)
@@ -696,7 +702,8 @@ theorem pad_cold (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat} (hspec : T
   have hrsp1 : rspOf s1.data = rspOf st.data := r1 .rsp (by simp)
   have hg : GotApart (tb + addrOf inTaskDtpoffLabel) 1 := hl.got (r := (tb + addrOf inTaskDtpoffLabel, 1)) hri
   have hrt1 : RtPre rt (S + 8) σ s1.data := rt_task h.rt hrsp1 k1 o1 (hio _ (ProverX64V3Clmul.DispKit.inRange_self _)) hg
-  refine Eventually.bind (pad_setup hdk hspec hS hp hl hI p1 hrt1 (by rw [hrsp1]; exact h.align) (d1.trans h.df) (hC.task hl hI hrsp1 k1 o1))
+  refine Eventually.bind (pad_setup hdk hset hspec hS hp hl hI p1 hrt1 (by rw [hrsp1]; exact h.align)
+      (d1.trans h.df) (hC.task hl hI hrsp1 k1 o1))
     fun s2 hs2 => ?_
   rcases hs2 with hs2 | ⟨σ', T, hlt, p2, rsp2, df2, regs2, hrt2, htop, k2⟩
   · exact .done _ (.inl hs2)

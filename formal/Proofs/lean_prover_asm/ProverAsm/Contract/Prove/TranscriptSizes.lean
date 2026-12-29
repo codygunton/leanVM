@@ -18,7 +18,7 @@ at 2950 owes. Its writers:
 `1824` |
 | `2056` to `2096` | the row counts | `BuildPost`: `Layout::rows`, offset `160` of the `Layout` at offset `72` of the
 `Witness` |
-| `136` | `log_inv_rate` | `BuildPost`'s live slot (`proveBuildLoc.slots`), from R13, `LayoutOfFragSpec`'s live register
+| `136` | `log_inv_rate` | `BuildPost`'s live slot (`proveBuildLoc.slots`), R13, `LayoutOfFragSpec`'s live register
 |
 
 `proveSizes_of_witness` gives it at a state that has the `Witness` and the slot. Between `BuildPost`'s stop (2656) and

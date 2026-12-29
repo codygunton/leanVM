@@ -101,48 +101,6 @@ theorem layoutOf_placements (logBc logMem : Nat) (rows : Vector Nat 6) :
   unfold layoutKappas ProverAsm.Model.Layout.layoutOf
   simp only [ProverAsm.Model.Layout.stackedPlacementsRs_eq, and_self]
 
-/-- **`layoutOf`'s shifts fit in 64 bits** at `mu ≤ MAX_STACKED_LOG`: `KECCAK`'s height is at most `q_keccak`'s
-log-size and each placed column's at most the stack's (`kappa_le_stackLog`), at most `30`. -/
-theorem shiftsFit_of_layoutOf {logBc logMem : Nat} {rows : Vector Nat 6}
-    (hmu : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.mu ≤ Whir.maxLogStack) :
-    ShiftsFit (ProverAsm.Model.Layout.layoutOf logBc logMem rows) := by
-  obtain ⟨h1, h2⟩ := shape_of_layoutOf hmu
-  obtain ⟨hpl, hm⟩ := layoutOf_placements logBc logMem rows
-  have hmax : Whir.maxLogStack = 30 := rfl
-  set ks := layoutKappas logBc logMem rows with hks
-  have hle : ∀ c ∈ blockColsOf ks, ks.getD c 0 < 64 := fun c hc => by
-    have := kappa_le_stackLog hc
-    omega
-  refine ⟨h1, h2, ?_, fun c p h => ?_⟩
-  · have h5 : 5 ∈ blockColsOf ks := List.mem_filter.mpr ⟨List.mem_range.mpr (by
-      simp [hks, layoutKappas, columnKappas]), by decide⟩
-    have := hle 5 h5
-    have hq : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).taus.toList.getD opKeccak 0 ≤ ks.getD 5 0 :=
-      Nat.le_add_right _ _
-    omega
-  · rw [hpl, placementsOf_eq] at h
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx] at h
-    rcases hk : ks[c]? with _ | kc
-    · simp [hk] at h
-    · simp only [hk, Option.map_some, Option.getD_some, Nat.zero_add] at h
-      have hc : c < ks.length := (List.getElem?_eq_some_iff.mp hk).1
-      have hkc : ks.getD c 0 = kc := by rw [List.getD_eq_getElem?_getD, hk, Option.getD_some]
-      split at h
-      · cases h
-      · rename_i hs
-        unfold placementOf at h
-        rcases hsl : keccakSlot c with _ | slot
-        · rw [hsl] at h
-          simp only at h
-          split at h
-          · cases h
-          · rename_i hv
-            cases h
-            rw [← hkc]
-            exact hle c (List.mem_filter.mpr ⟨List.mem_range.mpr hc, by simp [hsl, hv]⟩)
-        · rw [hsl] at hs
-          exact absurd rfl hs
-
 /-- **`layoutOf`'s placed table columns are over their tables' heights**: a placed column of table `t` has
 `columnKappas`' log-size, `taus[t]`. -/
 theorem tableVars_of_layoutOf (logBc logMem : Nat) (rows : Vector Nat 6) :
@@ -197,6 +155,52 @@ theorem tau_le_mu (logBc logMem : Nat) (rows : Vector Nat 6) {t : Nat} (ht : t <
     have h1 := kappa_le_stackLog (hmem _ hc.1 hc.2)
     rw [hks, layoutKappas, ProverAsm.Model.Orch.columnKappas_getD _ _ _ ht hi] at h1
     exact h1
+
+/-- **`layoutOf`'s shifts fit in 64 bits** at `mu ≤ MAX_STACKED_LOG`: each table's height (`tau_le_mu`) and each placed
+column's log-size (`kappa_le_stackLog`) is at most the stack's, at most `30`. -/
+theorem shiftsFit_of_layoutOf {logBc logMem : Nat} {rows : Vector Nat 6}
+    (hmu : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.mu ≤ Whir.maxLogStack) :
+    ShiftsFit (ProverAsm.Model.Layout.layoutOf logBc logMem rows) := by
+  obtain ⟨h1, h2⟩ := shape_of_layoutOf hmu
+  obtain ⟨hpl, hm⟩ := layoutOf_placements logBc logMem rows
+  have hmax : Whir.maxLogStack = 30 := rfl
+  set ks := layoutKappas logBc logMem rows with hks
+  have hle : ∀ c ∈ blockColsOf ks, ks.getD c 0 < 64 := fun c hc => by
+    have := kappa_le_stackLog hc
+    omega
+  refine ⟨h1, h2, ?_, fun c p h => ?_⟩
+  · have := tau_le_mu logBc logMem rows (t := opKeccak) (by decide)
+    omega
+  · rw [hpl, placementsOf_eq] at h
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx] at h
+    rcases hk : ks[c]? with _ | kc
+    · simp [hk] at h
+    · simp only [hk, Option.map_some, Option.getD_some, Nat.zero_add] at h
+      have hc : c < ks.length := (List.getElem?_eq_some_iff.mp hk).1
+      have hkc : ks.getD c 0 = kc := by rw [List.getD_eq_getElem?_getD, hk, Option.getD_some]
+      split at h
+      · cases h
+      · rename_i hs
+        unfold placementOf at h
+        rcases hsl : keccakSlot c with _ | slot
+        · rw [hsl] at h
+          simp only at h
+          split at h
+          · cases h
+          · rename_i hv
+            cases h
+            rw [← hkc]
+            exact hle c (List.mem_filter.mpr ⟨List.mem_range.mpr hc, by simp [hsl, hv]⟩)
+        · rw [hsl] at hs
+          exact absurd rfl hs
+
+/-- **Each height of `layoutOf`'s tables is below `64`** at `mu ≤ MAX_STACKED_LOG`. -/
+theorem tausFit_of_layoutOf {logBc logMem : Nat} {rows : Vector Nat 6}
+    (hmu : (ProverAsm.Model.Layout.layoutOf logBc logMem rows).shape.mu ≤ Whir.maxLogStack) :
+    TausFit (ProverAsm.Model.Layout.layoutOf logBc logMem rows) := fun t ht => by
+  have := tau_le_mu logBc logMem rows ht
+  have hmax : Whir.maxLogStack = 30 := rfl
+  omega
 
 /-- **`layoutOf`'s stack's lanes** over its columns' log-sizes (`layoutKappas`): `placementsOf`'s. -/
 theorem layoutOf_lanes (logBc logMem : Nat) (rows : Vector Nat 6) :

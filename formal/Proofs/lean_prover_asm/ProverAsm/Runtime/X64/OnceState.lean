@@ -14,8 +14,7 @@ apply to such a closure. `OnceCallStateSpec` is the contract that does: the clos
 word, and the `Once` word ends as that word. `OnceCallSpec` is its case of a closure that leaves the word.
 
 `OnceCallStateSpec` is about the pinned `Once::call` (`Isa.OnceCall.code`). It is
-no conjunct of `Contracts` and no premise of an end theorem.
-Proof: `OnceWalk.onceCallState_spec` (`Runtime/X64/OnceCall.lean`).
+no conjunct of `Contracts`. `OnceWalk.onceCallState_spec` (`Runtime/X64/OnceCall.lean`) proves it where that code is placed.
 -/
 
 namespace ProverAsm.Runtime

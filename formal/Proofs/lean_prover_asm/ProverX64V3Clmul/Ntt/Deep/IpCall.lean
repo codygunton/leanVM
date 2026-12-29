@@ -165,17 +165,16 @@ theorem ip_call (J : JobPlace D P) (r : HoSinkRep D P) (C : Cx D x k ka kf kr N0
 theorem seg4 (J : JobPlace D P) (r : HoSinkRep D P) (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem)
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s) (hlo : c.start ≤ i) (hi : i < c.stop)
     (h : At4 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s1 => D.stop s1 ∨
+    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s1 =>
       OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i 4 γ st s (fun _ => False) none s1) st := by
   refine (ready_run C h).bindR fun s1 ⟨a1, a2, line, len, ht, R⟩ => ?_
   have C1 := C.move a1 a2
   refine (resize_run C1 ht R).bindR fun s2 ⟨b1, b2, len2, Z⟩ => ?_
   have C2 := C1.move b1 b2
   refine (layers_run C2 ht Z hi).bindR fun s3 h3 => ?_
-  rcases h3 with h3 | ⟨c1, c2, Y⟩
-  · exact .done _ (.inl h3)
+  obtain ⟨c1, c2, Y⟩ := h3
   have C3 := C2.move c1 c2
-  refine (toRun (sink_run C3 Y ht)).monoR fun s4 ⟨d1, d2, U⟩ => .inr ?_
+  refine (toRun (sink_run C3 Y ht)).monoR fun s4 ⟨d1, d2, U⟩ => ?_
   exact ip_call J r C hR hlo hi ht (fun q hq => d1 q (c1 q (b1 q (a1 q hq)))) (fun q hq =>
     (d2 q hq).trans ((c2 q hq).trans ((b2 q hq).trans (a2 q hq)))) U
 

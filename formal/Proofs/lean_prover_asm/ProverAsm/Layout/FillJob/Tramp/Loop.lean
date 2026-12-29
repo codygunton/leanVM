@@ -36,7 +36,7 @@ def TaskNext (k : Nat) (O : Offs) (x : Ctx) (t : Nat) (st : MachineState) : Prop
 
 /-- The epilogue, or a stop. -/
 def Done (k : Nat) (O : Offs) (x : Ctx) (st : MachineState) : Prop :=
-  (∃ g, At2 k x.m0 O.fsz (x.Out O) NoH (c814 O) (P814 O x) g st) ∨ AtStop st
+  (∃ g, At2 k x.m0 O.fsz (x.Out O) NoH (c814 O) (P814 O x) g st) ∨ x.Stp st
 
 /-- **Leaving a column**, done through it, by the walk's three leaves (the claim's last task's last column, the
 last column, another column). -/
@@ -227,7 +227,7 @@ theorem claim_step {code : List Directive} (hp : Placed code k) (hw : WalksOk O 
     Eventually x.tr (fun st ↦ (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
       Saved x.m0 st.data ∧
       SameOutside x.m0.dmem st.data.dmem (fun q ↦ scratch x.m0 x.S q ∨ x.Out O q ∨ Unm x.m0 q) ∧
-      MemOk x st.data ∧ WinOk x x.cl.stop 0 0 st.data.dmem) ∨ AtStop st) ⟨x.m0, Host.addrOf k⟩ := by
+      MemOk x st.data ∧ WinOk x x.cl.stop 0 0 st.data.dmem) ∨ x.Stp st) ⟨x.m0, Host.addrOf k⟩ := by
   refine (entry_step hp hw ho hx).bindR fun st ⟨g, hA⟩ ↦ ?_
   refine (tasks_step hp hw hb hcr hx hspec hpc _ hA rfl).bindR fun st' h ↦ ?_
   rcases h with ⟨g', h⟩ | h

@@ -247,7 +247,7 @@ theorem win_one {a b : Label} {q : BitVec 64} (ha : Win a q) (hb : Win b q) : a 
 
 omit [End] in
 theorem win_low (hF : HostFacts G C) {l : Label} {q : BitVec 64} (h : Win l q) :
-    0x1000000 ≤ q.toNat ∧ q.toNat < 0x3000000 := by
+    0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 := by
   obtain ⟨hl, h1, h2⟩ := h
   have hx : proveLabels.idxOf l < proveLabels.length := List.idxOf_lt_length_of_mem hl
   have hn := hF.few
@@ -271,25 +271,25 @@ theorem win_of0 (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) {n : N
   win_of hF hl (o := 0) (n := n) (by omega) (by rwa [BitVec.add_zero])
 
 omit [Kraken.Labels] [End] in
-theorem fixed_label {l : Label} (h : l ∈ fixedLabels proveImage) : l ∈ proveLabels := fixed_labels h
+theorem fixed_label {l : Label} (h : l ∈ fixedLabels proveImageAll) : l ∈ proveLabels := fixed_labels h
 
 omit [Kraken.Labels] [End] in
-theorem busy_labels : ∀ s ∈ busyStatics, s ∈ proveImage.statics := fun s hs =>
+theorem busy_labels : ∀ s ∈ busyStatics, s ∈ proveImageAll.statics := fun s hs =>
   (List.mem_append.mp hs).elim (dispatch_statics s) (start_statics s)
 
 /-- What the program only reads is as at the first entry. -/
-theorem dT_fixed (hF : HostFacts G C) (hD : Data es) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed)
+theorem dT_fixed (hF : HostFacts G C) (hD : Data es) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : (dT G C es).get? q = (dP G C).get? q := by
   have h := (fixed_off hF hr hq).1
   rw [dT_off hD (by unfold Area; omega) (by omega) (by omega)]
   exact dW_fixed hF hr hq
 
 /-- **The image is loaded.** -/
-theorem file_at (hF : HostFacts G C) (hD : Data es) : FileAt proveImage (dT G C es) :=
+theorem file_at (hF : HostFacts G C) (hD : Data es) : FileAt proveImageAll (dT G C es) :=
   (loaded hF).file.of_same fun _ hr _ hq => dT_fixed hF hD hr hq
 
 theorem loader_at (hF : HostFacts G C) (hD : Data es) {m : MachineData} (hm : m.dmem = dT G C es) :
-    LoaderAt proveImage (C scratchDtpoffLabel) m :=
+    LoaderAt proveImageAll (C scratchDtpoffLabel) m :=
   (loaded hF).loader.of_same fun _ hr _ hq => by
     rw [hm]
     exact dT_fixed hF hD hr hq
@@ -380,7 +380,7 @@ theorem scratch_busy (hT : ThreadFacts C) {q : BitVec 64} (h : InRegions ((scW C
     exact absurd h (no_line (i := i))
 
 omit [Kraken.Labels] [End] in
-theorem busy_own {q : BitVec 64} (h : Busy q) (hs : ∀ l, Win l q → q.toNat < 0x3000000) : ¬ sT.own q := fun ho => by
+theorem busy_own {q : BitVec 64} (h : Busy q) (hs : ∀ l, Win l q → q.toNat < 0x5000000) : ¬ sT.own q := fun ho => by
   have := own_at ho
   rcases h with h | h | ⟨s, -, h⟩
   · omega
@@ -409,7 +409,7 @@ theorem pool_readyT (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
     (fun _ _ h => .inl h.1) fun b hb => ?_
   · have := byte i hi q (.inr hq)
     omega
-  · have : q.toNat < 0x3000000 ∨ (0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000428) ∨
+  · have : q.toNat < 0x5000000 ∨ (0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000428) ∨
         (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) := by
       rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
       · have := pool_mem h
@@ -433,13 +433,13 @@ theorem pool_readyT (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) :
     · exact .inl hb
 
 omit [Kraken.Labels] [End] in
-theorem start_slots : ((startVtableLabel, 24, startCallLabel) : Label × Nat × Label) ∈ proveImage.slots ∧
-    ((handleVtableLabel, 32, handleClosureLabel) : Label × Nat × Label) ∈ proveImage.slots := by decide +kernel
+theorem start_slots : ((startVtableLabel, 24, startCallLabel) : Label × Nat × Label) ∈ proveImageAll.slots ∧
+    ((handleVtableLabel, 32, handleClosureLabel) : Label × Nat × Label) ∈ proveImageAll.slots := by decide +kernel
 
 omit [End] in
 /-- A static that a worker's start writes is in the windows. -/
 theorem start_low (hF : HostFacts G C) {l : Label × Nat} (hm : l ∈ startStatics) {q : BitVec 64}
-    (h : InRange (addrOf l.1) l.2 q) : 0x1000000 ≤ q.toNat ∧ q.toNat < 0x3000000 := by
+    (h : InRange (addrOf l.1) l.2 q) : 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 := by
   have h1 := static_rg hF (start_statics l hm) h
   have h2 := static_at hF (start_statics l hm)
   omega
@@ -487,7 +487,7 @@ theorem start_ready (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) : S
 /-! ## The kinds are apart -/
 
 omit [Kraken.Labels] [End] in
-theorem busy_area {q : BitVec 64} (hw : ∀ l, Win l q → q.toNat < 0x3000000) (h : Busy q) : ¬ Area q := fun ha => by
+theorem busy_area {q : BitVec 64} (hw : ∀ l, Win l q → q.toNat < 0x5000000) (h : Busy q) : ¬ Area q := fun ha => by
   unfold Area at ha
   rcases h with h | h | ⟨s, -, h⟩
   · omega
@@ -498,7 +498,7 @@ theorem busy_area {q : BitVec 64} (hw : ∀ l, Win l q → q.toNat < 0x3000000) 
 omit [Kraken.Labels] [End] in
 /-- A label that is no such static has no busy byte. -/
 theorem busy_win {l : Label} (hl : ∀ s ∈ busyStatics, s.1 ≠ l) {q : BitVec 64} (hq : Win l q)
-    (hw : q.toNat < 0x3000000) (h : Busy q) : False := by
+    (hw : q.toNat < 0x5000000) (h : Busy q) : False := by
   rcases h with h | h | ⟨s, hs, h⟩
   · omega
   · omega

@@ -508,7 +508,7 @@ theorem tail_287 (h : OctPre S a m0) (hS : 1600 ≤ S) {A : Cut2}
   have h47 : g 47 = BitVec.ofNat 64 a.n := hP.2.2.1
   have hL' : LaneG a (gOf σEnd E) s i a.n := by
     obtain ⟨h57, hrow, -, hs⟩ := hL
-    refine ⟨(hk 57 (by omega)).trans h57, fun j hj => (hk _ (by omega)).trans (hrow j hj), h47, ?_⟩
+    refine ⟨h57.of_eq fun j _ => hk j (by omega), fun j hj => (hk _ (by omega)).trans (hrow j hj), h47, ?_⟩
     revert hs
     cases a.src with
     | none =>

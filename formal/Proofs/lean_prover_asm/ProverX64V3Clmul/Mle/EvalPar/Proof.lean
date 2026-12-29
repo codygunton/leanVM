@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Mle.MleEval.Kit
 /-!
 # `mle_eval_par`'s contract from its parts (x86-64)
 
-`mleEvalPar_spec`: the entry (`entry`: the asserts, the empty table, `mle_eval` below
+`mleEvalPar_run`: the entry (`entry`: the asserts, the empty table, `mle_eval` below
 `PAR_THRESHOLD`), `packed_eq` (`packed_call`, `packed_mid`), `high` (`high_spec`), the slots
 (`slots_spec`), `IN_TASK` (`task_spec`), the inline path (`inline_path`) or the pool's path
 (`pool_path`), each ending in the combine and the tail; at the return the run's state gives
@@ -23,14 +23,26 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.MleEval (LivePos livePos_of_liveMapped)
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabSpec)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabSpec FillTabIn)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqIn)
+open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 
 public section
 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {Lc : Nat → BitVec 64 × Nat} {m0 m : MachineData}
+
+theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.weak {rt' : Runtime} (hw : Weaker rt rt')
+    {table : List K} {point : List E} (h : MleEvalParPre rt S σ T pool wp cell sc table point m) :
+    MleEvalParPre rt' S σ T pool wp cell sc table point m :=
+  ⟨h.1, h.2.1, h.2.2.1.weak hw, h.2.2.2⟩
+
+theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPost.weak {rt' : Runtime} (hw : Weaker rt rt')
+    {table : List K} {point : List E} (h : MleEvalParPost rt S σ T pool wp cell sc table point m0 m) :
+    MleEvalParPost rt' S σ T pool wp cell sc table point m0 m :=
+  let ⟨⟨σ', ⟨l, hd, h1⟩, h2⟩, h3⟩ := h
+  ⟨⟨σ', ⟨l, ⟨⟨hw _ _ hd.1.1, hd.1.2⟩, hd.2⟩, h1⟩, h2⟩, h3⟩
 
 /-- **The return**, at the end of the run with no block newly live (every live block of a byte,
 `LivePos`): `mle_eval_par`'s (`MleEvalParPost`). -/
@@ -64,6 +76,64 @@ public section
 
 variable [Host] {k : Nat}
 
+/-- **`mle_eval_par` from the runtime `rt0` to `rt`**, on the pool of `T` threads, for a table of `len` words and a
+point
+of `n` coordinates. `packed_eq` takes the runtime to `rt2`, `malloc` to `rt3` and `posix_memalign` to `rt`; the callees'
+contracts are as in `mleEvalPar_spec`. The run ends at a stop only on sizes that the asserts do not take, in `mle_eval`,
+for `2^56` threads or more, in a callee as `Stp` says, or when an allocation fails, which only `Full` allows. -/
+theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
+    (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt0 rt2 rt3 rt : Runtime} {S Sc : Nat}
+    {cell tb : BitVec 64} {off T len n : Nat} {Full : Prop} {Stp : MachineState → Prop}
+    (h02 : Weaker rt0 rt2) (h23 : Weaker rt2 rt3) (h3 : Weaker rt3 rt)
+    (hEval : SmallTable len n → MleEvalSpec rt0 S cell tb off)
+    (hPE : ∀ pool wp (sc : Scratches) thr (r : List E), sc.tbs 0 = tb → sc.off = off → r.length = min n 10 →
+      PackedEqIn Stp rt0 rt2 Sc (mleDisp T pool wp cell sc thr) r)
+    (hFill : ∀ pool wp (sc : Scratches) thr (r : List E), sc.tbs 0 = tb → sc.off = off → r.length = n - min n 10 →
+      FillTabIn Stp rt3 Sc (mleDisp T pool wp cell sc thr) r)
+    (hmal : MallocTo rt2 rt3 Full Sc (24 * 2 ^ (n - min n 10))) (hpm : PosixMemalignTo rt3 rt Full Sc 128 (128 * T))
+    (hfree : FreeSpec rt Sc) (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
+    {St Sd : Nat} (htlsT : TlsGetAddrSpec rt St tb)
+    (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd)
+    (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd cell off)
+    (hSd : Sd + drainFrame ≤ Sc) (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
+    (hbad : ¬ ParFits len n → ∀ st, AtStop st → Stp st)
+    (hsmall : SmallTable len n → ∀ st, AllocStopIf (FewThreads T ∧ len = 2 ^ n) st → Stp st)
+    (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hA : ∀ st, Full → AllocStop st → Stp st) :
+    MleEvalParSpecIn Stp rt0 rt S cell tb off T len n := by
+  intro σ pool wp sc table point htb hoff hlen hn m hpre
+  subst htb hoff hlen hn
+  have hpre2 := MleEvalParPre.weak h02 hpre
+  have hpre3 := MleEvalParPre.weak h23 hpre2
+  have hpre4 := MleEvalParPre.weak h3 hpre3
+  have hb0 := hpre4.base hS
+  have hpos : LivePos σ := livePos_of_liveMapped hb0.rt.2.2.1.2.2
+  have hS304 : 304 ≤ S := by unfold stackNeed at hS; omega
+  -- The tail's end is the contract's.
+  have hgoal : ∀ st, TailGoal rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m st →
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        MleEvalParPost rt S σ T pool wp cell sc table point m st.data) ∨ Stp st :=
+    fun st ⟨hpc, hrsp, ⟨σ', lines', hmid, hnl⟩, hsv, hdf, hval⟩ ↦
+      .inl ⟨hpc, hrsp, Mid.post hpre4.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
+  refine entry hp hEval hS304 rfl rfl hpre
+    (fun _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
+    (fun h st hs ↦ .inr (hbad h st hs)) (fun h st hs ↦ .inr (hsmall h st hs)) fun st hA' ↦ ?_
+  refine packed_call (hPE pool wp sc σ.thr _ rfl rfl (by rw [List.length_take]; omega)) hS hSc hpre hA'
+    (fun _ h ↦ .inr h) fun st' hpc hrsp hpost ↦ ?_
+  have he := hpre2.ent hS hSc hA'.len_ne hA'.len_le hA'.n3 hA'.dvd hA'.big
+  have he3 := hpre3.ent hS hSc hA'.len_ne hA'.len_le hA'.n3 hA'.dvd hA'.big
+  have he4 := hpre4.ent hS hSc hA'.len_ne hA'.len_le hA'.n3 hA'.dvd hA'.big
+  obtain ⟨σc, linesc, p, hH⟩ := packed_mid (hpre2.base hS) he.n hA' hpc hrsp hpost
+  refine high_spec hp h23 hmal (hFill pool wp sc σ.thr _ rfl rfl (length_drop_lv point)) hA he he3 hH (fun _ h ↦ .inr h)
+    fun st2 σ2 l2 hi hS2 ↦ ?_
+  refine slots_spec hp h3 hpm he3 he4 hS2 (fun h st hs ↦ .inr (hfew h st hs)) (fun st hf h ↦ .inr (hA st hf h))
+    fun st3 σ3 l3 sl hT3 ↦ ?_
+  have hj := hpre4.entJ
+  refine task_spec hp htls hplt he4 hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
+  · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he4 hj h4).mono hgoal
+  · exact (pool_path (X := mleDisp T pool wp cell sc σ.thr) (Sd := Sd) hp hfree hd (by omega) hSd hb0 he4 hj
+      (hpre4.entryOk) (fun _ hq ↦ hpre4.ro_free hq) hT h4).mono hgoal
+
 /-- **`mle_eval_par`'s contract** (`MleEvalParSpec`), under the callees' contracts (`mle_eval`;
 `packed_eq` and `fill_eq_table` for every dispatch of the thread whose block is `tb`, `SCRATCH` at
 `off`; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc` bytes of stack; the
@@ -83,31 +153,17 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecMachine rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc)
     (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
-    MleEvalParSpec rt S cell tb off := by
-  intro σ T pool wp sc table point htb hoff m hpre
-  subst htb hoff
-  have hb0 := hpre.base hS
-  have hpos : LivePos σ := livePos_of_liveMapped hb0.rt.2.2.1.2.2
-  have hS304 : 304 ≤ S := by unfold stackNeed at hS; omega
-  -- The tail's end is the contract's.
-  have hgoal : ∀ st, TailGoal rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m st →
-      Goal rt S σ T pool wp cell sc table point m st := fun st h ↦ by
-    rcases h with ⟨hpc, hrsp, ⟨σ', lines', hmid, hnl⟩, hsv, hdf, hval⟩ | hstop
-    · exact .inl ⟨hpc, hrsp, Mid.post hpre.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
-    · exact .inr hstop
-  refine entry hp hEval hS304 rfl rfl hpre fun st hA ↦ ?_
-  refine packed_call (hPE T pool wp sc σ.thr rfl rfl) hS hSc hpre hA (fun _ h ↦ .inr h)
-    fun st' hpc hrsp hpost ↦ ?_
-  have he := hpre.ent hS hSc hA.len_ne hA.len_le hA.n3 hA.dvd hA.big
-  obtain ⟨σc, linesc, p, hH⟩ := packed_mid hb0 he.n hA hpc hrsp hpost
-  refine high_spec hp hmal (hFill T pool wp sc σ.thr rfl rfl) he hH (fun _ h ↦ .inr h)
-    fun st2 σ2 l2 hi hS2 ↦ ?_
-  refine slots_spec hp hpm he hS2 (fun _ h ↦ .inr h) fun st3 σ3 l3 sl hT3 ↦ ?_
-  have hj := hpre.entJ
-  refine task_spec hp htls hplt he hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
-  · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he hj h4).mono hgoal
-  · exact (pool_path (X := mleDisp T pool wp cell sc σ.thr) (Sd := Sd) hp hpT hpE hbud h24 hfree hd hSd hSt hb0 he hj
-      (hpre.entryOk) (fun _ hq ↦ hpre.ro_free hq) hT h4).mono hgoal
+    MleEvalParSpec rt S cell tb off :=
+  fun σ T pool wp sc table point htb hoff ↦
+  mleEvalPar_run (Stp := AllocStopIf (FewThreads T ∧ ParFits table.length point.length)) hp hpT hpE
+    Weaker.rfl Weaker.rfl Weaker.rfl (fun _ ↦ hEval)
+    (fun pool wp sc thr r h1 h2 _ ↦ ((hPE T pool wp sc thr h1 h2).toIn r).mono fun _ h ↦ h.weaken And.left)
+    (fun pool wp sc thr r h1 h2 _ ↦ ((hFill T pool wp sc thr h1 h2).toIn r).mono fun _ h ↦ h.weaken And.left)
+    (mallocTo_of hmal (Nat.mul_pos (by decide) (Nat.two_pow_pos _))) (posixMemalignTo_of hpm _ _) hfree htls hplt
+    htlsT hbud h24 hSt (ProverX64V3Clmul.Pool.MleEvalPar.mleDrain_of hpT hpE hd hbud h24 hSt) hSd hS hSc
+    (fun h _ hs ↦ .dead hs fun hc ↦ h hc.2) (fun h _ hs ↦ hs.weaken fun hc ↦ ⟨hc.1, h.2⟩)
+    (fun h _ hs ↦ .dead hs fun hc ↦ h hc.1) (fun _ _ h ↦ h.to_if)
+    σ pool wp sc table point htb hoff rfl rfl
 
 end
 

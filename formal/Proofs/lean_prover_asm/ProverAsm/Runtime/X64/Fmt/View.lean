@@ -5,13 +5,15 @@ public import ProverAsm.Runtime.X64.Fmt.Kit
 /-!
 # The bytes that `format!`'s functions use of their run
 
-The same proof serves the program's own run and a claim's, which may read and write only some bytes. A `View` gives those bytes as
-sets fixed at `format_inner`'s entry; the functions' own steps stay in it, and their calls of the runtime have their stack
-and their blocks in it.
+The same proof serves the program's own run and a claim's, which may read and write only some bytes. A `View` gives
+those bytes as
+sets fixed at `format_inner`'s entry; the functions' own steps stay in it, and their calls of the runtime have their
+stack and their blocks in it.
 
-- `TakesV`: a step relation that takes the steps in the view; `LibV`: what the functions take of the allocator and of `memcpy` under it.
-- `AtF`: a cut (`At2`) whose regions are in the view. `entryV`, `nextV`, `nextRdV`, `callV` keep it (`entry1`, `next1`, `nextRd`, `call1`
-  of the kit), and `walkV` is a walk from it.
+- `TakesV`: a step relation that takes the steps in the view; `LibV`: what the functions take of the allocator and of
+  `memcpy` under it.
+- `AtF`: a cut (`At2`) whose regions are in the view. `entryV`, `nextV`, `nextRdV`, `callV` keep it (`entry1`, `next1`,
+  `nextRd`, `call1` of the kit), and `walkV` is a walk from it.
 - `OwnV`: a region of the function's (`Own`) that the run may read.
 -/
 
@@ -85,7 +87,8 @@ variable [Host] [View] {k S F : Nat} {rt : Runtime} {σ0 : RtState} {m0 : Machin
   {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {Sy : SState}
 
-/-- **The entry** (`entry1`), in the view: the stack, the regions, those that the function writes among the bytes that the run may write. -/
+/-- **The entry** (`entry1`), in the view: the stack, the regions, those that the function writes among the bytes that
+the run may write. -/
 theorem entryV (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hX : ∀ p, X p → ¬scratchRet m0 S p)
     (hK : ∀ p, scratchRet m0 S p → View.stk p)
     {rest : List (Nat × Nat)} {labs : List (Label × Nat)} {lw : List Write} {ret : Nat} {ro : List Nat}

@@ -371,18 +371,18 @@ theorem gPowTablesMem_mono {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h :
   obtain ⟨buf, cap, a1, a2, a3, a4, a5, a6⟩ := hk k hk'
   exact ⟨buf, cap, a1, a2, a3, a4, hl _ a5, a6⟩
 
-/-- A region below `0x1000000`, or from `0x3000000` on without wrapping, holds no byte of `[0x1000000, 0x3000000)`. -/
+/-- A region below `0x1000000`, or from `0x5000000` on without wrapping, holds no byte of `[0x1000000, 0x5000000)`. -/
 theorem not_inRange_mid {r : BitVec 64 × Nat} {p : BitVec 64}
-    (hr : r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
-    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x3000000) : ¬ InRange r.1 r.2 p := by
+    (hr : r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x5000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
+    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x5000000) : ¬ InRange r.1 r.2 p := by
   unfold InRange
   rw [BitVec.toNat_sub]
   have := r.1.isLt
   omega
 
 theorem not_inRegions_mid {rs : List (BitVec 64 × Nat)} {p : BitVec 64}
-    (hr : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
-    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x3000000) : ¬ InRegions rs p :=
+    (hr : ∀ r ∈ rs, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x5000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)
+    (hp1 : 0x1000000 ≤ p.toNat) (hp2 : p.toNat < 0x5000000) : ¬ InRegions rs p :=
   fun ⟨r, hm, hin⟩ ↦ not_inRange_mid (hr r hm) hp1 hp2 hin
 
 /-- The windows of the height are windows. -/
@@ -404,12 +404,12 @@ theorem fillTables_built : FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF :
   · unfold TablesBuilt
     rw [addr_gpt]
     exact (wordOf_at h_gpt 48 4 (by decide)).trans (by decide)
-  have hp : 0x1000000 ≤ (b.1 + BitVec.ofNat 64 i).toNat ∧ (b.1 + BitVec.ofNat 64 i).toNat < 0x3000000 := by
+  have hp : 0x1000000 ≤ (b.1 + BitVec.ofNat 64 i).toNat ∧ (b.1 + BitVec.ofNat 64 i).toNat < 0x5000000 := by
     have e1 : (0x1000000 : BitVec 64).toNat = 0x1000000 := rfl
     have e2 : (0x2000000 : BitVec 64).toNat = 0x2000000 := rfl
     simp only [σG, List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl <;> simp only at hi ⊢ <;> rw [BitVec.toNat_add, BitVec.toNat_ofNat] <;> omega
-  have hw : ∀ r ∈ argsF.regions, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x3000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by
+  have hw : ∀ r ∈ argsF.regions, r.1.toNat + r.2 ≤ 0x1000000 ∨ 0x5000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64 := by
     decide
   refine ⟨?_, not_inRegions_mid (fun r hr ↦ ?_) hp.1 hp.2⟩
   · rintro (h | h | h | h)

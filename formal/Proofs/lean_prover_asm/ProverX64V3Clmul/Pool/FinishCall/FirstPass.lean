@@ -235,7 +235,8 @@ theorem first_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRus
       hfr3 _ (by omega) (by
         show o < 80 ∨ 80 + 8 ≤ o
         omega)
-    exact ⟨hpc3, hrsp3, hdf3, σ', l', ⟨hr3, hrt3, htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩, hL3⟩
+    exact ⟨hpc3, hrsp3, hdf3, σ', l', ⟨hr3, hrt3,
+      htl3, hfr4, hx.bytes h.cell_fix hN3 (Fix.chunkW_pos F.L F.T) hby3⟩, hL3⟩
   · -- In place.
     exact pass_inline (Stp := Stp) hp hpT h208 h hx hpc2 hrsp2 (hdf2.trans hdf1) ((hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx)
       ((hreg2 .r14 (by simp [Fix.pubKeep])).trans H.r14)

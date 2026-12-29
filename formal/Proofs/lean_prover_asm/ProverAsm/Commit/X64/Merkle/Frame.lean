@@ -18,6 +18,7 @@ namespace ProverAsm.Commit.X64.Merkle
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle
+open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Commit.MerkleBuilderNew
 
 @[expose] public section
@@ -33,11 +34,11 @@ def Out (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :=
 def Hp (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (_ : Nat → BitVec 64) (a : BitVec 64) : Prop :=
   Out Srt σ0 m0 a ∨ Unm m0 a
 
-/-- The end: `new`'s return, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S lanes nl rw dw lw : Nat) (σ0 : RtState) (m0 : MachineData)
+/-- The end: `new`'s return, or a stop entry with its reason (`NewStop`). -/
+def Done [Host] (rt : Runtime) (F : Prop) (S lanes nl rw dw lw : Nat) (σ0 : RtState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ0 lanes nl rw dw lw m0 st.data) ∨
-    AtStop st
+    (AtStop st ∧ NewStop F nl rw dw lw st)
 
 end
 

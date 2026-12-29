@@ -21,7 +21,7 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpec)
+open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpecNoStop)
 open ProverAsm.Contract.Transcript
 open ProverAsm.Layout.X64.Committed (SizePre sizeConsts size_spec)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
@@ -139,14 +139,27 @@ on the stack and not in the frame. -/
 def Quieted (S : Nat) (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
   Safe σ m q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q ∧ ¬ Fragment.InFrag m 2888 q
 
+/-- The byte `q` is the runtime's, unmapped, or in a block of `bs`. -/
+def Lent (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
+  σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions bs q
+
 /-- **What a piece says of the bytes that it leaves alone**: they are as before and still data memory, none of the
-runtime's; and a live block at the end that has one of them was live before. It leaves the hole alone. -/
+runtime's; and a live block at the end that has one of them was live before.
+
+And what it says of all bytes: `own`, `newLive`, `gone`: the runtime's memory, the new live blocks and the unmapped
+bytes at the end were the runtime's, unmapped or in `bs`; `same`: where memory may change; `keep`: each live block that
+is not in `bs` stays live; `hole`: the hole stays unmapped. -/
 structure Still (S : Nat) (σ : RtState) (m : MachineData) (bs : List (BitVec 64 × Nat)) (σ' : RtState)
     (m' : MachineData) : Prop where
   get : ∀ q, Quieted S σ m bs q → m'.dmem.get? q = m.dmem.get? q
   safe : ∀ q, Quieted S σ m bs q → Safe σ' m' q
   live : ∀ q, Quieted S σ m bs q → ∀ b ∈ σ'.live, InRange b.1 b.2 q → b ∈ σ.live
   threads : SameThreads σ σ'
+  own : ∀ q, σ'.own q → Lent σ m bs q
+  newLive : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → Lent σ m bs q
+  gone : ∀ q, (m'.dmem.get? q).isNone → Lent σ m bs q
+  same : SameOutside m.dmem m'.dmem fun q ↦ Lent σ m bs q ∨ scratchRet m S q ∨ Fragment.InFrag m 2888 q
+  keep : ∀ b ∈ σ.live, b ∉ bs → b ∈ σ'.live
   hole : HoleKept m m'
 
 theorem Quiet.still (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots, s.1 + s.2 ≤ 2888)
@@ -155,6 +168,27 @@ theorem Quiet.still (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots,
   safe _ h := (a.byte h.1).1
   live _ h b hb hq := (a.newLive b hb).resolve_right fun hx => (a.byte h.1).2 ⟨b, hx, hq⟩
   threads := a.threads
+  own q h := (a.own q h).imp_right .inl
+  newLive b hb := (a.newLive b hb).imp_right fun hx q hq => (a.block b hx q hq).imp_right .inl
+  gone q hn := by
+    by_cases ho : σ.own q
+    · exact .inl ho
+    · refine .inr (.inl ?_)
+      by_contra hx
+      exact not_none_of_some (a.kept q ho (by simpa using hx)) hn
+  same := a.same.mono fun q hq => by
+    rcases hq with hq | hq | hq | hq
+    · exact .inl (.inl hq)
+    · exact .inl (.inr (.inl hq))
+    · exact .inr (.inl hq)
+    · refine .inr (.inr ?_)
+      obtain ⟨s, hs', h2, h3⟩ := slots_frag hnw h8 hs hq
+      have h4 := hs s hs'
+      unfold NoWrap at hnw
+      unfold Fragment.InFrag
+      rw [inRange_iff (by rw [Fragment.fragBase_toNat h8]; omega), Fragment.fragBase_toNat h8]
+      omega
+  keep b hb _ := a.live b hb
   hole := a.hole
 
 omit [Kraken.Labels] in
@@ -162,8 +196,17 @@ omit [Kraken.Labels] in
 theorem Still.lent (h : Still S (lend σ bs) m [] σ' m') : Still S σ m bs σ' m' := by
   have hq : ∀ q, Quieted S σ m bs q → Quieted S (lend σ bs) m [] q := fun q h =>
     ⟨⟨h.1.1, fun ho => ho.elim h.1.2 h.2.1⟩, fun ⟨_, hr, _⟩ => (by cases hr), h.2.2⟩
+  have hl : ∀ q, Lent (lend σ bs) m [] q → Lent σ m bs q := by
+    rintro q ((hx | hx) | hx | ⟨_, hr, _⟩)
+    · exact .inl hx
+    · exact .inr (.inr hx)
+    · exact .inr (.inl hx)
+    · cases hr
   exact ⟨fun q hx => h.get q (hq q hx), fun q hx => h.safe q (hq q hx),
-    fun q hx b hb hin => (mem_lend.mp (h.live q (hq q hx) b hb hin)).1, h.threads, h.hole⟩
+    fun q hx b hb hin => (mem_lend.mp (h.live q (hq q hx) b hb hin)).1, h.threads, fun q hx => hl q (h.own q hx),
+    fun b hb => (h.newLive b hb).imp (fun hx => (mem_lend.mp hx).1) fun hx q hin => hl q (hx q hin),
+    fun q hx => hl q (h.gone q hx), h.same.mono fun q => Or.imp_left (hl q),
+    fun b hb hn => h.keep b (mem_lend.mpr ⟨hb, hn⟩) List.not_mem_nil, h.hole⟩
 
 omit [Kraken.Labels] in
 theorem Still.trans (h1 : Still S σ m bs σ1 m1) (hr : rspOf m1 = rspOf m) (h2 : Still S σ1 m1 [] σ' m') :
@@ -176,9 +219,19 @@ theorem Still.trans (h1 : Still S σ m bs σ1 m1) (hr : rspOf m1 = rspOf m) (h2 
     · unfold Fragment.InFrag Fragment.fragBase
       rw [hr]
       exact h.2.2.2
-  exact ⟨fun q hx => (h2.get q (hq q hx)).trans (h1.get q hx), fun q hx => h2.safe q (hq q hx),
+  have hl : ∀ q, Lent σ1 m1 [] q → Lent σ m bs q := by
+    rintro q (hx | hx | ⟨_, hr, _⟩)
+    · exact h1.own q hx
+    · exact h1.gone q hx
+    · cases hr
+  refine ⟨fun q hx => (h2.get q (hq q hx)).trans (h1.get q hx), fun q hx => h2.safe q (hq q hx),
     fun q hx b hb hin => h1.live q hx b (h2.live q (hq q hx) b hb hin) hin, h1.threads.trans h2.threads,
-    h1.hole.trans h2.hole⟩
+    fun q hx => hl q (h2.own q hx), fun b hb => (h2.newLive b hb).elim (h1.newLive b) fun hx => .inr fun q hin =>
+      hl q (hx q hin), fun q hx => hl q (h2.gone q hx),
+    fun q hx => (h2.same q fun hy => hx (hy.imp (hl q) fun hy => ?_)).trans (h1.same q hx),
+    fun b hb hn => h2.keep b (h1.keep b hb hn) List.not_mem_nil, fun q hx hn => h2.hole q hx (h1.hole q hx hn)⟩
+  unfold scratchRet Fragment.InFrag Fragment.fragBase at hy ⊢
+  rwa [hr] at hy
 
 end
 
@@ -188,12 +241,13 @@ variable [Host] {rt : Runtime} {S Sd Sr : Nat} {σ : RtState} {T : Nat} {pool wp
 
 /-- **From 2656 to the commitment.** `m1` is the state at 2950: the transcript's part of the result speaks of it. The
 announced sizes are the frame's words at 2656, and the message's address is as there: `witness_msgNe` says at 2656 that
-it is not 0. `Still`: what the code between the two states leaves alone. -/
+it is not 0. `Still`: what the code between the two states leaves alone. The last clause with it: where the proof's
+block comes from. -/
 theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
-    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S)
+    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
     (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
     (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
@@ -203,11 +257,12 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧ ∃ σ1 m1 σ' pv,
       rspOf m1 = rspOf m ∧ (∀ r, calleeSaved r = true → reg m1 r = reg m r) ∧
       proveCommitLoc.msg st.data = proveCommitLoc.msg m ∧
-      Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' st.data ∧
+      (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' st.data ∧
+        ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧
       StartPost rt S σ1 iv pi m1 st.data σ' pv ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
-        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
+        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2656)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   have hstk := hRt.1
@@ -216,9 +271,7 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     Fragment.not_scratchRet_of_offStack hstk (hreg.1 b (List.mem_cons_of_mem _ hbs)).1 hq
   have hel := oodStart_lend e hla hb
   refine Eventually.bind (drop_quiet hp hdrop hSd hRt e.frame h.1 htr hreg hb.live) ?_
-  rintro ⟨m1, pc1⟩ (⟨hpc1, σ1, a1, hinv1, hdf1, hsav1⟩ | hs)
-  swap
-  · exact .done _ (.inr hs)
+  rintro ⟨m1, pc1⟩ ⟨hpc1, σ1, a1, hinv1, hdf1, hsav1⟩
   obtain rfl : pc1 = _ := hpc1
   dsimp only at a1 hinv1 hdf1 hsav1
   have h1 : CommitPre rt S σ1 T pool wp cell sc startLoc msg m1 :=
@@ -284,9 +337,10 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
       ((a2.words hso hRt1.1 hS e1.frame 1832 (by decide)).trans (a1.words no_slots hstk hS hel.frame 1832 (by decide)))
   have hnw1 : NoWrap (rspOf m1) 2888 := e1.frame.2.1
   have hnw2 : NoWrap (rspOf m2) 2888 := e2.frame.2.1
-  have hst := (((a1.still no_slots.1 hel.frame.2.1 hel.frame.1).lent.trans a1.rsp
-    (a2.still hso.1 hnw1 e1.frame.1)).trans hrsp ((quiet_of_start hq).still start_slots.1 hnw2 e2.frame.1))
-  exact ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, hst, hq, hc, ho⟩
+  have hst1 := (a1.still no_slots.1 hel.frame.2.1 hel.frame.1).lent.trans a1.rsp (a2.still hso.1 hnw1 e1.frame.1)
+  have hst := hst1.trans hrsp ((quiet_of_start hq).still start_slots.1 hnw2 e2.frame.1)
+  exact ⟨hpc, σ1, m2, σ', pv, hrsp, hsav2, congrArg (BitVec.ofNat 64) hw, ⟨hst, fun q ⟨b, hb, hin⟩ =>
+    ((quiet_of_start hq).block b hb q hin).elim (hst1.own q) (hst1.gone q)⟩, hq, hc, ho⟩
 
 end
 

@@ -7,11 +7,12 @@ public import ProverAsm.Heavy
 /-!
 # `spec_from_iter`'s contract
 
-`from_iter_spec`: the ingested code placed on the host meets `FromIterSpec` (`Contract/Layout/GPowInit.lean`), given
-`clmul`'s, `malloc`'s and `isa`'s `do_reserve_and_handle`'s contracts (`RawVec.ReserveSpecFor` for `K`, 8 bytes
-aligned to 8; `reserve_isa_spec` proves it) with `Sc` bytes of stack, and `Sc + 96` bytes for `spec_from_iter`. The
+`from_iter_to`: the ingested code placed on the host meets `FromIterTo` (`GPowInit/Stops.lean`), given
+`clmul`'s, `malloc`'s and `isa`'s `do_reserve_and_handle`'s contracts (`GrowTo`), for
+any stops that a failed allocation is one of, with `Sc` bytes of stack, and `Sc + 96` bytes for `spec_from_iter`. The
 cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: before the loop, `4 · n` and the cut's place;
-in it, four per term left (`n - i`, `i` at ghost 33) and the cut's phase.
+in it, four per term left (`n - i`, `i` at ghost 33) and the cut's phase. `from_iter_spec`: `FromIterSpec` (`Contract/Layout/GPowInit.lean`), from
+`RawVec.ReserveSpecFor` for `K`, 8 bytes aligned to 8 (`reserve_isa_spec` proves it).
 -/
 
 namespace ProverAsm.Layout.X64.GPowInit.FromIter
@@ -45,7 +46,7 @@ def μ (n : Nat) : Nat → (Nat → BitVec 64) → MachineData → Nat
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {x s : K} {ps : BitVec 64} {n : Nat}
-  {m0 : MachineData}
+  {m0 : MachineData} {Stp : MachineState → Prop}
 
 /-- The cuts' facts. -/
 def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 64) (n : Nat) (m0 : MachineData) :
@@ -56,10 +57,10 @@ def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (x s : K) (ps : BitVec 6
 
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc)
-    (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sc) (hSc : Sc + 96 ≤ S)
+    (hF : ∀ st, FailStop st → Stp st) (hres : GrowTo Stp n rt Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 x s ps n m0 j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 x s n m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨ ∃ j' g',
       At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 x s ps n m0 j') g' st' (rtRel σ0.own) ∧
         μ n j' g' st'.data < μ n j g st.data) st := by
   have hS : 96 ≤ S := by omega
@@ -70,7 +71,7 @@ theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt 
     exact Eventually.mono (c1_step hp hmal hSc hpre hA) fun st' ⟨g', h'⟩ =>
       .inr ⟨2, g', h', by simp only [μ]; omega⟩
   | 2, hA =>
-    exact Eventually.mono (pm_step hp hpre hS hA) fun st' h' => h'.elim (fun h' => .inl (.inr h'))
+    exact Eventually.mono (pm_step hp hpre hS hF hA) fun st' h' => h'.elim (fun h' => .inl (.inr h'))
       fun ⟨g', h'⟩ => .inr ⟨3, g', h', by simp only [μ]; omega⟩
   | 3, hA =>
     exact Eventually.mono (blk_step hp hc hSc hpre hA) fun st' h' =>
@@ -95,21 +96,27 @@ theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt 
         omega⟩
 
 /-- **`spec_from_iter` meets its contract**, with `clmul`'s, `malloc`'s and `do_reserve_and_handle`'s contracts for
-`Sc` bytes of stack and `Sc + 96` bytes for `spec_from_iter`. -/
-theorem from_iter_spec (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc)
-    (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sc) (hSc : Sc + 96 ≤ S) : FromIterSpec rt S := by
-  intro σ0 x s ps n m0 hpre
+`Sc` bytes of stack and `Sc + 96` bytes for `spec_from_iter`; it stops where `do_reserve_and_handle` does or at a failed allocation. -/
+theorem from_iter_to (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc)
+    (hF : ∀ st, FailStop st → Stp st) (hres : GrowTo Stp n rt Sc) (hSc : Sc + 96 ≤ S) : FromIterTo Stp n rt S := by
+  intro σ0 x s ps m0 hpre
   have hS : 96 ≤ S := by omega
   have hl : Kraken.label! gPowFromIterLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
   exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 x s ps n m0) (μ n)
-    (fun j g st hA => cut_step hp hc hmal hres hSc hpre j g st hA) (j := 0) hA
+    (fun j g st hA => cut_step hp hc hmal hF hres hSc hpre j g st hA) (j := 0) hA
+
+/-- **`spec_from_iter` meets `FromIterSpec`.** -/
+theorem from_iter_spec (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc)
+    (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sc) (hSc : Sc + 96 ≤ S) : FromIterSpec rt S := fun σ x s ps _ m h ↦
+  from_iter_to hp hc hmal (fun _ h ↦ h.atStop) (.of_spec hres) hSc σ x s ps m h
 
 end
 
 end
 
+#guard_axioms from_iter_to
 #guard_axioms from_iter_spec
 
 end ProverAsm.Layout.X64.GPowInit.FromIter

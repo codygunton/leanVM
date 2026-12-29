@@ -166,9 +166,11 @@ def retsU : List Nat :=
   [640, 648, 655, 662, 669, 676, 683, 690, 697, 705, 712, 719, 726, 733, 740, 747, 754, 761, 768, 775, 782, 789,
     796, 803, 810, 817, 824]
 
-/-- **After input block `j`'s `malloc`**: RAX the block (ghost `137 + j`), RBX the input words. -/
+/-- **After input block `j`'s `malloc`**: RAX the block (ghost `137 + j`), RBX the input words, from the
+second on R14 the alignment `8` that `handle_error` takes. -/
 def cU (j : Nat) : Cut2 :=
-  cutS2 (retsU.getD j 0) (regsL ++ [(.rax, .var (137 + j)), (.rbx, .ptr (rD + 1) 0)])
+  cutS2 (retsU.getD j 0) (regsL ++ [(.rax, .var (137 + j)), (.rbx, .ptr (rD + 1) 0)] ++ if j = 0 then [] else
+      [(.r14, .lit 8)])
     (wS2U ++ wIn j) true true (retsU.getD (j + 1) 0)
 
 /-- **The allocations' end** (829): every `Vec` of the output and input words, RBX the input words, R13 `2^steps`. -/

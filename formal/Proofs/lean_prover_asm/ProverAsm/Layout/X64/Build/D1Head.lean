@@ -40,7 +40,8 @@ def PD (rt : Runtime) (S : Nat) (σs : RtState) (T k : Nat) (tb it : BitVec 64) 
   ((PB k it m0 g d ∧ ∃ σ, Along rt S σs it m0 σ d ∧ (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)) ∧ g 23 = tb) ∧
     (g 84).toNat + (g 85).toNat = T ∧ g 87 = addrOf ".LCPI325_0"
 
-variable {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {k : Nat} {tb it : BitVec 64} {m0 : MachineData} {d d' : MachineData}
+variable {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat} {k : Nat} {tb it : BitVec 64}
+    {m0 : MachineData} {d d' : MachineData}
   {g g' : Nat → BitVec 64}
 
 /-- `PT` reads no ghost from 57 on. -/
@@ -48,17 +49,19 @@ theorem PT.congr (h : PT rt S σs k tb it m0 g d) (he : ∀ j < 57, g' j = g j) 
   obtain ⟨⟨⟨hdf, h18, h19, h56, hσ, h26⟩, σ, hr, hb⟩, h23⟩ := h
   refine ⟨⟨⟨hdf, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
     by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
-    by rw [he 26 (by omega)]; exact h26⟩, σ, hr, by rw [he 22 (by omega), he 26 (by omega)]; exact hb⟩,
+    by rw [he 26 (by omega), he 22 (by omega)]; exact h26⟩, σ, hr, by
+         rw [he 22 (by omega), he 26 (by omega)]; exact hb⟩,
     by rw [he 23 (by omega)]; exact h23⟩
 
 /-- **`PD` across a step to a runtime `σ'`** that keeps the ghosts below `88`. -/
-theorem PD.move (hP : PD rt S σs T k tb it m0 g d) (he : ∀ j < 88, g' j = g j) (hdf : d'.df = d.df) {σ' : RtState}
+theorem PD.move (hP : PD rt S σs (threadsOf cold T) k tb it m0 g d) (he : ∀ j < 88, g' j = g j) (hdf : d'.df = d.df)
+    {σ' : RtState}
     (hr : Along rt S σs it m0 σ' d') (hbuf : g 26 = 0 ∨ FreshK σs σ' m0 (g 22, 8 * (g 26).toNat) d') :
-    PD rt S σs T k tb it m0 g' d' := by
+    PD rt S σs (threadsOf cold T) k tb it m0 g' d' := by
   obtain ⟨⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, -⟩, h23⟩, hT, h87⟩ := hP
   refine ⟨⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
     by rw [he 56 (by omega)]; exact h56, fun j h1 h2 => by rw [he j (by omega)]; exact hσ j h1 h2,
-    by rw [he 26 (by omega)]; exact h26⟩, σ', hr, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
+    by rw [he 26 (by omega), he 22 (by omega)]; exact h26⟩, σ', hr, ?_⟩, by rw [he 23 (by omega)]; exact h23⟩,
     by rw [he 84 (by omega), he 85 (by omega)]; exact hT, by rw [he 87 (by omega)]; exact h87⟩
   rw [he 22 (by omega), he 26 (by omega)]
   exact hbuf
@@ -155,7 +158,7 @@ theorem rsD_pos {A : Cut} {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) 
   exact (by decide : ∀ p ∈ rsD, 0 < p.2) p (List.mem_of_getElem? hp)
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -170,7 +173,7 @@ theorem At2.withWords {fsz : Nat} {rel : Option (BitVec 64 → Prop)} (hA : At2 
       known := fun w hw' i hi => (List.mem_append.mp hw').elim (fun h => hA.m.known w h i hi) fun h => hw w h i hi } }
 
 /-- **`boundsD`** at a cut whose region 0 is the frame and `rLcpi0` the constant. -/
-theorem boundsD_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem boundsD_at (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896))
     (hl : B.rs[rLcpi0]? = some (87, 16)) (hb : B.bounds = boundsD) {g' : Nat → BitVec 64} (h17 : g' 17 = g 17)
     (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
@@ -228,7 +231,8 @@ theorem aliasD_at {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData}
 
 omit [Host] in
@@ -249,7 +253,7 @@ theorem Along.word [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 �
   exact byte_of_word hw hx hi
 
 /-- **`IN_TASK` is off the fragment's frame**: apart from it above RSP, off the stack below. -/
-theorem it_notFrag (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+theorem it_notFrag (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
     ¬ Fragment.InFrag m0 2888 (tb + addrOf inTaskDtpoffLabel) := fun hf => by
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
@@ -279,13 +283,14 @@ theorem pinTopo {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState} (hA
   rw [setG_ne (by omega), setG_ne (by omega)]
 
 /-- **`IN_TASK` set, to `cD`.** -/
-theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cT_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
-  obtain ⟨perf, eff, ht0, ht8, ht16, hT, -⟩ := h.2.2.2.2.1.1.1
-  have hnp : WordAt m0.dmem (addrOf globalPanicCountLabel) 8 0 := h.2.2.2.2.1.1.2.2.2.2.2.2.2.2
+      ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs (threadsOf cold T) k tb
+          (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
+  obtain ⟨perf, eff, ht0, ht8, ht16, hT, -⟩ := h.2.2.2.2.1.topo
+  have hnp : WordAt m0.dmem (addrOf globalPanicCountLabel) 8 0 := h.2.2.2.2.1.noPanic
   have hperf : (BitVec.ofNat 64 perf).toNat = perf := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ht0.2 ▸ wordOf_lt _ _ 8)]
   have heff : (BitVec.ofNat 64 eff).toNat = eff := by
@@ -422,13 +427,13 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       exact e
   have hbd : ∀ q ∈ cDb.bounds, (q.1.eval (cDb.envAt k g'' st1.data)).toNat < q.2 :=
     boundsD_at h hA (B := cDb) rfl rfl rfl (hlo 17 (by decide)) h87 _
-  have hP : PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0 g'' st1.data := by
+  have hP : PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g'' st1.data := by
     refine ⟨⟨⟨⟨hm.df.trans hB.1, ?_, ?_, ?_, fun j h1 h2 => ?_, ?_⟩, σ, hrb1, ?_⟩, ?_⟩, ?_, h87⟩
     · rw [hg2 18 (by decide)]; exact hB.2.1
     · rw [hg2 19 (by decide)]; exact hB.2.2.1
     · rw [hg2 56 (by decide)]; exact hit
     · rw [hg2 j (by omega)]; exact hB.2.2.2.2.1 j h1 h2
-    · rw [hg2 26 (by decide)]; exact hB.2.2.2.2.2
+    · rw [hg2 26 (by decide), hg2 22 (by decide)]; exact hB.2.2.2.2.2
     · rw [hg2 22 (by decide), hg2 26 (by decide)]
       rcases hbuf with h0 | hf
       · exact .inl h0.1
@@ -436,7 +441,7 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     · rw [hg2 23 (by decide)]; exact h23
     · rw [h84, h85, hperf, heff, hT]
   have hB1 := At2.next (B := cDb) (σ := σTD) (p := rLcpi0) (lim := limT) (H' := fun _ _ => False)
-    (P' := PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0) hA' hm hpc hok hfresh hal hbd
+    (P' := PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) hA' hm hpc hok hfresh hal hbd
     (fun x hx => .inl (hx.elim (fun hx => covered_all (fun _ _ => rfl) wT_d_ok.2 hx) False.elim)) hP
   -- the statics' words, kept since the start
   have hbase : ∀ r < 19, (cDb.envAt k g'' st1.data).base r = (cT.envAt k g st.data).base r := fun r hr => by
@@ -472,13 +477,15 @@ theorem cT_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   exact .done _ ⟨_, e ▸ hD⟩
 
 /-- **To the two paths**: the inline path at task `0`, for at most `4096` words or fewer than two threads; else the publication. -/
-theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs (threadsOf cold T) k tb
+    (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
-        (fun g d => PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st2) ∨
-      2 ≤ T ∧ ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
+        (fun g d => PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st2) ∨
+      2 ≤ threadsOf cold T ∧ ∃ g, 4096 < (g 26).toNat ∧ AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
+          (PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
   have hrs : cD.rs[0]? = some (17, 2888 + 8) := rfl
   obtain ⟨⟨⟨hB, σ, hr, hbuf⟩, -⟩, hT, h87⟩ := id hA.p
   have wr : ∀ {σ : List (Nat × Sym)} {B : Cut2} {S' : SState} {lim : List (Nat × Nat × Nat)},
@@ -486,32 +493,42 @@ theorem cD_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2
   have go : ∀ {S' : SState} {st1 : MachineState} {g'}, Match (cD.envAt k g st.data) S' st1.data → writesWithin S' dirtyB = true →
-      (∀ j < 88, g' j = g j) → PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data := fun hm hw hg =>
+      (∀ j < 88, g' j = g j) → PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data :=
+          fun hm hw hg =>
     hA.p.move hg hm.df (hr.walk h hS8 hA hrs hm (by decide) hw)
       (hbuf.imp id fun hf => freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi))
   -- the inline path, to `c377`
   have inl : ∀ st1 : MachineState, Match (cD.envAt k g st.data) wD.S0 st1.data → st1.pc = Host.addrOf (k + c377.i) →
       ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
-        (fun g d => PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st1 := fun st1 hm hpc => by
+        (fun g d => PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st1 :=
+            fun st1 hm hpc => by
     obtain ⟨hok, hcov⟩ := wD_i_ok
     have hg : ∀ j < 88, gOf σDI (cD.envAt k g st.data) j = g j := fun j hj => gOf_low (n := 93) (by decide) _ (by omega)
     have h87' := (hg 87 (by decide)).trans h87
     exact ⟨_, At2.next (B := c377) (σ := σDI) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
-      (P' := fun g d => PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) hA hm hpc hok (fresh2_none (by decide))
+      (P' := fun g d => PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) hA hm hpc
+          hok (fresh2_none (by decide))
       (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := c377) (rest' := []) rfl hg h87' _ q hq)
       (boundsD_at h hA (B := c377) rfl rfl rfl (hg 17 (by decide)) h87' _)
       (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim)) ⟨go hm (wr hok) hg, rfl⟩⟩
   refine At2.walk (cuts := cutsD) (jt := jt) hp hA wD ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => .done _ (.inl (inl st1 hl.1 hl.2.2)), fun st1 hl => ?_, trivial⟩
   -- the publication's start
-  obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+  obtain ⟨hm, ⟨hc, hn, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wD_p_ok
   have hg : ∀ j < 88, gOf [] (cD.envAt k g st.data) j = g j := fun _ _ => rfl
-  refine .done _ (.inr ⟨?_, _, At2.next (B := cP) (σ := []) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
-    (P' := PD rt S σs T k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok (fresh2_none (by decide))
+  refine .done _ (.inr ⟨?_, _, ?_, At2.next (B := cP) (σ := []) (p := rD) (lim := dirtyB) (H' := fun _ _ => False)
+    (P' := PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) hA hm hpc hok
+    (fresh2_none (by decide))
     (fun q hq => aliasD_at hA (rest := []) rfl rfl (B := cP) (rest' := []) rfl hg h87 _ q hq)
     (boundsD_at h hA (B := cP) rfl rfl rfl rfl h87 _)
     (fun a ha => .inl (ha.elim (fun ha => covered_all (fun _ _ => rfl) hcov ha) False.elim)) (go hm (wr hok) hg)⟩)
+  rotate_left
+  · have hn' : (SBool.cmp .ult .W64 (.var 26) (.lit 4097)).eval (cD.envAt k g st.data) = false := hn
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hn'
+    have : ¬ (g 26).toNat < 4097 := by simpa [BitVec.ult] using hn'
+    show 4096 < (g 26).toNat
+    omega
   have h2 : ¬ (g 85 + g 84).toNat < 2 := by
     have hc' : (SBool.cmp .ult .W64 (.bin .add .W64 (.var 85) (.var 84)) (.lit 2)).eval (cD.envAt k g st.data) = false := hc
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at hc'

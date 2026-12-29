@@ -42,12 +42,12 @@ NAMES = fs.PIN / "ingest/prover-names.txt"
 LIBC = fs.PKG / "ProverAsm/Runtime/LibcWitness/Code.lean"
 SIGNATURES = FORMAL / "Bridge/rustc/asm/signatures-x86_64.s"
 GEN = fs.PKG / "ProverAsm/Witness/Place"
-IMAGE = "ProverAsm.Contract.Prove.ImageLists"
+IMAGE = "ProverAsm.Contract.Prove.ImageListsAll"
 
 LIMIT = 11000          # directives in one module of functions; a longer function has a module of its own
 OWNER_FILES = 6        # the modules `Owners<k>`
 CHUNK_FILES = 4        # the modules `Chunks<k>`
-CHUNK, CHUNKS = 64, 32  # the data labels: `CHUNKS` chunks of `CHUNK`
+CHUNK, CHUNKS = 64, 64  # the data labels: `CHUNKS` chunks of `CHUNK`
 CODE_END = 0x1000000   # the functions and the cells end below the data (`PlaceHost.dataAt`)
 
 # `CURRENT`, last among the thread-locals: so its offset is the one that the C library's runtime has.
@@ -59,7 +59,7 @@ STAND_INS = {"topology": "libcw_topology", "drain": "libcw_drain", "once": "libc
 
 # The definitions that hold the targets of the jump tables of Prove's image. `targets_all` checks that none is missing.
 JUMPS = [
-    (fs.PKG / "ProverAsm/Contract/Prove/ImageObjects.lean", r"^def (run|prove)Jumps0 .*?^\s*$", 2),
+    (fs.PKG / "ProverAsm/Contract/Prove/ImageObjectsAll.lean", r"^def (run|prove)AllJumps0 .*?^\s*$", 2),
     (fs.PKG / "ProverAsm/Contract/Prove/ImageLists.lean", r"^  jumps := .*?^  got", 1),
     (fs.PKG / "ProverX64V3Clmul/Shim/Start/Statics.lean",
      r"^def (hintsJtTargets|decodeHintJt|decodeHintErrJt|rhintDropJt) .*?^\s*$", 4),
@@ -463,7 +463,7 @@ def all_text(names, groups, count, stubs, tls, low):
     imports = [f"ProverAsm.Witness.Place.{x}" for x in (
         *sorted(names), "Cells", *(f"Owners{k}" for k in range(OWNER_FILES)),
         *(f"Chunks{k}" for k in range(CHUNK_FILES)))]
-    imports += ["ProverAsm.Witness.LibHost", "ProverAsm.Runtime.LibcWitness.AnyHost",
+    imports += ["ProverAsm.Witness.LibHost", "ProverAsm.Runtime.LibcWitness.Room",
                 "ProverAsm.Witness.ImageProveFits"]
     doc = f"""# All pinned functions and all labels of the image on one host
 
@@ -471,7 +471,7 @@ The host has the {count} functions of `prover-names.txt`, each label of Prove's 
 the thread-locals' offsets and of the GOT slots below `{low}`.
 
 - `all_placed`: each pinned function is placed. `all_data`: the data labels. `all_cells`: the small addresses.
-- `host_linkOk`: the linked-address condition `LinkOk proveImage` holds on this host, with no premise.
+- `host_linkOk`: the linked-address condition `LinkOk proveImageAll` holds on this host, with no premise.
 - `host_contracts`: the host also has the witness's C library, rustc's `memcpy` and rustc's `memset`, and the 14
   contracts of `Contracts` that speak of the C library hold.
 
@@ -578,20 +578,20 @@ theorem all_cells {{l : Label}} {{k : Nat}} (h : (l, k) ∈ cellsAt) :
 /-- The address of the GOT slot of `l`. -/
 def slotOf (l : Label) : Nat := startOf cellsAt (gotLabel l)
 
-theorem slots_in : ∀ l ∈ (proveImage.got ++ proveImage.weak) ++ runtimeSyms,
+theorem slots_in : ∀ l ∈ (proveImageAll.got ++ proveImageAll.weak) ++ runtimeSyms,
     (gotLabel l, slotOf l) ∈ cellsAt ∧ {tls} ≤ slotOf l ∧ slotOf l + 8 ≤ {low} := by decide +kernel
 
-theorem slots_apart : ∀ a ∈ proveImage.got ++ proveImage.weak, ∀ b ∈ runtimeSyms,
+theorem slots_apart : ∀ a ∈ proveImageAll.got ++ proveImageAll.weak, ∀ b ∈ runtimeSyms,
     slotOf a + 8 ≤ slotOf b ∨ slotOf b + 8 ≤ slotOf a := by decide +kernel
 
 /-- **The linked addresses of Prove's whole image** hold on this host. -/
-theorem host_linkOk : @LinkOk (@instLabelsOfHost host) proveImage :=
+theorem host_linkOk : @LinkOk (@instLabelsOfHost host) proveImageAll :=
   @prove_linkOk (@instLabelsOfHost host) slotOf {tls} {low} (by decide) (fun _ hl => all_data hl)
     (fun l hl => ⟨all_cells (slots_in l hl).1, (slots_in l hl).2⟩) slots_apart
 
 /-- The dispatcher's thread-locals have their offsets among the cells, and two of them are apart. -/
-theorem locals_in : (∀ c ∈ proveImage.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt) ∧
-    ∀ a ∈ proveImage.locals, ∀ b ∈ proveImage.locals, a ≠ b →
+theorem locals_in : (∀ c ∈ proveImageAll.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt) ∧
+    ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
       startOf cellsAt a.1 + a.2 ≤ startOf cellsAt b.1 ∨ startOf cellsAt b.1 + b.2 ≤ startOf cellsAt a.1 := by
   constructor <;> decide +kernel
 
@@ -642,17 +642,25 @@ theorem host_contracts (B S : Nat) : @CContracts host (wrt B) S (BitVec.ofNat 64
   obtain ⟨_, h3⟩ := memset_placed
   exact cContracts (h := host) h1 lib_flags h2 h3
 
+/-- **With room in the heap, this host's `malloc` and `calloc` do not fail**, and its `free` keeps the room. This is a
+fact of the bump allocator here. No theorem on the prover's code takes it. -/
+theorem host_rooms (B S : Nat) : @ProverAsm.Contract.Commit.Room.Rooms host (wrtR B) False S ∧
+    ∀ r, @FreeSpec host (wrtR B r) S := by
+  obtain ⟨_, h1⟩ := lib_placed
+  obtain ⟨_, h2⟩ := memset_placed
+  exact rooms_host (h := host) B S h1 lib_flags h2
+
 /-- The library's runtime fits this host. -/
 theorem host_fits {{B S : Nat}} (h : B ≤ S) : @RuntimeFits (@instLabelsOfHost host) (wrt B) S :=
   ⟨h, host_current.symm, fun _ => trivial⟩
 
 """
     return module("All", imports, doc, opens, body, [
-        "all_placed", "all_data", "host_linkOk", "locals_in", "host_scratch", "host_contracts", "host_fits"])
+        "all_placed", "all_data", "host_linkOk", "locals_in", "host_scratch", "host_contracts", "host_rooms", "host_fits"])
 
 
 ENTRY = """/-- Each target of a jump table of Prove's image is one of these, or a label with no code. -/
-theorem targets_all : ∀ j ∈ proveImage.jumps, ∀ l ∈ j.2, labelKey l ∈ (targets ++ stubLabels).map labelKey := by
+theorem targets_all : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, labelKey l ∈ (targets ++ stubLabels).map labelKey := by
   decide +kernel
 
 theorem stubs_in : ∀ l ∈ stubLabels, l ∈ progLabels lib := fun l hl => by
@@ -663,7 +671,7 @@ theorem stubs_in : ∀ l ∈ stubLabels, l ∈ progLabels lib := fun l hl => by
   exact .inr (.inr h)
 
 /-- **The targets of the jump tables are near.** -/
-theorem jumps_near : ∀ j ∈ proveImage.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost host) l).toNat < 2 ^ 31 := by
+theorem jumps_near : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost host) l).toNat < 2 ^ 31 := by
   intro j hj l hl
   obtain ⟨l', hl', e⟩ := List.mem_map.mp (targets_all j hj l hl)
   obtain rfl := labelKey_inj e
@@ -676,7 +684,7 @@ theorem slots_total : ∀ a ∈ EntryProve.slotLabels, ∀ b ∈ EntryProve.slot
   (pairwise_total cells_order (slots_in a ha).1 (slots_in b hb).1).imp_left fun e =>
     (String.append_left_inj "@GOTPCREL").mp (congrArg Prod.fst e)
 
-theorem locals_low : ∀ c ∈ proveImage.locals, startOf cellsAt c.1 + c.2 ≤ TLS_END := by decide +kernel
+theorem locals_low : ∀ c ∈ proveImageAll.locals, startOf cellsAt c.1 + c.2 ≤ TLS_END := by decide +kernel
 
 theorem cxa_in : "__cxa_thread_atexit_impl" ∈ progLabels lib := by decide +kernel
 
@@ -690,9 +698,17 @@ theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (star
       rw [h2] at h1
       exact absurd h1 (by decide)
 
+/-- **The premises on the linked file hold together on the host**: the objects that the commitment and the build read
+are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
+theorem host_links : @CommitLink (@instLabelsOfHost host) ∧ @BuildLink (@instLabelsOfHost host) ∧
+    NoWrap (@addrOf (@instLabelsOfHost host) claimOnceVtableLabel) (vtableCallMut + 8) :=
+  ⟨@EntryProve.commit_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
+    @EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
+    @EntryProve.claim_wrap (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts⟩
+
 /-- **All clauses at Prove's entry hold together on the host of all pinned functions**, with the 14 contracts of the C
 library and with no premise. -/
-theorem prove_entry : @EntryProve.EntryClauses host proveImage (wrt 64) σ0 EntryProve.tbP
+theorem prove_entry : @EntryProve.EntryClauses host proveImageAll (wrt 64) σ0 EntryProve.tbP
     (EntryProve.tbP + @addrOf (@instLabelsOfHost host) workerIdDtpoffLabel) (startOf cellsAt scratchDtpoffLabel) 64
     EntryLoaded.stackE 1 EntryLoaded.wInput EntryLoaded.argR σ0.own 0#64 0
     (@EntryProve.mP (@instLabelsOfHost host) slotOf (startOf cellsAt)) EntryLoaded.retE :=
@@ -724,7 +740,7 @@ second call is legal. With no premise:
 
 It does not say that a run of the entry goes from the first state to the second. -/
 theorem prove_warm : ∃ _ : LibcWitness.Two.End,
-    LeftCore proveImage (wrt 64) σ0 LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW
+    LeftCore proveImageAll (wrt 64) σ0 LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW
       (startOf cellsAt scratchDtpoffLabel)
       (OwnThread EntryProve.tbP WarmProve.cellW (startOf cellsAt scratchDtpoffLabel))
       (WarmProve.memW slotOf (startOf cellsAt)) (EntryProve.mP slotOf (startOf cellsAt))
@@ -733,11 +749,12 @@ theorem prove_warm : ∃ _ : LibcWitness.Two.End,
       (RetFrame EntryLoaded.stackE 1 σ0.own
         (ReturnW σ0 EntryProve.tbP (.cold scratchEmpty) (EntryProve.mP slotOf (startOf cellsAt)).dmem)
         0#64 0 (EntryProve.mP slotOf (startOf cellsAt))) ∧
-    LeftReady proveImage (wrt 64) LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW (startOf cellsAt scratchDtpoffLabel)
+    LeftReady proveImageAll (wrt 64) LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW
+      (startOf cellsAt scratchDtpoffLabel)
       (WarmProve.memW slotOf (startOf cellsAt)) (WarmProve.mW slotOf (startOf cellsAt)) ∧
     (∀ p, CallByte EntryLoaded.stackE 1 EntryLoaded.argR 0#64 0 (WarmProve.mW slotOf (startOf cellsAt)) p →
-      ¬ Held proveImage LibcWitness.Two.σ2 EntryProve.tbP (WarmProve.memW slotOf (startOf cellsAt)) p) ∧
-    WarmProve.WarmClauses proveImage (wrt 64) LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW
+      ¬ Held proveImageAll LibcWitness.Two.σ2 EntryProve.tbP (WarmProve.memW slotOf (startOf cellsAt)) p) ∧
+    WarmProve.WarmClauses proveImageAll (wrt 64) LibcWitness.Two.σ2 EntryProve.tbP WarmProve.cellW
       (startOf cellsAt scratchDtpoffLabel) 64 EntryLoaded.stackE 1 EntryLoaded.wInput EntryLoaded.argR
       (WarmProve.memW slotOf (startOf cellsAt))
       (.warm 2 LibcWitness.Two.pE LibcWitness.Two.wE (WarmProve.scW (startOf cellsAt))) 0#64 0
@@ -752,10 +769,10 @@ end
 /-- **The premises of a dispatch with no pool hold together**: the process, the addresses and the stack of a setup's
 call, for each size of at most `0x4000` bytes. -/
 theorem prove_cold {S : Nat} (hS : S ≤ 0x4000) :
-    @ColdAt (@instLabelsOfHost host) proveImage (wrt 64) σ0 EntryProve.tbP (startOf cellsAt scratchDtpoffLabel)
+    @ColdAt (@instLabelsOfHost host) proveImageAll (wrt 64) σ0 EntryProve.tbP (startOf cellsAt scratchDtpoffLabel)
         scratchEmpty (@EntryProve.mP (@instLabelsOfHost host) slotOf (startOf cellsAt)) ∧
-      @ImageLink (@instLabelsOfHost host) proveImage EntryProve.tbP ∧
-      @SetupStack (@instLabelsOfHost host) proveImage S σ0 EntryProve.tbP scratchEmpty
+      @ImageLink (@instLabelsOfHost host) proveImageAll EntryProve.tbP ∧
+      @SetupStack (@instLabelsOfHost host) proveImageAll S σ0 EntryProve.tbP scratchEmpty
         (@EntryProve.mP (@instLabelsOfHost host) slotOf (startOf cellsAt)) :=
   @EntryProve.cold_premises host _ _ host_facts S hS
 
@@ -786,19 +803,21 @@ theorem prove_commit : ∃ _ : LibcWitness.Two.End,
     TwoState.transform_premises_two host_facts thread_facts hp⟩
 
 /-- **The commitment calls `transform` on this host with all its premises**: the run goes from the state of
-`prove_commit` at 3267 to the entry of `transform`, called at 3567. One state there has all premises of `transform`'s
-contract, with two threads and the placed code of the Merkle sink (`TransformCall`). Or the run stops, as `malloc` can
-fail. The theorem has no premise. -/
+`prove_commit` at 3267 to the entry of `transform`, called at 3567, and does not stop on the way. The state has
+`log_n = 16`. One state at the entry has all premises of `transform`'s contract, with two threads and the placed code of
+the Merkle sink (`TransformCall`), and `0x1000000` bytes of room in its heap (`wrtR`). The allocations on the way have
+room in this host's heap (`host_rooms`). The theorem has no premise. No call of `drain` is on the way. -/
 theorem prove_commit_call : ∃ (_ : LibcWitness.Two.End) (k : Nat),
     NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! transformLabel ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
       retOf st.data = Host.addrOf (k + 3568) ∧
         TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
-          WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 128) (TwoState.mC slotOf (startOf cellsAt))
-          st.data) ∨ AtStop st) ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
+          WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
+          st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem)
+        ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
   obtain ⟨E⟩ := WarmProve.end_exists
   obtain ⟨k, h⟩ := TwoState.commit_call_two host_facts thread_facts commit_placed (host_fits (Nat.le_refl 64))
-    (host_contracts 64 64)
+    (host_contracts 64 64) (host_rooms 64 64)
   exact ⟨E, k, h⟩
 
 end
@@ -857,12 +876,13 @@ def entry_text(mods, inside, tls, commit):
         "    fun _ h => absurd h List.not_mem_nil" + "⟩" * len(fns) for fns in commit) + "⟩\n\n"
     body += COMMITMENT
     return module(
-        "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.EntryProve", "ProverAsm.Witness.WarmProve",
+        "Entry", ["ProverAsm.Witness.Place.All", "ProverAsm.Witness.LinkPlaced", "ProverAsm.Witness.WarmProve",
                   "ProverAsm.Witness.CommitHost", "ProverAsm.Witness.BcmpDf", "ProverAsm.Witness.ColdHost"],
         """# Prove's entry on the host of all pinned functions
 
 - `host_facts`: the host has the addresses that `EntryProve` needs. The kernel finds each target of a jump table in the
   code of its function, by the index that the ingestion gives.
+- `host_links`: the premises on the linked file (`CommitLink`, `BuildLink`) hold there.
 - `prove_entry`: all clauses at the entry hold together there.
 - `prove_warm`: so do those between two calls, with a pool of two threads.
 - `prove_cold`: so do the premises of a dispatch with no pool.
@@ -872,13 +892,13 @@ def entry_text(mods, inside, tls, commit):
 The targets of some jump tables have no ingested code. They are labels with no code (`stubLabels`), as are the C
 functions that this host does not have. Written by a script.""",
         "open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage\n"
-        "open ProverAsm.Runtime.LibcWitness (wrt σ0 CContracts bcmpDf_anyHost)\n"
+        "open ProverAsm.Runtime.LibcWitness (wrt wrtR σ0 CContracts bcmpDf_anyHost)\n"
         "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
         "open ProverAsm.Commit.X64.Keep (commitCode CommitCode TransformCall transformStack sinkStack)\n"
-        "open ProverAsm.Statement.Commit.X64 (transformLabel)\n"
+        "open ProverAsm.Statement.Commit.X64 (transformLabel claimOnceVtableLabel vtableCallMut)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceCells ProverAsm.Witness.LibHost "
         "ProverAsm.Witness.Place.All",
-        body, ["host_facts", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
+        body, ["host_facts", "host_links", "prove_entry", "prove_warm", "commit_placed", "prove_commit", "prove_commit_call",
                "prove_cold"])
 
 
@@ -943,7 +963,7 @@ theorem stubsS : ∀ l ∈ stubLabels, l ∈ progLabels libS := fun l hl => by
   simp only [progLabels_append, List.mem_append]
   exact .inr (.inr (.inr h))
 
-theorem jumpsS : ∀ j ∈ proveImage.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost hostS) l).toNat < 2 ^ 31 := by
+theorem jumpsS : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (@addrOf (@instLabelsOfHost hostS) l).toNat < 2 ^ 31 := by
   intro j hj l hl
   obtain ⟨l', hl', e⟩ := List.mem_map.mp (targets_all j hj l hl)
   obtain rfl := labelKey_inj e
@@ -963,6 +983,14 @@ theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf
       have h3 : PlaceHost.dataAt ≤ (@addrOf (@instLabelsOfHost hostS) "__cxa_thread_atexit_impl").toNat := h1
       rw [h2] at h3
       exact absurd h3 (by decide)
+
+/-- **The premises on the linked file hold together on the host**: the objects that the commitment and the build read
+are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
+theorem linksS : @CommitLink (@instLabelsOfHost hostS) ∧ @BuildLink (@instLabelsOfHost hostS) ∧
+    NoWrap (@addrOf (@instLabelsOfHost hostS) claimOnceVtableLabel) (vtableCallMut + 8) :=
+  ⟨@EntryProve.commit_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
+    @EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
+    @EntryProve.claim_wrap (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS⟩
 
 theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
   @WarmProve.ThreadFacts.mk (@instLabelsOfHost hostS) (startOf cellsAt)
@@ -1025,6 +1053,49 @@ theorem prove_stand : ∃ _ : LibcWitness.Two.End,
   exact ⟨E, commit_placedS, cContracts h1 flagsS h2 h3, stand_bcmp 64, stand_contracts (Nat.le_refl 64) _,
     fun _ => drain_pinned h1 flagsS h2 h3 h4, TwoState.commit_premises_two factsS threadsS⟩
 
+/-- **The commitment reaches its call of `transform` on this host too** (`prove_commit_call`). All of the runtime's
+contracts hold here (`stand_contracts`). The run goes from the state of `prove_stand` at 3267 to the entry of
+`transform`, with no stop on the way and `0x1000000` bytes of room in the heap there. It ends before the first call of
+`drain`. -/
+theorem prove_stand_call : ∃ (_ : LibcWitness.Two.End) (k : Nat),
+    NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
+      retOf st.data = Host.addrOf (k + 3568) ∧
+        TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
+          WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
+          st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem)
+        ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨E⟩ := WarmProve.end_exists
+  obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, -⟩ := stand_placed
+  obtain ⟨k, h⟩ := TwoState.commit_call_two factsS threadsS commit_placedS (stand_contracts (Nat.le_refl 64) 64).1.1
+    (cContracts h1 flagsS h2 h3) (rooms_host 64 64 h1 flagsS h3)
+  exact ⟨E, k, h⟩
+
+/-- **The commitment through its first call of `transform`, with a pool of two threads**: from the state of
+`prove_stand` at 3267 to the entry of `transform` with no stop, and from there to the return of `transform` at 3568, or
+to a stop inside `transform`. The theorem has no premise.
+
+**The schedule.** The `drain` here is the stand-in. It runs one claim `[0, n)` of all tasks on worker 0, the caller's
+thread. The second worker takes no claim.
+
+A stop inside `transform` is not excluded: the contract of `drain` lets an allocation in a claim fail. -/
+theorem prove_stand_transform : ∃ (_ : LibcWitness.Two.End) (k : Nat),
+    NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
+      TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
+        WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
+        s.data ∧
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
+        TransformReturn (wrt 64) (transformStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
+          WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
+          s.data st.data) ∨ AtStop st) s)
+        ⟨TwoState.mC slotOf (startOf cellsAt), Host.addrOf (k + 3267)⟩ := by
+  obtain ⟨E⟩ := WarmProve.end_exists
+  obtain ⟨⟨_, h1⟩, -, ⟨_, h3⟩, -⟩ := stand_placed
+  obtain ⟨k, h⟩ := TwoState.commit_transform_two factsS threadsS commit_placedS
+    (stand_contracts (Nat.le_refl 64) _) (stand_bcmp 64) (rooms_host 64 64 h1 flagsS h3)
+  exact ⟨E, k, h⟩
+
 end
 
 """
@@ -1072,7 +1143,7 @@ their labels are the library's `drain`, and for each setup a jump to `abort` (`L
 pinned functions are placed, `Once::call` among them.
 
 `prove_stand`: the placed code of the commitment, all of the runtime's contracts and a start of the commitment with two
-threads hold there together, with no premise.
+threads hold there together, with no premise. `prove_stand_call`: the run from that start to the call of `transform`.
 
 **The three stand-ins are not the pinned functions.** The pinned `drain` shares the tasks with real threads; this one
 runs them all on the caller's thread. So this shows that the premises do not contradict each other. It proves nothing of
@@ -1080,11 +1151,14 @@ the pinned `drain`. Written by a script.""",
         "open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage\n"
         "open ProverAsm.Runtime.LibcWitness ProverAsm.Witness\n"
         "open ProverAsm.Commit.X64.Absorb (CodePlaced)\n"
-        "open ProverAsm.Commit.X64.Keep (commitCode jobStack)\n"
+        "open ProverAsm.Commit.X64.Keep (commitCode jobStack TransformCall TransformReturn transformStack "
+        "sinkStack)\n"
+        "open ProverAsm.Statement.Commit.X64 (transformLabel claimOnceVtableLabel vtableCallMut)\n"
         "open ProverAsm.Witness.SeqHost ProverAsm.Witness.PlaceHost ProverAsm.Witness.PlaceCells "
         "ProverAsm.Witness.LibHost\n"
         "open ProverAsm.Witness.ImageWindows ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Entry",
-        body, ["labelsS", "factsS", "commit_placedS", "stand_contracts", "prove_stand"])
+        body, ["labelsS", "factsS", "linksS", "commit_placedS", "stand_contracts", "prove_stand", "prove_stand_call",
+               "prove_stand_transform"])
 
 
 # --- The files --------------------------------------------------------------------------------------------

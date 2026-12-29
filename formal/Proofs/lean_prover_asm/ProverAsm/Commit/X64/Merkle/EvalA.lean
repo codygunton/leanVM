@@ -43,6 +43,12 @@ def c3S : SBool := .cmp .ult .W64 diffS (.lit 136)
 /-- The image is not the row (`Staged`), from `cA`. -/
 def c2S : SBool := .not (.cmp .eq .W64 (imgS (shl3S (.var 8)) (zbS diffS)) (shl3S (.var 3)))
 
+/-- The image is past the staging tile, from `cA`. -/
+def c7S : SBool := .not (.cmp .ult .W64 (imgS (shl3S (.var 8)) (zbS diffS)) (.lit 16385))
+
+/-- The image is past the staging tile, from `cK`. -/
+def c7KS : SBool := .not (.cmp .ult .W64 (imgS (.var 29) (.var 27)) (.lit 16385))
+
 /-- The image is not the row (`Staged`), from `cK`. -/
 def c2KS : SBool := .not (.cmp .eq .W64 (imgS (.var 29) (.var 27)) (.var 28))
 
@@ -146,6 +152,30 @@ theorem img_val (h : Words env rw dw lw) (ha : Args rw dw lw) :
   obtain ⟨hz, hdiff⟩ := zb_val h ha
   obtain ⟨-, -, hl⟩ := h.shl
   rw [toNat_imgS (by rw [hz, hl]; unfold zbOf; omega), hz, hl]
+
+/-- **The asserts on the word counts pass** on counts that meet them. -/
+theorem args_pass (h : Words env rw dw lw) (ha : Args rw dw lw) : c5S.eval env = false ∧ c4S.eval env = false := by
+  obtain ⟨hd, hr, hl⟩ := h.shl
+  have d8 := h.d8
+  obtain ⟨h1, h2, h3⟩ := ha
+  simp only [c5S, c4S, SBool.eval, CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_false',
+    decide_eq_true_eq, Bool.and_eq_false_iff, Bool.not_eq_false', beq_iff_eq]
+  constructor
+  · rw [hr]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, show (Sym.eval env (shl3S (.var 2))).toNat = 8 * dw from hd,
+      show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
+    omega
+  · rcases Nat.lt_or_ge rw lw with h | h
+    · exact .inl (by rw [hr, hl]; omega)
+    · exact .inr (BitVec.eq_of_toNat_eq (by rw [hr, hl]; omega))
+
+/-- An image past the staging tile. -/
+theorem tile_lt {v : Sym} {n : Nat} (hv : (v.eval env).toNat = n)
+    (h : (SBool.not (.cmp .ult .W64 v (.lit 16385))).eval env = true) : ¬ n ≤ 16384 := by
+  simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_true', decide_eq_false_iff_not] at h
+  rw [hv, show ((Sym.lit 16385).eval env).toNat = 16385 from rfl] at h
+  omega
 
 end
 

@@ -50,6 +50,7 @@ theorem onceGuard_ne [Kraken.Labels] {E : Env} (h : onceS.eval E = false) {l : L
 @[expose] def Guarded (r : Option (List Leaf)) : Prop := ∃ ls, r = some ls ∧ ls.all onceGuard = true
 
 theorem once_cW : Guarded (run code jt cuts cW.i cW.S) := ⟨_, wcW, by decide +kernel⟩
+theorem once_rO : Guarded (run code jt cuts rO.i rO.S) := ⟨_, wrO, by decide +kernel⟩
 theorem once_rG0 : Guarded (run code jt cuts rG0.i rG0.S) := ⟨_, wrG0, by decide +kernel⟩
 theorem once_rT0 : Guarded (run code jt cuts rT0.i rT0.S) := ⟨_, wrT0, by decide +kernel⟩
 theorem once_rM0 : Guarded (run code jt cuts rM0.i rM0.S) := ⟨_, wrM0, by decide +kernel⟩
@@ -233,7 +234,8 @@ theorem once_rTq29 : Guarded (run code jt cuts rTq29.i (withCl rTq29.S)) := ⟨_
 theorem once_rRq29 : Guarded (run code jt cuts rRq29.i (withCl rRq29.S)) := ⟨_, wrRq29, by decide +kernel⟩
 
 /-- **Every cut of a row has `KECCAK`'s shape.** -/
-theorem row_cuts : [cW, rG0, rT0, rM0, rZ0, rG1, rT1, rM1, rZ1, rG2, rT2, rM2, rZ2, rG3, rT3, rM3, rZ3, rG4, rT4, rM4,
+theorem row_cuts : [cW, rO, rG0, rT0, rM0, rZ0, rG1, rT1, rM1, rZ1, rG2, rT2, rM2, rZ2, rG3, rT3, rM3, rZ3, rG4,
+rT4, rM4,
     rZ4, rG5, rT5, rM5, rZ5, rG6, rT6, rM6, rZ6, rG7, rT7, rM7, rZ7, rG8, rT8, rM8, rZ8, rG9, rT9, rM9, rZ9, rG10,
     rT10, rM10, rZ10, rG11, rT11, rM11, rZ11, rG12, rT12, rM12, rZ12, rGq0, rGq1, rGq2, rGq3, rGq4, rGq5, rGq6, rGq7,
     rGq8, rGq9, rGq10, rGq11, rGq12, rGq13, rGq14, rGq15, rGq16, rGq17, rGq18, rGq19, rGq20, rGq21, rGq22, rGq23,

@@ -18,7 +18,6 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Statement.Commit (off UsizeAt KsAt)
 open ProverAsm.Contract.Layout
 open ProverAsm.Witness.X64.Tramp (eq_add_of_inRange)
-open ProverAsm.Witness.X64.Tramp.Run (inRange_add)
 open ProverAsm.Model.Witness.Tables (TableKind runRows Buf)
 
 public section
@@ -146,7 +145,7 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
     (hspec : FillBlockIn x.rt x.Sb x.kind k O.hd O.tl fs bo keep regs FA)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 O.fsz (x.Out O) NoH (c67 O) (P67 O x) g st) :
     Eventually x.tr (fun st' ↦ At2 k x.m0 O.fsz (x.Out O) NoH (c730 O) (P730 O x) g st' ∨
-      AtStop st') st := by
+      x.Stp st') st := by
   obtain ⟨⟨⟨hR, hT, hM, hW⟩, hG, hBuf⟩, h34⟩ := hA.p
   have hreg := regions_rsT (c := c67 O) rfl hR
   have h0 : ((c67 O).regions g)[0]? = some (x.fr O, O.fsz + 8) := by rw [hreg]; rfl
@@ -185,8 +184,10 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
     refine ⟨hFA _ _ (hx.stdFrame hcr hA h0 hrsp), hx.invNow hM hk0,
       by rw [hrsp, hpo.bo]; exact hBuf, by rw [Nat.mul_comm]; exact hx.task_lt hT.2.1,
       ⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi ↦ hk0 _ (hx.stackMapped (below _ (by
-        simp only [scratchRet]; exact inRange_add hi)).1)⟩, hM.df, fun p hp ↦ hx.stackJ p (stk p hp),
-      fun i hi ↦ hk0 _ (hx.stackMapped (above _ (inRange_add hi)).1), by rw [hrsp]; unfold NoWrap; omega,
+        simp only [scratchRet]; exact ProverAsm.Witness.X64.Tramp.Run.inRange_add hi)).1)⟩, hM.df,
+      fun p hp ↦ hx.stackJ p (stk p hp),
+      fun i hi ↦ hk0 _ (hx.stackMapped (above _ (ProverAsm.Witness.X64.Tramp.Run.inRange_add hi)).1),
+      by rw [hrsp]; unfold NoWrap; omega,
       by rw [hrsp, hr]; have := hx.align; have := hpo.al; have := hx.big; have := hx.stack.1; omega⟩
   have hst : st = ⟨st.data, Host.addrOf (k + O.hd)⟩ := by
     obtain ⟨d, pc⟩ := st
@@ -194,7 +195,7 @@ theorem c67_step (hx : Ok O x) {fs bo : Nat} (hpo : PieceOk O fs bo) (hcr : CutR
   rw [hst]
   refine (Eventually.of_imp (fun s P h ↦ runStepIn_mono
     (fun p h ↦ h.imp_right fun h ↦ .inr (stk p h)) (fun p h ↦ .inr (stk p h)) h)
-    (hspec x.y x.a x.tb t st.data hpre)).monoR fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+    (hspec x.y x.a x.tb t st.data x.Stp hx.stops hpre)).monoR fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
   obtain ⟨hrsp', hdf', hk, hbuf', hkeepP, hregsP, hso⟩ := hpost
   have stk' : ∀ a, scratch st.data x.Sb a ∨ InRange (rspOf st.data) fs a → scratchRet x.m0 x.S a := fun a h ↦
     stk a (h.imp_left fun h ↦ by simp only [scratch, scratchRet, InRange] at h ⊢; omega)

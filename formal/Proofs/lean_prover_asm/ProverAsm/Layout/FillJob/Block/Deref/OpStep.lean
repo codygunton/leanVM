@@ -101,7 +101,7 @@ section
 variable [Host] {k : Nat} {B : Blk}
 
 /-- **The `Op`'s tag check**: a stop, the pointer cell's page's load, the local cell's, or the pointer cell's load. -/
-theorem op_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
+theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) opC (AtOp B) g st) :
     Eventually (B.tr shape) (fun st' => Done shape B k ProverAsm.Contract.Layout.FillPieces.derefTl st' ∨
@@ -189,8 +189,18 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g :
       by rw [a36]; exact hrow.2.2.2.1, hb⟩
   have hrowAt : ∀ {d : MachineData}, (∀ q, B.a.reads q → d.dmem.get? q = st.data.dmem.get? q) →
       RowAt B j (g 23) d := fun h => rowAt_agree hra h
-  refine ⟨fun st' h => (stop_leaf hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide))
-      h.2.2).monoR fun _ h => .inl (.inr h),
+  have hin : B.start + j < fillRows .deref B.a.trace := by
+    have h1 := hrow.2.1
+    have h2 : B.cnt shape ≤ fillRows .deref B.a.trace - B.start := Nat.min_le_right _ _
+    omega
+  refine ⟨fun st' h => (panic_leaf hst hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide)) h.2.2 fun hf => by
+      obtain ⟨x, y, z, md, he⟩ := (hf .deref _ hin).2
+      have ht := h.2.1.1
+      simp only [SBool.eval, Sym.eval] at ht
+      rw [ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) hT, ← hgetD,
+        show B.a.prog.getD (row B j).pc default = _ from he] at ht
+      have ht : (!CmpOp.apply .eq .W8 (BitVec.ofNat 64 3) (BitVec.ofNat 64 3)) = true := ht
+      exact absurd ht (by decide)).monoR fun _ h => .inl (.inr h),
     fun st' ⟨hm, ⟨c1, c2, c3, _⟩, hpc⟩ => ?_, fun st' ⟨hm, ⟨c1, c2, c3, _⟩, hpc⟩ => ?_,
     fun st' ⟨hm, ⟨c1, c2, _⟩, hpc⟩ => ?_, trivial⟩
   · -- both cells past the pages: the pointer cell's load (`Cell::UNWRITTEN`)

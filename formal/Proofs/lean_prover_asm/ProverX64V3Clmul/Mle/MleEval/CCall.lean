@@ -100,7 +100,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
-    {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hR : ∀ st, AllocStopIf (FewThreads T) st → R st)
     (cont : ∀ σc Lc p st', AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st' →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by

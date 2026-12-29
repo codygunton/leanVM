@@ -8,7 +8,7 @@ public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
 
 /-!
-# `drop_glue::<Trace>` meets `DropTraceSpec` (x86-64)
+# `drop_glue::<Trace>` meets `DropTraceSpecNoStop` (x86-64)
 
 The drop frees the trace's blocks in its order (`runAll B`): each `Rows`' chunks, then their
 `Vec`'s buffer, then the bytecode counts'; the blocks' sizes are `B`'s at their addresses, so that
@@ -17,8 +17,9 @@ module adds the registers the run keeps (`Inv`), the chunks' loop (`loop_spec`),
 (`row_spec`), the rows (`rows_spec`) and the end (`end_spec`), for any `TCode` whose blocks run as
 `Facts` says, and assembles the walk (`walk_spec`) from what it reads of the trace (`RowsOk`).
 
-`drop_spec` is the walk with `traceBlocks`' sizes (`szM`), whose blocks are `traceBlocks` in another
-order (`runAll_perm`): `dropTrace_spec` and `dropTrace2_spec` are its two instances.
+`drop_caps_spec` is the walk with `traceBlocks`' sizes (`szM`), whose blocks are `traceBlocks` in another
+order (`runAll_perm`), from the facts the walk uses (`DropCapPre`); `drop_spec` is the same from `DropTracePre`:
+`dropTrace_nostop` and `dropTrace2_spec` are its two instances.
 `Trace.Glue` derives the glue form (`TraceDropSpec`) from the same walk.
 -/
 
@@ -80,6 +81,14 @@ def CapOk (d : DataMem) (T : BitVec 64) : Prop :=
 the block at their buffer. -/
 def RowsOk (B : BitVec 64 → Nat) (d : DataMem) (T : BitVec 64) : Prop :=
   CapOk d T ∧ ∀ j < 6, 0 < ncOf d (ra T j) → 24 * ncOf d (ra T j) ≤ B (cpOf d (ra T j))
+
+/-- **What the drop needs at its entry**: `DropTracePre` with `CapOk` in the place of `TraceAt`. So the trace need
+hold no model trace, and nothing is asked of the
+bytecode counts' buffer but its block. -/
+def DropCapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  RtPre rt S σ m ∧ m.df = false ∧ CapOk m.dmem (reg m .rdi) ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
+    ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
 
 /-- The size `l` gives the block at `p`, if any. -/
 def szOf (l : List Blk) (p : BitVec 64) : Nat := ((l.find? fun b ↦ b.1 == p).map Prod.snd).getD 0
@@ -909,17 +918,17 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
 abbrev szM (m0 : MachineData) : BitVec 64 → Nat := szOf (traceBlocks m0.dmem (reg m0 .rdi))
 
 /-- The trace's blocks, of some bytes and pairwise apart, at distinct addresses. -/
-theorem keys_of {S : Nat} (h : DropTracePre rt S σ m0) :
+theorem keys_of {S : Nat} (h : DropCapPre rt S σ m0) :
     (traceBlocks m0.dmem (reg m0 .rdi)).Pairwise fun b b' ↦ b.1 ≠ b'.1 :=
   keys_ne (fun _ hb ↦ pos_of_mem_traceBlocks hb) (List.pairwise_cons.mp h.2.2.2.2.1.2).2
 
 /-- With the model sizes, the run's blocks are `runAllM`'s. -/
-theorem runAll_szM {S : Nat} (h : DropTracePre rt S σ m0) :
+theorem runAll_szM {S : Nat} (h : DropCapPre rt S σ m0) :
     runAll (szM m0) m0.dmem (reg m0 .rdi) = runAllM m0.dmem (reg m0 .rdi) :=
   runAll_eq fun _ hb ↦ szOf_mem (keys_of h) ((runAll_perm _ _).subset hb)
 
-/-- The drop's precondition from `DropTracePre`, its stack `S - 48` for `free`. -/
-theorem pre_of {S : Nat} (hS : 48 ≤ S) (h : DropTracePre rt S σ m0) :
+/-- The drop's precondition from `DropCapPre`, its stack `S - 48` for `free`. -/
+theorem pre_of {S : Nat} (hS : 48 ≤ S) (h : DropCapPre rt S σ m0) :
     Pre tF rt (S - 48) σ (tObj m0) (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 := by
   rw [runAll_szM h]
   obtain ⟨hrt, hdf, -, hmap, ⟨hreg, hpw⟩, hbl⟩ := h
@@ -963,10 +972,9 @@ theorem pre_of {S : Nat} (hS : 48 ≤ S) (h : DropTracePre rt S σ m0) :
     fun i hi ↦ ⟨hTown i (by simp at hi ⊢; omega), offByte hTo i (by simp at hi ⊢; omega)⟩,
     fun l hl i hi h ↦ hTg l hl i hi (inRange_mono h (by simp))⟩
 
-/-- `RowsOk` with the model sizes, from `DropTracePre`. -/
-theorem rowsOk_szM {S : Nat} (h : DropTracePre rt S σ m0) : RowsOk (szM m0) m0.dmem (reg m0 .rdi) := by
-  obtain ⟨tr, bc, n, hTr⟩ := h.2.2.1
-  have hcap := rowsOk_of hTr
+/-- `RowsOk` with the model sizes, from `DropCapPre`. -/
+theorem rowsOk_szM {S : Nat} (h : DropCapPre rt S σ m0) : RowsOk (szM m0) m0.dmem (reg m0 .rdi) := by
+  have hcap := h.2.2.1
   refine ⟨hcap, fun j hj hpos ↦ ?_⟩
   have hle := (hcap j hj).1
   have h0 : wordOf m0.dmem (ra (reg m0 .rdi) j) 8 ≠ 0 := by unfold ncOf at hpos hle; omega
@@ -980,7 +988,7 @@ theorem rowsOk_szM {S : Nat} (h : DropTracePre rt S σ m0) : RowsOk (szM m0) m0.
   omega
 
 /-- `DropTracePost` from the run's `Post`. -/
-theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePre rt S σ m0)
+theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropCapPre rt S σ m0)
     (h : Post tF rt (S - 48) σ (runAll (szM m0) m0.dmem (reg m0 .rdi)) m0 m')
     (hh : HoleKept m0 m') : DropTracePost rt S σ m0 m' := by
   rw [runAll_szM hpre] at h
@@ -995,17 +1003,29 @@ theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePr
   · rw [hl]
     exact foldl_erase_perm hperm _
 
-/-- **`drop_glue::<Trace>` meets its contract**, for a `TCode` whose blocks run as `Facts` says,
+/-- `DropCapPre` from `DropTracePre`. -/
+theorem DropCapPre.of {S : Nat} (h : DropTracePre rt S σ m0) : DropCapPre rt S σ m0 := by
+  obtain ⟨h1, h2, ⟨_, _, _, h3⟩, h4⟩ := h
+  exact ⟨h1, h2, rowsOk_of h3, h4⟩
+
+/-- **`drop_glue::<Trace>` from `DropCapPre`**, for a `TCode` whose blocks run as `Facts` says,
 placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
-theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+theorem drop_caps_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
     (hS : Sf + 48 ≤ S) (σ : RtState) :
-    Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) := by
+    Spec (Kraken.label! C.entry) (DropCapPre rt S σ) (DropTracePost rt S σ) := by
   intro m0 hpre
   rw [hp.label hC.2.2.1]
   exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
     fun st h ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := h.spec
       exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost h.2.2.2⟩
+
+/-- **`drop_glue::<Trace>` meets its contract**, for a `TCode` whose blocks run as `Facts` says,
+placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
+theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+    (hS : Sf + 48 ≤ S) (σ : RtState) :
+    Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) :=
+  fun m0 hpre ↦ drop_caps_spec hC hp hdk hfree hS σ m0 (.of hpre)
 
 end
 
@@ -1020,10 +1040,15 @@ theorem specOrStop_of {entry : Int64} {Pr : MachineData → Prop} {Q : MachineDa
     (h : Spec entry Pr Q) : SpecOrStop entry Pr Q :=
   fun m hm ↦ Eventually.bind (h m hm) fun _ hs ↦ .done _ (.inl hs)
 
-/-- **`drop_glue::<Trace>` meets `DropTraceSpec`**, placed at `k` as `Execute.TraceTraceTrace`. -/
+/-- **`drop_glue::<Trace>` meets `DropTraceSpecNoStop`**, placed at `k` as `Execute.TraceTraceTrace`. -/
+theorem dropTrace_nostop (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
+    (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpecNoStop rt S :=
+  fun σ ↦ drop_spec (C := code1) facts1 hp hdk hfree hS σ
+
+/-- **`drop_glue::<Trace>` meets `DropTraceSpec`**: `dropTrace_nostop`, which reaches no stop. -/
 theorem dropTrace_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpec rt S :=
-  fun σ ↦ specOrStop_of (drop_spec (C := code1) facts1 hp hdk hfree hS σ)
+  fun σ ↦ specOrStop_of (dropTrace_nostop hp hdk hfree hS σ)
 
 /-- **`drop_glue::<Trace>`'s second copy**, `Execute.TraceTraceTrace2`, meets the same contract at its
 entry. -/
@@ -1035,7 +1060,9 @@ theorem dropTrace2_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.c
 
 end
 
+#guard_axioms drop_caps_spec
 #guard_axioms dropTrace_spec
+#guard_axioms dropTrace_nostop
 #guard_axioms dropTrace2_spec
 
 end ProverX64V3Clmul.Shim.Drop.Trace

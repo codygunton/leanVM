@@ -30,14 +30,16 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A byte a walk of the placements writes**: the frame's, `IN_TASK`'s, an allocated `Vec` buffer's, or one of the
 cut's extra dirty ranges'. -/
-theorem limB_cases (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st rel)
+theorem limB_cases (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hA : At2 k m0 8 Out H A P g st
+    rel)
     {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hb : VecBlks σs m0 true true g σ st.data) {q : BitVec 64}
@@ -57,17 +59,25 @@ theorem limB_cases (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       · rcases inLim_append.mp hq with hq | hq
         · exact .inl (Fragment.inFrag_of_inLim (Fragment.region0 hA (by rw [hAr]; rfl) _) h.frame.noWrap (by decide) hq)
         · exact .inr (.inl (inRange_of_inLim hb4 (hA.wf.noWrap 4 _ _ hb4) (Nat.le_refl _) hq))
-      · exact .inr (.inr (.inl (inRange_of_inLim (by rw [hreg _ (by omega)]; rfl) (hb.1 rfl).1.1.2.2.2.1 (Nat.le_refl _) hq)))
-    · exact .inr (.inr (.inr (.inl (inRange_of_inLim (by rw [hreg _ (by omega)]; rfl) (hb.2 rfl).1.1.2.2.2.1 (Nat.le_refl _) hq))))
+      · exact .inr (.inr (.inl (inRange_of_inLim (by rw [hreg _ (by omega)]; rfl) (hb.1 rfl).1.1.2.2.2.1
+          (Nat.le_refl _) hq)))
+    · exact .inr (.inr (.inr (.inl (inRange_of_inLim (by rw [hreg _ (by omega)]; rfl) (hb.2 rfl).1.1.2.2.2.1
+        (Nat.le_refl _) hq))))
   · exact .inr (.inr (.inr (.inr hq)))
 
-/-- **A byte of a block handed out along the fragment**, apart from the allocations' `Vec` buffers, across a walk of the placements: the same, or in
+/-- **A byte of a block handed out along the fragment**, apart from the allocations' `Vec` buffers, across a walk of
+the placements: the same, or in
 the cut's extra dirty ranges. -/
-theorem block_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st rel)
-    {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
-    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hv : VecBlks σs m0 true true g σ st.data) {y : BitVec 64 × Nat}
-    (hy : FreshB σs σ m0 y st.data) {q : BitVec 64} (hq : InRange y.1 y.2 q) (h98 : ¬ InRange (g 98) 864 q) (h99 : ¬ InRange (g 99) 648 q)
-    {S' : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) :
+theorem block_byte (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st rel)
+    {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
+        (hAd : A.dirty = dirtyS2 true true ++ dx)
+    (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState}
+        (hv : VecBlks σs m0 true true g σ st.data) {y : BitVec 64 × Nat}
+    (hy : FreshB σs σ m0 y st.data) {q : BitVec 64} (hq : InRange y.1 y.2 q) (h98 : ¬ InRange (g 98) 864 q)
+        (h99 : ¬ InRange (g 99) 648 q)
+    {S' : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S'
+        (limS2 A) = true) :
     st1.data.dmem.get? q = st.data.dmem.get? q ∨ InLim (A.envAt k g st.data) dx q := by
   by_cases hl : InLim (A.envAt k g st.data) (limS2 A) q
   · rcases limB_cases h hA hAr hAd hg56 hv hl with hx | hx | hx | hx | hx
@@ -80,7 +90,7 @@ theorem block_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **The pairs across a walk of the placements** that writes none of their block's bytes among its extra dirty
 ranges. -/
-theorem pairsB_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem pairsB_walk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} {ps : List (Nat × Placement)} (hx : X829 σs m0 a g σ st.data)
@@ -109,11 +119,13 @@ theorem pairsB_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     exact (List.pairwise_append.mp hpw).2.2 _ h99 _ (List.mem_singleton_self _) _ hq hin
   · exact hdx _ hq (inR _ hi)
 
-/-- **A region of a cut of the placements up to the allocations'**, `g'` the source's below `165`: the start's bytes, or one of the `Vec`s'
+/-- **A region of a cut of the placements up to the allocations'**, `g'` the source's below `165`: the start's bytes,
+or one of the `Vec`s'
 buffers, apart from a block `y` apart from those. -/
-theorem regLo (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regLo (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option
+        (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -167,7 +179,8 @@ theorem fresh2_in {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : Cut2
     obtain ⟨t, ht, he⟩ := inRange_eq (hin i hi)
     rw [he]
     exact hsrc t ht
-  refine fresh2_new hlen hborn hb (fun i hi => ?_) hnw (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => .inl (hO.own _ (hsrc' i hi))
+  refine fresh2_new hlen hborn hb (fun i hi => ?_) hnw (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => .inl (hO.own _
+      (hsrc' i hi))
   · obtain ⟨j, hj, he⟩ := inRange_eq (hin i hi)
     rw [he]
     exact hmap j hj

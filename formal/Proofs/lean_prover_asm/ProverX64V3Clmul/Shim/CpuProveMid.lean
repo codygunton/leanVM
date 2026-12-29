@@ -53,11 +53,11 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
   subst hr9
   have hS' : Sc + frameSize ≤ S := hS
   rw [show Kraken.label! cpuProveLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  refine (entry_step_and (XR := XR) hp hex hS' hpre).mono fun st h ↦ ?_
+  refine (entry_step_and (K := fun _ ↦ True) (XR := XR) hp (fun _ _ _ _ _ _ _ ↦ trivial) hex hS' hpre).mono fun st h ↦ ?_
   rcases h with ⟨h, -⟩ | h | ⟨g, h⟩
   · exact absurd hρ h
   · exact .inl h
-  obtain ⟨p1, p2, p3, σ1, p4, p5, ebl, kbl, ⟨m, hc, hE⟩, p6, p7⟩ := h.p
+  obtain ⟨p1, -, p2, p3, σ1, p4, p5, ebl, kbl, ⟨m, hc, hE⟩, p6, p7⟩ := h.p
   have hro : runOf C x program = (.ok e, ks) := hrun
   obtain ⟨q1, q2, q3, q4, q5⟩ := p7
   rw [hro] at q5
@@ -74,18 +74,21 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
   have hr12 : reg st.data .r12 = reg m0 .rsi := (h.m.regs .r12 (.var Reg64.rsi.idx) rfl).trans (h.fixed.regs .rsi)
   refine .inr ⟨i, ebl, kbl, ⟨h.pc, hrsp, p1, hr12, m, hc, hE⟩, t3, ?_⟩
   -- the steps after it, for these blocks
-  have hB : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP (fun a b ↦ a = ebl ∧ b = kbl) (XR' i) C rt' σ0 m0 x program 384) g st (rtRel σ0.own) :=
-    ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, p1, p2, p3, σ1, ⟨hR p4.1 hE, p4.2⟩, p5, ebl, kbl, ⟨rfl, rfl⟩, p6, q1, q2, hL i q3, q4, by rw [hro]; exact ⟨t1, t3⟩⟩
-  refine Eventually.bind (afterExec_step hp hmc hS' hpre hB) fun st1 ⟨g1, h1⟩ ↦ ?_
+  have hB : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
+      (RunP (fun _ ↦ True) (fun a b ↦ a = ebl ∧ b = kbl) (XR' i) C rt' σ0 m0 x program 384) g st (rtRel σ0.own) :=
+    ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, p1, fun _ _ ↦ trivial, p2, p3, σ1,
+      ⟨hR p4.1 hE, p4.2⟩, p5, ebl, kbl, ⟨rfl, rfl⟩, p6, q1, q2, hL i q3, q4, by rw [hro]; exact ⟨t1, t3⟩⟩
+  refine Eventually.bind (afterExec_step hp (fun _ _ _ h ↦ h) hmc hS' hpre hB) fun st1 ⟨g1, h1⟩ ↦ ?_
   refine Eventually.bind (afterCopy_step hp h1) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g2, h2⟩ | ⟨g2, h2⟩
-  · refine (okRunFreed_step_and (G := False) (Stp := Stp' i ebl kbl) hp (fun σ e' ks' ebl' kbl' hr hb m' hm ↦ ?_) hS' hpre h2).mono fun st3 h3 ↦
+  · refine (okRunFreed_step_and (G := False) (Stp := Stp' i ebl kbl) hp (fun _ _ _ h ↦ h)
+      (fun σ e' ks' ebl' kbl' hr hb m' hm ↦ ?_) hS' hpre h2).mono fun st3 h3 ↦
       h3.elim (fun ⟨_, h⟩ ↦ h.p.2.elim) id
     obtain ⟨rfl, rfl⟩ := hb
     rw [hrun] at hr
     obtain ⟨he, rfl⟩ := Prod.ext_iff.1 hr
     cases he
-    exact (hpe i σ _ _ m' hm).mono fun _ h ↦ .inr h
+    exact (hpe i σ _ _ m' ⟨hm.1, hm.2.1, hm.2.2.1⟩).mono fun _ h ↦ .inr h
   · obtain ⟨-, e', he⟩ := h2.p
     have : (.ok e : Except (EntryTypes Trace Block).ExecError _) = .error e' := (congrArg Prod.fst hrun).symm.trans he
     cases this

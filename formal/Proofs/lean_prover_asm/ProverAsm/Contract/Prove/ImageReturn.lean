@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.CallImage
 public import ProverAsm.Contract.Prove.ImageProject
 public import ProverAsm.Runtime.BarFix
 public import ProverAsm.Runtime.FirstDispatch
@@ -9,8 +10,7 @@ import ProverAsm.Heavy
 /-!
 # The immutable image at a return
 
-`CallImage` is `LoadedImage` without the statics' values: the linked addresses, the static bytes, the loader's words and
-where the objects lie. It holds at a cold call and at a later one.
+`CallImage` (`CallImage.lean`) holds at a cold call and at a later one.
 
 - `CallImage.after`: at a return, the static bytes and the loader's words are as at the entry. The frame of the return
   is enough: the output, the stack, the runtime's memory, the statics' memory `W` and bytes that were unmapped.
@@ -30,17 +30,6 @@ open ProverAsm.Statement (TableDataAt OutRegion)
 section
 variable [Kraken.Labels] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R W : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {d d' : DataMem}
-
-/-- **The image at a call**, cold or not: `LoadedImage` without the values of the statics. -/
-structure CallImage (I : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
-    (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
-  link : LinkOk I
-  file : FileAt I m.dmem
-  loader : LoaderAt I off m
-  held : HeldApart I σ tb n unit R buf cap m
-
-theorem LoadedImage.callImage (h : LoadedImage I σ tb off n unit R buf cap m) :
-    CallImage I σ tb off n unit R buf cap m := ⟨h.link, h.file, h.loader, h.held⟩
 
 /-! ## The objects' bytes -/
 

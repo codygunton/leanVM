@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.OnceOwner
 public import ProverAsm.Runtime.Mono
+public import ProverAsm.Runtime.X64.BcmpDf
 public import Elf.X64.Sym.Cfg.Acc
 import ProverAsm.Heavy
 
@@ -22,14 +23,6 @@ namespace ProverAsm.Runtime
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
-
-/-- **The contracts of the C library's memory functions**, with `B` bytes of stack. The contract of `bcmp` has the
-direction flag too, at its entry and at its return. -/
-structure MemSpecs [Host] (B : Nat) : Prop where
-  copy : MemcpySpec B
-  move : MemmoveSpec B
-  fill : MemsetSpec B
-  cmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre B m ∧ m.df = false) fun m m' ↦ BcmpPost B m m' ∧ m'.df = false
 
 section
 variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState} {P : MachineState → Prop}

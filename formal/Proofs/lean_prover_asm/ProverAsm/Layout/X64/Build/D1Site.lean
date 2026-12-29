@@ -135,7 +135,8 @@ theorem in_iff {x q : BitVec 64} {c w : Nat} (h : x.toNat + c + w ≤ 2 ^ 64) (h
   rw [inRange_iff (by rw [e]; exact h), e]
 
 section
-variable [Host] {k kt : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {k kt : Nat} {rt rt₀ : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {σ' : RtState} {base : BitVec 64} {n : Nat} {o : MachineState}
 
 /-- **A byte of the buffer** is loose at the start, and at the opening it is data memory off the runtime, the scratches and the GOT. -/
@@ -164,7 +165,8 @@ theorem AtOpen.buf_byte (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o)
 
 /-- **The dispatching call's stack and the pool's bytes** at the opening: the stack's are data memory off the runtime; the pool's too, and off
 the stack. -/
-theorem base_facts (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt (S + 2880) σ T pool wp cell sc a.taken (addrOf gPowersVtableLabel) mE)
+theorem base_facts (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt₀ (S + 2880) σ T pool wp cell sc a.taken
+    (addrOf gPowersVtableLabel) mE)
     (ed : mE.dmem = m0.dmem) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
     (∀ q, scratchRet mE (S + 2880) q → (o.data.dmem.get? q).isSome ∧ OffRt σ' T sc.tbs sc.off sc.lines q) ∧
       (∀ q, scratchRet mE (S + 2880) q → (m0.dmem.get? q).isSome ∧ ¬ σ.own q) ∧
@@ -217,10 +219,29 @@ what the dispatch leaves from there. -/
     (∃ σ1 lines1, DrainEnd Sd T (d1Job F n) 0 (gPowersEff gWord base n) (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off sc.lines m
       { m with dmem := st.data.dmem } σ1 lines1) ∧ Woken T wp σ.thr m.dmem st.data.dmem
 
+/-! The pool's facts at a dispatch say nothing of the runtime's invariant. -/
+
+omit [Host] in
+private theorem barFix_rt [Kraken.Labels] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs : Nat → BitVec 64} {job : Job}
+    {cell : BitVec 64} {σ : RtState}
+    {l : Nat → BitVec 64 × Nat} {md : MachineData} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop}
+    {stk : Nat → BitVec 64} {mem : DataMem}
+    (h : BarFix (dispOf rt₀ S T tbs off job cell σ l c0 md slot priv stop stk mem)) :
+    BarFix (dispOf rt S T tbs off job cell σ l c0 md slot priv stop stk mem) := ⟨h.bar, h.fix, h.got⟩
+
+omit [Host] in
+private theorem slotsOk_rt [Kraken.Labels] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs : Nat → BitVec 64} {job : Job}
+    {cell : BitVec 64} {σ : RtState}
+    {l : Nat → BitVec 64 × Nat} {md : MachineData} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop}
+    {stk : Nat → BitVec 64} {mem : DataMem}
+    (h : (dispOf rt₀ S T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk) :
+    (dispOf rt S T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk := h
+
 /-- `d1_dispatch` from the entry `mE` that holds the frame. -/
 theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
-    (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt (S + 2880) σ T pool wp cell sc a.taken (addrOf gPowersVtableLabel) mE)
+    (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt₀ (S + 2880) σ T pool wp cell sc a.taken (addrOf gPowersVtableLabel)
+    mE)
     (ed : mE.dmem = m0.dmem) (hSF : S ≤ (rspOf m0).toNat) (hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64) (h16 : (rspOf m0).toNat % 16 = 0)
     (hsc : ∀ q, scratchRet mE (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 2888)
     (hvo : ∀ q, InRange (addrOf gPowersVtableLabel) (vtableCall + 8) q →
@@ -531,8 +552,8 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
       rw [hm]
       exact Open.saved_of (K := KO.seen openFin (Host.addrOf (k + 272)) o.data) hal hvr.1 hvr.2.1
     stops := stopsOk_false
-    slots := fun _ _ ↦ slotsOk_since (job := d1Job (rspOf m0) n) hT E Lm hSO
-    pool := fun _ _ ↦ barFix_of_since (job := d1Job (rspOf m0) n) hT E Lm hSO }
+    slots := fun _ _ ↦ slotsOk_rt (slotsOk_since (job := d1Job (rspOf m0) n) hT E Lm hSO)
+    pool := fun _ _ ↦ barFix_rt (barFix_of_since (job := d1Job (rspOf m0) n) hT E Lm hSO) }
   refine (gPowers_dispatch hpT hd h40 hDA hinv hcell fun stk mem ↦ ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun _ q _ hq ↦ .inl (.inr hq),
     fun c q _ hq ↦ ?_⟩).mono fun st3 h3 ↦ ?_
   · rcases hq with hq | hq | hq
@@ -566,7 +587,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     rwa [hrdi] at hw3
 
 /-- What `BuildPre` says of the trampoline's constant: its bytes are data memory and none of the runtime's; its value; its alignment. -/
-theorem const_facts (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
+theorem const_facts (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) :
     (∀ q, InRange (addrOf gPowersConst) 16 q → (m0.dmem.get? q).isSome) ∧ (∀ q, InRange (addrOf gPowersConst) 16 q → ¬ σ.own q) ∧
       WordAt m0.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hw, hal, -, -, -, -, -, -, -, -, hro, -⟩ := hpre
@@ -576,13 +597,14 @@ theorem const_facts (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc 
   rwa [BarFix.at_off] at this
 
 /-- The job's vtable holds the trampoline. -/
-theorem vtable_word (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
+theorem vtable_word (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) :
     VtableSlotAt m0.dmem (addrOf gPowersVtableLabel) vtableCall (Kraken.label! gPowersTrampoline) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hv, -⟩ := hpre
   exact hv (gPowersVtableLabel, gPowersTrampoline) List.mem_cons_self
 
 /-- **The trampoline's constant is in its place**, one of the start's read-only regions. -/
-theorem constOff (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) : ConstOff S σ T pool wp cell sc a.taken m0 := by
+theorem constOff (h : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) : ConstOff S σ T pool wp cell sc
+    a.taken m0 := by
   have hr : (addrOf gPowersConst, 16) ∈ ProverAsm.Statement.vtableRegions buildVtables ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod :=
     List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -592,7 +614,7 @@ theorem constOff (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **`g_powers`' dispatch**, from the store that opens it (259) to the locks' release (292), from the build's entry facts. -/
 theorem d1_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
-    (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
+    (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
     Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem

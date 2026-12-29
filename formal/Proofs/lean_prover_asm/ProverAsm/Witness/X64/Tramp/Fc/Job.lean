@@ -38,8 +38,8 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x
     (hlin : FcLinearSpec x.rt k) (hchi : FcChiSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c150 (P150 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g)) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g') ∨ AtStop st') st := by
-  refine (c150_step hx hslice hA).bindR fun s1 h1 ↦ h1.elim (fun h1 ↦ ?_) fun h ↦ .done _ (.inr h)
+      ∃ g', At2 k x.m0 48 x.Out (Hb x) c27 (P27 x) g' st' (rtRel x.Oth) ∧ SameT g g') st := by
+  refine (c150_step hx hslice hA).bindR fun s1 h1 ↦ ?_
   refine (c653_step hp hx h1).bindR fun s2 ⟨g2, h2, e2⟩ ↦ ?_
   have r3 := c654_step hp hx h2
   rw [e2.2] at r3
@@ -53,7 +53,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hlanes : FcLanesSpec x.rt x
   have r6 := round_loop hp hx hlin hchi hlanes 24 g5 s5 h5 (Nat.sub_le _ _)
   have e := ((e2.trans e3).trans e4).trans e5
   rw [e.2] at r6
-  exact r6.monoR fun s6 h6 ↦ h6.imp_left fun ⟨g6, h6, e6⟩ ↦ ⟨g6, h6, e.trans e6⟩
+  exact r6.monoR fun s6 ⟨g6, h6, e6⟩ ↦ ⟨g6, h6, e.trans e6⟩
 
 /-- What the claim's walk ends with: no block held, the return with `FcPost`. -/
 def GoEnd (x : Ctx) (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
@@ -90,7 +90,7 @@ theorem task_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx
   refine Go.call ((c141_step (tb := tb) hp hx h3).monoR fun _ h ↦ h.symm.imp_left (hstop _)) fun bs4 s4 ⟨g4, h4, e4⟩ ↦ ?_
   refine Go.run ((c147_step hp hx h4).bindR fun s5 h ↦ h.elim (fun ⟨g5, h5, e5, hbs⟩ ↦ ?_) stp)
   subst hbs
-  refine (block_step hp hx hlanes hslice hlin hchi h5).monoR fun s6 h6 ↦ h6.symm.imp (hstop _) fun ⟨g6, h6, e6⟩ ↦ ?_
+  refine (block_step hp hx hlanes hslice hlin hchi h5).monoR fun s6 ⟨g6, h6, e6⟩ ↦ .inr ?_
   rw [← e6.2]
   refine Go.call ((c27_step (tb := tb) hp hx h6).monoR fun _ h ↦ .inr h) fun bs7 s7 ⟨g7, h7, e7, hbs⟩ ↦ ?_
   subst hbs

@@ -229,7 +229,8 @@ theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed cod
 
 /-- **The segments' dispatch**: from the site's start (`2006`), with `IN_TASK` clear, the pool set up (`PassCtx`), the task count `j.n` the frame's word at
 `72`, the pinned code reaches a stop entry (a claim's), the inline path (`2019`) with fewer than two threads and only `IN_TASK` changed, or the site's end
-(`2131`) with `SegOut`. `hj`: the job's bytes; `hrun`: its dispatch theorem at each memory that the site can publish it in, to any end `End`. -/
+(`2131`) with `SegOut`. `hj`: the job's bytes, the environment in the frame from byte `24` on; `hrun`: its dispatch
+theorem at each memory that the site can publish it in, to any end `End`. -/
 theorem seg_dispatch_in (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hit : WordAt F.d F.it 1 0)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
     (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPreWide (segJob n J Rd Wr W))
@@ -249,6 +250,19 @@ theorem seg_dispatch_in (hp : NativeRustcX64.Placed code k) (hbud : rt.budget �
     h'.imp_right fun h' ↦ .inr ⟨h'.1, hT, hbx1 ▸ h'.2⟩
 
 /-- **`seg_dispatch_in` with the stop entries** (`AtStop`). -/
+theorem seg_dispatch_wide (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hit : WordAt F.d F.it 1 0)
+    (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
+    (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPreWide (segJob n J Rd Wr W))
+    {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRuns rt (segJob n J Rd Wr W) 16 e End)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
+        Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
+      (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st :=
+  seg_dispatch_in (stop := AtStop) hp hbud h hit hwit hn hj atStop_ok hrun hpc hrsp hdf hmem
+
+/-- **`seg_dispatch_wide` for an environment from byte `448` on** (`JobPre`). -/
 theorem seg_dispatch (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hit : WordAt F.d F.it 1 0)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
     (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPre (segJob n J Rd Wr W))
@@ -259,7 +273,7 @@ theorem seg_dispatch (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st :=
-  seg_dispatch_in (stop := AtStop) hp hbud h hit hwit hn hj.wide atStop_ok hrun hpc hrsp hdf hmem
+  seg_dispatch_wide hp hbud h hit hwit hn hj.wide hrun hpc hrsp hdf hmem
 
 end
 
@@ -267,3 +281,4 @@ end ProverX64V3Clmul.Pool.SegRun
 
 #guard_axioms ProverX64V3Clmul.Pool.SegRun.seg_dispatch
 #guard_axioms ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in
+#guard_axioms ProverX64V3Clmul.Pool.SegRun.seg_dispatch_wide

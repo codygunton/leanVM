@@ -27,12 +27,12 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The layout's placements, one a column** (`BuildPre`'s clause): `210`. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.nPlacements
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : a.layout.placements.length = 210 :=
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.nPlacements
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) : a.layout.placements.length = 210 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.trans (by decide)
 
 end
@@ -40,11 +40,12 @@ end
 /-! ## The count -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The start's ghost 41 is the placements' count `210`**: the length word of the layout's `Vec` at `72`. -/
-theorem start_g41 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_g41 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) : g 41 = 210#64 := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
   have hb : (c0.envAt k (startG it m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 8 := by
@@ -116,8 +117,9 @@ theorem X829.congr {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 /-- What `cA k` asks of its blocks: the allocations' `Vec` buffers. -/
@@ -127,16 +129,18 @@ theorem XA_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
     fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil⟩
 
 /-- **The placements, a region of a cut of the placements** (`rD + 2`, read-only, not born) are `Fresh2`. -/
-theorem fresh2_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem fresh2_pl (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsP) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
     (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)
-    {σ : RtState} {d : MachineData} (P : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
+    {σ : RtState} {d : MachineData} (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
     (hb : VecBlks σs m0 true true g' σ d)
     (hpl : PlAt a m0 (g' 171) a.layout.placements d.dmem) (hn : a.layout.placements.length = 210) :
     Fresh2 m0 d (OutP a (tb + addrOf inTaskDtpoffLabel) m0) B g' (rD + 2) := by
   have hby : ∀ q, InRange (g' 171) 5040 q → PlByte a m0 q := fun q hq => hpl.2.1 q (by rw [hn]; exact hq)
-  refine fresh2_quiet (g := g') (x := (g' 171, 5040)) (by rw [hBr]; rfl) hBb (by rw [hBro]; simp) (by rw [Cut.regions_get, hBr]; rfl)
-    (by have := hpl.1; rwa [hn] at this) (by show 0 < 5040; decide) (fun q hq => quiet_pl h hS8 (hby q hq)) P (fun r2 b2 n2 hne hb2 hnr => ?_)
+  refine fresh2_quiet (g := g') (x := (g' 171, 5040)) (by rw [hBr]; rfl) hBb (by rw [hBro]; simp)
+      (by rw [Cut.regions_get, hBr]; rfl)
+    (by have := hpl.1; rwa [hn] at this) (by show 0 < 5040; decide) (fun q hq => quiet_pl h hS8 (hby q hq)) P
+        (fun r2 b2 n2 hne hb2 hnr => ?_)
     fun q hq ho => ho.2 (hby q hq)
   rcases Nat.lt_or_ge r2 (rD + 2) with h1 | h1
   · exact regB_wr hBr (fun r hr => by rw [hBro]; exact List.mem_append_left _ hr) h17 h56 hb h1 hb2 hnr
@@ -165,11 +169,12 @@ theorem cA_born (k : Nat) : rD + 2 ∉ (cA k).born := by
   decide
 
 /-- **The scan's start** (`c829P`): to `cA 0`, the placements at ghost 171. -/
-theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c829P_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hw : walkOkBG c829P tgt829 f829 = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cA 0) (XA σs m0 a 0) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA 0) (XA σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X829 σs m0 a g σ st.data → BlksB σs m0 (c829P.envAt k g st.data) [] g σ st.data :=
     fun σ hx => ⟨⟨fun _ => hx.2.2.1 _ (by simp [LU, LO, L1]) (by simp), fun _ => hx.2.2.1 _ (by simp [LU]) (by simp)⟩,
@@ -180,16 +185,7 @@ theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
   obtain ⟨hm, -, hpc⟩ := hh
   unfold f829 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · unfold edgeTo atI at hf
     simp only [Bool.and_eq_true, beq_iff_eq] at hf
     obtain ⟨⟨hs, hσ⟩, hpB⟩ := hf
@@ -217,7 +213,8 @@ theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
         show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 40) (BitVec.ofNat 64 5040)) (BitVec.ofNat 64 5040) = g 40
         simp [BinOp.apply]
       obtain ⟨-, hD, σ1, hr1, hbuf, hx1⟩ := id hA.p
-      obtain ⟨hP1, hkb1, -⟩ := runB_walk h hS8 hA c829P_rs c829P_dirty hB.2.2.2.1 hr1 hD hbuf (hb σ1 hx1) hm (writes_of_edgeOk2 hok)
+      obtain ⟨hP1, hkb1, -⟩ := runB_walk h hS8 hA c829P_rs c829P_dirty hB.2.2.2.1 hr1 hD hbuf (hb σ1 hx1) hm
+          (writes_of_edgeOk2 hok)
       have hpl1 : PlAt a m0 (g' 171) a.layout.placements st1.data.dmem := by
         rw [h171]
         exact hpl0.keep fun q hq => ((quiet_pl h hS8 hq).same hP1).trans ((quiet_pl h hS8 hq).same hr1).symm

@@ -262,10 +262,12 @@ def groups : List (List Ent) := [
   -- 17: the fragments' results, a query `0`, a `RingSwitchOpen`'s 32 bytes, its offset `0`.
   [(aOut, 248, z 248), (aWts, 4608, z 4608), (aStates, 24, z 24), (aQ, 8, w 0), (aRB, 24, z 24),
     (off aRB 24, 8, w 0)],
-  -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim, `μ` and `ρ`; its point.
+  -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim,
+  -- `μ` and `ρ`; its point; the
+  -- codeword's unused words.
   [(off aData 168, 8, w 16), (off (off aData 168) 8, 8, w aZ.toNat), (off (off aData 168) 16, 8, w 16),
     (off (off aData 168) 24, 8, w 0), (off (off aData 168) 32, 24, (0 : E).toBytes), (off aData 224, 8, w 16),
-    (off aData 232, 8, w 1), (aZ, 384, zW.flatMap E.toBytes)],
+    (off aData 232, 8, w 1), (aZ, 384, zW.flatMap E.toBytes), (off aData 56, 16, z 16)],
   -- 19: the query counts' arrays.
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length, (arr i).2),
   -- 20: `WHIR_QUERIES`, and `pcs::open`'s stack.
@@ -317,7 +319,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   [(0x6100, 48), (0x6200, 8), (tlsW, 16), (tbW, 1), (0x6500, 104)] ++ vtLay 0xE0000 vtW.length,
   [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8)],
   [(off aData 168, 8), (off (off aData 168) 8, 8), (off (off aData 168) 16, 8), (off (off aData 168) 24, 8),
-    (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384)],
+    (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off aData 56, 16)],
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length),
   [(addrOf queriesTableLabel, 960), (rspP - BitVec.ofNat 64 Sp, Sp + 8)],
   vtHeadLay 0xE0000 vtW.length]

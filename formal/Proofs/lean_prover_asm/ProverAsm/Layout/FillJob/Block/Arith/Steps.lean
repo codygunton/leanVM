@@ -65,7 +65,7 @@ theorem cC_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
     (hSc : Sc + 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h9 : s ≤ 9)
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (cC s)
       (AtSite (shape isXor) (sites isXor) B s 1) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨ ∃ g',
       (At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (loC s)
         (AtSite (shape isXor) (sites isXor) B s 4) g' st' ∨
       At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (rC s)
@@ -73,39 +73,39 @@ theorem cC_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 ∨ s = 7 ∨ s = 8 ∨ s = 9) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC1 wC1_edges (by rw [frameOk_eq]; exact wC1_frame) wC1_stops wC1_call.1 wC1_call.2
+      tfKeep_45 wC1 wC1_edges (by rw [frameOk_eq]; exact wC1_frame) wC1_call.1 wC1_call.2
       (by show (svKeep σC1_1 (rowKeep ++ 40 :: tfKeep) && svIs σC1_1 [(50, idxS 1)] &&
         svKeep σC1_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC2 wC2_edges (by rw [frameOk_eq]; exact wC2_frame) wC2_stops wC2_call.1 wC2_call.2
+      tfKeep_45 wC2 wC2_edges (by rw [frameOk_eq]; exact wC2_frame) wC2_call.1 wC2_call.2
       (by show (svKeep σC2_1 (rowKeep ++ 40 :: tfKeep) && svIs σC2_1 [(50, idxS 2)] &&
         svKeep σC2_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC3 wC3_edges (by rw [frameOk_eq]; exact wC3_frame) wC3_stops wC3_call.1 wC3_call.2
+      tfKeep_45 wC3 wC3_edges (by rw [frameOk_eq]; exact wC3_frame) wC3_call.1 wC3_call.2
       (by show (svKeep σC3_1 (rowKeep ++ 40 :: tfKeep) && svIs σC3_1 [(50, idxS 3)] &&
         svKeep σC3_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC4 wC4_edges (by rw [frameOk_eq]; exact wC4_frame) wC4_stops wC4_call.1 wC4_call.2
+      tfKeep_45 wC4 wC4_edges (by rw [frameOk_eq]; exact wC4_frame) wC4_call.1 wC4_call.2
       (by show (svKeep σC4_1 (rowKeep ++ 40 :: tfKeep) && svIs σC4_1 [(50, idxS 4)] &&
         svKeep σC4_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC5 wC5_edges (by rw [frameOk_eq]; exact wC5_frame) wC5_stops wC5_call.1 wC5_call.2
+      tfKeep_45 wC5 wC5_edges (by rw [frameOk_eq]; exact wC5_frame) wC5_call.1 wC5_call.2
       (by show (svKeep σC5_1 (rowKeep ++ 40 :: tfKeep) && svIs σC5_1 [(50, idxS 5)] &&
         svKeep σC5_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC6 wC6_edges (by rw [frameOk_eq]; exact wC6_frame) wC6_stops wC6_call.1 wC6_call.2
+      tfKeep_45 wC6 wC6_edges (by rw [frameOk_eq]; exact wC6_frame) wC6_call.1 wC6_call.2
       (by show (svKeep σC6_1 (rowKeep ++ 40 :: tfKeep) && svIs σC6_1 [(50, idxS 6)] &&
         svKeep σC6_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC7 wC7_edges (by rw [frameOk_eq]; exact wC7_frame) wC7_stops wC7_call.1 wC7_call.2
+      tfKeep_45 wC7 wC7_edges (by rw [frameOk_eq]; exact wC7_frame) wC7_call.1 wC7_call.2
       (by show (svKeep σC7_1 (rowKeep ++ 40 :: tfKeep) && svIs σC7_1 [(50, idxS 7)] &&
         svKeep σC7_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC8 wC8_edges (by rw [frameOk_eq]; exact wC8_frame) wC8_stops wC8_call.1 wC8_call.2
+      tfKeep_45 wC8 wC8_edges (by rw [frameOk_eq]; exact wC8_frame) wC8_call.1 wC8_call.2
       (by show (svKeep σC8_1 (rowKeep ++ 40 :: tfKeep) && svIs σC8_1 [(50, idxS 8)] &&
         svKeep σC8_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
   · exact c_step (arithIx isXor) hp hpre hS8 hcl hSc h1 (cC_cut isXor _) (loC_cut isXor _) (rC_cut isXor _) rfl
-      tfKeep_45 (stop_site hp (by decide)) wC9 wC9_edges (by rw [frameOk_eq]; exact wC9_frame) wC9_stops wC9_call.1 wC9_call.2
+      tfKeep_45 wC9 wC9_edges (by rw [frameOk_eq]; exact wC9_frame) wC9_call.1 wC9_call.2
       (by show (svKeep σC9_1 (rowKeep ++ 40 :: tfKeep) && svIs σC9_1 [(50, idxS 9)] &&
         svKeep σC9_4 (rowKeep ++ tfKeep)) = true; decide +kernel) hA
 

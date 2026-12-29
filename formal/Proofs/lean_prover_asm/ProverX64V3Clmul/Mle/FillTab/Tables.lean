@@ -317,8 +317,8 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid1.fb_mapped hpre i hi)) le_rfl (by omega)
         (by rw [hfb]; omega)
     rw [← hr] at hmap
-    exact stop_of_walk hp wStop445 (by simp [stopEntries]) hpc hmap
-      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h
+    exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) hpc hmap
+      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h.to_if
   · -- `low` handed out: `fill_eq_doubling(r, 10, low, 1024)`.
     obtain ⟨hm, hc, hpc, hret2⟩ := h2
     set env := Env.ofMachine st1.data [(fb m0, 248)] (fun _ ↦ 0) (Host.addrOf (k + 44)).toBitVec
@@ -490,7 +490,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
 theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0)
     (ih : ∀ S' σ' lines' (r' : List E), r'.length < r.length →
-      SpecOrStop (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
+      SpecOrAllocIf (FewThreads X.T) (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
         (FillTabPost rt S' σ' X lines' r'))
     {σc : RtState} {lo : BitVec 64} {st : MachineState} (h : AtFilled k rt S σ X lines r m0 σc lo st)
     (cont : ∀ st σc linesc hi, AtRows k rt S σ X lines r m0 σc linesc lo hi st →
@@ -574,8 +574,8 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
         EqTabSer.Mapped.sub (fun i hi ↦ hk56 _ (hmid5.fb_mapped hpre i hi)) le_rfl (by omega)
           (by rw [hfb]; omega)
       rw [← hr] at hmap
-      exact stop_of_walk hp wStop449 (by simp [stopEntries]) hpc6 hmap
-        (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h
+      exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) hpc6 hmap
+        (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h.to_if
     · -- `high` handed out: the recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`.
       obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
       obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr12_6, hr13_6, hr14_6, hrbx6, hrbp6, hr15_6,
@@ -867,19 +867,20 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
               rw [hlive2] at hb
               exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr)).trans hnew7).weaken
           fun _ hb _ ↦ by simpa [tableBlocks] using hb }
-  · -- `n - 10 > 58`: `handle_error`.
-    obtain ⟨hm, -, hpc⟩ := h4
-    have hr : reg st4.data .rsp - 8#64 = fb m0 := by
-      show st4.data.regs.get64 .rsp - 8#64 = fb m0
-      rw [hm.regs _ _ highAFacts.2.2.2.2.2.2.2.1]
-      show fb m0 + BitVec.ofInt 64 8 - 8#64 = fb m0
-      rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-    have hmap : Mapped st4.data.dmem (fb m0) 8 :=
-      EqTabSer.Mapped.sub (fun i hi ↦ hk34 _ (hmid.fb_mapped hpre i hi)) le_rfl (by omega)
-        (by rw [hfb]; omega)
-    rw [← hr] at hmap
-    exact stop_of_walk hp wStop55 (by simp [stopEntries]) hpc hmap
-      (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr h
+  · -- `n - 10 > 58` is dead: `n < 60`.
+    obtain ⟨-, hc, -⟩ := h4
+    simp only [CondsOk, AllOf, and_true] at hc
+    set env := { Env.ofMachine st.data [(fb m0, 248), (gotAddr "malloc", 8)] (fun _ ↦ 0)
+      (Host.addrOf (k + 62)).toBitVec with roRegions := [1] }
+    have hsh : shS.eval env = BitVec.ofNat 64 (r.length - 10) := by
+      show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551606)
+        (reg st.data .rbp))) (BitVec.ofNat 64 63) = _
+      rw [h.rbp, nHi_apply (by omega) (by omega), sh_apply _ (by omega)]
+    change (CmpOp.apply .ult .W64 (shS.eval env) (BitVec.ofNat 64 58) ||
+      CmpOp.apply .eq .W64 (shS.eval env) (BitVec.ofNat 64 58)) = false at hc
+    rw [hsh, Trace.ult_apply (by omega) (by decide), Trace.eq_apply (by omega) (by decide)] at hc
+    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at hc
+    omega
 
 end
 

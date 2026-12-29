@@ -15,7 +15,7 @@ the frame's words that the code reads (`1840`, `1992`, `2000`).
 
 - `CommitSizes.clauses`: `CommitPre`'s numeric clauses, at a rate in `1..=4`;
 - `commitSizes_of_witness`: from the `Witness` at `1824(%rsp)` with a layout that `buildLayout` accepts;
-- **`commitSizes_of_build`**: from `BuildPost`, for a run (`RunRows`) at the layout of its sizes, with `mu` in the
+- **`commitSizes_of_build`**: from `BuildPostTabs`, for a run (`RunRows`) at the layout of its sizes, with `mu` in the
   range that the check after `layout_of` leaves (`LayoutOfFragOk`);
 - `layoutRs_of_args`: `LayoutOfFragOk`'s layout is the layout of the run's sizes.
 
@@ -128,14 +128,15 @@ theorem commitSizes_of_witness {R : BitVec 64 → Prop} {q : List K} {virtOut vi
 
 variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs}
 
-/-- **The commitment's sizes from the build**, for a run at the layout of its sizes whose `mu` passes the check: the
-build's `Witness` at `1824(%rsp)` holds some `w`, and the frame's words are the sizes of its stack. -/
-theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+/-- **The build's `Witness`**, for a run at the layout of its sizes whose `mu` passes the check: `Columns::build` gives
+some `w` for some chunk, `1824(%rsp)` holds it, and the frame's words are the sizes of its stack. -/
+theorem witness_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
+    {sc : Scratches} {m1 : MachineData} (h : BuildPostRtTabs rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
     (hr : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
     (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) :
-    ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
+    ∃ (chunk : Nat) (w : ProverAsm.Model.Witness.Columns.StackWitness), 0 < chunk ∧
+      ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
       ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList))
         (fun d p => ProverAsm.Contract.Bus.Callees.LayoutAt d p a.layout) a.mem.len.log2
@@ -153,9 +154,25 @@ theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : Rt
     congrArg ProverAsm.Model.Witness.Columns.StackLayout.mu hs
   have en : a.layout.shape.nLanes = L.stackLanes :=
     congrArg ProverAsm.Model.Witness.Columns.StackLayout.nLanes hs
-  refine ⟨w, hW, commitSizes_of_witness hW ?_ (by rw [emu]; exact h16) hmu (by rw [en]; exact h1)
+  refine ⟨chunk, w, hc, hw, hW, commitSizes_of_witness hW ?_ (by rw [emu]; exact h16) hmu (by rw [en]; exact h1)
     (by rw [en]; exact h64)⟩
   rw [Array.length_toList, hq, emu, en, Nat.shiftLeft_eq]
+
+/-- **The commitment's sizes from the build**, for a run at the layout of its sizes whose `mu` passes the check: the
+build's `Witness` at `1824(%rsp)` holds some `w`, and the frame's words are the sizes of its stack. -/
+theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
+    {sc : Scratches} {m1 : MachineData} (h : BuildPostRtTabs rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    (hr : RunRows prog img steps a)
+    (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
+    (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) :
+    ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
+      ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList
+        (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList))
+        (fun d p => ProverAsm.Contract.Bus.Callees.LayoutAt d p a.layout) a.mem.len.log2
+        (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth a.trace.keccak.size ∧
+      CommitSizes w.q.toList m :=
+  let ⟨_, w, _, _, h1, h2⟩ := witness_of_build h hr hl hmu
+  ⟨w, h1, h2⟩
 
 /-- **The sizes that `layout_of` reads are the run's**: the state `m` at the fragment's start holds the run's execution and program. -/
 theorem layoutWords_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (execAt m) a)
@@ -235,7 +252,7 @@ theorem commitSizes_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ 
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)
     (he : ExecAt m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
     (hl : a.layout = proveLayoutOfLoc.layoutRs m0)
-    (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) :
+    (h : BuildPostRtTabs rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) :
     ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
       ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList))

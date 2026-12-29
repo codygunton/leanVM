@@ -76,6 +76,15 @@ structure Base (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp) (lines : Na
 
 end
 
+public section
+
+theorem Mid.weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
+    {σ σc : RtState} {X : Disp} {lines linesc : Nat → BitVec 64 × Nat} {m0 m : MachineData}
+    (h : Mid rt S σ X lines m0 σc linesc m) : Mid rt' S σ X lines m0 σc linesc m :=
+  { h with frame := KeccakGkr.Frame.weak hw h.frame }
+
+end
+
 /-! ## The entry's geometry -/
 
 public section

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.FillJob.Block.Checks
 public import ProverAsm.Layout.FillJob.Block.Set.Hd
 
 /-!
@@ -33,7 +34,7 @@ theorem rowOff_eq (x : BitVec 64) :
 section
 variable [Host] {k : Nat} {B : Blk}
 
-/-- **A row's head**: a stop, or the row's load. -/
+/-- **A row's head**: the row's load. -/
 theorem loop_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) loopC
       (AtLoop shape B) g st) :
@@ -43,15 +44,10 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g
   obtain ⟨hgh, hcom, j, hrow⟩ := hA.p
   have hc : shape.IsCut loopC = true := by decide
   refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wLoop ⟨trivial, trivial, trivial, trivial⟩ ?_
-  obtain ⟨r0, r1⟩ := wLoop_stops
-  refine ⟨fun st' h => (stop_leaf hpre hS8 hc hA h.1 r0 (stop_site hp (by decide)) h.2.2).monoR fun _ h => .inl (.inr h),
-    fun st' h => (stop_leaf hpre hS8 hc hA h.1 r1 (stop_site hp (by decide)) h.2.2).monoR fun _ h => .inl (.inr h),
-    fun st' ⟨hm, hc2, hpc⟩ => ?_, trivial⟩
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨h26, hjc, h27, h36, hbuf⟩ := hrow
   set E := loopC.envAt k g st.data with hE
   set g' := gOf σLoop_2 E with hg'
-  have hk : Kept B.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   -- the row's index
   have hcnt : B.cnt shape ≤ fillRows .set B.a.trace - B.start := Nat.min_le_right _ _
   have hcnt32 : B.cnt shape ≤ 32 := by unfold Blk.cnt; simp only [runRows]; omega
@@ -66,16 +62,13 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g
   -- the `Rows`, the chunk's `Vec`, the row
   have hrows := rowsAt_reads hpre.2.1
   obtain ⟨-, -, cp, nc, hvec, hall⟩ := hrows
-  obtain ⟨-, -, p0, len, hv, hil, hnwR, hsr⟩ := hall (B.start + j) hlt
+  obtain ⟨hnc, -, p0, len, hv, hil, hnwR, hsr⟩ := hall (B.start + j) hlt
   have hrj : row B j = B.a.trace.set[B.start + j] := by simp [row, Array.getD, hlt]
   rw [← hrj] at hsr
   have hcpR := hvec.choose_spec.2.1
   have hpR := hv.choose_spec.2.1
-  obtain ⟨⟨-, -⟩, f2'⟩ := by simpa only [Bool.and_eq_true] using wLoop_frame
   have hcpE : UsizeAt st.data.dmem (g 21 + BitVec.ofNat 64 8) cp.toNat := by
     rw [g21]; exact usize_cut hpre hS8 hc hA hcpR
-  have hcpE' : UsizeAt st'.data.dmem (g 21 + BitVec.ofNat 64 8) cp.toNat := by
-    rw [g21]; exact usize_leaf' hpre hS8 hc hA hm f2' hcpR
   have hl4 : E.load 4 8 8 = cp := by
     rw [ProverAsm.Bus.X64.Coarsen.load_usize (b := g 21) (n := 32) rfl hcpE, BitVec.ofNat_toNat,
       BitVec.setWidth_eq]
@@ -98,6 +91,23 @@ theorem loop_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g
   have hl6 : E.load 6 8 8 = p0 := by
     rw [ProverAsm.Bus.X64.Coarsen.load_usize (b := g 24) (n := 24) rfl hpE, BitVec.ofNat_toNat,
       BitVec.setWidth_eq]
+  have hl4n : E.load 4 16 8 = BitVec.ofNat 64 nc :=
+    ProverAsm.Bus.X64.Coarsen.load_usize (b := g 21) (n := 32) rfl
+      (by rw [g21]; exact usize_cut hpre hS8 hc hA hvec.choose_spec.2.2.1)
+  have hl6n : E.load 6 16 8 = BitVec.ofNat 64 len :=
+    ProverAsm.Bus.X64.Coarsen.load_usize (b := g 24) (n := 24) rfl
+      (by rw [e24]; exact usize_cut hpre hS8 hc hA hv.choose_spec.2.2.1)
+  have hs : (Sym.bin .add .W64 (.var 26) (.var 27)).eval E = BitVec.ofNat 64 (B.start + j) := by
+    show BinOp.apply .add .W64 (g 26) (g 27) = _
+    rw [add64, ← hi, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine ⟨fun _ ⟨_, hcs, _⟩ => (chunk_dead (l := .load 4 16 8) hs (by omega) hl4n hvec.choose_spec.2.2.1.1 hnc
+      hcs.1).elim,
+    fun _ ⟨_, hcs, _⟩ => (entry_dead (l := .load 6 16 8) hs hl6n hv.choose_spec.2.2.1.1 hil hcs.1).elim,
+    fun st' ⟨hm, hc2, hpc⟩ => ?_, trivial⟩
+  have hk : Kept B.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  obtain ⟨⟨-, -⟩, f2'⟩ := by simpa only [Bool.and_eq_true] using wLoop_frame
+  have hcpE' : UsizeAt st'.data.dmem (g 21 + BitVec.ofNat 64 8) cp.toNat := by
+    rw [g21]; exact usize_leaf' hpre hS8 hc hA hm f2' hcpR
   have e37 : g' 37 = p0 := hl6
   have e51 : g' 51 = BitVec.ofNat 64 (16 * ((B.start + j) % 2 ^ 14)) := by
     show BinOp.apply .shl .W32 (BinOp.apply .and .W32 (BinOp.apply .add .W64 (g 26) (g 27))

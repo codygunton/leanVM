@@ -170,17 +170,18 @@ theorem Lone.step (h : Lone D W c m0 [] γ d) (hw : c.worker < D.T) {i : Nat} {s
       cases hy
 
 /-- The run from boundary `i`, by the segments left. -/
-theorem LocalJob.lone_from (J : LocalJob D True A R W Q n B) (L : LoneLib D.rt (D.tbs c.worker))
-    (hstop : ∀ st, D.stop st → AtStop st) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) :
+theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B)
+    (L : LoneLib D.rt (D.tbs c.worker))
+    (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) :
     ∀ (j i : Nat) (γ : Ghost) (st : MachineState), i + j + 1 = n c → B c m0 i (γ.tok c.worker) st →
-      Lone D W c m0 [] γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ γ' bs,
+      Lone D W c m0 [] γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ γ' bs,
         B c m0 (n c) (γ'.tok c.worker) st' ∧ Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem) st := by
   intro j
   induction j with
   | zero =>
     intro i γ st hi hB h
     have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (step1 Host.exe)
-        (fun st' => AtStop st' ∨ ∃ γ' bs, B c m0 (n c) (γ'.tok c.worker) st' ∧
+        (fun st' => Stp st' ∨ ∃ γ' bs, B c m0 (n c) (γ'.tok c.worker) st' ∧
           Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem) s := fun fr s hs => by
       obtain ⟨γ', bs, h1, h2, h3⟩ := h.step hc.2.2 rfl hs
       have hi : i + 1 = n c := hi
@@ -201,7 +202,7 @@ theorem LocalJob.lone_from (J : LocalJob D True A R W Q n B) (L : LoneLib D.rt (
   | succ j ih =>
     intro i γ st hi hB h
     have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (step1 Host.exe)
-        (fun st' => AtStop st' ∨ ∃ γ' bs, B c m0 (n c) (γ'.tok c.worker) st' ∧
+        (fun st' => Stp st' ∨ ∃ γ' bs, B c m0 (n c) (γ'.tok c.worker) st' ∧
           Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem) s := fun fr s hs => by
       obtain ⟨γ', bs, h1, h2, h3⟩ := h.step hc.2.2 rfl hs
       rw [ite_eq_right (by omega)] at h3
@@ -322,14 +323,15 @@ theorem Lone.up (h : Lone D W c m0 K γ d) (hT : D.T = 1) (hw : c.worker = 0) {T
 
 /-- **A claim of a `LocalJob` alone**, for a dispatch of one worker: from the trampoline's entry at `m0`, whose memory
 is the dispatch's, to a stop or to the claim's return. The caller has `T` workers. -/
-theorem LocalJob.lone (J : LocalJob D True A R W Q n B) (hT : D.T = 1) (L : LoneLib D.rt (D.tbs c.worker))
-    (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → AtStop st) (hc : ClaimOf D.T D.job.tasks c)
+theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B) (hT : D.T = 1)
+    (L : LoneLib D.rt (D.tbs c.worker))
+    (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
     (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)
     (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
       ¬ W c q ∧ ¬ scratchRet m0 D.S q) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd D T W Q c m0 st) ⟨m0, D.job.entry⟩ := by
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ LoneEnd D T W Q c m0 st) ⟨m0, D.job.entry⟩ := by
   have hw : c.worker = 0 := by
     have := hc.2.2
     omega

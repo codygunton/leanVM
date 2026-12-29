@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
+public import ProverX64V3Clmul.Runtime.LiveRun
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverAsm.Runtime.Hole
@@ -31,8 +32,8 @@ variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64}
 `__tls_get_addr`'s contract on the dispatcher's block `tb` (`WORKER_ID` at `tb + @DTPOFF`, the
 word `cell`, which does not wrap around and is no slot's byte), its procedure linkage table entry
 a jump through its GOT slot (`PltJmp`), and the row evaluation placed at `kE`, with `S'` bytes of
-stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks (`KeepsLiveJob`:
-`__tls_get_addr` keeps them, and the claim allocates nothing). -/
+stack, `24 ≤ S'` and `S' + 152 ≤ S`; every claim keeps the live blocks and returns
+(`RunsLiveJob`: `__tls_get_addr` keeps the blocks, and the claim allocates nothing). -/
 theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {vt tb : BitVec 64} (htls : TlsGetAddrSpec rt S' tb)
     (hplt : PltJmp "__tls_get_addr")
@@ -40,7 +41,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i)) (hS : S' + 152 ≤ S) {kE : Nat}
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) (hS' : 24 ≤ S')
     (hTT : T = y.T) :
-    KeepsLiveJob rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
+    ProverX64V3Clmul.Runtime.RunsLiveJob rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
       (mleEff (mleEv y) y) Eq (fun _ ↦ []) := by
   subst hTT
   have hev : EvalSpec S' := Eval.eval_spec hpE hS'
@@ -65,7 +66,7 @@ theorem mle_jobSpec_live (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Na
   have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 :=
     (run_epi hp hev hx ha hcellE hTi hpc1 hsp1 hbx1 hr151 hr141 hr121 hrax1 hdf1).step1
   refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx ha hTi hp h2).step1.mono
-    fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ .inl ⟨hpc', hsp', σ', lines,
+    fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ ⟨hpc', hsp', σ', lines,
       ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf', ?_⟩, ?_⟩
   all_goals
     have hmidE := h2.mid
@@ -176,7 +177,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
     JobSpec rt S T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
       (mleEff (mleEv y) y) Eq (fun _ ↦ []) := fun hcg c hc σ lines m hm ↦
   (mle_jobSpec_live hp htls hplt hcellE hcellNW hcell hS hpE hS' hTT hcg c hc σ lines m hm).mono
-    fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
+    fun _ ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ .inl ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end
 

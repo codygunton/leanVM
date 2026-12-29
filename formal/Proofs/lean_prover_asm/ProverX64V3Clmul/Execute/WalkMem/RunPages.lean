@@ -42,7 +42,8 @@ theorem cellAt_build {d : DataMem} {a : BitVec 64} {c : ProverAsm.Model.Execute.
   · rw [List.length_append, len, len]
     exact limb h.c2
 
-/-- **A page of a `Mem` whose blocks are live, as the build reads it** (`Contract.Prove.RunAt.page`): its pointer in the
+/-- **A page of a `Mem` whose blocks are live, as the build reads it** (`Contract.Prove.RunAt.page`): its pointer in
+the
 page table, not null, its bytes not wrapping around, its `2^16` cells. -/
 theorem MemFullAt.runPage {σ : RtState} {d : DataMem} {a : BitVec 64} {h : MemHdrs} {x : Mem GPow}
     (hM : MemFullAt d a h x) (hb : ∀ b ∈ h.blocks x, b ∈ σ.live) (hL : LiveMapped σ d) {p : Nat} (hp : p < x.pages) :

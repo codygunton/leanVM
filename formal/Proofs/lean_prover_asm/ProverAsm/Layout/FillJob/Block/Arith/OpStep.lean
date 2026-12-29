@@ -70,7 +70,7 @@ section
 variable [Host] {k : Nat} {B : Blk} {isXor : Bool}
 
 /-- **The `Op`'s tag check**: a stop, the first cell's page's load, the second's, or the first cell's load. -/
-theorem op_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
+theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) opC
       (AtOp isXor B) g st) :
@@ -157,8 +157,20 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       RowAt isXor B j (g 23) d := fun h => rowAt_agree hra h
   have h90 : BinOp.apply .add .W64 (g 37) (BinOp.apply .mul .W64 (g 51) (BitVec.ofNat 64 8)) = g 23 := by
     rw [add64, mul64]; exact eRow
-  refine ⟨fun st' h => (stop_leaf hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide))
-      h.2.2).monoR fun _ h => .inl (.inr h),
+  have hin : B.start + j < fillRows (.arith isXor) B.a.trace := by
+    have h1 := hrow.2.1
+    have h2 : B.cnt (shape isXor) ≤ fillRows (.arith isXor) B.a.trace - B.start := Nat.min_le_right _ _
+    omega
+  refine ⟨fun st' h => (panic_leaf hst hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide)) h.2.2 fun hf => by
+      obtain ⟨x, y, z, he⟩ := (hf (.arith isXor) _ hin).2
+      have ht := h.2.1.1
+      simp only [SBool.eval, Sym.eval] at ht
+      rw [ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) hT, ← hgetD,
+        show B.a.prog.getD (row isXor B j).pc default = _ from he] at ht
+      cases isXor
+      · exact absurd (show (!CmpOp.apply .ult .W8 (BitVec.ofNat 64 1) (BitVec.ofNat 64 2)) = true from ht) (by decide)
+      · exact absurd (show (!CmpOp.apply .ult .W8 (BitVec.ofNat 64 0) (BitVec.ofNat 64 2)) = true from ht)
+          (by decide)).monoR fun _ h => .inl (.inr h),
     fun st' ⟨hm, ⟨c1, c2, c3, _⟩, hpc⟩ => ?_, fun st' ⟨hm, ⟨c1, c2, c3, _⟩, hpc⟩ => ?_,
     fun st' ⟨hm, ⟨c1, c2, _⟩, hpc⟩ => ?_, trivial⟩
   · -- both cells past the pages: the first cell's load (`Cell::UNWRITTEN`)

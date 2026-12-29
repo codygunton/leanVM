@@ -1006,7 +1006,8 @@ theorem traceBlocksB : traceBlocks sB.dmem (off (proveBuildLoc.exec sB) 56) = [(
 /-- What the fragment writes besides the stack: the frame's slots, no freed block, `IN_TASK`; and what it reads
 while it writes (`buildReadsB`). -/
 theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-    buildReads proveBuildLoc sB ++ [(bc, 4)] ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000] ++ (tableRegions
+    buildReads proveBuildLoc sB ++ [(bc, 4)] ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [0x38000] ++ (tableRegions
         allTables ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
         ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)])) ++
       [(addrOf gPowTablesLabel, 56)] =

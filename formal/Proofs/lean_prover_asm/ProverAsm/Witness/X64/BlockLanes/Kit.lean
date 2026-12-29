@@ -188,25 +188,29 @@ theorem rsp_call (hrs : c.rs = rs) {d d1 : MachineData} {S : SState}
   rw [(base_rs hrs).2.2.2.2.2.2, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **A call of a stop entry, reached by a walk from a cut**: the leaf at one of `stopSites` with
-RSP the frame reaches the stop entry. -/
+RSP the frame and the alignment `8` in RDI is at a failed allocation's stop. -/
 theorem stop_leaf {m0 : MachineData} {rel : Option (BitVec 64 → Prop)} (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
     {st' : MachineState} (hA : At2 k m0 48 Out H c P g st rel) (hrs : c.rs = rs) {S : SState}
-    (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 6 8))
+    (hm : Match (c.envAt k g st.data) S st'.data) (hregs : S.reg .rsp = some (.ptr 6 8) ∧ S.reg .rdi = some (.lit 8))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    Eventually (step1 Host.exe) FailStop st' := by
   have hb : (c.envAt k g st.data).regions[6]? = some (g 21, 1256) := by
     show (c.regions g)[6]? = _
     rw [Cut.regions_get, hrs]; rfl
   have hr : rspOf st'.data = g 21 + 8#64 := by
-    rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
+    rw [show rspOf st'.data = _ from hm.regs .rsp _ hregs.1]
     show (c.envAt k g st.data).base 6 + BitVec.ofInt 64 8 = _
     rw [(base_rs hrs).2.2.2.2.2.2]; rfl
   have hnw := hA.wf.noWrap 6 _ _ hb
   have hk := hm.kept_ro hA.wf
+  have hdi : st'.data.regs.get64 .rdi ≠ 0 := by
+    rw [show st'.data.regs.get64 .rdi = _ from hm.regs .rdi _ hregs.2]
+    show BitVec.ofNat 64 8 ≠ 0
+    decide
   obtain ⟨d, pc⟩ := st'
   simp only at hpc hr
   subst hpc
-  refine stop_at hp hi (fun j hj ↦ ?_) ?_
+  refine stop_at hp hi hdi (fun j hj ↦ ?_) ?_
   · rw [hr, BitVec.add_sub_cancel]
     exact hk _ (hA.wf.mapped 6 _ _ hb j (by omega))
   · rw [hr, BitVec.add_sub_cancel]

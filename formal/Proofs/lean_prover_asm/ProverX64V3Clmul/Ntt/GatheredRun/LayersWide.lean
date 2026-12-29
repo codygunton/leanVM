@@ -99,7 +99,7 @@ def RunLayersWide [Host] (N0 : Nat) : Prop :=
   ∀ (D : Nat) (ev tb : BitVec 64) (a : RunLayersArgs) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (m : MachineData),
     RunLayersWidePre (rt.budget + N0) D ev tb a m → (∀ q, LayersRd (rt.budget + N0) D ev tb a m q → Rd q) →
     (∀ q, InRange a.bufPtr (8 * a.buf.length) q ∨ scratch m (rt.budget + N0) q → Wr q) →
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st => AtStop st ∨ st.pc = retOf m ∧
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st => st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧ RunLayersWidePost (rt.budget + N0) D a m st.data)
       ⟨m, Kraken.label! runLayersLabel⟩
 
@@ -459,8 +459,7 @@ theorem layers_call {k N0 : Nat} (hR : RunLayersWide N0) (hN : N0 + 560 ≤ N) :
       rfl
     rw [es] at R
     refine Eventually.monoR R fun s hs => ?_
-    rcases hs with hs | ⟨p1, p2, P⟩
-    · exact .inl (T.stop s hs)
+    obtain ⟨p1, p2, P⟩ := hs
     · refine .inr ⟨⟨p1.trans hret, p2, P.df, P.saved.1, P.saved.2, P.same.mono fun q hq => ?_⟩,
         GroupAt.of_bytes fun r hr l hl => ?_⟩
       · rcases hq with hq | hq

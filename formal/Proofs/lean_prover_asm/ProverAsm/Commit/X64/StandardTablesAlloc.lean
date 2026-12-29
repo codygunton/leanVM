@@ -14,6 +14,7 @@ From the rows scaled (`AtB47`): `b47` calls `malloc(6144 dim)` through its GOT s
 namespace ProverAsm.Commit.X64.Standard
 
 open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Ntt.AdditiveNttF64Standard
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 
 set_option Elab.async false
@@ -41,6 +42,7 @@ theorem t48_out : t48.out.reg .rsp = some (.ptr 0 8) ∧
     t48.out.mem = [⟨0, 96, 8, .reg .rax⟩] := by decide +kernel
 
 theorem stop3_exit : stop3.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
+theorem stop3_rdi : stop3.out.reg .rdi = some (.lit 8) := by decide +kernel
 
 /-- The tables' byte count as `b47` computes it from `dim`. -/
 theorem tS_eval : ∀ d < 64, BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 d) (BitVec.ofNat 64 11))
@@ -89,9 +91,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
   {B P : BitVec 64}
 
 /-- **The tables' `malloc`**, from the rows scaled to `b49`, or `handle_error` when the block is null. -/
-theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hmal : MallocSpec rt Sc)
+theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0)
+    {Sc : Nat} (hmal : MallocTo rt rt' F Sc (6144 * dim))
     (hSc : 6648 + Sc ≤ S) {st : MachineState} (h : AtB47 k rt S σ0 dim m0 σ B P st) :
-    Eventually (step1 Host.exe) (fun s => (∃ σ' T, AtB49 k rt S σ0 dim m0 σ' B P T s) ∨ AtStop s) st := by
+    Eventually (step1 Host.exe) (fun s => (∃ σ' T, AtB49 k rt' S σ0 dim m0 σ' B P T s) ∨
+      (AtStop s ∧ F ∧ AllocStop s)) st := by
   have hl := c.dim_le
   have hr := c.rsp
   have hS := c.hS
@@ -133,13 +137,14 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
       (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (reg st.data .rdx) (BitVec.ofNat 64 11)) (BitVec.ofNat 64 2))).toNat = _
     rw [hdx, tS_eval dim (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    by rw [hdi8]; omega, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨σ', hal⟩, hdf3⟩ => ?_
+    hdi8, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+  replace ht2 := ht2.weak hw
+  replace c := c.weak hw
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
     rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
-  rw [hdi8] at hal
-  have ht3 : Traj rt S σ0 m0 σ' s3.data.dmem := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
+  have ht3 : Traj rt' S σ0 m0 σ' s3.data.dmem := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
   have kf : ∀ o, o + 8 ≤ 6640 → (o + 8 ≤ 128 ∨ 136 ≤ o) → ∀ x,
       W st.data.dmem (fbase m0 + BitVec.ofNat 64 o) x → W s3.data.dmem (fbase m0 + BitVec.ofNat 64 o) x :=
     fun o ho ho' x hx => W_rt_keep c ht2 hrsp2 hSc hpost ho (wk o ho ho' x hx)
@@ -157,7 +162,7 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
   -- `b48`: null?
   have hrsp3' : rspOf s3.data = fbase m0 := by rw [hrsp3, hrsp2, fbase_eq]
   have hwf3 := frame_wf c ht3
-  have hc3 : Core rt S σ0 dim m0 σ' s3.data :=
+  have hc3 : Core rt' S σ0 dim m0 σ' s3.data :=
     { rsp := hrsp3'
       traj := ht3
       hdim := by simpa using kf 0 (by omega) (.inl (by omega)) _ (by simpa using h.hdim)
@@ -177,12 +182,12 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     show frameLo m0 + BitVec.ofInt 64 8 = _; rw [fbase_eq]; rfl)
   by_cases hT0 : reg s3.data .rax = 0
   · simp only [decide_eq_true hT0, ↓reduceIte] at hpc4
-    have ht4 : Traj rt S σ0 m0 σ' s4.data.dmem := (core_step c hc3 hm4 hrsp4 (by rw [hmem4]; decide)).traj
+    have ht4 : Traj rt' S σ0 m0 σ' s4.data.dmem := (core_step c hc3 hm4 hrsp4 (by rw [hmem4]; decide)).traj
     refine exec_at (b142_in_code.trans hp.1 (by simp [b142])) stop3.run
       (frame_wf c ht4 (Host.addrOf (k + b142Offset + b142.length)).toBitVec) (fun _ _ => rfl)
-      (hpc4.trans (hp.label label_111_at)) (frame_match hrsp4 _) fun s' _ hpc' => ?_
+      (hpc4.trans (hp.label label_111_at)) (frame_match hrsp4 _) fun s' hm' hpc' => ?_
     rw [stop3_exit] at hpc'
-    exact .done _ (.inr ⟨_, by simp [stopEntries], hpc'.1⟩)
+    exact .done _ (.inr (stop_alloc (hfull hT0) hpc'.1 (hm'.regs .rdi _ stop3_rdi)))
   simp only [hT0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc4
   set T := reg s3.data .rax with hTdef
   obtain ⟨hTnw, hTfr, hTal, hlive⟩ : NoWrap T (6144 * dim) ∧

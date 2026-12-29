@@ -219,13 +219,15 @@ theorem malloc_bump (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} 
 @[expose] def Cached (d : DataMem) (v n : Nat) : Prop :=
   WordAt d thrW 8 v ∧ v ≠ 0 ∧ ¬ WordAt d (BitVec.ofNat 64 (v + 216)) 8 0 ∧ WordAt d (BitVec.ofNat 64 (v + 328)) 8 32 ∧ 17 ≤ n ∧ n ≤ 24
 
-/-- **`malloc` meets its contract**, for the witness's runtime; with room in the heap it does not fail; and it hands out the start block of a
-thread that has started (`Cached`). -/
-theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : Spec (Kraken.label! "malloc")
+/-- **`malloc` meets its contract, and what it takes of the heap**: `malloc_room`, and for each size the bump word goes
+to at most `bumpNext`. -/
+theorem malloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : Spec (Kraken.label! "malloc")
     (fun m ↦ RtPre (wrt B) S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
     (fun m m' ↦ ((∃ σ', Allocated (wrt B) S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
-        reg m' .rax ≠ 0 ∧ (¬ (17 ≤ (reg m .rdi).toNat ∧ (reg m .rdi).toNat ≤ 24) → HeapInv σ' m'.dmem (bumpNext h (reg m .rdi).toNat))) ∧
+        reg m' .rax ≠ 0 ∧ (¬ (17 ≤ (reg m .rdi).toNat ∧ (reg m .rdi).toNat ≤ 24) →
+          HeapInv σ' m'.dmem (bumpNext h (reg m .rdi).toNat)) ∧
+          ∃ h' ≤ bumpNext h (reg m .rdi).toNat, HeapInv σ' m'.dmem h') ∧
       ∀ v, Cached m.dmem v (reg m .rdi).toNat → reg m' .rax = BitVec.ofNat 64 (v + 336)) ∧ m'.df = false) := by
   refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_
   obtain ⟨h, hi⟩ := hpre.2.1
@@ -238,10 +240,13 @@ theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : S
       reg st0.data .rdi = reg m .rdi → ¬ Cached m.dmem v (reg m .rdi).toNat → Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
         rspOf st.data = rspOf m + 8#64 ∧ (∃ σ', Allocated (wrt B) S σ σ' m st.data (reg st.data .rax) (reg m .rdi).toNat
           (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
-            reg st.data .rax ≠ 0 ∧ (¬ (17 ≤ (reg m .rdi).toNat ∧ (reg m .rdi).toNat ≤ 24) → HeapInv σ' st.data.dmem (bumpNext h (reg m .rdi).toNat))) ∧
+            reg st.data .rax ≠ 0 ∧ (¬ (17 ≤ (reg m .rdi).toNat ∧ (reg m .rdi).toNat ≤ 24) →
+              HeapInv σ' st.data.dmem (bumpNext h (reg m .rdi).toNat)) ∧
+              ∃ h' ≤ bumpNext h (reg m .rdi).toNat, HeapInv σ' st.data.dmem h') ∧
           ∀ v, Cached m.dmem v (reg m .rdi).toNat → reg st.data .rax = BitVec.ofNat 64 (v + 336)) st0 := fun st0 a b c d e hno =>
     (malloc_bump hp hpre hpos a b c d e).mono fun _ ⟨g1, g2, σ', g3, g4⟩ =>
-      ⟨g1, g2, ⟨σ', g3, fun h' i1 i2 => ⟨(g4 h' i1 i2).1, fun _ => (g4 h' i1 i2).2⟩⟩, fun v' hc' => absurd (WordAt.inj hv hc'.1 ▸ hc') hno⟩
+      ⟨g1, g2, ⟨σ', g3, fun h' i1 i2 => ⟨(g4 h' i1 i2).1, fun _ => (g4 h' i1 i2).2, _, Nat.le_refl _, (g4 h' i1 i2).2⟩⟩,
+        fun v' hc' => absurd (WordAt.inj hv hc'.1 ▸ hc') hno⟩
   rw [lbl hp (i := 73) rfl]
   let env0 := Env.ofMachine m [(thrW, 8)]
   have hwf0 : env0.WF := Env.wf_of ⟨⟨by rw [Env.ofMachine_mem0]; exact hv.1, by unfold NoWrap; decide⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -364,10 +369,34 @@ theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : S
   refine Eventually.mono (ret1 hp (i := 78) rfl (by simp [mb5]) e_mb5 rfl rfl rfl (by decide) hpc5
     (stackOk_zero hpre.1) ((Match.reg_eq (mk st4 hdx4) hm5 rfl rfl).trans hsp4) (slot_same hpre hA.same)) fun st6 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
   have hs6 : Saved m st6.data := hs5.trans h5
+  -- The bump word is as at the entry.
+  have hbw : ∀ i < 8, st6.data.dmem.get? (bumpW + BitVec.ofNat 64 i) = m.dmem.get? (bumpW + BitVec.ofNat 64 i) :=
+    fun i hi8 => by
+      have e : (bumpW + BitVec.ofNat 64 i).toNat = 0x10000000 + i := by
+        rw [show bumpW = BitVec.ofNat 64 0x10000000 from rfl, ← BitVec.ofNat_add, BitVec.toNat_ofNat]
+        omega
+      rw [h3]
+      exact hout _ (by rw [e]; omega)
   rw [h4, hax]
   rw [← h3] at hA
   exact ⟨⟨_, ⟨hA.rtPost hs6 _, .inr ⟨hA.ne, hA.handed hpre _ (fun _ h => h), fun j hj _ => aligned16 hA.al hj, rfl⟩, hA.holeKept fun _ _ => rfl⟩,
-    fun _ _ _ => ⟨hA.ne, fun h' => absurd hsz h'⟩⟩, fun v' hc' => by rw [WordAt.inj hv hc'.1]⟩
+    fun h2 i1 _ => ⟨hA.ne, fun h' => absurd hsz h', by
+      obtain ⟨h1, hI⟩ := hA.inv
+      refine ⟨h1, ?_, hI⟩
+      rw [WordAt.inj hI.bump (i1.bump.of_agree hbw)]
+      have := lt_bumpNext h2 (reg m .rdi).toNat
+      omega⟩⟩, fun v' hc' => by rw [WordAt.inj hv hc'.1]⟩
+
+/-- **`malloc` meets its contract**, for the witness's runtime; with room in the heap it does not fail; and it hands out the start block of a
+thread that has started (`Cached`). -/
+theorem malloc_room (hp : Placed (libcOf N) k) (hdf : DfKept) (σ : RtState) : Spec (Kraken.label! "malloc")
+    (fun m ↦ RtPre (wrt B) S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+    (fun m m' ↦ ((∃ σ', Allocated (wrt B) S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (MallocAligned (reg m .rdi).toNat) ∧ ∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat ≤ 0x1fffffe0 →
+        reg m' .rax ≠ 0 ∧ (¬ (17 ≤ (reg m .rdi).toNat ∧ (reg m .rdi).toNat ≤ 24) → HeapInv σ' m'.dmem (bumpNext h (reg m .rdi).toNat))) ∧
+      ∀ v, Cached m.dmem v (reg m .rdi).toNat → reg m' .rax = BitVec.ofNat 64 (v + 336)) ∧ m'.df = false) :=
+  fun m hm => (malloc_fits hp hdf σ m hm).mono fun _ ⟨p1, p2, ⟨⟨σ', h1, h2⟩, h3⟩, h4⟩ =>
+    ⟨p1, p2, ⟨⟨σ', h1, fun h i1 i2 => ⟨(h2 h i1 i2).1, (h2 h i1 i2).2.1⟩⟩, h3⟩, h4⟩
 
 /-- **`malloc` meets its contract**, for the witness's runtime. -/
 theorem malloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : MallocSpec (wrt B) S := fun σ m h =>
@@ -417,10 +446,16 @@ theorem retOf_eq {m m' : MachineData} (hr : rspOf m' = rspOf m)
   unfold retOf
   rw [hr, loadInt_congr hslot]
 
-/-- **`calloc` meets its contract**, for the witness's runtime, with `memset`'s contract. -/
-theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
-    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec (wrt B) S := by
-  intro σ
+/-- **`calloc` meets its contract, and what it takes of the heap**: with room it does not fail, and the bump word goes
+to `bumpNext`. -/
+theorem calloc_fits (hp : Placed (libcOf N) k) (hdf : DfKept)
+    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) (σ : RtState) : Spec (Kraken.label! "calloc")
+    (fun m ↦ RtPre (wrt B) S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false)
+    (fun m m' ↦ (CallocPost (wrt B) S σ m m' ∧
+      (∀ h, HeapInv σ m.dmem h → h + (reg m .rdi).toNat * (reg m .rsi).toNat ≤ 0x1fffffe0 → reg m' .rax ≠ 0 ∧
+      ∃ σ', Allocated (wrt B) S σ σ' m m' (reg m' .rax) ((reg m .rdi).toNat * (reg m .rsi).toNat)
+        (MallocAligned ((reg m .rdi).toNat * (reg m .rsi).toNat)) ∧
+        HeapInv σ' m'.dmem (bumpNext h ((reg m .rdi).toNat * (reg m .rsi).toNat)))) ∧ m'.df = false) := by
   refine spec_df' hdf (fun _ h => h.2.2) fun m ⟨hpre, hpos, _⟩ => ?_
   have hstk0 := stackOk_zero hpre.1
   rw [lbl hp (i := 31) rfl]
@@ -445,8 +480,8 @@ theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     refine Eventually.mono (ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc2
       hstk0 ((Match.reg_eq (match_nil _) hm2 rfl rfl).trans hsp1) hd2)
       fun st3 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-    exact ⟨σ, ⟨rtPost_same hpre (hs2.trans h5) h3 _, .inl ⟨by rw [h4, hrax2], rfl⟩, holeKept_of_eq h3⟩,
-      fun h => absurd (by rw [h4, hrax2]) h⟩
+    exact ⟨⟨σ, ⟨rtPost_same hpre (hs2.trans h5) h3 _, .inl ⟨by rw [h4, hrax2], rfl⟩, holeKept_of_eq h3⟩,
+      fun h => absurd (by rw [h4, hrax2]) h⟩, fun _ _ hr => absurd hr (by omega)⟩
   rw [ite_eq_right hov] at hpc1
   have hn64 : (reg m .rdi).toNat * (reg m .rsi).toNat < 2 ^ 64 := by omega
   refine run0 hp rfl (by simp [ca1]) e_ca1 (fun _ h => nomatch h) hpc1 fun st2 hm2 hpc2 => ?_
@@ -469,7 +504,7 @@ theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
     show (st2.data.regs.get64 .r8).toNat = _
     rw [hm2.regs .r8 _ rfl]
     rfl
-  refine Eventually.bind (core hp hpre hpc2 hd2 (by rw [hrdi2]; exact hpos))
+  refine Eventually.bind (core_room hp hpre hpc2 hd2 (by rw [hrdi2]; exact hpos))
     fun st3 ⟨hpc3, hk3, hres⟩ => ?_
   rw [hrdi2] at hres
   refine disp hp hpc3 (by rw [hk3.r8, hr82]) fun st4 hpc4 hk4 ha4 hd4 => ?_
@@ -490,15 +525,20 @@ theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
   by_cases h0 : reg st3.data .rax = 0
   · rw [ite_eq_left h0, lbl hp (i := 36) rfl] at hpc5
     have hd3 : st3.data.dmem = m.dmem := by
-      rcases hres with ⟨_, h⟩ | hA
+      rcases hres with ⟨_, h, _⟩ | ⟨hA, _⟩
       · exact h
       · exact absurd h0 hA.ne
     refine Eventually.mono (ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc5
       hstk0 hsp5 (hd5.trans hd3)) fun st6 ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, ?_⟩
-    exact ⟨σ, ⟨rtPost_same hpre (hs5.trans h5) h3 _,
-      .inl ⟨by rw [h4, ha5, h0], rfl⟩, holeKept_of_eq h3⟩, fun h => absurd (by rw [h4, ha5, h0]) h⟩
+    refine ⟨⟨σ, ⟨rtPost_same hpre (hs5.trans h5) h3 _,
+      .inl ⟨by rw [h4, ha5, h0], rfl⟩, holeKept_of_eq h3⟩, fun h => absurd (by rw [h4, ha5, h0]) h⟩, fun h' hi' hr =>
+        ?_⟩
+    rcases hres with ⟨-, -, h, hi, hno⟩ | ⟨hA, -⟩
+    · have := WordAt.inj hi.bump hi'.bump
+      omega
+    · exact absurd h0 hA.ne
   rw [ite_eq_right h0] at hpc5
-  obtain ⟨h0', -⟩ | hA := hres
+  obtain ⟨h0', -⟩ | ⟨hA, h, hi, hI⟩ := hres
   · exact absurd h0' h0
   let N := (reg m .rdi).toNat * (reg m .rsi).toNat
   let q := reg st3.data .rax
@@ -540,17 +580,26 @@ theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
   unfold CallocPost
   dsimp only
   rw [show reg st7.data .rax = q from h3a.trans hdi6]
-  refine ⟨_, ⟨ ⟨savedOff_of_saved hs7, (wrt B).inv_frame _ _ _ hA.inv fun p hp' => hsame7 p hp'.2.1,
+  have hal : Allocated (wrt B) S σ (grant σ q N) m st7.data q N (MallocAligned N) := ⟨ ⟨savedOff_of_saved hs7,
+    (wrt B).inv_frame _ _ _ hA.inv fun p hp' => hsame7 p hp'.2.1,
     LiveApart.kept hA.apart hk37,
-    fun p hp' => ?_, fun _ h => .inl h.1, hA.got_frame hsame7, rfl, rfl⟩, .inr ⟨hA.ne, hA.handed hpre _ hk37,
+    fun p hp' => by
+      have hno : ¬ σ.own p := fun h => hp' (.inl h)
+      rw [hsame7 p (fun hr => hno (hA.inRange_own hr))]
+      exact hA.same p hno, fun _ h => .inl h.1, hA.got_frame hsame7, rfl, rfl⟩, .inr ⟨hA.ne, hA.handed hpre _ hk37,
       fun j hj _ => aligned16 hA.al hj, rfl⟩, hA.holeKept fun p hu => hsame7 p
-        (not_inRange_of_unm hA.mapped (by rw [hA.unm p hu]; exact hu))⟩, fun _ => ⟨hn64, ?_⟩⟩
-  · have hno : ¬ σ.own p := fun h => hp' (.inl h)
-    rw [hsame7 p (fun hr => hno (hA.inRange_own hr))]
-    exact hA.same p hno
+        (not_inRange_of_unm hA.mapped (by rw [hA.unm p hu]; exact hu))⟩
+  refine ⟨⟨_, hal, fun _ => ⟨hn64, ?_⟩⟩, fun h' hi' _ => ⟨hA.ne, _, hal, ?_⟩⟩
   · have := h3b
     simp only [hdi6, hdx6, hsi6] at this
     exact this
+  · rw [← WordAt.inj hi.bump hi'.bump]
+    exact hI.frame fun p hp' => hsame7 p hp'.2.1
+
+/-- **`calloc` meets its contract**, for the witness's runtime. -/
+theorem calloc_spec (hp : Placed (libcOf N) k) (hdf : DfKept)
+    (hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : CallocSpec (wrt B) S := fun σ m h =>
+  (calloc_fits hp hdf hmemset σ m h).mono fun _ ⟨h1, h2, ⟨h3, _⟩, h4⟩ => ⟨h1, h2, h3, h4⟩
 
 end
 

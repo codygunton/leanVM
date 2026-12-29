@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.FillJob.Keccak.RowCuts
+public import ProverAsm.Layout.FillJob.Keccak.RowRuns
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
@@ -12,8 +12,8 @@ public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 One walk from each `rTq` cut of `Keccak.RowCuts` (to the reversal's cut `rRq`, or the panics' calls) and from each
 `rRq` cut (to the next index's `g_at`, `OnceLock::initialize`'s call or the panics' calls), indices 0 to 9.
 
-Then each leaf at a cut, an edge (`edgeOk2`), checked here with the walks' states (`edge_A_B_j`, `j` the leaf's
-state), under the ghosts `kσ` gives, in the fast form (`edgeOk2_of_edgeOkF`). The states'
+Then each walk passes its check of `Keccak.RowRuns`, here because the kernel reads the walks' states only in this
+module. The states'
 terms are shared (`sym_walk_shared`): a product's partial products recur in its reduction.
 -/
 
@@ -47,88 +47,33 @@ sym_walk_shared wrRq8 := run code jt cuts rRq8.i (withCl rRq8.S)
 sym_walk_shared wrTq9 := run code jt cuts rTq9.i (withCl rTq9.S)
 sym_walk_shared wrRq9 := run code jt cuts rRq9.i (withCl rRq9.S)
 
-/-! ## The edges: each leaf at a cut, under the ghosts `kσ` gives (`Keccak.RowCuts`) -/
+/-! ## The counts' walks pass their checks (`Keccak.RowRuns`) -/
 
-theorem edge_rTq0_rRq0_0 : edgeOk2 (kσ rTq0 rRq0 wrTq0.S0) rTq0 rRq0 (pOf edgeCap rTq0 rRq0) wrTq0.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq0_rGq1_0 : edgeOk2 (kσ rRq0 rGq1 wrRq0.S0) rRq0 rGq1 (pOf edgeCap rRq0 rGq1) wrRq0.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq0_rGq1_3 : edgeOk2 (kσ rRq0 rGq1 wrRq0.S3) rRq0 rGq1 (pOf edgeCap rRq0 rGq1) wrRq0.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq0_rTq1_6 : edgeOk2 (kσ rRq0 rTq1 wrRq0.S6) rRq0 rTq1 (pOf edgeCap rRq0 rTq1) wrRq0.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq1_rRq1_0 : edgeOk2 (kσ rTq1 rRq1 wrTq1.S0) rTq1 rRq1 (pOf edgeCap rTq1 rRq1) wrTq1.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq1_rGq2_0 : edgeOk2 (kσ rRq1 rGq2 wrRq1.S0) rRq1 rGq2 (pOf edgeCap rRq1 rGq2) wrRq1.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq1_rGq2_3 : edgeOk2 (kσ rRq1 rGq2 wrRq1.S3) rRq1 rGq2 (pOf edgeCap rRq1 rGq2) wrRq1.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq1_rTq2_6 : edgeOk2 (kσ rRq1 rTq2 wrRq1.S6) rRq1 rTq2 (pOf edgeCap rRq1 rTq2) wrRq1.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq2_rRq2_0 : edgeOk2 (kσ rTq2 rRq2 wrTq2.S0) rTq2 rRq2 (pOf edgeCap rTq2 rRq2) wrTq2.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq2_rGq3_0 : edgeOk2 (kσ rRq2 rGq3 wrRq2.S0) rRq2 rGq3 (pOf edgeCap rRq2 rGq3) wrRq2.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq2_rGq3_3 : edgeOk2 (kσ rRq2 rGq3 wrRq2.S3) rRq2 rGq3 (pOf edgeCap rRq2 rGq3) wrRq2.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq2_rTq3_6 : edgeOk2 (kσ rRq2 rTq3 wrRq2.S6) rRq2 rTq3 (pOf edgeCap rRq2 rTq3) wrRq2.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq3_rRq3_0 : edgeOk2 (kσ rTq3 rRq3 wrTq3.S0) rTq3 rRq3 (pOf edgeCap rTq3 rRq3) wrTq3.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq3_rGq4_0 : edgeOk2 (kσ rRq3 rGq4 wrRq3.S0) rRq3 rGq4 (pOf edgeCap rRq3 rGq4) wrRq3.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq3_rGq4_3 : edgeOk2 (kσ rRq3 rGq4 wrRq3.S3) rRq3 rGq4 (pOf edgeCap rRq3 rGq4) wrRq3.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq3_rTq4_6 : edgeOk2 (kσ rRq3 rTq4 wrRq3.S6) rRq3 rTq4 (pOf edgeCap rRq3 rTq4) wrRq3.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq4_rRq4_0 : edgeOk2 (kσ rTq4 rRq4 wrTq4.S0) rTq4 rRq4 (pOf edgeCap rTq4 rRq4) wrTq4.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq4_rGq5_0 : edgeOk2 (kσ rRq4 rGq5 wrRq4.S0) rRq4 rGq5 (pOf edgeCap rRq4 rGq5) wrRq4.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq4_rGq5_3 : edgeOk2 (kσ rRq4 rGq5 wrRq4.S3) rRq4 rGq5 (pOf edgeCap rRq4 rGq5) wrRq4.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq4_rTq5_6 : edgeOk2 (kσ rRq4 rTq5 wrRq4.S6) rRq4 rTq5 (pOf edgeCap rRq4 rTq5) wrRq4.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq5_rRq5_0 : edgeOk2 (kσ rTq5 rRq5 wrTq5.S0) rTq5 rRq5 (pOf edgeCap rTq5 rRq5) wrTq5.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq5_rGq6_0 : edgeOk2 (kσ rRq5 rGq6 wrRq5.S0) rRq5 rGq6 (pOf edgeCap rRq5 rGq6) wrRq5.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq5_rGq6_3 : edgeOk2 (kσ rRq5 rGq6 wrRq5.S3) rRq5 rGq6 (pOf edgeCap rRq5 rGq6) wrRq5.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq5_rTq6_6 : edgeOk2 (kσ rRq5 rTq6 wrRq5.S6) rRq5 rTq6 (pOf edgeCap rRq5 rTq6) wrRq5.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq6_rRq6_0 : edgeOk2 (kσ rTq6 rRq6 wrTq6.S0) rTq6 rRq6 (pOf edgeCap rTq6 rRq6) wrTq6.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq6_rGq7_0 : edgeOk2 (kσ rRq6 rGq7 wrRq6.S0) rRq6 rGq7 (pOf edgeCap rRq6 rGq7) wrRq6.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq6_rGq7_3 : edgeOk2 (kσ rRq6 rGq7 wrRq6.S3) rRq6 rGq7 (pOf edgeCap rRq6 rGq7) wrRq6.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq6_rTq7_6 : edgeOk2 (kσ rRq6 rTq7 wrRq6.S6) rRq6 rTq7 (pOf edgeCap rRq6 rTq7) wrRq6.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq7_rRq7_0 : edgeOk2 (kσ rTq7 rRq7 wrTq7.S0) rTq7 rRq7 (pOf edgeCap rTq7 rRq7) wrTq7.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq7_rGq8_0 : edgeOk2 (kσ rRq7 rGq8 wrRq7.S0) rRq7 rGq8 (pOf edgeCap rRq7 rGq8) wrRq7.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq7_rGq8_3 : edgeOk2 (kσ rRq7 rGq8 wrRq7.S3) rRq7 rGq8 (pOf edgeCap rRq7 rGq8) wrRq7.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq7_rTq8_6 : edgeOk2 (kσ rRq7 rTq8 wrRq7.S6) rRq7 rTq8 (pOf edgeCap rRq7 rTq8) wrRq7.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq8_rRq8_0 : edgeOk2 (kσ rTq8 rRq8 wrTq8.S0) rTq8 rRq8 (pOf edgeCap rTq8 rRq8) wrTq8.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq8_rGq9_0 : edgeOk2 (kσ rRq8 rGq9 wrRq8.S0) rRq8 rGq9 (pOf edgeCap rRq8 rGq9) wrRq8.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq8_rGq9_3 : edgeOk2 (kσ rRq8 rGq9 wrRq8.S3) rRq8 rGq9 (pOf edgeCap rRq8 rGq9) wrRq8.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq8_rTq9_6 : edgeOk2 (kσ rRq8 rTq9 wrRq8.S6) rRq8 rTq9 (pOf edgeCap rRq8 rTq9) wrRq8.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rTq9_rRq9_0 : edgeOk2 (kσ rTq9 rRq9 wrTq9.S0) rTq9 rRq9 (pOf edgeCap rTq9 rRq9) wrTq9.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq9_rGq10_0 : edgeOk2 (kσ rRq9 rGq10 wrRq9.S0) rRq9 rGq10 (pOf edgeCap rRq9 rGq10) wrRq9.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq9_rGq10_3 : edgeOk2 (kσ rRq9 rGq10 wrRq9.S3) rRq9 rGq10 (pOf edgeCap rRq9 rGq10) wrRq9.S3 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rRq9_rTq10_6 : edgeOk2 (kσ rRq9 rTq10 wrRq9.S6) rRq9 rTq10 (pOf edgeCap rRq9 rTq10) wrRq9.S6 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+/-- The inlined product's value, the same term at each count. -/
+noncomputable def prodA : Sym := stored wrRq0.S0 1768
+
+theorem prodA_ok : prodOk prodA = true := by decide +kernel
+
+theorem hq_T0 : TqChk rTq0 rRq0 0 := .mk wrTq0 (by decide +kernel)
+theorem hq_R0 : QChk rRq0 clWs 0 (.R prodA) := .cl wrRq0 (by decide +kernel)
+theorem hq_T1 : TqChk rTq1 rRq1 1 := .mk wrTq1 (by decide +kernel)
+theorem hq_R1 : QChk rRq1 clWs 1 (.R prodA) := .cl wrRq1 (by decide +kernel)
+theorem hq_T2 : TqChk rTq2 rRq2 2 := .mk wrTq2 (by decide +kernel)
+theorem hq_R2 : QChk rRq2 clWs 2 (.R prodA) := .cl wrRq2 (by decide +kernel)
+theorem hq_T3 : TqChk rTq3 rRq3 3 := .mk wrTq3 (by decide +kernel)
+theorem hq_R3 : QChk rRq3 clWs 3 (.R prodA) := .cl wrRq3 (by decide +kernel)
+theorem hq_T4 : TqChk rTq4 rRq4 4 := .mk wrTq4 (by decide +kernel)
+theorem hq_R4 : QChk rRq4 clWs 4 (.R prodA) := .cl wrRq4 (by decide +kernel)
+theorem hq_T5 : TqChk rTq5 rRq5 5 := .mk wrTq5 (by decide +kernel)
+theorem hq_R5 : QChk rRq5 clWs 5 (.R prodA) := .cl wrRq5 (by decide +kernel)
+theorem hq_T6 : TqChk rTq6 rRq6 6 := .mk wrTq6 (by decide +kernel)
+theorem hq_R6 : QChk rRq6 clWs 6 (.R prodA) := .cl wrRq6 (by decide +kernel)
+theorem hq_T7 : TqChk rTq7 rRq7 7 := .mk wrTq7 (by decide +kernel)
+theorem hq_R7 : QChk rRq7 clWs 7 (.R prodA) := .cl wrRq7 (by decide +kernel)
+theorem hq_T8 : TqChk rTq8 rRq8 8 := .mk wrTq8 (by decide +kernel)
+theorem hq_R8 : QChk rRq8 clWs 8 (.R prodA) := .cl wrRq8 (by decide +kernel)
+theorem hq_T9 : TqChk rTq9 rRq9 9 := .mk wrTq9 (by decide +kernel)
+theorem hq_R9 : QChk rRq9 clWs 9 (.R prodA) := .cl wrRq9 (by decide +kernel)
 
 end
 

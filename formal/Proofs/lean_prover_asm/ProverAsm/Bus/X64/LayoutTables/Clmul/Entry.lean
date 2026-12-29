@@ -64,7 +64,8 @@ variable [Host] {k S : Nat} {m0 : MachineData}
 /-- At the reversal: the direction flag kept, memory changed only on the scratch stack; ghosts 31
 and 32 the low word's parts, 33 and 34 the operands `b` and `a` reversed. -/
 def PRev (S : Nat) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop := fun g d =>
-  d.df = m0.df ∧ SameOutside m0.dmem d.dmem (scratch m0 S) ∧ (g 31 &&& 0x8888888888888888#64 ||| g 32) = NativeRustcVm.Field.clmulLow (g 5) (g 4) ∧
+  d.df = m0.df ∧ SameOutside m0.dmem d.dmem (scratch m0 S) ∧
+      (g 31 &&& 0x8888888888888888#64 ||| g 32) = NativeRustcVm.Field.clmulLow (g 5) (g 4) ∧
     g 33 = (g 4).reverse ∧ g 34 = (g 5).reverse
 
 /-- **The entry's regions are within `Rd` and `Wr`** that hold the function's stack and, for `Rd`, its constants. -/

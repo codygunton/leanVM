@@ -178,8 +178,8 @@ variable (hb : bytes (joined fs) ≤ dataAt) (hL : L.length ≤ 2 ^ 20) (hl : by
 
 include h
 
-/-- **Each label of the host is near**, when the data labels are at most 2048. -/
-theorem lib_near (h2 : L.length ≤ 2048) {l : Label} (hm : l ∈ progLabels (placeProg fs L ++ lib)) :
+/-- **Each label of the host is near**, when the data labels are at most 4096. -/
+theorem lib_near (h2 : L.length ≤ 4096) {l : Label} (hm : l ∈ progLabels (placeProg fs L ++ lib)) :
     (@addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l).toNat < 2 ^ 31 := by
   obtain ⟨j, hj⟩ := label_index hm
   have e : @addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l =

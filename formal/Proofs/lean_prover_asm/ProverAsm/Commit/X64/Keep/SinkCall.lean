@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 a memory where other claims are in the middle of their blocks. There `absorb`'s precondition does not hold
 (`Keep/AbsorbSeq.lean`), so `absorb_spec_stack` does not give it. Its weak precondition holds (`AbsorbPreW`), and the
 run of the model gives what else `complete` asks (`HashedOk`). So the run goes through `absorb`'s own steps and the
-contracts of its callees: `leaf_hash_correct`, `hash_many_spec_placed` and `complete_spec`.
+contracts of its callees: `leaf_hash_correct`, `hash_many_spec_placed` and `complete_runs`.
 
 The premises on the runtime are `OnceCallSpec`, `CallocSpec`, `MemsetSpec` and `MemcpySpec`, no more.
 
@@ -22,14 +22,15 @@ The premises on the runtime are `OnceCallSpec`, `CallocSpec`, `MemsetSpec` and `
   counters'.
 - `samePRep_rest`: the model's part, for any count of steps of the claimed block.
 - `sinkAt1_call`: from boundary `1` to the block's claim, boundary `2`. `sinkAt2_call`: from there to the return.
-- `sinkSpec_call`: the contract. `sinkSpec_callees` (`Keep/SinkCallees.lean`) has it from the placed code.
+- `sink_call`: the call with its exact stop, at a runtime with a stronger invariant. `sinkSpec_call`: the contract.
+  `sinkSpec_callees` (`Keep/SinkCallees.lean`) has it from the placed code.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters LeanVM.Semantics
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
+open ProverAsm.Contract.Commit ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 open ProverAsm.Statement.Keccak
 open ProverAsm.Bus.X64.Coarsen (usize_known)
 open ProverAsm.Commit.X64.Absorb (AbsorbPreW Xa Xn blockRd blockWr)
@@ -90,10 +91,11 @@ variable [Host] {ka : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builde
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m0 : MachineData}
 
-/-- **From the claimed flag to `absorb`'s epilogue**, or a stop, by the program's own steps, from the contracts of its
-callees. The run writes only the call's stack, the nodes and the counters. -/
+/-- **From the claimed flag to `absorb`'s epilogue**, or a stop if the flag was set before, by the program's own steps,
+from the contracts of its callees. The run writes only the call's stack, the nodes and the counters. -/
 theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) (hcomp : CompleteSpec Sc 4)
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hcomp : Complete.CompleteRuns Sc 4)
     (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSh : hashManyStack Sh + Absorb.fsz ≤ S)
@@ -101,7 +103,7 @@ theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
       (Absorb.PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨
+    Eventually (step1 Host.exe) (fun s ↦ (AtStop s ∧ done (g 27).toNat = true) ∨
       ((∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
         (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) ∧
@@ -114,13 +116,12 @@ theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
   refine (framed_run (Absorb.cS_to_intoR_any
     (liftO_framed (W := blockWr S m0 st np first xs) fun _ h ↦ .inl h)
     (blockCalls_framed hleaf hhm hmc) hpa h hC hS hSl hSh hSm hSc hA1)).bindR fun s2 ⟨hs, e2⟩ ↦ ?_
-  rcases hs with hs | ⟨hpc, hrsp, hrdi, -, fp1, hP, hK⟩
-  · exact .done _ (.inl hs)
+  obtain ⟨hpc, hrsp, hrdi, -, fp1, hP, hK⟩ := hs
   obtain ⟨d2, pc2⟩ := s2
   change pc2 = _ at hpc
   subst hpc
   refine (hcomp _ np up ups fp1 _ _ _ d2 hP).monoR fun s3 hs ↦ ?_
-  rcases hs with ⟨h1, h2, h3⟩ | hs
+  obtain ⟨h1, h2, h3⟩ := hs
   · refine .inr ⟨hK s3 h1 h2 h3, fun q hq ↦ ?_⟩
     have hn1 : ¬ scratchRet m0 S q := fun h' ↦ hq (.inl h')
     have hn2 : ¬ blockWr S m0 st np first xs q := fun h' ↦ (blockWr_seg h hsh hbk h').elim hn1 fun hb ↦
@@ -131,7 +132,6 @@ theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
     · refine hq (.inr (Absorb.builderWrites_xn h ?_ ?_ (by rw [← hrdi]; exact h')))
       · rw [Builder.complete_numLeaves, Absorb.hashedSt_numLeaves]
       · rw [Builder.complete_cut, Absorb.hashedSt_cut]
-  · exact .inl hs
 
 /-- **The frame at `cC` holds the call's return address.** -/
 theorem cC_retWord {S : Nat} {σ₀ : RtState} {X : BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
@@ -268,20 +268,21 @@ variable [Host] {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool w
 that represents a state of the model. -/
 theorem lone_write (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) {σ σ' : RtState}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    {rt' : Runtime} {σ σ' : RtState}
     {m : MachineData} {d d' : DataMem} {s : DataMem × (Claim → MLoc)}
-    (hI : LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m d)
+    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m d)
     (hs : ∀ q, ¬ scratchRet m Ss q → ¬ JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) d q → d'.get? q = d.get? q)
     (hhd : ∀ q, Hdr (frameAt m0 1344) q → d'.get? q = d.get? q)
     (hstk : ∀ q, scratchRet m Ss q → (d'.get? q).isSome) (hr : readPRep cx σ0 T sc 4 m0 pin w d' s) :
-    LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m d' := by
+    LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m d' := by
   have hh : readHeap 4 m0 pin d' = readHeap 4 m0 pin d :=
     congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ (pinRegions 4 m0 pin).tail) (merkleHeap_hdr _ _ hhd)
   refine hI.next hs hh fun q hq ↦ hq.elim (hstk q) fun hq ↦ job_mapped (msg := msg) h hS hps hfa hr ?_
   unfold JobByte at hq ⊢
   rwa [hh]
 
-/-- **From boundary `1` to the block's claim**, boundary `2`, or a stop, by the program's own steps. No step is a call.
+/-- **From boundary `1` to the block's claim**, boundary `2`, by the program's own steps. No step is a call.
 -/
 theorem sinkAt1_call {kc ka ki : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
@@ -290,15 +291,15 @@ theorem sinkAt1_call {kc ka ki : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
-    (hF : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {σ σ' : RtState} {m : MachineData} {st : MachineState}
+    (hF : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {rt' : Runtime} {σ σ' : RtState} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)} (ht : callRow cx m0 msg pin w i / 2 ^ cx.sh.b < cx.G0)
     (h1 : SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st s)
-    (hI : LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
+    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ' m st.data.dmem) (hsJ : ∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       (SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st' (segTo cx σ0 T sc 4 m0 pin a w c i 1 s) ∧
-        LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
+        LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
   obtain ⟨h0, ho, hkept, hret, d0, x, hR, hst, hA, hrun⟩ := sinkAt1_run hpc hpa hpi h hS hRI hps hcx hfa hF h1 hsees
   have hs' : segTo cx σ0 T sc 4 m0 pin a w c i 1 s =
       claimStep cx σ0 T sc 4 m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s :=
@@ -307,8 +308,7 @@ theorem sinkAt1_call {kc ka ki : Nat}
         (congrArg (fun t ↦ claimStep cx σ0 T sc 4 m0 pin a c t s) (callRow_task h hps hcx w i)).symm
   rw [hs']
   refine (eventually_accFrame hrun).step1.bindR fun sx ⟨hs, hk⟩ ↦ ?_
-  rcases hs with hs | ⟨hx, hrep⟩
-  · exact .done _ (.inl hs)
+  obtain ⟨hx, hrep⟩ := hs
   have h3 := claim_sinkAt2 hpa h hS hRI hps hcx hfa hF h0 hkept hret hsees hR hst hA hx hrep hk
   have hat : AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) sx.data.dmem) sx := by
     obtain ⟨k, op, sz, h2, h3, h4, b, hb, h5⟩ := hrep.2.2.2.1
@@ -331,37 +331,38 @@ theorem sinkAt1_call {kc ka ki : Nat}
       rw [e]
       exact ProverAsm.Runtime.inRange_add (List.mem_range.mp ht)
     · exact .inl (merkleJ_builder (ctrWords_in ⟨y, hy, hq⟩))
-  refine .step _ _ h4 fun s2 ⟨h5, h6⟩ ↦ .done _ (.inr ⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
+  refine .step _ _ h4 fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
     (fun q hq ↦ ?_) (fun q hq ↦ h5.mapped h hS hps ht hq) h5.rep⟩)
   · exact (h6 q fun hq ↦ a2 (hxj q hq)).trans (hk q a1)
   · exact (h6 q fun hy' ↦ hxh q hy' hq).trans (hh1 q hq)
 
-/-- **From the block's claim to the call's return**, or a stop, by the program's own steps and the contracts of the
+/-- **From the block's claim to the call's return**, by the program's own steps and the contracts of the
 callees. At the return the registers and the return address are the entry's, the memory represents the model's state
 after the block's other steps, and `LoneInv` holds. -/
 theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
-    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) (hcomp : CompleteSpec Sy 4)
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hcomp : Complete.CompleteRuns Sy 4)
     (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hF : Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss)
-    (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {σ σ' : RtState}
+    (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {rt' : Runtime} {σ σ' : RtState}
     {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
     (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (hI : LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
+    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ' m st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) ∧ st'.data.df = false ∧
         word st'.data.dmem (rspOf m) = word m.dmem (rspOf m) ∧
         readPRep cx σ0 T sc 4 m0 pin w st'.data.dmem
           (runSteps (List.replicate 130 (claimStep cx σ0 T sc 4 m0 pin a c (winTask cx pin w + i))) s) ∧
-        LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
+        LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
   have hL := layout_of_pin h hS hps
   have hups := ups_of_pin hps
-  obtain ⟨d0, x, m1, g, hR, hst, hA, hX, -, hT, hp1⟩ := sinkAt2_absorbT h hS hRI hps hcx hfa hF h2 hsees
+  obtain ⟨d0, x, m1, g, hR, hst, hA, hX, hclr, hT, hp1⟩ := sinkAt2_absorbT h hS hRI hps hcx hfa hF h2 hsees
     (t := callRow cx m0 msg pin w i / 2 ^ cx.sh.b)
     (D₁ := clearFlag (frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) rfl rfl
   obtain ⟨s₁, h0, hs⟩ := h2.claimed
@@ -416,7 +417,7 @@ theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
   have hrsplt : Absorb.fsz ≤ (rspOf m1).toNat := Nat.le_trans hF hrt.1.1
   refine (cXs_to_ret hpa hcomp hleaf hhm hmc hA hC hF hSl hSh hSm hSy hX).bindR fun s2 hs2 ↦ ?_
   rcases hs2 with hs2 | ⟨⟨g', hr⟩, hfr⟩
-  · exact .done _ (.inl hs2)
+  · exact absurd (hclr.symm.trans hs2.2) (by decide)
   obtain ⟨hM, hbuf⟩ := ret_repMem hA hC hrx1 hups.2 hr
   obtain ⟨-, -, -, -, -, ⟨σ₃, fl, hσ, -, hol, -⟩, -, hB⟩ := hr.p
   -- a byte off the stack, the nodes and the counters is as at the claim
@@ -473,7 +474,7 @@ theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
     (hσ.2.2.1.1 "memcpy" (by decide)).1
     (fun i hi ↦ hr.kept.getRt ((Absorb.aRs_off hA (r := (reg m1 .rdi, builderBytes))
       (by simp [Absorb.aRs, builderRegions])).2 i hi) (Absorb.apre_pmap hA i hi))
-    hrsplt (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ _ ↦ trivial) fun _ _ ↦ trivial).monoR fun s3 hs3 ↦ .inr ?_
+    hrsplt (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ _ ↦ trivial) fun _ _ ↦ trivial).monoR fun s3 hs3 ↦ ?_
   obtain ⟨e1, e2, e4, e5, e6, e7⟩ := hs3
   have wret : word s2.data.dmem (rspOf m) = word m.dmem (rspOf m) := by
     obtain ⟨c1, c2⟩ := cXs_ret hX
@@ -507,23 +508,29 @@ theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
       obtain ⟨j, hj, e⟩ := hq
       rw [e]; exact (hL.hdr j hj).1
 
-/-- **The sink's contract from the contracts of its callees.** The premises are the placed code of the closure,
-`absorb`, `OnceLock::initialize` and the initializer's closure, the facts of the start and the pin, the contracts of the
-callees, and the stack each needs. -/
-theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
+/-- **A call of the sink from the contracts of its callees**, at the runtime state `σ`. The premises are the placed code
+of the closure, `absorb` and `OnceLock::initialize`, the facts of the start and the pin, the contracts of the callees,
+and the stack each needs. The call stops only if `Full` holds, as the initializer's closure does (`hcl`). `rt'` is a
+runtime with a stronger invariant than the start's, which holds at the entry (`hinv`) and then at the return. -/
+theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki Sl Sh Sm Sy : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : CompleteSpec Sy 4)
+    (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns Sy 4)
     (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss)
-    (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss) (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) :
-    SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) := by
-  refine (Sink.sinkSpec_iff _ _ _ _ _ _).mpr fun σ k first xs m hpre ↦ ?_
+    (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss) (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss)
+    {σ : RtState} (hcl : ∀ n ≤ 2 ^ codeLogOf m0, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ n Full)
+    {k first : Nat} {xs : List K} {m : MachineData}
+    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
+      (readHeap 4 m0 pin) σ k first xs m) (hinv : rt'.Inv σ m.dmem) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        Sink.SinkCallPost rt' Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
+          ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m st.data) ∨ (AtStop st ∧ Full))
+      ⟨m, (keepSink m0).entry⟩ := by
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hInv, hP, hD, hF, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hfr,
     hHS⟩ := hpre
   have hFs : Absorb.fsz ≤ Ss := by omega
@@ -577,8 +584,8 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     refine mapped_of_bytes hks.2 _ ?_
     rw [ProverAsm.Contract.Commit.length_flatMap_toBytes]
     exact hq
-  have hI0 : LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem :=
-    .start hrt hJo (fun q hq ↦ hC.mapped _ q hInv hq) hHl
+  have hI0 : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem :=
+    .start ⟨hrt.1, hinv, hrt.2.2⟩ hJo (fun q hq ↦ hC.mapped _ q hInv hq) hHl
   have h0 : SinkAt0 rt Ss σ0 T sc 4 m0 msg pin cx a w (blockClaim i) i m ⟨m, (keepSink m0).entry⟩
       (m.dmem, windowLs (winTask cx pin w) x.2) := by
     rw [hfirst, hxs'] at hcall hP hF
@@ -589,19 +596,35 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
   rw [hfirst] at ht
   rw [hxs'] at hrows
   -- the run
-  refine (sinkAt0_lone hpc hpa hpi hpf honce hcal h hS hRI hps hcx hfa hSs h0 hI0 (hI0.sees hfr hrows)).bindR
+  refine (sinkAt0_lone hwk hpc hpa hpi honce h hS hRI hps hcx hfa hSs hcl h0 hI0 ((hI0.weak hwk).sees hfr hrows)).bindR
     fun s1 hs ↦ ?_
   rcases hs with ⟨h1, σ', hI1⟩ | hs
   swap
   · exact .done _ (.inr hs)
-  refine (sinkAt1_call hpc hpa hpi h hS hRI hps hcx hfa hFs ht h1 hI1 (hI1.sees hfr hrows) hsJ).bindR fun s2 hs ↦ ?_
-  rcases hs with hs | ⟨h2, hI2⟩
-  · exact .done _ (.inr hs)
+  refine (sinkAt1_call hpc hpa hpi h hS hRI hps hcx hfa hFs ht h1 hI1 ((hI1.weak hwk).sees hfr hrows) hsJ).bindR
+    fun s2 ⟨h2, hI2⟩ ↦ ?_
   refine (sinkAt2_call hpa hcomp hleaf hhm hmc h hS hRI hps hcx hfa hFs hSl hSh hSm hSy h2 hI2
-    (hI2.sees hfr hrows)).monoR fun s3 hs ↦ ?_
-  rcases hs with hs | ⟨e1, e2, e3, e4, e5, hrep3, hI3⟩
-  · exact .inr hs
+    ((hI2.weak hwk).sees hfr hrows)).monoR fun s3 ⟨e1, e2, e3, e4, e5, hrep3, hI3⟩ ↦ ?_
   exact .inl ⟨e1, e2, lonePost h hS hps hfa hI3 hrt.1 hrt.2.2.2.1 hsJ hHS hfr hrep3 heff e3 e4 e5⟩
+
+/-- **The sink's contract from the contracts of its callees** (`sink_call`), with `calloc`'s contract, which does not
+say when it fails. -/
+theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
+    (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
+    (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
+    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns Sy 4)
+    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss)
+    (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss) (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) :
+    SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) :=
+  (Sink.sinkSpec_iff _ _ _ _ _ _).mpr fun _ _ _ _ _ hpre ↦
+    (sink_call Room.Weaker.rfl hpc hpa hpi honce hcomp hleaf hhm hmc h hS hRI hps hcx hfa hSs hSl hSh hSm hSy
+      (fun _ _ hn h0 ↦ Once.closure_at_spec hpf hcal hn h0) hpre hpre.1.2.1).mono fun _ h ↦ h.imp_right And.left
 
 end
 
@@ -611,6 +634,7 @@ end
 #guard_axioms samePRep_rest
 #guard_axioms sinkAt1_call
 #guard_axioms sinkAt2_call
+#guard_axioms sink_call
 #guard_axioms sinkSpec_call
 
 end ProverAsm.Commit.X64.Keep

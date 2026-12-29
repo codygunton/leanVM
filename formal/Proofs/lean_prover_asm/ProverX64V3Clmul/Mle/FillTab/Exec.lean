@@ -414,4 +414,8 @@ sym_walk wStop445 := run code (jumpTable code) [] 445 stopS
 sym_walk wStop449 := run code (jumpTable code) [] 449 stopS
 sym_walk wStop452 := run code (jumpTable code) [] 452 stopS
 
+/-- The two failed allocations have the layout's alignment `8` in RDI. -/
+public theorem stopRdi : wStop445.S0.reg .rdi = some (.lit 8) ∧ wStop449.S0.reg .rdi = some (.lit 8) := by
+  decide +kernel
+
 end ProverX64V3Clmul.Mle.FillTab

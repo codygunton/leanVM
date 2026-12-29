@@ -57,17 +57,21 @@ end
 
 sym_walk wPubl := run code jt pubCuts 230 pubS
 
+sym_walk wPubl3 := run code jt pubCuts 233 pubS
+
 public section
 
-/-- **The leaves**: 259 with the publication's writes, or an exit whose test is one of `pubBad`. -/
-theorem pubLeaves : ∀ lv, run code jt pubCuts 230 pubS = some lv → ∀ lf ∈ lv,
-    isAt lf.stop = true ∧ ((lf.stop = .at 259 ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .r13 = some (.load 2 0 8) ∧
-      lf.S.reg .r15 = some (.reg .r15) ∧ lf.S.mem = pubW ∧ writesIn [0, 1] lf.S = true) ∨ ∃ c ∈ pubBad, c ∈ lf.conds) := by
-  intro lv h
-  rw [wPubl] at h
-  injection h with h
-  subst h
-  decide +kernel
+/-- What a leaf is: 259 with the publication's writes, or an exit whose test is one of `pubBad`. -/
+abbrev PubLeaf (lf : Leaf) : Prop :=
+  isAt lf.stop = true ∧ ((lf.stop = .at 259 ∧ lf.S.reg .rsp = some (.ptr 0 0) ∧ lf.S.reg .r13 = some (.load 2 0 8) ∧
+    lf.S.reg .r15 = some (.reg .r15) ∧ lf.S.mem = pubW ∧ writesIn [0, 1] lf.S = true) ∨ ∃ c ∈ pubBad, c ∈ lf.conds)
+
+/-- **The leaves**, from the test of `POOL` (230) and from the instruction after it (233). -/
+theorem pubLeaves {s : Nat} (hs : s = 230 ∨ s = 233) : ∃ lv, run code jt pubCuts s pubS = some lv ∧ ∀ lf ∈ lv,
+    PubLeaf lf := by
+  rcases hs with rfl | rfl
+  · exact ⟨_, wPubl, by decide +kernel⟩
+  · exact ⟨_, wPubl3, by decide +kernel⟩
 
 /-- **What the publication leaves** at 259, from the memory `d0` at 230: the pool at `pool`, the frame at `F`, the task count `t`. -/
 structure PubEnd [Host] (k : Nat) (pool F base t : BitVec 64) (d0 : DataMem) (st : MachineState) : Prop where
@@ -93,7 +97,8 @@ section
 variable [Host] {k : Nat} {pool F base t : BitVec 64}
 
 /-- **The publication**, with the pool between two dispatches. -/
-theorem pub_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 230)) (hrsp : rspOf st.data = F)
+theorem pub_run (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) {st : MachineState} (hpc : st.pc = Host.addrOf
+    (k + s)) (hrsp : rspOf st.data = F)
     (hr15 : reg st.data .r15 = base) (hrbx : reg st.data .rbx = t) (hdf : st.data.df = false)
     (hfm : Mapped st.data.dmem F 2888) (hfn : NoWrap F 2888) (hpm : Mapped st.data.dmem pool 640) (hpn : NoWrap pool 640)
     (hsm : Mapped st.data.dmem (addrOf poolLabel) 12) (hsn : NoWrap (addrOf poolLabel) 12) (hgn : NoWrap (addrOf globalPanicCountLabel) 8)
@@ -150,9 +155,10 @@ theorem pub_run (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
     · simp only [SBool.eval, Sym.eval, hL30]; decide
     · simp only [SBool.eval, Sym.eval, hL540]; decide
     · simp only [SBool.eval, Sym.eval, hL536]; decide
-  refine walk_cases hp wPubl hwf (fun lf hlf ↦ retOk_of_isAt (pubLeaves _ wPubl lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
+  obtain ⟨lv, hw, hlv⟩ := pubLeaves hs
+  refine walk_cases hp hw hwf (fun lf hlf ↦ retOk_of_isAt (hlv lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, hcs6, hpc6⟩ := h6
-  rcases (pubLeaves _ wPubl lf hlf).2 with ⟨hst6, hsp6, h13', h15, hmem6, hwi6⟩ | ⟨c, hc, hcin⟩
+  rcases (hlv lf hlf).2 with ⟨hst6, hsp6, h13', h15, hmem6, hwi6⟩ | ⟨c, hc, hcin⟩
   swap
   · exact absurd (mem_of_allOf hcs6 hcin) (bad c hc)
   rw [hst6] at hpc6
@@ -203,7 +209,8 @@ end
 /-! ## The opening -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {k : Nat} {rt rt₀ : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A word of a cut** in memory. -/
@@ -221,17 +228,21 @@ theorem word_at {m : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (N
 theorem pool_pb (hT : 2 ≤ T) {q : BitVec 64} (hq : InRange pool poolBytes q) : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q :=
   .inl (.inl ⟨hT, .inl hq⟩)
 
-theorem inFrag_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64} (hq : InRange (rspOf m0) 2888 q) :
+theorem inFrag_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+    (hq : InRange (rspOf m0) 2888 q) :
     Fragment.InFrag m0 2888 q := by
   rw [h.frame.inFrag_iff]
   have := (Sym.inRange_iff h.frame.2.1).mp hq
   omega
 
 /-- **The publication**, from the cut. -/
-theorem pub_walk (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+theorem pub_walk (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell
+    tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     {σ' : RtState} (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (PubEnd k pool (rspOf m0) (g 22) (tasksS.eval (cP.envAt k g st.data)) st.data.dmem) st := by
+    Eventually (step1 Host.exe) (PubEnd k pool (rspOf m0) (g 22) (tasksS.eval (cP.envAt k g st.data)) st.data.dmem)
+        ⟨st.data, Host.addrOf (k + s)⟩ := by
   have hF := h.frame
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
   have hrs : cP.rs[0]? = some (17, 2888 + 8) := rfl
@@ -250,7 +261,8 @@ theorem pub_walk (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb s
   have hpnw : NoWrap pool 640 := PP.pool.2.2.2.1
   have hgn : NoWrap (addrOf globalPanicCountLabel) 8 := (lab_ok h hS8 (q := (globalPanicCountLabel, 82, 8)) (by decide)).1
   have hst := fun {q} hq hx ↦ (h.frame.sharedApart.1 q ⟨hT, .inl hq⟩ hx)
-  refine pub_run hp hA.pc ((hA.m.regs .rsp (.ptr 0 8) rfl).trans ?_) (hA.m.regs .r15 (.var 22) rfl) (hA.m.regs .rbx tasksS rfl) hdf
+  refine pub_run hp hs (st := ⟨st.data, Host.addrOf (k + s)⟩) rfl ((hA.m.regs .rsp (.ptr 0 8) rfl).trans ?_)
+      (hA.m.regs .r15 (.var 22) rfl) (hA.m.regs .rbx tasksS rfl) hdf
     (fun i hi ↦ (hr.inFrag h hS8 (inFrag_of h (inR _ hi))).2.2) hfn
     (fun i hi ↦ hsome (hpb (inR _ hi))) hpnw (fun i hi ↦ hsome (hps (inR _ hi))) hF.sharedApart.2.2.1 hgn
     (apart (by decide) (by decide) fun q h1 h2 ↦ (pool_byte h (hpb h2)).2.2.1 (inFrag_of h h1))
@@ -266,7 +278,8 @@ theorem pub_walk (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb s
   exact BitVec.add_zero _
 
 section
-variable {o : MachineState} {t : BitVec 64} {σ' : RtState} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+variable {o : MachineState} {t : BitVec 64} {σ' : RtState} (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0) (hT : 2 ≤ T)
   (R : PubEnd k pool (rspOf m0) (g 22) t st.data.dmem o)
 include h R
 
@@ -349,15 +362,18 @@ theorem pub_frame (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (
 
 end
 
-/-- **The publication reaches the opening**, with two threads or more. -/
-theorem pub_open (hp : Placed code k) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+/-- **The publication reaches the opening**, with two threads or more, from the test of `POOL` or from the instruction
+after it. -/
+theorem pub_open (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell
+    tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun o ↦ ∃ σ', Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data ∧
       AtOpen k rt σ0 T pool wp cell sc a m0 σ' (g 22) (nOf g) o ∧
-      ∃ t, PubEnd k pool (rspOf m0) (g 22) t st.data.dmem o) st := by
+      ∃ t, PubEnd k pool (rspOf m0) (g 22) t st.data.dmem o) ⟨st.data, Host.addrOf (k + s)⟩ := by
   obtain ⟨⟨⟨hB, σ', hr, hbuf⟩, -⟩, -, -⟩ := id hA.p
-  have hn61 : (g 26).toNat < 2 ^ 61 := hB.2.2.2.2.2
-  refine (pub_walk hp h hS8 hT hA hr hB.1).mono fun o R ↦ ⟨σ', hr, ?_, _, R⟩
+  have hn61 : (g 26).toNat < 2 ^ 61 := hB.2.2.2.2.2.1
+  refine (pub_walk hp hs h hS8 hT hA hr hB.1).mono fun o R ↦ ⟨σ', hr, ?_, _, R⟩
   have hidle := hr.idle h hT
   have hb0 : ∀ o : Nat, 8 ≤ o → (Sym.ptr 0 (o : Int)).eval (cP.envAt k g st.data) = rspOf m0 + BitVec.ofNat 64 (o - 8) := fun o ho ↦ by
     rw [eval_ptr (Fragment.region0 hA rfl st.data) o, Fragment.fragBase_add m0 ho]

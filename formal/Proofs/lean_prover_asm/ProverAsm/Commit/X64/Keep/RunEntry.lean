@@ -441,7 +441,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     (fun _ _ hs ↦ .inl (step1Acc_iff.mp hs)) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hmap hnw hA hSs hRd fun _ hq ↦ hq
   refine (run_writes hrun).monoR fun st₁ ⟨hst₁, hso⟩ ↦ ?_
   rcases hst₁ with hst₁ | ⟨m1, ht, g, hL⟩
-  · exact .inl hst₁
+  · exact .inl hst₁.1
   have hr1 : reg m1 .rdi = frameAt m0 1344 := ht.2.2.1.trans henv
   have hso : SameOutside M st₁.data.dmem (scratchRet m Ss) := hso
   have hk : KeptRel (rtRel γ.rt.own) M st₁.data.dmem := by

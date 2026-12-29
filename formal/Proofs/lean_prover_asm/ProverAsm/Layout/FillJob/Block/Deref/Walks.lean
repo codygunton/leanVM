@@ -789,10 +789,6 @@ theorem wLoop_frame :
       frameOk1 true wLoop.S2) = true := by
   decide +kernel
 
-theorem wLoop_stops :
-    wLoop.S0.reg .rsp = some (.ptr 0 8) ∧
-      wLoop.S1.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wRow_frame :
     (frameOk1 true wRow.S0 &&
@@ -847,11 +843,6 @@ theorem wC1_frame :
       frameOk1 true wC1.S4) = true := by
   decide +kernel
 
-theorem wC1_stops :
-    wC1.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC1.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC1.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR1_frame :
     (frameOk1 true wR1.S0 &&
@@ -879,11 +870,6 @@ theorem wC2_frame :
       frameOk1 true wC2.S4) = true := by
   decide +kernel
 
-theorem wC2_stops :
-    wC2.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC2.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC2.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR2_frame :
     (frameOk1 true wR2.S0 &&
@@ -911,11 +897,6 @@ theorem wC3_frame :
       frameOk1 true wC3.S4) = true := by
   decide +kernel
 
-theorem wC3_stops :
-    wC3.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC3.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC3.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR3_frame :
     (frameOk1 true wR3.S0 &&
@@ -943,11 +924,6 @@ theorem wC4_frame :
       frameOk1 true wC4.S4) = true := by
   decide +kernel
 
-theorem wC4_stops :
-    wC4.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC4.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC4.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR4_frame :
     (frameOk1 true wR4.S0 &&
@@ -975,11 +951,6 @@ theorem wC5_frame :
       frameOk1 true wC5.S4) = true := by
   decide +kernel
 
-theorem wC5_stops :
-    wC5.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC5.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC5.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR5_frame :
     (frameOk1 true wR5.S0 &&
@@ -1007,11 +978,6 @@ theorem wC6_frame :
       frameOk1 true wC6.S4) = true := by
   decide +kernel
 
-theorem wC6_stops :
-    wC6.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC6.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC6.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR6_frame :
     (frameOk1 true wR6.S0 &&
@@ -1039,11 +1005,6 @@ theorem wC7_frame :
       frameOk1 true wC7.S4) = true := by
   decide +kernel
 
-theorem wC7_stops :
-    wC7.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC7.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC7.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR7_frame :
     (frameOk1 true wR7.S0 &&
@@ -1071,11 +1032,6 @@ theorem wC8_frame :
       frameOk1 true wC8.S4) = true := by
   decide +kernel
 
-theorem wC8_stops :
-    wC8.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC8.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC8.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR8_frame :
     (frameOk1 true wR8.S0 &&
@@ -1097,11 +1053,6 @@ theorem wC9_frame :
       frameOk1 true wC9.S4) = true := by
   decide +kernel
 
-theorem wC9_stops :
-    wC9.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC9.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC9.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 /-! ## The calls' RSP and arguments -/
 

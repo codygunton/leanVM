@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Samples
-public import ProverAsm.Bus.X64.Balance.PsKeep
+public import ProverAsm.Bus.X64.Balance.Quiet
 public import ProverAsm.Transcript.X64Tier.Draw
 public import ProverAsm.Model.Layout.Stack
 public import Bridge.ProverAsm.Statement.Whir.Layout
@@ -63,10 +63,14 @@ abbrev LysAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
     NewBlk σ0 m0 σ d (g 33) 256 ∧ ∀ j < l, LayAt σ0 m0 a σ d g j
 
 /-- **The `ProverState` as at the entry but its `FiatShamirState`**: the entry's live blocks still live, its
-regions' bytes past the `FiatShamirState`'s 240 the entry's. -/
+regions' bytes past the `FiatShamirState`'s 240 the entry's; the hole and the new live blocks (`Fresh`). -/
 def PsKeptS (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (d : MachineData) : Prop :=
   (∀ b ∈ σ0.live, b ∈ σ.live) ∧
-    ∀ p, InRegions (psRegs m0 a) p → ¬InRange (psOf m0) 240 p → d.dmem.get? p = m0.dmem.get? p
+    (∀ p, InRegions (psRegs m0 a) p → ¬InRange (psOf m0) 240 p → d.dmem.get? p = m0.dmem.get? p) ∧ Fresh σ0 m0 σ d
+
+/-- `PsKeptS` from `PsKept`. -/
+theorem PsKept.s {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {σ : RtState} {d : MachineData}
+    (h : PsKept σ0 m0 a σ d) : PsKeptS σ0 m0 a σ d := ⟨h.1, fun p hp _ => h.2.1 p hp, h.2.2⟩
 
 /-- `w`'s block (ghost 79) apart from the tuples' and the layouts' blocks. -/
 def WApart (a : BalanceArgs) (g : Nat → BitVec 64) : Prop :=
@@ -162,7 +166,7 @@ theorem psm_keep (h : BalanceEntry rt S σ0 a m0) {Q : (Nat → BitVec 64) → P
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
     exact hnb.2.2 i hi
   refine ⟨⟨hdf, hargs, h33, h16, h27, h40, fun j hj => ?_, ?_, hlv, hnb33.kept hkd, fun l hl => ?_⟩,
-    ⟨hk.1, fun p hp hn => ?_⟩, hw, hnb.kept hkd, hap, hq, fun i hi => ?_⟩
+    ⟨hk.1, fun p hp hn => ?_, fun p hp hn => ?_, hk.2.2.2⟩, hw, hnb.kept hkd, hap, hq, fun i hi => ?_⟩
   · obtain ⟨t1, t2⟩ := htup j hj
     refine ⟨UsizeAt.of_eq t1 fun i hi => ?_, UsizeAt.of_eq t2 fun i hi => ?_⟩ <;>
       (rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hbyte hnb33 hap.1 _ (by omega))
@@ -183,11 +187,24 @@ theorem psm_keep (h : BalanceEntry rt S σ0 a m0) {Q : (Nat → BitVec 64) → P
     rcases lb with he | ⟨-, hb⟩
     · rw [he] at hi; exact absurd hi (Nat.not_lt_zero _)
     · exact hbyte hb (hap.2 l hl fun he => by rw [he] at hi; exact absurd hi (Nat.not_lt_zero _)) i hi
-  · refine (hs p fun hx => ?_).trans (hk.2 p hp hn)
+  · refine (hs p fun hx => ?_).trans (hk.2.1 p hp hn)
     rcases hx with hr | hq | hx
     · exact (ps_facts h hp).2.1 hr
     · exact hn hq
     · exact ps_not_new h hnb hp hx
+  · -- a sample writes data memory only
+    have hd := hk.2.2.1 p hp hn
+    rw [hs p fun hx => ?_]
+    · exact hd
+    rw [Option.isNone_iff_eq_none] at hn hd
+    rcases hx with hr | hq | hx
+    · have := (ret_entry h hr).1
+      rw [hn] at this; cases this
+    · have := (ps_facts h (ps240_in hq)).2.2
+      rw [hn] at this; cases this
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hx
+      have := hnb.1 i hi
+      rw [hd] at this; cases this
   · have hl : ProverAsm.Statement.Keccak.rcBytes.length = rcSize := rfl
     have hi' : i < rcSize := hl ▸ hi
     obtain ⟨hoff, hown, hap'⟩ := rc_region h

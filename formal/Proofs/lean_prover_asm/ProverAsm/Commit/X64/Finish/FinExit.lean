@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Finish.FinFacts
+public import ProverAsm.Commit.X64.Finish.Flag
 public import ProverAsm.Runtime.Bytes
 
 /-!
@@ -205,7 +206,8 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
     rw [off, toNat_add_ofNat _ _ (by omega)]; omega
   dsimp only [DropPre]
   rw [hrdi]
-  refine ⟨⟨⟨by rw [hrsp]; exact hS0, by rw [hrsp]; exact hS1, by rw [hrsp]; exact fun i hi => stack_mapped_rt hrt (fun a => xf_off h) hk hi⟩,
+  refine ⟨⟨⟨by rw [hrsp]; exact hS0, by rw [hrsp]; exact hS1,
+      by rw [hrsp]; exact fun i hi => stack_mapped_rt hrt (fun a => xf_off h) hk hi⟩,
       hσ.1, hσ.2.1, fun a ha => hσ.not_stack hrt (fun a => xf_off h) ((hsr a).mp ha), hσ.2.2.1,
       fun l hl i hi ha => hrt.2.2.2.2.2 l hl i hi ((hsr _).mp ha)⟩, hdf, ?_, ?_, ?_, ?_, ?_,
     fun j hj => ?_, fun b hb hb2 => ?_, ⟨fun r hr => ?_, ?_⟩⟩
@@ -267,16 +269,16 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
     simp only [fRs, bR_eq, List.pairwise_cons] at hpw
     exact hpw.2.2.2
 
-/-- `finish`'s return, the direction flag clear. -/
-def FDone [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
+/-- `finish`'s return, the direction flag clear, or its stop (`FinStop`). -/
+def FDone [Kraken.Labels] (rt : Runtime) (Full : Prop) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s : MachineState) : Prop :=
   (s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ FinishPost rt S σ0 st np up ups fp m0 s.data ∧
-    s.data.df = false) ∨ AtStop s
+    s.data.df = false) ∨ (AtStop s ∧ FinStop Full m0.dmem fp s)
 
 /-- **The tail call of `drop_in_place::<Progress>`** returns with `FinishPost`: at its label, the frame
 popped, the result holding the nodes' `Vec` at `np'` (a live block of the nodes' bytes, apart from the
 blocks the drop frees and off the stack), the cut and the leaf count. -/
-theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : DropSpec rt S)
+theorem ftail_done {Full : Prop} (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : DropSpec rt S)
     {s : MachineState} (hpc : s.pc = Kraken.Labels.label! dropLabel) (hrsp : rspOf s.data = rspOf m0)
     (hret : retOf s.data = retOf m0) (hsv : SavedRel (RelF σ0 (Xf st np)) m0 s.data) (hdf : s.data.df = false)
     (hso : FSame S σ0 st np m0 s.data) {σ1 : RtState} (hσ : RtIn rt σ0 m0 (Xf st np) σ1 s.data)
@@ -297,7 +299,7 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
     (hhand : ∀ i < 32 * lenOf st, σ0.own (np' + BitVec.ofNat 64 i) ∨ Unm m0 (np' + BitVec.ofNat 64 i) ∨
       Xf st np (np' + BitVec.ofNat 64 i))
     (hapD : ∀ x ∈ fDrop st up ups f nf, 0 < x.2 → Apart np' (32 * lenOf st) x.1 x.2) :
-    Eventually (step1 Host.exe) (FDone rt S σ0 st np up ups fp m0) s := by
+    Eventually (step1 Host.exe) (FDone rt Full S σ0 st np up ups fp m0) s := by
   have hrt := fpre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hB := fpre_b h
@@ -380,7 +382,9 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
     have h01 : RtPostFree rt S σ0 σ1 (fun a => InRange (reg m0 .rdi) cutTreeBytes a ∨
         InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a) m0 d := by
       refine ⟨rtPostFree_saved (G := fun a => InRange (reg m0 .rdi) cutTreeBytes a ∨
-        InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a) hsv fun a ha => Or.elim ha Or.inl fun ha => Or.inr (Or.inr (hX a ha)), hσ.1, hσ.2.1, hso.mono fun a ha => ?_, fun a ha => ?_, hσ.2.2.1, hth⟩
+        InRegions (builderRegions
+          (reg m0 .rsi) np up ups fp st).tail a) hsv fun a ha => Or.elim ha Or.inl fun ha => Or.inr (Or.inr
+          (hX a ha)), hσ.1, hσ.2.1, hso.mono fun a ha => ?_, fun a ha => ?_, hσ.2.2.1, hth⟩
       · rcases ha with ha | ha | ha | ha
         · exact .inr (.inl ha)
         · exact .inr (.inr (.inl (.inl ha)))

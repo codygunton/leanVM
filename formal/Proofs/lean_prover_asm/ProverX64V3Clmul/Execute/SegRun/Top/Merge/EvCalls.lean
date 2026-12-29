@@ -133,7 +133,7 @@ theorem okCap [ObPin] (h : EvM F A eb l m mo g st) {rest : List (Nat × Nat)} (h
     b = true := by
   have eC : (Sym.load 0 1032 8).eval (A.envAt F.c.k g st.data) = BitVec.ofNat 64 (2 ^ 64 - 1) :=
     frame_load (Env.base_eq (h.reg0 hrs)) (o := 1024) hw
-  exact (cond_eq64 hc).mp (eC.trans (by norm_num; rfl))
+  exact (cond_eq64 hc).mp (eC.trans (by norm_num))
 
 /-! ## `Mem::link` -/
 

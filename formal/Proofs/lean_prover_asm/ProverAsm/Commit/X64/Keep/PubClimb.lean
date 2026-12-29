@@ -272,17 +272,15 @@ theorem atNode_runN [Host] {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Ca
   · refine (to_xaddN hlift hk h.pre hHM (j := 0) (by decide) hA (fun g' _ _ hK _ q hq ↦ hNg hne q (by
       obtain ⟨e20, e21, -, e22⟩ := hK
       rwa [e20, e21, e22, h20, h21, h22] at hq)) fun _ _ _ _ h6 ↦ absurd h6 (by decide)).monoR fun s2 h2 ↦ ?_
-    rcases h2 with ⟨h6, -⟩ | h2 | ⟨g', hA', -, e20, e21, -, e22⟩
+    rcases h2 with ⟨h6, -⟩ | ⟨g', hA', -, e20, e21, -, e22⟩
     · exact absurd h6 (by decide)
-    · exact .inl h2
     · exact .inr (.inr ⟨g', hA', by rw [e20]; exact h20, by rw [e21]; exact h21, by rw [e22]; exact h22, hne⟩)
   · refine (to_xaddN hlift hk h.pre hHM (j := 6) (by decide) hA (fun _ _ _ _ h4 ↦ absurd h4 (by decide))
       fun g' _ _ hK _ q hq ↦ hNw hw q (by
         obtain ⟨e20, e21, -, -⟩ := hK
         rwa [e20, e21, h20, h21] at hq)).monoR fun s2 h2 ↦ ?_
-    rcases h2 with ⟨-, h2⟩ | h2 | ⟨g', -, h4, -⟩
+    rcases h2 with ⟨-, h2⟩ | ⟨g', -, h4, -⟩
     · exact .inr (.inl ⟨h2, hw⟩)
-    · exact .inl h2
     · exact absurd h4 (by decide)
 
 end

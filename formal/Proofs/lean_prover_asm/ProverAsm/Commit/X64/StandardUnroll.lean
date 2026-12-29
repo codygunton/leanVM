@@ -18,6 +18,7 @@ four pools, read-only.
 namespace ProverAsm.Commit.X64.Standard
 
 open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Ntt.AdditiveNttF64Standard
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 
 /-! ## Numbers below 64 -/
@@ -373,7 +374,7 @@ theorem b8_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState
 
 /-- **`FillSt` after `b3`** and the blocks chained to it, which store the block at `8(%rsp)` and keep the callee-saved
 registers. -/
-theorem fill_of_chain (c : Env0 rt S σ0 dim m0) {st : MachineState} (h : AM1 k rt S σ0 dim m0 st σ)
+theorem fill_of_chain {F : Prop} (c : Env0 rt S σ0 dim m0) {st : MachineState} (h : AM1 k rt F S σ0 dim m0 st σ)
     (hblk : Blk σ0 m0 σ (reg st.data .rax) (8 * dim)) (hlive : σ.live = (reg st.data .rax, 8 * dim) :: σ0.live)
     {S' : SState} {d' : MachineData} (hm : Match (frameEnv m0 st.data) S' d')
     (hmem : S'.mem = [⟨0, 16, 8, .reg .rax⟩]) (hrsp : S'.reg .rsp = some (.ptr 0 8))
@@ -396,8 +397,10 @@ theorem fill_of_chain (c : Env0 rt S σ0 dim m0) {st : MachineState} (h : AM1 k 
     r14 := (hm.regs .r14 _ (hregs .r14 (by simp))).trans h.r14 }
 
 /-- **The basis, from `malloc`'s return**: the block written with `1 << j`, or `handle_error` when it is null. -/
-theorem fill_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState} (h : AM1 k rt S σ0 dim m0 st σ) :
-    Eventually (step1 Host.exe) (fun s => AtB18 k rt S σ0 dim m0 σ (reg st.data .rax) s ∨ AtStop s) st := by
+theorem fill_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
+    (h : AM1 k rt F S σ0 dim m0 st σ) :
+    Eventually (step1 Host.exe) (fun s => AtB18 k rt S σ0 dim m0 σ (reg st.data .rax) s ∨
+      (AtStop s ∧ F ∧ AllocStop s)) st := by
   have hl := c.dim_le
   obtain ⟨hc4, hc16, -, -, -, -⟩ := conds dim (by omega)
   have hcore : Core rt S σ0 dim m0 σ st.data := ⟨h.rsp, h.traj, h.hdim, h.pushed, h.df⟩
@@ -421,9 +424,13 @@ theorem fill_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineSta
     have hc3 := core_step c hcore hm3 hrsp3 (by rw [f3_mem]; decide)
     refine exec_at (b139_in_code.trans hp.1 (by simp [b139])) stop1.run
       (frame_wf c hc3.traj (Host.addrOf (k + b139Offset + b139.length)).toBitVec) (fun _ _ => rfl)
-      (hpc3.trans (hp.label label_109_at)) (frame_match hc3.rsp _) fun s' _ hpc' => ?_
+      (hpc3.trans (hp.label label_109_at)) (frame_match hc3.rsp _) fun s' hm' hpc' => ?_
     rw [stop1_exit] at hpc'
-    exact .done _ (.inr ⟨_, by simp [stopEntries], hpc'.1⟩)
+    have hF : F := by
+      rcases h.res with ⟨-, h', -⟩ | ⟨h', -⟩
+      · exact h'
+      · exact absurd hB h'
+    exact .done _ (.inr (stop_alloc hF hpc'.1 (hm'.regs .rdi _ stop1_rdi)))
   simp only [hB, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc3
   obtain ⟨hne, hnw, hfr, hal8, hlive⟩ : reg st.data .rax ≠ 0 ∧ NoWrap (reg st.data .rax) (8 * dim) ∧
       (∀ i < 8 * dim, σ0.own (reg st.data .rax + BitVec.ofNat 64 i) ∨

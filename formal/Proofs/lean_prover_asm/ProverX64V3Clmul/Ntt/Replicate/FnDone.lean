@@ -45,11 +45,10 @@ structure AtDone (k : Nat) (rt : Runtime) (X : RX) (σ' : RtState) (lc : Nat →
   win : ∀ q, InRange X.w X.winB q →
     st.data.dmem.get? q = (tasksRun (task X.cap X.B) (ntask X.cap) X.m0.dmem).get? q
 
-/-- The end of a run of `replicate` from `X.m0`: back with `Replicate.FnPost`, or at a stop. -/
+/-- The end of a run of `replicate` from `X.m0`: back with `Replicate.FnPost`. -/
 def Goal (rt : Runtime) (X : RX) (firstRow : Nat) (st : MachineState) : Prop :=
-  (st.pc = retOf X.m0 ∧ rspOf st.data = rspOf X.m0 + 8#64 ∧
-    Replicate.FnPost rt X.S X.σ X.T X.pool X.wp X.cell X.sc X.numNtts firstRow X.held X.msgRows X.msgW X.m0
-      st.data) ∨ AtStop st
+  st.pc = retOf X.m0 ∧ rspOf st.data = rspOf X.m0 + 8#64 ∧
+    Replicate.FnPost rt X.S X.σ X.T X.pool X.wp X.cell X.sc X.numNtts firstRow X.held X.msgRows X.msgW X.m0 st.data
 
 end
 
@@ -270,7 +269,7 @@ theorem done_spec (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {σ' : 
       · exact hsave .r14 3 _ (by decide) rfl h14 rfl
       · exact hsave .r15 4 _ (by decide) rfl h15 rfl,
     fun q hn hq ↦ hk q (hinv.kept q hn hq)⟩
-  refine .done _ (.inl ⟨hpc', ?_, hinv'.post h (by rw [hclr, hit0]) ?_ ?_ hsv (hm.df.trans hA.df) firstRow⟩)
+  refine .done _ ⟨hpc', ?_, hinv'.post h (by rw [hclr, hit0]) ?_ ?_ hsv (hm.df.trans hA.df) firstRow⟩
   · show st'.data.regs.get64 .rsp = _
     rw [hm.regs _ _ hsp]
     exact ProverX64V3Clmul.Calib.frame_rsp (m0 := X.m0) 176 8

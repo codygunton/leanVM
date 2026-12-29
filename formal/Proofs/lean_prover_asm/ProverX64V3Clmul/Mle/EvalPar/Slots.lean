@@ -95,6 +95,15 @@ theorem ovf_lt {b1 b2 : Bool}
   revert h
   cases b1 <;> cases b2 <;> decide +kernel
 
+/-- The other way: a bit is set only by one of the two compares. -/
+theorem ovf_ge {b1 b2 : Bool}
+    (h : CmpOp.apply .eq .W8 (BinOp.apply .or .W8
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 9223372036854775680) (if b1 then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 (BitVec.ofNat 64 144115188075855871) (if b2 then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)))
+      (BitVec.ofNat 64 0) = false) : b1 = true ∨ b2 = true := by
+  revert h
+  cases b1 <;> cases b2 <;> decide +kernel
+
 /-- `x & (2^57 - 4)` is `x` rounded down to a multiple of `4`, for `x < 2^57`. -/
 theorem and_mask4 {x : Nat} (hx : x < 2 ^ 57) : (144115188075855868 &&& x) = 4 * (x / 4) := by
   apply Nat.eq_of_testBit_eq

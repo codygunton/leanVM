@@ -45,40 +45,41 @@ theorem at_add (a : BitVec 64) (i j : Nat) :
 
 /-! ## The lists -/
 
-theorem commitTables_mem {t : Label × List UInt8} (ht : t ∈ commitTables) : t ∈ proveImage.tables := by
+theorem commitTables_mem {t : Label × List UInt8} (ht : t ∈ commitTables) : t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
-  show t ∈ proveOnly.tables
-  unfold proveOnly
+  show t ∈ proveOnlyAll.tables
+  unfold proveOnlyAll
   simp only [List.mem_append]
   rcases List.mem_append.mp ht with h | h <;> simp only [h, true_or, or_true]
 
-theorem oodTables_mem {t : Label × List UInt8} (ht : t ∈ oodTables) : t ∈ proveImage.tables := by
+theorem oodTables_mem {t : Label × List UInt8} (ht : t ∈ oodTables) : t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
-  show t ∈ proveOnly.tables
-  unfold proveOnly
+  show t ∈ proveOnlyAll.tables
+  unfold proveOnlyAll
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 
-theorem vtable_mem {v : Label × Nat} (hv : v ∈ commitVtableReads) : v ∈ proveImage.reads :=
+theorem vtable_mem {v : Label × Nat} (hv : v ∈ commitVtableReads) : v ∈ proveImageAll.reads :=
   List.mem_append_right _ (List.mem_append_left _ hv)
 
-theorem rc_mem : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImage.tables :=
+theorem rc_mem : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImageAll.tables :=
   keccakFTables_sub List.mem_cons_self
 
-theorem sizeConsts_mem : ∀ t ∈ sizeConsts, t ∈ proveImage.tables := by decide +kernel
+theorem sizeConsts_mem : ∀ t ∈ sizeConsts, t ∈ proveImageAll.tables := by decide +kernel
 
 theorem sizeConsts_pos : ∀ t ∈ sizeConsts, 0 < t.2.length := by decide
 
-theorem sizeConst_align : (".LCPI325_2", 16) ∈ proveImage.aligns := by decide +kernel
+theorem sizeConst_align : (".LCPI325_2", 16) ∈ proveImageAll.aligns := by decide +kernel
 
-theorem threadSyms_mem : ∀ l ∈ threadSyms, l ∈ proveImage.got := by decide +kernel
+theorem threadSyms_mem : ∀ l ∈ threadSyms, l ∈ proveImageAll.got := by decide +kernel
 
-theorem threadIndex_mem : ∀ l ∈ threadTlsIndexes, l ∈ proveImage.tls := by decide +kernel
+theorem threadIndex_mem : ∀ l ∈ threadTlsIndexes, l ∈ proveImageAll.tls := by decide +kernel
 
-theorem threadVtables_mem : (startVtableLabel, 32) ∈ proveImage.reads ∧ (handleVtableLabel, 40) ∈ proveImage.reads := by
+theorem threadVtables_mem : (startVtableLabel, 32) ∈ proveImageAll.reads ∧
+    (handleVtableLabel, 40) ∈ proveImageAll.reads := by
   decide +kernel
 
-theorem oodIndex_mem : inTaskTlsIndexLabel ∈ proveImage.tls ∧ workerIdTlsIndexLabel ∈ proveImage.tls := by
+theorem oodIndex_mem : inTaskTlsIndexLabel ∈ proveImageAll.tls ∧ workerIdTlsIndexLabel ∈ proveImageAll.tls := by
   decide +kernel
 
 section
@@ -93,7 +94,7 @@ theorem read_fixed {I : Image} {l : Label × Nat} (hl : l ∈ I.reads) : (addrOf
 /-- The vtables' regions are among the read-only bytes. -/
 theorem vtables_fixed {vs : List (Label × Label)} (hv : ∀ v ∈ vs, (v.1, vtableCall + 8) ∈ commitVtableReads)
     {r : BitVec 64 × Nat} (hr : r ∈ ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables vs)) :
-    r ∈ proveImage.fixed := by
+    r ∈ proveImageAll.fixed := by
   obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hr
   obtain ⟨v, hv', rfl⟩ := List.mem_map.mp hw
   exact read_fixed (l := (v.1, vtableCall + 8)) (vtable_mem (hv v hv'))
@@ -112,7 +113,7 @@ theorem oodVtables_sub : ∀ v ∈ mleEvalVtables ++ fillEqVtables, (v.1, vtable
   · exact List.mem_append_right _ hv
 
 /-- **The constants of the commitment and what `ood_sample` reads are among the read-only bytes.** -/
-theorem lateRo_fixed {r : BitVec 64 × Nat} (hr : r ∈ commitConsts ++ oodRo) : r ∈ proveImage.fixed := by
+theorem lateRo_fixed {r : BitVec 64 × Nat} (hr : r ∈ commitConsts ++ oodRo) : r ∈ proveImageAll.fixed := by
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
@@ -135,13 +136,13 @@ theorem lateRo_fixed {r : BitVec 64 × Nat} (hr : r ∈ commitConsts ++ oodRo) :
 
 /-- **The static data is the image's**: each byte is in a read-only object, a writable static or a thread-local. -/
 theorem lateStat_image (ht : sc.tbs 0 = tb) {q : BitVec 64} (hq : InRegions (lateStat sc) q ∨ ThreadRo q) :
-    InRegions ((proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb) q := by
-  have hfix : ∀ {r : BitVec 64 × Nat}, r ∈ proveImage.fixed → InRange r.1 r.2 q →
-      InRegions ((proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb) q := fun hr hx =>
+    InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q := by
+  have hfix : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → InRange r.1 r.2 q →
+      InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q := fun hr hx =>
     ⟨_, List.mem_append_left _ (List.mem_append_left _ hr), hx⟩
   rcases hq with ⟨r, hr, hx⟩ | (⟨l, hl, hx⟩ | hx | hx) | ⟨l, hl, hx⟩
   · rcases List.mem_cons.mp hr with rfl | hr
-    · have hc : (inTaskDtpoffLabel, 1) ∈ proveImage.locals := by decide +kernel
+    · have hc : (inTaskDtpoffLabel, 1) ∈ proveImageAll.locals := by decide +kernel
       refine ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨_, hc, rfl⟩), ?_⟩
       rw [← ht]
       exact hx
@@ -160,7 +161,7 @@ theorem lateStat_image (ht : sc.tbs 0 = tb) {q : BitVec 64} (hq : InRegions (lat
 
 /-- **Heap blocks that are new since the entry hold no byte of the static data.** The premise `hnew` says that each byte
 of the blocks was the runtime's or unmapped at the entry. -/
-theorem stat_of_new (h : CallImage proveImage σ tb off n unit R buf cap m) (ht : sc.tbs 0 = tb)
+theorem stat_of_new (h : CallImage proveImageAll σ tb off n unit R buf cap m) (ht : sc.tbs 0 = tb)
     (hnew : ∀ q, InRegions bs q → σ.own q ∨ (m.dmem.get? q).isNone) :
     ∀ q, InRegions bs q → ¬ InRegions (lateStat sc) q ∧ ¬ ThreadRo q := by
   have key : ∀ q, InRegions bs q → ¬ (InRegions (lateStat sc) q ∨ ThreadRo q) := fun q hq hx => by
@@ -267,7 +268,7 @@ at `prove_execution`'s entry); `hobj`: they are off the runtime, the heap, the s
 Open premise: `hpl`, from the layout's contract. -/
 theorem lateIn_of_bytes {σe : RtState} {me : MachineData} {rt : Runtime} {pool wp cell w : BitVec 64} {T : Nat}
     {rs ro : List (BitVec 64 × Nat)} {p : BitVec 64} {len : Nat} {iv pi : Digest256}
-    (h : CallImage proveImage σe tb off n unit R buf cap me) (hH : HeldTo me S σ T sc m)
+    (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hH : HeldTo me S σ T sc m)
     (hiv : BytesAt m.dmem (ivAddr m) (KeccakHash.digestBytes iv)) (hpi : BytesAt m.dmem w (piBytes pi))
     (hobj : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q →
       ¬ σ.own q ∧ (∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧ ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 2888) q)
@@ -281,9 +282,9 @@ theorem lateIn_of_bytes {σe : RtState} {me : MachineData} {rt : Runtime} {pool 
     hF.inFrag_slot (o := 0) (n := 2888) (Nat.le_refl _) (by
       rwa [show ProverAsm.Statement.Commit.off (rspOf m) 0 = rspOf m from BitVec.add_zero _])
   -- a region of the image
-  have hE : ∀ {r : BitVec 64 × Nat}, r ∈ proveImage.fixed → ∀ q, InRange r.1 r.2 q → FixedByte q := fun hr _ hq =>
+  have hE : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → ∀ q, InRange r.1 r.2 q → FixedByte q := fun hr _ hq =>
     ⟨_, hr, hq⟩
-  have hC : ∀ c ∈ sizeConsts, ((Kraken.label! c.1).toBitVec, c.2.length) ∈ proveImage.fixed := fun c hc =>
+  have hC : ∀ c ∈ sizeConsts, ((Kraken.label! c.1).toBitVec, c.2.length) ∈ proveImageAll.fixed := fun c hc =>
     table_fixed (sizeConsts_mem c hc)
   have hposP : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], 0 < r.2 := fun r hr => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr

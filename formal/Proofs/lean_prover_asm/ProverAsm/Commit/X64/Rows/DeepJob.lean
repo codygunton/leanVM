@@ -250,7 +250,7 @@ theorem deepJob_rows (hW : Before rt S σ0 N start deep n lane ps xs w m0)
 /-- **The job's shape.** -/
 theorem deepJob_shape (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hsort : ps.Pairwise (· ≤ ·))
     (hr : RunsTo ps (N - deep) ps.length parts) (hw0 : w ≠ 0) (hpl0 : pl ≠ 0)
-    (hpl : pl.toNat + 8 * ps.length ≤ 2 ^ 64) (hcnt57 : parts.length ≤ 2 ^ 57) :
+    (hpl : pl.toNat + 8 * ps.length ≤ 2 ^ 64) (hcnt58 : parts.length < 2 ^ 58) :
     (deepJob m0 N deep n ps xs w ev tb out pl pt parts).Shape := by
   obtain ⟨hn0, hp0, hcl, hnl, hsz, hpos⟩ := hW.toArmPre.nums
   obtain ⟨e, hle, hlen⟩ := hW.sub
@@ -266,7 +266,7 @@ theorem deepJob_shape (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hso
     omega
   refine ⟨hdN, hW.N_le, hW.dim0, hn0, hW.fits, by show xs.length ≤ _; omega, ?_,
     fun i hi => ?_⟩
-  · exact hcnt57
+  · exact hcnt58
   have hi : i < parts.length := hi
   have hm := hr.mem _ (List.getElem_mem hi)
   obtain ⟨h1, -, hb, -⟩ := deep_pos hW hr hi hm.pos

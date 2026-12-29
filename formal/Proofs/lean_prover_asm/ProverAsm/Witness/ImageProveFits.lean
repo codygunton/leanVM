@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 /-!
 # The combined witness, part 1: Prove's image has linked addresses
 
-`prove_fits`: the lists of `proveImage` meet `Fits` for the windows of `idxAddr`. So `LinkOk proveImage` holds under any
-labels at these addresses (`prove_linkOk`), and it holds at a host as soon as the host has them.
+`prove_fits`: the lists of `proveImageAll` meet `Fits` for the windows of `idxAddr`. So `LinkOk proveImageAll` holds
+under any labels at these addresses (`prove_linkOk`), and it holds at a host as soon as the host has them.
 
 The checks run in the kernel, one for each list. Labels are compared by their numbers (`labelKey`). `FROBENIUS`'s table
 has a length lemma, so no check evaluates its bytes.
@@ -25,7 +25,7 @@ open ProverAsm.Contract.Prove.EntryImage
 @[expose] public section
 
 /-- The labels of Prove's image. -/
-def proveLabels : List Label := labels proveImage
+def proveLabels : List Label := labels proveImageAll
 
 /-- Each table of `ts` has at most `0x4000` bytes. -/
 def Small (ts : List (Label × List UInt8)) : Prop := ∀ t ∈ ts, t.2.length ≤ 0x4000
@@ -41,7 +41,7 @@ theorem small_frobenius : Small Commit.X64.frobeniusTables := fun t ht => by
 
 theorem small_start : Small startImage.tables := by unfold Small; decide +kernel
 
-theorem small_run : Small runImage.tables := by
+theorem small_run : Small runImageAll.tables := by
   refine ((small_frobenius.append ?_).append ?_).append ?_ <;> (unfold Small; decide +kernel)
 
 theorem small_fill : Small Build.X64.tableFillTables := by
@@ -62,9 +62,9 @@ theorem small_callee : Small Whir.X64.calleeTables := by
   unfold Small
   decide +kernel
 
-theorem small_only : Small proveOnly.tables := by
-  unfold proveOnly
-  iterate 22 refine Small.append ?_ ?_
+theorem small_only : Small proveOnlyAll.tables := by
+  unfold proveOnlyAll
+  iterate 23 refine Small.append ?_ ?_
   all_goals first
     | exact small_fill
     | exact small_standard
@@ -72,7 +72,7 @@ theorem small_only : Small proveOnly.tables := by
     | exact small_callee
     | (unfold Small; decide +kernel)
 
-theorem small_prove : Small proveImage.tables :=
+theorem small_prove : Small proveImageAll.tables :=
   ((small_start.append fun _ h => absurd h List.not_mem_nil).append small_run).append small_only
 
 /-- Two lists of labels with no number in common have no label in common. -/
@@ -80,22 +80,23 @@ theorem not_mem_of_keys {L L' : List Label} (h : ∀ k ∈ L.map labelKey, k ∉
     l ∉ L' := fun hl' => h _ (List.mem_map.mpr ⟨l, hl, rfl⟩) (List.mem_map.mpr ⟨l, hl', rfl⟩)
 
 /-- No writable static has the label of a read-only object. -/
-theorem prove_off : ∀ k ∈ (proveImage.statics.map (·.1)).map labelKey, k ∉ (fixedLabels proveImage).map labelKey := by
+theorem prove_off : ∀ k ∈ (proveImageAll.statics.map (·.1)).map labelKey,
+    k ∉ (fixedLabels proveImageAll).map labelKey := by
   decide +kernel
 
 /-- No `tls_index` has the label of a read-only object. -/
-theorem prove_tlsOff : ∀ k ∈ proveImage.tls.map labelKey, k ∉ (readOnlyLabels proveImage).map labelKey := by
+theorem prove_tlsOff : ∀ k ∈ proveImageAll.tls.map labelKey, k ∉ (readOnlyLabels proveImageAll).map labelKey := by
   decide +kernel
 
 /-- Prove's image has two groups: the Merkle sink's, and `stack_offsets`' constant pools. -/
-theorem mem_groups {g : List (Label × List UInt8) × List (Label × Nat)} (hg : g ∈ proveImage.groups) :
+theorem mem_groups {g : List (Label × List UInt8) × List (Label × Nat)} (hg : g ∈ proveImageAll.groups) :
     g = sinkGroup ∨ g = (stackPools, []) := by
   rcases List.mem_cons.mp (show g ∈ [sinkGroup, (stackPools, [])] from hg) with h | h
   · exact .inl h
   · exact .inr (List.mem_singleton.mp h)
 
 /-- **Prove's lists fit the windows.** -/
-theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) where
+theorem prove_fits : Fits proveImageAll (idxAddr proveLabels) (fun _ ↦ 0x4000) where
   tables := small_prove
   parts := by decide +kernel
   slots := by decide +kernel
@@ -106,11 +107,11 @@ theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) wh
   statics := by decide +kernel
   off _ hs := not_mem_of_keys prove_off (List.mem_map.mpr ⟨_, hs, rfl⟩)
   once := by decide +kernel
-  align a ha := idxAddr_align _ _ ((show ∀ a ∈ proveImage.aligns, a.2 ∣ 0x4000 by decide +kernel) a ha)
+  align a ha := idxAddr_align _ _ ((show ∀ a ∈ proveImageAll.aligns, a.2 ∣ 0x4000 by decide +kernel) a ha)
   groupTables g hg := by
     rcases mem_groups hg with rfl | rfl
     · exact ⟨fun _ ht => (List.mem_append.mp ht).elim absorb_mem transform_mem, by decide +kernel⟩
-    · exact ⟨fun _ ht => layout_sub_prove.tables (layoutImage_rodata.2.2.2.2.2.2.2 ht), by decide +kernel⟩
+    · exact ⟨fun _ ht => layout_sub_proveAll.tables (layoutImage_rodata.2.2.2.2.2.2.2 ht), by decide +kernel⟩
   groupSlots g hg := by
     rcases mem_groups hg with rfl | rfl
     · exact ⟨fun _ hs => by
@@ -129,10 +130,10 @@ theorem prove_fits : Fits proveImage (idxAddr proveLabels) (fun _ ↦ 0x4000) wh
 GOT slots at `G`, and these and the runtime's in `[lo, hi)` below 16 MiB. -/
 theorem prove_linkOk [Kraken.Labels] {G : Label → Nat} {lo hi : Nat} (hhi : hi ≤ 0x1000000)
     (haddr : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l))
-    (hslot : ∀ l ∈ (proveImage.got ++ proveImage.weak) ++ runtimeSyms,
+    (hslot : ∀ l ∈ (proveImageAll.got ++ proveImageAll.weak) ++ runtimeSyms,
       gotAddr l = BitVec.ofNat 64 (G l) ∧ lo ≤ G l ∧ G l + 8 ≤ hi)
-    (hslots : ∀ a ∈ proveImage.got ++ proveImage.weak, ∀ b ∈ runtimeSyms, G a + 8 ≤ G b ∨ G b + 8 ≤ G a) :
-    LinkOk proveImage :=
+    (hslots : ∀ a ∈ proveImageAll.got ++ proveImageAll.weak, ∀ b ∈ runtimeSyms, G a + 8 ≤ G b ∨ G b + 8 ≤ G a) :
+    LinkOk proveImageAll :=
   linkOk (idxWindows (by decide +kernel) hhi haddr hslot hslots) prove_fits
 
 end

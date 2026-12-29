@@ -6,7 +6,7 @@ public import ProverAsm.Commit.X64.RunLayers.LiveRun
 public import ProverAsm.Commit.X64.StandardSpec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import ProverAsm.Contract.Commit.Equiv
-public import ProverAsm.Runtime.X64.BcmpDf
+public import ProverAsm.Runtime.SegQuiet
 public import ProverX64V3Clmul.Field.Inv
 public import ProverX64V3Clmul.Ntt.GatheredRun.Closed
 import ProverAsm.Heavy
@@ -172,8 +172,7 @@ theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb ce
   -- the steps read the runtime's budget only: here the memory functions' stack
   refine (quiet_run (rt := { rt with budget := S0 }) (.of_contracts hC hcmp) (hL a.N ev tb a { rt with budget := S0 }
     (fun _ => True) (fun _ => True) m hpre (fun _ _ => trivial) fun _ _ => trivial)).mono fun st h => ?_
-  rcases h with h | ⟨hpc, hsp, hpost⟩
-  · exact .inr h
+  obtain ⟨hpc, hsp, hpost⟩ := h
   · obtain ⟨ho, hf, -, hN, hs⟩ := hpre.layers
     refine .inl ⟨hpc, hsp, fun r hr l hl => ?_, hpost.same, hpost.saved⟩
     rw [← layersWide_eq hN ho hf hs (rowsOut_lt hpre hr) hl]

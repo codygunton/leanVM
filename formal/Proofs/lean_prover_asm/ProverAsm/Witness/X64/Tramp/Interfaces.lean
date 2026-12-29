@@ -13,8 +13,8 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 each task `t` of its claim, `block` on block `t` of the inputs (`t < written`), or copies the
 padding block's lanes into the column (`t ≥ written`). The proof is split along the code: each
 piece below is a contract on a range of the code's directives, from the piece's first directive
-`i` to its last `j` (`CodeRangeIn`, its accesses confined; `CodeRange` without), with what holds at `i` and what follows at `j`. A run of a piece
-may also end at a stop entry (a panic, a failed allocation): the trampolines' contract allows it.
+`i` to its last `j` (`CodeRangeIn`, its accesses confined), with what holds at `i` and what follows at `j`.
+A piece does not stop: its checks hold, and it does not allocate.
 
 The trampoline's frame: after `andq $-32, %rsp; subq $1312, %rsp`, RSP is `f`, `32`-aligned, and
 the 1312 bytes from `f` are the frame (`FrameOk`). Its words (offsets from `f`): `0` the state,
@@ -51,20 +51,14 @@ open ProverAsm.Statement (tableAlign)
 /-- `run`'s trampoline's code. -/
 abbrev runCode : List Directive := ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code
 
-/-- **A piece of the code**: from directive `i` of the code placed at `k`, in any state `m` with
-`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`, or a stop entry. -/
-def CodeRange [Host] (k i j : Nat) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
-    Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = Host.addrOf (k + j) ∧ Q m st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + i)⟩
-
 /-- **A piece of the code, its accesses confined**: from directive `i` of the code placed at `k`, in any state `m` with
-`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`, or a stop entry; it reads only `Rd` and writes only `Wr`, any sets
+`P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`; it reads only `Rd` and writes only `Wr`, any
+sets
 that hold what the piece accesses (`In`). The run is inside a segment (`RunStepIn`): a call of `memcpy` is one step. -/
 def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineData → Prop)
     (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
-    (fun st ↦ (st.pc = Host.addrOf (k + j) ∧ Q m st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + i)⟩
+    (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
 
 /-! ## Words and buffers -/
 
@@ -237,8 +231,8 @@ variable [Kraken.Labels]
 RSI the environment's closure `c`, whose word `48` is `&padding` (the padding lanes' address `pad`,
 `0` for none, and their count `padLen`) and word `40` `&column` (the column's words `col`, `n`, and
 the slot count `slots`); the frame, its words `88` (`4096·t + 63`) and `96` (`-4096·t`); block `t`
-inside the column; the column, the padding and the frame apart from each other and from `memcpy`'s
-stack below the frame; `memcpy`'s GOT slot; the direction flag clear. -/
+inside the column; the padding there (`pad` not null), `512` lanes a slot; the column, the padding and the frame apart
+from each other and from `memcpy`'s stack below the frame; `memcpy`'s GOT slot; the direction flag clear. -/
 def PadPre (S : Nat) (m : MachineData) : Prop :=
   ∃ c pd pad padLen cp col n slots : Nat,
     let f := rspOf m; let t := frameWord m 112
@@ -261,7 +255,7 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
     NoWrap (BitVec.ofNat 64 cp) 24 ∧ Apart (BitVec.ofNat 64 c + 40#64) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 pd) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 cp) 24 (f - 8#64) (frameBytes + 8) ∧
-    m.df = false
+    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ m.df = false
 
 /-- **What the task accesses**: the frame, `memcpy`'s stack below it, and block `t` of each slot of the column; it only reads `memcpy`'s GOT
 slot, the closure's words `40` and `48`, `&padding`'s two words, `&column`'s three and the padding lanes. -/

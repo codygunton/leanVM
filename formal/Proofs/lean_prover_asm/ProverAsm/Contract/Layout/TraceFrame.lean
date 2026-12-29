@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 
 `TraceAt d a …` (`Contract.Layout.Build`) reads the trace's 224 bytes and bytes inside its heap blocks
 (`traceBlocks d a`): each table's rows' chunk headers inside the chunks' buffer, each row inside its chunk's buffer,
-the bytecode counts inside their buffer (each `Vec` within its capacity, as `VecAt` says). `TraceAt.congr`: in a memory
+the bytecode counts inside their buffer (each `Vec` within its capacity, as `VecAt` says). `TraceAt.congr`: in a
+memory
 that agrees there, the trace and its blocks are the same. `prove_execution` frees other blocks of the run before it
 drops the trace, and its drop's precondition (`DropTracePre`) is then this.
 -/

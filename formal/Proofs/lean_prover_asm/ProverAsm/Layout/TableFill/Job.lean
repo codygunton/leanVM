@@ -9,7 +9,8 @@ public import ProverAsm.Commit.X64.Mem
 /-!
 # `Table::fill`: the job that the function dispatches
 
-- `FillClaimIn`, `FillDispatchIn`: what a table's fill's trampoline supplies: its confined claims (the inline path runs one) and its dispatch from the
+- `FillClaimIn`, `FillDispatchAt`: what a table's fill's trampoline supplies: its confined claims (the inline path
+  runs one) and its dispatch from the
   pool's contract. Each table's job module proves them (`set_claim`, `set_dispatch`).
 - `EnvIn`: the job's environment in the function's frame.
 - `fillInv_of`: the job's invariant (`FillInv`) in the function's memory.
@@ -33,22 +34,67 @@ def FillClaimIn [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) : Prop :=
     ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
       (fun _ ↦ FillRd kind y a tb) AtStop
 
+/-- **A table's fill's claims run confined to any stops that `FillStop` allows**, with `Sd` bytes of stack. -/
+def FillClaimS [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) : Prop :=
+  ∀ (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
+    (Stp : MachineState → Prop), FillStop a.trace a.prog Stp →
+    ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell
+      (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
+      (fun _ ↦ FillRd kind y a tb) Stp
+
+/-- **A table's fill's claims run confined to the stops `Stp`**, with `Sd` bytes of stack: `FillClaimS` at one `Stp`. -/
+def FillClaimAt [Host] (rt : Runtime) (Sd : Nat) (kind : TableKind) (Stp : MachineState → Prop) : Prop :=
+  ∀ (T : Nat) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64),
+    FillStop a.trace a.prog Stp →
+    ClaimRunIn rt Sd T (fillJob kind y.data vt a.height) cell
+      (FillInv kind y a tb) (FillBytes kind y a tb) (fillEff kind a) (fillW kind a)
+      (fun _ ↦ FillRd kind y a tb) Stp
+
+/-- `FillClaimS` gives the claims at each stop. -/
+theorem FillClaimS.claimAt [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimS rt Sd kind)
+    (Stp : MachineState → Prop) : FillClaimAt rt Sd kind Stp := fun T y vt a tb cell hst ↦ h T y vt a tb cell Stp hst
+
+/-- `FillClaimIn` is `FillClaimAt` at the stop `AtStop`. -/
+theorem FillClaimIn.claimAt [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimIn rt Sd kind) :
+    FillClaimAt rt Sd kind AtStop := fun T y vt a tb cell _ ↦ h T y vt a tb cell
+
+/-- Every stop entry is a stop that a dispatch's claims may reach. -/
+theorem stopsOk_atStop [Kraken.Labels] : StopsOk AtStop :=
+  ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by simp [resumeUnwindLabel, stopEntries], h⟩⟩
+
+/-- **One table's contract at the stops `Stp`**: `FillClauseS` at one `Stp` (`StopsOk` given), for a caller that has the claims at that stop only. -/
+def FillClauseAt [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label) (kind : TableKind)
+    (Stp : MachineState → Prop) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a, sc.off = off → FillStop a.trace a.prog Stp → StopsOk Stp → ∀ m,
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
+
+/-- With every stop entry a stop, it is `FillClaimIn`. -/
+theorem FillClaimS.claim [Host] {rt : Runtime} {Sd : Nat} {kind : TableKind} (h : FillClaimS rt Sd kind) :
+    FillClaimIn rt Sd kind := fun T y vt a tb cell ↦ h T y vt a tb cell AtStop inferInstance
+
 /-- **A table's fill's dispatch from the pool's one contract**, with `Sd` bytes of stack a claim. -/
-def FillDispatchIn [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Nat) (kind : TableKind) : Prop :=
-  ∀ {T : Nat} {y : FillEnv} {vt : BitVec 64} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {wp : BitVec 64} {σ : RtState} {tbs : Nat → BitVec 64}
+def FillDispatchAt [Host] (rt : Runtime) (Sd : Nat) (cell : BitVec 64) (off : Nat) (kind : TableKind)
+    (Stp : MachineState → Prop) : Prop :=
+  ∀ {T : Nat} {y : FillEnv} {vt : BitVec 64} {a : FillArgs} {tb : List (BitVec 64 × Nat)}
+      {wp : BitVec 64} {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
-    DispatchAt rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot priv out J₀ I AtStop → FillInv kind y a tb m.dmem →
+    FillStop a.trace a.prog Stp → DispatchAt rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot
+        priv out J₀ I Stp → FillInv kind y a tb m.dmem →
     (∀ i < 8, ¬ FillBytes kind y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i)) →
-    (∀ stk mem, JobOk (dispOf rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv AtStop stk mem) (FillBytes kind y a tb)
+    (∀ stk mem, JobOk (dispOf rt Sd T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv Stp stk mem)
+    (FillBytes kind y a tb)
       (fun _ ↦ FillRd kind y a tb) (fillW kind a)) →
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd Sd T (fillJob kind y.data vt a.height) 0 (fillEff kind a) (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o
 
 /-- **The claims give the dispatch.** -/
-theorem FillClaimIn.dispatch [Host] {rt : Runtime} {Sd off : Nat} {cell : BitVec 64} {kind : TableKind} (h : FillClaimIn rt Sd kind)
-    (hd : DrainSpecMachine rt Sd cell off) : FillDispatchIn rt Sd cell off kind :=
-  fun hA hinv hcell hJ ↦ fill_dispatch (h _ _ _ _ _ _) hd hA hinv hcell hJ
+theorem FillClaimAt.dispatch [Host] {rt : Runtime} {Sd off : Nat} {cell : BitVec 64} {kind : TableKind}
+    {Stp : MachineState → Prop} (h : FillClaimAt rt Sd kind Stp)
+    (hd : DrainSpecMachine rt Sd cell off) : FillDispatchAt rt Sd cell off kind Stp :=
+  fun hst hA hinv hcell hJ ↦ fill_dispatch (h _ _ _ _ _ _ hst) hd hA hinv hcell hJ
 
 /-- **The job's environment `y` in memory `d`**, in the function's frame (`C.fsz` bytes from `F`) but for the context, and off the slots that the site
 writes. -/
@@ -283,10 +329,11 @@ theorem fillJob_at {v : Label} (hv : (C.vt, v) ∈ tableFillVtables) (hC : C.Ok)
     (H : Caller C c.rt c.S Sd c.σ c.T c.pool c.wp c.cell c.sc [] (Kraken.label! v) c.m0 F) (hT : 2 ≤ c.T)
     (W : Way c.rt c.σ c.T c.pool c.wp c.cell (addrOf C.vt) c.sc [] c.m0 l1 σ1 s.dmem)
     (N : Now c σ1 l1 s.dmem) (E : EnvIn C c F y s.dmem) (hh : c.a.height < 2 ^ 64)
-    (hn : (reg s C.nR).toNat = (c.a.height + runRows - 1) / runRows) (hD : FillDispatchIn c.rt Sd c.cell c.sc.off c.kind) :
+    (hn : (reg s C.nR).toNat = (c.a.height + runRows - 1) / runRows) {Stp : MachineState → Prop}
+    (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) (hst : FillStop c.a.trace c.a.prog Stp) :
     JobAt C c.rt c.S Sd c.σ c.T c.pool c.wp c.cell c.sc c.m0 F l1 σ1 (fillJob c.kind y.data (addrOf C.vt) c.a.height)
       (FillBytes c.kind y c.a (gPowBlocks c.m0.dmem)) (fun _ ↦ FillRd c.kind y c.a (gPowBlocks c.m0.dmem)) (fillW c.kind c.a) (fillEff c.kind c.a)
-      (InRegions (fillColRegions c.kind c.a)) AtStop s := by
+      (InRegions (fillColRegions c.kind c.a)) Stp s := by
   have h0 := H.low
   have h1 := H.high
   have hF : (rspOf c.m0).toNat - c.S ≤ F.toNat ∧ F.toNat ≤ (rspOf c.m0).toNat + 8 := ⟨by omega, by omega⟩
@@ -321,11 +368,13 @@ theorem fillJob_at {v : Label} (hv : (C.vt, v) ∈ tableFillVtables) (hC : C.Ok)
     writes := fun _ q _ hq ↦ ⟨hcolJ (fillW_windows hq), fillW_windows hq⟩
     wr := fun q hq ↦ by
       have hw := win_ws (col_win he hq)
-      obtain ⟨hu, ht⟩ := he.wsUse q hw
-      exact ⟨hcolJ hq, fun h ↦ (he.src q (.inr (.inr (.inr (.inr (.inl ⟨_, hv, h⟩)))))).2 hw, ht hT, fun h ↦ hu.stack (hfs q h)⟩
-    run := fun hA hag hJ ↦ hD hA (fillInv_transfer hinv (fun p hp ↦ hag p (hp.elim (fun h ↦ .inl (.inr h)) .inr))
+      obtain ⟨hu, hp, ht⟩ := he.wsUse q hw
+      exact ⟨hcolJ hq, hp, fun h ↦ (he.src q (.inr (.inr (.inr (.inr (.inl ⟨_, hv, h⟩)))))).2 hw, ht hT, fun h ↦
+          hu.stack (hfs q h)⟩
+    run := fun hA hag hJ ↦ hD hst hA (fillInv_transfer hinv (fun p hp ↦ hag p (hp.elim (fun h ↦ .inl (.inr h)) .inr))
         fun p hp ↦ by rw [hag p (hcolJ hp)]; exact (hby p (hcolJ hp)).1.mapped)
-      (fun i hi ↦ ⟨fun h ↦ (hby _ h).1.pool (.inl (hcell i hi)), fun h ↦ h.not_apart (he.shared.2.2.2.1 _ (.inl (hcell i hi))).2.2.1⟩) hJ
+      (fun i hi ↦ ⟨fun h ↦ (hby _ h).1.pool (.inr (.inl (inRange_ofLt hi))), fun h ↦
+          h.not_apart (he.shared.2.2.2.1 _ (.inl (hcell i hi))).2.2.1⟩) hJ
     loc := fun {m m' σ' l'} D hag q hn hw ↦ by
       obtain ⟨cs, -, hs⟩ := D.run
       rw [hs q fun hx ↦ hn (by

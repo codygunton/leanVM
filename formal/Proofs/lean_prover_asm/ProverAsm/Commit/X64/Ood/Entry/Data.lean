@@ -49,15 +49,32 @@ the claim's point's. -/
 def openBlocks (b : DataBufs) (m0 : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
   dataBlocks b d (frameAt m0 2192) ++ [claimBlockOf m0 d]
 
+/-- The header of the proof's `Vec` in the `ProverState` at `960(%rsp)`, from its words. -/
+def proofHdr (m : MachineData) : VecHdr where
+  cap := BitVec.ofNat 64 (wordOf m.dmem (frameAt m 960 + BitVec.ofNat 64 240) 8)
+  ptr := BitVec.ofNat 64 (wordOf m.dmem (frameAt m 960 + BitVec.ofNat 64 240 + 8#64) 8)
+
+/-- `After`'s clauses on all memory, as a conjunction: the way from `m0` to `m'` as one call that dispatches and frees
+the blocks of `pv`, and where the proof's block `b` comes from. Unlike `After`, it does not see the runtime's budget. -/
+def WayTo [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (pv : VecHdr) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (b : BitVec 64 × Nat)
+    (m' : MachineData) : Prop :=
+  DispatchRt rt σ0 σ' pool wp cell T sc (pv.block 1) lines m0 m' ∧
+    KeptOff (CallRel σ0 T sc (pv.block 1) m0.dmem) m0.dmem m'.dmem ∧
+    SameOutside m0.dmem m'.dmem (fun q => DispatchMem S σ0 pool wp T sc m0 q ∨ InRegions (pv.block 1) q ∨
+      Fragment.InFrag m0 2888 q) ∧
+    b ∈ σ'.live ∧ ∀ q, InRange b.1 b.2 q → CallRel σ0 T sc (pv.block 1) m0.dmem q
+
 /-- **At 3748**, from the state `m0` at 3267: `ood_sample` ran from a state `m` with `OodPre` to `d` with `OodPostAt`
 and `OodMore`, the runtime there at `σe` and the scratches with `lines'`; the `ProverData` of the commitment is at
 `2192(%rsp)`; the hole is left alone from `m0` to `d`; and `OpenKeeps` starts at `d` with the blocks that the opening
-takes, which are pairwise apart. The proof's block is the only one that a later stage may free. -/
+takes, which are pairwise apart. The proof's block is the only one that a later stage may free. `WayTo` is what the way
+from `m0` to `m` left, the proof's block at `m0` freed (`proofHdr_eq`). -/
 def OodStop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (m0 d : MachineData) : Prop :=
   ∃ σ' lines buf cap m, OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
       (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
-    rspOf m = rspOf m0 ∧
+    (rspOf m = rspOf m0 ∧ WayTo rt S σ0 T pool wp cell sc (proofHdr m0) m0 σ' lines (buf, cap) m) ∧
     (frameWord m 120 = proveCommitLoc.logN m0 ∧ frameWord m 136 = proveCommitLoc.rate m0) ∧ ∃ σe lines',
       OodPostAt rt S σ' σe T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m d ∧
@@ -81,6 +98,14 @@ theorem OodStop.posts (h : OodStop rt S σ0 T pool wp cell sc msg sponge proof m
       (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m d := by
   obtain ⟨σ', lines, buf, cap, m, hpre, -, -, σe, _, hq, -⟩ := h
   exact ⟨σ', lines, buf, cap, m, hpre, oodPost_iff.mpr ⟨σe, hq⟩⟩
+
+/-- The proof's header is what the words say. -/
+theorem proofHdr_eq (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) : proofHdr m0 = pv := by
+  obtain ⟨h1, h2, -⟩ := e.ps.2.1.1
+  have a1 : wordOf m0.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 = pv.cap.toNat := h1.2
+  have a2 : wordOf m0.dmem (frameAt m0 960 + BitVec.ofNat 64 240 + 8#64) 8 = pv.ptr.toNat := h2.2
+  unfold proofHdr
+  rw [a1, a2, BitVec.ofNat_toNat, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq]
 
 /-- `OodStop` does not speak of the runtime's budget. -/
 theorem OodStop.ofBudget {B : Nat}
@@ -188,8 +213,12 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
   have hlaE := hD.1.2.1
   have hmemE : claimBlockOf m0 d.dmem ∈ endBlocks m0 d.dmem := List.mem_cons_of_mem _ (List.mem_singleton_self _)
   have hclive : claimBlockOf m0 d.dmem ∈ σe.live := hcl ▸ hfz.2.1
-  refine ⟨σ', lines, buf, cap, m, hpre, ha.rsp, hw, σe, lines', hpost', hmore, hD, hdat', ha.hole.trans hmore.hole, b,
-    hd, ?_, hD.1, hD.2.2.1, fun q hq => shared_back ha.rt (shared_back hD hq), fun r hr h0 => ?_, fun q hq => ?_⟩
+  have hway : WayTo rt S σ0 T pool wp cell sc (proofHdr m0) m0 σ' lines (buf, cap) m := by
+    rw [proofHdr_eq e]
+    exact ⟨ha.rt, ha.kept, ha.same, ha.live, ha.fresh⟩
+  refine ⟨σ', lines, buf, cap, m, hpre, ⟨ha.rsp, hway⟩, hw, σe, lines', hpost', hmore, hD, hdat',
+    ha.hole.trans hmore.hole, b, hd, ?_, hD.1, hD.2.2.1,
+    fun q hq => shared_back ha.rt (shared_back hD hq), fun r hr h0 => ?_, fun q hq => ?_⟩
   · -- the claim's point is none of the `ProverData`'s blocks, and all are live
     refine List.pairwise_append.mpr ⟨hap, List.pairwise_singleton _ _, fun r hr c hc h1 h2 => ?_⟩
     obtain rfl := List.mem_singleton.mp hc
@@ -242,6 +271,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
 end
 
 #guard_axioms OodStop.posts
+#guard_axioms proofHdr_eq
 #guard_axioms ood_stop
 
 end

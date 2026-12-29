@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Kit
+public import ProverAsm.Contract.Layout.TraceFrame
 public import ProverAsm.Bus.X64.Kit
 public import NativeRustc.Bytes
 
@@ -57,12 +58,6 @@ theorem length_ksBytes : ∀ xs : List LeanVM.Parameters.K, (xs.flatMap LeanVM.P
 theorem ksAt_agree {a : BitVec 64} {xs : List LeanVM.Parameters.K} (h : KsAt d a xs)
     (hag : ∀ i < 8 * xs.length, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : KsAt d' a xs :=
   ⟨h.1, bytesAt_agree h.2 fun i hi ↦ hag i (by rw [length_ksBytes] at hi; exact hi)⟩
-
-/-- A `usize`'s word. -/
-theorem wordOf_usizeAt {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : wordOf d a 8 = n :=
-  (wordAt_of_digits (h.1.trans_eq (by decide)) fun i hi ↦ by
-    rw [ProverAsm.Bus.X64.bytes_of_usizeAt h i hi]
-    simp only [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]).2
 
 /-- A byte of the `n` bytes from `b` is `b` plus its offset. -/
 theorem eq_add_sub (b p : BitVec 64) : p = b + BitVec.ofNat 64 (p - b).toNat := by

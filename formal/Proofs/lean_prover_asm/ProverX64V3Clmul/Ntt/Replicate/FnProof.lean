@@ -30,7 +30,7 @@ theorem fn_spec (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Replicat
     {rt : Runtime}
     {S : Nat} {cell tb : BitVec 64} {off : Nat} {St Smc : Nat} (htls : TlsGetAddrSpec rt St tb)
     (hplt : PltJmp "__tls_get_addr") (hSt : St + 176 ≤ S) (hmc : MemcpySpec Smc) (hbud : rt.budget ≤ Smc)
-    (hd : DrainSpecMachine rt (replStack Smc) cell off) (hSd : replStack Smc + drainFrame + 176 ≤ S) :
+    (hd : TaskDrains rt (replStack Smc) cell off) (hSd : replStack Smc + drainFrame + 176 ≤ S) :
     Replicate.FnSpec rt S cell tb off := by
   intro σ T pool wp sc numNtts firstRow held msgRows msgW htb hoff m hpre
   subst htb hoff

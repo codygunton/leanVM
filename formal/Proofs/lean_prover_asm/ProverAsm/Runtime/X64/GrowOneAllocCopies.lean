@@ -90,10 +90,6 @@ sym_walk pairWE := run Std.RawVecGrowOne6.code (jumpTable Std.RawVecGrowOne6.cod
 
 sym_walk pairWP := run Std.RawVecGrowOne6.code (jumpTable Std.RawVecGrowOne6.code) [] (GrowOne.post 16).i (GrowOne.post 16).S
 
-sym_walk blockWE := run Bus.LeafBlockGrowOne.code (jumpTable Bus.LeafBlockGrowOne.code) [] (GrowOne.entry 16).i (GrowOne.entry 16).S
-
-sym_walk blockWP := run Bus.LeafBlockGrowOne.code (jumpTable Bus.LeafBlockGrowOne.code) [] (GrowOne.post 16).i (GrowOne.post 16).S
-
 sym_walk u32WE := run Std.RawVecGrowOne7.code (jumpTable Std.RawVecGrowOne7.code) [] (GrowOne.entry 16).i (GrowOne.entry 16).S
 
 sym_walk u32WP := run Std.RawVecGrowOne7.code (jumpTable Std.RawVecGrowOne7.code) [] (GrowOne.post 16).i (GrowOne.post 16).S

@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `ood_run` takes its callees' contracts as hypotheses. `ood_run_libc` proves them from the callees' placed code
 and the runtime's contracts that they use: `sample_vec` (`sampleVec_spec`: `malloc` and `duplex`), `duplex`
-(`duplex_spec`), `do_reserve_and_handle` (`reserve_fs_spec`: `malloc` and `realloc`) and `mle_eval_par` with all it
+(`duplex_spec`), `do_reserve_and_handle` (`reserve_grow_spec`: `malloc` and `realloc`) and `mle_eval_par` with all it
 runs (`mleEvalPar_spec_libc`). What stays a hypothesis: the placements, those contracts and the stack bounds.
 `ood_spec_libc` is `ood_run_libc` with the trusted postcondition (`OodSpec`). `ood_spec_placed` takes the contracts from
 the end statements' `RuntimeContracts`, with `claimStack S0 ≤ Sw` (a worker's stack holds a claim of `mle_eval_par`'s
@@ -54,9 +54,12 @@ theorem ood_run_libc [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hdr : DrainSpec rt (claimStack S0) cell off) (hS0 : closedStack S0 ≤ Sr)
     (hSd : duplexStack + frameSize ≤ Sr) (hSr : Sr + 8 ≤ S) :
     ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
-      FragmentOrStop (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748))
-        (OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack)
-        (OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack) := by
+      ∀ m, OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m →
+        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+          OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack m st.data) ∨
+          AllocStopIf (proof.length < 2 ^ 61 ∧ FewThreads T ∧
+            ProverAsm.Contract.Commit.MleEvalPar.ParFits stack.length (proveOodLoc.logN m)) st)
+          ⟨m, Host.addrOf (k + 3677)⟩ := by
   have hb : S0 + frameSize ≤ Sr := by
     obtain ⟨-, -, -, -, -, -, -, h⟩ := closed_budget S0
     simp only [frameSize]
@@ -65,7 +68,7 @@ theorem ood_run_libc [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (ProverAsm.Transcript.X64Tier.SampleVec.sampleVec_spec hpv hmal (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hpx) hb hSd)
     (mleEvalPar_spec_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hpma hfree htls hplt hdr hS0)
     (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hpx)
-    (ProverAsm.Runtime.X64.ReserveFs.reserve_fs_spec hpg hph hmal hrea (by simp only [frameSize] at hb; omega))
+    (ProverAsm.Runtime.X64.ReserveFs.reserve_grow_spec hpg hph hmal hrea (by simp only [frameSize] at hb; omega))
 
 /-- **`ood_sample`'s contract** (`OodSpec`) from the placed code, from `ood_run_libc`. -/
 theorem ood_spec_libc [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
@@ -92,7 +95,7 @@ theorem ood_spec_libc [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
   fun σ T pool wp sc sponge proof buf cap0 stack htb hoff m h =>
     (ood_run_libc hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls hplt hdr hS0
       hSd hSr σ T pool wp sc sponge proof buf cap0 stack htb hoff m h).mono fun _ h =>
-        h.imp_left fun h => ⟨h.1, h.2.post⟩
+        h.imp (fun h => ⟨h.1, h.2.post⟩) fun h => h.1
 
 /-- `ood_sample`'s contract from the end statements' bundle (`RuntimeContracts`): `ood_spec_libc`, with the workers'
 stack `Sw` holding a claim. -/

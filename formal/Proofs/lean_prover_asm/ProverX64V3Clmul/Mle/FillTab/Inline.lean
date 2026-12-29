@@ -158,9 +158,7 @@ theorem inline_path (hp : Placed code k)
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1,
       fun p hp ↦ hp.elim (fun hJ ↦ h.offRt hpre (.inl hJ))
         fun hs ↦ h.offRt hpre (.inr (hpre.callee_scratchRet hrsp1 hT hs))⟩) fun st2 h2 ↦ ?_
-  rcases h2 with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ | hstop
-  swap
-  · exact .done _ (.inr hstop)
+  obtain ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ := h2
   -- After the claims.
   set M2 := st2.data.dmem with hM2
   have hk1 : Kept dz M1 := fun q hq ↦ hk1M q (hkdz1 q hq)

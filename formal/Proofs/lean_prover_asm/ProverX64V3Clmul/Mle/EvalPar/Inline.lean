@@ -226,9 +226,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   subst hpc1
   refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc hdisp.cellsGot d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1, hoff⟩) fun st2 h2' ↦ ?_
-  rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ | hstop
-  swap
-  · exact .done _ (.inr hstop)
+  obtain ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ := h2'
   -- The claims write only the slots, the callee's stack and the runtime's memory.
   have hscr : ∀ {q : BitVec 64}, scratch d1 Sc q → scratch m0 S q ∧ q.toNat < (fb m0).toNat := fun {q} hsc ↦ by
     have hq0 := hb0.callee_scratchRet hrsp1 hTc (FillTab.scratchRet_of_scratch hsc)

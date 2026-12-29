@@ -414,10 +414,6 @@ theorem wLoop_frame :
       frameOk true wLoop.S2) = true := by
   decide +kernel
 
-theorem wLoop_stops :
-    wLoop.S0.reg .rsp = some (.ptr 0 8) ∧
-      wLoop.S1.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wRow_frame :
     (frameOk true wRow.S0 &&
@@ -453,11 +449,6 @@ theorem wC1_frame :
       frameOk true wC1.S4) = true := by
   decide +kernel
 
-theorem wC1_stops :
-    wC1.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC1.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC1.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR1_frame :
     (frameOk true wR1.S0 &&
@@ -485,11 +476,6 @@ theorem wC2_frame :
       frameOk true wC2.S4) = true := by
   decide +kernel
 
-theorem wC2_stops :
-    wC2.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC2.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC2.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR2_frame :
     (frameOk true wR2.S0 &&
@@ -517,11 +503,6 @@ theorem wC3_frame :
       frameOk true wC3.S4) = true := by
   decide +kernel
 
-theorem wC3_stops :
-    wC3.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC3.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC3.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR3_frame :
     (frameOk true wR3.S0 &&
@@ -549,11 +530,6 @@ theorem wC4_frame :
       frameOk true wC4.S4) = true := by
   decide +kernel
 
-theorem wC4_stops :
-    wC4.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC4.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC4.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR4_frame :
     (frameOk true wR4.S0 &&
@@ -579,11 +555,6 @@ theorem wC5_frame :
       frameOk true wC5.S4) = true := by
   decide +kernel
 
-theorem wC5_stops :
-    wC5.S0.reg .rsp = some (.ptr 0 8) ∧
-      wC5.S2.reg .rsp = some (.ptr 0 8) ∧
-      wC5.S3.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
 
 theorem wR5_frame :
     (frameOk false wR5.S0) = true := by

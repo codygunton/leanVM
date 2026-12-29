@@ -54,7 +54,7 @@ macro "lin_tac_u" : tactic => `(tactic| (
   try simp only [← BitVec.natCast_eq_ofNat, Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
   ring))
 
-theorem mem_gatherKeep {x : Nat} (h : x ∈ [1006, 1007, 1040, 1043, 1117, 104, 1096, 1123, 1124, 1042, 115, 1125]) :
+theorem mem_gatherKeep {x : Nat} (h : x ∈ [1006, 1007, 1040, 1043, 1117, 107, 104, 1096, 1123, 1124, 1042, 115, 1125]) :
     x ∈ gatherKeep :=
   List.mem_append_left _ (List.mem_append_right _ h)
 
@@ -163,7 +163,7 @@ theorem step_cM0 (hJ : Start J) (hp : Placed code k)
     {fact : Job → Nat → (Nat → BitVec 64) → MachineData → Prop} (hf : FactOk fact) : StepOk fact k J 1 := by
   intro g st hA
   rw [show node 1 = cM0 from rfl, hf J 1 (by decide)] at hA
-  obtain ⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117⟩, hbuf⟩, hL⟩ : Base J g st.data ∧ J.Lanes 0 st.data := hA.p
+  obtain ⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117, h107⟩, hbuf⟩, hL⟩ : Base J g st.data ∧ J.Lanes 0 st.data := hA.p
   have hpre := hJ.pre
   obtain ⟨v41, v47, v1003, v1041, -, hsz, h25, hsth⟩ := hJ.vals
   obtain ⟨hn1, hn32, hnh⟩ := Job.n_bounds hJ hlt
@@ -189,7 +189,7 @@ theorem step_cM0 (hJ : Start J) (hp : Placed code k)
     omega
   · -- to the gather's head
     obtain ⟨hkp, hsv, hwb, hfo⟩ := leaf_cM0_1
-    have ek : ∀ x ∈ keepL ++ [1006, 1007, 1040, 1043, 1117], gOf (kσ cM0 (cG 0) wM0.S1) E x = g x :=
+    have ek : ∀ x ∈ keepL ++ [1006, 1007, 1040, 1043, 1117, 107], gOf (kσ cM0 (cG 0) wM0.S1) E x = g x :=
       fun x hx => gOf_svKeep hkp (env := E) hx
     have ev : ∀ q ∈ cM0sv, gOf (kσ cM0 (cG 0) wM0.S1) E q.1 = q.2.eval E :=
       fun q hq => (gOf_svIs hsv hq)
@@ -223,7 +223,7 @@ theorem step_cM0 (hJ : Start J) (hp : Placed code k)
     refine ⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hfo) fun x hx =>
         ek x (List.mem_append_left _ (List.mem_cons_of_mem 17 hx)), hlt,
       ⟨(ek 1006 (by decide)).trans h1006, (ek 1007 (by decide)).trans h1007, (ek 1040 (by decide)).trans h1040,
-        (ek 1043 (by decide)).trans h1043, (ek 1117 (by decide)).trans h1117⟩,
+        (ek 1043 (by decide)).trans h1043, (ek 1117 (by decide)).trans h1117, (ek 107 (by decide)).trans h107⟩,
       buf_keep hbuf fun i hi => hs _ (by simp only [bufOff, frameSize, runRows] at hi ⊢; omega)
         (by simp only [bufOff]; omega)⟩,
       ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hn1, lanes_keep hL fun i hi => hs _ (by simp only [frameSize]; omega)
@@ -426,7 +426,7 @@ theorem step_cG_of (hJ : Start J) (hp : Placed code k) {j : Nat} {lv : List Leaf
     (hw : run code jt cuts (cG j).i (cG j).S = some lv) (hck : GOk j lv = true) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 (cG j) (GAt J j) g st) :
     Eventually (J.tr shape) (fun st' => ∃ g', At2 k J.m0 8 J.Out H0 (cL j) (LAt J j) g' st') st := by
-  obtain ⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117⟩, hbuf⟩, hGW, hjn, hL⟩ := hA.p
+  obtain ⟨⟨hC, hlt, ⟨h1006, h1007, h1040, h1043, h1117, h107⟩, hbuf⟩, hGW, hjn, hL⟩ := hA.p
   have hpre := hJ.pre
   obtain ⟨-, -, -, -, -, hsz, h25, -⟩ := hJ.vals
   obtain ⟨hn1, hn32, hnh⟩ := Job.n_bounds hJ hlt
@@ -552,7 +552,7 @@ theorem step_cG_of (hJ : Start J) (hp : Placed code k) {j : Nat} {lv : List Leaf
     refine ⟨⟨⟨common_leaf hJ (by kc) hA hC hm (Shape.frameOk_of_F hfo) fun x hx =>
         ek x (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem 17 hx))), hlt,
       ⟨(ek 1006 (by decide)).trans h1006, (ek 1007 (by decide)).trans h1007, (ek 1040 (by decide)).trans h1040,
-        (ek 1043 (by decide)).trans h1043, (ek 1117 (by decide)).trans h1117⟩,
+        (ek 1043 (by decide)).trans h1043, (ek 1117 (by decide)).trans h1117, (ek 107 (by decide)).trans h107⟩,
       buf_keep hbuf fun i hi => hs3 _ (by simp only [bufOff, frameSize, runRows] at hi ⊢; omega)
         (by simp only [bufOff]; omega)⟩,
       by rw [ek 40 (by decide)]; exact GatherW.keep ⟨h104, hlx, h1096, h1124, h1123, h1042, h115, h1125⟩ ek,

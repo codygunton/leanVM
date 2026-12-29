@@ -14,8 +14,8 @@ blocks in its worker's hands), and the call may be `posix_memalign` or `free`. A
 - `RtCuts.posix_cut`: the ghost clauses of a `posix_memalign` that gave a block, as `RtCuts.malloc_cut` is `malloc`'s.
 - `foot_facts`: each byte of the footprint is data memory, none of the runtime's, in no GOT slot and no worker's number.
 - `SegCall`, `SegCall.of`: the claim's code is at a call, and since the segment's start it wrote only its footprint.
-- `SegCall.here`, `SegCall.posix`, `SegCall.free`: a segment with no call, `RtCallIn` at `posix_memalign`, and `FreeIn`,
-  given the next boundary at each return.
+- `SegCall.here`, `SegCall.posixIn`, `SegCall.free`: a segment with no call, `AlignedIn` at `posix_memalign`, and
+`FreeIn`, given the next boundary at each return.
 - `post_keep`: a byte that a call leaves as it was.
 -/
 
@@ -192,11 +192,12 @@ theorem SegCall.here {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.
   exact hc.segPost (fun _ hq => hq) hB (fun hn => absurd hU hn) (fun ha => absurd ha hA)
     (h.hole (HoleKept.refl st1.data)) hi
 
-/-- **A segment that ends at `posix_memalign`**: `RtCallIn`, given the next boundary at each return. The out word is in
+/-- **A segment that ends at `posix_memalign`**: `AlignedIn`, given the next boundary at each return. The out word is in
 the claim's footprint. A call that gives a block puts it in the worker's hands. -/
-theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
+theorem SegCall.posixIn {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
     (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "posix_memalign")
-    (hal : ∃ k, 3 ≤ k ∧ (reg st1.data .rsi).toNat = 2 ^ k) (hsz : 0 < (reg st1.data .rdx).toNat)
+    {j N : Nat} (hj : 3 ≤ j) (hal : (reg st1.data .rsi).toNat = 2 ^ j) (hN : (reg st1.data .rdx).toNat = N)
+    (hsz : 0 < (reg st1.data .rdx).toNat)
     (hnw : NoWrap (reg st1.data .rdi) 8) (hout : ∀ q, InRange (reg st1.data .rdi) 8 q → jWr D U W c m0 γ q)
     (hoff : ∀ q, InRange (reg st1.data .rdi) 8 q → ¬ scratchRet st1.data S q)
     (hok : ∀ (σ' : RtState) (q : BitVec 64) (st' : MachineState),
@@ -210,7 +211,7 @@ theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data
     (hfail : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
       σ'.live = γ.rt.live → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
       rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false → B c m0 (i + 1) (γ.tok c.worker) st') :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
+    AlignedIn (D.rt.at γ.rt) j N (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) := by
   have hbyte : ∀ i < 8, InRange (reg st1.data .rdi) 8 (reg st1.data .rdi + BitVec.ofNat 64 i) :=
     fun i hi => ProverAsm.Runtime.inRange_ofLt hi
@@ -219,9 +220,9 @@ theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data
   have hXs : ∀ p, scratch st1.data S p → jWr D U W c m0 γ p ∧ ¬ D.Id p := fun p hp =>
     have hj : jWr D U W c m0 γ p := .inr (.inl (h.sub p (BarFix.toRet hp)))
     ⟨hj, (h.foot p hj).1⟩
-  refine .inr (.inr (.inl ⟨S, γ.rt, ⟨hS, rfl⟩, hpc,
-    ⟨h.pre, hal, hmap, hnw, fun i hi => ⟨?_, hoff _ (hbyte i hi)⟩, ?_, hsz⟩,
-    h.df, fun q hq => ⟨.inr (.inr (.inr (.inl (h.sub q hq)))), .inr (.inl (h.sub q hq))⟩, hout, ?_⟩))
+  refine ⟨hal, hN, S, γ.rt, ⟨hS, rfl⟩, hpc,
+    ⟨h.pre, ⟨j, hj, hal⟩, hmap, hnw, fun i hi => ⟨?_, hoff _ (hbyte i hi)⟩, ?_, hsz⟩,
+    h.df, fun q hq => ⟨.inr (.inr (.inr (.inl (h.sub q hq)))), .inr (.inl (h.sub q hq))⟩, hout, ?_⟩
   · exact (h.foot _ (hout _ (hbyte i hi))).2.2.1
   · intro l hl i hi hin
     exact (h.foot _ (hout _ hin)).2.2.2 l hl i hi (BarFix.self _)
@@ -239,6 +240,28 @@ theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data
       have cut := RtCuts.quiet_core (w := c.worker) h.ghost h.kept h.same hXs
         (fun q ho => hk' q fun h => h.elim ho False.elim) ⟨hinv, hla, hgot⟩ hso hown hth hl
       exact cut.segPost (fun _ hq => hq) hB (fun hn => absurd hU hn) (fun ha => absurd ha hA) (h.hole hh) hi
+
+/-- The same as `RtCallIn`. -/
+theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
+    (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hpc : st1.pc = Kraken.label! "posix_memalign")
+    (hal : ∃ k, 3 ≤ k ∧ (reg st1.data .rsi).toNat = 2 ^ k) (hsz : 0 < (reg st1.data .rdx).toNat)
+    (hnw : NoWrap (reg st1.data .rdi) 8) (hout : ∀ q, InRange (reg st1.data .rdi) 8 q → jWr D U W c m0 γ q)
+    (hoff : ∀ q, InRange (reg st1.data .rdi) 8 q → ¬ scratchRet st1.data S q)
+    (hok : ∀ (σ' : RtState) (q : BitVec 64) (st' : MachineState),
+      RtPost D.rt S γ.rt σ' (InRange (reg st1.data .rdi) 8) st1.data st'.data →
+      σ'.live = (q, (reg st1.data .rdx).toNat) :: γ.rt.live → (reg st'.data .rax).setWidth 32 = 0 →
+      WordAt st'.data.dmem (reg st1.data .rdi) 8 q.toNat →
+      Handed S γ.rt σ' (fun _ => False) st1.data st'.data q (reg st1.data .rdx).toNat →
+      q.toNat % (reg st1.data .rsi).toNat = 0 → st'.pc = retOf st1.data →
+      rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
+      B c m0 (i + 1) ((q, (reg st1.data .rdx).toNat) :: γ.tok c.worker) st')
+    (hfail : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
+      σ'.live = γ.rt.live → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
+      rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false → B c m0 (i + 1) (γ.tok c.worker) st') :
+    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
+      (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
+  have ⟨_, hk, he⟩ := hal
+  (h.posixIn hU hA hi hS hpc hk he rfl hsz hnw hout hoff hok hfail).call
 
 /-- **A segment that ends at `free`** of a block in the worker's hands: `FreeIn`, given the next boundary at each
 return. The other blocks stay in the worker's hands. -/

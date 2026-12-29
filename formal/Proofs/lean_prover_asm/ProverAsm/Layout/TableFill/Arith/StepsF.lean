@@ -41,17 +41,16 @@ theorem toHeadF (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun
 /-- **From the head to the windows' checks' end**. -/
 theorem toJF {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (head false) P g st) (hmem : MemAt c st.data) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (cJ false)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False)
+        (cJ false)
       (fun g d => WinsP (W false).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g' st') st := by
   have hn : (W false).n = c.n := (n_eq hk).symm
   have hG : (W false).G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind ((W false).headStep he hS W_okF hn hG (offsOkF hk).rows hp headWalkF
-    (fun _ hd => absurd hd List.not_mem_nil) (X := fun g d => MemAt c d ∧ Deref.GX c g) hA
+  refine Eventually.bind ((W false).headStep he hS W_okF hn hG (offsOkF hk).rows hp headWalkF (X := fun g d =>
+      MemAt c d ∧ Deref.GX c g) hA
     fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
-  rcases h with h | ⟨ne, g1, h⟩
-  · exact .done _ (.inl h)
-  · exact (W false).chain he hS W_okF hn hG hp walksF (fun _ hd => absurd hd List.not_mem_nil)
+  obtain ⟨ne, g1, h⟩ := h
+  · exact (W false).chain he hS W_okF hn hG hp walksF
       (gx_stable he hk hS) 14 1 ne
       g1 st1 rfl (by decide) (by decide) h
 
@@ -60,8 +59,8 @@ theorem toTF {Sr : Nat} (hSr : Sr + (O false).fsz ≤ c.S) (hmc : MemcpySpec Sr)
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (cJ false)
       (fun g d => WinsP (W false).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (cT false)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False)
+        (cT false)
       (Deref.TP c Sr) g' st' (rtRel c.σ.own)) st := by
   have hO := offsOkF hk
   have hsh : HeadShape (O false) (cJ false) := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩
@@ -120,7 +119,7 @@ theorem toTF {Sr : Nat} (hSr : Sr + (O false).fsz ≤ c.S) (hmc : MemcpySpec Sr)
         (fun q hq => by simp only [Deref.σT, List.mem_cons, List.not_mem_nil, or_false] at hq; subst hq; decide)
         (by decide) (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq)
         wMF_1 wMF_cov fun _ σ' hpost hlive hdf hhole hmem h63 => ⟨⟨_, σ', hmem, hpost, hlive, hdf, hhole, h63⟩, ?_, ?_, ?_⟩).mono
-        fun _ h => .inr ⟨_, h⟩
+        fun _ h => ⟨_, h⟩
       · refine ⟨by rw [Deref.gC_T_keep (by decide) (by decide)]; exact hW2.1, fun i hi => ?_, fun _ h => by cases h⟩
         exact (hW2.2.1 i hi).congr (Deref.gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))
           (Deref.gC_T_keep (by simp only [W]; omega) (by simp only [W]; omega))

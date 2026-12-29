@@ -187,15 +187,17 @@ end
 /-! ## The runtime across the inline path's walks -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- **The runtime across a walk that writes only bytes of a block handed out along the fragment.** -/
-theorem Along.walkBuf {it : BitVec 64} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {σ : RtState}
+theorem Along.walkBuf {it : BitVec 64} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 8 Out H A P g st rel) {σ : RtState}
     (hr : Along rt S σs it m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data) {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin S' lim = true) {bf : BitVec 64 × Nat} (hW : ∀ q, InLim (A.envAt k g st.data) lim q → FreshK σs σ m0 bf st.data ∧ InRange bf.1 bf.2 q) :
+    (hw : writesWithin S' lim = true) {bf : BitVec 64 × Nat} (hW : ∀ q,
+        InLim (A.envAt k g st.data) lim q → FreshK σs σ m0 bf st.data ∧ InRange bf.1 bf.2 q) :
     Along rt S σs it m0 σ st1.data :=
   hr.write (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun q hq => by
     obtain ⟨hf, hin⟩ := hW q hq
@@ -208,7 +210,7 @@ end
 /-! ## An edge of the inline path -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- The inline path's dispatch facts. -/
@@ -219,11 +221,11 @@ abbrev PDI (rt : Runtime) (S : Nat) (σs : RtState) (T k : Nat) (tb : BitVec 64)
 /-- **A leaf of an inline walk at the next cut**: `PD` and the target's facts `Q'`, given the edge's check, its new
 region `rD` (the turn's words, if any), the target's extra bounds and its facts. The walk writes only region `rD` of
 the source, bytes of the buffer. -/
-theorem inline_next (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem inline_next (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {A B : Cut2} {rA rB : List (Nat × Nat)} {xb : List (Sym × Nat)} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 A
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Q g d) g st)
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Q g d) g st)
     (hAr : A.rs = rsD ++ rA) (hAa : A.aliases = aliasD) (hBr : B.rs = rsD ++ rB) (hBa : B.aliases = aliasD)
     (hBb : B.bounds = boundsD ++ xb) (hAd : A.dirty = dirtyD) (hBd : B.dirty = dirtyD)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
@@ -234,10 +236,10 @@ theorem inline_next (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
       InRange (g 22) (8 * (g 26).toNat) q)
     (hfr : Fresh2 m0 st1.data (OutA (tb + addrOf inTaskDtpoffLabel) m0) B (gOf σ (A.envAt k g st.data)) rD)
     (hxb : ∀ q ∈ xb, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st1.data)).toNat < q.2)
-    (hQ : PDI rt S σs T k tb m0 (gOf σ (A.envAt k g st.data)) st1.data →
+    (hQ : PDI rt S σs (threadsOf cold T) k tb m0 (gOf σ (A.envAt k g st.data)) st1.data →
       Q' (gOf σ (A.envAt k g st.data)) st1.data) :
     AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 B
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st1 := by
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st1 := by
   obtain ⟨hP, -⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, hrb, hbf⟩, -⟩, -, h87⟩ := id hP
   have hit : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
@@ -253,7 +255,7 @@ theorem inline_next (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     rw [h0] at this
     exact absurd this (by unfold InRange; simp)
   have hrun : Along rt S σs (tb + addrOf inTaskDtpoffLabel) m0 σr st1.data := hrb.walkBuf hA hm hw hbyte
-  have hP' : PDI rt S σs T k tb m0 (gOf σ (A.envAt k g st.data)) st1.data :=
+  have hP' : PDI rt S σs (threadsOf cold T) k tb m0 (gOf σ (A.envAt k g st.data)) st1.data :=
     hP.move hg hm.df hrun (hbf.imp id fun hf => freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi))
   refine At2.next_out (H' := fun _ _ => False) hA hm hpc hok hfr
     (fun q hq => by
@@ -358,7 +360,8 @@ theorem remS_eval {L : Nat} (h101 : env.vars 101 = BitVec.ofNat 64 L) (h1 : 1 �
       (UnOp.apply .trunc .W32 (len8S.eval env)) (BitVec.ofNat 64 3)) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 3) = _
     rw [len8S_eval h101 h1 hL]
     apply BitVec.eq_of_toNat_eq
-    simp only [BinOp.apply, UnOp.apply, low, ext, hs3 _ rfl, Width.bits, BitVec.ushiftRight_eq, BitVec.toNat_setWidth, BitVec.toNat_and,
+    simp only [BinOp.apply, UnOp.apply, low, ext, hs3 _ rfl, Width.bits, BitVec.ushiftRight_eq, BitVec.toNat_setWidth,
+        BitVec.toNat_and,
       BitVec.toNat_add, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
     rw [show (3 : Nat) % 2 ^ 64 % 2 ^ 32 = 2 ^ 2 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     omega
@@ -390,7 +393,8 @@ theorem len0_eval {L : Nat} (h101 : env.vars 101 = BitVec.ofNat 64 L) (hL : L �
   omega
 
 /-- The unrolled loop's end, `p + 8 len`. -/
-theorem end106_eval {p : BitVec 64} {L : Nat} (h100 : env.vars 100 = p) (h101 : env.vars 101 = BitVec.ofNat 64 L) : end106.eval env = p + BitVec.ofNat 64 (8 * L) := by
+theorem end106_eval {p : BitVec 64} {L : Nat} (h100 : env.vars 100 = p)
+    (h101 : env.vars 101 = BitVec.ofNat 64 L) : end106.eval env = p + BitVec.ofNat 64 (8 * L) := by
   show BinOp.apply .add .W64 (env.vars 100) (BinOp.apply .mul .W64 (env.vars 101) (BitVec.ofNat 64 8)) = _
   rw [h100, h101]
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -405,7 +409,7 @@ end
 /-! ## The turn's words -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -440,8 +444,9 @@ theorem inBuf {g : Nat → BitVec 64} {w sz : Nat}
 /-- **The turn's words, new at a fill cut** (region `rD`, born): `sz` bytes of the buffer from word `w`, handed out
 along the fragment, so data memory, apart from the dispatch's regions (each data memory at the start and none of the
 runtime's), and the runtime's at the start or not data memory then. -/
-theorem fresh_buf (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
+theorem fresh_buf (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {rest : List (Nat × Nat)}
+        (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
     (h87 : g 87 = addrOf ".LCPI325_0") {B : Cut2} {sz : Nat} (hBr : B.rs = rsD ++ [(103, sz)])
@@ -530,27 +535,27 @@ end
 /-! ## The remainder loop -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The remainder loop's turn** (`c479`): word `j` written; on to word `j + 1`, to the unrolled loop, or, the
 chunk written, to the next task or `split_stack`'s start. -/
-theorem c479_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c479_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c479
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Rem t j g d) g st) :
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Rem t j g d) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c479
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Rem t (j + 1) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Rem t (j + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Unr t (j + 1) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t (j + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, h100, h101, hjr, h103, h96, h104, h105, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have hL4 := lenOf_le (nOf g) t
   have hLn : 4096 * t + lenOf (nOf g) t ≤ nOf g := by
@@ -630,8 +635,10 @@ theorem c479_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     have hj1 : j + 1 < lenOf (nOf g) t % 4 := by simp at hc'; omega
     refine .done _ (.inl ⟨_, inline_next (A := c479) (B := c479) (rA := [(103, 8)]) (rB := [(103, 8)]) (xb := [])
       (S' := w479.S0) (σ := [(96, stepS (.var 96)), (103, .ptr rD 8), (104, cnt104)]) h hS8 hA rfl rfl rfl rfl
-      (List.append_nil _).symm rfl rfl hm hpc (by decide) k0.1 k0.2 hw hbuf (fresh_buf h hS8 hA rfl rfl hg3 h87 (B := c479) rfl (by decide)
-        (hlow (by decide)) (freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)) (w := 4096 * t + (j + 1)) (by decide) (by omega) hnext')
+      (List.append_nil _).symm rfl rfl hm hpc (by decide) k0.1 k0.2 hw hbuf (fresh_buf h hS8 hA rfl rfl hg3 h87
+          (B := c479) rfl (by decide)
+        (hlow (by decide)) (freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)) (w := 4096 * t +
+            (j + 1)) (by decide) (by omega) hnext')
       (fun _ h => by cases h) fun _ => ⟨ht64, h93, htN, h100, h101, hj1, ?_, hw96 ▸ rfl, ?_, h105, hD1.congr rfl⟩⟩)
     · show gOf _ _ 103 = g 100 + _
       rw [hnext', h100, add_ofNat_add, Nat.mul_add]
@@ -670,7 +677,8 @@ theorem c479_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     have hjL : j + 1 = lenOf (nOf g) t := by omega
     refine .done _ (.inr (.inr (.inl ⟨_, inline_next (A := c479) (B := c377) (rA := [(103, 8)]) (rB := [])
       (xb := []) (S' := w479.S1) (σ := [(93, .bin .add .W64 (.var 93) (.lit 1))]) h hS8 hA rfl rfl
-      (List.append_nil _).symm rfl (List.append_nil _).symm rfl rfl hm hpc (by decide) k2.1 k2.2 hw hbuf (fresh2_none (by decide))
+      (List.append_nil _).symm rfl (List.append_nil _).symm rfl rfl hm hpc (by decide) k2.1 k2.2 hw hbuf (fresh2_none
+          (by decide))
       (fun _ h => by cases h) fun _ => ⟨by omega, next93_eval h93, .inl hnl, ?_⟩⟩)))
     have := hD1.congr (g' := gOf [(93, .bin .add .W64 (.var 93) (.lit 1))] (c479.envAt k g st.data)) rfl
     rwa [hjL, lenOf_add htN] at this
@@ -684,8 +692,10 @@ theorem c479_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     have hj4 : j + 1 + 4 ≤ lenOf (nOf g) t := by omega
     refine .done _ (.inr (.inl ⟨_, inline_next (A := c479) (B := c501) (rA := [(103, 8)]) (rB := [(103, 32)])
       (xb := []) (S' := w479.S2) (σ := [(96, stepS (.var 96)), (103, .ptr rD 8), (106, end106)]) h hS8 hA rfl rfl rfl
-      rfl (List.append_nil _).symm rfl rfl hm hpc (by decide) k3.1 k3.2 hw hbuf (fresh_buf h hS8 hA rfl rfl hg3 h87 (B := c501) rfl (by decide)
-        (hlow (by decide)) (freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)) (w := 4096 * t + (j + 1)) (by decide) (by omega)
+      rfl (List.append_nil _).symm rfl rfl hm hpc (by decide) k3.1 k3.2 hw hbuf (fresh_buf h hS8 hA rfl rfl hg3 h87
+          (B := c501) rfl (by decide)
+        (hlow (by decide)) (freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)) (w := 4096 * t +
+            (j + 1)) (by decide) (by omega)
         hnext501)
       (fun _ h => by cases h) fun _ => ⟨ht64, h93, htN, h100, h101, show j + 1 < lenOf (nOf g) t by omega,
         show (j + 1) % 4 = lenOf (nOf g) t % 4 by omega, ?_, hw96 ▸ rfl, ?_, hD1.congr rfl⟩⟩))
@@ -739,25 +749,25 @@ theorem fv_eval {J : Nat} (h96 : env.vars 96 = gWord J) :
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The unrolled loop's turn** (`c501`): words `j` to `j + 3` written; on to word `j + 4` or, the chunk written,
 to the next task or `split_stack`'s start. -/
-theorem c501_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c501_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Unr t j g d) g st) :
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t j g d) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Unr t (j + 4) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t (j + 4) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, h100, h101, hjL, hjm, h103, h96, h106, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have hL4 := lenOf_le (nOf g) t
   have hLn : 4096 * t + lenOf (nOf g) t ≤ nOf g := by
@@ -844,7 +854,8 @@ theorem c501_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     refine .done _ (.inl ⟨_, inline_next (A := c501) (B := c501) (rA := [(103, 32)]) (rB := [(103, 32)]) (xb := [])
       (S' := w501.S0) (σ := [(96, fv4), (103, .ptr rD 32)]) h hS8 hA rfl rfl rfl rfl (List.append_nil _).symm rfl rfl
       hm hpc (by decide) k0.1 k0.2 hw hbuf (fresh_buf h hS8 hA rfl rfl hg3 h87 (B := c501) rfl (by decide)
-        (hlow (by decide)) (freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)) (w := 4096 * t + (j + 4)) (by decide) (by omega) hnext)
+        (hlow (by decide)) (freshK_step hf hf.1 fun i hi => hm.kept_ro hA.wf _ (hf.2.2.1 i hi)) (w := 4096 * t +
+            (j + 4)) (by decide) (by omega) hnext)
       (fun _ h => by cases h) fun _ => ⟨ht64, h93, htN, h100, h101, show j + 4 < lenOf (nOf g) t by omega,
         show (j + 4) % 4 = lenOf (nOf g) t % 4 by omega, ?_, e4, h106, hD1.congr rfl⟩⟩)
     show gOf _ _ 103 = g 100 + _
@@ -887,27 +898,27 @@ end
 /-! ## The fill's start -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The fill's start** (`c466`): an empty chunk (no task) to the next task or `split_stack`'s start; else the
 remainder loop at its first word (`len mod 4 ≠ 0`) or the unrolled loop at its first. -/
-theorem c466_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c466_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Seeded t g d) g st) :
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Seeded t g d) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c479
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Rem t 0 g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Rem t 0 g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c501
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Unr t 0 g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Unr t 0 g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt (t + 1) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Done g d (nOf g)) g st2)) st := by
   obtain ⟨hP, ht64, h93, hcase, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, σr, -, hbf⟩, -⟩, -, h87⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have hg3 : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel := ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩
@@ -1147,7 +1158,7 @@ end
 /-! ## The seed's loop -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 omit [Host] in
@@ -1161,15 +1172,15 @@ theorem SeedChunk.congr {t e : Nat} {r b r' b' : BitVec 64} {g g' : Nat → BitV
 
 /-- **The seed's loop's turn** (`c436`): an even exponent squares the base, back to the head; an odd one goes to the
 product's lookup (`c444`). -/
-theorem c436_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c436_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t e : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Sd t e g d) g st) :
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Sd t (e / 2) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t (e / 2) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c444
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Pr t e g d) g st2)) st := by
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Pr t e g d) g st2)) st := by
   obtain ⟨-, ht64, h93, he0, he, h98, h99, hch, hD⟩ := hA.p
   have hx := exp_eval (env := c436.envAt k g st.data) he h98 h99
   have hbuf : ∀ q, InLim (c436.envAt k g st.data) [(rD, 0, sizeAt c436.toCut rD)] q →
@@ -1239,7 +1250,8 @@ theorem c436_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       fun _ => ⟨⟨ht64, (hlo 93 (by omega)).trans h93, he0, he, (hlo 98 (by omega)).trans h98,
         (hlo 99 (by omega)).trans h99,
         hch.congr (hlo 22 (by omega)) (hlo 26 (by omega)) (hlo 100 (by omega)) (hlo 101 (by omega))
-          (by rw [hlo 96 (by omega), hlo 97 (by omega)]), ?_⟩, by omega, by rw [hlo 96 (by omega), hlo 97 (by omega)]; rfl,
+          (by rw [hlo 96 (by omega), hlo 97 (by omega)]), ?_⟩, by omega,
+              by rw [hlo 96 (by omega), hlo 97 (by omega)]; rfl,
         by rw [hlo 96 (by omega), hlo 97 (by omega)]; rfl, by rw [h108]; rfl, by rw [h111, h108]⟩⟩)
     rw [show nOf (gOf σ444 (c436.envAt k g st.data)) = nOf g from congrArg BitVec.toNat (hlo 26 (by omega))]
     exact (hD.walk0 hm hA.wf rfl m1').congr (hlo 22 (by omega))
@@ -1265,15 +1277,15 @@ theorem ok444_spec {c : Nat} (hc : c < 16) : ∃ l1 l2, run code jt cutsI c444.i
 
 /-- **The product's lookup** (`c444`): the seed times the base; the exponent's last bit to the fill's start, else
 the base squared, back to the seed's loop's head. -/
-theorem c444_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c444_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t e : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c444
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ Pr t e g d) g st) :
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Pr t e g d) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Sd t (e / 2) g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t (e / 2) g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Seeded t g d) g st2)) st := by
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Seeded t g d) g st2)) st := by
   obtain ⟨-, ⟨ht64, h93, he0, he, h98, h99, hch, hD⟩, hodd, h107, h108, h109, h111⟩ := hA.p
   set env := c444.envAt k g st.data with henv
   have hx := exp_eval (env := env) he h98 h99
@@ -1455,7 +1467,7 @@ theorem lenS_eval {t n : Nat} (h93 : env.vars 93 = BitVec.ofNat 64 t) (h26 : env
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 omit [Host] in
@@ -1468,23 +1480,23 @@ theorem TaskAt.congr {t : Nat} {g g' : Nat → BitVec 64} {d : MachineData} (h :
 
 /-- **The tasks' loop's head** (`c377`) at task `t`: the task count by a `div`, then the seed's loop (an exponent
 `4096 t ≠ 0`) or the fill's start (task `0`). -/
-theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c377_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
-      (fun g d => PDI rt S σs T k tb m0 g d ∧ TaskAt t g d) g st) :
+      (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ TaskAt t g d) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Sd t e g d) g st2) ∨
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
-        (fun g d => PDI rt S σs T k tb m0 g d ∧ Seeded t g d) g st2)) st := by
+        (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Seeded t g d) g st2)) st := by
   obtain ⟨hP, ht64, h93, htN, hD⟩ := hA.p
   obtain ⟨⟨⟨hB, -⟩, -⟩, -⟩ := id hP
-  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2
+  have hn61 : nOf g < 2 ^ 61 := hB.2.2.2.2.2.1
   have hN := nTasks_le hn61
   have h26 : g 26 = BitVec.ofNat 64 (nOf g) := by apply BitVec.eq_of_toNat_eq; simp [nOf]
   -- the `div`'s quotient and remainder as ghosts 94 and 95
   have keep : ∀ {g' : Nat → BitVec 64}, (∀ j, j < 94 → g' j = g j) →
-      PDI rt S σs T k tb m0 g' st.data ∧ TaskAt t g' st.data := fun he =>
+      PDI rt S σs (threadsOf cold T) k tb m0 g' st.data ∧ TaskAt t g' st.data := fun he =>
     ⟨hP.move (fun j hj => he j (by omega)) rfl hP.1.1.2.choose_spec.1 hP.1.1.2.choose_spec.2, TaskAt.congr hA.p.2 he⟩
   have hA1 := At2.update (At2.update hA (j := 94) (x := BitVec.ofNat 64 (nOf g / 4096)) (by decide) (by decide)
     c377_free.1 (fun _ => Iff.rfl) (keep fun j hj => setG_ne (by omega))) (j := 95)
@@ -1522,9 +1534,9 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       (c377.dirty ++ dirtyD).all (covered σ [] c377 c436) = true → (4096 * t) % 2 ^ 64 ≠ 0 →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
-          (fun g d => PDI rt S σs T k tb m0 g d ∧ Sd t e g d) g st2) ∨
+          (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
         (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
-          (fun g d => PDI rt S σs T k tb m0 g d ∧ Seeded t g d) g st2)) st' := by
+          (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Seeded t g d) g st2)) st' := by
     intro σ S' st' hσ hm hpc hmem k1 k2 hne
     have hσ96 : ∀ q ∈ σ, 96 ≤ q.1 := by rcases hσ with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
     obtain ⟨hlo, hn, hD'⟩ := common hσ96 hm hmem
@@ -1551,9 +1563,9 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       (c377.dirty ++ dirtyD).all (covered σ [] c377 c466) = true → (4096 * t) % 2 ^ 64 = 0 →
       Eventually (step1 Host.exe) (fun st2 =>
         (∃ e g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c436
-          (fun g d => PDI rt S σs T k tb m0 g d ∧ Sd t e g d) g st2) ∨
+          (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Sd t e g d) g st2) ∨
         (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c466
-          (fun g d => PDI rt S σs T k tb m0 g d ∧ Seeded t g d) g st2)) st' := by
+          (fun g d => PDI rt S σs (threadsOf cold T) k tb m0 g d ∧ Seeded t g d) g st2)) st' := by
     intro σ S' st' hσ hm hpc hmem k1 k2 h0
     have hσ96 : ∀ q ∈ σ, 96 ≤ q.1 := by rcases hσ with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide
     obtain ⟨hlo, hn, hD'⟩ := common hσ96 hm hmem
@@ -1606,7 +1618,8 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     subst hpc
     have hq := ProverAsm.Commit.X64.Absorb.div32_apply (nOf g) 4096 hsm (by decide)
     refine Eventually.bind (step_div (Or.inl rfl) (r := .r10) (i := 94) (j := 95) (placed_infix hp code453) hm
-      (by rw [hm.regs .rdx _ hrdx]; rfl) (by rw [hm.regs .r10 _ hr10]; exact (by decide : low .W32 (BitVec.ofNat 64 4096) ≠ 0))
+      (by rw [hm.regs .rdx _ hrdx]; rfl)
+          (by rw [hm.regs .r10 _ hr10]; exact (by decide : low .W32 (BitVec.ofNat 64 4096) ≠ 0))
       (by
         rw [hm.regs .rax _ hrax, hm.regs .r10 _ hr10]
         show g1 94 = udivW .W32 (UnOp.apply .trunc .W32 (g1 26)) (BitVec.ofNat 64 4096)
@@ -1654,7 +1667,8 @@ theorem c377_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     subst hpc
     have hq := ProverAsm.Commit.X64.Absorb.div64_apply (nOf g) 4096 (by omega) (by decide)
     refine Eventually.bind (step_div (Or.inr rfl) (r := .r10) (i := 94) (j := 95) (placed_infix hp code389) hm
-      (by rw [hm.regs .rdx _ hrdx]; rfl) (by rw [hm.regs .r10 _ hr10]; exact (by decide : low .W64 (BitVec.ofNat 64 4096) ≠ 0))
+      (by rw [hm.regs .rdx _ hrdx]; rfl)
+          (by rw [hm.regs .r10 _ hr10]; exact (by decide : low .W64 (BitVec.ofNat 64 4096) ≠ 0))
       (by
         rw [hm.regs .rax _ hrax, hm.regs .r10 _ hr10]
         show g1 94 = udivW .W64 (g1 26) (BitVec.ofNat 64 4096)

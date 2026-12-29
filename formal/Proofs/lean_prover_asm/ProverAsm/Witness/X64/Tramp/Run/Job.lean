@@ -126,6 +126,7 @@ structure Ok (S S' : Nat) : Prop where
   slotsPos : 0 < e.slots
   padOk : e.written < e.nBlocks → e.padLen = 512 * e.slots ∧ NoWrap e.pad (8 * e.padLen) ∧
     Apart e.col (8 * (e.slots * e.n)) e.pad (8 * e.padLen)
+  padNe : e.written < e.nBlocks → e.pad ≠ 0
   inpNoWrap : NoWrap e.inp (200 * e.nInputs)
   inpCol : ∀ p, InRange e.inp (200 * e.nInputs) p → ¬ InRange e.col (8 * (e.slots * e.n)) p
   tabCol : ∀ p, InTables rdTables p → ¬ InRange e.col (8 * (e.slots * e.n)) p
@@ -298,7 +299,7 @@ theorem RunEnv.ok (he : e.Ok S S') {rt : Runtime} (hbud : rt.budget + 1328 ≤ S
         have hw : e.written < e.nBlocks := hw
         rw [RunEnv.padWords, ite_eq_left hw] at hpad
         obtain ⟨h1, h2, h3⟩ := he.padOk hw
-        exact ⟨h1, h2, hsi.reads _ hpad, h3, fun p h ↦ hoff p (.inr ⟨_, hpad, h⟩), hpadIn hw⟩,
+        exact ⟨he.padNe hw, h1, h2, hsi.reads _ hpad, h3, fun p h ↦ hoff p (.inr ⟨_, hpad, h⟩), hpadIn hw⟩,
       inpNoWrap := he.inpNoWrap, inpMapped := hsi.reads _ hinp,
       inpOff := fun p h ↦ ⟨(hoff p (.inr ⟨_, hinp, h⟩)).1, (hoff p (.inr ⟨_, hinp, h⟩)).2, he.inpCol p h⟩,
       tables := htab,
@@ -312,7 +313,7 @@ theorem RunEnv.ok (he : e.Ok S S') {rt : Runtime} (hbud : rt.budget + 1328 ≤ S
 theorem run_claim (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S (S'' + 1328)) {rt : Runtime} (hbud : rt.budget ≤ S'')
     (hgot : ∀ p, e.J p → GotApart p 1) {T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {vt cell : BitVec 64}
-    {stop : MachineState → Prop} (hstop : ∀ st, AtStop st → stop st) :
+    {stop : MachineState → Prop} (hstop : ∀ st, FailStop st → stop st) :
     ClaimRunAlloc rt S T tbs ids (forEachJob runTrampoline e.data vt e.nBlocks) cell e.Inv e.J e.eff (blocksW (bufsRanges e.bufs))
       (fun _ ↦ e.Rd) e.calls stop := by
   intro cl hcl m hpre hgs _
@@ -353,7 +354,7 @@ theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed Prov
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S (S'' + 1328)) {rt : Runtime} (hbud : rt.budget ≤ S'')
     {T off : Nat} {cell wp vt : BitVec 64} (hd : DrainSpecMachine rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64}
-    {J₀ I stop : MachineState → Prop} (hstop : ∀ st, AtStop st → stop st)
+    {J₀ I stop : MachineState → Prop} (hstop : ∀ st, FailStop st → stop st)
     (hA : DispatchAt rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell σ lines wp o m slot priv out J₀ I stop)
     (hinv : e.Inv m.dmem) (hhu : HoleUnmapped m.dmem)
     (hcell : ∀ i < 8, ¬ InRange e.col (8 * (e.slots * e.n)) (cell + BitVec.ofNat 64 i) ∧ ¬ e.Rd (cell + BitVec.ofNat 64 i))

@@ -71,8 +71,8 @@ def RsvPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : L
     (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop :=
   WPre rt S σ L a b m ∧ reg m .rdi = a ∧ (reg m .rsi).toNat = b.text.length ∧ (reg m .rdx).toNat = bs.length
 
-/-- The postcondition: the same text, room for RDX more bytes; the capacity at most twice the bytes and `8` when they did
-not fit before. -/
+/-- The postcondition: the same text, room for RDX more bytes; the capacity at most twice the bytes and `8` when they
+did not fit before. -/
 structure RsvPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m m' : MachineData) : Prop where
   saved : SavedOff (Rl σ b.In) m m'

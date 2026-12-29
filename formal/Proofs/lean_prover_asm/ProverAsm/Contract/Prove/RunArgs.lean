@@ -7,7 +7,8 @@ import ProverAsm.Heavy
 /-!
 # The build's arguments from the run, the lanes and the program in memory
 
-`args_of_run`: where the program, a run without unconstrained reads and the lanes are in memory (`shimRepr`, `runRepr`)
+`args_of_run`: where the program, a run without unconstrained reads and the lanes are in memory (`shimRepr`,
+`runRepr`)
 and the
 `Layout` is, there are `BuildArgs` that hold there, with the run's own values (`ArgsOf`); the bytes that the four are
 read from
@@ -239,7 +240,8 @@ theorem taken_argsOf (e : Execution (EntryTypes RunTrace Block)) (g : RunPtrs) (
   rw [show (argsOf e g p ks buf cap L inputs).mem.pages.size = e.mem.pages from Array.size_ofFn]
   rfl
 
-/-- **A run without unconstrained reads, as the build reads it** (`ExecAt`), where its 296 bytes do not wrap around. -/
+/-- **A run without unconstrained reads, as the build reads it** (`ExecAt`), where its 296 bytes do not wrap around.
+-/
 theorem RunAt.execAt {d : DataMem} {ea : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {g : RunPtrs}
     (h : RunAt d ea e g) (hn : NoWrap ea 296) (hu : e.unconstrainedReads = []) {p : ProverAsm.Model.Shim.Program}
     {ks : Blocks} {buf : BitVec 64} {cap : Nat} {L : ProverAsm.Model.Layout.LayoutRs} {inputs : BitVec 64 → Prop} :

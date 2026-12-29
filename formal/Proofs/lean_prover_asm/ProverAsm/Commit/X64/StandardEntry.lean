@@ -21,6 +21,7 @@ registers above, R12 is `8 dim`, R15 the result's address, RAX the block or `0`.
 namespace ProverAsm.Commit.X64.Standard
 
 open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Ntt.AdditiveNttF64Standard
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 
 @[expose] public section
@@ -163,21 +164,25 @@ structure Env0 (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : Machin
   align : (rspOf m0).toNat % 16 = 8
   hS : 6648 ≤ S
 
+theorem Env0.weak {rt rt' : Runtime} (hw : Weaker rt rt') {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
+    (h : Env0 rt S σ0 dim m0) : Env0 rt' S σ0 dim m0 := { h with pre := ⟨RtPre.weak hw h.pre.1, h.pre.2⟩ }
+
 /-- What the run reaches: `standard`'s return, or a stop entry. -/
 def Goal (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ StandardPost rt S σ0 dim m0 st.data) ∨ AtStop st
 
-/-- A block `malloc` returned, from the runtime at `σc`, as the run keeps it: none (`p = 0`), or `n` bytes at `p`
+/-- A block `malloc` returned, from the runtime at `σc`, as the run keeps it: none (`p = 0`), if an
+allocation can fail (`F`), or `n` bytes at `p`
 that were the runtime's or unmapped at the entry, aligned as `malloc` aligns, now live. -/
-def MallocRes (σ0 σc σ : RtState) (m0 : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
-  (p = 0 ∧ σ.live = σc.live) ∨
+def MallocRes (F : Prop) (σ0 σc σ : RtState) (m0 : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
+  (p = 0 ∧ F ∧ σ.live = σc.live) ∨
     (p ≠ 0 ∧ NoWrap p n ∧ (∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (p + BitVec.ofNat 64 i)).isNone) ∧
       MallocAligned n p ∧ σ.live = (p, n) :: σc.live)
 
 variable [Host]
 
 /-- **At the basis's `malloc`'s return** (`b3`), with the runtime at `σ`. -/
-structure AM1 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData)
+structure AM1 (k : Nat) (rt : Runtime) (F : Prop) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData)
     (st : MachineState) (σ : RtState) : Prop where
   pc : st.pc = Host.addrOf (k + b3Offset)
   rsp : rspOf st.data = fbase m0
@@ -191,7 +196,7 @@ structure AM1 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0
   r13 : reg st.data .r13 = reg m0 .r13
   r14 : reg st.data .r14 = reg m0 .r14
   df : st.data.df = false
-  res : MallocRes σ0 σ0 σ m0 (reg st.data .rax) (8 * dim)
+  res : MallocRes F σ0 σ0 σ m0 (reg st.data .rax) (8 * dim)
 
 end
 
@@ -212,10 +217,20 @@ theorem e2_pushes : ∀ i < 8, findWrite 0 (8 + i) e2.out.mem = some (.reg .rsi,
 omit [Host] in
 theorem e2_mem_frame : e2.out.mem.all (fun w => w.r == 0 && w.off + w.n ≤ 6640) = true := by decide +kernel
 
+/-- The stop at `raw_vec::handle_error` with the alignment `8`. -/
+theorem stop_alloc {F : Prop} (hF : F) {st : MachineState} {env : Env}
+    (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error")
+    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) : AtStop st ∧ F ∧ AllocStop st := by
+  have h : AllocStop st := .inr ⟨hpc, by
+    rw [show reg st.data .rdi = BitVec.ofNat 64 8 from hdi]
+    decide⟩
+  exact ⟨h.atStop, hF, h⟩
+
 /-- **From the entry to `malloc(8 dim)`'s return.** -/
-theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
-    (c : Env0 rt S σ0 dim m0) {Sm : Nat} (hmal : MallocSpec rt Sm) (hSm : 6648 + Sm ≤ S)
-    {R : MachineState → Prop} (cont : ∀ st σ, AM1 k rt S σ0 dim m0 st σ → Eventually (step1 Host.exe) R st) :
+theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {F : Prop} {S : Nat} {σ0 : RtState}
+    {dim : Nat} {m0 : MachineData}
+    (c : Env0 rt S σ0 dim m0) {Sm : Nat} (hmal : MallocTo rt rt' F Sm (8 * dim)) (hSm : 6648 + Sm ≤ S)
+    {R : MachineState → Prop} (cont : ∀ st σ, AM1 k rt' F S σ0 dim m0 st σ → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.label! standardLabel⟩ := by
   obtain ⟨⟨hrt, hout, -, hreg, hrsi, hd1, hd63⟩, hdf, -, hS⟩ := c
   have he : Entry rt S σ0 m0 :=
@@ -305,7 +320,9 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
       BitVec.toNat_ofNat]
     omega
   refine call_then hpc2 (hmal σ0) ⟨rtPre_call ht2 he (S' := Sm) (c := 6640) (by omega) (by omega) hrsp2,
-    by rw [hn]; omega, (hm2.df).trans hdf⟩ fun s3 hpc3 hrsp3 ⟨⟨σ, hal⟩, hdf3⟩ => ?_
+    hn, (hm2.df).trans hdf⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ, hal⟩, hfull⟩, hdf3⟩ => ?_
+  replace ht2 := ht2.weak hw
+  replace he := he.weak hw
   have hpost := hal.1
   -- The frame's words: written by the block, kept by `malloc`.
   have hkeep : ∀ (o : Nat), o + 8 ≤ 6632 → ∀ i < 8,
@@ -362,9 +379,8 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
     r14 := (hsv .r14 rfl).trans ((hm2.regs .r14 _ h14).trans rfl)
     df := hdf3
     res := by
-      rw [hn] at hal
       rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hh, hal', hl⟩
-      · exact .inl ⟨h0, hl⟩
+      · exact .inl ⟨h0, hfull h0, hl⟩
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl⟩
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact .inl h

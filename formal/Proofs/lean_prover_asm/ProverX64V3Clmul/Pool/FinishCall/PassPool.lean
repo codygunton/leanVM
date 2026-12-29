@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.ClaimIn
 public import ProverX64V3Clmul.Pool.FinishCall.PassCtx
 public import ProverX64V3Clmul.Pool.FinishCall.Window
 public import ProverAsm.Runtime.PoolCarry
@@ -72,9 +73,7 @@ structure JobPre (j : PassJob) : Prop where
   tasks : j.n < 2 ^ 55
   ed : j.ed < 2448
 
-/-- **`JobPre` with the environment anywhere in `run`'s frame from `24` on**: the environment is in `run`'s frame, from `24` on; all else is `Still` and none
-of the pool's bytes; what the job writes is none of the statics' or the threads' words; the vtable's `call` slot holds the trampoline; fewer than `2 ^ 55`
-tasks. -/
+/-- **`JobPre` with the environment anywhere above the lock's word**: in `run`'s frame, from `24` on. Every other field is `JobPre`'s. -/
 structure JobPreWide (j : PassJob) : Prop where
   at_ : ∀ q, j.J q → InRange (F.R + BitVec.ofNat 64 24) 2424 q ∨ F.Still q
   free : 2 ≤ F.T → ∀ q, j.J q → F.Still q → ¬ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q
@@ -243,12 +242,23 @@ theorem Pub.since (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) : Cal
   generalize (q - (F.p + BitVec.ofNat 64 poolWorkers)).toNat = j at hlt ⊢
   exact P.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
 
-/-- **`EntryOk` for the job's vtable**, with no region that the pass gives back. -/
-theorem JobPre.wide (h : F.JobPre j) : F.JobPreWide j :=
-  { h with at_ := fun q hq ↦ (h.at_ q hq).imp_left fun hq ↦ BarFix.sub (a := F.R + BitVec.ofNat 64 24) (N := 2424) (k := 424) (by
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact hq) (by decide) (by decide) }
+/-- A job whose environment lies from `448` on is one whose environment lies from `24` on. -/
+theorem JobPre.wide (hx : F.JobPre j) : F.JobPreWide j where
+  at_ q hq := (hx.at_ q hq).imp_left fun h ↦ by
+    unfold InRange at h ⊢
+    have := (q - F.R).isLt
+    bv_omega
+  free := hx.free
+  rd := hx.rd
+  wr := hx.wr
+  wrJ := hx.wrJ
+  vt := hx.vt
+  vtNw := hx.vtNw
+  vtOff := hx.vtOff
+  tasks := hx.tasks
+  ed := hx.ed
 
+/-- **`EntryOk` for the job's vtable**, with no region that the pass gives back. -/
 theorem JobPreWide.entry (hx : F.JobPreWide j) (h : F.PassCtx rt) (hT : 2 ≤ F.T) :
     EntryOk rt F.S0 F.σ F.T F.p F.wp F.cell F.sc [] (addrOf j.vt) F.m0 := by
   obtain ⟨_, E⟩ := h.ex hT
@@ -369,8 +379,8 @@ theorem PassCtx.cell_off (h : F.PassCtx rt) (hT : 2 ≤ F.T) {i : Nat} (hi : i <
       · exact h3 w hw e q (.inl hq) (.inr h')
 
 /-- **A job of effects, from its `DrainEnd`**: `JobStep`, and the end `Effect`. `hoff`: the tasks write only `j.Wr`. -/
-theorem Pub.effect {m : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat} {f : Nat → DataMem → DataMem} (h0 : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) (P : F.Pub j lo e m.dmem)
-    (hrspm : rspOf m = F.R - 8#64) (hrdi : reg m .rdi = F.p) (hoff : ∀ d q, ¬ j.Wr q → (tasksRun f j.n d).get? q = d.get? q)
+theorem Pub.effect {m : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat} {f : Nat → DataMem → DataMem} (h0 : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T)
+    (P : F.Pub j lo e m.dmem) (hrspm : rspOf m = F.R - 8#64) (hrdi : reg m .rdi = F.p) (hoff : ∀ d q, ¬ j.Wr q → (tasksRun f j.n d).get? q = d.get? q)
     (hE : DrainEnd F.Sd F.T (F.jobOf j) 0 (regionsEff f j.n)
       (LateFree F.σ F.wp F.T F.tbs) rt F.σ F.tbs F.off F.lines m { m with dmem := d } σ' l') :
     F.JobStep rt j m d σ' l' ∧ F.Effect f j.n m d σ' l' := by

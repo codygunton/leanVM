@@ -124,7 +124,7 @@ theorem c229_step (C : QConf tr Rd Wr S a m0)
     Eventually tr (After229 k S a m0 s (μLane 5 a g)) st := by
   obtain ⟨hq, i, hi, c, hcn, hnc, hL, hrows⟩ := hA.p
   obtain ⟨⟨hb0, hG⟩, -, h55, h56, hn0⟩ := id hq
-  obtain ⟨h41, h42, h43, h44, h45, h58, -⟩ := id hL
+  obtain ⟨⟨h41, -⟩, h42, h43, h44, h45, h58, -⟩ := id hL
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hqw : a.q < 2 ^ 64 := (pre_nums h).2.2.2.2.2.1
   have hc32 := tail_c32 h hi hcn

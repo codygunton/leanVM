@@ -36,21 +36,19 @@ variable [Host] {k : Nat} {x : Ctx} {tb : BitVec 64} {stop : MachineState → Pr
 /-- **A block task between its calls of the allocator**, from `block`'s first loop to the frees. -/
 theorem block_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hlin : LinearSpecIn) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g st (rtRel x.Oth)) :
-    Eventually (x.tr (blks g)) (fun st' ↦ AtStop st' ∨ x.Ran (blks g) st st' ∧
+    Eventually (x.tr (blks g)) (fun st' ↦ x.Ran (blks g) st st' ∧
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g') st := by
-  refine (c98_step hx (Slice.slice_spec hp) hA).bindR fun st1 h1 ↦ ?_
-  rcases h1 with ⟨hA1, r1⟩ | hstop
-  · refine (c507_step hp hx hls hA1).bindR fun st2 ⟨g2, hA2, he2, r2⟩ ↦ ?_
-    have h2 := c557_step hp hx hA2
-    rw [he2.blks] at h2
-    refine h2.bindR fun st3 ⟨r3, h3⟩ ↦ ?_
-    rcases h3 with ⟨g3, hA3, he3, -⟩ | ⟨g3, hA3, he3⟩
-    · have h4 := rounds_step hp hx hls (Round.roundSpec hp hlin) _ g3 st3 hA3 le_rfl
-      rw [(he2.trans he3).blks] at h4
-      exact h4.monoR fun st4 h4 ↦ h4.imp_right fun ⟨r4, g4, hA4, he4⟩ ↦
-        ⟨((r1.trans r2).trans r3).trans r4, g4, hA4, (he2.trans he3).trans he4⟩
-    · exact .done _ (.inr ⟨(r1.trans r2).trans r3, g3, hA3, he2.trans he3⟩)
-  · exact .done _ (.inl hstop)
+  refine (c98_step hx (Slice.slice_spec hp) hA).bindR fun st1 ⟨hA1, r1⟩ ↦ ?_
+  refine (c507_step hp hx hls hA1).bindR fun st2 ⟨g2, hA2, he2, r2⟩ ↦ ?_
+  have h2 := c557_step hp hx hA2
+  rw [he2.blks] at h2
+  refine h2.bindR fun st3 ⟨r3, h3⟩ ↦ ?_
+  rcases h3 with ⟨g3, hA3, he3, -⟩ | ⟨g3, hA3, he3⟩
+  · have h4 := rounds_step hp hx hls (Round.roundSpec hp hlin) _ g3 st3 hA3 le_rfl
+    rw [(he2.trans he3).blks] at h4
+    exact h4.monoR fun st4 ⟨r4, g4, hA4, he4⟩ ↦
+      ⟨((r1.trans r2).trans r3).trans r4, g4, hA4, (he2.trans he3).trans he4⟩
+  · exact .done _ ⟨(r1.trans r2).trans r3, g3, hA3, he2.trans he3⟩
 
 /-- What the claim's walk ends with: no block held, the return with `RunPost`. -/
 def GoEnd (x : Ctx) (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
@@ -68,7 +66,7 @@ theorem Go.call {n : Nat} {bs : List (BitVec 64 × Nat)} {st : MachineState} {G 
   exact h.monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, hc⟩ ↦ ⟨hr, hc.mono fun bs' st' h2 ↦ ⟨trivial, hG bs' st' h2⟩⟩
 
 /-- **A block task's calls**, from the first one's return: the second allocation, the block, the two frees. -/
-theorem blockTask_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem blockTask_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) {n : Nat} {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs) g st (rtRel x.Oth))
     (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n [] st') :
@@ -77,9 +75,7 @@ theorem blockTask_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k
   refine AllocGo.run ((c94_step hp hx hA1).bindR fun st2 h2 ↦ ?_)
   rcases h2 with h2 | ⟨r2, g2, hA2, e2, rfl⟩
   · exact .done _ (.inl (hstop _ h2))
-  refine (block_step hp hx hls hlin hA2).monoR fun st3 h3 ↦ ?_
-  rcases h3 with h3 | ⟨r3, g3, hA3, he3⟩
-  · exact .inl (hstop _ h3)
+  refine (block_step hp hx hls hlin hA2).monoR fun st3 ⟨r3, g3, hA3, he3⟩ ↦ ?_
   refine .inr ⟨r2.trans r3, ?_⟩
   rw [← he3.blks]
   refine Go.call ((c26_step hp hx hA3).monoR fun _ h ↦ .inr h) fun bs4 st4 ⟨g4, hA4, e4, hb4⟩ ↦ ?_
@@ -89,7 +85,7 @@ theorem blockTask_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k
   exact cont g5 st5 hA5 (by rw [e5, e4, he3 25 (by decide), e2, e1])
 
 /-- **A task**, from the loop's head to its end: four calls below `written`, else none. -/
-theorem task_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem task_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth))
     (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n [] st') :
@@ -99,26 +95,22 @@ theorem task_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx
     refine Go.call (G := fun bs' st2 ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25)
       ((head_step (tb := tb) hp hx hA).monoR fun st1 h1 ↦ ?_) fun bs1 st1 ⟨g1, hA1, e1⟩ ↦
       blockTask_go hstop hp hx hls hlin hA1 fun g' st' h e ↦ cont g' st' h (e.trans e1)
-    rcases h1 with h1 | ⟨g1, hA1, e1, -⟩ | ⟨-, h1⟩
-    · exact .inl (hstop _ h1)
+    rcases h1 with ⟨g1, hA1, e1, -⟩ | ⟨-, h1⟩
     · have h2 := hA1.p.2
       rw [e1] at h2; omega
     · exact .inr h1
   · rename_i hw
     refine AllocGo.run ((head_step (tb := tb) hp hx hA).bindR fun st1 h1 ↦ ?_)
-    rcases h1 with h1 | ⟨g1, hA1, e1, r1⟩ | ⟨h1, -⟩
-    · exact .done _ (.inl (hstop _ h1))
-    · refine (pad_step hx (pad_spec hp (by have := hx.budget; omega)) hA1).monoR fun st2 h2 ↦ ?_
-      rcases h2 with ⟨hA2, r2⟩ | h2
-      · exact .inr ⟨r1.trans r2, cont g1 st2 hA2 e1⟩
-      · exact .inl (hstop _ h2)
+    rcases h1 with ⟨g1, hA1, e1, r1⟩ | ⟨h1, -⟩
+    · exact (pad_step hx (pad_spec hp (by have := hx.budget; omega)) hA1).monoR fun st2 ⟨hA2, r2⟩ ↦
+        .inr ⟨r1.trans r2, cont g1 st2 hA2 e1⟩
     · exact absurd h1 hw
 
 /-- The calls of the allocator of the claim's tasks from `t` on. -/
 def segs (x : Ctx) (t : Nat) : Nat := 4 * (min x.stop x.written - t)
 
 /-- **The claim's tasks**, from the loop's head to the return. -/
-theorem claim_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+theorem claim_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) : ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth) → x.stop - (g 25).toNat ≤ n →
       Go x tb stop (segs x (g 25).toNat) [] st
@@ -142,8 +134,9 @@ theorem claim_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (h
       rw [AllocGo]
       exact (c846_exit hp hx hA2).monoR fun st3 ⟨r3, h1, h2, h3⟩ ↦ .inr ⟨r3, rfl, h1, h2, h3⟩
 
-/-- **`run`'s trampoline on a claim**, from its entry: the return with `RunPost`, no block held, or a stop entry. -/
-theorem run_go (hstop : ∀ st, AtStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
+/-- **`run`'s trampoline on a claim**, from its entry: the return with `RunPost`, no block held, or a failed allocation.
+-/
+theorem run_go (hstop : ∀ st, FailStop st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) : Go x tb stop (segs x x.start) [] ⟨x.m0, Host.addrOf k⟩ :=
   AllocGo.run ((to_c10 hp hx).bindR fun _ ⟨_, hA1, r1⟩ ↦ (c10_step hp hx hA1).monoR fun st2 ⟨g2, hA2, e2, r2⟩ ↦
     .inr ⟨r1.trans r2, e2 ▸ claim_go hstop hp hx hls hlin _ g2 st2 hA2 le_rfl⟩)

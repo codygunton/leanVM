@@ -18,7 +18,7 @@ the flag written with CL's `1`, RCX the old flag merged into CL (ghost 48, `σXs
 (`wXs`): a panic if the flag was set (`wXsP303`), else to `cS`. The walk
 from `cS` (`wS`): an uncut tree hashes the rows into the tree (`LeafHasher::hash`, to `cU`); a cut tree
 divides the rows' bytes by the chunk's, 64-bit (`wD116`, to `c28`) or 32-bit (its state at `c28` itself), or
-panics on a zero chunk (`wSP313`).
+panics on a zero chunk (never).
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -49,7 +49,6 @@ sym_walk wXs := run code (jumpTable code) cuts cXs.i cXs.S
 sym_walk wXsP303 := run code (jumpTable code) cuts 303 wXs.S0
 sym_walk wS := run code (jumpTable code) cuts cS.i cS.S
 sym_walk wD116 := run code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3)
-sym_walk wSP313 := run code (jumpTable code) cuts 313 wS.S1
 
 theorem wXs_noRet : stFree none wXs.S0 = true := by decide +kernel
 
@@ -68,9 +67,6 @@ theorem wS_call_regs : wS.S0.reg .rdi = some (.ptr 1 0) ∧ wS.S0.reg .rsi = som
 theorem eU_ww : writesWithin wS.S0 limF = true := by decide +kernel
 theorem eU_ok : callOk2 [] [] [] cS cU 3 wS.S0 limF [] [] = true := by decide +kernel
 theorem eU_cov : (cS.dirty ++ limF ++ []).all (covered [] (exOf [] []) cS cU) = true := by decide +kernel
-
-/-- The panic of a zero chunk does not read the return address. -/
-theorem wS_noRet : stFree none wS.S1 = true := by decide +kernel
 
 /-- The divisions of the rows' bytes by the chunk's: RAX the rows' bytes (32-bit or 64-bit), RDX zero, R13 the
 chunk's bytes (the row's bytes times the chunk). -/

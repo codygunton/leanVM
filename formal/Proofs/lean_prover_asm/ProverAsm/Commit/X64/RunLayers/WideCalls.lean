@@ -87,7 +87,7 @@ def Call [Host] (X : WCx) (r : Nat) : Prop :=
     X.InW (X.blockW L r o) st.data → RowsAt X.D X.a (X.ip o) L b st.data.dmem →
     st.pc = Kraken.Labels.label! (leafW r) → rspOf st.data = fw X.m0 0 → reg st.data .rdi = fw X.m0 56 →
     reg st.data .rsi = BitVec.ofNat 64 b →
-    X.Run (fun s => AtStop s ∨ s.pc = retOf st.data ∧ rspOf s.data = rspOf st.data + 8#64 ∧
+    X.Run (fun s => s.pc = retOf st.data ∧ rspOf s.data = rspOf st.data + 8#64 ∧
       X.InW (X.blockW L r o) s.data ∧ RowsAt X.D X.a (X.ip o) L (b + 1) s.data.dmem ∧
       ∀ q, calleeSaved q = true → reg s.data q = reg st.data q) st
 
@@ -489,7 +489,7 @@ theorem oct_done {N0 : Nat} (hL : OctIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N) :
   have hP : OctPre S a st.data := by
     refine ⟨Q.df, A.align, A.stack, hdi, ?_, hcells, fun r hr => A.cell r (hregs r hr), ⟨X.ev, X.tb, A.tab, A.ntt⟩,
       (A.tabs ".LCPI635_0" (by simp)).1, (A.tabs ".LCPI635_0" (by simp)).2, A.got, l4, ?_, dom_lt hout l5 F.blk, n1,
-      n2, ?_, n4, ?_, C.bufLt, A.map, A.off, ?_⟩
+      n2, ?_, n4, Nat.mul_pos (Nat.two_pow_pos _) C.pre.pos, ?_, C.bufLt, A.map, A.off, ?_⟩
     · show (reg st.data .rsi).toNat = b
       rw [hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt n5]
     · show L + 2 < X.D
@@ -510,9 +510,8 @@ theorem oct_done {N0 : Nat} (hL : OctIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N) :
     rfl
   rw [es] at E
   refine Eventually.monoR E fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl hs
-  · refine .inr ⟨p1, p2, ?_⟩
+  obtain ⟨p1, p2, P⟩ := hs
+  · refine ⟨p1, p2, ?_⟩
     refine and_assoc.mp ⟨C.finish F ho Q R hS hsp hbe hblk P.2.1 P.2.2.1 P.2.2.2 fun s' hs' l hl => ?_, P.2.2.1.1⟩
     obtain ⟨k', r', hk', hr', rfl⟩ : ∃ k' r', k' < 8 ∧ r' < 2 ^ (X.a.N - L - 3) ∧
         s' = k' * 2 ^ (X.a.N - L - 3) + r' :=
@@ -612,7 +611,7 @@ theorem quad_done {N0 : Nat} (hL : QuadIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N)
   have hP : QuadPre S a st.data := by
     refine ⟨Q.df, A.align, A.stack, hdi, ?_, hcells, fun r hr => A.cell r (hregs r hr), ⟨X.ev, X.tb, A.tab, A.ntt⟩,
       (A.tabs ".LCPI636_0" (by simp)).1, (A.tabs ".LCPI636_0" (by simp)).2, A.got, l4, ?_, dom_lt hout l5 F.blk, n1,
-      n2, ?_, n4, ?_, C.bufLt, A.map, A.off, ?_⟩
+      n2, ?_, n4, Nat.mul_pos (Nat.two_pow_pos _) C.pre.pos, ?_, C.bufLt, A.map, A.off, ?_⟩
     · show (reg st.data .rsi).toNat = b
       rw [hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt n5]
     · show L + 1 < X.D
@@ -633,9 +632,8 @@ theorem quad_done {N0 : Nat} (hL : QuadIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N)
     rfl
   rw [es] at E
   refine Eventually.monoR E fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl hs
-  · refine .inr ⟨p1, p2, ?_⟩
+  obtain ⟨p1, p2, P⟩ := hs
+  · refine ⟨p1, p2, ?_⟩
     refine and_assoc.mp ⟨C.finish F ho Q R hS hsp hbe hblk P.2.1 P.2.2.1 P.2.2.2 fun s' hs' l hl => ?_, P.2.2.1.1⟩
     obtain ⟨k', r', hk', hr', rfl⟩ : ∃ k' r', k' < 4 ∧ r' < 2 ^ (X.a.N - L - 2) ∧
         s' = k' * 2 ^ (X.a.N - L - 2) + r' :=
@@ -757,9 +755,8 @@ theorem lone_done {N0 : Nat} (hL : LoneIn N0) (C : X.Ok N) (hN : N0 + 224 ≤ N)
     rfl
   rw [es] at E
   refine Eventually.monoR E fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl hs
-  · refine .inr ⟨p1, p2, ?_⟩
+  obtain ⟨p1, p2, P⟩ := hs
+  · refine ⟨p1, p2, ?_⟩
     -- the block's two halves
     have hlo : ∀ r < 2 ^ (X.a.N - L - 1), ∀ l < X.a.numNtts,
         kAt s.data.dmem (X.a.bufPtr + BitVec.ofNat 64 (8 * ((b * 2 ^ (X.a.N - L) + r) * X.a.numNtts + l))) =

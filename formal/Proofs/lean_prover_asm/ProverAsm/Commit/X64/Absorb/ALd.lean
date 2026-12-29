@@ -43,7 +43,7 @@ theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cLd (PLd rt σ0 m0 (Xa m0 st np up ups fp) st first xs) g' s
         (rtRel σ0.own)) s0 := by
   have hrt := h.run
@@ -51,6 +51,7 @@ theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   obtain ⟨⟨hdf, hσ, h22, h21, h20, hxk⟩, h23, hmul, hcut⟩ := hA.p
   have hshape : Shape st xs g := ⟨h22, h21, h20, h23, hmul, hcut⟩
   have hL := h.lenB
+  have hb0 : 0 < st.leaves.rowBytes := h.leaf.1
   have hn63 : (g 20).toNat < 2 ^ 63 := by rw [h20]; exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hL
   obtain ⟨K, hNK, hK62⟩ := h.pow
   have hNU := h.leavesU
@@ -67,6 +68,29 @@ theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hb1 : (c8.envAt k g s0.data).regions[1]? = some (reg m0 .rdi, 328) := by rw [hreg]; rfl
   have l312 : (c8.envAt k g s0.data).load 1 312 8 = BitVec.ofNat 64 st.numLeaves :=
     load_mine hrt hS hA (by decide) hb1 hNU (lead_mine8 h (by decide))
+  -- a block that passes the checks
+  have hpopW : Whole st first xs fp →
+      CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (g 20)) (BitVec.ofNat 64 1) = true := fun hw => by
+    obtain ⟨b, hb, -⟩ := hw.count hb0 h20
+    have hb64 : b < 64 := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp (by rw [← hb]; exact (g 20).isLt)
+    rw [show g 20 = BitVec.ofNat 64 (2 ^ b) by rw [← hb, BitVec.ofNat_toNat, BitVec.setWidth_eq]]
+    exact popcnt_two_pow b hb64
+  have halW : Whole st first xs fp → CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (g 20)
+      (BitVec.ofNat 64 18446744073709551615)) (g 4)) (BitVec.ofNat 64 0) = true := fun hw => by
+    obtain ⟨b, hb, -, hd, -⟩ := hw.count hb0 h20
+    exact aligned_zero hb (by rw [hf4]; exact hd)
+  have hleW : Whole st first xs fp →
+      ¬ (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 4) (g 20)) ((c8.envAt k g s0.data).load 1 312 8) &&
+        !CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 4) (g 20)) ((c8.envAt k g s0.data).load 1 312 8)) = true :=
+      fun hw hc => by
+    obtain ⟨b, hb, -, -, hd, -⟩ := hw.count hb0 h20
+    have h1 := above hc
+    have h2 : (BinOp.apply .add .W64 (g 4) (g 20)).toNat = first + 2 ^ b := by
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
+      rw [hf4, hb]
+      exact Nat.mod_eq_of_lt (by omega)
+    rw [l312, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), h2] at h1
+    omega
   -- the block, from the walk's conditions
   have hblock : ∀ {g' : Nat → BitVec 64},
       (SBool.not (.cmp .eq .W32 (.un .popcnt .W64 (.var 20)) (.lit 1))).eval (c8.envAt k g s0.data) = false →
@@ -89,15 +113,22 @@ theorem c8_loadG {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hin := headGap_in (k := k) (A := c8) (d := s0.data) hrt hS hreg
   refine At2.walkGap hlift hp hA hfit hin (cuts := cutsLd) (jt := jumpTable code) (wLdGap.trans wLd)
     ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ =>
+  refine ⟨fun s ⟨hm, hc, hpc⟩ =>
       (panic_walkGap hlift hp hA.wf wLd_noRet.1 hfit (wLdP274aGap.trans wLdP274a) hpc hm hin).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ =>
+        fun _ h => .inl ⟨⟨_, by simp [stopEntries], h⟩, fun hw => by
+          have h1 : (!CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (g 20)) (BitVec.ofNat 64 1)) = true := hc.1
+          rw [hpopW hw] at h1
+          cases h1⟩,
+    fun s ⟨hm, hc, hpc⟩ =>
       (panic_walkGap hlift hp hA.wf wLd_noRet.2.1 hfit (wLdP274bGap.trans wLdP274b) hpc hm hin).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ =>
+        fun _ h => .inl ⟨⟨_, by simp [stopEntries], h⟩, fun hw => by
+          have h1 : (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (g 20)
+            (BitVec.ofNat 64 18446744073709551615)) (g 4)) (BitVec.ofNat 64 0)) = true := hc.1
+          rw [halW hw] at h1
+          cases h1⟩,
+    fun s ⟨hm, hc, hpc⟩ =>
       (panic_walkGap hlift hp hA.wf wLd_noRet.2.2 hfit (wLdP286Gap.trans wLdP286) hpc hm hin).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+        fun _ h => .inl ⟨⟨_, by simp [stopEntries], h⟩, fun hw => hleW hw hc.1⟩,
     fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact .done _ (.inr ⟨_, hA.nextF (B := cLd) hm hpc (k0 := 18) (σ := σO) (p := 3) (lim := limF)
     eLd_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)

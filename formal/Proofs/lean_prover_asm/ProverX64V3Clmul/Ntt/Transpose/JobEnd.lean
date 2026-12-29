@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 /-!
 # `transpose_lane_major`'s job: the segments that end a growth, and the tile
 
-- `grow_seg`: from the return of `posix_memalign`. Without a block the run stops at `handle_error`. With a block it
-  copies the old lines and ends at `free`, or ends at once for the old capacity 0.
+- `grow_ok`, `grow_seg`: from the return of `posix_memalign`. Without a block the run stops at `handle_error`. With a
+block it copies the old lines and ends at `free`, or ends at once for the old capacity 0.
 - `end_seg`: from there to the return of `do_reserve_and_handle`, then to the tile's end. The scratch is borrowed at
   that return, so the closure's call starts in the memory with the borrow flag 0 (`unflag`).
 -/
@@ -214,6 +214,32 @@ theorem copy_seg (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     by rw [hsp', hr], (Bare.of_scratchF hF).congr fun a ha => (k2 a (.inl ha)).trans (hkeep a (.inl ha)), hN, hal,
     .inl ⟨hpc'.trans F.ret, F.mid.move hp.1.1 hdf' fun o h1 h2 => k1 o (by omega) (by omega) (by omega)⟩⟩)
 
+/-- **The segment from the return of `posix_memalign` with a block**, or from the tile's end: no stop. -/
+theorem grow_ok (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
+    (w : Here D c γ st.data.dmem) (b : Bd2Ok k ka kf D t c m0 u (γ.tok c.worker) st) {A : Prop} (hA0 : ¬ A)
+    {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} {i : Nat}
+    {B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : i + 1 ≠ n c)
+    (hB : ∀ tk s, Bd3 k ka kf D t c m0 u tk s → B c m0 (i + 1) tk s) :
+    Eventually (jConf D t c m0 γ).tr (fun s =>
+      SegPost D True A t.ClaimW Q n B c m0 i γ st (fun _ => False) s ∨
+      FreeIn (D.rt.at γ.rt) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ) (jWr D True t.ClaimW c m0 γ) s
+        (SegPost D True A t.ClaimW Q n B c m0 i γ st)) st := by
+  have here : rspOf m0 = D.stk c.worker → Bd3 k ka kf D t c m0 u (γ.tok c.worker) st →
+      SegPost D True A t.ClaimW Q n B c m0 i γ st (fun _ => False) st := fun hstk hb =>
+    seg_end h w hstk hA0 (fun _ h => h) (fun _ _ => rfl) (hB _ _ hb) fun he => absurd he hn
+  rcases b with b | ⟨S, line, len, sv, nc, hcl, a, q, ht, hax, htmp, hal⟩
+  · exact .done _ (.inl (here b.1.stk (.inl b)))
+  rcases a.place with ⟨hz, hpc, hM⟩ | ⟨hne, hpc, hM, hcap⟩
+  · -- the old capacity 0: the new block is alone
+    refine .done _ (.inl (here S.stk (.inr ⟨S, line, len, sv, nc, q, hcl, ?_, a.rsp,
+      Bare.of_scratchF a.scr, a.nums, hal, .inr ⟨hpc, hM, htmp, hax⟩⟩)))
+    rw [ht]
+    refine congrArg (List.cons _) ?_
+    unfold lineTok
+    exact ite_eq_right (by omega)
+  · exact (copy_seg hkf h w hA0 hn hB S hcl a.rsp a.scr a.nums hne hpc hM hcap ht hax htmp hal).monoR
+      fun _ hs => .inr hs
+
 /-- **The segment from the return of `posix_memalign`.** -/
 theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
@@ -225,31 +251,19 @@ theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
       SegPost D True A t.ClaimW Q n B c m0 i γ st (fun _ => False) s ∨
       FreeIn (D.rt.at γ.rt) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ) (jWr D True t.ClaimW c m0 γ) s
         (SegPost D True A t.ClaimW Q n B c m0 i γ st)) st := by
-  have here : rspOf m0 = D.stk c.worker → Bd3 k ka kf D t c m0 u (γ.tok c.worker) st →
-      SegPost D True A t.ClaimW Q n B c m0 i γ st (fun _ => False) st := fun hstk hb =>
-    seg_end h w hstk hA0 (fun _ h => h) (fun _ _ => rfl) (hB _ _ hb) fun he => absurd he hn
-  rcases b with b | ⟨S, line, len, sv, nc, hcl, a, hk⟩
-  · exact .done _ (.inr (.inl (here b.1.stk (.inl b))))
+  by_cases hax : (reg st.data .rax).setWidth 32 = 0
+  · exact (grow_ok hkf h w (b.ok hax) hA0 hn hB).monoR fun _ hs => .inr hs
+  rcases b with b | ⟨S, line, len, sv, nc, hcl, a, -⟩
+  · exact (grow_ok hkf h w (.inl b) hA0 hn hB).monoR fun _ hs => .inr hs
+  -- no block: `handle_error`
   have h0 : StackOk m0 D.S := S.pre.2.2.2.1
   have hR : ReservePcsSeg.Room (resOf k m0 (cellAt D c) line sv) st.data.dmem :=
     w.room h h0 S.stk (fun _ h => h) (fun _ _ => rfl) a.scr.2.2.2.2.2.2.2.2.2
-  rcases hk with ⟨-, hax⟩ | ⟨q, ht, hax, htmp, hal⟩
-  · -- no block: `handle_error`
-    rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-    · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0)).monoR
-        fun s hs => .inl (h.stop s hs)
-    · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0)).monoR
-        fun s hs => .inl (h.stop s hs)
-  · rcases a.place with ⟨hz, hpc, hM⟩ | ⟨hne, hpc, hM, hcap⟩
-    · -- the old capacity 0: the new block is alone
-      refine .done _ (.inr (.inl (here S.stk (.inr ⟨S, line, len, sv, nc, q, hcl, ?_, a.rsp,
-        Bare.of_scratchF a.scr, a.nums, hal, .inr ⟨hpc, hM, htmp, hax⟩⟩))))
-      rw [ht]
-      refine congrArg (List.cons _) ?_
-      unfold lineTok
-      exact ite_eq_right (by omega)
-    · exact (copy_seg hkf h w hA0 hn hB S hcl a.rsp a.scr a.nums hne hpc hM hcap ht hax htmp hal).monoR
-        fun _ hs => .inr (.inr hs)
+  rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
+  · exact (ReservePcsSeg.fail_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0)).monoR
+      fun s hs => .inl (h.stop s hs)
+  · exact (ReservePcsSeg.fail_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0)).monoR
+      fun s hs => .inl (h.stop s hs)
 
 /-- **At the return of `do_reserve_and_handle`**, reached from the memory `d`: the borrowed scratch has the new lines
 `(q, nc)`, and the code wrote the claim's stack and its worker's cell. -/
@@ -487,6 +501,7 @@ end
 
 end
 
+#guard_axioms grow_ok
 #guard_axioms grow_seg
 #guard_axioms end_seg
 

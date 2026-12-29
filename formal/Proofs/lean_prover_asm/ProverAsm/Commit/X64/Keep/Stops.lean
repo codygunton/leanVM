@@ -70,6 +70,10 @@ theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopSites) {st : Ma
   · exact stop_call hp wStop7856 (fun lf hlf => by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 
+omit [Host] in
+/-- The stub at 3487 leaves RDI, the allocation's alignment, as it is. -/
+theorem wStop3487_rdi : wStop3487.S0.reg .rdi = some (.reg .rdi) := by decide +kernel
+
 /-- **A leaf at a stop call's cut**, RSP 8 into the frame region (a cut of the fragment entered with
 `fsz = 8`, region 0 the frame): the run is at a stop. -/
 theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}

@@ -218,6 +218,11 @@ theorem LoneInv.start (hrt : RtPre rt Ss σ m) (hJ : ∀ q, J q → ¬ σ.own q 
           decide
         · exact loneByte_live ⟨hinv, hla, hgs⟩ (hH b hb) hin }
 
+/-- The invariant at a runtime with a weaker invariant. -/
+theorem LoneInv.weak {rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt' rt)
+    (h : LoneInv rt' Ss J H σ σ' m d) : LoneInv rt Ss J H σ σ' m d :=
+  { h with runtime := ⟨hw _ _ h.runtime.1, h.runtime.2⟩ }
+
 /-- **After the allocation of the flags** by the entry's call: the heap has the new block, and each other byte that is
 mapped, not the runtime's, off the stack and not the job's is as at the entry. -/
 theorem LoneInv.cold {b : BitVec 64 × Nat} (h : LoneInv rt Ss J H σ σ m m.dmem) (g : Grown rt σ σ' m d b)
@@ -322,16 +327,17 @@ job's effect that the memory represents (`hrep`). The memory `D` that is the eff
 the bytes of the call's stack from the entry `m`. -/
 theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) {σ σ' : RtState}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    {rt' : Runtime} {σ σ' : RtState}
     {first : Nat} {xs : List K} {m m' : MachineData}
-    (hI : LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m m'.dmem) (hst : StackOk m Ss)
+    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m m'.dmem) (hst : StackOk m Ss)
     (hso : ∀ q, scratchRet m Ss q → ¬ σ.own q) (hsJ : ∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q)
     (hHS : HeapOffStack Ss (readHeap 4 m0 pin) m) (hfr : RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ m.dmem)
     {s : DataMem × (Claim → MLoc)} (hrep : readPRep cx σ0 T sc 4 m0 pin w m'.dmem s)
     (he : s.1 = (readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem)
     (hreg : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) (hdf : m'.df = false)
     (hret : word m'.dmem (rspOf m) = word m.dmem (rspOf m)) :
-    Sink.SinkCallPost rt Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
+    Sink.SinkCallPost rt' Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m m' := by
   have hC := readHeap_composes (msg := msg) h hS hps hfa
   have hJH : JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) = JobByte (readJ m0 4 pin) (merkleHeap (frameAt m0 1344)) :=

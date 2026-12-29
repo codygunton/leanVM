@@ -31,7 +31,8 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨ AtStop st
+    MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨
+    AllocStopIf (FewThreads T ∧ table.length = 2 ^ point.length) st
 
 /-- The table zero-padded to `2^|point|` words. -/
 def padA (table : List K) (n : Nat) : Array K := Array.ofFn (n := 2 ^ n) fun i ↦ table.getD i.val 0

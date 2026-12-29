@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 /-!
 # `MerkleBuilder::complete`: the counter's walk
 
-The walk from `c15` (`w15`): the unit's index against the level's counters' count, its panic (`w15P`), or
+The walk from `c15` (`w15`): the unit's index against the level's counters' count, its panic (never taken), or
 the level's counters and `n >> h` (to `cX`); the edge's checks.
 -/
 
@@ -26,10 +26,6 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk w15 := run code (jumpTable code) cuts c15.i c15.S
-sym_walk w15P := run code (jumpTable code) cuts 191 w15.S0
-
-/-- The panic's state does not read the return address. -/
-theorem w15_noRet : stFree none w15.S0 = true := by decide +kernel
 
 /-- The ghosts at `cX`: the level's counters, `n >> h`, and the unit's counter. -/
 def σ15 : List (Nat × Sym) :=

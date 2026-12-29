@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Witness.EntryLoaded
 public import ProverAsm.Witness.ImageProveContent
 public import ProverAsm.Contract.Prove.ReadyState
@@ -14,13 +15,13 @@ import ProverAsm.Heavy
 of all contracts. `EntryClauses.entryImagePre` says what is missing: `RuntimeContracts` at the same witnesses gives
 `EntryImagePre`.
 
-`entry_clauses`: all these clauses hold together for `proveImage`, on each host with the facts of `HostFacts`: the
+`entry_clauses`: all these clauses hold together for `proveImageAll`, on each host with the facts of `HostFacts`: the
 labels' addresses, the 14 contracts and the runtime's offset. The host of all pinned functions has them
 (`Witness/Place/Entry.lean`). `entry_ready`: the statics are ready there (`ReadyState`, before the pool's first use).
 
 The memory is that of `EntryLoaded` from the heap on, and new below it and in the thread's block: the GOT slots with
-their functions, the image's windows with `proveImage`'s bytes, and zeros. The zeros give two statics a value that the
-clauses allow and that is not the file's: `DEVICE` is `0` in place of `3`, and `DLSYM` is `0` in place of `1`. A GOT
+their functions, the image's windows with `proveImageAll`'s bytes, and zeros. The zeros give two statics a value that
+the clauses allow and that is not the file's: `DEVICE` is `0` in place of `3`, and `DLSYM` is `0` in place of `1`. A GOT
 slot of a function that the host does not place holds that label's address, and nothing here speaks of a call to it.
 -/
 
@@ -70,22 +71,22 @@ theorem EntryClauses.entryImagePre [Host] {I : Image} {rt : Runtime} {σ : RtSta
 /-! ## The facts on the host -/
 
 /-- The labels with a GOT slot. -/
-def slotLabels : List Label := (proveImage.got ++ proveImage.weak) ++ runtimeSyms
+def slotLabels : List Label := (proveImageAll.got ++ proveImageAll.weak) ++ runtimeSyms
 
 /-- **The host's addresses**: the image's labels in their windows, the GOT slots at `G` and the thread-locals' offsets
 at `C`; the jump tables' targets are near, and `__cxa_thread_atexit_impl` is linked. -/
 structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   data : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l)
-  few : proveLabels.length ≤ 2048
+  few : proveLabels.length ≤ 4096
   slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 648
   slots : ∀ a ∈ slotLabels, ∀ b ∈ slotLabels, a = b ∨ G a + 8 ≤ G b ∨ G b + 8 ≤ G a
-  cell : ∀ c ∈ proveImage.locals, addrOf c.1 = BitVec.ofNat 64 (C c.1) ∧ C c.1 + c.2 ≤ 160
-  cells : ∀ a ∈ proveImage.locals, ∀ b ∈ proveImage.locals, a ≠ b →
+  cell : ∀ c ∈ proveImageAll.locals, addrOf c.1 = BitVec.ofNat 64 (C c.1) ∧ C c.1 + c.2 ≤ 160
+  cells : ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
     C a.1 + a.2 ≤ C b.1 ∨ C b.1 + b.2 ≤ C a.1
-  near : ∀ j ∈ proveImage.jumps, ∀ l ∈ j.2, (addrOf l).toNat < 2 ^ 31
+  near : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (addrOf l).toNat < 2 ^ 31
   cxa : CxaThreadAtexitLinked
 
-theorem syms_got : ∀ b ∈ runtimeSyms, b ∉ proveImage.got ++ proveImage.weak := by decide +kernel
+theorem syms_got : ∀ b ∈ runtimeSyms, b ∉ proveImageAll.got ++ proveImageAll.weak := by decide +kernel
 
 theorem syms_nodup : runtimeSyms.Nodup := by decide +kernel
 
@@ -104,7 +105,7 @@ def slotByte (G : Label → Nat) (i : Nat) : UInt8 :=
 def bytP (G C : Label → Nat) (i : Nat) : UInt8 :=
   if i < 0x10000000 then
     if 0x1000000 ≤ i ∧ i < 0x1000000 + 0x4000 * proveLabels.length then
-      imgByte proveLabels (ImageWindows.pieces proveImage) i
+      imgByte proveLabels (ImageWindows.pieces proveImageAll) i
     else slotByte G i
   else if 0x30000000 ≤ i ∧ i < 0x31000000 then
     if i = 0x30000000 + C scratchDtpoffLabel + 16 then 0x40 else 0
@@ -155,9 +156,9 @@ theorem dP_far {p : BitVec 64} (h : 0x10000000 ≤ p.toNat) (h' : p.toNat < 0x30
     rw [ite_eq_right (by omega), ite_eq_right (by omega)]
   rw [dP_get, dm_get, e]
 
-theorem holds (hF : HostFacts G C) : Holds proveLabels (ImageWindows.pieces proveImage) (dP G C) := fun a h1 h2 => by
+theorem holds (hF : HostFacts G C) : Holds proveLabels (ImageWindows.pieces proveImageAll) (dP G C) := fun a h1 h2 => by
   have hn := hF.few
-  have e : bytP G C a = imgByte proveLabels (ImageWindows.pieces proveImage) a := by
+  have e : bytP G C a = imgByte proveLabels (ImageWindows.pieces proveImageAll) a := by
     unfold bytP
     rw [ite_eq_left (by omega), ite_eq_left ⟨h1, h2⟩]
   rw [dP_at (by omega), e]
@@ -195,11 +196,11 @@ theorem zero_word {d : DataMem} {a : BitVec 64} {n : Nat} (h : ∀ i < n, d.get?
 
 /-- The labels of the pieces with bytes. -/
 def pieceLabels : List Label :=
-  proveImage.tables.map (·.1) ++ (proveImage.parts.map (·.1) ++ (proveImage.slots.map (·.1) ++
-    (proveImage.jumps.map (·.1) ++ proveImage.onces.map (·.1))))
+  proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++
+    (proveImageAll.jumps.map (·.1) ++ proveImageAll.onces.map (·.1))))
 
 omit [Kraken.Labels] in
-theorem piece_label {p : Piece} (hp : p ∈ ImageWindows.pieces proveImage) : p.label ∈ pieceLabels := by
+theorem piece_label {p : Piece} (hp : p ∈ ImageWindows.pieces proveImageAll) : p.label ∈ pieceLabels := by
   rcases List.mem_append.mp hp with hp | hp
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hp
     exact List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)
@@ -220,7 +221,7 @@ theorem piece_label {p : Piece} (hp : p ∈ ImageWindows.pieces proveImage) : p.
 
 /-- The labels whose bytes must be `0`: the `tls_index`es and some statics. -/
 def zeroLabels : List Label :=
-  proveImage.tls ++ [globalPanicCountLabel, envLockLabel, minStackDlsymLabel, spawnMinLabel, hrkAvail, hrkInsecure,
+  proveImageAll.tls ++ [globalPanicCountLabel, envLockLabel, minStackDlsymLabel, spawnMinLabel, hrkAvail, hrkInsecure,
     hrkDevice]
 
 omit [Kraken.Labels] in
@@ -235,7 +236,7 @@ theorem zero_labels : ∀ l ∈ zeroLabels, l ∈ proveLabels := fun l hl => by
   · have hs : ∀ l ∈ [globalPanicCountLabel, envLockLabel, minStackDlsymLabel, spawnMinLabel, hrkAvail, hrkInsecure,
         hrkDevice], l ∈ readyStatics.map (·.1) := by decide +kernel
     obtain ⟨s, h, rfl⟩ := List.mem_map.mp (hs l hl)
-    exact static_labels (proveImage_statics.statics s h)
+    exact static_labels (proveImageAll_statics.statics s h)
 
 omit [Kraken.Labels] in
 /-- The window and the place in it, from the address. -/
@@ -281,7 +282,7 @@ theorem zero_at0 (hF : HostFacts G C) {l : Label} (hl : l ∈ zeroLabels) {n : N
 /-- The thread's block. -/
 abbrev tbP : BitVec 64 := BitVec.ofNat 64 tlsBase
 
-theorem cell_addr (hF : HostFacts G C) {c : Label × Nat} (hc : c ∈ proveImage.locals) :
+theorem cell_addr (hF : HostFacts G C) {c : Label × Nat} (hc : c ∈ proveImageAll.locals) :
     tbP + addrOf c.1 = BitVec.ofNat 64 (0x30000000 + C c.1) := by
   rw [(hF.cell c hc).1, show tbP = BitVec.ofNat 64 0x30000000 from rfl, ← BitVec.ofNat_add]
 
@@ -300,17 +301,17 @@ theorem locals_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ 
     ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (spawnHooksDtpoffLabel, 16) := by decide +kernel
 
 /-- A thread-local besides `SCRATCH` is `0`. -/
-theorem cell_zero (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ proveImage.locals)
+theorem cell_zero (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ proveImageAll.locals)
     (hne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (l, k)) {o n : Nat} (hn : o + n ≤ k) :
     ProverAsm.Runtime.WordAt (dP G C) (tbP + addrOf l + BitVec.ofNat 64 o) n 0 := by
-  have hs := proveImage_statics.scratch
+  have hs := proveImageAll_statics.scratch
   have h1 : C l + k ≤ 160 := (hF.cell _ hc).2
   have h2 : C scratchDtpoffLabel + 40 ≤ C l ∨ C l + k ≤ C scratchDtpoffLabel := hF.cells _ hs _ hc hne
   have e : tbP + addrOf l = BitVec.ofNat 64 (0x30000000 + C l) := cell_addr hF hc
   rw [e, ← BitVec.ofNat_add]
   exact tls_zero (by omega) (by omega)
 
-theorem cell_zero0 (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ proveImage.locals)
+theorem cell_zero0 (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ proveImageAll.locals)
     (hne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (l, k)) :
     ProverAsm.Runtime.WordAt (dP G C) (tbP + addrOf l) k 0 := by
   have h := cell_zero hF hc hne (o := 0) (n := k) (by omega)
@@ -319,26 +320,27 @@ theorem cell_zero0 (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ p
 /-! ## The five parts of the image -/
 
 theorem windows (hF : HostFacts G C) :
-    Windows (labels proveImage) (proveImage.got ++ proveImage.weak) (idxAddr proveLabels) (fun _ ↦ 0x4000) G 160 648 :=
+    Windows (labels proveImageAll) (proveImageAll.got ++ proveImageAll.weak) (idxAddr proveLabels)
+      (fun _ ↦ 0x4000) G 160 648 :=
   idxWindows (Nat.le_trans hF.few (by decide)) (by decide) hF.data hF.slot fun a ha b hb =>
     (hF.slots a (List.mem_append_left _ ha) b (List.mem_append_right _ hb)).resolve_left fun he =>
       syms_got b hb (he ▸ ha)
 
-theorem link_ok (hF : HostFacts G C) : LinkOk proveImage := linkOk (windows hF) prove_fits
+theorem link_ok (hF : HostFacts G C) : LinkOk proveImageAll := linkOk (windows hF) prove_fits
 
-theorem loader_at (hF : HostFacts G C) : LoaderAt proveImage (C scratchDtpoffLabel) (mP G C) where
+theorem loader_at (hF : HostFacts G C) : LoaderAt proveImageAll (C scratchDtpoffLabel) (mP G C) where
   got _ hl := slot_word hF (List.mem_append_left _ (List.mem_append_left _ hl))
   weak _ hl := Or.inl (slot_word hF (List.mem_append_left _ (List.mem_append_right _ hl)))
   tls _ hl := zero_at hF (List.mem_append_left _ hl) (o := 8) (n := 8) (by decide)
-  scratch := (hF.cell _ proveImage_statics.scratch).1.symm
+  scratch := (hF.cell _ proveImageAll_statics.scratch).1.symm
   cxa := hF.cxa
 
 /-- A region of the image is among the GOT slots or in the windows. -/
-theorem region_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed ++ proveImage.writable) :
-    ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x3000000 := by
+theorem region_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed ++ proveImageAll.writable) :
+    ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x5000000 := by
   have hn := hF.few
-  have key : ∀ l ∈ labels proveImage, Inside (idxAddr proveLabels) (fun _ ↦ 0x4000) l r →
-      ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x3000000 := fun l hl h => by
+  have key : ∀ l ∈ labels proveImageAll, Inside (idxAddr proveLabels) (fun _ ↦ 0x4000) l r →
+      ∃ A, r.1 = BitVec.ofNat 64 A ∧ A + r.2 ≤ 0x5000000 := fun l hl h => by
     obtain ⟨B, e, -, h2⟩ := h
     have hx : proveLabels.idxOf l < proveLabels.length := List.idxOf_lt_length_of_mem hl
     have h2 : B + r.2 ≤ idxAddr proveLabels l + 0x4000 := h2
@@ -353,7 +355,7 @@ theorem region_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveI
     exact key s.1 (static_labels hs) (static_inside (windows hF) prove_fits hs)
 
 /-- A thread-local is in `[0x30000000, 0x300000A0)`. -/
-theorem cell_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.cells tbP) :
+theorem cell_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.cells tbP) :
     ∃ A, r.1 = BitVec.ofNat 64 A ∧ 0x30000000 ≤ A ∧ A + r.2 ≤ 0x300000A0 := by
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hr
   have h := (hF.cell c hc).2
@@ -388,7 +390,7 @@ theorem off_run {q : BitVec 64} (h : q.toNat < 0x10000000 ∨ 0x30000000 ≤ q.t
     omega
 
 theorem held_apart (hF : HostFacts G C) :
-    HeldApart proveImage σ0 tbP stackE 1 argR 0#64 0 (mP G C) where
+    HeldApart proveImageAll σ0 tbP stackE 1 argR 0#64 0 (mP G C) where
   held r hr := by
     obtain ⟨A, e, h⟩ := region_at hF hr
     rw [e]
@@ -437,25 +439,25 @@ theorem zero_mem : (globalPanicCountLabel ∈ zeroLabels ∧ envLockLabel ∈ ze
     spawnMinLabel ∈ zeroLabels ∧ hrkAvail ∈ zeroLabels ∧ hrkInsecure ∈ zeroLabels ∧ hrkDevice ∈ zeroLabels := by
   decide +kernel
 
-theorem first_state (hF : HostFacts G C) : FirstState proveImage tbP (dP G C) where
+theorem first_state (hF : HostFacts G C) : FirstState proveImageAll tbP (dP G C) where
   once := prove_onceAt (holds hF) hF.data
   panic := zero_at0 hF zero_mem.1.1 (n := 8) (by decide)
   std := by
-    have h := cell_zero hF proveImage_statics.hooks locals_ne.2.2 (o := 0) (n := 8) (by decide)
+    have h := cell_zero hF proveImageAll_statics.hooks locals_ne.2.2 (o := 0) (n := 8) (by decide)
     rw [show tbP + addrOf spawnHooksDtpoffLabel + BitVec.ofNat 64 0 = spawnHooksCell tbP from BitVec.add_zero _] at h
     exact ⟨zero_at0 hF zero_mem.1.2.1 (n := 4) (by decide),
       Or.inr (Or.inl (zero_at0 hF zero_mem.1.2.2 (n := 8) (by decide))), h,
-      ⟨0, by decide, cell_zero hF proveImage_statics.hooks locals_ne.2.2 (o := 8) (n := 1) (by decide)⟩,
+      ⟨0, by decide, cell_zero hF proveImageAll_statics.hooks locals_ne.2.2 (o := 8) (n := 1) (by decide)⟩,
       Or.inl (zero_at0 hF zero_mem.2.1 (n := 8) (by decide))⟩
   random := ⟨⟨0, by decide, zero_at0 hF zero_mem.2.2.1 (n := 1) (by decide)⟩,
     ⟨0, by decide, zero_at0 hF zero_mem.2.2.2.1 (n := 1) (by decide)⟩,
     Or.inr (zero_at0 hF zero_mem.2.2.2.2 (n := 4) (by decide))⟩
-  inTask := cell_zero0 hF proveImage_statics.inTask locals_ne.2.1
-  worker := cell_zero0 hF proveImage_statics.worker locals_ne.1
+  inTask := cell_zero0 hF proveImageAll_statics.inTask locals_ne.2.1
+  worker := cell_zero0 hF proveImageAll_statics.worker locals_ne.1
 
 /-- **Prove's loaded image** at the entry state. -/
 theorem loaded (hF : HostFacts G C) :
-    LoadedImage proveImage σ0 tbP (C scratchDtpoffLabel) stackE 1 argR 0#64 0 (mP G C) :=
+    LoadedImage proveImageAll σ0 tbP (C scratchDtpoffLabel) stackE 1 argR 0#64 0 (mP G C) :=
   ⟨link_ok hF, prove_fileAt (holds hF) hF.data hF.near, loader_at hF, held_apart hF, first_state hF⟩
 
 /-! ## The runtime and the process -/
@@ -496,7 +498,7 @@ theorem rtPre (hF : HostFacts G C) : RtPre (wrt 64) 64 σ0 (mP G C) := by
 
 theorem process_start (hF : HostFacts G C) : ProcessStart σ0 tbP (C scratchDtpoffLabel) (dP G C) where
   scratch := by
-    have hc : C scratchDtpoffLabel + 40 ≤ 160 := (hF.cell _ proveImage_statics.scratch).2
+    have hc : C scratchDtpoffLabel + 40 ≤ 160 := (hF.cell _ proveImageAll_statics.scratch).2
     have e : scratchCell tbP (C scratchDtpoffLabel) = BitVec.ofNat 64 (0x30000000 + C scratchDtpoffLabel) := by
       unfold scratchCell
       rw [← BitVec.ofNat_add]
@@ -540,9 +542,9 @@ end
 section
 variable [Host] {G C : Label → Nat}
 
-/-- **All clauses at Prove's entry, together**: one memory and one state, for the whole image `proveImage`. -/
+/-- **All clauses at Prove's entry, together**: one memory and one state, for the whole image `proveImageAll`. -/
 theorem entry_clauses (hF : HostFacts G C) (hf : RuntimeFits (wrt 64) 64) (hc : CContracts (wrt 64) 64 tbP) :
-    EntryClauses proveImage (wrt 64) σ0 tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) 64 stackE 1
+    EntryClauses proveImageAll (wrt 64) σ0 tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) 64 stackE 1
       wInput argR σ0.own 0#64 0 (mP G C) retE where
   input := ProverX64V3Clmul.Shim.InputAt.congr (d := dm) EntryLoaded.input_at fun p hp => by
     unfold argR at hp
@@ -596,7 +598,7 @@ theorem entry_clauses (hF : HostFacts G C) (hf : RuntimeFits (wrt 64) 64) (hc : 
 theorem entry_ready (hF : HostFacts G C) :
     ReadyState σ0 tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel)
       (OwnThread tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel)) (dP G C) :=
-  (loaded hF).ready proveImage_statics (process_start hF)
+  (loaded hF).ready proveImageAll_statics (process_start hF)
 
 end
 

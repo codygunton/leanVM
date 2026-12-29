@@ -242,7 +242,7 @@ theorem nxOf_eval (hpre : B.Pre (shape isXor)) {c : Cut2} {l : List (Nat × Nat)
 theorem celB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S)
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) celB
       (AtCelB isXor B) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨
       SiteIn (shape isXor) (sites isXor) B k 1 (gC 1) (cC 1) g st') st := by
   obtain ⟨hgh, hcom, j, hro, e57, e58, hcB, e70, e71, e72⟩ := hA.p
   have hc : (shape isXor).IsCut celB = true := by cases isXor <;> decide
@@ -281,7 +281,7 @@ theorem vA_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       PhaseF B (xOf isXor B j s) (s == 9) ph g st.data →
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx (.arith isXor)).gAt (xOf isXor B j s)) ∧
         L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨
       SiteIn (shape isXor) (sites isXor) B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hT, hph⟩ := hA.p
   have hv' := hv j hgh hcom hT hph
@@ -315,7 +315,7 @@ theorem vB_step (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
       PhaseF B (xOf isXor B j s) (s == 9) ph g st.data →
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx (.arith isXor)).gAt (xOf isXor B j s)) ∧
         L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨
       SiteIn (shape isXor) (sites isXor) B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hT, hph⟩ := hA.p
   have hv' := hv j hgh hcom hT hph
@@ -373,7 +373,7 @@ abbrev SiteInA (isXor : Bool) (B : Blk) (k s : Nat) (g : Nat → BitVec 64) (st 
 theorem gC_next (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (gC s)
       (AtSite (shape isXor) (sites isXor) B s 0) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨ SiteInA isXor B k (s + 1) g st') st := by
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨ SiteInA isXor B k (s + 1) g st') st := by
   have hc := (gC_cut isXor s).1
   have hv := gC_vl hpre hS8 h1 h8 hA
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 ∨ s = 7 ∨ s = 8) with
@@ -399,7 +399,7 @@ theorem gC_next (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
 theorem rC_next (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (rC s)
       (AtSite (shape isXor) (sites isXor) B s 3) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨ SiteInA isXor B k (s + 1) g st') st := by
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨ SiteInA isXor B k (s + 1) g st') st := by
   have hc := (rC_cut isXor s).1
   have hv := rC_vl hpre hS8 hA
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 ∨ s = 7 ∨ s = 8) with
@@ -425,7 +425,7 @@ theorem rC_next (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B
 theorem loC_next (hp : Placed code k) (hpre : B.Pre (shape isXor)) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     (hA : At2 k B.m0 8 (B.Out (shape isXor)) (fun _ _ => False) (loC s)
       (AtSite (shape isXor) (sites isXor) B s 4) g st) :
-    Eventually (B.tr (shape isXor)) (fun st' => AtStop st' ∨ SiteInA isXor B k (s + 1) g st') st := by
+    Eventually (B.tr (shape isXor)) (fun st' => B.Stp st' ∨ SiteInA isXor B k (s + 1) g st') st := by
   have hc := (loC_cut isXor s).1
   have hv := loC_vl hpre hS8 hA
   have hL := loC_cut isXor s

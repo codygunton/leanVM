@@ -47,18 +47,21 @@ theorem walkA_and {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} (h1 : walkO
     exact fun lf hl => ⟨h1 lf hl, h2 lf hl⟩
   · cases h1
 
-/-- **A leaf `leafA` accepts** is a stop call or the way on. -/
-theorem leafA_cases {stop : Stop} {B : Cut2} {ex : List Nat}
+/-- **A leaf `leafP` accepts** is a failed allocation's call, a panic's call, or the way on. -/
+theorem leafA_cases {rf : List (SBool × Bool) → Bool} {stop : Stop} {B : Cut2} {ex : List Nat}
     {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} {lf : Leaf}
-    (h : leafA stop B ex chk lf = true) :
-    (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∨
+    (h : leafP rf stop B ex chk lf = true) :
+    (failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true) ∨
       (lf.stop = stop ∧ chk (σOfX ex B lf.S) lf.conds lf.S = true) := by
-  unfold leafA at h
-  rw [Bool.or_eq_true] at h
-  rcases h with h | h
-  · left
-    rcases hs : lf.stop with i | _ | _ | _ | _ | _ | _ | _ <;> rw [hs] at h <;> try cases h
-    exact ⟨i, rfl, h⟩
+  unfold leafP at h
+  rw [Bool.or_eq_true, Bool.or_eq_true] at h
+  rcases h with (h | h) | h
+  · exact .inl (.inl h)
+  · split at h
+    · rename_i i hs
+      rw [Bool.and_eq_true] at h
+      exact .inl (.inr ⟨⟨i, hs, h.1⟩, h.2⟩)
+    · cases h
   · simp only [Bool.and_eq_true, beq_iff_eq] at h
     exact .inr h
 
@@ -120,11 +123,12 @@ abbrev stepsLog (a : BuildArgs) : Nat := a.layout.taus.toList.getD opKeccak 0
 theorem stepsOf_eq (a : BuildArgs) : stepsOf a = 2 ^ stepsLog a := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The `Layout`'s `taus[KECCAK]`** (ghost 49), the start's word. -/
-theorem start_taus (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_taus (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
     g 49 = BitVec.ofNat 64 (stepsLog a) := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -194,6 +198,26 @@ theorem cond580_lt {s : Nat} (hs : s < 64) (h49 : env.vars 49 = BitVec.ofNat 64 
   revert s
   decide +kernel
 
+/-- **`w580`'s panic** needs `steps` of `61` or more. -/
+theorem cond580_ge {s : Nat} (hs : s < 60) (h49 : env.vars 49 = BitVec.ofNat 64 s)
+    (h : cond580.eval env = false) : False := by
+  simp only [cond580, SBool.eval, Sym.eval, s49_eval (Nat.lt_trans hs (by decide)) h49, or_merge] at h
+  revert h
+  clear h49
+  revert hs
+  revert s
+  decide +kernel
+
+/-- **`w625`'s panic** needs `steps` of `60` or more. -/
+theorem cond625_ge {s : Nat} (hs : s < 60) (h93 : env.vars 93 = BitVec.ofNat 64 s)
+    (h : cond625.eval env = false) : False := by
+  simp only [cond625, SBool.eval, Sym.eval, h93] at h
+  revert h
+  clear h93
+  revert hs
+  revert s
+  decide +kernel
+
 end
 
 /-! ## The facts -/
@@ -206,7 +230,8 @@ def qB (g : Nat → BitVec 64) : BitVec 64 × Nat := (g 95, 8 * (g 94).toNat)
 /-- `q`'s length (`QLen`), the dangling `8` with no slot. -/
 def XQ (g : Nat → BitVec 64) : Prop := QLen g ∧ (g 94 = 0 → g 95 = 8)
 
-/-- `build`'s steps' ghosts: `steps` (93), `2^steps` (96), `8 · 2^steps` (97), `steps < 61`; and the memory's length's trailing zeros (100). -/
+/-- `build`'s steps' ghosts: `steps` (93), `2^steps` (96), `8 · 2^steps` (97), `steps < 61`; and the memory's length's
+trailing zeros (100). -/
 def StepsG (a : BuildArgs) (g : Nat → BitVec 64) : Prop :=
   g 93 = BitVec.ofNat 64 (stepsLog a) ∧ g 96 = BitVec.ofNat 64 (stepsOf a) ∧
     g 97 = BitVec.ofNat 64 (8 * stepsOf a) ∧ stepsLog a < 61 ∧ g 100 = UnOp.apply .ctz .W64 (g 24)
@@ -264,7 +289,8 @@ theorem NewB.of_malloc {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : 
 
 /-- `NewB` across a step that keeps the live blocks and the blocks handed out. -/
 theorem NewB.keep {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
-    (h : NewB σs m0 gb x L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live, y ∈ σ'.live) : NewB σs m0 gb x L σ' d' :=
+    (h : NewB σs m0 gb x L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live,
+        y ∈ σ'.live) : NewB σs m0 gb x L σ' d' :=
   h.imp id fun ⟨hb, hn⟩ => ⟨hb.keep hkb (hl _ hb.1.1.1), hn⟩
 
 /-- **A block not null** joins the blocks before it. -/
@@ -305,19 +331,48 @@ theorem ins_congr {a : BuildArgs} {g g' : Nat → BitVec 64} {j : Nat} (he : ∀
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **A walk of the allocations** whose leaves pass `walkOkS` and `f`. -/
 theorem walkS2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option Cut2} {res : Nat} (h1 : walkOkS A tgt res = true)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option Cut2} {res : Nat}
+        (h1 : walkOkS A tgt res = true)
     {f : Leaf → Bool} (h2 : walkA A f = true) {Q : MachineState → Prop}
     (cont : ∀ lf, leafOkS A tgt res (limS2 A) lf = true → f lf = true → ∀ st',
       lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st :=
   At2.walkOk hp hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
+
+/-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted by
+the arguments' facts. -/
+theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))
+    {tgt : Nat → Option Cut2} {res : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf}
+        (hl : leafOkS A tgt res lim lf = true)
+    {rf : List (SBool × Bool) → Bool}
+    (hs : failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
+    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
+    (hh : lf.Holds (A.envAt k g st.data) k st1) : Eventually (step1 Host.exe) Stp st1 := by
+  obtain ⟨hm, hc, hpc⟩ := hh
+  obtain ⟨d, hd, hi⟩ : ∃ i, lf.stop = .at i ∧ stopSites.contains i = true := hs.elim failLf_at (·.1)
+  have hrsp : lf.S.reg .rsp = some (.ptr 0 8) := by
+    rcases leafOkS_cases hl with ⟨i, hs', -, hrsp⟩ | ⟨i, B, hs', hi', -⟩ | ⟨B, hs', -⟩
+    · exact hrsp
+    · rw [hd] at hs'
+      cases hs'
+      rw [hi] at hi'
+      cases hi'
+    · rw [hd] at hs'
+      cases hs'
+  rw [hd] at hpc
+  rcases hs with hs | ⟨-, hs⟩
+  · exact fail_leaf a hp hA hrs hm hrsp hs hd hpc
+  · exact panic_leaf hp hA hrs hm hrsp (List.contains_iff_mem.mp hi) hpc (hrf _ hs hc)
 
 /-- The register a `malloc` leaf names, its value. -/
 theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d) {rdi : Sym}
@@ -326,30 +381,30 @@ theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env
   exact ⟨hm.regs _ _ h.1, h.2⟩
 
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : AtP rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st2) ∨ AtStop st2) st := by
-  refine walkS2 hp hA w574_ok gx574 fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
-  rcases leafOkS_cases hl with ⟨i, hs, hi, hrsp⟩ | ⟨i, B, hs, hi, -, -⟩ | ⟨B, hs, hB, hok, hcov⟩
-  · rw [hs] at hpc
-    exact (stop_leaf hp hA rfl hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h => .inr h
-  · rcases leafA_cases hf with ⟨j, hj, hj'⟩ | ⟨hj, -⟩ <;> rw [hs] at hj <;> cases hj
-    rw [hi] at hj'
-    cases hj'
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st2) ∨ Stp st2) st := by
+  refine walkS2 hp hA w574_ok gx574 fun lf hl hf st1 hh => ?_
+  rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
+  · exact (stop_leafA (a := a) hp hA rfl hl hst (fun _ h => Bool.noConfusion h) hh).mono fun _ h => .inr h
+  obtain ⟨hm, hc, hpc⟩ := hh
+  rcases leafOkS_cases hl with ⟨i, hs, -⟩ | ⟨i, B, hs, -⟩ | ⟨B, hs, hB, hok, hcov⟩
+  · rw [hstop] at hs
+    cases hs
+  · rw [hstop] at hs
+    cases hs
   · cases hB
-    rcases leafA_cases hf with ⟨j, hj, -⟩ | ⟨-, hchk⟩
-    · rw [hs] at hj
-      cases hj
     simp only [Bool.and_eq_true, List.isEmpty_iff] at hchk
     obtain ⟨hσ, hma⟩ := hchk
     obtain ⟨hrdi, hrsp⟩ := mallocA_regs hm hma
     rw [hs] at hpc
     refine (mallocS2 h hSr hmal (A := c574) (B := c578) (o := false) (i := false) (o' := false) (i' := false)
       rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (res := 98) (by decide) hA
-      (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) hm hpc hrsp (n := 864) (by rw [hrdi]; rfl) (by decide)
+      (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) hm hpc hrsp (n := 864)
+          (by rw [hrdi]; rfl) (by decide)
       hok hcov fun σ σ' st2 ⟨hq, hb⟩ hR' hkb hla hkl hnew => ?_).mono fun _ h => .inl h
     rw [hσ]
     have he : ∀ j < 96, gC [] [(.rax, 98)] [] (c574.envAt k g st.data) st2.data j = g j := fun j hj => by

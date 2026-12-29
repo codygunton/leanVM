@@ -1,7 +1,11 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.Body.Step
-public import ProverX64V3Clmul.Hints.Words
+public import NativeRustcX64.KeccakF.Bytes
+public import ProverX64V3Clmul.Runtime.Common
+public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.OnceSlot
+public import ProverAsm.Runtime.X64.GotSlots
 import ProverAsm.Heavy
 
 /-!
@@ -89,7 +93,7 @@ theorem byteOf_leWord (l : List UInt8) (o : Nat) {i : Nat} (hi : i < 8) :
 /-- The bytes of a word in memory. -/
 theorem byte_of_wordAt {d : DataMem} {a v : BitVec 64} (h : ProverAsm.Runtime.WordAt d a 8 v.toNat) {i : Nat}
     (hi : i < 8) : d.get? (a + BitVec.ofNat 64 i) = some (byteOf v i) := by
-  rw [ProverX64V3Clmul.Hints.get?_of_wordAt h hi, byteOf, Nat.pow_mul]
+  rw [ProverAsm.Runtime.WordAt.get? h hi, byteOf, Nat.pow_mul]
 
 theorem mem_constWords {w : Write} : ∀ {cs : List (Label × List UInt8)} {r : Nat}, w ∈ constWords r cs →
     ∃ j t o, cs[j]? = some t ∧ w = ⟨r + j, o, 8, .lit (leWord t.2 o)⟩ ∧ o + 8 ≤ t.2.length

@@ -22,6 +22,16 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-! ## The sponge's draws -/
 
+/-- The tag of a state `o` bytes into region `r` with no challenge waiting, as the environment loads it: zero. -/
+theorem load_tag_at [Kraken.Labels] {env : NativeRustcX64.Sym.Env} {r o : Nat} {s : Sponge}
+    (h : FsAt env.mem0 (env.base r + BitVec.ofNat 64 o) s) (hg : s.ground = none) : env.load r o 8 = 0 := by
+  obtain ⟨B, hB, hat⟩ := h
+  have h8 : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) (B.take 8) := fun i hi => by
+    rw [List.length_take] at hi
+    rw [hat i (by omega), List.getElem_take]
+  rw [take_tag hB hg] at h8
+  exact NativeRustcProverX64.Transcript.load_word h8
+
 /-- A draw with nothing grounding: `duplex`'s challenge and sponge. -/
 theorem sampled_none {s : Sponge} (h : s.ground = none) :
     sampled s = (challengeOf (duplexed s).state, duplexed s) := by

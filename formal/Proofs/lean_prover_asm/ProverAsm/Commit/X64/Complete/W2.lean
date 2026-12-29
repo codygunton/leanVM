@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
 /-!
 # `MerkleBuilder::complete`: the whole level's walks
 
-The walk from `c2` (`w2`): a zero `n`'s panic (`w2P`), no level to climb (the return) or the loop (`c5`); from
+The walk from `c2` (`w2`): a zero `n`'s panic (never taken), no level to climb (the return) or the loop (`c5`); from
 `c5` (`w5`) to the call of `hash_many_from_state_uninit`; from `c5r` (`w5r`) to the next level (`c5`) or the
 return; the edges' checks.
 -/
@@ -27,12 +27,8 @@ set_option Elab.async false
 @[expose] public section
 
 sym_walk w2 := run code (jumpTable code) cuts c2.i c2.S
-sym_walk w2P := run code (jumpTable code) cuts 181 w2.S0
 sym_walk w5 := run code (jumpTable code) cuts c5.i c5.S
 sym_walk w5r := run code (jumpTable code) cuts c5r.i c5r.S
-
-/-- The panic's state does not read the return address. -/
-theorem w2_noRet : stFree none w2.S0 = true := by decide +kernel
 
 theorem e2_exit : exitOk fsz c2.toCut w2.S1 (.var 16) limF = true := by decide +kernel
 

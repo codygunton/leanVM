@@ -77,12 +77,12 @@ theorem free_held (hC : Ctx 608 S [] σv m) (hSr : Sr + 608 ≤ S) (hfree : Free
   refine Eventually.mono (At2.call hA hm hpc (hfree σ n) hPc hi (P' := P') (H' := Hp σv m) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange p n a ∨ (st1.data.dmem.get? a).isNone) hok ?_)
     fun st2 h => ⟨_, h⟩
-  intro st2 ⟨⟨σ', hcase, _⟩, hdf2⟩
+  intro st2 ⟨⟨σ', hcase, hhk⟩, hdf2⟩
   obtain ⟨h0, -⟩ | ⟨-, hpost, hl2⟩ := hcase
   · exact absurd (hdi.symm.trans h0) hp0
   rw [hdi] at hpost hl2
   have hrt2 : RtOk rt σv m σ' st2.data := by
-    refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_,
+    refine ⟨⟨hpost.inv, hpost.apart, hpost.got⟩, fun a h => ?_, hrt1.hole.trans hhk,
       hpost.threads.1.trans hrt1.threads.1, hpost.threads.2.trans hrt1.threads.2⟩
     rcases hpost.owns a h with h | h | h
     · exact hrt1.own a h
@@ -187,9 +187,9 @@ variable (h : TailPre k rt S σv σ m out f tot pt pl st)
 include h
 
 theorem rt' : RtOk rt σv m σ m := by
-  obtain ⟨h1, h2, h3⟩ := h.rt
+  obtain ⟨h1, h2, -, h3⟩ := h.rt
   rw [h.mem] at h1
-  exact ⟨h1, h2, h3⟩
+  exact ⟨h1, h2, HoleKept.refl m, h3⟩
 
 theorem slot_mine' {i : Nat} (hi : i < 8) : Mine [] σv S m (gotAddr "free" + BitVec.ofNat 64 i) :=
   slot_mine h.ctx h.rt' hi (h.slot i hi)

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.FillJob.Block.Checks
 public import ProverAsm.Layout.FillJob.Jump.Facts
 public import ProverAsm.Layout.FillJob.Jump.Walks
 public import ProverAsm.Layout.FillJob.Block.ClmulLeaf
@@ -17,8 +18,8 @@ public meta import ProverAsm.Layout.FillJob.Jump.Walks
 or a cut of smaller measure, by steps within the block's `Rd` and `Wr` (`Blk.tr`). `Start J`, the block's start. What
 the steps share, on the fills' shared layer (`Block.Cut`, `Block.ClmulLeaf`):
 
-- `walkJ`: a cut's walk; `stop_leaf`, `stop897`: a leaf at a panic block (`931`, `943`: `panic_bounds_check`; `897`:
-  `panic_fmt`) reaches a stop entry;
+- `walkJ`: a cut's walk; `panic_leaf`, `stop897`: a leaf at the panic of the `pc`'s check (`931`) or of the `Op`'s
+  (`897`) reaches a stop, unless the rows' instructions refute it; `no_panic`: `TABLES`' bound checks never fail;
 - `reads_same`, `rd_leaf`, `common_leaf`, `buf_leaf`: the bytes the claims read, `Common` and the buffer after a leaf;
 - `lut_loads`: the product's lookup; `inv_call`: a call of `F64::inv` from a cut to the cut after it.
 -/
@@ -32,7 +33,7 @@ open ProverAsm.Layout.FillJob.Block
 open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff keep regs FrameAt)
 open ProverAsm.Contract.Layout.F64Inv (InvTablesSpecR InvTablesPost invTables)
 open ProverAsm.Bus.X64.LayoutTables (tablesAt_below)
-open ProverAsm.Model.Witness.Tables (Buf)
+open ProverAsm.Model.Witness.Tables (Buf runRows)
 open LeanVM.Parameters (K)
 
 set_option Elab.async false
@@ -43,6 +44,7 @@ set_option Elab.async false
 structure Start [Kraken.Labels] (J : Job) : Prop where
   pre : J.Pre shape
   s8 : 8 ≤ J.S
+  stops : J.Stops
 
 section
 variable [Host]
@@ -201,27 +203,41 @@ theorem kWord_inj {a b : K} (h : kWord a = kWord b) : a = b := by
 
 /-! ## The panic blocks -/
 
-/-- **The `panic_bounds_check` blocks** (`931`, `943`) are stop calls. -/
-theorem stop_site (hp : Placed code k) {d : Nat} (hd : d = 931 ∨ d = 943) : StopAt shape J k d := by
-  rcases hd with rfl | rfl
-  · exact stopAt hp wS931 fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩
-  · exact stopAt hp wS943 fun lf hlf => by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩
+/-- **The `panic_bounds_check` block of the row's checks** (`931`) is a stop call. -/
+theorem stop_site (hp : Placed code k) : StopAt shape J k 931 :=
+  stopAt hp wS931 fun lf hlf => by
+    simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩
 
-/-- **A leaf at a `panic_bounds_check` block** (`931`, `943`), RSP 8 into the frame region: a stop. -/
-theorem stop_leaf (hp : Placed code k) (hJ : Start J) (hc : RowCut c) (hA : At2 k J.m0 8 J.Out H0 c P g st)
-    (hm : Match (c.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8)) {d : Nat}
-    (hd : d = 931 ∨ d = 943) (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (J.tr shape) AtStop st' :=
-  Block.stop_leaf hJ.pre hJ.s8 hc hA hm hrsp (stop_site hp hd) hpc
+/-- **A leaf at the panic of the `pc`'s check** (`931`), RSP 8 into the frame region, refuted by the rows' instructions:
+a stop. -/
+theorem panic_leaf (hp : Placed code k) (hJ : Start J) (hc : RowCut c) (hA : At2 k J.m0 8 J.Out H0 c P g st)
+    (hm : Match (c.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
+    (hpc : st'.pc = Host.addrOf (k + 931)) (hx : OpsFit J.a.trace J.a.prog → False) :
+    Eventually (J.tr shape) J.Stp st' :=
+  Block.panic_leaf hJ.stops hJ.pre hJ.s8 hc hA hm hrsp (stop_site hp) hpc hx
 
-/-- **The `Op`'s load's leaf at `panic_fmt`'s block** (`897`, an `Op` that is no `JUMP`): a stop. -/
+/-- **The `Op`'s load's leaf at `panic_fmt`'s block** (`897`, an `Op` that is no `JUMP`), refuted by the rows'
+instructions: a stop. -/
 theorem stop897 (hp : Placed code k) (hJ : Start J) (hc : RowCut cO) (hA : At2 k J.m0 8 J.Out H0 cO P g st)
-    (hm : Match (cO.envAt k g st.data) wO.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + 897)) :
-    Eventually (J.tr shape) AtStop st' :=
+    (hm : Match (cO.envAt k g st.data) wO.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + 897))
+    (hx : OpsFit J.a.trace J.a.prog → False) : Eventually (J.tr shape) J.Stp st' :=
   have hin := cut_in hJ.pre hJ.s8 hc hA
   (panic_walkR (J.lift shape) hp hA.wf wO0_free wP897 hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
-    fun _ h => ⟨_, by simp [stopEntries], h⟩
+    fun st h => hJ.stops.ok.elim (fun h => (hx h).elim) fun hs => hs st ⟨_, by simp [stopEntries], h⟩
+
+omit [Host] in
+/-- The row's `pc` is in the program and its instruction a `JUMP`, where the rows' are right. -/
+theorem row_op (hf : OpsFit J.a.trace J.a.prog) {j : Nat} (hj : j < J.len) :
+    (J.r j).pc < J.a.prog.size ∧ ∃ c d f, J.a.prog.getD (J.r j).pc default = .jump c d f :=
+  hf .jump (J.t * runRows + j) (by have := hj; simp only [Job.len, blen] at this; simp only [fillRows]; omega)
+
+/-- **The bound checks of `TABLES`' buffers never fail**, at a cut. -/
+theorem no_panic (hJ : Start J) (hc : RowCut c) (hC : Common J g st.data) {e hi : Sym} {x : Nat}
+    (he : e.eval (c.envAt k g st.data) = BitVec.ofNat 64 x)
+    (hh : hi.eval (c.envAt k g st.data) = BitVec.ofNat 64 (x / 2 ^ 16)) (hx : x < 2 ^ 32) {cs : List (SBool × Bool)}
+    (hcs : CondsOk (c.envAt k g st.data) cs) (h : tblStop e hi cs = true) : False :=
+  let ⟨h0, h1⟩ := tables_lens (k := k) (st := st) hJ.pre hJ.s8 hc (hC.2.2 22 (by decide)) hC.1.1
+  tbl_dead h0 h1 he hh hx hcs h
 
 /-! ## `F64::inv` -/
 

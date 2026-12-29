@@ -551,7 +551,7 @@ theorem next_ok (h : SlPre st m0) {m m' : MachineData} {L w : Nat} (hs : SlOk m0
 
 /-- The slice's end, from its start `m0`. -/
 def SlEnd [Host] (k : Nat) (st : BitVec 64) (m0 : MachineData) (s : MachineState) : Prop :=
-  (s.pc = Host.addrOf (k + 372) ∧ BlSlicePost st m0 s.data) ∨ AtStop s
+  s.pc = Host.addrOf (k + 372) ∧ BlSlicePost st m0 s.data
 
 end
 
@@ -615,8 +615,8 @@ theorem slice_loop (hp : Placed code k) (h : SlPre st m0) :
       simp only [Bool.not_eq_false', decide_eq_true_eq] at hc'
       obtain ⟨-, -, -, -, hsp, hbp, -, -, hW, hz⟩ := common80_iff c2
       obtain ⟨hzero, hsame, hkept⟩ := leaf_mem h hs hwf hm hW hz
-      refine .done _ (.inl ⟨hpc', ?_, (hm.regs .rbp _ hbp).trans hs.rbp, hm.df.trans hs.df,
-        fun j hj ↦ ?_, hsame, hkept⟩)
+      refine .done _ ⟨hpc', ?_, (hm.regs .rbp _ hbp).trans hs.rbp, hm.df.trans hs.df,
+        fun j hj ↦ ?_, hsame, hkept⟩
       · refine (hm.regs .rsp _ hsp).trans ?_
         show (env80 s.data st L w).base 0 + BitVec.ofInt 64 0 = _
         rw [env80_base0, hs.rsp]

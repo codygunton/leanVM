@@ -24,7 +24,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 LeanVM.Parameters
 
 /-! ## `drop_glue::<Trace>` -/
 
-theorem mem_of_foldl_erase {b : BitVec 64 × Nat} :
+private theorem mem_of_foldl_erase {b : BitVec 64 × Nat} :
     ∀ (bs l : List (BitVec 64 × Nat)), b ∈ bs.foldl List.erase l → b ∈ l
   | [], _, h => h
   | _ :: bs, _, h => List.mem_of_mem_erase (mem_of_foldl_erase bs _ h)
@@ -43,8 +43,8 @@ variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat}
 runtime).
 The trace's 224 bytes have no held byte and its blocks are none of the hidden ones. The live blocks at the return are
 those of the call without the trace's. -/
-theorem dropTrace_held (h : DropTraceSpec (rt.hold H) S) (σ : RtState) :
-    SpecOrStop (Kraken.label! dropTraceLabel) (fun m ↦ DropTracePre rt S σ m ∧ HeldAt H S σ m ∧
+theorem dropTrace_held (h : DropTraceSpecNoStop (rt.hold H) S) (σ : RtState) :
+    Spec (Kraken.label! dropTraceLabel) (fun m ↦ DropTracePre rt S σ m ∧ HeldAt H S σ m ∧
         (∀ i < 224, ¬ H.F (reg m .rdi + BitVec.ofNat 64 i)) ∧ ∀ b ∈ traceBlocks m.dmem (reg m .rdi), b ∉ H.L)
       (fun m m' ↦ ∃ σ', RtPostRel rt S σ σ' (InRegions (traceBlocks m.dmem (reg m .rdi)))
           (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' ∧ (∀ b ∈ σ'.live, b ∈ σ.live) ∧
@@ -57,7 +57,7 @@ theorem dropTrace_held (h : DropTraceSpec (rt.hold H) S) (σ : RtState) :
     · exact hF.vis r (h6 r hr).1 (hv r hr) i hi hf
   refine (h (σ.hold H) m ⟨h1.hold hF, h2, h3, h4, hreg,
     fun b hb ↦ ⟨mem_hold.mpr ⟨(h6 b hb).1, hv b hb⟩, (h6 b hb).2⟩⟩).mono
-    fun _ hs ↦ hs.imp_left fun ⟨a, b, σ', p1, p2, p3⟩ ↦ ?_
+    fun _ ⟨a, b, σ', p1, p2, p3⟩ ↦ ?_
   obtain ⟨r, rfl, hr, hH⟩ := RtPostRel.unhold p1 hF
   refine ⟨a, b, r, hr, fun b hb ↦ ?_, fun b hb hn ↦ ?_, p3.1, hH⟩
   · by_cases hL : b ∈ H.L

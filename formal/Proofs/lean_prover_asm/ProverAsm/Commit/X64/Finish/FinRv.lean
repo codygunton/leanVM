@@ -47,11 +47,11 @@ theorem handed_not (h : FinishPre rt S lanes σ0 st np up ups fp m0) {a : BitVec
     · exact hm.not_unm ha
     · exact hm.2.2.2 ha
 
-/-- **At `rv`**: the tail call with the new buffer, or `handle_error`. -/
-theorem frv_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
+/-- **At `rv`**: the tail call with the new buffer, or `handle_error` when the allocation failed. -/
+theorem frv_step {Full : Prop} (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
     (hdrop : DropSpec rt S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt σ0 st np fp m0) g s) :
-    Eventually (step1 Host.exe) (FDone rt S σ0 st np up ups fp m0) s := by
+    (hA : AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt Full σ0 st np fp m0) g s) :
+    Eventually (step1 Host.exe) (FDone rt Full S σ0 st np up ups fp m0) s := by
   have hrt := fpre_rt h
   have hX : ∀ a, Xf st np a → ¬scratchRet m0 S a := fun a => xf_off h
   obtain ⟨hdf, h24, h26, h27, h28, hfin, ⟨f, nf, hfp⟩, σ1, hσ, hth, hcase⟩ := hA.p
@@ -70,12 +70,22 @@ theorem frv_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups
   have hb2 : (fRv.envAt k g s.data).regions[2]? = some (reg m0 .rsi, 328) := by
     show some (g 4, 328) = _; rw [h4]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wfRv ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun s' ⟨hm, hc, hpc⟩ => ?_, fun s' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨_, by simp [stopEntries], hpc.1⟩),
-    trivial⟩
+  refine ⟨fun s' ⟨hm, hc, hpc⟩ => ?_, fun s' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  rotate_left
+  · -- the null block
+    have h23 : g 23 = 0 := by
+      have hc1 := hc.1
+      simp only [SBool.eval, Sym.eval, and64, eq64, Bool.not_eq_eq_eq_not, Bool.not_false, beq_iff_eq] at hc1
+      exact hc1
+    have hF : Full := hcase.elim (fun h => h.2.1) fun h => absurd h23 h.1
+    have hrdi : reg s'.data .rdi ≠ 0 := by
+      rw [show reg s'.data .rdi = _ from hm.regs .rdi _ rfl]
+      simp [Sym.eval]
+    exact .done _ (.inr ⟨⟨_, by simp [stopEntries], hpc.1⟩, .inl ⟨hF, .inr ⟨hpc.1, hrdi⟩⟩⟩)
   have hc1 := hc.1
   simp only [SBool.eval, Sym.eval, and64, eq64, Bool.not_eq_true', beq_eq_false_iff_ne] at hc1
   have h23 : g 23 ≠ 0 := hc1
-  rcases hcase with ⟨h0, -⟩ | ⟨-, hl1, hby, hnw, hal, hhand⟩
+  rcases hcase with ⟨h0, -, -⟩ | ⟨-, hl1, hby, hnw, hal, hhand⟩
   · exact absurd h0 h23
   have hlen := lenOf_pos (fpre_b h)
   obtain ⟨e1, e2, e3, e4⟩ := At2.tail_rt hA hm (lim := [(1, 0, 40)]) (by decide +kernel)

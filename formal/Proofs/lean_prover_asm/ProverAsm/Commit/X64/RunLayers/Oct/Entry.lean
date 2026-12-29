@@ -39,8 +39,13 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 theorem pre_nums (h : OctPre S a m0) :
     a.N ≤ 63 ∧ a.layer + 2 < a.N ∧ a.gb < 2 ^ a.layer ∧ a.sub < 2 ^ 64 ∧ a.nb < 2 ^ 64 ∧
       a.e < 2 ^ 64 ∧ a.n < 2 ^ 64 ∧ (a.b + 1) * a.be ≤ a.bufLen ∧ 8 * a.bufLen < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, h1, h2, h3, h4, h5, h6, h7, -, h8, h9, -⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+
+/-- The block has words. -/
+theorem pre_pos (h : OctPre S a m0) : 0 < a.e * a.n := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := h
+  exact h
 
 /-! ## From the entry to `c10` -/
 

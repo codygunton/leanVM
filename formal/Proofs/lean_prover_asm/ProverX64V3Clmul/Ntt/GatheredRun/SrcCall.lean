@@ -458,8 +458,7 @@ theorem srcLayers_run [κ.Win] {k back bl t : Nat} {buf srcp : BitVec 64} {xs : 
     rfl
   rw [es] at R
   refine Eventually.monoR R fun s hs => ?_
-  rcases hs with hs | ⟨p1, p2, P⟩
-  · exact .inl (T.stop s hs)
+  obtain ⟨p1, p2, P⟩ := hs
   · refine .inr ⟨p1.trans C.ret, p2.trans (by rw [hsp]), P.df, P.saved.1, P.saved.2, P.same.mono fun q hq => ?_,
       GroupOut.of_bytes fun r hr l hl => ?_⟩
     · rcases hq with hq | hq

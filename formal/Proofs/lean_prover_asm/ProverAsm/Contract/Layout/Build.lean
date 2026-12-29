@@ -115,14 +115,15 @@ def KrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Kro
     ProverAsm.Runtime.WordAt d (off a 152) 8 r.fill.toNat ∧ U32At d (off a 160) r.pc ∧ U32At d (off a 164) r.fp ∧
     U32At d (off a 168) r.bytecodeRead
 
-/-- **A `Vec<u32>` at `a`**, its buffer at `ptr`, `len` elements: as `VecAt`, but the buffer has the alignment of a `u32`, `4`
-(`calloc` aligns a block of one `u32` no more, and an empty `Vec<u32>` has the dangling pointer `4`). -/
+/-- **A `Vec<u32>` at `a`**, its buffer at `ptr`, `len` elements: as `VecAt`, but the buffer has the alignment of a
+`u32`, `4`. The allocator's contract (`MallocAligned`) promises no more than this for a block of one `u32`. A
+`Vec<u32>` of capacity `0`, as `Vec::new` makes it, has the dangling pointer `4`. -/
 def Vec32At (d : DataMem) (a ptr : BitVec 64) (len : Nat) : Prop :=
   ∃ cap, UsizeAt d a cap ∧ UsizeAt d (off a 8) ptr.toNat ∧ UsizeAt d (off a 16) len ∧ len ≤ cap ∧
     cap < 2 ^ 63 ∧ ptr ≠ 0 ∧ ptr.toNat % 4 = 0
 
 /-- `cpu::trace::Trace` at `a`, 224 bytes: the six tables' rows at `0`, `32`, …, `160`, `bytecode_count` (a
-`Vec<u32>`) at `192`, `counts` at `216`. -/
+`Vec<u32>`, `Vec32At`) at `192`, `counts` at `216`. -/
 def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.Trace) (bytecodeCount : Array Nat)
     (counts : Nat) : Prop :=
   RowsAt 24 XrowAt d a tr.xor ∧ RowsAt 24 XrowAt d (off a 32) tr.mul ∧ RowsAt 16 SrowAt d (off a 64) tr.set ∧
@@ -400,6 +401,10 @@ def ShiftsFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
   L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ L.taus.toList.getD opKeccak 0 < 64 ∧
     ∀ c p, L.placements.getD c none = some p → p.variableCount < 64
 
+/-- **Each table's height fits a shift**: `1 << taus[t]` of a table's fill does not wrap around. `ShiftsFit` says it of
+`KECCAK` alone. A layout of `layout_of` has it (`tausFit_of_layoutOf`). -/
+def TausFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop := ∀ t < 6, L.taus.toList.getD t 0 < 64
+
 /-- **Each table's placed columns are over its height**: a placed column `i` of table `t` has `taus[t]` variables
 (`stacked_placements` at `column_kappas`), so `split_stack` hands it `2^{taus[t]}` slots, the height its fill
 asserts. -/
@@ -516,8 +521,8 @@ def LayoutOff (loc : BuildLoc) (a : BuildArgs) (m : MachineData) : Prop :=
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
-writes: the execution's 296 bytes, the steps' `Blocks`, the trace's blocks (`traceBlocks`, which the jobs read), the vtables (`buildVtables`),
-    the `tls_index` (which the linker may share with a worker's
+writes: the execution's 296 bytes, the steps' `Blocks`, the trace's blocks (`traceBlocks`, which the jobs read), the
+vtables (`buildVtables`), the `tls_index` (which the linker may share with a worker's
 start: the frame's `ro`), and the tables and constants (`rod`: a dispatch's claims read them while the threads run);
     and from
 `g_pow`'s `TABLES`: its own static, `.data._RNvNvNtCsd8h9mZOP97a_3isa7program5g_pow6TABLES`
@@ -574,8 +579,8 @@ at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` do
 fill has 16 tasks or more and dispatches; `TABLES`' buffers
 and the trace's heap blocks hold no byte of the pool's memory and of its threads' (`BlocksOffPool`); and the layout's
 placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
-frame, is data memory that does not wrap around and holds inputs off the frame; and the layout's heap bytes are off the blocks that the
-fragment frees (`LayoutOff`), so that the `Witness` holds the layout after them;
+frame, is data memory that does not wrap around and holds inputs off the frame; and the layout's heap bytes are off the
+blocks that the fragment frees (`LayoutOff`), so that the `Witness` holds the layout after them;
 and no byte of the hole is data memory (`HoleUnmapped`). -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
@@ -598,8 +603,9 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   let rot := tableRegions ts ++ [(addrOf gPowersConst, 16)]
   let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++ tbs ++
-      (vt ++ rod) ++ [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes
+      (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++ tbs ++ (vt ++ rod) ++
+        [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
     RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
@@ -699,6 +705,49 @@ def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   BuildPostRt rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
 
+/-- **`BuildPostRt` with `TABLES` as at the start**: the clause on the memory that changes does not list the 56 bytes of
+`TABLES`, which is built at the start. `BuildPostRtTabs.toPost` gives `BuildPostRt`. -/
+def BuildPostRtTabs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
+  ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧
+      (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), ∀ i < T, b ≠ lineBlock (lines' i)) ∧
+      TablesApart S T wp { sc with lines := lines' } (traceBlocks m'.dmem (loc.trace m)) m') ∧
+    KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
+    ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
+      InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
+    (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
+    TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+    traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
+    (∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)) ∧
+    (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
+    Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧
+    ∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
+      ProverAsm.Statement.WitnessAt (fun _ ↦ True) m'.dmem (loc.witness m) w.q.toList
+        (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList)) (fun d p ↦ LayoutAt d p a.layout)
+        a.mem.len.log2 (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth
+        a.trace.keccak.size
+
+/-- `BuildPostRtTabs`, and the hole left alone (`HoleKept`). -/
+def BuildPostTabs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
+  BuildPostRtTabs rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
+
+/-- The build's result from the form that says that `TABLES` does not change. -/
+theorem BuildPostRtTabs.toPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m m' : MachineData}
+    (h : BuildPostRtTabs rt S σ T pool wp cell tb sc loc a m m') :
+        BuildPostRt rt S σ T pool wp cell tb sc loc a m m' := by
+  obtain ⟨σ', c, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  exact ⟨σ', c, h1, h2, h3, h4, h5, h6, h7, h8, h9, fun q hq ↦ h10 q fun hx ↦
+    hq (hx.imp_right fun hx ↦ hx.imp_right fun hx ↦ hx.imp_right .inl), h11⟩
+
+theorem BuildPostTabs.toPost [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m m' : MachineData}
+    (h : BuildPostTabs rt S σ T pool wp cell tb sc loc a m m') : BuildPost rt S σ T pool wp cell tb sc loc a m m' :=
+  ⟨h.1.toPost, h.2⟩
+
 /-- `core::ptr::drop_glue::<cpu::trace::Trace>`. -/
 def dropTraceLabel : Label :=
   "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5trace5TraceEBH_"
@@ -725,6 +774,10 @@ def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' 
 `536(%rsp)`). -/
 def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+
+/-- **`DropTraceSpec` with no stop**: the drop only frees. -/
+def DropTraceSpecNoStop [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
 
 /-- **`layout::build` and `drop(exec)` inlined into `cpu::prove_execution`**, from `.LBB325_19` (directive `118`,
 assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, line 102975), with the state

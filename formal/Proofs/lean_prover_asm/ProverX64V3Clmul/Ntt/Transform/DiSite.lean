@@ -50,7 +50,7 @@ public section
 theorem lone_barFix [Kraken.Labels] {rt : Runtime} {S off : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {e : MachineData} {job : Job}
     (R : LoneRoom rt S tbs off cell σ lines e) : BarFix (loneDisp rt S tbs off job cell σ lines e) := by
-  have E := R.entryOk (job := job)
+  have E := R.entryOk (job := job) (stop := AtStop)
   refine ⟨fun q hq => ?_, fun q hq => ?_, fun l hl hne q hq => (R.got_free hl hne hq).2.2.2.1⟩
   · obtain ⟨h1, h2, h3, h4⟩ := E.bar q hq
     exact ⟨fun h => h1 (.inr h), h2, h3, h4⟩
@@ -181,7 +181,7 @@ theorem Call.ip_run (L : c.LateM it σ ls e.dmem) (hp : Pre c)
     · have hsym : l ∈ runtimeSyms ∧ l ≠ "__tls_get_addr" := by
         simp only [ProverX64V3Clmul.Ntt.GatheredRun.GJob.gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
         rcases hl with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp [runtimeSyms], by decide⟩
-      obtain ⟨a1, a2, a3, a4, a5⟩ := R.got_free (job := c.deepJob) hsym.1 hsym.2 hx
+      obtain ⟨a1, a2, a3, a4, a5⟩ := R.got_free (job := c.deepJob) (stop := AtStop) hsym.1 hsym.2 hx
       exact ⟨a1, a2, fun h => a3 (src_iff.1 h), a4, a5⟩
 
 /-- **The deep pass's closure on this thread**, from its entry on all tasks to a stop, or to its return. -/

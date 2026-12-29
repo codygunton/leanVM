@@ -63,8 +63,7 @@ variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
 
 /-- The cuts `c492`'s walk reaches, below the measure `M`. -/
 def After492 (k S : Nat) (a : OctArgs) (m0 : MachineData) (M : Nat) (st : MachineState) : Prop :=
-  Fin S a m0 st ∨
-    (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c540 (P540 S a m0 false) g st ∧ μLane 2 a g < M) ∨
+  (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c540 (P540 S a m0 false) g st ∧ μLane 2 a g < M) ∨
     (∃ g, At2 k m0 48 (OutB S a m0) (HB a) c515 (P540 S a m0 true) g st ∧ μLane 2 a g < M)
 
 set_option maxHeartbeats 1000000 in
@@ -80,17 +79,11 @@ theorem c492_step (C : OConf tr Rd Wr S a m0)
   have hnw : a.n < 2 ^ 64 := (pre_nums h).2.2.2.2.2.2.1
   have hR := su_R h (B := (c492 s).toCut) rfl hA.fixed hG (g' := g) fun _ _ => rfl
   let E := (c492 s).envAt k g st.data
-  have hR4 : E.regions[4]? = some (fBase 1384 m0, 1384) := by
-    show ((c492 s).regions g)[4]? = _
-    rw [hR]
-    rfl
   have h76 : E.vars 76 = BitVec.ofNat 64 c := hL.2.2.1
-  have hstop : ∀ {i ret : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label},
-      run code jt [] i (pcut i ret).S = some [⟨cs, S', .call l ret⟩] →
-      l ∈ stopEntries → ∀ {Sy : SState} {st' : MachineState}, Match E Sy st'.data →
-      st'.pc = Host.addrOf (k + i) → Sy.reg .rsp = some (.ptr 4 8) →
-      Eventually tr (After492 k S a m0 (μLane 1 a g)) st' :=
-    fun hw hl _ _ hm hpc hrsp => (su_stop C h hS hp hA hR4 hm hw hl hpc hrsp).monoR fun _ h => .inl (.inr h)
+  have h47 : g 47 = BitVec.ofNat 64 a.n := hPS.2.2.1
+  have h76' : g 76 = BitVec.ofNat 64 c := h76
+  have hd7 := dead_nult (add_val h76' (y := BitVec.ofNat 64 7) rfl) h47 hnw (by omega)
+  have hd8 := dead_ugt (add_val h76' (y := BitVec.ofNat 64 8) rfl) h47 hnw hc
   -- the leaf into the loads, `σ` the chunks' ghosts from `94` on
   have leaf : ∀ {σ : List (Nat × Sym)} {B : Cut2} {Sy : SState} {st' : MachineState}
       {Q : (Nat → BitVec 64) → MachineData → Prop}, (∀ q ∈ σ, 94 ≤ q.1) →
@@ -132,18 +125,18 @@ theorem c492_step (C : OConf tr Rd Wr S a m0)
     refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w492n
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
         trivial, trivial⟩ ?_
-    refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2955 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.inl (Lone.At2.split (leaf (by decide) (by decide) hm hpc
+    refine ⟨fun _ ⟨_, hc', _⟩ => (hd7 hc'.1).elim,
+      fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (Lone.At2.split (leaf (by decide) (by decide) hm hpc
         e492n c492n rfl rfl rfl rfl rfl (fun h => nomatch h) fun g' hP hL' hsl' hch hsg hr e57 e76 =>
-          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩)))),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
+          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩))),
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
       fun st' ⟨hm, hc', hpc⟩ => ?_, trivial⟩
     obtain ⟨-, -, -, -, -, -, -, -, c59, -⟩ := hc'
     exact absurd ((and_zero _ c59).mp h59) (by simp)
@@ -165,20 +158,20 @@ theorem c492_step (C : OConf tr Rd Wr S a m0)
     refine At2.walkR C.lift hp hA (in14 C h hS hR (by decide)) (cuts := cuts) (jt := jt) w492s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
         trivial, trivial⟩ ?_
-    refine ⟨fun st' ⟨hm, _, hpc⟩ => hstop wP2955 (by simp [stopEntries]) hm hpc (by decide),
+    refine ⟨fun _ ⟨_, hc', _⟩ => (hd7 hc'.1).elim,
       fun st' ⟨hm, hc', hpc⟩ => ?_,
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => hstop wP2950 (by simp [stopEntries]) hm hpc (by decide),
-      fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.inr (Lone.At2.split (leaf (by decide) (by decide) hm hpc
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun _ ⟨_, hc', _⟩ => (hd8 hc'.1).elim,
+      fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (Lone.At2.split (leaf (by decide) (by decide) hm hpc
         e492s c492s rfl rfl rfl rfl rfl (fun _ => ⟨p, len, hs, hsrc⟩)
         fun g' hP hL' hsl' hch hsg hr e57 e76 =>
-          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩)))),
+          ⟨hP540 g' _ hP hL' hsl' hch hsg hr, hlt g' e57 e76⟩))),
       trivial⟩
     · obtain ⟨c59, -⟩ := hc'
       exact absurd (h59.symm.trans ((and_zero _ c59).mpr rfl))

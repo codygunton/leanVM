@@ -68,7 +68,7 @@ theorem le_cond [Kraken.Labels] (env : Env) (a b : Sym) :
       simp [h, h', this]
 
 /-- The buffer's capacity is a word. -/
-theorem he_cap_lt [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop} (he : EntryHyp c x R) :
+theorem he_cap_lt [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop} (he : EntryBase c x R) :
     c.cap < 2 ^ 64 := by
   have := (he.output.2.2.1.2 1 (by simp)).1
   simpa using this
@@ -78,7 +78,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
   {R : BitVec 64 → Prop} {r : Run}
 
 /-- **The output's capacity word** at a cut past `start`. -/
-theorem out_cap (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem out_cap (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
@@ -94,7 +94,7 @@ theorem out_cap (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
     rw [addr_add, outp_kept he hA0 hA2 hdirty hA (by omega)]
 
 /-- **The output's buffer word** at a cut past `start`. -/
-theorem out_buf (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
+theorem out_buf (he : EntryBase c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :

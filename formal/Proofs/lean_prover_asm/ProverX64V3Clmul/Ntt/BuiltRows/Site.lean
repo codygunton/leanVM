@@ -203,7 +203,7 @@ structure Shape : Prop where
   pos : 0 < x.lanes
   fits : x.lanes * 2 ^ x.dim ≤ 2 ^ 61
   srcLen : x.srcLen ≤ 2 ^ 61
-  cnt : x.cnt ≤ 2 ^ 57
+  cnt : x.cnt < 2 ^ 58
   task : ∀ i < x.cnt, x.TaskOk i
 
 end BrArgs

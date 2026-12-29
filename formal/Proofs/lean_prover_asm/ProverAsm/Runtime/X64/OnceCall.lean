@@ -11,9 +11,10 @@ public import ProverAsm.Commit.X64.Twiddle
 /-!
 # The pinned `Once::call` meets its contract
 
-`onceCallState_spec`: from the pinned code (`Isa.OnceCall.code`), in the sequential view (the word `3` or `0` at the
-entry), `OnceCallStateSpec`, for every runtime and every set of states where the closure's run may end. No contract
-of the C library is used: from these words the code calls neither `syscall` nor `__errno_location`.
+`onceCallState_spec`: if a host places the pinned code (`Isa.OnceCall.code`), then `OnceCallStateSpec` holds on it: in the
+sequential view (the word `3` or `0` at the entry), for every runtime and every set of states where the closure's run may end.
+The closure's own run is a hypothesis of that contract. No contract of the C library is used: from these words the code calls
+neither `syscall` nor `__errno_location`.
 `onceCall_spec` is its case of a closure that leaves the state's word at `0`: `OnceCallSpec`, the call stopping only
 where its closure does.
 
@@ -32,9 +33,9 @@ place and apartness, the `call_mut` word's value, place and apartness from the f
 among them. It holds because this is the run of one thread, in which nobody else writes the word. Another thread can
 find the word `1` while the closure runs; it then sets `QUEUED` (`4`), waits, and is woken by the initializer's
 wake. It can also win the `lock cmpxchgl` from `3` first, after which this call is the one that waits. Those runs start
-from, or pass through, words that `OncePre` excludes. `Runtime/X64/OnceMoves.lean` has the code's runs for the pool's
-moves (the begin, the publication with or without a caller that waits, the return on a COMPLETE word), and
-`Runtime/X64/OnceWait.lean` those of a caller that waits, up to the futex wait and from its return.
+from, or pass through, words that `OncePre` excludes, and no theorem of this module is about them.
+
+That a linked prover places this code, and that `OncePre` holds at the prover's calls, are not proved here.
 -/
 
 namespace ProverAsm.Runtime.OnceWalk
@@ -403,7 +404,7 @@ theorem zero_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
   show rspOf m - 112#64 + BitVec.ofInt 64 120 = _
   bv_omega
 
-/-- **`Once::call` meets `OnceCallStateSpec`**, from its pinned code. -/
+/-- **`Once::call` meets `OnceCallStateSpec`** on a host that places its pinned code. -/
 theorem onceCallState_spec (hp : NativeRustcX64.Placed OnceCall.code k) : OnceCallStateSpec rt S := by
   intro Stp σ f P Q hcl m ⟨hP, hpre⟩
   rcases hpre.2.2.2.1 with h3 | h0
@@ -442,7 +443,7 @@ theorem onceCall_of_state (h : OnceCallStateSpec rt S) : OnceCallSpec rt S := by
   obtain rfl : w = 0 := hsr.2.2.2.1.2.symm.trans (state_kept hcb hret).2
   exact ⟨m1, m2, hcb.1, hret, hQ, hk, hw, hs⟩
 
-/-- **`Once::call` meets `OnceCallSpec`**, from its pinned code: the contract `Contracts` assumes. -/
+/-- **`Once::call` meets `OnceCallSpec`**, a conjunct of `Contracts`, on a host that places its pinned code. -/
 theorem onceCall_spec (hp : NativeRustcX64.Placed OnceCall.code k) : OnceCallSpec rt S :=
   onceCall_of_state (onceCallState_spec hp)
 

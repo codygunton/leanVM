@@ -15,7 +15,8 @@ index `q` (`rGq0` to `rGq29`, `rTq0` … with the inlined carry-less product); t
 columns a cut (`rS0` to `rS33`, RCX `1024 k`), each a 32-slot write through row `j` (`Block.storesOk`).
 
 The regions past `Keccak.BlockCuts`' 0 to 20 (the windows 7 and 8, whose walks start with their words, `withWin`,
-which the read-only data's bytes give; the product's constants 9 to 20, `clWs`): 21 the trace (`ctx`'s at `24`), 22
+which the read-only data's bytes give; the product's constants 9 to 20, `clWs`): 21 the trace's `KECCAK` rows (`ctx`'s
+trace's `160`), 22
 the row's chunk header, 23 the row, 24 its instruction, by aliases on their addresses (`keyChunk`, `keyRow`,
 `keyOp`); 25 and 26 the words a load cut loads.
 
@@ -44,20 +45,27 @@ def loS : Sym := mkBin .and .W32 rowS (.lit 16383)
 def triS (x : Sym) : Sym := mkBin .add .W64 x (mkBin .mul .W64 x (.lit 2))
 /-- The row's offset in its chunk, `176 lo`. -/
 def r15S : Sym := mkBin .mul .W64 loS (.lit 176)
+/-- The trace's `KECCAK` rows, at `160` (`traceRowsOff`): the one of its structs the rows read. -/
+def keyRows : Sym := .bin .add .W64 (.var 42) (.lit 160)
 /-- The addresses of the row's chunk header, of the row and of its instruction. -/
-def keyChunk : Sym := mkAdd64 (.load 21 168 8) (mkBin .mul .W64 (triS hiS) (.lit 8))
+def keyChunk : Sym := mkAdd64 (.load 21 8 8) (mkBin .mul .W64 (triS hiS) (.lit 8))
 def keyRow : Sym := mkAdd64 (.load 22 8 8) r15S
 def keyRow' : Sym := .bin .add .W64 r15S (.load 22 8 8)
-/-- The row's address from the chunk's buffer in R13 (ghost 113). -/
+/-- The row's address from the chunk's buffer in R13 (ghost 113), at lookup 0's cuts: later R13 is another value. -/
 def keyRowR : Sym := .bin .add .W64 r15S (.var 113)
 def keyRowR' : Sym := mkAdd64 (.var 113) r15S
 def keyOp : Sym := mkAdd64 (.var 45) (mkBin .mul .W64 (mkBin .shl .W64 (triS (.load 23 160 4)) (.lit 4)) (.lit 1))
+/-- The instruction's address from the row's `pc` in RBX (ghost 101), past the bound checks. -/
+def keyOpR : Sym := mkAdd64 (.var 45) (mkBin .mul .W64 (mkBin .shl .W64 (triS (.var 101)) (.lit 4)) (.lit 1))
 /-- `j + 1`, and the address of row `j`'s column 0 word in the buffer plus `768`. -/
 def jS1 : Sym := mkAdd64 (.var 50) (.lit 1)
 def rdiS : Sym := mkAdd64 (.ptr 0 17168) (mkBin .mul .W64 (.var 50) (.lit 8))
-/-- The rows' regions: 21 the trace, 22 the row's chunk header, 23 the row, 24 its instruction. -/
-def rowRs : List (Nat × Nat) := [(24, 184), (25, 24), (26, 176), (27, 48)]
-def rowAls : List (Sym × Nat × Int) := [(.var 42, 21, 0), (keyChunk, 22, 0), (keyRow, 23, 0), (keyRow', 23, 0), (keyOp, 24, 0)]
+/-- The rows' regions: 21 the trace's `KECCAK` rows, 22 the row's chunk header, 23 the row, 24 its instruction. -/
+def rowRs : List (Nat × Nat) := [(24, 32), (25, 24), (26, 172), (27, 48)]
+/-- The aliases at the rows' head: the row's instruction is no region there, its `pc` unchecked. -/
+def hdAls : List (Sym × Nat × Int) :=
+  [(keyRows, 21, 0), (.var 42, 21, -160), (keyChunk, 22, 0), (keyRow, 23, 0), (keyRow', 23, 0)]
+def rowAls : List (Sym × Nat × Int) := hdAls ++ [(keyOp, 24, 0)]
 /-- The rows' regions read-only. -/
 def roRow : List Nat := roBase ++ [21, 22, 23, 24]
 /-- The windows' words. -/
@@ -91,6 +99,9 @@ def fws (os : List Nat) : List Write := os.map fun o => ⟨0, o + 8, 8, wv o⟩
 /-- The frame words at `os`, zero (the row's scratch the code zeroes first). -/
 def zws (os : List Nat) : List Write := os.map fun o => ⟨0, o + 8, 8, .lit 0⟩
 
+/-- Three of the product's constants (regions 10 to 12) are at multiples of 16. -/
+def tabAl : List (Sym × Nat) := [1, 2, 3].map fun k => alignFact (9 + k) 16
+
 /-- A state with the windows' words known (`winWs`), as the windows' walks start. -/
 def withWin (S : SState) : SState := { S with known := S.known ++ winWs }
 
@@ -101,11 +112,27 @@ def withCl (S : SState) : SState := { S with known := S.known ++ clWs }
 def cW : Cut2 where
   i := 1034
   ret := 2426
-  rs := baseRs ++ rowRs
+  rs := baseRs ++ rowRs.take 3
   regs := [(.rsi, (.var 50)), (.rdi, rdiS), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel))]
   words := fws [16, 24, 48, 56, 312, 320, 328, 344, 640, 648, 656, 664, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls
+  aliases := hdAls
+  ro := roBase ++ [21, 22, 23]
+  dirty := dirtyAll
+  labels := labs
+
+/-- Past the row's bound checks: its `pc` (RBX) is below the program's length, its instruction region 24. -/
+def rO : Cut2 where
+  i := 1061
+  ret := 2426
+  rs := baseRs ++ rowRs
+  regs := [(.rax, .ptr 2 0), (.rbx, .var 101), (.rcx, .var 113), (.rsp, .ptr 0 8), (.rbp, .var 107),
+      (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)),
+          (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, r15S)]
+  words := fws [16, 24, 48, 56, 312, 320, 328, 344, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920,
+      2928, 2936] ++ [⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
+  bounds := (.var 50, 32) :: alignAll
+  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (keyOpR, 24, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -274,7 +301,7 @@ def rG3 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -287,7 +314,7 @@ def rT3 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -300,7 +327,7 @@ def rM3 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -313,7 +340,7 @@ def rZ3 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -326,7 +353,7 @@ def rG4 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -339,7 +366,7 @@ def rT4 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -352,7 +379,7 @@ def rM4 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -365,7 +392,7 @@ def rZ4 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -378,7 +405,7 @@ def rG5 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -391,7 +418,7 @@ def rT5 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -404,7 +431,7 @@ def rM5 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -417,7 +444,7 @@ def rZ5 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -430,7 +457,7 @@ def rG6 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -443,7 +470,7 @@ def rT6 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -456,7 +483,7 @@ def rM6 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -469,7 +496,7 @@ def rZ6 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -482,7 +509,7 @@ def rG7 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -495,7 +522,7 @@ def rT7 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -508,7 +535,7 @@ def rM7 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -521,7 +548,7 @@ def rZ7 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -534,7 +561,7 @@ def rG8 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -547,7 +574,7 @@ def rT8 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -560,7 +587,7 @@ def rM8 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -573,7 +600,7 @@ def rZ8 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -586,7 +613,7 @@ def rG9 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -599,7 +626,7 @@ def rT9 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -612,7 +639,7 @@ def rM9 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -625,7 +652,7 @@ def rZ9 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -638,7 +665,7 @@ def rG10 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 103) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -651,7 +678,7 @@ def rT10 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -664,7 +691,7 @@ def rM10 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -677,7 +704,7 @@ def rZ10 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 384, 416, 448, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -689,7 +716,7 @@ def rG11 : Cut2 where
   regs := [(.rax, (.var 100)), (.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 102) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 102) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -702,7 +729,7 @@ def rT11 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -714,7 +741,7 @@ def rM11 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -726,7 +753,7 @@ def rZ11 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -752,7 +779,8 @@ def rT12 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
+  aliases := rowAls ++ [((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0),
+      ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
   labels := labs
@@ -765,7 +793,7 @@ def rM12 : Cut2 where
   regs := [(.rax, (.var 100)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0)]
+  aliases := rowAls
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -778,7 +806,7 @@ def rZ12 : Cut2 where
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), ((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
+  aliases := rowAls ++ [((mkAdd64 (.var 100) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0)]
   ro := roRow ++ [25]
   dirty := dirtyAll
   labels := labs
@@ -790,7 +818,7 @@ def rWin : Cut2 where
   regs := [(.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r11, (.var 111)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 96, 128, 160, 192, 224, 312, 320, 328, 344, 352, 416, 448, 544, 576, 640, 648, 656, 664, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, (.var 50)⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -802,7 +830,7 @@ def rWi : Cut2 where
   regs := [(.rax, (mkBin .mul .W64 (.var 50) (.lit 200))), (.rcx, laneBase), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r11, (.var 111)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.label ProverAsm.Statement.Build.X64.inputWindowsLabel)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 936, 944, 952, 960, 968, 976, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -815,7 +843,7 @@ def rWo : Cut2 where
   regs := [(.rax, outBase), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r11, (.var 111)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0), (.var 1060, 23, 0)]
+  aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -852,7 +880,7 @@ def rTq0 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 0))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -866,7 +894,7 @@ def rRq0 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 0)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -891,7 +919,7 @@ def rTq1 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 1))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -905,7 +933,7 @@ def rRq1 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 1)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -930,7 +958,7 @@ def rTq2 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 2))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -944,7 +972,7 @@ def rRq2 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 2)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -969,7 +997,7 @@ def rTq3 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 3))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -983,7 +1011,7 @@ def rRq3 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 3)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1008,7 +1036,7 @@ def rTq4 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 4))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1022,7 +1050,7 @@ def rRq4 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 4)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1047,7 +1075,7 @@ def rTq5 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 5))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1061,7 +1089,7 @@ def rRq5 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 5)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1086,7 +1114,7 @@ def rTq6 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 6))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1100,7 +1128,7 @@ def rRq6 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 6)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1125,7 +1153,7 @@ def rTq7 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 7))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1139,7 +1167,7 @@ def rRq7 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 7)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1164,7 +1192,7 @@ def rTq8 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 8))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1178,7 +1206,7 @@ def rRq8 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 8)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1203,7 +1231,7 @@ def rTq9 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 9))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1217,7 +1245,7 @@ def rRq9 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 9)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1242,7 +1270,7 @@ def rTq10 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 10))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1256,7 +1284,7 @@ def rRq10 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 10)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1281,7 +1309,7 @@ def rTq11 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 11))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1295,7 +1323,7 @@ def rRq11 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 11)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1320,7 +1348,7 @@ def rTq12 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 12))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1334,7 +1362,7 @@ def rRq12 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 12)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1359,7 +1387,7 @@ def rTq13 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 13))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1373,7 +1401,7 @@ def rRq13 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 13)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1398,7 +1426,7 @@ def rTq14 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 14))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1412,7 +1440,7 @@ def rRq14 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 14)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1437,7 +1465,7 @@ def rTq15 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 15))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1451,7 +1479,7 @@ def rRq15 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 15)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1476,7 +1504,7 @@ def rTq16 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 16))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1490,7 +1518,7 @@ def rRq16 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 16)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1515,7 +1543,7 @@ def rTq17 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 17))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1529,7 +1557,7 @@ def rRq17 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 17)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1554,7 +1582,7 @@ def rTq18 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 18))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1568,7 +1596,7 @@ def rRq18 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 18)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1593,7 +1621,7 @@ def rTq19 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 19))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1607,7 +1635,7 @@ def rRq19 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 19)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1632,7 +1660,7 @@ def rTq20 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 20))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1646,7 +1674,7 @@ def rRq20 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 20)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1671,7 +1699,7 @@ def rTq21 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 21))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1685,7 +1713,7 @@ def rRq21 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 21)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1710,7 +1738,7 @@ def rTq22 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 22))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1724,7 +1752,7 @@ def rRq22 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 22)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1749,7 +1777,7 @@ def rTq23 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 23))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1763,7 +1791,7 @@ def rRq23 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 23)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1788,7 +1816,7 @@ def rTq24 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 24))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1802,7 +1830,7 @@ def rRq24 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 24)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1827,7 +1855,7 @@ def rTq25 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 25))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1841,7 +1869,7 @@ def rRq25 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 25)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1866,7 +1894,7 @@ def rTq26 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 26))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1880,7 +1908,7 @@ def rRq26 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 26)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1905,7 +1933,7 @@ def rTq27 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 27))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1919,7 +1947,7 @@ def rRq27 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 27)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1944,7 +1972,7 @@ def rTq28 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 28))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1958,7 +1986,7 @@ def rRq28 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 28)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1983,7 +2011,7 @@ def rTq29 : Cut2 where
   rs := baseRs ++ rowRs ++ [(28, 8), (29, 8)]
   regs := [(.rax, (.var 100)), (.rbx, (.var 101)), (.rcx, (.var 102)), (.rdx, (.var 103)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 29))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0), ((mkAdd64 (.var 102) (mkBin .mul .W64 (.var 101) (.lit 8))), 25, 0), ((mkAdd64 (.var 103) (mkBin .mul .W64 (.var 100) (.lit 8))), 26, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -1997,7 +2025,7 @@ def rRq29 : Cut2 where
   regs := [(.rcx, (.var 102)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r13, (.lit 29)), (.r15, (.var 115))]
   vregs := [(.mm0, [.var 300, .var 301])]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 672, 704, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 2912, 2920, 2928, 2936, 3144, 3152, 3160, 3168, 3176, 3184, 3192, 3200, 3208, 3216, 3224, 3232, 3240, 3248, 3256, 3264, 3272, 3280, 3288, 3296, 3304, 3312, 3320, 3328, 3336, 3344, 3352, 3360, 3368, 3376, 3384, 3392, 3400, 3408, 3416, 3424] ++ zws [2944, 2952, 2960, 2968, 2976, 2984, 2992, 3000, 3008, 3016, 3024, 3032, 3040, 3048, 3056, 3064, 3072, 3080, 3088, 3096, 3104, 3112, 3120, 3128, 3136] ++ [⟨0, 488, 8, (.var 1060)⟩, ⟨0, 520, 8, jS1⟩] ++ ctxWs
-  bounds := (.var 50, 32) :: alignAll ++ (List.range 12).map fun k => alignFact (9 + k) 16
+  bounds := (.var 50, 32) :: alignAll ++ tabAl
   aliases := rowAls ++ [(.var 1060, 23, 0)]
   ro := roRow ++ [25, 26]
   dirty := dirtyAll
@@ -2010,7 +2038,7 @@ def rC3 : Cut2 where
   regs := [(.rbx, (.var 101)), (.rsp, (.ptr 0 8)), (.rbp, (.var 107)), (.r12, (.label ProverAsm.Statement.Build.X64.outputWindowsLabel)), (.r13, (.var 113)), (.r14, (.ptr 0 1944)), (.r15, (.var 115))]
   words := fws [16, 24, 48, 56, 64, 96, 128, 160, 192, 224, 256, 312, 320, 328, 344, 352, 384, 416, 448, 544, 576, 640, 648, 656, 664, 736, 768, 800, 832, 936, 944, 952, 960, 968, 976, 1280, 1288, 1296, 1304, 1312, 1320, 1328, 1336, 1344, 1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1536, 1544, 1552, 1560, 1568, 1576, 1584, 1592, 1600, 1608, 1616, 1624, 1632, 1640, 1648, 1656, 1664, 1672, 1680, 1688, 1696, 1704, 1712, 1720, 1728, 1736, 1744, 1936, 1944, 1952, 1960, 1968, 1976, 1984, 1992, 2000, 2008, 2016, 2024, 2032, 2040, 2048, 2056, 2064, 2072, 2080, 2088, 2096, 2104, 2112, 2120, 2128, 2136, 2144, 2152, 2160, 2168, 2176, 2184, 2192, 2200, 2208, 2216, 2224, 2232, 2240, 2248, 2256, 2264, 2272, 2280, 2288, 2296, 2304, 2312, 2320, 2328, 2336, 2344, 2352, 2360, 2368, 2376, 2384, 2392, 2400, 2408, 2416, 2912, 2920, 2928, 2936] ++ [⟨0, 520, 8, jS1⟩] ++ ctxWs
   bounds := (.var 50, 32) :: alignAll
-  aliases := rowAls ++ [(keyRowR, 23, 0), (keyRowR', 23, 0)]
+  aliases := rowAls
   ro := roRow
   dirty := dirtyAll
   labels := labs
@@ -2433,10 +2461,11 @@ def onceRets : List Nat := [2241, 2426, 2430, 2434, 2438, 2442, 2446, 2450, 2454
 
 /-- The regions an edge into `B` takes from its source (`Block.pOf`) at most: every region into the product's cuts
 `rRq` (the operands' words, from `rTq`); 22 into the rows' head `cW` (the chunk header, the row and its instruction
-are each row's); 21 into the gather's loads `cL` (the lanes are each row's); else 25 (a load cut's 25 and 26 new at
-each edge). -/
+are each row's); 24 into the cut past the row's checks `rO`; 21 into the gather's loads `cL` (the lanes are each row's);
+else 25 (a load cut's 25 and 26 new at each edge). -/
 def edgeCap (B : Cut2) : Nat :=
-  if B.i = rRq0.i then B.rs.length else if B.i = cW.i then 22 else if B.i = (cL 0).i then 21 else 25
+  if B.i = rRq0.i then B.rs.length else if B.i = cW.i then 22 else if B.i = rO.i then 24 else if B.i = (cL 0).i then
+      21 else 25
 
 /-- The ghosts of `B`'s vector lanes: the leaf's lanes there. -/
 def vσ (B : Cut2) (S : SState) : List (Nat × Sym) :=

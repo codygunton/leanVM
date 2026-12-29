@@ -44,18 +44,19 @@ end
 
 /-- **A fill's dispatch from the pool's one contract**, from the opening of the dispatch to the end of the site's
 wait. -/
-theorem fill_dispatch [Host] {rt : Runtime} {S T off : Nat} {cell wp : BitVec 64} {kind : TableKind} {y : FillEnv}
+theorem fill_dispatch [Host] {Stp : MachineState → Prop} {rt : Runtime} {S T off : Nat} {cell wp : BitVec 64}
+    {kind : TableKind} {y : FillEnv}
     {vt : BitVec 64} {a : FillArgs} {tb : List (BitVec 64 × Nat)}
     (hrun : ClaimRunIn rt S T (fillJob kind y.data vt a.height) cell (FillInv kind y a tb) (FillBytes kind y a tb)
-      (fillEff kind a) (fillW kind a) (fun _ ↦ FillRd kind y a tb) AtStop)
+      (fillEff kind a) (fillW kind a) (fun _ ↦ FillRd kind y a tb) Stp)
     (hd : DrainSpecMachine rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
-    (hA : DispatchAt rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot priv out J₀ I AtStop)
+    (hA : DispatchAt rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines wp o m slot priv out J₀ I Stp)
     (hinv : FillInv kind y a tb m.dmem)
     (hcell : ∀ i < 8, ¬ FillBytes kind y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv AtStop stk
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv Stp stk
       mem) (FillBytes kind y a tb) (fun _ ↦ FillRd kind y a tb) (fillW kind a)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (fillJob kind y.data vt a.height) 0 (fillEff kind a) (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have h0 := fill_confined (cell := cell) hinv.layout fun i hi h ↦ (hcell i hi).1 (hinv.win_bytes h)

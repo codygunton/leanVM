@@ -164,6 +164,13 @@ theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ 
       (fun a => scratch st1.data Sr a ∨ InRange (g 24 + BitVec.ofNat 64 (8 * (i * n))) (8 * n) a) :=
     fun a ha => (hsd a fun hs => ha (.inl hs)).trans (hsa a fun ht => ha (.inr ht))
   have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept
+    (HoleKept.of_sameOutside hfr fun a ha => ha.elim
+      (fun hs => by
+        obtain ⟨hm', hn'⟩ := stack_ok hC (callee_out hC hSr hrsp hs).2.2
+        exact hk1.getRt hn' hm')
+      fun hr => by
+        obtain ⟨j, hj, rfl⟩ := hdb a hr
+        exact hdst.1 j hj)
     (fun a ha ho => ha.elim
       (fun hs => by
         obtain ⟨hm', hn'⟩ := stack_ok hC (callee_out hC hSr hrsp hs).2.2

@@ -22,7 +22,7 @@ namespace ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins
 
 open ProverAsm.Runtime ProverAsm.Statement.Commit
 open ProverAsm.Model.End
-open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFor)
+open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFail)
 
 set_option Elab.async false
 
@@ -41,7 +41,7 @@ theorem place_step (hc : ClimbStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc +
 /-- **W4: the blocks loop's step**, given the climb's level. -/
 theorem chunk_step (hc : ClimbStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hmal : MallocSpec rt Sc) (hmm : MemmoveSpec Sc) (hcp : MemcpySpec Sc)
-    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) : ChunkStep rt S :=
+    (hgrow : GrowOneSmallFail pnGrowOneSym 2 2 rt Sc) : ChunkStep rt S :=
   chunk_step_of_place (place_step hc hS hSc hmal hmm hcp) hS hSc hgrow
 
 end

@@ -143,7 +143,7 @@ theorem bd_walk_start (hp : NativeRustcX64.Placed code k) (h : Site D t) {i : Na
     omega
   have next : ∀ s, Base D t c m0 c.start (γ.tok c.worker) s → At15 k D t c m0 s →
       Bd k ka kf D t c m0 (i + 1) (γ.tok c.worker) s := fun s b1 h15 => .first (by omega) b1 h15
-  exact (entry_seg hp h w b he not_false hn next).monoR fun s hs => .inr (.inr (.inr (.inr hs)))
+  exact (entry_seg hp h w b he not_false hn next).monoR fun s hs => .inr (.inr (.inr (.inr hs.call)))
 
 /-- From the return of `__tls_get_addr` to the first tile's start. -/
 theorem bd_walk_first (hp : NativeRustcX64.Placed code k)
@@ -163,7 +163,7 @@ theorem bd_walk_first (hp : NativeRustcX64.Placed code k)
     exact ha.word movable_c15
   exact (pro_head hp h b r h15 rfl).bindR fun s1 ⟨⟨_, hA⟩, hk, hs⟩ =>
     (head_seg hkr h hp w b r hj hw not_false hn next rfl hA hk hs).monoR
-      fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr hs)))
+      fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr hs.call)))
 
 /-- From a tile's head to its start. -/
 theorem bd_walk_next (hp : NativeRustcX64.Placed code k)
@@ -181,7 +181,7 @@ theorem bd_walk_next (hp : NativeRustcX64.Placed code k)
   · obtain ⟨line, r⟩ := b.rest w
     exact (head_seg hkr h hp w b r hu (ha.word movable_head) not_false hn next rfl
       (head_at2 b h r hu ha hHG rfl) (fun _ h => h) (fun _ _ => rfl)).monoR
-        fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr hs)))
+        fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr hs.call)))
   · exact absurd hu (Nat.ne_of_lt hj)
 
 /-- From a tile's start to the answer of the allocator. -/
@@ -197,8 +197,8 @@ theorem bd_walk_tile (hp : NativeRustcX64.Placed code k)
     omega
   have next : ∀ tk s, Bd2 k ka kf D t c m0 (c.start + j) tk s → Bd k ka kf D t c m0 (i + 1) tk s := fun tk s h2 =>
     .asked j (by omega) h2
-  exact (start_seg hp hka hkf h w b hu hc not_false hn next).monoR fun s hs =>
-    hs.imp_right fun hs => hs.imp_right fun hs => .inr (.inr hs)
+  exact (start_seg hp hka hkf h w b hu hc not_false hn (fun tk s hs => next tk s (.inl hs)) next).monoR fun s hs =>
+    hs.imp And.left fun hs => hs.imp_right fun ⟨_, _, hs⟩ => .inr (.inr hs.call)
 
 /-- From the answer of the allocator to the old block's return. -/
 theorem bd_walk_asked

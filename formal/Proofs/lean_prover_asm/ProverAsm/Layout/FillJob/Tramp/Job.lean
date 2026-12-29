@@ -49,14 +49,16 @@ theorem tramp_run {code : List Directive} (hp : Placed code k) (hw : WalksOk O c
     (hkeep : ∀ o ∈ frameOffs O, ∃ e ∈ keep, e.1 ≤ o ∧ o + 8 ≤ e.1 + e.2) (hrbx : O.woRbx = true → .rbx ∈ regs)
     (hFA : ∀ x : Ctx, x.kind = kind → ∀ t m, StdFrame O x t m → FA x.y x.a t m)
     (hbs : FillBlockIn rt Sb kind k O.hd O.tl fs bo keep regs FA) (T : Nat) (y : FillEnv) (vt : BitVec 64)
-    (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64) :
+    (a : FillArgs) (tb : List (BitVec 64 × Nat)) (cell : BitVec 64)
+    {Stp : MachineState → Prop} (hstp : FillStop a.trace a.prog Stp) :
     ClaimRunIn rt S T (fillJob kind y.data vt a.height) cell (FillInv kind y a tb) (FillBytes kind y a tb)
-      (fillEff kind a) (fillW kind a) (fun _ ↦ FillRd kind y a tb) AtStop := by
+      (fillEff kind a) (fillW kind a) (fun _ ↦ FillRd kind y a tb) Stp := by
   intro cl hcl m ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, _, hinv, _, hdf⟩ hgot
-  let x : Ctx := ⟨m, rt, S, Sb, Sm, cl, kind, y, a, tb⟩
+  let x : Ctx := ⟨m, rt, S, Sb, Sm, cl, kind, y, a, tb, Stp⟩
   have hx : Ok O x :=
     { rdi := hrdi, rsi := hrsi, rdx := hrdx, claim := hcl.1, stopLe := hcl.2.1, stack := hst, align := hal,
-      big := hS, fsz56 := ho.fsz48, stackJ := hnoJ, inv := hinv, got := hgot, df := hdf, nCols := hn, colsPos := hpos }
+      big := hS, fsz56 := ho.fsz48, stackJ := hnoJ, inv := hinv, got := hgot, df := hdf, nCols := hn, colsPos :=
+          hpos, stops := hstp }
   have he : (fillJob kind y.data vt a.height).entry = Host.addrOf (k + 0) := hp.label hentry
   rw [he]
   refine (claim_step hp hw ho hb hcr hx hmc ⟨⟨fs, bo, keep, regs, FA, hpo, hkeep, hrbx, hFA x rfl, hbs⟩⟩).monoR

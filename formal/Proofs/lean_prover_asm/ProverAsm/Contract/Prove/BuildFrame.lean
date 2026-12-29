@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64.Ood.Entry (Safe shared_safe scratch_safe)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt rt₀ : Runtime} {S T : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {freed rs ro : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {q : BitVec 64}
 
 /-- A byte that a stage which dispatches and frees the blocks `freed` keeps as data memory of its owner. -/
@@ -68,7 +68,7 @@ theorem Calm.after (h : Calm σ m T sc freed q) (hD : DispatchRt rt σ σ' pool 
 among the frame's regions. `hix`: the regions `ro` that the threads also read are none of them. `hro`: what the
     pool's threads only read is as it was. -/
 theorem frame_dispatch (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro)
-    (hix : ∀ r ∈ ro, r ∉ freed ∧ r ≠ (Fragment.fragBase m, 2888 + 8)) (hRt : RtPre rt S σ m) (hS : 8 ≤ S)
+    (hix : ∀ r ∈ ro, r ∉ freed ∧ r ≠ (Fragment.fragBase m, 2888 + 8)) (hRt : RtPre rt₀ S σ m) (hS : 8 ≤ S)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines' m m')
     (hk : KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions freed p) m.dmem m'.dmem)
         (hr : rspOf m' = rspOf m) (hlive : ∀ b ∈ freed, b ∈ σ.live)

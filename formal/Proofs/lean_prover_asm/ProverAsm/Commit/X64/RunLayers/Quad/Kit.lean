@@ -60,7 +60,7 @@ instance : Slots 680 slots := ⟨by decide⟩
 instance [Kraken.Labels] : Layout QuadPre ".LCPI636_0" QuadArgs.env QuadArgs.self QuadArgs.blk
     QuadArgs.N QuadArgs.be QuadArgs.b QuadArgs.cells QuadArgs.cellRegions offs where
   parts h := by
-    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
+    obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
     exact ⟨h1, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h21, h22⟩
   env_mem a := by simp [QuadArgs.cellRegions]
   tab_al := by decide

@@ -12,8 +12,8 @@ import ProverAsm.Heavy
 # From `commit_keeping`'s start to `ood_sample`'s stop, `new` and `standard` from their placed code
 
 `commit_ood` takes the contracts of `MerkleBuilder::new` and `AdditiveNttF64::standard` as premises.
-`commit_ood_placed` proves both: `new` (`Merkle.new_spec`) from its pinned code and `keccak_f`'s, `standard`
-(`Standard.standard_specC`) from its own, `F64::inv`'s and `frobenius`'s, placed in the program, and the C
+`commit_ood_placed` proves both: `new` (`Merkle.new_specT`) from its pinned code and `keccak_f`'s, `standard`
+(`Standard.standard_specT`) from its own, `F64::inv`'s and `frobenius`'s, placed in the program, and the C
 library's contracts. Of the commitment's callees only `transform` (`TransformSpecOnce InHole`) stays a premise by
 contract, with the loaded image and the sink's code (`KeepOpen`). `commit_ood_stop` (`CommitCode.lean`) proves both
 from the placed code and `ImageSource`.
@@ -22,6 +22,7 @@ from the placed code and `ImageSource`.
 namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Field.Inv (invStack)
 open ProverAsm.Contract.Commit (TransformSpecOnce)
 open ProverAsm.Commit.X64.Ood
@@ -78,10 +79,10 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   have hi : S0 ≤ max S0 invStack := Nat.le_max_left _ _
-  have hnew : ProverAsm.Contract.Commit.Merkle.NewSpec rt (608 + Merkle.Sc S0) 4 :=
-    Merkle.new_spec hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK)
-  have hstd : StandardSpecC rt (6648 + max S0 invStack) :=
-    Standard.standard_specC hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
+  have hnew : ∀ nl, NewSpecAt rt rt True (608 + Merkle.Sc S0) 4 nl :=
+    Merkle.new_specT hpN (hpN.label (j := 0) rfl) le_rfl hmal hcal (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK)
+  have hstd : ∀ dim, StandardSpecAt rt rt True (6648 + max S0 invStack) dim :=
+    Standard.standard_specT hpS le_rfl (Nat.le_max_right _ _) (hmal.up hi) (hmc.up hi) (hms.up hi)
       (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) (hfree.up (by omega))
   exact commit_ood hp hpF hpD hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls
     hplt hdr hS0 hSd hSr htb hoff h e hmsg

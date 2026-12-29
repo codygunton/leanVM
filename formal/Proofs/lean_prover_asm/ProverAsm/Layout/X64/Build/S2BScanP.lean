@@ -31,17 +31,17 @@ theorem cPush_bounds (n : Nat) : (cPush n).bounds = boundsD ++ [] := rfl
 theorem cPush_aliases (n : Nat) : (cPush n).aliases = aliasD ++ [(slotS, rD + 3, 0)] := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The edge to the push** of placement `n - 1` from a cut `A` of the placements whose only region past the
 allocations' is the placements: the pairs, fewer than the capacity, stay in their block, and the next pair's slot
 (ghost 172), right past them, is a born region of `cPush n`. -/
-theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem push_edge (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rsB rsP) (hAd : A.dirty = dirtyS2 true true ++ []) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true)
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st) {n : Nat} (hn0 : 0 < n) (hn : n ≤ 210)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) {n : Nat} (hn0 : 0 < n) (hn : n ≤ 210)
     (hX : ∀ σ, X g σ st.data → X829 σs m0 a g σ st.data ∧ g 171 = g 40 ∧
       (g 168).toNat = (pairsUpTo a.layout.placements (n - 1)).length ∧
       (pairsUpTo a.layout.placements (n - 1)).length < (g 167).toNat ∧
@@ -57,7 +57,7 @@ theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     (h170 : gOf (σB (eP n) lf.S) (A.envAt k g st.data) 170 = BitVec.ofNat 64 p.index)
     (h172 : gOf (σB (eP n) lf.S) (A.envAt k g st.data) 172 =
       g 166 + BitVec.ofNat 64 (24 * (pairsUpTo a.layout.placements (n - 1)).length)) :
-    AtQ rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) (gOf (σB (eP n) lf.S) (A.envAt k g st.data))
+    AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) (gOf (σB (eP n) lf.S) (A.envAt k g st.data))
       st1 := by
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ0, hr0, hbuf, hx0⟩ := id hA.p
   obtain ⟨hx829, h171, h168, hlt, hpb⟩ := hX σ0 hx0
@@ -144,7 +144,8 @@ theorem push_edge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       exact h168
     show slotS.eval ((cPush n).envAt k g' st1.data) =
       (((cPush n).regions g')[rD + 3]?.map (·.1)).getD 0 + BitVec.ofInt 64 0
-    rw [pairSlot_eval hl', Cut.regions_get, cPush_rs, show (rsB (rsP ++ [(172, 24)]))[rD + 3]? = some (172, 24) from rfl,
+    rw [pairSlot_eval hl', Cut.regions_get, cPush_rs, show (rsB (rsP ++ [(172, 24)]))[rD + 3]? = some (172,
+        24) from rfl,
       Option.map_some, Option.map_some, Option.getD_some, h172]
     show g' 166 + _ = _
     rw [he 166 (by omega)]

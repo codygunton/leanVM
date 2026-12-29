@@ -216,6 +216,22 @@ theorem bounds_new (hJ : Start J) {B : Cut2} (hb : B.bounds = rowBounds) (h0 : B
 
 /-! ## The `Op`'s load's step -/
 
+/-- **A `JUMP`'s variant byte**, loaded at region 12. -/
+theorem tag_jump (hJ : Start J) {j : Nat} (hlt : (J.r j).pc < J.a.prog.size) {env : Env}
+    (hmem : ∀ p, Rd J p → env.mem0.get? p = J.m0.dmem.get? p) (hb : env.base 12 = J.opAddr j)
+    (hop : ∃ c d f, J.a.prog.getD (J.r j).pc default = .jump c d f) : env.load 12 0 1 = BitVec.ofNat 64 4 := by
+  obtain ⟨pb, hpb, -, -, -, hops⟩ := prog_at hJ
+  obtain ⟨c, d, f, he⟩ := hop
+  have hg : J.a.prog.getD (J.r j).pc default = J.a.prog[(J.r j).pc] := by
+    unfold Array.getD
+    exact dite_eq_left_of_eq_true (eq_true hlt)
+  have hO := hops _ hlt
+  rw [← hg, he, show off pb (48 * (J.r j).pc) = J.opAddr j by rw [Job.opAddr, hpb]] at hO
+  obtain ⟨hw, hr⟩ := WordAt.of_restrictTo (Block.OpAt.tagWord hO)
+  refine ProverAsm.Commit.X64.LeafHash.load_of_wordAt (by decide) ?_
+  rw [hb, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  exact wordAt_agree hw fun i hi => hmem _ (.inr (hr i hi))
+
 /-- **`cO`'s step**: the `Op` a `Jump` (else `panic_fmt`), to the load of `oc`'s cell (`cC1`, the zero cell past the
 pages' count) or of its page (`cC0`). -/
 theorem step_cO (hp : Placed code k) (hJ : Start J) : StepOk k J 56 := by
@@ -245,7 +261,11 @@ theorem step_cO (hp : Placed code k) (hJ : Start J) : StepOk k J 56 := by
       (hi16 ocS).eval (cO.envAt k g st.data) = BitVec.ofNat 64 (addU32 (J.idx j 1) oc / 2 ^ 16) := fun h =>
     eval_hi16_mod (eval_add64 hfp h)
   refine walkJ hp hJ rowCut_cO hA wO ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => (stop897 hp hJ rowCut_cO hA hm hpc).monoR fun _ h => .inl (.inr h), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => (stop897 hp hJ rowCut_cO hA hm hpc fun hf => by
+        have ht := hc.1
+        simp only [SBool.eval, Sym.eval] at ht
+        rw [tag_jump hJ hlt hmem hb12 (row_op hf hB.2.2.1).2] at ht
+        exact absurd ht (by decide)).monoR fun _ h => .inl (.inr h), fun st' ⟨hm, hc, hpc⟩ => ?_,
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- past the pages' count: the zero cell
     obtain ⟨hprog, hOp⟩ := op_jump hJ hlt hmem hb12 (by simpa [SBool.eval, Sym.eval] using hc.2.1)
@@ -474,14 +494,13 @@ theorem step_cC1 (hp : Placed code k) (hJ : Start J) : StepOk k J 3 := by
   have hv : (Sym.load 13 0 8).eval (cC1.envAt k g st.data) = J.cw j 0 := load13 rfl (hLd rfl)
   have hcl : ∀ {g' : Nat → BitVec 64}, g' 228 = J.cw j 0 → Cells J j 1 g' := fun h =>
     ⟨fun _ => h, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
-  obtain ⟨s1, s3, s4⟩ := st_cC1
   refine walkJ hp hJ loop_cC1.cut hA wC1
     ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cC1.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cC1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cC1.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cC1.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cC1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cC1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -530,14 +549,13 @@ theorem step_cC5 (hp : Placed code k) (hJ : Start J) : StepOk k J 7 := by
   have hv : (Sym.load 13 0 8).eval (cC5.envAt k g st.data) = J.cw j 2 := load13 rfl (hLd rfl)
   have hcl : ∀ {g' : Nat → BitVec 64}, g' 228 = g 228 → g' 227 = g 227 → g' 201 = J.cw j 2 → Cells J j 3 g' :=
     fun h8 h7 h1 => ⟨fun _ => h8.trans (hCl.1 (by decide)), fun _ => h7.trans (hCl.2.1 (by decide)), fun _ => h1⟩
-  obtain ⟨s1, s3, s4⟩ := st_cC5
   refine walkJ hp hJ loop_cC5.cut hA wC5
     ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cC5.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cC5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cC5.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cC5.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cC5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cC5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩

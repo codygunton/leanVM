@@ -503,7 +503,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ : RtState} {iv pi : Di
   {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
 
 /-- **From `ProverState::new` to `commit_keeping`'s start** (2950 to 3267): both premises of the commitment there, for
-the sponge that observed the sizes and the proof that holds them, or a stop in the allocator. What must hold at 2950:
+the sponge that observed the sizes and the proof that holds them, or the stop of a failed allocation
+(`AllocStop`, never a capacity overflow). What must hold at 2950:
 the IV and the public input (`InitPre`), `CommitPre` with `startLoc`, and `OodStart`. `StartPost` gives the rest of what
 the transcript's code leaves. -/
 theorem start_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kd kr kf : Nat}
@@ -517,7 +518,7 @@ theorem start_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code 
       StartPost rt S σ iv pi m st.data σ' pv ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg st.data ∧
       OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m))
-        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + 2950)⟩ := by
+        (announcedBytes (sizesOf m)) pv 8 st.data) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2950)⟩ := by
   have hS : 8 ≤ S := by omega
   refine (ProverAsm.Transcript.X64Tier.Announce.start_spec_placed hp hd hr hf hmal hre hSd hSr
     ⟨hi, proveFrame_of h e⟩).mono fun st hs => hs.imp_left fun ⟨hpc, σ', pv, hq⟩ => ⟨hpc, σ', pv, hq, ?_, ?_⟩

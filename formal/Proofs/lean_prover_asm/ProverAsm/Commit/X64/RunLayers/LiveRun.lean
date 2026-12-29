@@ -454,7 +454,7 @@ theorem leafL_eq (hr : r = 1 ∨ r = 2 ∨ r = 3) : leafL r = leafW r := by
 /-- **A run's call**, back at its return: the run's block is done. -/
 theorem rn_run (C : X.Ok N) (R : X.Rows p rs) (hk : NativeRustcX64.Placed code k) (hB : X.Call r)
     (hr : r = 1 ∨ r = 2 ∨ r = 3) {j m : Nat} (O : X.AtRn k r L p rs o j m st) :
-    X.Run (fun s => AtStop s ∨ X.AtBk k r L p rs o j m s) st := by
+    X.Run (X.AtBk k r L p rs o j m) st := by
   obtain ⟨S, hw, ok, hrs⟩ := rn_walk hr
   obtain ⟨c1, c2, c3⟩ := regs_saved hr
   have A := O.at_
@@ -488,7 +488,8 @@ theorem rn_run (C : X.Ok N) (R : X.Rows p rs) (hk : NativeRustcX64.Placed code k
     rw [A.cur, T.len, idx_ev, BitVec.add_assoc, ← BitVec.ofNat_add, ← Nat.mul_add]
   refine Eventually.monoR (hB L _ o s F A.src I (C.rows A.src A.rows hs') (by rw [hpc, leafL_eq hr]) hsp
     ((leaf_reg hm hrs 7 rfl).trans (ptr_ev st.data ret 56)) hsi) fun s' h =>
-      h.imp_right fun ⟨p1, p2, p3, p4, p5⟩ => ?_
+      let ⟨p1, p2, p3, p4, p5⟩ := h
+    ?_
   refine ⟨⟨p1.trans hret, ?_, p3, (p5 .r13 rfl).trans ((leaf_reg hm hrs 1 rfl).trans (ptr_ev st.data ret 56)),
     (p5 .r14 rfl).trans ((leaf_reg hm hrs 2 rfl).trans A.r14),
     (p5 .rbp rfl).trans ((leaf_reg hm hrs 3 rfl).trans A.rbp), (p5 _ c1).trans hcur,
@@ -551,16 +552,16 @@ theorem bk_run (C : X.Ok N) (R : X.Rows p rs) (hk : NativeRustcX64.Placed code k
 theorem runs_run (C : X.Ok N) (R : X.Rows p rs) (hk : NativeRustcX64.Placed code k) (hB : X.Call r)
     (hr : r = 1 ∨ r = 2 ∨ r = 3) : ∀ (n j : Nat) (st : MachineState), rs.length ≤ j + n → j < rs.length →
       X.AtL k (headL r) r L (X.blkOf L rs j) (p + BitVec.ofNat 64 (8 * j)) (rs.length - j) o st →
-      X.Run (fun s => AtStop s ∨ X.AtNd k r L o s) st
+      X.Run (X.AtNd k r L o) st
   | 0, _, _, hn, hj, _ => absurd hj (Nat.not_lt.mpr hn)
   | n + 1, j, _, hn, hj, O => by
     refine (hd_run C R hk hr hj O).bindR fun s1 h1 => ?_
     have h2 : X.Run (fun s => ∃ m, X.AtRn k r L p rs o j m s) s1 :=
       h1.elim (fun h => .done _ ⟨1, h⟩) fun h => ins_run C R hk hr rs.length 1 s1 (by omega) h
-    refine h2.bindR fun s2 ⟨m, h3⟩ => andThen (rn_run C R hk hB hr h3) fun s3 h4 => ?_
+    refine h2.bindR fun s2 ⟨m, h3⟩ => (rn_run C R hk hB hr h3).bindR fun s3 h4 => ?_
     refine (bk_run C R hk hr h4).bindR fun s4 h5 => ?_
     rcases h5 with h5 | ⟨hlt, h5⟩
-    · exact .done _ (.inr h5)
+    · exact .done _ h5
     · have hpos := h4.pos
       exact runs_run C R hk hB hr n (j + m) s4 (by omega) hlt h5
 
@@ -682,10 +683,10 @@ theorem sweep_live (C : X.Ok N) (R : X.Rows p rs) (hk : NativeRustcX64.Placed co
     (hB : ∀ r, r = 1 ∨ r = 2 ∨ r = 3 → X.Call r) : X.SweepRun k := fun L o st O => by
   have hr := rad_cases (X := X) O.hi
   refine (first_run C R hk O).bindR fun s1 h => ?_
-  have h1 : X.Run (fun s => AtStop s ∨ X.AtNd k (rad X.a L) L o s) s1 :=
-    h.elim (fun h => .done _ (.inr h)) fun h =>
+  have h1 : X.Run (X.AtNd k (rad X.a L) L o) s1 :=
+    h.elim (fun h => .done _ h) fun h =>
       runs_run C R hk (hB _ hr) hr rs.length 0 s1 (Nat.le_add_left _ _) h.1 h.2
-  exact andThen h1 fun s h => (end_run C hk hr h).monoR fun _ h => .inr h
+  exact h1.bindR fun s h => end_run C hk hr h
 
 end
 

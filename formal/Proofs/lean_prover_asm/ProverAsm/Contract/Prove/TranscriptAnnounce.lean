@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.TranscriptInit
+public import ProverAsm.Runtime.X64.ReserveFs
 
 /-!
 # `announce_public` inlined into `cpu::prove_execution`: the fragment's contract
@@ -103,11 +104,12 @@ structure AnnouncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
     InRegions (slots.map fun s ↦ (frameAt m s.1, s.2)) p
 
 /-- **The announcement's contract**, from `start` to `stop`: under `duplex`'s contract and `do_reserve_and_handle`'s
-with `Sr` bytes of stack, or a stop (the allocation fails). -/
+on a full `Vec` with `Sr` bytes of stack, or the stop of a failed allocation (`AllocStop`). -/
 def AnnounceSpec [Host] (rt : Runtime) (S Sr : Nat) (start stop : Int64) : Prop :=
-  duplexStack + 16 ≤ S → Sr + 16 ≤ S → DuplexSpec → ReserveSpec rt Sr → ∀ σ sponge m, AnnouncePre rt S σ sponge m →
+  duplexStack + 16 ≤ S → Sr + 16 ≤ S → DuplexSpec → ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr →
+    ∀ σ sponge m, AnnouncePre rt S σ sponge m →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧
-      ∃ σ' pv, AnnouncePost rt S σ announceSlots sponge (sizesOf m) m st.data σ' pv) ∨ AtStop st) ⟨m, start⟩
+      ∃ σ' pv, AnnouncePost rt S σ announceSlots sponge (sizesOf m) m st.data σ' pv) ∨ AllocStop st) ⟨m, start⟩
 
 /-- **The entry state of the two fragments together**, at `.LBB325_466`: `ProverState::new`'s (`InitPre`) with the
 frame, the round constants and the runtime (`ProveFrame`). -/

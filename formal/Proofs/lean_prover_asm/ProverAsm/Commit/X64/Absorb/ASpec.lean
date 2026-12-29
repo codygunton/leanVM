@@ -182,17 +182,15 @@ theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
-  refine (aentry_step hp h hS).bind fun s hs => ?_
-  rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs)
+  refine (aentry_step hp h hS).bind fun s ⟨g, hA⟩ => ?_
   refine (c4_step hp h hS hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA⟩
-  · exact .done _ (.inl hs)
+  · exact .done _ (.inl hs.1)
   refine (c8_step hp h hS honce hSr hA).bind fun s hs => ?_
   rcases hs with hs | ⟨g, hA | hA⟩
   · exact .done _ (.inl hs)
-  · exact (cO_step hp h hS hA).bind fun s ⟨g, hA⟩ => c13_step hp h hS hA
-  · exact c13_step hp h hS hA
+  · exact (cO_step hp h hS hA).bind fun s ⟨g, hA⟩ => (c13_step hp h hS hA).mono fun _ h => h.imp_left And.left
+  · exact (c13_step hp h hS hA).mono fun _ h => h.imp_left And.left
 
 /-- **From the claimed block to `complete`**: from `cS`, the uncut tree's leaves or the cut tree's chunks, to
 the call of `complete`, every return in its contract at `cC`, or a stop. -/
@@ -209,8 +207,7 @@ theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
           (rtRel σ0.own)) s)
       s0 := by
   refine (cS_step hp h hS hSl hleaf hA).bind fun s hs => ?_
-  rcases hs with hs | ⟨g, hA | hA⟩
-  · exact .done _ (.inl hs)
+  rcases hs with ⟨g, hA | hA⟩
   · exact cU_into hp h hC hS hSc hA
   · exact (c28_step hp h hS hA).bind fun s ⟨g, hA⟩ =>
       absorb_loop hp h hC hS hleaf hSl hhm hSh hmc hSm hSc hA

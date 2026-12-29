@@ -42,6 +42,8 @@ structure Ctx where
   y : FillEnv
   a : FillArgs
   tb : List (BitVec 64 × Nat)
+  /-- The stops the claim may end at. -/
+  Stp : MachineState → Prop
 
 namespace Ctx
 
@@ -68,7 +70,7 @@ def Own (p : BitVec 64) : Prop :=
   scratchRet x.m0 x.S p ∨ InRegions (fillColRegions .keccak x.a) p
 
 /-- The claim as the fills' trampolines state it. -/
-def toT : FillTramp.Ctx := ⟨x.m0, x.rt, x.S, x.Sb, x.Sb, x.cl, .keccak, x.y, x.a, x.tb⟩
+def toT : FillTramp.Ctx := ⟨x.m0, x.rt, x.S, x.Sb, x.Sb, x.cl, .keccak, x.y, x.a, x.tb, x.Stp⟩
 
 /-- What the claim may write: its rows and its stack. -/
 abbrev Wr (p : BitVec 64) : Prop := x.toT.Wr p
@@ -102,6 +104,7 @@ structure Ok (x : Ctx) : Prop where
   inv : FillInv .keccak x.y x.a x.tb x.m0.dmem
   got : GotSeen x.m0 x.S
   df : x.m0.df = false
+  stops : FillStop x.a.trace x.a.prog x.Stp
 
 end
 

@@ -317,12 +317,11 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
   have hR := c0_regions O os c.m0
   let env := (c0 O os).envAt k (entryG c.m0 O.fsz labs) c.m0
   have hL : env.regions = (c0 O os).regions (entryG c.m0 O.fsz labs) := rfl
-  have hpanic := he.ready.1.2.2.2.2.2.2.2.2
+  have hpanic := he.ready.noPanic
   have hgot := he.rtPre.2.2.2.2.1.1
   have hsy : "syscall" ∈ runtimeSyms := by decide
   have hmc : "memcpy" ∈ runtimeSyms := by decide
-  have pool_mapped : Mapped c.m0.dmem (addrOf poolLabel) 12 := fun j hj =>
-    ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inr (.inr (.inl (inRange_add _ hj)))))
+  have pool_mapped : Mapped c.m0.dmem (addrOf poolLabel) 12 := he.ready.mapped
   have offR := static_off he hn hn0
   have base : ∀ r b n, ((c0 O os).regions (entryG c.m0 O.fsz labs))[r]? = some (b, n) → env.base r = b :=
     fun r b n h => Env.base_eq (env := env) (r := r) (n := n) (by rw [hL]; exact h)
@@ -332,7 +331,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
       rw [hR]
       exact ⟨⟨frame_mapped he hS, frame_nw he hS⟩, ⟨ctx_mapped he.ctxAt, he.ctxNw⟩,
         ⟨by rw [hn, ← he.winLen]; exact windows_mapped he.winAt, by rw [hn]; exact he.wslNw⟩,
-        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
+        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.topo, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
         ⟨hpanic.1, he.panicNw⟩, ⟨(hgot _ hsy).1.1, (hgot _ hsy).2.1⟩,
         ⟨(hgot _ hmc).1.1, (hgot _ hmc).2.1⟩, trivial⟩
     · intro r r' b b' n n' hro hne hb hb'
@@ -357,7 +356,7 @@ theorem entry_at (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) {os : List Nat} (hos :
     simp only [List.mem_append, labWords, selfWords, List.mem_cons, List.not_mem_nil, or_false,
       List.mem_map] at hw
     rcases hw with (rfl | rfl | rfl | rfl) | ⟨o, ho, rfl⟩
-    · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.1.1
+    · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.topo
       rw [base 3 _ 20 (by rw [hR]; rfl), ← addr_add, WordAt.byte h16 hi]
       simp [Sym.byteOf, Sym.eval]
     · rw [base 5 _ 8 (by rw [hR]; rfl), Nat.zero_add, WordAt.byte hpanic hi]
@@ -421,7 +420,8 @@ padding row (`24`) and `filled` (`25`), at the head's data `d` (memory kept from
 theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.padding.size = O.nCols)
     (hrows : O.rowsLen = traceRowsOff c.kind + 24) {i : Nat} {fw : List Write} {g' : Nat → BitVec 64}
     (hlow : ∀ j < 23, g' j = entryG c.m0 O.fsz labs j) {ta pp : BitVec 64}
-    (hta : UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat) (htr : TraceAt c.m0.dmem ta c.a.trace c.a.bytecodeCount c.a.counts)
+    (hta : UsizeAt c.m0.dmem (off c.ctx 24) ta.toNat) (htr : TraceAt c.m0.dmem ta c.a.trace c.a.bytecodeCount
+      c.a.counts)
     (hpp : UsizeAt c.m0.dmem (off c.ctx 8) pp.toNat) (hks : KsAt c.m0.dmem pp c.kind.padding.toList)
     (g23 : g' 23 = ta + BitVec.ofNat 64 O.rowsLen) (g24 : g' 24 = pp) (g25 : g' 25 = c.ctx + BitVec.ofNat 64 96)
     {d : MachineData} (hk' : Kept c.m0.dmem d.dmem) :
@@ -448,7 +448,7 @@ theorem head_fresh (hn : O.nCols = c.n) (hn0 : 0 < O.nCols) (hpad : c.kind.paddi
       (g' 23, 8), (g' 24, 8 * O.nCols)],
       ∀ j < r.2, Off c (r.1 + BitVec.ofNat 64 j) ∧ ¬ InRange (off c.ctx 96) 8 (r.1 + BitVec.ofNat 64 j) := by
     have st : ∀ q, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q → Off c q ∧ ¬ InRange (off c.ctx 96) 8 q :=
-      fun q h => ⟨off_static he h, fun hin => (he.wsUse q ⟨_, hw10, hin⟩).1.pool (.inl h)⟩
+      fun q h => ⟨off_static he h, fun hin => (he.wsUse q ⟨_, hw10, hin⟩).2.1 (.inl h)⟩
     have got : ∀ l ∈ runtimeSyms, ∀ j < 8, Off c (gotAddr l + BitVec.ofNat 64 j) ∧
         ¬ InRange (off c.ctx 96) 8 (gotAddr l + BitVec.ofNat 64 j) :=
       fun l hl j hj => ⟨off_got he hl hj, fun hin => by

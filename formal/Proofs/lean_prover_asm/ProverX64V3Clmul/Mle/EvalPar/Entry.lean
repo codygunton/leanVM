@@ -40,12 +40,17 @@ open ProverX64V3Clmul.Runtime (retOf_congr addr_of_sub')
 /-- The frame's base, `F - 8`: `304` below the entry's RSP. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 304
 
-/-- The end of a run of `mle_eval_par` from `m0`: back with `MleEvalParPost`, or at a stop. -/
+/-- The end of a run of `mle_eval_par` from `m0`: back with `MleEvalParPost`, or at a stop, that of a
+failed allocation when there are few threads and the sizes fit. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (table : List K) (point : List E) (m0 : MachineData) (st : MachineState) :
     Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨ AtStop st
+    MleEvalParPost rt S σ T pool wp cell sc table point m0 st.data) ∨
+    AllocStopIf (FewThreads T ∧ ParFits table.length point.length) st
+
+/-- **A whole table below `PAR_THRESHOLD`**, which `mle_eval_par` hands to `mle_eval`. -/
+def SmallTable (len n : Nat) : Prop := len < 4096 ∧ len = 2 ^ n
 
 /-- **At the call of `packed_eq`**: RSP the frame's base, the low table's place `F + 152` in RDI, the
 point in RSI and at `F + 32`, `low_vars = min(n, 10)` in RDX and at `F + 64`, the table in RBX,
@@ -111,6 +116,14 @@ theorem shl_one_toNat {x : BitVec 64} (hx : x.toNat < 64) :
   rw [hx']
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   exact h _ hx
+
+/-- `bzhi x y = 0` for a multiple `x` of `2^y`. -/
+theorem zero_bzhi {x y : BitVec 64} (hy : y.toNat < 64) (h : x.toNat % 2 ^ y.toNat = 0) :
+    BinOp.apply .bzhi .W64 x y = BitVec.ofNat 64 0 := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, ext_W64, low, Width.bits, BitVec.toNat_setWidth]
+  rw [Nat.mod_eq_of_lt (a := y.toNat) (by omega), Nat.mod_eq_of_lt x.isLt, h]
+  rfl
 
 /-- `bzhi x y = 0`, `y < 256`: `x` is a multiple of `2^y`. -/
 theorem bzhi_zero {x y : BitVec 64} (hy : y.toNat < 64) (h : BinOp.apply .bzhi .W64 x y = 0) :
@@ -245,16 +258,19 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     simp only [List.length_replicate] at hi
     rw [hzero i hi, List.getElem_replicate]
 
-/-- **`mle_eval_par`'s entry**: the asserts stop, the empty table returns zero, a whole table below
-`PAR_THRESHOLD` meets the contract through `mle_eval` (`MleEvalSpec`), and the rest reaches the call
-of `packed_eq` (`AtPacked`), from where `cont` goes on. -/
+/-- **`mle_eval_par`'s entry**: the asserts stop on sizes that they do not take (`ParFits`), the empty table returns
+zero, a whole table below `PAR_THRESHOLD` (`SmallTable`) meets the contract through `mle_eval` (`MleEvalSpec`), and the
+rest reaches the call of `packed_eq` (`AtPacked`), from where `cont` goes on. -/
 theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
-    (hEval : MleEvalSpec rt S cell tb off) (hS : 304 ≤ S) (htb : sc.tbs 0 = tb)
+    (hEval : SmallTable table.length point.length → MleEvalSpec rt S cell tb off) (hS : 304 ≤ S) (htb : sc.tbs 0 = tb)
     (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
-    (cont : ∀ st, AtPacked k m st →
-      Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m)
-      ⟨m, Kraken.label! mleEvalParLabel⟩ := by
+    {R : MachineState → Prop} (hR : ∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      MleEvalParPost rt S σ T pool wp cell sc table point m st.data → R st)
+    (hbad : ¬ ParFits table.length point.length → ∀ st, AtStop st → R st)
+    (hsmall : SmallTable table.length point.length →
+      ∀ st, AllocStopIf (FewThreads T ∧ table.length = 2 ^ point.length) st → R st)
+    (cont : ∀ st, AtPacked k m st → Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Kraken.label! mleEvalParLabel⟩ := by
   rw [show mleEvalParLabel = entryLabel from rfl, hp.label entry_at, show entryOffset = 0 from rfl]
   have hpre0 := hpre
   obtain ⟨hdf0, -, hrt, -, -, hlen, -, hpl, hle, hmap, -, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre
@@ -322,13 +338,38 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
       unfold NoWrap at hfnw
       exact ⟨EqTabSer.Mapped.of_kept (Mapped.sub hfmap le_rfl (by omega) (by omega)) (hm.kept hwf),
         by unfold NoWrap; omega⟩
+  have hlt : (reg m .r8).toNat < 64 := by rw [hpl]; omega
+  have hlvE : lvS.eval env = BitVec.ofNat 64 (min (reg m .r8).toNat 10) := by
+    show (if CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 10) then reg m .r8
+      else BitVec.ofNat 64 10) = _
+    have hc : CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 10) =
+        decide ((reg m .r8).toNat < 10) := by
+      simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
+      rfl
+    rw [hc]
+    by_cases h : (reg m .r8).toNat < 10
+    · simp only [h, decide_true, ↓reduceIte]
+      rw [Nat.min_eq_left (by omega), BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+      rw [Nat.min_eq_right (by omega)]
+  have hlv10 : (BitVec.ofNat 64 (min (reg m .r8).toNat 10)).toNat = min (reg m .r8).toNat 10 := by
+    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+  have hshl := shl_one_toNat hlt
   refine walk_then hp wEntry hwf.toWFRo (by simp [AllOf, Stop.RetOk, env]) rfl hm0
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_,
       trivial⟩
   · -- `len > 2^n`: `panic`.
-    obtain ⟨hm, -, hpc⟩ := h
+    obtain ⟨hm, hc, hpc⟩ := h
     have := hstop st hm entry_stops.1
-    exact stop_of_walk hp wStop476 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
+    refine stop_of_walk hp wStop476 (by simp [stopEntries]) hpc this.1 this.2 (hbad fun hok ↦ ?_)
+    simp only [CondsOk, AllOf, and_true] at hc
+    change ((!CmpOp.apply .ult .W64 (reg m .rdx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8))) &&
+      !CmpOp.apply .eq .W64 (reg m .rdx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8))) = true at hc
+    simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+      beq_eq_false_iff_ne, ne_eq] at hc
+    have h1 := hok.1
+    rw [← hlen, ← hpl, ← hshl] at h1
+    exact hc.2 (BitVec.eq_of_toNat_eq (by omega))
   · -- The empty table: zero at the result, `ret`.
     obtain ⟨hm, hc, hpc⟩ := h
     obtain ⟨hsp, hkeep, hwr, hfind⟩ := entry_ret
@@ -339,7 +380,7 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at c1
     have hnil : table = [] := List.eq_nil_of_length_eq_zero (by rw [← hlen, c1]; rfl)
     have hsv : Saved m st.data := hm0.saved hm hwf rfl hkeep
-    refine .done _ (.inl ⟨?_, ?_, post_empty hpre0 hnil hsv (hm.df.trans hdf0) ?_ ?_⟩)
+    refine .done _ (hR _ ⟨?_, ?_, post_empty hpre0 hnil hsv (hm.df.trans hdf0) ?_ ?_⟩)
     · rw [hpc]
       exact load_ret (rest := [(reg m .rdi, 24)]) hst304 fun _ _ ↦ rfl
     · show st.data.regs.get64 .rsp = _
@@ -362,30 +403,36 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
       simp only [memByte, hfind i hi]
       simp [Sym.eval, Sym.byteOf]
   · -- `n ≤ 2`: `panic`.
-    obtain ⟨hm, -, hpc⟩ := h
+    obtain ⟨hm, hc, hpc⟩ := h
     have := hstop st hm entry_stops.2.1
-    exact stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
+    refine stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 (hbad fun hok ↦ ?_)
+    simp only [CondsOk, AllOf, and_true] at hc
+    have c1 := hc.1
+    change (CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 2) ||
+      CmpOp.apply .eq .W64 (reg m .r8) (BitVec.ofNat 64 2)) = true at c1
+    simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Bool.or_eq_true, decide_eq_true_eq,
+      beq_iff_eq] at c1
+    have h1 := hok.2.1
+    rw [← hpl] at h1
+    rcases c1 with c1 | c1
+    · have h2 : (reg m .r8).toNat < 2 := c1
+      omega
+    · rw [c1] at h1
+      exact absurd h1 (by decide)
   · -- `2^low_vars` does not divide `len`: `panic`.
-    obtain ⟨hm, -, hpc⟩ := h
+    obtain ⟨hm, hc, hpc⟩ := h
     have := hstop st hm entry_stops.2.2
-    exact stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 fun st h ↦ .inr h
+    refine stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 (hbad fun hok ↦ ?_)
+    simp only [CondsOk, AllOf, and_true] at hc
+    have c1 := hc.1
+    change (!CmpOp.apply .eq .W64 (BinOp.apply .bzhi .W64 (reg m .rdx) (lvS.eval env))
+      (BitVec.ofNat 64 0)) = true at c1
+    rw [hlvE] at c1
+    simp only [CmpOp.apply, low_W64, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq] at c1
+    exact c1 (zero_bzhi (by rw [hlv10]; omega) (by rw [hlv10, hlen, hpl]; exact hok.2.2))
   · -- The call of `packed_eq`.
     obtain ⟨hm, hc, hpc⟩ := h
     obtain ⟨hsp, hdi, hsi, hdx, hbx, h12, h14, h15, hkeep, hwr, hpt, hlv, hpush⟩ := entry_packed
-    have hlt : (reg m .r8).toNat < 64 := by rw [hpl]; omega
-    have hlvE : lvS.eval env = BitVec.ofNat 64 (min (reg m .r8).toNat 10) := by
-      show (if CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 10) then reg m .r8
-        else BitVec.ofNat 64 10) = _
-      have hc : CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 10) =
-          decide ((reg m .r8).toNat < 10) := by
-        simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
-        rfl
-      rw [hc]
-      by_cases h : (reg m .r8).toNat < 10
-      · simp only [h, decide_true, ↓reduceIte]
-        rw [Nat.min_eq_left (by omega), BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
-        rw [Nat.min_eq_right (by omega)]
     simp only [CondsOk, AllOf, and_true] at hc
     obtain ⟨c1, c2, c3, c4, c5⟩ := hc
     change (!CmpOp.apply .eq .W64 (BinOp.apply .bzhi .W64 (reg m .rdx) (lvS.eval env))
@@ -399,8 +446,6 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
         false at c5
     rw [hlvE] at c1
     simp only [CmpOp.apply, low_W64, Bool.not_eq_false', beq_iff_eq] at c1
-    have hlv10 : (BitVec.ofNat 64 (min (reg m .r8).toNat 10)).toNat = min (reg m .r8).toNat 10 := by
-      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
     have hdvd := bzhi_zero (by rw [hlv10]; omega) c1
     rw [hlv10] at hdvd
     simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Width.bits, Bool.or_eq_false_iff,
@@ -410,7 +455,6 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_eq_false_iff_ne,
       ne_eq] at c3
     have hne : (reg m .rdx).toNat ≠ 0 := fun h ↦ c3 (BitVec.eq_of_toNat_eq (by rw [h]; rfl))
-    have hshl := shl_one_toNat hlt
     simp only [CmpOp.apply, low_W64, BitVec.ult, Bool.and_eq_false_iff, Bool.not_eq_false',
       decide_eq_true_eq, beq_iff_eq] at c5
     change CmpOp.apply .eq .W8 (BinOp.apply .and .W8
@@ -477,7 +521,23 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
       dvd := hdvd
       big := hbig }
   · -- A whole table below `PAR_THRESHOLD`: the tail jump to `mle_eval`.
-    obtain ⟨hm, -, hpc⟩ := h
+    obtain ⟨hm, hc, hpc⟩ := h
+    have hsm : SmallTable table.length point.length := by
+      simp only [CondsOk, AllOf, and_true] at hc
+      have c4 := hc.1
+      change CmpOp.apply .eq .W8 (BinOp.apply .and .W8
+        (BinOp.apply .merge .W8 (reg m .rdx)
+          (if CmpOp.apply .ult .W64 (reg m .rdx) (BitVec.ofNat 64 4096) then BitVec.ofNat 64 1
+            else BitVec.ofNat 64 0))
+        (BinOp.apply .merge .W8 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8))
+          (if CmpOp.apply .eq .W64 (reg m .rdx) (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg m .r8))
+            then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = false at c4
+      rw [setcc_and_eq] at c4
+      simp only [Bool.not_eq_false', Bool.and_eq_true] at c4
+      obtain ⟨e1, e2⟩ := c4
+      simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq] at e1
+      simp only [CmpOp.apply, low_W64, beq_iff_eq] at e2
+      exact ⟨by rw [← hlen]; omega, by rw [← hlen, ← hpl, ← hshl, ← e2]⟩
     obtain ⟨hsp, hdi, hkeep, hwr⟩ := entry_out
     have hrsp : rspOf st.data = rspOf m := by
       show st.data.regs.get64 .rsp = _
@@ -505,8 +565,8 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine (hEval σ T pool wp sc table point htb hoff d hpre').mono fun st' h' ↦
-      h'.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨?_, ?_, MleEvalParPost.of_jump hpre0 hrsp hrdi hsv hk hd h3⟩
+    refine (hEval hsm σ T pool wp sc table point htb hoff d hpre').mono fun st' h' ↦
+      h'.elim (fun ⟨h1, h2, h3⟩ ↦ hR _ ⟨?_, ?_, MleEvalParPost.of_jump hpre0 hrsp hrdi hsv hk hd h3⟩) (hsmall hsm st')
     · rw [h1]; exact retOf_congr hrsp hret
     · rw [h2, hrsp]
 

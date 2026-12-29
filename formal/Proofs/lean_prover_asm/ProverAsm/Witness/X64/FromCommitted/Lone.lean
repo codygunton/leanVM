@@ -178,7 +178,8 @@ theorem AtTasks.lone_run (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hw : 0 < c.w
   have eoff : ∀ {q}, (c.env ext sv).J q → e.dmem.get? q = s.dmem.get? q := fun {q} hq ↦ E.same q fun hx ↦ by
     rw [Sym.inRange_iff (by omega)] at hx
     refine (jb hq).1.elim (fun h ↦ h ((Fn.stk_iff hc.2.2.1.1 h224).2.2.1.2 (by omega))) fun h ↦ by omega
-  have hbytes := R.bytes (job := forEachJob fromCommittedTrampoline (c.env ext sv).data vt c.w) (J := (c.env ext sv).J)
+  have hbytes := R.bytes (stop := AtStop) (job := forEachJob fromCommittedTrampoline (c.env ext sv).data vt c.w) (J :=
+      (c.env ext sv).J)
     (R := fun _ ↦ (c.env ext sv).Rd) (W := blocksW (bufsRanges (c.env ext sv).bufs))
     (fun q hq ↦ by
       obtain ⟨j1, j2, j3, j4⟩ := jb hq

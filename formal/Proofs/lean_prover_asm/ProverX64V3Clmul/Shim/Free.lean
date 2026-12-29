@@ -29,7 +29,7 @@ variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop}
 /-- **A call of `free`** of a block `b` to give back, from a leaf of `A` to the cut `B` after it:
 the ghosts under `sg` (`gC sg [] []`, `gOf sg`), `P'` from the runtime giving back the rest, the
 direction flag and the buffer's bytes. -/
-theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
+theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
@@ -125,7 +125,7 @@ theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
 
 /-- **An edge to `B`**: a leaf of `A` at `B`, under `σ`, its new regions (from `p`) given, `P'`
 from the runtime, the direction flag and the buffer's bytes. -/
-theorem next_edge (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem next_edge (he : EntryBase c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
     (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}

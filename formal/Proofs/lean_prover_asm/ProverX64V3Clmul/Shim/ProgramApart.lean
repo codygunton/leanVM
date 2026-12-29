@@ -45,7 +45,7 @@ theorem ProgramApart.word [Kraken.Labels] {bl : List HeapBlock} {m : MachineData
 variable [Host] {c : Ctx} {x : Input} {R : BitVec 64 → Prop} {PR : ProgramRepr} {r : Run}
 
 /-- **A block fresh since the entry has no byte of the entry's stack.** -/
-theorem fresh_off_stack (he : EntryHyp c x R) {b : HeapBlock} (hb : FreshB c b) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
+theorem fresh_off_stack (he : EntryBase c x R) {b : HeapBlock} (hb : FreshB c b) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     ¬ InRange (c.base - BitVec.ofNat 64 c.S) (c.S + frameSize + 8) q := fun hs ↦ by
   have e : ∀ a : BitVec 64, q = a + BitVec.ofNat 64 (q - a).toNat := fun a ↦ by
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
@@ -56,7 +56,7 @@ theorem fresh_off_stack (he : EntryHyp c x R) {b : HeapBlock} (hb : FreshB c b) 
   exact Ctx.not_fresh h1 h2 hf
 
 /-- **`ProgramApart` at the call of `cpu::prove`**, whose RDI, RSI and R8 are the frame's slots at 48, 424 and 376. -/
-theorem programApart_call (he : EntryHyp c x R) (hr : RunOk PR c x r) {m : MachineData}
+theorem programApart_call (he : EntryBase c x R) (hr : RunOk PR c x r) {m : MachineData}
     (hrdi : reg m .rdi = c.base + BitVec.ofNat 64 48) (hrsi : reg m .rsi = c.base + BitVec.ofNat 64 424)
     (hr8 : reg m .r8 = c.base + BitVec.ofNat 64 376) : ProgramApart r.bl m where
   res := by
@@ -92,7 +92,7 @@ theorem programApart_call (he : EntryHyp c x R) (hr : RunOk PR c x r) {m : Machi
     exact he.gotApart _ objs_stack l hl i hi (stack_of_frame he (o := 376) (n := 48) (by decide) hin)
 
 /-- **The callee's stack and the three objects of the call of `cpu::prove` are off each live block**, if they are off the entry's stack. -/
-theorem Ctx.OffStack.call (he : EntryHyp c x R) {σ : RtState} (h : c.OffStack σ) {m : MachineData} (hrsp : rspOf m = c.base)
+theorem Ctx.OffStack.call (he : EntryBase c x R) {σ : RtState} (h : c.OffStack σ) {m : MachineData} (hrsp : rspOf m = c.base)
     (hrdi : reg m .rdi = c.base + BitVec.ofNat 64 48) (hrsi : reg m .rsi = c.base + BitVec.ofNat 64 424) (hr8 : reg m .r8 = c.base + BitVec.ofNat 64 376)
     {q : BitVec 64} (hq : scratchRet m c.S q ∨ ∃ o ∈ [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)], InRange o.1 o.2 q) :
     ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := fun b hb hb' ↦ by

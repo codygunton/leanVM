@@ -42,7 +42,7 @@ theorem closure_toCalloc (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre 
       AtBack k lock m s' ∧ reg s'.data .rbx = BitVec.ofNat 64 n ∧ s'.data.df = false ∧
         CallocPost rt Sc σ s.data s'.data) ∨ AtStop s) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
   refine (closure_front (tr := RunStepIn Host.exe rt Rd Wr) hp hpre fun s P h ↦ ?_).monoR
-    fun s hs ↦ hs.imp_left fun h ↦ ⟨h, ?_⟩
+    fun s hs ↦ hs.imp (fun h ↦ ⟨h, ?_⟩) And.left
   · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
   · obtain ⟨hpre4, hnn, hdf4, hsr4⟩ := h.pre hpre
     refine .inr (.inr (.inr (.inr ⟨Sc, σ, ⟨hb, hσ⟩, h.pc, hpre4, by rw [hnn]; exact hpre.2.2.2.2.2.2.1, hdf4,
@@ -89,8 +89,8 @@ theorem closure_toRet (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt 
     Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ BoxRet lock m s.data st ∨ AtStop st) s := by
   have hcf : closureFrame = 32 := rfl
   obtain ⟨hlN, hlA⟩ := lock_nums hpre
-  exact (closure_back hp (StackOk.mono hpre.1.1 (by omega)) hlN (by omega) h).of_imp fun _ _ h ↦
-    .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
+  exact ((closure_back hp (StackOk.mono hpre.1.1 (by omega)) hlN (by omega) h).of_imp fun _ _ h ↦
+    .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))).monoR fun _ h ↦ h.imp_right And.left
 
 end
 

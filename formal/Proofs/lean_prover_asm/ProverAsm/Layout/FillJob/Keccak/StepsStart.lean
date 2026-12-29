@@ -101,7 +101,7 @@ theorem step_c0 (hp : Placed code k) (hJ : Start J) {Sm : Nat} (hms : J.rt.budge
     have ek : ∀ (d : MachineData), ∀ x ∈ keepL, gC (cσ [] c0 cM0 w0.S1) [] [] E d x = startG J.y J.m0 x :=
       fun d x hx => gOf_svKeep hkp (env := E) hx
     have ev : ∀ (d : MachineData) x e, (x, e) ∈ [(1006, nS), (1007, .var 112), (1040, .var 103), (1043, .var 114),
-        (1117, .var 101)] → gC (cσ [] c0 cM0 w0.S1) [] [] E d x = e.eval E :=
+        (1117, .var 101), (107, .var 105)] → gC (cσ [] c0 cM0 w0.S1) [] [] E d x = e.eval E :=
       fun d x e h => (gOf_svIs hsv h)
     have hr0 := Fragment.region0 hA (size := frameSize) rfl st.data
     have hrsp1 : rspOf st1.data = Fragment.fragBase J.m0 := by
@@ -152,7 +152,7 @@ theorem step_c0 (hp : Placed code k) (hJ : Start J) {Sm : Nat} (hms : J.rt.budge
         omega) (frame_not_scratch hJ hSm hrsp1 (hbuf i hi))
     refine ⟨⟨common_call hJ hSm hrsp1 hC1 (W := fun q => InRange (rspOf J.m0 + BitVec.ofNat 64 3592) 6400 q)
         (fun q h => ?_) (keep_off hJ (by decide) (by decide)) hso2 (hdf2.trans hC1.2.1.symm) fun x hx => ek _ x (List.mem_cons_of_mem 17 hx), hlt,
-      ⟨?_, ?_, ?_, ?_, ?_⟩, buf_same hJ fun i hi => (hso2 _ (hns i hi)).trans (hs1 i hi)⟩, fun j hj => ?_⟩
+      ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, buf_same hJ fun i hi => (hso2 _ (hns i hi)).trans (hs1 i hi)⟩, fun j hj => ?_⟩
     · have hfnw := hJ.frame_noWrap
       obtain ⟨h1, h2⟩ := hin q h
       unfold NoWrap at hfnw hnw
@@ -170,6 +170,7 @@ theorem step_c0 (hp : Placed code k) (hJ : Start J) {Sm : Nat} (hms : J.rt.budge
       exact eq_ofNat_of_toNat e114
     · rw [ev _ 1117 (.var 101) (by decide)]
       exact eq_ofNat_of_toNat hrcx
+    · exact ev _ 107 (.var 105) (by decide)
     · show BytesAt _ _ _
       simp only [Nat.not_lt_zero, ↓reduceIte]
       rw [show ProverAsm.Statement.Transcript.lanesBytes zeroSt = List.replicate 200 0 by decide]

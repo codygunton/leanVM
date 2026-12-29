@@ -56,7 +56,7 @@ end
 public theorem slice_spec [Host] {rt : Runtime} {k : Nat} (hp : Placed runCode k) : SliceSpec rt k := by
   intro Rd Wr m hin hm
   have hpre := pre_of hm
-  refine (toRun (loops_spec hp hpre hin)).monoR fun st ⟨hpc, hB, hD⟩ ↦ .inl ⟨hpc, ?_⟩
+  refine (toRun (loops_spec hp hpre hin)).monoR fun st ⟨hpc, hB, hD⟩ ↦ ⟨hpc, ?_⟩
   exact ⟨hB.rsp, hB.rbp, hB.r13, hB.df, bufIs_of_done hpre hB hD,
     hB.same.mono fun p h ↦ written_sub hpre h, hB.mem⟩
 

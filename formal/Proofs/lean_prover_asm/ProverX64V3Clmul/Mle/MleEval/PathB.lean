@@ -367,8 +367,8 @@ theorem pathB (hp : Placed code k)
     ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- A null result: `handle_error`.
     obtain ⟨hm3, -, hpc3⟩ := h
-    exact stop_at_frame hp hst160 wP315 (by simp [stopEntries]) hpc3
-      ((hm3.regs _ _ hsp20).trans rfl) (hk02' (.inr hm3)) fun st h ↦ .inr h
+    exact alloc_stop_at hp hst160 wP315 rfl stops_rdi.2 hpc3
+      ((hm3.regs _ _ hsp20).trans rfl) (hk02' (.inr hm3)) fun st h ↦ .inr h.to_if
   obtain ⟨hm3, hc3, hpc3⟩ := h
   set buf := reg m2 .rax with hbufdef
   have hbuf0 : buf ≠ 0 := by

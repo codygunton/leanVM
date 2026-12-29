@@ -65,7 +65,8 @@ theorem notDM1 (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
     (hrt : Fragment.RtF rt σ0 T sc m0 σ d) (hD : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
     (hrsp : rspOf d = Fragment.fragBase m0) (hk : KeptRel (rl0 σ0 T sc) m0.dmem d.dmem) {q : BitVec 64}
     (hm : (m0.dmem.get? q).isSome) (ho : ¬ σ0.own q)
-    (hb : ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q) (hp : ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q))
+    (hb : ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q) (hp : ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧
+      LateMem σ0 T sc.tbs q))
     (hs : ¬ InRegions (sc.regions T) q) : ¬ DispatchMem Sr σ pool wp T sc d q := by
   have hstk := h.2.2.2.1.1
   have hown : ¬ σ.own q := fun h' => (hrt.2.2.2.1 q h').elim ho fun hu => by
@@ -97,9 +98,11 @@ theorem frame_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge pr
 
 /-- A byte of `OodPre`'s regions is none below the frame, not the pool's and in no worker's scratch. -/
 theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel))
+    {r : BitVec 64 × Nat} (hr : r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+      (addrOf inTaskTlsIndexLabel))
     {q : BitVec 64} (hq : InRange r.1 r.2 q) :
-    ¬ σ0.own q ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧ ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) ∧
+    ¬ σ0.own q ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∧ ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧
+      LateMem σ0 T sc.tbs q) ∧
       ¬ InRegions (sc.regions T) q := by
   have hreg := ood_regs h
   obtain ⟨-, -, -, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsp,
@@ -109,7 +112,8 @@ theorem arg_facts (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   have hsub := Fragment.sub_toNat hstk.1
   have hnwS : NoWrap (rspOf m0 - BitVec.ofNat 64 S) (S + 8) := by
     unfold NoWrap; rw [hsub]; have := hstk.1; have := hstk.2.1; omega
-  have hrs : InRegions (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) q :=
+  have hrs : InRegions (argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (addrOf inTaskTlsIndexLabel) ++ proveOodLoc.frame m0) q :=
     ⟨r, List.mem_append_left _ hr, hq⟩
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hoff.1 hq
   exact ⟨(hreg r hr).2.1 i hi, fun hb => Fragment.not_apart hoff.1 hnwS hq
@@ -139,7 +143,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
 /-- **`wS` to `mle_eval_par`'s call.** -/
 theorem cS_step (hp : Placed code k) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H cS P g st rel) {R : MachineState → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+      (hA : At2 k m0 8 Out H cS P g st rel) {R : MachineState → Prop}
     (hme : ∀ st1 : MachineState, Match (cS.envAt k g st.data) wS.S0 st1.data →
       st1.pc = Kraken.Labels.label! mleEvalParLabel → retOf st1.data = Host.addrOf (k + 3690) →
       Eventually (step1 Host.exe) R st1) :
@@ -162,23 +167,26 @@ theorem es_length (xs : List E) : (xs.flatMap E.toBytes).length = 24 * xs.length
 omit [Host] in
 /-- A byte of the result's limb at offset `o` of the frame region. -/
 theorem limb_addr (m0 : MachineData) {o : Nat} (ho : 1352 ≤ o) (t : Nat) :
-    Fragment.fragBase m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 t = frameAt m0 1344 + BitVec.ofNat 64 (o - 1352 + t) := by
+    Fragment.fragBase m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 t = frameAt m0 1344 + BitVec.ofNat 64
+      (o - 1352 + t) := by
   rw [Fragment.fragBase_add m0 (j := o) (by omega)]
   show off (rspOf m0) (o - 8) + _ = off (rspOf m0) 1344 + _
   rw [off_add, off_add, show o - 8 + t = 1344 + (o - 1352 + t) by omega]
 
 /-- **`mle_eval_par`'s call to `cM`**: from `wS`'s leaf at the call, `mle_eval_par`'s contract (with `Sr + 8 ≤ S`
 bytes of stack) returns at `cM` with `PM`, or the run stops. -/
-theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
-    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpec rt Sr cell (sc.tbs 0) sc.off)
+theorem me_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+    (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hmle : MleEvalParSpecIn Stp rt rt' Sr cell (sc.tbs 0) sc.off T stack.length
+      (proveOodLoc.logN m0))
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cS
       (PS rt σ0 T pool wp cell sc sponge proof buf cap0 m0) g st (rl0 σ0 T sc))
     (hm : Match (cS.envAt k g st.data) wS.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! mleEvalParLabel) (hret : retOf st1.data = Host.addrOf (k + 3690)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
-      (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
-        st2 (rl0 σ0 T sc) ∨ AtStop st2) st1 := by
+      (PM rt' S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gC [] [] resV (cS.envAt k g st.data) st2.data)
+        st2 (rl0 σ0 T sc) ∨ Stp st2) st1 := by
   obtain ⟨hdf0, σ, p, zcap, zp, hrt0, hD0, hps0, hvec0, hzc0, hzp0, hlive, hzb, hbufK, hhole0⟩ := hA.p
   have hreg := ood_regs h
   obtain ⟨-, -, hF, hRt, -, -, -, -, hrc, -, -, ⟨capP, hcapP, -, -, -, hc63, -⟩, hcap0, -, -, -, hlive0, -, -,
@@ -228,7 +236,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       omega
   have h480F : (frameAt m0 480, 40) ∈ proveOodLoc.frame m0 := by simp [proveOodLoc]
   -- a byte of `OodPre`'s regions is none the walk writes
-  have hwalkA : ∀ r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel), ∀ q, InRange r.1 r.2 q →
+  have hwalkA : ∀ r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (addrOf inTaskTlsIndexLabel), ∀ q, InRange r.1 r.2 q →
       ¬ InLim (cS.envAt k g st.data) limS q := fun r hr q hq hw => by
     rcases hlimS q hw with h1 | h1
     · exact retSlot_not h hS8 hr hq h1
@@ -355,9 +364,12 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     hrsp (hm.df.trans hdf0) hrdi hrsi hrdx hrcx hr8 hk1 hsame1 hrt1 hD1 hzL hzb hleZ hbytes1
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hit1, -⟩ := id hpre
   have hscm := scratch_mo h
+  replace h := oodPre_weak hw h
+  replace hrt1 := rtF_weak hw hrt1
+  replace hD1 := dispatchRt_weak hw hD1
   refine At2.callS (σ := []) (res := []) (resM := resV) (p := 1) (lim := limS) (clim := [(0, 1352, 1376)]) (cp := [])
     (Rc := fun a => DispatchMem Sr σ pool wp T sc st1.data a)
-    hA hm ⟨hpc, hret⟩ (hmle σ T pool wp sc stack (zOf sponge m0).1 rfl rfl) hpre rfl hok fun st2 hq => ?_
+    hA hm ⟨hpc, hret⟩ (hmle σ pool wp sc stack (zOf sponge m0).1 rfl rfl rfl hzl) hpre rfl hok fun st2 hq => ?_
   obtain ⟨⟨σ', ⟨lines', hD2, hsv2, hdf2, hso2⟩, hit2, hval⟩, hhole⟩ := hq
   rw [hrdi] at hso2 hval
   rw [mleValue_eq] at hval
@@ -370,11 +382,14 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       · exact ⟨.inr (.inr (.inl h1)), hk1.isNoneRt h1⟩
       · have hb : InRegions (sc.blocks T) a := ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, h1⟩
         exact ⟨.inr (.inr (.inr (.inr (scratchFree_of_blocks hb)))), .inl (.inr hb)⟩
-  have hIT : st2.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = st1.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) :=
+  have hIT : st2.data.dmem.get? (sc.tbs 0 + addrOf inTaskDtpoffLabel) = st1.data.dmem.get?
+    (sc.tbs 0 + addrOf inTaskDtpoffLabel) :=
     (get_of_wordAt1 hit2).trans (get_of_wordAt1 hit1).symm
-  have hitM : ((sc.tbs 0 + addrOf inTaskDtpoffLabel), 1) ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+  have hitM : ((sc.tbs 0 + addrOf inTaskDtpoffLabel), 1) ∈ argRegions m0 buf cap0 stack.length
+    (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
     List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))
-  have hitK : ((sc.tbs 0 + addrOf inTaskDtpoffLabel), 1) ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) :=
+  have hitK : ((sc.tbs 0 + addrOf inTaskDtpoffLabel), 1) ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (addrOf inTaskTlsIndexLabel) :=
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
   -- what the call leaves: memory but its footprint
   have hkeep2 : ∀ q, ¬ InRange (frameAt m0 1344) 24 q → ¬ InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q →
@@ -382,7 +397,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     fun q h1 h2 h3 => hso2 q fun hw => hw.elim (fun hw => h3 hw.1) fun hw => hw.elim h1 h2
   -- bytes of the start's data memory none of its runtime's, nor below the frame, the pool's or a scratch
   have hdm1 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q →
-      ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) → ¬ InRegions (sc.regions T) q → ¬ DispatchMem Sr σ pool wp T sc st1.data q :=
+      ¬ (PoolMem pool wp T m0.dmem q ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs q) → ¬ InRegions
+        (sc.regions T) q → ¬ DispatchMem Sr σ pool wp T sc st1.data q :=
     fun q hmq ho hb hp hs => notDM1 h hSr hrt1 hD1 hrsp hk1 hmq ho hb hp hs
   -- a byte of the point's block
   have hzDM : ∀ q, InRange (BitVec.ofNat 64 ptr) (24 * cap) q → ¬ DispatchMem Sr σ pool wp T sc st1.data q := by
@@ -411,13 +427,15 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact hown h1
     · exact hmd h1
   -- a byte of the regions the fragment keeps: as at the start, and kept by the call
-  have hKR2 : ∀ r ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel), r ≠ ((sc.tbs 0 + addrOf inTaskDtpoffLabel), 1) →
+  have hKR2 : ∀ r ∈ KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel), r ≠
+    ((sc.tbs 0 + addrOf inTaskDtpoffLabel), 1) →
       ∀ q, InRange r.1 r.2 q → st2.data.dmem.get? q = m0.dmem.get? q := fun r hr hne q hq => by
     have hrA := kr_arg (buf := buf) (cap0 := cap0) hr
     obtain ⟨hmq, ho⟩ := kr_mo h ⟨r, hr, hq⟩
     obtain ⟨h1, h2, -⟩ := kr_off h hS8 ⟨r, hr, hq⟩ hmq
     obtain ⟨-, hb, hp, hs⟩ := arg_facts h hrA hq
-    refine (hkeep2 q (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(1344, 24), by decide, rfl⟩, h'⟩ ⟨r, hrA, hq⟩) (fun h' => ?_)
+    refine (hkeep2 q (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(1344, 24), by decide, rfl⟩, h'⟩ ⟨r, hrA, hq⟩)
+      (fun h' => ?_)
       (hdm1 q hmq ho hb hp hs)).trans (hsame1 q hmq h1 h2)
     -- `IN_TASK`'s byte is apart from the other regions the fragment keeps
     have hpre' : r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ argRo (addrOf inTaskTlsIndexLabel) := by
@@ -443,13 +461,15 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   have hpreA : ∀ {r}, r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++
       ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] →
-      r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := fun hr =>
+      r ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel)
+        (addrOf inTaskTlsIndexLabel) := fun hr =>
     List.mem_append_left _ (List.mem_append_left _ hr)
   -- a byte of `OodPre`'s regions but `IN_TASK`'s and the `tls_index`, data memory at the start: none the call writes
   have hargF2 : ∀ r ∈ proveOodLoc.regions m0 buf cap0 stack.length ++ ProverAsm.Statement.tableRegions oodTables ++
       vtR ++ [rcR], ∀ q, InRange r.1 r.2 q → (m0.dmem.get? q).isSome →
       ¬ ((DispatchMem Sr σ pool wp T sc st1.data q ∧ ¬ NewLive σ σ' T sc.lines lines' q) ∨
-        (InRange (frameAt m0 1344) 24 q ∨ InRange (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q)) := fun r hr q hq hmq hF2 => by
+        (InRange (frameAt m0 1344) 24 q ∨ InRange
+          (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 q)) := fun r hr q hq hmq hF2 => by
     have hrA := hpreA hr
     obtain ⟨ho, hb, hp, hs⟩ := arg_facts h hrA hq
     rcases hF2 with h1 | h1 | h1
@@ -463,7 +483,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
   have hbl : ∀ b ∈ (heap0 buf cap0 p).blocks, b = (buf, cap0) ∧ 0 < cap0 := fun b hb => by
     refine ⟨mem_heap0_blocks buf hc63' p hb, Nat.pos_of_ne_zero fun hc0 => ?_⟩
     subst hc0
-    simp [heap0, ProverAsm.Statement.TranscriptTier.PsHeap.blocks, ProverAsm.Statement.TranscriptTier.VecHdr.block] at hb
+    simp [heap0, ProverAsm.Statement.TranscriptTier.PsHeap.blocks,
+      ProverAsm.Statement.TranscriptTier.VecHdr.block] at hb
   have hbufM : ∀ q, InRange buf cap0 q → (m0.dmem.get? q).isSome := fun q hq => by
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hRt.2.2.1.2.2 _ hlive0).2.1 hq
     exact (hRt.2.2.1.2.2 _ hlive0).1 i hi
@@ -523,9 +544,11 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
       (ha.resolve_right fun h => h)),
     ⟨σ', lines', p, cap, ptr, ⟨hD2.1.1, hD2.1.2.1, hD2.1.2.2, fun a ho => ?_,
         fun b hb hn => hD2.2.1 b (hrt1.2.2.2.2 b hb hn) hn List.not_mem_nil⟩,
-      hD1.trans_live hD2 (hk1.off.mono fun _ h0 => .inl (rtMem_of_rtL h0)) fun b hb hn _ => hD2.2.1 b (hD1.2.1 b hb hn List.not_mem_nil) hn List.not_mem_nil,
+      hD1.trans_live hD2 (hk1.off.mono fun _ h0 => .inl (rtMem_of_rtL h0)) fun b hb hn _ => hD2.2.1 b
+        (hD1.2.1 b hb hn List.not_mem_nil) hn List.not_mem_nil,
       hps2, fun i hi => ?_, ⟨st.data.dmem, hvec0, hzc0, hzp0, fun q hq => ?_⟩,
-      ⟨⟨(hD2.1.2.1.2.2 _ hzL2).1, (hD2.1.2.1.2.2 _ hzL2).2.1, fun i hi => ⟨(hzb i hi).elim .inl fun h' => .inr (.inl h'),
+      ⟨⟨(hD2.1.2.1.2.2 _ hzL2).1, (hD2.1.2.1.2.2 _ hzL2).2.1, fun i hi => ⟨(hzb i hi).elim .inl fun h' => .inr
+        (.inl h'),
         hD2.1.2.1.1 _ hzL2 i hi, hscrZ _ (ProverAsm.Transcript.X64Tier.inRange_add _ hi)⟩⟩, hzL2, fun h0' =>
         hheapF _ (ProverAsm.Transcript.X64Tier.inRange_add _ hpos) ((hRt.2.2.1.2.2 _ h0').1 0 hpos)
           (hRt.2.2.1.1 _ h0' 0 hpos)⟩,
@@ -577,7 +600,8 @@ theorem me_call (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · have hfr := hF.inFrag_slot (o := 320) (n := 24) (by decide) hq
       have hqN := hq
       rw [inRange_iff (by rw [hfa320]; unfold NoWrap at hnwF; omega), hfa320] at hqN
-      refine (hkeep2 q (fun h' => ?_) (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(320, 24), by decide, rfl⟩, hq⟩ ⟨_, hitM, h'⟩)
+      refine (hkeep2 q (fun h' => ?_)
+        (fun h' => hapF q ⟨_, List.mem_map.mpr ⟨(320, 24), by decide, rfl⟩, hq⟩ ⟨_, hitM, h'⟩)
         (hFDM q hfr)).trans (hs1 q fun hw => ?_)
       · rw [inRange_iff (by rw [hfa1344]; unfold NoWrap at hnwF; omega), hfa1344] at h'
         omega

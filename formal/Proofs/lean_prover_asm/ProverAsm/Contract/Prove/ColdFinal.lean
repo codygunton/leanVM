@@ -1,0 +1,164 @@
+module
+
+public import ProverAsm.Contract.Prove.ColdEnd
+public import ProverAsm.Layout.X64.Build.S2Cold
+import ProverAsm.Contract.Prove.ImageHere
+import ProverAsm.Heavy
+
+/-!
+# The build from 118 to 2656 with no pool at 118
+
+- `Cx.Env.first`: 118 to 1038 (`cold_1038`).
+- `Cx.Env.oneArm`: with one thread the start itself is a start with a pool of one thread.
+- `Cx.Env.run`: the run, 118 to 2656.
+-/
+
+namespace ProverAsm.Contract.Prove.EntryImage
+
+open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Contract.Layout
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
+open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3
+    ProverAsm.Layout.X64.Build.Back
+open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
+
+set_option Elab.async false
+
+@[expose] public section
+
+/-- **The dispatcher's block, and the contracts before 1038**: the allocator, `__tls_get_addr`, `reserve` and the sort.
+-/
+structure Cx.Head [Host] (c : Cx) (Sr Ss : Nat) : Prop where
+  ss : Ss + 8 ≤ c.S
+  dispatcher : c.σ0.tls 0 = c.tb
+  malloc : MallocSpec c.rt Sr
+  tls : TlsGetAddrSpec c.rt Sr c.tb
+  plt : PltJmp "__tls_get_addr"
+  alloc : RustAllocSpec c.rt Sr
+  reserve : ReserveS c.Stp c.rt Sr
+  sort : SortS c.Stp c.rt Ss
+
+/-- **What the fills take**: their stack and their contracts, with a pool and with none. -/
+structure Cx.Fills [Host] (c : Cx) (Sf Sp : Nat) : Prop where
+  sf : Sf + 8 ≤ c.S
+  sp : Sp + 8 ≤ c.S
+  columns : NCommittedSpec
+  padding : PaddingKeptSpec c.rt Sp
+  cold : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off)
+    c.Stp
+  warm : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off
+
+end
+
+public section
+
+variable [Host] {c : Cx} {Sr Ss Sd S2 Sm kt kj kR kL kLin kc km : Nat}
+
+/-- **A start with no pool and one thread is a start with a pool of one thread.** -/
+theorem WarmStartAt.one {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {prog : LeanIsaProgram}
+    {κ : Nat} {img : MemoryImage κ}
+    {steps : Array Step} {a : BuildArgs} {pool wp : BitVec 64} {sc : Scratches} {m : MachineData}
+    (hl : ImageLink proveImage tb)
+    (F : WarmStartAt (some 1) rt S σ tb off prog img steps a 1 pool wp sc m) : WarmStart rt S σ tb off prog img steps a
+    1 pool wp sc m := by
+  have R := F.ready
+  have n2 : ¬ 2 ≤ 1 := by decide
+  have hn : NoWrap (tb + addrOf workerIdDtpoffLabel) 8 :=
+      hl.noWrap (Obj.region (setupObj_in setup_sub_prove worker_obj))
+  exact { F with
+    ready := ⟨⟨R.topo, fun h ↦ absurd h n2, R.worker, R.tls, by rw [F.tbs], hn, fun h ↦ absurd h n2, R.mapped,
+        R.noPanic⟩, R.cellsGot,
+      fun h ↦ absurd h n2, fun h ↦ absurd h n2⟩ }
+
+/-- **The start with one thread keeps itself.** -/
+theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {prog : LeanIsaProgram}
+    {κ : Nat} {img : MemoryImage κ}
+    {steps : Array Step} {a : BuildArgs} {pool wp : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
+    (F : WarmStartAt (some 1) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m) :
+    StartKept S σ tb (tb + addrOf workerIdDtpoffLabel) [lineBlock line] a m σ 1 pool wp (coldScratch tb off line) m :=
+        by
+  have G := F.gone_line
+  have regs : ∀ {q}, InRegions ((coldScratch tb off line).regions 1) q →
+      InRange (Obj.at tb (.cell (scratchDtpoffLabel, scratchCellBytes))).1 scratchCellBytes q ∨
+          InRange (lineBlock line).1 (lineBlock line).2 q := by
+    rintro q ⟨r, hr, hq⟩
+    obtain ⟨i, -, hr⟩ := List.mem_flatMap.mp hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact .inl (by rw [← scratchCell_obj F.loader.scratch]; exact hq)
+    · obtain rfl := List.mem_singleton.mp hr
+      exact .inr hq
+  exact {
+    goneLive := G.live
+    goneCaller := G.caller
+    goneTables := G.tables
+    same := fun _ _ ↦ rfl
+    tables := fun _ _ ↦ rfl
+    live := fun _ hb _ ↦ hb
+    own := fun _ hq ↦ .inl hq
+    caller := rfl
+    trace := rfl
+    fresh := fun _ hb ↦ .inl hb
+    fixed := fun q ⟨r, hr, hq⟩ ↦ ⟨rfl, fun hx ↦ by
+      obtain ⟨o, ho, -, hin⟩ := shared_one hx
+      exact obj_fixed F.link (setupObj_in setup_sub_proveAll ho) hr hq hin, fun hx ↦ by
+      rcases regs hx with hx | hx
+      · exact obj_fixed F.link (setupObj_in setup_sub_proveAll scratch_obj) hr hq hx
+      · obtain ⟨-, h⟩ := F.image r (fixed_region hr)
+        exact (h q hq).2 _ (G.live _ (List.mem_singleton_self _) (Nat.lt_of_le_of_lt (Nat.zero_le _) hx)) hx⟩
+    off := fun q hq ↦ ⟨fun hx ↦ by
+      obtain ⟨o, ho, -, hin⟩ := shared_one hx
+      exact hq.image ⟨_, Obj.region (setupObj_in setup_sub_prove ho), hin⟩, fun hx ↦ by
+      rcases regs hx with hx | hx
+      · exact hq.image ⟨_, Obj.region (setupObj_in setup_sub_prove scratch_obj), hx⟩
+      · exact hq.gone ⟨_, List.mem_singleton_self _, hx⟩⟩ }
+
+variable (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (H : c.Head Sr Ss)
+include E H
+
+/-- **118 to 1038.** -/
+theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+  have hb := E.budget
+  have hs := E.claim
+  have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
+  exact cold_1038 (fun _ h ↦ h) E.code.main E.code.gPowers E.start E.reads E.link E.cold E.up E.threads E.si8 E.si
+      E.drain
+      (by omega) E.drainS (by omega)
+    E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
+
+/-- **With one thread.** -/
+theorem Cx.Env.oneArm : c.OneArm := fun hn ↦ by
+  have hb := E.budget
+  have hs := E.claim
+  have h1 : c.n = 1 := by
+    obtain ⟨-, -, -, -, -, -, h⟩ := E.start.ready.topo
+    have h : 1 ≤ c.n := h
+    omega
+  have F := E.start
+  rw [h1] at F
+  have W := F.one E.link
+  have : StopOk c.Stp (onFoot c.a c.m0) := E.stopOk (argFoot c.a c.m0)
+  refine (build_1038 (Stp := c.Stp) E.code.main E.code.gPowers W.buildPre E.sr H.ss H.malloc H.tls H.plt E.drain (by
+      omega) E.drainS (by omega) H.alloc E.free
+    H.reserve H.sort).bind fun s hs ↦ ?_
+  rcases hs with ⟨g, hA⟩ | hs
+  · exact E.movedArm s ⟨_, _, _, _, _, _, _, c.m0, g, ⟨rfl, rfl, rfl, ⟨_, .inl rfl⟩, W.buildPre, H.dispatcher, h1.symm,
+      ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
+        fun _ ↦ F.gone_line.live, W, StartKept.refl F⟩⟩, E.held, W.tbs,
+      W.placed, W.places, hA⟩
+  · exact .done _ (.inl hs)
+
+omit H in
+/-- **The window at 1856 with no pool.** -/
+theorem Cx.Env.coldWin {s : MachineState} (hs : c.Cold1856 s) : c.coldWin s.data := by
+  obtain ⟨g, hA⟩ := hs
+  exact cold_window E.link E.offFrame E.cold E.start.buildPre E.held E.start.eight hA
+
+/-- **118 to 2656 with no pool at 118.** -/
+theorem Cx.Env.run {Sf Sp : Nat} (I : c.Fills Sf Sp) : Eventually (step1 Host.exe) c.Nest
+    ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  E.join (E.first H) (E.oneArm H) (fun _ hs ↦ E.coldWin hs) (E.coldEnd9 I.sf I.sp I.columns I.padding I.cold I.warm)
+
+end
+
+#guard_axioms Cx.Env.run
+
+end ProverAsm.Contract.Prove.EntryImage

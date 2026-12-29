@@ -19,7 +19,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
+open ProverAsm.Statement.RawVec (coreReserveSym)
 open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 open ProverAsm.Model.Witness.Columns (placedCols)
@@ -46,8 +46,9 @@ theorem twoC_eval {env : Env} : twoC.eval env = !decide ((env.vars 168).toNat < 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
+  {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [Host] in
 theorem cSort_rs : cSort.rs = rsB [] := rfl
@@ -58,16 +59,17 @@ theorem cSort_aliases : cSort.aliases = aliasD ++ [] := rfl
 
 /-- **The scan's head after the first stacked placement** (`cB n`): placement `n` `None`, to `cB (n + 1)`; past the
 last, to the sort or the join. -/
-theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) {n : Nat}
+theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat}
     (hw : walkOkBG (cB n) (tgtB n) (fB n) = true) (hwR : walkB (cB n) fBR = true) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) :
+    {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cPush (n + 1)) (XP σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ AtStop st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush (n + 1)) (XP σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XB σs m0 a n g σ st.data → BlksB σs m0 ((cB n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1
@@ -92,17 +94,7 @@ theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
   unfold fB at hf
   simp only [Bool.or_eq_true] at hf
   rcases hf with ((((hs | hN) | hP) | hR) | hSo) | hJ
-  · rcases leafOkB_cases hl with ⟨i, hs', hi, hrsp⟩ | ⟨i, e, hs', hi, -⟩ | ⟨l, e, hs', -⟩
-    · rw [hs'] at hpc
-      exact (stop_leaf hp hA (by rfl) hm hrsp (List.contains_iff_mem.mp hi) hpc).mono fun _ h =>
-        .inr (.inr (.inr (.inr (.inr h))))
-    · unfold stopLf at hs
-      rw [hs'] at hs
-      simp only at hs
-      rw [hs] at hi
-      cases hi
-    · unfold stopLf at hs
-      rcases hs' with hs' | hs' <;> rw [hs'] at hs <;> cases hs
+  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr (.inr (.inr (.inr h))))
   · -- placement `n` `None`
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hN
     obtain ⟨⟨hn, hE⟩, hC⟩ := hN
@@ -231,7 +223,8 @@ theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       unfold fBR at hfR
       rw [hs] at hfR
       simp only [beq_self_eq_true, Bool.not_true, Bool.false_or, Bool.and_eq_true] at hfR
-      exact (cB_reserve h hS8 hSr hres hn hA hm hc hpc (by simpa using hrsp) hCl hCt hrdi hrsi hrdx hrcx hr8 hσ
+      exact (cB_reserve (Stp := Stp) h hS8 hSr hres hn hA hm hc hpc (by simpa using hrsp) hCl hCt hrdi hrsi hrdx hrcx
+          hr8 hσ
         hpB hok hcov hfR.1 hfR.2).mono fun _ h2 => h2.elim (fun h2 => .inr (.inr (.inl h2))) fun h2 =>
           .inr (.inr (.inr (.inr (.inr h2))))
   · -- past the last placement, two pairs or more: the sort
@@ -264,7 +257,8 @@ theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       exact .done _ (.inr (.inr (.inr (.inl ⟨_, edgeB (e := e) (X := XB σs m0 a 210) (X' := XSort σs m0 a)
         (xs := rsP) (ys := []) (dx := []) (ax := []) (bx := []) h hS8 (cB_rs 210)
         (cB_dirty 210) (cB_alookup 210) (cB_dirtyIn 210) cSort_rs cSort_bounds cSort_aliases hA hb
-        hm hpc (fun _ h => absurd h List.not_mem_nil) hok hcov (by rw [hpB]; exact fresh2_none (by rw [cSort_rs]; decide))
+        hm hpc (fun _ h => absurd h List.not_mem_nil) hok hcov
+            (by rw [hpB]; exact fresh2_none (by rw [cSort_rs]; decide))
         (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
         (fun σ _ hx hkb _ => by
           have hel := hkeep σ lf.S st1 hx hm (writes_of_edgeOk2 hok)
@@ -313,7 +307,8 @@ theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
           decide) hok hcov ?_ ?_ (fun _ h => absurd h List.not_mem_nil) ?_⟩)))))
       · rw [hpB]
         obtain ⟨-, hD, σ, hr, hbuf, hx⟩ := id hA.p
-        obtain ⟨hP1, hkb, -⟩ := runB_walk h hS8 hA (cB_rs 210) (cB_dirty 210) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
+        obtain ⟨hP1, hkb, -⟩ := runB_walk h hS8 hA (cB_rs 210) (cB_dirty 210) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm
+            (writes_of_edgeOk2 hok)
         have hvb := (hb σ hx).1.keep hkb (fun _ h => h)
         exact fresh2_lcpi1 h hS8 c907b_rs c907b_ro c907b_born ((hlow 17 (by omega)).trans (Fragment.base17 hA))
           ((hlow 56 (by omega)).trans hB.2.2.2.1) h165 hP1

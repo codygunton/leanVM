@@ -40,7 +40,7 @@ codeword's words. -/
 def objs (ps : List Nat) (len : Nat) (w : BitVec 64) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m .rdi, 24), (reg m .rsi, 48), (reg m .rdx, 72), (reg m .r9, 8 * ps.length), (w, 8 * len)]
 
-/-- **What the two arms read of their precondition.** -/
+/-- **What every arm reads of its precondition.** `w` and `xs` are the codeword's words, if it keeps any. -/
 structure ArmPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
     (w : BitVec 64) (m0 : MachineData) : Prop where
   rtPre : RtPre rt S σ0 m0
@@ -48,9 +48,6 @@ structure ArmPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps
   dim : UsizeAt m0.dmem (off (reg m0 .rsi) 40) N
   cwN : UsizeAt m0.dmem (off (reg m0 .rdx) 8) N
   cwn : UsizeAt m0.dmem (off (reg m0 .rdx) 16) n
-  cwPtr : UsizeAt m0.dmem (off (reg m0 .rdx) 56) w.toNat
-  cwLen : UsizeAt m0.dmem (off (reg m0 .rdx) 64) xs.length
-  words : KsAt m0.dmem w xs
   cnt : WordAt m0.dmem (off (rspOf m0) 8) 8 ps.length
   pos : ∀ i (h : i < ps.length), UsizeAt m0.dmem (off (reg m0 .r9) (8 * i)) ps[i]
   lt : ∀ q ∈ ps, q < 2 ^ N
@@ -63,9 +60,16 @@ structure ArmPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps
     Apart (off (rspOf m0) 8) 8 (reg m0 .rdi) 24
   size : 8 * (n * ps.length) < 2 ^ 63
 
+/-- **The codeword keeps words**: `xs`, at `w`. -/
+structure WordsPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
+    (w : BitVec 64) (m0 : MachineData) : Prop extends ArmPre rt S σ0 N n ps xs w m0 where
+  cwPtr : UsizeAt m0.dmem (off (reg m0 .rdx) 56) w.toNat
+  cwLen : UsizeAt m0.dmem (off (reg m0 .rdx) 64) xs.length
+  words : KsAt m0.dmem w xs
+
 /-- **The codeword is kept whole**: tag 0, and the words are its rows. -/
 structure Whole [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps : List Nat) (xs : List K)
-    (w : BitVec 64) (m0 : MachineData) : Prop extends ArmPre rt S σ0 N n ps xs w m0 where
+    (w : BitVec 64) (m0 : MachineData) : Prop extends WordsPre rt S σ0 N n ps xs w m0 where
   tag : UsizeAt m0.dmem (reg m0 .rdx) 0
   len : xs.length = 2 ^ N * n
 
@@ -73,7 +77,7 @@ structure Whole [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps 
 from `deep` on. They are `2^e` rows, no fewer than a sub-block's. -/
 structure Before [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N start deep n : Nat) (lane : Nat → Array K)
     (ps : List Nat) (xs : List K) (w : BitVec 64) (m0 : MachineData) : Prop
-    extends ArmPre rt S σ0 N n ps xs w m0 where
+    extends WordsPre rt S σ0 N n ps xs w m0 where
   tag : UsizeAt m0.dmem (reg m0 .rdx) 1
   deepAt : UsizeAt m0.dmem (off (reg m0 .rdx) 32) deep
   start_le : start ≤ deep
@@ -131,10 +135,10 @@ theorem cw_mapped {d : DataMem} {p : BitVec 64} {c0 c1 c2 c3 c4 c5 c6 c7 c8 : Na
     | 8, _ => exact ⟨c8, h8⟩
 
 /-- **The facts of both arms, from the preconditions**, for a codeword that holds the words `xs`. -/
-theorem ArmPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
+theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}
     {v : Nat} (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hm : RowsMore S σ0 T pool wp sc N n ps m0) (h0 : UsizeAt m0.dmem (reg m0 .rdx) v) (hv2 : v ≠ 2)
-    (hv : VecKAt m0.dmem (off (reg m0 .rdx) 48) w xs) : ArmPre rt S σ0 N n ps xs w m0 := by
+    (hv : VecKAt m0.dmem (off (reg m0 .rdx) 48) w xs) : WordsPre rt S σ0 N n ps xs w m0 := by
   obtain ⟨hdf, -, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, -, -, -⟩, -, -, hcnt, hps0, hpos, -,
     hlt, hn0, -, hres, harg, -, -, -, hreg, -⟩ := h
   have hw0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2
@@ -183,7 +187,7 @@ theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane
   obtain ⟨ev, tb, -, ⟨-, -, -, deep, maxG, -, -, -, -, harm⟩, -⟩ := hcw
   have hw0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2
   rcases harm with ⟨-, w, hv⟩ | ⟨h1, -⟩ | ⟨h1, -⟩
-  · exact ⟨w, ArmPre.of_pre h hm h0 (by decide) hv, h0, by rw [codeWords, List.length_ofFn]⟩
+  · exact ⟨w, WordsPre.of_pre h hm h0 (by decide) hv, h0, by rw [codeWords, List.length_ofFn]⟩
   · exact absurd (hw0.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2) (by decide)
   · exact absurd (hw0.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2) (by decide)
 
@@ -197,7 +201,7 @@ theorem Before.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lan
   have hw1 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h1).2
   rcases harm with ⟨h0, -⟩ | ⟨-, w, xs, hv, hxs0, hrows⟩ | ⟨h0, -⟩
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
-  · have hA := ArmPre.of_pre h hm h1 (by decide) hv
+  · have hA := WordsPre.of_pre h hm h1 (by decide) hv
     refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, hm.dim, hm.fits, ?_⟩
     have := hm.subBlocks h1 deep hdeep
     rwa [(ProverAsm.Bus.X64.wordAt_of_usizeAt hA.cwLen).2] at this
@@ -460,7 +464,8 @@ theorem entry_at (hW : ArmPre rt S σ0 N n ps xs w m0) (hS : 608 ≤ S) :
   have hrt0 := hW.rtPre
   refine At2.entry2 (entry_wf hW hS) (fun wr hw i hi => ?_) (fun r b z hr i hi => ?_)
     ⟨hW.df, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0, rfl, rfl⟩, rfl,
+          fun _ hb => by cases hb⟩
   · simp only [gotWords, syms, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
     · simp only at hi ⊢

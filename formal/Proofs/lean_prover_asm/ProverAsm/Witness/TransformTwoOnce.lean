@@ -50,7 +50,7 @@ end
 
 public section
 
-theorem inTask_index : inTaskTlsIndexLabel ∈ proveImage.tls := by decide +kernel
+theorem inTask_index : inTaskTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
 section
 variable [Kraken.Labels] [End] {G C : Label → Nat} {e : Int64} {S : Nat}
@@ -160,7 +160,7 @@ theorem job_off (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
   · obtain ⟨rfl, rfl⟩ := ntt_one hn
     have hR := regs_two hF
     obtain ⟨r, hr, hq⟩ := h
-    have low : q.toNat < 0x3000000 → ¬ JobByte (retJ aJ) HT (mT G C e).dmem q ∧ ¬ (jT G C e).Fresh q := fun h =>
+    have low : q.toNat < 0x5000000 → ¬ JobByte (retJ aJ) HT (mT G C e).dmem q ∧ ¬ (jT G C e).Fresh q := fun h =>
       ⟨fun hj => by have := job_at hj; omega, low_fresh h⟩
     rcases List.mem_append.mp hr with hr | hr
     · rcases List.mem_append.mp hr with hr | hr

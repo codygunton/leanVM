@@ -62,7 +62,7 @@ theorem cols_skip (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat} {g :
   exact { hA with p := hp' }
 
 /-- **The columns' buffer's `free`.** -/
-theorem cols_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
+theorem cols_free (he : EntryBase c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
     {L : LoopIdx} {st : Bool} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PCols C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lColsHead L st).envAt c.k g s.data) S s1.data)
@@ -124,7 +124,7 @@ theorem next_test {i : Nat} {g : Nat → BitVec 64} (hr : RunOk PR c x r)
     exact fun h' ↦ h ((ofNat_eq_iff (by omega) (by omega)).mp h')
 
 /-- **To the next element.** -/
-theorem cols_head (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
+theorem cols_head (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lCols a ret st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lCols a ret st).envAt c.k g s.data) S s1.data)
@@ -169,7 +169,7 @@ theorem cols_head (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st 
     exact alias_elem rfl hp.lf.wptr h40 h41
 
 /-- **Past the elements**, from the columns' cuts. -/
-theorem cols_done (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
+theorem cols_done (he : EntryBase c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (lCols a ret st) (PColsFreed C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lCols a ret st).envAt c.k g s.data) S s1.data)

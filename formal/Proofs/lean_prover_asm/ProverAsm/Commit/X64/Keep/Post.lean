@@ -478,7 +478,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   case rw =>
     show UsizeAt s.data.dmem (frameAt m0 2880) (X64.rowWordsOf (msg.length / 2 ^ (proveCommitLoc.logN m0 - 6)))
     rw [← hlen, ← off_zero (frameAt m0 2880)]
-    exact U (o := 2880) (j := 0) (x := .var 33) (by decide) (by decide) hG.2.2.2
+    exact U (o := 2880) (j := 0) (x := .var 33) (by decide) (by decide) hG.2.2.2.1
       (Nat.lt_of_le_of_lt (Nat.min_le_right _ _) (by decide))
   case tree =>
     have hct' : CutTreeModelAt s.data.dmem (frameAt m0 2840) (g 57) t := by

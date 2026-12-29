@@ -13,14 +13,14 @@ the second needs of the state at 3673, `CommitEnd` and the clear direction flag,
 with the flag clear (`finishSpecH_placed`) and nothing after it changes it. All premises on memory speak of 3267:
 `CommitPre`, `OodEntry`, a message not at the null address, and `KeepOpen`: the loaded image and the sink's code.
 
-Of the commitment's callees `finish` and its drop come from their placed code. `MerkleBuilder::new` (`NewSpec`),
-`AdditiveNttF64::standard` (`StandardSpecC`) and `transform` (`TransformSpecOnce InHole`) stay premises by contract.
+Of the commitment's callees `finish` and its drop come from their placed code. `MerkleBuilder::new` (`NewSpecAt`),
+`AdditiveNttF64::standard` (`StandardSpecAt`) and `transform` (`TransformSpecOnce InHole`) stay premises by contract.
 -/
 
 namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.Merkle (NewSpec)
+open ProverAsm.Contract.Commit.Room
 open ProverAsm.Contract.Commit (TransformSpecOnce)
 open ProverAsm.Commit.X64.Ood
 open ProverAsm.Statement.TranscriptTier (VecHdr rootObserved duplexStack)
@@ -64,7 +64,8 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0)
-    (hSn : Sn + 8 ≤ S) (hnew : NewSpec rt Sn 4) (hSD : Sd + 8 ≤ S) (hstd : StandardSpecC rt Sd)
+    (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn 4 nl)
+    (hSD : Sd + 8 ≤ S) (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
@@ -79,8 +80,8 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
   obtain ⟨m1, pc⟩ := s
   simp only at hpc
   subst hpc
-  exact entry_ood_placed hp hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls hplt
-    hdr hS0 hSd hSr htb hoff h e hq hdf
+  exact (entry_ood_placed hp hpa hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls hplt
+    hdr hS0 hSd hSr htb hoff h e hq hdf).mono fun _ hs => hs.imp_right (·.1)
 
 end
 

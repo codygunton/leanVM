@@ -34,7 +34,8 @@ section
 variable [Host] {k : Nat} {B : Blk}
 
 /-- **The row's load**: a stop, or the `Op`'s tag check. -/
-theorem row_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64} {st : MachineState}
+theorem row_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g : Nat → BitVec 64}
+    {st : MachineState}
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) rowC
       (AtRow B) g st) :
     Eventually (B.tr shape) (fun st' => Done shape B k FillPieces.setTl st' ∨
@@ -44,14 +45,10 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
   have hc : shape.IsCut rowC = true := by decide
   refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wRow ⟨trivial, trivial, trivial⟩ ?_
   have r0 := wRow_stops
-  refine ⟨fun st' h => (stop_leaf hpre hS8 hc hA h.1 r0 (stop_site hp (by decide)) h.2.2).monoR fun _ h => .inl (.inr h),
-    fun st' ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
   obtain ⟨g18, g19, g20, g21, g22⟩ := hgh
   obtain ⟨hsr, hnwR, hrR⟩ := hra
   set E := rowC.envAt k g st.data with hE
   set g' := gOf σRow_1 E with hg'
-  have hk : Kept B.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨-, f1⟩ := by simpa only [Bool.and_eq_true] using wRow_frame
   -- the program, in the restricted memory
   obtain ⟨-, -, -, -, ⟨pb, hpbR, hlenR, hops⟩, -⟩ := FillInv.ctxAt_reads hpre.2.1
   have hpbE : UsizeAt st.data.dmem (g 20 + BitVec.ofNat 64 56) pb.toNat := by
@@ -70,6 +67,19 @@ theorem row_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {g 
     rw [show E.base 7 = g 23 from rfl, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact hsr.1
   have hlen64 : B.a.prog.size < 2 ^ 64 := hlenR.1
+  -- the rows' instructions refute the check of the `pc`
+  have hi : B.start + j < fillRows .set B.a.trace := by
+    have h1 := hrow.2.1
+    have h2 : B.cnt shape ≤ fillRows .set B.a.trace - B.start := Nat.min_le_right _ _
+    omega
+  have hle : (leS (.load 3 64 8) (.load 7 0 4)).eval E = decide (B.a.prog.size ≤ (row B j).pc) :=
+    leCond_eval hl64 hl70 hlen64 hpc64
+  refine ⟨fun st' h => (panic_leaf hst hpre hS8 hc hA h.1 r0 (stop_site hp (by decide)) h.2.2 fun hf =>
+      absurd (hf .set _ hi).1 (Nat.not_lt_of_le (of_decide_eq_true (hle.symm.trans h.2.1.1)))).monoR
+        fun _ h => .inl (.inr h),
+    fun st' ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
+  have hk : Kept B.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  obtain ⟨-, f1⟩ := by simpa only [Bool.and_eq_true] using wRow_frame
   have hpcl : (row B j).pc < B.a.prog.size := by
     have := hc1.1
     simp only [SBool.eval, Sym.eval, ult64, eq64, hl64, hl70, Bool.or_eq_false_iff, decide_eq_false_iff_not,

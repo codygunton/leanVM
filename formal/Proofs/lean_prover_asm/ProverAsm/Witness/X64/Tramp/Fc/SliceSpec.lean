@@ -61,7 +61,7 @@ end
 public theorem fcSlice_spec [Host] {rt : Runtime} {k : Nat} (hp : Placed fcCode k) : FcSliceSpec rt k := by
   intro Rd Wr m hin hm
   have hpre := sPre_of hm
-  refine (toRun (sLoops_spec hp hpre hin)).monoR fun st ⟨hpc, hB, hD⟩ ↦ .inl ⟨hpc, ?_⟩
+  refine (toRun (sLoops_spec hp hpre hin)).monoR fun st ⟨hpc, hB, hD⟩ ↦ ⟨hpc, ?_⟩
   exact ⟨hB.rsp, hB.rbp, hB.rbx, hB.r10, hB.df, sBufIs_of_done hpre hB hD,
     hB.same.mono fun p h ↦ sWritten_sub hpre h, hB.mem⟩
 

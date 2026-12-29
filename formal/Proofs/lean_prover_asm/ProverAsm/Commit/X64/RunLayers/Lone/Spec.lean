@@ -127,7 +127,7 @@ end
 
 /-- **The lone-layer closure from its first label**, under any step relation `tr` that has the steps within the bytes
 that the closure uses (`Conf`), given `twiddle`'s and `memcpy`'s contracts for `tr` and 400 bytes of stack more than
-`memcpy` needs: it returns with `LonePost`, or it is at a stop entry. -/
+`memcpy` needs: it returns with `LonePost`. -/
 theorem lone_run [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {k S Sm : Nat}
     (hp : Placed code k) {lone : Label}
     (hl : ProverX64V3Clmul.Ntt.RunLayersClosure4.code[0]? = some (.label lone)) {a : LoneArgs} {m0 : MachineData}

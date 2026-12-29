@@ -57,10 +57,10 @@ structure FnShared [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp c
       ¬ PoolBytes σ T pool wp cell sc.tbs m.dmem q
 
 /-- **`replicate`'s contract**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its thread's block at
-`tb` and `SCRATCH` at its `@DTPOFF` `off`. -/
+`tb` and `SCRATCH` at its `@DTPOFF` `off`. It allocates nothing and makes no stop. -/
 def FnSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) numNtts firstRow held msgRows msgW, sc.tbs 0 = tb → sc.off = off →
-    SpecOrStop (Kraken.label! "_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate")
+    Spec (Kraken.label! "_RNvNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt6source9replicate")
       (fun m ↦ ReplicateFnPre rt S σ T pool wp cell sc numNtts held msgRows msgW m ∧
         FnShared S σ T pool wp cell sc (fnArgs numNtts held msgW m) (sc.tbs 0 + addrOf inTaskDtpoffLabel) m)
       (FnPost rt S σ T pool wp cell sc numNtts firstRow held msgRows msgW)

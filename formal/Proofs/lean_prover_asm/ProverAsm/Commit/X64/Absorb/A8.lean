@@ -221,12 +221,13 @@ theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 →
   exact ha.2.2.1 (by unfold scratch at hs; unfold scratchRet InRange at *; omega)
 
 /-- **`absorb` at its call of `OnceLock::initialize`** on no flags, entered at `m0`: the machine at `initialize`'s
-entry, in its precondition (`OnceInitPre`, `InitCall`), and at `cO` after each return in its contract. -/
+entry, in its precondition (`OnceInitPre`, `InitCall`) for `n` flags, not more than the leaves, and at `cO` after each
+return in its contract. -/
 def AtInit (rt : Runtime) (S Sr : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (k : Nat) (s : MachineState) :
     Prop :=
   ∃ n, s.pc = Kraken.label! onceInitLabel ∧ OnceInitPre rt Sr σ0 n none s.data ∧ InitCall σ0 m0 s.data ∧
-    ∀ s', RetOf (OnceInitPost rt Sr σ0 n none) s.data s' →
+    n ≤ st.numLeaves ∧ ∀ s', RetOf (OnceInitPost rt Sr σ0 n none) s.data s' →
       ∃ g, AtF k m0 fsz σ0 S X cO (PO rt S σ0 m0 X Y st fp done first xs) g s' (rtRel σ0.own)
 
 /-- **From `c8` to the call of `OnceLock::initialize`** (`AtInit`), or to the claim `c13` when the flags are there; or a
@@ -236,7 +237,7 @@ theorem c8_callR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
       (rtRel σ0.own)) :
-    Eventually tr (fun s => AtStop s ∨
+    Eventually tr (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
       (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups)
         st fp done first xs) g' s (rtRel σ0.own)) ∨
       AtInit rt S Sr σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs k s) s0 := by
@@ -272,6 +273,29 @@ theorem c8_callR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rw [Env.base_eq hb1]
     exact hv.of_agree fun i hi => by
       rw [addr_add]; exact mineF_kept hrt hS hA (by decide) (p_mine h (show 304 + i < 328 by omega))
+  -- a block that passes the checks
+  have hpopW : Whole st first xs fp →
+      CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (g 20)) (BitVec.ofNat 64 1) = true := fun hw => by
+    obtain ⟨b, hb, -⟩ := hw.count hb0 h20
+    have hb64 : b < 64 := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp (by rw [← hb]; exact (g 20).isLt)
+    rw [show g 20 = BitVec.ofNat 64 (2 ^ b) by rw [← hb, BitVec.ofNat_toNat, BitVec.setWidth_eq]]
+    exact popcnt_two_pow b hb64
+  have halW : Whole st first xs fp → CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (g 20)
+      (BitVec.ofNat 64 18446744073709551615)) (g 4)) (BitVec.ofNat 64 0) = true := fun hw => by
+    obtain ⟨b, hb, -, hd, -⟩ := hw.count hb0 h20
+    exact aligned_zero hb (by rw [hf4]; exact hd)
+  have hleW : Whole st first xs fp →
+      ¬ (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 4) (g 20)) ((c8.envAt k g s0.data).load 1 312 8) &&
+        !CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 4) (g 20)) ((c8.envAt k g s0.data).load 1 312 8)) = true :=
+      fun hw hc => by
+    obtain ⟨b, hb, -, -, hd, -⟩ := hw.count hb0 h20
+    have h1 := above hc
+    have h2 : (BinOp.apply .add .W64 (g 4) (g 20)).toNat = first + 2 ^ b := by
+      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
+      rw [hf4, hb]
+      exact Nat.mod_eq_of_lt (by omega)
+    rw [l312, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), h2] at h1
+    omega
   -- the block, from the walk's conditions
   have hblock : ∀ {g' : Nat → BitVec 64},
       (SBool.not (.cmp .eq .W32 (.un .popcnt .W64 (.var 20)) (.lit 1))).eval (c8.envAt k g s0.data) = false →
@@ -296,15 +320,22 @@ theorem c8_callR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hWr := hled.wrRo k s0.data
   refine At2.walkRo hlift hp hA hsub hled (cuts := cuts) (jt := jumpTable code) (w8Ro.trans w8)
     ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, _, hpc⟩ =>
+  refine ⟨fun s ⟨hm, hc, hpc⟩ =>
       (panic_walkRo hlift hp hA.wf w8_noRet.1 hsub (w8P274aRo.trans w8P274a) hpc hm hRd hWr).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ =>
+        fun _ h => .inl ⟨⟨_, by simp [stopEntries], h⟩, fun hw => by
+          have h1 : (!CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (g 20)) (BitVec.ofNat 64 1)) = true := hc.1
+          rw [hpopW hw] at h1
+          cases h1⟩,
+    fun s ⟨hm, hc, hpc⟩ =>
       (panic_walkRo hlift hp hA.wf w8_noRet.2.1 hsub (w8P274bRo.trans w8P274b) hpc hm hRd hWr).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
-    fun s ⟨hm, _, hpc⟩ =>
+        fun _ h => .inl ⟨⟨_, by simp [stopEntries], h⟩, fun hw => by
+          have h1 : (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (g 20)
+            (BitVec.ofNat 64 18446744073709551615)) (g 4)) (BitVec.ofNat 64 0)) = true := hc.1
+          rw [halW hw] at h1
+          cases h1⟩,
+    fun s ⟨hm, hc, hpc⟩ =>
       (panic_walkRo hlift hp hA.wf w8_noRet.2.2 hsub (w8P286Ro.trans w8P286) hpc hm hRd hWr).monoR
-        fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+        fun _ h => .inl ⟨⟨_, by simp [stopEntries], h⟩, fun hw => hleW hw hc.1⟩,
     fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the `Once` word `3`: `OnceLock::initialize`
     have hfp : fp = none := by
@@ -431,7 +462,7 @@ theorem c8_callR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       rw [hrdi, inRange_iff (by rw [hq]; omega), hq] at ha
       exact ⟨(1, 288, 312), List.mem_singleton_self _, _, _, hb1, by dsimp only; omega, by dsimp only; omega⟩
     refine .done _ (.inr (.inr ⟨(gOf σO (c8.envAt k g s0.data) 24).toNat, hpc.1, hPre, ⟨hrsp, hrdi, hrsi, hk0⟩,
-      fun s' ⟨hpc2, hsp2, hq2⟩ => ⟨_, At2.call_result hA hm
+      by rw [hcnt]; exact Nat.shiftRight_le _ _, fun s' ⟨hpc2, hsp2, hq2⟩ => ⟨_, At2.call_result hA hm
         (Qc := OnceInitPost rt Sr σ0 (gOf σO (c8.envAt k g s0.data) 24).toNat none) rfl (σ := σO) (res := [])
         (resM := []) (p := 3) (lim := limF) (clim := [(1, 288, 312)]) (cp := []) (B := cO) (H' := fun _ _ => False)
         (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) (Xn m0 st np up ups) st none done first xs)
@@ -550,8 +581,8 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp
           done first xs) g' s (rtRel σ0.own)) s0 := by
   refine (c8_callR hlift hp h hS hSr hA).bindR fun s hs => ?_
-  rcases hs with hs | ⟨g, hA⟩ | ⟨n, hpc, hpre, hc, hres⟩
-  · exact .done _ (.inl hs)
+  rcases hs with hs | ⟨g, hA⟩ | ⟨n, hpc, hpre, hc, -, hres⟩
+  · exact .done _ (.inl hs.1)
   · exact .done _ (.inr ⟨g, .inr hA⟩)
   · obtain ⟨mi, pc⟩ := s
     subst hpc

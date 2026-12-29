@@ -193,7 +193,7 @@ buffer, or a stop entry. -/
 theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockIn x.rt x.Sb)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out NoH c82 (P82 x) g st) :
     Eventually x.tr
-      (fun st' ↦ At2 k x.m0 48 x.Out NoH c2481 (P2481 x) g st' ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out NoH c2481 (P2481 x) g st' ∨ x.Stp st') st := by
   obtain ⟨hrsp, hpre⟩ := block_pre hx hA
   have hk0 : Kept x.m0.dmem st.data.dmem := hA.kept
   have est : st = ⟨st.data, Host.addrOf (k + FillPieces.keccakHd)⟩ := by
@@ -217,7 +217,8 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockIn x.rt 
   rw [est]
   refine (Eventually.of_imp (fun s P h ↦ runStepIn_mono
     (fun p h ↦ h.imp_right fun h ↦ .inr (hret p h)) (fun p h ↦ .inr (hret p h)) h)
-    (hspec k hp x.y x.a x.tb (g 26).toNat st.data hpre)).monoR fun st' h ↦ h.elim (fun ⟨hpc', hpost⟩ ↦ .inl ?_) .inr
+    (hspec k hp x.y x.a x.tb (g 26).toNat st.data x.Stp hx.stops hpre)).monoR fun st' h ↦
+    h.elim (fun ⟨hpc', hpost⟩ ↦ .inl ?_) .inr
   obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', hso⟩ := hpost
   obtain ⟨⟨⟨fB, ft, -, hdone, -⟩, hrows, -⟩, -⟩ := hA.p
   obtain ⟨f20, f21, f22, f23, f24, f25⟩ := fB

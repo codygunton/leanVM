@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.RowCuts
+public import ProverAsm.Layout.FillJob.Keccak.RowStore
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
@@ -12,8 +13,7 @@ public meta import ProverAsm.Layout.FillJob.Keccak.RowCuts
 One walk from each of these cuts of `Keccak.RowCuts`. Each ends at cuts, at the calls of `clmul`, `memcpy` (through
 the GOT) and `OnceLock::initialize`, or at the panics' calls.
 
-Then each leaf at a cut, an edge (`edgeOk2`), checked here with the walks' states (`edge_A_B_j`, `j` the leaf's
-state), under the ghosts `kσ` gives, in the fast form (`edgeOk2_of_edgeOkF`).
+Then each walk passes its check of `Keccak.RowStore`.
 -/
 
 namespace ProverAsm.Layout.FillJob.Keccak
@@ -61,80 +61,43 @@ sym_walk wrS31 := run code jt cuts rS31.i rS31.S
 sym_walk wrS32 := run code jt cuts rS32.i rS32.S
 sym_walk wrS33 := run code jt cuts rS33.i rS33.S
 
-/-! ## The edges: each leaf at a cut, under the ghosts `kσ` gives (`Keccak.RowCuts`) -/
+/-! ## The walks pass their checks, here because the kernel reads their states only in this module -/
 
-theorem edge_rC3_rS0_0 : edgeOk2 (kσ rC3 rS0 wrC3.S0) rC3 rS0 (pOf edgeCap rC3 rS0) wrC3.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS0_rS1_0 : edgeOk2 (kσ rS0 rS1 wrS0.S0) rS0 rS1 (pOf edgeCap rS0 rS1) wrS0.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS1_rS2_0 : edgeOk2 (kσ rS1 rS2 wrS1.S0) rS1 rS2 (pOf edgeCap rS1 rS2) wrS1.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS2_rS3_0 : edgeOk2 (kσ rS2 rS3 wrS2.S0) rS2 rS3 (pOf edgeCap rS2 rS3) wrS2.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS3_rS4_0 : edgeOk2 (kσ rS3 rS4 wrS3.S0) rS3 rS4 (pOf edgeCap rS3 rS4) wrS3.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS4_rS5_0 : edgeOk2 (kσ rS4 rS5 wrS4.S0) rS4 rS5 (pOf edgeCap rS4 rS5) wrS4.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS5_rS6_0 : edgeOk2 (kσ rS5 rS6 wrS5.S0) rS5 rS6 (pOf edgeCap rS5 rS6) wrS5.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS6_rS7_0 : edgeOk2 (kσ rS6 rS7 wrS6.S0) rS6 rS7 (pOf edgeCap rS6 rS7) wrS6.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS7_rS8_0 : edgeOk2 (kσ rS7 rS8 wrS7.S0) rS7 rS8 (pOf edgeCap rS7 rS8) wrS7.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS8_rS9_0 : edgeOk2 (kσ rS8 rS9 wrS8.S0) rS8 rS9 (pOf edgeCap rS8 rS9) wrS8.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS9_rS10_0 : edgeOk2 (kσ rS9 rS10 wrS9.S0) rS9 rS10 (pOf edgeCap rS9 rS10) wrS9.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS10_rS11_0 : edgeOk2 (kσ rS10 rS11 wrS10.S0) rS10 rS11 (pOf edgeCap rS10 rS11) wrS10.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS11_rS12_0 : edgeOk2 (kσ rS11 rS12 wrS11.S0) rS11 rS12 (pOf edgeCap rS11 rS12) wrS11.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS12_rS13_0 : edgeOk2 (kσ rS12 rS13 wrS12.S0) rS12 rS13 (pOf edgeCap rS12 rS13) wrS12.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS13_rS14_0 : edgeOk2 (kσ rS13 rS14 wrS13.S0) rS13 rS14 (pOf edgeCap rS13 rS14) wrS13.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS14_rS15_0 : edgeOk2 (kσ rS14 rS15 wrS14.S0) rS14 rS15 (pOf edgeCap rS14 rS15) wrS14.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS15_rS16_0 : edgeOk2 (kσ rS15 rS16 wrS15.S0) rS15 rS16 (pOf edgeCap rS15 rS16) wrS15.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS16_rS17_0 : edgeOk2 (kσ rS16 rS17 wrS16.S0) rS16 rS17 (pOf edgeCap rS16 rS17) wrS16.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS17_rS18_0 : edgeOk2 (kσ rS17 rS18 wrS17.S0) rS17 rS18 (pOf edgeCap rS17 rS18) wrS17.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS18_rS19_0 : edgeOk2 (kσ rS18 rS19 wrS18.S0) rS18 rS19 (pOf edgeCap rS18 rS19) wrS18.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS19_rS20_0 : edgeOk2 (kσ rS19 rS20 wrS19.S0) rS19 rS20 (pOf edgeCap rS19 rS20) wrS19.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS20_rS21_0 : edgeOk2 (kσ rS20 rS21 wrS20.S0) rS20 rS21 (pOf edgeCap rS20 rS21) wrS20.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS21_rS22_0 : edgeOk2 (kσ rS21 rS22 wrS21.S0) rS21 rS22 (pOf edgeCap rS21 rS22) wrS21.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS22_rS23_0 : edgeOk2 (kσ rS22 rS23 wrS22.S0) rS22 rS23 (pOf edgeCap rS22 rS23) wrS22.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS23_rS24_0 : edgeOk2 (kσ rS23 rS24 wrS23.S0) rS23 rS24 (pOf edgeCap rS23 rS24) wrS23.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS24_rS25_0 : edgeOk2 (kσ rS24 rS25 wrS24.S0) rS24 rS25 (pOf edgeCap rS24 rS25) wrS24.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS25_rS26_0 : edgeOk2 (kσ rS25 rS26 wrS25.S0) rS25 rS26 (pOf edgeCap rS25 rS26) wrS25.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS26_rS27_0 : edgeOk2 (kσ rS26 rS27 wrS26.S0) rS26 rS27 (pOf edgeCap rS26 rS27) wrS26.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS27_rS28_0 : edgeOk2 (kσ rS27 rS28 wrS27.S0) rS27 rS28 (pOf edgeCap rS27 rS28) wrS27.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS28_rS29_0 : edgeOk2 (kσ rS28 rS29 wrS28.S0) rS28 rS29 (pOf edgeCap rS28 rS29) wrS28.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS29_rS30_0 : edgeOk2 (kσ rS29 rS30 wrS29.S0) rS29 rS30 (pOf edgeCap rS29 rS30) wrS29.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS30_rS31_0 : edgeOk2 (kσ rS30 rS31 wrS30.S0) rS30 rS31 (pOf edgeCap rS30 rS31) wrS30.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS31_rS32_0 : edgeOk2 (kσ rS31 rS32 wrS31.S0) rS31 rS32 (pOf edgeCap rS31 rS32) wrS31.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS32_rS33_0 : edgeOk2 (kσ rS32 rS33 wrS32.S0) rS32 rS33 (pOf edgeCap rS32 rS33) wrS32.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS33_cW_0 : edgeOk2 (kσ rS33 cW wrS33.S0) rS33 cW (pOf edgeCap rS33 cW) wrS33.S0 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem edge_rS33_cE_1 : edgeOk2 (kσ rS33 cE wrS33.S1) rS33 cE (pOf edgeCap rS33 cE) wrS33.S1 dirtyAll = true :=
-  edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
+theorem st_C3 : StChk rC3 rS0 c3T [] 0 [.var 1056] := ⟨_, wrC3, by decide +kernel⟩
+theorem st_S0 : StChk rS0 rS1 [] (colL 1) 1 (stVs 1) := ⟨_, wrS0, by decide +kernel⟩
+theorem st_S1 : StChk rS1 rS2 [] (colL 5) 5 (stVs 5) := ⟨_, wrS1, by decide +kernel⟩
+theorem st_S2 : StChk rS2 rS3 [] (colL 9) 9 (stVs 9) := ⟨_, wrS2, by decide +kernel⟩
+theorem st_S3 : StChk rS3 rS4 [] (colL 13) 13 (stVs 13) := ⟨_, wrS3, by decide +kernel⟩
+theorem st_S4 : StChk rS4 rS5 [] (colL 17) 17 (stVs 17) := ⟨_, wrS4, by decide +kernel⟩
+theorem st_S5 : StChk rS5 rS6 [] (colL 21) 21 (stVs 21) := ⟨_, wrS5, by decide +kernel⟩
+theorem st_S6 : StChk rS6 rS7 [] (colL 25) 25 (stVs 25) := ⟨_, wrS6, by decide +kernel⟩
+theorem st_S7 : StChk rS7 rS8 [] (colL 29) 29 (stVs 29) := ⟨_, wrS7, by decide +kernel⟩
+theorem st_S8 : StChk rS8 rS9 [] (colL 33) 33 (stVs 33) := ⟨_, wrS8, by decide +kernel⟩
+theorem st_S9 : StChk rS9 rS10 [] (colL 37) 37 (stVs 37) := ⟨_, wrS9, by decide +kernel⟩
+theorem st_S10 : StChk rS10 rS11 [] (colL 41) 41 (stVs 41) := ⟨_, wrS10, by decide +kernel⟩
+theorem st_S11 : StChk rS11 rS12 [] (colL 45) 45 (stVs 45) := ⟨_, wrS11, by decide +kernel⟩
+theorem st_S12 : StChk rS12 rS13 [] (colL 49) 49 (stVs 49) := ⟨_, wrS12, by decide +kernel⟩
+theorem st_S13 : StChk rS13 rS14 [] (colL 53) 53 (stVs 53) := ⟨_, wrS13, by decide +kernel⟩
+theorem st_S14 : StChk rS14 rS15 [] (colL 57) 57 (stVs 57) := ⟨_, wrS14, by decide +kernel⟩
+theorem st_S15 : StChk rS15 rS16 [] (colL 61) 61 (stVs 61) := ⟨_, wrS15, by decide +kernel⟩
+theorem st_S16 : StChk rS16 rS17 [] (colL 65) 65 (stVs 65) := ⟨_, wrS16, by decide +kernel⟩
+theorem st_S17 : StChk rS17 rS18 [] (colL 69) 69 (stVs 69) := ⟨_, wrS17, by decide +kernel⟩
+theorem st_S18 : StChk rS18 rS19 [] (colL 73) 73 (stVs 73) := ⟨_, wrS18, by decide +kernel⟩
+theorem st_S19 : StChk rS19 rS20 [] (colL 77) 77 (stVs 77) := ⟨_, wrS19, by decide +kernel⟩
+theorem st_S20 : StChk rS20 rS21 [] (colL 81) 81 (stVs 81) := ⟨_, wrS20, by decide +kernel⟩
+theorem st_S21 : StChk rS21 rS22 [] (colL 85) 85 (stVs 85) := ⟨_, wrS21, by decide +kernel⟩
+theorem st_S22 : StChk rS22 rS23 [] (colL 89) 89 (stVs 89) := ⟨_, wrS22, by decide +kernel⟩
+theorem st_S23 : StChk rS23 rS24 [] (colL 93) 93 (stVs 93) := ⟨_, wrS23, by decide +kernel⟩
+theorem st_S24 : StChk rS24 rS25 [] (colL 97) 97 (stVs 97) := ⟨_, wrS24, by decide +kernel⟩
+theorem st_S25 : StChk rS25 rS26 [] (colL 101) 101 (stVs 101) := ⟨_, wrS25, by decide +kernel⟩
+theorem st_S26 : StChk rS26 rS27 [] (colL 105) 105 (stVs 105) := ⟨_, wrS26, by decide +kernel⟩
+theorem st_S27 : StChk rS27 rS28 [] (colL 109) 109 (stVs 109) := ⟨_, wrS27, by decide +kernel⟩
+theorem st_S28 : StChk rS28 rS29 [] (colL 113) 113 (stVs 113) := ⟨_, wrS28, by decide +kernel⟩
+theorem st_S29 : StChk rS29 rS30 [] (colL 117) 117 (stVs 117) := ⟨_, wrS29, by decide +kernel⟩
+theorem st_S30 : StChk rS30 rS31 [] (colL 121) 121 (stVs 121) := ⟨_, wrS30, by decide +kernel⟩
+theorem st_S31 : StChk rS31 rS32 [] (colL 125) 125 (stVs 125) := ⟨_, wrS31, by decide +kernel⟩
+theorem st_S32 : StChk rS32 rS33 [] (colL 129) 129 (stVs 129) := ⟨_, wrS32, by decide +kernel⟩
+theorem st_S33 : LastChk rS33 := ⟨_, wrS33, by decide +kernel⟩
 
 end
 

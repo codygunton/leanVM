@@ -266,7 +266,7 @@ theorem step_cR_cK (hJ : Start J) {g : Nat → BitVec 64} {st : MachineState}
   have hh64 : J.a.height < 2 ^ 64 := by have := hJ.vals; omega
   have hN : kNS.eval E = BitVec.ofNat 64 J.n := by
     rw [kNS_eval (st := J.st) (h := J.a.height) (r := J.nR) (by omega) (by omega) hh64 hJ.nR_lt
-      ((hC.2.2 1039 (by decide)).trans hJ.v1039) hW.2.1 hW.2.2.2.2]
+      ((hC.2.2 1039 (by decide)).trans hJ.v1039) hW.2.1 hW.2.2.2.2.1]
     have hr : runRows = 32 := rfl
     rw [show min 32 (min (J.a.height - J.st) (J.nR - J.st)) = J.n by unfold Job.n; rw [hr]; omega]
   have e101 : gOf σ E 101 = BitVec.ofNat 64 (200 * (J.n % 4)) :=

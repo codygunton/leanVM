@@ -11,8 +11,8 @@ inlines there takes the state's address from RSP: with no grind's challenge wait
 `FiatShamirState::duplex` that writes the challenge to another slot of the frame. Where several challenges go to a
 buffer, each one is copied from that slot to the buffer before the next call; the buffer's address is in R15.
 
-`DrawsSite` holds the numbers of such a fragment, `DrawsPre` the state at its start and `DrawsPost` the state at its
-end.
+`DrawsSite` holds the numbers of such a fragment, `DrawsPre` the state at its start, `DrawsRun`
+and `DrawsFilled` the state at its end.
 -/
 
 @[expose] public section
@@ -53,13 +53,13 @@ structure DrawsPre (s : DrawsSite) (S : Nat) (sponge : Sponge) (m : MachineData)
 
 /-- The bytes that a fragment writes: the stack below RSP, the sponge's 240 bytes, the challenge's slot, the words
 `lits` and the buffer. -/
-def Written (s : DrawsSite) (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
+def DrawsWritten (s : DrawsSite) (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
   scratch m S p ∨ InRange (frameAt m s.state) stateSize p ∨ InRange (frameAt m s.out) scalarSize p ∨
     (∃ q ∈ s.lits, InRange (frameAt m q.1) 8 p) ∨ InRange (reg m .r15) s.buf p
 
 /-- **The state after `n` draws**, from the start's `m`: the start's facts again with the sponge after `n` draws; the
 last challenge in its slot, the ones before it in the buffer, each at 24 times its index; the words `lits` stored; RSP
-and the callee-saved registers as at the start; memory changed only in `Written`, all data memory kept. -/
+and the callee-saved registers as at the start; memory changed only in `DrawsWritten`, all data memory kept. -/
 structure DrawsRun (s : DrawsSite) (S : Nat) (sponge : Sponge) (n : Nat) (m m' : MachineData) : Prop where
   site : DrawsPre s S (sampledN sponge n).2 m'
   last : ∀ i, i + 1 = n → BytesAt m'.dmem (frameAt m s.out) ((sampledN sponge n).1.getD i 0).toBytes
@@ -69,7 +69,7 @@ structure DrawsRun (s : DrawsSite) (S : Nat) (sponge : Sponge) (n : Nat) (m m' :
   rsp : rspOf m' = rspOf m
   regs : ∀ r, r ∈ [Reg64.rbp, .rbx, .r12, .r13, .r14, .r15] → reg m' r = reg m r
   kept : Kept m.dmem m'.dmem
-  same : SameOutside m.dmem m'.dmem (Written s S m)
+  same : SameOutside m.dmem m'.dmem (DrawsWritten s S m)
 
 /-- **The state at the end of a fragment that fills the buffer** with `n` challenges: as `DrawsRun`, and the last one in
 the buffer too. -/

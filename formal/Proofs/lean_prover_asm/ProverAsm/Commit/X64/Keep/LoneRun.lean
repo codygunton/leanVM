@@ -23,6 +23,7 @@ namespace ProverAsm.Commit.X64.Keep
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Contract.Commit
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 open ProverAsm.Statement.Keccak
 open ProverAsm.Commit.X64.Absorb (AbsorbPreW Xa Xn PO)
@@ -37,27 +38,29 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {n
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m : MachineData}
 
-/-- **A cold call from the closure's entry to the cut after `Once::call`**, or to a stop, by the program's own steps
-with the call's contract in place of the call as one step. The cut has the facts of the allocation
-(`Grown`). -/
-theorem claim_cold_lone {kc ka ki kf Sc : Nat}
+/-- **A cold call from the closure's entry to the cut after `Once::call`**, by the program's own steps with the call's
+contract in place of the call as one step. The cut has the facts of the allocation (`Grown`). It stops only if `Full`
+holds, as the initializer's closure does (`hcl`). `rt'` is a runtime with a stronger invariant, which the memory of the
+entry has. -/
+theorem claim_cold_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki Sc : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc)
-    (hst : StackOk m S) (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
+    (honce : OnceCallSpec rt' (Sc + Once.closureFrame))
+    (hcl : ∀ n ≤ st.numLeaves, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ0 n Full) (hinv : rt'.Inv σ0 m.dmem)
+    (hw : Absorb.Whole st first xs fp) (hst : StackOk m S)
+    (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)
     (hpre : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
     (hSc : OnceInit.initStack Sc + Absorb.fsz ≤ S) (hcold : ¬ OnceDone (word m.dmem (reg m .rdi)) m.dmem) :
-    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨
+    Eventually (step1 Host.exe) (fun s ↦ (AtStop s ∧ Full) ∨
       (ClaimCut rt S Sc σ0 st np up ups fp done first xs ka ki m s ∧
         KeptCut (word m.dmem (reg m .rdi)) S σ0 m s.data.dmem ∧
-        ∃ σ' b, Grown rt σ0 σ' m s.data.dmem b ∧ merkleHeap (word m.dmem (reg m .rdi)) s.data.dmem = [b]))
+        ∃ σ' b, Grown rt' σ0 σ' m s.data.dmem b ∧ merkleHeap (word m.dmem (reg m .rdi)) s.data.dmem = [b]))
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
   refine (claim_to_once hpc hkc hpa hst hdm hdnw hpre hSc).step1.bindR fun s hs ↦ ?_
-  rcases hs with hs | ⟨m1, ht, hsm, ⟨hwarm, -⟩ | ⟨-, n, hl, hpi0, hc, hres⟩⟩
-  · exact .done _ (.inl hs)
+  rcases hs with hs | ⟨m1, ht, hsm, ⟨hwarm, -⟩ | ⟨-, n, hl, hpi0, hc, hnle, hres⟩⟩
+  · exact (hs.2 hw).elim
   · exact (hcold hwarm).elim
   obtain ⟨mi, pc⟩ := s
   subst hl
@@ -81,12 +84,29 @@ theorem claim_cold_lone {kc ka ki kf Sc : Nat}
     fun s hs ↦ ?_
   rcases hs with ⟨hn, -⟩ | ⟨-, a, hl, hret⟩
   · exact (hn rfl).elim
-  refine (OnceInit.once_call_run honce (Once.closure_spec hpf hcal) hpi0 a hl).monoR fun s' hs' ↦ ?_
-  refine hs'.symm.imp_right fun hs' ↦ ⟨⟨m1, ht, n, mi, hc, hpi0, .of_ret hpi0 a hret hs', hres⟩, ⟨hcold,
+  -- the state at the call of `initialize` has the stronger invariant too
+  have hpi1 : OnceInitPre rt' (OnceInit.initStack Sc) σ0 n none mi := by
+    obtain ⟨⟨h1, -, h3⟩, h4⟩ := id hpi0
+    exact ⟨⟨h1, rt'.inv_frame _ _ _ hinv fun q hq ↦ hmi q fun hs ↦
+      h.1.2.2.2.1 q (by unfold scratchRet at hs ⊢; rwa [Sink.rspOf_tail ht]) hq, h3⟩, h4⟩
+  have hz : reg mi .rsi ≠ 0 := by
+    rw [hc.rsi]
+    obtain ⟨h1, h2, -⟩ := h.1.1
+    have h3 : Absorb.fsz = 16528 := rfl
+    have h4 : 16528 ≤ (rspOf m1).toNat := by omega
+    show rspOf m1 - BitVec.ofNat 64 16528 + BitVec.ofNat 64 24 ≠ 0
+    generalize rspOf m1 = r at h2 h4 ⊢
+    bv_omega
+  obtain ⟨-, ⟨K, hNK, hK62⟩, -⟩ := Absorb.apre_b h
+  have hn63 : n < 2 ^ 63 := Nat.lt_of_le_of_lt (hnle.trans (hNK ▸ Nat.pow_le_pow_right (by decide) hK62)) (by decide)
+  refine (OnceInit.once_call_run honce (hcl n hnle hn63 hpi0.2.2.2.2.2.2.2.2.1) hz hpi1 a hl).monoR fun s' hs' ↦ ?_
+  refine hs'.symm.imp_right fun hsE ↦ ?_
+  have hs' : RetOf (OnceInit.CallRet rt Sc n σ0 mi) _ s' := ⟨hsE.1, hsE.2.1, hsE.2.2.weak hwk⟩
+  refine ⟨⟨m1, ht, n, mi, hc, hpi0, .of_ret hpi0 a hret hs', hres⟩, ⟨hcold,
     fun q h1 h2 h3 h4 ↦ ?_⟩, ?_⟩
   · refine (callRet_same hpi0 a hs' (fun hs ↦ h1 (hsr q (Finish.callee_stack (Absorb.apre_rt h) hSc hc.rsp hs).1)) h2
       (by rw [hmi q h1]; exact h3) (by rw [hrdi]; exact h4)).trans (hmi q h1)
-  obtain ⟨σ', f, hrt, hno, hlv, hol, hfr, hhole⟩ := OnceInit.callRet_live hpi0 a hs'
+  obtain ⟨σ', f, hrt, hno, hlv, hol, hfr, hhole⟩ := OnceInit.callRet_live hpi1 a hsE
   rw [hc.rdi, ht.2.2.1] at hol
   refine ⟨σ', (f, n), ?_, heap_of_onceLock hol⟩
   exact
@@ -117,25 +137,26 @@ section
 variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
-/-- **From boundary `0` to boundary `1` of a call alone**, or to a stop. A warm call makes no step. -/
-theorem sinkAt0_lone {kc ka ki kf : Nat}
+/-- **From boundary `0` to boundary `1` of a call alone**. A warm call makes no step, and a cold one stops only if
+`Full` holds. The invariant is that of a runtime `rt'` with a stronger invariant than the start's. -/
+theorem sinkAt0_lone {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc ka ki : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
-    (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc)
+    (honce : OnceCallSpec rt' (Sc + Once.closureFrame))
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
     (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData}
     {s : DataMem × (Claim → MLoc)} {σ : RtState}
+    (hcl : ∀ n ≤ 2 ^ codeLogOf m0, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ n Full)
     (h0 : SinkAt0 rt Ss σ0 T sc 4 m0 msg pin cx a w c i m ⟨m, (keepSink m0).entry⟩ s)
-    (hI : LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem)
+    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ m m.dmem) :
     Eventually (step1 Host.exe) (fun st₁ ↦ (SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st₁
         (segTo cx σ0 T sc 4 m0 pin a w c i 0 s) ∧
-      ∃ σ', LoneInv rt Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st₁.data.dmem) ∨ AtStop st₁)
+      ∃ σ', LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st₁.data.dmem) ∨ (AtStop st₁ ∧ Full))
       ⟨m, (keepSink m0).entry⟩ := by
   by_cases ho : OnceDone (frameAt m0 1344) m.dmem
   · have e : segTo cx σ0 T sc 4 m0 pin a w c i 0 s = s :=
@@ -157,7 +178,9 @@ theorem sinkAt0_lone {kc ka ki kf : Nat}
     rcases hR with hR | hR
     · exact ⟨g1, g2, g3, g4, g5, g6, ⟨hxs, d1, y, hR, hy, hout⟩, g7⟩
     · exact absurd (pub_facts (layout_of_pin h hS hps) hR).1 ho
-  refine (claim_cold_lone hpc (hpc.label (j := 0) rfl) hpa hpi hpf honce hcal hpre.1.1
+  have hnum : x.1.numLeaves = 2 ^ codeLogOf m0 := (repP_shape hRep).2.2.trans (by rw [hcx.hh])
+  refine (claim_cold_lone hwk hpc (hpc.label (j := 0) rfl) hpa hpi honce (fun n hn ↦ hcl n (hnum ▸ hn))
+    hI.runtime.1 (whole_of_sinkAt0 h hS hps hcx h0 hRep) hpre.1.1
     (by rw [hrdi]; exact hIm.envm) (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA hSs
     (by rw [hword]; exact ho)).monoR fun s1 hs1 ↦ ?_
   rcases hs1 with hs1 | ⟨hc, hk, σ', b, hg, hb⟩

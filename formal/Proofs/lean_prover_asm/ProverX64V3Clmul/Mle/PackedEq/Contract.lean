@@ -70,7 +70,7 @@ def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
 /-- **`packed_eq`'s contract** (`PackedEqSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/
 def PackedEqSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines D r, SpecOrStop (Kraken.label! Field.MultilinearPackedEq.entryLabel)
+  ∀ S σ lines D r, SpecOrAllocIf (FewThreads X.T) (Kraken.label! Field.MultilinearPackedEq.entryLabel)
     (PackedEqPre rt S Sc σ X lines D r) (PackedEqPost rt S σ X lines D r)
 
 end

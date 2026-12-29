@@ -65,6 +65,20 @@ theorem finish_to_append_in [Host] {Stp : MachineState → Prop} [AllocEnds Stp]
   exact (append_call_of_passes (Stp := Stp) hp hdk hres hcpy halloc h hpcs hF hC hpc2 hrsp2 hrax2 hdf2 rfl).mono fun st3 h3 ↦ h3.imp_right
     fun ⟨g1, σ', pp, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, ⟨hC, fun i hi ↦ (hL2 i hi).trans (hL1 i hi)⟩, g2, g3, g4⟩
 
+/-- **`finish_to_append` with two more facts at the call**: the lines of the workers' scratches are those at `L567` (`SameLines`), and `steps`' buffer is
+the one of `L731` or a block aligned to 8 (`CalledAl`). The premises are `finish_to_append`'s; its docstring names who supplies each. -/
+theorem finish_to_append_lines [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}
+    (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
+    (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
+    (hbud : rt.budget ≤ F.Sd) (hres : ReserveSpecFor coreReserveSym 200 8 true rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
+    (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
+      ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
+        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ F.CalledAl k rt σ2 l2 m2 σ' pp st'.data ∧
+        AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st :=
+  finish_to_append_in (Stp := AtStop) hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem
+
 /-- **`finish`, from its first block to `RowSet::append`'s call** (x86-64), CONDITIONAL on the input facts about `L567`'s memory (`FinPre`, `FixPre`,
 `CntPre`) and on `FinG.SrcPcs`. From `L567` (directive `3625`) in the pinned `segments::run`, with RSP the frame's address and the direction flag clear,
 the code reaches a stop entry (`AtStop`; nothing is said of why), or `RowSet::append`'s entry, where `AppendCallPre` holds for the caller's values
@@ -91,11 +105,12 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st :=
-  (finish_to_append_in (Stp := AtStop) hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
+  (finish_to_append_lines hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
     fun ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, g⟩ ↦ ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC.1, g.imp_left FinG.CalledAl.toCalled⟩
 
 #guard_axioms finish_to_append
 #guard_axioms finish_to_append_in
+#guard_axioms finish_to_append_lines
 
 end
 
