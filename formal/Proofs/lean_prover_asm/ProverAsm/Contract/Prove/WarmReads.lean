@@ -9,12 +9,12 @@ import ProverAsm.Heavy
 # What the build reads and the layout's blocks at 118, against the warm set
 
 Three clauses of `WarmStart` at directive 118 of `prove_execution`, from the premises of its entry
-(`ProveExecutionHeldPre` with the warm set) and the state at 118 (`At118`):
+(`ProveExecutionHeldPre` with the warm set) and the state at 118 (`At118At`):
 
-- `At118.reads_image`: what the build reads is off the bytes of the image that the call holds (`readsOff`);
-- `At118.tables_reads`: it is off the buffers of `TABLES`;
-- `At118.layout_old`: the layout's blocks are off each block that was live at the entry, so off the blocks that the
-build frees, the trace's and, by `At118.tables_live`, the buffers of `TABLES`.
+- `At118At.reads_image`: what the build reads is off the bytes of the image that the call holds (`readsOff`);
+- `At118At.tables_reads`: it is off the buffers of `TABLES`;
+- `At118At.layout_old`: the layout's blocks are off each block that was live at the entry, so off the blocks that the
+build frees, the trace's and, by `At118At.tables_live`, the buffers of `TABLES`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage

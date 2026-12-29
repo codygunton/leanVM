@@ -78,7 +78,8 @@ theorem WarmStartAt.stage
     hd hs.hole_owned hx hrate ⟨hh.live, hh.freed, hh.scratch, hh.offPool⟩ hlt hQ hE
   exact ⟨_, σ', p, wp', sc, W, E, D, h1, h2, h4⟩
 
-/-- **118 to 2656 with a pool that is ready at 118**, in the same form. `Lo`, `hcpyM` and the stacks are those of
+/-- **118 to 2656 with a pool that is ready at 118**, in the same form; the pool is
+the one at 118. `Lo`, `hcpyM` and the stacks are those of
 `WarmStart.build`. -/
 theorem WarmStart.stage {T : Nat} {sc : Scratches}
     (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
@@ -90,12 +91,12 @@ theorem WarmStart.stage {T : Nat} {sc : Scratches}
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56)) :
     Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨
-      (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' p wp' sc W,
-        EndAt rt S σ σ' T p wp' tb off sc a W Q iv pi w hold (traceBlocks st.data.dmem (frameAt st.data 536)) m
-          st.data ∧
-        TraceEnd S σ' T p wp' (tb + addrOf workerIdDtpoffLabel) sc a W.q.toList
+      (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
+        EndAt rt S σ σ' T pool wp tb off { sc with lines := lines } a W Q iv pi w hold
           (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
-        sc.tbs 0 = tb ∧ sc.off = off ∧ HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ := by
+        TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) { sc with lines := lines } a W.q.toList
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ := by
   refine (F.build hL hspan hcode.main hcode.gPowers hcode.padTail hpA hcs hcode.run hcode.lanes hcode.counters
     hcode.memory hfc C.pad C.malloc C.calloc C.realloc C.aligned C.free C.memset C.tls C.plt C.drain C.budget C.claim
     C.copyM C.linear (F.tbs.symm ▸ C.lone) C.memcpy C.memcpyM C.mem C.fillB C.fillS C.fillD C.fillL).bind
@@ -110,7 +111,7 @@ theorem WarmStart.stage {T : Nat} {sc : Scratches}
   · exact .done _ (.inl hmid)
   refine hmid.mono fun e ⟨hpc, hE, hQ⟩ ↦ .inr ⟨hpc, ?_⟩
   obtain ⟨σ', lines, W, E, D⟩ := F.endAt_of_post hE hQ hs hrate hh hlt
-  exact ⟨_, σ', pool, wp, _, W, E, D, F.tbs, F.offEq, hE.2⟩
+  exact ⟨_, σ', lines, W, E, D, hE.2⟩
 
 end
 

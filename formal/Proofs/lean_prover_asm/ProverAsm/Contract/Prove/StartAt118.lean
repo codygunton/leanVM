@@ -38,6 +38,14 @@ structure ColdCaller [Kraken.Labels] (tb : BitVec 64) (bl : List HeapBlock) (mx 
     (([(reg mx .rdx, 296), (reg mx .rcx, 24), (reg mx .rsi, 216)] : List (BitVec 64 × Nat)) ++ bl)
   late : RegionsApart (proveImage.writable ++ proveImage.cells tb) (lateObjs mx)
 
+/-- **What is asked of a pool that is not set up at the entry** `mx`, beside `WarmBaseAt`: the process has none
+(`ColdAt`), and the caller's data are off the image (`ColdCaller`). A pool that is ready asks nothing. -/
+def PoolGiven [Kraken.Labels] (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (bl : List HeapBlock)
+    (mx : MachineData) (sc : Scratches) : Option Nat → Prop
+  | none => True
+  | some n => n < 2 ^ 64 ∧ ∃ line, sc = coldScratch tb off line ∧ ColdAt proveImage rt σ tb off line mx ∧
+      ColdCaller tb bl mx
+
 end
 
 public section

@@ -7,8 +7,9 @@ import ProverAsm.Heavy
 /-!
 # The premises of `ready_commit` at the build's end
 
-`ready_commit` (`LeftCommit.lean`) has three premises on memory at 2656. Here they follow from `At2656`, the ready state
-there and the image at an earlier entry whose stack has this one. `At2656` has `TablesApart`, where the buffers of
+`ready_commit` (`LeftCommit.lean`) has three premises on memory at 2656. Here they follow from `Built2656`, the ready
+state
+there and the image at an earlier entry whose stack has this one. `Built2656` has `TablesApart`, where the buffers of
 `g_pow`'s `TABLES` are: the build says it of its end, because it may allocate these buffers.
 -/
 
@@ -107,7 +108,7 @@ theorem warmMem_split (hP : PoolReady σ T pool wp cell sc m.dmem) (h : WarmMem 
 
 /-- **The stack and the frame are off the statics' memory** (`hco`). `me` is an entry whose stack has them (`hin`), with
 the image there. -/
-theorem code_off (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m)
+theorem code_off (h : Built2656 rt S σ T pool wp cell sc msg iv pi p len w m)
     (hI : CallImage proveImageAll σe (sc.tbs 0) off n unit R buf cap me)
     (hin : ∀ q, CodeByte S m q → CallByte n unit R buf cap me q) (hT : GPowTablesAt σ m.dmem)
     (hG : TablesApart S T wp sc bs m) :
@@ -154,7 +155,7 @@ variable {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
 
 /-- **`ready_commit` from the state at 2656**: its three premises on memory are proved. What stays is the ready state
 at 2656, and that the frame and the stack are in the stack of an entry `me` with the image. -/
-theorem ready_from2656 (hS : 8 ≤ S) (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m)
+theorem ready_from2656 (hS : 8 ≤ S) (h : Built2656 rt S σ T pool wp cell sc msg iv pi p len w m)
     (hI : CallImage proveImageAll σe (sc.tbs 0) sc.off n unit R buf cap me)
     (hin : ∀ q, CodeByte S m q → CallByte n unit R buf cap me q)
     (hR : ReadyAt σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)

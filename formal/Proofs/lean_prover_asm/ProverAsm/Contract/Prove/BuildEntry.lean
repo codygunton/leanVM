@@ -7,9 +7,8 @@ import ProverAsm.Heavy
 /-!
 # `BuildPre` where `layout::build` starts
 
-- `StartFacts.buildPre`: at directive 118 the build's precondition holds, at the arguments of the run
-  (`buildIn_of_at118`), from the warm set, the image and the frame.
-- `hargs_of_run`: so `FrontLinks.build` of the assembly holds, and `ToOod.lean` uses it.
+- `StartFacts.buildPre`: at directive 118 the build's precondition holds, from the arguments' facts
+  (`BuildIn`), the warm set, the image and the frame.
 
 **Open.** `BuildLink`, on the linked file; `PoolPlaced` and `TablesBuilt`, on the warm state; `BuildCaller` and
 `RunKnown`, on the caller of `prove_execution`.
@@ -377,38 +376,10 @@ theorem buildPre : BuildPreAt cold rt S σ1 T pool wp cell tb sc proveBuildLoc a
 
 end StartFacts
 
-/-- **The heights of the run's tables fit** (`TausFit`), from the layout of the rows and the `mu` that the check at 118
-admitted. -/
-theorem ArgsKnown.tausFit {H : HoldSet} {d me : MachineData} (hk : ArgsKnown H d σ1 m1 a)
-    (h1 : At118At cold rt H me S σ T pool wp cell tb sc mx d σ1 m1) : TausFit a.layout := by
-  obtain ⟨⟨prog, κ, img, steps, -, hl⟩, hr, -⟩ := hk
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hmu⟩ := h1.layout
-  rw [← hr, hl] at hmu
-  rw [hl]
-  exact ProverAsm.Layout.X64.Build.tausFit_of_layoutOf hmu
-
-/-- **`FrontLinks.build`**, for a run of the executor: at 118 the build starts, at the arguments of the run. -/
-theorem hargs_of_run {Block : Type} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
-    {bl ebl kbl : List HeapBlock} {e : Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : Blocks}
-        {ρ : Nat}
-    (W : WarmBase σ₀ m₀ tb ofs n unit R buf cap T pool wp cell sc) (P : PoolPlaced σ₀ T pool wp cell sc m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hT : GPowTablesAt σ₀ m₀.dmem) (hb : TablesBuilt m₀.dmem) (hc : BuildLink)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
-    ∀ d σ1 m1, At118 rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1 →
-      ∃ a, ArgsKnown Hw d σ1 m1 a ∧ TausFit a.layout ∧
-        BuildPreHeld rt (S + 8) σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
-  intro d σ1 m1 h1
-  obtain ⟨a, hk, hI, hh⟩ := buildIn_of_at118 h1 h hL hC hrun
-  have F : StartFacts none rt σ₀ σ σ1 m₀ mx m1 tb ofs n unit R buf cap T pool wp cell sc _ (S + 8) a :=
-    ⟨W, P, hla, hT, hb, hc, h.2.1, h1.warm, h1.held, hI, by omega⟩
-  exact ⟨a, hk, hk.tausFit h1, F.buildPre, hh⟩
-
 end
 
 end
 
 #guard_axioms StartFacts.buildPre
-#guard_axioms hargs_of_run
 
 end ProverAsm.Contract.Prove.EntryImage

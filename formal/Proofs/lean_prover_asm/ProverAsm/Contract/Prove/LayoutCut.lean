@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 `layout_cut` is the stretch from the state at 69 (`At69`) through `layout_of` to 118, or to 112 when the stack is too
 large. A set `H` of bytes stays held. Its one contract premise is `LayoutOfFormatSpec`. There are two uses:
 
-- the warm route: `front_cut` in `Assembly.lean` takes the warm set as `H` and makes `At118` from the end;
+- the warm route: `front_cut` in `Assembly.lean` takes the warm set as `H` and makes `At118At` from the end;
 - a call that knows only the loaded image: `layout_cut_image` takes the image's fixed bytes as `H`, and its end does not
   speak of a set. It asks nothing of the pool, so the pool may be set up or not.
 

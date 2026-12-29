@@ -21,7 +21,7 @@ at each place `cd` of `prove_execution`; `exists_runCode` gives such a place.
 | the error exit before the build | `FrontErr.ret_run` | `FrontErr.ret` |
 | 118 to 2656, no pool at 118 | `WarmStartAt.stage_run` | `WarmStartAt.stage` |
 | 118 to 2656, a pool at 118 | `WarmStart.stage_run` | `WarmStart.stage` |
-| 2656 to 3748 | `At2656.toOod_run` | `commit_chain` |
+| 2656 to 3748 | `Built2656.toOod_run` | `commit_chain` |
 
 `prove_to_execution_run` keeps one placement, of Prove at `b.k`: it names the place where the run starts.
 -/
@@ -51,21 +51,20 @@ theorem LayoutCall.of_run {Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr Con
 
 /-- **From the build's end (2656) to the end of `ood_sample` (3748)**, or to a stop entry. `Sf` is the stack of `free`
 in the trace's drop. -/
-theorem At2656.toOod_run {S0 Sw Sf T off : Nat} {σ : RtState} {pool wp cell tb p w : BitVec 64} {sc : Scratches}
+theorem Built2656.toOod_run {S0 Sw Sf T off : Nat} {σ : RtState} {pool wp cell tb p w : BitVec 64} {sc : Scratches}
     {msg : List K} {iv pi : Digest256} {len : Nat} {m : MachineData} (K : RunCode cd)
-    (h : At2656 rt S σ T pool wp cell sc msg iv pi p len w m) (hI : ImageSource S σ T cell sc m)
+    (h : Built2656 rt S σ T pool wp cell sc msg iv pi p len w m) (hI : ImageSource S σ T cell sc m)
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hdk : DfKept) (hfree : FreeSpec rt Sf)
     (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S) (hSf : Sf + 56 ≤ S) (htb : sc.tbs 0 = tb)
     (hoff : sc.off = off) :
     Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (cd + 3748) ∧ AtOod rt S T pool wp cell sc iv pi st.data) ∨ AtStop st)
+      (st.pc = Host.addrOf (cd + 3748) ∧ OodDoneAt rt S σ T pool wp cell sc iv pi msg m st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (cd + 2656)⟩ := by
   obtain ⟨_, hp⟩ := K.dropTrace
   refine (commit_chain K.commit K.main hR hbc
     (ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_spec32 hp hdk hfree (Nat.le_refl _)) hSw hS (by omega) htb hoff h.commit
     h.start h.trace h.regions h.lend h.late hI h.msgNe).mono fun st hs ↦ hs.imp_left ?_
-  rintro ⟨hpc, σ3, m3, pv, hst, -, -, hc, ho, hq⟩
-  exact ⟨hpc, sc.lines, msg, m, σ3, m3, pv, hc, ho, hst.1.hole, hq⟩
+  exact fun ⟨hpc, h⟩ ↦ ⟨hpc, h⟩
 
 end
 
@@ -133,12 +132,12 @@ theorem WarmStart.stage_run {T : Nat} {sc : Scratches} (K : RunCode cd)
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56)) :
     Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨
-      (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' p wp' sc W,
-        EndAt rt S σ σ' T p wp' tb off sc a W Q iv pi w hold (traceBlocks st.data.dmem (frameAt st.data 536)) m
-          st.data ∧
-        TraceEnd S σ' T p wp' (tb + addrOf workerIdDtpoffLabel) sc a W.q.toList
+      (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
+        EndAt rt S σ σ' T pool wp tb off { sc with lines := lines } a W Q iv pi w hold
           (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
-        sc.tbs 0 = tb ∧ sc.off = off ∧ HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ :=
+        TraceEnd S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) { sc with lines := lines } a W.q.toList
+          (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧
+        HoleKept m st.data)) ⟨m, Host.addrOf (cd + 118)⟩ :=
   let ⟨_, _, _, _, _, _, _, _, _, _, _, hcode, hcs⟩ := K.build
   let ⟨_, hpA⟩ := K.alloc
   F.stage hL hspan C hcode hpA K.fills hcs hs hrate hh hlt
@@ -249,7 +248,7 @@ end
 end
 
 #guard_axioms LayoutCall.of_run
-#guard_axioms At2656.toOod_run
+#guard_axioms Built2656.toOod_run
 #guard_axioms WarmStartAt.stage_run
 #guard_axioms WarmStart.stage_run
 #guard_axioms FrontErr.ret_run

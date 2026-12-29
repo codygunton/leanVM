@@ -9,15 +9,15 @@ import ProverAsm.Heavy
 
 Two facts that `layout::build` asks of a pool that is set up, at the state where it starts:
 
-- `At118.tls_fixed`: no thread-local byte of a worker is one that the image fixes;
-- `At118.thread_off`: if the `Once` word of worker 0 is `0`, its thread's record is off what the build reads
+- `At118At.tls_fixed`: no thread-local byte of a worker is one that the image fixes;
+- `At118At.thread_off`: if the `Once` word of worker 0 is `0`, its thread's record is off what the build reads
 (`buildReads`: the run, the lanes' `Vec`, the program's header and its instructions).
 
 `warmBase_entry` gives the warm state that both start from at `prove_execution`'s entry, so after `execute_with`,
 whether an earlier call set the pool up or
 `execute_with` did. The warm set holds the workers' storage and each started worker's record. The caller's objects and
 blocks are off this set
-(`ProveExecutionHeldPre`), and no code from the entry to 118 dispatches or writes a held byte (`At118.held`).
+(`ProveExecutionHeldPre`), and no code from the entry to 118 dispatches or writes a held byte (`At118At.held`).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -58,7 +58,8 @@ theorem warmBase_entry (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H
     (hu : HoleUnmapped m0.dmem)
     (hp : ¬ PoolUninit mx.dmem) :
     ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
-      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx :=
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx ∧
+      (2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem) :=
   warmBase_shared h.rebase himg hZ hu hp
 
 end
@@ -265,8 +266,8 @@ theorem WarmBaseAt.tls_fixed (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf
     ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q := W.cells
 
 /-- **The record of worker 0's thread, if it has one, is off what the build reads.** -/
-theorem At118.thread_off (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
-    (h1 : At118 rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+theorem At118At.thread_off (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    (h1 : At118At none rt (warmHold σ₀ tb T pool wp sc m₀.dmem) m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (hX : HeadRepr XR)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) shimRepr XR rt (S + hF.P + 8) σ x program bl e ks
     ebl kbl ρ mx) (h2 : 2 ≤ T)
@@ -283,6 +284,6 @@ end
 #guard_axioms warmBase_entry
 #guard_axioms At118At.reads_off
 #guard_axioms WarmBaseAt.tls_fixed
-#guard_axioms At118.thread_off
+#guard_axioms At118At.thread_off
 
 end ProverAsm.Contract.Prove.EntryImage

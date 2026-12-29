@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-! # From the build's end to the commitment
 
 `EndAt.at2656`: the end of the build (`EndAt`, `TraceEnd`), from a start with a pool or with none, is the state that
-`commit_chain` starts from (`At2656`), with the image's part (`ImageSource`). The start is the build's own: it gives
+`commit_chain` starts from (`Built2656`), with the image's part (`ImageSource`). The start is the build's own: it gives
 that the image's bytes are held, and nothing of its pool is used. So the pool at the end may be another one. -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -33,7 +33,7 @@ theorem EndAt.at2656 (F : WarmStartAt cold rt₀ S σ tb off prog img steps a T�
       (traceBlocks m'.dmem (frameAt m' 536)) m m')
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hc : CommitLink)
     (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
-    At2656 rt S σ' T p wp (tb + addrOf workerIdDtpoffLabel) sc W.q.toList iv pi
+    Built2656 rt S σ' T p wp (tb + addrOf workerIdDtpoffLabel) sc W.q.toList iv pi
         (vecBlock m'.dmem (frameAt m' 1968) 24).1 a.layout.placements.length w m' ∧
       ImageSource S σ' T (tb + addrOf workerIdDtpoffLabel) sc m' :=
   ⟨{ commit := E.state.commitPre F.callImage hc hw

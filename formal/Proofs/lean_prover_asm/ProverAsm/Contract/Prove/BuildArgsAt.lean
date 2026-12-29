@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 /-!
 # The build's arguments at 118
 
-`buildIn_of_at118`: where `layout::build` starts, its arguments are those of the run that `prove_execution` was given,
+`runIn_of_at118`: where `layout::build` starts, its arguments are those of the run that `prove_execution` was given,
 at the layout that `layout_of` left, and each byte that they are read from is still the caller's (`CallerByte`): it is
 data memory, none of the runtime's, off the stack of the call and none that the warm call holds.
 
@@ -663,7 +663,7 @@ theorem runIn_of_at118 {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ}
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks) :
     ∃ a bs, CallerFacts rt H (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs ∧
-      ArgsOfRun prog img steps mx d m1 bl (ebl ++ kbl) bs a ∧ ArgsKnown H d σ1 m1 a ∧
+      ArgsOfRun prog img steps mx d m1 bl (ebl ++ kbl) bs a ∧ ArgsKnownAt H d σ1 m1 a ∧
       BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a ∧ a.LanesHeld ∧
         ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs := by
   obtain ⟨bs, F⟩ := callerFacts_of_at118 h1 h hL hC
@@ -712,20 +712,10 @@ theorem runIn_of_at118 {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ}
   · exact .inr hx
   · exact .inl (hbin p hx).2
 
-/-- `runIn_of_at118`, without the run's facts. -/
-theorem buildIn_of_at118 (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionHeldPre H shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
-    (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx) (hrun : RunKnown e program ks) :
-    ∃ a, ArgsKnown H d σ1 m1 a ∧ BuildIn rt H (S + hF.P + 8) (S + 8) mx σ1 m1 a ∧ a.LanesHeld :=
-  let ⟨_, _, _, _, hrun⟩ := hrun
-  let ⟨a, _, _, _, hk, hI, hh, _⟩ := runIn_of_at118 h1 h hL hC hrun
-  ⟨a, hk, hI, hh⟩
-
 end
 
 end
 
 #guard_axioms layout_facts118
-#guard_axioms buildIn_of_at118
 
 end ProverAsm.Contract.Prove.EntryImage

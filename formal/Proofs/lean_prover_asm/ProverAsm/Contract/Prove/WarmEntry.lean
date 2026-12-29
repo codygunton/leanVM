@@ -257,7 +257,7 @@ theorem At118At.start_of
     tlsOffImage := W.cells
     thread := fun hT h0 ↦ by
       obtain rfl := W.poolReady.two hT
-      exact At118.thread_off W h1 hX h hT h0 }
+      exact At118At.thread_off W h1 hX h hT h0 }
   · -- the image
     obtain ⟨hm, ho⟩ := himg r hr
     have key := fun q (hq : InRange r.1 r.2 q) ↦

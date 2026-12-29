@@ -182,20 +182,48 @@ def SharedEntry (XR : ExecRepr Trace Block) (rt : Runtime) (tb cell : BitVec 64)
     SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .rdx, 296), (reg m .rcx, 24)] σ m ∧
     SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ HeldIn Z σ0 m0 σ H
 
-/-- **The warm state at `prove_execution`'s entry**, with the warm set held there. `himg`: the image at `cpu::prove`'s
-entry `m0`; `hZ`: what the run may write holds no byte that the image fixes; `hwarm`: the pool was set up at the start
-`ms`. No other thread's `SCRATCH` has the dispatcher's `IN_TASK`: `PoolPlaces.cells`. -/
-theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+/-- **The image at `prove_execution`'s entry**, as at `cpu::prove`'s. -/
+theorem SharedEntry.callImage (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+    (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
+    (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q) :
+    CallImage proveImageAll σ tb off S 0 (fun _ ↦ False) 0 0 mx := by
+  obtain ⟨-, hsh, -, hsc, hrd, -⟩ := h
+  have hsh1 : (readyVocab tb cell off σs ms).Sh.At σ mx.dmem H := hsh.1
+  have hfix : ∀ {q}, HeapByte Z σ0 m0 q → ¬ InRegions proveImageAll.fixed q := fun hx ↦ fixed_new himg.held hZ hx
+  have hgotf : ∀ {q}, GotByte q → ¬ InRegions proveImageAll.fixed q := fun ⟨l, hl, hx⟩ ⟨r, hr, hq⟩ ↦ by
+    obtain ⟨i, hi, rfl⟩ := range_offset hx
+    exact himg.link.got r (List.mem_append_left _ hr) l hl i hi hq
+  -- no byte of the image is on the stack or in RSI's object
+  refine callImage_seg himg hsc.1 hZ fun r hr q hq ↦ ?_
+  have h32 : InRange (reg mx .rsi) 32 q → InRange (reg mx .rsi) 216 q := fun hx ↦
+    Nat.lt_of_lt_of_le hx (show 32 ≤ 216 by decide)
+  rw [List.append_assoc] at hr
+  rcases List.mem_append.mp hr with hr | hr
+  · refine ⟨fun hx ↦ hfix (hsc.2 q (.inl hx)) ⟨r, hr, hq⟩, fun hx ↦ ?_⟩
+    exact (hrd q ⟨_, List.mem_cons_self, h32 hx⟩).elim (fun hx ↦ hfix hx ⟨r, hr, hq⟩) fun hx ↦ hgotf hx ⟨r, hr, hq⟩
+  · have hs := hsh.2 q (.inl (image_shared himg.loader.scratch hsh1 ⟨r, hr, hq⟩))
+    exact ⟨hs.1, fun hx ↦ hs.2 (reg mx .rsi, 216) (by simp) (h32 hx)⟩
+
+/-- **The held state at `prove_execution`'s entry**, for a pool that is ready there or not set up (`hpr`). `hpm`: the
+pool's memory is held by the caller's statics `H`; `hth`: no other thread's `SCRATCH` has the dispatcher's `IN_TASK`. -/
+theorem base_shared {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+    (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
-    (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem) :
-    ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
-      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx := by
+    (hu : HoleUnmapped m0.dmem) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
+    (hpr : PoolAtStart cold σ T pool wp cell sc mx.dmem)
+    (hpm : ∀ p, PoolMem pool wp T mx.dmem p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
+      2 ≤ T ∧ LateOwn σ T sc.tbs p → H p)
+    (hth : ∀ i, 0 < i → i < T →
+      ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)) :
+    WarmBaseAt cold σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ
+        mx := by
+  have h0 := h
   obtain ⟨hpre, hsh, hbl, hsc, hrd, hin⟩ := h
   have hsh1 : (readyVocab tb cell off σs ms).Sh.At σ mx.dmem H := hsh.1
   obtain ⟨H₁, H₂, h1, -, -, hH⟩ := id hsh1
-  obtain ⟨⟨M, hr, hH₁⟩, -, hcw, ht⟩ := h1
+  obtain ⟨⟨M, hr, hH₁⟩, -⟩ := h1
   have hM : ∀ p, M p → H p := fun p hp ↦ (hH p).mpr (.inl ((hH₁ p).mpr (.inl hp)))
-  obtain ⟨T, pool, wp, sc, htb, hoff, hpr, hpl, hpm⟩ := hr.pool.resolve_left fun hc ↦ (ht.2 hwarm).2 hc.once
   have hRt := hpre.1.1
   have hobj := hpre.1.2.2.2.2.2.2.2.2.2.2.2
   have hla := hRt.2.2.1
@@ -203,21 +231,11 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
   have hgotf : ∀ {q}, GotByte q → ¬ InRegions proveImageAll.fixed q := fun ⟨l, hl, hx⟩ ⟨r, hr, hq⟩ ↦ by
     obtain ⟨i, hi, rfl⟩ := range_offset hx
     exact himg.link.got r (List.mem_append_left _ hr) l hl i hi hq
-  -- no byte of the image is on the stack or in RSI's object
-  have himg' : CallImage proveImageAll σ tb off S 0 (fun _ ↦ False) 0 0 mx := by
-    refine callImage_seg himg hsc.1 hZ fun r hr q hq ↦ ?_
-    have h32 : InRange (reg mx .rsi) 32 q → InRange (reg mx .rsi) 216 q := fun hx ↦
-      Nat.lt_of_lt_of_le hx (show 32 ≤ 216 by decide)
-    rw [List.append_assoc] at hr
-    rcases List.mem_append.mp hr with hr | hr
-    · refine ⟨fun hx ↦ hfix (hsc.2 q (.inl hx)) ⟨r, hr, hq⟩, fun hx ↦ ?_⟩
-      exact (hrd q ⟨_, List.mem_cons_self, h32 hx⟩).elim (fun hx ↦ hfix hx ⟨r, hr, hq⟩) fun hx ↦ hgotf hx ⟨r, hr, hq⟩
-    · have hs := hsh.2 q (.inl (image_shared himg.loader.scratch hsh1 ⟨r, hr, hq⟩))
-      exact ⟨hs.1, fun hx ↦ hs.2 (reg mx .rsi, 216) (by simp) (h32 hx)⟩
+  have himg' := h0.callImage himg hZ
   have hhole : HoleUnmapped mx.dmem := hsc.1.holeUnmapped hu
-  obtain ⟨hmeet, hF⟩ := warm_shared (tb := tb) hsh1 (fun p hp ↦ hM p (hpm p hp).1)
+  obtain ⟨hmeet, hF⟩ := warm_shared (tb := tb) hsh1 hpm
       (fun p hp ↦ hM p (hr.tablesMem p hp)) hla
-  have hW : WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc := {
+  have hW : WarmBaseAt cold σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc := {
     image := himg'
     poolReady := hpr
     tbs := htb
@@ -225,17 +243,15 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
     inTask := hr.inTask
     hole := hhole
     cells := fun i hi q hq ↦ by
-      refine hfix (hin q (.inl (hM q (hpm q ?_).1)))
+      refine hfix (hin q (.inl (hpm q ?_)))
       rcases hq with hq | hq
       · exact .inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩)
       · exact .inr (.inr (.inl ⟨i, hi, hq⟩))
-    threads := fun i h0 hi ↦ by
-      rw [← htb]
-      exact fun hx ↦ (hpl (by omega)).cells i h0 hi _ hx (.inr (.inr (.inl rfl))) }
-  have hheld := warmHold_held (cold := none) himg' hla hpr hhole
-  refine ⟨T, pool, wp, sc, hW, hr.tables, hpre, { hheld with
+    threads := hth }
+  have hheld := warmHold_held (cold := cold) himg' hla hpr hhole
+  refine ⟨hW, hr.tables, hpre, { hheld with
     stack := fun q hq hx ↦ ?_
-    got := warm_got (cold := none) himg' hpr hRt.2.2.2.2.1 hhole }, fun o ho i hi hq ↦ ?_, fun b hb hL ↦
+    got := warm_got (cold := cold) himg' hpr hRt.2.2.2.2.1 hhole }, fun o ho i hi hq ↦ ?_, fun b hb hL ↦
       hbl b hb (hmeet b (mem_warm.mp hL).1 (mem_warm.mp hL).2)⟩
   · rcases hF q hq with hq | hq | hq
     · obtain ⟨i, hi, rfl⟩ := range_offset hx
@@ -254,12 +270,32 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
       · exact (hrd _ ⟨_, by simp, hx⟩).elim (hfix · hq) (hgotf · hq)
     · exact (hsh.2 _ hq).2 o ho hx
 
+
+/-- **The warm state at `prove_execution`'s entry**, with the warm set held there. `himg`: the image at `cpu::prove`'s
+entry `m0`; `hZ`: what the run may write holds no byte that the image fixes; `hwarm`: the pool was set up at the start
+`ms`. No other thread's `SCRATCH` has the dispatcher's `IN_TASK`: `PoolPlaces.cells`. -/
+theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+    (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
+    (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem) :
+    ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx ∧
+      (2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem) := by
+  have hsh1 : (readyVocab tb cell off σs ms).Sh.At σ mx.dmem H := h.2.1.1
+  obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, -, ht⟩, -, -, hH⟩ := hsh1
+  obtain ⟨T, pool, wp, sc, htb, hoff, hpr, hpl, hpm⟩ := hr.pool.resolve_left fun hc ↦ (ht.2 hwarm).2 hc.once
+  obtain ⟨h1, h2, h3⟩ := base_shared (cold := none) h himg hZ hu htb hoff hpr
+    (fun p hp ↦ (hH p).mpr (.inl ((hH₁ p).mpr (.inl (hpm p hp).1)))) fun i h0 hi ↦ by
+      rw [← htb]
+      exact fun hx ↦ (hpl (by omega)).cells i h0 hi _ hx (.inr (.inr (.inl rfl)))
+  exact ⟨T, pool, wp, sc, h1, h2, h3, hpl⟩
+
 end
 
 end
 
 #guard_axioms callImage_seg
 #guard_axioms warm_shared
+#guard_axioms base_shared
 #guard_axioms warmBase_shared
 
 end ProverAsm.Contract.Prove.EntryImage

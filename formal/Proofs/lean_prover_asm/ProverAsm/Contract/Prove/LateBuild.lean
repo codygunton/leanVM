@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 /-!
 # The state at 2656, from the build
 
-`lateState_of_build`: `LateState` at the end of `layout::build`, from the state at 118 (`WarmAt`, `BuildPre`) and
-`BuildEnd`. The message is the stack of the build's `Witness`; the rows' facts (`RunRows`) say that the build has one.
+`lateState_of_witness`: `LateState` at the end of `layout::build`, from the state at 118 (`WarmAt`, `BuildPre`) and
+`BuildEndAt`, for the witness that the model's build has. The message is the stack of the `Witness`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -27,20 +27,20 @@ variable [Kraken.Labels] {rt rt₀ : Runtime} {S T : Nat} {σe σ1 σ2 : RtState
   {me m1 m2 : MachineData} {o n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {a : BuildArgs}
   {lines' : Nat → BitVec 64 × Nat}
 
-theorem BuildEnd.post (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
+theorem BuildEndAt.post (h : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
     BuildPostRt32 rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2 := by
   obtain ⟨chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩ := h
   exact ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16, h19⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩
 
-/-- `BuildPostRt32` is `BuildEnd` at some end state and lines. -/
+/-- `BuildPostRt32` is `BuildEndAt` at some end state and lines. -/
 theorem BuildPostRt32.toEnd (h : BuildPostRt32 rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2) :
-    ∃ σ2 lines', BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 := by
+    ∃ σ2 lines', BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 := by
   obtain ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16, h19⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14,
     h15⟩ := h
   exact ⟨σ2, lines', chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩
 
 /-- A slot that the build leaves with a value, at its end. -/
-theorem BuildEnd.slot (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) {k v : Nat}
+theorem BuildEndAt.slot (h : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) {k v : Nat}
     (hs : (frameAt m1 k, 8, v) ∈ proveBuildLoc.slots m1) : frameWord m2 k = v := by
   obtain ⟨_, -, hr, -, -, hsl, -⟩ := h
   show wordOf m2.dmem (off (rspOf m2) k) 8 = v
@@ -60,7 +60,7 @@ theorem build_stack (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc prove
 /-- **The frame at 2656.** -/
 theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
     (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
-    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
+    (hE : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) :
     FragmentFrame σ2 pool wp cell T { sc with lines := lines' } S 2888 [] m2 := by
   obtain ⟨_, -, hr, -, -, -, hD, hk, -⟩ := hE
@@ -86,7 +86,7 @@ theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1
 
 /-- **The runtime at 2656.** -/
 theorem build_rt (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
-    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) : RtPre rt S σ2 m2 := by
+    (hE : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) : RtPre rt S σ2 m2 := by
   obtain ⟨_, -, hr, -, -, -, hD, hk, -⟩ := hE
   have hs : ∀ q, scratchRet m2 S q → scratchRet m1 S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢
@@ -102,7 +102,7 @@ theorem build_rt (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBui
 theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
     (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
-    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
+    (hE : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
     RegOk S σ2 T pool wp cell { sc with lines := lines' } m2 (itR sc) ∧ ∀ q, InRange (itR sc).1 1 q →
       ¬ Fragment.InFrag m2 2888 q ∧ ∀ b ∈ σ2.live, ¬ InRange b.1 b.2 q := by
   have hE' := hE
@@ -176,7 +176,7 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb 
     (htb : sc.tbs 0 = tb)
     (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a
     m1)
-    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
+    (hE : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
     {w : ProverAsm.Model.Witness.Columns.StackWitness}
     (hW : ProverAsm.Statement.WitnessAt (fun _ ↦ True) m2.dmem (frameAt m2 1824) w.q.toList
@@ -257,21 +257,6 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb 
         dsimp only at hx
         omega
 
-/-- **`LateState` at the build's end**, with the `Witness` that the memory holds. `hrows` to `hmu`: the arguments are a
-run's, at the layout of its sizes, whose `mu` passed the check. `hrate`: R13 is the rate at 118. -/
-theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
-    (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a
-    m1)
-    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
-    (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
-    (hrows : RunRows prog img steps a)
-    (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
-    (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) (hrate : 1 ≤ (reg m1 .r13).toNat ∧ (reg m1 .r13).toNat ≤ 4) :
-    ∃ msg, LateState rt me S σ2 T pool wp cell { sc with lines := lines' } msg (frameWord m2 1824) m2 ∧
-      proveCommitLoc.msg m2 ≠ 0 := by
-  obtain ⟨w, hW, hsz⟩ := commitSizes_of_build hE.post hrows hl hmu
-  exact ⟨_, lateState_of_witness hS h htb hb hB hE hR hhole hW hsz hrate⟩
-
 end
 
 end
@@ -279,6 +264,5 @@ end
 #guard_axioms build_frame
 #guard_axioms build_it
 #guard_axioms lateState_of_witness
-#guard_axioms lateState_of_build
 
 end ProverAsm.Contract.Prove.EntryImage

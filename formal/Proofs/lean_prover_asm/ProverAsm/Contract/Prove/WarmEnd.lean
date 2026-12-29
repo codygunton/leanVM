@@ -11,7 +11,8 @@ import ProverAsm.Heavy
 /-!
 # The state at 2656 for a pool that is set up
 
-`WarmStart.endAt`: from a warm start (`WarmStart`) and the build's end (`BuildEnd`), the facts of the state at 2656 that
+`WarmStart.endAt`: from a warm start (`WarmStart`) and the build's end (`BuildEndAt`), the facts of the state at 2656
+that
 the commitment and the transcript start from (`EndAt`): the runtime, the pool, the image and the tables of powers as at
 118; the `Witness` that `Columns::build` gives; its committed stack in the buffer of 1856, live and off all that the
 code still uses; the layout; the sizes; the program's IV and the public input.
@@ -19,7 +20,7 @@ code still uses; the layout; the sizes; the program's IV and the public input.
 `WarmStart.kept`: a live block that the build does not free, off the pool and the scratches, is as it was.
 
 **Open.** A `WarmStart` at 118; the seed's bytes there (`SeedIn`) and the blocks that the caller keeps (`Keeps`); that
-no block of the layout is one of the trace's (`At118.layout_old` gives it).
+no block of the layout is one of the trace's (`At118At.layout_old` gives it).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -178,7 +179,7 @@ theorem taken_live {b : BitVec 64 × Nat} (hb : b ∈ (onFoot a m).taken) : b �
 omit F in
 /-- **A byte that the build does not write** is as it was: none of the runtime's, the pool's or a scratch's, off the
 stack, the frame's regions that the build uses and what it frees. -/
-theorem same_of (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hm : (m.dmem.get? q).isSome)
+theorem same_of (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hm : (m.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hf : ¬ scratch m S q) (hl : ¬ InRegions (proveBuildLoc.frame m) q)
     (hi : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) (ht : ¬ InRegions a.taken q)
     (hp : ¬ PoolLate σ pool wp T sc.tbs m.dmem q) (hs : ¬ InRegions (sc.regions T) q) :
@@ -203,7 +204,7 @@ theorem same_of (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a 
   · exact ht hx
 
 /-- **A byte off the stack and the frame that no one owns or writes** is as it was over the build. -/
-theorem byte_same (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hm : (m.dmem.get? q).isSome)
+theorem byte_same (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hm : (m.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hf : ¬ InRange (frameRegion S m).1 (frameRegion S m).2 q)
     (hi : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) (ht : ¬ InRegions a.taken q)
     (hp : ¬ PoolLate σ pool wp T sc.tbs m.dmem q) (hs : ¬ InRegions (sc.regions T) q) :
@@ -217,7 +218,7 @@ theorem byte_same (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot 
   · exact inFrag_slot (o := 480) (n := 2408) (by decide) hi'
 
 /-- **The word at `472(%rsp)`**, which the build does not use, is as it was. -/
-theorem slot472 (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') :
+theorem slot472 (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') :
     ProverAsm.Runtime.WordAt m'.dmem (frameAt m 472) 8 (frameWord m 472) := by
   have h2 := F.frame.top
   unfold NoWrap at h2
@@ -255,7 +256,7 @@ theorem slot472 (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a 
       omega
 
 /-- **A mapped byte off the heap** is one after the build. -/
-theorem heap_after (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m')
+theorem heap_after (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m')
     (hm : (m.dmem.get? q).isSome) (ho : OffHeap σ q) : (m'.dmem.get? q).isSome ∧ OffHeap σ' q := by
   obtain ⟨_, -, -, -, -, -, hD, hk, -⟩ := hE
   have hn : ¬ (m.dmem.get? q).isNone := ProverAsm.Runtime.not_none_of_some hm
@@ -281,7 +282,7 @@ theorem heap_after (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot
     · exact hR (hD.2.2.2.2.2.1 b hb h0 q hx)
 
 /-- **A live block that the build does not free**, off the pool and the scratches, stays live, with its bytes. -/
-theorem kept (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') {b : BitVec 64 × Nat}
+theorem kept (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') {b : BitVec 64 × Nat}
     (hb : b ∈ σ.live) (ht : ∀ q, InRange b.1 b.2 q → ¬ InRegions a.taken q)
     (hs : ∀ q, InRange b.1 b.2 q → ¬ InRegions (sc.regions T) q)
     (hp : ∀ q, InRange b.1 b.2 q → ¬ PoolLate σ pool wp T sc.tbs m.dmem q) :
@@ -302,7 +303,7 @@ theorem kept (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) 
 /-! ## The end -/
 
 /-- **The seed's bytes** are as they were, and still in no block. -/
-theorem seed_same (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m')
+theorem seed_same (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m')
     {iv pi : LeanVM.Protocol.Digest256} {p : BitVec 64} (hs : SeedIn S σ T pool wp tb sc iv pi p m)
     (hq : InRegions (seedRegions p m) q) : m'.dmem.get? q = m.dmem.get? q ∧ OffHeap σ' q := by
   obtain ⟨s1, s2, s3⟩ := hs.off q hq
@@ -312,7 +313,7 @@ theorem seed_same (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot 
   obtain ⟨r, hr, hx⟩ := id hq
   exact hs.offPool r hr q hx
 
-theorem seed_bytes (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m')
+theorem seed_bytes (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m')
     {iv pi : LeanVM.Protocol.Digest256} {p : BitVec 64} (hs : SeedIn S σ T pool wp tb sc iv pi p m) :
     BytesAt m'.dmem (reg m .r12 + 184#64) (LeanVM.Protocol.KeccakHash.digestBytes iv) ∧
       BytesAt m'.dmem p (piBytes pi) := by
@@ -322,8 +323,8 @@ theorem seed_bytes (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot
   · exact ProverAsm.Commit.X64.Finish.length_digestBytes iv ▸ hi
   · exact piBytes_len pi ▸ hi
 
-/-- **The state at 2656.** `hlt`: no block of the layout is one of the trace's (`At118.layout_old`). -/
-theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hhole : HoleKept m m')
+/-- **The state at 2656.** `hlt`: no block of the layout is one of the trace's (`At118At.layout_old`). -/
+theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hhole : HoleKept m m')
     {Q : BitVec 64 × BitVec 64} (hQ : StackAt Q m') {iv pi : LeanVM.Protocol.Digest256} {p : BitVec 64}
     (hs : SeedIn S σ T pool wp tb sc iv pi p m) (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4)
     {hold : List (BitVec 64 × Nat)} (hh : Keeps σ T pool wp sc a hold m)
