@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Block.SiteNext
+public import ProverAsm.Layout.FillJob.Block.Checks
 public import ProverAsm.Layout.FillJob.Block.Op
 
 /-!
@@ -100,7 +101,7 @@ theorem gA_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 
     (hL : ∀ j, R j → L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size)
     (hnx : ∀ j, R j → nx.eval (A.envAt k g st.data) = BitVec.ofNat 64 (K.x B j (s + 1)) ∧ K.x B j (s + 1) < 2 ^ 64)
     (hT : NextTF K B s R kp nl (A.envAt k g st.data) g st.data) :
-    Eventually (B.tr sh) (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) Bg Bc g st') st := by
+    Eventually (B.tr sh) (fun st' => B.Stp st' ∨ SiteIn sh K B k (s + 1) Bg Bc g st') st := by
   simp only [svKeep_app, svIs_app, Bool.and_eq_true] at he hf hk his
   obtain ⟨e1, e2⟩ := he
   obtain ⟨f1, f2⟩ := hf
@@ -147,7 +148,7 @@ theorem nB_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 
     (hL : ∀ j, R j → L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size)
     (hnx : ∀ j, R j → nx.eval (A.envAt k g st.data) = BitVec.ofNat 64 (K.x B j (s + 1)) ∧ K.x B j (s + 1) < 2 ^ 64)
     (hT : NextTF K B s R kp nl (A.envAt k g st.data) g st.data) :
-    Eventually (B.tr sh) (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) Bg Bc g st') st := by
+    Eventually (B.tr sh) (fun st' => B.Stp st' ∨ SiteIn sh K B k (s + 1) Bg Bc g st') st := by
   simp only [svKeep_app, svIs_app, Bool.and_eq_true] at he hf hk his
   obtain ⟨e0, e2⟩ := he
   obtain ⟨f0, f2⟩ := hf
@@ -171,11 +172,11 @@ theorem nB_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 
   · exact .done _ (.inr ⟨_, .inr (next_c X hpre hS8 hc hBc hA hgh hcom hrow hm hpc e2 hp2 f2 r2 hT2.1 hT2.2
       (Nat.le_of_not_lt (of_decide_eq_false (hcnd.symm.trans c1))) (tf q2 i2 _)), gOf_svKeep r2 (by decide)⟩)
 
-/-- **From past the `Once` word**: a stop, `TABLES[0][x]`'s load (`x < 2^16`) or past `clmul`'s call. -/
+/-- **From past the `Once` word**: `TABLES[0][x]`'s load (`x < 2^16`) or past `clmul`'s call. -/
 theorem c_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul sh Sc)
     (hSc : Sc + 8 ≤ B.S) {Bc Bl Br : Cut2} {s : Nat} (hs : 1 ≤ s) (hBc : CCut sh Bc (X.idx s)) (hBl : LoCut sh Bl)
-    (hBr : RCut sh Br) (hret : Bc.ret = Br.i) (hk45 : ∀ x ∈ K.keep, x ≠ 44 ∧ x ≠ 45) {d : Nat}
-    (hstop : StopAt sh B k d) {jt : List (Nat × Nat)} {cs : List Nat} {S0 S1 S2 S3 S4 : SState}
+    (hBr : RCut sh Br) (hret : Bc.ret = Br.i) (hk45 : ∀ x ∈ K.keep, x ≠ 44 ∧ x ≠ 45) {d : Nat} {jt : List (Nat × Nat)}
+    {cs : List Nat} {S0 S1 S2 S3 S4 : SState}
     {σ1 σ4 : List (Nat × Sym)}
     (hw : run code jt cs Bc.i Bc.S = some
       [⟨[(leS (.load 5 16 8) (X.idx s), true), (c16 (X.idx s), true)], S0, .at d⟩,
@@ -189,13 +190,12 @@ theorem c_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8
       callOk2 σ4 [(.rax, 44), (.rdx, 45)] [] Bc Br 7 S4 (dirtyAll sh.fs) [] []) = true)
     (hf : (sh.frameOk true S0 && sh.frameOk true S1 && sh.frameOk true S2 && sh.frameOk true S3 &&
       sh.frameOk true S4) = true)
-    (hst : S0.reg .rsp = some (.ptr 0 8) ∧ S2.reg .rsp = some (.ptr 0 8) ∧ S3.reg .rsp = some (.ptr 0 8))
     (hrsp : S4.reg .rsp = some (.ptr 0 0))
     (hargs : S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (loIx (X.idx s)) (.lit 8)) 8) ∧
       S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (hiIx (X.idx s)) (.lit 8)) 8))
     (hk : (svKeep σ1 (rowKeep ++ 40 :: K.keep) && svIs σ1 [(50, X.idx s)] && svKeep σ4 (rowKeep ++ K.keep)) = true)
     (hA : At2 k B.m0 8 (B.Out sh) (fun _ _ => False) Bc (AtSite sh K B s 1) g st) :
-    Eventually (B.tr sh) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (B.tr sh) (fun st' => B.Stp st' ∨ ∃ g',
       (At2 k B.m0 8 (B.Out sh) (fun _ _ => False) Bl (AtSite sh K B s 4) g' st' ∨
       At2 k B.m0 8 (B.Out sh) (fun _ _ => False) Br (AtSite sh K B s 3) g' st') ∧
         g' 26 = g 26) st := by
@@ -211,16 +211,13 @@ theorem c_step (X : SiteIx sh K) (hp : Placed code k) (hpre : B.Pre sh) (hS8 : 8
   have hx32 := X.x_lt hpre hTF s
   have hc16 := c16_eval hx hx32
   have hj32 := row_lt32 hrow
-  have stop : ∀ {S : SState} {st' : MachineState}, Match E S st'.data → S.reg .rsp = some (.ptr 0 8) →
-      st'.pc = Host.addrOf (k + d) → Eventually (B.tr sh) (fun st' => AtStop st' ∨ ∃ g',
-        (At2 k B.m0 8 (B.Out sh) (fun _ _ => False) Bl (AtSite sh K B s 4) g' st' ∨
-        At2 k B.m0 8 (B.Out sh) (fun _ _ => False) Br (AtSite sh K B s 3) g' st') ∧
-          g' 26 = g 26) st' := fun hm hr hpc =>
-    (stop_leaf hpre hS8 hc hA hm hr hstop hpc).monoR fun _ h => .inl h
+  obtain ⟨l0, l1⟩ := tables_lens (k := k) (st := st) hpre hS8 hc hg22 hcom.2.1
   refine At2.walkR (B.lift sh) hp hA (cut_in hpre hS8 hc hA) hw ⟨trivial, trivial, trivial, trivial,
       by show (Host.addrOf (k + Bc.ret)).toBitVec = _; rw [hret], trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => stop hm hst.1 hpc, fun st' ⟨hm, ⟨_, c1, _⟩, hpc⟩ => ?_,
-      fun st' ⟨hm, _, hpc⟩ => stop hm hst.2.1 hpc, fun st' ⟨hm, _, hpc⟩ => stop hm hst.2.2 hpc,
+    ⟨fun _ ⟨_, hcs, _⟩ => (tbl_dead l0 l1 hx (hiIx_eval hx hx32) hx32 hcs (by simp [tblStop, c16])).elim,
+        fun st' ⟨hm, ⟨_, c1, _⟩, hpc⟩ => ?_,
+      fun _ ⟨_, hcs, _⟩ => (tbl_dead l0 l1 hx (hiIx_eval hx hx32) hx32 hcs (by simp [tblStop, c16])).elim,
+      fun _ ⟨_, hcs, _⟩ => (tbl_dead l0 l1 hx (hiIx_eval hx hx32) hx32 hcs (by simp [tblStop, c16])).elim,
       fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `x < 2^16`: `TABLES[0][x]`'s load
     have hx16 : K.x B j s < 2 ^ 16 := by

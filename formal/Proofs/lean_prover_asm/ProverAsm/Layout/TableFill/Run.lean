@@ -70,10 +70,6 @@ end
 
 public section
 
-/-- The stop entries are stops of a dispatch. -/
-theorem stop_ok [Kraken.Labels] : StopsOk AtStop :=
-  ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨_, by decide, h⟩⟩
-
 /-- **A claim that calls the C library's memory functions only is a run of the program**, from these functions' contracts. -/
 theorem quiet_run [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hM : MemSpecs rt.budget) {P : MachineState → Prop} {st : MachineState}
     (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
@@ -163,11 +159,12 @@ variable {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y
 include hF
 
 /-- **The dispatch**, from `POOL`'s test with `IN_TASK` set. -/
-theorem pool_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchIn c.rt Sd c.cell c.sc.off c.kind) {s0 : MachineState}
+theorem pool_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
+    (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchIn c.rt Sd c.cell c.sc.off c.kind) {s0 : MachineState}
     (A : AtHead C k c F y σc s0) {st : MachineState} (h : HeadEnd C k F c.it c.T s0.data st) (hpc : st.pc = Host.addrOf (k + C.start)) (hT : 2 ≤ c.T)
     (N : Now c σc c.sc.lines st.data.dmem) (E : EnvIn C.toSiteC c F y st.data.dmem)
     (hfl : UsizeAt st.data.dmem (off c.ctx 96) c.n) (hsv : TopSaved C c F st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ AtFin C k c F st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
   have h56 := hC.size
   have H := caller he hN (by omega)
   rw [← hF] at H
@@ -207,9 +204,9 @@ theorem pool_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchIn c
     have := A.lt
     simp only [runRows]
     omega
-  have hJ := fillJob_at he hN.vt hC.site H hT W N E A.lt hn hD
+  have hJ := fillJob_at he hN.vt hC.site H hT W N E A.lt hn hD hst
   refine (ProverAsm.Layout.FnSite.site_run hC.site hp H hT W (fun _ _ _ r hr ↦ absurd hr List.not_mem_nil) hpc h.rsp h.df
-    (fun r hr ↦ (h.regs r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))).trans (A.envR r hr)) hbud stop_ok
+    (fun r hr ↦ (h.regs r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))).trans (A.envR r hr)) hbud hso
     (by show Kraken.label! (fillTrampoline c.kind) = _; rw [hN.tramp]) hJ).mono fun st' hx ↦ hx.imp_right fun ⟨σ1, l1, X⟩ ↦ ?_
   have hFw : ∀ q, FrW C.toSiteC F q → InRange F C.fsz q := fun q hq ↦ ProverAsm.Layout.FnSite.frW_frame hC.site hq
   have rtm : ∀ {q}, RtMem σc c.T c.sc.lines st.data.dmem q → RtMem c.σ c.T c.sc.lines c.m0.dmem q := fun {q} hq ↦ by
@@ -306,11 +303,12 @@ theorem pool_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchIn c
       · exact .inr (.inr (.inr h)) }
 
 /-- **The inline path**: the thread runs all tasks itself, in one claim of the job. -/
-theorem lone_run (hmem : MemSpecs c.rt.budget) (hD : FillClaimIn c.rt Sd c.kind) {s0 : MachineState}
+theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hmem : MemSpecs c.rt.budget)
+    (hD : FillClaimS c.rt Sd c.kind) {s0 : MachineState}
     (A : AtHead C k c F y σc s0) {st : MachineState} (h : HeadEnd C k F c.it c.T s0.data st) (hpc : st.pc = Host.addrOf (k + C.inl))
     (N : Now c σc c.sc.lines st.data.dmem) (E : EnvIn C.toSiteC c F y st.data.dmem)
     (hfl : UsizeAt st.data.dmem (off c.ctx 96) c.n) (hsv : TopSaved C c F st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ AtFin C k c F st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
   have h56 := hC.size
   have H := caller he hN (by omega)
   rw [← hF] at H
@@ -398,7 +396,7 @@ theorem lone_run (hmem : MemSpecs c.rt.budget) (hD : FillClaimIn c.rt Sd c.kind)
   change pc1 = Kraken.label! C.tramp at hpc1
   have hent : (fillJob c.kind y.data (addrOf C.vt) c.a.height).entry = pc1 := by
     rw [hpc1, hN.tramp]; rfl
-  have hrun := hD c.T y (addrOf C.vt) c.a (gPowBlocks c.m0.dmem) c.cell ⟨0, n, 0⟩ hclaim m1 hpre hgot
+  have hrun := hD c.T y (addrOf C.vt) c.a (gPowBlocks c.m0.dmem) c.cell Stp hst ⟨0, n, 0⟩ hclaim m1 hpre hgot
   rw [hent] at hrun
   refine (quiet_run hmem hrun).mono fun st2 hq ↦ ?_
   rcases hq with hq | hq
@@ -433,9 +431,11 @@ theorem lone_run (hmem : MemSpecs c.rt.budget) (hD : FillClaimIn c.rt Sd c.kind)
       hs2 q fun h ↦ (he.wsUse _ (win_ws (col_win he hq))).1.stack (ret (hstk1' (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))))⟩ }
 
 /-- **From `__tls_get_addr`'s return to the function's return.** -/
-theorem fn_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget) (hD : FillClaimIn c.rt Sd c.kind)
+theorem fn_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
+    (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget) (hD : FillClaimS c.rt Sd c.kind)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) {st : MachineState} (A : AtHead C k c F y σc st) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data) ∨ AtStop st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+        ∨ Stp st) st := by
   have h56 := hC.size
   have H := caller he hN (by omega)
   rw [← hF] at H
@@ -462,10 +462,10 @@ theorem fn_run (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.bu
     · exact hfi _ (A.env.frame p hp hc).1 hx
   have hfl := usizeAt_agree A.filled fun i hi ↦ hs _ fun h ↦ filled_off he (inRange_ofLt hi) h
   have hsv := A.saved.agree h56 (fun q hq ↦ (N.stack he (H.frame_stk hq)).1) fun i _ h2 ↦ hs _ fun h ↦ hfi _ (inRange_ofLt h2) h
-  have hfin : Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ AtFin C k c F st) s1 := by
+  have hfin : Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) s1 := by
     rcases h1.pc with ⟨hpc, hT⟩ | hpc
-    · exact pool_run he hN hC hp hF hbud (hD.dispatch hdr) A h1 hpc hT N1 E1 hfl hsv
-    · exact lone_run he hN hC hp hF hmem hD A h1 hpc N1 E1 hfl hsv
+    · exact pool_run he hN hC hp hF hst hso hbud (hD.dispatch hdr) A h1 hpc hT N1 E1 hfl hsv
+    · exact lone_run he hN hC hp hF hst hmem hD A h1 hpc N1 E1 hfl hsv
   refine hfin.bind fun s2 h2 ↦ ?_
   rcases h2 with h2 | h2
   · exact .done _ (.inr h2)

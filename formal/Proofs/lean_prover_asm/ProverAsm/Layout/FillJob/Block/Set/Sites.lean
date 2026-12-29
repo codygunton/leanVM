@@ -133,8 +133,9 @@ theorem idxL_eval {c : Cut2} {l : List (Nat × Nat)} (hrs : c.rs = Block.baseRs 
 /-! ## The `Op`'s tag check -/
 
 /-- **From the `Op`'s tag check**: a stop for a tag not `SET`'s, or site 1's start. -/
-theorem op_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) (hA : AtC shape B k opC (AtOp B) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ SiteIn shape sites B k 1 (gC 1) (cC 1) g st') st := by
+theorem op_step (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) (hA : AtC shape B k opC
+    (AtOp B) g st) :
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ SiteIn shape sites B k 1 (gC 1) (cC 1) g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hra, e90, e38, -, hpcl, hop, -⟩ := hA.p
   have hc : shape.IsCut opC = true := by decide
   obtain ⟨e2, e3⟩ := by simpa only [Bool.and_eq_true] using wOp_edges
@@ -166,9 +167,23 @@ theorem op_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) (hA 
     · exact (gOf_svIs (e := .load 7 8 8) his (by simp)).trans (OpAt.load_set_limb hop' 0)
     · exact (gOf_svIs (e := .load 7 16 8) his (by simp)).trans (OpAt.load_set_limb hop' 1)
     · exact (gOf_svIs (e := .load 7 24 8) his (by simp)).trans (OpAt.load_set_limb hop' 2)
+  have hin : B.start + j < fillRows .set B.a.trace := by
+    have h1 := hrow.2.1
+    have h2 : B.cnt shape ≤ fillRows .set B.a.trace - B.start := Nat.min_le_right _ _
+    omega
   refine At2.walkR (B.lift shape) hp hA (cut_in hpre hS8 hc hA) (cuts := cuts) (jt := jumpTable code) wOp
     ⟨trivial, rfl, trivial, trivial, trivial⟩
-    ⟨fun st' h => (stop_leaf hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide)) h.2.2).monoR fun _ h => .inl h,
+    ⟨fun st' h => (panic_leaf hst hpre hS8 hc hA h.1 wOp_stops (stop_site hp (by decide)) h.2.2 fun hf => by
+        obtain ⟨o, kk, he⟩ := (hf .set _ hin).2
+        have hopE : OpAt E.mem0 (E.base 7) B.a.prog[(row B j).pc] := hop
+        have ht := h.2.1.1
+        have hw := ProverAsm.Commit.X64.LeafHash.load_toNat_wordOf E 7 0 (n := 1) (by decide)
+        rw [show E.base 7 + BitVec.ofNat 64 0 = E.base 7 from BitVec.add_zero _, OpAt.tag hopE, ← getD_of_lt hpcl,
+          show B.a.prog.getD (row B j).pc default = _ from he] at hw
+        have hw' : E.load 7 0 1 = BitVec.ofNat 64 2 := BitVec.eq_of_toNat_eq (by rw [hw]; rfl)
+        simp only [SBool.eval, Sym.eval] at ht
+        rw [hw'] at ht
+        exact absurd ht (by decide)).monoR fun _ h => .inl h,
       fun _ ⟨_, ⟨c1, _⟩, _⟩ => absurd (c1.symm.trans hon) (by decide), fun st' ⟨hm, ⟨_, c2, c3, _⟩, hpc⟩ => ?_,
       fun st' ⟨hm, ⟨c2, c3, _⟩, hpc⟩ => ?_, trivial⟩
   · -- past the `Once` word
@@ -203,7 +218,7 @@ theorem vA_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
       PhaseF B (xOf B j s) (s == 5) ph g st.data →
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx .set).gAt (xOf B j s)) ∧
         L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hT, hph⟩ := hA.p
   have hv' := hv j hgh hcom hT hph
@@ -237,7 +252,7 @@ theorem vB_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
       PhaseF B (xOf B j s) (s == 5) ph g st.data →
       v.eval (A.envAt k g st.data) = kWord ((B.a.ctx .set).gAt (xOf B j s)) ∧
         L.eval (A.envAt k g st.data) = BitVec.ofNat 64 B.a.gpow.size) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j, hrow, hT, hph⟩ := hA.p
   have hv' := hv j hgh hcom hT hph
@@ -287,7 +302,7 @@ abbrev SiteInS (B : Blk) (k s : Nat) (g : Nat → BitVec 64) (st : MachineState)
 /-- **From `gpow[x]`'s load at sites 1 to 4**: site `s + 1`'s start. -/
 theorem gC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h4 : s ≤ 4)
     (hA : AtC shape B k (gC s) (AtSite shape sites B s 0) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ SiteInS B k (s + 1) g st') st := by
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ SiteInS B k (s + 1) g st') st := by
   have hc := (gC_cut s).1
   have hv := gC_vl hpre hS8 h4 hA
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4) with rfl | rfl | rfl | rfl
@@ -300,7 +315,7 @@ theorem gC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
 /-- **From after `clmul` at sites 1 to 4**: site `s + 1`'s start. -/
 theorem rC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h4 : s ≤ 4)
     (hA : AtC shape B k (rC s) (AtSite shape sites B s 3) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ SiteInS B k (s + 1) g st') st := by
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ SiteInS B k (s + 1) g st') st := by
   have hc := (rC_cut s).1
   have hv := rC_vl hpre hS8 hA
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4) with rfl | rfl | rfl | rfl
@@ -316,7 +331,7 @@ theorem rC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
 /-- **From `TABLES[0][x]`'s load at sites 1 to 4**: site `s + 1`'s start. -/
 theorem loC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h4 : s ≤ 4)
     (hA : AtC shape B k (loC s) (AtSite shape sites B s 4) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ SiteInS B k (s + 1) g st') st := by
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ SiteInS B k (s + 1) g st') st := by
   have hc := (loC_cut s).1
   have hv := loC_vl hpre hS8 hA
   have hL := loC_cut s
@@ -334,33 +349,32 @@ theorem loC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s 
 theorem cC_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul shape Sc)
     (hSc : Sc + 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h5 : s ≤ 5)
     (hA : AtC shape B k (cC s) (AtSite shape sites B s 1) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ ∃ g',
       (AtC shape B k (loC s) (AtSite shape sites B s 4) g' st' ∨
         AtC shape B k (rC s) (AtSite shape sites B s 3) g' st') ∧ g' 26 = g 26) st := by
-  have hs : StopAt shape B k 572 := stop_site hp (by decide)
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5) with rfl | rfl | rfl | rfl | rfl
-  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 hs wC1 wC1_edges
-      wC1_frame wC1_stops wC_rsp.1 ⟨wC_args.1, wC_args.2.1⟩
+  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 wC1 wC1_edges
+      wC1_frame wC_rsp.1 ⟨wC_args.1, wC_args.2.1⟩
       (by show (svKeep σC1_1 (rowKeep ++ 40 :: tfKeep) && svIs σC1_1 [(50, (idxOf 1).2)] &&
             svKeep σC1_4 (rowKeep ++ tfKeep)) = true
           decide +kernel) hA
-  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 hs wC2 wC2_edges
-      wC2_frame wC2_stops wC_rsp.2.1 ⟨wC_args.2.2.1, wC_args.2.2.2.1⟩
+  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 wC2 wC2_edges
+      wC2_frame wC_rsp.2.1 ⟨wC_args.2.2.1, wC_args.2.2.2.1⟩
       (by show (svKeep σC2_1 (rowKeep ++ 40 :: tfKeep) && svIs σC2_1 [(50, (idxOf 2).2)] &&
             svKeep σC2_4 (rowKeep ++ tfKeep)) = true
           decide +kernel) hA
-  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 hs wC3 wC3_edges
-      wC3_frame wC3_stops wC_rsp.2.2.1 ⟨wC_args.2.2.2.2.1, wC_args.2.2.2.2.2.1⟩
+  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 wC3 wC3_edges
+      wC3_frame wC_rsp.2.2.1 ⟨wC_args.2.2.2.2.1, wC_args.2.2.2.2.2.1⟩
       (by show (svKeep σC3_1 (rowKeep ++ 40 :: tfKeep) && svIs σC3_1 [(50, (idxOf 3).2)] &&
             svKeep σC3_4 (rowKeep ++ tfKeep)) = true
           decide +kernel) hA
-  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 hs wC4 wC4_edges
-      wC4_frame wC4_stops wC_rsp.2.2.2.1 ⟨wC_args.2.2.2.2.2.2.1, wC_args.2.2.2.2.2.2.2.1⟩
+  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 wC4 wC4_edges
+      wC4_frame wC_rsp.2.2.2.1 ⟨wC_args.2.2.2.2.2.2.1, wC_args.2.2.2.2.2.2.2.1⟩
       (by show (svKeep σC4_1 (rowKeep ++ 40 :: tfKeep) && svIs σC4_1 [(50, (idxOf 4).2)] &&
             svKeep σC4_4 (rowKeep ++ tfKeep)) = true
           decide +kernel) hA
-  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 hs wC5 wC5_edges
-      wC5_frame wC5_stops wC_rsp.2.2.2.2 ⟨wC_args.2.2.2.2.2.2.2.2.1, wC_args.2.2.2.2.2.2.2.2.2⟩
+  · exact c_step setIx hp hpre hS8 hcl hSc h1 (cC_cut _) (loC_cut _) (rC_cut _) rfl tfKeep_45 wC5 wC5_edges
+      wC5_frame wC_rsp.2.2.2.2 ⟨wC_args.2.2.2.2.2.2.2.2.1, wC_args.2.2.2.2.2.2.2.2.2⟩
       (by show (svKeep σC5_1 (rowKeep ++ 40 :: tfKeep) && svIs σC5_1 [(50, (idxOf 5).2)] &&
             svKeep σC5_4 (rowKeep ++ tfKeep)) = true
           decide +kernel) hA

@@ -9,10 +9,11 @@ public import ProverAsm.Layout.TableFill.Keccak.Spec
 /-!
 # The five fills' contract, one clause a table
 
-`FillsSpec` (`Contract.Layout.TableFill`): each table's fill (`tableKinds`: `Arith` for `XOR` and `MUL`, `SET`, `DEREF`,
-`JUMP`, `KECCAK`) meets its contract (`FillClause`). It is what
+`FillsSpecS` (`Contract.Layout.TableFill`): each table's fill (`tableKinds`: `Arith` for `XOR` and `MUL`, `SET`,
+`DEREF`, `JUMP`, `KECCAK`) meets its contract (`FillClauseS`). It is what
 `Layout::build` needs of `Table::fill`. `fills_spec`: from the placed code of the five functions, of the trampolines of all but `KECCAK` and of their
-callees, from the contracts of the C library and of the pool, and from `KECCAK`'s trampoline's claims (`FillClaimIn … .keccak`), which its job's modules
+callees, from the contracts of the C library and of the pool, and from `KECCAK`'s trampoline's claims (`FillClaimS …
+.keccak`), which its job's modules
 supply. `KECCAK`'s frame (`72464` bytes) is the largest, so the bounds of the stack are its.
 -/
 
@@ -35,7 +36,8 @@ theorem fills_spec {kS kD kJ kK kA tS tD tJ tA kC kI kF : Nat} (hpS : Placed Pro
     (hSr : Sr + 72464 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ S) (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd)
     (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSj : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
     (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimIn rt Sd .keccak) : FillsSpec rt S cell tb off := by
+    (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak) :
+    FillsSpecS rt S cell tb off := by
   have leR : ∀ {n}, n ≤ 72464 → Sr + n ≤ S := fun hn => Nat.le_trans (Nat.add_le_add_left hn Sr) hSr
   have leD : ∀ {n}, n ≤ 72464 → n + Sd + drainFrame ≤ S := fun hn => by omega
   intro v kind hk

@@ -12,6 +12,7 @@ A cut of a piece of shape `sh` (`Shape.IsCut`: the shared regions `baseRs`, only
 
 - `cut_in`: its regions are bytes a step of the block reads, the writable one bytes it writes (`Cut.In`);
 - `stop_leaf`: a leaf at a stop call's cut reaches the stop (`StopAt`, from the call's own walk, `stopAt`);
+`panic_leaf`: one at a panic's cut reaches a stop of the block, if the rows' instructions do not refute it;
 - `reads_same`: the bytes the claims read are the start's;
 - `com_leaf`, `buf_leaf`, `post_leaf`: at a leaf whose writes lie in the frame region (`Shape.frameOk`), the facts
   every cut carries, the buffer, and at the end `FillBlockPost`;
@@ -335,6 +336,15 @@ theorem stop_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
   refine hs st' hpc (by rw [hr]; have := hstk.1; omega) (fun i hi => ?_) fun i hi => frame_wr hpre hS8 (hf i hi)
   rw [hr]
   exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ h0 i (by simp only [Shape.fs]; omega))
+
+/-- **A leaf at a panic's cut**, its conditions refuted by the rows' instructions: the run is at one of the block's
+stops. -/
+theorem panic_leaf (hst : B.Stops) (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
+    (hA : At2 k B.m0 8 (B.Out sh) (fun _ _ => False) c P g st)
+    {S : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) S st'.data)
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hs : StopAt sh B k d) (hpc : st'.pc = Host.addrOf (k + d))
+    (hx : OpsFit B.a.trace B.a.prog → False) : Eventually (B.tr sh) B.Stp st' :=
+  (stop_leaf hpre hS8 hc hA hm hrsp hs hpc).monoR (hst.ok.elim (fun h => (hx h).elim) id)
 
 /-- **A `usize` of the restricted memory, at a cut**: in the cut's memory. -/
 theorem usize_cut (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)

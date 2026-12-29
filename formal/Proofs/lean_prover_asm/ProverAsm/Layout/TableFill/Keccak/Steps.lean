@@ -182,7 +182,7 @@ theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz 
 /-- **The head to the windows' checks' first turn.** -/
 theorem toK {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head (fun _ d => MemAt c d) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cK 0)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cK 0)
       (KP c 0) g' st') st := by
   have hlv := wH_ok
   rw [wH] at hlv
@@ -202,9 +202,9 @@ theorem toK {g : Nat → BitVec 64} {st : MachineState}
       have hσ : ∀ q ∈ σH, 26 ≤ q.1 := by decide
       have h60 : (Sym.load 1 88 8).eval (head.envAt k g st.data) = BitVec.ofNat 64 c.a.height :=
         ctx_word he hS hA rfl rfl hAd (by decide) he.ctxAt.2.2.2.2.2.2
-      exact .done _ (.inr ⟨_, head_edge (A := head) (B := cK 0) (σ := σH) he hS hA rfl rfl rfl rfl rfl hm hpc hσ
+      exact .done _ ⟨_, head_edge (A := head) (B := cK 0) (σ := σH) he hS hA rfl rfl rfl rfl rfl hm hpc hσ
         hed hcov fun hfs => ⟨⟨h60, rows_load he hk hS hA⟩, fun _ h => absurd h (Nat.not_lt_zero _),
-          MemAt.step he hS hA.p hfs⟩⟩)
+          MemAt.step he hS hA.p hfs⟩⟩
 
 omit hp in
 /-- **Window `i`'s entry of the array**, from a leaf of a turn of the windows' checks: the entries before kept (the
@@ -268,10 +268,10 @@ theorem arr_leaf {i : Nat} (hi : i < 137) {A : Cut2} {P : (Nat → BitVec 64) �
       rw [show 2272 + 16 * j + 8 = 2280 + 16 * j by omega]
       exact hu2
 
-/-- **A turn of the windows' checks**: from turn `i`'s cut, a stop or turn `i + 1`'s, window `i`'s entry written. -/
+/-- **A turn of the windows' checks**: from turn `i`'s cut, turn `i + 1`'s, window `i`'s entry written. -/
 theorem kStep {i : Nat} (hi : i < 136) (hok : kOk i = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cK i) (KP c i) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
       (cK (i + 1)) (KP c (i + 1)) g' st') st := by
   unfold kOk at hok
   have hAd : ∀ q ∈ (cK i).dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8) := fun q hq => by
@@ -294,31 +294,30 @@ theorem kStep {i : Nat} (hi : i < 136) (hok : kOk i = true) {g : Nat → BitVec 
         · simp only [Bool.and_eq_true, beq_iff_eq] at h
           obtain ⟨⟨⟨⟨hd, hed⟩, hcov⟩, hlim⟩, htag⟩ := h
           subst hd
-          exact .done _ (.inr ⟨_, head_edge (A := cK i) (B := cK (i + 1)) (σ := []) he hS hA rfl rfl rfl rfl rfl hm
+          exact .done _ ⟨_, head_edge (A := cK i) (B := cK (i + 1)) (σ := []) he hS hA rfl rfl rfl rfl rfl hm
             hpc (fun _ h => absurd h List.not_mem_nil) hed hcov fun hfs =>
               ⟨hA.p.1, arr_leaf he hk hS (by omega) hA rfl rfl hAd rfl hA.p.1.1 hm hcs hlim
                 (fun q hq => by simp only [limK, List.mem_cons, List.not_mem_nil, or_false] at hq
                                 rcases hq with rfl | rfl | rfl <;> exact ⟨rfl, by simp only; omega⟩) hA.p.2.1 htag,
-                MemAt.step he hS hA.p.2.2 hfs⟩⟩)
+                MemAt.step he hS hA.p.2.2 hfs⟩⟩
       | _ => simp [kLeafOk] at h
   · simp at hok
 
-/-- **The windows' checks' turns**: from turn `i`'s cut, a stop or the last turn's. -/
+/-- **The windows' checks' turns**: from turn `i`'s cut, the last turn's. -/
 theorem kChain (hall : ∀ i < 136, kOk i = true) : ∀ m i, i + m = 136 → ∀ (g : Nat → BitVec 64) (st : MachineState),
     At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cK i) (KP c i) g st →
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
       (cK 136) (KP c 136) g' st') st := by
   intro m
   induction m with
   | zero =>
     intro i hi g st hA
     obtain rfl : i = 136 := (by omega)
-    exact .done _ (.inr ⟨g, hA⟩)
+    exact .done _ ⟨g, hA⟩
   | succ m ih =>
     intro i hi g st hA
     refine (kStep he hk hS hp (by omega) (hall i (by omega)) hA).bind fun st1 h1 => ?_
-    rcases h1 with h1 | ⟨g1, h1⟩
-    · exact .done _ (.inl h1)
+    obtain ⟨g1, h1⟩ := h1
     · exact ih (i + 1) (by omega) g1 st1 h1
 
 omit [Host] he hk hS hp in
@@ -327,10 +326,10 @@ theorem shapeH {i ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {
     (hd : ∀ q ∈ dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8)) : HeadShape O (cutH i ret regs words dirty) :=
   ⟨rfl, rfl, rfl, hd⟩
 
-/-- **The last turn of the windows' checks and the array's copy**: a stop or the copy's return, the array at `80`. -/
+/-- **The last turn of the windows' checks and the array's copy**: the copy's return, the array at `80`. -/
 theorem toM1 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cK 136) (KP c 136) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cM1
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cM1
       (M1P c) g' st') st := by
   have hf : O.fsz = 72464 := rfl
   have hO := offsOk hk
@@ -358,7 +357,7 @@ theorem toM1 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Na
         (fun q hq => by simp only [fr, List.mem_cons, List.not_mem_nil, or_false] at hq; exact .inl hq) hok wK_cov
         (P' := M1P c) fun st2 hmem hcp hkeep => ⟨hA.p.1, hArr.move fun x hx =>
           (hcp x (by omega)).trans (hkeep (2272 + x) (show 2272 + x < O.fsz by rw [hf]; omega)
-            (.inr (show 80 + 2192 ≤ 2272 + x by omega))), hmem⟩).mono fun _ h => .inr ⟨_, h⟩
+            (.inr (show 80 + 2192 ≤ 2272 + x by omega))), hmem⟩).mono fun _ h => ⟨_, h⟩
 
 omit hp in
 /-- **Column `i` of the padding block**, from a leaf of a turn of the padding block: the columns before and the array's
@@ -431,10 +430,10 @@ theorem toP0 {g : Nat → BitVec 64} {st : MachineState}
       fun _ h => absurd h (Nat.not_lt_zero _),
       ⟨hdf.trans hA.p.2.2.1, hA.p.2.2.2.1.trans hkp, fun p h1 h2 => (hfix p h1 h2).trans (hA.p.2.2.2.2 p h1 h2)⟩⟩⟩
 
-/-- **A turn of the padding block**: from turn `i`'s cut, a stop or turn `i + 1`'s, column `i` written. -/
+/-- **A turn of the padding block**: from turn `i`'s cut, turn `i + 1`'s, column `i` written. -/
 theorem pStep {i : Nat} (hi : i < 136) (hok : pOk i = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cP i) (PP c i) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
       (cP (i + 1)) (PP c (i + 1)) g' st') st := by
   unfold pOk at hok
   have hAd : ∀ q ∈ (cP i).dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8) := fun q hq => by
@@ -462,34 +461,33 @@ theorem pStep {i : Nat} (hi : i < 136) (hok : pOk i = true) {g : Nat → BitVec 
           have hpl := pad_leaf he hk hS (by omega) hA rfl rfl hAd rfl hm hlim
             (fun q hq => by simp only [limP, List.mem_singleton] at hq; subst hq; exact ⟨rfl, .inr le_rfl⟩)
             hA.p.2.2.1 hA.p.2.2.2.1 hw
-          exact .done _ (.inr ⟨_, head_edge (A := cP i) (B := cP (i + 1)) (σ := []) he hS hA rfl rfl rfl rfl rfl hm
+          exact .done _ ⟨_, head_edge (A := cP i) (B := cP (i + 1)) (σ := []) he hS hA rfl rfl rfl rfl rfl hm
             hpc (fun _ h => absurd h List.not_mem_nil) hed hcov fun hfs =>
-              ⟨hA.p.1, hA.p.2.1, hpl.1, hpl.2, MemAt.step he hS hA.p.2.2.2.2 hfs⟩⟩)
+              ⟨hA.p.1, hA.p.2.1, hpl.1, hpl.2, MemAt.step he hS hA.p.2.2.2.2 hfs⟩⟩
       | _ => simp [pLeafOk] at h
   · simp at hok
 
-/-- **The padding block's turns**: from turn `i`'s cut, a stop or the last turn's. -/
+/-- **The padding block's turns**: from turn `i`'s cut, the last turn's. -/
 theorem pChain (hall : ∀ i < 136, pOk i = true) : ∀ m i, i + m = 136 → ∀ (g : Nat → BitVec 64) (st : MachineState),
     At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cP i) (PP c i) g st →
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False)
       (cP 136) (PP c 136) g' st') st := by
   intro m
   induction m with
   | zero =>
     intro i hi g st hA
     obtain rfl : i = 136 := (by omega)
-    exact .done _ (.inr ⟨g, hA⟩)
+    exact .done _ ⟨g, hA⟩
   | succ m ih =>
     intro i hi g st hA
     refine (pStep he hk hS hp (by omega) (hall i (by omega)) hA).bind fun st1 h1 => ?_
-    rcases h1 with h1 | ⟨g1, h1⟩
-    · exact .done _ (.inl h1)
+    obtain ⟨g1, h1⟩ := h1
     · exact ih (i + 1) (by omega) g1 st1 h1
 
-/-- **The padding block's last turn and its copy**: a stop or the copy's return, the block at `37344`. -/
+/-- **The padding block's last turn and its copy**: the copy's return, the block at `37344`. -/
 theorem toM2 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) (cP 136) (PP c 136) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cM2
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cM2
       (M2P c) g' st') st := by
   have hf : O.fsz = 72464 := rfl
   have hO := offsOk hk
@@ -522,7 +520,7 @@ theorem toM2 {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) {g : Na
           hpl.1.keep fun x hx => hkeep (80 + x) (show 80 + x < O.fsz by rw [hf]; omega)
             (.inl (show 80 + x < 37344 by omega)),
           hpl.2.move fun x hx => (hcp x (by omega)).trans (hkeep (2272 + x) (show 2272 + x < O.fsz by rw [hf]; omega)
-            (.inl (show 2272 + x < 37344 by omega))), hmem⟩).mono fun _ h => .inr ⟨_, h⟩
+            (.inl (show 2272 + x < 37344 by omega))), hmem⟩).mono fun _ h => ⟨_, h⟩
 
 /-- **The job's environment and `__tls_get_addr`**: from the block's copy's return, `__tls_get_addr`'s return (`cT`),
 ghost `63` the thread's block; the array's and the block's copies kept. -/

@@ -13,8 +13,8 @@ public import ProverAsm.Heavy
 # `KECCAK`'s block closure meets its contract
 
 `keccakBlockIn`: `KeccakBlockIn` of the placed code: the start, the gather, the groups' permutations and the last
-states' (`StepsStart` to `StepsKeccakF`), then the rows (`RowRun`). Its one stop is every stop entry (`StopsTo.all`):
-`rows_run` takes the stop as a parameter, for a caller whose rows' `pc`s are in the program and name `KECCAK`s.
+states' (`StepsStart` to `StepsKeccakF`), then the rows (`RowRun`). Its stops are the
+block's: none where the rows' `pc`s are in the program and name `KECCAK`s (`StopsTo.of`).
 -/
 
 namespace ProverAsm.Layout.FillJob.Keccak
@@ -119,7 +119,7 @@ theorem step_rows {Sm : Nat} (hcl : J.Clmul shape 48) (hSc : 48 + 8 ≤ J.S) (hm
     simp only [factB, show ¬ (102 : Nat) < 102 by decide, ↓reduceIte] at this
     exact this
   obtain ⟨j, hj⟩ := hp'
-  refine (rows_run hcl hSc hmc hSm hp hJ (StopsTo.all J) _ j rfl g st { hA with p := hj }).monoR fun s h => .inl ?_
+  refine (rows_run hcl hSc hmc hSm hp hJ (StopsTo.of hJ) _ j rfl g st { hA with p := hj }).monoR fun s h => .inl ?_
   rcases h with h | ⟨g', h⟩
   · exact .inr h
   · exact e_done hJ h

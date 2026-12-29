@@ -143,6 +143,17 @@ theorem t56_usize (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {d d' : MachineData} (hd :
       exact fillReads_of_T56 (inRange_off _ (by omega))
     exact (hd'.2.1.reads hpre hS8 (.inl hT)).trans (hd.2.1.reads hpre hS8 (.inl hT)).symm
 
+/-- `TABLES`' tables have `2^16` words. -/
+theorem tables_len (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {d : MachineData} (hd : BlockMem B.S sh.frameSize B.m0 d.dmem)
+    {t : Nat} (ht : t < 2) : UsizeAt d.dmem (off (addrOf gPowTablesLabel) (24 * t + 16)) (2 ^ 16) := by
+  obtain ⟨hmem, hb, -⟩ : FillTables sh.kind B.y B.a B.tb B.m0.dmem := hpre.2.1.2.2.2.2.2.2.2.2.1
+  obtain ⟨-, -, -, h3 | ⟨-, hbs⟩⟩ := hmem
+  · exact absurd (h3.2.symm.trans hb) (by decide)
+  obtain ⟨buf, cap, -, -, hl, -⟩ := hbs t ht
+  exact usizeAt_agree hl fun i hi => by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact BlockMem.reads hpre hS8 hd (.inl (fillReads_of_T56 (inRange_off _ (by omega))))
+
 /-- **The regions a `TABLES` cut adds**: its two buffers (regions 7 and 8). -/
 theorem fresh_tables (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {Bc : Cut2} (hc' : sh.IsCut Bc = true) {n : Nat}
     (hrs : Bc.rs = baseRs sh.fs sh.sz ++ [(23, n), (40, 524288), (41, 524288)]) {g' : Nat → BitVec 64} {d : MachineData}

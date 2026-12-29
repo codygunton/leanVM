@@ -172,7 +172,7 @@ theorem c52_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
 theorem task_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockIn x.rt x.Sb) (hmc : x.rt.budget ≤ x.Sb)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out NoH head (Ph x) g st) :
     Eventually x.tr (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out NoH c52 (P52 x) g' st' ∧ g' 26 = g 26) ∨ AtStop st') st :=
+      (∃ g', At2 k x.m0 48 x.Out NoH c52 (P52 x) g' st' ∧ g' 26 = g 26) ∨ x.Stp st') st :=
   (head_step hp hx hmc hA).bindR fun _ ⟨g1, hA1, e1⟩ ↦ (c78_step hp hx hA1).bindR fun _ ⟨g2, hA2, e2⟩ ↦
     (block_step hp hx hspec hA2).bindR fun _ h ↦ h.elim
       (fun hA3 ↦ (c2481_step hp hx hA3).bindR fun _ ⟨g4, hA4, e4, h40⟩ ↦

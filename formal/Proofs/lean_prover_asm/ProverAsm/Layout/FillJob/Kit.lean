@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Layout.FillStops
 public import ProverAsm.Layout.Jobs.WordsEff
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Runtime.Bytes
@@ -230,17 +231,18 @@ def BlockStk (S frameSize : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
 
 /-- **The block closure's contract**, a table's: the piece of its trampoline (placed at `k`) from directive `hd`
 (the buffer just filled with the padding block) to directive `tl` (the streaming of the buffer into the windows),
-with a frame of `frameSize` bytes from RSP, the buffer at `bufOff`, the live slots `keep`, the registers `regs`
+or to a stop of `Stp` (`FillStop`), with a frame of `frameSize` bytes from RSP, the buffer at `bufOff`, the live slots
+`keep`, the registers `regs`
 live across `tl` and the frame's layout `FrameAt`, on every job and task; each step reads what a claim reads and the
 piece's stack, and writes only its stack. -/
 def FillBlockIn [Host] (rt : Runtime) (S : Nat) (kind : TableKind) (k hd tl frameSize bufOff : Nat)
     (keep : List (Nat × Nat)) (regs : List Reg64) (FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop) :
     Prop :=
-  ∀ y a tb t m, FillBlockPre S frameSize bufOff kind FrameAt y a tb t m →
+  ∀ y a tb t m Stp, FillStop a.trace a.prog Stp → FillBlockPre S frameSize bufOff kind FrameAt y a tb t m →
     Eventually (RunStepIn Host.exe rt (fun p ↦ FillRd kind y a tb p ∨ BlockStk S frameSize m p)
         (BlockStk S frameSize m))
       (fun st ↦ (st.pc = Host.addrOf (k + tl) ∧ FillBlockPost S frameSize bufOff keep regs kind a t m st.data) ∨
-        AtStop st) ⟨m, Host.addrOf (k + hd)⟩
+        Stp st) ⟨m, Host.addrOf (k + hd)⟩
 
 end
 

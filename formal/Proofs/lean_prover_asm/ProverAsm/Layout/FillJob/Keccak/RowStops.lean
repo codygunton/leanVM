@@ -14,7 +14,8 @@ The rows' panic blocks (`stops`), each walked from `Block.stopS`: each calls a s
 namespace ProverAsm.Layout.FillJob.Keccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverAsm.Runtime ProverAsm.Layout.FillJob.Block
+open ProverAsm.Runtime ProverAsm.Layout.FillJob.Block ProverAsm.Contract.Layout
+open ProverAsm.Model.Witness.Tables (runRows)
 
 set_option Elab.async false
 
@@ -34,13 +35,17 @@ structure StopsTo [Host] (J : Job) (Stp : MachineState → Prop) : Prop where
   op : ∀ j < J.n, (¬ ∃ mm tail b8 cap out x f, J.a.prog.getD (J.kr j).pc default = .keccak mm tail b8 cap out x f) →
     ∀ st, AtStop st → Stp st
 
-/-- Every stop entry is a stop. -/
-theorem StopsTo.all [Host] (J : Job) : StopsTo J AtStop := ⟨fun _ _ _ _ h => h, fun _ _ _ _ h => h⟩
-
-/-- No row panics where each row's `pc` is below the program's length and its instruction a `KECCAK`. -/
-theorem StopsTo.none [Host] {J : Job} {Stp : MachineState → Prop} (h : ∀ j < J.n, (J.kr j).pc < J.a.prog.size ∧
-    ∃ mm tail b8 cap out x f, J.a.prog.getD (J.kr j).pc default = .keccak mm tail b8 cap out x f) : StopsTo J Stp :=
-  ⟨fun j hj hle => absurd hle (Nat.not_le_of_lt (h j hj).1), fun j hj hn => absurd (h j hj).2 hn⟩
+/-- The rows' instructions refute both panics, or the block's stops hold every stop entry. -/
+theorem StopsTo.of [Host] {J : Job} (hJ : Start J) : StopsTo J J.Stp :=
+  hJ.stops.ok.elim (fun h =>
+      have hr : ∀ j < J.n, (J.kr j).pc < J.a.prog.size ∧
+          ∃ mm tail b8 cap out x f, J.a.prog.getD (J.kr j).pc default = .keccak mm tail b8 cap out x f := fun j hj =>
+        h .keccak (J.t * runRows + j) (by
+          have h1 : J.n ≤ J.nR - J.st := Nat.min_le_left _ _
+          show J.st + j < J.nR
+          omega)
+      ⟨fun j hj hle => absurd hle (Nat.not_le_of_lt (hr j hj).1), fun j hj hn => absurd (hr j hj).2 hn⟩)
+    fun h => ⟨fun _ _ _ => h, fun _ _ _ => h⟩
 
 /-- **The rows' panic blocks** reach a stop entry. -/
 theorem row_stop [Host] {k : Nat} {J : Job} (hp : Placed code k) : ∀ d ∈ stops, StopAt shape J k d := by

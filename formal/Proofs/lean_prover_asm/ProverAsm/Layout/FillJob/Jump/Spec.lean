@@ -45,9 +45,9 @@ theorem none_step {k : Nat} {J : Job} {n : Nat} (h : fact J n = fun _ _ => False
 theorem jumpBlockIn_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Start J → ∀ n < 57, StepOk k J n) :
     ProverAsm.Contract.Layout.FillJobJump.JumpBlockIn rt S := by
-  intro k hp y a tb t m0 hpre
-  let J : Job := ⟨rt, S, y, a, tb, t, m0⟩
-  have hJ : Start J := ⟨hpre, hS8⟩
+  intro k hp y a tb t m0 Stp hst hpre
+  let J : Job := ⟨rt, S, y, a, tb, t, m0, Stp⟩
+  have hJ : Start J := ⟨hpre, hS8, hst⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) (P := C0At J) ⟨rfl, rfl⟩
   refine Cfg.spec2R (tr := J.tr shape) node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < 57

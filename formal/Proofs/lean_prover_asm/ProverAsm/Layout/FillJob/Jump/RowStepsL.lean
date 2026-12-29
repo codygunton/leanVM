@@ -100,13 +100,12 @@ theorem step_cG0 (hp : Placed code k) (hJ : Start J) : StepOk k J 8 := by
   have hix : (Sym.var 115).eval (cG0.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 1) :=
     hPd (115, 1) (by decide)
   have hv : (Sym.load 13 0 8).eval (cG0.envAt k g st.data) = J.gw j 0 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG0
   refine walkJ hp hJ loop_cG0.cut hA wG0 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG0.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG0.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG0.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -154,14 +153,13 @@ theorem step_cZ0 (hp : Placed code k) (hJ : Start J) : StepOk k J 9 := by
   have hix : (Sym.var 115).eval (cZ0.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 1) :=
     hPd (115, 1) (by decide)
   have hv : (Sym.load 13 0 8).eval (cZ0.envAt k g st.data) = J.gw j 0 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ0
   refine walkJ hp hJ loop_cZ0.cut hA wZ0 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ0.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ0.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ0.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ0_0
@@ -208,14 +206,13 @@ theorem step_cM0 (hp : Placed code k) (hJ : Start J) : StepOk k J 11 := by
   have hix : (Sym.var 115).eval (cM0.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 1) :=
     hPd (115, 1) (by decide)
   have hv : (redS (.var 100) (.var 102)).eval (cM0.envAt k g st.data) = J.gw j 0 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM0
   refine walkJ hp hJ loop_cM0.cut hA wM0 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM0.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM0.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM0.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM0.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM0_0
@@ -262,13 +259,12 @@ theorem step_cG1 (hp : Placed code k) (hJ : Start J) : StepOk k J 13 := by
   have hix : (Sym.var 114).eval (cG1.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 2) :=
     hPd (114, 2) (by decide)
   have hv : (Sym.load 13 0 8).eval (cG1.envAt k g st.data) = J.gw j 1 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG1
   refine walkJ hp hJ loop_cG1.cut hA wG1 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG1.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG1.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG1.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -316,14 +312,13 @@ theorem step_cZ1 (hp : Placed code k) (hJ : Start J) : StepOk k J 14 := by
   have hix : (Sym.var 114).eval (cZ1.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 2) :=
     hPd (114, 2) (by decide)
   have hv : (Sym.load 13 0 8).eval (cZ1.envAt k g st.data) = J.gw j 1 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ1
   refine walkJ hp hJ loop_cZ1.cut hA wZ1 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ1.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ1.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ1.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ1_0
@@ -370,14 +365,13 @@ theorem step_cM1 (hp : Placed code k) (hJ : Start J) : StepOk k J 16 := by
   have hix : (Sym.var 114).eval (cM1.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 2) :=
     hPd (114, 2) (by decide)
   have hv : (redS (.var 100) (.var 102)).eval (cM1.envAt k g st.data) = J.gw j 1 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM1
   refine walkJ hp hJ loop_cM1.cut hA wM1 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM1.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM1.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM1.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM1.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM1_0
@@ -424,13 +418,12 @@ theorem step_cG2 (hp : Placed code k) (hJ : Start J) : StepOk k J 18 := by
   have hix : (Sym.var 112).eval (cG2.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 3) :=
     hPd (112, 3) (by decide)
   have hv : (Sym.load 13 0 8).eval (cG2.envAt k g st.data) = J.gw j 2 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG2
   refine walkJ hp hJ loop_cG2.cut hA wG2 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG2.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG2.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG2.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -478,14 +471,13 @@ theorem step_cZ2 (hp : Placed code k) (hJ : Start J) : StepOk k J 19 := by
   have hix : (Sym.var 112).eval (cZ2.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 3) :=
     hPd (112, 3) (by decide)
   have hv : (Sym.load 13 0 8).eval (cZ2.envAt k g st.data) = J.gw j 2 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ2
   refine walkJ hp hJ loop_cZ2.cut hA wZ2 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ2.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ2.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ2.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ2_0
@@ -532,14 +524,13 @@ theorem step_cM2 (hp : Placed code k) (hJ : Start J) : StepOk k J 21 := by
   have hix : (Sym.var 112).eval (cM2.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 3) :=
     hPd (112, 3) (by decide)
   have hv : (redS (.var 100) (.var 102)).eval (cM2.envAt k g st.data) = J.gw j 2 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM2
   refine walkJ hp hJ loop_cM2.cut hA wM2 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM2.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM2.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM2.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM2.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM2_0
@@ -586,13 +577,12 @@ theorem step_cG3 (hp : Placed code k) (hJ : Start J) : StepOk k J 23 := by
   have hix : (Sym.var 201).eval (cG3.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 4) :=
     hPd (201, 4) (by decide)
   have hv : (Sym.load 13 0 8).eval (cG3.envAt k g st.data) = J.gw j 3 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG3
   refine walkJ hp hJ loop_cG3.cut hA wG3 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG3.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG3.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG3.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -640,14 +630,13 @@ theorem step_cZ3 (hp : Placed code k) (hJ : Start J) : StepOk k J 24 := by
   have hix : (Sym.var 201).eval (cZ3.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 4) :=
     hPd (201, 4) (by decide)
   have hv : (Sym.load 13 0 8).eval (cZ3.envAt k g st.data) = J.gw j 3 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ3
   refine walkJ hp hJ loop_cZ3.cut hA wZ3 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ3.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ3.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ3.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ3_0
@@ -694,14 +683,13 @@ theorem step_cM3 (hp : Placed code k) (hJ : Start J) : StepOk k J 26 := by
   have hix : (Sym.var 201).eval (cM3.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 4) :=
     hPd (201, 4) (by decide)
   have hv : (redS (.var 100) (.var 102)).eval (cM3.envAt k g st.data) = J.gw j 3 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM3
   refine walkJ hp hJ loop_cM3.cut hA wM3 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM3.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM3.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM3.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM3.cut hC hix (eval_hi16 hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM3_0
@@ -748,13 +736,12 @@ theorem step_cG5 (hp : Placed code k) (hJ : Start J) : StepOk k J 33 := by
   have hix : (Sym.load 11 12 4).eval (cG5.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 6) :=
     row_load loop_cG5.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.1
   have hv : (Sym.load 13 0 8).eval (cG5.envAt k g st.data) = J.gw j 5 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG5
   refine walkJ hp hJ loop_cG5.cut hA wG5 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG5.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG5.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG5.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -802,14 +789,13 @@ theorem step_cZ5 (hp : Placed code k) (hJ : Start J) : StepOk k J 34 := by
   have hix : (Sym.load 11 12 4).eval (cZ5.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 6) :=
     row_load loop_cZ5.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.1
   have hv : (Sym.load 13 0 8).eval (cZ5.envAt k g st.data) = J.gw j 5 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ5
   refine walkJ hp hJ loop_cZ5.cut hA wZ5 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ5.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ5.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ5.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ5_0
@@ -856,14 +842,13 @@ theorem step_cM5 (hp : Placed code k) (hJ : Start J) : StepOk k J 36 := by
   have hix : (Sym.load 11 12 4).eval (cM5.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 6) :=
     row_load loop_cM5.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.1
   have hv : (redS (.var 100) (.var 102)).eval (cM5.envAt k g st.data) = J.gw j 5 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM5
   refine walkJ hp hJ loop_cM5.cut hA wM5 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM5.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM5.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM5.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM5.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM5_0
@@ -910,13 +895,12 @@ theorem step_cG6 (hp : Placed code k) (hJ : Start J) : StepOk k J 38 := by
   have hix : (Sym.load 11 16 4).eval (cG6.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 7) :=
     row_load loop_cG6.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.2.1
   have hv : (Sym.load 13 0 8).eval (cG6.envAt k g st.data) = J.gw j 6 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG6
   refine walkJ hp hJ loop_cG6.cut hA wG6 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG6.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG6.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG6.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -964,14 +948,13 @@ theorem step_cZ6 (hp : Placed code k) (hJ : Start J) : StepOk k J 39 := by
   have hix : (Sym.load 11 16 4).eval (cZ6.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 7) :=
     row_load loop_cZ6.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.2.1
   have hv : (Sym.load 13 0 8).eval (cZ6.envAt k g st.data) = J.gw j 6 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ6
   refine walkJ hp hJ loop_cZ6.cut hA wZ6 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ6.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ6.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ6.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ6_0
@@ -1018,14 +1001,13 @@ theorem step_cM6 (hp : Placed code k) (hJ : Start J) : StepOk k J 41 := by
   have hix : (Sym.load 11 16 4).eval (cM6.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 7) :=
     row_load loop_cM6.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.2.1
   have hv : (redS (.var 100) (.var 102)).eval (cM6.envAt k g st.data) = J.gw j 6 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM6
   refine walkJ hp hJ loop_cM6.cut hA wM6 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM6.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM6.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM6.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM6.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM6_0
@@ -1072,13 +1054,12 @@ theorem step_cG7 (hp : Placed code k) (hJ : Start J) : StepOk k J 43 := by
   have hix : (Sym.load 11 20 4).eval (cG7.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 8) :=
     row_load loop_cG7.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.2.2
   have hv : (Sym.load 13 0 8).eval (cG7.envAt k g st.data) = J.gw j 7 := load13 rfl hF.1
-  obtain ⟨s1, s3, s4⟩ := st_cG7
   refine walkJ hp hJ loop_cG7.cut hA wG7 ⟨rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG7.cut hA hm s1 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG7.cut hA hm s3 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cG7.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cG7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
       ?_, trivial⟩
   · intro st1 ⟨_, hc, _⟩
@@ -1126,14 +1107,13 @@ theorem step_cZ7 (hp : Placed code k) (hJ : Start J) : StepOk k J 44 := by
   have hix : (Sym.load 11 20 4).eval (cZ7.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 8) :=
     row_load loop_cZ7.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.2.2
   have hv : (Sym.load 13 0 8).eval (cZ7.envAt k g st.data) = J.gw j 7 := load13 rfl hF
-  obtain ⟨s2, s4, s5⟩ := st_cZ7
   refine walkJ hp hJ loop_cZ7.cut hA wZ7 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ7.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ7.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cZ7.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cZ7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cZ7_0
@@ -1180,14 +1160,13 @@ theorem step_cM7 (hp : Placed code k) (hJ : Start J) : StepOk k J 46 := by
   have hix : (Sym.load 11 20 4).eval (cM7.envAt k g st.data) = BitVec.ofNat 64 (J.idx j 8) :=
     row_load loop_cM7.cut hJ rfl hA hRI.1.2.2.2.2.2.2.2 (by decide) hRI.1.2.2.2.2.2.2.1.2.2.2.2.2
   have hv : (redS (.var 100) (.var 102)).eval (cM7.envAt k g st.data) = J.gw j 7 := redS_word hF
-  obtain ⟨s2, s4, s5⟩ := st_cM7
   refine walkJ hp hJ loop_cM7.cut hA wM7 ⟨trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨?_,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM7.cut hA hm s2 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_,
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM7.cut hA hm s4 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
-      fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hJ loop_cM7.cut hA hm s5 (.inr rfl) hpc).monoR fun _ h => .inl (.inr h),
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
+      fun _ ⟨_, hcs, _⟩ => (no_panic hJ loop_cM7.cut hC hix (eval_hi16L hix h32) h32 hcs (by decide +kernel)).elim,
       ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
     obtain ⟨r0, x0, a, w⟩ := lk_cM7_0

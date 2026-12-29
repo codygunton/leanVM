@@ -7,7 +7,8 @@ public import ProverAsm.Layout.FillJob.JumpFill
 # `JumpTable::fill`'s contract
 
 `run`: the prologue, the windows' checks, the padding block and `__tls_get_addr` (`Jump.Steps`), then the generic run (`fn_run`) to the return.
-`jump_spec`: `JUMP`'s contract (`FillClause`) from its trampoline's claims (`FillClaimIn`); `jump_fill`: with these claims proved, from the placed code.
+`jump_spec`: `JUMP`'s contract (`FillClauseS`) from its trampoline's claims (`FillClaimS`); `jump_fill`: with these
+claims proved, from the placed code.
 -/
 
 namespace ProverAsm.Layout.TableFill.Jump
@@ -25,34 +26,40 @@ variable {c : Call} (he : Entry c) (hk : c.kind = .jump) (hS : O.fsz ≤ c.S) (h
 include he hk hS hp
 
 /-- **The fill's run**: a stop or the return with `FillPost`. -/
-theorem run {Sr Sd : Nat} (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget) (hD : FillClaimIn c.rt Sd .jump)
+theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) {Sr Sd : Nat}
+    (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr
+    c.tb)
+    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hD : FillClaimS c.rt Sd .jump)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data) ∨ AtStop st)
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+        ∨ Stp st)
       ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
   refine (toJ he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
-  rcases h2 with h2 | ⟨_, h2⟩
-  · exact .done _ (.inr h2)
+  obtain ⟨_, h2⟩ := h2
   refine (toT he hk hS hp hSr hmc htls hplt h2).bind fun st3 h3 => ?_
-  rcases h3 with h3 | ⟨_, h3⟩
-  · exact .done _ (.inr h3)
+  obtain ⟨_, h3⟩ := h3
   obtain ⟨y, σc, A⟩ := fillHead he hk hS h3
   have hN : Fits fn c Sd := ⟨by decide, hSd, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), by rw [hk]; rfl, by decide⟩
-  exact fn_run he hN fn_ok hp rfl hbud hmem (by rw [hk]; exact hD) hdr A
+  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr A
 
 end
 
-/-- **`JumpTable::fill`'s contract** (`FillClause`): `Sr` bytes of stack for the C library's functions, `Sd` for a claim. -/
+/-- **`JumpTable::fill`'s contract** (`FillClauseS`): `Sr` bytes of stack for the C library's functions, `Sd` for a
+claim. -/
 theorem jump_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
     (hSd : O.fsz + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimIn rt Sd .jump) (hdr : DrainSpecMachine rt Sd cell off) :
-    FillClause rt S cell tb off jumpVtable.fill .jump := by
-  intro σ T pool wp sc a hoff m he
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .jump)
+    (hdr : DrainSpecMachine rt Sd cell off) :
+    FillClauseS rt S cell tb off jumpVtable.fill .jump := by
+  intro σ T pool wp sc a Stp hoff hst m he
+  obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
   have hl : Kraken.label! jumpVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   subst hoff
-  exact run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .jump, a, m⟩) he rfl (show O.fsz ≤ S by omega) hp hSr hSd hmc htls hplt hbud hmem hD hdr
+  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .jump, a, m⟩) he rfl (show O.fsz ≤ S by omega) hp hst' hso hSr
+      hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
 
 /-- **`JumpTable::fill`'s contract with its trampoline's claims proved**: the trampoline and its callees placed. -/
 theorem jump_fill {kt kc ki kf : Nat} {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
@@ -60,8 +67,9 @@ theorem jump_fill {kt kc ki kf : Nat} {rt : Runtime} {S Sr Sd : Nat} {cell tb : 
     (hpI : Placed ProverX64V3Clmul.Field.F64Inv.code ki) (hpF : Placed ProverX64V3Clmul.Field.Gf264Frobenius.code kf)
     (hSr : Sr + O.fsz ≤ S) (hSd : O.fsz + Sd + drainFrame ≤ S) (hSm : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
     (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget)
-    (hdr : DrainSpecMachine rt Sd cell off) : FillClause rt S cell tb off jumpVtable.fill .jump :=
-  jump_spec hp hSr hSd hmc htls hplt (by omega) hmem (fun _ _ _ _ _ _ => FillTramp.Jump.jump_claim hpT hpC hpI hpF le_rfl hSm) hdr
+    (hdr : DrainSpecMachine rt Sd cell off) : FillClauseS rt S cell tb off jumpVtable.fill .jump :=
+  jump_spec hp hSr hSd hmc htls hplt (by omega) hmem (fun _ _ _ _ _ _ _ hst => FillTramp.Jump.jump_claim hst hpT hpC hpI
+      hpF le_rfl hSm) hdr
 
 #guard_axioms jump_fill
 

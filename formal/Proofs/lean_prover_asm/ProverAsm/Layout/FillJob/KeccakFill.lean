@@ -22,19 +22,20 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sb T : Nat} {y : FillEnv} {vt : BitV
   {tb : List (BitVec 64 × Nat)} {cell : BitVec 64}
 
 /-- **`KECCAK`'s fill's dispatch from the pool's one contract**, given its block closure's contract. -/
-theorem keccak_dispatch_of (hp : Placed code k) (hspec : KeccakBlockIn rt Sb) (hmc : rt.budget ≤ Sb)
+theorem keccak_dispatch_of {Stp : MachineState → Prop} (hst : FillStop a.trace a.prog Stp) (hp : Placed code k)
+    (hspec : KeccakBlockIn rt Sb) (hmc : rt.budget ≤ Sb)
     (hS : Sb + 51600 ≤ S) {off : Nat} {wp : BitVec 64} (hd : DrainSpecMachine rt S cell off) {σ : RtState}
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData}
     {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
-    (hA : DispatchAt rt S T tbs off (fillJob .keccak y.data vt a.height) cell σ lines wp o m slot priv out J₀ I AtStop)
+    (hA : DispatchAt rt S T tbs off (fillJob .keccak y.data vt a.height) cell σ lines wp o m slot priv out J₀ I Stp)
     (hinv : FillInv .keccak y a tb m.dmem)
     (hcell : ∀ i < 8, ¬ FillBytes .keccak y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob .keccak y.data vt a.height) cell σ lines 0 m slot priv AtStop
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob .keccak y.data vt a.height) cell σ lines 0 m slot priv Stp
       stk mem) (FillBytes .keccak y a tb) (fun _ ↦ FillRd .keccak y a tb) (fillW .keccak a)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (fillJob .keccak y.data vt a.height) 0 (fillEff .keccak a) (LateFree σ wp T tbs) rt σ
         tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
-  fill_dispatch (keccak_run hp hspec hmc hS T y vt a tb cell) hd hA hinv hcell hJ
+  fill_dispatch (keccak_run hp hspec hmc hS T y vt a tb cell hst) hd hA hinv hcell hJ
 
 #guard_axioms keccak_dispatch_of
 

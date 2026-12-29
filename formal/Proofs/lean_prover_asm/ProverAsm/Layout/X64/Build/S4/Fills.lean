@@ -69,7 +69,7 @@ theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) {r
   exact fills_run hp (by omega) hSf hfree (nCommitted_spec n1 n2 n3 n4 n5) (Sp := Sc + 512) (by omega)
       (paddingSpec q1 q2 q3 q4 q5 hcal (Nat.le_refl _))
     (fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr
-      (keccak_claim tK pC pP hSk hSp hSl))
+      (keccak_claim tK pC pP hSk hSp hSl)).fills
 
 end
 

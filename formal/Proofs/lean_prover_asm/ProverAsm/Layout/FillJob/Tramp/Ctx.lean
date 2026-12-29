@@ -46,6 +46,8 @@ structure Ctx where
   y : FillEnv
   a : FillArgs
   tb : List (BitVec 64 × Nat)
+  /-- The stops the claim may end at. -/
+  Stp : MachineState → Prop
 
 namespace Ctx
 
@@ -111,6 +113,7 @@ structure Ok (O : Offs) (x : Ctx) : Prop where
   df : x.m0.df = false
   nCols : O.nCols = x.kind.nCommittedColumns
   colsPos : 0 < O.nCols
+  stops : FillStop x.a.trace x.a.prog x.Stp
 
 /-- A byte of the claim's stack or of the windows of the height. -/
 abbrev StkWin (x : Ctx) (p : BitVec 64) : Prop :=

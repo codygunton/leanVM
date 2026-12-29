@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Layout.BuildCallees
+public import ProverAsm.Contract.Layout.FillStops
 public import ProverAsm.Runtime.BarNet
 
 /-!
@@ -14,7 +15,8 @@ block, the workers' scratches, the table, the arguments, and the entry state.
   byte is both.
 - `FillPost c m'`: the postcondition: a dispatch's (`DispatchPostAt`), with the same live blocks and the same workers' lines, the hole still unmapped,
   `TABLES` in place, `IN_TASK` clear, `filled` the column count, and each window of the height its column of the model's fill.
-- `FillClause`, `FillsSpec`: one table's contract, and every table's. `TablesBuilt` is a clause of the precondition:
+- `FillClause`, `FillsSpec`: one table's contract, and every table's; `FillClauseS`, `FillsSpecS`: with the stops as a
+parameter. `TablesBuilt` is a clause of the precondition:
 `Program::new` builds `TABLES` before the first fill.
 -/
 
@@ -149,6 +151,24 @@ def FillClause [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat)
 /-- **Every table's fill meets its contract**: what the build needs of `Table::fill`. -/
 def FillsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → FillClause rt S cell tb off v.fill kind
+
+/-- **A table's fill's contract with the stops as a parameter**: the run returns with `FillPost`, or ends at a stop of
+`Stp`, which holds every stop entry unless the trace rows' instructions are their tables' (`FillStop`). -/
+def FillClauseS [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) (v : Kraken.Label)
+    (kind : TableKind) : Prop :=
+  ∀ σ T pool wp (sc : Scratches) a Stp, sc.off = off → FillStop a.trace a.prog Stp → ∀ m,
+    Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m⟩ → Eventually (step1 Host.exe)
+      (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        FillPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m⟩ st.data) ∨ Stp st) ⟨m, Kraken.label! v⟩
+
+/-- Every table's contract, with the stops as a parameter. -/
+def FillsSpecS [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → FillClauseS rt S cell tb off v.fill kind
+
+/-- With every stop entry a stop, it is `FillsSpec`. -/
+theorem FillsSpecS.fills [Host] {rt : Runtime} {S : Nat} {cell tb : BitVec 64} {off : Nat}
+    (h : FillsSpecS rt S cell tb off) : FillsSpec rt S cell tb off :=
+  fun v kind hk σ T pool wp sc a ho m he ↦ h v kind hk σ T pool wp sc a AtStop ho inferInstance m he
 
 end
 

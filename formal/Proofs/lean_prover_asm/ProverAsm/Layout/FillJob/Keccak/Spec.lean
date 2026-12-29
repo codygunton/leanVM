@@ -136,6 +136,7 @@ structure Start [Kraken.Labels] (J : Job) : Prop where
   pre : J.Pre shape
   got : GotAt J.S J.m0
   s8 : 8 ≤ J.S
+  stops : J.Stops
 
 section
 variable [Host]
@@ -202,9 +203,9 @@ theorem keccakBlockIn_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     (hE : ∀ J : Job, ∀ n, nE ≤ n → ∀ g m, fact J n g m → EAt J g m)
     (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Start J → ∀ n < nE, StepOk fact k J n) :
     KeccakBlockIn rt S := by
-  intro k hp y a tb t m0 hpre
-  let J : Job := ⟨rt, S, y, a, tb, t, m0⟩
-  have hJ : Start J := ⟨⟨hpre.1.1, hpre.2⟩, hpre.1.2, hS8⟩
+  intro k hp y a tb t m0 Stp hst hpre
+  let J : Job := ⟨rt, S, y, a, tb, t, m0, Stp⟩
+  have hJ : Start J := ⟨⟨hpre.1.1, hpre.2⟩, hpre.1.2, hS8, hst⟩
   have hA := c0_at hJ.pre hJ.got hS8 (k := k) (H := H0) (P := fact J 0) (h0 J hJ)
   refine Cfg.spec2R (tr := J.tr shape) node (fun _ => H0) (fact J) μ (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
   by_cases hn : n < nE

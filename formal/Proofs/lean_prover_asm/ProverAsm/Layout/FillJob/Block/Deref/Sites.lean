@@ -198,7 +198,7 @@ theorem gA_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
       svIs σ2 (nlOf s (.load 7 0 8) (nxS (s + 1)) ++ gIs (nxS (s + 1)) (.var 43) (s + 1 == 9))) = true)
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (gC s)
       (AtSite shape sites B s 0) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j0, hrow0, hT0, hph0⟩ := hA.p
   have h9 : (s == 9) = false := by simp; omega
@@ -232,7 +232,7 @@ theorem nB_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {A :
     (his : (svIs σ0 (nlOf s v (nxS (s + 1)) ++ gIs (nxS (s + 1)) L (s + 1 == 9)) && svIs σ2 (nlOf s v (nxS (s + 1)))) = true)
     (hT2 : gOf σ2 (A.envAt k g st.data) 40 = (A.envAt k g st.data).load 5 8 8 ∧
       gOf σ2 (A.envAt k g st.data) 41 = (A.envAt k g st.data).load 5 32 8) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, hcom, j0, hrow0, hT0, hph0⟩ := hA.p
   exact nB_step ix hp hpre hS8 hc hret (gCut (s + 1)) (cCut (s + 1))
@@ -244,7 +244,7 @@ theorem nB_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {A :
 /-- **From the local cell's load**: its limbs, then site 1's start. -/
 theorem celB_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S)
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) celB (AtCelB B) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ SiteIn shape sites B k 1 (gC 1) (cC 1) g st') st := by
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ SiteIn shape sites B k 1 (gC 1) (cC 1) g st') st := by
   obtain ⟨hgh, hcom, j0, ⟨hrow0, hro0⟩, hc0⟩ := hA.p
   have hc : shape.IsCut celB = true := by decide
   obtain ⟨gb, -, hl48, hlen, -⟩ := gpow_cut (k := k) hpre hS8 hc hA hgh.2.2.1
@@ -284,7 +284,7 @@ theorem celB_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S)
 theorem gC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (gC s)
       (AtSite shape sites B s 0) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 ∨ s = 7 ∨ s = 8) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -312,7 +312,7 @@ theorem gC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
 theorem rC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (rC s)
       (AtSite shape sites B s 3) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, -⟩ := hA.p
   obtain ⟨gb, -, hl48, -⟩ := gpow_cut (k := k) hpre hS8 rfl hA hgh.2.2.1
@@ -343,7 +343,7 @@ theorem rC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s :
 theorem loC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8)
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (loC s)
       (AtSite shape sites B s 4) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨
       SiteIn shape sites B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st := by
   obtain ⟨hgh, -⟩ := hA.p
   obtain ⟨gb, -, hl48, -⟩ := gpow_cut (k := k) hpre hS8 rfl hA hgh.2.2.1
@@ -379,38 +379,37 @@ theorem loC_next (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {s 
       wLo8_edges (by decide) wLo8_frame (by decide +kernel) (by decide +kernel)
       (tIs_lo (loCut _) hA (by decide +kernel) (by decide +kernel))
 
-/-- **From past the `Once` word at site `s`**: a stop, `TABLES[0][x]`'s load or past `clmul`'s call. -/
+/-- **From past the `Once` word at site `s`**: `TABLES[0][x]`'s load or past `clmul`'s call. -/
 theorem cC_step (hp : Placed code k) (hpre : B.Pre shape) (hS8 : 8 ≤ B.S) {Sc : Nat} (hcl : B.Clmul shape Sc)
     (hSc : Sc + 8 ≤ B.S) {s : Nat} (h1 : 1 ≤ s) (h9 : s ≤ 9)
     (hA : At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (cC s)
       (AtSite shape sites B s 1) g st) :
-    Eventually (B.tr shape) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (B.tr shape) (fun st' => B.Stp st' ∨ ∃ g',
       (At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (loC s)
         (AtSite shape sites B s 4) g' st' ∨
       At2 k B.m0 8 (B.Out shape) (fun _ _ => False) (rC s)
         (AtSite shape sites B s 3) g' st') ∧ g' 26 = g 26) st := by
   have hk45 : ∀ x ∈ sites.keep, x ≠ 44 ∧ x ≠ 45 := (by decide : ∀ x ∈ tfKeep, x ≠ 44 ∧ x ≠ 45)
-  have hstop : StopAt shape B k 874 := stop_site hp (by decide)
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 ∨ s = 7 ∨ s = 8 ∨ s = 9) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact c_step ix hp hpre hS8 hcl hSc le_rfl (cCut 1) (loCut 1) (rCut 1) rfl hk45 hstop wC1 wC1_edges wC1_frame
-      wC1_stops wC1_call.1 wC1_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 2) (loCut 2) (rCut 2) rfl hk45 hstop wC2 wC2_edges
-      wC2_frame wC2_stops wC2_call.1 wC2_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 3) (loCut 3) (rCut 3) rfl hk45 hstop wC3 wC3_edges
-      wC3_frame wC3_stops wC3_call.1 wC3_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 4) (loCut 4) (rCut 4) rfl hk45 hstop wC4 wC4_edges
-      wC4_frame wC4_stops wC4_call.1 wC4_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 5) (loCut 5) (rCut 5) rfl hk45 hstop wC5 wC5_edges
-      wC5_frame wC5_stops wC5_call.1 wC5_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 6) (loCut 6) (rCut 6) rfl hk45 hstop wC6 wC6_edges
-      wC6_frame wC6_stops wC6_call.1 wC6_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 7) (loCut 7) (rCut 7) rfl hk45 hstop wC7 wC7_edges
-      wC7_frame wC7_stops wC7_call.1 wC7_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 8) (loCut 8) (rCut 8) rfl hk45 hstop wC8 wC8_edges
-      wC8_frame wC8_stops wC8_call.1 wC8_call.2 (cK (by decide +kernel)) hA
-  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 9) (loCut 9) (rCut 9) rfl hk45 hstop wC9 wC9_edges
-      wC9_frame wC9_stops wC9_call.1 wC9_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc le_rfl (cCut 1) (loCut 1) (rCut 1) rfl hk45 wC1 wC1_edges wC1_frame
+      wC1_call.1 wC1_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 2) (loCut 2) (rCut 2) rfl hk45 wC2 wC2_edges
+      wC2_frame wC2_call.1 wC2_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 3) (loCut 3) (rCut 3) rfl hk45 wC3 wC3_edges
+      wC3_frame wC3_call.1 wC3_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 4) (loCut 4) (rCut 4) rfl hk45 wC4 wC4_edges
+      wC4_frame wC4_call.1 wC4_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 5) (loCut 5) (rCut 5) rfl hk45 wC5 wC5_edges
+      wC5_frame wC5_call.1 wC5_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 6) (loCut 6) (rCut 6) rfl hk45 wC6 wC6_edges
+      wC6_frame wC6_call.1 wC6_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 7) (loCut 7) (rCut 7) rfl hk45 wC7 wC7_edges
+      wC7_frame wC7_call.1 wC7_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 8) (loCut 8) (rCut 8) rfl hk45 wC8 wC8_edges
+      wC8_frame wC8_call.1 wC8_call.2 (cK (by decide +kernel)) hA
+  · exact c_step ix hp hpre hS8 hcl hSc (by decide) (cCut 9) (loCut 9) (rCut 9) rfl hk45 wC9 wC9_edges
+      wC9_frame wC9_call.1 wC9_call.2 (cK (by decide +kernel)) hA
 
 end
 

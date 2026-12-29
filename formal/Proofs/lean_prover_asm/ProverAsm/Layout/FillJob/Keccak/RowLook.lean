@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.FillJob.Keccak.RowEdge
 public import ProverAsm.Layout.FillJob.Block.Reduce
+public import ProverAsm.Layout.FillJob.Block.Checks
 public import ProverAsm.Layout.FillJob.Block.Op
 public import ProverAsm.Layout.FillJob.Keccak.RowProd
 
@@ -70,17 +71,12 @@ def valsOk (σ : List (Nat × Sym)) (K : List (Sym × Val)) (T : List (Nat × Va
 /-- The address of word `x` past the buffer `b`. -/
 def wordS (b x : Sym) : Sym := .bin .add .W64 b (.bin .mul .W64 x (.lit 8))
 
-/-- A panic at a bound check of `TABLES`' buffers: the length read is above the index. -/
-def tblStop (e hi : Sym) (l : Leaf) : Bool :=
-  (l.conds.contains (.cmp .eq .W32 hi (.lit 0), true) && l.conds.contains (leS (.load 5 16 8) e, true)) ||
-    l.conds.contains (leS (.load 5 16 8) (loIx e), true) || l.conds.contains (leS (.load 5 40 8) hi, true)
-
 /-- **A leaf of a lookup's walk** from `A`: the next index `e`, its high half `hi`, `gpow`'s length `ln`. -/
 def lkLeaf (A : Cut2) (K : List (Sym × Val)) (e hi ln : Sym) (N : Nx) (l : Leaf) : Bool :=
   match l.stop with
   | .call _ r => l.conds.contains (onceS, true) && Nat.beq A.ret r
   | .at n =>
-    (stops.contains n && tblStop e hi l) ||
+    (stops.contains n && tblStop e hi l.conds) ||
     (Nat.beq n N.G.i && (l.conds.contains (leS ln e, false) || l.conds.contains (gtS ln e, true)) &&
       rowEdgeOk (kσ A N.G l.S) A N.G l.S && valsOk (kσ A N.G l.S) K N.tG &&
       sv (kσ A N.G l.S) 28 == wordS (.var 43) e) ||
@@ -249,30 +245,6 @@ theorem table_at (hJ : Start J) {A : Cut2} (hcA : RCut A) {g g' : Nat → BitVec
     rw [this]
     exact congrArg some (toBytes_getElem _ (by rw [length_toBytes]; exact hu))
 
-/-- `TABLES`' tables have `2 ^ 16` words. -/
-theorem table_len (hJ : Start J) {A : Cut2} (hcA : RCut A) {g : Nat → BitVec 64} {st : MachineState}
-    (hC : Common J g st.data) {kk : Nat} (hk : kk < 2) :
-    (A.envAt k g st.data).load 5 (24 * kk + 16) 8 = BitVec.ofNat 64 (2 ^ 16) := by
-  obtain ⟨hmem, hb, -⟩ : FillTables .keccak J.y J.a J.tb J.m0.dmem := hJ.pre.2.1.2.2.2.2.2.2.2.2.1
-  obtain ⟨-, -, -, h3 | ⟨-, hbs⟩⟩ := hmem
-  · exact absurd (h3.2.symm.trans hb) (by decide)
-  obtain ⟨buf, cap, -, -, hl, -⟩ := hbs kk hk
-  have hl' : UsizeAt J.m0.dmem (off (addrOf gPowTablesLabel) (24 * kk + 16)) (BitVec.ofNat 64 (2 ^ 16)).toNat := hl
-  have hu : UsizeAt st.data.dmem (off (addrOf gPowTablesLabel) (24 * kk + 16)) (BitVec.ofNat 64 (2 ^ 16)).toNat :=
-    usizeAt_agree hl' fun i hi => by
-      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact BlockMem.reads hJ.pre hJ.s8 hC.1.1 (.inl (fillReads_of_T56 (inRange_off _ (by omega))))
-  exact tables_load hcA.k (hC.2.2 22 (by decide)) hu rfl
-
-omit [Host] in
-/-- The test `x / 2^16 = 0` on the high half. -/
-theorem hi0_eval [Kraken.Labels] {env : Env} {hi : Sym} {x : Nat} (hh : hi.eval env = BitVec.ofNat 64 (x / 2 ^ 16))
-    (hlt : x < 2 ^ 32) (h : (SBool.cmp .eq .W32 hi (.lit 0)).eval env = true) : x < 2 ^ 16 := by
-  simp only [SBool.eval, Sym.eval, hh, CmpOp.apply, low, Width.bits, beq_iff_eq] at h
-  have := congrArg BitVec.toNat h
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
-  omega
-
 /-- **A leaf of a lookup's walk at a cut of the next lookup**, given that cut's regions from 25 on and its word. -/
 theorem look_to (hJ : Start J) {A B : Cut2} (hcA : RCut A) (hcB : RCut B)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
@@ -349,7 +321,7 @@ theorem look_step (hJ : Start J) {A : Cut2} {i : Nat}
     leCond_eval hlnv hev hsz (by omega)
   have hgt : (gtS ln e).eval (A.envAt k g st.data) = decide (J.ix j N.i < J.a.gpow.size) :=
     gtCond_eval hlnv hev hsz (by omega)
-  refine hwalk (allOf_of_forall fun l hl => ?_) (allOf_of_forall fun l hl st' ⟨hm, hc, hs⟩ => ?_)
+  refine hwalk (allOf_of_forall fun l hl => ?_) (allOf_of_forall fun l hl st' ⟨hm, hc0, hs⟩ => ?_)
   · have h := List.all_eq_true.mp hall l hl
     unfold lkLeaf at h
     split at h
@@ -362,7 +334,7 @@ theorem look_step (hJ : Start J) {A : Cut2} {i : Nat}
       trivial
     · cases h
   · have h := List.all_eq_true.mp hall l hl
-    have hc : ∀ c ∈ l.conds, c.1.eval (A.envAt k g st.data) = c.2 := fun c hm => mem_of_allOf hc hm
+    have hc : ∀ c ∈ l.conds, c.1.eval (A.envAt k g st.data) = c.2 := fun c hm => mem_of_allOf hc0 hm
     unfold lkLeaf at h
     split at h
     · simp only [Bool.and_eq_true, List.contains_iff_mem] at h
@@ -376,23 +348,8 @@ theorem look_step (hJ : Start J) {A : Cut2} {i : Nat}
       simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq, beq_iff_eq, List.contains_iff_mem] at h
       rcases h with ((⟨-, hts⟩ | ⟨⟨⟨⟨rfl, hcd⟩, hed⟩, hv⟩, h28⟩) | ⟨⟨⟨⟨⟨rfl, hcd⟩, h16⟩, hed⟩, hv⟩, h28⟩) |
         ⟨⟨⟨⟨⟨rfl, hcd⟩, hed⟩, hv⟩, h28⟩, h29⟩
-      · exfalso
-        have l0 : (Sym.load 5 16 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 16) :=
-          table_len hJ hcA hR.com (kk := 0) (by decide)
-        have l1 : (Sym.load 5 40 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 16) :=
-          table_len hJ hcA hR.com (kk := 1) (by decide)
-        have hlo : (loIx e).eval (A.envAt k g st.data) = BitVec.ofNat 64 (J.ix j N.i % 2 ^ 16) :=
-          BitVec.eq_of_toNat_eq (by rw [loIx_eval hev, BitVec.toNat_ofNat,
-            Nat.mod_eq_of_lt (a := J.ix j N.i % 2 ^ 16) (by omega)])
-        simp only [tblStop, Bool.or_eq_true, Bool.and_eq_true, List.contains_iff_mem] at hts
-        rcases hts with (⟨h0, h1⟩ | h1) | h1
-        · have h16 := hi0_eval hhv hlt (hc _ h0)
-          have := of_decide_eq_true ((leCond_eval l0 hev (by decide) (by omega)).symm.trans (hc _ h1))
-          omega
-        · have := of_decide_eq_true ((leCond_eval l0 hlo (by decide) (by omega)).symm.trans (hc _ h1))
-          omega
-        · have := of_decide_eq_true ((leCond_eval l1 hhv (by decide) (by omega)).symm.trans (hc _ h1))
-          omega
+      · obtain ⟨l0, l1⟩ := tables_lens (k := k) (st := st) hJ.pre hJ.s8 hcA.k (hR.com.2.2 22 (by decide)) hR.com.1.1
+        exact (tbl_dead l0 l1 hev hhv hlt hc0 hts).elim
       · -- `gpow[x]`'s load
         have hx' : J.ix j N.i < J.a.gpow.size := by
           rcases hcd with hcd | hcd

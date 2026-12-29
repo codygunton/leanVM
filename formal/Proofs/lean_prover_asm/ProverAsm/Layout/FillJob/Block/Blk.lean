@@ -27,7 +27,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows FillCtx)
 @[expose] public section
 
 /-- The block: the runtime's contracts, the stack's size, the job (its environment, arguments and `TABLES`' buffers),
-task `t`, the start `m0`. -/
+task `t`, the start `m0`, the stops `Stp` its run may end at. -/
 structure Blk where
   rt : Runtime
   S : Nat
@@ -36,6 +36,7 @@ structure Blk where
   tb : List (BitVec 64 × Nat)
   t : Nat
   m0 : MachineData
+  Stp : MachineState → Prop
 
 namespace Blk
 
@@ -72,6 +73,9 @@ abbrev tr [Host] : MachineState → (MachineState → Prop) → Prop := RunStepI
 theorem lift [Host] (s : MachineState) (P : MachineState → Prop) (h : step1Acc (B.Rd sh) (B.Wr sh) Host.exe s P) :
     B.tr sh s P := .inl (step1Acc_iff.mp h)
 
+/-- What the block's stops hold. -/
+abbrev Stops [Kraken.Labels] : Prop := FillStop B.a.trace B.a.prog B.Stp
+
 /-- The buffer's address. -/
 abbrev bufA : BitVec 64 := rspOf B.m0 + BitVec.ofNat 64 sh.bufOff
 
@@ -98,11 +102,10 @@ def Gh (g : Nat → BitVec 64) : Prop :=
   g 18 = B.y.clo ∧ g 19 = B.y.cs ∧ g 20 = B.y.ctx ∧ g 21 = off B.y.ta (traceRowsOff sh.kind) ∧
     g 22 = addrOf gPowTablesLabel
 
-/-- **The end or a stop**: at the piece's end (`tl`, of the code placed at `k`) with `FillBlockPost`, or at a stop
-entry. -/
+/-- **The end or a stop**: at the piece's end (`tl`, of the code placed at `k`) with `FillBlockPost`, or at a stop. -/
 def Done [Host] (k tl : Nat) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + tl) ∧
-    FillBlockPost B.S sh.frameSize sh.bufOff sh.keep sh.regs sh.kind B.a B.t B.m0 st.data) ∨ AtStop st
+    FillBlockPost B.S sh.frameSize sh.bufOff sh.keep sh.regs sh.kind B.a B.t B.m0 st.data) ∨ B.Stp st
 
 /-- **The facts at a row's head.** -/
 def AtLoop (g : Nat → BitVec 64) (d : MachineData) : Prop := Gh sh B g ∧ Com sh B d ∧ ∃ j, RowF sh B j g d

@@ -30,13 +30,13 @@ abbrev AtC (sh : Shape) (B : Blk) (k : Nat) (c : Cut2) (P : (Nat → BitVec 64) 
 
 /-- **From a site's start**, through its cuts: `gpow[x]`'s load, or past the `Once` word (`c_step`) `TABLES[0][x]`'s
 load or past `clmul`'s call; each with the site's value reaches `Q`, which holds at a stop. -/
-theorem site_run {Bg Bc Bl Br : Cut2} {s : Nat} {Q : MachineState → Prop} (hQ : ∀ st, AtStop st → Q st)
+theorem site_run {Bg Bc Bl Br : Cut2} {s : Nat} {Q : MachineState → Prop} (hQ : ∀ st, B.Stp st → Q st)
     (hG : ∀ g' st, AtC sh B k Bg (AtSite sh K B s 0) g' st → g' 26 = g 26 → Eventually (B.tr sh) Q st)
-    (hC : ∀ g' st, AtC sh B k Bc (AtSite sh K B s 1) g' st → Eventually (B.tr sh) (fun st' => AtStop st' ∨ ∃ g'',
+    (hC : ∀ g' st, AtC sh B k Bc (AtSite sh K B s 1) g' st → Eventually (B.tr sh) (fun st' => B.Stp st' ∨ ∃ g'',
       (AtC sh B k Bl (AtSite sh K B s 4) g'' st' ∨ AtC sh B k Br (AtSite sh K B s 3) g'' st') ∧ g'' 26 = g' 26) st)
     (hL : ∀ g' st, AtC sh B k Bl (AtSite sh K B s 4) g' st → g' 26 = g 26 → Eventually (B.tr sh) Q st)
     (hR : ∀ g' st, AtC sh B k Br (AtSite sh K B s 3) g' st → g' 26 = g 26 → Eventually (B.tr sh) Q st)
-    (h : AtStop st ∨ SiteIn sh K B k s Bg Bc g st) : Eventually (B.tr sh) Q st := by
+    (h : B.Stp st ∨ SiteIn sh K B k s Bg Bc g st) : Eventually (B.tr sh) Q st := by
   rcases h with h | ⟨g', h | h, h26⟩
   · exact .done _ (hQ _ h)
   · exact hG g' st h h26
@@ -54,10 +54,10 @@ theorem SiteIn.rebase {Bg Bc : Cut2} {s : Nat} {g' : Nat → BitVec 64} (h26 : g
 
 /-- **From site 1's start to site `n`'s**, given each site's run to the next's. -/
 theorem sites_run {gC cC : Nat → Cut2} {n : Nat}
-    (hs : ∀ s, 1 ≤ s → s < n → ∀ st, (AtStop st ∨ SiteIn sh K B k s (gC s) (cC s) g st) →
-      Eventually (B.tr sh) (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st) :
-    ∀ s, 1 ≤ s → s ≤ n → ∀ st, (AtStop st ∨ SiteIn sh K B k 1 (gC 1) (cC 1) g st) →
-      Eventually (B.tr sh) (fun st' => AtStop st' ∨ SiteIn sh K B k s (gC s) (cC s) g st') st := by
+    (hs : ∀ s, 1 ≤ s → s < n → ∀ st, (B.Stp st ∨ SiteIn sh K B k s (gC s) (cC s) g st) →
+      Eventually (B.tr sh) (fun st' => B.Stp st' ∨ SiteIn sh K B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st) :
+    ∀ s, 1 ≤ s → s ≤ n → ∀ st, (B.Stp st ∨ SiteIn sh K B k 1 (gC 1) (cC 1) g st) →
+      Eventually (B.tr sh) (fun st' => B.Stp st' ∨ SiteIn sh K B k s (gC s) (cC s) g st') st := by
   intro s h1 hn
   induction s, h1 using Nat.le_induction with
   | base => exact fun st h => .done _ h
@@ -82,15 +82,15 @@ theorem RowNext.rebase {tl : Nat} {Bl : Cut2} {g' : Nat → BitVec 64} (h : RowN
 next site's start (`hN`), and from site `n`'s value to the end or the next row's head (`hL`). -/
 theorem row_sites {gC cC loC rC : Nat → Cut2} {n tl : Nat} {Bl : Cut2} (hn : 1 ≤ n)
     (hC : ∀ s, 1 ≤ s → s ≤ n → ∀ g st, AtC sh B k (cC s) (AtSite sh K B s 1) g st →
-      Eventually (B.tr sh) (fun st' => AtStop st' ∨ ∃ g', (AtC sh B k (loC s) (AtSite sh K B s 4) g' st' ∨
+      Eventually (B.tr sh) (fun st' => B.Stp st' ∨ ∃ g', (AtC sh B k (loC s) (AtSite sh K B s 4) g' st' ∨
         AtC sh B k (rC s) (AtSite sh K B s 3) g' st') ∧ g' 26 = g 26) st)
     (hN : ∀ s, 1 ≤ s → s < n → ∀ g st, AtVal sh K B k gC rC loC s g st → Eventually (B.tr sh)
-      (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st)
+      (fun st' => B.Stp st' ∨ SiteIn sh K B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st)
     (hL : ∀ g st, AtVal sh K B k gC rC loC n g st → Eventually (B.tr sh) (RowNext sh B k tl Bl g) st)
-    (h : AtStop st ∨ SiteIn sh K B k 1 (gC 1) (cC 1) g st) : Eventually (B.tr sh) (RowNext sh B k tl Bl g) st := by
+    (h : B.Stp st ∨ SiteIn sh K B k 1 (gC 1) (cC 1) g st) : Eventually (B.tr sh) (RowNext sh B k tl Bl g) st := by
   refine (sites_run (gC := gC) (cC := cC) (n := n) (fun s h1 hs st h => ?_) n hn le_rfl st h).bindR fun st4 h4 => ?_
   · have next : ∀ {g' st}, AtVal sh K B k gC rC loC s g' st → g' 26 = g 26 → Eventually (B.tr sh)
-        (fun st' => AtStop st' ∨ SiteIn sh K B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st :=
+        (fun st' => B.Stp st' ∨ SiteIn sh K B k (s + 1) (gC (s + 1)) (cC (s + 1)) g st') st :=
       fun h h26 => (hN s h1 hs _ _ h).monoR fun _ h => h.imp_right (SiteIn.rebase h26)
     exact site_run (fun _ h => .inl h) (fun _ _ h => next (.inl h)) (hC s h1 (by omega))
       (fun _ _ h => next (.inr (.inr h))) (fun _ _ h => next (.inr (.inl h))) h

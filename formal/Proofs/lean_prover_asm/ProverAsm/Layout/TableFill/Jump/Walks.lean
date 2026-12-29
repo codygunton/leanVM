@@ -14,7 +14,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill3
 # `JumpTable::fill`: the walks of the windows' checks (`Layout.TableFill.Jump.Cuts`)
 
 The entry's walk to the head (`wE_0`, under `σE`), the head's walk by `WinSite`'s checker (`headWalk`): every
-panic site a window's walk reaches is one `Entry` refutes (`panics`), none a stop (`stops` empty). The windows'
+panic site a window's walk reaches is one `Entry` refutes (`panics`). The windows'
 walks (`wOk`) are in `WalksA` and `WalksB`, the walks from the checks' end in `WalksC`, each module small enough for one
 build worker.
 -/
@@ -51,7 +51,6 @@ def W : WinSite where
     | 12 => [(132, .reg .r9)]
     | 13 => [(133, .ptr 2 0)]
     | _ => []
-  stops := []
   panics := [534, 541, 546]
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .sub .W64 (.load 1 24 8) (.lit 18446744073709551488)), (65, .load 1 32 8),
