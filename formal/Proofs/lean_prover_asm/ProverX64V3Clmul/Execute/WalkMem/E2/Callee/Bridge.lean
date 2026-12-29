@@ -176,7 +176,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.of_gpow (P : MemCall
       keep p (.inl ⟨r, hR0 (List.mem_cons_of_mem _ hr), hp⟩) hoff.1 hoff.2
   -- The links' static empty group.
   have hE0 : hm.t.mask = 0 → NoWrap hm.ctrl 16 ∧ BytesAt m.dmem hm.ctrl (List.replicate 16 0xFF) ∧
-      NotOwned σ [(hm.ctrl, 16)] ∧ GotApart hm.ctrl 16 ∧
+      NotOwned σ [(hm.ctrl, 16)] ∧ (GotApart hm.ctrl 16 ∧ hm.ctrl = addrOf SegRun.Args.emptyGroupLabel) ∧
       ∀ r ∈ memRegions ma hm x, Apart hm.ctrl 16 r.1 r.2 := fun h0 ↦ by
     obtain ⟨hw1, hw2⟩ := links_words H.full
     exact H.empty.1 hm.ctrl hw1 (by rw [← h0]; exact hw2)

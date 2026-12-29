@@ -185,7 +185,7 @@ theorem emptyGroup (h : RoHere σ n bl tb m) (hI : SegRunImage m.dmem) {ma : Bit
   have hg := emptyGroup_mem
   have hm := mem_segRo hg
   refine ⟨h.noWrap _ hm, (hI.segRo.2.2.1 _ List.mem_cons_self).1, fun p ⟨r, hr, hq⟩ ↦ ?_,
-    h.got _ (List.mem_append_left _ hg), fun r hr ↦ ?_⟩
+    ⟨h.got _ (List.mem_append_left _ hg), rfl⟩, fun r hr ↦ ?_⟩
   · rw [List.mem_singleton] at hr
     exact h.own p ⟨_, hm, hr ▸ hq⟩
   · rcases hrs r hr with rfl | ⟨h0, h3⟩

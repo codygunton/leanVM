@@ -195,7 +195,8 @@ theorem SwapRun.pre0 (R : SwapRun rt n σ σ' ma hm x Wm old new keep m m')
     rwa [add_sub_toNat'] at this
   have hempty : hm.t.mask = 0 → NoWrap hm.ctrl 16 ∧
       BytesAt m'.dmem hm.ctrl (List.replicate 16 0xFF) ∧ NotOwned σ' [(hm.ctrl, 16)] ∧
-      GotApart hm.ctrl 16 ∧ ∀ r ∈ memRegions ma hm' x', Apart hm.ctrl 16 r.1 r.2 := fun h0 ↦ by
+      (GotApart hm.ctrl 16 ∧ hm.ctrl = addrOf SegRun.Args.emptyGroupLabel) ∧
+      ∀ r ∈ memRegions ma hm' x', Apart hm.ctrl 16 r.1 r.2 := fun h0 ↦ by
     obtain ⟨hnw, hby, -, hgot, hap⟩ := P.emptyGroup h0
     have hok : ∀ p, InRange hm.ctrl 16 p →
         ¬ σ.own p ∧ (m.dmem.get? p).isSome ∧ ¬ InRegions old p := fun p hp ↦
