@@ -82,7 +82,8 @@ def onceRd [Kraken.Labels] (m : MachineData) : List HeapBlock := [(reg m .rsi, 2
 R9, the flag in the byte at `8(%rsp)`): `ExecuteWithPre`'s arguments, the `Vec` of length `0` with any capacity, its
 buffer not null, 8-byte aligned, live; what the call writes apart from each other and from what it reads; the program's
 and the witness's blocks off what it writes and off the `Vec`'s buffer; the program off the runtime's GOT slots; the
-shared memory `H`; `SegCall`, and `SegReads` for the program and the public input.
+shared memory `H`; `SegCall`, and `SegReads` for the program and the public input; the call's stack and the `Vec` have no `SrcByte` of
+`m0` (`notSrc`), so no live block has a byte of them.
 
 `align`: the code stores its frame's vectors with aligned moves (179548, `vmovaps %xmm0, 112(%rsp)`), and the set-ups of
 `TOPOLOGY` and `POOL` and `drain` ask the same of their calls. That the program is `start`'s on `x`, so that each hint's
@@ -117,6 +118,7 @@ structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop
   run : SegCall Z σ0 m0 S (onceWr m) σ m
   reads : SegReads Z σ0 m0 (onceRd m)
   held : HeldIn Z σ0 m0 σ H
+  notSrc : ∀ q, scratchRet m S q ∨ InRange (reg m .r9) 24 q → ¬ SrcByte σ0 m0 q
 
 /-- `execute_once`'s postcondition: `SharedStep`, the slot, the `Vec` and its buffer written, the buffer and the named
 blocks of the shared memory perhaps freed; a result `o` with lanes `ks` that `R` allows, in the slot and in the `Vec`;

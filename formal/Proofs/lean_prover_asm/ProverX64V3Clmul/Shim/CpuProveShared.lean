@@ -36,7 +36,7 @@ theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed Pr
     (hsh : SharedAt (readyVocab tb cell off σs ms) S σ0 H0
       [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem)
-    (hZ : ∀ q, scratchRet m0 S q → Z q)
+    (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hrun : ∀ program, OnceRuns C R x program)
     {Stp : MachineState → Prop} (hStp : ∀ st, AtAllocFailure st → Stp st)
@@ -54,7 +54,7 @@ theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed Pr
         CpuProvePost C x program ρ (reg m0 .rdi) (view σ0 H0 (outKept σ0 m0 H0)) m0
           (view σ' H' (outKept σ0 m0 H0)) st.data.dmem) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
-  cpu_prove_shared hp hpre hsh hin hu hZ hO hStp (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo)
+  cpu_prove_shared hp hpre hsh hin hu hl hZ hO hStp (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo)
     hpe hmc hfree hS
 
 end

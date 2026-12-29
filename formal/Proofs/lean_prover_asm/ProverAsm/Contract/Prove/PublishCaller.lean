@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 /-!
 # What Prove's own call of `cpu::prove` gives the published run
 
-`publish_premises`: `prove_to_cpu_prove` ends at the call of `cpu::prove` with `SharedCall` and `ProgramApart`. They give the premises of `publish_run` on the shared memory and on
-the program's 216 bytes, for the shared memory's state since that call.
+`publish_start`: `prove_to_cpu_prove` ends at the call of `cpu::prove` with `SharedCall` and `ProgramApart`. They give `PublishStart`, the premise of `publish_run`, for a rate
+that `cpu::prove` takes.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -16,11 +16,12 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Model.End (HeapBlock ProgramRepr)
+open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim (ProgramApart CpuProvePre)
 
 public section
 
-variable [Kraken.Labels] {tb cell : BitVec 64} {off S : Nat} {σs σ : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {PR : ProgramRepr} {rt : Runtime}
+variable [Kraken.Labels] {tb cell : BitVec 64} {off S : Nat} {σs σ : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {rt : Runtime}
   {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
 
 /-- **The ready state counts the threads' steps from any later state of the same run.** -/
@@ -28,20 +29,44 @@ theorem vocab_restart (h : (readyVocab tb cell off σs ms).Sh.At σ m.dmem H) : 
   obtain ⟨M, t, hv, hH⟩ := vocab_iff.1 h
   exact vocab_iff.2 ⟨M, t, { hv with thr := ThreadsStep.refl }, hH⟩
 
-/-- **The premises of the published run that no clause of `CpuProvePre` says**, at Prove's call of `cpu::prove`: the shared memory's state since the call, off the image's fixed
-bytes and off the inputs' blocks; the program's bytes in no live block and off the result's slot. -/
-theorem publish_premises (hpre : CpuProvePre PR rt S σ x program bl ρ m) (h : SharedCall PR tb cell off σs ms H S σ program bl m) (ha : ProgramApart bl m)
-    (hl : ∀ q, InRange (reg m .rsi) 216 q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
-    SharedAt (readyVocab tb cell off σ m) S σ H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)] m ∧ InputsOff PR H (fun _ ↦ False) S σ program bl m ∧
-      (∀ q, HeldMem σ H q → ¬ InRegions proveImage.fixed q) ∧ (∀ q, InRange (reg m .rsi) 216 q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧
-      ∀ q, InRange (reg m .rsi) 216 q → ¬ InRange (reg m .rdi) 296 q := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hobj, -⟩ := hpre
-  exact ⟨⟨vocab_restart h.shared.1, h.shared.2⟩, h.inputs, fun q hq ↦ h.off q (.inr hq), hl, fun q hq hx ↦
-    Fragment.not_apart (hobj (reg m .rsi, 216) (by simp)).2.1 (hobj (reg m .rdi, 296) (by simp)).2.1 hq hx ha.res⟩
+/-- **The published run's start at Prove's call of `cpu::prove`.** `hpath`: the linker places `hashmap_random_keys`' path string at an address other than `0`. -/
+theorem publish_start (hpre : CpuProvePre shimRepr rt S σ x program bl ρ m) (h : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S σ program bl m)
+    (ha : ProgramApart bl m) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hpath : addrOf hrkPathError ≠ 0) :
+    PublishStart rt tb off S x program bl ρ σ H m := by
+  obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobj, hgot, -⟩ := id hpre
+  have himg : ∀ r ∈ imageRegions proveImage tb, Mapped m.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun σ S 0 (fun _ ↦ False) 0 0 m q := fun r hr ↦
+    (List.mem_append.mp hr).elim (h.image.held.held r) (h.image.held.cells r)
+  have hin : ∀ {q}, InRange (reg m .rsi) 216 q → ¬ InRange (reg m .rdi) 296 q := fun hq hx ↦
+    Fragment.not_apart (hobj (reg m .rsi, 216) (by simp)).2.1 (hobj (reg m .rdi, 296) (by simp)).2.1 hq hx ha.res
+  exact {
+    pre := hpre
+    rate := hρ
+    shared := ⟨vocab_restart h.shared.1, h.shared.2⟩
+    inputs := h.inputs
+    image := {
+      sub := setup_sub_prove
+      link := h.image.imageLink hpath
+      file := h.image.file
+      loader := h.image.loader
+      image := fun r hr ↦ ⟨(himg r hr).1, fun q hq ↦ ⟨((himg r hr).2 q hq).1, ((himg r hr).2 q hq).2.1⟩⟩
+      hole := h.hole
+      stk := fun q hq ⟨r, hr, hx⟩ ↦ ((himg r hr).2 q hx).2.2 (.inr (.inr (.inr hq))) }
+    objs := fun o ho q hq ⟨r, hr, hx⟩ ↦ by
+      rcases List.mem_append.mp hr with hr | hr
+      · rcases List.mem_append.mp hr with hr | hr
+        · exact h.off q (.inl (.inr ⟨o, ho, hq⟩)) ⟨r, hr, hx⟩
+        · exact (h.shared.2 q (.inl (image_shared h.image.loader.scratch h.shared.1 ⟨r, List.mem_append_left _ hr, hx⟩))).2 o ho hq
+      · exact (h.shared.2 q (.inl (image_shared h.image.loader.scratch h.shared.1 ⟨r, List.mem_append_right _ hr, hx⟩))).2 o ho hq
+    stack := stackOff_of_bytes hrt fun q hq ↦ h.live q (.inl hq)
+    got := hgot.2
+    fixed := fun q hq ↦ h.off q (.inr hq)
+    prog := fun q hq ↦ h.live q (.inr ⟨(reg m .rsi, 216), by simp, hq⟩)
+    result := fun _ ↦ hin
+    input := fun q hq ↦ h.live q (.inr ⟨(reg m .r8, 48), by simp, hq⟩) }
 
 end
 
 #guard_axioms vocab_restart
-#guard_axioms publish_premises
+#guard_axioms publish_start
 
 end ProverAsm.Contract.Prove.EntryImage

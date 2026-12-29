@@ -42,7 +42,7 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop}
     {Stp' : ι → List HeapBlock → List HeapBlock → MachineState → Prop} {XR' : ι → ExecRepr Trace Block}
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
-    {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) (hex : ExecuteWithFromAnd Ex Stp σ0 m0 PR C XR rt Sc x)
+    {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 m →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :

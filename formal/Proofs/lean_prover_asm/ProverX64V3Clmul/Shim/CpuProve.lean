@@ -103,15 +103,6 @@ it. -/
 def FromEntry (σ0 : RtState) (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop :=
   KeptOff σ0.own m0.dmem m.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ (m0.dmem.get? a).isNone
 
-/-- `execute_with`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry`. The run
-may also end in `Stp`. -/
-def ExecuteWithFrom [Host] (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
-    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m → Eventually (step1 Host.exe)
-    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      ExecuteWithPostM C XR rt S σ x program m st.data) ∨ Stp st)
-    ⟨m, Kraken.label! executeWithLabel⟩
-
 /-- **The call of `execute_with`** at `m` in the run of `cpu::prove` from `m0`: its stack, its arguments, and the memory written since the entry, which is on the
 call's stack. -/
 structure ExecuteCall (S : Nat) (m0 m : MachineData) : Prop where
@@ -122,6 +113,16 @@ structure ExecuteCall (S : Nat) (m0 m : MachineData) : Prop where
   r8 : reg m .r8 = reg m0 .r8
   same : ∀ a, ¬ scratchRet m0 S a → m.dmem.get? a = m0.dmem.get? a
   kept : Kept m0.dmem m.dmem
+
+/-- `execute_with`'s contract for its call in the run of `cpu::prove` from `m0`: at the entry also `FromEntry` and
+`ExecuteCall`, where `S0` is the stack of the call of `cpu::prove`. The run
+may also end in `Stp`. -/
+def ExecuteWithFrom [Host] (S0 : Nat) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+    (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m ∧ ExecuteCall S0 m0 m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      ExecuteWithPostM C XR rt S σ x program m st.data) ∨ Stp st)
+    ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- `ExecuteWithPostM` with one more fact `B` of the run's blocks and the lanes'. -/
 def ExecuteWithPostB [Kraken.Labels] (B : List HeapBlock → List HeapBlock → Prop) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
@@ -139,9 +140,9 @@ def ExecuteWithPostB [Kraken.Labels] (B : List HeapBlock → List HeapBlock → 
         (fun k ↦ fieldOf m'.dmem res (k + 1)) m'.dmem (.error (.execution e)) ebl
 
 /-- `ExecuteWithFrom` with one more fact `Ex` of the call (the program's blocks, its state), its return and the blocks that it hands out. -/
-def ExecuteWithFromAnd [Host] (Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
+def ExecuteWithFromAnd [Host] (S0 : Nat) (Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop) (Stp : MachineState → Prop) (σ0 : RtState) (m0 : MachineData) (PR : ProgramRepr)
     (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (x : Input) : Prop :=
-  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m → Eventually (step1 Host.exe)
+  ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧ FromEntry σ0 m0 σ m ∧ ExecuteCall S0 m0 m → Eventually (step1 Host.exe)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteWithPostB (Ex bl m st.data) C XR rt S σ x program m st.data) ∨ Stp st)
     ⟨m, Kraken.label! executeWithLabel⟩
@@ -792,7 +793,7 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
 /-- **The entry's walk**: a rate outside `1..=4` returns `InvalidRate`; else the call of
 `execute_with`. -/
 theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop} (hp : Placed code k)
-    (hex : ExecuteWithFromAnd Ex Stp σ0 m0 PR C XR rt Sc x)
+    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
     Eventually (step1 Host.exe) (fun st' ↦ (¬ (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) ∧ Done C rt S σ0 m0 x program st') ∨ Stp st' ∨
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec
@@ -962,9 +963,9 @@ theorem entry_step_and {Ex : List HeapBlock → MachineData → MachineData → 
           rw [e]
           decide
     refine Eventually.mono (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
-      (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m)
+      (Pc := fun m ↦ ExecuteWithPre PR rt Sc σ0 x program bl m ∧ FromEntry σ0 m0 σ0 m ∧ ExecuteCall S m0 m)
       (Qc := fun m m' ↦ ExecuteWithPostB (Ex bl m m') C XR rt Sc σ0 x program m m') (hex σ0 program bl)
-      ⟨hPre, hk1r.off, fun _ h ↦ .inl h⟩ rfl
+      ⟨hPre, ⟨hk1r.off, fun _ h ↦ .inl h⟩, hrsp, hrdi, hr9, hrsi, hr8, hkeep, hk1⟩ rfl
       (σ := []) (res := []) (resM := [(0, 8, 20), (0, 16, 21), (0, 24, 22)]) (p := 4)
       (lim := [(0, 0, frameSize)]) (clim := [(0, 8, 32), (0, 384, 680)]) (cp := [])
       (Rc := fun a ↦ σ0.own a ∨ scratch st1.data Sc a ∨ (st1.data.dmem.get? a).isNone)
@@ -1327,7 +1328,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
 /-- **From the entry to the return of `execute_with`** (directive 23). -/
-theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k) (hex : ExecuteWithFrom Stp σ0 m0 PR C XR rt Sc x)
+theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k) (hex : ExecuteWithFrom S Stp σ0 m0 PR C XR rt Sc x)
     (hS : Sc + frameSize ≤ S) (hpre : CpuProvePre PR rt S σ0 x program bl (reg m0 .r9).toNat m0) :
     Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨ Stp st' ∨
       ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP (fun _ _ ↦ True) XR C rt σ0 m0 x program 384) g' st' (rtRel σ0.own))

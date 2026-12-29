@@ -362,7 +362,7 @@ theorem cpu_prove_freed_from [Host] {Trace Block : Type} {k : Nat} (hp : Placed 
     {rt : Runtime} {S Sc : Nat} {x : Input} {σ0 : RtState} {m0 : MachineData}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) {Stp : MachineState → Prop}
-    (hex : ExecuteWithFrom Stp σ0 m0 PR C XR rt Sc x)
+    (hex : ExecuteWithFrom S Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ProveExecutionFrom Stp σ0 m0 PR C XR rt Sc x program bl ρ) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧

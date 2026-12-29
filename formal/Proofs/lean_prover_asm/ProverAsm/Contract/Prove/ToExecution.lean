@@ -108,7 +108,7 @@ theorem cpu_prove_to_execution {Stp : MachineState → Prop} {k k' So : Nat} {R 
           st.data.dmem) ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   refine (cpu_prove_shared_or (Z := callMine S m0) (Stp := fun st ↦
       AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨ Stp st) hp hpre hsh.shared
-    hsh.inputs hsh.hole (fun _ ↦ .inl) (fun _ ↦ .inr)
+    hsh.inputs hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr)
     (fun σ H p b m h ↦ (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw hrun hone hSo σ H p b m h).mono
       fun _ h ↦ h.imp_right .inr)
     (fun hg σ e ks ebl kbl hr m h ↦ .done _ (.inr (.inl ⟨rfl, ?_⟩))) hmc hfree hS).mono fun _ h ↦
@@ -128,7 +128,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 - `Final`: Prove returned an error of the input, or an allocation failed;
 - `Stp`, where `execute_once`'s contract may end.
 
-`he` to `hcall` are `prove_to_cpu_prove`'s premises. `hone` is `execute_once`'s contract in each such call of
+`he` to `hoff` are `prove_to_cpu_prove`'s premises. `hone` is `execute_once`'s contract in each such call of
 `cpu::prove`. -/
 theorem prove_to_execution {Trace Block : Type} {Stp : MachineState → Prop} {C : Callees (EntryTypes Trace Block)}
     {XR : ExecRepr Trace Block} {Rel : OnceRel Trace Block} {tb cell : BitVec 64} {off k k' So Sc : Nat}
@@ -138,7 +138,7 @@ theorem prove_to_execution {Trace Block : Type} {Stp : MachineState → Prop} {C
     (hm : ∀ p, M p → (b.m0.dmem.get? p).isSome)
     (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hR : ∀ p, R p → ¬ InHole p)
     (hcall : ∀ q, HeldMem b.σ₀ (sharedMem tb M t) q → ¬ CallByte (frameSize + b.S) 1 R b.buf b.cap b.m0 q)
-    (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
+    (hoff : b.OffStack b.σ₀) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
     (hp' : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (hstart : StartSpecLive shimRepr b.rt b.S)
     (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec shimRepr b.rt b.S) (hrun : ∀ program, OnceRuns C Rel x program)
@@ -154,7 +154,7 @@ theorem prove_to_execution {Trace Block : Type} {Stp : MachineState → Prop} {C
               (fun p ↦ False ∨ HeldMem σ (sharedMem tb M t) p) m st.data ∧ st.data.df = false ∧
             (readyVocab tb cell off b.σ₀ b.m0).Sh.At σ' st.data.dmem H')) ∨ Final C b x st ∨ Stp st)
       ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm hcw hR hcall hp hstart hfree hdrop).bind fun st h ↦ ?_
+  refine (prove_to_cpu_prove (C := C) he himg hh hr hs hm hcw hR hcall hoff hp hstart hfree hdrop).bind fun st h ↦ ?_
   rcases h with ⟨hpc, σ, program, bl, h1, h2, h3, -⟩ | h
   · rw [show st = ⟨st.data, Kraken.label! cpuProveLabel⟩ from by rw [← hpc]]
     refine (cpu_prove_to_execution (C := C) (XR := XR) hp' hpw h2 h3 hrun (hone σ program bl st.data h3) hmc hfree' hSo

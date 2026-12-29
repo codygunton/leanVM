@@ -23,7 +23,7 @@ namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement (AtAllocFailure)
-open ProverAsm.Statement.TranscriptTier (Region VecHdr)
+open ProverAsm.Statement.TranscriptTier (Region VecHdr VecHdrAt)
 open ProverAsm.Model.Execute
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.WalkMem
@@ -54,13 +54,14 @@ def seedState (cp : Compiled) (wit : List (String × List (List E))) (mf : Nat) 
   (pubMem (max (cp.prog.size + 2) mf) (max mf 2) v0 v1, (⟨0, 0, mf, 0, (planNew cp wit).1.streams, fun _ ↦ 0⟩, #[]))
 
 /-- **At the interpreter's call**, the return address after it. `pb`: the plan's buffers; `σ'`, `bl`: the walk's runtime
-and the blocks that the callee owns. For each real runtime `r` behind `σ'` (`RtOpen`) and each environment of the pool
+and the blocks that the callee owns; the walk's state behind the call (`CallBack`), for the caller's `Vec` `hk`. For each real runtime `r` behind `σ'` (`RtOpen`) and each environment of the pool
 (`PoolIn`) the callee's precondition holds. -/
 def AtCalls [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (seg : Bool) (st : MachineState) : Prop :=
   ∃ (d0 : MachineData) (pb : List Region) (σ' : RtState) (bl : List Region),
-    SegIn c d0 st.data ∧ RtPre c.rt c.S σ' st.data ∧ (∀ a, WalkW st.data bl a → ¬ σ'.own a) ∧
+    SegIn c d0 st.data ∧ RtPre c.rt c.S σ' st.data ∧ CallKeep c σ' st.data ∧ (∀ a, WalkW st.data bl a → ¬ σ'.own a) ∧
     (∀ b ∈ pb, b ∈ σ'.live ∧ b ∉ bl) ∧
+    (∃ hk, VecHdrAt c.m0.dmem c.vec hk 0 ∧ CallBack k c hk seg σ' bl st.data) ∧
     if seg then
       (st.pc = Kraken.label! segRunLabel ∧ retOf st.data = Host.addrOf (k + 1230)) ∧
         ∀ {rt : Runtime} {S threads : Nat} {r : RtState} {tb : Option GPowHdr} {Ev : DispatchEnv},
@@ -140,7 +141,7 @@ theorem calls_of_381 (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
       lt := hT }
   have hDs : DispSeg cp c.mf (g 34) [(g 32, 4 * cp.prog.size)]
       (fun d ↦ AtOk d (g 32) cp.prog.size (hmFold cp.prog.size cp.hints cp.hints.length).1) g :=
-    ⟨fun _ h ↦ h, List.mem_singleton_self _, h30, hF.g31, rfl, hF.g45⟩
+    ⟨fun _ h ↦ h, List.mem_singleton_self _, h30, hF.g31, rfl, hF.g45, hF.cap.elim (fun h ↦ by rw [h.1]; exact h.2.2) (·.2)⟩
   have hK := hmFold_fits (nc := cp.prog.size) hcnt
   have hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ (fun _ : BitVec 64 ↦ False) (a + BitVec.ofNat 64 i) :=
     fun _ _ _ _ _ ↦ id
@@ -161,15 +162,15 @@ theorem calls_of_381 (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
     (g 34) cp.hints.length [(g 32, 4 * cp.prog.size)]
   cases seg with
   | true =>
-    refine (to_segRun hpl hS hDs hD hnp hwf hins (Nat.lt_of_le_of_lt hK (by decide)) hmf h0 (by omega) hu h2).mono
-      fun s3 ⟨a1, a2, σ', bl', a3, a4, a7, a5⟩ ↦ .inr ⟨_, pb, σ', bl', a2, a3, a4, a7, a1, ?_⟩
+    refine (to_segRun hpl hS hDs hnp hwf hins (Nat.lt_of_le_of_lt hK (by decide)) hmf h0 (by omega) hu (by omega) h2).mono
+      fun s3 ⟨a1, a2, σ', bl', a3, ak, a4, a7, a8, a5⟩ ↦ .inr ⟨_, pb, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, ?_⟩
     rw [← callState_seed (c := c) (g := g) (E := E) (ph := ph) (pn := pn) (hp := hp)
       (F := EoDone c0 cp.prog.size cp.hints ctrl N g E)]
     exact a5
   | false =>
-    refine (to_walkMem hpl hS hDs hD hwf hins (Nat.lt_of_le_of_lt hK (by decide)) hmf h0 (by omega) hu h2).mono
-      fun s3 ⟨a1, a2, a6, σ', bl', a3, a4, a7, a5⟩ ↦
-        .inr ⟨_, pb, σ', bl', a2, a3, a4, a7, a1, a6, ?_⟩
+    refine (to_walkMem hpl hS hDs hwf hins (Nat.lt_of_le_of_lt hK (by decide)) hmf h0 (by omega) hu (by omega) h2).mono
+      fun s3 ⟨a1, a2, a6, σ', bl', a3, ak, a4, a7, a8, a5⟩ ↦
+        .inr ⟨_, pb, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, a6, ?_⟩
     rw [← callState_seed (c := c) (g := g) (E := E) (ph := ph) (pn := pn) (hp := hp)
       (F := EoDone c0 cp.prog.size cp.hints ctrl N g E)]
     exact a5

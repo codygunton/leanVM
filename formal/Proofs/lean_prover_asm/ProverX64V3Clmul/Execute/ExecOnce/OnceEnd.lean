@@ -43,16 +43,17 @@ abbrev callOf (rt : Runtime) (S : Nat) (σ : RtState) (p : ProverAsm.Model.Shim.
   ⟨rt, S, σ, p.decoded.witness.map (·.1), p.decoded.mainFrame, m⟩
 
 /-- **At the interpreter's call** of the caller's call `c`: `ks` and `ke` are the places of `segments::run` and
-`walk::<Mem>`, `s` the walk's state, `pb` the plan's buffers. -/
+`walk::<Mem>`, `s` the walk's state, `pb` the plan's buffers; at `segments::run`, `D` of the
+callee's blocks, and the precondition for each write set in `W`. -/
 def EndAt [Host] (rt : Runtime) (c : Call) (plan : Plan) (pr : LeanVM.Semantics.LeanIsaProgram)
-    (s : WalkState ProverAsm.Model.Hints.GPow) (W : BitVec 64 → Prop) (S T k ke ks : Nat) (seg : Bool) (r : RtState)
+    (s : WalkState ProverAsm.Model.Hints.GPow) (W : BitVec 64 → Prop) (D : List Region → Prop) (S T k ke ks : Nat) (seg : Bool) (r : RtState)
     (t : Option Hints.GPowHdr) (st : MachineState) : Prop :=
   (rspOf st.data = c.fr.base ∧ reg st.data .rdi = c.fr.base + 216#64 ∧ reg st.data .rsi = c.fr.base + 600#64 ∧
     reg st.data .rdx = c.fr.base + 1496#64 ∧ reg st.data .rcx = c.fr.base + 808#64 ∧ reg st.data .r8 = c.vec) ∧
   NoWrap (reg st.data .rsi) 48 ∧ ∃ pb bl : List Region, (∀ b ∈ pb, b ∈ r.live ∧ b ∉ bl) ∧
     if seg then
       st.pc = Host.addrOf ks ∧ retOf st.data = Host.addrOf (k + 1230) ∧
-        SegRunPre (fixedKit (eoReads c pb) rowsHeld) (topoEnv W) rt S r plan pr T s [] bl t st.data
+        (∀ W' : BitVec 64 → Prop, (∀ q, W' q → W q) → SegRunPre (fixedKit (eoReads c pb) rowsHeld) (topoEnv W') rt S r plan pr T s [] bl t st.data) ∧ D bl
     else
       st.pc = Host.addrOf ke ∧ retOf st.data = Host.addrOf (k + 1250) ∧ reg st.data .r9 = c.fr.base + 88#64 ∧
         WalkMemPre (fixedKit (eoReads c pb) rowsHeld) rt (S + 2448) r plan pr s [] .never bl t st.data
@@ -115,14 +116,15 @@ private theorem walkMem_at (h : Placed ExecuteMem.code ke) :
 
 /-- **`RealCall` in the caller's terms**, for the places `ks`, `ke` of the two callees' labels. -/
 theorem endAt_of {c c' : Call} {cp : Compiled} {wit : List (String × List (List E))}
-    {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {W : BitVec 64 → Prop} {t : Option Hints.GPowHdr} {T : Nat}
+    {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {W : BitVec 64 → Prop} {D : List Region → Prop} {t : Option Hints.GPowHdr} {T : Nat}
+    {Hq : BitVec 64 → Prop}
     {st : MachineState} (ls : Kraken.label! segRunLabel = Host.addrOf ks)
     (le : Kraken.label! ExecuteMem.entryLabel = Host.addrOf ke) (hf : c'.fr.base = c.fr.base)
     (hve : c'.vec = c.vec) (hpr : c'.prog = c.prog)
     (hb : programBlocks c'.m0.dmem c'.prog = programBlocks c.m0.dmem c.prog) (hnw : NoWrap c.fr.base (frameSize + 8))
-    (h : RealCall k c' cp wit (elemsBlocks c.m0.dmem c.wit 0 c.n) pr v0 v1 rt S T W seg r t st) :
-    EndAt rt c (planNew cp wit).1 pr (seedState cp wit c'.mf v0 v1) W S T k ke ks seg r t st := by
-  obtain ⟨d0, pb, bl', hd, hpb, hc⟩ := h
+    (h : RealCall k c' cp wit (elemsBlocks c.m0.dmem c.wit 0 c.n) pr v0 v1 rt S T W D seg r Hq t st) :
+    EndAt rt c (planNew cp wit).1 pr (seedState cp wit c'.mf v0 v1) W D S T k ke ks seg r t st := by
+  obtain ⟨d0, pb, bl', hd, hpb, -, hc⟩ := h
   have e1 : rspOf st.data = c'.fr.base := hd.rsp
   have e2 : reg st.data .rdi = c'.fr.base + 216#64 := hd.rdi
   have e3 : reg st.data .rsi = c'.fr.base + 600#64 := hd.rsi
@@ -154,7 +156,7 @@ theorem tables_same {h0 : HistPre (onceVocab tb cell off σs ms m.dmem).whole σ
 
 /-- **From the entry of `execute_once` to the interpreter's call**, or a stop, in the caller's terms; the plan matches
 the statement's program, and `TABLES` are kept. -/
-theorem seed_end {W : Nat → BitVec 64 → Prop} (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
+theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
     (hks : Placed SegmentsRun.code ks)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms m.dmem).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H
       x p bl seg m)
@@ -174,19 +176,42 @@ theorem seed_end {W : Nat → BitVec 64 → Prop} (hpl : Placed code k) (hke : P
     (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame))
     (htls : TlsGetAddrSpec rt (S + segRunFrame) tb) (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame))
     (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
-    (henv : ∀ V w, EnvLookupP (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }))
-    (hW : ∀ T q, W T q → HeapByte Z σ0 m0 q) :
+    (henv : ∀ w, SameOutside m.dmem w InTopo →
+      EnvLookupP (onceCall (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }))
+    (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
       (GPowTablesAt r st.data.dmem ∧ WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
         ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q →
           st.data.dmem.get? q = m.dmem.get? q) ∧
       EndAt rt (callOf rt (S + segRunFrame) σ p m) (planNew (p.decoded.compiled p.decoded.hints) p.decoded.witness).1
         x.prog (seedState (p.decoded.compiled p.decoded.hints) p.decoded.witness p.decoded.mainFrame x.input.word0
-          x.input.word1) (W T) S T k ke ks seg r t st) ⟨m, Host.addrOf k⟩ := by
+          x.input.word1) (HeapByte Z σ0 m0) (CallShare tb cell off σs ms (EntryWr tb cell off σs ms m.dmem σ H m (· ∈ onceBuf m)) S T r t st.data) S T k ke ks
+        seg r t st) ⟨m, Host.addrOf k⟩ := by
   have hnw := frame_noWrap (entry_of_shared h hsp hv hO hP shimRepr_name).1
   have hn : (p.decoded.witness.map (·.1)).length = p.decoded.witness.length := List.length_map _
-  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec hcap hel hmf hnm hStp hst hD hX hXO hI hfmt hnew htls L hte henv
-    hW).mono fun st a ↦ a.imp_right fun ⟨w, T, r, t, Hq, _, b1, hb, hc⟩ ↦ ⟨T, r, t, tables_same b1 hTa, ?_⟩
+  have hbuf : onceBuf m = [] := (onceBuf_hdr hcap).symm.trans (by simp [VecHdr.block])
+  have hws : ∀ V w, (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) → WitSrc (elemsBlocks m.dmem (reg m .rdx) 0 p.decoded.witness.length) w
+      p.decoded.witness (witWe (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w })) := fun V w keep ↦ by
+    have hlen : ∀ i < p.decoded.witness.length, ∀ b ∈ (reg m .rdx + BitVec.ofNat 64 (48 * i), 48) ::
+        elemBlocks m.dmem (reg m .rdx + BitVec.ofNat 64 (48 * i)), ∀ j < b.2,
+        w.get? (b.1 + BitVec.ofNat 64 j) = m.dmem.get? (b.1 + BitVec.ofNat 64 j) := fun i hi b hb j hj ↦ by
+      refine keep _ fun hx ↦ ?_
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact (names_of (h.preVocab hX) shimRepr_name hi).1.1.2.2.2 j hj (.inr (.inl (.inl hx)))
+      · have hb' := hel b (List.mem_flatMap.mpr ⟨i, List.mem_range'_1.mpr ⟨Nat.zero_le _, by omega⟩, hb⟩)
+        exact (mem_view.mp hb').2 ⟨_, hx, inRange_add hj⟩
+    have e := elems_same h.slice hlen
+    have hsl : ProverAsm.Statement.SliceAt 48 8 shimRepr.witnessElem w (reg m .rdx).toNat p.decoded.witness := ⟨h.slice.1, h.slice.2.1, h.slice.2.2.1, fun i hi ↦ by
+      have h1 := h.slice.2.2.2 i hi
+      have h2 := hlen i hi
+      rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq] at h1 ⊢
+      exact shimRepr.witnessElem_frame h1 (h2 _ (List.mem_cons_self ..)) fun b hb ↦ h2 b (List.mem_cons_of_mem _ hb)⟩
+    rw [← e]
+    exact hn ▸ witSrc_seed (c := onceCall V rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }) (fun b hb ↦ by
+      have hb : b ∈ elemsBlocks w (reg m .rdx) 0 p.decoded.witness.length := hn ▸ hb
+      exact (h.rt.2.2.1.2.2 b (mem_view.mp (hel b (e ▸ hb))).1).2.1) rfl hsl
+  refine (seed_run hpl h hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨hel b hb, hbuf ▸ List.not_mem_nil⟩) hws hmf hnm hStp hst hD hX hXO hI hfmt hnew htls L hte henv
+    hvi).mono fun st a ↦ a.imp_right fun ⟨w, T, r, t, Hq, _, _, b1, hb, _, _, _, hc⟩ ↦ ⟨T, r, t, tables_same b1 hTa, ?_⟩
   rw [← hn] at hc
   exact endAt_of (c := callOf rt (S + segRunFrame) σ p m)
     (c' := onceCall (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) p

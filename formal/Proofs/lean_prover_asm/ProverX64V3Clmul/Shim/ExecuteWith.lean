@@ -513,7 +513,8 @@ theorem once_pre (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : Sc + f
     run := ⟨N.seg, fun q hq ↦ hq.elim (fun h ↦ H.seg.2 q (.inl (hcall q h))) fun ⟨o, ho, h⟩ ↦
       H.seg.2 q ((hwr o ho q h).imp_right fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), h⟩)⟩
     reads := by rw [hR]; exact H.reads
-    held := fun q hq ↦ (N.grow q hq).elim (H.held q) fun h ↦ (H.src_seg h).heap }
+    held := fun q hq ↦ (N.grow q hq).elim (H.held q) fun h ↦ (H.src_seg h).heap
+    notSrc := fun q hq ↦ H.notSrc q (hq.imp (hcall q) fun h ↦ hr9 ▸ h) }
 
 /-- **The state after a call of `execute_once`**, from its contract: what the callee could take or hand out, the
 function could (`Src`). -/
@@ -1122,8 +1123,8 @@ theorem execute_with_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed cod
     {Stp : MachineState → Prop} (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz) (hS : Sc + 672 ≤ S) :
     ExecuteWithShared Stp V PR C XR rt S x Z σz mz := by
-  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5, h6⟩
-  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5, h6⟩
+  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5, h6, h7⟩
   have hS' : Sc + frameSize ≤ S := hS
   have hS1 : frameSize ≤ S := by omega
   rw [show Kraken.label! executeWithLabel = Host.addrOf k from hp.label (j := 0) rfl]

@@ -90,7 +90,7 @@ private theorem perm_swap (M A B P : List Region) : (M ++ A ++ B ++ P).Perm (M +
 
 omit [Host] in
 /-- The function's blocks at 1216 are the objects' and the plan's. -/
-private theorem blk_perm : (fnBlk H mf nc p h pt pg ++ planBufs x lp L E').Perm
+theorem blk_perm : (fnBlk H mf nc p h pt pg ++ planBufs x lp L E').Perm
     (memBlk pt pg ((max mf 2 - 1) / 65536 + 1) h (max (nc + 2) mf) ++ (hsBlk nc p ++ blk1026 x H lp L E')) :=
   perm_swap _ _ _ _
 

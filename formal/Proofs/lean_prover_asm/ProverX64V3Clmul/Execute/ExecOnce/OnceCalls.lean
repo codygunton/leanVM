@@ -266,7 +266,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
     fun s2 a2 ↦ a2.imp_right fun ⟨b1, E, ph, hx, hp, T, hT, ht⟩ ↦ ⟨_, b1, E, ph, _, T, hx, hp, hT, ht⟩
 
 /-- **From the entry of `execute_once` to the interpreter's call**, or a stop. `hX`: the statics and the thread-locals
-are the shared memory's. `henv`: the environment's lookup, at each vocabulary and entry memory. `hSeg`: what the
+are the shared memory's. `henv`: the environment's lookup, at the entry with the dispatch's `TOPOLOGY`. `hSeg`: what the
 calls take of the entry, for the lanes' header and the witness's blocks that `Q` names (`entrySeg_of`,
 `entrySeg_seed`). -/
 theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hpl : Placed code k)
@@ -286,12 +286,15 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
     (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) S) (hnew : ∀ Sh, ExecErrorNewAllocSpec (plainRt rt Sh) S)
     (htls : TlsGetAddrSpec rt S tb) (L : ∀ Sh, OnceLib (plainRt rt Sh) S)
     (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
-    (henv : ∀ V w, EnvLookupP (onceCall V rt S σ (HeldMem σ H) program { m with dmem := w })) :
+    (henv : ∀ w, SameOutside m.dmem w InTopo →
+      EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w })) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x
           program bl seg { m with dmem := w } ∧
         TopologyAt T w ∧ T < 2 ^ 64 ∧ SameOutside m.dmem w InTopo ∧
         Q { m with dmem := w } hk wb ∧
+        EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w }) ∧
+        EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w }) ∧
         AtCalls k (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program
             { m with dmem := w }) (program.decoded.compiled program.decoded.hints)
           program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st) ⟨m, Host.addrOf k⟩ := by
@@ -323,14 +326,16 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
     rw [← e]
     exact h4
   obtain ⟨hk, wb, lq', ops, hb, hS⟩ := hSeg _ _ hout h2
+  have hl : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre (atTopo m s2.data.dmem).dmem) rt S σ (HeldMem σ H) program
+      (atTopo m s2.data.dmem)) := ⟨hsame.area.mpr hD.lab.table, hsame.area.mpr hD.lab.lcpi⟩
   have hc := calls_of_shared (R := fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q)
     (c0 := planCall tb cell off σs ms w0 rt S σ H program m h.histPre) (ctrl := ctrl) (N := N) hpl h2 hsp hv hS
-    hmf (L _) ⟨hsame.area.mpr hD.lab.table, hsame.area.mpr hD.lab.lcpi⟩ hte (henv _ _)
+    hmf (L _) hl hte (henv _ hout)
     (namesOk_of_shared h2 hP) rfl hlq
     (fun d hd ↦ listsAt_events hM (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4))
       (Nat.lt_of_le_of_lt (hmFold_fits hcnt) (by decide))) hd.ev) hx2 hp2
   exact hc.mono fun s3 a3 ↦ a3.elim (fun a3 ↦ .inl (hStp _ (.inl a3))) fun a3 ↦
-    .inr ⟨(atTopo m s2.data.dmem).dmem, T, hk, wb, h2, ht2, hT, hout, hb, a3⟩
+    .inr ⟨(atTopo m s2.data.dmem).dmem, T, hk, wb, h2, ht2, hT, hout, hb, hS.live, hl, a3⟩
 
 #guard_axioms onceStop_ok
 #guard_axioms hintIn_same

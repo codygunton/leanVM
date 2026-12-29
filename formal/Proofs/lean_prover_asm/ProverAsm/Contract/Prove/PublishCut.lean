@@ -112,6 +112,18 @@ theorem callees_one {Block : Type} (e : Execution (EntryTypes RunTrace Block)) (
     serial := by rintro ks' (⟨h, -⟩ | ⟨h, -⟩) <;> cases h }
 
 section
+
+/-- **The live blocks are off the call's stack**, if they have no byte of it. -/
+theorem stackOff_of_bytes [Kraken.Labels] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt n σ m)
+    (hl : ∀ q, scratchRet m n q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) : StackOffLive σ (rspOf m - BitVec.ofNat 64 n) (n + 8) := fun b hb ↦ by
+  obtain ⟨-, hn, -, -, h0, -⟩ := h.2.2.1.2.2 b hb
+  refine Fragment.apart_of_disjoint h0 (Nat.succ_pos _) hn ?_ fun q hq hs ↦ hl q hs b hb hq
+  have h1 := h.1.1
+  have h2 := h.1.2.1
+  have h3 := Fragment.sub_toNat (x := rspOf m) (n := n) h1
+  unfold NoWrap
+  omega
+
 variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc P : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
   {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ0 σ σ' : RtState} {H0 H H' : BitVec 64 → Prop} {m0 m mx : MachineData}
 
@@ -335,7 +347,7 @@ theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPr
   refine (cpu_prove_shared_mid (Z := callMine S m0) (Stp := Stp) (XR := pagedRepr Block) (XR' := pageRepr Block)
     (Stp' := fun P ebl kbl st' ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) → e.unconstrainedReads = [] → st'.pc = Host.addrOf (ke + 69) ∧ ∃ mx σ1 H1, ExecutionArgs m0 mx ∧ At69 mx st'.data ∧
       ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl (withPages e P) ks ebl kbl ρ σ1 H1 mx)
-    hp h.rate hpre hV hin h.image.hole (fun _ ↦ .inl) (fun _ ↦ .inr) (fun p ↦ hC p _ _) (fun ⟨P, hP⟩ ↦ ⟨P, hP⟩) (fun _ _ _ _ _ hl ↦ hl)
+    hp h.rate hpre hV hin h.image.hole (fun q hq b hb hx ↦ h.own.2 hq (.inr (.inr ⟨b, hb, hx⟩))) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun p ↦ hC p _ _) (fun ⟨P, hP⟩ ↦ ⟨P, hP⟩) (fun _ _ _ _ _ hl ↦ hl)
     (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpx (hrun x) hone hSo) (fun P σ1 H1 ebl kbl mx g1 g2 g3 g4 g5 ↦ ?_) hmc hS).mono fun st hst ↦ ?_
   · by_cases hnew : ∀ b ∈ bl, b ∉ ebl ++ kbl
     swap

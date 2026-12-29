@@ -120,7 +120,8 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.change (h : Ex
           rw [none_of_some (hm p)]
           exact h.run.1.hole p hp hn⟩, h.run.2⟩
       reads := h.reads
-      held := h.held }
+      held := h.held
+      notSrc := h.notSrc }
 
 /-- **The names from the entry to the dispatch** hold at the entry. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.sinceTopo {K : BitVec 64 → Prop} (h : ExecuteOncePre V Z σ0 m0 PR rt S σ H x program bl seg m)

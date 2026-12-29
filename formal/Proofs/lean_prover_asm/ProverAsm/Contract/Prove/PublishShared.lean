@@ -79,13 +79,14 @@ variable [Host] {Trace Block : Type} {V : ExecVocab} {PR : ProgramRepr} {C : Cal
   {m0 : MachineData} {S Sc : Nat} {x : Input} {e : Execution (EntryTypes Trace Block)} {ks : Blocks}
 
 /-- **`execute_with`'s contract at the runtime of `cpu::prove`'s walk, with `SharedReturn` of the runtime itself.** -/
-theorem ExecuteWithShared.fromAnd {Stp : MachineState → Prop} (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem)
+theorem ExecuteWithShared.fromAnd {S0 : Nat} {Stp : MachineState → Prop} (hn : ∀ m, CpuProve.ExecuteCall S0 m0 m → ∀ q, scratchRet m S q ∨ InRange (reg m .r9) 24 q → ¬ SrcByte σ0 m0 q)
+    (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots (view σ0 H0 (outKept σ0 m0 H0)) m0.dmem)
     (hC : ∀ program : ProverAsm.Model.Shim.Program, C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
     (h : ExecuteWithShared Stp V PR C XR rt S x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) :
-    CpuProve.ExecuteWithFromAnd (fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt S (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) Stp
+    CpuProve.ExecuteWithFromAnd S0 (fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt S (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) Stp
       (segSt Z (view σ0 H0 (outKept σ0 m0 H0)) m0 (view σ0 H0 (outKept σ0 m0 H0))) m0 PR C XR
       (segRt (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0) S x := by
-  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, hK⟩
+  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12, h13⟩, hK, hcall⟩
   -- the call at `sharedRt`
   obtain ⟨r1, rfl, hr1, hH1, hs1⟩ := rtPre_unseg hu hg0 h1 hK.1 hK.2
   obtain ⟨hc1, hL1⟩ := callerObjs_unseg h12
@@ -108,7 +109,7 @@ theorem ExecuteWithShared.fromAnd {Stp : MachineState → Prop} (hu : HoleUnmapp
   have hun := h14.unview hx
   refine (h r H program bl m ⟨⟨hr, h2, h3, fun b h ↦ (hb b h).1, h5, h6, ⟨wbl, h7, fun b hb ↦ ⟨(hw b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩, hsh,
     ⟨fun b h ↦ (hb b h).2, wbl, h7, fun b hb ↦ ⟨(hw b hb).1, (hw b hb).2, (h7' b hb).2⟩⟩, hun, fun q hq ↦ (hrd q hq).imp_left heapByte_unview,
-    fun q hq ↦ heapByte_unview (hs1.own q (.inr (.inl hq))).heap⟩).mono
+    fun q hq ↦ heapByte_unview (hs1.own q (.inr (.inl hq))).heap, hn m hcall⟩).mono
       fun st ht ↦ ht.imp_left fun ⟨a, b, σ', H', hS, ebl, kbl, e4, ⟨e5, e6⟩, e7⟩ ↦ ?_
   have hS0 : SharedStep V rt S r σ' H H' (fun p ↦ InRange (reg m .rdi) 296 p ∨ InRange (reg m .r9) 24 p)
       (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r m.dmem H b) m st.data := by
@@ -162,7 +163,8 @@ theorem inv_topoed {K P : BitVec 64 → Prop} {σv σ : RtState} {d : DataMem} (
 theorem cpu_prove_shared_mid {ι : Type} {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0)
     (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
-    (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem) (hZ : ∀ q, scratchRet m0 S q → Z q)
+    (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem) (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q)
+    (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hC : ∀ program : ProverAsm.Model.Shim.Program, C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks))
     {Stp : MachineState → Prop} {Stp' : ι → List HeapBlock → List HeapBlock → MachineState → Prop} {XR' : ι → ExecRepr Trace Block}
@@ -192,7 +194,7 @@ theorem cpu_prove_shared_mid {ι : Type} {k : Nat} (hp : Placed ProverX64V3Clmul
     ⟨rtPre_seg hv hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (mem_view.mpr ⟨h4 b hb, hbl b hb⟩), h5, h6,
       ⟨wbl, hw, fun b hb ↦ ⟨mem_seg.mpr (mem_view.mpr ⟨(hw' b hb).1, (hw' b hb).2.1⟩), fun i hi ↦ ((hw' b hb).2.2 i hi).1⟩⟩, h8, h9, h10, hobj', h12⟩
   refine CpuProve.cpu_prove_mid hp hρ hpre' (hC program) hX hLn (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
-    (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (hex.fromAnd hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ ↦ ?_) hmc hS
+    (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (hex.fromAnd (fun _ hc ↦ call_not_src h1 hS hc hl) hu hg hC) (fun i σ ebl kbl m ⟨hm, hk, hc⟩ ↦ ?_) hmc hS
   obtain ⟨r, H, hr1, hr2, hr3, hr4⟩ := execution_unseg hu hg hm hk
   refine hpe i r H ebl kbl m hr1 hr2 hr3 hr4 ⟨hc.rsp, hc.rdi, hc.rdx, hc.rcx, hc.rsi, hc.r8, hc.r9, fun q hq ↦ ?_⟩
   have key : ∀ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q → m.dmem.get? q = m0.dmem.get? q := fun o ho hin ↦ by

@@ -83,12 +83,15 @@ private theorem leaf_keeps (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} 
   have := hq0.2
   omega
 
-/-- **From 1216 to the call of `walk::<Mem>`**, the flag clear (`h175`). -/
+/-- **From 1216 to the call of `walk::<Mem>`**, the flag clear (`h175`); and the state at 1241 with the walk's leaf from it to the call. -/
 theorem to_walk (hp : Placed code k) (he : Entry c) (h175 : g 175 = 0#64) (hM : HeldM c bl M)
     (hA : AtD k c D c1216 (PMem c g0 bl M u h pt pg n used cells) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧
       retOf st'.data = Host.addrOf (k + 1250)) ∧ SegIn c st.data st'.data ∧
-      reg st'.data .r9 = c.fr.base + 88#64 ∧ WordAt st'.data.dmem (c.fr.base + 88#64) 4 0) st := by
+      (reg st'.data .r9 = c.fr.base + 88#64 ∧ WordAt st'.data.dmem (c.fr.base + 88#64) 4 0) ∧
+      ∃ (st1 : MachineState) (g1 : Nat → BitVec 64), (∀ j, g1 j = g j) ∧
+        AtD k c D c1241 (PMem c g0 bl M u h pt pg n used cells) g1 st1 ∧ SegIn c st1.data st'.data ∧
+        Match (c1241.envAt k g1 st1.data) wv1241.S0 st'.data) st := by
   have hrs : c1216.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   have hrs1 : c1241.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   obtain ⟨o0, o1, ⟨w0, w1⟩, ⟨w2, w3⟩, hz⟩ := ok_walk
@@ -99,7 +102,10 @@ theorem to_walk (hp : Placed code k) (he : Entry c) (h175 : g 175 = 0#64) (hM : 
       writesWithin S [(0, 0, 8), (0, 88, 92)] = true → Eventually (step1 Host.exe) (fun st' ↦
         (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st'.data = Host.addrOf (k + 1250)) ∧
           SegIn c st.data st'.data ∧
-          reg st'.data .r9 = c.fr.base + 88#64 ∧ WordAt st'.data.dmem (c.fr.base + 88#64) 4 0) st1 := by
+          (reg st'.data .r9 = c.fr.base + 88#64 ∧ WordAt st'.data.dmem (c.fr.base + 88#64) 4 0) ∧
+          ∃ (st1 : MachineState) (g1 : Nat → BitVec 64), (∀ j, g1 j = g j) ∧
+            AtD k c D c1241 (PMem c g0 bl M u h pt pg n used cells) g1 st1 ∧ SegIn c st1.data st'.data ∧
+            Match (c1241.envAt k g1 st1.data) wv1241.S0 st'.data) st1 := by
     intro S st1 hm hpc ho hw
     obtain ⟨-, f1, r1⟩ := leaf_keeps he hrs hA hm hw (edgeOk2_within ho.1)
     have hB := keep_edge he (A := c1216) (B := c1241) (mA := []) (mB := []) rfl rfl rfl rfl rfl rfl (σ := [])
@@ -113,20 +119,27 @@ theorem to_walk (hp : Placed code k) (he : Entry c) (h175 : g 175 = 0#64) (hM : 
       show (c1241.envAt k _ st1.data).base 0 + BitVec.ofInt 64 (n : Int) = _
       rw [Env.base_eq hreg0, BitVec.ofInt_natCast]
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := call_c1241_0
-    refine .done _ ⟨hpc',
+    have r8 : reg st'.data .r8 = c.vec := ?_
+    have hS : SegIn c st1.data st'.data :=
       { rsp := (at0 (n := 0) g1).trans (BitVec.add_zero _)
-        df := hm'.df.trans hm.df
+        df := hm'.df
         rdi := at0 (n := 216) g2
         rsi := at0 (n := 600) g3
         rdx := at0 (n := 1496) g4
         rcx := at0 (n := 808) g5
-        r8 := ?_
+        r8 := r8
         keeps := k2
+        frame := f2
+        rt := r2 }
+    refine .done _ ⟨hpc',
+      { hS with
+        df := hS.df.trans hm.df
         frame := fun j h1 h2 ↦ (f2 j h1 h2).trans (f1 j h1 h2)
         rt := fun σ' bl hrt ↦
           let ⟨a1, a2⟩ := r1 σ' bl hrt
           let ⟨b1, b2⟩ := r2 σ' bl a1
-          ⟨b1, fun a ha ↦ (b2 a ha).trans (a2 a ha)⟩ }, at0 (n := 88) g7, ?_⟩
+          ⟨b1, fun a ha ↦ (b2 a ha).trans (a2 a ha)⟩ }, ⟨at0 (n := 88) g7, ?_⟩, st1, _, fun _ ↦ rfl, hB, hS, hm'⟩
+    rotate_left
     · rw [show reg st'.data .r8 = _ from hm'.regs .r8 _ g6]
       show (c1241.envAt k _ st1.data).base 4 + BitVec.ofInt 64 0 = _
       rw [Env.base_eq (show (c1241.envAt k _ st1.data).regions[4]? = some (_, 24) from rfl),

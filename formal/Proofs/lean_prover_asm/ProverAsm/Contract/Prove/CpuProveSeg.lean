@@ -66,12 +66,12 @@ def ExecuteWithEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (XR : 
 
 /-- **`execute_with`'s contract with the two clauses**: a new live block comes from the runtime's memory, unmapped
 memory or a block that was live, and the hole stays unmapped. The run may also end in `Stp`. -/
-def ExecuteWithSeg [Host] (Stp : MachineState → Prop) (Z : BitVec 64 → Prop) (σ0 : RtState)
+def ExecuteWithSeg [Host] (S0 : Nat) (Stp : MachineState → Prop) (Z : BitVec 64 → Prop) (σ0 : RtState)
     (m0 : MachineData) (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (x : Input) : Prop :=
   ∀ σ program bl m, ExecuteWithPre PR rt S σ x program bl m ∧
       SegCall Z σ0 m0 S [(reg m .rdi, 296), (reg m .r9, 24)] σ m ∧
-      SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] →
+      SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ CpuProve.ExecuteCall S0 m0 m →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ', ExecuteWithEnd C XR rt S σ σ' x program m st.data ∧ NewLiveFrom σ m σ' ∧ HoleKept m st.data) ∨ Stp st)
       ⟨m, Kraken.label! executeWithLabel⟩
@@ -132,10 +132,10 @@ theorem segCall_mine {σ : RtState} {m : MachineData} {L L' : List (BitVec 64 ×
     · exact absurd hq (hL.range (hsub o ho) q h)
 
 /-- **`execute_with`'s contract with the two clauses at `rt` gives the one at `segRt` for its call in this run.** -/
-theorem ExecuteWithSeg.spec {Stp : MachineState → Prop} (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem)
-    (h : ExecuteWithSeg Stp Z σ0 m0 PR C XR rt S x) :
-    CpuProve.ExecuteWithFrom Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) S x := by
-  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, hK⟩
+theorem ExecuteWithSeg.spec {S0 : Nat} {Stp : MachineState → Prop} (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem)
+    (h : ExecuteWithSeg S0 Stp Z σ0 m0 PR C XR rt S x) :
+    CpuProve.ExecuteWithFrom S0 Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) S x := by
+  rintro σ program bl m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩, hK, hcall⟩
   obtain ⟨r, rfl, hr, hH, hs⟩ := rtPre_unseg hu hg0 h1 hK.1 hK.2
   obtain ⟨hc, hL⟩ := callerObjs_unseg h12
   have hobj : ∀ {o : HeapBlock}, o ∈ _ → ∀ {q}, InRange o.1 o.2 q → (m.dmem.get? q).isSome ∧ ¬ SegKeep Z σ0 m0 q :=
@@ -143,7 +143,7 @@ theorem ExecuteWithSeg.spec {Stp : MachineState → Prop} (hu : HoleUnmapped m0.
   obtain ⟨wbl, h7, h7'⟩ := h7
   refine (h r program bl m ⟨⟨hr, h2, h3, fun b hb ↦ mem_seg.mp (h4 b hb), h5, h6,
     ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mp (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10, h11, hc, h13⟩,
-    ⟨hs, segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩, fun q ⟨o, ho, hq⟩ ↦ ?_⟩).mono fun _ ht ↦
+    ⟨hs, segCall_mine hr hH hL (fun o ho ↦ ?_) h13.1.got⟩, fun q ⟨o, ho, hq⟩ ↦ ?_, hcall⟩).mono fun _ ht ↦
         ht.imp_left fun ⟨a, b, σ', ⟨hp, e1, e2, e3, ebl, kbl, e4, e5, e6⟩, hl, hk⟩ ↦
       ⟨a, b, segSt Z σ0 m0 σ', rtPostW_seg hp hH hs (fun q hx ↦ ?_) hl hk, e1,
         slotsKept_seg e2 hc hL hH fun o ho ↦ ?_, fun b hb ↦ mem_seg.mpr (e3 b (mem_seg.mp hb)), ebl, kbl, e4,
@@ -237,7 +237,7 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     {Stp : MachineState → Prop}
-    (hex : CpuProve.ExecuteWithFrom Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
+    (hex : CpuProve.ExecuteWithFrom S Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
     (hpe : CpuProve.ProveExecutionFrom Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x program bl ρ)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -259,7 +259,7 @@ theorem cpu_prove_seg_of_clauses {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.C
     (hpre : CpuProvePre PR rt S σ0 x program bl ρ m0) (hu : HoleUnmapped m0.dmem)
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
-    (hex : ExecuteWithSeg AtAllocFailure Z σ0 m0 PR C XR rt Sc x) (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
+    (hex : ExecuteWithSeg S AtAllocFailure Z σ0 m0 PR C XR rt Sc x) (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ AtAllocFailure st)

@@ -94,6 +94,7 @@ structure In [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σz : RtState) (mz
   seg : SegCall Z σz mz S [(reg m0 .rdi, 296), (reg m0 .r9, 24)] σ0 m0
   reads : SegReads Z σz mz [(reg m0 .rsi, 216), (reg m0 .r8, 48)]
   held : HeldIn Z σz mz σ0 H0
+  notSrc : ∀ q, scratchRet m0 S q ∨ InRange (reg m0 .r9) 24 q → ¬ SrcByte σz mz q
 
 section
 variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σz : RtState} {mz : MachineData} {PR : ProgramRepr}

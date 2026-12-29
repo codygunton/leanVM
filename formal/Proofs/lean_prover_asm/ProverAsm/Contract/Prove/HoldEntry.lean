@@ -289,12 +289,13 @@ structure HeldHyps (PR : ProgramRepr) (b : Ctx) (H : HoldSet) (x : Input) (R : B
   hdrop : ProgramDropSpec PR b.rt b.S
 
 /-- **At the call of `cpu::prove`**, with `H` held: `CpuProveHeldPre`,
-for a program that `start` made from the input, its bytes off its heap blocks and the result's slot (`ProgramApart`), and off
-each live block if the blocks live at the entry are off its stack. -/
+for a program that `start` made from the input, its bytes off its heap blocks and the result's slot (`ProgramApart`); the call's stack
+and its three objects are off each live block if the blocks live at the entry are off its stack. -/
 def AtCpuProve (H : HoldSet) (PR : ProgramRepr) (b : Ctx) (x : Input) (st : MachineState) : Prop :=
   st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, StartProgram x program ∧
     ProgramApart bl st.data ∧
-    (b.OffStack b.σ₀ → ∀ q, InRange (reg st.data .rsi) 216 q → ∀ l ∈ σ.live, ¬ InRange l.1 l.2 q) ∧
+    (b.OffStack b.σ₀ → ∀ q, scratchRet st.data b.S q ∨ (∃ o ∈ [(reg st.data .rdi, 296), (reg st.data .rsi, 216), (reg st.data .r8, 48)], InRange o.1 o.2 q) →
+      ∀ l ∈ σ.live, ¬ InRange l.1 l.2 q) ∧
     CpuProveHeldPre H PR b.rt b.S σ x program bl x.rho st.data
 
 /-- `QStarted` with what `H` says of the live blocks and of the hole, at `start`'s call and at its return. -/
@@ -527,8 +528,8 @@ theorem prove_call (he : EntryHyp c x R) (hr : RunOk PR c x r)
     · exact K.held.own _ h3 h4 hx
     · exact isNone_not_some hx (K.held.isSome h3 h4)
   exact .done _ ⟨hpc.1, σ, r.program, r.bl, ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o,
-    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, programApart_call he hr hrdi hrsi,
-    fun h _ hq ↦ (hoS h).program he hrsi hq, hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
+    hr.encodes, hr.mainFrame, hr.areas, hr.start⟩, programApart_call he hr hrdi hrsi hr8,
+    fun h _ hq ↦ (hoS h).call he hrsp1 hrdi hrsi hr8 hq, hpre, hat, hoff, fun b hb ↦ hvis b (by simp [hb]), _, hwitn,
       fun b hb ↦ ⟨⟨(ht1.2 b (List.mem_append_left _ hb)).1, hvis b (List.mem_append_left _ hb)⟩,
         hfresh b (List.mem_append_left _ hb)⟩⟩
 
