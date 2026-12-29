@@ -33,6 +33,10 @@ variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold :
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
+omit [Host] in
+theorem ofNat_inj {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : x.toNat = n := by
+  rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+
 /-- **The facts with `build`'s windows**: `wins` are `split_stack`'s, `q_keccak`'s window (at ghost 204) holds the
 states; `X` says more. -/
 @[expose] def PV (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)

@@ -8,12 +8,13 @@ public import ProverAsm.Layout.X64.Build.Stops
 public import ProverAsm.Layout.X64.Build.S3.PadCuts
 public import ProverAsm.Commit.X64.Keep.PlanArith
 public import ProverAsm.Layout.X64.Build.T.Tables
+public import ProverAsm.Layout.X64.Build.S3.Rows
 
 /-!
 # S3's end (x86-64): the facts at D3's start (1856)
 
 - `RowsAt`: the rows' numbers. `PadAt`: the padding block's lanes. `PD`: the facts at D3's start.
-- `winsAt_of_eq`: the windows are in memory where their bytes are kept.
+- `winsAt_of_eq`: the windows are in memory where their bytes are kept. `blocks_len`: the count of the steps' lanes.
 -/
 
 namespace ProverAsm.Layout.X64.Build.S3
@@ -93,6 +94,17 @@ theorem winsAt_of_eq {d d' : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : A
         he _ (by rw [off, add_ofNat_add]; exact inR _ (by omega))
   obtain ⟨w1, w2⟩ := h.2 c hc
   exact ⟨hu (by decide) w1, fun hl ↦ hu (o := 0) (by decide) (w2 hl)⟩
+
+/-- **The `Blocks`' length** (ghost 29). -/
+theorem blocks_len (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {d : MachineData}
+    (hB : PB cd it m0 g d) :
+    g 29 = BitVec.ofNat 64 a.blocks.size ∧ a.blocks.size ≤ 2 ^ 57 := by
+  obtain ⟨-, -, -, -, hσ, -⟩ := hB
+  obtain ⟨-, -, ⟨-, c3, hs, -⟩, -⟩ := h.args
+  refine ⟨?_, hs⟩
+  rw [hσ 29 (by omega) (by omega), show sv ProverAsm.Layout.X64.Build.σ0 29 = .load 2 16 8 from rfl]
+  exact ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt c3)
 
 end
 

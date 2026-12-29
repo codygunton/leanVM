@@ -5,13 +5,14 @@ public import ProverAsm.Layout.Jobs.WordsEff
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Heavy
+public import ProverAsm.Layout.X64.Build.Jobs.WordsEff
 
 /-!
 # A dispatch of the build, whatever its job (x86-64)
 
-- `JobAt`: what a job must say at a site of the build; `SiteEnd`: the state at the site's end, a point along the build
-(`PastL`).
-- `site_run`: **a whole site**, from the generic `Runtime.X64.DispSite.site_run`.
+- `JobAt`: what a job must say at a site of the build: its bytes, its claims' run under the pool's one contract, and
+  the memory after it.
+- `PastLAt.congr_lines`, `PastLAt.liveT`: a point along the build with other lines of the workers.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Disp
@@ -19,10 +20,40 @@ namespace ProverAsm.Layout.X64.Build.Disp
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-
+open ProverAsm.Contract.Layout (WordsHole)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 @[expose] public section
+
+/-- **A job at a site**, from the state `s` before the publication, for `Sd` bytes of stack a claim. -/
+structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (m0 : MachineData)
+    (l : Nat → BitVec 64 × Nat) (fr : List (BitVec 64 × Nat)) (σ : RtState) (Sd : Nat) (job : Job) (J : BitVec 64 →
+    Prop)
+    (R W : Claim → BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (Wr : BitVec 64 → Prop) (stop : MachineState →
+    Prop)
+    (s : MachineData) : Prop where
+  data : job.data = rspOf m0 + BitVec.ofNat 64 C.env
+  vtable : job.vtable = addrOf C.vt
+  tasks : job.tasks = (reg s C.tk).toNat
+  small : job.tasks < 2 ^ 62
+  byte : ∀ q, J q → JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ FrW C (rspOf m0) q
+  reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q
+  writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
+  wr : ∀ q, Wr q → LooseF σ0 T sc fr m0 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
+  run : ∀ {o : MachineState} {m : MachineData} {slot : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
+    DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (fun _ ↦ False) out J₀ I stop →
+        (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
+    (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
+    (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
+    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem }
+          σ' l') ∧
+      Woken T wp σ.thr m.dmem st.data.dmem) o
+  loc : ∀ {m m' : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat},
+    DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m m' σ' l' →
+        (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
+    ∀ q, ¬ WordsHole Sd T σ l (LateFree σ wp T sc.tbs) m q → ¬ Wr q → m'.dmem.get? q = m.dmem.get? q
 
 end
 
