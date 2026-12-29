@@ -297,7 +297,7 @@ theorem loopsEmits_eq (prog : LeanIsaProgram) {threads : Nat} {s y : WalkState T
     have hrv : Reaches (execInterp plan) s v := hw.reaches.trans hrr.reaches
     obtain ⟨σv, hv, hokv⟩ := reaches_ok hg A hP hsz hpos hrv hσ hok
     have hcv := reaches_serialOk hrv hc
-    obtain ⟨t', ht', hwr, hgw, hrows⟩ := dispatch_rows A hsz' prog hv hcv hq hd hsr
+    obtain ⟨t', ht', hwr, hgw, hrows⟩ := dispatch_rows hsz' prog hv hcv (ready_of_prep hq) hd hsr
     have hrows' := reachRows_toStep hg A hP hsz hpos prog hrows hv hokv
     obtain ⟨σt, htr, hokt⟩ := reaches_ok hg A hP hsz hpos ht' hv hokv
     have hwrel : StRelG names C w.1 w.2.1 σt := StRelG.of_rel htr hwr hgw

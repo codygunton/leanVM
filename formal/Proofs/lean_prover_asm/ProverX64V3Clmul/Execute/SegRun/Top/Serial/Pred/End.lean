@@ -240,10 +240,7 @@ theorem AtQ.topo {A : Cut2} (h : AtQ c X A a σ g st) (hra : A.rs = baseRs) : �
     Env.base_eq (n := 20) (show (A.regions g)[12]? = _ by
       rw [Merge.regions_of h.held.baseG (rest := []) (by rw [hra, List.append_nil])]; rfl)
   refine ⟨perf, eff, eval_load (by rw [hb, BitVec.add_zero]; exact h1), eval_load (by rw [hb]; exact h2),
-    eval_load (v := 0) (by rw [hb]; exact h3), h4, ?_⟩
-  rcases h.held.core.site.pool with ⟨P, l, hs, -⟩ | ⟨I, off, line, hs, -⟩
-  · exact Nat.lt_trans hs.ctx.T59 (by decide)
-  · exact hs.lt
+    eval_load (v := 0) (by rw [hb]; exact h3), h4, h.held.core.site.threads⟩
 
 /-- **The prediction put together** (1051 to 1086). -/
 theorem sq_step (hM : PredM c X) (h : AtQ c X sq a σ g st) (hS : PS c X g)

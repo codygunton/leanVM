@@ -69,7 +69,7 @@ theorem slots_frameE (h : FrameE c d d') {it : BitVec 64} (H : HeadSlots c it d)
 /-- **`MergeEnv` at new memory**: the frame agrees off the scratch words, the function's own blocks agree, the
 callees' environments, the blocks, `Base` and the pool's site given. -/
 theorem MergeEnv.move {ab' : List Region} (hE : MergeEnv c i s t yp p n bl own ab σ tb st)
-    (hb : Base c i' σ' (bl' ++ own ++ ab') tb' st') (hsite : SiteAt c σ' tb' (bl' ++ own ++ ab') st'.data.dmem)
+    (hb : Base c i' σ' (bl' ++ own ++ ab') tb' st') (hsite : SiteIn c σ' tb' (bl' ++ own ++ ab') st'.data.dmem)
     (henv : RunEnv c σ' tb' st'.data.dmem ∧ ArgsEnv c σ' st'.data.dmem)
     (hf : FrameE c st.data.dmem st'.data.dmem)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q)
@@ -107,7 +107,8 @@ theorem MergeOuts.move [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj 
     {obl : Nat → List Region} (h : MergeOuts c yp p n j own s' gs w g ob obl gj d) (hf : FrameE c d d')
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → d'.get? q = d.get? q)
-    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q) :
+    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q)
+    (hl : WalkMem.LinksKept c.ma d d') :
     MergeOuts c yp p n j own s' gs w g ob obl gj d' := by
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp h.gj').1
   have hag : ∀ i < gs.length, ∀ q, InRange ob (outBytes * gs.length) q ∨ InRegions (obl i) q ∨
@@ -122,7 +123,7 @@ theorem MergeOuts.move [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj 
     others := fun i g' hne hg' ↦ ?_
     out := ?_
     blocks := ⟨h.blocks.1, OutsPin.agree h.blocks.2 (hf 1744 gpowBytes (by decide)) (hf 192 8 (by decide))
-      (fun r hr' ↦ hf r.1 r.2 (heldW_offE r hr')) hr ho⟩
+      (fun r hr' ↦ hf r.1 r.2 (heldW_offE r hr')) hr ho hl⟩
     words := ⟨hf.word h.words.1 (by decide), hf.word h.words.2.1 (by decide), hf.word h.words.2.2.1 (by decide),
       hf.word h.words.2.2.2.1 (by decide), hf.word h.words.2.2.2.2 (by decide)⟩ }
   · have hi : i < gs.length := (List.getElem?_eq_some_iff.mp hg').1

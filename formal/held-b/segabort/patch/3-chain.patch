@@ -1,0 +1,606 @@
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/OnceClosed.lean	2026-12-29 01:01:58.439601871 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/OnceClosed.lean	2026-12-29 01:01:58.439122295 -0500
+@@ -54,6 +54,8 @@
+ - `hs`, `loaded`: the start of the call, and the executor's image in memory there (it gives the constants, the alignments and the key of the profile's lookup);
+ - `hsp`, `hv`, `hser`: the program, the input, the serial observation of the run;
+ - `hRC`: the runtime's contracts at the C library's stack `Sl` and the workers' `Sw`; `hdk`; `henv`: the lookup of the profile's variable;
++- `hsr`: no `2 ^ 56` consecutive bytes in the allocator's live blocks. A claim of `segments::run` needs it to stop only at a failed allocation (`JoinStop`), not at a
++  capacity overflow, which is a panic: the growth of its `Vec`s, and the names in its error texts;
+ - the placed code; `h1` to `h3`: the stack, with `Sc` a claim's; `h1` is S3. -/
+ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
+@@ -62,6 +64,7 @@
+     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
+     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
++    (hsr : ShortRuns rt)
+     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
+     OnceStops (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
+       (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
+@@ -82,7 +85,7 @@
+   obtain ⟨_, hkr⟩ := h.merge.rowSetDrop
+   exact once_in hpl hs loaded.image hsp hv hser hset hcs hca hst (by omega) (by omega) topo pool (by omega) (by omega) (hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2)
+     (ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk) hbc hcode (by omega) henv loaded.key hdk hkr hkm
+-    (SegRun.Top.segRun_once hR hps h hx hdk pools hal' loaded.tableAt h1 h2 h3 hv hsp j1 hset)
++    (SegRun.Top.segRun_once hR hps h hx hdk pools hal' loaded.tableAt h1 h2 h3 hv hsp hsr j1 hset)
+     fun R ↦ walkIn_of_spec (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
+       rw [List.map_map]
+       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
+@@ -97,11 +100,12 @@
+     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
+     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
++    (hsr : ShortRuns rt)
+     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+     (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) (hst : StopsOk Stp) :
+     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
+       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
+-  once_closed_in hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 Stp Stp (fun _ h ↦ h) (fun st h ↦ j2 st (.inl h)) hst j1 (setupStops_cold j2)
++  once_closed_in hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv hsr h1 h2 h3 Stp Stp (fun _ h ↦ h) (fun st h ↦ j2 st (.inl h)) hst j1 (setupStops_cold j2)
+ 
+ section
+ variable {Trace Block : Type} {V : ExecVocab} {PR : ProverAsm.Model.End.ProgramRepr} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block}
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/OnceReal.lean	2026-12-29 01:01:58.440678539 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/OnceReal.lean	2026-12-29 01:01:58.439690163 -0500
+@@ -57,6 +57,8 @@
+   topo : TopologyAt T d.dmem
+   plan : ∀ q, InRange (reg d .rsi) 8 q → ¬ TableMem t q ∧ ¬ WalkW d bl q
+   links : LinksStatic d.dmem (reg d .rdx)
++  /-- The shared reads are in live blocks, but for the program's 216 bytes and the plan's 72. -/
++  blocks : ∃ a b : BitVec 64, ∀ q, R q → InRegions r.live q ∨ InRange a 216 q ∨ InRange b 72 q
+   ro : ∀ q, CallRo R d q → GotApart q 1 ∧ ¬ InRegions (setupImage.writable ++ setupImage.cells tb) q
+ 
+ /-- **At the interpreter's call, the callee's precondition at the real runtime** `rt`, in the state `r`: the frame's
+@@ -195,6 +197,8 @@
+     (hI : ImageHere proveImage (S + segRunFrame + frameSize) σ tb off m2)
+     (hfix : ∀ q, InRegions proveImage.fixed q → ¬ (view σ (HeldMem σ H) fun _ ↦ False).own q)
+     (hvec : ∀ q, InRange (reg m2 .r9) 24 q → ¬ InRegions proveImage.fixed q)
++    (hcb : ∀ b ∈ callerBlksOf (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame)
++      σ (HeldMem σ H) program m2) wb, b ∈ (view σ (HeldMem σ H) fun _ ↦ False).live)
+     (h : AtCalls k (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame)
+       σ (HeldMem σ H) program m2) cp wit wb pr v0 v1 seg st) :
+     ∃ r t Hq, (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w).Sh.At r st.data.dmem Hq ∧
+@@ -251,7 +255,9 @@
+     refine ⟨⟨Ha, hr, fun q hq ↦ ⟨(b3 q (hHq q hq)).1, fun hx ↦ a3 q hx (b3 q (hHq q hq)).2, fun hx ↦ hap q hq ((hHb q).mpr hx),
+       offPool hreads q hq, h4.grow q (held q hq)⟩⟩, fun q hq ↦
+       have ho := hoff q ((hHb q).mpr hq)
+-      ⟨ho.1, ho.2.1, ho.2.2, b1.stack q hq⟩, here, fun q hq hx ↦ ?_, topoIs_at hw hT, fun q hq ↦ ?_, hlinks, ro hreads⟩
++      ⟨ho.1, ho.2.1, ho.2.2, b1.stack q hq⟩, here, fun q hq hx ↦ ?_, topoIs_at hw hT, fun q hq ↦ ?_, hlinks, ⟨_, _, fun q hq ↦ hq.elim (fun h ↦ .inr (.inl h)) fun hq ↦ hq.elim
++        (fun ⟨b, hb, h⟩ ↦ .inl ⟨b, b1.real.sub b ((hrt.live b).mpr (.inr (hcb b hb))), h⟩) fun hq ↦ hq.elim (fun h ↦ .inr (.inr h))
++          fun ⟨b, hb, h⟩ ↦ .inl ⟨b, b1.real.sub b (a5 b hb).1, h⟩⟩, ro hreads⟩
+     rotate_left
+     · -- the plan's first word is in the function's frame, which is none of the runtime's and in no block
+       have hq : InRange (reg st.data .rsi) 8 q := hq
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/OnceSeed.lean	2026-12-29 01:01:58.441617328 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ExecOnce/OnceSeed.lean	2026-12-29 01:01:58.440690174 -0500
+@@ -206,10 +206,12 @@
+       exact keep _ fun hx ↦ hr9.2.2.2 j hj (.inr (.inl (.inl hx)))
+     obtain ⟨hk, lq, ops, hS⟩ := entrySeg_blocks h2 hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨(hwl b hb).1, hbuf ▸ (hwl b hb).2⟩) (hws V w keep)
+     exact ⟨hk, wb, lq, ops, rfl, hS⟩
+-  · obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) hC.got (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
++  · subst e
++    obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) hC.got (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
+       (imageHere_topo hD.img.here (by decide +kernel) hout fun q hq ↦ ((ExecVocab.Sh _).off h2.shared.1 q (ExecVocab.topology _ h2.shared.1 q hq)).1)
+-      (fun q hq ↦ (hD.img.fixed q hq).1) hvi a
+-    exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, e ▸ b2⟩
++      (fun q hq ↦ (hD.img.fixed q hq).1) hvi (fun b hb ↦ (List.mem_append.mp hb).elim
++        (fun hb ↦ have hb : b ∈ bl := h2.prog.2.2 ▸ hb; mem_view.mpr ⟨h2.blLive b hb, h2.inputs.1 b hb⟩) fun hb ↦ (hwl b hb).1) a
++    exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, b2⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/OnceCallees.lean	2026-12-29 01:01:58.453981934 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/OnceCallees.lean	2026-12-29 01:01:58.453465213 -0500
+@@ -160,9 +160,9 @@
+ theorem onceLibs_of_contracts {σs : RtState} {ms : MachineData} {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
+     (hRC : RuntimeContracts rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept)
+     (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0)
+-    (h1 : S0 + 6128 ≤ Sc) (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) :
++    (h1 : S0 + 6128 ≤ Sc) (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hsl : ProverAsm.Runtime.SmallLive rt) :
+     OnceLibs rt S cell off (Sc + workerFrame) Sc σs ms KE := by
+-  intro R H e a1 a2 a3 a4 a5 hp hE
++  intro R H e hN a1 a2 a3 a4 a5 hp hE
+   have ht : e.σ0.tls 0 = tb := hE.ready.elim fun _ K ↦ BitVec.add_left_inj _ |>.mp (K.ready.st.cellEq.symm.trans hRC.1.2.1)
+   subst a4 a5 ht
+   have hS : S0 + 3344 ≤ e.S := by
+@@ -187,7 +187,7 @@
+       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
+       exact h.walk b hb) hdf hS
+   exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by code)) hdf (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
+-    .of_contracts hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env⟩
++    .of_contracts hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env hsl (a1 ▸ hN)⟩
+ 
+ /-- **`segments::run`'s contract at `execute_once`'s calls**, with a pool, or with none and a dispatch that sets it up. `hv`, `hsp`: the run's input and program;
+ `j1`, `j2`: the stops of a dispatch and of the pool's setup are the caller's. -/
+@@ -196,11 +196,12 @@
+     (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : DfKept) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
+     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
+     (h2 : Sc + workerFrame ≤ Sw) (h3 : Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame) (hv : ProverAsm.Statement.ValidInput x)
+-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : DispKit.SetupStops Stp rt tb off) :
++    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hsr : ProverAsm.Runtime.ShortRuns rt)
++    (j1 : ∀ st, Prep.JoinStop st → Stp st) (j2 : DispKit.SetupStops Stp rt tb off) :
+     ExecOnce.SegRunAtOnce Stp rt tb off S1 S x program σ0 H0 m0 :=
+-  segRun_of_libs (KE := fun _ _ _ _ ↦ True) hp hal (by omega) hv hsp j1 j2 (show S0 ≤ S by
++  segRun_of_libs (KE := fun _ _ _ _ ↦ True) hsr hp hal (by omega) hv hsp j1 j2 (show S0 ≤ S by
+     have h3 : Sc + 2096 + 128 + 232 ≤ S + 2688 := h3
+-    omega) hRC.1 (onceLibs_of_contracts hRC h hx hdf hal hal' htab h1 h2 h3)
++    omega) hRC.1 (onceLibs_of_contracts hRC h hx hdf hal hal' htab h1 h2 h3 hsr.small)
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/OnceRuns.lean	2026-12-29 01:01:58.454990730 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/OnceRuns.lean	2026-12-29 01:01:58.454538476 -0500
+@@ -33,7 +33,7 @@
+ /-- **What the callees give each call of `segments::run` by `execute_once`**. `KE`: the workers' kit's entries. -/
+ def OnceLibs [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off Sd Sc : Nat) (σs : RtState) (ms : MachineData)
+     (KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) : Prop :=
+-  ∀ (R H : BitVec 64 → Prop) (e : Ctx), e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
++  ∀ (R H : BitVec 64 → Prop) (e : Ctx), SegWalk.NoLong R → e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
+     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e →
+     CallLib e (e.σ0.tls 0) cell off Sd ∧ LaunchLib e off Sc
+ 
+@@ -49,8 +49,8 @@
+ theorem onceRuns_of_libs {tb : BitVec 64} (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
+     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibs rt S cell off Sd Sc σs ms KE) :
+     OnceRuns (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE := by
+-  intro R H e a1 a2 a3 a4 a5 hp hE
+-  obtain ⟨L, F⟩ := hlib R H e a1 a2 a3 a4 a5 hp hE
++  intro R H e hN a1 a2 a3 a4 a5 hp hE
++  obtain ⟨L, F⟩ := hlib R H e hN a1 a2 a3 a4 a5 hp hE
+   have ht : e.σ0.tls 0 = tb := hE.ready.elim fun _ K ↦ BitVec.add_left_inj _ |>.mp (K.ready.st.cellEq.symm.trans hcell)
+   have hG : ∀ {c}, OnceFam cell off Sd Sc σs ms H e c → CallLib c (e.σ0.tls 0) cell off Sd := fun h ↦ h.2.1
+   have keep : ∀ c : Ctx, PassKeeps c fun s ↦ LoopBy s ∧ ShortBy s := fun c ↦ by
+@@ -63,18 +63,18 @@
+       rw [hr, ht]
+       exact h2
+   exact ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩,
+-    segRun_joins hG J (fun _ h ↦ h) (fun {c} _ ↦ keep c) (fun st h ↦ h1 st (.inl h)) ⟨hE.ready, L, F⟩ hE.pre (by rw [a4, ht]; exact hc)
++    segRun_joins hG J (fun _ h ↦ h) (fun {c} _ ↦ keep c) h2.alloc ⟨hE.ready, L, F⟩ hE.pre (by rw [a4, ht]; exact hc)
+       (a5 ▸ hS) hE.pool hE.loop⟩
+ 
+ /-- **`segments::run`'s contract at `execute_once`'s calls**, warm and cold, from its callees' contracts (`hlib`). `hal`: the constant pools' alignment in the image;
+ `hv`, `hsp`: the input and the program of the run, which bound the streams. -/
+ theorem segRun_of_libs {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop}
+-    (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
++    (hsr : ProverAsm.Runtime.ShortRuns rt) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+     (hroom : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
+     (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
+     (hc : Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off)
+     (hlib : OnceLibs rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE) : SegRunAtOnce Stp rt tb off S0 S x program σs H0 ms :=
+-  segRun_atOnce hp hal hroom ⟨loopBy_seed, ShortBy.start hv hsp⟩ (onceRuns_of_libs h1 h2 hS rfl hc hlib)
++  segRun_atOnce hsr hp hal hroom ⟨loopBy_seed, ShortBy.start hv hsp⟩ (onceRuns_of_libs h1 h2 hS rfl hc hlib)
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/Join.lean	2026-12-29 01:01:58.456049391 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/Join.lean	2026-12-29 01:01:58.455491637 -0500
+@@ -75,7 +75,7 @@
+   ⟨nb, σ', tb', h1, h2, h3 ∘ hd, h4⟩
+ 
+ /-- **The segments' dispatch, from the launch to the merge's first cut** (see the module's docstring). -/
+-theorem launch_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
++theorem launch_joined {ks : Nat} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
+     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s)
+     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q)
+     (hfit : ReadsOff c → ScratchDtpoff P.off) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+@@ -88,8 +88,8 @@
+   obtain ⟨v, hv, hyp⟩ := L.launch.pass
+   have hR := launch_room hcnt hv hyp
+   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
+-  refine (launch_dispatch hp hps L hH hR A hSd hbud hdr hro hal (hcal L hH hR)).mono fun st' h ↦ h.imp_right fun ho ↦ ?_
+-  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A.toPoolSite A.inTask hro hgr hw hfit hEr hbx hcnt ho
++  refine (launch_dispatch hsl hN hp hps L hH hR A hSd hbud hdr hro hal (hcal L hH hR)).mono fun st' h ↦ h.imp_right fun ho ↦ ?_
++  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran hsl hN L hH hR A.toPoolSite A.inTask hro hgr hw hfit hEr hbx hcnt ho
+   exact ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3, fun _ _ hrun ↦ ran_slots h1 h2 hrun⟩
+ 
+ /-! ## In a process with no pool -/
+@@ -130,7 +130,7 @@
+ 
+ /-- **The segments' dispatch from the lock (2028)**, where the pool has just been set up: `launch_joined`, for the context that goes on from there. `L`: the launch's facts,
+ at 2006 with the data of the lock. -/
+-theorem lock_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
++theorem lock_joined {ks : Nat} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
+     (L : LIn c s t yp p n es' bl own σ tb ob pg r ⟨st.data, Host.addrOf (c.k + 2006)⟩) (hcnt : CountsBy s) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
+     (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → ScratchDtpoff P.off)
+     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
+@@ -143,9 +143,9 @@
+   obtain ⟨v, hv, hyp⟩ := L.launch.pass
+   have hR := launch_room hcnt hv hyp
+   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
+-  refine (launch_dispatch_cold (st := ⟨st.data, Host.addrOf (c.k + 2006)⟩) hp hps L hH hR A hwit hSd hbud hdr hro hal (hcal L hH hR) hpc rfl).mono
++  refine (launch_dispatch_cold (st := ⟨st.data, Host.addrOf (c.k + 2006)⟩) hsl hN hp hps L hH hR A hwit hSd hbud hdr hro hal (hcal L hH hR) hpc rfl).mono
+     fun st' h ↦ h.imp_right fun ho ↦ ?_
+-  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A hwit hro hgr hw hfit hEr hbx hcnt ho
++  obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran hsl hN L hH hR A hwit hro hgr hw hfit hEr hbx hcnt ho
+   exact ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3, fun _ _ hrun ↦ ran_slots h1 h2 hrun⟩
+ 
+ /-- **What the setup writes is off `TOPOLOGY`.** -/
+@@ -263,7 +263,7 @@
+ /-- **The segments' dispatch in a process with no pool** (see the module's docstring): the pool's setup in the call, to the lock (2028), then the dispatch of the rebased call,
+ whose first cut of the merge is the target. `hEl`: the pool's environment writes the statics of a thread's
+ start, the dispatcher's `SCRATCH` and its line; `hEr`: it reads `TOPOLOGY` only. -/
+-theorem launch_joined_cold {Stp : MachineState → Prop} {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
++theorem launch_joined_cold {Stp : MachineState → Prop} {ks : Nat} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
+     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s) {I : Image} {tls : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat}
+     (hinit : PoolInitIn Stp c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
+     (held : ColdHeld c σ tls line tb (bl ++ own) st.data.dmem) (hSd : Sd = S + workerFrame) (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame)
+@@ -284,7 +284,7 @@
+       Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
+   refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
+     ⟨σ1, pn, ⟨h.at', h.new, h.step⟩, ?_⟩
+-  exact (lock_joined (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hp hps h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
++  exact (lock_joined (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hsl hN hp hps h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
+     (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ h.pool.ctx.stat (.inl (.inl (hEr _ q hq)))) (h.rbx.trans hbx) hal
+     (hcal h.at' h.new h.step) h.at'.1).mono fun _ h1 ↦ h1.imp_right (·.from fun hl ↦ hl.kept h.links)
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/JoinCold.lean	2026-12-29 01:01:58.457233061 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/JoinCold.lean	2026-12-29 01:01:58.456656358 -0500
+@@ -75,7 +75,7 @@
+ 
+ /-- **The segments' dispatch in a process with no pool, to the join in the context after the setup.** `hR`: the call's read-only bytes; `hE`: the environment is
+ `execute_once`'s; `hcal`: the callees of a claim, for that one context. -/
+-theorem launch_joined_start {Stp : MachineState → Prop} {ks : Nat} {W : BitVec 64 → Prop} (hps : Placed ExecuteRunClosure0.code ks) (hcnt : CountsBy s) (hR : RoOff c) (hpre : EntryPre c) (hE : c.E = topoEnv W)
++theorem launch_joined_start {Stp : MachineState → Prop} {ks : Nat} {W : BitVec 64 → Prop} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hps : Placed ExecuteRunClosure0.code ks) (hcnt : CountsBy s) (hR : RoOff c) (hpre : EntryPre c) (hE : c.E = topoEnv W)
+     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) {I : Image} {off Si Sd : Nat} {line : BitVec 64 × Nat}
+     (hinit : PoolInitIn Stp c.rt Si (c.σ0.tls 0) off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem)
+@@ -105,7 +105,7 @@
+         exact h1⟩
+   refine ⟨_, σ1, h.at', K, ?_⟩
+   exact (lock_joined (c := coldCtx c (coldPlace σ1 (c.σ0.tls 0) p' wp off Sd) σ1 (coldLines line) (bl ++ own) tb st1.data.dmem) (P := coldPlace σ1 (c.σ0.tls 0) p' wp off Sd)
+-    (l := coldLines line) hp hps (h.launch.fresh K.entry K.start) hcnt K.pool K.held.wr (fun _ ↦ K.held.fit) h.wit hSd hbud hdr (fun q hq ↦ ro_quiet K.start K.pool K.held rfl (K.roOff hR) hq)
++    (l := coldLines line) hsl hN hp hps (h.launch.fresh K.entry K.start) hcnt K.pool K.held.wr (fun _ ↦ K.held.fit) h.wit hSd hbud hdr (fun q hq ↦ ro_quiet K.start K.pool K.held rfl (K.roOff hR) hq)
+     (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ K.pool.ctx.stat (.inl (.inl hq))) (h.rbx.trans hbx) hal (hcal K) h.at'.1).mono
+     fun _ h1 ↦ h1.imp_right (·.from fun hl ↦ hl.kept h.links)
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/JoinOut.lean	2026-12-29 01:01:58.458234204 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/JoinOut.lean	2026-12-29 01:01:58.457742281 -0500
+@@ -60,14 +60,14 @@
+   {ent : Nat → BitVec 64 × Nat} {pcs : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
+ 
+ /-- **The end of the segments' dispatch, read at `2131`** (see the module's docstring). -/
+-theorem launch_out (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p)
++theorem launch_out (hsl : ProverAsm.Runtime.SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p)
+     (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat)
+     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) {b : BitVec 64} {m' : MachineData}
+     (ho : SegOut (site c P σ l st.data.dmem) c.rt (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)
+       (CellOut (site c P σ l st.data.dmem) (segmentCount n c.threads) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran) b m') :
+     ∃ σ' l' tb' cs gs, Joined c P (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) σ l tb st.data.dmem σ' l' tb' cs gs m'.dmem := by
+   have hj := launch_jobPre (S := S) L hH A hro
+-  have hk := launchJob_ok (S := S) L hH hR
++  have hk := launchJob_ok (S := S) hsl (launchNames_of hN L hH) L hH hR
+   have hT2 : 2 ≤ c.threads := SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1
+   obtain ⟨σ', l', d2, hr, hit, ⟨m, e, hN, -, ⟨cs, gs, new, ht, hQ, hlv, hdj, hoff, hnl, hhole, hlines, htab⟩, -, hs2⟩, hsite⟩ := A.seg_next hwit L.sofar hj ho
+   have S0 : AtSite c P σ' l' none [] m'.dmem := hsite (fun _ h ↦ absurd h List.not_mem_nil) fun q hq ↦ by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/JoinRan.lean	2026-12-29 01:01:58.459182178 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/JoinRan.lean	2026-12-29 01:01:58.458760731 -0500
+@@ -209,7 +209,7 @@
+     tableNew := fun b hb ↦ (J.new b (.inr hb)).2.1 }
+ 
+ /-- **The cut `Ran` after the segments' dispatch** (see the module's docstring). -/
+-theorem launch_ran (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p)
++theorem launch_ran (hsl : ProverAsm.Runtime.SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p)
+     (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat)
+     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
+     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
+@@ -220,7 +220,7 @@
+       (ExecOnce.LinksStatic st.data.dmem c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
+       WordAt st'.data.dmem (c.R + 536#64) 8 ob.toNat := by
+   obtain ⟨hpc, ho⟩ := ho
+-  obtain ⟨σ', l', tb', cs, gs, J⟩ := launch_out L hH hR A hwit hro ho
++  obtain ⟨σ', l', tb', cs, gs, J⟩ := launch_out hsl hN L hH hR A hwit hro ho
+   have E := launch_eff L A ho J
+   obtain ⟨obl, o1, o2, o3, o4⟩ := J.outs
+   change ∀ i < segmentCount n c.threads, _ at o1
+@@ -296,7 +296,7 @@
+     ⟨List.mem_append_left _ L.keep.keep.out, fun i hi b hb ↦ List.mem_append_right _ (hobl i hi b hb), (hla.2.2 _ (J.live _ (hso.live_of_lv (List.mem_append_right bl L.keep.keep.out)))).2.2.2.2.2,
+       hlow, fun i hi ↦ ⟨hran i hi, ran_fixups (hran i hi) (hlow i hi)⟩⟩
+   have Ag := L.keep.agree L.layout hso E hPo
+-  have hcv := (launchJob_ok (S := S) L hH hR).counts
++  have hcv := (launchJob_ok (S := S) hsl (launchNames_of hN L hH) L hH hR).counts
+   have hcounts : RanCounts c ob (segmentCount n c.threads) st'.data.dmem := by
+     refine ⟨pcs, ?_, fun i hi hne ↦ (o1 i hi).2 hne⟩
+     have h1 : WordAt st.data.dmem (c.ra + 24#64 + 16#64) 8 pcs := hcv
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/SegDispatch.lean	2026-12-29 01:01:58.460235010 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/SegDispatch.lean	2026-12-29 01:01:58.459773282 -0500
+@@ -132,12 +132,12 @@
+       omega
+     ed := show (448 : Nat) < 2448 by decide }
+ 
+-/-- **The stops of a claim of the segments' dispatch**: an allocation failure, or the entry at which the dispatcher raises a claim's panic again. -/
+-@[expose] def JoinStop [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∨ st.pc = Kraken.label! resumeUnwindLabel
++/-- **The stops of a claim of the segments' dispatch**: a failed allocation that ends the process. No claim panics, so the dispatcher raises no panic again. -/
++@[expose] def JoinStop [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st
+ 
+ omit [Host] in
+ theorem joinStop_ok [Kraken.Labels] : StopsOk JoinStop :=
+-  ⟨fun _ h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ ⟨resumeUnwindLabel, by decide +kernel, h⟩, .inr fun _ h ↦ .inr h⟩
++  ⟨fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1, .inl fun _ h ↦ h.2⟩
+ 
+ /-- **The callees' contracts under each claim's run of the job** `j`, whose bytes are as in `d`: the claims' walks take them (`seg_claims`). -/
+ @[expose] def JobCallees (rt : Runtime) (j : SegJob GPow) (d : DataMem) : Prop :=
+@@ -145,7 +145,7 @@
+     Callees (onceCfg (tableCellZ j.Pages) (j.F d) rt j.Sd tb (j.Rd0 d) (j.W cl) m) j.K (ghostRt rt j.Sd tb (j.Rd0 d) (j.W cl) (tableCellZ j.Pages).B m) j.S
+ 
+ /-- **The segments' job runs** at each memory that differs from the launch's in `IN_TASK` only: each claim's walk is `seg_claims`'. -/
+-theorem launch_runs {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LIn c s t yp p n es' bl own σ tb ob pg r st)
++theorem launch_runs {ks : Nat} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hps : Placed ExecuteRunClosure0.code ks) (L : LIn c s t yp p n es' bl own σ tb ob pg r st)
+     (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
+     (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) (hal : (addrOf tableLabel).toNat % 8 = 0)
+@@ -153,7 +153,7 @@
+     (site c P σ l st.data.dmem).JobRunsIn c.rt (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) 16 e
+       (CellOut (site c P σ l st.data.dmem) (segmentCount n c.threads) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran) JoinStop := by
+   have hj := launch_jobPre (S := S) L hH A hro
+-  have hk := launchJob_ok (S := S) L hH hR
++  have hk := launchJob_ok (S := S) hsl (launchNames_of hN L hH) L hH hR
+   have hn0 : 0 < segmentCount n c.threads := by
+     have := L.now.segs2
+     rw [L.segs] at this
+@@ -161,7 +161,7 @@
+   have hhu : HoleUnmapped st.data.dmem := fun q hq ↦ L.sofar.hole q hq (L.layout.hole q hq)
+   have hT : DlogTableAt σ st.data.dmem tb := L.launch.env.1.table.1
+   obtain ⟨N, hN⟩ := seg_claims (rt := c.rt) (T' := c.threads) (tbs := P.tbs) (cell := P.cell) (stop := JoinStop)
+-    (job := (site c P σ l st.data.dmem).jobOf (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)) hps hk hbud (fun _ h ↦ .inl h) hcal rfl rfl rfl
++    (job := (site c P σ l st.data.dmem).jobOf (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)) hps hk hbud hsl (fun _ h h' ↦ ⟨h, h'⟩) hcal rfl rfl rfl
+   refine fun {o m slot priv out J₀ I} ↦ cell_runs (ids := False) (N := N) hdr A.ctx hj hn0 (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hhu
+     L.launch.env.1.consts.1.2.1.2.1.2.1 (fun h ↦ h.elim) fun m Pb _ _ ↦ ?_
+   -- the job's bytes are as at the launch
+@@ -175,7 +175,7 @@
+   refine ⟨?_, ?_⟩
+   · rw [hF]
+     exact (hN m.dmem fun q hq ↦ hsame q (hq.elim .inl fun h ↦ .inr (.inl h))).congr hw
+-  · refine (seg_use hk (hT.of_agree fun q hq ↦ Pb.near.still (A.table q hq).1) hal (fun h e q hq ↦ ?_) hrt.2.2 hrt.2.1).congr hw
++  · refine (seg_use hk (hT.of_agree fun q hq ↦ Pb.near.still (A.table q hq).1) hal (fun h e q hq ↦ ?_) hrt.2.2 hrt.2.1 (hsl _ _ hrt.1 hrt.2.1)).congr hw
+     have hm : TableMem tb q := .inr ⟨h, e, hq⟩
+     exact ⟨.inr (.inr (.inr hm)), fun h ↦ launchJob_notTable L hH h hm⟩
+ 
+@@ -185,7 +185,7 @@
+   st'.pc = Host.addrOf (c.k + 2131) ∧ SegOut (site c P σ l d) c.rt (segPassJob j d tb) (CellOut (site c P σ l d) j.segs (tableCellZ j.Pages) j.Ran) b st'.data
+ 
+ /-- **The segments' dispatch** with the pool set up, from 2006 to 2131 or a stop. -/
+-theorem launch_dispatch {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
++theorem launch_dispatch {ks : Nat} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
+     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p)
+     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
+     (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
+@@ -193,14 +193,14 @@
+     Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st := by
+   have b := L.launch.base
+   refine (seg_dispatch_in hp (by show c.rt.budget ≤ P.Sd; omega) A.ctx A.clear A.inTask L.launch.segs (launch_jobPre (S := S) L hH A.toPoolSite hro) joinStop_ok
+-    (fun _ e _ hs' ↦ launch_runs hps L hH hR A.toPoolSite hSd hbud hdr hro hal hcal hs') b.at'.1 b.at'.2 b.df rfl).mono fun st1 h1 ↦ ?_
++    (fun _ e _ hs' ↦ launch_runs hsl hN hps L hH hR A.toPoolSite hSd hbud hdr hro hal hcal hs') b.at'.1 b.at'.2 b.df rfl).mono fun st1 h1 ↦ ?_
+   rcases h1 with h1 | ⟨-, hT, -⟩ | ⟨h1, -, h2⟩
+   · exact .inl h1
+   · exact absurd hT (Nat.not_lt.2 (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1))
+   · exact .inr ⟨h1, h2⟩
+ 
+ /-- **The segments' dispatch** after the pool's setup in the call, from 2028 to 2131 or a stop: `st` has the launch's facts and `st1`, at the lock, its data. -/
+-theorem launch_dispatch_cold {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
++theorem launch_dispatch_cold {ks : Nat} (hsl : SmallLive c.rt) (hN : SegWalk.NoLong c.K.reads) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
+     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p)
+     (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (hit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat)
+     (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+@@ -210,7 +210,7 @@
+   have b := L.launch.base
+   have h := seg_pass (stop := JoinStop) (st := st1) segCodeCold ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ hp (by show c.rt.budget ≤ P.Sd; omega) A.ctx
+     (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hit L.launch.segs (launch_jobPre (S := S) L hH A hro)
+-    (fun e _ hs' ↦ launch_runs hps L hH hR A hSd hbud hdr hro hal hcal hs') hpc (hdata ▸ b.at'.2) (hdata ▸ b.df) (hdata ▸ fun _ h ↦ h) (hdata ▸ fun _ _ ↦ rfl) joinStop_ok
++    (fun e _ hs' ↦ launch_runs hsl hN hps L hH hR A hSd hbud hdr hro hal hcal hs') hpc (hdata ▸ b.at'.2) (hdata ▸ b.df) (hdata ▸ fun _ h ↦ h) (hdata ▸ fun _ _ ↦ rfl) joinStop_ok
+   rw [hdata] at h
+   exact h
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/SegJobOk.lean	2026-12-29 01:01:58.461329154 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Prep/SegJobOk.lean	2026-12-29 01:01:58.460816449 -0500
+@@ -55,6 +55,12 @@
+   segs := segmentCount n c.threads
+   X := LRead c yp n ob pg (bl ++ own)
+ 
++/-- **The names at the launch are short**: the length word of each stream's name, and the names in the program's sites. `ExecError::new` and `Stream::pop` print
++them, and a longer text is a capacity overflow, which is a panic. The dispatch's claims need it, as they may stop only at a failed allocation. -/
++structure LaunchNames [Host] (c : Ctx) (d : DataMem) : Prop where
++  streams : ∀ v, SegWalk.NameLen d c.ra v → v < 2 ^ 59
++  sites : ∀ prog, WordAt d (c.pl + 72#64) 8 prog → SegWalk.NoLong (SegWalk.sitesFoot d (BitVec.ofNat 64 prog))
++
+ /-- **The job's bytes**: what the claims read and write, the pages, `TABLE` and the blocks of the table built in it. -/
+ def jobBytes [Host] (j : SegJob GPow) (e : DataMem) (tb : Option GPowHdr) (q : BitVec 64) : Prop :=
+   j.Rd e q ∨ j.Wr 0 j.segs q ∨ j.Pages q ∨ TableMem tb q
+@@ -229,8 +235,24 @@
+     rw [Nat.succ_eq_add_one, Nat.mul_add, Nat.mul_one] at this
+     omega
+ 
++/-- **The names at the launch are short**, as the call's shared reads hold no `2 ^ 59` consecutive bytes: each name lies in them. -/
++theorem launchNames_of (hN : SegWalk.NoLong c.K.reads) (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) :
++    LaunchNames c st.data.dmem where
++  streams v h := by
++    obtain ⟨hs', len, i, hv, hi, hw⟩ := h
++    have hsz : len = yp.2.1.streams.size := hv.2.2.1.2.symm.trans hH.run.streams.2.2.1.2
++    obtain ⟨q, sl, -, hsl, -, hnw, hr⟩ := L.keep.objs.names hs' len hv i (hsz ▸ hi)
++    obtain rfl : v = sl := hw.2.symm.trans hsl.2
++    exact hN _ _ hnw hr
++  sites prog hp := by
++    obtain ⟨ph, hK, -⟩ := L.launch.env.1.shared
++    have hP := (c.K.shared_plan _ _ _ _ _ hK).program
++    have e : prog = ph.program.toNat := hp.2.symm.trans hP.2
++    rw [e, BitVec.ofNat_toNat, BitVec.setWidth_eq]
++    exact hN.mono fun q h ↦ c.K.shared_sitesReads _ _ _ _ _ hK q h
++
+ /-- **The machine's facts at the launch are the job's** (see the module's docstring). -/
+-theorem launchJob_ok (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p) :
++theorem launchJob_ok (hsl : ProverAsm.Runtime.SmallLive c.rt) (hln : LaunchNames c st.data.dmem) (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p) :
+     (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ok st.data.dmem
+       (jobBytes (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) := by
+   obtain ⟨v, hv, hyp⟩ := L.launch.pass
+@@ -240,7 +262,7 @@
+   have hst := prep_stream hv.prep
+   have hcu := prep_cursors hv.prep 0
+   simp only [ProverAsm.Model.Segments.Prediction.start, List.length_zipWith] at hcu
+-  have hsl := L.now.streamsLen
++  have hslen := L.now.streamsLen
+   have hT := L.launch.env.1.table.1
+   have hG := (launch_gOk L.layout L.sofar L.now).now
+   have hlive : ∀ b ∈ r.gh.blocks r.t, b ∈ σ.live := fun b hb ↦ L.sofar.live_of_lv (List.mem_append_right bl (L.now.tableOwn b hb))
+@@ -262,6 +284,21 @@
+     stream := by
+       show p.stream < min yp.2.1.streams.size (min p.at2.cursors.length p.dcur.length)
+       rwa [hsz]
++    small := by
++      show 40 * yp.2.1.streams.size < 2 ^ 62
++      have hle := hH.run.streams.2.2.2
++      by_cases h0 : hs.cap = 0
++      · rw [h0] at hle
++        have e : yp.2.1.streams.size = 0 := Nat.le_zero.mp hle
++        rw [e]; exact Nat.two_pow_pos 62
++      · have hb : (hs.ptr, 40 * hs.cap.toNat) ∈ bl := (hH.streamsBl _ (by
++          unfold VecHdr.block
++          rw [ite_eq_right h0]
++          exact List.mem_singleton_self _)).1
++        have h' : 40 * hs.cap.toNat < 2 ^ 62 := hsl _ _ L.sofar.rtPre.2.1 L.sofar.apart _ (L.sofar.live_of_lv (List.mem_append_left own hb))
++        omega
++    short := hln.sites
++    names := fun i hi v hw ↦ hln.streams v ⟨hs, _, i, hH.run.streams, hi, hw⟩
+     owned := fun i hi k hk ↦ hv.owns_lt hyp hi hk
+     kitRo := fun _ h ↦ h
+     gBlocks := workerKit_gBlocks _ _
+@@ -271,7 +308,8 @@
+     tableGot := hT.2.2.2.1
+     tableOff := fun q h ht ↦ launchJob_notTable L hH h (.inl ht)
+     got := L.sofar.rtPre.2.2.2.2.1.2.2
+-    gOk := fun b hb ↦ (L.sofar.apart.2.2 b (hlive b (hF ▸ hb))).2
++    gOk := fun b hb ↦ have h := (L.sofar.apart.2.2 b (hlive b (hF ▸ hb))).2
++      ⟨h.1, h.2.1, hsl _ _ L.sofar.rtPre.2.1 L.sofar.apart b (hlive b (hF ▸ hb)), h.2.2.2⟩
+     gApart := hF ▸ (List.pairwise_cons.mp hG.2.2.1.2).2
+     gGot := fun b hb ↦ L.sofar.rtPre.2.2.2.2.1.2.1 b (hlive b (hF ▸ hb))
+     gOff := fun q hq ↦ by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/SegRunAtOnce.lean	2026-12-29 01:01:58.462174132 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/SegRunAtOnce.lean	2026-12-29 01:01:58.461758774 -0500
+@@ -26,11 +26,11 @@
+   {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
+ 
+ /-- **`segments::run`'s contract at `execute_once`'s calls.** `hI`: the bounds that each pass keeps hold of the first state; the others as in `segRun_in`. -/
+-theorem segRun_atOnce (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
++theorem segRun_atOnce (hsr : ProverAsm.Runtime.ShortRuns rt) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+     (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hI : I (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness
+       program.decoded.mainFrame x.input.word0 x.input.word1)) (hrun : OnceRuns I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) :
+     SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0 := by
+-  refine segRun_in hp hal hS (fun T s r t d R bl hD ↦ ?_) hrun
++  refine segRun_in hsr hp hal hS (fun T s r t d R bl hD ↦ ?_) hrun
+   obtain ⟨rfl, hn, σ, H, bl', seg, m, h, hC⟩ := hD
+   exact ⟨hI, hn, _, hC, fun q hq ↦ entryWr_heap h hq⟩
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/SegRunOnce.lean	2026-12-29 01:01:58.463177930 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/SegRunOnce.lean	2026-12-29 01:01:58.462765787 -0500
+@@ -5,6 +5,7 @@
+ public import ProverX64V3Clmul.Execute.SegRun.Top.SegRunShared
+ public import ProverX64V3Clmul.Execute.SegRun.Top.LayoutPre
+ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.HeadBounds
++public import ProverX64V3Clmul.Execute.SegWalk.ShortNames
+ import ProverAsm.Heavy
+ 
+ /-!
+@@ -50,7 +51,7 @@
+ bounds of the model's state that each pass keeps; `KE`: the workers' kit's entries. -/
+ def OnceRuns [Host] (I : WalkState GPow → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData)
+     (KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) : Prop :=
+-  ∀ (R H : BitVec 64 → Prop) (e : Ctx), e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
++  ∀ (R H : BitVec 64 → Prop) (e : Ctx), SegWalk.NoLong R → e.K = fixedKit R rowsHeld → e.KSreads = R → e.KSentries = KE R → e.rt = rt → e.S = S →
+     Placed ProverX64V3Clmul.Execute.SegmentsRun.code e.k → OnceEntry I cell off σs ms H e →
+     ∃ G : Ctx → Prop, (∀ c, G c → (∃ M, ReadyCtx cell off σs ms e c H M) ∧ EntryPre c ∧ Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k ∧ Layout c ∧ ReadsOff c) ∧
+       Eventually (step1 Host.exe) (fun st' ↦ (∃ c, G c ∧ AtRet c st') ∨ Stp st') ⟨e.m0, Host.addrOf e.k⟩
+@@ -90,12 +91,14 @@
+ 
+ /-- **`segments::run`'s contract as `execute_once` takes it.** `hp`: the code; `hal`: the constant pools' alignment (the image); `hS`: room for a dispatch's stack;
+ `hD`: what `execute_once` says of the call: its first state's bounds, the plan's header, the shared memory (`CallShare`); `hrun`: the run to the epilogue. -/
+-theorem segRun_in (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
++theorem segRun_in (hsr : ProverAsm.Runtime.ShortRuns rt) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
+     (hS : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hD : ∀ T s r t d R bl, D T s r t d R bl → I s ∧ NoWrap (reg d .rsi) 48 ∧
+       ∃ G', CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 G' S T r t d R bl ∧ ∀ q, G' q → G q)
+     (hrun : OnceRuns I Stp rt S (tb + addrOf workerIdDtpoffLabel) off σ0 m0 KE) : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S G D := by
+   rintro R r H plan prog T s bl t m ⟨hpre, hd, hsh, hoff⟩
+   obtain ⟨hs, hpl, G', hC, hG⟩ := hD _ _ _ _ _ _ _ hd
++  have hp0 := (hpre (fun _ ↦ False) fun _ h ↦ h.elim).rt
++  have hN := SegWalk.noLong_reads hsr hp0.2.1 hp0.2.2.1 hC.blocks
+   obtain rfl := hC.tls
+   rw [show Kraken.label! segRunLabel = Host.addrOf k from hp.label (j := 0) rfl]
+   let e0 : Ctx := { K := fixedKit R rowsHeld, KSreads := R, KSentries := KE R, E := topoEnv fun _ ↦ False, rt := rt, S := S, σ0 := r, plan := plan, prog := prog,
+@@ -127,7 +130,7 @@
+       · exact .inr (.inr (.inr (.inr h)))
+   obtain ⟨hW, hT, M, hM⟩ := ready_start (e := e0.withW W) (H := H) hsh.1 hoff hC.here proveImage_statics hst.table.1
+     (hpool.imp_left fun ⟨P, l, A, h⟩ ↦ ⟨P, l, A.ready, h⟩)
+-  obtain ⟨Gs, hGs, hr⟩ := hrun R H (e0.withW W) rfl rfl rfl rfl rfl hp ⟨hst, hL, hs, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
++  obtain ⟨Gs, hGs, hr⟩ := hrun R H (e0.withW W) hN rfl rfl rfl rfl rfl hp ⟨hst, hL, hs, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
+   exact segRun_shared hr hGs hL hst.rt.2.2.1 (fun b hb ↦ (hst.live b hb).1) hW hT hsh.2
+ 
+ end
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Serial/Joins.lean	2026-12-29 01:01:58.464119744 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Top/Serial/Joins.lean	2026-12-29 01:01:58.463656343 -0500
+@@ -46,6 +46,10 @@
+   room : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame
+   /-- The environment of `execute_once`'s call. -/
+   env : ∃ W, c.E = topoEnv W
++  /-- Each block that the allocator handed out is small: a claim's `grow_one` then stops only at a failed allocation. -/
++  small : ProverAsm.Runtime.SmallLive c.rt
++  /-- No long run of bytes in the shared reads: the names that a claim prints are short. -/
++  names : SegWalk.NoLong c.K.reads
+ 
+ end
+ 
+@@ -80,10 +84,11 @@
+ theorem LaunchLib.of_contracts {tls cell : BitVec 64} {S0 Sw : Nat} (hR : RuntimeContracts c.rt S0 Sw tls cell off) (htls : c.σ0.tls 0 = tls)
+     (hps : ∃ ks, Placed ExecuteRunClosure0.code ks) (hal : (addrOf tableLabel).toNat % 8 = 0) (hown : Prep.OwnSpecA c.rt (c.S + walkFrame - ownFrame))
+     (hnew : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)) (code : Prep.WorkerPlaced) (h1 : S0 + 6128 ≤ S) (h2 : S + workerFrame ≤ Sw)
+-    (h3 : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hE : ∃ W, c.E = topoEnv W) : LaunchLib c off S := by
++    (h3 : S + workerFrame + drainFrame + 232 ≤ c.S + walkFrame) (hE : ∃ W, c.E = topoEnv W)
++    (small : ProverAsm.Runtime.SmallLive c.rt) (names : SegWalk.NoLong c.K.reads) : LaunchLib c off S := by
+   subst htls
+   obtain ⟨⟨⟨hbud, -⟩, rfl, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpool, -, -⟩, hdr, -⟩ := hR
+-  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE⟩
++  exact ⟨hps, hal, hown, hnew, ⟨S0, by omega, hpool⟩, hdr _ (by omega) h2, code, by omega, h3, hE, small, names⟩
+ 
+ /-- **It holds of the context after the pool's setup.** -/
+ theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {d d1 : DataMem} (F : LaunchLib c off S)
+@@ -101,6 +106,8 @@
+     rw [h.main]
+     exact F.drain
+   code := F.code
++  small := F.small
++  names := F.names
+   claimRoom := F.claimRoom
+   room := F.room
+   env := ⟨_, rfl⟩
+@@ -137,7 +144,7 @@
+     rw [hcell]
+     exact F.drain
+   have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
+-  refine (Prep.launch_joined L0.join.lib.placed hps L hs.counts AS hh'.wr (fun _ ↦ hh'.fit) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
++  refine (Prep.launch_joined F.small F.names L0.join.lib.placed hps L hs.counts AS hh'.wr (fun _ ↦ hh'.fit) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+     (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx F.table F.claim).mono fun st' h ↦ h.imp_right fun h ↦ h.joined hls
+   rw [hE] at hq
+   exact hq
+@@ -177,7 +184,7 @@
+     · exact hwr q (.inr (.inl hq))
+     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
+     · exact hline q hq
+-  refine (Prep.launch_joined_start hps hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L hinit hSi C held F.room
++  refine (Prep.launch_joined_start F.small F.names hps hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L hinit hSi C held F.room
+     (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
+     hbx F.table fun K ↦ (F.cold K).claim).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.joined hls)⟩
+ 
+@@ -194,7 +201,7 @@
+   have hL := L0.join.lib.layout
+   refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).bind fun st1 h ↦ ?_
+   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
+-  · exact .done _ (.inl (.inl h.1))
++  · exact .done _ (.inl ⟨h.1, h.2⟩)
+   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr hF hK h112
+   have hr := L0.finish.reads
+   rcases hP1.pool hr with ⟨P, l, A, e, hh⟩ | ⟨I, off', line, C, hoff, hl⟩
+@@ -240,7 +247,7 @@
+     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+   have so := Leave.Sofar.entry hpre
+   segRun_joins (·.2.1) (joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h1 h2) (fun _ h ↦ h)
+-    (fun _ ↦ bounds_keep) (fun st h ↦ h1 st (.inl h)) ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩
++    (fun _ ↦ bounds_keep) h2.alloc ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩
+ 
+ end
+ 

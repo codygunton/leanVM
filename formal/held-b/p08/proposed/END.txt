@@ -1,0 +1,9 @@
+options: skipKernelTC: on; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run executepost-355, kernel type checking OFF (skipKernelTC); heavy_decide = native_decide (proverAsm.kernelChecks off); tree fcde02b422c294ba923e82915761819fa77d3049; check lane, not evidence
+05:57:42 END: 2 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 3 of 3; red only by WARNINGS (errors in a root build): 0 
+green    Return 3.5s 0.38GB
+green    ProverX64V3Clmul.Execute.Wave0.PublicationProved 4.3s 0.45GB
+green    ProverX64V3Clmul.Execute.Wave0.BeforeGap (not compiled again: a lane run or w2b/w3b already has it from exactly the same inputs)
+
+### output of Return
+

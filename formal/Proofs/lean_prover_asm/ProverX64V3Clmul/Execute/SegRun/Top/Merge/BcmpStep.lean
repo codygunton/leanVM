@@ -229,7 +229,9 @@ theorem HeadB.free [ObPin] (hL : Layout c) {ab : List Region} {b : Region}
     refine ⟨s', gs, w, g, ob, obl, hrs, hlen, hg, hmg, hfits, hobj', fun i g hg ↦ ?_,
       hob, OutsPin.agree hobl (fa (by decide)) (fa (by decide)) (fun r hr ↦ fa (heldW_le r hr))
         (fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi))
-          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn,
+          (notB (c.ra, runBytes) (by simp) _ (countsLen_in hi))) inOwn
+        (linksKept_of fun i hi ↦ hfs _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi))
+          (notB (c.ma, memBytes) (by simp) _ (linksW_in hi))),
       fw h24 (by omega), fw h104 (by omega), fw h16 (by omega), fw h240 (by omega),
       fw h176 (by omega)⟩
     have hi : i < gs.length := by
@@ -470,7 +472,7 @@ workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `Merg
 theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
-    (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept) {st : MachineState}
+    (hbc : BcmpSpecDf (c.S + WalkMem.walkFrame)) {st : MachineState}
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
@@ -492,7 +494,7 @@ theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
   have kC : StepsOk c p n j yp → ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → Eventually (step1 Host.exe) R st' := fun hst g' st' hg' h ↦
-    cmp_walk hp hL hbc hdk hg' h (kF g') fun st2 h2 ↦
+    cmp_walk hp hL hbc hg' h (kF g') fun st2 h2 ↦
       bcmp_walk hp hL hfree hg' hst h2 (kF g') fun st3 h3 ↦ kS it g' st3 hg' h3
   refine steps_walk hp hL hRA hg hA (fun st' h ↦ ?_) (fun hst st' h ↦ ?_) fun hst st2 h ↦ ?_
   · obtain ⟨σ1, ab, h⟩ := failAP_failA hL h

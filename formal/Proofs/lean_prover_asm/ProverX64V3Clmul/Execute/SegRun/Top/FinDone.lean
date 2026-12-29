@@ -53,8 +53,10 @@ theorem heldW_kept : ∀ r ∈ heldW, ∀ i < r.2, FinKept (r.1 + i) ∧ ¬ (16 
 theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
     (K : FinCut c P σ l0 st.data.dmem bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs nn hd) (al : RowsAligned st.data.dmem (c.ra + 48#64))
     (E : FinEndAt c (finG c P σ l0 st.data.dmem obl fx z) sb obl σ1 l1 m1 σ2 l2 m2 b σ' pp m d1 dS hh σE l st'.data.dmem)
-    (I : FinInput c P σ l0 tb st.data.dmem) (hLy : Layout c) (hdc : DispatchCounts c) (hat : AtR c.k 4690 c.R st') :
-    ∃ es2 bl' own', DropsDone c s t yp p n es2 bl' own' σE tb st' ∧ SiteAt c σE tb (bl' ++ own') st'.data.dmem := by
+    (I : FinInput c P σ l0 tb st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (hls : ExecOnce.LinksStatic st.data.dmem c.ma)
+    (hLy : Layout c) (hdc : DispatchCounts c) (hat : AtR c.k 4690 c.R st') :
+    ∃ es2 bl' own', DropsDone c s t yp p n es2 bl' own' σE tb st' ∧ SiteIn c σE tb (bl' ++ own') st'.data.dmem ∧
+      ExecOnce.LinksStatic st'.data.dmem c.ma := by
   obtain ⟨s', gs, w, R⟩ := h.ran K
   obtain ⟨rows, rh', H⟩ := h.finHeld K al E R
   have L := E.finLeft
@@ -156,17 +158,19 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
       zero := fw (o := 744) (kept _ (by decide)) hS.zero
       mask := fw (o := 984) (kept _ (by decide)) hS.mask
       anon := fw (o := 432) (kept _ (by decide)) hS.anon }
+  -- the `Mem`'s own bytes
+  have mem : ∀ {q}, InRange c.ma WalkMem.memBytes q → st'.data.dmem.get? q = d.get? q := fun hq' ↦ by
+    have mo : (c.ma, WalkMem.memBytes) ∈ objRegions c := by simp [objRegions]
+    have hp := (List.pairwise_append.1 (List.pairwise_append.1 K.objs.2).1).1
+    simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hp
+    have nw : ∀ {r}, r ∈ objRegions c → NoWrap r.1 r.2 := fun hr ↦ K.objs.1 _ (List.mem_append_left _ (List.mem_append_left _ (.tail _ hr)))
+    exact K.obj_byte L mo hq' (fun h ↦ not_inRange_both hp.2.2.1.2 (nw mo) (nw (FinCut.la_obj c)) hq' h)
+      fun h ↦ not_inRange_both hp.2.2.1.1 (nw mo) (nw (FinCut.ra_obj c)) hq' (FinCut.rows_ra h)
   have env : RunEnv c σE tb st'.data.dmem := by
     refine henv.next so hso2 (K.table L I.env hTb) I.kit fun q hq ↦ ?_
     rcases hq with hq | hq
     · exact L.same q (K.table_same I.env hq)
-    · have mo : (c.ma, WalkMem.memBytes) ∈ objRegions c := by simp [objRegions]
-      have hq' : InRange c.ma WalkMem.memBytes q := BarFix.sub (a := c.ma) (N := 768) (k := 728) hq (by decide) (by decide)
-      have hp := (List.pairwise_append.1 (List.pairwise_append.1 K.objs.2).1).1
-      simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hp
-      have nw : ∀ {r}, r ∈ objRegions c → NoWrap r.1 r.2 := fun hr ↦ K.objs.1 _ (List.mem_append_left _ (List.mem_append_left _ (.tail _ hr)))
-      exact K.obj_byte L mo hq' (fun h ↦ not_inRange_both hp.2.2.1.2 (nw mo) (nw (FinCut.la_obj c)) hq' h)
-        fun h ↦ not_inRange_both hp.2.2.1.1 (nw mo) (nw (FinCut.ra_obj c)) hq' (FinCut.rows_ra h)
+    · exact mem (BarFix.sub (a := c.ma) (N := 768) (k := 728) hq (by decide) (by decide))
   -- the named blocks
   have held : OwnHeld c yp own' (fun _ ↦ False) h1 buf st'.data.dmem := by
     refine (hO.agree (fun r hr i hi ↦ ?_) (fun i hi ↦ ?_) fun q ⟨b0, hb, hq⟩ ↦ ?_).sub (fun b0 ↦ ?_) fun _ h ↦ h.elim
@@ -205,10 +209,10 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
     rw [ecap]
     exact K.wCap
   have owns : ∀ b0 ∈ own', b0 ∈ σE.live := fun b0 hb ↦ hso.live_of_lv (List.mem_append_left _ hb)
-  have site : SiteAt c σE tb ((hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own') st'.data.dmem :=
-    ⟨P, l0, K.site_end L I.env hso2 fun b0 hb hl ↦ (List.mem_append.1 hb).elim
-      (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1⟩
-  refine ⟨es', _, own', ⟨hpass, hpassE, segFinish w gs, rows.map (·.emit), ?_, hdisp, s', gs, rows, R.run, H.segRows, rfl⟩, site⟩
+  have site : SiteIn c σE tb ((hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own') st'.data.dmem :=
+    ⟨P, l0, K.site_end L I.env hso2 (fun b0 hb hl ↦ (List.mem_append.1 hb).elim
+      (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1), fun _ ↦ ⟨S0.fit, FinCut.siteW_end L S0.wr⟩⟩
+  refine ⟨es', _, own', ⟨hpass, hpassE, segFinish w gs, rows.map (·.emit), ?_, hdisp, s', gs, rows, R.run, H.segRows, rfl⟩, site, hls.kept (linksKept_of fun i hi ↦ mem (linksW_in hi))⟩
   exact
     { base := base
       slots := ⟨it, slots⟩
@@ -225,12 +229,14 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
         ecap.trans (R.len'.symm.trans R.len)⟩ }
 
 /-- **`finish`, from its first block to its end** (x86-64). From the cut `AtFin` (3625) the process ends at an allocation failure's entry (`AtAllocFailure`), or is at the tail's
-start (`DropsDone`, 4690) with the dispatch merged, and the pool ready for the next dispatch.
+start (`DropsDone`, 4690) with the dispatch merged, the pool ready for the next dispatch, and the links' table,
+where empty, at the static group.
 
-The premises: `S` is the pool at the cut; `I` the call's environment there (INPUT facts, `FinInput`); `hz` the callees' stacks; the placed code; the drain's
+The premises: `S` is the pool at the cut; `hls` the links' table there; `I` the call's environment there (INPUT facts, `FinInput`); `hz` the callees' stacks; the placed code; the drain's
 claims and the C library's contracts. -/
 theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
-    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
+    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
     {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
     (hpA : NativeRustcX64.Placed Execute.RowSetAppend.code ka) (hpD : NativeRustcX64.Placed Execute.TraceRowsClosure0.code kd)
@@ -238,19 +244,20 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
     (hpO : NativeRustcX64.Placed DropGlue.RunVec2.oCode ko) (hpRs : NativeRustcX64.Placed DropGlue.RowSet.rsCode kr)
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg) (hpE : NativeRustcX64.Placed Execute.SegmentsEventGrowOne.code kE)
     (hpR : NativeRustcX64.Placed ReserveCore.code kR) (hpF : NativeRustcX64.Placed FinishGrowCore.code kF)
-    (hdk : DfKept) (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd) (hSr : P.Sd + 128 ≤ z.Sr)
+    (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd) (hSr : P.Sd + 128 ≤ z.Sr)
     (hcpy : MemcpySpec z.Sm) (halloc : RustAllocSpec c.rt z.Sa) (hmalSd : MallocSpec c.rt P.Sd) (hreSd : ReallocSpec c.rt P.Sd)
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
-      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteAt c σ' tb' (bl' ++ own') st'.data.dmem) st := by
+      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        ExecOnce.LinksStatic st'.data.dmem c.ma) st := by
   have hdc := Leave.dispatchCounts_of_entry hpre
   obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut (EntryPre.held hpre) S hz
   have hF := K.finPre
   obtain ⟨e, hx, hC⟩ := h.passPre (EntryPre.held hpre) K.parts (F := finG c P σ l0 st.data.dmem obl fx z) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ ↦ rfl, rfl⟩ hF
     K.passOff
   have hpcs := h.srcPcs (F := finG c P σ l0 st.data.dmem obl fx z) rfl rfl hF.stack hF.rows
-  refine (Pool.FinishCall.finish_to_drops_hole (F := finG c P σ l0 st.data.dmem obl fx z) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud
+  refine (Pool.FinishCall.finish_to_drops_hole (F := finG c P σ l0 st.data.dmem obl fx z) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hd h208 hbud
     hSr hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf hF hx hC hpcs e K.outsHeap h.base.at'.1 h.base.at'.2 h.base.df rfl).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hole, σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, σE, l, a1, ⟨a2, a3⟩, a4, a5, a6, -, d1, dS, hh, a7, -, -, a8⟩
   · exact .done _ (.inl h1)
@@ -269,7 +276,7 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
       left := by rw [FinG.dropped_holed]; exact a5
       rt := a6
       hole := hole }
-  obtain ⟨es2, bl', own', D⟩ := h.dropsDone K al E I hLy hdc a4
+  obtain ⟨es2, bl', own', D⟩ := h.dropsDone K al E I S0 hls hLy hdc a4
   exact .done _ (.inr ⟨es2, bl', own', σE, tb, D⟩)
 
 end

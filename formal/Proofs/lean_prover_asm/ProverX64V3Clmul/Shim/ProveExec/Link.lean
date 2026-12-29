@@ -115,7 +115,7 @@ theorem ErrPost.freed {C : Callees (EntryTypes Trace Block)} {a : RunMem} {B : B
 
 /-- **The head of `cpu::prove_execution` on its own precondition**: directive 69 for a run without unconstrained reads,
 or the return with the function's postcondition, the hole left alone. -/
-theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hdk : DfKept)
+theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2)
     (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (C : Callees (EntryTypes Trace Block)) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -123,7 +123,7 @@ theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1
       (e.unconstrainedReads ≠ [] ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ HoleKept m st.data ∧
         ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ m st.data)) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
-  refine (head_spec hp hp2 hdk hS hfree hH).mono fun st hst ↦ ?_
+  refine (head_spec hp hp2 hS hfree hH).mono fun st hst ↦ ?_
   rcases hst with ⟨hu, hpc, hA⟩ | ⟨hu, hpc, hrsp, σ', hE, h0, h1, h2, h3, hur⟩
   · exact .inl ⟨List.length_eq_zero_iff.mp (hlen.symm.trans hu), hpc, hA⟩
   have hne : e.unconstrainedReads ≠ [] := fun h0 ↦ hu (by rw [hlen, h0]; rfl)

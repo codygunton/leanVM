@@ -17,7 +17,7 @@ namespace ProverX64V3Clmul.Execute.SegRun.Top
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
 open ProverAsm.Contract.Prove.EntryImage
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame segRunRoRegions)
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (ColdStop poolInit_cold)
 open ProverX64V3Clmul.Pool.FinishCall (RtReach inRange_first live_mapped)
 open ProverX64V3Clmul.Trace.Append (not_own_of_live)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
@@ -109,6 +109,29 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
   · have e : b = (σ'.thr i, threadBytes) := e
     exact nf first (fresh _ (.inr (.inl ⟨i, h0, hi, .inl (e ▸ first)⟩)))
 
+/-- **What the first dispatch may change of the pool set up in the call, the call may write.** `hEi`, `hEl`: the environment writes `IN_TASK`, the statics of a thread's
+start, the dispatcher's `SCRATCH` and its line; the rest was the runtime's or unmapped. `fresh`, `scr`: where the pool's bytes come from (`cold_setup`). -/
+theorem cold_wr (so : Sofar c σ lv tbl d) (main : σ'.tls 0 = tb)
+    (fresh : ∀ q, PoolMem p wp c.threads d' q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone)
+    (scr : ∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q)
+    (hEi : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → c.E.writes c.m0 q)
+    (hEl : ∀ q, StartStatic q ∨ InRange (tb + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
+    (pn : List Region) {q : BitVec 64} (hq : SiteW (site (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') q) : EnvW (c.rebase σ' pn) q := by
+  have free : ∀ q, σ.own q ∨ (d.get? q).isNone → EnvW (c.rebase σ' pn) q := fun q hq ↦ by
+    rcases so.free_src hq with h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inr (.inl h))
+    · exact .inr ((rebase_bl h).imp_right .inr)
+  rcases hq with hq | ⟨hT, hq | hq⟩ | ⟨i, hi, hq⟩
+  · exact .inl (hEi q (by rw [← main]; exact hq))
+  · exact free q (fresh q (.inl hq))
+  · rcases lateMem_iff.1 hq with hq | hq
+    · exact free q (fresh q (.inr hq))
+    · exact .inl (hEl q (.inl hq))
+  · rcases scr q (Pool.FinishCall.inScratch_regions (sc := setUpScratches σ' off line) hi hq) with hq | hq
+    · exact free q hq
+    · exact .inl (hEl q (.inr hq))
+
 /-- **The segments' dispatch in a process with no pool**: from the site's start (`2006`), with two threads or more, through the pool's setup and the
 dispatch, to a stop of the setup (`ColdStop`), a stop of a claim (`AtStop`), or the site's end (`2131`) with `AtSite` of the rebased call, for each list of
 the call's blocks and each `TABLE` that are none of the pool's there. `job`: the segments' job at each pool that the setup can make, as in a warm
@@ -140,7 +163,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
             SameOutside e d2 (InRange P.p poolBytes)) ∧
           ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
             (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st := by
-  refine (cold_setup_src (Sd := Sd) hp hdk hpool h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  refine (cold_setup_src (Sd := Sd) hp (poolInit_cold hdk hpool) h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, -, H⟩
   · exact .done _ (.inl h1)
   have word : ∀ {o v : Nat}, o + 8 ≤ 2448 → WordAt d (c.R + BitVec.ofNat 64 o) 8 v → WordAt st1.data.dmem (c.R + BitVec.ofNat 64 o) 8 v :=

@@ -225,7 +225,7 @@ variable [Host] {k : Nat}
 /-- **The claim, from `b43` with the slot in place, to the return**: `claim_tail`, its inputs from
 the invariant at the entry `m`, the slot in place (`SlotReady`), and the caller's state `m0` below
 the entry's pushes. -/
-theorem claim_run (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' : Nat}
+theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     (hms : MemsetSpec S') (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {M : SkipModel}
     {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
     (hlay : LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks) (hwfr : WitFrame WitInv WitFp)
@@ -339,7 +339,7 @@ theorem claim_run (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' : Nat
     rw [hscS]
     have : (rspOf m - 48#64).toNat = (rspOf m).toNat - 48 := by bv_omega
     omega
-  refine (claim_tail (j := (rspOf m0).toNat - (F - 8#64).toNat) hp hdk hms hlay hwfr hstg h0 hf
+  refine (claim_tail (j := (rspOf m0).toNat - (F - 8#64).toNat) hp hms hlay hwfr hstg h0 hf
     hpc hrsp (by omega) (by omega) hfr hfrN hF32 hE hw
     (fun p hp ↦ let h := hTask p hp; ⟨h.1, fun h' ↦ h.2.1 (hsc0S h'), h.2.2⟩)
     (fun p h ↦ by

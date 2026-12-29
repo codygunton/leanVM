@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.DropGlue.Layout.Spec
 public import ProverAsm.Layout.X64.Frag.Spec
 public import ProverAsm.Contract.Bus.LayoutHeight
 import ProverAsm.Heavy
+import ProverX64V3Clmul.Runtime.DfWalk
 
 /-!
 # `Err(WitnessOutOfRange)`: from `112` to the return of `cpu::prove_execution`
@@ -144,7 +145,7 @@ theorem fragRt_frame {W : BitVec 64 → Prop} {d' : MachineData} (hf : FragRt rt
 
 /-- **The call of the layout's drop**, from `112` to `113`: the blocks `bs` of the layout are given back. -/
 theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) (hp4 : Placed cCode k4)
-    (hdk : DfKept) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) (hA : At69 m d)
+    (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) (hA : At69 m d)
     (hP : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d) {W : BitVec 64 → Prop} {bs : List Blk}
     {L : ProverAsm.Model.Layout.LayoutRs} {st : MachineState} (hW : Frame rt σ σ1 W (fun _ ↦ False) d st.data)
     (hr : rspOf st.data = rspOf d) (hdi : reg st.data .rdi = frameAt d 2432)
@@ -177,7 +178,7 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
   have hm : Match env nS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨(hr.trans hA.rsp).trans frm8.symm, trivial⟩ trivial trivial trivial
   obtain ⟨S', x, hx, rfl, ⟨hmem, hrsp, hkeep⟩, hrdi⟩ := xLayoutDrop
-  refine df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  refine block_then hm (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call dropLayoutLabel) (Host.addrOf (k + 112 + (sl pe 112 1).length)) st')
     (sl_in hp (by omega) (by decide)) hx hwf (fun _ _ ↦ rfl) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
@@ -274,7 +275,7 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
       · obtain rfl := List.mem_singleton.mp ho
         have := hlo (Nat.lt_of_lt_of_le (m := 88) hq (show 88 ≤ 208 by decide))
         exact hbsl _ hx (by omega) }
-  have hcall := (layoutDrop_spec (n := 2) (S := S - 64) hp3 hp4 hdk hfree (by omega) L σ1 hh).apply hpc2.1
+  have hcall := (layoutDrop_spec (n := 2) (S := S - 64) hp3 hp4 hfree (by omega) L σ1 hh).apply hpc2.1
     (by rw [hdi2, ← hLb]; exact ⟨VC, hLA⟩)
   refine hcall.bind fun st3 ⟨hpc3, hrsp3, hpost, hh3⟩ ↦ ?_
   rw [hdi2, ← hLb] at hpost
@@ -296,7 +297,7 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
 /-- **The return with `Err(WitnessOutOfRange)`**: from the `Err` exit of the `layout_of` fragment at `112`, what every
 error exit leaves (`ErrPost`), the error's tag and the stack's log-size in the result's first two words. -/
 theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hp3 : Placed lCode k3)
-    (hp4 : Placed cCode k4) (hdk : DfKept) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m)
+    (hp4 : Placed cCode k4) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m)
     (hA : At69 m d) (hP : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d) (hu : a.urLen = 0) {st : MachineState}
     (hE : LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data)
     (hpc : st.pc = Host.addrOf (k + 112)) :
@@ -309,7 +310,7 @@ theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.
   have hW := fragRt_frame hf hng hth
   obtain ⟨n1, n2, n3⟩ := h.nums hA
   have hr' : (rspOf st.data).toNat = (rspOf d).toNat := by rw [hr]
-  refine drop_step hp hp3 hp4 hdk hS hfree h hA hP hW hr
+  refine drop_step hp hp3 hp4 hS hfree h hA hP hW hr
       (hregs (.rdi, fun m ↦ frameAt m 2432) (by simp [proveLayoutOfLoc])) hfr hL
     (layoutHeight_layoutOf _ _ _) hpc
     fun st3 σ2 hD hlv hh3 hdf3 hr3 hsv3 hpc3 ↦ ?_
@@ -410,7 +411,7 @@ theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.
   have hall' := hall.shrink (G' := fun _ ↦ False) fun p hp ↦ .inr
       ((hbs p hp).imp_right fun hx ↦ isNone_of_kept hA.kept hx)
   have hbo : ∀ b ∈ bs, b ∉ σ.live := fun b hb ↦ (hfr b hb).2.2
-  refine (range_ret hp hp2 hdk (by omega) hfree h hAt hall' (fun _ hp ↦ hp)
+  refine (range_ret hp hp2 (by omega) hfree h hAt hall' (fun _ hp ↦ hp)
     (fun b hb ↦ by rw [hlv]; exact mem_eraseAll (hf.2.2.1 b hb) fun hx ↦ hbo b hx hb)
     (fun b hb ↦ live_after hL hW.2.2.1 (by rwa [hlv] at hb))
     (((hA.seg h (Z := fun _ ↦ True) fun _ _ ↦ trivial).hole.trans hL.hole).trans hh3)).mono
@@ -449,7 +450,7 @@ variable [Host] {Trace Block : Type} {PR : ProgramRepr} {XR : ExecRepr Trace Blo
 `Err(WitnessOutOfRange)`, the hole left alone. `hmodel`: the layout that the code computed from the run in memory has
 the model's stack. -/
 theorem range_return {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hp3 : Placed lCode k3)
-    (hp4 : Placed cCode k4) (hdk : DfKept) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf)
+    (hp4 : Placed cCode k4) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf)
     (C : Callees (EntryTypes Trace Block)) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hL : LayoutPre (S + hF.P + 8) σ m) (hu : e.unconstrainedReads = []) {d : MachineData} (hA : At69 m d)
@@ -461,7 +462,7 @@ theorem range_return {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code
   obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
   have h0 : a.urLen = 0 := hlen.trans (by rw [hu]; rfl)
   have hlt := hE.choose_spec.choose_spec.2.2.2.2.2.2.2.2.1
-  refine (range_exit hp hp2 hp3 hp4 hdk hS hfree hH hA (hA.layoutPre hH hL) h0 hE hpc).mono
+  refine (range_exit hp hp2 hp3 hp4 hS hfree hH hA (hA.layoutPre hH hL) h0 hE hpc).mono
     fun st' ⟨g1, g2, σ', g3, g4, _⟩ ↦ ⟨g1, g2, g3.hole, g3.freed h hH hin (rbl := []) ?_ List.nodup_nil
       (fun _ hb ↦ by cases hb) fun hx ↦ absurd hu hx⟩
   rw [← hmodel] at hlt
@@ -478,7 +479,7 @@ left alone, or a stop.
 `hlo` is `layout_of`'s contract with `Sl` bytes of stack. `hmodel`: the layout that the code computes from the run in
 memory at 69 has the model's stack. -/
 theorem prove_to_layout {k k2 k3 k4 Sf Sl : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2)
-    (hp3 : Placed lCode k3) (hp4 : Placed cCode k4) (hdk : DfKept) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf)
+    (hp3 : Placed lCode k3) (hp4 : Placed cCode k4) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf)
     (hSl : Sl ≤ S) (hlo : ProverAsm.Contract.Bus.Callees.LayoutOfSpec rt Sl) (C : Callees (EntryTypes Trace Block))
     (hX : HeadRepr XR) (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hL : LayoutPre (S + hF.P + 8) σ m) (hu : e.unconstrainedReads = [])
@@ -492,7 +493,7 @@ theorem prove_to_layout {k k2 k3 k4 Sf Sl : Nat} (hp : Placed pe k) (hp2 : Place
       ⟨m, Host.addrOf k⟩ := by
   obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
   have h0 : a.urLen = 0 := hlen.trans (by rw [hu]; rfl)
-  refine Eventually.bind (head_spec hp hp2 hdk (by omega) hfree hH) fun st hst ↦ ?_
+  refine Eventually.bind (head_spec hp hp2 (by omega) hfree hH) fun st hst ↦ ?_
   rcases hst with ⟨-, hpc, hA⟩ | ⟨h1, -⟩
   swap
   · exact absurd h0 h1
@@ -504,7 +505,7 @@ theorem prove_to_layout {k k2 k3 k4 Sf Sl : Nat} (hp : Placed pe k) (hp2 : Place
     fun st hs ↦ ?_
   rcases hs with ⟨hpc, hO⟩ | ⟨hpc, hE⟩ | hs
   · exact .done _ (.inl ⟨hpc, d, hA, hO⟩)
-  · exact (range_return hp hp2 hp3 hp4 hdk hS hfree C hX h hL hu hA (hmodel d hA) hE hpc).mono fun _ hs ↦ .inr (.inl hs)
+  · exact (range_return hp hp2 hp3 hp4 hS hfree C hX h hL hu hA (hmodel d hA) hE hpc).mono fun _ hs ↦ .inr (.inl hs)
   · exact .done _ (.inr (.inr hs))
 
 end

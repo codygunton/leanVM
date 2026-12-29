@@ -75,7 +75,6 @@ structure Cx [Host] (k : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState) (h : Bi
   V : Pre hF rt S σ (objs h) (hintsBlocks m0.dmem h) m0
   P : Pushed hF rt S σ m0 mp
   hp : Placed code k
-  hdk : DfKept
   hfree : FreeSpec rt Sf
   hSf : Sf ≤ S
   rdi : reg m0 .rdi = h

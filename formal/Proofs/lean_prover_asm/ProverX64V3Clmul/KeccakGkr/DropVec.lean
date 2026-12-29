@@ -209,11 +209,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {cap0 p lenBV 
 /-- **The end** (`b14`): the buffer freed by a tail call (`b15`) if its capacity is not zero, else
 the return (`b16`). -/
 theorem tail (V : BoxVecPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
-    (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {st : MachineState}
+    (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ (xs i).blocks) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b14Offset)) :
     Eventually (step1 Host.exe) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ (xs i).blocks) m0) st :=
-  tail_spec V.toPre P l_ok hdk hfree (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
+  tail_spec V.toPre P l_ok hfree (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
     q14_mem q14_regs (by rw [hp.label label_13_at, label_13_eq])
     (by rw [Nat.add_assoc, b14_next]; exact b15_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q15_exit ▸ q15.run) q15_mem q15_regs.1 q15_regs.2.1 q15_regs.2.2.1 q15_regs.2.2.2
@@ -222,7 +222,7 @@ theorem tail (V : BoxVecPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S 
     q16_regs.2.2 T hpc
 
 /-- **The drop of the reduction's slots meets its contract**, using `free`'s (`FreeSpec`). -/
-theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (σ : RtState)
+theorem drop_vec_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState)
     (cap0 p lenBV : BitVec 64) (nOut : Nat) (xs : Nat → BoxSlot) :
     Spec (Kraken.label! entryLabel) (BoxVecPre rt S σ cap0 p lenBV nOut xs)
       (Post L rt S σ cap0 p lenBV.toNat nOut fun i ↦ (xs i).blocks) := by
@@ -232,7 +232,7 @@ theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
     fun h hn ↦ h.trans hp.1 hn
   obtain ⟨hrsp0, hhdr0⟩ := q0_regs
   obtain ⟨hrsp1, hhdr1, hcnt1, hcur1, hfree1⟩ := q1_regs
-  refine entry_spec l_ok hdk V.toPre (hk b0_in_code (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
+  refine entry_spec l_ok V.toPre (hk b0_in_code (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
     q0_find q0_written (fun o ho ↦ ?_) hrsp0 hhdr0 (fun _ h ↦ absurd h List.not_mem_nil) V.len_test
     (by rw [hp.label label_12_at, label_12_eq])
     (by rw [Nat.add_assoc, b0_next]; exact hk b1_in_code (List.cons_ne_nil _ _))
@@ -243,12 +243,12 @@ theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
       rw [show (tEnv L m0 m0 0).load 1 8 8 = p from V.ep]
       rfl)
     hfree1 (by rw [hp.label label_2_at, label_2_eq])
-    (fun mp st P T hpc ↦ tail V P hp hdk hfree T hpc) fun mp st P B hpc ↦ ?_
+    (fun mp st P T hpc ↦ tail V P hp hfree T hpc) fun mp st P B hpc ↦ ?_
   · rw [List.mem_singleton] at ho
     subst ho
     exact ⟨_, q0_find8, V.ep⟩
   refine loop_spec (kN := k + b2Offset)
-    (fun i st B hpc ↦ slot_spec V.toPre P l_ok (by decide) hdk hfree (xs := xs) rfl
+    (fun i st B hpc ↦ slot_spec V.toPre P l_ok (by decide) hfree (xs := xs) rfl
       (rBox := .r15) (rCap := .rbx) ⟨rfl, rfl⟩
       (hk b3_in_code (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run) q3_mem q3_loop q3_cap
       (by rw [hp.label label_11_at, label_11_eq]) (by rw [Nat.add_assoc, b3_next])
@@ -272,10 +272,10 @@ theorem drop_vec_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
       (by rw [Nat.add_assoc, b12_next])
       (hk b13_in_code (List.cons_ne_nil _ _)) (q13_exit ▸ q13.run) q13_mem q13_loop
       (V.slots i B.il) B hpc)
-    (fun i st B hpc ↦ next_spec hdk (hk b2_in_code (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run)
+    (fun i st B hpc ↦ next_spec (hk b2_in_code (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run)
       q2_mem q2_regs.1 q2_regs.2.1 (fun env ↦ ?_) q2_regs.2.2 (by rw [hp.label label_12_at, label_12_eq])
       (by rw [Nat.add_assoc, b2_next]) lenBV.isLt B hpc)
-    (fun st T hpc ↦ tail V P hp hdk hfree T hpc) _ 0 st rfl B hpc
+    (fun st T hpc ↦ tail V P hp hfree T hpc) _ 0 st rfl B hpc
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   show env.regs .r13 - 18446744073709551488#64 = env.regs .r13 + 128#64
   bv_omega

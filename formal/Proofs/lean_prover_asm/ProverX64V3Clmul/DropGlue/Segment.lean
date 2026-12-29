@@ -412,7 +412,7 @@ theorem segDropE_spec (hp : Placed sCode k) (hρ : ρ.Acc) (hrt : rt = ρ.rt) (h
 
 /-- **`drop_glue::<Segment>` meets its contract**, placed at `k`, using `free`'s contract with
 `Sf ≤ S - 64` bytes of stack. -/
-theorem segDropH_spec (hp : Placed sCode k) (_hdk : DfKept) (hfree : FreeSpec rt Sf) (hS : Sf + 64 ≤ S) : SegmentDropSpecH rt S :=
+theorem segDropH_spec (hp : Placed sCode k) (hfree : FreeSpec rt Sf) (hS : Sf + 64 ≤ S) : SegmentDropSpecH rt S :=
   (segDropE_spec hp (seqCfg_acc rt) rfl (freeFn_seq hfree) hS).seq
 
 end

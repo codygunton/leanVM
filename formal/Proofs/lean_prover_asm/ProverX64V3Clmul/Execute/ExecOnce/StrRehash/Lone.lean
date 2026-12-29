@@ -49,7 +49,7 @@ variable [Host] {rt : Runtime} {S k' k'' : Nat} {tb : BitVec 64} {N : BitVec 64 
 
 /-- **The names' `reserve_rehash` outside a claim.** -/
 theorem strRehash_spec (hp : NativeRustcX64.Placed code k') (hpc' : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal.code k'')
-    (L : LoneLib rt tb) (hS : rt.budget + 192 ≤ S) : StrRehashSpec rt S := by
+    (L : AllocLib rt tb) (hS : rt.budget + 192 ≤ S) : StrRehashSpec rt S := by
   intro N σ ctrl t mp m h
   have h0 := h.lone (R := KeyIn N m.dmem) h.2.2.2.2.2.2.2.2.2.2.2.2.2 fun p hp ↦ ⟨hp.2, (h.2.2.2.2.2.2.2.2.2.1 p hp.1).1, (h.2.2.2.2.2.2.2.2.2.1 p hp.1).2.2.2⟩
   have hoff := fun p ↦ h.hdr_off (p := p)

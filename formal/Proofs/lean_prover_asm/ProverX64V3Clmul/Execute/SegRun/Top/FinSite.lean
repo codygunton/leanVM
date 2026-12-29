@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.SiteWr
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinSofar
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
 import ProverAsm.Heavy
@@ -228,7 +229,7 @@ theorem needs_end {b : Region} (old : b ∈ σ.live → ¬ SiteNeeds (Top.site c
     exact congrArg (fun f ↦ (f i, threadBytes)) L.threads.2
 
 /-- **The pool after `finish`**, for the call's blocks `lv'` there, each of them an old one of the call's or new. -/
-theorem site_end (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d) (so' : Sofar c σE lv' tb d') (hb : ∀ b ∈ lv', b ∈ σ.live → b ∈ bl ++ own) :
+theorem site_end (hE : EnvOk c (SiteW (Top.site c P σ l d)) tb d) (so' : Sofar c σE lv' tb d') (hb : ∀ b ∈ lv', b ∈ σ.live → b ∈ bl ++ own) :
     AtSite c P σE l tb lv' d' where
   ctx := K.ctx_end L so'
   ready := K.ready_end L
@@ -257,6 +258,11 @@ theorem site_end (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d) (so' : Sofar 
     have Q := K.site.table q hq
     have h1 := L.off q fun hm ↦ K.table_same hE hq (.inl hm)
     ⟨still_end L Q.1 h1.1 h1.2.1, Q.2⟩
+
+omit K in
+/-- **What the pool's next dispatch may change the call may write**, if it may write what this one could change. -/
+theorem siteW_end (h : ∀ q, SiteW (Top.site c P σ l d) q → EnvW c q) : ∀ q, SiteW (Top.site c P σE l d') q → EnvW c q :=
+  siteW_move L.threads (fun hT ↦ (L.pool hT).1.started) (fun i hi q hq ↦ h q (.inr (.inr ⟨i, hi, .inr hq⟩))) h
 
 end FinCut
 

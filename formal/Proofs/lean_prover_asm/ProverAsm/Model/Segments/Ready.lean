@@ -14,8 +14,8 @@ the dispatch's test held (`qualifies`); `v` is iteration `FIRST`'s predicted sta
 predicted arguments in memory (`argsHold`); and memory holds nothing about the segments' own cells
 that a segment would not see (`unseenIsEmpty`).
 
-Over `walk::<Mem>` (`execDriver`), the serial run never lowering `next_free` (`Arms`), the cells two
-segments own are then disjoint (`ready_owns_disjoint`): what the raw `SendPtr` writes of
+`DispatchReady`: the facts of them that do not name the pass's start. The cells two segments own are
+then disjoint (`DispatchReady.owns_disjoint`): what the raw `SendPtr` writes of
 `cell_ptr` (`segments.rs:273`) need.
 -/
 
@@ -123,26 +123,43 @@ theorem prep_ready {D : Driver S E C A} {threads : Nat} {s : S} {p : Prediction 
 
 /-! ## Over `walk::<Mem>` -/
 
-open ProverAsm.Model.Execute (WalkState Plan GPowTable LawfulGPowTable Arms)
+open ProverAsm.Model.Execute (WalkState Plan GPowTable)
 
-variable {T : Type} [GPowTable T] [LawfulGPowTable T]
+variable {T : Type} [GPowTable T]
 
-/-- **The segments' own cells are disjoint** over `walk::<Mem>`: for a dispatch the tests lead
-to, iterations `a..b` and `c..d`, with `b ≤ c ≤ d ≤ n`, own no common cell. -/
-theorem ready_owns_disjoint (Ar : Arms T) {plan : Plan} {threads : Nat} {s v : WalkState T}
-    {p : Prediction Arg} {n : Nat} (h : prep (execDriver plan) threads s (.ready p n v))
-    {a b c d x : Nat} (hbc : b ≤ c) (hcd : c ≤ d) (hd : d ≤ n) (h1 : p.Owns a b x)
-    (h2 : p.Owns c d x) : False := by
-  obtain ⟨u, _, hsu, _, hat2, hq, _⟩ := prep_ready h
-  obtain ⟨hsegs, hres, _, _⟩ := qualifies_eq_true.mp hq
-  have hnf : s.2.1.nextFree ≤ p.at2.nextFree := by
-    rw [hat2]
-    exact Reaches.nextFree_le Ar hsu
-  have hn : 3 ≤ n := by
-    have := segmentCount_le n threads
-    simp only [firstIter, minIterations] at this
-    omega
-  exact Prediction.owns_disjoint hres hnf hn hbc hcd hd h1 h2
+/-- **What the merge's claim takes from the tests before a dispatch** of the loop `p`, whose stream has `n` entries, from `v` (`ready_of_prep` gives it): they say nothing of the serial run
+that led to `v`. -/
+structure DispatchReady (plan : Plan) (threads : Nat) (p : Prediction Arg) (n : Nat) (v : WalkState T) : Prop where
+  /-- The dispatch's test held, for a heap's start below iteration 2's heap. -/
+  qualifies : ∃ nf0 heap0, nf0 ≤ p.at2.nextFree ∧ Segments.qualifies p n nf0 heap0 (segmentCount n threads) Execute.maxCells = true
+  /-- `v` is iteration `FIRST`'s predicted start. -/
+  start : (execDriver plan).startOf v = p.start firstIter
+  argsHold : (execDriver plan).argsHold v p firstIter = true
+  unseen : (execDriver plan).unseenIsEmpty v p (bounds n (segmentCount n threads)) = true
+  /-- The arguments lie in the loop's frame, written. -/
+  args : ∀ a ∈ p.args, a.1 < p.stride ∧ a.2.1.state = .written
+  nodup : (p.args.map (·.1)).Nodup
+  cursors : ∀ k, v.2.1.streams.size ≤ (p.start k).cursors.length
+  pc : v.2.1.pc = p.pc
+
+/-- A dispatch has at least two segments, so more iterations than `firstIter`. -/
+theorem DispatchReady.segs {plan : Plan} {threads : Nat} {p : Prediction Arg} {n : Nat} {v : WalkState T} (h : DispatchReady plan threads p n v) :
+    2 ≤ segmentCount n threads ∧ firstIter < n := by
+  obtain ⟨_, _, -, hq⟩ := h.qualifies
+  obtain ⟨hsegs, -, -, -⟩ := qualifies_eq_true.mp hq
+  have := segmentCount_le n threads
+  refine ⟨hsegs, ?_⟩
+  simp only [firstIter, minIterations] at this ⊢
+  omega
+
+/-- **The segments' own cells are disjoint**: iterations `a..b` and `c..d`, with `b ≤ c ≤ d ≤ n`, own no common cell. -/
+theorem DispatchReady.owns_disjoint {plan : Plan} {threads : Nat} {p : Prediction Arg} {n : Nat} {v : WalkState T} (h : DispatchReady plan threads p n v)
+    {a b c d x : Nat} (hbc : b ≤ c) (hcd : c ≤ d) (hd : d ≤ n) (h1 : p.Owns a b x) (h2 : p.Owns c d x) : False := by
+  obtain ⟨_, _, hnf, hq⟩ := h.qualifies
+  obtain ⟨_, hres, _, _⟩ := qualifies_eq_true.mp hq
+  have hn := h.segs.2
+  simp only [firstIter] at hn
+  exact Prediction.owns_disjoint hres hnf (by omega) hbc hcd hd h1 h2
 
 end
 

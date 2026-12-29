@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 and its pops pushed, its index in the map; then its id is written (586) as for a name found. The other way out is an
 allocation failure.
 
-Hypotheses of the callees and of the loop: `StrRehashSpec`, `BcmpSpec`, `DfKept`, `GrowOneSpecForAlloc` (the two copies
+Hypotheses of the callees and of the loop: `StrRehashSpec`, `BcmpSpecDf`, `GrowOneSpecForAlloc` (the two copies
 of `grow_one`); `RhOk` (the pool `reserve_rehash` reads), `WitOk` (the witness's entries).
 -/
 
@@ -71,7 +71,7 @@ theorem push_ins (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hlen : ps.
 
 /-- **A new name**, from the lookup's miss (612) to the write of its id (586), or an allocation failure. -/
 theorem new_name (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
-    (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
+    (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hR : RhOk c M0) (hW : WitOk c M0 we)
     (hS : StrA c bl0 M0 h ss ps tm) (h32 : ss.length + 1 < 2 ^ 32) (hs : tm s = none) (H : NmH c bl0 M0 X o e p s)
     (hXi : Xi ∈ bl0) (h72 : g1 72 = Xi.1) (h74 : g1 74 = BitVec.ofNat 64 j) (hj : 4 * j + 4 ≤ Xi.2)
@@ -80,7 +80,7 @@ theorem new_name (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrR
       st := by
   refine (c612_step hp he hl hrh hS hR hA).bind fun st1 h1 ↦ h1.elim (fun ⟨h', hG, hA⟩ ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   obtain ⟨-, -, hS', hroom⟩ := hG
-  refine (srch hp he hl hbcmp hdk hS' H hW hA).bind fun st2 hA ↦ ?_
+  refine (srch hp he hl hbcmp hS' H hW hA).bind fun st2 hA ↦ ?_
   refine (end_step hp he hl hgs hS' hroom hW hA).bind fun st3 h3 ↦ h3.elim (fun hA ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   refine (c697_step hp he hl hgp H h32 hA).bind fun st4 h4 ↦ h4.elim (fun hA ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   exact (push_ins hp he hl hS.ok.len h32 hS.ok.map hs H hXi h72 h74 hj hA).mono fun _ h1 ↦ .inl h1

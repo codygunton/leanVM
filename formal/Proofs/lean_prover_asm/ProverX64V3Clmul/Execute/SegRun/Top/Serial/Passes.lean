@@ -100,11 +100,11 @@ termination_by maxSteps - s.2.1.steps
 decreasing_by omega
 
 /-- **`segments::run`**, from its entry as the call `c` to its epilogue as a call of `G`, or to a stop. -/
-theorem segRun_passes {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
-    (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
+theorem segRun_passes {tbk : BitVec 64} (hG : ∀ {c}, G c → PassLib c) (R : Turns G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
+    (hcG : G c) (hpre : StartPre c) (htls : TlsGetAddrSpec c.rt (c.S + WalkMem.walkFrame) tbk) (hplt : PltJmp "__tls_get_addr")
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  (segRun_head (hG hcG).placed hpre (hG hcG).layout hc hS htb hpool).bind fun st1 ⟨σ, h, _⟩ ↦
+  (segRun_head (hG hcG).placed hpre (hG hcG).layout htls hplt htb hpool).bind fun st1 ⟨σ, h, _⟩ ↦
     passes hG R hI c c.x0 st1 hcG h0 ⟨[], c.bl0, σ, c.tb0, h⟩
 
 end

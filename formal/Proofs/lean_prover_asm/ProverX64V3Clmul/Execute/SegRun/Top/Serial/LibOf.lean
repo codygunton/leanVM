@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Start
 /-!
 # `segments::run`'s serial part (x86-64): its library from the entry's facts
 
-`lib_of_entry`: `Lib` from the precondition at the entry, the runtime's contracts and the image's alignments.
+`lib_of_entry`: `Lib` from the precondition at the entry, `malloc`'s and `free`'s contracts and the image's alignments.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
@@ -19,10 +19,10 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Leave (StartPre)
 public section
 
 /-- **What the serial part takes, at the entry.** `htopo` is a fact of the link (`PoolHome.nw`), `hal` one of the image (E39). -/
-theorem lib_of_entry [Host] {c : Ctx} {S0 off : Nat} {tbk cell : BitVec 64} (hp : Placed code c.k) (hpre : StartPre c)
+theorem lib_of_entry [Host] {c : Ctx} (hp : Placed code c.k) (hpre : StartPre c)
     (hks : ∀ q, c.KSreads q → c.K.reads q) (hpl : NoWrap c.pl 48) (htopo : NoWrap (addrOf topologyLabel) 20)
-    (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S) : Lib c := by
-  obtain ⟨-, -, -, -, hma, -, -, -, hfr, -⟩ := contracts_up hc (Nat.le_trans hS (Nat.le_add_right c.S WalkMem.walkFrame))
+    (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hma : MallocSpec c.rt (c.S + WalkMem.walkFrame))
+    (hfr : FreeSpec c.rt (c.S + WalkMem.walkFrame)) : Lib c := by
   have hK : Merge.KitImage c := .of_reads fun q hq ↦ .inr (.inl (hks q hq))
   exact {
     placed := hp

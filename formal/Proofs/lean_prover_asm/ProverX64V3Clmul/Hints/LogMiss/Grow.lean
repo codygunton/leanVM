@@ -62,7 +62,7 @@ theorem load_len {d : DataMem} {h : GPowHdr} {t : GPow} (hg : GPowAt d c.a h t) 
 
 /-- **`b16`, the call of `GPow::extend(self, k)`**: from `b16`, at `b17` with the table
 `t.extend k`. -/
-theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
+theorem callExtend (hp : Placed code k) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
     {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     {kk : Nat} {st : MachineState} (hst : At k c σ c.h0 c.t0 tb b16Offset st)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (kk / 64)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 kk)
@@ -102,7 +102,7 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
       exact hst.rsp
     · show reg st.data .rbx = c.a + BitVec.ofInt 64 0
       rw [hst.rbx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine FindProof.run_block hdk (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) p16.run hwf
+  refine FindProof.run_block (b16_in_code.trans hp.1 (List.cons_ne_nil _ _)) p16.run hwf
     (fun _ _ ↦ rfl) hst.pc hm fun st1 hm1 hpc1 hdf1 ↦ ?_
   rw [p16_exit] at hpc1
   obtain ⟨hpc1, hret1⟩ := hpc1
@@ -162,7 +162,7 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
 
 /-- **`grow_to(k)`**: from `b2` with `k` in EDX, at `b4` with the table `growTo k`, `k / 64` in R14
 and `k` in R15 and EDX. -/
-theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
+theorem grow (hp : Placed code k) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
     {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     {kk : Nat} (hkk : kk < maxIndex) {st : MachineState} (hst : At k c σ c.h0 c.t0 tb b2Offset st)
     (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk)
@@ -179,7 +179,7 @@ theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort
     refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     show reg st.data .rbx = c.a + BitVec.ofInt 64 0
     rw [hst.rbx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine FindProof.run_block hdk (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) p2.run hwf2
+  refine FindProof.run_block (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) p2.run hwf2
     (fun _ h ↦ by rw [p2_exit] at h; cases h) hst.pc hm2 fun st2 hm2' hpc2 hdf2 ↦ ?_
   obtain ⟨hrsi2, hr142, hr152, hk2⟩ := p2_regs
   have hd2 : st2.data.dmem = st.data.dmem := hm2'.dmem_eq hwf2 p2_mem
@@ -222,7 +222,7 @@ theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort
       · rfl
     simp only [hcov, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc2
     have hwf3 : (Env.ofMachine st2.data []).WF := Env.wf_of trivial .nil
-    refine FindProof.run_block hdk (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) p3.run hwf3
+    refine FindProof.run_block (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) p3.run hwf3
       (fun _ h ↦ by rw [p3_exit] at h; cases h) (by rw [hpc2, Nat.add_assoc, b2_next])
       (match_ofMachine trivial trivial trivial trivial trivial) fun st3 hm3 hpc3 hdf3 ↦ ?_
     have hk3 : ∀ r ∈ regs16, reg st3.data r = reg st2.data r := fun r hr ↦ hm3.regs _ _ (p3_regs r hr)
@@ -253,7 +253,7 @@ theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort
     simp only [hcov, decide_false, Bool.not_false, ↓reduceIte] at hpc2
     rw [hp.label label_4_at, label_4_eq] at hpc2
     have hat2 := hst2 b16Offset hpc2
-    refine callExtend hp hdk C hext hstop hat2 r14 r15 (by rw [hk2' .rdx (by simp)]; exact hdx) hkk hinv1
+    refine callExtend hp C hext hstop hat2 r14 r15 (by rw [hk2' .rdx (by simp)]; exact hdx) hkk hinv1
       fun st' σ' h' hat' h14 h15 hbp ↦ ?_
     -- `b17`: EDX back from EBP, the strides' count, on to `b4`.
     have hwf7 := gp_wf (vs := fun _ ↦ 0) (ret := 0) C hat'.cr (n := 136) (by decide)
@@ -261,7 +261,7 @@ theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort
       refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
       show reg st'.data .rbx = c.a + BitVec.ofInt 64 0
       rw [hat'.rbx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    refine FindProof.run_block hdk (b17_in_code.trans hp.1 (List.cons_ne_nil _ _)) p17.run hwf7
+    refine FindProof.run_block (b17_in_code.trans hp.1 (List.cons_ne_nil _ _)) p17.run hwf7
       (fun _ h ↦ by rw [p17_exit] at h; cases h) hat'.pc hm7 fun st7 hm7' hpc7 hdf7 ↦ ?_
     obtain ⟨hrdx7, hrsi7, hk7⟩ := p17_regs
     have hd7 : st7.data.dmem = st'.data.dmem := hm7'.dmem_eq hwf7 p17_mem

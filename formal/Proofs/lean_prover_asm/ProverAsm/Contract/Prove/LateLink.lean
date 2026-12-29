@@ -317,7 +317,7 @@ theorem prove_execution_to_ood_warm (hP : ProverAsm.Commit.X64.Absorb.CodePlaced
     (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : ProverAsm.Statement.Build.X64.GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl)
     (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
@@ -340,7 +340,7 @@ theorem prove_execution_to_ood_warm (hP : ProverAsm.Commit.X64.Absorb.CodePlaced
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨-, -, hprog, -, -, -, -, hpi, hρ, h1, h4, hobj⟩ := h.1.1
-  refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hSl hlo hX hbuild
+  refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hSf hfree hSl hlo hX hbuild
     ⟨hargs, fun d σ1 m1 a σ2 lines' m2 h1' hk hB hE hq hH hh ↦ at2656_of_build (by omega) W.image W.tbs hc hw h1' hk hB
       hE hq hH hh hprog hpi (fun r hr ↦ ⟨(hM r hr).1, ?_⟩) (hρ ▸ ⟨h1, h4⟩)⟩ hR hSw hS hbc h hL hM
   simp only [lateObjs, List.mem_cons, List.not_mem_nil, or_false] at hr

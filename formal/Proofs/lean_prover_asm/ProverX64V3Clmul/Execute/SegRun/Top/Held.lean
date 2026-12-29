@@ -85,6 +85,32 @@ theorem countsLen_in {a : BitVec 64} {i : Nat} (hi : i < 8) :
   bv_omega
 
 omit [Kraken.Labels] in
+/-- A byte of the links' table's two words is one of the `Mem`'s. -/
+theorem linksW_in {a : BitVec 64} {i : Nat} (hi : i < 16) : InRange a WalkMem.memBytes (a + 696#64 + BitVec.ofNat 64 i) := by
+  show (a + 696#64 + BitVec.ofNat 64 i - a).toNat < 768
+  bv_omega
+
+omit [Kraken.Labels] in
+/-- **The links' table's two words the same**: an empty table was empty, at the same group. -/
+theorem linksKept_of {d d' : DataMem} {a : BitVec 64} (h : SegWalk.AgreeAt d d' (a + 696#64) 16) : WalkMem.LinksKept a d d' := fun _ h1 h2 ↦
+  ⟨WordAt.of_agree h1 fun i hi ↦ (h i (by omega)).symm, WordAt.of_agree h2 fun i hi ↦ by
+    rw [show a + 704#64 + BitVec.ofNat 64 i = a + 696#64 + BitVec.ofNat 64 (8 + i) by
+      rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_assoc a 696#64, show (696#64 : BitVec 64) + BitVec.ofNat 64 8 = 704#64 by decide]]
+    exact (h (8 + i) (by omega)).symm⟩
+
+omit [Kraken.Labels] in
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.LinksKept.trans {d d1 d' : DataMem} {a : BitVec 64} (h : WalkMem.LinksKept a d d1)
+    (h' : WalkMem.LinksKept a d1 d') : WalkMem.LinksKept a d d' := fun ctrl h1 h2 ↦
+  have ⟨k1, k2⟩ := h' ctrl h1 h2
+  h ctrl k1 k2
+
+/-- **The links' static group, after a run that kept the table where it is empty.** -/
+theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.LinksStatic.kept {d d' : DataMem} {a : BitVec 64} (h : ExecOnce.LinksStatic d a)
+    (hl : WalkMem.LinksKept a d d') : ExecOnce.LinksStatic d' a := fun ctrl h1 h2 ↦
+  have ⟨k1, k2⟩ := hl ctrl h1 h2
+  h ctrl k1 k2
+
+omit [Kraken.Labels] in
 /-- The `Run`'s counts' length is off its steps' word. -/
 theorem countsLen_off {a : BitVec 64} {i : Nat} (hi : i < 8) :
     ¬ InRange (a + 264#64) 8 (a + 40#64 + BitVec.ofNat 64 i) := by

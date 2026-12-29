@@ -174,7 +174,10 @@ theorem EvMid.frees [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t
     (fun x hx ↦ hne x (List.mem_append_left _ (List.mem_append_left _ hx))) F' hlive
   refine ⟨⟨hE', h.passE, h.kitOff, h.aEnd.agree (fun x hx ↦ hf 128 8 (by decide) x hx)
       (ho ab fun _ hx ↦ List.mem_append_right _ hx), h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_, h.room,
-    s', gs, w, g, ob, obl, hO.move hf hra40 (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hkit, hl, hmg,
+    s', gs, w, g, ob, obl, hO.move hf hra40 (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hkit
+    (linksKept_of fun i hi ↦ keep _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)) fun ⟨b, h1, h2⟩ ↦
+      not_inRange_of_apart' (hso.objsLive (c.ma, memBytes) (by simp [objRegions]) b (hbσ b h1))
+        (hL.objs_noWrap (c.ma, memBytes) (by simp [objRegions])) (hnw b h1) (linksW_in hi) h2), hl, hmg,
     hobj'⟩, hfr⟩
   · have h0 := hf u 1 (by unfold OffE; omega) 0 (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0

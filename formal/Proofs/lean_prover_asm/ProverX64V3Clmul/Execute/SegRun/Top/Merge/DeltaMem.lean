@@ -195,7 +195,7 @@ theorem HeadB.changed [ObPin] (hL : Layout c) {i0 b : Nat} {st' : MachineState}
     simp [Hdrs.all, Hdrs.vecs]
   have agOb : ∀ q, InRange ob (outBytes * gs.length) q → st'.data.dmem.get? q = d.get? q :=
     agOwn _ hob (neNam _ hobN)
-  refine ⟨⟨hb, hH.pass, SiteAt.sub (hH.site.write hL hso (fun _ ↦ deltaW_wable F)
+  refine ⟨⟨hb, hH.pass, SiteIn.sub (hH.site.write hL hso (fun _ ↦ deltaW_wable F)
       (fun _ hq ↦ F.same hW hnwT fun h0 h ↦ hq ⟨h0, h⟩) hW.kept (fa (u := 64) (k := 8) (by decide)))
       (fun b hb ↦ by simp only [List.mem_append] at hb ⊢; tauto), ?_,
     ⟨hH.env.1.agree (fun p hp ↦ hW.kept p (hH.env.1.mapped hp)) agR, hH.env.2.agree agA⟩, hH.fit, ?_,
@@ -315,7 +315,9 @@ theorem HeadB.changed [ObPin] (hL : Layout c) {i0 b : Nat} {st' : MachineState}
       held := ⟨hh, buf, hN.agree (fun r hr ↦ fa (heldW_le r hr)) agRa (agNam _ fun r hr ↦ by
         simp [Hdrs.all, hr]), eob, ecap⟩
       counts := ⟨m, hm1.of_agree agRa, fun i hi ↦ (hm2 i hi).of_agree fun k hk ↦ ?_⟩
-      rows := fun i hi ↦ ?_ }
+      rows := fun i hi ↦ ?_
+      links := fun h ↦ (hobl.links h).kept (linksKept_of
+        ((hH.delta_objs F hW (y := (c.ma, memBytes)) (by simp)).sub (o := 696) (show 696 + 16 ≤ 768 by decide))) }
     · rcases hq with hq | ⟨r, hr, hin⟩
       · obtain ⟨i, hi, rfl⟩ := InRange.exists hq
         exact fa (u := 1744) (k := gpowBytes) (by decide) i hi

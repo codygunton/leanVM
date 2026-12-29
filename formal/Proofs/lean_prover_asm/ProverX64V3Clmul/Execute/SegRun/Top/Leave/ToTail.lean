@@ -15,7 +15,7 @@ public import ProverAsm.Runtime.X64.CallR
 public import ProverX64V3Clmul.Execute.Ends.Basic
 public import ProverX64V3Clmul.Execute.LoopEntry
 public import ProverX64V3Clmul.Execute.SegRun.Frame
-public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
+public import ProverAsm.Model.Segments.Indep
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Cut

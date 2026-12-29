@@ -90,7 +90,6 @@ structure Cx [Host] (k kh : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState) (a :
   P : Pushed pF rt S σ m0 mp
   hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   hph : Placed Isa.IsaRHintHashMap.code kh
-  hdk : DfKept
   hfree : FreeSpec rt Sf
   hS : Sf + 96 ≤ S
   rdi : reg m0 .rdi = a

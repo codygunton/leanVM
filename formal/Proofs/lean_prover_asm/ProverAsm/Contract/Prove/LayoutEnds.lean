@@ -37,7 +37,7 @@ layout that the code computes from the run in memory at `69` has the model's sta
 theorem FrontErr.ret {H : HoldSet} {k2 k3 k4 Sf : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hp3 : Placed ProverX64V3Clmul.DropGlue.Layout.lCode k3) (hp4 : Placed ProverX64V3Clmul.DropGlue.Layout.cCode k4)
-    (hdk : NativeRustcX64.DfKept) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
+    (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hmodel : ∀ d, At69 mx d → e.unconstrainedReads = [] →
       (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu =
@@ -48,7 +48,7 @@ theorem FrontErr.ret {H : HoldSet} {k2 k3 k4 Sf : Nat} (hp : Placed ProverX64V3C
       st := by
   rcases hE with ⟨-, h1⟩ | ⟨hpc, d, hA, σ', ⟨bs, hE⟩, -⟩
   · exact .done _ h1
-  · exact range_return hp hp2 hp3 hp4 hdk hS hfree C hX h hL hu hA (hmodel d hA hu) ⟨σ', bs, hE⟩ hpc
+  · exact range_return hp hp2 hp3 hp4 hS hfree C hX h hL hu hA (hmodel d hA hu) ⟨σ', bs, hE⟩ hpc
 
 end
 

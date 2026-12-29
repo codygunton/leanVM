@@ -1,0 +1,69 @@
+--- wave0/Return.lean
++++ proposed/Return.lean
+@@ -102,4 +102,7 @@
+ import ProverAsm.Model.Execute.EmitMatch
+ import ProverAsm.Model.Segments.SegEmits
++import ProverX64V3Clmul.Execute.ExtraPlaced
++import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
++import ProverAsm.Contract.Prove.PublishFacts
+ 
+ /-!
+@@ -372,5 +375,6 @@
+   setup : Si + 1024 + 672 + 13176 ≤ S
+   drain : Sd + drainFrame + 1024 + 672 + 13176 ≤ S
+-  worker : Sr + 2096 + 2800 + 3168 ≤ Sd
++  worker : Sr + 2096 + 2800 + 3168 + 160 ≤ Sd
++  once : Sr + 2960 ≤ Si
+   layout : Sl + 3968 ≤ S
+ 
+@@ -419,5 +423,5 @@
+ the actual ABI objects and stack; `InputsOff` keeps it off the retained program
+ and witness extents. -/
+-def PublicationEntry [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
++def PublicationEntry [Host] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
+     (program : Program) (bl : List HeapBlock) (m : MachineData) : Prop :=
+   let V := ProverAsm.Contract.Prove.EntryImage.readyVocab tb (tb + addrOf workerIdDtpoffLabel) tlsOff σ m
+@@ -430,6 +434,11 @@
+     ∀ q, InRange r.1 r.2 q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧
+   Shim.ProgramNew.TablesOk σ m S objs ∧
++  (∀ q, InRange (reg m .rsi) 216 q → (∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧ ¬ InRange (reg m .rdi) 296 q) ∧
++  GotApart (reg m .r8) 48 ∧
++  (∀ q, InRange (reg m .r8) 48 q → ¬ InRange (reg m .rsi) 216 q ∧ ¬ InRange (reg m .rdi) 296 q) ∧
+   ∃ H, ProverAsm.Contract.Prove.EntryImage.SharedAt V S σ H objs m ∧
+-    ProverAsm.Contract.Prove.EntryImage.InputsOff shimRepr H (InRange (reg m .rdi) 296) S σ program bl m
++    ProverAsm.Contract.Prove.EntryImage.InputsOff shimRepr H (InRange (reg m .rdi) 296) S σ program bl m ∧
++    (∀ q, HeldMem σ H q → ¬ InRegions proveImage.fixed q) ∧
++    Execute.ExecOnce.ExecLoaded (fun q ↦ ProverAsm.Contract.Prove.EntryImage.callMine S m q ∨ HeldMem σ H q) σ m tb tlsOff
+ 
+ /-- P.08b/C5.01 bytes for the pinned transcript initialization. The program's
+@@ -466,4 +475,7 @@
+     (∀ i < 56, d'.get? (off (addrOf gPowTablesLabel) i) = d.get? (off (addrOf gPowTablesLabel) i)) ∧
+     (∀ b ∈ gPowBlocks d, ∀ i < b.2, d'.get? (off b.1 i) = d.get? (off b.1 i))
++
++/-- The published run with `P` pages of memory: the code reserves the page of each cell that a dispatch reaches. -/
++abbrev publishedPages (program : Program) (y : WalkState GPow) (es : List Emit) (P : Nat) : PublishedRun := withPages (publishedRun program y es) P
+ 
+ /-- **P.08b — execution publication and its actual layout/build consumers.**
+@@ -499,19 +511,19 @@
+     Placed Prove.CpuProve.code kp → Placed Execute.ExecuteExecuteWith.code kx →
+     Placed Execute.ExecuteExecuteOnce.code ko → Placed Prove.CpuProveExecution.code ke →
+-    PublicationCalleesPlaced → PublicationEntry S σ tb tlsOff program bl m →
++    PublicationCalleesPlaced → Execute.ExtraPlaced → PublicationEntry S σ tb tlsOff program bl m →
+     PublicationCalls rt Sr Sd Si tb tlsOff → PublicationStack rt S Sr Sd Si Sl →
+     x.RateOk → ValidInput x → Shim.StartProgram x program →
+     Shim.CpuProvePre shimRepr rt S σ x program bl x.rho m → Completed x program y es →
+     let prog := program.decoded.prog.toArray.map ProverAsm.Model.Execute.Op.toTables
+-    let e := publishedRun program y es
+     let ks : ProverAsm.Model.Orch.Blocks := ⟨y.2.2.toList⟩
+     let loc := ProverAsm.Contract.Layout.proveLayoutOfLoc
+     let exits := [retOf m, Host.addrOf (kp + 67)]
+     Before [retOf m, Host.addrOf (kp + 23)] (fun out ↦
+-      ProverX64V3Clmul.DispKit.ColdStop out ∨
++      ProverX64V3Clmul.DispKit.ColdStop out ∨ out.pc = Kraken.label! resumeUnwindLabel ∨
+       (out.pc = Host.addrOf (kp + 23) ∧
+       rspOf out.data = rspOf m - 1016#64 ∧ out.data.df = false ∧
+       reg out.data .r12 = reg m .rsi ∧
+       let ea := off (rspOf out.data) 376
++      ∃ P ≥ y.1.pages, let e := publishedPages program y es P
+       ∃ σO ebl kbl,
+       ProverAsm.Runtime.wordOf out.data.dmem ea 8 ≠ 2 ^ 64 - 1 ∧

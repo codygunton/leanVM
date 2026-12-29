@@ -125,7 +125,7 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg)
     (hpE : NativeRustcX64.Placed Execute.SegmentsEventGrowOne.code kE)
     (hpR : NativeRustcX64.Placed ReserveCore.code kR) (hpF : NativeRustcX64.Placed FinishGrowCore.code kF)
-    (hdk : DfKept) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd)
+    (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd)
     (hSr : F.Sd + 128 ≤ F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (hmalSd : MallocSpec rt F.Sd) (hreSd : ReallocSpec rt F.Sd) (htls : TlsGetAddrSpec rt F.Sap (F.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt F.Sap) {Sf : Nat} (hfreeO : FreeSpec rt Sf) (hSf : Sf + 80 ≤ F.Sap)
@@ -147,7 +147,7 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
   have hsd : F.Sd + 128 ≤ F.Sap := h.stack.sd
   have hmal := malloc_hole (d0 := F.d) hmalSd
   have hre := realloc_hole (d0 := F.d) hreSd
-  have key := finish_to_drops (F := F.holed F.d) (rt := holeRt rt F.d) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hdk
+  have key := finish_to_drops (F := F.holed F.d) (rt := holeRt rt F.d) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG
     (claimDrains_hole hd) h208 hbud
     (ProverX64V3Clmul.Runtime.reserve_core_allocFor hpR hpF hmal hre hSr (by decide) (by decide) (by decide)) hcpy (rust_alloc_hole halloc)
     (ProverX64V3Clmul.Runtime.event_alloc hpE hpF hmal hre hsd)

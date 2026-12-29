@@ -217,11 +217,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {buf p cap0 : 
 /-- **The end** (`b15`): the buffer freed by a tail call (`b16`) if its capacity is not zero, else
 the return (`b17`). -/
 theorem tail (V : BoxMapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L rt S σ buf m0 mp)
-    (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {st : MachineState}
+    (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ buf m0 mp (upTo (fun i ↦ (xs i).blocks) len) st)
     (hpc : st.pc = Host.addrOf (k + b15Offset)) :
     Eventually (step1 Host.exe) (Done L rt S σ cap0 buf len nOut (fun i ↦ (xs i).blocks) m0) st :=
-  tail_spec V.toPre P l_ok hdk hfree (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
+  tail_spec V.toPre P l_ok hfree (b15_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
     q14_mem q14_regs (by rw [hp.label label_13_at, label_13_eq])
     (by rw [Nat.add_assoc, b15_next]; exact b16_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q15_exit ▸ q15.run) q15_mem q15_regs.1 q15_regs.2.1 q15_regs.2.2.1 q15_regs.2.2.2
@@ -233,7 +233,7 @@ theorem tail (V : BoxMapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L rt 
     q16_regs.2.2 T hpc
 
 /-- **The drop of the reduction's remaining slots meets its contract**, using `free`'s (`FreeSpec`). -/
-theorem drop_map_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (σ : RtState)
+theorem drop_map_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState)
     (buf p cap0 : BitVec 64) (len nOut : Nat) (xs : Nat → BoxSlot) :
     Spec (Kraken.label! entryLabel) (BoxMapPre rt S σ buf p cap0 len nOut xs)
       (Post L rt S σ cap0 buf len nOut fun i ↦ (xs i).blocks) := by
@@ -258,13 +258,13 @@ theorem drop_map_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
       simp [h, hx]
   obtain ⟨hrsp0, hhdr0⟩ := q0_regs
   obtain ⟨hrsp1, hhdr1, hcnt1, hcur1, hfree1⟩ := q1_regs
-  refine entry_spec l_ok hdk V.toPre (hk b0_in_code (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
+  refine entry_spec l_ok V.toPre (hk b0_in_code (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
     q0_find q0_written (fun _ h ↦ absurd h List.not_mem_nil) hrsp0 hhdr0
     (fun _ h ↦ absurd h List.not_mem_nil) hcond (by rw [hp.label label_12_at, label_12_eq])
     (by rw [Nat.add_assoc, b0_next]; exact hk b1_in_code (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) q1_mem hrsp1 hhdr1 (fun _ h ↦ absurd h List.not_mem_nil) hcnt1 ?_ hcur1 ?_
     hfree1 (by rw [hp.label label_2_at, label_2_eq])
-    (fun mp st P T hpc ↦ tail V P hp hdk hfree T hpc) fun mp st P B hpc ↦ ?_
+    (fun mp st P T hpc ↦ tail V P hp hfree T hpc) fun mp st P B hpc ↦ ?_
   · -- The count: `(end - ptr) >> 7`.
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, eend, eptr]
     rw [show p + BitVec.ofNat 64 (128 * len) - p = BitVec.ofNat 64 (128 * len) by bv_omega,
@@ -279,7 +279,7 @@ theorem drop_map_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
     rw [BitVec.add_comm]
     rfl
   refine loop_spec (kN := k + b3Offset)
-    (fun i st B hpc ↦ slot_spec V.toPre P l_ok (by decide) hdk hfree (xs := xs) rfl
+    (fun i st B hpc ↦ slot_spec V.toPre P l_ok (by decide) hfree (xs := xs) rfl
       (rBox := .r14) (rCap := .rbp) ⟨rfl, rfl⟩
       (hk b4_in_code (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run) q3_mem q3_loop q3_cap
       (by rw [hp.label label_11_at, label_11_eq]) (by rw [Nat.add_assoc, b4_next])
@@ -303,10 +303,10 @@ theorem drop_map_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
       (by rw [Nat.add_assoc, b13_next])
       (hk b14_in_code (List.cons_ne_nil _ _)) (q13_exit ▸ q13.run) q13_mem q13_loop
       (V.slots i B.il) B hpc)
-    (fun i st B hpc ↦ next_spec hdk (hk b3_in_code (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run)
+    (fun i st B hpc ↦ next_spec (hk b3_in_code (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run)
       q2_mem q2_regs.1 q2_regs.2.1 (fun env ↦ ?_) q2_regs.2.2 (by rw [hp.label label_12_at, label_12_eq])
       (by rw [Nat.add_assoc, b3_next]) (by omega) B hpc)
-    (fun st T hpc ↦ tail V P hp hdk hfree T hpc) _ 0 st rfl B hpc
+    (fun st T hpc ↦ tail V P hp hfree T hpc) _ 0 st rfl B hpc
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   show env.regs .r15 - 18446744073709551488#64 = env.regs .r15 + 128#64
   bv_omega

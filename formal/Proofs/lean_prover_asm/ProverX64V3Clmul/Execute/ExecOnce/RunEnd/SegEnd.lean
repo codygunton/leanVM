@@ -148,7 +148,7 @@ theorem run_post_none {Rel : OnceRel RunTrace Block} (hV : VStable V)
     (h : ExecuteOncePre V Z σz mz PR rt (So + frameSize) σ H x program bl seg m)
     {V' : ExecVocab} {e : DataMem} (hm2 : ∀ q, (e.get? q).isSome = (m.dmem.get? q).isSome) (hs2 : ∀ q, ¬ HeldMem σ H q → e.get? q = m.dmem.get? q)
     {c : Call} (hc : c = onceCall V' rt So σ (HeldMem σ H) program { m with dmem := e }) (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
-    (hX : XOff c (InRegions (onceBuf m)) R) (hXr : XRegs c (InRegions (onceBuf m))) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So) (hdk : DfKept)
+    (hX : XOff c (InRegions (onceBuf m)) R) (hXr : XRegs c (InRegions (onceBuf m))) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hs : RunSite A c1230 S i) (hbn : A.born = []) (hD : ∀ a, D a → c.fr.Heapish a) (hA : AtD k c D A P g st)
     (hm : Match (A.envAt k g st.data) S st1.data) (hd : SegIn c st.data st1.data)
@@ -173,8 +173,8 @@ theorem run_post_none {Rel : OnceRel RunTrace Block} (hV : VStable V)
     ⟨hA2.pc, hA2.fixed, hA2.wf, hA2.m, hA2.kept, hA2.frame, hA2.outer, hA2.born,
       ⟨hA2.p.df, hA2.p.rt.imp fun _ h ↦ h.perm (failBlk_perm hrest hg), hA2.p.ghosts, fun _ _ ↦ rfl⟩⟩
   have hO' : LeftObjs c st2.data.dmem hmH z.1 hsH hcH rh := ⟨hO.full, ⟨_, hO.run.streams⟩, ⟨_, hO.run.counts⟩, hO.prof, hO.rowsAt⟩
-  refine (once_none hp he hl hX (by rw [hcS]; exact hfree') (by rw [hcS]; exact DropGlue.RowSet.rowSetDropH_spec hkr hdk hfs' (by omega))
-    (by rw [hcS]; exact MemDrop.memDrop_spec hkm hdk hfs' hSf) hO' hr hW hA3).mono fun st' ⟨hret, hn⟩ ↦ ?_
+  refine (once_none hp he hl hX (by rw [hcS]; exact hfree') (by rw [hcS]; exact DropGlue.RowSet.rowSetDropH_spec hkr hfs' (by omega))
+    (by rw [hcS]; exact MemDrop.memDrop_spec hkm hfs' hSf) hO' hr hW hA3).mono fun st' ⟨hret, hn⟩ ↦ ?_
   subst hc
   refine ⟨hret.pc.trans (retOf_entry h hs2), hret.rsp, once_post hV h hm2 hs2 hret ⟨rfl, hkeep, fun b hb ↦ (hlive b hb).imp_right fun hx i hi ↦ ?_⟩ hv hks hR ⟨hn, rfl⟩⟩
   rcases hx i hi with (hy | hy) | hy

@@ -1,0 +1,1992 @@
+--- a/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Fmt/Decimal.lean	2026-12-29 01:01:58.430729214 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Fmt/Decimal.lean	2026-12-29 01:01:58.430144190 -0500
+@@ -65,6 +65,26 @@
+     rw [ite_eq_right (by omega), String.ofList_append, utf8_append, digits_fuel (v / 10) v (by omega),
+       utf8_digit _ (Nat.mod_lt _ (by decide))]
+ 
++/-- A positive number below `10 ^ k` has at most `k` digits. -/
++theorem dig_len : ∀ (k v : Nat), v < 10 ^ k → (dig v).length ≤ k
++  | 0, v, h => by
++    rw [show v = 0 from Nat.lt_one_iff.mp h, dig_zero]
++    exact Nat.le_refl 0
++  | k + 1, v, h => by
++    rcases Nat.eq_zero_or_pos v with rfl | hv
++    · rw [dig_zero]
++      exact Nat.zero_le _
++    · rw [dig_step hv, List.length_append]
++      exact Nat.succ_le_succ (dig_len k (v / 10) (Nat.div_lt_of_lt_mul (by rw [Nat.pow_succ, Nat.mul_comm] at h; exact h)))
++
++/-- A word's text has at most 20 bytes. -/
++theorem text_len {v : Nat} (h : v < 2 ^ 64) : (text v).length ≤ 20 := by
++  rcases Nat.eq_zero_or_pos v with rfl | hv
++  · rw [text_lt (by decide)]
++    decide
++  · rw [← dig_pos hv]
++    exact dig_len 20 v (Nat.lt_trans h (by decide))
++
+ /-- The last two digits. -/
+ theorem dig_two {v : Nat} (h : 10 ≤ v) :
+     dig v = dig (v / 100) ++ [UInt8.ofNat (48 + v % 100 / 10), UInt8.ofNat (48 + v % 100 % 10)] := by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ErrNew/Calls.lean	2026-12-29 01:01:58.433690094 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ErrNew/Calls.lean	2026-12-29 01:01:58.432695157 -0500
+@@ -267,6 +267,15 @@
+     · have h := (errConst_facts hpre strWriteVt_mem).2
+       rw [strWriteVtBytes_length] at h
+       exact hro h hp
++  have hsh : AnyStop E ∨ ∀ ps sl : Nat, WordAt st1.data.dmem (reg st1.data .rdx) 8 ps → WordAt st1.data.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59 := by
++    refine (NameOk.short hpre hname).imp_right fun h ps sl r1 r4 ↦ ?_
++    rw [hrdx] at r1
++    have u1 := w64
++    rw [e48] at u1
++    obtain rfl := LoopEnv.wordAt_unique r1 u1
++    rw [ofNat_toNat', addr_add2] at r4
++    obtain rfl := LoopEnv.wordAt_unique r4 w56
++    exact h
+   have hscr : ∀ {q : BitVec 64}, (rspOf m0).toNat - S ≤ q.toNat → q.toNat < (rspOf m0).toNat → scratch m0 S q := fun h h' ↦ by
+     unfold scratch
+     rw [X64.FinishGrow.inRange_nat (by unfold NoWrap; rw [rsp_sub hst.1]; omega), rsp_sub hst.1]
+@@ -294,7 +303,7 @@
+       · exact .inr (.inl (hcal hq))
+       · exact (hk1.isNoneRt hq).elim .inl fun h ↦ .inr (.inr (.inr h))
+   refine Eventually.bindR (At2.callSR (Stp := Stp) hA hm hpc (hfmt σ0)
+-    ⟨⟨hpre1, ⟨by rw [hrdi]; exact hfrE (by decide) (by decide), hrd, hT⟩⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
++    ⟨⟨hpre1, ⟨by rw [hrdi]; exact hfrE (by decide) (by decide), hrd, hT, hsh⟩⟩, fun q hq ↦ hpre.acc.stk _ (scr_callee hpre hS hrsp hq)⟩ rfl (σ := [])
+     (res := []) (resM := [(0, 24, 27), (0, 32, 28), (0, 40, 29)]) (p := 4) (lim := [(0, 0, 96)])
+     (clim := [(0, 24, 48)]) (cp := [])
+     (Rc := fun a ↦ σ0.own a ∨ scratch st1.data S' a ∨ (st1.data.dmem.get? a).isNone)
+@@ -428,14 +437,14 @@
+         fun h ↦ h.elim (fun h ↦ .inr h.1) (fun h ↦ .inl (List.mem_singleton.mp h))⟩
+ 
+ /-- **After `malloc`**: `handle_error` on a null result, a stop entry; else `memcpy` (`mcp`). -/
+-theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS : 144 ≤ S)
++theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st → Stp st) (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS : 144 ≤ S)
+     (hnext : Reach Stp E rt S σ0 m0 k mcp (McpP rt σ0 S m0)) :
+     Reach Stp E rt S σ0 m0 k malRet (MalRetP rt σ0 S m0) := by
+   intro g st hA
+   obtain ⟨hdf, hname, hne, hres⟩ := hA.p
+   have h0 := mk_h0 hA
+   refine At2.walkE hE hp hA (cut_in hE hpre hS (mk_regions hA) (by decide) (by decide) (by decide) _ more0) (cuts := [91]) (jt := jumpTable code) wMalRet ⟨rfl, trivial, trivial⟩
+-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ ⟨_, by decide, hpc.1⟩)),
++    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ ⟨_, by decide, hpc.1⟩ (.inr ⟨hpc.1, by rw [show reg st'.data .rdi = 1#64 from hm.regs .rdi (.lit 1) rfl]; decide⟩))),
+       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+   have h26 : g 26 ≠ 0 := fun h ↦
+     absurd ((cZero_spec (x := .var 26) hc.1).trans (decide_eq_true h)) Bool.false_ne_true
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ErrNew/Kit.lean	2026-12-29 01:01:58.435690117 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ErrNew/Kit.lean	2026-12-29 01:01:58.435089888 -0500
+@@ -176,6 +176,20 @@
+     rw [hsl64]
+     exact ⟨hlt, hnw, hro⟩
+ 
++/-- **A name is short**, if the run needs it: its bytes are among the sites'. -/
++theorem NameOk.short (hpre : Pre E rt S σ0 m0) {a len : BitVec 64} (h : NameOk m0 a len) : AnyStop E ∨ len.toNat < 2 ^ 59 := by
++  refine hpre.acc.short.imp_right fun hs ↦ ?_
++  rcases h with ⟨-, rfl⟩ | ⟨fp, fl, i, sp, sl, hfns, hi, hsp, hsl, rfl, rfl⟩
++  · decide
++  · obtain ⟨fp', fl', lp, ll, hfp, hfl, hlp, hll, -, -, -, -, -, -, hn⟩ := hpre.pre.2.2.2.2.2.2.2.1
++    obtain rfl := LoopEnv.wordAt_unique hfns.1 hfp
++    obtain rfl := LoopEnv.wordAt_unique hfns.2 hfl
++    obtain ⟨sp', sl', hsp', hsl', hlt, -, hnw⟩ := hn i hi
++    obtain rfl := LoopEnv.wordAt_unique hsp hsp'
++    obtain rfl := LoopEnv.wordAt_unique hsl hsl'
++    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
++    exact hs _ _ hnw fun j hj ↦ .inr ⟨fp, fl, lp, ll, hfp, hfl, hlp, hll, .inr (.inr ⟨i, hi, .inr (.inr ⟨sp, sl, hsp, hsl, j, hj, rfl⟩)⟩)⟩
++
+ omit [Host] in
+ /-- `x + 32 - 32`. -/
+ theorem add_32_sub (x : BitVec 64) : x + 32#64 + BitVec.ofInt 64 (-32) = x := by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ErrNew/Spec.lean	2026-12-29 01:01:58.438552123 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/ErrNew/Spec.lean	2026-12-29 01:01:58.438083434 -0500
+@@ -24,7 +24,7 @@
+ 
+ /-- **`ExecError::new` under the run `E`**, given `format_inner`'s contract with `S'` bytes of stack, with `S' + 144`. -/
+ theorem execErrorNew_run [Host] {k : Nat} (hp : Placed code k) {E : RunCfg} (hE : E.Ok) {Stp : MachineState → Prop}
+-    (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) {S' : Nat} (hb : E.rt.budget ≤ S')
++    (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st → Stp st) {S' : Nat} (hb : E.rt.budget ≤ S')
+     (hfmt : ∀ σ, SiteFormatFn Stp E E.rt S' σ) (σ0 : RtState) (m0 : MachineData) (hpre : Pre E E.rt (S' + 144) σ0 m0) :
+     Eventually E.tr (Done Stp E.rt (S' + 144) σ0 m0) ⟨m0, Kraken.label! execErrorNewLabel⟩ := by
+   rw [show Kraken.label! execErrorNewLabel = Host.addrOf k from hp.label (j := 0) rfl]
+@@ -50,8 +50,8 @@
+     (hfmt : ∀ σ, ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! formatInnerLabel) (SiteFormatPre rt S' σ) (SiteFormatPost rt S' σ)) (σ : RtState) :
+     ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! execErrorNewLabel) (ErrNewPre rt (S' + 144) σ)
+       (fun m m' ↦ ErrNewPost rt (S' + 144) σ (fun i ↦ m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) m m') := fun m hm ↦
+-  execErrorNew_run (E := seqCfg rt) (Stp := ProverAsm.Statement.AtAllocFailure) hp hC (fun _ h ↦ h) hb (fun σ m h ↦ hfmt σ m h.1.1) σ m
+-    ⟨hm, ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩⟩
++  execErrorNew_run (E := seqCfg rt) (Stp := ProverAsm.Statement.AtAllocFailure) hp hC (fun _ h _ ↦ h) hb (fun σ m h ↦ hfmt σ m h.1.1) σ m
++    ⟨hm, ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h, .inl fun _ h ↦ h⟩⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/FormatFn.lean	2026-12-29 01:01:58.442584841 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/FormatFn.lean	2026-12-29 01:01:58.442042191 -0500
+@@ -3,6 +3,7 @@
+ public import ProverX64V3Clmul.Execute.SegWalk.RunIn
+ public import ProverX64V3Clmul.Execute.SegWalk.Callees
+ public import ProverAsm.Runtime.X64.FormatConfined
++public import ProverAsm.Runtime.X64.Fmt.Decimal
+ public import ProverX64V3Clmul.Runtime.Ghost.Fns
+ 
+ /-!
+@@ -35,9 +36,20 @@
+   /-- No byte that the call may write becomes frozen. -/
+   thaw : Thaw E σ S m fun q ↦ InRange (reg m .rdi) 24 q ∨ scratchRet m S q
+ 
+-/-- **`format_inner`'s contract under the run `E`**, for any template. -/
++/-- An argument's text has at most this many bytes. -/
++def _root_.ProverAsm.Runtime.FmtArg.maxLen : FmtArg → Nat
++  | .str _ _ n => n
++  | .string _ _ n => n
++  | .u32 _ => 20
++  | .usize _ => 20
++
++/-- **The template and the text are short**, so no capacity that `format_inner` computes overflows. -/
++def FmtShort (ps : List FmtPiece) (ts : List (List UInt8)) : Prop := (fmtTemplate ps).length ≤ 2 ^ 60 ∧ (fmtText ps ts).length ≤ 2 ^ 60
++
++/-- **`format_inner`'s contract under the run `E`**, for any template. The text is short, if the run needs it. -/
+ def FormatInnerFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
+-  ∀ σ ps xs ts, SpecOrAllocR E.tr (Kraken.label! fmtInnerLabel) (fun m ↦ FormatInnerPre rt S σ ps xs ts m ∧ FmtIn E S σ ps xs m)
++  ∀ σ ps xs ts, E.SpecStop (Kraken.label! fmtInnerLabel)
++    (fun m ↦ (FormatInnerPre rt S σ ps xs ts m ∧ FmtIn E S σ ps xs m) ∧ (AnyStop E ∨ FmtShort ps ts))
+     (FormatInnerPost rt S σ (fmtText ps ts))
+ 
+ /-- A region that `format_inner` reads on `ExecError::new`'s template (`SiteFormatPre`): the template, the two arguments, the `&str` and its bytes, the `u32`,
+@@ -53,6 +65,8 @@
+   rd : ∀ r, SiteReg m r → Reads E (InRange r.1 r.2)
+   /-- No byte that the call may write becomes frozen. -/
+   thaw : Thaw E σ S m fun q ↦ InRange (reg m .rdi) 24 q ∨ scratchRet m S q
++  /-- The name is short, if the run needs it. -/
++  short : AnyStop E ∨ ∀ ps sl : Nat, WordAt m.dmem (reg m .rdx) 8 ps → WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59
+ 
+ end
+ 
+@@ -62,10 +76,48 @@
+ theorem RdLive.at [Host] {E : RunCfg} (hE : E.Ok) {σ : RtState} {q : BitVec 64} (h : RdLive E σ q) {d : DataMem} (hinv : E.rt.Inv σ d) (hla : LiveApart σ d) :
+     E.Rd d q := h.elim (fun h ↦ h d) fun h ↦ (hE.live σ d hinv hla q h).1
+ 
+-/-- `format_inner`'s contract, in the program's own run, which may stop at any stop entry. -/
+-theorem FormatInnerFn.of_seq [Host] {rt : Runtime} {S : Nat} (h : FormatInnerSpec rt S) : FormatInnerFn (seqStopCfg rt) rt S :=
+-  fun σ ps xs ts m hm ↦ h σ ps xs ts m hm.1
++/-- A text is the literals, at most the template's length, and the arguments' texts. -/
++theorem fmtText_le : ∀ (ps : List FmtPiece) (ts : List (List UInt8)), (fmtText ps ts).length ≤ (fmtTemplate ps).length + (ts.map List.length).sum
++  | [], _ => Nat.zero_le _
++  | .lit bs :: ps, ts => by
++    have h := fmtText_le ps ts
++    simp only [fmtText, fmtTemplate, List.length_append, List.length_cons]
++    omega
++  | .arg :: ps, t :: ts => by
++    have h := fmtText_le ps ts
++    simp only [fmtText, fmtTemplate, List.length_append, List.length_cons, List.map_cons, List.sum_cons]
++    omega
++  | .arg :: _, [] => Nat.zero_le _
+ 
++/-- A word of at most 8 bytes. -/
++private theorem word_lt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hn : n ≤ 8) : v < 2 ^ 64 := by
++  rw [← h.2]
++  exact Nat.lt_of_lt_of_le (wordOf_lt_pow _ _ _) (Nat.le_trans (Nat.pow_le_pow_right (by decide) hn) (by decide))
++
++/-- An argument's text is not longer than its bound. -/
++theorem _root_.ProverAsm.Runtime.FmtArg.TextAt.le_max {d : DataMem} : ∀ {x : FmtArg} {t : List UInt8}, x.TextAt d t → t.length ≤ x.maxLen
++  | .str _ _ _, _, h => Nat.le_of_eq h.2.2.1
++  | .string _ _ _, _, h => Nat.le_of_eq h.2.2.1
++  | .u32 _, _, ⟨_, h, e⟩ => e ▸ ProverAsm.Runtime.X64.Fmt.Num.text_len (word_lt h (by decide))
++  | .usize _, _, ⟨_, h, e⟩ => e ▸ ProverAsm.Runtime.X64.Fmt.Num.text_len (word_lt h (by decide))
++
++/-- The arguments' texts together. -/
++theorem fmtArgs_len [Kraken.Labels] {d : DataMem} : ∀ (xs : List FmtArg) (ts : List (List UInt8)) (a : BitVec 64), FmtArgsAt d a xs ts →
++    (ts.map List.length).sum ≤ (xs.map FmtArg.maxLen).sum
++  | [], [], _, _ => Nat.le_refl _
++  | _ :: xs, _ :: ts, _, h => by
++    have h1 := FmtArg.TextAt.le_max h.2.2.1
++    have h2 := fmtArgs_len xs ts _ h.2.2.2
++    simp only [List.map_cons, List.sum_cons]
++    omega
++  | [], _ :: _, _, h => h.elim
++  | _ :: _, [], _, h => h.elim
++
++/-- **The text is short** where the template and the arguments' bounds are together. -/
++theorem FmtShort.of_args [Kraken.Labels] {d : DataMem} {a : BitVec 64} {ps : List FmtPiece} {xs : List FmtArg} {ts : List (List UInt8)} (h : FmtArgsAt d a xs ts)
++    (hb : (fmtTemplate ps).length + (xs.map FmtArg.maxLen).sum ≤ 2 ^ 60) : FmtShort ps ts :=
++  ⟨by omega, Nat.le_trans (fmtText_le ps ts) (Nat.le_trans (Nat.add_le_add_left (fmtArgs_len xs ts a h) _) hb)⟩
++
+ end
+ 
+ end ProverX64V3Clmul.Execute.SegWalk
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/FormatOf.lean	2026-12-29 01:01:58.443650122 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/FormatOf.lean	2026-12-29 01:01:58.443109324 -0500
+@@ -52,7 +52,8 @@
+ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+ 
+ theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
+-    ∃ args ts, FormatInnerPre rt S σ linePieces args ts m ∧ ∀ r ∈ fmtRegs linePieces args m, SiteReg m r := by
++    ∃ args ts, FormatInnerPre rt S σ linePieces args ts m ∧ (∀ r ∈ fmtRegs linePieces args m, SiteReg m r) ∧
++      ((∀ ps sl : Nat, WordAt m.dmem (reg m .rdx) 8 ps → WordAt m.dmem (BitVec.ofNat 64 ps + 8#64) 8 sl → sl < 2 ^ 59) → SegWalk.FmtShort linePieces ts) := by
+   unfold SiteFormatPre at h
+   dsimp only at h
+   obtain ⟨ps, pn, q, sl, hrt, hdf, -, hev, hsi, heb, w0, w8, w16, w24, hq, hsl, -,
+@@ -69,12 +70,18 @@
+   obtain ⟨t1, h1⟩ := FmtArg.exists_textAt_u32 (hr (BitVec.ofNat 64 pn, 4) (by simp)).1
+   refine ⟨[.str ps q sl, .u32 pn], [t0, t1], ⟨hrt, hdf, hev, linePieces_ok, by rw [fmtTemplate_line]; decide, rfl, ht,
+     ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, w16, ⟨_, List.mem_cons_self, w24'⟩, h1, trivial⟩,
+-    heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩, fun r h ↦ ?_⟩
++    heb.fmtConsts, ⟨o1, o2, fun p hp ↦ o3 p ⟨_, List.mem_singleton_self _, hp⟩, o4, o5⟩, ?_⟩, fun r h ↦ ?_, fun hs ↦
++    SegWalk.FmtShort.of_args (d := m.dmem) (a := reg m .rdx) (xs := [.str ps q sl, .u32 pn])
++      ⟨w0, ⟨_, List.mem_cons_self, w8⟩, ⟨hq, hsl, hl0, hb0⟩, w16, ⟨_, List.mem_cons_self, w24'⟩, h1, trivial⟩ ?_⟩
+   · rw [fmtTemplate_line]
+     exact fun r hm ↦ hr r hm
+   · unfold fmtRegs at h
+     rw [fmtTemplate_line] at h
+     exact ⟨ps, pn, q, sl, w0, w16, hq, hsl, h⟩
++  · have hlt := hs ps sl w0 hsl
++    have e : (fmtTemplate linePieces).length = 13 := by rw [fmtTemplate_line]; rfl
++    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, FmtArg.maxLen, e]
++    omega
+ 
+ theorem formatInnerPre_of_twice (h : TwiceFormatPre rt S σ m) :
+     ∃ args ts, FormatInnerPre rt S σ twicePieces args ts m := by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/FormatRun.lean	2026-12-29 01:01:58.444777737 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/FormatRun.lean	2026-12-29 01:01:58.443690208 -0500
+@@ -186,9 +186,14 @@
+           exact hl.1 (p, n) (by rw [he]; exact List.mem_cons_self) i hi hq
+         · exact hA.apart q (ho q hq) (hscr q h) }
+ 
++omit [Host] in
++/-- A stop of `format_inner` at a failed allocation ends the process. -/
++theorem abort_of_alloc [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st :=
++  h.imp_left fun h ↦ ⟨_, by simp [abortEntries, handleAllocErrorLabel], h⟩
++
+ /-- **`format_inner` meets its contract under the run `E`** (`FormatInnerFn`). -/
+ theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerFn E E.rt S :=
+-  fun σ0 ps xs ts m0 ⟨hpre, hin⟩ ↦ by
++  fun σ0 ps xs ts m0 ⟨⟨hpre, hin⟩, hsh⟩ ↦ by
+     obtain ⟨hrt, -, -, -, -, -, -, -, -, ⟨o1, -, o3, -, -⟩, -⟩ := id hpre
+     have hstk := fun q (h : scratchRet m0 S q) ↦ rtPre_stack_ok hrt h
+     have hmap : ∀ q, Own1 S m0 q → (m0.dmem.get? q).isSome := fun q h ↦ h.elim (fun h ↦ (hstk q h).1) fun h ↦ by
+@@ -202,15 +207,17 @@
+     let _ := hA.view
+     have _ := hA.takes
+     refine (Run.out (formatInner_specV hp hA.lib hS hS' m0 ⟨hpre, fun _ h ↦ h, fun _ h ↦ .inr h, fun _ h ↦ h, fun r hr i hi ↦
+-      hin.rd r hr _ (inRange_add hi)⟩) ?_).monoR fun _ h ↦ h.imp_right (·.1)
++      hin.rd r hr _ (inRange_add hi)⟩) ?_).monoR fun st h ↦
++        h.imp_right fun h ↦ hsh.elim (fun hs ↦ hs st h.1) fun hs ↦ hE.stop st h.1 (abort_of_alloc (h.2 hs))
+     exact ⟨SameOutside.refl _ _, hmap, σ0, hrt.2.1, hrt.2.2.1, fun _ ↦ .inl, fun _ hb ↦ hb⟩
+ 
+ /-- **`format_inner` on `ExecError::new`'s template under the run `E`.** -/
+ theorem siteFormat_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S) (hS' : 416 ≤ S) (σ : RtState) :
+     ErrNew.SiteFormatFn E.Stp E E.rt S σ := fun m ⟨⟨hpre, hin⟩, hstk⟩ ↦ by
+-  obtain ⟨xs, ts, hpre', hr⟩ := formatInnerPre_of_site hpre
+-  exact (formatInner_E hp hE hS hS' σ _ xs ts m ⟨hpre', hstk, hin.out, fun r h q hq ↦ .inl fun d ↦ hin.rd r (hr r h) d q hq, hin.thaw⟩).monoR fun _ hs ↦
+-    hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, siteFormatPost_of_inner h3⟩) (hE.stop _)
++  obtain ⟨xs, ts, hpre', hr, hsh⟩ := formatInnerPre_of_site hpre
++  exact (formatInner_E hp hE hS hS' σ _ xs ts m
++    ⟨⟨hpre', hstk, hin.out, fun r h q hq ↦ .inl fun d ↦ hin.rd r (hr r h) d q hq, hin.thaw⟩, hin.short.imp_right hsh⟩).monoR fun _ hs ↦
++    hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, siteFormatPost_of_inner h3⟩) id
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PlaceValue/Facts.lean	2026-12-29 01:01:58.445881896 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PlaceValue/Facts.lean	2026-12-29 01:01:58.445293417 -0500
+@@ -328,7 +328,7 @@
+ /-- **A call of `handle_error`**: an allocation failure. -/
+ theorem handle_alloc {c : Call} (hE : c.E.Ok) {E : Env} {k : Nat} {st' : MachineState} {i : Nat}
+     (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) (hr : reg st'.data .rdi ≠ 0) : c.E.Stp st' ∧ Aborts st' :=
+-  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩, hpc.1, hr⟩
++  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩ (.inr ⟨hpc.1, hr⟩), hpc.1, hr⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PopFail/Contract.lean	2026-12-29 01:01:58.446928910 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PopFail/Contract.lean	2026-12-29 01:01:58.446356744 -0500
+@@ -89,6 +89,8 @@
+   consts : Reads E (InRegions errConstRegions)
+   /-- No byte that the allocator may hand out is frozen. -/
+   thaw : Thaw E σ S m fun _ ↦ False
++  /-- The stream's name is short, if the run needs it. -/
++  short : AnyStop E ∨ ∀ sl, WordAt m.dmem (reg m .rsi + 8#64) 8 sl → sl < 2 ^ 59
+ 
+ /-- **The pop's failure under the run `E`**: called on a stream whose model pop fails with `f`, it returns that fault, or stops. -/
+ def PopFailE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PopFail/Facts.lean	2026-12-29 01:01:58.448066650 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PopFail/Facts.lean	2026-12-29 01:01:58.447484840 -0500
+@@ -23,7 +23,6 @@
+ open ProverX64V3Clmul.Execute.SegWalk
+ open ProverX64V3Clmul.Execute.SegRun (StreamAt)
+ open ProverX64V3Clmul.Hints (HandedAll)
+-open ProverAsm.Statement (AtAllocFailure)
+ 
+ @[expose] public section
+ 
+@@ -47,11 +46,11 @@
+ abbrev fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
+ 
+ /-- **Before a call of `format_inner`**: the direction flag, the runtime and the hole as at the entry; the name's
+-bytes (ghosts 23 and 24), read only, not wrapping. -/
++bytes (ghosts 23 and 24), read only, not wrapping, few if the run needs it. -/
+ def NameP [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+     (d : MachineData) : Prop :=
+   d.df = false ∧ RtIn rt σ0 m0 NoX σ0 d.dmem ∧ HoleKept m0 d ∧ NoWrap (g 23) (g 24).toNat ∧
+-    ∀ j < (g 24).toNat, RoByte E σ0 S m0 (g 23 + BitVec.ofNat 64 j)
++    (∀ j < (g 24).toNat, RoByte E σ0 S m0 (g 23 + BitVec.ofNat 64 j)) ∧ (AnyStop E ∨ (g 24).toNat < 2 ^ 59)
+ 
+ /-- **After it**: the message, a `String` at frame offset `o`, its block `eb` handed out and live, the runtime at
+ some `σ1` with the entry's threads. -/
+@@ -79,6 +78,7 @@
+   consE : Reads E (InRegions errConstRegions)
+   thaw : Thaw E σ0 S m0 fun _ ↦ False
+   stkE : ∀ q, E.Stk q → ∀ d, E.Rd d q
++  short : AnyStop E ∨ ∀ sl, WordAt m0.dmem (reg m0 .rsi + 8#64) 8 sl → sl < 2 ^ 59
+ 
+ /-- `format_inner`'s precondition at a call, and the run may read what it reads. -/
+ def FmtAt [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece) (xs : List FmtArg) (ts : List (List UInt8))
+@@ -86,9 +86,9 @@
+   FormatInnerPre rt S σ ps xs ts m ∧ ∀ r ∈ fmtRegs ps xs m, ∀ q, InRange r.1 r.2 q → RdLive E σ q
+ 
+ /-- The return the contract asks for. -/
+-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
++def Done [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
+   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+-    ∀ f, faultTag f = 5 → PopFailHolePost rt S σ0 f m0 st.data) ∨ AtAllocFailure st
++    ∀ f, faultTag f = 5 → PopFailHolePost rt S σ0 f m0 st.data) ∨ E.Stp st
+ 
+ end
+ 
+@@ -294,7 +294,7 @@
+     (h1 : A.rs[1]? = some (5, 72)) (hb : A.born = []) (hd : A.dirty = [(0, 0, fsz)])
+     (hm : Match (A.envAt k g st.data) Sy st1.data)
+     (hpc : st1.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
+-    (hl : limOk [1] A [(1, 0, 72)] = true) (hok : faultOk A Sy o = true) : Done rt S σ0 m0 st1 := by
++    (hl : limOk [1] A [(1, 0, 72)] = true) (hok : faultOk A Sy o = true) : Done E rt S σ0 m0 st1 := by
+   obtain ⟨hdf, hh, σ1, eb, cap, ptr, hrt, hcap, hptr, h63, heb, hls, hha, hth⟩ := hA.p
+   unfold faultOk at hok
+   simp only [Bool.and_eq_true] at hok
+@@ -357,11 +357,11 @@
+     (hbd : B.bounds = [])
+     (hcov : (A.dirty ++ [(0, 0, fsz)] ++ [(0, o, o + 24)]).all (covered [] (exOf [] []) A B) = true)
+     {ps : List FmtPiece} {args : List FmtArg} {ts : List (List UInt8)}
+-    (hpre : FmtAt E rt Sr σ0 ps args ts st1.data) :
++    (hpre : FmtAt E rt Sr σ0 ps args ts st1.data) (hlen : AnyStop E ∨ (fmtTemplate ps).length + (args.map FmtArg.maxLen).sum ≤ 2 ^ 60) :
+     Eventually E.tr (fun st2 ↦ (∃ g', AtP k m0 σ0 S B (StrP rt S σ0 m0 o) g' st2) ∨
+-      AtAllocFailure st2) st1 := by
++      E.Stp st2) st1 := by
+   have hF : fsz ≤ S := by omega
+-  obtain ⟨hdf, hrt, hh, -, -⟩ := hA.p
++  obtain ⟨hdf, hrt, hh, -⟩ := hA.p
+   have hs := he.rt.1
+   have hr0 := reg0 hA h0
+   have hso := hm.sameOutside_within hA.wf hw
+@@ -410,7 +410,7 @@
+     exact hE.stk d _ (he.stk _ (fr_scr hs hF (by omega)))
+   have hstk : E.OnStk Sr st1.data := fun q hq ↦
+     he.stk q (ProverAsm.Bus.X64.LayoutTables.rtPre_callee_stack he.rt hS hd hq).1
+-  refine Eventually.monoR (call1 (fun _ h ↦ h) hA hb hm hpc (hfmt σ0 ps args ts) ⟨hpre.1, hstk, hE24, hpre.2, hT⟩ hi hok hal hbd hcov (P' := StrP rt S σ0 m0 o)
++  refine Eventually.monoR (call1 (fun _ h ↦ h) hA hb hm hpc (hfmt σ0 ps args ts) ⟨⟨hpre.1, hstk, hE24, hpre.2, hT⟩, hlen.imp_right (FmtShort.of_args hpre.1.2.2.2.2.2.2.2.1)⟩ hi hok hal hbd hcov (P' := StrP rt S σ0 m0 o)
+     (fun d2 hq ↦ ?_) fun d2 hq ↦ ?_) fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
+   · obtain ⟨-, σ1, eb, cap, ptr, hpost, -⟩ := hq
+     refine ⟨hpost.1.1, fun p hp ↦ hpost.1.2 p fun h ↦ hp (.inl (h.resolve_right id)), hpost.2.2.2.1.mono fun p h ↦ ?_⟩
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PopFail/Spec.lean	2026-12-29 01:01:58.449476452 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/PopFail/Spec.lean	2026-12-29 01:01:58.448671084 -0500
+@@ -21,7 +21,6 @@
+ open ProverX64V3Clmul.Execute.SegWalk
+ open ProverX64V3Clmul.Execute.SegRun (StreamAt)
+ open ProverX64V3Clmul.Execute.ErrNew (ofNat_toNat' lt8 wordAt_wr load_of)
+-open ProverAsm.Statement (AtAllocFailure)
+ open ProverX64V3Clmul.Execute.StreamPop
+ open ProverAsm.Model.Execute (Stream Fault)
+ 
+@@ -141,7 +140,7 @@
+   have hs := he.rt.1
+   have hs0 := hs.1
+   have hs1 := hs.2.1
+-  obtain ⟨hdf, hrt, -, -, -⟩ := hA.p
++  obtain ⟨hdf, hrt, -⟩ := hA.p
+   have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
+   have hd := rsp_leaf hA h0 hm hrsp
+   have hrt1 := rtIn_leaf he.rt hF (fun _ h ↦ h) hA h0 hb (W := []) (fun _ h ↦ by cases h) hm hw hl hrt
+@@ -297,10 +296,17 @@
+ variable [Host] {k : Nat} {E : RunCfg} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData} {g : Nat → BitVec 64}
+   {st : MachineState}
+ 
++omit [Host] in
++/-- The name `n` and at most three numbers in a template of at most 200 bytes. -/
++theorem len_ok {ps : List FmtPiece} {xs : List FmtArg} {p q n : Nat} (hp : (fmtTemplate ps).length ≤ 200) (hx : (xs.map FmtArg.maxLen).sum ≤ 200) (hn : n < 2 ^ 59) :
++    (fmtTemplate ps).length + ((FmtArg.str p q n :: xs).map FmtArg.maxLen).sum ≤ 2 ^ 60 := by
++  simp only [List.map_cons, List.sum_cons, show (FmtArg.str p q n).maxLen = n from rfl]
++  exact Nat.le_trans (Nat.add_le_add hp (Nat.add_le_add (Nat.le_of_lt hn) hx)) (by decide)
++
+ /-- **No entries.** -/
+ theorem none_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S) (hE : E.Ok) (hfmt : FormatInnerFn E rt Sr)
+     (hA : AtP k m0 σ0 S noneC (NameP E rt S σ0 m0) g st) :
+-    Eventually E.tr (Done rt S σ0 m0) st := by
++    Eventually E.tr (Done E rt S σ0 m0) st := by
+   have hF : fsz ≤ S := by omega
+   refine At2.walkE hE hp hA (body_in hE he hF hA rfl rfl (fun _ _ _ h ↦ by cases h) ⟨hA.p.2.1.1.1.1, hA.p.2.1.1.1.2.1⟩) (cuts := []) (jt := jumpTable code) wNone ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+   have hr0 := reg0 hA (F := fsz) rfl
+@@ -309,7 +315,7 @@
+   have hrdx : reg st1.data .rdx = fr m0 32 := (hm.regs .rdx (.ptr 0 32) rfl).trans (hp0 32)
+   have hd := rsp_leaf hA rfl hm rfl
+   have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
+-  obtain ⟨-, -, -, hnw, hro⟩ := hA.p
++  obtain ⟨-, -, -, hnw, hro, hsn⟩ := hA.p
+   have wd : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 312 →
+       (∀ i < 8, findWrite 0 (o + i) (wNone.S0.mem ++ wNone.S0.known) = some (v, i)) →
+       WordAt st1.data.dmem (fr m0 o) 8 (v.eval (noneC.envAt k g st.data)).toNat := fun ho hw ↦
+@@ -329,7 +335,8 @@
+         rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, fr_add]; exact w40⟩, ht, trivial⟩
+       (by rw [List.flatMap_singleton]; exact hrd)
+   refine Eventually.bindR (fmt_call (B := postN) he hS hE hfmt hA rfl rfl rfl hm (o := 152) (by decide) hpc rfl rfl hrdi
+-    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre) fun st2 h ↦ ?_
++    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre
++    (hsn.imp_right (len_ok (by decide +kernel) (Nat.le_of_ble_eq_true rfl)))) fun st2 h ↦ ?_
+   rcases h with ⟨g2, hB⟩ | h
+   · refine At2.walkE hE hp hB (post_in hE he hF hB rfl _) (cuts := []) (jt := jumpTable code) wPostN ⟨trivial, trivial⟩
+       ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ ?_, trivial⟩
+@@ -339,7 +346,7 @@
+ /-- **The cursor past the entries.** -/
+ theorem exh_step (hp : Placed code k) (he : Entry E rt S σ0 m0) (hS : Sr + fsz ≤ S) (hE : E.Ok) (hfmt : FormatInnerFn E rt Sr)
+     (hA : AtP k m0 σ0 S exhC (NameP E rt S σ0 m0) g st) :
+-    Eventually E.tr (Done rt S σ0 m0) st := by
++    Eventually E.tr (Done E rt S σ0 m0) st := by
+   have hF : fsz ≤ S := by omega
+   refine At2.walkE hE hp hA (body_in hE he hF hA rfl rfl (fun _ _ _ h ↦ by cases h) ⟨hA.p.2.1.1.1.1, hA.p.2.1.1.1.2.1⟩) (cuts := []) (jt := jumpTable code) wExh ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+   have hr0 := reg0 hA (F := fsz) rfl
+@@ -348,7 +355,7 @@
+   have hrdx : reg st1.data .rdx = fr m0 32 := (hm.regs .rdx (.ptr 0 32) rfl).trans (hp0 32)
+   have hd := rsp_leaf hA rfl hm rfl
+   have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
+-  obtain ⟨-, -, -, hnw, hro⟩ := hA.p
++  obtain ⟨-, -, -, hnw, hro, hsn⟩ := hA.p
+   have wd : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 312 →
+       (∀ i < 8, findWrite 0 (o + i) (wExh.S0.mem ++ wExh.S0.known) = some (v, i)) →
+       WordAt st1.data.dmem (fr m0 o) 8 (v.eval (exhC.envAt k g st.data)).toNat := fun ho hw ↦
+@@ -396,7 +403,8 @@
+             List.mem_singleton, ofNat_toNat'] at hr
+           exact hr ▸ r16)
+   refine Eventually.bindR (fmt_call (B := postE) he hS hE hfmt hA rfl rfl rfl hm (o := 224) (by decide) hpc rfl rfl hrdi
+-    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre) fun st2 h ↦ ?_
++    (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre
++    (hsn.imp_right (len_ok (by decide +kernel) (Nat.le_of_ble_eq_true rfl)))) fun st2 h ↦ ?_
+   rcases h with ⟨g2, hB⟩ | h
+   · refine At2.walkE hE hp hB (post_in hE he hF hB rfl _) (cuts := []) (jt := jumpTable code) wPostE ⟨trivial, trivial⟩
+       ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ ?_, trivial⟩
+@@ -408,7 +416,7 @@
+     (hA : AtP k m0 σ0 S lenC (NameP E rt S σ0 m0) g st)
+     (hne : (lenC.envAt k g st.data).load 3 16 8 ≠ lenS.eval (lenC.envAt k g st.data))
+     (hvE : ∀ i < 24, RdLive E σ0 (g 20 + BitVec.ofNat 64 i)) :
+-    Eventually E.tr (Done rt S σ0 m0) st := by
++    Eventually E.tr (Done E rt S σ0 m0) st := by
+   have hF : fsz ≤ S := by omega
+   refine At2.walkE hE hp hA (body_in hE he hF hA (more := [(g 20, 24)]) rfl rfl (fun r b n h ↦ by
+     match r, h with
+@@ -421,7 +429,7 @@
+     have hrdx : reg st1.data .rdx = fr m0 32 := (hm.regs .rdx (.ptr 0 32) rfl).trans (hp0 32)
+     have hd := rsp_leaf hA rfl hm rfl
+     have hk1 := hA.kept.trans (hm.kept_ro hA.wf)
+-    obtain ⟨-, -, -, hnw, hro⟩ := hA.p
++    obtain ⟨-, -, -, hnw, hro, hsn⟩ := hA.p
+     have hp2 : (Sym.ptr 2 32).eval (lenC.envAt k g st.data) = reg m0 .rsi + BitVec.ofNat 64 32 := by
+       show (lenC.envAt k g st.data).base 2 + BitVec.ofInt 64 ((32 : Nat) : Int) = _
+       rw [show (lenC.envAt k g st.data).base 2 = g 4 from rfl, show g 4 = reg m0 .rsi from hA.fixed.regs .rsi,
+@@ -493,7 +501,8 @@
+               List.mem_singleton, ofNat_toNat'] at hr
+             exact hr ▸ r28)
+     refine Eventually.bindR (fmt_call (B := postL) he hS hE hfmt hA rfl rfl rfl hm (o := 120) (by decide) hpc rfl rfl hrdi
+-      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre) fun st2 h ↦ ?_
++      (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) hpre
++      (hsn.imp_right (len_ok (by decide +kernel) (Nat.le_of_ble_eq_true rfl)))) fun st2 h ↦ ?_
+     rcases h with ⟨g2, hB⟩ | h
+     · refine At2.walkE hE hp hB (post_in hE he hF hB rfl _) (cuts := [113]) (jt := jumpTable code) wPostL ⟨trivial, trivial⟩
+         ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+@@ -566,7 +575,8 @@
+   refine ⟨hm.df.trans he.df, rtIn_leaf he.rt hF (fun _ h ↦ h) hA rfl rfl (W := []) (fun _ h ↦ by cases h) hm hw
+     hl ⟨⟨⟨he.rt.2.1, he.rt.2.2.1, he.rt.2.2.2.2.1⟩, rfl, rfl⟩, fun _ h ↦ .inl h⟩,
+     HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun p h ↦ mapped_of_not_out
+-      (lim_ok he.rt hF hA rfl rfl (W := []) (fun _ h ↦ by cases h) hl h).1, ?_, ?_⟩
++      (lim_ok he.rt hF hA rfl rfl (W := []) (fun _ h ↦ by cases h) hl h).1, ?_, ?_, he.short.imp_right fun h ↦ by
++        rw [e2, l8, hsl64]; exact h sl hsl⟩
+   · rw [e1, e2, l0, l8, hsl64]
+     exact hqnw
+   · rw [e1, e2, l0, l8, hsl64]
+@@ -698,7 +708,7 @@
+     (hvec : n < len → p ≠ 0 → WordAt m0.dmem (p + BitVec.ofNat 64 (24 * n) + BitVec.ofNat 64 16) 8 v ∧
+       NoWrap (p + BitVec.ofNat 64 (24 * n)) 24 ∧ Apart (reg m0 .rdi) 72 (p + BitVec.ofNat 64 (24 * n)) 24 ∧
+       (∀ i < 24, RoByte E σ0 S m0 (p + BitVec.ofNat 64 (24 * n) + BitVec.ofNat 64 i)) ∧ v ≠ u32Arg m0 .rdx) :
+-    Eventually E.tr (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
++    Eventually E.tr (Done E rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
+   have hF : fsz ≤ S := by omega
+   have hA := entry_at (k := k) he hF
+   have l16 : (E0 k m0).load 2 16 8 = p := by rw [e0_load (by decide) hp16, ofNat_toNat']
+@@ -739,12 +749,12 @@
+   have he : Entry E E.rt (Sr + 304) σ0 m0 := ⟨rfl, hrt, hdf, hal, hout, fun i hi ↦ hro _ (hself i hi), hsnw,
+     apartOf (by decide) hself, by
+       obtain ⟨q, sl, h1, h2, h3, h4, h5⟩ := hname
+-      exact ⟨q, sl, h1, h2, h3, h4, fun j hj ↦ hro _ (h5 j hj)⟩, htmpl, hin.stk, hin.out, hin.consts, hin.thaw, fun q h d ↦ (hE.stk d q h).1⟩
++      exact ⟨q, sl, h1, h2, h3, h4, fun j hj ↦ hro _ (h5 j hj)⟩, htmpl, hin.stk, hin.out, hin.consts, hin.thaw, fun q h d ↦ (hE.stk d q h).1, hin.short⟩
+   rw [show Kraken.label! popLabel = Host.addrOf k from hp.label (j := 0) rfl]
+   refine Eventually.monoR (entry_step (n := stm.next) (len := e.2) (p := e.1)
+     (v := match stm.entries with | some ents => (ents[stm.next]?.map List.length).getD 0 | none => 0)
+     hp hE hfmt (Nat.le_refl _) he hstm.entries hstm.len hstm.next fun hlt hnz ↦ ?_) fun _ h ↦
+-      h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3 f hf5⟩) (hE.stop _)
++      h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3 f hf5⟩) id
+   obtain ⟨ents, hents⟩ : ∃ ents, stm.entries = some ents := by
+     have := hstm.present
+     rw [show (e.1 != 0) = true from bne_iff_ne.mpr hnz] at this
+@@ -758,8 +768,8 @@
+ /-- **In the program's own run**, given `format_inner`'s contract. -/
+ public theorem popFailHole_spec (hp : Placed code k) {Sr : Nat} (hC : (seqCfg rt).Ok) (hfmt : FormatInnerSpec rt Sr) :
+     PopFailHoleOk rt (Sr + 304) := fun σ stm e len rd f hpop m hm ↦
+-  Eventually.mono (popFail_E (E := seqCfg rt) hp hC (fun σ ps xs ts m h ↦ hfmt σ ps xs ts m h.1) σ stm e len rd f hpop m
+-    ⟨hm, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ .inl fun _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩) fun _ h ↦ h
++  Eventually.mono (popFail_E (E := seqCfg rt) hp hC (fun σ ps xs ts m h ↦ hfmt σ ps xs ts m h.1.1) σ stm e len rd f hpop m
++    ⟨hm, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ .inl fun _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h, .inl fun _ h ↦ h⟩) fun _ h ↦ h
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Claim.lean	2026-12-29 01:01:58.450793263 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Claim.lean	2026-12-29 01:01:58.449690276 -0500
+@@ -273,7 +273,7 @@
+   obtain ⟨m1, pc1⟩ := st1
+   have hpc1 : pc1 = Kraken.label! fallibleCapLabel := hc0.pc
+   subst hpc1
+-  refine Eventually.bindR hcall fun st2 hr ↦ hr.elim (fun ⟨hpc2, hrsp2, hQ⟩ ↦ ?_) fun h ↦ .done _ (.inr (hρ.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1))
++  refine Eventually.bindR hcall fun st2 hr ↦ hr.elim (fun ⟨hpc2, hrsp2, hQ⟩ ↦ ?_) fun h ↦ .done _ (.inr (have a := ProverX64V3Clmul.Runtime.AllocAbort.of_stop h; hρ.stop _ a.1 a.2))
+   obtain ⟨hdf2, hh2, σ', c', mask, hpost, hown', hw0, hw8, hw16, hw24, ⟨e, he1⟩, hm3, hcap, hc0', hcal, hctl, hH, hlive⟩ := hQ
+   simp only [] at hrsi hrdx
+   rw [hrsi] at hH hlive
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Own/Abort.lean	2026-12-29 01:01:58.451781057 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Own/Abort.lean	2026-12-29 01:01:58.451300280 -0500
+@@ -46,7 +46,7 @@
+     (p : ProverAsm.Model.Segments.Prediction A) (hc hd : ProverAsm.Statement.TranscriptTier.VecHdr) :
+     SpecOrAbort (Kraken.label! PredictionOwn.entryLabel) (OwnPre rt S σ p hc hd) (OwnPost rt S σ p) := fun m0 hpre ↦
+   own_run (ρ := { seqCfg rt with Stp := AllocAbort }) (c := ⟨rt, S, σ, p, hc, hd, m0⟩) hp hpre
+-    { ok := hok.withStp fun _ h ↦ .inr h
++    { ok := hok.withStp fun _ h _ ↦ .inr h
+       abort := fun _ h ↦ h
+       rt := rfl
+       budget := hS
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Own/Spec.lean	2026-12-29 01:01:58.452826277 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Own/Spec.lean	2026-12-29 01:01:58.452323627 -0500
+@@ -26,7 +26,7 @@
+   intro σ p hc hd m0 ⟨hpre, hin⟩
+   let c : Call A := ⟨ρ.rt, S, σ, p, hc, hd, m0⟩
+   have he : Entry c := hpre
+-  have hρ : On ρ c := ⟨hR.withStp fun _ h ↦ .inr h, fun st h ↦ hR.stop st h.1, rfl, hS, hin.stk, hin.out, hin.pred, hin.curs, hin.dcur, hin.low, hin.thaw⟩
++  have hρ : On ρ c := ⟨hR.withStp fun _ h _ ↦ .inr h, fun st h ↦ hR.stop st h.1 h.2, rfl, hS, hin.stk, hin.out, hin.pred, hin.curs, hin.dcur, hin.low, hin.thaw⟩
+   exact own_run hp he hρ
+ 
+ end
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Claim.lean	2026-12-29 01:01:58.465077472 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Claim.lean	2026-12-29 01:01:58.464585568 -0500
+@@ -132,6 +132,11 @@
+   few : min j.p.at2.cursors.length j.p.dcur.length < 2 ^ 60
+   streams : j.plan.streams.size ≤ min j.s.2.1.streams.size (min j.p.at2.cursors.length j.p.dcur.length)
+   stream : j.p.stream < min j.s.2.1.streams.size (min j.p.at2.cursors.length j.p.dcur.length)
++  /-- The streams' `Vec` is a block that the runtime handed out: fewer than `2 ^ 62` bytes (`SmallLive`). -/
++  small : 40 * j.s.2.1.streams.size < 2 ^ 62
++  /-- The names in the program's sites and the streams' names are short. -/
++  short : ∀ prog, WordAt e (j.E.pl + 72#64) 8 prog → SegWalk.NoLong (sitesFoot e (BitVec.ofNat 64 prog))
++  names : ∀ i < j.s.2.1.streams.size, ∀ v, WordAt e (j.hs.ptr + BitVec.ofNat 64 (40 * i) + 8#64) 8 v → v < 2 ^ 59
+   owned : ∀ c < j.segs, ∀ k, j.p.Owns (j.bs.getD c 0) (j.bs.getD (c + 1) 0) k → k < pageCells * j.n
+   kitRo : ∀ q, InRegions j.K.ro q → InRegions walkConsts q
+   gBlocks : ∀ d d' ga g, (∀ p, j.K.reads p → d'.get? p = d.get? p) → j.K.gBlocks d' ga g = j.K.gBlocks d ga g
+@@ -143,7 +148,7 @@
+   tableOff : ∀ q, j.Rd e q ∨ j.Wr 0 j.segs q ∨ j.Pages q → ¬ InRange (addrOf tableLabel) tableBytes q
+   got : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8
+   /-- The g-power table's blocks: live, so pairwise apart, and apart from the rest. -/
+-  gOk : ∀ b ∈ j.F e, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
++  gOk : ∀ b ∈ j.F e, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+   gApart : (j.F e).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
+   gGot : ∀ b ∈ j.F e, GotApart b.1 b.2
+   gOff : ∀ q, InRegions (j.F e) q → ¬ j.Wr 0 j.segs q ∧ ¬ j.Pages q ∧ ¬ ConstByte q
+@@ -328,21 +333,26 @@
+       (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m).Wr d q := fun d q hq ↦
+     ⟨.inl (.inl (.inr (.inl hq))), hT.not_hole q (.inl (.inr (.inl hq))), .inl hq⟩
+   have hgb := gBlocks_ghost hj hm hg
++  have hword : ∀ prog, WordAt g (j.E.pl + 72#64) 8 prog → WordAt e (j.E.pl + 72#64) 8 prog := fun prog hw ↦ hw.of_agree fun i hi ↦
++    (ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inl (inRange_of_lt _ hi)))))))).symm
++  have hfoot : ∀ prog, WordAt g (j.E.pl + 72#64) 8 prog → ∀ q, sitesFoot g (BitVec.ofNat 64 prog) q → sitesFoot e (BitVec.ofNat 64 prog) q := fun prog hw q hq ↦
++    sitesFoot_back (fun q hq ↦ ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hword prog hw, hq⟩)))))))) hq
+   refine { ok := hT.ok, full := once_full, rt := rfl, budget := hS, stk := fun q hq ↦ hq, reads := fun d q hq ↦ hrd d q (.inl (.inl hq)),
+            shared := fun d q hq ↦ hrd d q (.inl (.inr (.inl hq))), own := fun d q hq ↦ hown d q ((hW q).mp hq), cells := fun cc h1 h2 k hk hr d q hq ↦ ?_,
+            ro := fun d q hq ↦ hrd d q (.inr (.inl hq)), gtab := fun d q hq ↦ hrd d q (.inr (.inr (.inl hq))), gblocks := fun d q hq ↦ ?_,
+-           prog := fun d q hq ↦ hrd d q (.inr (.inr (.inr (.inr (.inl hq))))), sites := fun prog hw d q hq ↦ ?_, frozen := fun σ1 d0 d tb1 ht hd q hq ↦ ?_,
+-           gOff := fun q hq ↦ ?_, fits := ⟨hj.few, hj.streams, hj.stream⟩ }
++           prog := fun d q hq ↦ hrd d q (.inr (.inr (.inr (.inr (.inl hq))))), sites := fun prog hw d q hq ↦ ?_,
++           short := fun prog hw ↦ .inr ((hj.short prog (hword prog hw)).mono (hfoot prog hw)), names := .inr fun i hi v hv ↦ hj.names i hi v (hv.of_agree fun k hk ↦ ?_), frozen := fun σ1 d0 d tb1 ht hd q hq ↦ ?_,
++           gOff := fun q hq ↦ ?_, fits := ⟨hj.few, hj.streams, hj.stream⟩, small := hj.small }
+   · have h1' : c.start ≤ cc := hm.rsi ▸ h1
+     have h2' : cc < c.stop := hm.rdx ▸ h2
+     cases ho : segOwn (seg0 j.s j.p j.bs cc) k with
+     | true => exact (hown d q (.inr ⟨cc, h1', h2', k, hk, ho, hq⟩)).1
+     | false => exact hrd d q (.inl (.inr (.inr ⟨cc, Nat.zero_le _, Nat.lt_of_lt_of_le h2' hm.le, k, hk, hr, ho, hq⟩)))
+   · exact .inr (.inl (hgb ▸ hq))
+-  · have hw' : WordAt e (j.E.pl + 72#64) 8 prog := hw.of_agree fun i hi ↦
+-      (ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inl (inRange_of_lt _ hi)))))))).symm
+-    exact hrd d q (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hw', sitesFoot_back (fun q hq ↦
+-      ghost_same hm hg (.inl (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hw', hq⟩)))))))) hq⟩))))))
++  · exact hrd d q (.inr (.inr (.inr (.inr (.inr (.inl ⟨prog, hword prog hw, hfoot prog hw q hq⟩))))))
++  · refine (ghost_same hm hg (.inl (.inl (.inl ⟨(j.hs.ptr, 40 * j.s.2.1.streams.size), by simp [workerReads], ?_⟩)))).symm
++    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add]
++    exact inRange_of_lt _ (by have hi : i < j.s.2.1.streams.size := hi; omega)
+   · rcases hq with hq | ⟨h0, hq⟩
+     · exact .inr (hgb ▸ hq)
+     · have hV : ∀ q, InRange tableCell.a 4 q ∨ tableCell.V q → d.get? q = d0.get? q := fun q hq ↦ hd q (.inl (tableCell_all.mp hq))
+@@ -362,10 +372,10 @@
+ end
+ 
+ /-- **The return of the worker's ghost run is a claim's** (`GhostRet`), the claim's blocks its outputs'. -/
+-theorem ghostRet_of (hj : j.Ok e J) (hm : EntryAt j e J c m) {g : DataMem} {σ : RtState} {ρ : RunCfg} {G : Runtime} (hstp : ∀ st, ρ.Stp st → AtAllocFailure st)
++theorem ghostRet_of (hj : j.Ok e J) (hm : EntryAt j e J c m) {g : DataMem} {σ : RtState} {ρ : RunCfg} {G : Runtime} (hstp : ∀ st, ρ.Stp st → AtAllocFailure st ∧ AbortStop st)
+     (hrt : RtAt G σ g) (hlive : σ.live = j.F e) (htab : DlogTableAt σ g none)
+     (hg : ∀ q, AllocRd j.Sd (j.Rd0 e) (j.W c) m [] q ∨ AnyGot q ∨ InWords (j.F e) q → g.get? q = m.dmem.get? q) {st : MachineState}
+-    (h : Q ρ (j.call G σ { m with dmem := g }) st) : AtAllocFailure st ∨ GhostRet G (j.F e) m (j.Ran c) st := by
++    (h : Q ρ (j.call G σ { m with dmem := g }) st) : AtAllocFailure st ∧ AbortStop st ∨ GhostRet G (j.F e) m (j.Ran c) st := by
+   rcases h with ⟨hpc, hsp, σ', bl, tb0, tb', h1, h2, -, hpost, hdf, -, hseg, hlv, -, hnew, -, hfr, hdis⟩ | h
+   swap
+   · exact .inl (hstp _ h)
+@@ -435,7 +445,8 @@
+       exact inRange_of_lt _ (by omega)
+ 
+ /-- **A claim's confined walk**, from the worker's run. `hcal`: the callees' contracts under the claim's run. -/
+-theorem seg_go (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c m) {stop : MachineState → Prop} (hst : ∀ st, AtAllocFailure st → stop st)
++theorem seg_go (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) (hm : EntryAt j e J c m) {stop : MachineState → Prop} (hsl : SmallLive rt)
++    (hst : ∀ st, AtAllocFailure st → AbortStop st → stop st)
+     (hcal : Callees (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S) :
+     ∃ N, OnceGo (tableCellZ j.Pages) rt j.Sd tb (j.Rd e) (j.W c) m stop (GoRet j.Sd (j.Rd e) (j.W c) m (j.Ran c)) N [] .closed
+       ⟨m, Kraken.label! ExecuteRunClosure0.entryLabel⟩ := by
+@@ -444,7 +455,7 @@
+     · exact .inr h'
+     · exact .inl ⟨h, h'⟩⟩
+   rw [← hR]
+-  refine (claimTable hj hm).go rt hst hm.got.1 hj.got (fun b hb ↦ ?_) hj.gApart (shared_off hj hm) hj.gGot fun g σ hrt hlive htab hg hfull ↦ ?_
++  refine (claimTable hj hm).go rt hsl hst hm.got.1 hj.got (fun b hb ↦ ?_) hj.gApart (shared_off hj hm) hj.gGot fun g σ hrt hlive htab hg hfull ↦ ?_
+   · obtain ⟨h1, h2, h3, h4, h5⟩ := hj.gOk b hb
+     exact ⟨fun i hi ↦ hm.mapped _ (hj.job _ (.inl (.inr (.inr (.inr (.inl ⟨b, hb, inRange_of_lt _ hi⟩)))))), h1, h2, h3, h4, h5⟩
+   · refine Eventually.monoR (worker_run hp (workerPre_ghost hj hm hrt hlive htab hg hfull) (fun i _ h2 ↦ hj.room i ?_) (on_ghost hj hS hm hg) hcal) fun st h ↦
+@@ -469,7 +480,8 @@
+     exact hk
+ 
+ /-- **Each claim of the segments' job has its confined walk** (see the module's docstring), with one bound for every memory `e'` that has the job's bytes as `e`. -/
+-theorem seg_claims (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) {stop : MachineState → Prop} (hst : ∀ st, AtAllocFailure st → stop st)
++theorem seg_claims (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget ≤ j.S) {stop : MachineState → Prop} (hsl : SmallLive rt)
++    (hst : ∀ st, AtAllocFailure st → AbortStop st → stop st)
+     (hcal : ∀ tb c m, ClaimTable (j.F e) j.Sd (j.Rd0 e) (j.W c) j.Pages m m.dmem → (∀ q, InWords (j.F e) q → ¬ GBase j.Sd (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m q) →
+       Callees (onceCfg (tableCellZ j.Pages) (j.F e) rt j.Sd tb (j.Rd0 e) (j.W c) m) j.K (ghostRt rt j.Sd tb (j.Rd0 e) (j.W c) (tableCellZ j.Pages).B m) j.S)
+     {T' : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64} {job : Job} (hdata : job.data = j.E.env) (htasks : job.tasks = j.segs)
+@@ -483,7 +495,7 @@
+     fun q hq ↦ (h6 q hq).trans (he q (hq.imp_right (wr_sub (Nat.zero_le _) hle)))⟩
+   have hN : RdNum False (tbs c.worker) (j.Rd e) = j.Rd e := funext fun q ↦ propext ⟨fun h ↦ h.elim id fun h ↦ h.1.elim, .inl⟩
+   rw [hN, hentry]
+-  obtain ⟨N, h⟩ := seg_go (rt := rt) (tb := tbs c.worker) hp hj hS hm hst (hcal _ c m (claimTable hj hm) (shared_off hj hm))
++  obtain ⟨N, h⟩ := seg_go (rt := rt) (tb := tbs c.worker) hp hj hS hm hsl hst (hcal _ c m (claimTable hj hm) (shared_off hj hm))
+   refine ⟨N, h.stops (fun bs st h ↦ .inr ?_) N [] .closed _⟩
+   obtain ⟨b1, b2, b3, b4, bl, d, b5, ⟨bl', b6, b7⟩, b8⟩ := h
+   exact ⟨b1, b2, b3, b4, ran_keep hj hle ⟨bl', b5.trans b6, b7⟩ fun q hq ↦ b8 q (by
+@@ -501,7 +513,8 @@
+ job's bytes and none of the claims'. -/
+ theorem seg_use (hj : j.Ok e J) {T' : Nat} {d : DataMem} {σ : RtState} {tb' : Option GPowHdr} (ht : DlogTableAt σ d tb') (hal : (addrOf tableLabel).toNat % 8 = 0)
+     (hblk : ∀ h, tb' = some h → ∀ q, InWords (h.blocks ProverAsm.Model.Hints.babyTable) q → J q ∧ ¬ (j.Rd e q ∨ j.Wr 0 j.segs q ∨ j.Pages q))
+-    (hgot : GotSlots σ d) (hl : LiveApart σ d) : OnceUse T' j.segs J (tableCellZ j.Pages) (fun _ ↦ j.Rd e) j.W j.Ran d :=
++    (hgot : GotSlots σ d) (hl : LiveApart σ d) (hsm : ∀ b ∈ σ.live, b.2 < 2 ^ 62) :
++    OnceUse T' j.segs J (tableCellZ j.Pages) (fun _ ↦ j.Rd e) j.W j.Ran d :=
+   ProverX64V3Clmul.Pool.SegRun.table_use ht hal
+     (fun c c' hc hc' hr q hq ↦ ⟨fun hq' ↦ by
+       obtain ⟨i, h1, h2, h3⟩ := wr_one hq
+@@ -514,7 +527,7 @@
+     (fun q hq ↦ hj.job q (.inr (.inr (.inr (tableCell_all.mp hq)))))
+     (fun c q hc hq h ↦ hj.tableOff q (hq.imp_right fun hq ↦ .inl (wr_sub (Nat.zero_le _) hc.2.1 hq)) (tableCell_all.mp h))
+     (fun h e q hq ↦ ⟨(hblk h e q hq).1, fun c hc ↦ ⟨fun hw ↦ (hblk h e q hq).2 (.inr (.inl (wr_sub (Nat.zero_le _) hc.2.1 hw))), fun hr ↦ (hblk h e q hq).2 (.inl hr)⟩⟩)
+-    (fun q hq ↦ ⟨hj.job q (.inr (.inr (.inl hq))), fun h e hb ↦ (hblk h e q hb).2 (.inr (.inr hq))⟩) hgot hl
++    (fun q hq ↦ ⟨hj.job q (.inr (.inr (.inl hq))), fun h e hb ↦ (hblk h e q hb).2 (.inr (.inr hq))⟩) hgot hl hsm
+ 
+ omit [GPowTable T] [SharedGPowTable T] [Host] in
+ /-- What a claim of the job writes: nothing past the job's segments. -/
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Kit.lean	2026-12-29 01:01:58.465934167 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Kit.lean	2026-12-29 01:01:58.465523256 -0500
+@@ -511,15 +511,15 @@
+ section
+ variable [Host] {k : Nat}
+ 
+-/-- **An allocation failure's call**: from a state at directive `j`, whose walk (from `stopS`) ends in calls of allocation failures' entries returning to `j + 1`,
+-with RSP's 8 bytes below it data memory of the run's stack, the run is at a stop. -/
++/-- **An allocation failure's call**: from a state at directive `j`, whose walk (from `stopS`) ends in calls of `handle_error` returning to `j + 1`,
++with RDI not 0 (an allocation failed) and RSP's 8 bytes below it data memory of the run's stack, the run is at a stop. -/
+ theorem stop_at {ρ : RunCfg} (hR : ρ.Ok) (hp : Placed code k) {j : Nat} {lv : List Leaf}
+     (hw : run code (jumpTable code) [] j stopS = some lv)
+-    (hlv : ∀ lf ∈ lv, ∃ l ∈ ProverAsm.Statement.allocFailureEntries, lf.stop = .call l (j + 1)) {st : MachineState}
+-    (hpc : st.pc = Host.addrOf (k + j)) (h8 : 8 ≤ (rspOf st.data).toNat)
++    (hlv : ∀ lf ∈ lv, lf.stop = .call ProverAsm.Runtime.rawVecHandleErrorLabel (j + 1) ∧ lf.S.reg .rdi = some (.var 0)) {st : MachineState}
++    (hpc : st.pc = Host.addrOf (k + j)) (hrdi : reg st.data .rdi ≠ 0#64) (h8 : 8 ≤ (rspOf st.data).toNat)
+     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hstk : ∀ q, InRange (rspOf st.data - 8#64) 8 q → ρ.Stk q) :
+     Eventually ρ.tr ρ.Stp st := by
+-  let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => 0)
++  let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => reg st.data .rdi)
+     (Host.addrOf (k + (j + 1))).toBitVec
+   have hwf : env.WFRo := by
+     refine ⟨fun r b n hr => ?_, fun r b n hr i hi => ?_, fun r r' b b' n n' _ hne hr hr' => ?_⟩
+@@ -550,45 +550,45 @@
+       exact hR.stk _ _ (hstk _ (inRange_of_lt _ hi))
+   refine ProverAsm.Runtime.walkE hR hp hw hwf (allOf_of_forall fun lf hlf => ?_) (fun r b n hr i hi ↦ (hreg r b n hr i hi).1)
+     (fun r b n hr _ i hi ↦ (hreg r b n hr i hi).2) hpc ?_ (allOf_of_forall fun lf hlf st' hh => ?_)
+-  · obtain ⟨l, -, hs⟩ := hlv lf hlf
+-    rw [hs]
++  · rw [(hlv lf hlf).1]
+     rfl
+-  · refine match_ofMachine (hregions := ⟨rfl, trivial⟩) ⟨?_, trivial⟩ trivial trivial trivial
++  · refine match_ofMachine (hregions := ⟨rfl, trivial⟩) ⟨?_, rfl, trivial⟩ trivial trivial trivial
+     show rspOf st.data = (rspOf st.data - 8#64) + BitVec.ofInt 64 8
+     rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
+-  · obtain ⟨l, hl, hs⟩ := hlv lf hlf
++  · obtain ⟨hs, hr⟩ := hlv lf hlf
+     have h := hh.2.2
+     rw [hs] at h
+-    exact .done _ (hR.stop _ ⟨l, hl, h.1⟩)
++    have e : reg st'.data .rdi = reg st.data .rdi := hh.1.regs .rdi _ hr
++    exact .done _ (hR.stop _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], h.1⟩ (.inr ⟨h.1, e ▸ hrdi⟩))
+ 
+-/-- The calls of allocation failures' entries among `stopCalls`. The others (`capacity_overflow`, `expect_failed`, the two bounds checks) are dead: the steps
++/-- The calls of `handle_error` among `stopCalls`. The others (`capacity_overflow`, `expect_failed`, the two bounds checks) are dead: the steps
+ show it. -/
+ @[expose] def failCalls : List Nat := [644, 663, 668, 676]
+ 
+-/-- **The allocation failures' calls** reach a stop. -/
++/-- **The calls of `handle_error` for a failed allocation** reach a stop. -/
+ theorem stop_call {ρ : RunCfg} (hR : ρ.Ok) (hp : Placed code k) {j : Nat} (hj : j ∈ failCalls) {st : MachineState}
+-    (hpc : st.pc = Host.addrOf (k + j)) (h8 : 8 ≤ (rspOf st.data).toNat)
++    (hpc : st.pc = Host.addrOf (k + j)) (hrdi : reg st.data .rdi ≠ 0#64) (h8 : 8 ≤ (rspOf st.data).toNat)
+     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hstk : ∀ q, InRange (rspOf st.data - 8#64) 8 q → ρ.Stk q) :
+     Eventually ρ.tr ρ.Stp st := by
+-  have one : ∀ {lf : Leaf} {l : Label} {i : Nat}, lf.stop = .call l i → l ∈ ProverAsm.Statement.allocFailureEntries →
+-      ∀ lf' ∈ [lf], ∃ l' ∈ ProverAsm.Statement.allocFailureEntries, lf'.stop = .call l' i := fun hs hl lf' h' ↦ by
+-    rw [List.mem_singleton.mp h']; exact ⟨_, hl, hs⟩
++  have one : ∀ {lf : Leaf} {i : Nat}, lf.stop = .call ProverAsm.Runtime.rawVecHandleErrorLabel i ∧ lf.S.reg .rdi = some (.var 0) →
++      ∀ lf' ∈ [lf], lf'.stop = .call ProverAsm.Runtime.rawVecHandleErrorLabel i ∧ lf'.S.reg .rdi = some (.var 0) := fun h lf' h' ↦ by
++    rw [List.mem_singleton.mp h']; exact h
+   simp only [failCalls, List.mem_cons, List.not_mem_nil, or_false] at hj
+   rcases hj with rfl | rfl | rfl | rfl
+-  · exact stop_at hR hp wStop644 (one rfl (by simp [ProverAsm.Statement.allocFailureEntries])) hpc h8 hmap hstk
+-  · exact stop_at hR hp wStop663 (one rfl (by simp [ProverAsm.Statement.allocFailureEntries])) hpc h8 hmap hstk
+-  · exact stop_at hR hp wStop668 (one rfl (by simp [ProverAsm.Statement.allocFailureEntries])) hpc h8 hmap hstk
+-  · exact stop_at hR hp wStop676 (one rfl (by simp [ProverAsm.Statement.allocFailureEntries])) hpc h8 hmap hstk
++  · exact stop_at hR hp wStop644 (one ⟨rfl, ok_stop.1⟩) hpc hrdi h8 hmap hstk
++  · exact stop_at hR hp wStop663 (one ⟨rfl, ok_stop.2.1⟩) hpc hrdi h8 hmap hstk
++  · exact stop_at hR hp wStop668 (one ⟨rfl, ok_stop.2.2.1⟩) hpc hrdi h8 hmap hstk
++  · exact stop_at hR hp wStop676 (one ⟨rfl, ok_stop.2.2.2⟩) hpc hrdi h8 hmap hstk
+ 
+ variable {c : Call T}
+ 
+-/-- **A leaf at a stop entry's call**, RSP 8 into the frame. -/
++/-- **A leaf at a stop entry's call**, RSP 8 into the frame, RDI the alignment that the code has just loaded. -/
+ theorem stop_leaf (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hp : Placed code k) {B : Cut2} (hrs : B.rs.take 1 = [(17, frameSize + 8)])
+     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
+     {g : Nat → BitVec 64} {st st' : MachineState}
+     (hA : At2 k c.m0 frameSize c.Out H B P g st) {S : SState}
+     (hm : Match (B.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
+-    {j : Nat} (hj : j ∈ failCalls) (hpc : st'.pc = Host.addrOf (k + j)) :
++    (hrdi : nzLit (S.reg .rdi) = true) {j : Nat} (hj : j ∈ failCalls) (hpc : st'.pc = Host.addrOf (k + j)) :
+     Eventually ρ.tr ρ.Stp st' := by
+   have h0 := region0 hrs hA
+   have hnw := hA.wf.noWrap 0 _ _ h0
+@@ -598,7 +598,11 @@
+   have hb8 : (c.fr.base + BitVec.ofNat 64 8).toNat = c.fr.base.toNat + 8 :=
+     toNat_add_ofNat _ 8 (by simp only [frameSize] at hnw; omega)
+   have hr' : rspOf st'.data - 8#64 = c.fr.base := by rw [hr, show BitVec.ofNat 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
+-  refine stop_call hρ.ok hp hj hpc (by rw [hr, hb8]; omega) (fun i hi => ?_) fun q hq ↦ hρ.frame he (by
++  have hnz : reg st'.data .rdi ≠ 0#64 := by
++    obtain ⟨v, h, hv⟩ := nzLit_eq hrdi
++    rw [show reg st'.data .rdi = BitVec.ofNat 64 v from hm.regs .rdi _ h]
++    exact hv
++  refine stop_call hρ.ok hp hj hpc hnz (by rw [hr, hb8]; omega) (fun i hi => ?_) fun q hq ↦ hρ.frame he (by
+     rw [hr'] at hq; exact Nat.lt_of_lt_of_le hq (by decide))
+   rw [hr']
+   exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ h0 i (by simp only [frameSize]; omega))
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/LoopA.lean	2026-12-29 01:01:58.466815420 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/LoopA.lean	2026-12-29 01:01:58.466420593 -0500
+@@ -257,7 +257,7 @@
+     fun hm ↦ hm.kept_ro hA.wf
+   refine At2.walkE hρ.ok hp hA (hρ.cut15 he hA rfl rfl (by decide) hg hhi) wAlloc1 ⟨trivial, trivial, trivial, trivial⟩
+     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+-  · exact (stop_leaf he hρ hp (B := alloc1) rfl hA hm r0 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
++  · exact (stop_leaf he hρ hp (B := alloc1) rfl hA hm r0 ok_abort.1 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+   all_goals
+     have h40 : g 40 ≠ 0 := fun h0' ↦ absurd ((nz_eval (E := E) (x := .var 40) (n := 0)
+       (by show g 40 = _; rw [h0']; rfl) (by decide)).symm.trans hc.2.1) (by decide)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/LoopB.lean	2026-12-29 01:01:58.467877145 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/LoopB.lean	2026-12-29 01:01:58.467423209 -0500
+@@ -187,7 +187,7 @@
+     fun hm ↦ hm.kept_ro hA.wf
+   refine At2.walkE hρ.ok hp hA (hρ.cut15 he hA rfl rfl (by decide) hg hhi) wAlloc2 ⟨trivial, trivial, trivial, trivial⟩
+     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+-  · exact (stop_leaf he hρ hp (B := alloc2) rfl hA hm ok_loop2 (by decide) hpc).monoR
++  · exact (stop_leaf he hρ hp (B := alloc2) rfl hA hm ok_loop2 ok_abort.2.1 (by decide) hpc).monoR
+       fun _ h ↦ .inl (.inr h)
+   all_goals
+     have h42 : g 42 ≠ 0 := fun h0' ↦ absurd ((nz_eval (E := E) (x := .var 42) (n := 0)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/RunIn.lean	2026-12-29 01:01:58.468865370 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/RunIn.lean	2026-12-29 01:01:58.468411974 -0500
+@@ -52,11 +52,17 @@
+   gblocks : Reads ρ (InRegions (c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g))
+   prog : Reads ρ (InRange (c.E.pl + 72#64) 8)
+   sites : ∀ prog, WordAt c.m0.dmem (c.E.pl + 72#64) 8 prog → Reads ρ (SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog))
++  /-- The names in the sites are short, if the run needs it. -/
++  short : ∀ prog, WordAt c.m0.dmem (c.E.pl + 72#64) 8 prog → SegWalk.Short ρ (SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog))
++  /-- The streams' names are short, if the run needs it. -/
++  names : SegWalk.AnyStop ρ ∨ ∀ i < c.s.2.1.streams.size, ∀ v, WordAt c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i) + 8#64) 8 v → v < 2 ^ 59
+   /-- Frozen bytes are the g-power table's blocks, or `bounded_dlog`'s table once it is published. -/
+   frozen : FrozenIsTable ρ (InRegions (c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g))
+   /-- The g-power table's blocks are off the worker's stack and what it writes. -/
+   gOff : ∀ q, InRegions (c.K.gBlocks c.m0.dmem c.E.ga c.s.1.g) q → ¬ scratchRet c.m0 (c.S + workerFrame) q ∧ ¬ c.W q
+   fits : Fits c
++  /-- The streams' `Vec` is a block of fewer than `2 ^ 62` bytes (`SmallLive`), so the copy of its streams fits. -/
++  small : 40 * c.s.2.1.streams.size < 2 ^ 62
+ 
+ /-! ## The callees -/
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps25.lean	2026-12-29 01:01:58.469813954 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps25.lean	2026-12-29 01:01:58.469391846 -0500
+@@ -131,6 +131,21 @@
+   rw [u, q] at hc
+   exact absurd hc (by decide)
+ 
++omit [GPowTable T] [SharedGPowTable T] in
++/-- The streams' copy's size check passes for `n ≤ ⌊(2 ^ 63 - 1) / 40⌋` streams, so the code makes no capacity overflow. -/
++theorem copy_fits {E : Env} {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) (hn : n ≤ 230584300921369395)
++    (hc : (SBool.and (SBool.not (SBool.cmp .ult .W64 x (.lit 230584300921369395)))
++      (SBool.not (SBool.cmp .eq .W64 x (.lit 230584300921369395)))).eval E = true) : False := by
++  simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, h] at hc
++  have e : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
++  rcases Nat.lt_or_eq_of_le hn with hlt | rfl
++  · have u : (BitVec.ofNat 64 n).ult 230584300921369395#64 = true := by
++      simp only [BitVec.ult, e, decide_eq_true_iff]
++      exact hlt
++    rw [u] at hc
++    exact absurd hc (by simp)
++  · exact absurd hc (by decide)
++
+ /-- **`par_lo`**, as the leaf whose test of its tag is `b` reads it. -/
+ theorem plo_val (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
+     {xb : List Region} {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d)
+@@ -222,7 +237,7 @@
+   obtain ⟨hpg, hsp, -⟩ := hR'
+   have hbg : BaseG c g := base_of rfl rfl he hA
+   obtain ⟨hokM0, hokM1, hokN0, hokN1, -⟩ := ok_streams
+-  obtain ⟨rsp2, rsp5, rdi2, rdi5, r0, r3, -⟩ := ok_streams_regs
++  obtain ⟨rsp2, rsp5, rdi2, rdi5, -⟩ := ok_streams_regs
+   set E := postOwn.envAt k g st.data with hE
+   have h0 := region0 (B := postOwn) rfl hA
+   have hrs : postOwn.rs.take 16 = segRs := rfl
+@@ -236,6 +251,7 @@
+   have hsz : c.s.2.1.streams.size < 2 ^ 64 := wordAt_lt8 he.streams.2.2.1
+   have hn64 : c.nn < 2 ^ 64 := Nat.lt_trans hpg.nlt (by decide)
+   have hns : nsS.eval E = BitVec.ofNat 64 c.ns := ns_eval hpg.n l13 hsz hn64
++  have hfit : c.ns ≤ 230584300921369395 := Nat.le_trans (Nat.min_le_left _ _) (by have := hρ.small; omega)
+   have hns64 : c.ns < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.min_le_left _ _) hsz
+   have hk : ∀ {d : MachineData} {S : SState}, Match E S d → Kept st.data.dmem d.dmem :=
+     fun hm ↦ hm.kept_ro hA.wf
+@@ -420,16 +436,14 @@
+   have nzE := fun {b : Bool} (h : (SBool.cmp .eq .W64 (.bin .and .W64 nsS nsS) (.lit 0)).eval E = b) ↦
+     (nz_eval (E := E) hns hns64).symm.trans h
+   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wPostOwn ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
+-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
+-      fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+-  · exact (stop_leaf he hρ hp (B := postOwn) rfl hA hm r0 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
++    ⟨fun st' ⟨_, hc, _⟩ ↦ (copy_fits hns hfit hc.1).elim, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
++      fun st' ⟨_, hc, _⟩ ↦ (copy_fits hns hfit hc.1).elim, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+   · exact .done _ (.inr ⟨28, _, toCnt ploNone wPostOwn.S1 st' (plo_val he hmid hhi rfl h12 hc.2.2.1)
+       rfl hm hpc hokN0 (of_decide_eq_true (nzE hc.1)), μ28 _ (gOf_keep rfl E 26 (by decide))⟩)
+   · exact (toMal ploNone wPostOwn.S2 st1 (plo_val he hmid hhi rfl h12 hc.2.2.1) rfl hm hpc hokM0
+       rsp2 rdi2 (of_decide_eq_false (nzE hc.1)) (copy_le hns hns64 hc.2.1)).monoR fun st2 h ↦
+         .inr ⟨26, _, h, μ_lt (by decide) (by decide) (by decide) (by decide) (by decide)
+           (gC_keep rfl rfl E st2.data 26 (by decide))⟩
+-  · exact (stop_leaf he hρ hp (B := postOwn) rfl hA hm r3 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+   · exact .done _ (.inr ⟨28, _, toCnt ploSome wPostOwn.S4 st' (plo_val he hmid hhi rfl h12 hc.2.2.1)
+       rfl hm hpc hokN1 (of_decide_eq_true (nzE hc.1)), μ28 _ (gOf_keep rfl E 26 (by decide))⟩)
+   · exact (toMal ploSome wPostOwn.S5 st1 (plo_val he hmid hhi rfl h12 hc.2.2.1) rfl hm hpc hokM1
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps26.lean	2026-12-29 01:01:58.470824542 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps26.lean	2026-12-29 01:01:58.470413561 -0500
+@@ -337,7 +337,7 @@
+   have h0 := region0 (B := mallocS) rfl hA
+   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wMallocS ⟨trivial, trivial, trivial⟩
+     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+-  · exact (stop_leaf he hρ hp (B := mallocS) rfl hA hm rM (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
++  · exact (stop_leaf he hρ hp (B := mallocS) rfl hA hm rM ok_abort.2.2.1 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+   have hm : Match E wMallocS.S1 st'.data := hm
+   have hpc : st'.pc = Host.addrOf (k + copyS.i) := hpc
+   have h121 : g 121 ≠ 0 := by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps28.lean	2026-12-29 01:01:58.471739115 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps28.lean	2026-12-29 01:01:58.471289385 -0500
+@@ -334,7 +334,7 @@
+   have h9 : E.base 9 = c.E.pr := (seg_base hrs g st.data (by decide) rfl).trans hg.pr
+   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wCallocC ⟨trivial, trivial, trivial⟩
+     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+-  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
++  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC ok_abort.2.2.2 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+   have hm : Match E wCallocC.S1 st'.data := hm
+   have hpc : st'.pc = Host.addrOf (k + atW.i) := hpc
+   have h133 : g 133 ≠ 0 := by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps30.lean	2026-12-29 01:01:58.472770956 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps30.lean	2026-12-29 01:01:58.472293554 -0500
+@@ -597,6 +597,10 @@
+   have hpre := walkPre_of he hlo hhi hv hF hg hmid1 hO1 hSD1 hCD1 hR (hm.df.trans hdf) hrsp hrdi
+     hrsi hrdx hrcx hr8 (hreg .r9 888 r91) hgb (hroom cc hlo hhi)
+   have hpc' : Stop.Ok E k st1 (.call SegmentsSegment.entryLabel postWalk.i) := hpc
++  have hnames : SegWalk.AnyStop ρ ∨ ∀ v, SegWalk.NameLen st1.data.dmem (reg st1.data .rcx) v → v < 2 ^ 59 := hρ.names.imp_right fun h v hl ↦ by
++    rw [hrcx] at hl
++    obtain ⟨i, hi, hw⟩ := nameLen_of he hhi hv hF hO1 hSD1 hCD1 hR hl
++    exact h i hi v hw
+   have hin : WalkIn ρ c.K c.rt c.S (c.x0 cc) c.pg c.hp.ptr c.E.ga c.n st1.data := by
+     have hF : ∀ {o m}, o + m ≤ frameSize → SegWalk.Owns ρ (InRange (c.fw o) m) := fun ho d q hq ↦ by
+       obtain ⟨i, hi, rfl⟩ := inRange_addr hq
+@@ -620,7 +624,9 @@
+         segConsts := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_left _ (List.mem_append_right _ hr), h⟩
+         jt := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_right _ hr, h⟩
+         prog := by rw [hrsi]; exact hρ.prog
+-        sites := fun prog hw ↦ sites_in he hρ hhi hmid1 (hrsi ▸ hw)
++        sites := fun prog hw ↦ (sites_in he hρ hhi hmid1 (hrsi ▸ hw)).1
++        short := fun prog hw ↦ (sites_in he hρ hhi hmid1 (hrsi ▸ hw)).2
++        names := hnames
+         frozen := by rw [x0_g, hgb _ _ _ _ fun p hp ↦ hmid1.same_ro hhi (reads_safe he hp)]; exact hρ.frozen }
+   have hmodel : WalkModel c.plan (c.p.stop (c.kb cc)) (c.x0 cc) := by
+     have hsz : (c.x0 cc).2.1.streams.size = min c.s.2.1.streams.size (min c.p.at2.cursors.length c.p.dcur.length) := by
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps30Objs.lean	2026-12-29 01:01:58.473739871 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps30Objs.lean	2026-12-29 01:01:58.473292554 -0500
+@@ -241,6 +241,25 @@
+   have h := (hcp i hi' hsz).2 0 (by simp) q (by rw [BitVec.add_zero]; exact hq)
+   rwa [BitVec.add_zero] at h
+ 
++/-- **The length of a name of the run's streams** is one of the entry's. -/
++theorem nameLen_of {sx xc cb sb : List Region} {t0 : RawTable Nat Cell}
++    (hO : Own1 c g cc cb sb t0 d) (hSD : StreamsDone c g cc sx d.dmem)
++    (hCD : CountsDone c g xc d.dmem) (hR : RunG c g cc) {v : Nat} (h : SegWalk.NameLen d.dmem (c.fw 496) v) :
++    ∃ i < c.s.2.1.streams.size, WordAt c.m0.dmem (c.hs.ptr + BitVec.ofNat 64 (40 * i) + 8#64) 8 v := by
++  obtain ⟨hs, len, i, hv0, hi, hw⟩ := h
++  have hr0 := runAt_of he hhi hv hF hO hSD hCD hR
++  have hptr : hs.ptr = g 134 := BitVec.eq_of_toNat_eq (hv0.2.1.2.symm.trans hr0.streams.2.1.2)
++  have hlen : len = (c.x0 cc).2.1.streams.size := hv0.2.2.1.2.symm.trans hr0.streams.2.2.1.2
++  have hi0 : i < (c.x0 cc).2.1.streams.size := hlen ▸ hi
++  have hi' : i < c.ns := x0_streams_size (c := c) cc ▸ hi0
++  obtain ⟨hsz, -⟩ := x0_stream hi0
++  rw [hptr] at hw
++  rcases hSD with ⟨h0, -, -⟩ | ⟨-, -, -, hcp⟩
++  · omega
++  obtain ⟨-, sl, -, hsl, -⟩ := he.names i hsz
++  obtain rfl : v = sl := hw.2.symm.trans ((hcp i hi' hsz).2 8 (by simp) sl hsl).2
++  exact ⟨i, hsz, hsl⟩
++
+ omit [GPowTable T] [SharedGPowTable T] he hhi in
+ /-- **The seeds' table at the segment's `88`** (frame 312): `Prediction::args`' result, its header
+ copied there (`segInitWords` 312 to 336). -/
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps30Pre.lean	2026-12-29 01:01:58.474744520 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Steps30Pre.lean	2026-12-29 01:01:58.474343634 -0500
+@@ -258,10 +258,10 @@
+ section
+ variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
+ 
+-/-- **The program's sites are the run's to read** at the walk's call, where the plan's word names the program as at the entry. -/
++/-- **The program's sites are the run's to read**, and their names short if the run needs it, at the walk's call, where the plan's word names the program as at the entry. -/
+ theorem sites_in (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {cc : Nat} (hhi : cc < c.hi) {σ' : RtState} {bl0 : Nat → List Region} {xb : List Region}
+     {F : Option (Nat → Cell)} {d : MachineData} (hmid : Mid c cc σ' bl0 xb F d) {prog : Nat} (hw : WordAt d.dmem (c.E.pl + 72#64) 8 prog) :
+-    SegWalk.Reads ρ (SegWalk.sitesFoot d.dmem (BitVec.ofNat 64 prog)) := by
++    SegWalk.Reads ρ (SegWalk.sitesFoot d.dmem (BitVec.ofNat 64 prog)) ∧ SegWalk.Short ρ (SegWalk.sitesFoot d.dmem (BitVec.ofNat 64 prog)) := by
+   obtain ⟨prog0, hw0, hs, hfoot⟩ := he.sites
+   have ssafe : ∀ q, (InRange (c.E.pl + 72#64) 8 q ∨ SegWalk.sitesFoot c.m0.dmem (BitVec.ofNat 64 prog0) q) → c.SafeRo q := fun q hq ↦ by
+     refine ⟨?_, (hfoot q hq).1, (hfoot q hq).2.2.2.2, fun hw' ↦ (hfoot q hq).2.1 (.inl hw'), fun ⟨tb', h', hT⟩ ↦ (hfoot q hq).2.2.2.1 tb' h' hT⟩
+@@ -270,7 +270,8 @@
+       exact hw0.1 i hi
+     · exact hs.foot_mapped hq
+   obtain rfl : prog = prog0 := hw.2.symm.trans (wordAt_of_same hw0 fun i hi ↦ hmid.same_ro hhi (ssafe _ (.inl (inRange_of_lt _ hi)))).2
+-  exact fun d' q hq ↦ hρ.sites prog hw0 d' q (sitesFoot_back (fun q hq ↦ hmid.same_ro hhi (ssafe q (.inr hq))) hq)
++  have hsub := fun q ↦ sitesFoot_back (q := q) fun q hq ↦ hmid.same_ro hhi (ssafe q (.inr hq))
++  exact ⟨fun d' q hq ↦ hρ.sites prog hw0 d' q (hsub q hq), (hρ.short prog hw0).mono hsub⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/WalkIn.lean	2026-12-29 01:01:58.475649037 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/WalkIn.lean	2026-12-29 01:01:58.475205978 -0500
+@@ -44,6 +44,10 @@
+   prog : Reads E (InRange (reg m .rsi + 72#64) 8)
+   /-- The program's sites, which `ExecError::new` reads. -/
+   sites : ∀ prog, WordAt m.dmem (reg m .rsi + 72#64) 8 prog → Reads E (SegWalk.sitesFoot m.dmem (BitVec.ofNat 64 prog))
++  /-- The names in the sites are short, if the run needs it. -/
++  short : ∀ prog, WordAt m.dmem (reg m .rsi + 72#64) 8 prog → SegWalk.Short E (SegWalk.sitesFoot m.dmem (BitVec.ofNat 64 prog))
++  /-- The streams' names are short, if the run needs it. -/
++  names : SegWalk.AnyStop E ∨ ∀ v, SegWalk.NameLen m.dmem (reg m .rcx) v → v < 2 ^ 59
+   /-- Frozen bytes are the g-power table's blocks, or `bounded_dlog`'s table once it is published. -/
+   frozen : FrozenIsTable E (InRegions (K.gBlocks m.dmem ga x.1.1.g))
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Walks.lean	2026-12-29 01:01:58.476724543 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegRun/Worker/Walks.lean	2026-12-29 01:01:58.475690571 -0500
+@@ -98,8 +98,8 @@
+ 
+ sym_walk wFin := run code (jumpTable code) cuts fin.i fin.S
+ 
+-/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it. -/
+-@[expose] public def stopS : SState := init [8] [(.rsp, .ptr 0 8)]
++/-- The state of a stop call's walk: RSP 8 into the 8 bytes below it, RDI the error's alignment (ghost 0). -/
++@[expose] public def stopS : SState := init [8] [(.rsp, .ptr 0 8), (.rdi, .var 0)]
+ 
+ sym_walk wStop638 := run code (jumpTable code) [] 638 stopS
+ sym_walk wStop644 := run code (jumpTable code) [] 644 stopS
+@@ -384,6 +384,27 @@
+     writesWithin wVec1.S2 (limW 64) = true ∧ writesWithin wOne1.S1 (limW 8) = true := by
+   decide +kernel
+ 
++/-- A register's value is a literal other than 0. -/
++def nzLit : Option Sym → Bool
++  | some (.lit v) => BitVec.ofNat 64 v != 0#64
++  | _ => false
++
++theorem nzLit_eq {o : Option Sym} (h : nzLit o = true) : ∃ v : Nat, o = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64 := by
++  unfold nzLit at h
++  split at h
++  · exact ⟨_, rfl, bne_iff_ne.mp h⟩
++  · cases h
++
++/-- The calls of `handle_error` keep RDI. -/
++theorem ok_stop : wStop644.S0.reg .rdi = some (.var 0) ∧ wStop663.S0.reg .rdi = some (.var 0) ∧ wStop668.S0.reg .rdi = some (.var 0) ∧
++    wStop676.S0.reg .rdi = some (.var 0) := by
++  decide +kernel
++
++/-- **RDI at the calls of `handle_error` after a null pointer**: the alignment, not 0, so the error is a failed allocation (0 is a capacity overflow). -/
++theorem ok_abort : nzLit (wAlloc1.S0.reg .rdi) = true ∧ nzLit (wAlloc2.S0.reg .rdi) = true ∧ nzLit (wMallocS.S0.reg .rdi) = true ∧
++    nzLit (wCallocC.S0.reg .rdi) = true := by
++  decide +kernel
++
+ /-- RSP at `alloc2`'s stop call. -/
+ theorem ok_loop2 : wAlloc2.S0.reg .rsp = some (.ptr 0 8) := by
+   decide +kernel
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/Dlog/Run.lean	2026-12-29 01:01:58.477861663 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/Dlog/Run.lean	2026-12-29 01:01:58.477324180 -0500
+@@ -28,7 +28,7 @@
+ 
+ /-- **The table in the claim's memory is the cell as the claim sees it.** -/
+ theorem tabAt_cell [Kraken.Labels] {σ : RtState} {d : DataMem} {tb : Option GPowHdr} {Z : BitVec 64 → Prop} (h : DlogTableAt σ d tb) (hl : LiveApart σ d) (hg : GotSlots σ d)
+-    (hz : ∀ q, InWords σ.live q → ¬ Z q) :
++    (hz : ∀ q, InWords σ.live q → ¬ Z q) (hsm : ∀ b ∈ σ.live, b.2 < 2 ^ 62) :
+     TabAt (cellView Z) σ d tb := by
+   refine ⟨(TabAt.of_seq h hl).1, ?_⟩
+   cases tb with
+@@ -36,7 +36,7 @@
+     exact ⟨h.1, fun h0 ↦ absurd (h.2.2.2.2.2.symm.trans h0.2) (by decide)⟩
+   | some x =>
+     have H := (TabAt.of_seq h hl).2
+-    exact ⟨⟨tableCell_built h hl, fun b hb ↦ hg.2.1 b (h.2.2.2.2.2.2.2.1 b hb).1,
++    exact ⟨⟨tableCell_built h hl hsm, fun b hb ↦ hg.2.1 b (h.2.2.2.2.2.2.2.1 b hb).1,
+       fun q ⟨b, hb, hq⟩ ↦ hz q ⟨b, (h.2.2.2.2.2.2.2.1 b hb).1, hq⟩⟩, H.map, H.word, H.gp, H.giant, H.blk, H.disj, H.coff⟩
+ 
+ variable [Host] {S : Nat}
+@@ -48,7 +48,8 @@
+ /-- **`bounded_dlog` on the segment's machine under a run in which `TABLE` is a shared cell** (see the module's docstring), `1584` bytes of
+ stack for the call and the initialization, then `1584` and the runtime's for the table's closure. -/
+ theorem bounded_dlog_E {E : RunCfg} (P : DlogPlaced) (hE : E.Ok) (hS : E.rt.budget + 3168 ≤ S) {Z : BitVec 64 → Prop} (T : TableRun E (cellView Z) (S - 1584))
+-    (hz : ∀ σ d, RtAt E.rt σ d → ∀ q, InWords σ.live q → ¬ Z q) :
++    (hz : ∀ σ d, RtAt E.rt σ d → ∀ q, InWords σ.live q → ¬ Z q)
++    (hF : E.Full) :
+     BoundedDlogE E E.rt S := by
+   obtain ⟨S, rfl⟩ : ∃ S', S = S' + 1584 := ⟨S - 1584, by omega⟩
+   have hS' : E.rt.budget + 1584 ≤ S := by omega
+@@ -56,7 +57,8 @@
+   rw [← stack_eq]
+   intro σ sa h s pg pgt ga n gh tb m ⟨⟨H, hok, hoT, hreg, hemp⟩, hI, hout⟩
+   have O := H.toSegOn
+-  refine Eventually.monoR (dlog_run_all P hE hS' T σ tb m ⟨O.rt, O.df, H.align, O.consts, hok, fun q hq d ↦ hout d q hq, hoT, tabAt_cell O.held.table O.rt.2.2.1 O.rt.2.2.2.2.1 (hz _ _ ⟨O.rt.2.1, O.rt.2.2.1, O.rt.2.2.2.2.1⟩),
++  refine Eventually.monoR (dlog_run_all P hE hS' T σ tb m ⟨O.rt, O.df, H.align, O.consts, hok, fun q hq d ↦ hout d q hq, hoT, tabAt_cell O.held.table O.rt.2.2.1 O.rt.2.2.2.2.1 (hz _ _ ⟨O.rt.2.1, O.rt.2.2.1, O.rt.2.2.2.2.1⟩)
++      fun b hb ↦ hF.small O.rt.2.1 b hb,
+     O.tableOff.1, O.tableOff.2, O.vtable.1, O.vtable.2, O.constsOff,
+     fun q hq d ↦ hq.elim (hI.consts d q) fun hq ↦ hI.pools d q ⟨_, List.mem_cons_self, hq⟩⟩ hI.stk) fun st hst ↦ ?_
+   rcases hst with ⟨hpc, hrsp, hdf, σ', x, D⟩ | hstop
+@@ -73,13 +75,13 @@
+         exact .inl ⟨(O.held.table.2.2.2.2.2.2.2.1 b hb).1, List.not_mem_nil⟩)
+     exact .inl ⟨hpc, hrsp, O.post_of_table (hok.2.2.1.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)) hreg hemp D.rt hdf D.own htab A.step hsw hha
+       ⟨rfl, D.tag, D.val⟩ A.hole⟩
+-  · exact .inr (hE.stop st hstop.1)
++  · exact .inr (hE.stop st hstop.1 hstop.2)
+ 
+ /-- **`bounded_dlog` on the segment's machine in a claim's run** (`ClaimTable`). -/
+ theorem once_dlog_E {F : List Region} {rt : Runtime} {S0 : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m0 : MachineData} {d0 : DataMem} (P : DlogPlaced)
+     (h : ClaimTable F S0 R W Z m0 d0) (hS : rt.budget + 3168 ≤ S) :
+     BoundedDlogE (onceCfg (tableCellZ Z) F rt S0 tb R W m0) (onceCfg (tableCellZ Z) F rt S0 tb R W m0).rt S :=
+-  bounded_dlog_E P h.ok hS (h.run (by omega)) fun _ _ hi q hq hz ↦ GInv.base hi.1 q (.inr (.inr (.inr hz))) hq
++  bounded_dlog_E P h.ok hS (h.run (by omega)) (fun _ _ hi q hq hz ↦ GInv.base hi.1 q (.inr (.inr (.inr hz))) hq) once_full
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/GrowOne/Run.lean	2026-12-29 01:01:58.479745852 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/GrowOne/Run.lean	2026-12-29 01:01:58.478407158 -0500
+@@ -14,7 +14,7 @@
+ /-!
+ # `grow_one` of the walk's `Vec`s under a run (x86-64)
+ 
+-`growOne_L`: `GrowOneL` (so `GrowOneE`, `GrowOneL.toE`) for a copy of `RawVec<T>::grow_one` that calls `lean_vm_core`'s `finish_grow`, from its two walks, with `128`
++`growOne_S`: `GrowOneS` (with `GrowOneS.toL` it gives `GrowOneL`, so `GrowOneE`) for a copy of `RawVec<T>::grow_one` that calls `lean_vm_core`'s `finish_grow`, from its two walks, with `128`
+ bytes of stack above the allocator's. Its instances are the copies that `walk::<Segment>` and its callees call.
+ -/
+ 
+@@ -22,65 +22,97 @@
+ 
+ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+ open ProverAsm.Runtime.X64
++open ProverAsm.Statement.TranscriptTier (VecHdr)
++open ProverAsm.Statement.RawVec (GrowOnePreFor GrowOnePostFor)
+ 
+ public section
+ 
+ variable [Host] {E : RunCfg} {k kf S : Nat}
+ 
+-/-- **A copy of `grow_one` that calls `lean_vm_core`'s `finish_grow` meets `GrowOneL`** under any run. -/
+-theorem growOne_L (hE : E.Ok) {code : List Directive} {sym : Label} {size align : Nat} (hp : NativeRustcX64.Placed code k)
++/-- **`grow_one`'s contract as `GrowOneL`, for an old block of fewer than `2 ^ 62` bytes.** The copy asks for twice the capacity, and `finish_grow` refuses more than
++`2 ^ 63` bytes with the alignment (a capacity overflow, which is a panic). So this bound of the old block's length is what a call must show to stop only at a failed allocation. -/
++@[expose] def GrowOneS (E : RunCfg) (sym : Label) (size align : Nat) (rt : Runtime) (S : Nat) : Prop :=
++  ∀ σ h, E.SpecStop (Kraken.label! sym) (fun m ↦ (GrowOnePreFor size rt S σ h m ∧ GrowInL E σ S size h m) ∧ size * h.cap.toNat < 2 ^ 62)
++    (GrowOnePostFor size align rt S σ h)
++
++omit [Host] in
++/-- An old block of fewer than `2 ^ 62` bytes: twice the capacity fits. The element sizes are multiples of 4. -/
++theorem growFits_of_short {size : Nat} {h : VecHdr} (h4 : 4 ∣ size) (hs : size ≤ 2 ^ 10) (hb : size * h.cap.toNat < 2 ^ 62) :
++    ProverX64V3Clmul.Runtime.GrowFits size h := by
++  obtain ⟨n, rfl⟩ := h4
++  unfold ProverX64V3Clmul.Runtime.GrowFits
++  rcases Nat.le_total (2 * h.cap.toNat) 4 with hc | hc
++  · rw [Nat.max_eq_right hc]; omega
++  · rw [Nat.max_eq_left hc, Nat.mul_mul_mul_comm]
++    rw [Nat.mul_assoc] at hb
++    omega
++
++/-- **A copy of `grow_one` that calls `lean_vm_core`'s `finish_grow` meets `GrowOneS`** under any run. -/
++theorem growOne_S (hE : E.Ok) {code : List Directive} {sym : Label} {size align : Nat} (hp : NativeRustcX64.Placed code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hsym : code[0]? = some (.label sym))
+     (hwE : run code (jumpTable code) [] (GrowOne.entry 16).i (GrowOne.entry 16).S =
+       some [GrowOne.callLeaf FinishGrow.fgSym align (some size) 16])
+     (hwP : run code (jumpTable code) [] (GrowOne.post 16).i (GrowOne.post 16).S = some (GrowOne.postLeaves 16))
+-    (hS : E.rt.budget + 128 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64) (hdvd : align ∣ 8) (h0 : 0 < align) :
+-    GrowOneL E sym size align E.rt S := fun σ h m ⟨hpre, hin⟩ ↦
++    (hS : E.rt.budget + 128 ≤ S) (hsz : 2 ≤ size) (hs10 : size ≤ 2 ^ 10) (h4 : 4 ∣ size) (hdvd : align ∣ 8) (h0 : 0 < align) :
++    GrowOneS E sym size align E.rt S := fun σ h m ⟨⟨hpre, hin⟩, hb⟩ ↦
+   ProverX64V3Clmul.Runtime.GrowRun.grow_one_run hE hp hsym hwE hwP
+     (ProverX64V3Clmul.Runtime.GrowRun.fg_run hE hpf (Nat.le_refl _) (Nat.le_refl _))
+-    (by omega) hsz hsz64 hdvd h0 σ h m hpre hin.stk hin.hdr hin.thaw
+-    fun st h _ ↦ hE.stop st ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
++    (by omega) hsz (by omega) hdvd h0 σ h m hpre hin.stk hin.hdr hin.thaw
++    fun st h hr ↦ have a := ProverX64V3Clmul.Runtime.AllocAbort.of_raw h (hr (growFits_of_short h4 hs10 hb)); hE.stop st a.1 a.2
+ 
++/-- The old block of a claim's `Vec` has fewer than `2 ^ 62` bytes, as the real allocator handed it out (`SmallLive`, by `RunCfg.Full.small`). -/
++theorem short_of_live (hF : E.Full) {size : Nat} {σ : RtState} {h : VecHdr} {m : MachineData} (hpre : GrowOnePreFor size E.rt S σ h m) :
++    size * h.cap.toNat < 2 ^ 62 := by
++  by_cases hc : h.cap = 0
++  · rw [hc, show (0 : BitVec 64).toNat = 0 from rfl, Nat.mul_zero]; exact Nat.two_pow_pos 62
++  · have hl := hpre.2.2.2.2.1 _ (by unfold VecHdr.block; rw [ite_eq_right hc]; exact List.mem_singleton_self _)
++    exact hF.small hpre.2.1.2.1 _ hl.1
++
++/-- **`GrowOneL` in a claim's run**, the old block's length from the real allocator. -/
++theorem GrowOneS.toL (hF : E.Full) {sym : Label} {size align : Nat} (H : GrowOneS E sym size align E.rt S) : GrowOneL E sym size align E.rt S := fun σ h m hm ↦
++  H σ h m ⟨hm, short_of_live hF hm.1⟩
++
+ /-- `grow_one` of the pending counts' `Vec<(u8, u32)>`. -/
+-theorem pendGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)
++theorem pendGrow_L (hE : E.Ok) (hF : E.Full) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hS : E.rt.budget + 128 ≤ S) :
+     GrowOneL E Arith.Reads.RC.pendGrowLabel 8 4 E.rt S :=
+-  growOne_L hE hp hpf rfl (GrowOneU32.u8u32WE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 4 (some 8) 16])) (GrowOneU32.u8u32WP.trans rfl) hS
+-    (by decide) (by decide) (by decide) (by decide)
++  (growOne_S hE hp hpf rfl (GrowOneU32.u8u32WE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 4 (some 8) 16])) (GrowOneU32.u8u32WP.trans rfl) hS
++    (by decide) (by decide) (by decide) (by decide) (by decide)).toL hF
+ 
+ /-- `grow_one` of the events' `Vec<Event>`. -/
+-theorem eventGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsEventGrowOne.code k)
++theorem eventGrow_L (hE : E.Ok) (hF : E.Full) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsEventGrowOne.code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hS : E.rt.budget + 128 ≤ S) :
+     GrowOneL E ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 E.rt S :=
+-  growOne_L hE hp hpf rfl (GrowOneCopies.eventWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 8 (some 32) 16])) (GrowOneCopies.eventWP.trans rfl) hS
+-    (by decide) (by decide) (by decide) (by decide)
++  (growOne_S hE hp hpf rfl (GrowOneCopies.eventWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 8 (some 32) 16])) (GrowOneCopies.eventWP.trans rfl) hS
++    (by decide) (by decide) (by decide) (by decide) (by decide)).toL hF
+ 
+ /-- `grow_one` of the count fixups' `Vec<Fixup>`. -/
+-theorem fixupGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsFixupGrowOne.code k)
++theorem fixupGrow_L (hE : E.Ok) (hF : E.Full) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsFixupGrowOne.code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hS : E.rt.budget + 128 ≤ S) :
+     GrowOneL E GrowOneCopies.fixupGrowOneSym 12 4 E.rt S :=
+-  growOne_L hE hp hpf rfl (GrowOneCopies.fixupWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 4 (some 12) 16])) (GrowOneCopies.fixupWP.trans rfl) hS
+-    (by decide) (by decide) (by decide) (by decide)
++  (growOne_S hE hp hpf rfl (GrowOneCopies.fixupWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 4 (some 12) 16])) (GrowOneCopies.fixupWP.trans rfl) hS
++    (by decide) (by decide) (by decide) (by decide) (by decide)).toL hF
+ 
+ /-- `grow_one` of the rows' chunks, `Vec<Vec<Drow>>`. -/
+-theorem chunksGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceDrowGrowOne.code k)
++theorem chunksGrow_L (hE : E.Ok) (hF : E.Full) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceDrowGrowOne.code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hS : E.rt.budget + 128 ≤ S) :
+     GrowOneL E RowKit.drowChunksSym 24 8 E.rt S :=
+-  growOne_L hE hp hpf rfl (GrowOneCopies.drowVecWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 8 (some 24) 16])) (GrowOneCopies.drowVecWP.trans rfl) hS
+-    (by decide) (by decide) (by decide) (by decide)
++  (growOne_S hE hp hpf rfl (GrowOneCopies.drowVecWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 8 (some 24) 16])) (GrowOneCopies.drowVecWP.trans rfl) hS
++    (by decide) (by decide) (by decide) (by decide) (by decide)).toL hF
+ 
+ /-- `grow_one` of the KECCAK lanes, `Vec<[u64; 25]>`. -/
+-theorem lanesGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne2.code k)
++theorem lanesGrow_L (hE : E.Ok) (hF : E.Full) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne2.code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hS : E.rt.budget + 128 ≤ S) :
+     GrowOneL E GrowOneCopies.lanesGrowOneSym 200 8 E.rt S :=
+-  growOne_L hE hp hpf rfl (GrowOneCopies.lanesWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 8 (some 200) 16])) (GrowOneCopies.lanesWP.trans rfl) hS
+-    (by decide) (by decide) (by decide) (by decide)
++  (growOne_S hE hp hpf rfl (GrowOneCopies.lanesWE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 8 (some 200) 16])) (GrowOneCopies.lanesWP.trans rfl) hS
++    (by decide) (by decide) (by decide) (by decide) (by decide)).toL hF
+ 
+ /-- `grow_one` of the links' and `spread`'s `Vec<u32>`. -/
+-theorem u32Grow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k)
++theorem u32Grow_L (hE : E.Ok) (hF : E.Full) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne7.code k)
+     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code kf) (hS : E.rt.budget + 128 ≤ S) :
+     GrowOneL E ProverX64V3Clmul.Execute.WalkMem.u32GrowOneLabel 4 4 E.rt S :=
+-  growOne_L hE hp hpf rfl (GrowOneU32.u32WE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 4 (some 4) 16])) (GrowOneU32.u32WP.trans rfl) hS
+-    (by decide) (by decide) (by decide) (by decide)
++  (growOne_S hE hp hpf rfl (GrowOneU32.u32WE.trans (rfl : _ = some [GrowOne.callLeaf FinishGrow.fgSym 4 (some 4) 16])) (GrowOneU32.u32WP.trans rfl) hS
++    (by decide) (by decide) (by decide) (by decide) (by decide)).toL hF
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/Spread/End.lean	2026-12-29 01:01:58.480903393 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/Spread/End.lean	2026-12-29 01:01:58.480308203 -0500
+@@ -181,7 +181,7 @@
+ 
+ /-- **The entry**: the pop with the stack `[c]`, or an allocation failure. -/
+ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.budget ≤ c.S) :
+-    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st)
++    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st ∧ AbortStop st)
+       ⟨c.m0, Host.addrOf (k + 0)⟩ := by
+   have hgot : "malloc" ∈ runtimeSyms := by decide
+   have I0 := P.sinv0
+@@ -217,8 +217,8 @@
+   have hrsp2' : rspOf st2.data = c.F + 8#64 := by rw [hrsp2, hrsp1]
+   have h142 : reg st2.data .r14 = c.sa := (hsv .r14 rfl).trans ((O.r14 rfl).trans senv_base1)
+   have hfail : ∀ (env' : Env) (st' : MachineState) {i : Nat},
+-      Stop.Ok env' k st' (.call allocErrLabel i) → AtAllocFailure st' :=
+-    fun env' st' _ h ↦ ⟨_, by simp [allocFailureEntries, allocErrLabel], h.1⟩
++      Stop.Ok env' k st' (.call allocErrLabel i) → AtAllocFailure st' ∧ AbortStop st' :=
++    fun env' st' _ h ↦ ⟨⟨_, by simp [allocFailureEntries, allocErrLabel], h.1⟩, .inl ⟨_, by simp [abortEntries, allocErrLabel], h.1⟩⟩
+   rcases hres with ⟨hp0, hl⟩ | ⟨hp0, hh, -, hl⟩
+   · -- No memory: `handle_alloc_error`.
+     have I2 : SInv c { (⟨c.σ, c.h, c.s, c.tb⟩ : St) with σ := σ' } [] st2.data :=
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/Spread/Spec.lean	2026-12-29 01:01:58.481925238 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Callee/Spread/Spec.lean	2026-12-29 01:01:58.481369177 -0500
+@@ -79,7 +79,7 @@
+   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
+   rw [hp.label entry_at, entry_zero]
+   exact (entry_step P hE hp hS).bindR fun st h ↦
+-    h.elim (fun h ↦ loop_run pieces hs st h) fun h ↦ .done _ (.inr (hE.stop st h))
++    h.elim (fun h ↦ loop_run pieces hs st h) fun h ↦ .done _ (.inr (hE.stop st h.1 h.2))
+ 
+ #guard_axioms spread_E
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/ErrStep.lean	2026-12-29 01:01:58.483054325 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/ErrStep.lean	2026-12-29 01:01:58.482438203 -0500
+@@ -489,12 +489,13 @@
+     {s' : SegMem GPow} {tb' : Option GPowHdr} {ef : List Region} {m m' : MachineData}
+     (hs : OpStep c.rt S c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W [] σ' h' s' tb' ef c.m0 m)
+     (hd : ∀ p, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 p → m'.dmem.get? p = m.dmem.get? p) :
+-    Reads E (sitesFoot m'.dmem (BitVec.ofNat 64 c.prog)) := by
++    Reads E (sitesFoot m'.dmem (BitVec.ofNat 64 c.prog)) ∧ Short E (sitesFoot m'.dmem (BitVec.ofNat 64 c.prog)) := by
+   obtain ⟨P, hP⟩ := H.sites
+-  exact fun e q hq ↦ hI.sites c.m0.dmem (fun _ _ ↦ rfl) e q (sitesFoot_of_agree (fun q hq ↦ by
++  have hsub : ∀ q, sitesFoot m'.dmem (BitVec.ofNat 64 c.prog) q → sitesFoot c.m0.dmem (BitVec.ofNat 64 c.prog) q := fun q hq ↦ sitesFoot_of_agree (fun q hq ↦ by
+     have hp := hP.foot _ (fun _ _ ↦ rfl) q hq
+     exact (hd q fun hin ↦ hP.w q hp (.inr hin)).trans
+-      (hs.keeps0 (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp))) hq)
++      (hs.keeps0 (hP.mapped q hp) (hP.notOwned q hp) (hP.seg q hp) (hP.table q hp) (hP.w q hp))) hq
++  exact ⟨fun e q hq ↦ hI.sites c.m0.dmem (fun _ _ ↦ rfl) e q (hsub q hq), (hI.short c.m0.dmem fun _ _ ↦ rfl).mono hsub⟩
+ 
+ /-- **The call of `ExecError::new` at the call's state**, the machine stepped: from a cut `A`
+ (region 0 the frame, its regions data memory at the entry, none born), the call leaf `S` at `st1`
+@@ -532,7 +533,7 @@
+     (hsites : SitesAt st1.data.dmem (BitVec.ofNat 64 c.prog) ∧
+       SitesOff σ1 st1.data c.S (BitVec.ofNat 64 c.prog))
+     (hcon : ErrConstsAt σ1 st1.data c.S) (hk01 : Kept c.m0.dmem st1.data.dmem)
+-    (hsr : Reads E (sitesFoot st1.data.dmem (BitVec.ofNat 64 c.prog)))
++    (hsr : Reads E (sitesFoot st1.data.dmem (BitVec.ofNat 64 c.prog)) ∧ Short E (sitesFoot st1.data.dmem (BitVec.ofNat 64 c.prog)))
+     (hfault : FaultAt st1.data.dmem (c.R + BitVec.ofNat 64 fo) tag ef)
+     (hBp : B.rs.length ≤ p) (hBal : B.aliases = [])
+     (hBbd : ∀ d : MachineData, ∀ q ∈ B.bounds,
+@@ -616,8 +617,8 @@
+       rw [eE, eF]
+       omega
+   have hin : ErrIn E σ1 c.S st1.data := ⟨hI.onStk hr1, fun d q hq ↦ hR.stk d q (hI.frame q (inE q (by rwa [hrdi1] at hq))),
+-    fun d q hq ↦ (hR.stk d q (hI.frame q (inF q (by rwa [hrcx1] at hq)))).1, by rw [hrsi]; exact hsr, hI.errConsts,
+-    SegOn.thaw (hs1.g ▸ hI.frozen) hPc.toSegOn fun _ h ↦ h.elim⟩
++    fun d q hq ↦ (hR.stk d q (hI.frame q (inF q (by rwa [hrcx1] at hq)))).1, by rw [hrsi]; exact hsr.1, hI.errConsts,
++    SegOn.thaw (hs1.g ▸ hI.frozen) hPc.toSegOn fun _ h ↦ h.elim, by rw [hrsi]; exact hsr.2⟩
+   refine Eventually.bindR (At2.callSR hA (Stp := E.Stp) (B := B) (σ := []) (res := [])
+     (resM := errResAt eo gc gp) (p := p) (cp := []) (H' := NoH) (P' := PErrAt c eo gc s1 tag Q)
+     (Rc := FrameAddress.RcIns (A.envAt k g st.data) c) hm hpc (hE σ1) ⟨key, hin⟩ hBi hok ?_)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/HandlerCallees.lean	2026-12-29 01:01:58.483690663 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/HandlerCallees.lean	2026-12-29 01:01:58.483675024 -0500
+@@ -74,7 +74,7 @@
+     (hT : E.rt.budget + 184 ≤ T) : Callee.Link.LinksRehashFor E (2 ^ 32) T := by
+   obtain ⟨S, rfl⟩ : ∃ S, T = S + 112 := ⟨T - 112, by omega⟩
+   exact ProverX64V3Clmul.Hash.linksRehash_for hp hE (((ProverX64V3Clmul.HashCap.fallible_alloc hc hE (fun σ ↦ hE.mallocFn (Nat.le_refl _) σ)
+-    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ hE.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1) (fun σ n ↦ hE.freeFn (by omega) σ n) (hE.memmoveFn (by omega))
++    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ have a := ProverX64V3Clmul.Runtime.AllocAbort.of_stop h; hE.stop _ a.1 a.2) (fun σ n ↦ hE.freeFn (by omega) σ n) (hE.memmoveFn (by omega))
+ 
+ /-- **The handlers' callees meet their contracts** under the run, with `S + 568` bytes of stack or more, given `bounded_dlog`'s from `D` on, `160` bytes less. -/
+ theorem handlerCallees (hE : E.Ok) (hF : E.Full) (C : CalleeCode) (dlog : ∀ T, D ≤ T → BoundedDlogE E E.rt T) (hS : E.rt.budget + 720 ≤ S)
+@@ -82,10 +82,10 @@
+     HandlerCallees E E.rt T := by
+   obtain ⟨⟨k1, h1⟩, ⟨k2, h2⟩, ⟨k3, h3⟩, ⟨k4, h4⟩, ⟨k5, h5⟩, ⟨k6, h6⟩, ⟨k7, h7⟩, ⟨k8, h8⟩, ⟨k9, h9⟩, ⟨k10, h10⟩, ⟨k11, h11⟩, ⟨k12, h12⟩, ⟨k13, h13⟩, ⟨k14, h14⟩, ⟨k15, h15⟩,
+     ⟨k16, h16⟩, ⟨k17, h17⟩, ⟨k18, h18⟩, ⟨k19, h19⟩, ⟨k20, h20⟩, ⟨k21, h21⟩, ⟨k22, h22⟩, h23, h24, h25⟩ := C
+-  have pend : ∀ T, S ≤ T → GrowOneE E Arith.Reads.RC.pendGrowLabel 8 4 E.rt T := fun T h ↦ (pendGrow_L hE h17 h16 (by omega)).toE
+-  have event : ∀ T, S ≤ T → GrowOneE E eventGrowOneSym 32 8 E.rt T := fun T h ↦ (eventGrow_L hE h18 h16 (by omega)).toE
+-  have chunks : ∀ T, S ≤ T → GrowOneE E RowKit.drowChunksSym 24 8 E.rt T := fun T h ↦ (chunksGrow_L hE h20 h16 (by omega)).toE
+-  have u32 : ∀ T, S ≤ T → GrowOneL E u32GrowOneLabel 4 4 E.rt T := fun T h ↦ u32Grow_L hE h22 h16 (by omega)
++  have pend : ∀ T, S ≤ T → GrowOneE E Arith.Reads.RC.pendGrowLabel 8 4 E.rt T := fun T h ↦ (pendGrow_L hE hF h17 h16 (by omega)).toE
++  have event : ∀ T, S ≤ T → GrowOneE E eventGrowOneSym 32 8 E.rt T := fun T h ↦ (eventGrow_L hE hF h18 h16 (by omega)).toE
++  have chunks : ∀ T, S ≤ T → GrowOneE E RowKit.drowChunksSym 24 8 E.rt T := fun T h ↦ (chunksGrow_L hE hF h20 h16 (by omega)).toE
++  have u32 : ∀ T, S ≤ T → GrowOneL E u32GrowOneLabel 4 4 E.rt T := fun T h ↦ u32Grow_L hE hF h22 h16 (by omega)
+   have over : ∀ T, S ≤ T → OverE E E.rt T := fun T h ↦ ProverX64V3Clmul.Hash.segmentOver_E hE h2 h3 h13 (by omega)
+   have ci : ∀ T, S ≤ T → CacheInsertE E E.rt T := fun T h ↦ ProverX64V3Clmul.Hash.cacheInsert_E hE hF h5 h6 h13 (by omega)
+   have find : ∀ T, D + 80 ≤ T → FindE E E.rt T := fun T h ↦ by
+@@ -120,9 +120,9 @@
+     inv := invE hE h14 h15
+     pend := pend T (by omega)
+     event := event T (by omega)
+-    fixup := (fixupGrow_L hE h19 h16 (by omega)).toE
++    fixup := (fixupGrow_L hE hF h19 h16 (by omega)).toE
+     chunks := chunks T (by omega)
+-    lanes := (lanesGrow_L hE h21 h16 (by omega)).toE
++    lanes := (lanesGrow_L hE hF h21 h16 (by omega)).toE
+     keccakInput := keccak.input
+     keccakFault := keccak.fault
+     placeValue := keccak.place
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Callees.lean	2026-12-29 01:01:58.485310306 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Callees.lean	2026-12-29 01:01:58.484715747 -0500
+@@ -71,6 +71,8 @@
+   consts : Reads ρ (InRegions errConstRegions)
+   /-- No byte that the allocator may hand out is frozen. -/
+   thaw : Thaw ρ σ S m fun _ ↦ False
++  /-- The names in the sites are short, if the run needs it. -/
++  short : Short ρ (sitesFoot m.dmem (reg m .rsi))
+ 
+ /-- **`{closure#20}`'s contract under the run `ρ`** (`KeccakFaultSpec`). -/
+ def KeccakFaultE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
+@@ -129,10 +131,10 @@
+   /-- No byte that the allocator may hand out is frozen. -/
+   thaw : Thaw ρ σ S m fun p ↦ InRange (reg m .rdi + 16#64) 4 p ∨ InRange res errBytes p
+ 
+-/-- **`next`'s contract under the run `ρ`** (`ShuntNextSpec`), the hole left alone. -/
++/-- **`next`'s contract under the run `ρ`** (`ShuntNextSpec`), the hole left alone; the names in the sites are short, if the run needs it. -/
+ def ShuntNextE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
+   ∀ σ (env bp res prog : BitVec 64) (pc base j n : Nat), ρ.SpecStop (Kraken.label! WalkMem.Callee.shuntNextLabel)
+-    (fun m ↦ WalkMem.Callee.ShuntNextPre rt S σ env bp res prog pc base j n m ∧ ShuntIn ρ σ S env bp res prog m)
++    (fun m ↦ WalkMem.Callee.ShuntNextPre rt S σ env bp res prog pc base j n m ∧ ShuntIn ρ σ S env bp res prog m ∧ Short ρ (sitesFoot m.dmem prog))
+     (fun m m' ↦ WalkMem.Callee.ShuntNextPost rt S σ res pc base j n m m' ∧ HoleKept m m')
+ 
+ /-- **What `push_mut` on the `Vec` `h` of elements of `size` bytes takes** beside its block, which is live: its stack, the `Vec`, the element. -/
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Claim.lean	2026-12-29 01:01:58.486406383 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Claim.lean	2026-12-29 01:01:58.485863443 -0500
+@@ -9,14 +9,12 @@
+ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Unplaced.Proof
+ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Proof
+ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Row.Proof
+-public import ProverX64V3Clmul.Runtime.Ghost.Lift
+ import ProverAsm.Heavy
+ 
+ /-!
+-# `walk::<Segment>`'s `KECCAK` handler (x86-64) in a claim
++# The pieces of `walk::<Segment>`'s `KECCAK` handler (x86-64)
+ 
+-`pieces`: the handler's pieces, from its callees' contracts on the run. `claim`: `spec` on a claim's ghost run (`claimCfgX`), so a segment of the claim's walk in the
+-machine (`ghost_alloc`): it steps within the claim's bytes, and its allocator calls are the claim's.
++`pieces`: the handler's pieces, from its callees' contracts on the run.
+ -/
+ 
+ namespace ProverX64V3Clmul.Execute.SegWalk.Keccak
+@@ -44,26 +42,8 @@
+   placed := Placed.placed_spec hp C
+   row := Row.row_spec hp C
+ 
+-/-- **`KECCAK` in a claim**: from the machine's state `st` of the ghost entry `c.m0`, with the claim's blocks `bs` and the shared blocks `H` that it only reads, the claim walks to the back edge with the model's
+-step, to an error exit with the model's fault (`Spec`), or it stops. -/
+-theorem claim [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData} {k : Nat} {c : OpCtx} {la : BitVec 64} {hk : VecHdr}
+-    {ks : Array KeccakState} {plan : Plan} {r : Run} {mo : Vector Nat 4} {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags}
+-    (hp : Placed code k) (hh : ∀ q, GBase S R W (fun _ ↦ False) m q → ¬ InHole q) (hI : HIn (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.toHCtx)
+-    (hop : Reads (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange c.q 48)) (hst : Owns (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange la 24))
+-    (hro : ∀ o ∈ WalkMem.keccakRoLabels, Reads (claimCfgX rt S tb R W (fun _ ↦ False) H m) (InRange (addrOf o.1) o.2)) (hC : SegKeccakCallees (claimCfgX rt S tb R W (fun _ ↦ False) H m) c.rt c.S)
+-    (P : Pre c mo tail b8 cap out x flags la hk ks) (sd : Side c) (hfp : r.fp = c.fp) (hpc : r.pc = c.pc)
+-    {bs : List (BitVec 64 × Nat)} {st : MachineState} (hs : Sim S tb R W (fun _ ↦ False) m ⟨c.m0, Host.addrOf (k + entry)⟩ st (bs ++ H)) {stop : MachineState → Prop} :
+-    ∃ j, AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m fun g ↦
+-      (g.pc = Host.addrOf (k + 9534) ∧ ∃ r' ks' s' fs,
+-        runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s = .ok ((r', ks'), s') ∧
+-        Next c (fw c) la hk ks ks' s' r'.pc r'.fp fs g.data) ∨
+-      (∃ e ∈ errExits, g.pc = Host.addrOf (k + e) ∧ ∃ f,
+-        runOpS (M := SegMem GPow) plan ks r (.keccak mo tail b8 cap out x flags) c.s = .error f ∧
+-        ErrOut c (fw c) la hk ks (faultTag f) e g.data) ∨ ProverAsm.Statement.AtAllocFailure g) j bs st :=
+-  ghost_alloc (spec (pieces ⟨⟨hp, claim_ok hh, claim_full, hI⟩, hop, hst, hro⟩ hC hk ks) P sd hfp hpc) bs st hs
+-
+ end
+ 
+-#guard_axioms claim
++#guard_axioms pieces
+ 
+ end ProverX64V3Clmul.Execute.SegWalk.Keccak
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Input/Err.lean	2026-12-29 01:01:58.488390844 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Input/Err.lean	2026-12-29 01:01:58.487487688 -0500
+@@ -168,7 +168,8 @@
+       by rw [hrsi4]; exact hsoff, hconsts⟩,
+       ⟨hpl.hin.onStk hrsp4, by rw [hrdi4]; exact hpl.frame_range H (by decide) (by decide),
+         fun d q hq ↦ (hpl.frame_range H (o := 2240 + 4 * ci) (n := 4) (by omega) (by decide) d q (by rw [← ha]; exact hq)).1,
+-        by rw [hrsi4]; exact hU.hin.sites _ fun p hp ↦ hsF4 p hp, hU.hin.errConsts, hU.hin.thaw_off hCP.toSegOn rfl fun _ h ↦ h.elim⟩⟩
++        by rw [hrsi4]; exact hU.hin.sites _ fun p hp ↦ hsF4 p hp, hU.hin.errConsts, hU.hin.thaw_off hCP.toSegOn rfl fun _ h ↦ h.elim,
++        by rw [hrsi4]; exact hU.hin.short _ fun p hp ↦ hsF4 p hp⟩⟩
+     (fun st5 hpc5 hrsp5 hQ ↦ ?_) fun st' h ↦ .done _ (.inr h)
+   -- Back from `{closure#20}` (10485).
+   obtain ⟨hdf5, σ5, eb, f, hrt5, hno5, hnew5, hf8, hls5, hha5, hhk5⟩ := hQ
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Placed/Cells/Next.lean	2026-12-29 01:01:58.489690731 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Placed/Cells/Next.lean	2026-12-29 01:01:58.488690719 -0500
+@@ -171,17 +171,18 @@
+     (by rw [hrdi]; exact hw8) (by rw [hrdi]; exact hwj) (by rw [hrdi]; exact hwn)
+     (by rw [hrdi]; exact hw24) hbase hres
+   have hfr : ∀ {x n : Nat}, 0 < n → x + n ≤ 2800 → Owns ρ (InRange (q.r.c.R + BitVec.ofNat 64 x) n) := fun hn hx ↦ hp.frame_range H hx hn
++  have hsub : ∀ a, sitesFoot st1.data.dmem (BitVec.ofNat 64 q.r.c.prog) a → sitesFoot q.r.c.m0.dmem (BitVec.ofNat 64 q.r.c.prog) a := fun a ha ↦
++    ((errReadsT H hR M hr1 (fun p hw hT ↦ hso1 p fun h ↦ h.elim (fun h ↦ hw (.inr h.1)) hT)).2.2.2 a ha).2
+   have hIn : ShuntIn ρ σ1 q.r.c.S (q.r.c.R + 128#64) (q.r.c.R + 1396#64) (q.r.c.R + 528#64) (BitVec.ofNat 64 q.r.c.prog) st1.data :=
+     { stk := hp.hin.onStk hr1
+       iter := by rw [hrdi]; exact hfr (by decide) (by omega)
+       resOwn := hfr (x := 528) (n := 104) (by decide) (by decide)
+       env := fun d a ha ↦ (hfr (x := 128) (n := 12) (by decide) (by decide) d a ha).1
+       bp := fun d a ha ↦ (hfr (x := 1396) (n := 4) (by decide) (by decide) d a ha).1
+-      sites := fun d a ha ↦ hp.hin.sites _ (fun _ _ ↦ rfl) d a
+-        ((errReadsT H hR M hr1 (fun p hw hT ↦ hso1 p fun h ↦ h.elim (fun h ↦ hw (.inr h.1)) hT)).2.2.2 a ha).2
++      sites := fun d a ha ↦ hp.hin.sites _ (fun _ _ ↦ rfl) d a (hsub a ha)
+       consts := hp.hin.errConsts
+       thaw := hU.hin.thaw_off SC.toSegOn rfl fun a ha hf ↦ foot_not_frame SC.held M.frame hf (hGfw a (hGlim a ha)).1 }
+-  refine callRtM P hrs hA hm hpc hi hck hspec ⟨hPc, hIn⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
++  refine callRtM P hrs hA hm hpc hi hck hspec ⟨hPc, hIn, (hp.hin.short _ fun _ _ ↦ rfl).mono hsub⟩ (fun m2 hq ↦ ?_) fun st2 hq ↦ ?_
+   · obtain ⟨⟨⟨hdf2, σ2, eb, hrt, -⟩, -⟩, -⟩ := hq
+     exact ⟨hdf2, ⟨hrt.1.1, hU.hin.kept hU.full SC.rt hrt⟩, chg_rt M hown hA.kept hk1 hr1 hrt hreg hmore' (fun a ha ↦ hGlim a ha)⟩
+   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Placed/Cells/Stop.lean	2026-12-29 01:01:58.491540377 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Placed/Cells/Stop.lean	2026-12-29 01:01:58.490921451 -0500
+@@ -35,10 +35,10 @@
+ /-- **An allocation failure**: from the directive `i` whose walk is one call of an allocation failure's entry, with the 8 bytes below RSP data memory that
+ does not wrap around, the machine reaches that entry. -/
+ theorem stop_alloc (hR : ρ.Ok) (hp : Placed code k) {jt : List (Nat × Nat)} {i : Nat}
+-    (hw : ∃ l S' j, l ∈ allocFailureEntries ∧ run code jt [] i stT.S = some [⟨[], S', .call l j⟩]) {m : MachineData}
++    (hw : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧ run code jt [] i stT.S = some [⟨[], S', .call l j⟩]) {m : MachineData}
+     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
+     (hs : ∀ q, InRange (rspOf m - 8#64) 8 q → ρ.Stk q) : Eventually ρ.tr ρ.Stp ⟨m, Host.addrOf (k + i)⟩ := by
+-  obtain ⟨l, S', j, hl, hw⟩ := hw
++  obtain ⟨l, S', j, hl, ha, hw⟩ := hw
+   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
+   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
+       simp only [List.mem_singleton] at he; subst he; exact ⟨hmap, hnw⟩)
+@@ -65,17 +65,19 @@
+     | r + 1 => simp at hb'
+   refine walkE hR hp hw hwf ⟨rfl, trivial⟩ (fun r b n h i hi ↦ (hrg r b n h i hi).1) (fun r b n h _ i hi ↦ (hrg r b n h i hi).2) rfl hm
+     ⟨fun st hl' ↦ ?_, trivial⟩
+-  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩)
++  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩ (.inr ⟨by rw [← ha.1]; exact hl'.2.2.1, by
++    obtain ⟨-, v, hr, hv⟩ := ha
++    rw [show reg st.data .rdi = BitVec.ofNat 64 v from hl'.1.regs .rdi (.lit v) hr]; exact hv⟩))
+ 
+ omit [Host] in
+ /-- **The cells' `malloc(16)` fails.** -/
+-theorem allocErr10701_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ run code [] [] 10701 stT.S = some [⟨[], S', .call l j⟩] :=
+-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErr10701⟩
++theorem allocErr10701_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧ run code [] [] 10701 stT.S = some [⟨[], S', .call l j⟩] :=
++  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErr10701⟩
+ 
+ omit [Host] in
+ /-- **The prior words' `malloc(16 n)` fails.** -/
+-theorem allocErr10709_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ run code [] [] 10709 stT.S = some [⟨[], S', .call l j⟩] :=
+-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErr10709⟩
++theorem allocErr10709_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧ run code [] [] 10709 stT.S = some [⟨[], S', .call l j⟩] :=
++  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErr10709⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Row/Stop.lean	2026-12-29 01:01:58.492865861 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Keccak/Row/Stop.lean	2026-12-29 01:01:58.491690754 -0500
+@@ -28,9 +28,9 @@
+ public section
+ 
+ /-- **A `Krow` chunk's `malloc` fails.** -/
+-theorem allocErrK_walk : ∃ l S' j, l ∈ allocFailureEntries ∧
++theorem allocErrK_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧
+     run code [(10708, 10659)] [] 10706 stT.S = some [⟨[], S', .call l j⟩] :=
+-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErrK⟩
++  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErrK⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Entry/Held.lean	2026-12-29 01:01:58.494560544 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Entry/Held.lean	2026-12-29 01:01:58.493724159 -0500
+@@ -350,7 +350,7 @@
+           agB p (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks)
+           (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hle) hp)),
+         K.entries_frame _ _ _ _ (E.entries i hi) agR⟩, hpcs, hk0le, fun i hi ↦ ?_,
+-        fun i hi ↦ (E.names i hi).agree fun p hp ↦
++        fun i hi ↦ names_agree ⟨E.names i hi, fun v hv ↦ ⟨E.hs, _, i, E.run.streams, hi, hv⟩⟩ fun p hp ↦
+           agB p (LoopEnv.inRegions_mono (fun _ ↦ LS.hs_blocks)
+           (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hle) hp))⟩
+       exact (E.run.count i hi).of_agree fun j hj ↦
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/HintLift.lean	2026-12-29 01:01:58.496086882 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/HintLift.lean	2026-12-29 01:01:58.495343468 -0500
+@@ -609,7 +609,7 @@
+         hag _ (.inl (LoopEnv.VecHdr.inBlock (by omega) hj))
+     exact e
+   · have hi1 : i < r'.streams.size := hi
+-    exact (hnm0 i (by omega)).transfer (fun _ h ↦ h) (hnm i (by omega))
++    exact ⟨(hnm0 i (by omega)).1.transfer (fun _ h ↦ h) (hnm i (by omega)), (hnm0 i (by omega)).2.keep (hnm i (by omega))⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/In.lean	2026-12-29 01:01:58.497344974 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/In.lean	2026-12-29 01:01:58.496757966 -0500
+@@ -33,6 +33,8 @@
+   run : Owns E (InRange c.ra runBytes)
+   lanes : Owns E (InRange c.la 24)
+   reads : Reads E c.K.reads
++  /-- The streams' names at the entry are short, if the run needs it. -/
++  names : AnyStop E ∨ ∀ v, NameLen c.m0.dmem c.ra v → v < 2 ^ 59
+   consts : Reads E (InRegions walkConsts)
+   jt : Reads E (InRegions segJtRegions)
+   cache : CacheSound s.mem
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Keep.lean	2026-12-29 01:01:58.498732061 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Keep.lean	2026-12-29 01:01:58.498021176 -0500
+@@ -128,6 +128,10 @@
+   have hcon : ∀ {r : Region}, r ∈ walkConsts → Reads E (InRange r.1 r.2) := fun hr d q hq ↦ hW.consts d q ⟨_, hr, hq⟩
+   have hsub := fun q ↦ Ctx.stack_sub (c := c) acc.start.2.2.1 acc.start.2.2.2.1 (q := q)
+   have hgb : c.gh.blocks s.mem.mem.g = c.K.gBlocks c.m0.dmem c.ga a.x0.1.1.g := by rw [acc.g]; exact h.gBlocks
++  have hfoot : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg c.R).1 (frameReg c.R).2 q → d.get? q = m.dmem.get? q) →
++      ∀ q, sitesFoot d (BitVec.ofNat 64 c.ph.program.toNat) q → sitesFoot c.m0.dmem (BitVec.ofNat 64 c.ph.program.toNat) q := fun d hd q hq ↦
++    acc.sites q (sitesFoot_of_agree (fun p hp ↦ hd p fun hin ↦
++      (hon.held.sites.2 p hp).2.1 ⟨_, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self), hin⟩) hq)
+   exact {
+     hin := {
+       rt := hW.rt
+@@ -158,14 +162,15 @@
+       frozen := by
+         show FrozenIsTable E (InRegions (c.gh.blocks s.mem.mem.g))
+         rw [hgb]; exact hW.frozen
+-      sites := fun d hd e q hq ↦ h.sites e q (acc.sites q (sitesFoot_of_agree (fun p hp ↦ hd p fun hin ↦
+-        (hon.held.sites.2 p hp).2.1 ⟨_, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self), hin⟩) hq))
++      sites := fun d hd e q hq ↦ h.sites e q (hfoot d hd q hq)
++      short := fun d hd ↦ (hW.short _ h.prog).mono (hfoot d hd)
+       paged := fun k hk ↦ h.paged k ((segOwn_eq hM.ranges.1 k).symm.trans hk) }
+     stk := hW.stk
+     res := hW.res
+     run := hW.run
+     lanes := hW.lanes
+     reads := hW.shared
++    names := hW.names
+     consts := hW.consts
+     jt := hW.jt
+     cache := hM.cache }
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Pieces/Disp.lean	2026-12-29 01:01:58.499690844 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Pieces/Disp.lean	2026-12-29 01:01:58.499508575 -0500
+@@ -657,7 +657,7 @@
+   have htk : TakenAt c (s.mod s.r.steps b' f) st'.data.dmem := by
+     refine ⟨hsz, hcap, fun i hi ↦ ⟨LoopEnv.streamAt_of_agree (hstr i hi).1 fun p hp ↦ ?_,
+       c.K.entries_frame _ _ _ _ (hstr i hi).2 fun p hp ↦ hreadsAg p (.inl hp)⟩, hpcs, hplsz,
+-      hcntNew, fun i hi ↦ (hnm i hi).agree fun p hp ↦ ?_⟩
++      hcntNew, fun i hi ↦ names_agree (hnm i hi) fun p hp ↦ ?_⟩
+     · exact hreadsAg p (.inr (.inl (inRegions_mono
+         (fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb))
+         (LoopEnv.VecHdr.inBlock_of (Nat.lt_of_lt_of_le hi hsz) hp))))
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Pieces/Keep.lean	2026-12-29 01:01:58.501398213 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/Pieces/Keep.lean	2026-12-29 01:01:58.500769833 -0500
+@@ -176,7 +176,7 @@
+     c.K.entries_frame _ _ _ _ (hst i hi).2 fun p hp ↦ hag p (.inr (.inr hp))⟩, hpc, hpl,
+     fun i hi ↦ (hcnt i hi).of_agree fun j hj ↦
+       hag _ (.inr (.inl (LoopEnv.VecHdr.inBlock (by omega) hj))),
+-    fun i hi ↦ (hnm i hi).agree fun p hp ↦
++    fun i hi ↦ names_agree (hnm i hi) fun p hp ↦
+       hag p (.inl (LoopEnv.VecHdr.inBlock_of (by omega) hp))⟩
+ 
+ omit [Kraken.Labels] in
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/State.lean	2026-12-29 01:01:58.502650536 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/State.lean	2026-12-29 01:01:58.501991700 -0500
+@@ -2,6 +2,7 @@
+ 
+ public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
+ public import ProverX64V3Clmul.Execute.SegWalk.Op
++public import ProverX64V3Clmul.Execute.SegWalk.ShortNames
+ public import ProverX64V3Clmul.KeccakGkr.Frame
+ public import ProverX64V3Clmul.Execute.WalkMem.Plan
+ public import ProverX64V3Clmul.Execute.WalkMem.Fields
+@@ -371,7 +372,7 @@
+ 
+ /-- **The taken streams and bytecode counts**: stream `i` at `hs.ptr + 40 i` (`StreamAt`, its
+ entries `K.Entries`), the counts' `pcs` words (`u32`), at least one per op; each stream's name on
+-the shared reads (`StreamNameIn`), which `Stream::pop`'s failing paths format. -/
++the shared reads (`StreamNameIn`), which `Stream::pop`'s failing paths format, its length one of the entry's (`NameFrom`). -/
+ def TakenAt (c : Ctx) (s : LS) (d : DataMem) : Prop :=
+   s.r.streams.size ≤ s.hs.cap.toNat ∧ s.hs.cap.toNat < 2 ^ 63 ∧
+     (∀ i (hi : i < s.r.streams.size),
+@@ -379,7 +380,8 @@
+       c.K.Entries d (s.ent i) s.r.streams[i]) ∧
+     s.pcs ≤ s.hc.cap.toNat ∧ c.plan.prog.size ≤ s.pcs ∧
+     (∀ i < s.pcs, WordAt d (s.hc.ptr + BitVec.ofNat 64 (4 * i)) 4 (s.r.bytecodeCount i)) ∧
+-    ∀ i < s.r.streams.size, StreamNameIn c.K.reads d (s.hs.ptr + BitVec.ofNat 64 (40 * i))
++    ∀ i < s.r.streams.size, StreamNameIn c.K.reads d (s.hs.ptr + BitVec.ofNat 64 (40 * i)) ∧
++      NameFrom c.m0.dmem c.ra d (s.hs.ptr + BitVec.ofNat 64 (40 * i))
+ 
+ /-- **The pointers of `pc`'s hint list** in the plan's layout: `at[pc] = j` (one past the list's
+ index), the list's hints at `hp` (its word at `0`), its first stream's index `first` (at `16`), its
+@@ -571,4 +573,13 @@
+ 
+ end
+ 
++public section
++
++/-- A stream's name and where its length comes from stay where memory agrees on the stream's 40 bytes. -/
++theorem names_agree {R : BitVec 64 → Prop} {d0 d d' : DataMem} {a0 a : BitVec 64} (h : StreamNameIn R d a ∧ NameFrom d0 a0 d a)
++    (hag : ∀ p, InRange a 40 p → d'.get? p = d.get? p) : StreamNameIn R d' a ∧ NameFrom d0 a0 d' a :=
++  ⟨h.1.agree hag, h.2.keep fun i hi ↦ hag _ (inRange_off0 (by omega))⟩
++
++end
++
+ end ProverX64V3Clmul.Execute.SegWalk.Loop
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/WitnessLift.lean	2026-12-29 01:01:58.503877712 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/Loop/WitnessLift.lean	2026-12-29 01:01:58.503252457 -0500
+@@ -180,7 +180,7 @@
+         hn.slots.1 (480, 8, s.r.streams.size) (by simp [slotWords]),
+         fun j hj ↦ (H.taken.2.2.1 j hj).1⟩
+       entries := fun j hj ents he k hk ↦ c.K.entries_vec _ _ _ _ (H.taken.2.2.1 j hj).2 he k hk
+-      names := fun j hj ↦ H.taken.2.2.2.2.2.2 j hj
++      names := fun j hj ↦ (H.taken.2.2.2.2.2.2 j hj).1
+       block := fun hsid ↦ streamBlock_ok P hsid
+       others := fun j hj _ ↦ streamBlock_ok P hj
+       spNoWrap := ?_
+@@ -222,6 +222,7 @@
+     exact hpr
+   refine { hOn with
+     shared := hL.reads
++    name := hL.names.imp_right fun h v hv ↦ h v ((H.taken.2.2.2.2.2.2 sid hsid).2 v hv)
+     stream := ⟨_, (H.live _ hB).1, fun hb ↦ ?_, inB⟩
+     sitesOff := ⟨_, P.on.sites_foot (hintAddr hp i) sid, fun p hp hin ↦ (H.sites.2 p hp).2.1 ⟨_, Ctx.mem_regions_block hB, inB p hin⟩⟩ }
+   have := H.seg_block (mem_segRegions hb) hB
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/RowKit/Stop.lean	2026-12-29 01:01:58.504690901 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/RowKit/Stop.lean	2026-12-29 01:01:58.504544100 -0500
+@@ -28,9 +28,9 @@
+ 
+ public section
+ 
+-theorem allocErr_walk : ∃ l S' j, l ∈ allocFailureEntries ∧
++theorem allocErr_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ v : Nat, S'.reg .rdi = some (.lit v) ∧ BitVec.ofNat 64 v ≠ 0#64) ∧
+     run code [] [] 10657 stT.S = some [⟨[], S', .call l j⟩] :=
+-  ⟨_, _, _, by simp [allocFailureEntries], wAllocErr⟩
++  ⟨_, _, _, by simp [allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], ⟨rfl, _, rfl, by decide⟩, wAllocErr⟩
+ 
+ variable [Host] {E : RunCfg} {k : Nat}
+ 
+@@ -40,7 +40,7 @@
+     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
+     (hs : ∀ q, InRange (rspOf m - 8#64) 8 q → E.Stk q) :
+     Eventually E.tr E.Stp ⟨m, Host.addrOf (k + 10657)⟩ := by
+-  obtain ⟨l, S', j, hl, hw⟩ := allocErr_walk
++  obtain ⟨l, S', j, hl, ha, hw⟩ := allocErr_walk
+   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
+   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
+       simp only [List.mem_singleton] at he; subst he; exact ⟨hmap, hnw⟩)
+@@ -65,7 +65,9 @@
+       exact hR.stk _ _ (hs _ (ProverAsm.Runtime.inRange_at _ hi))
+     | j + 1 => simp at hb'
+   refine walkE hR hp hw hwf ⟨rfl, trivial⟩ (fun j b n h i hi ↦ (hrg j b n h i hi).1) (fun j b n h _ i hi ↦ (hrg j b n h i hi).2) rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
+-  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩)
++  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩ (.inr ⟨by rw [← ha.1]; exact hl'.2.2.1, by
++    obtain ⟨-, v, hr, hv⟩ := ha
++    rw [show reg st.data .rdi = BitVec.ofNat 64 v from hl'.1.regs .rdi (.lit v) hr]; exact hv⟩))
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/RunIn.lean	2026-12-29 01:01:58.506492025 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/RunIn.lean	2026-12-29 01:01:58.505808311 -0500
+@@ -2,6 +2,7 @@
+ 
+ public import ProverX64V3Clmul.Runtime.Ghost.Fns
+ public import ProverX64V3Clmul.Execute.SegWalk.Callees
++public import ProverX64V3Clmul.Execute.SegWalk.ShortNames
+ public import ProverX64V3Clmul.Execute.SegWalk.Handler
+ public import ProverX64V3Clmul.Execute.SegWalk.FrameAddress.Cuts
+ public import ProverX64V3Clmul.Execute.SegWalk.HeldAgree
+@@ -62,6 +63,9 @@
+   /-- The program's sites, which `ExecError::new` reads. -/
+   sites : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 q → d.get? q = z.m0.dmem.get? q) →
+     Reads E (sitesFoot d (BitVec.ofNat 64 z.prog))
++  /-- The names in the sites are short, if the run needs it. -/
++  short : ∀ d : DataMem, (∀ q, ¬ InRange (frameReg z.R).1 (frameReg z.R).2 q → d.get? q = z.m0.dmem.get? q) →
++    Short E (sitesFoot d (BitVec.ofNat 64 z.prog))
+   /-- Each own cell is in the page table, so no lookup of its page panics. -/
+   paged : ∀ k, segOwn z.s.seg k = true → k < pageCells * z.n
+ 
+@@ -74,6 +78,8 @@
+   consts : Reads E (InRegions errConstRegions)
+   /-- No byte that the allocator may hand out is frozen. -/
+   thaw : Thaw E σ S m fun _ ↦ False
++  /-- The names in the sites are short, if the run needs it. -/
++  short : Short E (sitesFoot m.dmem (reg m .rsi))
+ 
+ /-- **`ExecError::new`'s contract under the run `E`.** -/
+ def ExecErrorNewE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
+@@ -209,6 +215,7 @@
+   out d q hq := hE.stk d q (h.frame q (hdi q hq))
+   fault d q hq := (hE.stk d q (h.frame q (hcx q hq))).1
+   sites := by rw [hsi]; exact h.sites _ hd
++  short := by rw [hsi]; exact h.short _ hd
+   consts := h.errConsts
+   thaw := SegOn.thaw (hg ▸ h.frozen) O fun _ h ↦ h.elim
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/RunNext.lean	2026-12-29 01:01:58.507764990 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/RunNext.lean	2026-12-29 01:01:58.506690925 -0500
+@@ -47,6 +47,9 @@
+   sites := by
+     rw [hR, hpr]
+     exact fun d hd e q hq ↦ h.sites z.m0.dmem (fun _ _ ↦ rfl) e q (hsi d hd q hq)
++  short := by
++    rw [hR, hpr]
++    exact fun d hd ↦ (h.short z.m0.dmem fun _ _ ↦ rfl).mono (hsi d hd)
+   paged k hk := by rw [hn]; exact h.paged k (by unfold segOwn at hk ⊢; rwa [← hown])
+ 
+ end
+--- /dev/null
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/ShortNames.lean
+@@ -0,0 +1,96 @@
++module
++
++public import ProverX64V3Clmul.Runtime.Ghost.Cfg
++public import ProverAsm.Runtime.ClaimOnce
++public import ProverX64V3Clmul.Execute.SegWalk.Sites
++public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
++
++/-!
++# The names in the error texts are short
++
++`ExecError::new` and `Stream::pop` print names. `format!` stops at a capacity overflow, which is a panic, when the text has more than `2 ^ 63` bytes. The
++preconditions say only that a name has fewer than `2 ^ 63` bytes (`SitesAt`, `StreamNameIn`). So a run that may stop only at a failed allocation needs more:
++
++- `Short E X`: the run accepts each allocation failure's entry (`AnyStop`), or no `2 ^ 59` consecutive bytes are all in `X` (`NoLong`). It is used for the bytes
++  of the program's sites. It passes to a smaller set (`Short.mono`), as a step of the walk gives it.
++- `NameLen d a v`: `v` is the length word of a stream's name, the streams' `Vec` at `a`. `NameFrom`: the length word at a stream is one of the entry's.
++-/
++
++namespace ProverX64V3Clmul.Execute.SegWalk
++
++open NativeRustcX64 ProverAsm.Runtime
++open ProverAsm.Statement.TranscriptTier (VecHdr VecHdrAt)
++
++@[expose] public section
++
++/-- The run may stop at each allocation failure's entry, also at a capacity overflow, as the program's own run. -/
++def AnyStop [Kraken.Labels] (E : RunCfg) : Prop := ∀ st, ProverAsm.Statement.AtAllocFailure st → E.Stp st
++
++/-- No `2 ^ 59` consecutive bytes are all in `X`. -/
++def NoLong (X : BitVec 64 → Prop) : Prop := ∀ a n, NoWrap a n → (∀ i < n, X (a + BitVec.ofNat 64 i)) → n < 2 ^ 59
++
++/-- A name among the bytes `X` is short, if the run needs it. -/
++def Short [Kraken.Labels] (E : RunCfg) (X : BitVec 64 → Prop) : Prop := AnyStop E ∨ NoLong X
++
++/-- `v` is the length word of a stream's name (at `8` of its 40 bytes), the streams' `Vec` at `a`. -/
++def NameLen (d : DataMem) (a : BitVec 64) (v : Nat) : Prop :=
++  ∃ (hs : VecHdr) (len i : Nat), VecHdrAt d a hs len ∧ i < len ∧ WordAt d (hs.ptr + BitVec.ofNat 64 (40 * i) + 8#64) 8 v
++
++/-- The name's length word of the stream at `a` in `d` is one of the streams' at `a0` in `d0`. -/
++def NameFrom (d0 : DataMem) (a0 : BitVec 64) (d : DataMem) (a : BitVec 64) : Prop := ∀ v, WordAt d (a + 8#64) 8 v → NameLen d0 a0 v
++
++end
++
++public section
++
++theorem NoLong.mono {X Y : BitVec 64 → Prop} (h : NoLong X) (hs : ∀ q, Y q → X q) : NoLong Y := fun a n hn hY ↦ h a n hn fun i hi ↦ hs _ (hY i hi)
++
++theorem Short.mono [Kraken.Labels] {E : RunCfg} {X Y : BitVec 64 → Prop} (h : Short E X) (hs : ∀ q, Y q → X q) : Short E Y := h.imp_right (·.mono hs)
++
++/-- A run of bytes in `X` or in one more range. -/
++theorem run_add {X : BitVec 64 → Prop} {N L : Nat} {b : BitVec 64} (hN : N ≤ 2 ^ 62) (hL : L ≤ 2 ^ 62)
++    (h : ∀ a n, NoWrap a n → (∀ i < n, X (a + BitVec.ofNat 64 i)) → n < N) {a : BitVec 64} {n : Nat} (hw : NoWrap a n)
++    (hX : ∀ i < n, X (a + BitVec.ofNat 64 i) ∨ InRange b L (a + BitVec.ofNat 64 i)) : n < 2 * N + L := by
++  refine Classical.byContradiction fun hn ↦ ?_
++  have hw' : a.toNat + n ≤ 2 ^ 64 := hw
++  by_cases hall : ∀ i < N, X (a + BitVec.ofNat 64 i)
++  · exact Nat.lt_irrefl _ (h a N (show a.toNat + N ≤ 2 ^ 64 by omega) hall)
++  · simp only [Classical.not_forall] at hall
++    obtain ⟨i0, hi0, hx⟩ := hall
++    have ho : (a + BitVec.ofNat 64 i0 - b).toNat < L := (hX i0 (by omega)).resolve_left hx
++    refine Nat.lt_irrefl _ (h (a + BitVec.ofNat 64 (i0 + L)) N ?_ fun j hj ↦ ?_)
++    · show (a + BitVec.ofNat 64 (i0 + L)).toNat + N ≤ 2 ^ 64
++      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i0 + L < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]
++      omega
++    · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
++      refine (hX (i0 + L + j) (by omega)).resolve_right fun hr ↦ ?_
++      have hr : (a + BitVec.ofNat 64 (i0 + L + j) - b).toNat < L := hr
++      rw [show a + BitVec.ofNat 64 (i0 + L + j) - b = a + BitVec.ofNat 64 i0 - b + BitVec.ofNat 64 (L + j) by
++        rw [Nat.add_assoc, BitVec.ofNat_add, BitVec.sub_eq_add_neg, BitVec.sub_eq_add_neg]
++        ac_rfl, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show L + j < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)] at hr
++      omega
++
++/-- **The call's shared reads hold no long run**, as they are in live blocks but for the program's 216 bytes and the plan's 72. -/
++theorem noLong_reads {rt : Runtime} (h : ShortRuns rt) {σ : RtState} {d : DataMem} (hi : rt.Inv σ d) (hl : LiveApart σ d) {R : BitVec 64 → Prop}
++    (hR : ∃ a b : BitVec 64, ∀ q, R q → InWords σ.live q ∨ InRange a 216 q ∨ InRange b 72 q) : NoLong R := fun a n hw hX ↦ by
++  obtain ⟨p, b, hR⟩ := hR
++  have h1 : ∀ a n, NoWrap a n → (∀ i < n, InWords σ.live (a + BitVec.ofNat 64 i) ∨ InRange p 216 (a + BitVec.ofNat 64 i)) → n < 2 * 2 ^ 56 + 216 :=
++    fun a n hw hX ↦ run_add (by decide) (by decide) (h σ d hi hl) hw hX
++  exact Nat.lt_of_lt_of_le (run_add (X := fun q ↦ InWords σ.live q ∨ InRange p 216 q) (b := b) (L := 72) (by decide) (by decide) h1 hw fun i hi ↦
++    (hR _ (hX i hi)).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.imp_left .inr) (by decide)
++
++/-- The length word in a memory with the stream's first 16 bytes. -/
++theorem name_word {d d' : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d (a + 8#64) 8 v)
++    (hag : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : WordAt d' (a + 8#64) 8 v :=
++  h.of_agree fun j hj ↦ by
++    rw [show a + 8#64 + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (8 + j) by
++      rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]]
++    exact hag _ (by omega)
++
++theorem NameFrom.keep {d0 d d' : DataMem} {a0 a : BitVec 64} (h : NameFrom d0 a0 d a)
++    (hag : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : NameFrom d0 a0 d' a :=
++  fun v hv ↦ h v (name_word hv fun i hi ↦ (hag i hi).symm)
++
++end
++
++end ProverX64V3Clmul.Execute.SegWalk
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/WitnessStack/Fail.lean	2026-12-29 01:01:58.510109034 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/WitnessStack/Fail.lean	2026-12-29 01:01:58.508690947 -0500
+@@ -221,7 +221,8 @@
+     ⟨hp.hin.onStk hr1, fun d q hq ↦ hp.ok.stk d q (hp.hin.frame q (inO q (hrdi ▸ hq))),
+       fun q hq ↦ hq.elim (fun h ↦ .inl fun d ↦ hp.shared d q h) fun h ↦
+         .inr (hp.stream_live (fun b hb hn ↦ (hsB.live b).2 (.inl ⟨hb, hn⟩)) h),
+-      hp.hin.errConsts, SegOn.thaw (hsB.g ▸ hp.hin.frozen) hP.toSegOn fun _ h ↦ h.elim⟩
++      hp.hin.errConsts, SegOn.thaw (hsB.g ▸ hp.hin.frozen) hP.toSegOn fun _ h ↦ h.elim,
++      hp.name.imp_right fun h v hv ↦ h v (name_word (hrsi ▸ hv) fun i hi ↦ (hagB i (by omega)).symm)⟩
+   refine Eventually.bindR (At2.callSR hA (Stp := ρ.Stp) (B := Q.popRet) (σ := []) (res := [])
+     (resM := resPopAt Q.ro) (p := 3) (cp := []) (H' := NoH)
+     (P' := PFail c r sp b len Q.ro s0)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/WitnessStack/On.lean	2026-12-29 01:01:58.511753080 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/SegWalk/WitnessStack/On.lean	2026-12-29 01:01:58.510934613 -0500
+@@ -30,6 +30,8 @@
+   /-- The popped stream lies in a live block of the loop, none of the segment's. -/
+   stream : ∃ b ∈ c.σ.live, b ∉ c.h.blocks ∧ ∀ q, InRange (blk sp c.sid) 40 q → InRange b.1 b.2 q
+   sitesOff : ∃ P, SitesFoot c P ∧ ∀ p, P p → ¬ InRange (blk sp c.sid) 40 p
++  /-- The popped stream's name is short, if the run needs it. -/
++  name : AnyStop ρ ∨ ∀ v, WordAt c.m0.dmem (blk sp c.sid + 8#64) 8 v → v < 2 ^ 59
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/WalkMem/Callee/Closure20.lean	2026-12-29 01:01:58.514940640 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/WalkMem/Callee/Closure20.lean	2026-12-29 01:01:58.514046689 -0500
+@@ -317,6 +317,9 @@
+       rw [scratch_iff (by omega), hr1N] at hq
+       rw [scratch_iff hT]
+       omega
++    have hsub : ∀ q, sitesFoot st1.data.dmem (reg st1.data .rsi) q → sitesFoot m.dmem (reg m .rsi) q := fun q hq ↦ by
++      rw [hrsi] at hq
++      exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦ (hsoff p hp).2 (hin p h)) hq
+     have hErr : ErrIn E σ S st1.data :=
+       { stk := fun q hq ↦ hI.stk q (by
+           rw [scratchRet_iff (by omega) (by omega), hr1N] at hq
+@@ -329,9 +332,8 @@
+           unfold faultBytes at hq
+           rw [scratchRet_iff hT htop]
+           omega))).1
+-        sites := fun d q hq ↦ hI.sites d q (by
+-          rw [hrsi] at hq
+-          exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦ (hsoff p hp).2 (hin p h)) hq)
++        sites := fun d q hq ↦ hI.sites d q (hsub q hq)
++        short := hI.short.mono hsub
+         consts := hI.consts
+         thaw := hI.thaw.call (hs1.mono fun q hq ↦ .inr (.inl (by
+           rw [Sym.inRange_iff (by omega), hbN] at hq
+@@ -469,7 +471,7 @@
+ public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
+     (he : ExecErrorNewAllocSpec rt S) : KeccakFaultSpec rt (S + 80) := fun σ cell m hpre ↦
+   keccakFault_E (seq_walks rt) hp (fun σ m h ↦ he σ m h.1) σ cell m ⟨hpre, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
+-    fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩
++    fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h, .inl fun _ h ↦ h⟩
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/WalkMem/Callee/ShuntNext/Spec.lean	2026-12-29 01:01:58.516387648 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Execute/WalkMem/Callee/ShuntNext/Spec.lean	2026-12-29 01:01:58.515574128 -0500
+@@ -914,7 +914,8 @@
+ 
+ /-- **Past `MAX_CELLS`**: `ExecError::new` into the frame, then the copy (`copy_case`). -/
+ theorem err_case {E : RunCfg} (hE : E.Walks) (hp : Placed code k) (he : ExecErrorNewE E E.rt S)
+-    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m) {st1 : MachineState}
++    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m)
++    (hsh : SegWalk.Short E (sitesFoot m.dmem prog)) {st1 : MachineState}
+     (hm1 : Match (entEnv k m ep bp) wEnt.S1 st1.data) (hjn : j < n) (hpast : 2 ^ 28 ≤ base + j)
+     (hpc1 : (Stop.call execErrorNewLabel 38).Ok (entEnv k m ep bp) k st1) :
+     Eventually E.tr (ShuntDone E S σ res pc base j n m) st1 := by
+@@ -994,14 +995,16 @@
+     have hoN : (stackBelow m shuntFrame + BitVec.ofNat 64 o).toNat = (rspOf m).toNat - 224 + o := frame_off (by omega) htop (by omega)
+     rw [inR (by rw [hoN]; omega), hoN] at hq
+     exact hscr.2 (by omega)
++  have hsub : ∀ q, sitesFoot st1.data.dmem (reg st1.data .rsi) q → sitesFoot m.dmem prog q := fun q hq ↦ by
++    rw [hrsi] at hq
++    exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦
++      h.elim (fun h ↦ (hso p hp).2 (hscr.2 (by have := hfr.1 h; omega))) (hsx p hp)) hq
+   have hErr : ErrIn E σ S st1.data :=
+     { stk := fun q hq ↦ hI.stk q (hsr1 q hq)
+       out := fun d q hq ↦ hE.stk d q (hI.stk q (hin 16 errBytes q (by decide) (hrdi ▸ hq)))
+       fault := fun d q hq ↦ (hE.stk d q (hI.stk q (hin 120 faultBytes q (by decide) (hrcx ▸ hq)))).1
+-      sites := fun d q hq ↦ hI.sites d q (by
+-        rw [hrsi] at hq
+-        exact sitesFoot_of_agree (fun p hp ↦ hs1 p fun h ↦
+-          h.elim (fun h ↦ (hso p hp).2 (hscr.2 (by have := hfr.1 h; omega))) (hsx p hp)) hq)
++      sites := fun d q hq ↦ hI.sites d q (hsub q hq)
++      short := hsh.mono hsub
+       consts := hI.consts
+       thaw := hI.thaw.call (hs1.mono fun q hq ↦ .inr (hq.elim
+           (fun h ↦ .inl ((KeccakGkr.scratch_iff hT).2 (by have := hfr.1 h; omega))) fun h ↦ .inr (.inl (.inl h)))) fun q hq ↦
+@@ -1023,7 +1026,8 @@
+ /-- **`next`'s run** on any run `E`: it calls `ExecError::new` only for a cell past `MAX_CELLS`. -/
+ public theorem shuntNext_run [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat} {σ : RtState} {ep bp res prog : BitVec 64}
+     {pc base j n : Nat} {m : MachineData} (he : j < n ∧ 2 ^ 28 ≤ base + j → ExecErrorNewE E E.rt S)
+-    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m) :
++    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m)
++    (hsh : j < n ∧ 2 ^ 28 ≤ base + j → SegWalk.Short E (sitesFoot m.dmem prog)) :
+     Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ShuntNextPost E.rt (S + 224) σ res pc base j n m st.data ∧
+       HoleKept m st.data) ∨ E.Stp st) ⟨m, Kraken.label! shuntNextLabel⟩ := by
+   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
+@@ -1066,14 +1070,15 @@
+   · rintro st ⟨hm, ⟨hc, hc', -⟩, hpc⟩
+     have hjn : j < n := by simpa using hr.symm.trans hc'
+     have hpast : 2 ^ 28 ≤ base + j := of_decide_eq_true (hq.symm.trans hc)
+-    exact err_case hE hp (he ⟨hjn, hpast⟩) h hI hm hjn hpast hpc
++    exact err_case hE hp (he ⟨hjn, hpast⟩) h hI (hsh ⟨hjn, hpast⟩) hm hjn hpast hpc
+   · rintro st ⟨hm, ⟨hc, hc', -⟩, hpc⟩
+     have hd := some_case h hm (by simpa using hr.symm.trans hc') (by simpa using hq.symm.trans hc) hpc
+     exact .done _ (.inl ⟨hd.1, hd.2.1, hd.2.2, ent_hole h hm some_writes⟩)
+ 
+ /-- **`next` meets `ShuntNextE`** on any run `E`, from `ExecError::new`'s contract on it: `ShuntNextSpec`, and the hole left alone. -/
+ public theorem shuntNext_E [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat}
+-    (he : ExecErrorNewE E E.rt S) : ShuntNextE E E.rt (S + 224) := fun _ _ _ _ _ _ _ _ _ _ ⟨h, hI⟩ ↦ shuntNext_run hE hp (fun _ ↦ he) h hI
++    (he : ExecErrorNewE E E.rt S) : ShuntNextE E E.rt (S + 224) := fun _ _ _ _ _ _ _ _ _ _ ⟨h, hI, hsh⟩ ↦
++  shuntNext_run hE hp (fun _ ↦ he) h hI fun _ ↦ hsh
+ 
+ /-- **`next`'s sequential contract** (`ShuntNextSpec`): the program's own run, which stops only in `ExecError::new`, so for a cell past `MAX_CELLS`. -/
+ public theorem shuntNext_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat}
+@@ -1081,7 +1086,7 @@
+   (shuntNext_run (E := { seqStopCfg rt with Stp := ProverX64V3Clmul.Runtime.FailStop (j < n ∧ 2 ^ 28 ≤ base + j) }) ⟨(seqStop_walks rt).run, (seqStop_walks rt).stk⟩ hp
+     (fun hF σ m h ↦ (he σ m h.1).mono fun _ h ↦ h.imp_right fun h ↦ .inr ⟨hF, h⟩) h ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩,
+     fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial,
+-    fun _ _ _ _ h ↦ h⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
++    fun _ _ _ _ h ↦ h⟩ fun hF ↦ .inl fun _ h ↦ .inr ⟨hF, h⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+ 
+ #guard_axioms shuntNext_E
+ #guard_axioms shuntNext_spec
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hash/CacheContract.lean	2026-12-29 01:01:58.517682196 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hash/CacheContract.lean	2026-12-29 01:01:58.517001697 -0500
+@@ -69,7 +69,7 @@
+         (fun k ↦ if k = (cacheArgs m).1 then some (cacheArgs m).2 else mp k) m m' ∧ HoleKept m m') := by
+   obtain ⟨S, rfl⟩ : ∃ S, T = S + 112 + 48 := ⟨T - 160, by omega⟩
+   exact cacheInsert_for hE hF hp hr (((HashCap.fallible_alloc hc hE (fun σ ↦ hE.mallocFn (Nat.le_refl _) σ)
+-    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ hE.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1) (by omega) σ ctrl t mp hi
++    (hE.memsetFn (Nat.le_refl _)) (by omega)).mono (by decide)).weaken fun _ h ↦ have a := ProverX64V3Clmul.Runtime.AllocAbort.of_stop h; hE.stop _ a.1 a.2) (by omega) σ ctrl t mp hi
+ 
+ /-- **It meets `CacheInsertE`**, its stops the run's (`RunCfg.Stp`). -/
+ theorem cacheInsert_E (hE : E.Ok) (hF : E.Full) (hp : Placed ProverX64V3Clmul.Execute.ExecuteFoldInsert.code k)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hash/OverContract.lean	2026-12-29 01:01:58.519006498 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hash/OverContract.lean	2026-12-29 01:01:58.518323225 -0500
+@@ -27,7 +27,7 @@
+   obtain ⟨S, rfl⟩ : ∃ S, T = S + 112 + 176 := ⟨T - 288, by omega⟩
+   have hg : OverRehashFor E E.Stp (2 ^ 32) (S + 112) :=
+     overRehash_for hr hE (((HashCap.fallible_alloc hc hE (fun σ ↦ hE.mallocFn (Nat.le_refl _) σ) (hE.memsetFn (Nat.le_refl _))
+-      (by omega)).mono (by decide)).weaken fun _ h ↦ hE.stop _ (ProverX64V3Clmul.Runtime.AllocAbort.of_stop h).1)
++      (by omega)).mono (by decide)).weaken fun _ h ↦ have a := ProverX64V3Clmul.Runtime.AllocAbort.of_stop h; hE.stop _ a.1 a.2)
+       (fun σ n ↦ hE.freeFn (by omega) σ n) (hE.memmoveFn (by omega))
+   exact ProverX64V3Clmul.Execute.SegWalk.Callee.Over.over_E hE hp hg
+ 

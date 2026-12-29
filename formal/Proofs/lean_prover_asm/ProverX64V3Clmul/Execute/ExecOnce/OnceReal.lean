@@ -46,7 +46,7 @@ def CallRo [Kraken.Labels] (R : BitVec 64 → Prop) (d : MachineData) (q : BitVe
 
 /-- **The shared memory at the call `d` of `segments::run`**, for the shared reads `R`, the callee's blocks `bl` and `TABLE` at `t`: the pool is in the ready state, in memory
 that is off the call's stack, none of the callee's objects and blocks, none of `TABLE`'s and of the bytes that it only reads (`CallRo`), and in `G`; the image is there, and
-none of the callee's; nor is the plan's first word. -/
+none of the callee's; nor is the plan's first word; the links' table, where empty, has the static group. -/
 structure CallShare [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (G : BitVec 64 → Prop) (S T : Nat) (r : RtState)
     (t : Option GPowHdr) (d : MachineData) (R : BitVec 64 → Prop) (bl : List Region) : Prop where
   pool : ∃ H, ReadySharedAt tb cell off σs ms r d.dmem H ∧
@@ -56,6 +56,7 @@ structure CallShare [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms
   image : ∀ q, InRegions (imageRegions setupImage tb) q → ¬ WalkW d bl q
   topo : TopologyAt T d.dmem
   plan : ∀ q, InRange (reg d .rsi) 8 q → ¬ TableMem t q ∧ ¬ WalkW d bl q
+  links : LinksStatic d.dmem (reg d .rdx)
   ro : ∀ q, CallRo R d q → GotApart q 1 ∧ ¬ InRegions (setupImage.writable ++ setupImage.cells tb) q
 
 /-- **At the interpreter's call, the callee's precondition at the real runtime** `rt`, in the state `r`: the frame's
@@ -200,7 +201,7 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
       RealCall k (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame)
         σ (HeldMem σ H) program m2) cp wit wb pr v0 v1 rt S T W
         (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m F0) S T r t st.data) seg r Hq t st := by
-  obtain ⟨d0, pb, σ', bl, a1, a2, ⟨⟨B, hrt⟩, hkeep, hsame, hreads⟩, a3, a5, ⟨vh, a6, a7⟩, a4⟩ := h
+  obtain ⟨d0, pb, σ', bl, a1, a2, ⟨⟨B, hrt⟩, hkeep, hsame, hreads, hlinks⟩, a3, a5, ⟨vh, a6, a7⟩, a4⟩ := h
   obtain ⟨r, Hq, t, b1, b2, b3, hv⟩ := rtOpen_call a2 fun _ _ hh ↦ topo_table hh
   have hp : ∀ {W' : BitVec 64 → Prop}, (∀ q, W' q → W q) → PoolIn (topoEnv W') r (S + segRunFrame) T bl st.data := fun hW ↦
     poolIn_of b2 hT b3 a3 fun p hp ↦ ⟨fun hx ↦ (hro p hp).1 (hW p hx), (hro p hp).2⟩
@@ -250,7 +251,7 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
     refine ⟨⟨Ha, hr, fun q hq ↦ ⟨(b3 q (hHq q hq)).1, fun hx ↦ a3 q hx (b3 q (hHq q hq)).2, fun hx ↦ hap q hq ((hHb q).mpr hx),
       offPool hreads q hq, h4.grow q (held q hq)⟩⟩, fun q hq ↦
       have ho := hoff q ((hHb q).mpr hq)
-      ⟨ho.1, ho.2.1, ho.2.2, b1.stack q hq⟩, here, fun q hq hx ↦ ?_, topoIs_at hw hT, fun q hq ↦ ?_, ro hreads⟩
+      ⟨ho.1, ho.2.1, ho.2.2, b1.stack q hq⟩, here, fun q hq hx ↦ ?_, topoIs_at hw hT, fun q hq ↦ ?_, hlinks, ro hreads⟩
     rotate_left
     · -- the plan's first word is in the function's frame, which is none of the runtime's and in no block
       have hq : InRange (reg st.data .rsi) 8 q := hq

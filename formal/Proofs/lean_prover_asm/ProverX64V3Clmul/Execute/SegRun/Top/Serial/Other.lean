@@ -13,7 +13,8 @@ public import ProverX64V3Clmul.Runtime.FailStop
 # `segments::run`'s serial part (x86-64): any pass
 
 - `head_any`: any pass from the loop's head (44) to the return of the walk to iteration 2 (373), or its end before that;
-- `pass_any`: any pass from the loop's head to the dispatch (1873), or its end: the loop's head, the epilogue (4843), or a stop;
+- `pass_any`: any pass from the loop's head to the dispatch (1873), or its end: the loop's head or the epilogue (4843), where the pass has no dispatch, or a stop;
+- `pass_ready`: a pass that dispatches, to its dispatch;
 - `turns_serial`: `Turns.serial`, `pass_any` for each call of a family.
 
 The model's state at the loop's head has its sizes within its steps (`SizesBy`, a part of `LoopBy`) and short streams (`ShortBy`).
@@ -66,15 +67,15 @@ theorem WalkFails.pass (W : WalkFails c) {stop : ProverAsm.Model.Segments.Stop} 
 /-- **Any pass from the loop's head** (44) to the return of the walk to iteration 2 (373), or to its end. -/
 theorem head_any (G : Lib c) (W : WalkFails c) (hz : SizesBy s) {es' : List ProverAsm.Model.Trace.Emit} {bl : List ProverAsm.Statement.TranscriptTier.Region}
     {σ : RtState} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (h : Head c s es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ AtHead c s st' ∨ AtRet c st' ∨ PassStop c s st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Two373 c s es' st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st := by
   have hcl : s.1.Clean := (going_of_pre h.pre).go.counts.2
   refine (head_next G.placed G.pre G.layout (W.pass (stop := .first) (.first hz) fun _ he ↦ .inl he) G.pre.table.1 h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨it, g, hit, h1⟩
-  · exact .done _ (.inr (.inr (.inr h1)))
+  · exact .done _ (.inr (.inr h1))
   obtain rfl : it = itOf c := hit
   refine (w1_next G.placed G.layout h.cont h.contE hcl rfl h1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨y, bl2, σ2, tb2, h2⟩
-  · exact .done _ (.inr (.inr (.inl h2.1)))
+  · exact .done _ (.inr (.inl ⟨.inl h2.1, h2.2⟩))
   have hwk := h2.walk
   have hwf := h.pre.planWF
   have hsy := (going_of_pre h.pre).go.streams.trans_eq (streams_reaches hwk.reaches).symm
@@ -82,31 +83,31 @@ theorem head_any (G : Lib c) (W : WalkFails c) (hz : SizesBy s) {es' : List Prov
   refine (mark_next G.placed G.pre G.layout (fun mk hm ↦ W.pass (stop := .at y.2.1.pc mk 1) (.at_mark hwf hsy hm hzy) fun _ he ↦
     .inr ⟨_, hwk, (prep_eq (execDriver c.plan) c.threads hm _).mpr (walkThen_err he)⟩) G.pre.table.1 h2).bind fun st3 h3 ↦ ?_
   rcases h3 with h3 | h3
-  · exact .done _ (.inr (.inr (.inr h3)))
+  · exact .done _ (.inr (.inr h3))
   refine (w2_next G.placed G.pre G.layout h.cont h.contE hcl hwk rfl h3).bind fun st4 h4 ↦ ?_
   rcases h4 with h4 | h4
-  · exact .done _ (.inr (.inr (.inl h4.1)))
+  · exact .done _ (.inr (.inl ⟨.inl h4.1, h4.2⟩))
   refine (iter1_curs G h.cont h.contE hcl h4).bind fun st5 h5 ↦ ?_
   rcases h5 with h5 | h5
   swap
-  · exact .done _ (.inr (.inr (.inr (.inl h5))))
+  · exact .done _ (.inr (.inr (.inl h5)))
   refine (one_go G h5).bind fun st6 h6 ↦ ?_
   rcases h6 with h6 | h6 | h6
   · obtain ⟨y1, t1, mk1, _, _, _, _, _, _, _, hO, -, -, hF⟩ := id h6
     refine (two_walk G h6 (Stp := PassStop c s) fun y' t mk h1 hm h2 ↦ W.pass (stop := .at y'.2.1.pc mk 2)
       (by cases Walk.det hwk h1; exact .at_mark hwf (hsy.trans_eq (streams_reaches h2.reaches).symm) hm (hzy.reaches h2.reaches)) fun e he ↦ ?_).mono fun _ h ↦
-      h.imp_right fun h ↦ .inr (.inr h)
+      h.imp_right .inr
     cases Walk.det hO.it1.walk1 h1
     obtain rfl : mk1 = mk := Option.some.inj (hO.it1.mark.symm.trans hm)
     cases Walk.det hO.it1.walk2 h2
     exact .inr ⟨_, h1, (prep_eq (execDriver c.plan) c.threads hm _).mpr
       (walkThen_ok h2 (kAt1_go (Nat.not_lt.mpr hF.small) (walkThen_err he)))⟩
-  · exact .done _ (.inr (.inl h6.1))
-  · exact .done _ (.inr (.inr (.inr (.inl h6))))
+  · exact .done _ (.inr (.inl ⟨.inr h6.1, h6.2⟩))
+  · exact .done _ (.inr (.inr (.inl h6)))
 
 /-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end. `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ AtRet c st' ∨ PassStop c s st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st := by
   have G := J.lib
   obtain ⟨es', bl, σ, tb, h⟩ := h
   refine (head_any G W hz h).bind fun st1 h1 ↦ ?_
@@ -119,17 +120,35 @@ theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short
     rcases h3 with ⟨p, own, σ3, h3⟩ | ⟨hq, σ3, h3⟩ | h3
     · refine (A2.checks_any G J.counts hz (Stp := PassStop c X.s) (fun k w _ h5 hr hin ↦ W.pass (stop := p.stop k) hin fun e he ↦
         .inr ⟨_, h3.walk, hr.err h5 he⟩) h3).mono fun st4 h4 ↦ ?_
-      rcases h4 with h4 | ⟨h4 | h4, -⟩ | h4 | h4
+      rcases h4 with h4 | h4 | h4 | h4
       · exact .inl h4
-      · exact .inr (.inr (.inl h4))
       · exact .inr (.inl h4)
-      · exact .inr (.inr (.inr h4))
-      · exact .inr (.inr (.inr (.inl h4)))
-    · exact .done _ (.inr (.inl ⟨_, _, _, _, _, _, h2.model.walk, hq, h3⟩))
-    · exact .done _ (.inr (.inr (.inr (.inl h3))))
-  · exact .done _ (.inr (.inr (.inl h2.1)))
-  · exact .done _ (.inr (.inl h2.1))
-  · exact .done _ (.inr (.inr (.inr (.inl h2))))
+      · exact .inr (.inr h4)
+      · exact .inr (.inr (.inl h4))
+    · exact .done _ (.inr (.inl ⟨.inr ⟨_, _, _, _, _, _, h2.model.walk, hq, h3⟩, .of_exit h2.model.walk hq⟩))
+    · exact .done _ (.inr (.inr (.inl h3)))
+  · exact .done _ (.inr (.inl ⟨.inl h2.1, h2.2⟩))
+  · exact .done _ (.inr (.inl ⟨.inr h2.1, h2.2⟩))
+  · exact .done _ (.inr (.inr (.inl h2)))
+
+/-- **A pass that dispatches**, from the loop's head (44) to the dispatch (1873), or to a failed allocation. `hw`, `hp`: the model's pass has its dispatch of `p`; then the
+other ends of a pass (`A2.Leaves`) and an error do not occur, and the machine's prediction is the model's. -/
+theorem pass_ready {t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s)
+    (hw : Walk (execInterp c.plan) .first s (.ok (true, t))) (hp : prep (execDriver (T := GPow) c.plan) c.threads t (.ready p n v)) (h : Face44 c s st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ es' bl own σ tb,
+      Ready c s t ((execDriver c.plan).prepare v (reach p n)) p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) st := by
+  refine (pass_any J W hz (short_of_ready hw hp) h).mono fun st1 h1 ↦ ?_
+  rcases h1 with ⟨t', yp, p', n', es', bl, own, σ, tb, hR, hP⟩ | ⟨-, hn⟩ | h1 | ⟨⟨e, he⟩, -⟩
+  · obtain ⟨v', hv, rfl⟩ := id hR.pass
+    cases Walk.det hw hv.walk
+    cases prep_det hp hv.prep
+    exact .inr ⟨es', bl, own, σ, tb, hR, hP⟩
+  · exact absurd hp (hn _ _ _ _ hw)
+  · exact .inl h1
+  · rcases he with he | ⟨y, hy, he⟩
+    · cases Walk.det hw he
+    · cases Walk.det hw hy
+      cases prep_det hp he
 
 /-- **`Turns.serial`**, for the calls `G` and an invariant `I` with the bounds of the loop's head: each call with the callees' contracts (`JoinLib`) and
 `walk::<Mem>`'s (`WalkFails`), and its passes' stops in `Stop`. -/
@@ -137,13 +156,18 @@ theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : Ma
     (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
     (hc : G c) (hs : I s) (h : Face44 c s st) :
     Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ AtRet c st' ∨ Stop st') st :=
-  (pass_any (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦
-    h'.imp_right (·.imp_right (·.imp_right (hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont)))
+  (pass_any (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦ by
+    rcases h' with h' | ⟨h' | h', -⟩ | h'
+    · exact .inl h'
+    · exact .inr (.inr (.inl h'))
+    · exact .inr (.inl h')
+    · exact .inr (.inr (.inr (hstop hc h.choose_spec.choose_spec.choose_spec.choose_spec.cont h')))
 
 end
 
 #guard_axioms head_any
 #guard_axioms pass_any
+#guard_axioms pass_ready
 #guard_axioms turns_serial
 
 end ProverX64V3Clmul.Execute.SegRun.Top.Serial

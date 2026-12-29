@@ -43,7 +43,7 @@ theorem finish_to_drops [Host] {k kt kc ka kd ks kk ko kr kg : Nat} {rt : Runtim
     (hpK : NativeRustcX64.Placed Execute.TraceRowsClosure02.code kk)
     (hpO : NativeRustcX64.Placed DropGlue.RunVec2.oCode ko) (hpR : NativeRustcX64.Placed DropGlue.RowSet.rsCode kr)
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg)
-    (hdk : DfKept) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd)
+    (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd)
     (hres : ReserveAllocFor coreReserveSym 200 8 rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 rt F.Sap) (hmal : MallocSpec rt F.Sap)
     (hres24 : ReserveAllocFor coreReserveSym 24 8 rt F.Sap) (htls : TlsGetAddrSpec rt F.Sap (F.tbs 0))
@@ -60,11 +60,11 @@ theorem finish_to_drops [Host] {k kt kc ka kd ks kk ko kr kg : Nat} {rt : Runtim
           RowSetIn st'.data.dmem F.rows (r.append (F.readParts m2)).toTables) ∧
         ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here rt σ2 l2 m2 d1 dS σ' hh pp m ∧ (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧
           BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE ∧ (F.C σ2 m2).StepsAl hh) st := by
-  refine (finish_to_ret hp hpT hpC hpA hpD hpS hpK hdk hd h208 hbud hres hcpy halloc hgrow hmal hres24 htls hplt hfree h hx hc hpcs
+  refine (finish_to_ret hp hpT hpC hpA hpD hpS hpK hd h208 hbud hres hcpy halloc hgrow hmal hres24 htls hplt hfree h hx hc hpcs
     hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, hF, hC, cl, hS, σE, l, hr⟩
   · exact .done _ (.inl h1)
-  exact (FinG.outs_end hp hfree (DropGlue.RunVec2.runVec2DropH_placed hpO hpR hpG hdk hfreeO hSf) hF hC.1 cl hS o e hx hc hr).mono
+  exact (FinG.outs_end hp hfree (DropGlue.RunVec2.runVec2DropH_placed hpO hpR hpG hfreeO hSf) hF hC.1 cl hS o e hx hc hr).mono
     fun st2 ⟨a, σ3, w, r, d1, dS, hh, H, s⟩ ↦ .inr ⟨σ1, l1, m1, σ2, l2, m2, b, σ', pp, m, σ3, l, hF, hC, a, w,
       fun r0 hwf hold ↦ r r0 _ hwf hold (H.partsRows hpcs), d1, dS, hh, H, s⟩
 

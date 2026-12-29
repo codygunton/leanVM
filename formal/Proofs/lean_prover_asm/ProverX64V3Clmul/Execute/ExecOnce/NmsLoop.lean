@@ -189,7 +189,7 @@ theorem id_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hN : NmsH c
 
 /-- **One name**: found, or new. -/
 theorem name_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
-    (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
+    (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hR : RhOk c Mb) (hW : WitOk c Mb we)
     (hN : NmsH c B Mb h part.1 pn) (hi : i < part.1.length)
     (hA : AtNms k c D nm82 g0 g1 B Mb h part we wit N0 x i (At73 h i) st) :
@@ -202,11 +202,11 @@ theorem name_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : Str
   have hcnt := hI.cnt
   have hsum := hI.sum
   rw [left_sum hi] at hsum
-  refine (name_look hp he hl hbcmp hdk hS hE hNm (fun d hd ↦ (hN.ref i hi d hd.1).2) hG h73 hXi hNG.g72 hNG.g74 hj
+  refine (name_look hp he hl hbcmp hS hE hNm (fun d hd ↦ (hN.ref i hi d hd.1).2) hG h73 hXi hNG.g72 hNG.g74 hj
     hA hA.p).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨hs, g2, hN2, hA2⟩ | ⟨w, hw, g2, hP, hA2⟩
   · -- a new name
-    refine (new_name hp he hl hrh hbcmp hdk hgs hgp (hR.mono fun _ hd ↦ hd.1) (hW.mono fun _ hd ↦ hd.1) hS (by omega) hs
+    refine (new_name hp he hl hrh hbcmp hgs hgp (hR.mono fun _ hd ↦ hd.1) (hW.mono fun _ hd ↦ hd.1) hS (by omega) hs
       hNm hXi hNG.g72 hNG.g74 hj ⟨hN2.new, hG.of fun q _ hq ↦ hN2.gh.keep q (by omega), hA2⟩).bind fun st2 h2 ↦
         h2.elim (fun h2 ↦ ?_) fun h2 ↦ .done _ (.inr h2)
     obtain ⟨H', en, g3, hen, hEn, hS3, hG3, hP3, hA3⟩ := h2
@@ -240,7 +240,7 @@ theorem name_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : Str
 
 /-- **The names from `i` on**, to 789. -/
 theorem names_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
-    (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
+    (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hR : RhOk c Mb) (hW : WitOk c Mb we)
     (hN : NmsH c B Mb h part.1 pn) : ∀ (r i : Nat) (st : MachineState), i < part.1.length → part.1.length ≤ i + r →
       AtNms k c D nm82 g0 g1 B Mb h part we wit N0 x i (At73 h i) st →
@@ -250,14 +250,14 @@ theorem names_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
   induction r with
   | zero => exact fun i st h1 h2 _ ↦ absurd h1 (by omega)
   | succ r ih =>
-    exact fun i st h1 h2 hA ↦ (name_step hp he hl hrh hbcmp hdk hgs hgp hR hW hN h1 hA).bind fun st1 h3 ↦ h3.elim
+    exact fun i st h1 h2 hA ↦ (name_step hp he hl hrh hbcmp hgs hgp hR hW hN h1 hA).bind fun st1 h3 ↦ h3.elim
       (fun h3 ↦ h3.elim (fun ⟨h4, hA'⟩ ↦ ih (i + 1) st1 h4 (by omega) hA') fun ⟨h4, hA'⟩ ↦ .done _ (.inl (h4 ▸ hA')))
       fun h3 ↦ .done _ (.inr h3)
 
 /-- **The names of a part**, from 595 to its ids (800), or an allocation failure. `R` are the function's blocks but the
 streams' buffers `H`, the names' and the ids'; `Mr` is what is left of `Mb` without the names' buffer. -/
 theorem names_all (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
-    (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
+    (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hR : RhOk c Mb)
     (hW : WitOk c Mb we) (hN : NmsH c (h.names.block 24 ++ R) Mb h part.1 pn) (hMr : HeldM c R Mr)
     (hbr : ∀ d, Mb d → Mr d) (hS : StrA c (h.names.block 24 ++ R) Mb H ss ps tm) (hE : EmpOk c H ss)
@@ -307,7 +307,7 @@ theorem names_all (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : Str
               rw [hid]
               exact List.perm_middle.mem_iff
             mem := ⟨⟨hP.mem.1, fun q hq ↦ absurd hq (Nat.not_lt_zero _)⟩, hP.mem.2⟩ } }⟩
-  refine (names_loop hp he hl hrh hbcmp hdk hgs hgp hR hW hN part.1.length 0 st hP.lt (Nat.le_add_left _ _) hA0).bind
+  refine (names_loop hp he hl hrh hbcmp hgs hgp hR hW hN part.1.length 0 st hP.lt (Nat.le_add_left _ _) hA0).bind
     fun st1 h1 ↦ h1.elim (fun h1 ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   obtain ⟨H', ss', ps', tm', ids, g2, hS2, hE2, hI2, hG2, hNG, -, hB⟩ := h1
   have hQ : PAft c g0 (H'.blocks ++ (g 72, 4 * part.1.length) :: (h.names.block 24 ++ R))

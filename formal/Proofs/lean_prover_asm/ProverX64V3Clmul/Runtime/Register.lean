@@ -295,7 +295,7 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Co
     exact (HoleKept.of_sameOutside hso fun q hq ↦ hst56.isSome_of_scratch le_rfl hq).trans hhk
 
 /-- **`register` meets its contract**, using `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`). -/
-theorem register_spec (hp : Placed code k) (_hdk : DfKept) {rt : Runtime} {S : Nat}
+theorem register_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hcxa : CxaThreadAtexitSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) :=
   fun m hm ↦ register_specR hp (C := X64.Conf.all) hcxa.toR σ m ⟨hm, .all⟩

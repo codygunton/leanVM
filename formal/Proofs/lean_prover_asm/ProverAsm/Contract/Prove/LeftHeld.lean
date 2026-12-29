@@ -343,7 +343,7 @@ own, from unmapped bytes, and from the blocks of the run and of the lanes, which
 
 `hZ`, `hbl`: the stack, the result and those blocks are off `M` and off the statics that a call reads. -/
 theorem prove_head_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hR : ReadyAt σ tb cell off M m) (hZ : ∀ q, HeadZ S m q → ¬ M q ∧ ¬ ReadyByte q)
@@ -352,7 +352,7 @@ theorem prove_head_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
       RtAt rt σ' st.data.dmem ∧ SameThreads σ σ' ∧ RunSeg (HeadZ S m) σ m σ' st.data ∧
       ∀ p, σ'.own p → Source σ m (· ∈ ebl ++ kbl) p) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
-  refine (head_spec hp hp2 hdk hS hfree hH).mono fun st hst ↦ ?_
+  refine (head_spec hp hp2 hS hfree hH).mono fun st hst ↦ ?_
   rcases hst with ⟨hu, -, -⟩ | ⟨-, hpc, -, σ', hE, -⟩
   · exact absurd (List.length_eq_zero_iff.mp (hlen.symm.trans hu)) hne
   have hF : ∀ b ∈ a.all B m.dmem (reg m .rdx), b ∈ ebl ++ kbl ∧ b ∈ σ.live := fun b hb ↦
@@ -405,7 +405,7 @@ given nothing. The blocks of the layout are live there: the code from 112 frees 
 
 `hlo` is `layout_of`'s contract at the runtime `leftRt`. `hu`: the run has no unconstrained reads. -/
 theorem layoutErr_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : ∀ d, At69 m d → LayoutOfSpec (leftRt rt σ d) Sl) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
@@ -417,7 +417,7 @@ theorem layoutErr_left (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.cod
         RunSeg (HeadZ S m) σ m σ' st.data ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∨ AtStop st)
       ⟨m, Host.addrOf k⟩ := by
   obtain ⟨a, B, hH, hlen, -⟩ := headPre_of hX h
-  refine Eventually.bind (head_spec hp hp2 hdk hS hfree hH) fun st hst ↦ ?_
+  refine Eventually.bind (head_spec hp hp2 hS hfree hH) fun st hst ↦ ?_
   rcases hst with ⟨-, hpc, hA⟩ | ⟨h0, -⟩
   swap
   · exact absurd (hlen.trans (by rw [hu]; rfl)) h0

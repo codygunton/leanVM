@@ -270,7 +270,7 @@ theorem prove_execution_to_ood_shared {k : Nat} {S : Nat}
     (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem)
     (hP : ProverAsm.Commit.X64.Absorb.CodePlaced ProverAsm.Commit.X64.Keep.commitCode)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl)
     (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
@@ -295,7 +295,7 @@ theorem prove_execution_to_ood_shared {k : Nat} {S : Nat}
         ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm
   exact ⟨T, pool, wp, sc, hW, prove_execution_to_ood_warm (C := C)
-      hP hW hT hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hSl hlo
+      hP hW hT hpre.1.1.1.2.2.1 hp hp2 hSf hfree hSl hlo
     hX (hbuild T pool wp sc) (hargs T pool wp sc) hc hw hR hSw hS hbc hpre hL hM⟩
 
 end

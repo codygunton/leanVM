@@ -193,7 +193,6 @@ theorem AllocGo.callee (hS : CallIn S R W m rest S' R' W' m')
     | tls h pc idx nw k =>
       exact .tls (hcall h) pc (fun q hq ↦ hS.rd q (idx q hq)) nw fun st' h1 h2 ↦
         go cs st' (hf1.back h.sub none h1 hf1.off) (k st' (h1.callee hS) h2)
-    | cxa h pc k => exact .cxa (hcall h) pc fun st' h1 ↦ go cs st' (hf1.back h.sub none h1 hf1.off) (k st' (h1.callee hS))
     | malloc h pc pos k =>
       refine .malloc (hcall h) pc pos fun st' bs' h1 h2 ↦ ?_
       rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩
@@ -206,12 +205,6 @@ theorem AllocGo.callee (hS : CallIn S R W m rest S' R' W' m')
       · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs ⟨h1.callee hS, .inl ⟨h2, rfl⟩⟩)
       · exact go (_ :: cs) st' (hf1.back h.sub none h1 (Framed.off_cons hf1.off h2))
           (k st' _ ⟨h1.callee hS, .inr ⟨h2.callee hS, h3, h4, rfl⟩⟩)
-    | memalign h pc al pos nw out k =>
-      refine .memalign (hcall h) pc al pos nw (fun q hq ↦ ⟨hS.wr_in (out q hq).1, (out q hq).2⟩) fun st' bs' h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
-      · exact go cs st' (hf1.back h.sub (fun q hq ↦ (out q hq).1) h1 hf1.off) (k st' cs (h1.callee hS) (.inl ⟨h2, rfl⟩))
-      · exact go (_ :: cs) st' (hf1.back h.sub (fun q hq ↦ (out q hq).1) h1 (Framed.off_cons hf1.off h4))
-          (k st' _ (h1.callee hS) (.inr ⟨h2, p, h3, h4.callee hS, h5, rfl⟩))
     | @free S₀ h pc b mem arg k =>
       refine .free (hcall h) pc (List.mem_append_left _ mem) arg fun st' h1 ↦ ?_
       rw [List.erase_append_left _ mem] at h1 ⊢

@@ -41,9 +41,9 @@ theorem EvCallees.of_lib (hp : MemFnsPlaced) (hc : LibSpecs c.rt S0) (hS : S0 �
 
 /-- **The callees that give an error's block back.** -/
 theorem EvDrops.of_lib {k : Nat} (hp : Placed ProverX64V3Clmul.Execute.ExecuteExecErrorResult2.code k)
-    (hdk : DfKept) (hc : LibSpecs c.rt S0) (hS : S0 ≤ c.S) : EvDrops c :=
+    (hc : LibSpecs c.rt S0) (hS : S0 ≤ c.S) : EvDrops c :=
   ⟨hc.free.up (by omega),
-    DropGlue.ExecResult.execResultDropH_spec hp hdk hc.free (by show S0 + 16 ≤ c.S + 2688; omega)⟩
+    DropGlue.ExecResult.execResultDropH_spec hp hc.free (by show S0 + 16 ≤ c.S + 2688; omega)⟩
 
 end
 

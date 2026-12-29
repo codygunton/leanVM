@@ -89,7 +89,6 @@ structure C0 [Host] (k : Nat) (rt : Runtime) (S Sf : Nat) (σ : RtState) (a : Bi
   V : Pre hF rt S σ (objs a) (cb m0 a) m0
   P : Pushed hF rt S σ m0 mp
   hp : Placed code k
-  hdk : DfKept
   hfree : FreeSpec rt Sf
   hSf : Sf ≤ S
   tab : HintsTableOk m0.dmem (hA a)

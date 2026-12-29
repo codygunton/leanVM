@@ -217,7 +217,7 @@ theorem cNone_eval {R base : BitVec 64} {L : Nat} {m : MachineData} {rs : List (
 
 /-- **The count pass's head** (`L608`, `3849`): `IN_TASK` cleared; the buffer of the count arrays'
 addresses allocated (none for no output) and filled, to `L636` (`CHead`); or `handle_alloc_error`. -/
-theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S Sa : Nat}
+theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code k) {rt : Runtime} {S Sa : Nat}
     (halloc : RustAllocSpec rt Sa) {R it cell base rs tot : BitVec 64} {seg : Nat → BitVec 64}
     {L P T : Nat} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} (h : CntSite rt S Sa R it cell base rs tot seg L P T σ tbs off lines d)
@@ -227,9 +227,6 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
   subst hd
   have hF := h.frame
   have hsa := h.sa
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ Stp st' ∨
-    (st'.data.df = false → CHead k rt Sa R it base L σ st.data.dmem st st')) ?_).mono
-      fun s ⟨hs, hsdf⟩ ↦ hs.imp id fun hc ↦ hc (hsdf.trans hdf)
   have hfm : Mapped st.data.dmem (R - 8#64) 2456 := fun i hi ↦ (h.lowOk _ (hF.frame_stk hi)).1
   have hfnw : NoWrap (R - 8#64) 2456 := by
     have := hF.fb; have := hF.hi; unfold NoWrap; omega
@@ -283,8 +280,8 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
         rfl (by decide) (by decide)
       rwa [BitVec.add_zero] at this
     have hax : reg st1.data .rax = 8#64 := (hm'.regs .rax _ hax0).trans rfl
-    refine .done _ (.inr fun hdf1 ↦ ⟨hpc1, (hm'.regs .rcx _ hcx0).trans rfl,
-      (hm'.regs .rsp _ hs0).trans (renv_rsp hrsp).symm |>.trans hrsp, hdf1,
+    refine .done _ (.inr ⟨hpc1, (hm'.regs .rcx _ hcx0).trans rfl,
+      (hm'.regs .rsp _ hs0).trans (renv_rsp hrsp).symm |>.trans hrsp, hm'.df.trans hdf,
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hk0 hr, σ, st1.data.dmem, ?_, ?_⟩)
     · exact ⟨RtAt.of_same h.rt hk hso hwOwn hwGot, fun _ h ↦ .inl h, ⟨rfl, rfl⟩, fun _ h ↦ h, .inl rfl, fun q _ hq ↦ hk q hq,
         fun q _ _ hq _ _ ↦ hso q hq, hit0, fun _ h ↦ .inl h⟩
@@ -343,7 +340,7 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
         exact h.got l hl i hi (wakeSt_stk hF hsa hq)
     refine call_leaf (env := env) hpc1 (halloc σ)
       ⟨hpre, by rw [hdi]; omega, ⟨3, by rw [hsi]⟩, hm'.df.trans hdf⟩ ?_
-    rintro st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres, -⟩, -⟩
+    rintro st2 hpc2 hrsp2 ⟨⟨σ', hpost, hres, -⟩, hdf2⟩
     rw [hdi] at hres
     obtain ⟨hsv, hinv2, hla2, hso2, hown2, hgs2, hth2⟩ := hpost
     have hk12 : KeptOff (σ.own ·) st1.data.dmem st2.data.dmem := fun q hn hq ↦ hsv.2 q (fun h ↦ h.elim hn id) hq
@@ -437,11 +434,11 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
         hfw (by decide) (by decide) h.wIt⟩
     refine (copy_spec (Stp := Stp) hp (hpc2.trans rfl) hrsp2' (Nat.pos_of_ne_zero hL0) hctx hfm2 hfnw
       (hfw (by decide) (by decide) h.wL) (hfw (by decide) (by decide) h.wBase) hL55).mono
-      fun s hs ↦ hs.imp id fun ⟨hb0, hce⟩ hdfs ↦ ?_
+      fun s hs ↦ hs.imp id fun ⟨hb0, hce⟩ ↦ ?_
     unfold CopyEnd at hce
-    obtain ⟨hpcs, hax, hcx, hrsps, hcop, hregs, -⟩ := hce
+    obtain ⟨hpcs, hax, hcx, hrsps, hcop, hregs, hdfs⟩ := hce
     obtain ⟨-, hhand, -, hlive⟩ := hres.resolve_left fun h' ↦ hb0 h'.1
-    refine ⟨hpcs, hcx, hrsps, hdfs, fun r hr ↦ ?_, σ', st2.data.dmem, ?_, by rw [hax]; exact hcop⟩
+    refine ⟨hpcs, hcx, hrsps, hdfs.trans hdf2, fun r hr ↦ ?_, σ', st2.data.dmem, ?_, by rw [hax]; exact hcop⟩
     · have hcs : calleeSaved r = true := by
         simp only [copyKeep, List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl

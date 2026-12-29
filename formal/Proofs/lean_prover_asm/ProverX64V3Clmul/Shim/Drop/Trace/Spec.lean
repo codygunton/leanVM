@@ -6,6 +6,7 @@ public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
+import ProverX64V3Clmul.Runtime.DfWalk
 
 /-!
 # `drop_glue::<Trace>` meets `DropTraceSpec` (x86-64)
@@ -494,7 +495,7 @@ end
 /-! ## The chunks' loop, a row, the rows, the end -/
 
 section
-variable {C : TCode} (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+variable {C : TCode} (hC : Facts C) (hp : Placed C.code k) (hfree : FreeSpec rt Sf)
   (hSf : Sf ≤ S) (V : Pre tF rt S σ (tObj m0) (runAll B m0.dmem (reg m0 .rdi)) m0) (P : Pushed tF rt S σ m0 mp)
   (hok : RowsOk B m0.dmem (reg m0 .rdi))
 
@@ -557,7 +558,7 @@ theorem _root_.ProverX64V3Clmul.Shim.Drop.Pre.chunk_within (V : Pre tF rt S σ (
   have hle := hok.2 j hj (by omega)
   exact within_add (V.blk hob).2.2 (by omega) (by decide)
 
-include hC hp hdk hfree hSf V P hok in
+include hC hp hfree hSf V P hok in
 /-- **The chunks' loop of row `j`**, from chunk `i` on: every chunk's buffer given back. -/
 theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 .rdi) j) - i = n →
     LoopInv B rt S σ m0 mp j i st → st.pc = Host.addrOf (k + (rs j + 13)) →
@@ -582,7 +583,7 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
     intro st5 I5 h12 h13 h14 h15 hpc5
     obtain ⟨S', x, hx, rfl, hmem, hsame, h15', h12'⟩ := hinc
     have hm := match_n (m0 := m0) I5.tail.rsp
-    refine I5.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.nEnv_wf (I5.tail.kept P)) hm rfl hmem
+    refine I5.tail.test (sl_in hp (by omega) (by decide)) hx (V.nEnv_wf (I5.tail.kept P)) hm rfl hmem
       (hsame .rsp (by simp)) hpc5 fun st6 B6 hm6 _ hpc6 ↦ ?_
     have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r13, .r14], st6.data.regs.get64 r = st5.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm hm6 hsame hr
@@ -634,7 +635,7 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
   have hm := match_l (m0 := m0) (ret := 0) L.tail.rsp L.r12 L.r13
   have hcap0 := L.lload V P hob hobd' hc (o := 0) (by decide) 0
   rw [show off (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) 0 = (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) from BitVec.add_zero (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i))] at hcap0
-  refine L.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.lEnv_wf (L.tail.kept P) hob hobd' hc 0) hm rfl hmem
+  refine L.tail.test (sl_in hp (by omega) (by decide)) hx (V.lEnv_wf (L.tail.kept P) hob hobd' hc 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ lRegs, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
   have I1 : Inv B rt S σ m0 mp ((runRows B m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk B m0.dmem (ra (reg m0 .rdi) j))) i) st1 :=
@@ -663,13 +664,13 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
     have hdv : (Sym.load 1 8 8).eval (lEnv m0 st1.data (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i))
         (Host.addrOf (k + (rs j + 16) + (sl C.code (rs j + 16) 2).length)).toBitVec) = b.1 :=
       I1.lload V P hob hobd' hc (o := 8) (by decide) _
-    refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.lEnv_wf (B1.kept P) hob hobd' hc _) rfl
+    refine B1.call V P hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.lEnv_wf (B1.kept P) hob hobd' hc _) rfl
       hm1' rfl rfl hmem' hrsp' hkeep' hrdi' hdv (addr_eq hpc1 (by omega)) hpb fun st3 B3 hpc3 hsv3 _ ↦ ?_
     have kc : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
       (hsv3 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
     obtain ⟨S3, x3, hx3, rfl, hmem3, hsame3⟩ := hjmp
     have hm3 := match_n (m0 := m0) B3.rsp
-    refine B3.jump hdk (sl_in hp (by omega) (by decide)) hx3 (V.nEnv_wf (B3.kept P)) hm3 rfl hmem3
+    refine B3.jump (sl_in hp (by omega) (by decide)) hx3 (V.nEnv_wf (B3.kept P)) hm3 rfl hmem3
       (hsame3 .rsp (by simp)) (addr_eq hpc3 (by rw [sl_len (by omega)]; omega)) fun st4 B4 hm4 _ hpc4 ↦ ?_
     have k4 : ∀ r, calleeSaved r = true → st4.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
       (kept_of_same hm3 hm4 hsame3 (by cases r <;> simp_all [calleeSaved, lRegs])).trans (kc r hr)
@@ -677,7 +678,7 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
       ((k4 .r12 rfl).trans L.r12) ((k4 .r13 rfl).trans L.r13) ((k4 .r14 rfl).trans L.r14) ((k4 .r15 rfl).trans L.r15)
       (by rw [hpc4]; exact hp.label l9)
 
-include hC hp hdk hfree hSf V P in
+include hC hp hfree hSf V P in
 /-- **The end of row `j`** (`+19`): its chunks' `Vec`'s buffer given back, on to the next row. -/
 theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone B rt S σ m0 mp k j st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
@@ -689,7 +690,7 @@ theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone B 
   have hm := I.match_t V P 0
   have hcap : (tEnv m0 st.data 0).load 1 (ro j) 8 = BitVec.ofNat 64 (wordOf m0.dmem (ra (reg m0 .rdi) j) 8) :=
     I.tload V P (o := ro j) (by unfold ro; omega) 0
-  refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r14], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -710,7 +711,7 @@ theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone B 
       have := runRows_pfx (B := B) (d := m0.dmem) (T := (reg m0 .rdi)) hj
       rwa [rowRun, hown, ← List.append_assoc] at this
     obtain ⟨S'', x', hx', rfl, hmem', hrsp', hkeep', hrdi'⟩ := hocall
-    refine B1.call V P hdk hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.tEnv_wf (B1.kept P) _) rfl
+    refine B1.call V P hSf hfree (sl_in hp (by omega) (by decide)) hx' (V.tEnv_wf (B1.kept P) _) rfl
       (I1.match_t V P _) rfl rfl hmem' hrsp' hkeep' hrdi'
       (by show st1.data.regs.get64 .r14 = ob.1; exact (kp .r14 (by simp)).trans h14) (addr_eq hpc1 (by omega)) hpb
       fun st3 B3 hpc3 hsv3 _ ↦ .done _ ⟨?_, ?_, (hsv3 .rbx rfl).trans I1.rbx, (hsv3 .rbp rfl).trans I1.rbp⟩
@@ -718,7 +719,7 @@ theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone B 
     · rw [hrow, rowRun, hown, ← List.append_assoc]
       exact B3
 
-include hC hp hdk hfree hSf V P hok in
+include hC hp hfree hSf V P hok in
 /-- **Row `j`**, from its head's branch: its chunks' and their `Vec`'s buffers given back. -/
 theorem row_spec {j : Nat} (hj : j < 6) (st : MachineState)
     (I : Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) j) st)
@@ -731,17 +732,17 @@ theorem row_spec {j : Nat} (hj : j < 6) (st : MachineState)
   obtain ⟨hlen, -, l13, -, -, -, hsetup, -, -, -, -, -, -⟩ := hC.1 j hj
   by_cases hz : ncOf m0.dmem (ra (reg m0 .rdi) j) = 0
   · simp only [hz, ↓reduceIte] at hpc
-    refine outer_spec hC hp hdk hfree hSf V P hj st ⟨hpc, ?_, h14⟩
+    refine outer_spec hC hp hfree hSf V P hj st ⟨hpc, ?_, h14⟩
     rw [hz, upTo_zero, List.append_nil]
     exact I
   · simp only [hz, ↓reduceIte] at hpc
     obtain ⟨S', x, hx, rfl, hmem, hsame, h12', h13'⟩ := hsetup
     have hm := I.match_t V P 0
-    refine I.tail.jump hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
+    refine I.tail.jump (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
       (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
     have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp, .r14, .r15], st1.data.regs.get64 r = st.data.regs.get64 r :=
       fun r hr ↦ kept_of_same hm hm1 hsame hr
-    refine Eventually.bind (loop_spec hC hp hdk hfree hSf V P hok hj _ 0 st1 rfl
+    refine Eventually.bind (loop_spec hC hp hfree hSf V P hok hj _ 0 st1 rfl
       { toInv := ⟨by rw [upTo_zero, List.append_nil]; exact B1, (kp .rbx (by simp)).trans I.rbx,
           (kp .rbp (by simp)).trans I.rbp⟩
         r12 := by
@@ -755,9 +756,9 @@ theorem row_spec {j : Nat} (hj : j < 6) (st : MachineState)
         r14 := (kp .r14 (by simp)).trans h14
         r15 := (kp .r15 (by simp)).trans h15
         il := Nat.pos_of_ne_zero hz } (by rw [hpc1]; exact hp.label l13))
-      fun st2 h2 ↦ outer_spec hC hp hdk hfree hSf V P hj st2 h2
+      fun st2 h2 ↦ outer_spec hC hp hfree hSf V P hj st2 h2
 
-include hC hp hdk hfree hSf V P hok in
+include hC hp hfree hSf V P hok in
 /-- **Rows `j` to `5`**, from row `j`'s head (`0 < j`). -/
 theorem rows_spec : ∀ n j st, 6 - j = n → 0 < j → j ≤ 6 →
     Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) j) st → st.pc = Host.addrOf (k + rs j) →
@@ -780,12 +781,12 @@ theorem rows_spec : ∀ n j st, 6 - j = n → 0 < j → j ≤ 6 →
     rw [I.tload V P (o := ro j + 8) (by unfold ro; omega) 0, cpOf, ra, off, off, add_add_ofNat]
   have e16 : (tEnv m0 st.data 0).load 1 (ro j + 16) 8 = BitVec.ofNat 64 (ncOf m0.dmem (ra (reg m0 .rdi) j)) := by
     rw [I.tload V P (o := ro j + 16) (by unfold ro; omega) 0, ncOf, ra, off, off, add_add_ofNat]
-  refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
   rw [tz_eval e16 (hok.1 j hj).2, sl_len (by omega)] at hpc1
-  refine Eventually.bind (row_spec hC hp hdk hfree hSf V P hok hj st1
+  refine Eventually.bind (row_spec hC hp hfree hSf V P hok hj st1
     ⟨B1, (kp .rbx (by simp)).trans I.rbx, (kp .rbp (by simp)).trans I.rbp⟩
     (by rw [hm1.regs .r14 _ h14']; exact e8) (by rw [hm1.regs .r15 _ h15']; exact e16) ?_)
     fun st2 ⟨hpc2, I2⟩ ↦ ih (j + 1) st2 (by omega) (by omega) (by omega) I2
@@ -796,7 +797,7 @@ theorem rows_spec : ∀ n j st, 6 - j = n → 0 < j → j ≤ 6 →
     exact hp.label l19
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc]
 
-include hC hp hdk hfree hSf V P in
+include hC hp hfree hSf V P in
 /-- **The end** (`150`): the bytecode counts' buffer given back by a tail call of `free`, or the
 return. -/
 theorem end_spec (st : MachineState) (I : Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) 6) st)
@@ -805,7 +806,7 @@ theorem end_spec (st : MachineState) (I : Inv B rt S σ m0 mp (runRows B m0.dmem
   obtain ⟨hlen, -, l160, -, htest, hcall, hret⟩ := hC.2
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := htest
   have hm := I.match_t V P 0
-  refine I.tail.test hdk (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (sl_in hp (by omega) (by decide)) hx (V.tEnv_wf (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm1 hsame hr
@@ -830,7 +831,7 @@ theorem end_spec (st : MachineState) (I : Inv B rt S σ m0 mp (runRows B m0.dmem
     have B1' := B1
     rw [hall] at B1'
     obtain ⟨SR, xR, hxR, rfl, hmemR, hrspR, hsvR, hbpR⟩ := hret
-    exact ret_done V P hdk B1' (rest := [((reg m0 .rdi), 208), (gotAddr "free", 8)]) (sl_in hp (by omega) (by decide)) hxR
+    exact ret_done V P B1' (rest := [((reg m0 .rdi), 208), (gotAddr "free", 8)]) (sl_in hp (by omega) (by decide)) hxR
       (V.tEnv_wf (B1.kept P) 0) (I1.match_t V P 0) hmemR hrspR hsvR (hcov hbpR) (by rw [hpc1]; exact hp.label l160)
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [sl_len (by omega)] at hpc1
@@ -838,7 +839,7 @@ theorem end_spec (st : MachineState) (I : Inv B rt S σ m0 mp (runRows B m0.dmem
     have hall : runRows B m0.dmem (reg m0 .rdi) 6 ++ [(BitVec.ofNat 64 (wordOf m0.dmem (off (off (reg m0 .rdi) 192) 8) 8),
         B (BitVec.ofNat 64 (wordOf m0.dmem (off (off (reg m0 .rdi) 192) 8) 8)))] = runAll B m0.dmem (reg m0 .rdi) := by
       rw [runAll, ownedS_ne hz]
-    refine free_done V P hdk hSf hfree hall B1 (rest := [((reg m0 .rdi), 208), (gotAddr "free", 8)])
+    refine free_done V P hSf hfree hall B1 (rest := [((reg m0 .rdi), 208), (gotAddr "free", 8)])
       (sl_in hp (by omega) (by decide)) hxC (V.tEnv_wf (B1.kept P) 0) (I1.match_t V P 0) hmemC hrspC hsvC
       (hcov hbpC) hrdiC ?_ hpc1
     show (tEnv m0 st1.data 0).load 1 200 8 = _
@@ -853,7 +854,7 @@ variable {C : TCode}
 
 /-- **The walk**: from the entry, a `TCode` whose blocks run as `Facts` says, placed at `k`, frees the
 trace's blocks (`runAll B`) and returns, using `free`'s contract with `Sf ≤ S` bytes of stack. -/
-theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (V : Pre tF rt S σ (tObj m0) (runAll B m0.dmem (reg m0 .rdi)) m0) (hok : RowsOk B m0.dmem (reg m0 .rdi)) :
     Eventually (step1 Host.exe) (Done tF rt S σ (runAll B m0.dmem (reg m0 .rdi)) m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨hlen, l0, -, hent, -, -, -⟩ := hC.2
@@ -883,7 +884,7 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
   have e16 : env0.load 1 16 8 = BitVec.ofNat 64 (ncOf m0.dmem (ra (reg m0 .rdi) 0)) := by
     rw [ra_zero]
     exact LibcWitness.load_of_wordAt ⟨hW16.1.1, rfl⟩
-  refine df_then hdk (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
+  refine block_then hm0 (exec_then (R := fun st ↦ Match env0 S1 st.data ∧
       PcOk env0 (.cond (tz 16) (C.lbl 5)) (Host.addrOf (k + 0 + (sl C.code 0 11).length)) st)
     (sl_in hp (by omega) (by decide)) hx hwf (fun _ h ↦ by cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -893,10 +894,10 @@ theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : 
       by rw [hm1.regs .rbx _ hrbx1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (hok.1 0 (by decide)).2, sl_len (by omega)] at hpc1
-  refine Eventually.bind (row_spec hC hp hdk hfree hSf V P hok (j := 0) (by decide) st1 I0
+  refine Eventually.bind (row_spec hC hp hfree hSf V P hok (j := 0) (by decide) st1 I0
     (by rw [hm1.regs .r14 _ h14']; exact e8) (by rw [hm1.regs .r15 _ h15']; exact e16) ?_)
-    fun st2 ⟨hpc2, I2⟩ ↦ Eventually.bind (rows_spec hC hp hdk hfree hSf V P hok _ 1 st2 rfl (by decide)
-      (by decide) I2 hpc2) fun st3 ⟨hpc3, I3⟩ ↦ end_spec hC hp hdk hfree hSf V P st3 I3 hpc3
+    fun st2 ⟨hpc2, I2⟩ ↦ Eventually.bind (rows_spec hC hp hfree hSf V P hok _ 1 st2 rfl (by decide)
+      (by decide) I2 hpc2) fun st3 ⟨hpc3, I3⟩ ↦ end_spec hC hp hfree hSf V P st3 I3 hpc3
   rw [hpc1]
   by_cases hz : ncOf m0.dmem (ra (reg m0 .rdi) 0) = 0
   · simp only [hz, decide_true, ↓reduceIte]
@@ -997,12 +998,12 @@ theorem post_of {S : Nat} (hS : 48 ≤ S) {m' : MachineData} (hpre : DropTracePr
 
 /-- **`drop_glue::<Trace>` meets its contract**, for a `TCode` whose blocks run as `Facts` says,
 placed at `k`, using `free`'s contract with `Sf ≤ S - 48` bytes of stack. -/
-theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hdk : DfKept) (hfree : FreeSpec rt Sf)
+theorem drop_spec (hC : Facts C) (hp : Placed C.code k) (hfree : FreeSpec rt Sf)
     (hS : Sf + 48 ≤ S) (σ : RtState) :
     Spec (Kraken.label! C.entry) (DropTracePre rt S σ) (DropTracePost rt S σ) := by
   intro m0 hpre
   rw [hp.label hC.2.2.1]
-  exact Eventually.bind (walk_spec hC hp hdk hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
+  exact Eventually.bind (walk_spec hC hp hfree (by omega) (pre_of (by omega) hpre) (rowsOk_szM hpre))
     fun st h ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := h.spec
       exact .done _ ⟨hpc, hrsp, post_of (by omega) hpre hpost h.2.2.2⟩
@@ -1021,17 +1022,17 @@ theorem specOrStop_of {entry : Int64} {Pr : MachineData → Prop} {Q : MachineDa
   fun m hm ↦ Eventually.bind (h m hm) fun _ hs ↦ .done _ (.inl hs)
 
 /-- **`drop_glue::<Trace>` meets `DropTraceSpec`**, placed at `k` as `Execute.TraceTraceTrace`. -/
-theorem dropTrace_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k) (hdk : DfKept)
+theorem dropTrace_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code k)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) : DropTraceSpec rt S :=
-  fun σ ↦ specOrStop_of (drop_spec (C := code1) facts1 hp hdk hfree hS σ)
+  fun σ ↦ specOrStop_of (drop_spec (C := code1) facts1 hp hfree hS σ)
 
 /-- **`drop_glue::<Trace>`'s second copy**, `Execute.TraceTraceTrace2`, meets the same contract at its
 entry. -/
-theorem dropTrace2_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k) (hdk : DfKept)
+theorem dropTrace2_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.code k)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) (σ : RtState) :
     SpecOrStop (Kraken.label! ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel) (DropTracePre rt S σ)
       (DropTracePost rt S σ) :=
-  specOrStop_of (drop_spec (C := code2) facts2 hp hdk hfree hS σ)
+  specOrStop_of (drop_spec (C := code2) facts2 hp hfree hS σ)
 
 end
 

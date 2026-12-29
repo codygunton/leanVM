@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.SegCall1229
 public import ProverX64V3Clmul.Execute.ExecOnce.PartsRun
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Dispatch
+public import ProverAsm.Runtime.X64.BcmpDf
 import ProverX64V3Clmul.Execute.ExecOnce.CallState
 import ProverX64V3Clmul.Execute.ExecOnce.PartsLen
 import ProverX64V3Clmul.Execute.ExecOnce.ListsFrom
@@ -36,8 +37,7 @@ open LeanVM.Parameters (E)
 /-- **The contracts of the callees between the dispatch and the interpreter's call.** -/
 structure OnceLib [Host] (rt : Runtime) (S : Nat) : Prop where
   rehash : StrRehashSpec rt S
-  bcmp : BcmpSpec S
-  df : DfKept
+  bcmp : BcmpSpecDf S
   streams : GrowOneSpecForAlloc blockGrowOneSym 40 8 rt S
   pops : GrowOneSpecForAlloc usizeGrowOneSym 8 8 rt S
   free : FreeSpec rt S
@@ -145,7 +145,7 @@ theorem calls_of_381 (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
   have hK := hmFold_fits (nc := cp.prog.size) hcnt
   have hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ (fun _ : BitVec 64 ↦ False) (a + BitVec.ofNat 64 i) :=
     fun _ _ _ _ _ ↦ id
-  refine (plan_run hpl hS.entry hl hS.loop hN L.rehash L.bcmp L.df L.streams L.pops L.free L.malloc hcnt (by omega) wit
+  refine (plan_run hpl hS.entry hl hS.loop hN L.rehash L.bcmp L.streams L.pops L.free L.malloc hcnt (by omega) wit
     hx hP).bind fun s1 h1 ↦ ?_
   rcases h1 with ⟨pn, hp, h1⟩ | h1
   rotate_left

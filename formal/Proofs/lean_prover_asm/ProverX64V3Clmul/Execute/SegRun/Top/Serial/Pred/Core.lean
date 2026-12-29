@@ -101,7 +101,8 @@ theorem PCore.wrote (h : PCore c w es bl own tb σ d) (hL : Layout c)
     fun p hp ↦ hp.imp_right fun ⟨b, hb, hin⟩ ↦
       ⟨b, List.mem_append_right _ (List.mem_append_right _ (hws b hb)), hin⟩
   have hs' := h.sofar.write hW hso hk
-  exact ⟨hs', h.apart, h.site.write hL h.sofar hs' hW hso hk h64,
+  exact ⟨hs', h.apart, h.site.write hL h.sofar hs' hW (fun p hp hq ↦ hp.elim (fun hp ↦ (h.sofar.mem_byte hL hq).1.2 (scratchRet_of_scratch hp))
+      fun ⟨b, hb, hin⟩ ↦ (h.sofar.mem_byte hL hq).2 b (List.mem_append_right _ (hws b hb)) hin) hso hk h64,
     h.going.step hL h.sofar h.apart hws
       (fun p hp hw ↦ hso p fun hc ↦ hc.elim (fun hc ↦ hp.2 (scratchRet_of_scratch hc)) hw)
       (fun p hp ↦ .inl hp) (fun b hb ↦ .inl hb) fun b hb ↦ (h.sofar.apart.2.2 b hb).2.2.2.2.1⟩
@@ -232,7 +233,7 @@ theorem PCore.swap (h : PCore c w es bl (L1 ++ (bs ++ L2)) tb σ m.dmem) (hpre :
           (Prep.win_stack hso (a := 64 + i) (n := 1) (by omega) (self1 _))) (inRange_off0 hi)
   have hsi' := (h.site.sub (lv' := bs ++ (bl ++ L1 ++ L2)) fun b hb ↦ by
     simp only [List.mem_append] at hb ⊢; tauto).swapT hL hsoP hso' hsc hGw (fun _ ↦ rfl) hpost hgift hnew'
-      hswap' h64
+      hswap' h64 (.of_same fun q hq ↦ hsame q (hso.mem_byte hL hq).1 fun ⟨b, hb, hin⟩ ↦ (hso.mem_byte hL hq).2 b (List.mem_append_right _ (hbo b hb)) hin)
   have hmem : ∀ b, b ∈ bl ++ (L1 ++ (nb ++ L2)) ↔ b ∈ (bl ++ L1 ++ L2) ++ nb := fun b ↦ by
     simp only [List.mem_append]; tauto
   have hs2 : Sofar c σ' (bl ++ (L1 ++ (nb ++ L2))) tb m'.dmem := Merge.Sofar.congr hso' hmem

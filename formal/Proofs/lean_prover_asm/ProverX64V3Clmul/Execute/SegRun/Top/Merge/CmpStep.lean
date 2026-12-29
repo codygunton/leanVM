@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.HeapBaseRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndWords
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopBStep
+public import ProverAsm.Runtime.X64.BcmpDf
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): `start_of(r) == end`, from `cCmp` to `cBcmp`
@@ -20,7 +21,7 @@ call's stack (`limC`, the callee's scratch stack), off the frame's words the fac
   (`failBP_failB`); `BcmpP` at `cBcmp`: `BlkP` and EAX zero exactly when `StartOk` holds;
 - `cmp_fail`, `cmp_call`: a failed check's leaf, the call's; `cmp_walk`: the step.
 
-`bcmp`'s contract (`BcmpSpec`) does not state the direction flag: `DfKept` keeps it (`spec_dfm`).
+`bcmp`'s contract is taken with the direction flag (`BcmpSpecDf`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Merge
@@ -66,12 +67,6 @@ theorem wordAt4_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 v) 
   exact (wordOf_lt_pow _ _ _).trans_eq (by norm_num)
 
 end
-
-/-- A contract keeps its precondition's direction flag on a host whose steps keep it. -/
-theorem spec_dfm [Host] (hdk : DfKept) {l : Int64} {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (h : Spec l Pc Qc) :
-    Spec l Pc (fun m m' ↦ Qc m m' ∧ m'.df = m.df) := fun m hm ↦
-  (Eventually.dfKept hdk (h m hm)).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h1, h2, h3, h4⟩
 
 section
 
@@ -384,7 +379,7 @@ theorem cmp_endW [ObPin] {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c 
 counts agree), from `cCmp` (`CmpBP`): it returns to `cBcmp` with `BcmpP`. EAX is zero exactly when
 `B`'s `8 len` bytes (the streams' cursors, `BFill`) and `A`'s (`start(b)`'s, `AEnd`) are equal
 (`startIs_bytes`); `bcmp` writes only its scratch stack, off the frame and the blocks. -/
-theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept)
+theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpecDf (c.S + WalkMem.walkFrame))
     {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st st1 : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) (hm : Match (cCmp.envAt c.k g st.data) wCmp.S3 st1.data)
@@ -464,7 +459,7 @@ theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFram
   have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
     hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
   refine (At2.call (B := cBcmp) (P' := BcmpP c s t yp p n j es' bl own tb lines) (H' := NoH) hA hm
-    hpc (spec_dfm hdk hbc) hPc rfl (σ := []) (res := []) (resM := []) (p := 14)
+    hpc hbc ⟨hPc, hm.df.trans hdf⟩ rfl (σ := []) (res := []) (resM := []) (p := 14)
     (lim := Serial.writable) (clim := []) (cp := [])
     (Rc := scratch st1.data (c.S + WalkMem.walkFrame)) wCmp_edges.2.2.2
     fun st2 ⟨⟨hiff, hso2, hsv⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ by
@@ -476,7 +471,7 @@ theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFram
       st1.data.dmem.get? (c.R + BitVec.ofNat 64 u) := fun u hu ↦ hso2 _ fun h ↦
     hso1.out_of_calleeScratch hL hrsp1 h ⟨_, List.mem_cons_self, hso1.frame_hi (inRange_off0 hu)⟩
   have hB2 : BlkP c s t yp p n j es' bl own tb lines g st2.data :=
-    hB1.keep hL (hdf2.trans (hm.df.trans hdf)) hsv.2 hso2 (fun q hq ↦ scratch_callee hrsp1 hq)
+    hB1.keep hL hdf2 hsv.2 hso2 (fun q hq ↦ scratch_callee hrsp1 hq)
       fun u hu _ _ ↦ hfr2 u hu
   obtain ⟨-, -, _, _, _, -, -, -, -, -, h176'⟩ := id hB2
   have htm := out_tmpl hL hg (B := cBcmp) rfl h176'
@@ -508,7 +503,7 @@ theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFram
 /-- **`wCmp` from `cCmp`** (`CmpBP`): a differing frame, `next_free` or count reaches `cFailB` with
 `FailBP` (`kF`); otherwise `bcmp` returns to `cBcmp` with `BcmpP` (`kB`). -/
 theorem cmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
-    (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept) {it : BitVec 64}
+    (hbc : BcmpSpecDf (c.S + WalkMem.walkFrame)) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) {R : MachineState → Prop}
@@ -532,7 +527,7 @@ theorem cmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     exact kF st' (cmp_fail hL hg hA hm wCmp_within.2.2.1 wCmp_edges.2.2.1 hpc
       (startIs_len h176 h16 fun e ↦ absurd ((cL _ hc.1).mp e) (by decide)))
   · -- `bcmp(B, A, 8 len)`
-    refine (cmp_call hL hbc hdk hg hA hm hpc ?_ ?_ h8 h16 ((cL _ hc.1).mpr rfl)).bind kB
+    refine (cmp_call hL hbc hg hA hm hpc ?_ ?_ h8 h16 ((cL _ hc.1).mpr rfl)).bind kB
     · rw [← (cF _ hc.2.2.1).mpr rfl]
       exact h276
     · rw [← (cN _ hc.2.1).mpr rfl]

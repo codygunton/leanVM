@@ -114,7 +114,7 @@ theorem Cx.s_b1 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp [] st)
     Eventually (step1 Host.exe) R st := by
   have hv : b1s m0 a = [(BitVec.ofNat 64 (pf m0 a 1), 48 * pf m0 a 0)] := by simp [b1s, vecBlock, h0]
   have hwf := wf2 (ret := ra (k := k) b1Offset b1.length) (a := (a, 216)) (b := got) (C.frmOk T) (C.pArea T) (C.gotArea T) C.p_got
-  refine T.call C.V C.P C.hdk C.hSf C.hfree (b := (BitVec.ofNat 64 (pf m0 a 1), 48 * pf m0 a 0))
+  refine T.call C.V C.P C.hSf C.hfree (b := (BitVec.ofNat 64 (pf m0 a 1), 48 * pf m0 a 0))
     (b1_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q1_exit ▸ q1.run) hwf rfl
     (m_pg T.rsp _ h13 fun _ hj ↦ C.got_byte T hj) rfl rfl q1_mem q1_regs.1 q1_keeps q1_regs.2 ?_ hpc (r := [])
     (by rw [List.nil_append, ← hv]; exact pfx_app pfx_D2) fun st3 T3 hpc3 hsv _ ↦ ?_
@@ -137,10 +137,10 @@ theorem Cx.s_b2 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (b1s m0 a) 
   have hwf := wf1 (ret := ra (k := k) b2Offset b2.length) (a := (a, 216)) (C.frmOk T) (C.pArea T)
   have hall : ∀ b ∈ hb m0 a, b ∈ programBlocks m0.dmem a ∧ b ∉ b1s m0 a := fun b hb ↦
     ⟨pfx_D2.subset (List.mem_append_right _ hb), notin_of_pfx pfx_D2 C.V.nodup hb⟩
-  refine T.callDrop C.V C.P C.hdk (Fc := Hints.hF) (Sc := S - 96) (by have := C.hS; show S - 96 + 88 + 8 ≤ S; omega) Hints.hF_ok
+  refine T.callDrop C.V C.P (Fc := Hints.hF) (Sc := S - 96) (by have := C.hS; show S - 96 + 88 + 8 ≤ S; omega) Hints.hF_ok
     (objsC := Hints.objs (a + BitVec.ofNat 64 72)) (dsC := hb m0 a)
     (X := Hints.HX (a + BitVec.ofNat 64 72) (hb m0 a))
-    (fun σc ↦ Hints.hints_spec C.hph C.hdk C.hfree (by have := C.hS; omega) _ _ σc) ?_ ?_
+    (fun σc ↦ Hints.hints_spec C.hph C.hfree (by have := C.hS; omega) _ _ σc) ?_ ?_
     (b2_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q2_exit ▸ q2.run) hwf rfl (m_p T.rsp _ h13) rfl rfl
     q2_mem q2_regs.1 q2_keeps hpc (r := []) (by rw [List.append_nil]; exact pfx_D2) ?_
     fun st3 T3 hpc3 hsv _ ↦ ?_
@@ -210,7 +210,7 @@ theorem Cx.s_fn (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D2 m0 a) s
   have hwf := wf1 (ret := 0) (a := (a, 216)) (C.frmOk T) (C.pArea T)
   have hm := m_p T.rsp 0 h13
   obtain ⟨hrsp3, h13q, hr14, hrbx⟩ := q3_regs
-  refine T.test C.hdk (b3_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run) hwf hm rfl q3_mem
+  refine T.test (b3_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run) hwf hm rfl q3_mem
     ⟨hrsp3.trans (by decide), by decide⟩ hpc fun st1 T1 hm1 _ hpc1 ↦ ?_
   have h13a : st1.data.regs.get64 .r13 = a := (reg_kept hm hm1 (h13q.trans (by decide)) (by decide)).trans h13
   have h14a : st1.data.regs.get64 .r14 = BitVec.ofNat 64 (pf m0 a 4) := by
@@ -234,7 +234,7 @@ theorem Cx.s_fn (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D2 m0 a) s
   have hwf4 := wf1 (ret := 0) (a := got) (C.frmOk T1) (C.gotArea T1)
   have hm4 := m_g T1.rsp 0 fun _ hj ↦ C.got_byte T1 hj
   obtain ⟨hrsp4, hr15, hr12, hk4⟩ := q4_regs
-  refine T1.jump C.hdk (b4_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) hwf4 hm4 rfl q4_mem
+  refine T1.jump (b4_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q4_exit ▸ q4.run) hwf4 hm4 rfl q4_mem
     ⟨hrsp4.trans (by decide), by decide⟩ hpc1 fun st2 T2 hm2 hd2 hpc2 ↦ ?_
   rw [C.lbl label_4_at, label_4_eq] at hpc2
   have hk2 : ∀ r ∈ [Reg64.rbx, .r13, .r14], st2.data.regs.get64 r = st1.data.regs.get64 r :=
@@ -246,7 +246,7 @@ theorem Cx.s_fn (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D2 m0 a) s
     simp [vecBlock, hcap]
   have hBa := pfx_fn.subset (List.mem_append_right _ hB)
   have hBn := notin_of_pfx pfx_fn C.V.nodup hB
-  refine Loop.run C.V C.P C.hdk C.hSf C.hfree (C.L1_ok) (kv := kv1 a (BitVec.ofNat 64 (pf m0 a 4)))
+  refine Loop.run C.V C.P C.hSf C.hfree (C.L1_ok) (kv := kv1 a (BitVec.ofNat 64 (pf m0 a 4)))
     (L0 := fun x ↦ st2.data.dmem.get? x) (sz := 1) (w0 := BitVec.ofNat 64 (pf m0 a 4)) (n := pf m0 a 5)
     (d0 := D2 m0 a) (pfx_app pfx_fn) (fun i hi ↦ ⟨_, hBa, hBn, within_add (C.V.blk hBa).2.2 (by omega) (by decide)⟩)
     (fieldOf_lt _ _ _) _ 0 st2 rfl ⟨by rw [ups_zero, List.append_nil]; exact T2, ?_, ?_, ?_, ⟨?_, fun _ _ ↦ rfl⟩,
@@ -294,7 +294,7 @@ theorem Cx.capfree (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st)
     Eventually (step1 Host.exe) R st := by
   have hwf := wf1 (ret := 0) (a := (a, 216)) (C.frmOk T) (C.pArea T)
   have hm := m_p T.rsp 0 h13
-  refine T.test C.hdk (hkt.trans C.hp.1 hne) hxt hwf hm rfl hmt ⟨hrt .rsp List.mem_cons_self, pS_some .rsp List.mem_cons_self⟩ hpc
+  refine T.test (hkt.trans C.hp.1 hne) hxt hwf hm rfl hmt ⟨hrt .rsp List.mem_cons_self, pS_some .rsp List.mem_cons_self⟩ hpc
     fun st1 T1 hm1 _ hpc1 ↦ ?_
   have hreg : ∀ r ∈ pRegs, st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ reg_kept hm hm1 (hrt r hr) (pS_some r hr)
@@ -312,7 +312,7 @@ theorem Cx.capfree (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st)
   have hv : vecBlock sz (pf m0 a jc) (pf m0 a jp) = [(BitVec.ofNat 64 (pf m0 a jp), sz * pf m0 a jc)] := by
     simp [vecBlock, h0]
   have hwf2 := wf2 (ret := ra (k := k) (kt + bt.length) bc.length) (a := (a, 216)) (b := got) (C.frmOk T1) (C.pArea T1) (C.gotArea T1) C.p_got
-  refine T1.call C.V C.P C.hdk C.hSf C.hfree (b := (BitVec.ofNat 64 (pf m0 a jp), sz * pf m0 a jc))
+  refine T1.call C.V C.P C.hSf C.hfree (b := (BitVec.ofNat 64 (pf m0 a jp), sz * pf m0 a jc))
     (hkc.trans C.hp.1 hnc) hxc hwf2 rfl (m_pg T1.rsp _ h13a fun _ hj ↦ C.got_byte T1 hj) rfl rfl
     hmc hrc hkc' hdc (hdv st1 _ T1 h14a) hpc1 (r := []) (by rw [← hv]; exact hp) fun st3 T3 hpc3 hsv _ ↦ ?_
   rw [← hv] at T3

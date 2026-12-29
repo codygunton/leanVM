@@ -137,7 +137,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {cap0 p lenBV 
 /-- **A slot's drop**, from its test (`b4`) to the move to the next (`b3`): its buffer freed if
 `sums2Blocks` says so. -/
 theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
-    (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
+    (hp : Placed code k) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
     (B : Body L rt S σ p p lenBV.toNat (fun i ↦ sums2Blocks (xs i)) m0 mp i
       (upTo (fun i ↦ sums2Blocks (xs i)) i) st)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) :
@@ -154,7 +154,7 @@ theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L r
   have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine Eventually.bind (vec_phase V' P hL hdk hfree hk4 (q4_exit ▸ q4.run)
+  refine Eventually.bind (vec_phase V' P hL hfree hk4 (q4_exit ▸ q4.run)
       (V'.wf_h hL hil (B.toTail.kept P) B.pfx 0) (B.match_h 0) rfl q4_mem q4_loop
       (le0_eval (B.load_slot V' P hL (o := 0) (by decide) hc0 rfl rfl)) (by rw [Nat.add_assoc, b4_next])
       hk5 (q5_exit ▸ q5.run) q5_mem q5_regs.1 q5_keeps q5_regs.2 (by decide) hb0 B hpc
@@ -170,18 +170,18 @@ theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L r
   · refine .done _ ⟨?_, B1'⟩
     rw [h, hp.label label_4_at, label_4_eq]
   · rw [Nat.add_assoc, b5_next] at h
-    refine B1'.jump hdk hk6 (q6_exit ▸ q6.run) (V'.wf_h hL hil (B1'.toTail.kept P) B1'.pfx 0) (B1'.match_h 0) rfl
+    refine B1'.jump hk6 (q6_exit ▸ q6.run) (V'.wf_h hL hil (B1'.toTail.kept P) B1'.pfx 0) (B1'.match_h 0) rfl
       q6_mem q6_loop h fun st2 B2 hpc2 ↦ .done _ ⟨?_, B2⟩
     rw [hpc2, hp.label label_4_at, label_4_eq]
 
 /-- **The end** (`b7`): the buffer freed by a tail call (`b8`) if its capacity is not zero, else
 the return (`b9`). -/
 theorem tail (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S σ p m0 mp)
-    (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) {st : MachineState}
+    (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ sums2Blocks (xs i)) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) :
     Eventually (step1 Host.exe) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ sums2Blocks (xs i)) m0) st :=
-  tail_spec V.toPre P l_ok hdk hfree (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q7_exit ▸ q7.run)
+  tail_spec V.toPre P l_ok hfree (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q7_exit ▸ q7.run)
     q7_mem q7_regs (by rw [hp.label label_6_at, label_6_eq])
     (by rw [Nat.add_assoc, b7_next]; exact b8_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q8_exit ▸ q8.run) q8_mem q8_regs.1 q8_regs.2.1 q8_regs.2.2.1 q8_regs.2.2.2
@@ -191,7 +191,7 @@ theorem tail (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S �
 
 /-- **The drop of a vector of one-vector `Sums` slots meets its contract**, using `free`'s
 (`FreeSpec`). -/
-theorem drop_spec (hp : Placed code k) (hdk : DfKept)
+theorem drop_spec (hp : Placed code k)
     (hfree : FreeSpec rt S) (σ : RtState) (cap0 p lenBV : BitVec 64) (nOut : Nat) (xs : Nat → VecBuf) :
     Spec (Kraken.label! entryLabel) (Sums2Pre rt S σ cap0 p lenBV nOut xs)
       (Post L rt S σ cap0 p lenBV.toNat nOut fun i ↦ sums2Blocks (xs i)) := by
@@ -206,7 +206,7 @@ theorem drop_spec (hp : Placed code k) (hdk : DfKept)
     · exact ⟨_, hbp, rfl⟩
   obtain ⟨hrsp0, hhdr0, hbx0, hbp0⟩ := q0_regs
   obtain ⟨hrsp1, hhdr1, hbx1, hbp1, hcnt1, hcur1, hfree1⟩ := q1_regs
-  refine entry_spec l_ok hdk V.toPre (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
+  refine entry_spec l_ok V.toPre (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q0_exit ▸ q0.run)
     q0_find q0_written (fun _ h ↦ absurd h List.not_mem_nil) hrsp0 hhdr0 (hd hbx0 hbp0) V.len_test (by rw [hp.label label_5_at, label_5_eq])
     (by rw [Nat.add_assoc, b0_next]; exact b1_in_code.trans hp.1 (List.cons_ne_nil _ _))
     (q1_exit ▸ q1.run) q1_mem hrsp1 hhdr1 (hd hbx1 hbp1) hcnt1
@@ -216,12 +216,12 @@ theorem drop_spec (hp : Placed code k) (hdk : DfKept)
       rw [show (tEnv L m0 m0 0).load 1 8 8 = p from V.ep]
       rfl)
     hfree1 (by rw [hp.label label_2_at, label_2_eq])
-    (fun mp st P T hpc ↦ tail V P hp hdk hfree T hpc) fun mp st P B hpc ↦ ?_
-  refine loop_spec (kN := k + b3Offset) (fun i st B hpc ↦ slot_spec V P hp hdk hfree B hpc)
-    (fun i st B hpc ↦ next_spec hdk (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
+    (fun mp st P T hpc ↦ tail V P hp hfree T hpc) fun mp st P B hpc ↦ ?_
+  refine loop_spec (kN := k + b3Offset) (fun i st B hpc ↦ slot_spec V P hp hfree B hpc)
+    (fun i st B hpc ↦ next_spec (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q3_exit ▸ q3.run)
       q3_mem q3_regs.1 q3_regs.2.1 (fun env ↦ ?_) q3_regs.2.2 (by rw [hp.label label_5_at, label_5_eq])
       (by rw [Nat.add_assoc, b3_next]) lenBV.isLt B hpc)
-    (fun st T hpc ↦ tail V P hp hdk hfree T hpc) _ 0 st rfl B hpc
+    (fun st T hpc ↦ tail V P hp hfree T hpc) _ 0 st rfl B hpc
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   show 640#64 + env.regs .r12 = env.regs .r12 + 640#64
   exact BitVec.add_comm _ _

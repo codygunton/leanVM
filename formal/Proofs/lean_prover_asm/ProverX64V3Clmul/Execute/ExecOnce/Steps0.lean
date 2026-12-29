@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.ExecOnce.Glue0
 public import ProverAsm.Model.Shim.Basic
 public import ProverX64V3Clmul.Hints.Words
+public import ProverAsm.Runtime.X64.BcmpDf
 
 /-!
 # `execute_once` (x86-64): part P0's steps
@@ -692,15 +693,9 @@ theorem callOk2_within {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   simp only [callOk2, Bool.and_eq_true] at h
   exact h.1.1.1.1.2
 
-/-- A contract keeps its precondition's direction flag on a host whose steps keep it. -/
-theorem spec_df (hdk : DfKept) {l : Int64} {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (h : Spec l Pc Qc) :
-    Spec l Pc (fun m m' ↦ Qc m m' ∧ m'.df = m.df) := fun m hm =>
-  (Eventually.dfKept hdk (h m hm)).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ => ⟨h1, h2, h3, h4⟩
-
 /-- **`bcmp`'s call from `headJ`**: two names of one length, then `cmp` with `bcmp`'s result
 (ghost 29), zero exactly when the names are equal. -/
-theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) {g : Nat → BitVec 64}
+theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpecDf c.S) {g : Nat → BitVec 64}
     {st st1 : MachineState} (hA : AtC k c headJ (PJ c) g st)
     (hrsp : wHeadJ.S2.reg .rsp = some (.ptr 0 0)) (hrdi : wHeadJ.S2.reg .rdi = some (.load 11 8 8))
     (hrsi : wHeadJ.S2.reg .rsi = some (.load 10 8 8)) (hrdx : wHeadJ.S2.reg .rdx = some (.var 28))
@@ -780,7 +775,7 @@ theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) {g : Nat 
     fun {p s} ha hb => by
       rw [bytesOf_congr (d' := c.m0.dmem) fun t ht => area_leaf he hrs rfl hA hm hW (ha.2 (by omega)) ht,
         ← utf8_len, bytesOf_of_bytesAt hb]
-  refine (At2.call (B := cmp) (P' := PC c) (H' := heap c) hA hm hpc (spec_df hdk hbcmp) hPc rfl
+  refine (At2.call (B := cmp) (P' := PC c) (H' := heap c) hA hm hpc hbcmp ⟨hPc, hm.df.trans hJ.df⟩ rfl
     (σ := []) (res := [(.rax, 29)]) (resM := []) (p := 12) (lim := lim0) (clim := []) (cp := [])
     (Rc := scratch st1.data c.S) hok fun st2 ⟨⟨hiff, hso, hsaved⟩, hdf2⟩ => ?_).mono
     fun st2 h => ⟨_, h, rfl, rfl⟩
@@ -798,13 +793,13 @@ theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) {g : Nat 
     exact (frame_cov (B := cmp) (g := g) (g' := gC [] [(.rax, 29)] [] E st2.data)
       (mA := winRs 25 ++ winRs 27) (mB := winRs 25 ++ winRs 27) hrs hrs rfl rfl rfl a h).elim .inl
       fun h => .inr (.inl h)
-  · refine ⟨{ hJ with df := hdf2.trans (hm.df.trans hJ.df), rt := hrt2 }, hleq, ?_⟩
+  · refine ⟨{ hJ with df := hdf2, rt := hrt2 }, hleq, ?_⟩
     show (reg st2.data .rax).setWidth 32 = 0 ↔ _
     rw [hiff, hdi, hsi', hdx, ← hleq, hbytes haj hbj, hleq, hbytes hai hbi]
     exact ⟨utf8_inj, fun h => h ▸ rfl⟩
 
 /-- **`headJ`'s step**: `ok`, `headI` at `i + 1`, `headJ` at `j + 1`, or `bcmp`'s return. -/
-theorem headJ_step (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem headJ_step (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c headJ (PJ c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
       (∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) ∨
@@ -830,7 +825,7 @@ theorem headJ_step (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
     have hne := lens_ne he hA hJ c3
     exact .done _ (.inr (.inr (.inl ⟨_, to_headJ he rfl rfl hA hJ hne hm hpc hk2 c2⟩)))
   · obtain ⟨c1, -⟩ := hc
-    exact (bcmp_leaf he hbcmp hdk hA bcmp_rsp bcmp_rdi bcmp_rsi bcmp_rdx hm hpc c1).mono
+    exact (bcmp_leaf he hbcmp hA bcmp_rsp bcmp_rdi bcmp_rsi bcmp_rdx hm hpc c1).mono
       fun _ h => .inr (.inr (.inr h))
 
 /-- A byte of the frame outside `[lo, hi)` is outside the cut's range `(0, lo, hi)`. -/

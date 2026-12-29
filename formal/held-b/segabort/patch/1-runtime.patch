@@ -1,0 +1,823 @@
+--- a/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/ClaimOnce.lean	2026-12-29 01:01:58.428690037 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/ClaimOnce.lean	2026-12-29 01:01:58.427608205 -0500
+@@ -118,11 +118,22 @@
+ /-- The blocks `bs` are off the cell and the job's bytes `O.Z`. -/
+ def OnceCell.Off (O : OnceCell) (bs : List (BitVec 64 × Nat)) : Prop := ∀ q, InWords bs q → ¬ O.B q
+ 
++/-- **Each live block that this runtime handed out has fewer than `2 ^ 62` bytes.** A bound on lengths, not on addresses, and no contract says it: a proof that needs it
++names it. On x86-64 Linux it holds of each process: the user's part of the address space has at most `2 ^ 56` bytes (`2 ^ 47` with four levels of page tables). -/
++def SmallLive (rt : Runtime) : Prop := ∀ σ d, rt.Inv σ d → LiveApart σ d → ∀ b ∈ σ.live, b.2 < 2 ^ 62
++
++/-- **No `2 ^ 56` consecutive bytes are all in live blocks of this runtime**: `SmallLive` for blocks that touch. The reason is the same. -/
++def ShortRuns (rt : Runtime) : Prop :=
++  ∀ σ d, rt.Inv σ d → LiveApart σ d → ∀ a n, NoWrap a n → (∀ i < n, InWords σ.live (a + BitVec.ofNat 64 i)) → n < 2 ^ 56
++
++/-- If the runtime hands out no block of `2 ^ 62` bytes (`SmallLive`), the blocks `bs` have fewer. -/
++def ShortFor (rt : Runtime) (bs : List (BitVec 64 × Nat)) : Prop := SmallLive rt → ∀ b ∈ bs, b.2 < 2 ^ 62
++
+ /-- **The end of a segment**: an allocator call or a pause, in any mode (the cell's bytes that the mode gives are then the claim's), or an end at the cell. The
+-blocks that the claim holds after an allocator call are off the cell and the job's bytes `O.Z`. -/
++blocks that the claim holds after an allocator call are off the cell and the job's bytes `O.Z`, and the runtime handed them out (`ShortFor`). -/
+ inductive OnceCall [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
+     (bs : List (BitVec 64 × Nat)) (md : OnceMode) (st : MachineState) (G : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop) : Prop where
+-  | alloc (h : AllocCall rt S tb (O.Rd md R) (O.Wr md W) m bs st fun bs' st' ↦ O.Off bs' → G bs' md st')
++  | alloc (h : AllocCall rt S tb (O.Rd md R) (O.Wr md W) m bs st fun bs' st' ↦ O.Off bs' → ShortFor rt bs' → G bs' md st')
+   | cell (h : CellCall O rt S R W m bs md st G)
+ 
+ /-- **The walk of a claim entered at `m`**, that holds the blocks `bs`, is in the mode `md` and has `k` more segment ends before its last segment, from `st`,
+@@ -180,7 +191,7 @@
+         ∀ q, D.Local q ∨ R c q ∨ W c q → st.data.dmem.get? q = m0.dmem.get? q) ∨
+       (0 < i ∧ i ≤ N c ∧ ∃ d, (∀ q, D.Local q ∨ R c q ∨ W c q → d.get? q = m0.dmem.get? q) ∧
+         ∀ d', (∀ q, AllocRd D.S (O.Rd md (RdNum ids (D.tbs c.worker) (R c))) (O.Wr md (W c)) m0 bs q → d'.get? q = st.data.dmem.get? q) →
+-          O.Off bs → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
++          O.Off bs → ShortFor D.rt bs → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
+             (N c - i) bs md ⟨{ st.data with dmem := d' }, st.pc⟩) ∨
+       (N c < i ∧ bs = [] ∧ md.open? = none ∧ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+         (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ st.data.df = false))
+@@ -189,6 +200,13 @@
+ 
+ public section
+ 
++theorem ShortRuns.small {rt : Runtime} (h : ShortRuns rt) : SmallLive rt := fun σ d hi hl b hb ↦
++  Nat.lt_trans (h σ d hi hl b.1 b.2 (hl.2.2 b hb).2.1 fun _ hj ↦ ⟨b, hb, by
++    unfold InRange
++    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
++    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hj⟩) (by decide)
++
++
+ theorem CellCall.mono [Host] {O : OnceCell} {rt : Runtime} {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)}
+     {md : OnceMode} {st : MachineState} {G G' : List (BitVec 64 × Nat) → OnceMode → MachineState → Prop} (h : CellCall O rt S R W m bs md st G)
+     (hG : ∀ bs' md' st', G bs' md' st' → G' bs' md' st') : CellCall O rt S R W m bs md st G' := by
+@@ -211,7 +229,7 @@
+     rw [OnceGo] at *
+     refine Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ ?_)
+     cases h2 with
+-    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho ↦ OnceGo.mono hE k bs' md st' (h3 ho))
++    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho hb ↦ OnceGo.mono hE k bs' md st' (h3 ho hb))
+     | cell h => exact .cell (h.mono fun bs' md' st' h3 ↦ OnceGo.mono hE k bs' md' st' h3)
+ 
+ /-- **A run inside a segment, then the rest of the walk.** -/
+@@ -236,7 +254,7 @@
+   | k + 1, bs, st, h => by
+     rw [AllocGo] at h
+     rw [show k + 1 + j = (k + j) + 1 by omega, OnceGo]
+-    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ .alloc (h2.mono fun bs' st' h3 _ ↦ AllocGo.once k bs' st' h3.2))
++    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ .alloc (h2.mono fun bs' st' h3 _ _ ↦ AllocGo.once k bs' st' h3.2))
+ 
+ end
+ 
+@@ -480,8 +498,9 @@
+               fun q h3 h4 ↦ (hJ.job q h4).2.1 (.inr (.inl (num_loc q ⟨hid, h3⟩)))⟩)
+           (fun q hq ↦ (hpl q (hJ.job q hq).2.2.1 (hJ.job q hq).2.2.2.1).1) (fun p hp ↦ hhole p hp (hhu p hp))
+           (fun q hq ↦ ((h q (.inr hq)).trans (hout q hq)).trans (hJ.use c q hco hq).1)⟩
+-      · exact ⟨d, h1, h2 _ (fun _ _ ↦ rfl) fun q ⟨b, hb, hq⟩ hA ↦
+-          (hJ.job q (hA.elim (hU.cell q) (hU.other q))).2.2.2.1 (hsrc q ⟨b, hh.tok ▸ List.mem_append_left _ hb, hq⟩)⟩
++      · exact ⟨d, h1, h2 _ (fun _ _ ↦ rfl) (fun q ⟨b, hb, hq⟩ hA ↦
++          (hJ.job q (hA.elim (hU.cell q) (hU.other q))).2.2.2.1 (hsrc q ⟨b, hh.tok ▸ List.mem_append_left _ hb, hq⟩))
++          fun hsl b hb ↦ hsl _ _ hg.1.1 hg.1.2.1 b (hg.2.1 _ hw b (hh.tok ▸ List.mem_append_left _ hb))⟩
+       · omega
+     have hhu' : ∀ p, InHole p → (st.data.dmem.get? p).isNone := fun p hp ↦ hhole p hp (hhu p hp)
+     obtain ⟨k, hk⟩ : ∃ k, k = N c - i := ⟨_, rfl⟩
+@@ -489,7 +508,7 @@
+     -- The next boundary.
+     have hnext : ∀ k', k = k' + 1 → ∀ bs' tk' md' st', ClaimHeld D U c bs' line tk' st'.data.dmem →
+         (∀ d', (∀ q, AllocRd D.S (O.Rd md' (RdNum ids (D.tbs c.worker) (R c))) (O.Wr md' (W c)) m0 bs' q → d'.get? q = st'.data.dmem.get? q) →
+-          O.Off bs' → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
++          O.Off bs' → ShortFor D.rt bs' → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d })
+             k' bs' md' ⟨{ st'.data with dmem := d' }, st'.pc⟩) → OnceB D U ids O R W Q N c m0 (i + 1) tk' md' st' := fun k' hk' bs' tk' md' st' hh' hn ↦
+       ⟨hstk, hcp, hnum, hout, bs', line, hh', .inr (.inl ⟨Nat.succ_pos i, by omega, d, hloc, by rw [show N c - (i + 1) = k' by omega]; exact hn⟩)⟩
+     cases k with
+@@ -508,7 +527,7 @@
+     | succ k =>
+       rw [OnceGo] at hgo
+       refine Eventually.monoR (AllocCall.seg (Q' := Q) (n := fun c ↦ N c + 1) (B := fun c m0 i tk ↦ OnceB D U ids O R W Q N c m0 i tk md) (i := i) (d0 := d)
+-        (last := False) (G := fun bs' st' ↦ O.Off bs' → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop
++        (last := False) (G := fun bs' st' ↦ O.Off bs' → ShortFor D.rt bs' → OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop
+           (OnceEnd Q c { m0 with dmem := d }) k bs' md st')
+         (X := fun st1 ↦ CellCall O D.rt D.S (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } bs md st1 fun bs' md' st' ↦
+           OnceGo O D.rt D.S (D.tbs c.worker) (RdNum ids (D.tbs c.worker) (R c)) (W c) { m0 with dmem := d } D.stop (OnceEnd Q c { m0 with dmem := d }) k bs' md' st')
+@@ -533,7 +552,7 @@
+           · exact loc_rt q (.inr (.inl hid)) (rtB q h)
+         refine .inl ⟨⟨fun q hq ↦ hran.1 q fun h' ↦ hq ⟨wrJ q h', wrId q h'⟩, hran.2⟩, by show i + 1 < N c + 1; omega,
+           hcall.at hU hran hh (fun q hq ↦ ?_) (fun q hq ↦ .inr (.inl hq)) (fun q hq ↦ wrJ q (hq.imp_left .inl)) (fun q hq ↦ ?_) (fun q hq hA ↦ ?_)
+-            (fun q hq hc ↦ ?_) live (fun bs' tk' md' st' hh' hn ↦ hnext k rfl bs' tk' md' st' hh' fun d' hd' _ ↦ hn d' hd') fun hs hsn ↦ ⟨fun q hq h ↦ ?_, fun q hq h ↦ ?_, fun q hq ↦ (hsn q hq).1,
++            (fun q hq hc ↦ ?_) live (fun bs' tk' md' st' hh' hn ↦ hnext k rfl bs' tk' md' st' hh' fun d' hd' _ _ ↦ hn d' hd') fun hs hsn ↦ ⟨fun q hq h ↦ ?_, fun q hq h ↦ ?_, fun q hq ↦ (hsn q hq).1,
+               fun b hb l hl j hj hin ↦ (hsn _ ⟨b, hb, hin⟩).2.2.2.2.2.1 l hl j hj (BarFix.self _),
+               fun q hq ↦ (hpl q (hJ.job q (hU.cell q hq)).2.2.1 (hJ.job q (hU.cell q hq)).2.2.2.1).1, fun q hq ↦ (hsn q hq).2.2.2.2.2.2⟩⟩
+         · rcases hq with h | h | h | h | ⟨b, h, h'⟩
+--- a/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/OnceLone.lean	2026-12-29 01:01:58.432030702 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/OnceLone.lean	2026-12-29 01:01:58.431202861 -0500
+@@ -441,7 +441,8 @@
+     | alloc ha =>
+       refine (AllocCall.lone L H hl (AllocCall.entry (m := m0) (m' := { m0 with dmem := st.data.dmem }) rfl ha)).bindR fun st2 ⟨σ', bs', h2, h3⟩ ↦ ?_
+       obtain ⟨h', hc'⟩ := h.next h0 hc h2
+-      exact OnceGo.lone L hp h0 n bs' pub md σ' st2 h' hc' (h3 fun q hq ha ↦ (ha.elim (fun ha ↦ h0.out (.inr (.inr (.inl ha)))) h0.outZ).2 (h'.body.zone q hq))
++      exact OnceGo.lone L hp h0 n bs' pub md σ' st2 h' hc' (h3 (fun q hq ha ↦ (ha.elim (fun ha ↦ h0.out (.inr (.inr (.inl ha)))) h0.outZ).2 (h'.body.zone q hq))
++        fun hsl b hb ↦ hsl _ _ h'.body.at_.1 h'.body.at_.2.1 b (h'.live.mem_iff.mpr (List.mem_append_left _ hb)))
+     | cell hcell =>
+       obtain ⟨h', hc'⟩ := h.next h0 hc hl
+       exact (CellCall.lone hp h0 h' hc' hcell).bindR fun st2 ⟨bs', pub', md', h2, h3, h4⟩ ↦ OnceGo.lone L hp h0 n bs' pub' md' σ st2 h2 h3 h4
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/ClaimGo.lean	2026-12-29 01:01:58.521084841 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/ClaimGo.lean	2026-12-29 01:01:58.520086131 -0500
+@@ -38,23 +38,24 @@
+ variable [Host] {F : List Region} {S : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m : MachineData}
+ 
+ /-- **The claim's confined walk from its ghost run** (see the module's docstring). -/
+-theorem ClaimTable.go (rt : Runtime) {entry : Int64} {stop : MachineState → Prop} (h : ClaimTable F S R W Z m m.dmem) (hst : ∀ st, AtAllocFailure st → stop st)
++theorem ClaimTable.go (rt : Runtime) {entry : Int64} {stop : MachineState → Prop} (hsl : SmallLive rt) (h : ClaimTable F S R W Z m m.dmem)
++    (hst : ∀ st, AtAllocFailure st → AbortStop st → stop st)
+     (hgot : ∀ l ∈ runtimeSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
+     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
+-    (hF : ∀ b ∈ F, Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
++    (hF : ∀ b ∈ F, Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ GBase S R W (tableCellZ Z).B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2)
+     {Fact : List Region → DataMem → Prop}
+     (hrun : ∀ (g : DataMem) (σ : RtState), RtAt (ghostRt rt S tb R W (tableCellZ Z).B m) σ g → σ.live = F → DlogTableAt σ g none →
+       (∀ q, AllocRd S R W m [] q ∨ AnyGot q ∨ InWords F q → g.get? q = m.dmem.get? q) → (∀ q, (g.get? q).isSome) →
+-      Eventually (onceCfg (tableCellZ Z) F rt S tb R W m).tr (fun s ↦ AtAllocFailure s ∨ GhostRet (ghostRt rt S tb R W (tableCellZ Z).B m) F m Fact s) ⟨{ m with dmem := g }, entry⟩) :
++      Eventually (onceCfg (tableCellZ Z) F rt S tb R W m).tr (fun s ↦ AtAllocFailure s ∧ AbortStop s ∨ GhostRet (ghostRt rt S tb R W (tableCellZ Z).B m) F m Fact s) ⟨{ m with dmem := g }, entry⟩) :
+     ∃ k, OnceGo (tableCellZ Z) rt S tb (RdF R F) W m stop (GoRet S (RdF R F) W m Fact) k [] .closed ⟨m, entry⟩ := by
+   obtain ⟨g, σ, h1, h2, h3, h4, h5⟩ := h.start (tb := tb) rt (st := ⟨m, entry⟩) hgot hgp hF hFp hFo hFg
+-  obtain ⟨k, hk⟩ := once_go h.cell hst (hrun g σ h2 h3 h4 h5 h1.sim.full) [] .closed ⟨m, entry⟩ rfl h1
++  obtain ⟨k, hk⟩ := once_go h.cell hsl hst (hrun g σ h2 h3 h4 h5 h1.sim.full) [] .closed ⟨m, entry⟩ rfl h1
+   refine ⟨k, hk.stops (fun bs st hE ↦ ?_) k [] .closed _⟩
+   obtain ⟨g', hq, hdata, hpc, hag, md, σ1, hop, hmode, hi, hla, hperm⟩ := hE
+   rcases hq with hq | ⟨q1, q2, q3, q4, σ2, tb', bl, hrt, htab, hlive, hfact⟩
+-  · obtain ⟨l, hl, e⟩ := hq
+-    exact .inl (hst _ ⟨l, hl, hpc.trans e⟩)
++  · obtain ⟨⟨l, hl, e⟩, hab⟩ := hq
++    exact .inl (hst _ ⟨l, hl, hpc.trans e⟩ (hab.of_eq hpc (by rw [hdata])))
+   have hr : ∀ r, st.data.regs.get64 r = g'.data.regs.get64 r := fun r ↦ by rw [hdata]
+   refine .inr ⟨hpc.trans q1, (hr .rsp).trans q2, fun r hr' ↦ (hr r).trans (q3 r hr'), by rw [hdata]; exact q4, bl, g'.data.dmem, ?_, hfact, hag⟩
+   have key : (bs ++ md.blocks F).Perm (bl ++ F ++ tableNew none tb') := hperm.symm.trans ((hi.live_perm hrt.1 hla hrt.2.1).trans hlive)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/ClaimTable.lean	2026-12-29 01:01:58.522811732 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/ClaimTable.lean	2026-12-29 01:01:58.521950440 -0500
+@@ -98,7 +98,7 @@
+ theorem start (rt : Runtime) {st : MachineState} (h : ClaimTable F S0 R W Z m st.data.dmem)
+     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
+     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
+-    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
++    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ GBase S0 R W (tableCellZ Z).B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2) :
+     ∃ (g : DataMem) (σ : RtState), OSim (tableCellZ Z) F S0 tb R W m .closed ⟨{ st.data with dmem := g }, st.pc⟩ st [] ∧
+       RtAt (ghostRt rt S0 tb R W (tableCellZ Z).B m) σ g ∧ σ.live = F ∧ DlogTableAt σ g none ∧
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/OnceTable.lean	2026-12-29 01:01:58.524650473 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/OnceTable.lean	2026-12-29 01:01:58.523731863 -0500
+@@ -72,6 +72,7 @@
+   full q hq := h.full q ((ho q).mp hq)
+   tls i := (ht i).trans (h.tls i)
+   thr i := (hr i).trans (h.thr i)
++  small b hb := h.small b (hp.mem_iff.mp hb)
+ 
+ /-- A byte that is not the ghost runtime's is the claim's base, or in a live block. -/
+ theorem _root_.ProverAsm.Runtime.GInv.base_or (h : GInv S tb R W X m σ d) {q : BitVec 64} (hq : ¬ σ.own q) : GBase S R W X m q ∨ InWords σ.live q := by
+@@ -314,7 +315,7 @@
+     · exact .inl ((cell_reads (H.rd q (.inl hq)) (hF q hq)).imp .inl (Or.imp_left .inl))
+     rcases h2 with ⟨hpc2, hrsp2, hdf2, σ2, g, hpost, -, hbuilt, hnoSlot, hnoT, hswap, hhand, -⟩ | h2
+     swap
+-    · exact .inl ⟨h2.1, .inr h2⟩
++    · exact .inl ⟨h2.1, h2.2, .inr h2⟩
+     rw [show (C1.hide F m1.dmem).rt = hideRt C1.rt F m1.dmem from rfl, e1] at hpost
+     -- The state that the closure's stands for.
+     have hU := rtPost_from (σ := σ) (hHide.unpost (fun _ _ ↦ rfl) hpost) (fun q ↦ ⟨fun h ↦ h.1.resolve_right h.2, fun h ↦ ⟨.inl h, fun h' ↦
+@@ -326,7 +327,8 @@
+       congrArg (GPowHdr.blocks · babyTable) e, ?_, fun σ3 h3 l3 b hb ↦ ⟨?_, hHide.notMem hpost.2.1 hpost.2.2.1 (hlive b hb)⟩⟩, fun g3 P ↦ .inl ⟨P.pc, P.rsp, σ2.up F, g, ?_⟩⟩
+     · show GPowAt _ _ (hdrOf _ _) _ ∧ _
+       rw [e]
+-      exact ⟨hbuilt.1, hbuilt.2.1, hbuilt.2.2.2, fun b hb ↦ have h := (hpost.2.2.1.2.2 b (hlive b hb)).2.2; ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩⟩
++      exact ⟨hbuilt.1, hbuilt.2.1, hbuilt.2.2.2, fun b hb ↦ have h := (hpost.2.2.1.2.2 b (hlive b hb)).2.2;
++        ⟨h.1, h.2.2.1, hi2.small b (List.mem_append_right _ (hlive b hb)), h.2.2.2⟩⟩
+     · exact (hi2.live_perm h3 hU.2.2.1 l3).subset (List.mem_append_right _ (hlive b hb))
+     · refine H.out hTmap hj hrsp1 hk21 (fun q hq ↦ hmem q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr h)) ⟨hi1, hl1, hg1⟩ hU
+         ⟨hbuilt.1, hbuilt.2.1, fun b hb ↦ ⟨List.mem_append_right _ (hlive b hb), (hbuilt.2.2.1 b hb).2⟩, hbuilt.2.2.2⟩ (fun q hq h ↦ hnoSlot q hq h.1) (fun q hq h ↦ hnoT q hq h.1)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/TableCell.lean	2026-12-29 01:01:58.526147707 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Hints/TableCell.lean	2026-12-29 01:01:58.525465355 -0500
+@@ -29,7 +29,7 @@
+   coarse := ⟨wordBv d (a + BitVec.ofNat 64 coarseOff + 8#64), wordBv d (a + BitVec.ofNat 64 coarseOff + 24#64 + 8#64)⟩
+ 
+ /-- What the allocator says of each block that it hands out (`LiveMapped`), without its bytes. -/
+-def BlockOk (b : Region) : Prop := b.1 ≠ 0 ∧ 0 < b.2 ∧ b.2 < 2 ^ 63 ∧ b.1.toNat + b.2 < 2 ^ 64
++def BlockOk (b : Region) : Prop := b.1 ≠ 0 ∧ 0 < b.2 ∧ b.2 < 2 ^ 62 ∧ b.1.toNat + b.2 < 2 ^ 64
+ 
+ /-- **`TABLE` as a cell**: its 664 bytes are the word's and the value's; the last 4, padding that nobody reads or writes, count as the value's. -/
+ def tableCell [Kraken.Labels] : OnceCell where
+@@ -130,13 +130,14 @@
+   exact ⟨h0, congrArg (GPowHdr.blocks · babyTable) (hdrOf_eq h1)⟩
+ 
+ /-- **A built `TABLE` is the cell's published value**, with the table's blocks. -/
+-theorem tableCell_built {σ : RtState} {d : DataMem} {h : GPowHdr} (ht : DlogTableAt σ d (some h)) (hl : LiveApart σ d) : tableCell.Built (h.blocks babyTable) d := by
++theorem tableCell_built {σ : RtState} {d : DataMem} {h : GPowHdr} (ht : DlogTableAt σ d (some h)) (hl : LiveApart σ d) (hsm : ∀ b ∈ σ.live, b.2 < 2 ^ 62) :
++    tableCell.Built (h.blocks babyTable) d := by
+   obtain ⟨-, -, -, -, h0, h1, h2, h3, h4, h5⟩ := ht
+   have e := hdrOf_eq h1
+   refine ⟨h0, congrArg (GPowHdr.blocks · babyTable) e, ?_⟩
+   show GPowAt d _ (hdrOf d _) _ ∧ _
+   rw [e]
+-  exact ⟨h1, h2, ⟨h4, h5⟩, fun b hb ↦ have h := (hl.2.2 b (h3 b hb).1).2.2; ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩⟩
++  exact ⟨h1, h2, ⟨h4, h5⟩, fun b hb ↦ have h := (hl.2.2 b (h3 b hb).1).2.2; ⟨h.1, h.2.2.1, hsm b (h3 b hb).1, h.2.2.2⟩⟩
+ 
+ /-- **A published value is a built `TABLE`**, where its blocks are live and `TABLE` is the prover's. -/
+ theorem tableCell_table {σ : RtState} {d : DataMem} {hs : List Region} (hb : tableCell.Built hs d) (hl : LiveApart σ d) (hlive : ∀ b ∈ hs, b ∈ σ.live)
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Pool/SegRun/Once.lean	2026-12-29 01:01:58.527844793 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Pool/SegRun/Once.lean	2026-12-29 01:01:58.526986705 -0500
+@@ -142,7 +142,7 @@
+     (cell : ∀ q, tableCell.A q → J q) (off : ∀ c q, ClaimOf T n c → R c q ∨ W c q → ¬ tableCell.A q)
+     (blocks : ∀ h, tb = some h → ∀ q, InWords (h.blocks ProverAsm.Model.Hints.babyTable) q → J q ∧ ∀ c, ClaimOf T n c → ¬ W c q ∧ ¬ R c q)
+     (other : ∀ q, Z q → J q ∧ ∀ h, tb = some h → ¬ InWords (h.blocks ProverAsm.Model.Hints.babyTable) q)
+-    (hgot : GotSlots σ d) (hl : LiveApart σ d) :
++    (hgot : GotSlots σ d) (hl : LiveApart σ d) (hsm : ∀ b ∈ σ.live, b.2 < 2 ^ 62) :
+     OnceUse T n J (tableCellZ Z) R W Q d where
+   apart := apart
+   frame := frame
+@@ -156,7 +156,7 @@
+     cases tb with
+     | none => exact .inl ht.2.2.2.2
+     | some h =>
+-      have hb := tableCell_built ht hl
++      have hb := tableCell_built ht hl hsm
+       refine .inr ⟨hb.2.1 ▸ hb, fun q hq ↦ ?_⟩
+       rw [hb.2.1] at hq
+       obtain ⟨b, hm, hin⟩ := id hq
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Call.lean	2026-12-29 01:01:58.529479034 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Call.lean	2026-12-29 01:01:58.528551692 -0500
+@@ -121,7 +121,8 @@
+     (hc : CallBack S S' R W m bs₀ (fun _ ↦ False) ⟨{ gd with dmem := d }, gpc⟩ st')
+     (h₀ : ∀ b ∈ bs₀, b ∈ bs) (hG : ∀ q, InWords bs q → InWords bs₀ q ∨ G q) (hG' : ∀ q, G q → InWords bs q ∧ ¬ InWords bs₀ q) (hL : L'.Perm bs')
+     (hnew : ∀ b ∈ bs', b ∈ bs₀ ∨ NewBlock S R W m bs₀ st'.data.dmem b.1 b.2) (hdis : L'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
+-    (hold : ∀ b ∈ bs₀, b ∈ bs') (hx : ∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q) :
++    (hold : ∀ b ∈ bs₀, b ∈ bs') (hx : ∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q)
++    (hsm : ∀ b ∈ bs', b.2 < 2 ^ 62) :
+     ∃ g', ∃ σ' : RtState, RetOf (fun _ _ ↦ True) gd ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
+       Sim S tb R W X m ⟨{ st'.data with dmem := g' }, st'.pc⟩ st' bs' ∧ σ'.live = L' ∧
+       RtPostRel (ghostRt rt S tb R W X m) S' σ σ' G G gd { st'.data with dmem := g' } ∧ HoleKept gd { st'.data with dmem := g' } := by
+@@ -187,7 +188,8 @@
+   have hlive : ∀ b ∈ L', b ∈ bs₀ ∨ NewBlock S R W m bs₀ st'.data.dmem b.1 b.2 := fun b hb ↦ hnew b (hL.mem_iff.mp hb)
+   have hinv' : GInv S tb R W X m { σ with own := fun q ↦ ¬ GBase S R W X m q ∧ ¬ InWords L' q, live := L' } g' := by
+     refine ⟨fun q ↦ Iff.rfl, fun q hq ↦ ⟨fun h ↦ hole_base q h hq, fun h ↦ hole_words q (h.perm hL) hq⟩,
+-      fun q hq h ↦ base_words q hq (h.perm hL), fun q hq ↦ by rw [hg', ite_eq_left hq], fun q ho ↦ ?_, hi.tls, hi.thr⟩
++      fun q hq h ↦ base_words q hq (h.perm hL), fun q hq ↦ by rw [hg', ite_eq_left hq], fun q ho ↦ ?_, hi.tls, hi.thr,
++      fun b hb ↦ hsm b (hL.mem_iff.mp hb)⟩
+     by_cases hh : InHole q
+     · rw [hg', ite_eq_left hh]
+       rfl
+@@ -338,7 +340,7 @@
+ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List (BitVec 64 × Nat)} {mid : MachineState → Prop}
+     (hs : Sim S tb R W X m ⟨gd, gpc⟩ ⟨{ gd with dmem := d }, gpc⟩ (bs ++ H)) (h : GAlloc rt S tb R W X H m ⟨gd, gpc⟩ mid) :
+     ∃ f : MachineState → Bool → List (BitVec 64 × Nat), AllocCall rt S tb (fun q ↦ R q ∨ InWords H q) W m bs ⟨{ gd with dmem := d }, gpc⟩ fun bs' st' ↦
+-      (∃ i, bs' = f st' i) ∧ ((∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q) → ∃ g', Sim S tb R W X m g' st' (bs' ++ H) ∧ mid g' ∧
++      (∃ i, bs' = f st' i) ∧ ((∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q) → (∀ b ∈ bs', b.2 < 2 ^ 62) → ∃ g', Sim S tb R W X m g' st' (bs' ++ H) ∧ mid g' ∧
+         ∀ q, GBase S R W X m q ∧ ¬ scratchRet m S q ∨ InWords H q → g'.data.dmem.get? q = gd.dmem.get? q) := by
+   obtain ⟨σ₀, hi₀, hla₀, hp₀⟩ := hs.own
+   have perm : ∀ {S' σ}, RtPre (ghostRt rt S tb R W X m) S' σ gd → σ.live.Perm (bs ++ H) := fun hpre ↦
+@@ -348,6 +350,8 @@
+   -- The shared blocks are off the bytes held off, and off a block that is not one of them.
+   have hxs : ∀ bs', (∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q) → ∀ b ∈ bs' ++ H, ∀ q, InRange b.1 b.2 q → ¬ X q := fun bs' hx b hb q hq hX ↦
+     (List.mem_append.mp hb).elim (fun hb ↦ hx b hb q hq hX) fun hb ↦ hi₀.base q (.inr (.inr hX)) ⟨b, hp₀.mem_iff.mpr (List.mem_append_right _ hb), hq⟩
++  have hms : ∀ bs', (∀ b ∈ bs', b.2 < 2 ^ 62) → ∀ b ∈ bs' ++ H, b.2 < 2 ^ 62 := fun bs' h b hb ↦
++    (List.mem_append.mp hb).elim (h b) fun hb ↦ hi₀.small b (hp₀.mem_iff.mpr (List.mem_append_right _ hb))
+   have off : ∀ {S' σ} {b : BitVec 64 × Nat}, RtPre (ghostRt rt S tb R W X m) S' σ gd → b ∈ σ.live → b ∉ H → ∀ q, InWords H q → ¬ InRange b.1 b.2 q :=
+     fun {S' σ b} hpre hb hn q ⟨b', hb', hq'⟩ hq ↦ by
+       have hl := shared hpre b' hb'
+@@ -361,27 +365,28 @@
+       show (d.get? _).isSome = true
+       exact h1.symm ▸ hpre.1.2.2 i hi⟩, hsub, hdf⟩
+   have none : ∀ {S' σ st'}, (∀ q, scratchRet gd S' q → scratchRet m S q) → RtPre (ghostRt rt S tb R W X m) S' σ gd →
+-      CallBack S S' R W m (bs ++ H) (fun _ ↦ False) ⟨{ gd with dmem := d }, gpc⟩ st' → (∀ b ∈ bs ++ H, ∀ q, InRange b.1 b.2 q → ¬ X q) → _ := fun {S' σ st'} hsub hpre hc hx ↦
++      CallBack S S' R W m (bs ++ H) (fun _ ↦ False) ⟨{ gd with dmem := d }, gpc⟩ st' → (∀ b ∈ bs ++ H, ∀ q, InRange b.1 b.2 q → ¬ X q) →
++      (∀ b ∈ bs ++ H, b.2 < 2 ^ 62) → _ := fun {S' σ st'} hsub hpre hc hx hsm ↦
+     ghost_ret (bs₀ := bs ++ H) (bs' := bs ++ H) (L' := σ.live) (G := fun _ ↦ False) hs hsub hpre (perm hpre) hc (fun _ h ↦ h)
+-      (fun _ h ↦ .inl h) (fun _ h ↦ h.elim) (perm hpre) (fun _ h ↦ .inl h) hpre.2.2.1.2.1 (fun _ h ↦ h) hx
++      (fun _ h ↦ .inl h) (fun _ h ↦ h.elim) (perm hpre) (fun _ h ↦ .inl h) hpre.2.2.1.2.1 (fun _ h ↦ h) hx hsm
+   have new : ∀ {S' σ st' p n}, (∀ q, scratchRet gd S' q → scratchRet m S q) → RtPre (ghostRt rt S tb R W X m) S' σ gd →
+       CallBack S S' R W m (bs ++ H) (fun _ ↦ False) ⟨{ gd with dmem := d }, gpc⟩ st' → NewBlock S R W m (bs ++ H) st'.data.dmem p n →
+-      (∀ b ∈ (p, n) :: (bs ++ H), ∀ q, InRange b.1 b.2 q → ¬ X q) → _ := fun {S' σ st' p n} hsub hpre hc hb hx ↦
++      (∀ b ∈ (p, n) :: (bs ++ H), ∀ q, InRange b.1 b.2 q → ¬ X q) → (∀ b ∈ (p, n) :: (bs ++ H), b.2 < 2 ^ 62) → _ := fun {S' σ st' p n} hsub hpre hc hb hx hsm ↦
+     ghost_ret (bs₀ := bs ++ H) (bs' := (p, n) :: (bs ++ H)) (L' := (p, n) :: σ.live) (G := fun _ ↦ False) hs hsub hpre (perm hpre) hc
+       (fun _ h ↦ h) (fun _ h ↦ .inl h) (fun _ h ↦ h.elim) ((perm hpre).cons _)
+       (fun b hb' ↦ (List.mem_cons.mp hb').elim (fun e ↦ .inr (e ▸ hb)) .inl)
+       (new_pairwise hb (fun b h ↦ (perm hpre).mem_iff.mp h) (fun b h ↦ (hpre.2.2.1.2.2 b h).2.2.2.2) hpre.2.2.1.2.1)
+-      (fun _ h ↦ List.mem_cons_of_mem _ h) hx
++      (fun _ h ↦ List.mem_cons_of_mem _ h) hx hsm
+   cases h with
+   | @malloc S' σ budget sub pc pre back =>
+     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rdi).toNat) :: bs else bs,
+       .malloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hc hcase ↦ ?_⟩
+     rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, rfl⟩
+-    · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
+-      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
++    · refine ⟨⟨false, rfl⟩, fun hx hm' ↦ ?_⟩
++      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx) (hms _ hm')
+       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hrel, .inl ⟨h0, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+-    · refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
+-      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := new sub pre.1 (back_shared hc) (new_shared hb) (hxs _ hx)
++    · refine ⟨⟨true, rfl⟩, fun hx hm' ↦ ?_⟩
++      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := new sub pre.1 (back_shared hc) (new_shared hb) (hxs _ hx) (hms _ hm')
+       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hrel, .inr ⟨hb.ne, handed_of pre.1.2.1 (perm pre.1) sub
+         (fun _ h ↦ .inl h) (new_shared hb) (hx _ List.mem_cons_self) hrel.2.2.1 (hl ▸ List.mem_cons_self), hal, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+   | @calloc S' σ budget sub pc pre back =>
+@@ -389,11 +394,11 @@
+       .calloc (call budget sub pre.1 pre.2.2) pc pre.2.1 fun st' bs' hcb ↦ ?_⟩
+     obtain ⟨hc, hcase⟩ := hcb
+     rcases hcase with ⟨h0, rfl⟩ | ⟨hb, hal, hz, rfl⟩
+-    · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
+-      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
++    · refine ⟨⟨false, rfl⟩, fun hx hm' ↦ ?_⟩
++      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx) (hms _ hm')
+       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', ⟨hrel, .inl ⟨h0, hl⟩, hh⟩, fun h ↦ absurd h0 h⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+-    · refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
+-      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := new sub pre.1 (back_shared hc) (new_shared hb) (hxs _ hx)
++    · refine ⟨⟨true, rfl⟩, fun hx hm' ↦ ?_⟩
++      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := new sub pre.1 (back_shared hc) (new_shared hb) (hxs _ hx) (hms _ hm')
+       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', ⟨hrel, .inr ⟨hb.ne, handed_of pre.1.2.1 (perm pre.1) sub
+         (fun _ h ↦ .inl h) (new_shared hb) (hx _ List.mem_cons_self) hrel.2.2.1 (hl ▸ List.mem_cons_self), hal, hl⟩, hh⟩, fun _ ↦ ⟨?_, fun i hi ↦ ?_⟩⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+       · exact Nat.lt_trans hb.size (by decide)
+@@ -407,10 +412,10 @@
+     refine ⟨fun st' i ↦ if i then (reg st'.data .rax, (reg gd .rsi).toNat) :: bs.erase (reg gd .rdi, n0) else bs,
+       .realloc (call budget sub pre.1 pre.2.2.2) pc hb₀ rfl pre.2.2.1 fun st' bs' hcase ↦ ?_⟩
+     rcases hcase with ⟨h0, hc, rfl⟩ | ⟨hc, hb, hal, hby, rfl⟩
+-    · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
+-      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx)
++    · refine ⟨⟨false, rfl⟩, fun hx hm' ↦ ?_⟩
++      obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := none sub pre.1 (back_shared hc) (hxs _ hx) (hms _ hm')
+       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', .inl ⟨h0, hrel, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ h.elim) (shared pre.1) (fun _ _ h ↦ h) hrel⟩
+-    · refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
++    · refine ⟨⟨true, rfl⟩, fun hx hm' ↦ ?_⟩
+       obtain ⟨e1, e2, e3, e4⟩ := erase_facts pre.1.2.2.1 hp pre.2.1
+       have hnb : NewBlock S R W m ((bs ++ H).erase (reg gd .rdi, n0)) st'.data.dmem (reg st'.data .rax) (reg gd .rsi).toNat := by
+         rw [he₀]; exact new_shared hb
+@@ -420,6 +425,7 @@
+         hs sub pre.1 hp (by rw [he₀]; exact back_shared hc) (fun _ h ↦ List.mem_of_mem_erase h) e1 e2 ((hp.erase _).cons _)
+         (fun b hb' ↦ (List.mem_cons.mp hb').elim (fun e ↦ .inr (by subst e; exact hnb)) .inl)
+         (new_pairwise hnb (fun b h ↦ (hp.erase _).mem_iff.mp h) e4 e3) (fun _ h ↦ List.mem_cons_of_mem _ h) (by rw [he₀]; exact hxs _ hx)
++        (by rw [he₀]; exact hms _ hm')
+       rw [he₀] at hsim
+       refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', .inr ⟨hb.ne, hrel, handed_of pre.1.2.1 hp sub e1 hnb (hx _ List.mem_cons_self) hrel.2.2.1
+         (hl ▸ List.mem_cons_self), hal, fun i hi ↦ ?_, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ ⟨_, pre.2.1, h⟩) (shared pre.1) (off pre.1 pre.2.1 own) hrel⟩
+@@ -439,11 +445,12 @@
+     have hb₀ : (reg gd .rdi, n) ∈ bs := (List.mem_append.mp (hp.mem_iff.mp pre.2.1)).resolve_right own
+     have he₀ : (bs ++ H).erase (reg gd .rdi, n) = bs.erase (reg gd .rdi, n) ++ H := List.erase_append_left _ hb₀
+     refine ⟨fun _ _ ↦ bs.erase (reg gd .rdi, n), .free (call budget sub pre.1 pre.2.2) pc hb₀ rfl fun st' hc ↦ ?_⟩
+-    refine ⟨⟨true, rfl⟩, fun hx ↦ ?_⟩
++    refine ⟨⟨true, rfl⟩, fun hx hm' ↦ ?_⟩
+     obtain ⟨e1, e2, e3, e4⟩ := erase_facts pre.1.2.2.1 hp pre.2.1
+     obtain ⟨g', σ', hr, hsim, hl, hrel, hh⟩ := ghost_ret (bs₀ := (bs ++ H).erase (reg gd .rdi, n)) (bs' := (bs ++ H).erase (reg gd .rdi, n))
+       (L' := σ.live.erase (reg gd .rdi, n)) (G := InRange (reg gd .rdi) n) hs sub pre.1 hp (by rw [he₀]; exact back_shared hc)
+       (fun _ h ↦ List.mem_of_mem_erase h) e1 e2 (hp.erase _) (fun _ h ↦ .inl h) e3 (fun _ h ↦ h) (by rw [he₀]; exact hxs _ hx)
++        (by rw [he₀]; exact hms _ hm')
+     rw [he₀] at hsim
+     refine ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', .inr ⟨(pre.1.2.2.1.2.2 _ pre.2.1).2.2.1, hrel, hl⟩, hh⟩, hc.df⟩, base_same pre.1.2.1 pre.1.2.2.1 hs.base sub (fun _ h ↦ ⟨_, pre.2.1, h⟩) (shared pre.1) (off pre.1 pre.2.1 own) hrel⟩
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Cfg.lean	2026-12-29 01:01:58.530929287 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Cfg.lean	2026-12-29 01:01:58.530071900 -0500
+@@ -59,7 +59,8 @@
+ 
+ /-- **What a proof may take of the run `E`** (see the module's docstring). -/
+ structure Ok [Host] (E : RunCfg) : Prop where
+-  stop : ∀ st, AtAllocFailure st → E.Stp st
++  /-- A failed allocation from which no thread comes back; not a capacity overflow, which is a panic. -/
++  stop : ∀ st, AtAllocFailure st → AbortStop st → E.Stp st
+   run : ∀ s P, Eventually (step1Acc (E.Rd s.data.dmem) (E.Wr s.data.dmem) Host.exe) P s → Eventually E.tr P s
+   own : ∀ d q, E.RB q → E.Rd d q
+   ownW : ∀ d q, E.WB q → E.Wr d q
+@@ -101,6 +102,8 @@
+ structure Full (E : RunCfg) : Prop where
+   kept : ∀ {σ σ' : RtState} {d d' : DataMem} {G : BitVec 64 → Prop}, E.rt.Inv σ d → E.rt.Inv σ' d' → LiveApart σ' d' →
+     (∀ q, G q → InWords σ.live q) → KeptOff (fun q ↦ σ.own q ∨ G q) d d' → Kept d d'
++  /-- The real allocator handed each live block out (`SmallLive`). -/
++  small : ∀ {σ : RtState} {d : DataMem}, E.rt.Inv σ d → ∀ b ∈ σ.live, b.2 < 2 ^ 62
+ 
+ end RunCfg
+ 
+@@ -114,7 +117,7 @@
+   RB := fun q ↦ R q ∨ W q
+   WB := W
+   Stk := scratchRet m S
+-  Stp := AtAllocFailure
++  Stp := fun st ↦ AtAllocFailure st ∧ AbortStop st
+ 
+ /-- A claim's ghost run with no such bytes and no shared block. -/
+ abbrev claimCfg [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData) : RunCfg :=
+@@ -204,14 +207,14 @@
+     .done _ (.inl (At2.call_result hA hm hi hok hpc2 hsp2 hq hB))) fun _ h => .done _ (.inr h)
+ 
+ /-- A run with more stops. -/
+-theorem RunCfg.Ok.withStp (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → Stp st) : ({ E with Stp := Stp } : RunCfg).Ok :=
++theorem RunCfg.Ok.withStp (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → AbortStop st → Stp st) : ({ E with Stp := Stp } : RunCfg).Ok :=
+   { h with stop := hs }
+ 
+ /-- **The program's own run** is one, by the runtime's contracts at each stack from the budget on. -/
+ theorem seq_ok {rt : Runtime} (hm : ∀ S, rt.budget ≤ S → MallocSpec rt S) (hc : ∀ S, rt.budget ≤ S → CallocSpec rt S)
+     (hr : ∀ S, rt.budget ≤ S → ReallocSpec rt S) (hf : ∀ S, rt.budget ≤ S → FreeSpec rt S) (hcp : ∀ S, rt.budget ≤ S → MemcpySpec S)
+     (hmv : ∀ S, rt.budget ≤ S → MemmoveSpec S) (hms : ∀ S, rt.budget ≤ S → MemsetSpec S) : (seqCfg rt).Ok where
+-  stop _ h := h
++  stop _ h _ := h
+   run _ _ h := h.step1
+   own _ _ _ := trivial
+   ownW _ _ _ := trivial
+@@ -253,7 +256,7 @@
+ /-- **A claim's ghost run is one**, its bytes off the hole. -/
+ theorem claim_ok {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData}
+     (hh : ∀ q, GBase S R W X m q → ¬ InHole q) : (claimCfgX rt S tb R W X H m).Ok where
+-  stop _ h := h
++  stop _ h h' := ⟨h, h'⟩
+   run _ _ h := claim_run h
+   own _ q h := .inl (h.imp_right .inl)
+   ownW _ q h := ⟨hh q (.inl (.inr (.inl h))), .inl h⟩
+@@ -288,6 +291,7 @@
+ /-- **No call takes a byte of a claim's ghost memory away** (`GInv.kept`). -/
+ theorem claim_full {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData} : (claimCfgX rt S tb R W X H m).Full where
+   kept h h' hl' hG hk := GInv.kept h h' hl' hG hk
++  small {_ _} h := GInv.small h
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/ClaimGo.lean	2026-12-29 01:01:58.532154479 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/ClaimGo.lean	2026-12-29 01:01:58.531559970 -0500
+@@ -33,7 +33,7 @@
+     rw [OnceGo] at *
+     refine Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ ?_)
+     cases h2 with
+-    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho ↦ OnceGo.stops hE k bs' md st' (h3 ho))
++    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho hb ↦ OnceGo.stops hE k bs' md st' (h3 ho hb))
+     | cell h => exact .cell (h.mono fun bs' md' st' h3 ↦ OnceGo.stops hE k bs' md' st' h3)
+ 
+ end
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Lift.lean	2026-12-29 01:01:58.533527896 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Lift.lean	2026-12-29 01:01:58.532851173 -0500
+@@ -86,7 +86,7 @@
+       · exact h1 (.inl (.inr (.inr (.inl hw))))
+       · exact h2 (live q hw)).1
+     exact ⟨hi.own, hi.hole, hi.base, fun q hq ↦ (hd q (hi.hole q hq)).trans (hi.marks q hq),
+-      fun q hq ↦ hd q hq ▸ hi.full q hq, hi.tls, hi.thr⟩
++      fun q hq ↦ hd q hq ▸ hi.full q hq, hi.tls, hi.thr, hi.small⟩
+   · exact ⟨hla.1, hla.2.1, fun b hb ↦ ⟨fun i hi ↦ (hf.dom _).symm ▸ (hla.2.2 b hb).1 i hi, (hla.2.2 b hb).2⟩⟩
+   · rcases hq with ⟨h1, h2, h3⟩ | hq
+     · exact hw.elim h2 fun hw ↦ hw.elim h3 fun hw ↦ hi.base q h1 (live q hw)
+@@ -110,89 +110,6 @@
+ variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} {m : MachineData} {stop : MachineState → Prop}
+   {End End' : List (BitVec 64 × Nat) → MachineState → Prop}
+ 
+-/-- **More segment ends than the walk has calls**: the claim pauses at its end. -/
+-theorem AllocGo.more (hE : ∀ bs st d', End bs st → (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) →
+-      End bs ⟨{ st.data with dmem := d' }, st.pc⟩) (j : Nat) : ∀ (k : Nat) (bs : List (BitVec 64 × Nat)) (st : MachineState),
+-    AllocGo rt S tb R W m (fun _ _ ↦ True) stop End k bs st → AllocGo rt S tb R W m (fun _ _ ↦ True) stop End (k + j) bs st
+-  | 0, bs, st, h => by
+-    have wait : ∀ (j : Nat) (st : MachineState), End bs st → AllocGo rt S tb R W m (fun _ _ ↦ True) stop End j bs st := by
+-      intro j
+-      induction j with
+-      | zero => intro st h; rw [AllocGo]; exact .done _ (.inr ⟨.refl _, h⟩)
+-      | succ j ih =>
+-        intro st h
+-        rw [AllocGo]
+-        exact .done _ (.inr ⟨.refl _, .pause fun d' hd ↦ ⟨trivial, ih _ (hE bs st d' h hd)⟩⟩)
+-    rw [AllocGo] at h
+-    rw [Nat.zero_add]
+-    exact .run (Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right (wait j st1)))
+-  | k + 1, bs, st, h => by
+-    rw [AllocGo] at h
+-    rw [show k + 1 + j = (k + j) + 1 by omega, AllocGo]
+-    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦
+-      ⟨trivial, AllocGo.more hE j k bs' st' h3.2⟩)
+-
+-/-- A walk whose end may be a stop. -/
+-theorem AllocGo.stops (hE : ∀ bs st, End bs st → stop st ∨ End' bs st) : ∀ (k : Nat) (bs : List (BitVec 64 × Nat)) (st : MachineState),
+-    AllocGo rt S tb R W m (fun _ _ ↦ True) stop End k bs st → AllocGo rt S tb R W m (fun _ _ ↦ True) stop End' k bs st
+-  | 0, bs, st, h => by
+-    rw [AllocGo] at *
+-    exact Eventually.monoR h fun st1 h1 ↦ h1.elim .inl fun h1 ↦ (hE bs st1 h1.2).imp_right fun h2 ↦ ⟨h1.1, h2⟩
+-  | k + 1, bs, st, h => by
+-    rw [AllocGo] at *
+-    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦
+-      ⟨trivial, AllocGo.stops hE k bs' st' h3.2⟩)
+-
+-/-- **A claim's ghost run is its confined walk in the machine** (see the module's docstring), where it reads the shared blocks `H` as bytes of its own. -/
+-theorem ghost_alloc {Q : MachineState → Prop} {g : MachineState}
+-    (h : Eventually (ClaimStep rt S tb R W (fun _ ↦ False) H m) Q g) : ∀ (bs : List (BitVec 64 × Nat)) (st : MachineState), Sim S tb R W (fun _ ↦ False) m g st (bs ++ H) →
+-      ∃ k, AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m Q) k bs st := by
+-  have hE : ∀ bs st d', Stands S tb R W (fun _ ↦ False) H m Q bs st → (∀ q, AllocRd S (fun q ↦ R q ∨ InWords H q) W m bs q → d'.get? q = st.data.dmem.get? q) →
+-      Stands S tb R W (fun _ ↦ False) H m Q bs ⟨{ st.data with dmem := d' }, st.pc⟩ := fun bs st d' ⟨g, hs, hq⟩ hd ↦ ⟨g, hs.others fun q hq ↦ hd q (allocRd_shared.mpr hq), hq⟩
+-  induction h with
+-  | done g hq =>
+-    refine fun bs st hs ↦ ⟨0, ?_⟩
+-    rw [AllocGo]
+-    exact .done _ (.inr ⟨.refl _, g, hs, hq⟩)
+-  | step g mid hstep _ ih =>
+-    intro bs st hs
+-    obtain ⟨gd, gpc⟩ := g
+-    obtain ⟨sd, spc⟩ := st
+-    have hd := hs.data
+-    have hp := hs.pc
+-    dsimp only at hd hp
+-    subst hp
+-    generalize sd.dmem = d at hd
+-    subst hd
+-    rcases hstep with hstep | hstep
+-    · have hr := RunStepIn.pair hs.pair hstep
+-      obtain ⟨K, hK⟩ := state_bdd (fun st' k ↦ Stands S tb R W (fun _ ↦ False) H m mid bs st' →
+-        AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m Q) k bs st')
+-        (fun st' k j h h' ↦ .more hE j k bs st' (h h')) fun st' ↦ by
+-          by_cases h' : Stands S tb R W (fun _ ↦ False) H m mid bs st'
+-          · obtain ⟨g', hs', hm⟩ := h'
+-            obtain ⟨k, hk⟩ := ih g' hm bs st' hs'
+-            exact ⟨k, fun _ ↦ hk⟩
+-          · exact ⟨0, fun h ↦ absurd h h'⟩
+-      refine ⟨K, .run (.step _ _ hr fun st' ⟨d₁, hf, hm⟩ ↦ ?_)⟩
+-      obtain ⟨hs', hran, -⟩ := hs.step hf
+-      exact .done _ (.inr ⟨hran, hK st' ⟨_, hs', hm⟩⟩)
+-    · obtain ⟨f, hcall⟩ := hstep.lift hs
+-      obtain ⟨K, hK⟩ := (state_bdd.prod Bdd.bool) (fun x k ↦ Stands S tb R W (fun _ ↦ False) H m mid (f x.1 x.2) x.1 →
+-        AllocGo rt S tb (fun q ↦ R q ∨ InWords H q) W m (fun _ _ ↦ True) stop (Stands S tb R W (fun _ ↦ False) H m Q) k (f x.1 x.2) x.1)
+-        (fun x k j h h' ↦ .more hE j k _ x.1 (h h')) fun x ↦ by
+-          by_cases h' : Stands S tb R W (fun _ ↦ False) H m mid (f x.1 x.2) x.1
+-          · obtain ⟨g', hs', hm⟩ := h'
+-            obtain ⟨k, hk⟩ := ih g' hm _ x.1 hs'
+-            exact ⟨k, fun _ ↦ hk⟩
+-          · exact ⟨0, fun h ↦ absurd h h'⟩
+-      refine ⟨K + 1, ?_⟩
+-      rw [AllocGo]
+-      refine .done _ (.inr ⟨.refl _, hcall.mono fun bs' st' h' ↦ ⟨trivial, ?_⟩⟩)
+-      obtain ⟨⟨i, rfl⟩, h'⟩ := h'
+-      obtain ⟨g', h1, h2, -⟩ := h' fun _ _ _ _ h ↦ h
+-      exact hK (st', i) ⟨g', h1, h2⟩
+-
+ /-! ## The executor's steps and the contracts under `ClaimStep` -/
+ 
+ /-- A step within the claim's bytes is one of the ghost run: the executor's `hlift`. -/
+@@ -237,7 +154,7 @@
+ theorem ghost_start {st : MachineState} (hb : ∀ q, GBase S R W X m q → (st.data.dmem.get? q).isSome) (hh : ∀ q, GBase S R W X m q → ¬ InHole q)
+     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
+     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
+-    (hH : ∀ b ∈ H, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
++    (hH : ∀ b ∈ H, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+     (hHp : H.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hHo : ∀ q, InWords H q → ¬ InHole q ∧ ¬ GBase S R W X m q) (hHg : ∀ b ∈ H, GotApart b.1 b.2) :
+     ∃ (g : DataMem) (σ : RtState), Sim S tb R W X m ⟨{ st.data with dmem := g }, st.pc⟩ st ([] ++ H) ∧ RtAt (ghostRt rt S tb R W X m) σ g ∧ σ.live = H ∧
+       ∀ q, GBase S R W X m q ∨ InWords H q → g.get? q = st.data.dmem.get? q := by
+@@ -251,9 +168,10 @@
+       fun q ho ↦ by
+         by_cases hq : InHole q
+         · rw [hg, ite_eq_left hq]; rfl
+-        · rw [hg, ite_eq_right hq, ite_eq_right (not_or.mpr ho)]; rfl, fun _ ↦ rfl, fun _ ↦ rfl⟩
++        · rw [hg, ite_eq_right hq, ite_eq_right (not_or.mpr ho)]; rfl, fun _ ↦ rfl, fun _ ↦ rfl, fun b hb ↦ (hH b hb).2.2.2.1⟩
+   have hla : LiveApart σ g := ⟨fun b hb i hi ho ↦ ho.2 ⟨b, hb, inRange_at _ hi⟩, hHp, fun b hb ↦ ⟨fun i hi ↦ by
+-    rw [hgb _ (.inr ⟨b, hb, inRange_at _ hi⟩)]; exact (hH b hb).1 i hi, (hH b hb).2⟩⟩
++    rw [hgb _ (.inr ⟨b, hb, inRange_at _ hi⟩)]; exact (hH b hb).1 i hi,
++    have h := (hH b hb).2; ⟨h.1, h.2.1, Nat.lt_trans h.2.2.1 (by decide), h.2.2.2⟩⟩⟩
+   have got : ∀ l ∈ runtimeSyms, ∀ i < 8, GBase S R W X m (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi ↦ .inr (.inl ⟨l, hl, inRange_at _ hi⟩)
+   refine ⟨g, σ, ⟨rfl, rfl, fun q hq ↦ (hgb q ((allocRd_iff.mp hq).imp_left .inl)).symm, fun q hq ↦ ?_, σ, hi, hla, .refl _⟩,
+     ⟨hi, hla, fun l hl ↦ ⟨⟨fun i hi ↦ ?_, ?_⟩, (hgot l hl).2, fun i hi ho ↦ ho.1 (got l hl i hi)⟩, hHg, hgp⟩, rfl, hgb⟩
+@@ -270,7 +188,6 @@
+ 
+ end
+ 
+-#guard_axioms ghost_alloc
+ #guard_axioms ghost_start
+ 
+ end ProverAsm.Runtime
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceCfg.lean	2026-12-29 01:01:58.534825138 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceCfg.lean	2026-12-29 01:01:58.533691231 -0500
+@@ -34,7 +34,7 @@
+   RB := fun q ↦ R q ∨ W q ∨ InWords F q
+   WB := W
+   Stk := scratchRet m S
+-  Stp := AtAllocFailure
++  Stp := fun st ↦ AtAllocFailure st ∧ AbortStop st
+   Frozen := O.Froze F
+ 
+ end
+@@ -150,7 +150,7 @@
+     · exact h1 (.inl (.inr (.inr (.inl hw))))
+     · exact h2 (hi.marked.mp hw.1)
+   have hi' : GInv S tb R W O.B m σ d' := ⟨hi.own, hi.hole, hi.base, fun q hq ↦ (own q (hi.hole q hq)).trans (hi.marks q hq), fun q hq ↦ own q hq ▸ hi.full q hq,
+-    hi.tls, hi.thr⟩
++    hi.tls, hi.thr, hi.small⟩
+   have h' : ModeOk O F S tb R W m md d' := ⟨h.open_, mode, σ, hi', hg, bs, hp⟩
+   exact ⟨h', fun q ↦ hi'.marked.trans hi.marked.symm, fun q ↦ h'.froze.trans h.froze.symm⟩
+ 
+@@ -197,7 +197,7 @@
+ 
+ /-- **A claim's ghost run that uses the cell is a run that a function's proof may take**, its bytes off the hole. -/
+ theorem once_ok (hO : O.Ok S R W m) (hh : ∀ q, GBase S R W O.B m q → ¬ InHole q) : (onceCfg O F rt S tb R W m).Ok where
+-  stop _ h := h
++  stop _ h h' := ⟨h, h'⟩
+   run _ _ h := once_steps hO h
+   own _ q h := by
+     rcases h with h | h | h
+@@ -241,6 +241,7 @@
+ /-- **No call takes a byte of the ghost memory away** (`GInv.kept`). -/
+ theorem once_full : (onceCfg O F rt S tb R W m).Full where
+   kept h h' hl' hG hk := GInv.kept h h' hl' hG hk
++  small {_ _} h := GInv.small h
+ 
+ end
+ 
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceRun.lean	2026-12-29 01:01:58.536425017 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceRun.lean	2026-12-29 01:01:58.535774984 -0500
+@@ -63,7 +63,7 @@
+   word : ∀ q, InRange O.a 4 q → ¬ O.V q
+   read : ∀ d d', (∀ q, O.V q ∨ InWords (O.H d) q → d'.get? q = d.get? q) → O.H d' = O.H d ∧ (O.I d → O.I d')
+   blocks : ∀ d, O.I d → (O.H d).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
+-    ∀ b ∈ O.H d, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
++    ∀ b ∈ O.H d, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+   apart : ∀ d, O.I d → ∀ q, InWords (O.H d) q → ¬ O.A q
+ 
+ /-- **The ghost state `g` stands for the machine's state `st`** in the mode `md`: the claim holds the blocks `bs`. -/
+@@ -101,7 +101,7 @@
+ 
+ theorem GInv.congr {R' W' X X' : BitVec 64 → Prop} (hb : ∀ q, GBase S R W X m q ↔ GBase S R' W' X' m q) {σ : RtState} {d : DataMem}
+     (h : GInv S tb R W X m σ d) : GInv S tb R' W' X' m σ d :=
+-  ⟨fun q ↦ by rw [h.own q, hb q], h.hole, fun q hq ↦ h.base q ((hb q).mpr hq), h.marks, h.full, h.tls, h.thr⟩
++  ⟨fun q ↦ by rw [h.own q, hb q], h.hole, fun q hq ↦ h.base q ((hb q).mpr hq), h.marks, h.full, h.tls, h.thr, h.small⟩
+ 
+ theorem OnceCell.ginv_mode {md : OnceMode} {σ : RtState} {d : DataMem} :
+     GInv S tb (O.Rg md R) (O.Wr md W) (O.Held md) m σ d ↔ GInv S tb R W O.B m σ d :=
+@@ -176,7 +176,7 @@
+       | succ j ih =>
+         intro st hm h
+         rw [OnceGo]
+-        exact .done _ (.inr ⟨.refl _, .alloc (.pause fun d' hd _ ↦ ih _ hm (hE bs st d' h fun q hq ↦ hd q (OnceCell.rd_mode hq)))⟩)
++        exact .done _ (.inr ⟨.refl _, .alloc (.pause fun d' hd _ _ ↦ ih _ hm (hE bs st d' h fun q hq ↦ hd q (OnceCell.rd_mode hq)))⟩)
+     rw [OnceGo] at h
+     rw [Nat.zero_add]
+     exact .run (Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ wait j st1 h2.1 h2.2))
+@@ -185,11 +185,11 @@
+     rw [show k + 1 + j = (k + j) + 1 by omega, OnceGo]
+     refine Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ ?_)
+     cases h2 with
+-    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho ↦ OnceGo.more hE j k bs' md st' (h3 ho))
++    | alloc h => exact .alloc (h.mono fun bs' st' h3 ho hb ↦ OnceGo.more hE j k bs' md st' (h3 ho hb))
+     | cell h => exact .cell (h.mono fun bs' md' st' h3 ↦ OnceGo.more hE j k bs' md' st' h3)
+ 
+ /-- **A ghost run in one mode is the claim's walk in the machine**, which goes on where the run ends (see the module's docstring). -/
+-theorem once_run (hO : O.Ok S R W m) (hE : ∀ bs st d', End bs st → (∀ q, AllocRd S (RdF R F) W m bs q → d'.get? q = st.data.dmem.get? q) →
++theorem once_run (hO : O.Ok S R W m) (hsl : SmallLive rt) (hE : ∀ bs st d', End bs st → (∀ q, AllocRd S (RdF R F) W m bs q → d'.get? q = st.data.dmem.get? q) →
+       End bs ⟨{ st.data with dmem := d' }, st.pc⟩) {md : OnceMode} {Q : MachineState → Prop} {g : MachineState}
+     (h : Eventually (ClaimStep rt S tb (O.Rg md R) (O.Wr md W) (O.Held md) (md.blocks F) m) Q g)
+     (hQ : ∀ g' bs' st', Q g' → OSim O F S tb R W m md g' st' bs' → ∃ k, OnceGo O rt S tb (RdF R F) W m stop End k bs' md st') :
+@@ -228,9 +228,9 @@
+         OnceGo O rt S tb (RdF R F) W m stop End k (f x.1 x.2) md x.1) (fun x k j h h' ↦ .more hE j k _ md x.1 (h h')) fun x ↦ key _ x.1
+       refine ⟨K + 1, ?_⟩
+       rw [OnceGo]
+-      refine .done _ (.inr ⟨.refl _, .alloc (hcall.mono fun bs' st' h' hoff ↦ ?_)⟩)
++      refine .done _ (.inr ⟨.refl _, .alloc (hcall.mono fun bs' st' h' hoff hsh ↦ ?_)⟩)
+       obtain ⟨⟨i, rfl⟩, h'⟩ := h'
+-      obtain ⟨g', h1, h2, h3⟩ := h' fun b hb q hq hh ↦ hoff q ⟨b, hb, hq⟩ (OnceCell.held_B hh)
++      obtain ⟨g', h1, h2, h3⟩ := h' (fun b hb q hq hh ↦ hoff q ⟨b, hb, hq⟩ (OnceCell.held_B hh)) (hsh hsl)
+       exact hK (st', i) ⟨g', h2, hs.next hO h1 fun q hq ↦ h3 q ((hO.byte hq).imp_left fun h ↦ ⟨h.1, h.2.2⟩)⟩
+ 
+ end
+@@ -243,7 +243,7 @@
+ theorem reghost {d : DataMem} {st' : MachineState} {bs' L' : List (BitVec 64 × Nat)} (hp : L'.Perm bs') (full : ∀ q, (d.get? q).isSome)
+     (hole : ∀ q, GBase S R' W' X' m q → ¬ InHole q) (words : ∀ q, InWords bs' q → ¬ InHole q ∧ ¬ GBase S R' W' X' m q)
+     (mapped : ∀ q, AllocRd S R' W' m bs' q → (st'.data.dmem.get? q).isSome) (dis : L'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
+-    (blk : ∀ b ∈ L', NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) :
++    (blk : ∀ b ∈ L', NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) :
+     ∃ (d' : DataMem) (σ' : RtState), Sim S tb R' W' X' m ⟨{ st'.data with dmem := d' }, st'.pc⟩ st' bs' ∧ GInv S tb R' W' X' m σ' d' ∧ LiveApart σ' d' ∧
+       σ'.live = L' ∧ (∀ q, AllocRd S R' W' m bs' q → d'.get? q = st'.data.dmem.get? q) ∧ (∀ q, InHole q → d'.get? q = some (markByte L' q)) ∧
+       (∀ q, ¬ InHole q → ¬ AllocRd S R' W' m bs' q → d'.get? q = d.get? q) ∧ ∀ q, (d'.get? q).isSome := by
+@@ -261,8 +261,9 @@
+       · rw [h3 q hh hr]; exact full q
+   let σ' : RtState := ⟨fun q ↦ ¬ GBase S R' W' X' m q ∧ ¬ InWords L' q, L', fun i ↦ if i = 0 then tb else 0, fun _ ↦ 0, fun _ ↦ 0⟩
+   have hi : GInv S tb R' W' X' m σ' d' := ⟨fun q ↦ .rfl, fun q hq ↦ ⟨fun h ↦ hole q h hq, fun h ↦ (words q (h.perm hp)).1 hq⟩,
+-    fun q hq h ↦ (words q (h.perm hp)).2 hq, h2, fun q _ ↦ h4 q, fun _ ↦ rfl, fun _ ↦ rfl⟩
+-  have hla : LiveApart σ' d' := ⟨fun b hb i hi ho ↦ ho.2 ⟨b, hb, inRange_at _ hi⟩, dis, fun b hb ↦ ⟨fun i _ ↦ h4 _, blk b hb⟩⟩
++    fun q hq h ↦ (words q (h.perm hp)).2 hq, h2, fun q _ ↦ h4 q, fun _ ↦ rfl, fun _ ↦ rfl, fun b hb ↦ (blk b hb).2.2.1⟩
++  have hla : LiveApart σ' d' := ⟨fun b hb i hi ho ↦ ho.2 ⟨b, hb, inRange_at _ hi⟩, dis, fun b hb ↦ ⟨fun i _ ↦ h4 _,
++    have h := blk b hb; ⟨h.1, h.2.1, Nat.lt_trans h.2.2.1 (by decide), h.2.2.2⟩⟩⟩
+   exact ⟨d', σ', ⟨rfl, rfl, fun q hq ↦ (h1 q hq).symm, fun q _ ↦ h4 q, σ', hi, hla, hp⟩, hi, hla, rfl, h1, h2, h3, h4⟩
+ 
+ end
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceStart.lean	2026-12-29 01:01:58.537529537 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceStart.lean	2026-12-29 01:01:58.537054198 -0500
+@@ -52,7 +52,7 @@
+ theorem once_start (rt : Runtime) (hO : O.Ok S R W m) {st : MachineState} (hb : ∀ q, GBase S R W O.B m q → (st.data.dmem.get? q).isSome) (hh : ∀ q, GBase S R W O.B m q → ¬ InHole q)
+     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
+     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) (hgA : ∀ q, AnyGot q → ¬ O.A q)
+-    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
++    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ InHole q ∧ ¬ GBase S R W O.B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2) :
+     ∃ (g : DataMem) (σ : RtState), OSim O F S tb R W m .closed ⟨{ st.data with dmem := g }, st.pc⟩ st [] ∧ RtAt (ghostRt rt S tb R W O.B m) σ g ∧
+       σ.live = F ∧ WordAt g O.a 4 3 ∧ (∀ q, O.A q → (g.get? q).isSome) ∧ ∀ q, AllocRd S R W m [] q ∨ AnyGot q ∨ InWords F q → g.get? q = st.data.dmem.get? q := by
+@@ -65,7 +65,7 @@
+     · rw [h2 q h]; exact hb q hq
+   have e2 : ∀ l ∈ runtimeSyms, WordAt d1 (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8 := fun l hl ↦
+     ⟨LocalJob.wordAt_congr (hgot l hl).1 fun i hi ↦ h2 _ (hgA _ ⟨l, hl, inRange_at _ hi⟩), (hgot l hl).2⟩
+-  have e3 : ∀ b ∈ F, Mapped d1 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := fun b hb' ↦
++  have e3 : ∀ b ∈ F, Mapped d1 b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 := fun b hb' ↦
+     ⟨fun i hi ↦ by rw [h2 _ (offF _ ⟨b, hb', inRange_at _ hi⟩)]; exact (hF b hb').1 i hi, (hF b hb').2⟩
+   obtain ⟨g, σ, hs, hrt, hl, hg⟩ := ghost_start (rt := rt) (tb := tb) (st := ⟨{ sd with dmem := d1 }, sp⟩) e1 hh e2 hgp e3 hFp hFo hFg
+   have g1 : ∀ q, GBase S R W O.B m q ∨ InWords F q → g.get? q = d1.get? q := hg
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceStep.lean	2026-12-29 01:01:58.538493605 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/OnceStep.lean	2026-12-29 01:01:58.537956332 -0500
+@@ -113,7 +113,7 @@
+           (WordAt dv O.a 4 0 → ∀ hs d', Came O S tb R W m (fun _ ↦ False) g.data.dmem d' hs → mid ⟨{ g'.data with dmem := d' }, g'.pc⟩))
+   | call (closed : ¬ WordAt g.data.dmem O.a 4 0) {S' : Nat} {f : Int64} (entry : GEntry O rt S S' R W m f g)
+       (begin : ∀ g1, GBegun O S' f g g1 →
+-        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ mid g2) ∨
++        Eventually (ClaimStep rt S tb (fun q ↦ R q ∨ O.V q) (fun q ↦ W q ∨ O.V q) (fun q ↦ InRange O.a 4 q ∨ O.Z q) F m) (fun g2 ↦ (AtAllocFailure g2 ∧ AbortStop g2 ∧ mid g2) ∨
+           ∃ hs, GRet O F S tb R W m g g1 g2 hs ∧ ∀ g3, GPub O S' g g2 g3 hs → mid g3) g1)
+       (done : ∀ hs g3, GDone O S S' tb R W m g g3 hs → mid g3)
+ 
+@@ -213,6 +213,10 @@
+ theorem allocRd_append {L L' : List (BitVec 64 × Nat)} {q : BitVec 64} : AllocRd S R W m (L ++ L') q ↔ AllocRd S R W m L q ∨ InWords L' q := by
+   rw [allocRd_iff, allocRd_iff (bs := L), inWords_append, or_assoc]
+ 
++/-- The process ends at a state by its address and RDI. -/
++theorem _root_.ProverAsm.Runtime.AbortStop.of_eq {s s' : MachineState} (h : AbortStop s) (hpc : s'.pc = s.pc) (hr : reg s'.data .rdi = reg s.data .rdi) : AbortStop s' :=
++  h.imp (fun ⟨l, hl, e⟩ ↦ ⟨l, hl, hpc.trans e⟩) fun ⟨e, h0⟩ ↦ ⟨hpc.trans e, hr ▸ h0⟩
++
+ /-- The ghost state of a claim, in the terms that no mode changes. -/
+ theorem OSim.state {md : OnceMode} {g st : MachineState} {bs : List (BitVec 64 × Nat)} (h : OSim O F S tb R W m md g st bs) :
+     ∃ σ, GInv S tb R W O.B m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm (bs ++ md.blocks F) := by
+@@ -262,7 +266,7 @@
+       have e1 := (hla.2.2 b hb').2
+       have e2 := hbb b' hb''
+       exact apart_of (Nat.le_of_lt e1.2.2.2.2) (Nat.le_of_lt e2.2.2.2.2) e1.2.2.2.1 e2.2.2.2.1 fun q hq hq' ↦ hs_live q ⟨b', hb'', hq'⟩ ⟨b, hb', hq⟩⟩)
+-    fun b hb' ↦ (List.mem_append.mp hb').elim (fun hb' ↦ (hla.2.2 b hb').2) (hbb b)
++    fun b hb' ↦ (List.mem_append.mp hb').elim (hi.blk hla b) (hbb b)
+   have val : ∀ q, O.Val hs q → d'.get? q = st'.data.dmem.get? q := fun q hq ↦ h1 q (OnceCell.rd_seen.mpr (by
+     rcases hq with hq | hq | hq
+     · exact .inr (.inl hq)
+@@ -293,7 +297,7 @@
+     (fun q hq ↦ ⟨fun hh ↦ ((hi.own q).mp (hi.hole q hh)).2 (hq.perm hp.symm), fun hq' ↦ hi.base q (OnceCell.base_mode.mp hq') (hq.perm hp.symm)⟩)
+     (fun q hq ↦ by
+       rw [hb.agree q (rd1 q hq)]
+-      exact hb.mapped q (rd1 q hq)) hla.2.1 fun b hb ↦ (hla.2.2 b hb).2
++      exact hb.mapped q (rd1 q hq)) hla.2.1 (hi.blk hla)
+   have hreg : ∀ d, ({ st1.data with dmem := d } : MachineData) = { o.m1 with dmem := d } := fun d ↦ by rw [hb.regs]
+   have hrsp : rspOf st.data = rspOf g.data := by rw [h.sim.data]; rfl
+   have hsi : reg st.data .rsi = reg g.data .rsi := by rw [h.sim.data]
+@@ -421,7 +425,7 @@
+       · have hq2 := rd3 q hq' hw
+         refine hq.mapped q hq2 ?_
+         rw [h2.sim.rd q (OnceCell.rd_open.mpr (hq2.imp_left allocRd_shared.mp))]
+-        exact h2.sim.full q) hla.2.1 fun b hb' ↦ (hla.2.2 b hb').2
++        exact h2.sim.full q) hla.2.1 (hi.blk hla)
+   have val : ∀ q, O.Val hs q → d3.get? q = st3.data.dmem.get? q := fun q hq ↦ h1 q (OnceCell.rd_seen.mpr (by
+     rcases hq with hq | hq | hq
+     · exact .inr (.inl hq)
+@@ -453,7 +457,7 @@
+   {stop : MachineState → Prop}
+ 
+ /-- **A claim's ghost run that uses the cell is its walk in the machine** (see the module's docstring). -/
+-theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → stop st) {Q : MachineState → Prop} {g : MachineState}
++theorem once_go (hO : O.Ok S R W m) (hsl : SmallLive rt) (hst : ∀ st, AtAllocFailure st → AbortStop st → stop st) {Q : MachineState → Prop} {g : MachineState}
+     (h : Eventually (OnceStep O F rt S tb R W m) Q g) : ∀ (bs : List (BitVec 64 × Nat)) (md : OnceMode) (st : MachineState), md.open? = none →
+       OSim O F S tb R W m md g st bs → ∃ k, OnceGo O rt S tb (RdF R F) W m stop (OEnds S tb O F R W m Q) k bs md st := by
+   have hE : ∀ bs st d', OEnds S tb O F R W m Q bs st → (∀ q, AllocRd S (RdF R F) W m bs q → d'.get? q = st.data.dmem.get? q) →
+@@ -482,7 +486,7 @@
+       exact absurd ⟨hc, hs.mode, σ, hi, .of_live hla, bs, hp⟩ (h md)
+     | own hc' hm step =>
+       obtain rfl := O.mode_eq hs.mode hm hc hc'
+-      exact once_run hO hE (.step _ _ step fun g' h ↦ .done _ h) (fun g' bs' st' hq hs' ↦ ih g' hq bs' _ st' hc hs') bs st hs
++      exact once_run hO hsl hE (.step _ _ step fun g' h ↦ .done _ h) (fun g' bs' st' hq hs' ↦ ih g' hq bs' _ st' hc hs') bs st hs
+     | load closed at_ step =>
+       obtain rfl := O.closed_of hs.mode hc closed
+       obtain ⟨σ, hi, hla, hp⟩ := hs.state
+@@ -571,11 +575,11 @@
+           obtain ⟨d1, gb, os1⟩ := hs.begun hO hb
+           have b := begin _ gb
+           rw [← O.wr_run (W := W) ⟨S', st.data, x.1.data⟩, ← O.rg_run (R := R) ⟨S', st.data, x.1.data⟩] at b
+-          refine once_run hO hE (md := .run ⟨S', st.data, x.1.data⟩) b (fun g2 bs2 st2 hq os2 ↦ ?_) bs x.2 os1
+-          rcases hq with ⟨⟨l, hl, he⟩, -⟩ | ⟨hs', hr, hpub⟩
++          refine once_run hO hsl hE (md := .run ⟨S', st.data, x.1.data⟩) b (fun g2 bs2 st2 hq os2 ↦ ?_) bs x.2 os1
++          rcases hq with ⟨⟨l, hl, he⟩, hab, -⟩ | ⟨hs', hr, hpub⟩
+           · refine ⟨0, ?_⟩
+             rw [OnceGo]
+-            exact .done _ (.inl (hst _ ⟨l, hl, os2.sim.pc.trans he⟩))
++            exact .done _ (.inl (hst _ ⟨l, hl, os2.sim.pc.trans he⟩ (hab.of_eq os2.sim.pc (by rw [os2.sim.data]))))
+           · obtain ⟨K3, hK3⟩ := all MachineState state_bdd (fun a ↦ OncePub O S (RdF R F) W m bs2 hs' ⟨S', st.data, x.1.data⟩ st2 a)
+               (fun a ↦ (bs2.filter fun b ↦ decide (b ∉ hs'), .seen hs', a)) fun a ha ↦ by
+                 obtain ⟨d3, gp, os3⟩ := hs.pub hO entry hb os2 hr ha
+--- a/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Rt.lean	2026-12-29 01:01:58.539462570 -0500
++++ b/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/Ghost/Rt.lean	2026-12-29 01:01:58.538907911 -0500
+@@ -80,6 +80,8 @@
+   full : ∀ q, σ.own q → (d.get? q).isSome
+   tls : ∀ i, σ.tls i = if i = 0 then tb else 0
+   thr : ∀ i, σ.thr i = 0
++  /-- The real allocator handed the blocks out (`SmallLive`). -/
++  small : ∀ b ∈ σ.live, b.2 < 2 ^ 62
+ 
+ /-- **The ghost runtime**, with the real one's stack budget. -/
+ def ghostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) : Runtime where
+@@ -88,7 +90,7 @@
+   pre := fun _ ↦ True
+   Inv := GInv S tb R W X m
+   inv_frame := fun _ _ _ h hd ↦ ⟨h.own, h.hole, h.base, fun q hq ↦ (hd q (h.hole q hq)).trans (h.marks q hq),
+-    fun q hq ↦ hd q hq ▸ h.full q hq, h.tls, h.thr⟩
++    fun q hq ↦ hd q hq ▸ h.full q hq, h.tls, h.thr, h.small⟩
+   inv_rec := fun _ _ h i hi ht ↦ absurd (h.tls i) (by rw [ite_eq_right (by omega)]; exact ht)
+   inv_tls := fun _ _ _ h h' i _ _ ↦ ⟨(h'.tls i).trans (h.tls i).symm, (h'.thr i).trans (h.thr i).symm⟩
+ 
+@@ -215,6 +217,12 @@
+ section
+ variable [Kraken.Labels] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData} {σ σ' : RtState} {d : DataMem}
+ 
++/-- What the ghost state tells of its blocks. -/
++theorem GInv.blk (h : GInv S tb R W X m σ d) (hl : LiveApart σ d) (b : BitVec 64 × Nat) (hb : b ∈ σ.live) :
++    NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 62 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 :=
++  have hl := (hl.2.2 b hb).2
++  ⟨hl.1, hl.2.1, h.small b hb, hl.2.2.2⟩
++
+ /-- The marks tell the blocks' bytes. -/
+ theorem GInv.marked (h : GInv S tb R W X m σ d) {q : BitVec 64} : Marked d q ↔ InWords σ.live q := by
+   classical

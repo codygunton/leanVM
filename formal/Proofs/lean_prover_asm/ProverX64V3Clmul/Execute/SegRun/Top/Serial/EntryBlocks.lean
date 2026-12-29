@@ -95,15 +95,7 @@ theorem pro_sub_toNat {x : BitVec 64} {k : Nat} (h : k ≤ x.toNat) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega)]
   omega
 
-/-- **`__tls_get_addr`'s contract at a larger budget**, from the runtime's contracts. -/
-theorem tls_of_contracts [Host] {rt : Runtime} {S0 S' off : Nat} {tbk cell : BitVec 64}
-    (hc : Contracts rt S0 tbk cell off) (hS : S0 ≤ S') :
-    TlsGetAddrSpec rt S' tbk ∧ PltJmp "__tls_get_addr" :=
-  let h := contracts_up hc hS
-  ⟨h.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.1⟩
-
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.tls_of_contracts

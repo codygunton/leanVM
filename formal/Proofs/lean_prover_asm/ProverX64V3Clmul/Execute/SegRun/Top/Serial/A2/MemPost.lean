@@ -278,7 +278,7 @@ theorem segRunPre_mem {d d' : DataMem} (hpre : EntryPre c) (hL : Layout c) (hK :
     exact or_comm
   have hpool' : PoolAt c σ' tb' (own ++ (hm'.blocks x' ++ rs)) m'.dmem :=
     hpool.swapT hL hso hB.after hs' H.writes hts H.rtB H.giftB H.newB H.swap
-      (hpool.inTask.of_agree fun i hi ↦ hfr _ (inRange_off (show 64 + i < 2448 by omega)))
+      (hpool.inTask.of_agree fun i hi ↦ hfr _ (inRange_off (show 64 + i < 2448 by omega))) hlinks
   refine ⟨σ', hm'.blocks x' ++ rs, tb', Merge.Sofar.congr hB.after hcomm,
     h.back hpre hL hB objs hcnts ⟨hcnt.trans h.cnts.1, h.cnts.2⟩ hlinks hprog hlen rfl h.fpLt, hpool'.sub fun b hb ↦
         (hcomm b).1 hb,

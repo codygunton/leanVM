@@ -27,7 +27,7 @@ theorem mergeWrites_of_lib [ObPin] [Host] {c : Ctx} {S0 k : Nat} (C : Callees c)
   obtain ⟨_, hrs⟩ := hp.u32Reserve
   obtain ⟨_, hf⟩ := hp.finishGrow
   have hw : walkFrame = 2688 := rfl
-  exact @mergeWrites _ _ c C (.of_lib hp hc hS C.table0) (.of_lib hd C.df hc hS)
+  exact @mergeWrites _ _ c C (.of_lib hp hc hS C.table0) (.of_lib hd hc hS)
     (linksRehash_of_lib hp hc (by omega))
     (ProverX64V3Clmul.Runtime.reserve_core_alloc hrs hf hc.malloc hc.realloc (S := c.S + walkFrame) (size := 4)
       (align := 4) (by omega) (by decide) (by decide) (by decide) (by decide))

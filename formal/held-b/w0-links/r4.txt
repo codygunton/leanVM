@@ -1,0 +1,5 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run loadbind-110, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 2c822dfbc0684eb1144476977f108f1daeb9f5c3; check lane, not evidence
+05:43:41 END: 1 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 1 of 1; red only by WARNINGS (errors in a root build): 0 
+green    ProverAsm.Wave0.LinkBounds 9.8s 0.51GB
+

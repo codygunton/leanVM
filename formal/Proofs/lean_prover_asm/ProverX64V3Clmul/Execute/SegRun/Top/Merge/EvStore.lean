@@ -99,6 +99,7 @@ theorem EvMid.move [ObPin] (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l 
     (hr : AgreeAt st.data.dmem st'.data.dmem (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own ++ (ab ++ xb) → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q)
     (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → st'.data.dmem.get? q = st.data.dmem.get? q)
+    (hlk : WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem)
     (hs : l' <:+ l ∧ ∀ k, (m'.links k).length + 2 * ProverAsm.Model.Segments.linkEvents l' < 2 ^ 31)
     (hstep : ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut),
       ProverAsm.Model.Segments.RunSegs (ProverAsm.Model.Segments.segMachine c.plan) p (Pass.bs n c.threads) 0 yp
@@ -114,7 +115,7 @@ theorem EvMid.move [ObPin] (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l 
   refine ⟨hE, h.passE, h.kitOff, h.aEnd.agree (fun i hi ↦ hf 128 8 (by decide) i hi)
       (ho ab fun _ hx ↦ List.mem_append_right _ (List.mem_append_left _ hx)),
     h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_, hs.2, s', gs, w, g, ob, obl,
-    hO1.move hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk, hs.1.trans hl,
+    hO1.move hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk hlk, hs.1.trans hl,
     hmg.trans (hstep s' gs w g hO1.segs hO1.gj' hO1.merged _ _), hO _ hobj⟩
   · have h0 := hf u 1 (by unfold OffE; omega) 0 (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0
@@ -147,7 +148,8 @@ theorem EvMid.frame [ObPin] (hL : Layout c) (h : EvMid c i s t yp p n j es' bl o
       ⟨hR.agree (fun q hq ↦ hk q (hR.mapped hq)) fun q hq ↦ hag' q (RunFoot.safe hL hso hR hq).2,
         hA.agree fun q hq ↦ hag' q (ArgsFoot.safe hA hq).2⟩ hf
       (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hE.ownLive hE.disj hE.objs.1
-  refine h.move hE' hf (fun k hk' ↦ ?_) ho (fun q hq ↦ hag' q (hR.kit_safe hq).2) ⟨List.suffix_refl _, h.room⟩
+  refine h.move hE' hf (fun k hk' ↦ ?_) ho (fun q hq ↦ hag' q (hR.kit_safe hq).2)
+    (linksKept_of fun i hi ↦ hag' _ (hso.obj_safe hL (r := (c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)).2) ⟨List.suffix_refl _, h.room⟩
     (fun _ _ _ _ _ _ _ _ _ ↦ rfl) fun r hr ↦ hr.agree fun q hq ↦ hag' q (ObjsFoot.safe hL hso hR hr hbl hq).2
   refine hag' _ (hso.obj_safe hL (r := (c.ra, SegRun.runBytes)) (by simp [objRegions]) ?_).2
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -317,7 +319,7 @@ theorem EvMid.split [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t
   refine ⟨hE', h.passE, h.kitOff, h.aEnd.agree (fun i hi ↦ hf 128 8 (by decide) i hi)
       (ho ab fun _ hx ↦ List.mem_append_right _ (List.mem_append_left _ hx)),
     h.held.agree fun u hu ↦ ?_, fun ob2 h24 ↦ ?_, hs.2, s', gs, w, g, ob, obl,
-    hO.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk, hs.1.trans hl,
+    hO.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk (hB.linksKept hM), hs.1.trans hl,
     hmg.trans (hstep s' gs w g hO.segs hO.gj' hO.merged _ _), hback hso hB⟩
   · have h0 := hf u 1 (by omega) 0 (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0

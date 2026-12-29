@@ -46,7 +46,7 @@ public section
 variable [Host] {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat}
 
 /-- **The two early tests**: every witness name compared with each earlier one. -/
-theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S)
     (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c entry (Pe c) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
       AtAllocFailure st') st := by
@@ -66,7 +66,7 @@ theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (h
               ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st' := fun g' st' hA' h1 h2 ↦ by
         rw [← h1]
         exact ih g' st' hA' (by rw [h1, h2]; omega)
-      refine (headJ_step hp he hbcmp hdk hA).bind fun s1 h ↦ ?_
+      refine (headJ_step hp he hbcmp hA).bind fun s1 h ↦ ?_
       rcases h with h | ⟨g', h1, h2⟩ | ⟨g', h1, h2, h3⟩ | ⟨g', h1, h2, h3⟩
       · exact .done _ (.inl (.inl h))
       · exact .done _ (.inr ⟨g', h1, h2⟩)
@@ -182,12 +182,12 @@ theorem hints_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.leng
 
 /-- **From the entry to `Plan::new`'s dispatch** (`tlsC`), or an early error's return, or an allocation failure. -/
 theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length) (he2 : Entry2 c nc hs ctrl N)
-    (hidx : TlsIdx c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hfmt : TwiceFormatSpec c.rt c.S)
+    (hidx : TlsIdx c) (hbcmp : BcmpSpecDf c.S) (hfmt : TwiceFormatSpec c.rt c.S)
     (hnew : ExecErrorNewAllocSpec c.rt c.S) (hcal : CallocSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) {tb : BitVec 64}
     (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
       AtAllocFailure st) ⟨c.m0, Host.addrOf k⟩ := by
-  refine (checks_run hp he hbcmp hdk hfmt (entry_at he)).bind fun s1 h ↦ ?_
+  refine (checks_run hp he hbcmp hfmt (entry_at he)).bind fun s1 h ↦ ?_
   rcases h with ⟨g1, h1⟩ | ⟨g1, h1⟩ | h
   rotate_left
   · exact (err_run hp he hnew h1).mono fun _ h ↦ .inr h

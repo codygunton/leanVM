@@ -30,7 +30,7 @@ open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
 open ProverAsm.Model.End.Repr (shimRepr)
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (SetupStops)
 open ProverX64V3Clmul.Execute.WalkMem (lanesBytes)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -54,7 +54,7 @@ theorem elems_same {d d' : DataMem} {w : BitVec 64} {wit : List (String × List 
 variable [Host] {V : ExecVocab} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {w0 : DataMem}
   {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {rt : Runtime} {S n : Nat} {H : BitVec 64 → Prop}
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool} {k St Sp Sd : Nat}
-  {Stp : MachineState → Prop}
+  {Stp Cs : MachineState → Prop}
 
 /-- The caller's buffer, from the header of the `Vec`. -/
 theorem onceBuf_hdr {hk : VecHdr} {n : Nat} (h : VecHdrAt m.dmem (reg m .r9) hk n) : hk.block lanesBytes = onceBuf m := by
@@ -165,8 +165,8 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
     (hws : ∀ V w, (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) →
       WitSrc wb w program.decoded.witness (witWe (onceCall V rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w })))
     (hmf : program.decoded.mainFrame < maxCells) (hnm : (program.decoded.witness.map (·.1)).Nodup)
-    (hStp : ∀ st, ColdStop st → Stp st) (hst : StopsOk Stp)
-    (hD : PlanSite Stp rt (planCall tb cell off σs ms w0 rt (S + segRunFrame) σ H program m h.histPre) σ tb cell off
+    (hset : SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (planCall tb cell off σs ms w0 rt (S + segRunFrame) σ H program m h.histPre) σ tb cell off
       St Sp Sd)
     (hX : ∀ q, ImgRw tb q → H q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
     (hXO : ∀ q, OwnThread tb cell off q → ImgRw tb q) (hI : ImageHere proveImage n σ tb off m)
@@ -195,7 +195,7 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
   have htop : ∀ q, InTopo q → HeldMem σ H q := fun q hq ↦
     .inl (hX q (stat_image (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩))).1
   refine (calls_of_entry (fun _ _ wb' ↦ wb' = wb) hpl h hsp hv hO hP shimRepr_name
-    (fun V w hout h2 ↦ ?_) hmf hnm hStp hst hD hX hXO hI hfmt hnew htls L hte henv).mono fun st a ↦ a.imp_right
+    (fun V w hout h2 ↦ ?_) hmf hnm hset hcs hst hD hX hXO hI hfmt hnew htls L hte henv).mono fun st a ↦ a.imp_right
       fun ⟨w, T, hk, _, h2, hT, _, hout, e, hlv, hlb, a⟩ ↦ ?_
   · have keep : ∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q := fun q hq ↦ hout q fun hx ↦ hq (htop q hx)
     have hr9 := obj_area (h.preVocab hX) (o := (reg m .r9, 24)) (by simp [onceWr]) (Nat.succ_pos _)

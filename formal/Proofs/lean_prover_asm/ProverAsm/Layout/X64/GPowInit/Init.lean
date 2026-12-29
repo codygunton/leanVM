@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.X64.GPowInit.Closure
 public import ProverAsm.Runtime.OnceSlot
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure0
+import ProverX64V3Clmul.Runtime.DfWalk
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure0
 
 /-!
@@ -383,7 +384,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : Machi
 
 /-- **From `Once::call`'s return**, the closure run and the word `0`: `b3` releases the locals and returns, `TABLES`
 built in the closure's two fresh blocks, the hole left alone since the entry (`hhk`). -/
-theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initStack Sc) σ m0)
+theorem back_step (hp : Placed code k) (h : GPowInitPre rt (initStack Sc) σ m0)
     (a : AtCall m0 m) {st3 : MachineState} (hpc3 : st3.pc = Host.addrOf (k + b3Offset))
     (hrsp3 : rspOf st3.data = rspOf m + 8#64) (hsv23 : SavedOff σ.own m st3.data) (hdf3 : st3.data.df = false)
     {m1 m2 : MachineData} (hcb : OnceCallback rt (Sc + gFrame) σ m m1)
@@ -463,7 +464,7 @@ theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initS
     show rspOf st3.data = (stackBelow m0 48) + BitVec.ofInt 64 8
     rw [hrsp3, a.rsp, show BitVec.ofInt 64 8 = 8#64 by decide]
   have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st ↦ Match (frameEnv m0 st3.data 48 []) q3.out st.data ∧
+  refine block_then hm3 (exec_at (R := fun st ↦ Match (frameEnv m0 st3.data 48 []) q3.out st.data ∧
       PcOk (frameEnv m0 st3.data 48 []) q3.exit (Host.addrOf (k + b3Offset + b3.length)) st) hk3 q3.run hwf3
     (fun _ h ↦ by rw [q3_exit] at h; cases h) hpc3 hm3 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st4 ⟨hm4, hpc4⟩ hdf4 ↦ .done _ (.inl ?_)
@@ -621,7 +622,7 @@ theorem at_call {σ : RtState} {m0 : MachineData} (h : GPowInitPre rt (initStack
 
 /-- **`OnceLock::initialize` for `TABLES` meets `GPowInitSpec`**, from `Once::call`'s contract and the closure's, at
 the stack the closure, `Once::call` and `initialize`'s 48 bytes take. -/
-theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec rt (Sc + gFrame))
+theorem gpow_init_spec (hp : Placed code k) (honce : OnceCallSpec rt (Sc + gFrame))
     (hcl : GClosureSpec rt Sc) : GPowInitSpec rt (initStack Sc) := by
   intro σ m0 h
   obtain ⟨hT, htop, hTnw, hToff, hVnw, hVoff⟩ := nums h
@@ -646,7 +647,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
   -- `b0`: the test of the word
   rw [show gPowInitializeLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match (env0 k m0) q0.out st.data ∧
+  refine block_then hm0 (exec_then (R := fun st ↦ Match (env0 k m0) q0.out st.data ∧
       PcOk (env0 k m0) q0.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 q0.run hwf
     (fun _ h ↦ by rw [q0_exit] at h; cases h) hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -659,7 +660,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [Nat.add_assoc, b0_next] at hpc1
     have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine df_then hdk (exec_at (R := fun st ↦ Match (env0 k m0) q1.out st.data ∧
+    refine block_then hm1 (exec_at (R := fun st ↦ Match (env0 k m0) q1.out st.data ∧
         PcOk (env0 k m0) q1.exit (Host.addrOf (k + b1Offset + b1.length)) st) hk1 q1.run hwf
       (fun _ h ↦ by rw [q1_exit] at h; cases h) hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
       fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ .done _ (.inl ?_)
@@ -682,7 +683,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, decide_true, ↓reduceIte] at hpc1
     rw [hp.label label_1_at, label_1_eq] at hpc1
     have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine df_then hdk (exec_at (R := fun st ↦ Match (env0 k m0) q2.out st.data ∧
+    refine block_then hm1 (exec_at (R := fun st ↦ Match (env0 k m0) q2.out st.data ∧
         PcOk (env0 k m0) q2.exit (Host.addrOf (k + b2Offset + b2.length)) st) hk2 q2.run hwf
       (fun _ _ ↦ rfl) hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
     rw [q2_exit] at hpc2
@@ -755,7 +756,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
         herr, hea⟩) fun st3 h3 ↦ ?_)
     rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -, hhk3⟩ | hstop
     · obtain ⟨m1, m2, hcb1, -, hpost, hk23, hw0, hs23⟩ := hpost3 hw3
-      exact back_step hp hdk h a (by rw [hpc3, hpc2.2, Nat.add_assoc, b2_next]) hrsp3 hsv23 hdf3 hcb1 hpost hk23
+      exact back_step hp h a (by rw [hpc3, hpc2.2, Nat.add_assoc, b2_next]) hrsp3 hsv23 hdf3 hcb1 hpost hk23
         hw0 hs23 ((FromIter.hole_walk hm2 hwf.toWFRo rfl).trans hhk3)
     · exact .done _ (.inr hstop.1)
 

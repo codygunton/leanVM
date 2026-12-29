@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # `walk::<Mem>` where the model's walk succeeds
 
 `walkMem_success`: the machine's walk from the placed code of the whole program returns with the model's state, or the process ends at a failed
-allocation (`AllocAbort`). The runtime's contracts, the direction flag kept (`DfKept`), the alignment of the pool `.LCPI195_0`, the stack, and the
+allocation (`AllocAbort`). The runtime's contracts, the alignment of the pool `.LCPI195_0`, the stack, and the
 bounds of the state at the entry (`WalkIn`) are its premises.
 -/
 
@@ -25,13 +25,13 @@ variable [Host]
 /-- **A walk whose model succeeds** returns, or ends at a failed allocation. -/
 theorem walkMem_success {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {S0 Sw off S k : Nat} {tls cell : BitVec 64} {K : MemWalkKit}
     (hc : RuntimeContracts rt S0 Sw tls cell off) (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hsub : walkMemCode ⊆ fns.map Prod.snd)
-    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hdk : DfKept) (hS : S0 + 3344 ≤ S) (hk : Placed ExecuteMem.code k)
+    (hp : ∀ f ∈ fns, ∃ k, Placed f.2 k) (hS : S0 + 3344 ≤ S) (hk : Placed ExecuteMem.code k)
     {σ : RtState} {plan : ProverAsm.Model.Execute.Plan} {prog : LeanVM.Semantics.LeanIsaProgram} {x : WalkState ProverAsm.Model.Hints.GPow} {es stop bl tb r}
     (hw : ProverAsm.Model.Execute.walk plan stop x.2.2 x.1 x.2.1 = .ok r) (hin : WalkIn stop x) {entry : MachineData}
     (hpre : WalkMemPre K rt S σ plan prog x es stop bl tb entry) :
     Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
       WalkMemPost K rt S σ plan prog x es stop bl entry st.data) ⟨entry, Host.addrOf k⟩ := by
-  have h := walkMem_of_contracts (K := K) (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hdk hS σ plan prog x es stop bl tb hin entry hpre
+  have h := walkMem_of_contracts (K := K) (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hS σ plan prog x es stop bl tb hin entry hpre
   rw [hk.label ExecuteMem.entry_at, show ExecuteMem.entryOffset = 0 from rfl, Nat.add_zero] at h
   exact h.mono fun _ h ↦ h.symm.imp_left (·.abort fun ⟨_, he⟩ ↦ nomatch hw.symm.trans he)
 

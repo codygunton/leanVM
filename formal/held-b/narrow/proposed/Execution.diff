@@ -1,0 +1,101 @@
+--- frozen/Execution.lean
++++ proposed/Execution.lean
+@@ -10,4 +10,6 @@
+ import ProverX64V3Clmul.Execute.SegRun.Top.FinOf
+ import ProverX64V3Clmul.Execute.SegRun.Top.ColdNext
++import ProverX64V3Clmul.Execute.WalkMem.WalkIn
++import ProverX64V3Clmul.Execute.ExtraPlaced
+ import Bridge.ProverAsm.Statement.Runtime
+ import Bridge.ProverX64V3Clmul.Code.Execute.ExecutePlanClosure0
+@@ -133,5 +135,5 @@
+ open ProverAsm.Model.Hints (GPow)
+ open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine execDriver mergeAll reach prep Walk
+-  segmentCount parLo)
++  segmentCount parLo LinksBy SizesBy)
+ open ProverAsm.Model.Trace (Emit)
+ open LeanVM.Semantics (KeccakState)
+@@ -420,4 +422,32 @@
+   pl := c.pl
+ 
++/-- PROPOSED. Facts of the linked image that the list `workerCode` and the C library's contracts do not state:
++`segments::run`'s constant pools are aligned for `vmovdqa` (E39), `TOPOLOGY` does not wrap, and the inventory has
++the bodies that `workerCode` does not name (E40, E42, E47). Producer: P.03 and the checker's inventory. -/
++structure ImageBounds [Kraken.Labels] (fns : List (Kraken.Label × List Directive)) : Prop where
++  roAlign : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0
++  topoWrap : NoWrap (addrOf topologyLabel) 20
++  extra : extraCode ⊆ fns.map Prod.snd
++
++/-- PROPOSED. Facts of a call of `segments::run` that `SegRunPre` does not state: the lists of the first state are
++within its steps (E31, E33), the number of threads is a 64-bit number (E55), `TOPOLOGY` is off `TABLE` (E56), and the
++plan's first word is off `TABLE` and off what the call writes (E57). Producers: `SizesBy.of_seed`, `pool_of_call`. -/
++structure CallBounds [Kraken.Labels] (c : SegRun.Top.Ctx) : Prop where
++  sizes : SizesBy c.x0
++  threads : c.threads < 2 ^ 64
++  topoOff : ∀ q, c.E.reads c.m0 q → ¬ ProverX64V3Clmul.Hints.TableMem c.tb0 q
++  planOff : ∀ q, InRange c.pl 8 q →
++    ¬ ProverX64V3Clmul.Hints.TableMem c.tb0 q ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q
++
++/-- PROPOSED. What the loop's head (44) has besides `Base` and the objects (E38): no block of the function's own, the
++lists within the steps, the frame's words, and the function's precondition for the state there. Producers:
++`Serial.segRun_head` for the first pass, `Serial.drops_head` for each later one. -/
++structure HeadBounds [Host] (c : SegRun.Top.Ctx) (s : WalkState GPow) (es : List Emit)
++    (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (d : DataMem) : Prop where
++  own : own = []
++  sizes : SizesBy s
++  slots : HeadSlots c (c.σ0.tls 0 + addrOf inTaskDtpoffLabel) d
++  pre : ExecOnce.SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads s (c.es0 ++ es) bl tb (c.virt d)
++
+ /-- P.06 launch packet for the worker's page copy, prediction, environment and remaining
+ live/readonly facts from `Prep.ready_toLaunch`. Ownership is before any claim runs. -/
+@@ -511,5 +541,5 @@
+ its frame and the enclosing dispatch stack are accounted for separately. -/
+ def ClaimRoom (libcStack Sw Sd S : Nat) : Prop :=
+-  libcStack + 3168 + 2800 + SegRun.workerFrame ≤ Sd ∧ Sd ≤ Sw ∧
++  libcStack + 3168 + 160 + 2800 + SegRun.workerFrame ≤ Sd ∧ Sd ≤ Sw ∧
+     Sd + drainFrame + 232 ≤ S
+ 
+@@ -540,10 +570,10 @@
+   (addrOf ".LCPI195_0").toNat % 32 = 0 →
+   (addrOf ProverX64V3Clmul.Hints.tableLabel).toNat % 8 = 0 →
+-  PinnedCalleePlacement fns workerCode → DfKept →
++  ImageBounds fns → PinnedCalleePlacement fns workerCode → DfKept →
+   (∀ (K : WalkMem.MemWalkKit) (S k : Nat),
+     K.Held = EventsAt → libcStack + 3344 ≤ S → Placed ExecuteMem.code k →
+     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
+       walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) →
+-      ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
++      WalkMem.WalkIn stop x → ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
+         Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
+@@ -553,10 +583,10 @@
+     c.rt = rt → c.σ0.tls 0 = tls → libcStack + 3344 ≤ c.S → Placed SegmentsRun.code c.k →
+     NoWrap c.pl 48 → SeedDispatchEnv c → (∀ q, c.KSreads q → c.K.reads q) →
+-    ExecOnce.SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 →
++    ExecOnce.SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 → CallBounds c →
+     (s = c.x0 ∧ c.x0.2.1.steps = 0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨
+       ∃ es bl own σ tb, Base c 44 σ (bl ++ own) tb entry ∧ Prep.CountsBy s ∧
+         Cont c s ∧ ContE c s es ∧
+         GoOk c s (c.es0 ++ es) ∧ WalkMem.ObjsAt c.K entry.data.dmem c.ma c.ra c.la s
+-          (c.es0 ++ es) bl) →
++          (c.es0 ++ es) bl ∧ HeadBounds c s es bl own σ tb entry.data.dmem) →
+     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) →
+     prep (execDriver c.plan) c.threads t (.ready p n v) →
+@@ -579,4 +609,5 @@
+        P.tbs 0 = tls → P.cell = cell → P.off = off →
+        WarmDispatchFrame c P σ l st.data.dmem →
++       WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0 →
+        ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem))
+          (site c P σ l st.data.dmem).Still →
+@@ -591,4 +622,5 @@
+          c.E.writes c.m0 q ∧ ¬ ProverX64V3Clmul.Hints.TableMem tb q ∧
+          ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ RoByte c q) →
++       (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q) →
+        ClaimRoom libcStack workerStack Sd (c.S + WalkMem.walkFrame) →
+        Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
+@@ -622,5 +654,5 @@
+       (c = entry ∨ ∃ σ0 σ1 pn launch warm, ColdSetupAt entry σ0 σ1 pn launch warm ∧
+         c = entry.rebase σ1 pn)) →
+-    JoinedEvents c s t yp p n es bl own σ tb ob gs st →
++    JoinedEvents c s t yp p n es bl own σ tb ob gs st → LinksBy s →
+     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
+     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1)

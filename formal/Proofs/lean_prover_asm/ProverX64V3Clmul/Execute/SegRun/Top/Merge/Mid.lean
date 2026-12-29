@@ -188,7 +188,7 @@ structure MergeEnv [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Pre
     Prop where
   base : Base c i σ (bl ++ own ++ xb) tb st
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
-  site : SiteAt c σ tb (bl ++ own ++ xb) st.data.dmem
+  site : SiteIn c σ tb (bl ++ own ++ xb) st.data.dmem
   slots : ∃ it, HeadSlots c it st.data.dmem
   env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
   fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)
