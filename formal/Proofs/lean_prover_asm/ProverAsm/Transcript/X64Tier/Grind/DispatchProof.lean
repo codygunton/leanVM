@@ -121,9 +121,9 @@ theorem jobOk (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) (
 
 /-- **`grind`'s window dispatch meets its interface**, the closure and `first_nonce` placed, under the pool's one contract with a claim's
 stack of `S` bytes, and given the two facts that `GrindPre` does not state. -/
-theorem dispatch_spec {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatShamirProverFiatShamirStateClosure0.code kc)
+theorem dispatch_spec_ns {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatShamirProverFiatShamirStateClosure0.code kc)
     (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf) {off : Nat} (hd : DrainSpecMachine rt S cell off)
-    (hS : grindClaimStack ≤ S) (hbud : rt.budget ≤ S) (hA : StaticsGot) (hB : ¬ ThreadRo it) : DispatchSpec k rt S cell it off := by
+    (hS : grindClaimStack ≤ S) (hbud : rt.budget ≤ S) (hA : StaticsGot) (hB : ¬ ThreadRo it) : DispatchSpecNS k rt S cell it off := by
   intro σ T p wp sc tmpl pos bits w st hoff h
   subst hoff
   set F := rspOf st.data with hF
@@ -411,7 +411,7 @@ theorem dispatch_spec {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatShamir
     PP.not_statics ⟨hT, .inl hin⟩ (gpcS i hi)
   refine Eventually.mono (Join.release_spec hp hheld hla hit (fun o ho ↦ hkF _ (frO o ho).1 (frM o ho)) h.frameNw hPap hGap hPG hpc3
     (hrsp3.trans (by rw [hrspm, BitVec.sub_add_cancel])) (hr12_3.trans hr12m)) fun st5 ⟨hpc5, hrsp5, hr14_5, hr15_5, hrbp5, hdf5, hk25, hs25,
-      hj5, hl5, hpl5, hpay5⟩ ↦ .inl ?_
+      hj5, hl5, hpl5, hpay5⟩ ↦ ?_
   set M5 := st5.data.dmem with hM5d
   have far5 : ∀ q, ¬ Ar q → ¬ PoolMem p wp T d0 q → ¬ LateFree σ wp T sc.tbs q → ¬ RtMem σ T sc.lines d0 q → M5.get? q = d0.get? q :=
     fun q a b c e ↦ (hs25 q fun hq ↦ b ⟨hT, .inl hq⟩).trans (far2 q a b c e)
@@ -503,8 +503,15 @@ theorem dispatch_spec {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatShamir
       have := (wakeSt_iff (by omega)).mp hw
       omega)
 
+/-- **`grind`'s window dispatch meets its interface** (`DispatchSpec`, with its stop arm, which is never taken). -/
+theorem dispatch_spec {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatShamirProverFiatShamirStateClosure0.code kc)
+    (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf) {off : Nat} (hd : DrainSpecMachine rt S cell off)
+    (hS : grindClaimStack ≤ S) (hbud : rt.budget ≤ S) (hA : StaticsGot) (hB : ¬ ThreadRo it) : DispatchSpec k rt S cell it off :=
+  DispatchSpec.of_ns (dispatch_spec_ns hp hc hf hd hS hbud hA hB)
+
 end
 
+#guard_axioms dispatch_spec_ns
 #guard_axioms dispatch_spec
 
 end ProverAsm.Transcript.X64Tier.Grind
