@@ -222,7 +222,7 @@ theorem fcChi_spec (hp : Placed fcCode k) : FcChiSpec rt k := by
   subst hpc4
   refine (toRun (fc_iota_loop hp 64 (a := 0) (by omega) hio hist fun i hi ↦ hacc.rc _ (by
     rw [hrcAddr]; exact ProverAsm.Runtime.inRange_ofNat (by rw [hrcl]; omega) (by rw [hrcl]; decide)))).monoR fun s5 ⟨hpc5, hio5, hf5⟩ ↦
-    .inl ⟨hpc5, ?_⟩
+    ⟨hpc5, ?_⟩
   have hkeep5 : ∀ r, r ∉ fcIotaRegs → r ∈ fcEntryKept → r ∉ fcChiRegs → r ≠ .rbx →
       reg s5.data r = reg d1 r := fun r h1 h2 h3 h4 ↦
     ((hf5.2.1 r h1).trans (hkE r h2)).trans (hchiK r h3 h4)

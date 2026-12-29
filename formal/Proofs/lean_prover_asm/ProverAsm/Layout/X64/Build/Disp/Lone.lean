@@ -130,11 +130,13 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone_bytes (h : BuildPre rt S σ
     m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
-    (hsp : rspOf e = rspOf m0 - 8#64) {job : Job} {J Wr : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop}
+    (hsp : rspOf e = rspOf m0 - 8#64) {stop : MachineState → Prop} {job : Job} {J Wr : BitVec 64 → Prop}
+    {R W : Claim → BitVec 64 → Prop}
     (hJ : ∀ q, J q → JobByte S σ0 T pool wp cell sc m0 l σ e q)
     (hR : ∀ c q, ClaimOf 1 job.tasks c → R c q → J q ∨ CallGot q) (hW : ∀ c q, ClaimOf 1 job.tasks c → W c q → J q ∧
     Wr q)
-    (hWr : ∀ q, Wr q → LooseF σ0 T sc fr m0 q) : ClaimBytes (loneDisp rt Sc sc.tbs sc.off job cell σ l e) J R W := by
+    (hWr : ∀ q, Wr q → LooseF σ0 T sc fr m0 q) : ClaimBytes (loneDisp rt Sc sc.tbs sc.off job cell σ l e stop) J R W :=
+    by
   have h0 := one_le h
   have h1 := h.rtPre.1.1
   have e1 : (rspOf m0 - 8#64).toNat = (rspOf m0).toNat - 8 := Fragment.sub_toNat (n := 8) (by omega)
@@ -167,9 +169,11 @@ that the claim does not write as at its entry. -/
 theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
-    (hsp : rspOf e = rspOf m0 - 8#64) {job : Job} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) →
+    (hsp : rspOf e = rspOf m0 - 8#64) {stop : MachineState → Prop} {job : Job} {W : Claim → BitVec 64 → Prop}
+    {Q : Claim → List (BitVec 64 × Nat) →
     DataMem → Prop}
-    {c : Claim} (hc : c.worker < T) {st : MachineState} (F : LoneEnd (loneDisp rt Sc sc.tbs sc.off job cell σ l e) T W Q
+    {c : Claim} (hc : c.worker < T) {st : MachineState} (F : LoneEnd (loneDisp rt Sc sc.tbs sc.off job cell σ l e stop)
+    T W Q
     c e st)
     (hW : ∀ q, W c q → LooseF σ0 T sc fr m0 q) :
     ∃ σ1 l1, PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l1 fr Ex σ1 st.data ∧

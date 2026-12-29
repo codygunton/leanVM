@@ -14,8 +14,6 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Statement.RawVec (ReserveSpecFor coreReserveSym)
-open ProverAsm.Contract.Sort (IpnsortHoleSpec)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.D2 ProverAsm.Layout.X64.Build.S3
 
@@ -51,21 +49,23 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Ss Sd S2 : Nat
     {sc : Scratches} {a : BuildArgs}
   {cd kt kj kR kL kLin : Nat} {m0 : MachineData}
 
-/-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`. -/
-theorem site_2009 (hp : Placed code cd) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+/-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`, or a failed allocation. -/
+theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed code cd)
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPre rt S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h (by omega) hA
   exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
-    hy.imp id fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
+    hy.imp (hs.fail _) fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
 
-/-- **118 to 2009**: with D3's site. -/
-theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+/-- **118 to 2009**: with D3's site, or to a stop in `Stp`. -/
+theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
@@ -76,13 +76,13 @@ theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hSf : Sd + drainFrame + 8 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) (hal : RustAllocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) (hsort : IpnsortHoleSpec rt Ss)
+    (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss)
     (hms : MemsetSpec Sr)
-    (hbl : BlockLanesIntoSpec rt Sr) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 AtStop Q rt S σ0 T pool wp cell sc a cd tb m0 st)
+    (hbl : BlockLanesS Stp rt Sr) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
       ⟨m0, Host.addrOf (cd + 118)⟩ :=
-  (build_1856 (Stp := AtStop) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree (.of_spec hres)
-    (.of_spec hsort) hms (.of_spec hbl)).bind fun s hx ↦ by
+  (build_1856 (Stp := Stp) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree hres hsort hms hbl).bind
+      fun s hx ↦ by
     rcases hx with ⟨g, hA⟩ | hx
     · exact (site_2009 hp hpR hpL hpLin h hd hbud hS2 hSd hlin Lo hA).mono fun _ hy ↦
         ⟨(g 94, g 95), hy.imp id fun hy ↦ ⟨g, s, rfl, hy⟩⟩

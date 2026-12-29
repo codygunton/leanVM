@@ -221,7 +221,7 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : Linear.LinearSpecIn) : FcLi
       exact hist p h
     · exact hin.tables t ht p h
     · exact (hWr p h).1
-  refine linRun.monoR fun s2 ⟨hpc2, hsp2, hpost⟩ ↦ .inl ⟨?_, ?_⟩
+  refine linRun.monoR fun s2 ⟨hpc2, hsp2, hpost⟩ ↦ ⟨?_, ?_⟩
   · exact hpc2.trans hpc.2
   simp only [LinearPost, FrameDf, Frame, hdiA, hsiA, show positionsBytes = 102400 from rfl] at hpost
   obtain ⟨hby2, ⟨hs2', hsv2⟩, hdf2⟩ := hpost

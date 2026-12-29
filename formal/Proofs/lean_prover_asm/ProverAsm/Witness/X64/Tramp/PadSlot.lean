@@ -18,14 +18,14 @@ stores (`padLoop_spec`) of the `B` bytes that follow, and `memcpy` of the rest.
   sizes, the task `t`, `memcpy`'s scratch `S`); `PadOk`: what the precondition says of them;
 - `SlotHead x s d`: the machine state at the slot loop's head for slot `s`;
 - `slot_step`: from the head, the machine copies slot `s`'s block and reaches the head for `s + 1`,
-  or the task's end (directive `34`) after the last slot, or a stop entry.
+  or the task's end (directive `34`) after the last slot.
 -/
 
 namespace ProverAsm.Witness.X64.Tramp
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of)
-open ProverAsm.Runtime (WordAt wordOf AtStop stopEntries Runtime RunStepIn scratchRet)
+open ProverAsm.Runtime (WordAt wordOf Runtime RunStepIn scratchRet)
 
 /-- The slot loop's head, `.LBB213_84`. -/
 @[expose] public def slotAt : Nat := 785
@@ -74,7 +74,7 @@ def heads (x : PadCtx) : List (Nat × BitVec 64) :=
   [(24, BitVec.ofNat 64 x.padLen), (32, x.pad), (40, BitVec.ofNat 64 x.n),
     (48, BitVec.ofNat 64 (x.padLen / 512)), (56, 4096#64 - BitVec.ofNat 64 (8 * x.n)),
     (64, BitVec.ofNat 64 (8 * x.n)), (72, x.col + BitVec.ofNat 64 (4096 * x.t)),
-    (88, BitVec.ofNat 64 x.slots)]
+    (80, BitVec.ofNat 64 (x.padLen / 512 + 1)), (88, BitVec.ofNat 64 x.slots)]
 
 end
 
@@ -101,6 +101,8 @@ public structure PadOk (x : PadCtx) : Prop where
   nLt : x.n < 2 ^ 64
   slotsLt : x.slots < 2 ^ 64
   tLt : x.t < 2 ^ 64
+  /-- The padding has a block for every slot. -/
+  lanes : 512 * x.slots ≤ x.padLen
 
 /-- **The slot loop's head** for slot `s`: RSP `f`; RAX `s`, R14 `D s + 63`, RCX `P s - D s`; the
 frame's words the task's start set; the frame, the stack below it, the column, the padding and
@@ -506,19 +508,37 @@ theorem shl9 (s : Nat) : BitVec.ofNat 64 s <<< 9 = BitVec.ofNat 64 (512 * s) := 
     Nat.mod_mul_mod, Nat.mul_comm]
 
 
-/-- **The checks**: slot `s` of the padding exists (else a panic); then directive `792`, the state
-unchanged but RDI `512·s`. -/
+omit [Host] in
+/-- A slot is below the bounds that the checks compare it with. -/
+theorem slot_ne [Kraken.Labels] (hx : PadOk x) {s v : Nat} (hs : s < x.slots) (hv : v = x.padLen / 512 ∨
+    v = x.padLen / 512 + 1)
+    (h : (BitVec.ofNat 64 s == BitVec.ofNat 64 v) = true) : False := by
+  have h1 := congrArg BitVec.toNat (beq_iff_eq.1 h)
+  have := hx.lanes; have := hx.padLenLt; have := hx.slotsLt
+  simp only [BitVec.toNat_ofNat] at h1
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h1
+  omega
+
+/-- **The checks**: slot `s` of the padding exists, so there is no panic; then directive `792`, the
+state unchanged but RDI `512·s`. -/
 theorem slot_checks (hp : Placed code k) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat} {d : MachineData}
     (h : SlotHead x s d) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ AtStop st ∨ (st.pc = Host.addrOf (k + 792) ∧
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + 792) ∧
       SlotHead x s st.data ∧ reg st.data .rdi = BitVec.ofNat 64 (512 * s) ∧
-      reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen ∧ st.data.dmem = d.dmem))
+      reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen ∧ st.data.dmem = d.dmem)
       ⟨d, Host.addrOf (k + slotAt)⟩ := by
   have hwf := rGot_wf (t := hT) (vars := hVars x s) (ret := (Host.addrOf (k + 890)).toBitVec) hx h.stk h.got rfl
   refine walk_thenRun hp wH hwf (.of ⟨ProverAsm.Runtime.rwIn (hin.frame hx), ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) hin.got, trivial⟩)
     ⟨rfl, rfl, trivial, trivial⟩ rfl (head_match h)
-    ⟨fun st hl ↦ .done _ (.inl ⟨_, by simp [stopEntries], hl.2.2.1⟩),
-     fun st hl ↦ .done _ (.inl ⟨_, by simp [stopEntries], hl.2.2.1⟩), fun st hl ↦ ?_, trivial⟩
+    ⟨fun st ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun st ⟨_, hc, _⟩ ↦ (?_ : False).elim, fun st hl ↦ ?_, trivial⟩
+  · have hc1 := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hc1
+    rw [head_load h (o := 80) (v := BitVec.ofNat 64 (x.padLen / 512 + 1)) (by simp [PadCtx.heads])] at hc1
+    exact slot_ne hx h.slot (.inr rfl) hc1
+  · have hc1 := hc.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hc1
+    rw [head_load h (o := 48) (v := BitVec.ofNat 64 (x.padLen / 512)) (by simp [PadCtx.heads])] at hc1
+    exact slot_ne hx h.slot (.inl rfl) hc1
   obtain ⟨hm, hc, hpc⟩ := hl
   obtain ⟨hS0, hS1, hS2, hS3, hS4, hS5, hS6⟩ := wH_S2
   have hmem : st.data.dmem = d.dmem := hm.dmem_eq_ro hwf hS0
@@ -531,7 +551,7 @@ theorem slot_checks (hp : Placed code k) (hx : PadOk x) (hin : SlotsIn Rd Wr x) 
     intro he
     rw [he] at hc1
     simp at hc1
-  refine .done _ (.inr ⟨hpc, ?_, ?_, ?_, ?_, hmem⟩)
+  refine .done _ ⟨hpc, ?_, ?_, ?_, ?_, hmem⟩
   · refine ⟨?_, ?_, ?_, ?_, ?_, fun w hw ↦ hmem ▸ h.words w hw, h.slot, h.padOk, hmem ▸ h.stk,
       hmem ▸ h.colMap, hmem ▸ h.padMap, hmem ▸ h.got⟩
     · exact (hm.regs .rsp _ hS1).trans (by rw [rsp_eval, F_add_8])
@@ -1338,16 +1358,14 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
     exact .done _ ⟨hstep, .inr ⟨heq, hpc7⟩⟩
 
 /-- **A slot**: from the slot loop's head for slot `s`, slot `s`'s block copied, then the head for
-`s + 1` or the task's end, or a stop entry. -/
+`s + 1` or the task's end. -/
 public theorem slot_step (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d : MachineData} (h : SlotHead x s d) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ AtStop st ∨ (SlotStep x s d st.data ∧
+    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
       ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
-        (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd)))))
+        (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd))))
       ⟨d, Host.addrOf (k + slotAt)⟩ := by
-  refine (slot_checks hp hx hin h).bindR fun st1 h1 ↦ ?_
-  rcases h1 with hs | ⟨hpc1, h1, hrdi, hrbp, hpad, hmem⟩
-  · exact .done _ (.inl hs)
+  refine (slot_checks hp hx hin h).bindR fun st1 ⟨hpc1, h1, hrdi, hrbp, hpad, hmem⟩ ↦ ?_
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1
   subst hpc1
@@ -1355,7 +1373,7 @@ public theorem slot_step (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : Pa
   obtain ⟨d4, pc4⟩ := st4
   simp only at hpc4
   subst hpc4
-  refine (slot_tail hp hmc hx hin h1 hpad M).monoR fun st ⟨hst, hnext⟩ ↦ .inr ⟨?_, hnext⟩
+  refine (slot_tail hp hmc hx hin h1 hpad M).monoR fun st ⟨hst, hnext⟩ ↦ ⟨?_, hnext⟩
   simp only at hmem
   exact ⟨hmem ▸ hst.copied, hmem ▸ hst.same, hmem ▸ hst.kept, hst.rsp, hst.rbp.trans hrbp, hst.df,
     hst.padOk⟩

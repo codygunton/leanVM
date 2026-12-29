@@ -7,8 +7,7 @@ public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
 # `from_committed`'s trampoline: the input state sliced
 
 `c150_step`: at the slice's start (`c150`), `FcSliceSpec`'s precondition holds; its run reaches
-`c653` with the state the task's inputs sliced and `u` zeros (`RoundSt … 0`, round `0` of `states`),
-or a stop entry.
+`c653` with the state the task's inputs sliced and `u` zeros (`RoundSt … 0`, round `0` of `states`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
@@ -57,11 +56,11 @@ theorem ptr4 {c : Cut2} (hrs : c.rs.take 9 = rs9) {g : Nat → BitVec 64} (h20 :
   rw [Env.base_eq (region4At hrs), h20, fr_add]
 
 /-- **The slice by its contract**: from `c150`, `FcSliceSpec` reaches `c653` with the state the
-task's inputs sliced, or a stop entry. -/
+task's inputs sliced. -/
 theorem c150_step (hx : Ok x) (hspec : FcSliceSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c150 (P150 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g))
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c653 (P653 x) g st' (rtRel x.Oth) ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c653 (P653 x) g st' (rtRel x.Oth)) st := by
   obtain ⟨hT, h33, hmap33, hnw33, h34, hmap34, hnw34, hz, hrt⟩ := hA.p
   obtain ⟨hb, ht, hext, hdf, hslot, h32, hmap, hnw, hinp⟩ := hT
   have f20 := hb.1.1
@@ -141,77 +140,76 @@ theorem c150_step (hx : Ok x) (hspec : FcSliceSpec x.rt k) {g : Nat → BitVec 6
   simp only at hpc hrsp e40 e32
   subst hpc
   refine (hspec _ _ d hin hpre).monoR fun st' h ↦ ?_
-  rcases h with ⟨hpc', hrsp', hrbp', hrbx', hr10', hdf', hbuf, hsame, hkept⟩ | h
-  · rw [hrsp, e40] at hsame
-    have hs' : SameOutside d.dmem st'.data.dmem (fun p ↦ InRange (g 33) stateBytes p ∨
-        InRange (x.fr + 96#64) 64 p ∨ InRange (x.fr + 192#64) (fcFrameBytes - 192) p) := hsame
-    have frR : ∀ p, InRange (x.fr + 96#64) 64 p ∨ InRange (x.fr + 192#64) (fcFrameBytes - 192) p →
-        scratchRet x.m0 x.S p := fun p h ↦ by
-      rcases h with h | h
-      · exact frIn p (by
-          unfold InRange at h ⊢; rw [BitVec.toNat_sub] at h ⊢
-          rw [toNat_add_ofNat _ _ (by simp only [Ctx.rsp0] at *; omega)] at h; omega)
-      · exact frIn p (by
-          unfold InRange at h ⊢; rw [BitVec.toNat_sub] at h ⊢
-          rw [toNat_add_ofNat _ _ (by simp only [Ctx.rsp0] at *; omega)] at h
-          simp only [fcFrameBytes] at h; omega)
-    have notW : ∀ p, x.Oth p → ¬ InRange (g 33) stateBytes p →
-        ¬ (InRange (g 33) stateBytes p ∨ InRange (x.fr + 96#64) 64 p ∨
-          InRange (x.fr + 192#64) (fcFrameBytes - 192) p) := fun p hb hs h ↦ by
-      rcases h with h | h
-      · exact hs h
-      · exact (hx.blockOff hb).2.2.2 (frR p h)
-    refine .inl (hA.ofPiece (B := c653) hpc' rfl rfl rfl (fun _ h ↦ h) (fun _ h ↦ h) hkept hs'
-      (fun a h ↦ ?_) (fun p hp ↦ ?_) (fun w hw ↦ ⟨hw, eval_avoids (env := c653.envAt k g st'.data)
-        (env' := c150.envAt k g d) (fun _ _ ↦ rfl) _ (c150_words w hw).1, ?_⟩) (by decide)
-      (base_aliases_bounds (k := k) (d := st'.data) (B := c653) hx (by rfl) rfl rfl hb
-        fun q hq ↦ by cases hq).1
-      (base_aliases_bounds (k := k) (d := st'.data) (B := c653) hx (by rfl) rfl rfl hb
-        fun q hq ↦ by cases hq).2 rfl ⟨⟨⟨hb, ht, ?_, hdf'.trans hdf, hslot, h32,
-          fun j hj ↦ hkept _ (hmap j hj), hnw, ?_⟩, h33, fun j hj ↦ hkept _ (hmap33 j hj), hnw33,
-          h34, fun j hj ↦ hkept _ (hmap34 j hj), hnw34, ?_⟩, ?_, ?_⟩)
-    · rcases hWW a h with h | h | ⟨q, hq, h⟩
-      · exact .inr (.inr (.inl h))
-      · exact .inr (.inr (.inr h))
-      · exact .inl (inLimFrame (c := c653) (by rfl) (by simp [c653, base])
-          (by rw [f20]; exact hx.frameNoWrap) (sliceL_ok q hq).1 (sliceL_ok q hq).2 h)
-    · simp only [c653, base, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-        or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl
-      · exact hrsp'.trans ((hA.m.regs .rsp (.ptr 4 8) rfl).trans (ptr_eval rfl))
-      · exact hrbp'.trans ((hA.m.regs .rbp (.ptr 0 40) rfl).trans (ptr_eval rfl))
-      · exact hrbx'.trans e40
-      · rw [show st'.data.regs.get64 .r10 = _ from hr10',
-          show NativeRustcX64.reg d .rbx = g 25 from hA.m.regs .rbx (.var 25) rfl]
-        simp only [Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
-        rfl
-    · obtain ⟨-, hr9, hfit, h4⟩ := c150_words w hw
-      exact hx.wordsAvoid hA (by rfl) rfl rfl (by decide) hb (L := sliceL) (by decide)
-        (X := fun _ ↦ False) (fun _ h ↦ h.elim)
-        (fun p h ↦ (hWW p h).imp_right fun h ↦ h.imp_right .inr) hr9 hfit h4
-    · exact hext.frame hx (Nat.le_of_lt ht.2.1) hs' fun a h hin ↦ by
-        rcases hWW a h with h' | h' | ⟨q, hq, h'⟩
-        · rcases h' with h' | h'
-          · exact (hx.mineOff hin).1 (hx.outLow h')
-          · exact (hx.mineOff hin).2 h'
-        · exact hx.mineUnm hin h'
-        · have := inLimFrame (c := c150) (k := k) (g := g) (d := d) (by rfl)
-            (by simp [c150, base]) (by rw [f20]; exact hx.frameNoWrap) (sliceL_ok q hq).1
-            (sliceL_ok q hq).2 h'
-          exact (hx.mineOff hin).1 (hx.dirtyIn hA (by rfl) rfl f20 this)
-    · exact hinp.of_same fun i hi ↦ hs' _ (notW _ (blk (g 32, 102400) (by simp) _ (Run.inRange_add hi))
-        fun hin ↦ not_both a32.symm hnw hnw33 (Run.inRange_add hi) hin)
-    · exact hrt
-    · show BufIs st'.data.dmem (g 33) 12800 (sliceIn (inputsOf x (g 25).toNat))
-      have hinp' : decodeInputs (g 32) 512 d.dmem = inputsOf x (g 25).toNat := hinp
-      rw [e40, e32, hinp'] at hbuf
-      exact hbuf
-    · show BufIs st'.data.dmem (g 34) 12800 (fun _ ↦ 0)
-      exact fun j hj ↦ (hz j hj).of_sameOutside hs' fun i hi hm hin ↦ by
-        have hu : InRange (g 34) 102400 (g 34 + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i) := by
-          rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact Run.inRange_add (by omega)
-        exact notW _ (blk (g 34, 102400) (by simp) _ hu) (fun hs ↦ not_both a43 hnw34 hnw33 hu hs) hin
-  · exact .inr h
+  obtain ⟨hpc', hrsp', hrbp', hrbx', hr10', hdf', hbuf, hsame, hkept⟩ := h
+  rw [hrsp, e40] at hsame
+  have hs' : SameOutside d.dmem st'.data.dmem (fun p ↦ InRange (g 33) stateBytes p ∨
+      InRange (x.fr + 96#64) 64 p ∨ InRange (x.fr + 192#64) (fcFrameBytes - 192) p) := hsame
+  have frR : ∀ p, InRange (x.fr + 96#64) 64 p ∨ InRange (x.fr + 192#64) (fcFrameBytes - 192) p →
+      scratchRet x.m0 x.S p := fun p h ↦ by
+    rcases h with h | h
+    · exact frIn p (by
+        unfold InRange at h ⊢; rw [BitVec.toNat_sub] at h ⊢
+        rw [toNat_add_ofNat _ _ (by simp only [Ctx.rsp0] at *; omega)] at h; omega)
+    · exact frIn p (by
+        unfold InRange at h ⊢; rw [BitVec.toNat_sub] at h ⊢
+        rw [toNat_add_ofNat _ _ (by simp only [Ctx.rsp0] at *; omega)] at h
+        simp only [fcFrameBytes] at h; omega)
+  have notW : ∀ p, x.Oth p → ¬ InRange (g 33) stateBytes p →
+      ¬ (InRange (g 33) stateBytes p ∨ InRange (x.fr + 96#64) 64 p ∨
+        InRange (x.fr + 192#64) (fcFrameBytes - 192) p) := fun p hb hs h ↦ by
+    rcases h with h | h
+    · exact hs h
+    · exact (hx.blockOff hb).2.2.2 (frR p h)
+  refine hA.ofPiece (B := c653) hpc' rfl rfl rfl (fun _ h ↦ h) (fun _ h ↦ h) hkept hs'
+    (fun a h ↦ ?_) (fun p hp ↦ ?_) (fun w hw ↦ ⟨hw, eval_avoids (env := c653.envAt k g st'.data)
+      (env' := c150.envAt k g d) (fun _ _ ↦ rfl) _ (c150_words w hw).1, ?_⟩) (by decide)
+    (base_aliases_bounds (k := k) (d := st'.data) (B := c653) hx (by rfl) rfl rfl hb
+      fun q hq ↦ by cases hq).1
+    (base_aliases_bounds (k := k) (d := st'.data) (B := c653) hx (by rfl) rfl rfl hb
+      fun q hq ↦ by cases hq).2 rfl ⟨⟨⟨hb, ht, ?_, hdf'.trans hdf, hslot, h32,
+        fun j hj ↦ hkept _ (hmap j hj), hnw, ?_⟩, h33, fun j hj ↦ hkept _ (hmap33 j hj), hnw33,
+        h34, fun j hj ↦ hkept _ (hmap34 j hj), hnw34, ?_⟩, ?_, ?_⟩
+  · rcases hWW a h with h | h | ⟨q, hq, h⟩
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr h))
+    · exact .inl (inLimFrame (c := c653) (by rfl) (by simp [c653, base])
+        (by rw [f20]; exact hx.frameNoWrap) (sliceL_ok q hq).1 (sliceL_ok q hq).2 h)
+  · simp only [c653, base, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl
+    · exact hrsp'.trans ((hA.m.regs .rsp (.ptr 4 8) rfl).trans (ptr_eval rfl))
+    · exact hrbp'.trans ((hA.m.regs .rbp (.ptr 0 40) rfl).trans (ptr_eval rfl))
+    · exact hrbx'.trans e40
+    · rw [show st'.data.regs.get64 .r10 = _ from hr10',
+        show NativeRustcX64.reg d .rbx = g 25 from hA.m.regs .rbx (.var 25) rfl]
+      simp only [Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+      rfl
+  · obtain ⟨-, hr9, hfit, h4⟩ := c150_words w hw
+    exact hx.wordsAvoid hA (by rfl) rfl rfl (by decide) hb (L := sliceL) (by decide)
+      (X := fun _ ↦ False) (fun _ h ↦ h.elim)
+      (fun p h ↦ (hWW p h).imp_right fun h ↦ h.imp_right .inr) hr9 hfit h4
+  · exact hext.frame hx (Nat.le_of_lt ht.2.1) hs' fun a h hin ↦ by
+      rcases hWW a h with h' | h' | ⟨q, hq, h'⟩
+      · rcases h' with h' | h'
+        · exact (hx.mineOff hin).1 (hx.outLow h')
+        · exact (hx.mineOff hin).2 h'
+      · exact hx.mineUnm hin h'
+      · have := inLimFrame (c := c150) (k := k) (g := g) (d := d) (by rfl)
+          (by simp [c150, base]) (by rw [f20]; exact hx.frameNoWrap) (sliceL_ok q hq).1
+          (sliceL_ok q hq).2 h'
+        exact (hx.mineOff hin).1 (hx.dirtyIn hA (by rfl) rfl f20 this)
+  · exact hinp.of_same fun i hi ↦ hs' _ (notW _ (blk (g 32, 102400) (by simp) _ (Run.inRange_add hi))
+      fun hin ↦ not_both a32.symm hnw hnw33 (Run.inRange_add hi) hin)
+  · exact hrt
+  · show BufIs st'.data.dmem (g 33) 12800 (sliceIn (inputsOf x (g 25).toNat))
+    have hinp' : decodeInputs (g 32) 512 d.dmem = inputsOf x (g 25).toNat := hinp
+    rw [e40, e32, hinp'] at hbuf
+    exact hbuf
+  · show BufIs st'.data.dmem (g 34) 12800 (fun _ ↦ 0)
+    exact fun j hj ↦ (hz j hj).of_sameOutside hs' fun i hi hm hin ↦ by
+      have hu : InRange (g 34) 102400 (g 34 + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i) := by
+        rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact Run.inRange_add (by omega)
+      exact notW _ (blk (g 34, 102400) (by simp) _ hu) (fun hs ↦ not_both a43 hnw34 hnw33 hu hs) hin
 
 end
 

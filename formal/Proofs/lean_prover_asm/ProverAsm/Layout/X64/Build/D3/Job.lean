@@ -65,6 +65,7 @@ structure RunIn [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cel
   pad : e.written < e.nBlocks → e.padLen = 512 * e.slots ∧ NoWrap e.pad (8 * e.padLen) ∧
       Apart e.col (8 * (e.slots * e.n)) e.pad (8 * e.padLen) ∧
     ∀ q, InRange e.pad (8 * e.padLen) q → JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ LooseF σ0 T sc fr m0 q
+  padNe : e.written < e.nBlocks → e.pad ≠ 0
   padIn : e.PadIn s.dmem
 
 /-- **The facts of `run`'s job at `s`**: what does not depend on memory, the invariant, and that a dispatch may use the
@@ -202,7 +203,8 @@ theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPre rt S σ0 T pool w
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
   have hok : e.Ok Sd (S'' + 1328) := by
-    refine ⟨by omega, hlin, fun w hw ↦ ?_, ?_, ?_, ?_, hn512, R.colNoWrap, ?_, fun hw ↦ ?_, R.inpNoWrap, fun q hq ↦
+    refine ⟨by omega, hlin, fun w hw ↦ ?_, ?_, ?_, ?_, hn512, R.colNoWrap, ?_, fun hw ↦ ?_, R.padNe, R.inpNoWrap,
+        fun q hq ↦
         (R.inp q hq).2.2,
       fun q ⟨t, ht, hq⟩ hc ↦ (htb t ht q hq).2.2 (R.col q hc).2, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · obtain ⟨o, ho, hw⟩ := hws w hw
@@ -311,7 +313,7 @@ theorem run_jobAt {k : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1C
     (hbud : rt.budget ≤ S'') (hd : DrainSpecMachine rt Sd cell sc.off) (hhu : HoleUnmapped s.dmem) :
     JobAt site3 rt S σ0 T pool wp cell sc m0 l fr σ Sd (forEachJob runTrampoline e.data (addrOf runVtableLabel)
         e.nBlocks) e.J
-      (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs)) e.eff (InRange e.col (8 * (e.slots * e.n))) AtStop s := by
+      (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs)) e.eff (InRange e.col (8 * (e.slots * e.n))) FailStop s := by
   refine ⟨hdata, rfl, htasks.symm, ?_, K.byte, fun _ _ _ hq ↦ .inl (.inr hq), fun c q _ hq ↦ K.writes hq, fun q hq ↦
       .inl (hl q hq), ?_, ?_⟩
   · have h1 := K.ok.colNoWrap

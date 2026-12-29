@@ -206,6 +206,9 @@ theorem at3_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
         refine ProverX64V3Clmul.Trace.apart_of_not_inRange (by have := Nat.two_pow_pos L; omega) (by omega) fun i hi
             hin ↦ ?_
         exact p7 _ hqm _ (hcolq _ hin) (hsub _ (inR _ hi))
+      padNe := fun hpast ↦ by
+        obtain ⟨e9, p1, -⟩ := hp hpast
+        exact e9 ▸ (P.rt.1.2.1.2.2 _ p1).2.2.1
       padIn := fun hpast s hs i hi ↦ by
         obtain ⟨e9, -, -, -, -, -, -, p8⟩ := hp hpast
         have hs : s < 50 := hs

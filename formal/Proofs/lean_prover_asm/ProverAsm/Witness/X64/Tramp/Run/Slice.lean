@@ -7,7 +7,7 @@ public meta import ProverAsm.Witness.X64.Tramp.Run.Walks
 # `run`'s trampoline: `block`'s first loop by its contract
 
 `c98_step`: at `c98`, `SliceSpec`'s precondition holds; its run reaches `c507` with the state the
-block's inputs sliced (`states … 0`), `u` zeros, or a stop entry.
+block's inputs sliced (`states … 0`), `u` zeros.
 
 The steps by a piece's contract use:
 - `Ok.offOut`: a byte of the claim's own, off its stack and the column is not outer memory;
@@ -161,11 +161,11 @@ theorem Ok.tablesAt (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineD
   exact hby i hi
 
 /-- **`block`'s first loop by its contract**: from `c98`, `SliceSpec` reaches `c507`, the state the
-block's inputs sliced and `u` zeros, or a stop entry. -/
+block's inputs sliced and `u` zeros. -/
 theorem c98_step (hx : Ok x) (hspec : SliceSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g))
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c507 (P507 x) g st' (rtRel x.Oth) ∧ x.Ran (blks g) st st' ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c507 (P507 x) g st' (rtRel x.Oth) ∧ x.Ran (blks g) st st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, h38, hheld, hz⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   have hB : BaseG x g := ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩
@@ -268,7 +268,7 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec x.rt k) {g : Nat → BitVec 64} 
     · rw [hnr] at hi
       rw [hinp, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact own (inpB _ (by omega)).2.1.1
-  refine (hspec _ _ st.data hin hpre).monoR fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+  refine (hspec _ _ st.data hin hpre).monoR fun st' ⟨hpc, hpost⟩ ↦ ?_
   obtain ⟨hrsp', hrbp', hr13', hdf', hbuf, hso, hkept⟩ := hpost
   simp only [hrsp, hr13] at hso hrsp'
   rw [hr13, hinp, hnr] at hbuf

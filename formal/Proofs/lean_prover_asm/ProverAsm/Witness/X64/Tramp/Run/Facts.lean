@@ -120,6 +120,7 @@ variable [Kraken.Labels]
 /-- **The padding lanes**: `512` words per slot, not wrapping, apart from the column, off the claim's stack, read, holding the model's padding
 block. Without a task past the inputs there are none. -/
 structure PadLanes (x : Ctx) : Prop where
+  padNe : x.pad ≠ 0
   padLen_eq : x.padLen = 512 * x.slots
   padNoWrap : NoWrap x.pad (8 * x.padLen)
   padMapped : Mapped x.m0.dmem x.pad (8 * x.padLen)

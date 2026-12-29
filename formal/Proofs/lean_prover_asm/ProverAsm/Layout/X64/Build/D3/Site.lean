@@ -12,8 +12,8 @@ public import ProverX64V3Clmul.Pool.FinishCall.Window
 - `At3`: the state at 1856, as S3 leaves it.
 - `End3`: the state at 2009: the runtime at `σ1` and the workers' lines at `l1`, the column `witness::run`'s, every
 other byte that the build may use as at 1856, but `IN_TASK`, which is set, and the frame's bytes `wr3`.
-- `run_site`: from the one to the other, or to a stop (`AtStop`, where the allocator fails), on both paths: the dispatch
-(`Disp.site_run`), and the claim of all tasks on the build's own thread (`ClaimRunAlloc.lone`).
+- `run_site`: from the one to the other, or to a stop (`FailStop`, where the allocator fails), on both paths: the
+dispatch (`Disp.site_run`), and the claim of all tasks on the build's own thread (`ClaimRunAlloc.lone`).
 -/
 
 namespace ProverAsm.Layout.X64.Build.D3
@@ -63,6 +63,7 @@ structure At3 [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat
   padB : (nInputs + 511) / 512 < 2 ^ nLog / 512 → padLen = 512 * 50 ∧ NoWrap pad (8 * padLen) ∧
     Apart col (8 * (50 * 2 ^ nLog)) pad (8 * padLen) ∧
     ∀ q, InRange pad (8 * padLen) q → JobByte S σ0 T pool wp cell sc m0 l σ s.data q ∧ LooseF σ0 T sc fr m0 q
+  padNe : (nInputs + 511) / 512 < 2 ^ nLog / 512 → pad ≠ 0
   padIn : (env3 (rspOf m0) inp col pad nInputs nLog padLen).PadIn s.data.dmem
 
 /-- **S4's start** (2009), from the state `s` at 1856. -/
@@ -189,7 +190,7 @@ theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     fun q hq ↦ ⟨jb (A.colB q hq).1, (A.colB q hq).2⟩, A.inpNoWrap, fun q hq ↦
         ⟨jb (A.inpB q hq).1, (A.inpB q hq).2.1, (A.inpB q hq).2.2.2⟩,
     fun hw ↦ ⟨(A.padB hw).1, (A.padB hw).2.1, (A.padB hw).2.2.1, fun q hq ↦ ⟨jb ((A.padB hw).2.2.2 q hq).1,
-        ((A.padB hw).2.2.2 q hq).2⟩⟩,
+        ((A.padB hw).2.2.2 q hq).2⟩⟩, A.padNe,
     fun hw j hj i hi ↦ (A.padIn hw j hj i hi).of_agree fun b hb ↦ loose ((A.padB hw).2.2.2 _ ?_).2⟩ hS hlin rfl⟩
   · simp only [RunEnv.ws, env3, runWords, slotsWords, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
       BitVec.add_assoc] at hw
@@ -228,7 +229,7 @@ theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {
     (hd : DrainSpecMachine rt Sd cell sc.off) (L : LoneLib rt (sc.tbs 0)) (hhu : HoleUnmapped m0.dmem)
     (A : At3 k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog padLen
     s) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ ∃ σ1 l1, End3 k rt S σ0 T pool wp cell sc a
+    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 k rt S σ0 T pool wp cell sc a
         (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
       inp col nInputs nLog s.data σ1 l1 st) s := by
   have hS8 : 8 ≤ S := by omega
@@ -312,7 +313,7 @@ theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {
       omega
     have C := run_claim (T := 1) (tbs := sc.tbs) (ids := False) (vt := addrOf runVtableLabel) (cell := cell) hpR hpL
         hpLin K2.ok hbud
-      (fun p hp ↦ (K2.byte p hp).1.off.2.1) (stop := AtStop) (fun _ hx ↦ hx)
+      (fun p hp ↦ (K2.byte p hp).1.off.2.1) (stop := FailStop) (fun _ hx ↦ hx)
     have hW : ∀ c q, blocksW (bufsRanges e.bufs) c q → e.J q ∧ InRange e.col (8 * (e.slots * e.n)) q := fun c q hq ↦
         K2.writes hq
     rw [hent]
@@ -365,7 +366,7 @@ theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {
   · -- the dispatch
     have hT : 2 ≤ T := by omega
     refine (site_run site3_ok hp h hT (tr := runTrampoline) (by decide) P hpc H.rsp (H.df.trans A.df) (Sd := Sd)
-      (by show Sd + 128 + 8 ≤ S; omega) (by omega) ProverX64V3Clmul.Pool.FinishCall.atStop_ok rfl
+      (by show Sd + 128 + 8 ≤ S; omega) (by omega) failStop_ok rfl
       (run_jobAt hpR hpL hpLin K hdata hslots hrbx hColL hbud hd (hhu.of_kept P.hole))).mono fun st hst ↦
           hst.imp_right fun ⟨σ1, l1, E⟩ ↦ ?_
     have hline := E.lines fun i hi q hq hx ↦ (word_firm h hi (.inl hq)).2 (loose_mono P.sub (hColL q hx))

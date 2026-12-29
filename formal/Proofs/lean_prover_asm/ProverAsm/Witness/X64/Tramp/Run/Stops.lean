@@ -8,21 +8,21 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import ProverAsm.Runtime.RegsIn
+public import ProverAsm.Runtime.X64.FailStop
 
 /-!
-# `run`'s trampoline's calls of stop entries
+# `run`'s trampoline's calls after a failed allocation
 
-The trampoline's failed checks and allocations end in a direct call of a panic entry or of
-`handle_error` (`stopEntries`), which never returns. `stop_at`: at such a call (`stopSites`), with
-the 8 bytes below RSP data memory (where the call pushes its return address), the machine reaches
-the stop entry.
+A failed allocation ends in a direct call of `handle_error`, which never returns. `stop_at`: at such a call
+(`stopSites`), with the 8 bytes below RSP data memory (where the call pushes its return address), the machine reaches
+`FailStop`. The trampoline's other checks do not fail (`head_step`, `Tramp.slot_checks`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp.Run
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 open ProverAsm.Witness.X64.Lanes (Tpl)
-open ProverAsm.Runtime (AtStop stopEntries)
+open ProverAsm.Runtime (FailStop rawVecHandleErrorLabel)
 
 @[expose] public section
 
@@ -37,38 +37,33 @@ set_option Elab.async false
 
 public section
 
--- The calls of `slice_index_fail` (a block's instances), `panic` (more than `512` of them) and
--- `handle_error` (the two allocations').
-sym_walk wS896 := run code (jumpTable code) [] 896 stT.S
-sym_walk wS900 := run code (jumpTable code) [] 900 stT.S
+-- The calls of `handle_error` (the two allocations').
 sym_walk wS919 := run code (jumpTable code) [] 919 stT.S
 sym_walk wS924 := run code (jumpTable code) [] 924 stT.S
 
 end
 
-/-- The calls of stop entries. -/
-@[expose] public def stopSites : List Nat := [896, 900, 919, 924]
+/-- The calls after a failed allocation. -/
+@[expose] public def stopSites : List Nat := [919, 924]
 
-theorem stop_walk : ∀ i ∈ stopSites, ∃ l S' j, l ∈ stopEntries ∧
-    run code (jumpTable code) [] i stT.S = some [⟨[], S', .call l j⟩] := by
+theorem stop_walk : ∀ i ∈ stopSites, ∃ S' j n, S'.reg .rdi = some (.lit n) ∧ BitVec.ofNat 64 n ≠ 0 ∧
+    run code (jumpTable code) [] i stT.S = some [⟨[], S', .call rawVecHandleErrorLabel j⟩] := by
   intro i hi
   simp only [stopSites, List.mem_cons, List.not_mem_nil, or_false] at hi
-  rcases hi with rfl | rfl | rfl | rfl
-  · refine ⟨_, _, _, ?_, wS896⟩; simp [stopEntries]
-  · refine ⟨_, _, _, ?_, wS900⟩; simp [stopEntries]
-  · refine ⟨_, _, _, ?_, wS919⟩; simp [stopEntries]
-  · refine ⟨_, _, _, ?_, wS924⟩; simp [stopEntries]
+  rcases hi with rfl | rfl
+  · exact ⟨_, _, _, rfl, by decide, wS919⟩
+  · exact ⟨_, _, _, rfl, by decide, wS924⟩
 
 section
 variable [Host] {k : Nat}
 
-/-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
-does not wrap around, the machine reaches the stop entry, which writes only the return address there. -/
+/-- **A call after a failed allocation**: at one of `stopSites`, with the 8 bytes below RSP data memory that
+does not wrap around, the machine reaches `FailStop`; it writes only the return address there. -/
 public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
     (hin : ∀ i < 8, Rd (rspOf m - 8#64 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - 8#64 + BitVec.ofNat 64 i)) :
-    Eventually (step1Acc Rd Wr Host.exe) AtStop ⟨m, Host.addrOf (k + i)⟩ := by
-  obtain ⟨l, S', j, hl, hw⟩ := stop_walk i hi
+    Eventually (step1Acc Rd Wr Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
+  obtain ⟨S', j, n, hn, h0, hw⟩ := stop_walk i hi
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by
       simp only [List.mem_singleton] at he; subst he; exact ⟨hmap, hnw⟩)
@@ -85,7 +80,9 @@ public theorem stop_at {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) {i : Na
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
   refine ProverAsm.Runtime.walk_thenIn hp hw hwf (.of ⟨ProverAsm.Runtime.rwIn hin, trivial⟩) ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
-  exact .done _ ⟨l, hl, hl'.2.2.1⟩
+  refine .done _ ⟨hl'.2.2.1, ?_⟩
+  rw [show NativeRustcX64.reg st.data .rdi = _ from hl'.1.regs .rdi _ hn]
+  exact h0
 
 end
 

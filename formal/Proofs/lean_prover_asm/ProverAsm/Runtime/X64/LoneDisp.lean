@@ -28,7 +28,8 @@ def lonePool (S : Nat) (e : MachineData) : BitVec 64 := rspOf e - BitVec.ofNat 6
 
 /-- **The dispatch of one worker** for the claim entered at `e`, with `S` bytes of stack. -/
 def loneDisp [Kraken.Labels] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
-    (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (e : MachineData) : Disp where
+    (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (e : MachineData)
+    (stop : MachineState → Prop := AtStop) : Disp where
   rt := rt
   S := S
   T := 1
@@ -46,7 +47,7 @@ def loneDisp [Kraken.Labels] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) 
   idsOk := False
   slot := fun _ => False
   priv := fun _ => False
-  stop := AtStop
+  stop := stop
 
 /-- The bytes of the caller's stack that the dispatch takes: the pool, the stacks, the claim's return address and the
 word above it. -/
@@ -96,14 +97,15 @@ theorem lone_one {a q : BitVec 64} (h : InRange q 1 a) : a = q := by
   bv_omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job} {cell : BitVec 64}
+variable [Kraken.Labels] {stop : MachineState → Prop} {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {job : Job} {cell : BitVec 64}
   {σ : RtState} {lines : Nat → BitVec 64 × Nat} {e : MachineData} {q : BitVec 64}
 
-theorem lone_rdi : reg (loneDisp rt S tbs off job cell σ lines e).m .rdi = lonePool S e := by
+theorem lone_rdi : reg (loneDisp rt S tbs off job cell σ lines e stop).m .rdi = lonePool S e := by
   show ((e.regs.set64 .rdi (lonePool S e)).set64 .rsp (rspOf e + 8#64)).get64 .rdi = _
   rw [get64_set64_ne _ _ (by decide), get64_set64_self]
 
-theorem lone_rsp : rspOf (loneDisp rt S tbs off job cell σ lines e).m = rspOf e + 8#64 := by
+theorem lone_rsp : rspOf (loneDisp rt S tbs off job cell σ lines e stop).m = rspOf e + 8#64 := by
   show ((e.regs.set64 .rdi (lonePool S e)).set64 .rsp (rspOf e + 8#64)).get64 .rsp = _
   rw [get64_set64_self]
 
@@ -114,7 +116,7 @@ include h
 theorem pool_toNat : (lonePool S e).toNat = (rspOf e).toNat - (S + 760) := lone_sub h.low
 
 /-- The stacks, as numbers. -/
-theorem stacks (hq : (loneDisp rt S tbs off job cell σ lines e).Stacks q) :
+theorem stacks (hq : (loneDisp rt S tbs off job cell σ lines e stop).Stacks q) :
     (rspOf e).toNat - (S + 120) ≤ q.toNat ∧ q.toNat < (rspOf e).toNat + 8 := by
   have h1 := h.low
   have h2 := h.high
@@ -123,7 +125,8 @@ theorem stacks (hq : (loneDisp rt S tbs off job cell σ lines e).Stacks q) :
     have e1 := lone_sub (a := rspOf e) (n := S) (by omega)
     rw [NativeRustcX64.Sym.inRange_iff (by rw [e1]; omega), e1] at hq
     omega
-  · have hq : InRange (rspOf (loneDisp rt S tbs off job cell σ lines e).m - BitVec.ofNat 64 (S + 128)) (S + 128) q := hq
+  · have hq : InRange (rspOf (loneDisp rt S tbs off job cell σ lines e stop).m - BitVec.ofNat 64 (S + 128)) (S + 128)
+      q := hq
     have e0 : (rspOf e + 8#64).toNat = (rspOf e).toNat + 8 := by
       rw [BitVec.toNat_add]
       show ((rspOf e).toNat + 8) % 2 ^ 64 = _
@@ -144,9 +147,10 @@ theorem pool_iff : InRange (lonePool S e) poolBytes q ↔
 
 omit h in
 /-- The counter is in the pool. -/
-theorem ctr (hq : (loneDisp rt S tbs off job cell σ lines e).Ctr q) : InRange (lonePool S e) poolBytes q := by
+theorem ctr (hq : (loneDisp rt S tbs off job cell σ lines e stop).Ctr q) : InRange (lonePool S e) poolBytes q := by
   rcases hq with hq | ⟨i, h0, hi, -⟩
-  · have hq : InRange (reg (loneDisp rt S tbs off job cell σ lines e).m .rdi + BitVec.ofNat 64 poolCounter) 8 q := hq
+  · have hq : InRange (reg (loneDisp rt S tbs off job cell σ lines e stop).m .rdi + BitVec.ofNat 64 poolCounter) 8 q :=
+      hq
     rw [lone_rdi] at hq
     unfold InRange poolCounter at hq
     unfold InRange poolBytes
@@ -155,7 +159,7 @@ theorem ctr (hq : (loneDisp rt S tbs off job cell σ lines e).Ctr q) : InRange (
     omega
 
 /-- The bytes that a claim has for itself. -/
-theorem local_cases (hq : (loneDisp rt S tbs off job cell σ lines e).Local q) :
+theorem local_cases (hq : (loneDisp rt S tbs off job cell σ lines e stop).Local q) :
     (rspOf e).toNat - (S + 760) ≤ q.toNat ∧ q.toNat < (rspOf e).toNat + 8 ∨ InRange cell 8 q := by
   have h1 := h.low
   rcases hq with hq | hq | hq
@@ -169,10 +173,10 @@ theorem local_cases (hq : (loneDisp rt S tbs off job cell σ lines e).Local q) :
 
 omit h in
 /-- The bytes that no claim may touch. -/
-theorem barred_cases (hq : (loneDisp rt S tbs off job cell σ lines e).Barred q) :
+theorem barred_cases (hq : (loneDisp rt S tbs off job cell σ lines e stop).Barred q) :
     InRange (lonePool S e) poolBytes q ∨ InRange (gotAddr "__tls_get_addr") 8 q := by
   rcases hq with (hq | hq | ⟨i, hi, h0, -⟩ | hq | ⟨hT, -⟩) | hq
-  · have hq : InRange (reg (loneDisp rt S tbs off job cell σ lines e).m .rdi) poolBytes q := hq
+  · have hq : InRange (reg (loneDisp rt S tbs off job cell σ lines e stop).m .rdi) poolBytes q := hq
     rw [lone_rdi] at hq
     exact .inl hq
   · have hT : 2 ≤ 1 := hq.1
@@ -185,7 +189,7 @@ theorem barred_cases (hq : (loneDisp rt S tbs off job cell σ lines e).Barred q)
   · exact hq.elim
 
 /-- The bytes that no claim may write. -/
-theorem fixed_cases (hq : (loneDisp rt S tbs off job cell σ lines e).Fixed q) :
+theorem fixed_cases (hq : (loneDisp rt S tbs off job cell σ lines e stop).Fixed q) :
     (DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q) ∨ InRange (lonePool S e) poolBytes q ∨
       ((rspOf e).toNat + 8 ≤ q.toNat ∧ q.toNat < (rspOf e).toNat + 16) ∨ ¬ GotApart q 1 := by
   have h2 := h.high
@@ -196,7 +200,7 @@ theorem fixed_cases (hq : (loneDisp rt S tbs off job cell σ lines e).Fixed q) :
     exact .inr (.inl (Nat.lt_of_lt_of_le hq (by decide)))
   · exact .inl (.inr hq)
   · exact .inl (.inl (.inr (.inr hq)))
-  · have hq : InRange (rspOf (loneDisp rt S tbs off job cell σ lines e).m) 8 q := hq
+  · have hq : InRange (rspOf (loneDisp rt S tbs off job cell σ lines e stop).m) 8 q := hq
     have e0 : (rspOf e + 8#64).toNat = (rspOf e).toNat + 8 := by
       rw [BitVec.toNat_add]
       show ((rspOf e).toNat + 8) % 2 ^ 64 = _
@@ -244,8 +248,8 @@ theorem slot_got (hq : InRange (gotAddr "__tls_get_addr") 8 q) : ¬ GotApart q 1
 
 /-- **A byte of a GOT slot that the job reads**, not the slot of `__tls_get_addr`: none of the dispatch's own. -/
 theorem got_free {l : Label} (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_addr") (hq : InRange (gotAddr l) 8 q) :
-    ¬ (loneDisp rt S tbs off job cell σ lines e).Local q ∧ (e.dmem.get? q).isSome ∧ ¬ RtMem σ 1 lines e.dmem q ∧
-      ¬ (loneDisp rt S tbs off job cell σ lines e).Barred q ∧
+    ¬ (loneDisp rt S tbs off job cell σ lines e stop).Local q ∧ (e.dmem.get? q).isSome ∧ ¬ RtMem σ 1 lines e.dmem q ∧
+      ¬ (loneDisp rt S tbs off job cell σ lines e stop).Barred q ∧
         ∀ w < 1, ¬ InRange (scratchCell (tbs w) off) scratchCellBytes q := by
   obtain ⟨-, -, g1, -, g3⟩ := h.rt
   obtain ⟨w1, w2, -⟩ := g1 l hl
@@ -271,11 +275,11 @@ theorem got_free {l : Label} (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_ad
     · exact h3 hx
 
 /-- **The dispatch's entry.** -/
-theorem entryOk : LocalJob.EntryOk (loneDisp rt S tbs off job cell σ lines e) := by
+theorem entryOk : LocalJob.EntryOk (loneDisp rt S tbs off job cell σ lines e stop) := by
   have h1 := h.low
   have cellIn : ∀ {q : BitVec 64}, InRange cell 8 q → ¬ LoneStk S e q ∧ OffRt σ 1 tbs off lines q ∧
       (e.dmem.get? q).isSome := fun {q} hq => h.fixed q (.inl (.inr (.inr hq)))
-  have id : ∀ {q : BitVec 64}, (loneDisp rt S tbs off job cell σ lines e).Id q → InRange cell 8 q := fun hq =>
+  have id : ∀ {q : BitVec 64}, (loneDisp rt S tbs off job cell σ lines e stop).Id q → InRange cell 8 q := fun hq =>
     hq.elim (fun hq => hq) fun hq => hq.1.elim
   have low : ∀ {q : BitVec 64}, (rspOf e).toNat - (S + 760) ≤ q.toNat ∧ q.toNat < (rspOf e).toNat + 16 →
       OffRt σ 1 tbs off lines q ∧ (e.dmem.get? q).isSome := fun {q} hq => h.stk q hq
@@ -315,8 +319,8 @@ theorem entryOk : LocalJob.EntryOk (loneDisp rt S tbs off job cell σ lines e) :
 
 /-- **A byte off the claim's stack and this thread's number** is none of the dispatch's own. -/
 theorem free (h1 : ¬ LoneStk S e q ∨ (rspOf e).toNat + 8 ≤ q.toNat) (h2 : ¬ InRange cell 8 q)
-    (h3 : ¬ InRange (gotAddr "__tls_get_addr") 8 q) : ¬ (loneDisp rt S tbs off job cell σ lines e).Local q ∧
-      ¬ (loneDisp rt S tbs off job cell σ lines e).Barred q := by
+    (h3 : ¬ InRange (gotAddr "__tls_get_addr") 8 q) : ¬ (loneDisp rt S tbs off job cell σ lines e stop).Local q ∧
+      ¬ (loneDisp rt S tbs off job cell σ lines e stop).Barred q := by
   have hl := h.low
   have key : ¬ ((rspOf e).toNat - (S + 760) ≤ q.toNat ∧ q.toNat < (rspOf e).toNat + 8) := fun hx => by
     rcases h1 with h1 | h1
@@ -329,7 +333,7 @@ theorem free (h1 : ¬ LoneStk S e q ∨ (rspOf e).toNat + 8 ≤ q.toNat) (h2 : �
 /-- **A byte off the claim's stack, the words of a dispatch and the GOT slots** may be written. -/
 theorem unfixed (h1 : ¬ LoneStk S e q)
     (h2 : ¬ (DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q)) (h3 : GotApart q 1) :
-    ¬ (loneDisp rt S tbs off job cell σ lines e).Fixed q := fun hx => by
+    ¬ (loneDisp rt S tbs off job cell σ lines e stop).Fixed q := fun hx => by
   have hl := h.low
   rcases h.fixed_cases hx with hx | hx | hx | hx
   · exact h2 hx

@@ -28,6 +28,9 @@ theorem FailStop.alloc (h : FailStop st) : AllocStop st := .inr h
 
 theorem FailStop.atStop (h : FailStop st) : AtStop st := h.alloc.atStop
 
+/-- A dispatch's claims may end at it: it is a stop entry, and it ends the process. -/
+theorem failStop_ok : StopsOk FailStop := ⟨fun _ h ↦ h.atStop, .inl fun _ h ↦ .inr h⟩
+
 /-- **It is the end statement's allocation failure**, not a capacity overflow. -/
 theorem FailStop.failure (h : FailStop st) : ProverAsm.Statement.AtAllocFailure st ∧
     (st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0) :=

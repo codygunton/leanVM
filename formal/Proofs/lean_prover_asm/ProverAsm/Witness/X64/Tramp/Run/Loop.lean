@@ -66,12 +66,12 @@ theorem Ok.roundIn (hx : Ok x) {g : Nat → BitVec 64} {m : MachineData}
   · rw [hu0] at hq; exact held_rd (b := (g 38, blockBytes)) (by simp) hq
 
 /-- **A round by its contract**: from a round's start, `RoundSpec` takes the machine to the round's
-end with the state and `u` after the round, or to a stop entry. -/
+end with the state and `u` after the round. -/
 theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g)) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g ∧ x.Ran (blks g) st st') ∨
-        AtStop st') st := by
+      ∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g ∧
+          x.Ran (blks g) st st') st := by
   obtain ⟨⟨hb0, h32, h38, hheld, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
   have hB := hb0.1
   have ht := hb0.2.1
@@ -158,7 +158,7 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec x.rt k) {g : Nat → BitVec 64}
     exact congrArg (fun q ↦ (⟨d, q⟩ : MachineState)) hA.pc
   rw [hst]
   have hin := hx.roundIn (g := g) (m := st.data) hst0 hu0 fab
-  refine (hspec _ _ st.data hin hpre).monoR fun st' h ↦ h.imp (fun ⟨hpc, hpost⟩ ↦ ?_) id
+  refine (hspec _ _ st.data hin hpre).monoR fun st' ⟨hpc, hpost⟩ ↦ ?_
   simp only [RoundPost, hst0, hu0, hrsp, hrbx, stateBytes] at hpost
   obtain ⟨hrsp', hrbp', hr12', hr14', hr13', hrbx', hdf', hbu, hbs, hso, hkept⟩ := hpost
   -- the bytes the round writes
@@ -525,47 +525,43 @@ theorem LowEq.blks {g g' : Nat → BitVec 64} (h : LowEq g g') : blks g' = blks 
   simp only [Run.blks, h 32 (by decide), h 38 (by decide)]
 
 /-- **One round of the loop**: from a round's start, the next round's start, or the frees with the
-block done, or a stop entry. -/
+block done. -/
 theorem round_iter (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hspec : RoundSpec x.rt k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth)) :
-    Eventually (x.tr (blks g)) (fun st' ↦ AtStop st' ∨ x.Ran (blks g) st st' ∧
+    Eventually (x.tr (blks g)) (fun st' ↦ x.Ran (blks g) st st' ∧
       ((∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.Oth) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
         ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g')) st := by
-  refine (c586_step hx hspec hA).bindR fun st1 h1 ↦ ?_
-  rcases h1 with ⟨g1, hA1, he1, hr1, hran1⟩ | hstop
-  · have h2 := c718_step hp hx hls hA1
-    rw [he1.blks] at h2
-    refine h2.bindR fun st2 ⟨hran2, h2⟩ ↦ ?_
-    rcases h2 with ⟨g2, hA2, he2, hr2⟩ | ⟨g2, hA2, he2, hr2⟩
-    · exact .done _ (.inr ⟨hran1.trans hran2, .inl ⟨g2, hA2, he1.trans he2, by omega⟩⟩)
-    · have h3 := c747_step hp hx hA2
-      rw [(he1.trans he2).blks] at h3
-      refine h3.monoR fun st3 ⟨hran3, h3⟩ ↦ .inr ⟨(hran1.trans hran2).trans hran3, ?_⟩
-      rcases h3 with ⟨g3, hA3, he3, hr3⟩ | ⟨g3, hA3, he3⟩
-      · exact .inl ⟨g3, hA3, (he1.trans he2).trans he3, by omega⟩
-      · exact .inr ⟨g3, hA3, (he1.trans he2).trans he3⟩
-  · exact .done _ (.inl hstop)
+  refine (c586_step hx hspec hA).bindR fun st1 ⟨g1, hA1, he1, hr1, hran1⟩ ↦ ?_
+  have h2 := c718_step hp hx hls hA1
+  rw [he1.blks] at h2
+  refine h2.bindR fun st2 ⟨hran2, h2⟩ ↦ ?_
+  rcases h2 with ⟨g2, hA2, he2, hr2⟩ | ⟨g2, hA2, he2, hr2⟩
+  · exact .done _ ⟨hran1.trans hran2, .inl ⟨g2, hA2, he1.trans he2, by omega⟩⟩
+  · have h3 := c747_step hp hx hA2
+    rw [(he1.trans he2).blks] at h3
+    refine h3.monoR fun st3 ⟨hran3, h3⟩ ↦ ⟨(hran1.trans hran2).trans hran3, ?_⟩
+    rcases h3 with ⟨g3, hA3, he3, hr3⟩ | ⟨g3, hA3, he3⟩
+    · exact .inl ⟨g3, hA3, (he1.trans he2).trans he3, by omega⟩
+    · exact .inr ⟨g3, hA3, (he1.trans he2).trans he3⟩
 
-/-- **The loop of rounds**: from a round's start, the frees with block `t` done, or a stop
-entry. -/
+/-- **The loop of rounds**: from a round's start, the frees with block `t` done. -/
 theorem rounds_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hspec : RoundSpec x.rt k) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
       At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.Oth) → 24 - x.depth - rnd g ≤ n →
-      Eventually (x.tr (blks g)) (fun st' ↦ AtStop st' ∨ x.Ran (blks g) st st' ∧
+      Eventually (x.tr (blks g)) (fun st' ↦ x.Ran (blks g) st st' ∧
         ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.Oth) ∧ LowEq g g') st
   | n, g, st, hA, hn => by
-    refine (round_iter hp hx hls hspec hA).bindR fun st1 h1 ↦ ?_
-    rcases h1 with h | ⟨hran, ⟨g1, hA1, he, hr⟩ | h⟩
-    · exact .done _ (.inl h)
+    refine (round_iter hp hx hls hspec hA).bindR fun st1 ⟨hran, h1⟩ ↦ ?_
+    rcases h1 with ⟨g1, hA1, he, hr⟩ | h
     · have hle : rnd g1 ≤ 24 - x.depth := hA1.p.2.2.2.1
       cases n with
       | zero => omega
       | succ n =>
         have h2 := rounds_step hp hx hls hspec n g1 st1 hA1 (by omega)
         rw [he.blks] at h2
-        exact h2.monoR fun _ h ↦ h.imp_right fun ⟨h0, g', h1, h2⟩ ↦ ⟨hran.trans h0, g', h1, he.trans h2⟩
-    · exact .done _ (.inr ⟨hran, h⟩)
+        exact h2.monoR fun _ ⟨h0, g', h1, h2⟩ ↦ ⟨hran.trans h0, g', h1, he.trans h2⟩
+    · exact .done _ ⟨hran, h⟩
 
 end
 

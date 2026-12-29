@@ -103,9 +103,11 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
   obtain ⟨lib, sort, copy, budget, claim, drain, job, linear⟩ := hs
   by_cases hκ : ∃ κ, a.mem.len = 2 ^ κ
   · obtain ⟨κ, hκ⟩ := hκ
-    refine (build_2009 hc.main hc.gPowers hc.padTail hc.run hc.lanes hc.linear h lib sort hl.malloc hl.tls hplt hl.drain
+    refine (build_2009 (Stp := AtStop) hc.main hc.gPowers hc.padTail hc.run hc.lanes hc.linear h lib sort hl.malloc
+        hl.tls hplt hl.drain
         budget claim job drain linear
-      hl.lone hl.alloc hl.free hl.reserve hl.sort hms hl.blockLanes).bind fun s1 ⟨Q, h1⟩ ↦ ?_
+      hl.lone hl.alloc hl.free (.of_spec hl.reserve) (.of_spec hl.sort) hms (.of_spec hl.blockLanes)).bind fun s1
+          ⟨Q, h1⟩ ↦ ?_
     refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ h h1).bind fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g, h2⟩
     · exact .done _ (.inl h2)

@@ -276,11 +276,11 @@ theorem c730_words : ∀ w ∈ c730.words, w ∈ c725.words ∧ pureLt 46 w.v = 
     (w.r = 4 → ∀ q ∈ [((0 : Nat), (8 : Nat))], w.off + w.n ≤ q.1 ∨ q.2 ≤ w.off) := by decide
 
 /-- **`linear` by its contract**: from a round's start (`c725`), `FcLinearSpec` reaches `c730` with
-`u` round `r`'s, or a stop entry. -/
+`u` round `r`'s. -/
 theorem c725_step (hx : Ok x) (hspec : FcLinearSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hb x) c725 (P725 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g))
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hb x) c730 (P730 x) g st' (rtRel x.Oth) ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hb x) c730 (P730 x) g st' (rtRel x.Oth)) st := by
   obtain ⟨hB, hG, hst, hsl⟩ := hA.p
   have hB' := hB
   have hb := hB.1.1
@@ -351,55 +351,54 @@ theorem c725_step (hx : Ok x) (hspec : FcLinearSpec x.rt k) {g : Nat → BitVec 
   simp only at hpc hrsp e40 e24
   subst hpc
   refine (hspec _ _ d hin hpre).monoR fun st' h ↦ ?_
-  rcases h with ⟨hpc', hrsp', hregs', hdf', hbuf, hsame, hkept⟩ | h
-  · rw [hrsp, e24] at hsame
-    rw [e40, e24] at hbuf
-    have hs' : SameOutside d.dmem st'.data.dmem (fun p ↦ InRange (g 34) stateBytes p ∨
-        InRange (x.fr - BitVec.ofNat 64 roundStack) roundStack p) := hsame
-    have hbelow : ∀ p, InRange (x.fr - BitVec.ofNat 64 roundStack) roundStack p →
-        scratchRet x.m0 x.S p := fun p hp ↦
-      (hx.belowIn (by unfold roundStack; omega) (by omega) hp).1
-    have hreg : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15],
-        st'.data.regs.get64 r = d.regs.get64 r := hregs'
-    refine .inl (hx.piece hA (B := c730) (g' := g) (n := 46) (by decide) (fun _ _ ↦ rfl) rfl rfl
-      rfl (by decide) rfl hb rfl rfl rfl rfl rfl rfl rfl rfl hpc' (fun _ h ↦ h)
-      (fun a h ↦ hx.exts_in h) hkept hs' (L := [(0, 8)]) (by decide) (fun p h ↦ ?_)
-      (fun p hp ↦ ?_) (fun w hw ↦ .inl (c730_words w hw)) ⟨?_, hG, ?_, ?_, ?_⟩)
-    · rcases h with h | h
-      · exact .inl (.inr (blk (g 34, 102400) (by simp) p h))
-      · rcases hx.belowOut (by unfold roundStack; omega) h with h' | h'
-        · exact .inl h'
-        · exact .inr (.inr (.inr ⟨(0, 8), by simp, by rw [f20]; exact h'⟩))
-    · simp only [c730, base, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-        or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl
-      · exact hrsp'.trans ((hA.m.regs .rsp (.ptr 4 8) rfl).trans (ptr_eval rfl))
-      · exact (hreg .rbp (by simp)).trans ((hA.m.regs .rbp (.ptr 0 40) rfl).trans (ptr_eval rfl))
-      · exact (hreg .rbx (by simp)).trans (hA.m.regs .rbx (.var 33) rfl)
-      · exact (hreg .r14 (by simp)).trans (hA.m.regs .r14 (.var 38) rfl)
-    · exact hB'.frameB hx hkept hs' (fun p h ↦ by
-        rcases h with h | h
-        · exact .inr (.inr (.inl h))
-        · exact .inl (hbelow p h)) hdf'
-    · exact BufIs.frame hst.1 hs' fun p h hin ↦ by
-        rcases h with h | h
-        · exact not_both a43.symm hnw33 hnw34 hin h
-        · exact (notSt p (hbelow p h)).1 hin
-    · intro j hj
-      have e := bufOf_of_bufIs hst.1
-      have e' := bufOf_of_bufIs hst.2
-      have hr := hG.1
-      obtain ⟨r', hr'⟩ : ∃ r', (g 38).toNat = r' + 1 := ⟨(g 38).toNat - 1, by omega⟩
-      rw [hr'] at e e' ⊢
-      rw [show r' + 1 - 1 = r' by omega] at e e'
-      show WordAt _ _ 8 (ProverAsm.Model.KeccakGkr.Witness.linearB (states _ r').1 (states _ r').2 j).toNat
-      rw [← ProverAsm.Model.KeccakGkr.Witness.linearB_congr e _ _ hj]
-      exact hbuf j hj
-    · exact hsl.frame hx hB'.1.2.1 (by have := hG.2.1; omega) hs' fun p h hin ↦ by
-        rcases h with h | h
-        · exact (hx.blockOff (blk (g 34, 102400) (by simp) p h)).2.2.1 hin
-        · exact (hx.mineOff hin).1 (hbelow p h)
-  · exact .inr h
+  obtain ⟨hpc', hrsp', hregs', hdf', hbuf, hsame, hkept⟩ := h
+  rw [hrsp, e24] at hsame
+  rw [e40, e24] at hbuf
+  have hs' : SameOutside d.dmem st'.data.dmem (fun p ↦ InRange (g 34) stateBytes p ∨
+      InRange (x.fr - BitVec.ofNat 64 roundStack) roundStack p) := hsame
+  have hbelow : ∀ p, InRange (x.fr - BitVec.ofNat 64 roundStack) roundStack p →
+      scratchRet x.m0 x.S p := fun p hp ↦
+    (hx.belowIn (by unfold roundStack; omega) (by omega) hp).1
+  have hreg : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15],
+      st'.data.regs.get64 r = d.regs.get64 r := hregs'
+  refine hx.piece hA (B := c730) (g' := g) (n := 46) (by decide) (fun _ _ ↦ rfl) rfl rfl
+    rfl (by decide) rfl hb rfl rfl rfl rfl rfl rfl rfl rfl hpc' (fun _ h ↦ h)
+    (fun a h ↦ hx.exts_in h) hkept hs' (L := [(0, 8)]) (by decide) (fun p h ↦ ?_)
+    (fun p hp ↦ ?_) (fun w hw ↦ .inl (c730_words w hw)) ⟨?_, hG, ?_, ?_, ?_⟩
+  · rcases h with h | h
+    · exact .inl (.inr (blk (g 34, 102400) (by simp) p h))
+    · rcases hx.belowOut (by unfold roundStack; omega) h with h' | h'
+      · exact .inl h'
+      · exact .inr (.inr (.inr ⟨(0, 8), by simp, by rw [f20]; exact h'⟩))
+  · simp only [c730, base, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+      or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl
+    · exact hrsp'.trans ((hA.m.regs .rsp (.ptr 4 8) rfl).trans (ptr_eval rfl))
+    · exact (hreg .rbp (by simp)).trans ((hA.m.regs .rbp (.ptr 0 40) rfl).trans (ptr_eval rfl))
+    · exact (hreg .rbx (by simp)).trans (hA.m.regs .rbx (.var 33) rfl)
+    · exact (hreg .r14 (by simp)).trans (hA.m.regs .r14 (.var 38) rfl)
+  · exact hB'.frameB hx hkept hs' (fun p h ↦ by
+      rcases h with h | h
+      · exact .inr (.inr (.inl h))
+      · exact .inl (hbelow p h)) hdf'
+  · exact BufIs.frame hst.1 hs' fun p h hin ↦ by
+      rcases h with h | h
+      · exact not_both a43.symm hnw33 hnw34 hin h
+      · exact (notSt p (hbelow p h)).1 hin
+  · intro j hj
+    have e := bufOf_of_bufIs hst.1
+    have e' := bufOf_of_bufIs hst.2
+    have hr := hG.1
+    obtain ⟨r', hr'⟩ : ∃ r', (g 38).toNat = r' + 1 := ⟨(g 38).toNat - 1, by omega⟩
+    rw [hr'] at e e' ⊢
+    rw [show r' + 1 - 1 = r' by omega] at e e'
+    show WordAt _ _ 8 (ProverAsm.Model.KeccakGkr.Witness.linearB (states _ r').1 (states _ r').2 j).toNat
+    rw [← ProverAsm.Model.KeccakGkr.Witness.linearB_congr e _ _ hj]
+    exact hbuf j hj
+  · exact hsl.frame hx hB'.1.2.1 (by have := hG.2.1; omega) hs' fun p h hin ↦ by
+      rcases h with h | h
+      · exact (hx.blockOff (blk (g 34, 102400) (by simp) p h)).2.2.1 hin
+      · exact (hx.mineOff hin).1 (hbelow p h)
 
 /-- The ghosts after the round copy: the next round (`46`). -/
 def gNext (g : Nat → BitVec 64) : Nat → BitVec 64 := fun j ↦ if j = 46 then g 38 + 1#64 else g j
@@ -590,11 +589,11 @@ theorem c853_words : ∀ w ∈ c853.words, w ∈ c774.words ∧ pureLt 47 w.v = 
     (w.r = 4 → ∀ q ∈ ([] : List (Nat × Nat)), w.off + w.n ≤ q.1 ∨ q.2 ≤ w.off) := by decide
 
 /-- **χ and ι by their contract**: from `c774`, `FcChiSpec` makes the state round `r`'s and reaches
-`c853`, or a stop entry. -/
+`c853`. -/
 theorem c774_step (hx : Ok x) (hspec : FcChiSpec x.rt k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hb x) c774 (P774 x) g st (rtRel x.Oth)) :
     Eventually (x.tr (blks g))
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hb x) c853 (P853 x) (gDiv g) st' (rtRel x.Oth) ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hb x) c853 (P853 x) (gDiv g) st' (rtRel x.Oth)) st := by
   obtain ⟨hB, hG, h46, hst, hu, hsl⟩ := hA.p
   have hB' := hB
   have hb := hB.1.1
@@ -672,57 +671,56 @@ theorem c774_step (hx : Ok x) (hspec : FcChiSpec x.rt k) {g : Nat → BitVec 64}
   simp only at hpc hrsp e40 e24 hr14
   subst hpc
   refine (hspec _ _ d hin hpre).monoR fun st' h ↦ ?_
-  rcases h with ⟨hpc', hrsp', hrbp', hr14', hrbx', hswap, hdf', hbuf, hsame, hkept⟩ | h
-  · rw [e40] at hsame
-    rw [e40, e24, show (NativeRustcX64.reg d .r14).toNat = (g 38).toNat by
-      rw [show NativeRustcX64.reg d .r14 = g 38 from hr14]] at hbuf
-    have hs : SameOutside d.dmem st'.data.dmem (InRange (g 33) stateBytes) := hsame
-    have hg : ∀ j < 47, gDiv g j = g j := fun j hj ↦ by
-      unfold gDiv; split
+  obtain ⟨hpc', hrsp', hrbp', hr14', hrbx', hswap, hdf', hbuf, hsame, hkept⟩ := h
+  rw [e40] at hsame
+  rw [e40, e24, show (NativeRustcX64.reg d .r14).toNat = (g 38).toNat by
+    rw [show NativeRustcX64.reg d .r14 = g 38 from hr14]] at hbuf
+  have hs : SameOutside d.dmem st'.data.dmem (InRange (g 33) stateBytes) := hsame
+  have hg : ∀ j < 47, gDiv g j = g j := fun j hj ↦ by
+    unfold gDiv; split
+    · omega
+    · split
       · omega
-      · split
-        · omega
-        · rfl
-    have hrsp2 : rspOf st'.data = x.fr := hrsp'.trans hrsp
-    obtain ⟨s15, s12, s13⟩ := hswap
-    refine .inl (hx.piece (hA := hA) (B := c853) (g' := gDiv g) (n := 47) (by decide) hg rfl rfl rfl
-      (by decide) rfl hb rfl rfl rfl rfl rfl rfl rfl rfl hpc' (fun _ h ↦ h)
-      (fun a h ↦ hx.exts_in h) hkept hs (L := []) (by decide) (fun p h ↦ ?_) (fun p hp ↦ ?_)
-      (fun w hw ↦ .inl (c853_words w hw)) ⟨?_, hG', h46, ⟨?_, ?_⟩, ?_, rfl, rfl⟩)
-    · exact .inl (.inr (blk (g 33, 102400) (by simp) p h))
-    · have b4 : (c853.envAt k (gDiv g) st'.data).base 4 = x.fr - 8#64 :=
-        (Env.base_eq (region4At (c := c853) rfl)).trans f20
-      simp only [c853, base, List.cons_append, List.nil_append, swapRegs, List.mem_cons,
-        List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact hrsp'.trans ((hA.m.regs .rsp (.ptr 4 8) rfl).trans (ptr_eval rfl))
-      · exact hrbp'.trans ((hA.m.regs .rbp (.ptr 0 40) rfl).trans (ptr_eval rfl))
-      · exact hrbx'.trans e40
-      · exact hr14'.trans hr14
-      · show NativeRustcX64.reg st'.data .r15 = (c853.envAt k (gDiv g) st'.data).base 4 + _
-        rw [s15, hrsp2, b4, show BitVec.ofInt 64 1000 = BitVec.ofNat 64 (992 + 8) by decide, fr_add]
-      · show NativeRustcX64.reg st'.data .r12 = (c853.envAt k (gDiv g) st'.data).base 4 + _
-        rw [s12, hrsp2, b4, show BitVec.ofInt 64 936 = BitVec.ofNat 64 (928 + 8) by decide, fr_add]
-      · show NativeRustcX64.reg st'.data .r13 = (c853.envAt k (gDiv g) st'.data).base 4 + _
-        rw [s13, hrsp2, b4, show BitVec.ofInt 64 904 = BitVec.ofNat 64 (896 + 8) by decide, fr_add]
-    · exact PB.congr (fun j hj ↦ hg j (by omega)) (hB'.frameB hx hkept hs
-        (fun p h ↦ .inr (.inl h)) hdf')
-    · show BufIs st'.data.dmem (g 33) 12800 (states (inputsOf x (g 25).toNat) (g 38).toNat).1
-      intro j hj
-      have e := bufOf_of_bufIs hst
-      have e' := bufOf_of_bufIs hu
-      obtain ⟨r', hr'⟩ : ∃ r', (g 38).toNat = r' + 1 := ⟨(g 38).toNat - 1, by omega⟩
-      rw [hr'] at e e' hbuf ⊢
-      rw [show r' + 1 - 1 = r' by omega] at e
-      show WordAt _ _ 8 (ProverAsm.Model.KeccakGkr.Witness.iota (r' + 1)
-        (ProverAsm.Model.KeccakGkr.Witness.chi (states _ (r' + 1)).2 (states _ r').1) j).toNat
-      rw [← ProverAsm.Model.KeccakGkr.Witness.iota_congr
-        (fun k hk ↦ ProverAsm.Model.KeccakGkr.Witness.chi_congr e' _ _ hk) (r' + 1) hj]
-      exact hbuf j hj
-    · exact BufIs.frame hu hs fun p h hin ↦ not_both a43 hnw34 hnw33 hin h
-    · exact hsl.frame hx hB'.1.2.1 (by omega) hs fun p h hin ↦
-        (hx.blockOff (blk (g 33, 102400) (by simp) p h)).2.2.1 hin
-  · exact .inr h
+      · rfl
+  have hrsp2 : rspOf st'.data = x.fr := hrsp'.trans hrsp
+  obtain ⟨s15, s12, s13⟩ := hswap
+  refine hx.piece (hA := hA) (B := c853) (g' := gDiv g) (n := 47) (by decide) hg rfl rfl rfl
+    (by decide) rfl hb rfl rfl rfl rfl rfl rfl rfl rfl hpc' (fun _ h ↦ h)
+    (fun a h ↦ hx.exts_in h) hkept hs (L := []) (by decide) (fun p h ↦ ?_) (fun p hp ↦ ?_)
+    (fun w hw ↦ .inl (c853_words w hw)) ⟨?_, hG', h46, ⟨?_, ?_⟩, ?_, rfl, rfl⟩
+  · exact .inl (.inr (blk (g 33, 102400) (by simp) p h))
+  · have b4 : (c853.envAt k (gDiv g) st'.data).base 4 = x.fr - 8#64 :=
+      (Env.base_eq (region4At (c := c853) rfl)).trans f20
+    simp only [c853, base, List.cons_append, List.nil_append, swapRegs, List.mem_cons,
+      List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact hrsp'.trans ((hA.m.regs .rsp (.ptr 4 8) rfl).trans (ptr_eval rfl))
+    · exact hrbp'.trans ((hA.m.regs .rbp (.ptr 0 40) rfl).trans (ptr_eval rfl))
+    · exact hrbx'.trans e40
+    · exact hr14'.trans hr14
+    · show NativeRustcX64.reg st'.data .r15 = (c853.envAt k (gDiv g) st'.data).base 4 + _
+      rw [s15, hrsp2, b4, show BitVec.ofInt 64 1000 = BitVec.ofNat 64 (992 + 8) by decide, fr_add]
+    · show NativeRustcX64.reg st'.data .r12 = (c853.envAt k (gDiv g) st'.data).base 4 + _
+      rw [s12, hrsp2, b4, show BitVec.ofInt 64 936 = BitVec.ofNat 64 (928 + 8) by decide, fr_add]
+    · show NativeRustcX64.reg st'.data .r13 = (c853.envAt k (gDiv g) st'.data).base 4 + _
+      rw [s13, hrsp2, b4, show BitVec.ofInt 64 904 = BitVec.ofNat 64 (896 + 8) by decide, fr_add]
+  · exact PB.congr (fun j hj ↦ hg j (by omega)) (hB'.frameB hx hkept hs
+      (fun p h ↦ .inr (.inl h)) hdf')
+  · show BufIs st'.data.dmem (g 33) 12800 (states (inputsOf x (g 25).toNat) (g 38).toNat).1
+    intro j hj
+    have e := bufOf_of_bufIs hst
+    have e' := bufOf_of_bufIs hu
+    obtain ⟨r', hr'⟩ : ∃ r', (g 38).toNat = r' + 1 := ⟨(g 38).toNat - 1, by omega⟩
+    rw [hr'] at e e' hbuf ⊢
+    rw [show r' + 1 - 1 = r' by omega] at e
+    show WordAt _ _ 8 (ProverAsm.Model.KeccakGkr.Witness.iota (r' + 1)
+      (ProverAsm.Model.KeccakGkr.Witness.chi (states _ (r' + 1)).2 (states _ r').1) j).toNat
+    rw [← ProverAsm.Model.KeccakGkr.Witness.iota_congr
+      (fun k hk ↦ ProverAsm.Model.KeccakGkr.Witness.chi_congr e' _ _ hk) (r' + 1) hj]
+    exact hbuf j hj
+  · exact BufIs.frame hu hs fun p h hin ↦ not_both a43 hnw34 hnw33 hin h
+  · exact hsl.frame hx hB'.1.2.1 (by omega) hs fun p h hin ↦
+      (hx.blockOff (blk (g 33, 102400) (by simp) p h)).2.2.1 hin
 
 end
 
