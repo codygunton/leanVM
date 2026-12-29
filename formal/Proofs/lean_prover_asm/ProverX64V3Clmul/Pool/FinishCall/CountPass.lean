@@ -402,8 +402,8 @@ variable [Host] {k kc : Nat} {F : FinG} {rt : Runtime} {rs : BitVec 64}
 theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σa b da)
     (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd)
     (hc : F.CntIn rs) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hinv : CountsInv (F.cntL b) da) (hnw : CountsNoWrap (F.cntL b)) :
-    (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) :=
-    fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
+    (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).EffectLines (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) :=
+    fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have hG := M.ctx h
   have hj := M.job hc h
   have hF := h.stack.frame
@@ -421,7 +421,7 @@ theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σ
     hj.wide.job_free hG hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
   refine Eventually.mono (FinishCounts.counts_dispatch hpC hd h56 (C := F.cntL b) (vt := addrOf Cnt.cntVt) hA hinv1 hc.apart hnw hcell hJ)
     fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦
-      ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ Cnt.countsRun_off hc.apart d hq) hE⟩, hk⟩
+      ⟨hpc, hI, hw, ⟨σ', l', P.effect hG hj.wide hT hrspm hrdi (fun d _ hq ↦ Cnt.countsRun_off hc.apart d hq) hE⟩, hk⟩
 
 /-- `IN_TASK`'s address read into RAX, by a walk of one load. -/
 theorem load_it (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {a z : Nat} {S0 : SState}
@@ -445,8 +445,8 @@ theorem load_it (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {a z : Na
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]), hm'.df, hm'.dmem_eq_ro hwf hS.2.2⟩
 
 /-- **The count pass of `finish`.** From `L608` (directive `3847`) in the pinned `segments::run`, RSP the frame's address, the direction flag clear, the
-code reaches a stop entry (`AtStop`; nothing is said of why), or `L731` (`4567`) with `CntOut` for some state of the runtime, lines of the workers'
-scratches and buffer, RSP the frame's address, RAX `IN_TASK`'s, the direction flag clear. `F.d` is `L608`'s memory here: for the state after the first
+code reaches a stop entry (`AtStop`; nothing is said of why), or `L731` (`4567`) with `CntOut` for some state of the runtime and buffer, the lines of the workers'
+scratches the same, RSP the frame's address, RAX `IN_TASK`'s, the direction flag clear. `F.d` is `L608`'s memory here: for the state after the first
 pass, take the context `F.move` (`FixOut.ctx`, `CntPre.at`).
 
 Premises:
@@ -461,7 +461,7 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
     (hc : F.CntIn rs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3847)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hmem : st.data.dmem = F.d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 4567) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rax = F.it ∧
-      st'.data.df = false ∧ ∃ σ2 l2 b, F.CntOut rt F.σ F.lines F.d σ2 l2 st'.data.dmem b)) st := by
+      st'.data.df = false ∧ ∃ σ2 l2 b, F.CntOut rt F.σ F.lines F.d σ2 l2 st'.data.dmem b ∧ F.SameLines l2)) st := by
   have hS := hc.site h
   have hF := h.stack.frame
   refine (load_it hp h Cnt.cS_eq Cnt.cS_S hpc hrsp (fun i hi ↦ by rw [hmem]; exact (h.stk_off (hF.frame_stk hi)).1) (by rw [hmem]; exact hc.wIt)).bind
@@ -476,7 +476,7 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
     refine (Cnt.cnt_inline hp hS hH hpc3 hO).mono fun st4 ⟨hpc4, hm4, hrsp4, hrax4, hdf4⟩ ↦
       .inr ⟨hpc4, hrsp4, hrax4, hdf4.trans hdf3, σa, F.lines, reg st2.data .rax, ?_⟩
     rw [hm4]
-    exact M.out_local hc h
+    exact ⟨M.out_local hc h, fun _ _ ↦ rfl⟩
   · -- The pool.
     have hG := M.ctx h
     obtain ⟨hfix, hyp⟩ := Cnt.cnt_scanOk hS hH hO
@@ -486,10 +486,10 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
     rcases h4 with h4 | ⟨hpc4, ho⟩
     · exact .done _ (.inl h4)
     obtain ⟨hrsp4, hdf4, -, hfr4, -⟩ := id ho
-    obtain ⟨σ2, l2, dm, hr4, hrt4, htl4, hN4, hb4⟩ := ho.effect hG hT
+    obtain ⟨σ2, l2, dm, hr4, hrt4, htl4, hL4, hN4, hb4⟩ := ho.effect hG hT
     have hC := M.out hc h hr4 hrt4 htl4 hN4 hb4 hfr4
     refine (load_it hp h Cnt.cT_eq Cnt.cT_S hpc4 hrsp4 (fun i hi ↦ ?_) (M.wIt.of_agree fun i hi ↦ ?_)).mono
-      fun st5 ⟨hpc5, hrsp5, hrax5, hdf5, hm5⟩ ↦ .inr ⟨hpc5, hrsp5, hrax5, hdf5.trans hdf4, σ2, l2, reg st2.data .rax, by rw [hm5]; exact hC⟩
+      fun st5 ⟨hpc5, hrsp5, hrax5, hdf5, hm5⟩ ↦ .inr ⟨hpc5, hrsp5, hrax5, hdf5.trans hdf4, σ2, l2, reg st2.data .rax, by rw [hm5]; exact ⟨hC, hL4⟩⟩
     · have hs := h.stk_off (hF.frame_stk hi)
       exact hC.reach.kept _ (offRt_not_rtMem hs.2 hs.1) hs.1
     · rw [ProverAsm.Runtime.add_ofNat_add_ofNat]

@@ -314,7 +314,7 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa : Nat} {rows : BitV
     · refine (hm1.regs .r13 _ s1r13).trans ?_
       rw [hl2 hdr0, ofNat_toNat']
     · exact (hm1.regs .rbx _ s1bx).trans (hl2 h.hdr.2.2.1)
-    · exact smem_start h hk1 hs1
+    · exact ⟨smem_start h hk1 hs1, .inl rfl⟩
 
 omit [Host] in
 /-- **The stack in no live block of the loop's**: a live block is one of `L731`'s, none of which
@@ -391,7 +391,7 @@ theorem to_call (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : 
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
       retOf st'.data = Host.addrOf (k + 4669) ∧ ∃ (d1 : DataMem) (σ : RtState) (hh : VecHdr) (pp : BitVec 64)
         (d : DataMem), Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧ WordAt d1 it 1 0 ∧
-        CallMem rt C rows pp d1 σ hh d st'.data)) st := by
+        CallMem rt C rows pp d1 σ hh d st'.data ∧ StepsAl C hh)) st := by
   refine Eventually.bind (rest_start hp h hpc hrsp hrax hdf hd) fun st1 ⟨d1, hk1, hs1, hz1, hd1, hdf1, hbr⟩ ↦ ?_
   have hfix1 := h.fixAt hk1 hs1
   rcases hbr with ⟨hL0, hpc1, hrsp1, hrbx1⟩ | ⟨hL0, hat⟩
@@ -404,7 +404,7 @@ theorem to_call (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : 
       show C.B0 ++ lanesBytes d1 C.ln C.nl C.L = _
       rw [hL0]
     exact (call_step hp h hk1 hs1 (σ := C.σ0) (hh := C.h0) (pp := BitVec.ofNat 64 8) hpc1 (by rw [e1, e2, hd1]; exact hs) (fun h' ↦ absurd hL0 h') (fun _ ↦ rfl) hrsp1 hdf1
-      hrbx1).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, g3⟩
+      hrbx1).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, g3, .inl rfl⟩
   · -- The steps loop and the parts.
     refine Eventually.bind (steps_loop hp hfix1 hres hcpy C.L 0 st1 (Nat.zero_add _) hL0 hat) fun st2 h2 ↦ ?_
     rcases h2 with hs2 | hd2
@@ -416,12 +416,12 @@ theorem to_call (hp : Placed code k) (hdk : DfKept) {rows it : BitVec 64} {Sa : 
         word_at hs1 (fun i hi ↦ h.itOff.itNe _ (.inl (hF.win_stk ho (by decide) (inRange_add (by decide) hi)))) hw
       exact ⟨fw (by decide) h.pf.wL, fw (by decide) h.pf.wBase, fw (by decide) h.pf.wMask, h.pf.L55, h.pf.sa⟩
     refine Eventually.bind (parts_spec hp hdk hfix1 pf1 halloc hL0 hd2) fun st3 h3 ↦ ?_
-    rcases h3 with hs3 | ⟨hdf3, σ, hh, pp, hfe⟩
+    rcases h3 with hs3 | ⟨hdf3, σ, hh, pp, hfe, ha⟩
     · exact .done _ (.inl hs3)
     unfold FillEnd at hfe
     obtain ⟨hpc3, hrsp3, hrbx3, hpm⟩ := hfe
     exact (call_step hp h hk1 hs1 hpc3 hpm.sm (fun _ ↦ hpm) (fun h' ↦ absurd h' (Nat.pos_iff_ne_zero.mp hL0)) hrsp3 hdf3
-      hrbx3).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, g3⟩
+      hrbx3).mono fun s ⟨g1, g2, g3⟩ ↦ .inr ⟨g1, g2, d1, _, _, _, _, hk1, hs1, hz1, g3, ha⟩
 
 end
 
