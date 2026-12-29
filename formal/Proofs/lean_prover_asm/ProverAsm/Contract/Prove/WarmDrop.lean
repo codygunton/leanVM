@@ -290,7 +290,8 @@ theorem drop_witness : witnessBlocks m2.dmem (proveBuildLoc.witness m) =
 /-- **The facts of 2656 hold at 2658**, with no block of the trace. `hi`: the runtime's invariant at `rt` itself;
 `hrbp`: the callee keeps RBP. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.drop {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ}
-    {steps : Array Step} {sc0 : Scratches} (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc0 m)
+    {steps : Array Step} {cold : Option Nat} {rt₀ : Runtime} {T₀ : Nat} {pool₀ wp₀ : BitVec 64} {sc0 : Scratches}
+    (F : WarmStartAt cold rt₀ S σ tb tlsOff prog img steps a T₀ pool₀ wp₀ sc0 m)
     (hi : rt.Inv σd m2.dmem) (hdf : m2.df = false) (hrbp : reg m2 .rbp = reg m1 .rbp) :
     EndAt rt S σ σd T pool wp tb tlsOff sc a w Q iv pi p hold [] m m2 := by
   have H := E.state
@@ -499,8 +500,8 @@ omit Z in
 /-- **From 2656 to 2658**: the facts of 2656 without the trace, whose blocks the runtime took back; the blocks of the
 `Witness`, of its layout and of `TABLES` are the same. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.toReturn {prog : LeanIsaProgram} {κ : Nat}
-    {img : MemoryImage κ} {steps : Array Step} {sc0 : Scratches} {k Sd : Nat}
-    (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc0 m)
+    {img : MemoryImage κ} {steps : Array Step} {cold : Option Nat} {rt₀ : Runtime} {T₀ : Nat} {pool₀ wp₀ : BitVec 64}
+    {sc0 : Scratches} {k Sd : Nat} (F : WarmStartAt cold rt₀ S σ tb tlsOff prog img steps a T₀ pool₀ wp₀ sc0 m)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σd,
       σd.live = bs.foldl List.erase σ'.live ∧ EndAt rt S σ σd T pool wp tb tlsOff sc a w Q iv pi p hold [] m st.data ∧

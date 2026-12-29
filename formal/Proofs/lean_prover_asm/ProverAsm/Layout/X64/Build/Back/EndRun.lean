@@ -10,7 +10,9 @@ public import ProverAsm.Layout.X64.Build.Back.EndWalks
 - `win_step`, `gp_step`, `mv_step`: the build's own blocks go back, the `Witness` is written, the execution moves.
 - `pages_next`, `page_step`, `pages_run`: the pages' loop. `ur_step`, `last_step`: the unconstrained reads' buffer, the
 stop.
-- `end_run`: **from the facts after the bytecode counters to the build's result**, for a memory of `2^κ` cells.
+- `end_2624`: from the facts after the bytecode counters to the execution's move. `run_2624`: **from there to the
+build's
+result**, for a memory of `2^κ` cells.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Back
@@ -520,21 +522,24 @@ theorem end_stack (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd 
     wd (c := 1856) (v := .lit 36) (by decide) (by decide +kernel),
     wd (c := 1880) (v := .lit 27) (by decide) (by decide +kernel)⟩
 
-/-- **The build's end**: from the facts after the bytecode counters (2581) to the stop (2656) with the build's result,
-for a memory of `2^κ` cells. -/
-theorem end_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S)
-    (hfree : FreeSpec rt Sr)
-    (hcpy : MemcpySpec Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ) {t : Nat} (ht : t < 2)
+/-- **2581 to 2624**: the windows' block and `g_powers`' go back, the `Witness` is written at `1824(%rsp)`. -/
+theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) {t : Nat} (ht : t < 2)
     (hA : AtT cd m0 (c2581 t) (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a)) g st) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦
+        []) g' st') st := by
+  obtain ⟨g1, h1⟩ := end_start ht hA
+  exact (win_step hp h hSr hfree ht h1).bind fun _ ⟨_, h2⟩ ↦ gp_step hp h hSr hfree h2
+
+/-- **2624 to 2656**: the execution moves to `480(%rsp)`, its pages and its two `Vec`s' buffers go back. -/
+theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ)
+    (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc
         proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) st
       := by
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨g1, h1⟩ := end_start ht hA
-  refine (win_step hp h hSr hfree ht h1).bind fun _ ⟨g2, h2⟩ ↦ (gp_step hp h hSr hfree h2).bind fun _ ⟨g3, h3⟩ ↦
-      (mv_step hp h hSr hcpy h3).bind fun _
-    ⟨g4, h4⟩ ↦ ?_
+  refine (mv_step hp h hSr hcpy hA).bind fun _ ⟨g4, h4⟩ ↦ ?_
   have tail : ∀ {st' : MachineState}, (∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g'
       st')
       →
@@ -563,6 +568,7 @@ end
 
 end
 
-#guard_axioms end_run
+#guard_axioms end_2624
+#guard_axioms run_2624
 
 end ProverAsm.Layout.X64.Build.Back
