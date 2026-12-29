@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Mle.MleEval.PathC
 /-!
 # `mle_eval`'s contract (x86-64)
 
-`mleEval_spec`: `MleEvalSpec`, from `mle_eval`'s entry (`head`) through its three paths, no
+`mleEval_spec`: `MleEvalSpecAlloc`, from `mle_eval`'s entry (`head`) through its three paths, no
 coordinate (`pathA`), one or two (`pathB`), three or more (`pathC`), under its callees' contracts
 (`malloc`, `free`, `fold_ladder`, and `packed_eq` for every dispatch of the thread), with
 `evalStack Sc` bytes of stack. The runtime's live blocks each have a byte (`LivePos`), from `RtPre`'s
@@ -18,24 +18,24 @@ namespace ProverX64V3Clmul.Mle.MleEval
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement
   ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.MleEvalPar (MleEvalSpec)
+open ProverAsm.Contract.Commit.MleEvalPar (MleEvalSpecAlloc)
 open ProverX64V3Clmul.Field.MultilinearMleEval (code)
 open ProverX64V3Clmul.Mle.FillTab (mleDisp)
 open ProverX64V3Clmul.Mle.FoldLadder (FoldLadderSpec)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc)
 
 public section
 
 variable [Host] {k : Nat}
 
-/-- **`mle_eval`'s contract** (`MleEvalSpec`), under `packed_eq`'s for every dispatch of the thread
+/-- **`mle_eval`'s contract** (`MleEvalSpecAlloc`), under `packed_eq`'s for every dispatch of the thread
 whose block is `tb`, `SCRATCH` at `off`. -/
 theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell tb : BitVec 64} {off : Nat}
     (hPE : ∀ T pool wp (sc : Scratches) thr, sc.tbs 0 = tb → sc.off = off →
-      PackedEqSpec rt Sc (mleDisp T pool wp cell sc thr))
+      PackedEqSpecAlloc rt Sc (mleDisp T pool wp cell sc thr))
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) :
-    MleEvalSpec rt S cell tb off := by
+    MleEvalSpecAlloc rt S cell tb off := by
   intro σ T pool wp sc table point htb hoff m0 hpre
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -, -, hlen, -, hpl, hle, -⟩ := hpre0

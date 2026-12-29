@@ -19,7 +19,7 @@ address, region 1 the result's 24 bytes at RDI): the six pushes and the locals, 
 `len ≤ 2^n` (else `panic`, a stop), then
 
 - a whole table below `PAR_THRESHOLD`: the pops and the tail jump to `mle_eval`, which meets
-  `MleEvalParPost` from there (`MleEvalSpec`, `mleEvalPre_of_par`, `MleEvalParPost.of_jump`);
+  `MleEvalParPost` from there (`MleEvalSpecAlloc`, `mleEvalPre_of_par`, `MleEvalParPost.of_jump`);
 - an empty table: zero at the result, the pops and `ret` (`mleValue [] point = 0`);
 - else the `low_vars` asserts (`3 ≤ n`, `2^low_vars` divides `len`, else `panic`), and the call of
   `packed_eq` on the point's first `low_vars` coordinates into the frame (`AtPacked`).
@@ -259,11 +259,11 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     rw [hzero i hi, List.getElem_replicate]
 
 /-- **`mle_eval_par`'s entry**: the asserts stop on sizes that they do not take (`ParFits`), the empty table returns
-zero, a whole table below `PAR_THRESHOLD` (`SmallTable`) meets the contract through `mle_eval` (`MleEvalSpec`), and the
-rest reaches the call of `packed_eq` (`AtPacked`), from where `cont` goes on. -/
+zero, a whole table below `PAR_THRESHOLD` (`SmallTable`) meets the contract through `mle_eval`
+(`MleEvalSpecAlloc`), and the rest reaches the call of `packed_eq` (`AtPacked`), from where `cont` goes on. -/
 theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
-    (hEval : SmallTable table.length point.length → MleEvalSpec rt S cell tb off) (hS : 304 ≤ S) (htb : sc.tbs 0 = tb)
-    (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
+    (hEval : SmallTable table.length point.length → MleEvalSpecAlloc rt S cell tb off) (hS : 304 ≤ S)
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {R : MachineState → Prop} (hR : ∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       MleEvalParPost rt S σ T pool wp cell sc table point m st.data → R st)
     (hbad : ¬ ParFits table.length point.length → ∀ st, AtStop st → R st)

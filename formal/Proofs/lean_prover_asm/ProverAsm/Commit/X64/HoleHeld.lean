@@ -91,7 +91,7 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {E : Bool → Prop}
 /-- **`finish`'s contract, with `E` of the direction flag at its return and the hole left alone.** -/
 def FinishSpecH (rt : Runtime) (S lanes : Nat) (E : Bool → Prop) : Prop :=
   ∀ σ st np up ups fp, SpecOrStop (Kraken.label! finishLabel) (FinishPre rt S lanes σ st np up ups fp)
-    fun m m' ↦ FinishPost rt S σ st np up ups fp m m' ∧ E m'.df ∧ HoleKept m m'
+    fun m m' ↦ FinishPostCap rt S σ st np up ups fp m m' ∧ E m'.df ∧ HoleKept m m'
 
 /-- **`finish`'s contract with the stops `Stp`, from the runtime `rt` to `rt'`**, for a builder with every flag set
   whose
@@ -99,7 +99,7 @@ nodes from the cut up are `n` bytes: `E` of the direction flag at its return, an
 def FinishSpecHIn (Stp : MachineState → Prop) (rt rt' : Runtime) (S lanes n : Nat) (E : Bool → Prop) : Prop :=
   ∀ σ st np up ups fp, 32 * lenOf st = n → ∀ m, FinishPre rt S lanes σ st np up ups fp m ∧ FlagsSet m.dmem fp →
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
-      FinishPost rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Stp s)
+      FinishPostCap rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Stp s)
       ⟨m, Kraken.label! finishLabel⟩
 
 theorem FinishSpecH.toIn (h : FinishSpecH rt S lanes E) (n : Nat) : FinishSpecHIn AtStop rt rt S lanes n E :=
@@ -110,10 +110,10 @@ theorem finish_hold {rt' : Runtime} {Q : MachineState → Prop} {σ : RtState} {
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {m : MachineData}
     (h : ∀ H, FinishPre (rt.hold H) S lanes (σ.hold H) st np up ups fp m → Eventually (step1 Host.exe)
       (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
-        FinishPost (rt'.hold H) S (σ.hold H) st np up ups fp m s.data ∧ E s.data.df) ∨ Q s)
+        FinishPostCap (rt'.hold H) S (σ.hold H) st np up ups fp m s.data ∧ E s.data.df) ∨ Q s)
       ⟨m, Kraken.label! finishLabel⟩) (hp : FinishPre rt S lanes σ st np up ups fp m) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
-      FinishPost rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Q s)
+      FinishPostCap rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Q s)
       ⟨m, Kraken.label! finishLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hp
   have hF := holeSet_at h1

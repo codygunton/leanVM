@@ -277,8 +277,17 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
 
 /-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
+  ∀ S σ lines r, SpecOrStop (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
+    (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
+
+/-- **`fill_eq_table`'s contract with its stops told apart**: for fewer than `2 ^ 56` threads a stop is a failed
+allocation. -/
+def FillTabSpecAlloc [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
   ∀ S σ lines r, SpecOrAllocIf (FewThreads X.T) (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
     (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
+
+theorem FillTabSpecAlloc.spec [Host] {rt : Runtime} {Sc : Nat} {X : Disp}
+    (h : FillTabSpecAlloc rt Sc X) : FillTabSpec rt Sc X := fun S σ lines r ↦ (h S σ lines r).orStop
 
 end
 

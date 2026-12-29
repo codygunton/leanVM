@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Mle.FillTab.PoolJoin
 
 `fill_spec`: by strong induction on `r`'s length, the entry (`head`), `low` (`low_spec`), `high` and
 the recursive call (`high_spec`), the rows (`rows_spec`), `IN_TASK` (`task_spec`), and the inline
-path (`inline_path`) or the pool's path (`pool_path`), give `FillTabSpec`.
+path (`inline_path`) or the pool's path (`pool_path`), give `FillTabSpecAlloc`.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillTab
@@ -30,7 +30,7 @@ theorem fill_spec (hp : Placed code k)
     (hmal : MallocSpec rt Sc) (hfree : FreeSpec rt Sc) (htls : TlsGetAddrSpec rt Sc X.tb)
     (hplt : PltJmp "__tls_get_addr")
     {Sd : Nat} (hd : DrainSpecMachine rt Sd X.cell X.off) (hSd : Sd + drainFrame ≤ Sc)
-    (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) : FillTabSpec rt Sc X := by
+    (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) : FillTabSpecAlloc rt Sc X := by
   intro S σ lines r
   induction hn : r.length using Nat.strong_induction_on generalizing S σ lines r with
   | _ n ih =>

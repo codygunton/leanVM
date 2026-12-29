@@ -13,7 +13,7 @@ in each memory `d`. The words of the Merkle sink are the flags and the counters 
 - `ctrWords`: the words of all counters, from the pins. `ctrWords_mem`: each counter of the builder is one of them. This
   is the premise `hLc` of `sinkAt2_segXN` and `sinkAtX_segN`.
 - `ctrWords_aligned`: they are aligned. `calloc` hands out each level's counters, `new`'s contract keeps that they are
-  aligned (`NewPost`), and the pins' entry has it (`BuilderKe`).
+  aligned (`NewPostAligned`), and the pins' entry has it (`BuilderKe`).
 - `sinkL_ctr`, `sinkL_ctr_aligned`: the same for `sinkL` with these words.
 -/
 

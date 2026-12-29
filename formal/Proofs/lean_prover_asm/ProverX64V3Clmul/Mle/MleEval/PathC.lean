@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
 open ProverX64V3Clmul.Mle.FoldLadder (FoldLadderSpec pushedAt)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 public section
@@ -293,7 +293,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
 
 /-- **Three or more coordinates**: from `L11`, `packed_eq`, the rows, `fold_ladder`, `free`, `ret`;
 or a stop. -/
-theorem pathC (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr))
+theorem pathC (hp : Placed code k) (hPE : PackedEqSpecAlloc rt Sc (mleDisp T pool wp cell sc σ.thr))
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) (hpos : LivePos σ)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)

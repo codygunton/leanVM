@@ -437,7 +437,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       exact h0.next (h0.entryOk hpre.rt hdisp0 hpre.stack (hdisp0.vtOk hpre.stack)) hT (hdisp0.since_frame hT F03 (fun _ h ↦ h.elim) hagS)
         hdisp3 (fun b hb _ _ ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ hb) fun q hq ↦ hagS q (FillTab.Disp.shared_of_ro hT hq) }
   refine call_leafS hpc3 (hfill S' σ1 lines r) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
-    fun st h ↦ .done _ (.inr h.1)
+    fun st h ↦ .done _ (.inr h)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
   obtain ⟨hsv34, hdf4, hh34, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, hsi4, hnew24⟩ := hpost4

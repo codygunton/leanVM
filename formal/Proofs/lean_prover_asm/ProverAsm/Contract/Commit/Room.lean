@@ -17,7 +17,8 @@ runtime to one with less room:
   With `Full` false, no allocation with room fails. `Rooms.const`: each runtime with the C library's contracts, with
   `Full` true, so that the contracts with stops are instances.
 - `NewSpecAt`: `MerkleBuilder::new`'s contract from `rt` to `rt'`. Its stops are exact: a failed allocation
-(`AllocStop`) if `Full` holds, or an assertion that its arguments do not meet (`NewArgs`).
+(`AllocStop`) if `Full` holds, or an assertion that its arguments do not meet (`NewArgs`). Its return is
+`NewPostAligned`; `NewSpecAt.spec` gives `NewSpec`.
 -/
 
 namespace ProverAsm.Contract.Commit.Room
@@ -73,7 +74,7 @@ structure Rooms (R : Nat → Runtime) (Full : Prop) (S : Nat) : Prop where
 /-- **`new`'s contract from `rt` to `rt'`**, for `nl` leaves, with its exact stops. -/
 def NewSpecAt (rt rt' : Runtime) (Full : Prop) (S lanes nl : Nat) : Prop :=
   ∀ σ rw dw lw, SpecOrStopIn (NewStop Full nl rw dw lw) (Kraken.label! newLabel) (NewPre rt S σ nl rw dw lw)
-    (NewPost rt' S σ lanes nl rw dw lw)
+    (NewPostAligned rt' S σ lanes nl rw dw lw)
 
 end
 
@@ -117,7 +118,8 @@ theorem Rooms.const (hm : MallocSpec rt S) (hc : CallocSpec rt S) : Rooms (fun _
   ⟨fun _ ↦ Weaker.rfl, fun _ _ hn ↦ mallocTo_of hm hn, fun _ _ hn ↦ callocTo_of hc hn⟩
 
 theorem NewSpecAt.spec {lanes : Nat} (h : ∀ nl, NewSpecAt rt rt True S lanes nl) : NewSpec rt S lanes :=
-  fun σ nl rw dw lw m hm ↦ (h nl σ rw dw lw m hm).mono fun _ ↦ Or.imp_right fun h ↦ h.1
+  fun σ nl rw dw lw m hm ↦ (h nl σ rw dw lw m hm).mono fun _ ↦
+    Or.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) And.left
 
 end
 

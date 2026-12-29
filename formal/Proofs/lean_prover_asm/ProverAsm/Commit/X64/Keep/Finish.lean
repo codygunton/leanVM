@@ -423,7 +423,7 @@ theorem finish_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker r
   replace h := commitPre_weak hw h
   refine (At2.callS (Stp := Stp) (σ := []) (res := []) (resM := resX) (p := 4) (lim := [(0, 0, 8)])
     (clim := climX) (cp := []) (Rc := FinW Sf σ s1.data (builderRegions (frameAt m0 1344) np up ups fp stB).tail)
-    (Qc := fun m m' => FinishPost rt' Sf σ stB np up ups fp m m' ∧ E m'.df ∧ HoleKept m m')
+    (Qc := fun m m' => FinishPostCap rt' Sf σ stB np up ups fp m m' ∧ E m'.df ∧ HoleKept m m')
     hA hm hpc (hfin σ stB np up ups fp hsz) ⟨hpre, hset⟩ hi hok fun st2 hq => ?_).mono
     fun _ h => h.elim (fun h => .inl ⟨_, h⟩) .inr
   obtain ⟨⟨σ', t', np', hft', hpost, hno, htree, cap, hcap, hnl', hnn, hhand, hkeep, hnew⟩, hE, hhole⟩ := hq

@@ -23,8 +23,8 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.MleEval (LivePos livePos_of_liveMapped)
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabSpec FillTabIn)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqIn)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabSpecAlloc FillTabIn)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc PackedEqIn)
 open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 
@@ -86,7 +86,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt0 rt2 rt3 rt : Runtime} {S Sc : Nat}
     {cell tb : BitVec 64} {off T len n : Nat} {Full : Prop} {Stp : MachineState → Prop}
     (h02 : Weaker rt0 rt2) (h23 : Weaker rt2 rt3) (h3 : Weaker rt3 rt)
-    (hEval : SmallTable len n → MleEvalSpec rt0 S cell tb off)
+    (hEval : SmallTable len n → MleEvalSpecAlloc rt0 S cell tb off)
     (hPE : ∀ pool wp (sc : Scratches) thr (r : List E), sc.tbs 0 = tb → sc.off = off → r.length = min n 10 →
       PackedEqIn Stp rt0 rt2 Sc (mleDisp T pool wp cell sc thr) r)
     (hFill : ∀ pool wp (sc : Scratches) thr (r : List E), sc.tbs 0 = tb → sc.off = off → r.length = n - min n 10 →
@@ -134,7 +134,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
   · exact (pool_path (X := mleDisp T pool wp cell sc σ.thr) (Sd := Sd) hp hfree hd (by omega) hSd hb0 he4 hj
       (hpre4.entryOk) (fun _ hq ↦ hpre4.ro_free hq) hT h4).mono hgoal
 
-/-- **`mle_eval_par`'s contract** (`MleEvalParSpec`), under the callees' contracts (`mle_eval`;
+/-- **`mle_eval_par`'s contract** (`MleEvalParSpecAlloc`), under the callees' contracts (`mle_eval`;
 `packed_eq` and `fill_eq_table` for every dispatch of the thread whose block is `tb`, `SCRATCH` at
 `off`; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc` bytes of stack; the
 trampoline's `__tls_get_addr` with `St`; its procedure linkage table entry; the pool's `drain` with
@@ -142,18 +142,18 @@ trampoline's `__tls_get_addr` with `St`; its procedure linkage table entry; the 
 theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
-    {cell tb : BitVec 64} {off : Nat} (hEval : MleEvalSpec rt S cell tb off)
+    {cell tb : BitVec 64} {off : Nat} (hEval : MleEvalSpecAlloc rt S cell tb off)
     (hPE : ∀ T pool wp (sc : Scratches) thr, sc.tbs 0 = tb → sc.off = off →
-      PackedEqSpec rt Sc (mleDisp T pool wp cell sc thr))
+      PackedEqSpecAlloc rt Sc (mleDisp T pool wp cell sc thr))
     (hFill : ∀ T pool wp (sc : Scratches) thr, sc.tbs 0 = tb → sc.off = off →
-      FillTabSpec rt Sc (mleDisp T pool wp cell sc thr))
+      FillTabSpecAlloc rt Sc (mleDisp T pool wp cell sc thr))
     (hmal : MallocSpec rt Sc) (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr")
     {St Sd : Nat} (htlsT : TlsGetAddrSpec rt St tb)
     (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecMachine rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc)
     (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
-    MleEvalParSpec rt S cell tb off :=
+    MleEvalParSpecAlloc rt S cell tb off :=
   fun σ T pool wp sc table point htb hoff ↦
   mleEvalPar_run (Stp := AllocStopIf (FewThreads T ∧ ParFits table.length point.length)) hp hpT hpE
     Weaker.rfl Weaker.rfl Weaker.rfl (fun _ ↦ hEval)

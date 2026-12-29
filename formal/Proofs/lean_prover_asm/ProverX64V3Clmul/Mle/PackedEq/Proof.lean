@@ -12,8 +12,8 @@ import Elf.X64.Sym.Cfg.RtPost
 
 `packed_eq_specIn`: `packed_eq` meets `PackedEqIn`, given the contracts of `fill_eq_table` (`FillTabIn`), `malloc`
 (`MallocTo`), `posix_memalign` (`PosixMemalignTo`) and `free`. Each of the two allocations takes the runtime to one with
-less room. `packed_eq_spec` is its instance at one runtime (`PackedEqSpec`). The run: the entry's pushes (`wEntry`, the
-frame `F` 64 below the entry's RSP), `malloc(24 · 2^n)` from `m1`, the null check (else
+less room. `packed_eq_spec` is its instance at one runtime (`PackedEqSpecAlloc`). The run: the entry's pushes
+(`wEntry`, the frame `F` 64 below the entry's RSP), `malloc(24 · 2^n)` from `m1`, the null check (else
 `handle_error`, `wAlloc`), `fill_eq_table(r, n, buf, 2^n)` from `m3`; then `W = 2^n / 8`: for
 `W = 0` straight to the exit (`wFill`), else `posix_memalign(&slot, 64, 192 W)` from `m5`, its
 result checked (else `handle_error`, `wPost`), the packing loop (`loop_run`) and the exit. The exit
@@ -34,7 +34,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.Room
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt load_eq_wordOf' load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (eAt_of_agree wordAt_of_find addr_ofNat_add)
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpec FillTabIn Born
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpecAlloc FillTabIn Born
   inRange_self gotApart_byte)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of toNat_add Mapped.sub eq_add_of_inRange apart_of_out
   inRange_add)
@@ -1355,8 +1355,8 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {Full : Prop} {Stp : 
 
 /-- **`packed_eq` meets its contract**, or stops. -/
 theorem packed_eq_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
-    (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hfill : FillTabSpec rt Sc X) :
-    PackedEqSpec rt Sc X := fun S σ lines D r m0 hpre ↦
+    (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hfill : FillTabSpecAlloc rt Sc X) :
+    PackedEqSpecAlloc rt Sc X := fun S σ lines D r m0 hpre ↦
   (packed_eq_specIn hp Weaker.rfl Weaker.rfl (mallocTo_of hmal (Nat.mul_pos (by decide) (Nat.two_pow_pos _)))
     (fun _ ↦ posixMemalignTo_of hpm _ _) hfree (hfill.toIn r) (fun _ _ h ↦ h.to_if) S σ lines D m0 hpre).mono
     fun _ h ↦ h.imp_right And.right

@@ -10,7 +10,7 @@ public import ProverAsm.Runtime.Bytes
 `ftail_done`: at `drop_in_place::<Progress>`'s label, with the frame popped, the result written
 (the nodes' `Vec` at `np'`, the cut, the leaf count), the nodes' buffer `np'` live and holding the
 tree's nodes, the builder's other words as at the entry: `drop_in_place::<Progress>`'s contract
-(`DropSpec`) on the builder's `progress` takes the machine to `finish`'s return with `FinishPost`.
+(`DropSpec`) on the builder's `progress` takes the machine to `finish`'s return with `FinishPostCap`.
 -/
 
 namespace ProverAsm.Commit.X64.Finish
@@ -272,10 +272,10 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
 /-- `finish`'s return, the direction flag clear, or its stop (`FinStop`). -/
 def FDone [Kraken.Labels] (rt : Runtime) (Full : Prop) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s : MachineState) : Prop :=
-  (s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ FinishPost rt S σ0 st np up ups fp m0 s.data ∧
+  (s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ FinishPostCap rt S σ0 st np up ups fp m0 s.data ∧
     s.data.df = false) ∨ (AtStop s ∧ FinStop Full m0.dmem fp s)
 
-/-- **The tail call of `drop_in_place::<Progress>`** returns with `FinishPost`: at its label, the frame
+/-- **The tail call of `drop_in_place::<Progress>`** returns with `FinishPostCap`: at its label, the frame
 popped, the result holding the nodes' `Vec` at `np'` (a live block of the nodes' bytes, apart from the
 blocks the drop frees and off the stack), the cut and the leaf count. -/
 theorem ftail_done {Full : Prop} (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : DropSpec rt S)

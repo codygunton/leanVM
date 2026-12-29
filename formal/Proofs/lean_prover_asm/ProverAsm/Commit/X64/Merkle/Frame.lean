@@ -37,7 +37,7 @@ def Hp (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (_ : Nat → BitVec 64) (a
 /-- The end: `new`'s return, or a stop entry with its reason (`NewStop`). -/
 def Done [Host] (rt : Runtime) (F : Prop) (S lanes nl rw dw lw : Nat) (σ0 : RtState) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ0 lanes nl rw dw lw m0 st.data) ∨
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPostAligned rt S σ0 lanes nl rw dw lw m0 st.data) ∨
     (AtStop st ∧ NewStop F nl rw dw lw st)
 
 end

@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 `ood_run` takes its callees' contracts as hypotheses. `ood_run_libc` proves them from the callees' placed code
 and the runtime's contracts that they use: `sample_vec` (`sampleVec_spec`: `malloc` and `duplex`), `duplex`
 (`duplex_spec`), `do_reserve_and_handle` (`reserve_grow_spec`: `malloc` and `realloc`) and `mle_eval_par` with all it
-runs (`mleEvalPar_spec_libc`). What stays a hypothesis: the placements, those contracts and the stack bounds.
+runs (`mleEvalPar_alloc_libc`). What stays a hypothesis: the placements, those contracts and the stack bounds.
 `ood_spec_libc` is `ood_run_libc` with the trusted postcondition (`OodSpec`). `ood_spec_placed` takes the contracts from
 the end statements' `RuntimeContracts`, with `claimStack S0 ≤ Sw` (a worker's stack holds a claim of `mle_eval_par`'s
 job).
@@ -22,7 +22,7 @@ namespace ProverAsm.Commit.X64.Ood
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (duplexStack)
 open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
-open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack closed_budget mleEvalPar_spec_libc)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack closed_budget mleEvalPar_alloc_libc)
 
 public section
 
@@ -66,7 +66,7 @@ theorem ood_run_libc [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     omega
   exact ood_run hp (by omega) hSr (by omega)
     (ProverAsm.Transcript.X64Tier.SampleVec.sampleVec_spec hpv hmal (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hpx) hb hSd)
-    (mleEvalPar_spec_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hpma hfree htls hplt hdr hS0)
+    (mleEvalPar_alloc_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hpma hfree htls hplt hdr hS0)
     (ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hpx)
     (ProverAsm.Runtime.X64.ReserveFs.reserve_grow_spec hpg hph hmal hrea (by simp only [frameSize] at hb; omega))
 

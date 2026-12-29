@@ -24,7 +24,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
-open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec PackedEqPost CallAt)
+open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpecAlloc PackedEqPost CallAt)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 @[expose] public section
@@ -96,7 +96,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {
 
 /-- **The call of `packed_eq`**: from `L11`, under `packed_eq`'s contract for the dispatch of the
 worker `0` at `cell`, the machine reaches 35 (`AtC35`) or a stop. -/
-theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr))
+theorem packed_call (hp : Placed code k) (hPE : PackedEqSpecAlloc rt Sc (mleDisp T pool wp cell sc σ.thr))
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
