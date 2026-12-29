@@ -7,6 +7,7 @@ public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.VecForms.Cuts
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Form
+public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Forms
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormVec4
 
 /-!
