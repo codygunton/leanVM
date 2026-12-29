@@ -62,7 +62,10 @@ theorem publish_start (hpre : CpuProvePre shimRepr rt S σ x program bl ρ m) (h
     fixed := fun q hq ↦ h.off q (.inr hq)
     prog := fun q hq ↦ h.live q (.inr ⟨(reg m .rsi, 216), by simp, hq⟩)
     result := fun _ ↦ hin
-    input := fun q hq ↦ h.live q (.inr ⟨(reg m .r8, 48), by simp, hq⟩) }
+    input := fun q hq ↦ h.live q (.inr ⟨(reg m .r8, 48), by simp, hq⟩)
+    inputGot := ha.pubGot
+    inputOff := fun q hq ↦ ⟨fun hx ↦ Fragment.not_apart (hobj (reg m .r8, 48) (by simp)).2.1 (hobj (reg m .rsi, 216) (by simp)).2.1 hq hx ha.pub,
+      fun hx ↦ Fragment.not_apart (hobj (reg m .r8, 48) (by simp)).2.1 (hobj (reg m .rdi, 296) (by simp)).2.1 hq hx ha.pubRes⟩ }
 
 end
 

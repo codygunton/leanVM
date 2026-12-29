@@ -40,7 +40,7 @@ structure SegConsts [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : Machin
   mapped : ∀ r ∈ segRunImageRegions, Mapped m0.dmem r.1 r.2
   noWrap : ∀ r ∈ segRunImageRegions, NoWrap r.1 r.2
   off : ∀ r ∈ segRunImageRegions, ∀ q, InRange r.1 r.2 q → ¬ HeapByte Z σ0 m0 q
-  got : ∀ r ∈ segRunRoRegions ++ SegWalk.segPoolRegions, GotApart r.1 r.2
+  got : ∀ r ∈ segRunImageRegions, GotApart r.1 r.2
   image : SegRunImage m0.dmem
 
 end
@@ -66,7 +66,7 @@ theorem entryRo_of (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x p
     hC.off r hr p hp (h.run.1.src (.inr (.inr ⟨b, (mem_view.mp hb).1, hin⟩))).heap
   vec := fun p ⟨r, hr, hp⟩ hx ↦
     hC.off r hr p hp (h.run.2 p (.inr ⟨(reg m .r9, 24), by simp [onceWr], hx⟩))
-  got := hC.got
+  got r hr := hC.got r (List.mem_append_right _ hr)
 
 /-- **The read-only data's bytes at the entry.** -/
 theorem segImage_of (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
@@ -123,7 +123,7 @@ theorem entrySeg_at (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x 
   have hprog := obj_area h (o := (reg m .rsi, 216)) (by simp [onceRd]) (Nat.succ_pos _)
   obtain rfl : bl = programBlocks m.dmem (reg m .rsi) := h.prog.2.2
   have hPI : ProgramIn (ProgIn c) m.dmem (reg m .rsi) program :=
-    hP.program h.prog hprog.2.1 fun b hb ↦ (hlm b (h.blLive b hb)).2.1
+    hP.program h.prog hprog.2.1 (fun b hb ↦ (hlm b (h.blLive b hb)).2.1) fun b hb ↦ (hlm b (h.blLive b hb)).1
   obtain ⟨ops, hops⟩ := progSrc_of (c := c) (hs := program.decoded.hints) hPI hprog.2.1
   obtain ⟨wb, hwb, hws, hwo⟩ := witSrc_of h hL
   obtain ⟨hk, hh, hb, hform⟩ := lanesHdr_of h
@@ -179,7 +179,7 @@ theorem entrySeg_of (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x 
         (PlanJob.hintPtr c ctrl N) ops := by
   intro c
   have hprog := obj_area h (o := (reg m .rsi, 216)) (by simp [onceRd]) (Nat.succ_pos _)
-  have hPI := hP.program h.prog hprog.2.1 fun b hb ↦ (h.rt.2.2.1.2.2 b (h.blLive b hb)).2.1
+  have hPI := hP.program h.prog hprog.2.1 (fun b hb ↦ (h.rt.2.2.1.2.2 b (h.blLive b hb)).2.1) fun b hb ↦ (h.rt.2.2.1.2.2 b (h.blLive b hb)).1
   have e : bl = programBlocks m.dmem (reg m .rsi) := h.prog.2.2
   rw [e] at hPI
   obtain ⟨ctrl, N, hM⟩ := hintMapAt_of hPI.2.1

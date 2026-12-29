@@ -13,7 +13,8 @@ public import ProverX64V3Clmul.Execute.ExecOnce.Steps1
   multiple of 16), 16-aligned when the map has entries;
 - `grp`: each group of 16 control bytes inside the `N` an area of the entry, apart from the result
   and the `Vec` (the objects the function writes);
-- `count`: `hs.length` of the `N` bytes full (`fullPos`);
+- `count`: at least `hs.length` of the `N` bytes full (`fullPos`): the first ones are the entries' buckets. The loop stops after
+  `hs.length` entries, so it takes no later one (in a table of fewer than 16 buckets, the bytes after the last bucket);
 - `bkt`: the `t`-th full byte's bucket below `ctrl`, an area apart from the result and the `Vec`,
   its `u32` key `hs[t].1`, its
   `Vec<RHint>`'s length (at `24`) `hs[t].2.length`;
@@ -65,7 +66,7 @@ structure Entry2 (c : Call) (nc : Nat) (hs : List (Nat × List RHint)) (ctrl : B
   grp : hs ≠ [] → ∀ G, 16 * G + 16 ≤ N → c.fr.Area (ctrl + BitVec.ofNat 64 (16 * G)) 16 ∧
     Apart (ctrl + BitVec.ofNat 64 (16 * G)) 16 c.res 296 ∧
     Apart (ctrl + BitVec.ofNat 64 (16 * G)) 16 c.vec 24
-  count : (fullPos c.m0.dmem ctrl N).length = hs.length
+  count : hs.length ≤ (fullPos c.m0.dmem ctrl N).length
   bkt : ∀ t (ht : t < hs.length),
     32 * ((fullPos c.m0.dmem ctrl N).getD t 0 + 1) ≤ ctrl.toNat ∧
       c.fr.Area (bucketOf ctrl ((fullPos c.m0.dmem ctrl N).getD t 0)) 32 ∧

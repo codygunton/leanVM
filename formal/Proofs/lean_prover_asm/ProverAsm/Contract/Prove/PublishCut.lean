@@ -50,6 +50,8 @@ structure PublishStart [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (off S : 
   prog : ∀ q, InRange (reg m0 .rsi) 216 q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q
   result : ∀ q, InRange (reg m0 .rsi) 216 q → ¬ InRange (reg m0 .rdi) 296 q
   input : ∀ q, InRange (reg m0 .r8) 48 q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q
+  inputGot : GotApart (reg m0 .r8) 48
+  inputOff : ∀ q, InRange (reg m0 .r8) 48 q → ¬ InRange (reg m0 .rsi) 216 q ∧ ¬ InRange (reg m0 .rdi) 296 q
 
 /-- **Directive 23** of the call from `m0`: `execute_with` returned the run `e` and the lanes `ks`, in the blocks `ebl` and `kbl`, the runtime at `σ`. -/
 structure AtPublished [Host] {Block : Type} (k : Nat) (rt : Runtime) (V : ExecVocab) (bl : List HeapBlock) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks)
@@ -248,6 +250,11 @@ theorem PublishStart.entry (h : PublishStart rt tb off S x program bl ρ σ0 H0 
       new := hnew }
     result := fun q hq hx ↦ h.result q (hrsi hq) (by rwa [ha.rdi] at hx)
     input := fun q hq b hb' hx ↦ (hlive b hb' q hx).2 (hq.imp hrsi fun hq ↦ by rwa [ha.r8] at hq)
+    inputGot := by rw [ha.r8]; exact h.inputGot
+    inputOff := fun q hq ↦ by
+      rw [ha.r8] at hq
+      obtain ⟨h1, h2⟩ := h.inputOff q hq
+      exact ⟨by rwa [ha.rsi], by rwa [ha.rdi], fun hx ↦ (h.own.1 (.inr hq)).2.2 (sX.2 q hx)⟩
     progLe := hpl
     memLe := hml
     rowsLe := hrl }

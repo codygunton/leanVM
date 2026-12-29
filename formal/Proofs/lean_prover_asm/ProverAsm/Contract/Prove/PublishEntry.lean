@@ -50,6 +50,8 @@ structure ExecEntry [Kraken.Labels] {Block : Type} (rt : Runtime) (V : ExecVocab
   caller : BuildCaller bl (ebl ++ kbl) mx
   result : ∀ q, InRange (reg mx .rsi) 216 q → ¬ InRange (reg mx .rdi) 296 q
   input : ∀ q, InRange (reg mx .rsi) 216 q ∨ InRange (reg mx .r8) 48 q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
+  inputGot : GotApart (reg mx .r8) 48
+  inputOff : ∀ q, InRange (reg mx .r8) 48 q → ¬ InRange (reg mx .rsi) 216 q ∧ ¬ InRange (reg mx .rdi) 296 q ∧ ¬ InRange (reg mx .rdx) 296 q
   progLe : program.decoded.prog.length.log2 ≤ 31
   memLe : e.mem.len.log2 ≤ 32
   rowsLe : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30

@@ -3,11 +3,13 @@ module
 public import ProverAsm.Contract.Prove.ImageObjects
 public import ProverAsm.Contract.Prove.LayoutImage
 public import ProverAsm.Contract.Commit.Merkle
+public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.FinishSite
 public import ProverX64V3Clmul.Shim.Start.Statics
 public import Bridge.ProverAsm.Statement.Whir.X64
 public import Bridge.ProverAsm.Statement.Bus.X64
 public import Bridge.ProverAsm.Statement.Build.X64
+public import ProverAsm.Runtime.GPowersSite
 import ProverAsm.Heavy
 
 /-!
@@ -18,7 +20,7 @@ of the thread pool or of a hash map runs, and the executor. `executeImage` joins
 stages read beside it, and `proveImage` joins both.
 
 The lists here hold the objects that this package names by label. The other constants, jump tables and vtable words that
-the ingested code reads come from the assembly (`ImageObjects.lean`, written by `image-lean.py`).
+the ingested code reads come from the assembly (`ImageObjects.lean`, written by `scripts/image-gen.py`).
 
 **Not covered.** What `bounded_dlog`'s static `TABLE` holds once it is built (the package has no contract for it), and
 the constants and jump tables that only functions outside the ingested set read (formatting and panics).
@@ -84,14 +86,31 @@ def setupImage : Image where
 /-- `bounded_dlog`'s static `TABLE` (`cpu/hints.rs`), an `OnceLock` of 664 bytes: its `Once` word is at `656`. -/
 def dlogTableLabel : Label := "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
 
+/-- **The vtables of the executor's dispatches, whole**: `Plan::new`'s, the segments', the fixups',
+    the counts' and the six of `RowSet::append`. The contracts ask that each
+does not wrap around; the code reads only their `call` words, which are in `slots`. -/
+def runVtableReads : List (Label × Nat) :=
+  [(".Lanon.fa7bb112913a791c48da4d7d7df50f96.16", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.13", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.21", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.22", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.23", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.24", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.25", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.26", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.27", vtableCall + 8),
+    (".Lanon.fa7bb112913a791c48da4d7d7df50f96.28", vtableCall + 8)]
+
 /-- **What the executor reads**: the tables of `F64::inv` (`FROBENIUS`
 and `.LCPI747_0`), which the `Inverse` hint needs, `Cell::UNWRITTEN`, and the fixups' jump table; and the objects that
 no other list names and that both entries read (`ImageObjects.lean`). -/
 def runImage : Image where
   tables := Commit.X64.frobeniusTables ++ [(".LCPI747_0", Commit.X64.nibbleReduceBytes)] ++
     Build.X64.unwrittenCellTables ++ runTables
+  reads := runVtableReads
   aligns := runAligns
   slots := runSlots
+  parts := runParts
   jumps := [(fixupsJT, (List.range 6).map fixupsArm)] ++ runJumps
   statics := [(dlogTableLabel, 664)]
   onces := [(dlogTableLabel, 656)]
@@ -105,21 +124,26 @@ def commitVtableReads : List (Label × Nat) :=
   (Commit.X64.commitVtables ++ Commit.X64.transformVtables ++ Commit.X64.mleEvalVtables ++
     Commit.X64.fillEqVtables).map fun v ↦ (v.1, vtableCall + 8)
 
-/-- **What the proving stages read beside it**: the commitment's and the opening's, the build's and the layout's, the
-bus's and the table sumcheck's; what `layout_of` reads through pointers (`layoutExtra`); `SCRATCH`'s `tls_index`; and
-the objects that no other list names and that only Prove
-reads (`ImageObjects.lean`). The commitment's sink needs its tables, `transform`'s tables and its `call_mut` word
-pairwise apart. -/
+/-- The constant that the pool's closure of `g_pow`'s powers reads (`gPowersConst`): the products of `27` by `0` to
+`15`. A worker reads it, so no function's own list has it. -/
+def gPowersTables : List (Label × List UInt8) :=
+  [(gPowersConst, [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153])]
+
+/-- **What the proving stages read beside it**: the build's vtables whole
+(`buildVtables`); the commitment's and the opening's, the build's and the layout's, the bus's and the table sumcheck's;
+what `layout_of` reads through pointers (`layoutExtra`); `SCRATCH`'s `tls_index`; and the objects that no other list
+names and that only Prove reads (`ImageObjects.lean`). The commitment's sink needs its tables, `transform`'s tables and
+its `call_mut` word pairwise apart. -/
 def proveOnly : Image where
   tables := ProverAsm.Contract.Commit.Merkle.absorbTables ++ Commit.X64.transformTables ++ Commit.X64.standardTables ++
     Commit.X64.oodTables ++ Keccak.firstNonceTables ++ Keccak.linearTables ++ Build.X64.buildTables ++
     Build.X64.blockLanesTables ++ Build.X64.runRodata ++ Build.X64.keccakPaddingTables ++ Build.X64.tableFillTables ++
     Bus.layoutConsts ++ Bus.squareRodata ++ Bus.stateDerivedRodata ++ Bus.flushesRodata ++ Bus.flushesArithRodata ++
     Bus.tablesRodata ++ Bus.balanceRodata ++ Bus.tableRodata ++ Whir.X64.openTables ++ Whir.X64.calleeTables ++
-    Whir.X64.foldRowsTables ++ proveTables ++ layoutExtra.tables
-  parts := layoutExtra.parts
-  reads := commitVtableReads ++ layoutExtra.reads
-  aligns := proveAligns ++ layoutExtra.aligns
+    Whir.X64.foldRowsTables ++ proveTables ++ layoutExtra.tables ++ gPowersTables
+  parts := layoutExtra.parts ++ proveParts
+  reads := commitVtableReads ++ (layoutExtra.reads ++ ProverAsm.Contract.Layout.buildVtables)
+  aligns := proveAligns ++ layoutExtra.aligns ++ [(gPowersConst, 16)]
   slots := [(Commit.X64.claimOnceVtableLabel, Commit.X64.vtableCallMut, Commit.X64.claimOnceClosureLabel)] ++
     callSlots Commit.X64.transformVtables ++ callSlots Commit.X64.rowsVtables ++ callSlots Commit.X64.fillEqVtables ++
     callSlots Commit.X64.mleEvalVtables ++ callSlots Commit.X64.commitVtables ++
@@ -163,7 +187,7 @@ theorem layout_sub_prove : layoutImage.Sub proveImage where
       simp only [List.mem_append]
       rcases ht with h | h | h | h | h | h | h | h | h | h | h | h
       · have h : t ∈ layoutExtra.tables := h
-        simp only [h, or_true]
+        simp only [h, true_or, or_true]
       · simp only [layoutOwn_mem t h, true_or, or_true]
       · simp only [layoutData_mem t h, true_or, or_true]
       · simp only [h, true_or, or_true]
@@ -178,10 +202,10 @@ theorem layout_sub_prove : layoutImage.Sub proveImage where
     rcases key with h | h
     · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))
     · exact List.mem_append_right _ h
-  parts _ h := List.mem_append_right _ h
-  reads _ h := List.mem_append_right _ (List.mem_append_right _ h)
-  aligns a h := List.mem_append_right _ ((List.mem_append.mp h).elim (fun h ↦ List.mem_append_right _ h) fun h ↦
-    List.mem_append_left _ (layoutAligns_mem a h))
+  parts _ h := List.mem_append_right _ (List.mem_append_left _ h)
+  reads _ h := List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ h))
+  aligns a h := List.mem_append_right _ (List.mem_append_left _ ((List.mem_append.mp h).elim
+    (fun h ↦ List.mem_append_right _ h) fun h ↦ List.mem_append_left _ (layoutAligns_mem a h)))
   slots s h := by
     have h : s ∈ layoutExtra.slots := h
     refine List.mem_append_right _ ?_

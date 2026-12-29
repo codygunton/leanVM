@@ -67,7 +67,6 @@ theorem small_only : Small proveOnly.tables := by
   iterate 22 refine Small.append ?_ ?_
   all_goals first
     | exact small_fill
-    | exact small_standard
     | exact small_table
     | exact small_callee
     | (unfold Small; decide +kernel)

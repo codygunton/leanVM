@@ -234,7 +234,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
   obtain ⟨he, he1, hidx, -⟩ := entry_of_shared h hsp hv hO hP hN
   have hro := reads_off h
   have hlm := h.rt.2.2.1.2.2
-  have hPI := hP.program h.prog he.prog.2.1 fun b hb ↦ (hlm b (h.blLive b hb)).2.1
+  have hPI := hP.program h.prog he.prog.2.1 (fun b hb ↦ (hlm b (h.blLive b hb)).2.1) fun b hb ↦ (hlm b (h.blLive b hb)).1
   obtain ⟨ctrl, N, hM⟩ := hintMapAt_of hPI.2.1
   have he2 : Entry2 (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints ctrl N :=
     Entry2.of_map hro hM (fun e he ↦ by
@@ -287,6 +287,7 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
     (htls : TlsGetAddrSpec rt S tb) (L : ∀ Sh, OnceLib (plainRt rt Sh) S)
     (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w })) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x
@@ -330,7 +331,7 @@ theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hp
       (atTopo m s2.data.dmem)) := ⟨hsame.area.mpr hD.lab.table, hsame.area.mpr hD.lab.lcpi⟩
   have hc := calls_of_shared (R := fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q)
     (c0 := planCall tb cell off σs ms w0 rt S σ H program m h.histPre) (ctrl := ctrl) (N := N) hpl h2 hsp hv hS
-    hmf (L _) hl hte (henv _ hout)
+    hmf (L _) hl hte (henv _ hout h2)
     (namesOk_of_shared h2 hP) rfl hlq
     (fun d hd ↦ listsAt_events hM (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by decide : 0 < 4))
       (Nat.lt_of_le_of_lt (hmFold_fits hcnt) (by decide))) hd.ev) hx2 hp2

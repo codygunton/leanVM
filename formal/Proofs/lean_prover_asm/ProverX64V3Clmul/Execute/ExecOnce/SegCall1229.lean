@@ -30,12 +30,13 @@ open LeanVM.Parameters (E)
 
 @[expose] public section
 
-/-- **What the walk knows at the call** besides the callee's precondition: its runtime `σ'` in `d`, the data memory kept, and each area of the entry with
-the entry's bytes. -/
-structure CallKeep [Kraken.Labels] (c : Call) (σ' : RtState) (d : MachineData) : Prop where
+/-- **What the walk knows at the call** besides the callee's precondition: its runtime `σ'` in `d`, the data memory kept, each area of the entry with
+the entry's bytes, and the shared reads (`wb pb`: the witness's blocks, the plan's buffers) none of its memory. -/
+structure CallKeep [Kraken.Labels] (c : Call) (wb pb : List Region) (σ' : RtState) (d : MachineData) : Prop where
   now : ∃ B, c.fr.RtNow σ' B d
   keeps : c.fr.Keeps d
   same : ∀ {a : BitVec 64} {n : Nat}, c.fr.Area a n → ∀ q, InRange a n q → d.dmem.get? q = c.m0.dmem.get? q
+  reads : ∀ q, eoReadsOf c wb pb q → ¬ σ'.own q ∧ GotApart q 1
 
 /-- **What the call takes from the entry**: where the live blocks, the read-only data and the shared reads lie, the
 image's bytes, the program, the witness's columns in the blocks `wb`, the caller's empty `Vec<Lanes>` (`hk`). -/
@@ -136,7 +137,8 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
     (h : At1216 k c D g0 (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length lq
       (listLen cp.hints) (listFirst cp.prog.size cp.hints) E' G mf cp.prog.size v0 v1 seg st) {d : MachineData}
     (hd : SegIn c st.data d) :
-    ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' d ∧ CallKeep c σ' d ∧ (∀ a, WalkW d bl a → ¬ σ'.own a) ∧ StopFree c d bl ∧
+    ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' d ∧
+      CallKeep c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E') σ' d ∧ (∀ a, WalkW d bl a → ¬ σ'.own a) ∧ StopFree c d bl ∧
       (∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length E',
         b ∈ σ'.live ∧ b ∉ bl) ∧
       (∃ B0 Fo, c.fr.RtNow σ' B0 d ∧ CallBlks c B0 Fo (hk.block lanesBytes) ∧ bl = Fo ++ hk.block lanesBytes ∧
@@ -156,7 +158,12 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
   refine ⟨σ', callBlk H hk mf cp.prog.size (g 168) hh pt pg, he.ok.rtPre_call hrt hd.rsp hd.keeps,
     ⟨⟨_, hrt⟩, hd.keeps, fun ha q hq ↦ by
       obtain ⟨i, hi, rfl⟩ := SegRun.inRange_addr hq
-      exact area_same_call he hD hA hrt0 hd ha hi⟩,
+      exact area_same_call he hD hA hrt0 hd ha hi, fun q hq ↦ by
+      obtain ⟨-, r2, -, -, r5, -⟩ := reads_call he hS.live hS.ro hS.reads hrt hd (callBlks_1229 blk_perm hPM.nd hS.lanes)
+        (fun b hb ↦ ⟨blk_perm.mem_iff.1 (List.mem_append_right _ hb), (planBufs_1229 he hPM.nd hS.lanes hrt b hb).2⟩) rfl q hq
+      exact ⟨r2, fun l hl i hi hx ↦ by
+        obtain rfl := BarFix.one hx
+        exact r5 l hl i hi rfl⟩⟩,
     wOwn_1229 he hS.live hPM.nd hS.lanes hd hrt, stop_1229 he hS.live hPM.nd hS.lanes hd hrt,
     planBufs_1229 he hPM.nd hS.lanes hrt,
     ⟨_, _, hrt, callBlks_1229 blk_perm hPM.nd hS.lanes, rfl, blk_perm.symm, hPM.nd⟩, ?_⟩
@@ -244,7 +251,9 @@ theorem to_segRun (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
       (listLen cp.hints) (listFirst cp.prog.size cp.hints) [(g0 32, 4 * cp.prog.size)] G mf cp.prog.size v0 v1 true st) :
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Kraken.label! segRunLabel ∧ retOf st'.data = Host.addrOf (k + 1230)) ∧ SegIn c st.data st'.data ∧
-      ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' st'.data ∧ CallKeep c σ' st'.data ∧
+      ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' st'.data ∧
+        CallKeep c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)])
+          σ' st'.data ∧
         (∀ a, WalkW st'.data bl a → ¬ σ'.own a) ∧
         (∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)],
           b ∈ σ'.live ∧ b ∉ bl) ∧
@@ -277,7 +286,9 @@ theorem to_walkMem (hpl : Placed code k) (hS : EntrySeg c cp wit wb hk lq ops)
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st'.data = Host.addrOf (k + 1250)) ∧
       SegIn c st.data st'.data ∧ reg st'.data .r9 = c.fr.base + 88#64 ∧
-      ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' st'.data ∧ CallKeep c σ' st'.data ∧
+      ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' st'.data ∧
+        CallKeep c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)])
+          σ' st'.data ∧
         (∀ a, WalkW st'.data bl a → ¬ σ'.own a) ∧
         (∀ b ∈ planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)],
           b ∈ σ'.live ∧ b ∉ bl) ∧

@@ -319,7 +319,7 @@ theorem prove_execution_to_ood_warm (hP : ProverAsm.Commit.X64.Absorb.CodePlaced
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfImageSpec rt Sl)
+    (hlo : LayoutOfFormatSpec rt Sl)
     (hX : ProverX64V3Clmul.Shim.ProveExec.HeadRepr XR)
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc fun σ2 lines' m1 m2 ↦ BuildMore (S + 8) σ2 T lines' m1 m2)
     (hargs : ∀ d σ1 m1,
