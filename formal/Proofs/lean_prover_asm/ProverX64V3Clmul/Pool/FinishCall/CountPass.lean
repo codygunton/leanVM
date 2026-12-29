@@ -455,12 +455,11 @@ pass, take the context `F.move` (`FixOut.ctx`, `CntPre.at`).
 
 Premises:
 - `hp`, `hpC`: the linked image holds the pinned `segments::run` and the count pass's trampoline; assumed of the host;
-- `hdk`: a call keeps the direction flag (`DfKept`);
 - `halloc`: `__rust_alloc`'s contract, at the stack `F.Sa`;
 - `hd`: the pool's one contract on the machine, at this thread's `WORKER_ID` and the stack `F.Sd`;
 - `h56`, `hbud`: that stack holds the trampoline's 56 bytes, and a call of the runtime;
 - `h`, `hc`: `L608`'s memory. -/
-theorem count_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept)
+theorem count_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
     (halloc : RustAllocSpec rt F.Sa) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hc : F.CntIn rs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3847)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hmem : st.data.dmem = F.d) :
@@ -470,7 +469,7 @@ theorem count_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRus
   have hF := h.stack.frame
   refine (load_it hp h Cnt.cS_eq Cnt.cS_S hpc hrsp (fun i hi ↦ by rw [hmem]; exact (h.stk_off (hF.frame_stk hi)).1) (by rw [hmem]; exact hc.wIt)).bind
     fun st1 ⟨hpc1, hrsp1, hrax1, hdf1, hm1⟩ ↦ ?_
-  refine (Cnt.cnt_head (Stp := Stp) hp hdk halloc hS hpc1 (hm1.trans hmem) hrsp1 hrax1 (hdf1.trans hdf)).bind fun st2 h2 ↦ ?_
+  refine (Cnt.cnt_head (Stp := Stp) hp halloc hS hpc1 (hm1.trans hmem) hrsp1 hrax1 (hdf1.trans hdf)).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | hH
   · exact .done _ (.inl h2)
   refine (Cnt.cnt_chain hp hS hH).bind fun st3 ⟨hbr, hdf3, hO⟩ ↦ ?_

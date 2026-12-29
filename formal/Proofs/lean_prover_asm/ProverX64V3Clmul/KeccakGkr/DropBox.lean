@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockBox
+import ProverX64V3Clmul.Runtime.DfWalk
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockBox
 
 /-!
@@ -119,7 +120,7 @@ abbrev live3 (σ0 : RtState) (v1 v2 v3 : VecBuf) : List (BitVec 64 × Nat) :=
   v3.freed (v2.freed (v1.freed σ0.live))
 
 /-- **The box's `free`**, at `b6`: the tail call of `free` on the box. -/
-theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
+theorem phase4 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
     (P : Pushed rt S σ0 m0 mp) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset))
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (live3 σ0 v1 v2 v3) st)
     (hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a) (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3)
@@ -129,7 +130,7 @@ theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
   have hm := M.match C P hG 0
   have hwf := Mid.wf C (M.kept P) (st := st) hG 0
   obtain ⟨σ', hf, hl⟩ := M.frame0 C P
-  refine df_then hdk (exec_at (R := fun st' ↦ Match (midEnv m0 st.data 0) p6.out st'.data ∧
+  refine block_then hm (exec_at (R := fun st' ↦ Match (midEnv m0 st.data 0) p6.out st'.data ∧
       PcOk (midEnv m0 st.data 0) p6.exit (Host.addrOf (k + b6Offset + b6.length)) st') hk6 p6.run
     hwf (fun _ h ↦ by rw [p6_exit] at h; cases h) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st6 ⟨hm6, hpc6⟩ hdf6 ↦ ?_
@@ -160,7 +161,7 @@ theorem phase4 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
 
 /-- **The last test**, at `b4`: the third buffer freed (`b5`) unless its capacity is zero, then
 `phase4`. -/
-theorem phase3 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
+theorem phase3 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
     (P : Pushed rt S σ0 m0 mp) (hv3 : VecOk σ0 m0 S v3 48) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b4Offset))
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (v2.freed (v1.freed σ0.live)) st)
@@ -170,22 +171,22 @@ theorem phase3 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
     Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine Eventually.bind (test_step C P hdk hk4 (p4_exit ▸ p4.run) p4_mem p4_rsp p4_keeps (by decide)
+  refine Eventually.bind (test_step C P hk4 (p4_exit ▸ p4.run) p4_mem p4_rsp p4_keeps (by decide)
     hv3.1 hpc M hG) fun st4 ⟨hbr, M4⟩ ↦ ?_
   rcases hbr with ⟨hc, hpc4⟩ | ⟨hc, hpc4⟩
   · rw [hp.label label_6_at, label_6_eq] at hpc4
-    exact phase4 hp hdk hfree C P hpc4 (M4.weaken (fun _ h ↦ h) (freed_zero hc _)) hG hlb hbo
+    exact phase4 hp hfree C P hpc4 (M4.weaken (fun _ h ↦ h) (freed_zero hc _)) hG hlb hbo
   · rw [Nat.add_assoc, b4_next] at hpc4
     have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine Eventually.bind (call_step C P hdk hfree hk5 (p5_exit ▸ p5.run) p5_mem p5_regs.1
+    refine Eventually.bind (call_step C P hfree hk5 (p5_exit ▸ p5.run) p5_mem p5_regs.1
       p5_regs.2 p5_keeps (by decide) hv3.2.1 hc (hl3 hc) (C.pre.2.2.1.2.2 _ (hv3.2.2 hc).1).2.1
       (hv3.2.2 hc).2.2 hpc4 M4 hG) fun st5 ⟨hpc5, M5⟩ ↦ ?_
     rw [Nat.add_assoc, b5_next] at hpc5
-    exact phase4 hp hdk hfree C P hpc5
+    exact phase4 hp hfree C P hpc5
       (M5.weaken (fun _ h ↦ h.elim id fun h ↦ .inr (.inr h)) rfl) hG hlb hbo
 
 /-- **The second test**, at `b2`. -/
-theorem phase2 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
+theorem phase2 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
     (P : Pushed rt S σ0 m0 mp) (hv2 : VecOk σ0 m0 S v2 24) (hv3 : VecOk σ0 m0 S v3 48)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset))
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (v1.freed σ0.live) st)
@@ -196,22 +197,22 @@ theorem phase2 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
     Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine Eventually.bind (test_step C P hdk hk2 (p2_exit ▸ p2.run) p2_mem p2_rsp p2_keeps (by decide)
+  refine Eventually.bind (test_step C P hk2 (p2_exit ▸ p2.run) p2_mem p2_rsp p2_keeps (by decide)
     hv2.1 hpc M hG) fun st2 ⟨hbr, M2⟩ ↦ ?_
   rcases hbr with ⟨hc, hpc2⟩ | ⟨hc, hpc2⟩
   · rw [hp.label label_4_at, label_4_eq] at hpc2
-    exact phase3 hp hdk hfree C P hv3 hpc2 (M2.weaken (fun _ h ↦ h) (freed_zero hc _)) hG hl3 hlb hbo
+    exact phase3 hp hfree C P hv3 hpc2 (M2.weaken (fun _ h ↦ h) (freed_zero hc _)) hG hl3 hlb hbo
   · rw [Nat.add_assoc, b2_next] at hpc2
     have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine Eventually.bind (call_step C P hdk hfree hk3 (p3_exit ▸ p3.run) p3_mem p3_regs.1
+    refine Eventually.bind (call_step C P hfree hk3 (p3_exit ▸ p3.run) p3_mem p3_regs.1
       p3_regs.2 p3_keeps (by decide) hv2.2.1 hc (hl2 hc) (C.pre.2.2.1.2.2 _ (hv2.2.2 hc).1).2.1
       (hv2.2.2 hc).2.2 hpc2 M2 hG) fun st3 ⟨hpc3, M3⟩ ↦ ?_
     rw [Nat.add_assoc, b3_next] at hpc3
-    exact phase3 hp hdk hfree C P hv3 hpc3
+    exact phase3 hp hfree C P hv3 hpc3
       (M3.weaken (fun _ h ↦ h.elim id fun h ↦ .inr (.inl h)) rfl) hG hl3 hlb hbo
 
 /-- **The first call**, at `b1`. -/
-theorem phase1 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
+theorem phase1 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0)
     (P : Pushed rt S σ0 m0 mp) (hv1 : VecOk σ0 m0 S v1 0) (hv2 : VecOk σ0 m0 S v2 24)
     (hv3 : VecOk σ0 m0 S v3 48) (hc : v1.cap ≠ 0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) σ0.live st)
@@ -222,15 +223,15 @@ theorem phase1 (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (C : 
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
     Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine Eventually.bind (call_step C P hdk hfree hk1 (p1_exit ▸ p1.run) p1_mem p1_regs.1
+  refine Eventually.bind (call_step C P hfree hk1 (p1_exit ▸ p1.run) p1_mem p1_regs.1
     p1_regs.2 p1_keeps (by decide) hv1.2.1 hc (hv1.2.2 hc).1 (C.pre.2.2.1.2.2 _ (hv1.2.2 hc).1).2.1
       (hv1.2.2 hc).2.2 hpc M hG) fun st1 ⟨hpc1, M1⟩ ↦ ?_
   rw [Nat.add_assoc, b1_next] at hpc1
-  exact phase2 hp hdk hfree C P hv2 hv3 hpc1 (M1.weaken (fun _ h ↦ h.elim id .inl) rfl) hG hl2 hl3
+  exact phase2 hp hfree C P hv2 hv3 hpc1 (M1.weaken (fun _ h ↦ h.elim id .inl) rfl) hG hl2 hl3
     hlb hbo
 
 /-- **The drop of a `Box<SkipBlock>` meets its contract**, using `free`'s (`FreeSpec`). -/
-theorem drop_box_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S) (σ : RtState) :
+theorem drop_box_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (BoxPre rt S σ v1 v2 v3 nBox) (BoxPost rt S σ v1 v2 v3 nBox) := by
   intro m0 ⟨⟨hpre, hdf, hm, hnw, hap, hown, hgot, hv1, hv2, hv3, h12, h13, h23⟩, hbox, hbo, hb1, hb2, hb3⟩
   have C : Ctx rt S σ m0 := ⟨hpre, hm, hnw, hap, hown, hgot⟩
@@ -247,7 +248,7 @@ theorem drop_box_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
   rw [hp.label entry_at, entry_eq]
   have hwf := Mid.wf C (G := fun _ ↦ False) (st := ⟨m0, Host.addrOf k⟩) (fun _ _ h ↦ h) (fun _ h ↦ h.elim) 0
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match (midEnv m0 m0 0) p0.out st.data ∧
+  refine block_then (match_entry C) (exec_then (R := fun st ↦ Match (midEnv m0 m0 0) p0.out st.data ∧
       PcOk (midEnv m0 m0 0) p0.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 p0.run hwf
     (fun _ h ↦ by rw [p0_exit] at h; cases h) (match_entry C) fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -262,11 +263,11 @@ theorem drop_box_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S
   by_cases hc : v1.cap = 0
   · simp only [hc, beq_self_eq_true, ↓reduceIte] at hpc1
     rw [hp.label label_2_at, label_2_eq] at hpc1
-    exact phase2 hp hdk hfree C P hv2 hv3 hpc1 (M.weaken (fun _ h ↦ h) (freed_zero hc _)) hG hl2 hl3
+    exact phase2 hp hfree C P hv2 hv3 hpc1 (M.weaken (fun _ h ↦ h) (freed_zero hc _)) hG hl2 hl3
       hlb hbo
   · simp only [beq_iff_eq, hc, ↓reduceIte] at hpc1
     rw [Nat.add_assoc, b0_next] at hpc1
-    exact phase1 hp hdk hfree C P hv1 hv2 hv3 hc hpc1 M hG hl2 hl3 hlb hbo
+    exact phase1 hp hfree C P hv1 hv2 hv3 hc hpc1 M hG hl2 hl3 hlb hbo
 
 end
 

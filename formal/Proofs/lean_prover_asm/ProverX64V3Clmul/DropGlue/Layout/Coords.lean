@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.DropGlue.Layout.Shape
 public import ProverX64V3Clmul.DropGlue.RowSet.Spec
 public import ProverX64V3Clmul.Shim.Drop.Env
 import ProverAsm.Heavy
+import ProverX64V3Clmul.Runtime.DfWalk
 
 /-!
 # `drop_glue::<Vec<leaf::Coord>>` (x86-64)
@@ -192,8 +193,8 @@ theorem LoopAt.of {d d' : List Blk} {e : BitVec 64} {n : Nat} {st' : MachineStat
   ⟨B, (h _ rfl).trans I.rbx, (h _ rfl).trans I.r14, (h _ rfl).trans I.r15, (h _ rfl).trans I.r13⟩
 
 section
-variable (hp : Placed cCode k) (hdk : DfKept) (V : Pre cF rt S σ [(v, 24)] bl m0) (P : Pushed cF rt S σ m0 mp)
-include hp hdk V P
+variable (hp : Placed cCode k) (V : Pre cF rt S σ [(v, 24)] bl m0) (P : Pushed cF rt S σ m0 mp)
+include hp V P
 
 /-- **The move on** (`18`): to the next element (`23`), or to the end (`29`) after the last. -/
 theorem next_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} (I : LoopAt rt S σ bl m0 mp v d e n st)
@@ -205,7 +206,7 @@ theorem next_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} (I : Loo
   obtain ⟨hlen, -, -, -, l29, -, -, -, -, -, -, hnext, -⟩ := cBlocks
   obtain ⟨S', x, hx, rfl, hmem, hsame, h13', h15'⟩ := hnext
   have hm := match_n I.tail 0
-  refine I.tail.test hdk (seg_in hp (by omega) (by decide)) hx (nEnv_wf V (I.tail.kept P) 0) hm rfl hmem
+  refine I.tail.test (seg_in hp (by omega) (by decide)) hx (nEnv_wf V (I.tail.kept P) 0) hm rfl hmem
     (hsame .rsp (by simp)) hpc fun st6 B6 hm6 _ hpc6 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r14], st6.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of_same hm hm6 hsame hr
@@ -228,13 +229,13 @@ theorem next_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} (I : Loo
     exact c0 (by omega) st6 B6 ((kp .rbx (by simp)).trans I.rbx) ((kp .r14 (by simp)).trans I.r14)
       (hpc6.trans (hp.label l29))
 
-omit hp hdk in
+omit hp in
 /-- The environment of an element. -/
 theorem elem_wf (B : Tail cF rt S σ bl m0 mp d st) {e : BitVec 64} (E : ElemAt bl m0 v d e) (ret : BitVec 64) :
     (FE cF m0 st.data [(e, 32)] ret).WF :=
   wf1 ⟨V.frm_mapped (B.kept P), V.frm_noWrap⟩ (V.area_blk (B.kept P) E.mem E.not E.within (Nat.succ_pos _))
 
-omit hp hdk V P in
+omit hp V P in
 theorem elem_match (B : Tail cF rt S σ bl m0 mp d st) {e : BitVec 64}
     (h : st.data.regs.get64 .r15 = e + BitVec.ofNat 64 40) (ret : BitVec 64) :
     Match (FE cF m0 st.data [(e, 32)] ret) lS st.data :=
@@ -260,7 +261,7 @@ theorem tag_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} (I : Loop
         I.tail.wordOf_blk V P E.mem E.not hW4]
     show CmpOp.apply .ult .W32 ((FE cF m0 st.data [(e, 32)] 0).load 1 0 4) (BitVec.ofNat 64 6) = _
     rw [hl, lt6 (by rw [ProverX64V3Clmul.Shim.wordOf_four]; exact Nat.mod_lt _ (by decide))]
-  refine I.tail.test hdk (seg_in hp (by omega) (by decide)) hx1 (elem_wf V P I.tail E 0) hm rfl hmem1
+  refine I.tail.test (seg_in hp (by omega) (by decide)) hx1 (elem_wf V P I.tail E 0) hm rfl hmem1
     (hsame1 .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have I1 := I.of B1 fun r hr ↦ kept_of_same hm hm1 hsame1 (mem_sRegs hr)
   rw [htag] at hpc1
@@ -286,7 +287,7 @@ theorem call_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} {b1 r : 
   have hga : GotApart (off e 8) 24 := gotApart_within hWv hnB
     (V.pre.2.2.2.2.1.2.1 (pOf m0 v, 32 * fieldOf m0.dmem v 0) (V.live _ E.mem))
   obtain ⟨S2, x2, hx2, rfl, ⟨hmem2, hrsp2, hkeep2⟩, hrdi2⟩ := hcall
-  refine I.tail.callDropIn V P hdk (Fc := cF) (Sc := S - 64) (by show S - 64 + 56 + 8 ≤ S; omega) V.ok
+  refine I.tail.callDropIn V P (Fc := cF) (Sc := S - 64) (by show S - 64 + 56 + 8 ≤ S; omega) V.ok
     (objsC := [(off e 8, 24)]) (dsC := b1) (hcallee _ b1)
     (fun o ho ↦ ?_) (List.pairwise_singleton _ _) (seg_in hp (by omega) (by decide)) hx2 (elem_wf V P I.tail E0 _) rfl
     (elem_match I.tail I.r15 _) rfl rfl hmem2 hrsp2 hkeep2 hpc hpfx (fun m hm2 hs ↦ ⟨?_, ?_⟩) fun st3 B3 hpc3 hsv3 _ ↦
@@ -303,7 +304,7 @@ theorem call_spec {R : MachineState → Prop} {e : BitVec 64} {n : Nat} {b1 r : 
       (notin_of_pfx ((List.prefix_append _ _).trans hpfx) V.nodup hb) (NativeRustcX64.inRange_lt hj)
   · obtain ⟨S4, x4, hx4, rfl, hmem4, hsame4⟩ := hjmp
     have hm3 := match_n B3 0
-    refine B3.jump hdk (seg_in hp (by omega) (by decide)) hx4 (nEnv_wf V (B3.kept P) 0) hm3 rfl hmem4
+    refine B3.jump (seg_in hp (by omega) (by decide)) hx4 (nEnv_wf V (B3.kept P) 0) hm3 rfl hmem4
       (hsame4 .rsp (by simp)) (hpc3.trans (by rw [seg_len (by omega)])) fun st4 B4 hm4 _ hpc4 ↦ ?_
     exact cont st4 (I.of B4 fun r hr ↦ (kept_of_same hm3 hm4 hsame4 (mem_sRegs hr)).trans (hsv3 r hr))
       (hpc4.trans (hp.label l18))
@@ -335,7 +336,7 @@ theorem loop_spec (hle : cs.length ≤ fieldOf m0.dmem v 0) :
   have next : ∀ st5, LoopAt rt S σ bl m0 mp v (d ++ b1) (off (pOf m0 v) (32 * i)) rest.length st5 →
       st5.pc = Host.addrOf (k + 18) → Eventually (step1 Host.exe) (LoopDone k rt S σ bl m0 mp v) st5 := by
     intro st5 I5 hpc5
-    refine next_spec hp hdk V P I5 (by omega) hpc5 (fun h0 st6 B6 hbx h14 hpc6 ↦ ?_) fun h0 st6 I6 hpc6 ↦ ?_
+    refine next_spec hp V P I5 (by omega) hpc5 (fun h0 st6 B6 hbx h14 hpc6 ↦ ?_) fun h0 st6 I6 hpc6 ↦ ?_
     · rw [List.length_eq_zero_iff.mp h0] at hrest
       simp only [CoordsR] at hrest
       subst hrest
@@ -345,7 +346,7 @@ theorem loop_spec (hle : cs.length ≤ fieldOf m0.dmem v 0) :
       exact ih (i + 1) (d ++ b1) b2 st6 (fun h ↦ by rw [h] at h0; exact absurd h0 (Nat.lt_irrefl _)) (by omega)
         (fun cs' h ↦ hrec cs' (List.mem_cons_of_mem _ h)) (by rw [hbl]; simp) (by rw [he]; exact hrest)
         (by rw [he]; exact I6) hpc6
-  refine tag_spec hp hdk V P I ⟨hB, fun h ↦ E.not (List.mem_append_left _ h), E.within⟩ hpc (fun ht st1 I1 hpc1 ↦ ?_)
+  refine tag_spec hp V P I ⟨hB, fun h ↦ E.not (List.mem_append_left _ h), E.within⟩ hpc (fun ht st1 I1 hpc1 ↦ ?_)
     fun ht st1 I1 hpc1 ↦ ?_
   · have hb1 : b1 = [] := by
       cases c with
@@ -357,7 +358,7 @@ theorem loop_spec (hle : cs.length ≤ fieldOf m0.dmem v 0) :
       | sum cs' => exact ⟨cs', rfl⟩
       | _ => simp only [CoordR] at hc; exact absurd hc.1 (Nat.not_lt.mpr ht)
     obtain ⟨hS, hcallee⟩ := hrec cs' List.mem_cons_self
-    exact call_spec hp hdk V P I1 E hS hcallee (coordR_sum.mp hc).2 hpfx hpc1 next
+    exact call_spec hp V P I1 E hS hcallee (coordR_sum.mp hc).2 hpfx hpc1 next
 
 /-- **The loop's start** (`13`), with an element. -/
 theorem setup_spec {R : MachineState → Prop} {n : Nat} (B : Tail cF rt S σ bl m0 mp d st)
@@ -368,7 +369,7 @@ theorem setup_spec {R : MachineState → Prop} {n : Nat} (B : Tail cF rt S σ bl
   obtain ⟨hlen, -, -, l23, -, -, -, hset, -⟩ := cBlocks
   obtain ⟨S2, x2, hx2, rfl, hmem2, hsame2, h132, h152⟩ := hset
   have hm := match_n B 0
-  refine B.jump hdk (seg_in hp (by omega) (by decide)) hx2 (nEnv_wf V (B.kept P) 0) hm rfl hmem2
+  refine B.jump (seg_in hp (by omega) (by decide)) hx2 (nEnv_wf V (B.kept P) 0) hm rfl hmem2
     (hsame2 .rsp (by simp)) hpc fun st2 B2 hm2 _ hpc2 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r14], st2.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
     kept_of_same hm hm2 hsame2 hr
@@ -388,7 +389,7 @@ theorem end_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hst : LoopDone k rt 
   obtain ⟨S1, x1, hx1, rfl, hmem1, hsame1⟩ := htest
   have hm := match_o V P B (o := (v, 24)) h14 0
   have hl := load_o V P B ho (k := 0) (show 0 + 8 ≤ 24 by decide) 0
-  refine B.test hdk (seg_in hp (by omega) (by decide)) hx1 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl hmem1
+  refine B.test (seg_in hp (by omega) (by decide)) hx1 (oEnv_wf V (B.kept P) ho (Nat.succ_pos _) 0) hm rfl hmem1
     (hsame1 .rsp (by simp)) hpc fun st1 B1 hm1 _ hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r14], st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
     kept_of_same hm hm1 hsame1 hr
@@ -402,13 +403,13 @@ theorem end_spec (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S) (hst : LoopDone k rt 
     obtain ⟨S2, x2, hx2, rfl, hmem2, hrsp2, hsv2⟩ := hret
     have hd : d = bl := by rw [hbl, vecBuf, ite_eq_left h0, List.append_nil]
     rw [hd] at B1
-    exact ret_done V P hdk B1 (rest := [(v, 24), (gotAddr "free", 8)]) (seg_in hp (by omega) (by decide)) hx2
+    exact ret_done V P B1 (rest := [(v, 24), (gotAddr "free", 8)]) (seg_in hp (by omega) (by decide)) hx2
       (oEnv_wf V (B1.kept P) ho (Nat.succ_pos _) 0) (match_o V P B1 (o := (v, 24)) h141 0) hmem2 hrsp2 hsv2 cover
       (hpc1.trans (hp.label l41))
   · simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
     rw [seg_len (by omega)] at hpc1
     obtain ⟨S2, x2, hx2, rfl, ⟨hmem2, hrsp2, hsv2⟩, hrdi2⟩ := hfr
-    exact free_done V P hdk hSf hfree (b := (pOf m0 v, 32 * fieldOf m0.dmem v 0))
+    exact free_done V P hSf hfree (b := (pOf m0 v, 32 * fieldOf m0.dmem v 0))
       (by rw [hbl, vecBuf, ite_eq_right h0]) B1 (rest := [(v, 24), (gotAddr "free", 8)])
       (seg_in hp (by omega) (by decide)) hx2 (oEnv_wf V (B1.kept P) ho (Nat.succ_pos _) 0)
       (match_o V P B1 (o := (v, 24)) h141 0) hmem2 hrsp2 hsv2 cover hrdi2 ((kp .rbx (by simp)).trans hbx) hpc1
@@ -418,7 +419,7 @@ end
 /-! ## The function -/
 
 /-- **The prologue** (`0`), then the test of the length. -/
-theorem entry_spec (hp : Placed cCode k) (hdk : DfKept) (V : Pre cF rt S σ [(reg m0 .rdi, 24)] bl m0) {n : Nat}
+theorem entry_spec (hp : Placed cCode k) (V : Pre cF rt S σ [(reg m0 .rdi, 24)] bl m0) {n : Nat}
     (hn : fieldOf m0.dmem (reg m0 .rdi) 2 = n) {R : MachineState → Prop}
     (cont : ∀ st, Pushed cF rt S σ m0 st.data → Tail cF rt S σ bl m0 st.data [] st →
       st.data.regs.get64 .rbx = pOf m0 (reg m0 .rdi) → st.data.regs.get64 .r14 = reg m0 .rdi →
@@ -438,7 +439,7 @@ theorem entry_spec (hp : Placed cCode k) (hdk : DfKept) (V : Pre cF rt S σ [(re
   have l16 : (FE cF m0 m0 [(reg m0 .rdi, 24)] 0).load 1 16 8 = BitVec.ofNat 64 n := by
     rw [← hn]; exact load_rest (r := 0) rfl
   obtain ⟨S1, x1, hx1, rfl, ⟨hfind, hwr, hrsp1⟩, h141, hbx1, hbp1⟩ := hent
-  refine df_then hdk (exec_at (R := fun st ↦ Match (FE cF m0 m0 [(reg m0 .rdi, 24)] 0) S1 st.data ∧
+  refine block_then hm0 (exec_at (R := fun st ↦ Match (FE cF m0 m0 [(reg m0 .rdi, 24)] 0) S1 st.data ∧
       PcOk (FE cF m0 m0 [(reg m0 .rdi, 24)] 0) (.cond (tz 16) ProverX64V3Clmul.Bus.LeafCoordVec3.label_5)
         (Host.addrOf (k + 0 + (seg cCode 0 13).length)) st)
     (seg_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
@@ -455,7 +456,7 @@ theorem entry_spec (hp : Placed cCode k) (hdk : DfKept) (V : Pre cF rt S σ [(re
     exact hpc1
 
 /-- **The loop, then the buffer**, from the test of the length. -/
-theorem body_spec (hp : Placed cCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+theorem body_spec (hp : Placed cCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (hrec : ∀ cs', Coord.sum cs' ∈ cs → 64 ≤ S ∧ CallSpec rt (S - 64) cs') (V : Pre cF rt S σ [(v, 24)] bl m0)
     (P : Pushed cF rt S σ m0 mp) (B : Tail cF rt S σ bl m0 mp [] st) (hbx : st.data.regs.get64 .rbx = pOf m0 v)
     (h14 : st.data.regs.get64 .r14 = v) (hbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 cs.length)
@@ -466,28 +467,28 @@ theorem body_spec (hp : Placed cCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
   · -- no element
     rw [ite_eq_left h0] at hpc
     have hk : kids = [] := by rw [List.length_eq_zero_iff.mp h0] at hC; simpa only [CoordsR] using hC
-    exact end_spec hp hdk V P hfree hSf ⟨hpc, [], by rw [hbl, hk], B, hbx, h14⟩
+    exact end_spec hp V P hfree hSf ⟨hpc, [], by rw [hbl, hk], B, hbx, h14⟩
   · rw [ite_eq_right h0] at hpc
     have e0 := off_zero (pOf m0 v)
-    refine setup_spec hp hdk V P B hbx h14 hbp (Nat.pos_of_ne_zero h0) hpc fun st2 I2 hpc2 ↦ ?_
-    exact Eventually.bind (loop_spec hp hdk V P hle cs 0 [] kids st2 (fun h ↦ h0 (List.length_eq_zero_iff.mpr h))
+    refine setup_spec hp V P B hbx h14 hbp (Nat.pos_of_ne_zero h0) hpc fun st2 I2 hpc2 ↦ ?_
+    exact Eventually.bind (loop_spec hp V P hle cs 0 [] kids st2 (fun h ↦ h0 (List.length_eq_zero_iff.mpr h))
       (Nat.zero_add _) hrec (by rw [List.nil_append]; exact hbl) (by rw [e0]; exact hC) (by rw [e0]; exact I2) hpc2)
-      fun st3 h3 ↦ end_spec hp hdk V P hfree hSf h3
+      fun st3 h3 ↦ end_spec hp V P hfree hSf h3
 
 /-- **`drop_glue::<Vec<Coord>>`** with a call for each `sum` among its elements. -/
-theorem coordsDrop_step (hp : Placed cCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
+theorem coordsDrop_step (hp : Placed cCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (hrec : ∀ cs', Coord.sum cs' ∈ cs → 64 ≤ S ∧ CallSpec rt (S - 64) cs') : CallSpec rt S cs := by
   intro v bl σ m0 ⟨V, hdi, hR⟩
   have hl : Kraken.label! cEntry = Host.addrOf k := hp.label (j := 0) cBlocks.2.1
   rw [hl]
   subst hdi
   have hD : Eventually (step1 Host.exe) (Done cF rt S σ bl m0) ⟨m0, Host.addrOf k⟩ :=
-    entry_spec hp hdk V hR.1 fun st1 P B1 hbx h14 hbp hpc1 ↦
-      body_spec hp hdk hfree hSf hrec V P B1 hbx h14 hbp hR hpc1
+    entry_spec hp V hR.1 fun st1 P B1 hbx h14 hbp hpc1 ↦
+      body_spec hp hfree hSf hrec V P B1 hbx h14 hbp hR hpc1
   exact hD.mono fun st hd ↦ ⟨hd.1, hd.2.1, hd.2.2.1, hd.2.2.2⟩
 
 /-- **`drop_glue::<Vec<Coord>>`** for coordinates of height at most `n`, with `Sf + 64 n` bytes for its calls. -/
-theorem coordsDrop_done (hp : Placed cCode k) (hdk : DfKept) (hfree : FreeSpec rt Sf) :
+theorem coordsDrop_done (hp : Placed cCode k) (hfree : FreeSpec rt Sf) :
     ∀ (n : Nat) (cs : List Coord), coordsHeight cs ≤ n → ∀ S, Sf + 64 * n ≤ S → CallSpec rt S cs := by
   have mem : ∀ {c : Coord} {cs : List Coord}, c ∈ cs → coordHeight c ≤ coordsHeight cs := by
     intro c cs
@@ -503,13 +504,13 @@ theorem coordsDrop_done (hp : Placed cCode k) (hdk : DfKept) (hfree : FreeSpec r
   induction n with
   | zero =>
     intro cs h S hS
-    refine coordsDrop_step hp hdk hfree (by omega) fun cs' hc ↦ ?_
+    refine coordsDrop_step hp hfree (by omega) fun cs' hc ↦ ?_
     have := (mem hc).trans h
     simp only [coordHeight] at this
     omega
   | succ n ih =>
     intro cs h S hS
-    refine coordsDrop_step hp hdk hfree (by omega) fun cs' hc ↦ ⟨by omega, ih cs' ?_ (S - 64) (by omega)⟩
+    refine coordsDrop_step hp hfree (by omega) fun cs' hc ↦ ⟨by omega, ih cs' ?_ (S - 64) (by omega)⟩
     have := (mem hc).trans h
     simp only [coordHeight] at this
     omega

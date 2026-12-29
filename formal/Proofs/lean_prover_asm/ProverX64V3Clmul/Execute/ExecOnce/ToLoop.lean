@@ -86,11 +86,11 @@ theorem done_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Ma
 /-- **From the entry to the loop over the parts**, or an early error's return, or a stop. -/
 theorem to_loop (hStp : ∀ st, AtAllocFailure st → Stp st) (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length)
     (he2 : Entry2 c nc hs ctrl N) (hl : EoLabs c) (hidx : TlsIdx c) (hK : 4 * hintCount nc hs ≤ 2 ^ 63 - 4)
-    (hT : hs.length < 2 ^ 63) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hfmt : TwiceFormatSpec c.rt c.S)
+    (hT : hs.length < 2 ^ 63) (hbcmp : BcmpSpecDf c.S) (hfmt : TwiceFormatSpec c.rt c.S)
     (hnew : ExecErrorNewAllocSpec c.rt c.S) (hcal : CallocSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") (hdisp : PlanDispatch Stp k c nc hs ctrl N tb M) :
     Eventually (step1 Host.exe) (fun st ↦ AtLoop k c nc hs M st ∨ EarlyErr c st ∨ Stp st) ⟨c.m0, Host.addrOf k⟩ := by
-  refine (head_run hp he he1 he2 hidx hbcmp hdk hfmt hnew hcal hmal htls hplt).bind fun s1 h ↦ ?_
+  refine (head_run hp he he1 he2 hidx hbcmp hfmt hnew hcal hmal htls hplt).bind fun s1 h ↦ ?_
   rcases h with ⟨g, h⟩ | h | h
   rotate_left
   · exact .done _ (.inr (.inl h))
@@ -106,7 +106,7 @@ theorem to_loop_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtStat
     {bl : List HeapBlock} {seg : Bool} (hStp : ∀ st, AtAllocFailure st → Stp st) (hp : Placed code k)
     (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (hC : OnceConsts Z σ0 m0) (hP : ProgramLaws PR) (hN : NameLaw PR)
-    (hl : EoLabs (onceCall V rt S σ H program m)) (hbcmp : BcmpSpec S) (hdk : DfKept)
+    (hl : EoLabs (onceCall V rt S σ H program m)) (hbcmp : BcmpSpecDf S)
     (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S) (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S) (hcal : CallocSpec rt S)
     (hmal : MallocSpec rt S) (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr")
     (hdisp : ∀ ctrl N, PlanDispatch Stp k (onceCall V rt S σ H program m) program.decoded.prog.length
@@ -121,7 +121,7 @@ theorem to_loop_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtStat
     simpa [ProverAsm.Model.Shim.Decoded.compiled] using hF.good.count)) (by
     have h1 := hF.size
     have h2 := hF.entries
-    omega) hbcmp hdk hfmt hnew (hcal.plain V.Sh) (hmal.plain V.Sh) (htls.plain V.Sh) hplt
+    omega) hbcmp hfmt hnew (hcal.plain V.Sh) (hmal.plain V.Sh) (htls.plain V.Sh) hplt
     (hdisp ctrl N)
 
 end

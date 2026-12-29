@@ -75,7 +75,7 @@ variable {R : BitVec 64 → Prop} {nc : Nat} {hs : List (Nat × List RHint)} {M 
 /-- **`Plan::new`'s streams**, from the dispatch's end (381): every part's names numbered through the table of streams,
 its ids in `hint_streams`, the parts dropped (931); or an allocation failure. -/
 theorem plan_run (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopRo c) (hN : NamesOk c hs R)
-    (hrh : StrRehashSpec c.rt c.S) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+    (hrh : StrRehashSpec c.rt c.S) (hbcmp : BcmpSpecDf c.S)
     (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S) (hgu : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S)
     (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32)
     (hT : hs.length < 2 ^ 63) (wit : List (String × List (List LeanVM.Parameters.E)))
@@ -116,7 +116,7 @@ theorem plan_run (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : Loo
       rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h3
       exact BitVec.eq_of_toNat_eq (hP.cap.2.symm.trans h3.2)
     have h55 : g2 55 = g 48 + BitVec.ofNat 64 (56 * 0) := hP.part.trans (BitVec.add_zero _).symm
-    refine (parts_loop hpl he hl hrh hbcmp hdk hgs hgu hfree hmal hH (eoTasks hs) 0 s2 hpos (Nat.le_add_left _ _)
+    refine (parts_loop hpl he hl hrh hbcmp hgs hgu hfree hmal hH (eoTasks hs) 0 s2 hpos (Nat.le_add_left _ _)
       ⟨hdr0, [], [], _, [], g2, hS, hst, hG, hHs, h71, { h2 with p := { toPAft := hPA, part := h55 } }⟩).bind
       fun s3 h3 ↦ h3.elim (fun h3 ↦ ?_) fun h3 ↦ .done _ (.inr h3)
     exact (done_931 hpl he hl hfree hH rfl hG0 hT64 h3).mono fun _ h ↦ .inl ⟨pn, _, h⟩

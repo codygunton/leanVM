@@ -68,7 +68,7 @@ theorem run_post_err {Rel : OnceRel RunTrace Block} (hV : VStable V)
     (h : ExecuteOncePre V Z σz mz PR rt (So + frameSize) σ H x program bl seg m)
     {V' : ExecVocab} {e : DataMem} (hm2 : ∀ q, (e.get? q).isSome = (m.dmem.get? q).isSome) (hs2 : ∀ q, ¬ HeldMem σ H q → e.get? q = m.dmem.get? q)
     {c : Call} (hc : c = onceCall V' rt So σ (HeldMem σ H) program { m with dmem := e }) (hp : Placed code k) (he : Entry c) (hl : EoLabs c)
-    (hX : XOff c (InRegions (onceBuf m)) R) (hXr : XRegs c (InRegions (onceBuf m))) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So) (hdk : DfKept)
+    (hX : XOff c (InRegions (onceBuf m)) R) (hXr : XRegs c (InRegions (onceBuf m))) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hs : RunSite A B S i) (hBc : B = c1230 ∨ B = c1250) (hbn : A.born = []) (hD : ∀ a, D a → c.fr.Heapish a) (hA : AtD k c D A P g st)
     (hm : Match (A.envAt k g st.data) S st1.data) (hd : SegIn c st.data st1.data)
@@ -104,8 +104,8 @@ theorem run_post_err {Rel : OnceRel RunTrace Block} (hV : VStable V)
     ⟨hA2.pc, hA2.fixed, hA2.wf, hA2.m, hA2.kept, hA2.frame, hA2.outer, hA2.born,
       ⟨hA2.p.df, hA2.p.rt.imp fun _ h ↦ h.perm (errBlk_perm hrest hg), hA2.p.ghosts, fun _ _ ↦ rfl⟩⟩
   have hO' : LeftObjs c st2.data.dmem hmH y ⟨0, 8⟩ ⟨0, 4⟩ (List.replicate 6 ⟨⟨0, 8⟩, []⟩) := ⟨hM, ⟨_, htk.1⟩, ⟨_, htk.2.1⟩, htk.2.2.2.2, htk.2.2.1⟩
-  refine (once_err Block hp he hl hX (by rw [hcS]; exact hfree') (by rw [hcS]; exact DropGlue.RowSet.rowSetDropH_spec hkr hdk hfs' (by omega))
-    (by rw [hcS]; exact MemDrop.memDrop_spec hkm hdk hfs' hSf) hO' ha hi hW hBc hA3).mono fun st' ⟨hret, hn⟩ ↦ ?_
+  refine (once_err Block hp he hl hX (by rw [hcS]; exact hfree') (by rw [hcS]; exact DropGlue.RowSet.rowSetDropH_spec hkr hfs' (by omega))
+    (by rw [hcS]; exact MemDrop.memDrop_spec hkm hfs' hSf) hO' ha hi hW hBc hA3).mono fun st' ⟨hret, hn⟩ ↦ ?_
   subst hc
   refine ⟨hret.pc.trans (retOf_entry h hs2), hret.rsp, once_post hV h hm2 hs2 hret ⟨rfl, hkeep, fun b hb ↦ (hlive b hb).imp_right fun hx i hi ↦ ?_⟩ hv hks (hR ks) hn⟩
   rcases hx i hi with (hy | hy) | hy
@@ -123,7 +123,7 @@ variable {V' : ExecVocab} {e : DataMem} {Hq : BitVec 64 → Prop} {T : Nat}
 theorem seg_post_err {S : Nat} {Rel : OnceRel RunTrace Block} (hV : VStable V) (h : ExecuteOncePre V Z σz mz PR rt (So + frameSize) σ H x program bl seg m) {c : Call}
     (hm2 : ∀ q, (e.get? q).isSome = (m.dmem.get? q).isSome) (hs2 : ∀ q, ¬ HeldMem σ H q → e.get? q = m.dmem.get? q)
     (hc : c = onceCall V' rt So σ (HeldMem σ H) program { m with dmem := e }) (hp : Placed code k) (he : Entry c) (hE : EntryLive c)
-    (hl : EoLabs c) (hC : LabsRo Z σz mz) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So) (hdk : DfKept)
+    (hl : EoLabs c) (hC : LabsRo Z σz mz) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km) (hD : ∀ a, D a → c.fr.Heapish a) (hA : AtD k c D c1216 P g st)
     (hm : Match (c1216.envAt k g st.data) wv1216.S2 st1.data) (hd : SegIn c st.data st1.data) (hrt : c.fr.RtNow (view r Hq fun _ ↦ False) B0 st1.data)
     (hb : CallBlks c B0 F (onceBuf m)) (hB : B0.Perm (F ++ rest)) (hN : B0.Nodup) (hrest : rest.Perm (planBlk g n1 n2 n3 [])) (h1 : V.Sh.At r st1.data.dmem H1)
@@ -142,7 +142,7 @@ theorem seg_post_err {S : Nat} {Rel : OnceRel RunTrace Block} (hV : VStable V) (
   rw [hd.rdi] at ha hi
   have hX : XOff c (InRegions (onceBuf m)) fun _ ↦ False := hc ▸ xOff_pre h
   have hXr : XRegs c (InRegions (onceBuf m)) := hc ▸ xRegs_pre h hC
-  exact run_post_err hV h hm2 hs2 hc hp he hl hX hXr hfree hfs hSf hdk hkr hkm site_seg (.inl rfl) rfl hD hA hm hd hrt hb hB hN hrest ⟨H1, h1, h2, h3, h4⟩ h2 hback hpc hsp
+  exact run_post_err hV h hm2 hs2 hc hp he hl hX hXr hfree hfs hSf hkr hkm site_seg (.inl rfl) rfl hD hA hm hd hrt hb hB hN hrest ⟨H1, h1, h2, h3, h4⟩ h2 hback hpc hsp
     ⟨T, hs.topo⟩ hM hv htk ha hi hal hR
 
 #guard_axioms seg_post_err

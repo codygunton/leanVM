@@ -3,7 +3,7 @@ module
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 public import ProverAsm.Runtime.X64.AllocLone
 public import ProverX64V3Clmul.Execute.LibSpecs
-import ProverAsm.Runtime.X64.BcmpDf
+public import ProverX64V3Clmul.Runtime.DfCalls
 import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Heavy
 
@@ -26,18 +26,17 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.X64
 at `Sd`, for the calling thread's block `tb` and `SCRATCH` at the offset `off`. -/
 structure SegRunCalls [Host] (rt : Runtime) (S0 Si Sd : Nat) (tb : BitVec 64) (off : Nat) : Prop where
   budget : rt.budget ≤ S0
-  df : DfKept
   /-- The heap and the copies: the walks, the seeds, the link's table, the merge, `finish` and the drops. -/
   lib : LibSpecs rt S0
   /-- The merge and the checked iterations compare values. -/
-  compare : BcmpSpec S0
+  compare : BcmpSpecDf S0
   /-- `__rust_alloc`: the claims' blocks, the merge's and `finish`'s. It pushes one register and calls. -/
   rustAlloc : RustAllocSpec rt (S0 + 16)
   /-- The prologue and `finish` read thread-locals. -/
   tls : TlsGetAddrSpec rt S0 tb
   tlsPlt : PltJmp "__tls_get_addr"
   /-- The first dispatch of a process sets the pool up. -/
-  pool : PoolInitSpec rt Si tb off
+  pool : ProverX64V3Clmul.DispKit.PoolSpecDf rt Si tb off
   /-- `bounded_dlog`'s table, which the serial walk builds. -/
   once : OnceCallSpec rt Si
   /-- The segments' dispatch and `finish`'s. -/
@@ -55,12 +54,11 @@ theorem _root_.ProverAsm.Runtime.RustAllocSpec.up (h : RustAllocSpec rt S) (hle 
 
 /-- **The C library for a function that runs alone**, at the runtime whose budget is `S0`. -/
 theorem SegRunCalls.alloc (h : SegRunCalls rt S0 Si Sd tb off) : AllocLib (rt.withBudget S0) tb :=
-  ⟨⟨h.lib.memcpy, h.lib.memmove, h.lib.memset, BcmpSpecDf.of_kept h.df h.compare⟩, h.tlsPlt, h.tls, h.lib.malloc, h.lib.calloc, h.lib.free, h.lib.realloc⟩
+  ⟨⟨h.lib.memcpy, h.lib.memmove, h.lib.memset, h.compare⟩, h.tlsPlt, h.tls, h.lib.malloc, h.lib.calloc, h.lib.free, h.lib.realloc⟩
 
 /-- **For the runtime whose budget is `S0`**: only `drain`'s contract reads the budget. -/
 theorem SegRunCalls.withBudget (h : SegRunCalls rt S0 Si Sd tb off) : SegRunCalls (rt.withBudget S0) S0 Si Sd tb off where
   budget := Nat.le_refl _
-  df := h.df
   lib := ⟨h.lib.malloc, h.lib.calloc, h.lib.realloc, h.lib.free, h.lib.memcpy, h.lib.memmove, h.lib.memset⟩
   compare := h.compare
   rustAlloc := h.rustAlloc
@@ -74,9 +72,10 @@ theorem SegRunCalls.withBudget (h : SegRunCalls rt S0 Si Sd tb off) : SegRunCall
 theorem SegRunCalls.of_contracts (h : RuntimeContracts rt S0 Sw tb cell off) (hdk : DfKept) (hra : ∃ k, Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code k)
     (hi : S0 ≤ Si) (hd : S0 ≤ Sd) (hw : Sd ≤ Sw) : SegRunCalls rt S0 Si Sd tb off := by
   obtain ⟨_, hra⟩ := hra
-  obtain ⟨⟨⟨hb, -⟩, rfl, hcpy, hmv, hms, hcmp, hmal, hcal, hre, hpm, hfree, -, htls, hplt, -, -, -, hpool, -⟩, hdr, honce⟩ := h
-  exact ⟨hb, hdk, ⟨hmal, hcal, hre, hfree, hcpy, hmv, hms⟩, hcmp, RustAlloc.rust_alloc_spec hra (hmal.up (Nat.le_add_right _ _)) hpm (Nat.le_refl _), htls, hplt,
-    hpool.up hi, honce Si, hdr Sd hd hw⟩
+  obtain ⟨⟨⟨hb, -⟩, rfl, hcpy, hmv, hms, hcmp, hmal, hcal, hre, hpm, hfree, -, htls, hplt, -, -, htopo, hpool, -⟩, hdr, honce⟩ := h
+  have D : ProverX64V3Clmul.DispKit.DfCalls rt S0 Si Si tb off := .of_kept hdk hcmp (htopo.up hi) (hpool.up hi)
+  exact ⟨hb, ⟨hmal, hcal, hre, hfree, hcpy, hmv, hms⟩, D.bcmp, RustAlloc.rust_alloc_spec hra (hmal.up (Nat.le_add_right _ _)) hpm (Nat.le_refl _), htls, hplt,
+    ⟨hpool.up hi, D.pool⟩, honce Si, hdr Sd hd hw⟩
 
 end
 

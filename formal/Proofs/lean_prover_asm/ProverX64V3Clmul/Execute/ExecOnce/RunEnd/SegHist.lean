@@ -145,7 +145,7 @@ runtime and the function's blocks there, `F` the objects' and `rest` the plan's;
 theorem seg_post_none {Rel : OnceRel RunTrace Block} (hV : VStable V) (h : ExecuteOncePre V Z σz mz PR rt (So + frameSize) σ H x program bl seg m) {c : Call}
     (hm2 : ∀ q, (e.get? q).isSome = (m.dmem.get? q).isSome) (hs2 : ∀ q, ¬ HeldMem σ H q → e.get? q = m.dmem.get? q)
     (hc : c = onceCall V' rt So σ (HeldMem σ H) program { m with dmem := e }) (hp : Placed code k) (he : Entry c) (hE : EntryLive c)
-    (hl : EoLabs c) (hC : LabsRo Z σz mz) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So) (hdk : DfKept)
+    (hl : EoLabs c) (hC : LabsRo Z σz mz) (hfree : FreeSpec rt So) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ So)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km) (hD : ∀ a, D a → c.fr.Heapish a) (hA : AtD k c D c1216 P g st)
     (hm : Match (c1216.envAt k g st.data) wv1216.S2 st1.data) (hd : SegIn c st.data st1.data) (hrt : c.fr.RtNow (view r Hq fun _ ↦ False) B0 st1.data)
     (hb : CallBlks c B0 F (onceBuf m)) (hB : B0.Perm (F ++ rest)) (hN : B0.Nodup) (hrest : rest.Perm (planBlk g n1 n2 n3 [])) (h1 : V.Sh.At r st1.data.dmem H1)
@@ -165,7 +165,7 @@ theorem seg_post_none {Rel : OnceRel RunTrace Block} (hV : VStable V) (h : Execu
   have hXr : XRegs c (InRegions (onceBuf m)) := hc ▸ xRegs_pre h hC
   have hv := ht.2
   rw [show c.fr.base + 216#64 + 8#64 = c.fr.base + BitVec.ofNat 64 224 from addr_add _ 216 8] at hv
-  exact run_post_none (K := K) hV h hm2 hs2 hc hp he hl hX hXr hfree hfs hSf hdk hkr hkm site_seg rfl hD hA hm hd hrt hb hB hN hrest ⟨H1, h1, h2, h3, h4⟩ h2 hback hpc hsp
+  exact run_post_none (K := K) hV h hm2 hs2 hc hp he hl hX hXr hfree hfs hSf hkr hkm site_seg rfl hD hA hm hd hrt hb hB hN hrest ⟨H1, h1, h2, h3, h4⟩ h2 hback hpc hsp
     ⟨T, hs.topo⟩ hK hz ⟨ht.1, hv⟩ hR
 
 #guard_axioms onceBack_hist

@@ -4,6 +4,7 @@ public import ProverAsm.Model.End.ReprLaws
 public import ProverX64V3Clmul.Execute.ExecOnce.EnvLookup
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceCallees
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
+public import ProverX64V3Clmul.Runtime.DfCalls
 import ProverAsm.Contract.Prove.HoldShared
 import ProverAsm.Heavy
 
@@ -114,11 +115,11 @@ theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : W
     (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AtAllocFailure st → Cs st) (hst : StopsOk Cs)
-    (roomT : St + 8 ≤ S + segRunFrame) (roomP : Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
+    (roomT : St + 8 ≤ S + segRunFrame) (roomP : Sp + 8 ≤ S + segRunFrame) (topo : ProverX64V3Clmul.DispKit.TopoSpecDf rt St tb) (pool : ProverX64V3Clmul.DispKit.PoolSpecDf rt Sp tb off)
     (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
-    (lone : AllocLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (lone : AllocLib rt tb) (hbc : BcmpSpecDf rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
     (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
-    (hdk : DfKept) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0)
     (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448)
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
@@ -139,7 +140,7 @@ theorem once_in {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : W
   obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
   have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known (Block := Block) hpl h hsp hv hser hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec hset hcs hst
     ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hdk hkr hkm
+    (once_lib hcode lone hbc hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hkr hkm
     (fun R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, b⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
   rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]
   exact hw

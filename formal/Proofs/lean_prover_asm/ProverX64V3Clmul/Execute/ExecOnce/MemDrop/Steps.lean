@@ -77,7 +77,7 @@ theorem Cx.b9 {G j0 v b : Nat} {R : MachineState → Prop}
   have hlen := C.len_lt L
   have hv := it.more
   obtain ⟨hr14, hr15, hkp⟩ := q9_regs
-  refine T.test C.hdk (b9_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q9_exit ▸ q9.run)
+  refine T.test (b9_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q9_exit ▸ q9.run)
     (Env.wf_nil _) (match_nil st.data 0) rfl q9_mem
     ⟨(hkp .rsp (by simp)).trans (nS_reg .rsp).symm, rfl⟩ pc
     fun st' T' hm' hd' hpc' ↦ ?_
@@ -141,7 +141,7 @@ theorem Cx.bucket (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Pr
     rw [add_ofNat0, hwords.1, BitVec.ofNat_toNat, BitVec.setWidth_eq, eq0]
   have hkp12 : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp], bkS.reg r = some (.reg r) :=
     fun r _ ↦ init_reg' [16] [] [] [(bucketKey, 0, 24)] r
-  refine B.T.test C.hdk (b12_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q12_exit ▸ q12.run) hwf hM rfl
+  refine B.T.test (b12_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q12_exit ▸ q12.run) hwf hM rfl
     q12_mem ⟨(q12_regs.2 .rsp (by simp)).trans (hkp12 .rsp (by simp)).symm, by rw [hkp12 .rsp (by simp)]; rfl⟩
     B.pc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp1 : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp],
@@ -204,7 +204,7 @@ theorem Cx.bucket (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Pr
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
     show BitVec.ofNat 64 (wordOf st1.data.dmem (linkBucket hm.ctrl (16 * G + b) + 8#64 + BitVec.ofNat 64 8) 8) = _
     rw [hd1, hwords.2, BitVec.ofNat_toNat, BitVec.setWidth_eq, hbk]
-  refine Shim.Drop.Tail.call C.V C.P C.hdk C.hSf C.hfree T1
+  refine Shim.Drop.Tail.call C.V C.P C.hSf C.hfree T1
     (b13_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q13_exit ▸ q13.run) hwf2 rfl hM2 rfl rfl q13_mem
     q13_regs.1 q13_keeps q13_regs.2 hdv hpc1 hpfx fun st3 T3 hpc3 hsv3 hl3 ↦ ?_
   rw [Nat.add_assoc, b13_next] at hpc3
@@ -214,7 +214,7 @@ theorem Cx.bucket (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Pr
     fun r hr ↦ (hsv3 r (cs6 hr)).trans (kp1 r (sub6 hr))
   rw [e] at T3
   -- `b14`: on to `b9`.
-  refine T3.jump C.hdk (b14_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
+  refine T3.jump (b14_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
     (Env.wf_nil _) (match_nil st3.data 0) rfl q14_mem
     ⟨(q14_regs .rsp (by simp)).trans (nS_reg .rsp).symm, rfl⟩ hpc3
     fun st4 T4 hm4 hd4 hpc4 ↦ ?_
@@ -260,7 +260,7 @@ theorem Cx.groups (h0 : hm.t.mask ≠ 0) {R : MachineState → Prop} {v : Nat}
   have hkg : ∀ r ∈ [Reg64.rsp, .rbx, .r15, .rbp], gS.reg r = some (.reg r) :=
     fun r _ ↦ init_reg' [16] [] [alignFact 0 16] [(.reg .r13, 0, 0)] r
   obtain ⟨h12, h13, h14, hkp⟩ := q11_regs
-  refine B.T.test C.hdk (b11_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q11_exit ▸ q11.run) hwf hM rfl
+  refine B.T.test (b11_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q11_exit ▸ q11.run) hwf hM rfl
     q11_mem ⟨(hkp .rsp (by simp)).trans (hkg .rsp (by simp)).symm, rfl⟩ B.pc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r15, .rbp], st1.data.regs.get64 r = st.data.regs.get64 r :=
     fun r hr ↦ kept_of hM hm1 (hkg r hr) (hkp r hr)
@@ -305,7 +305,7 @@ theorem Cx.head (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Prop
     (bk : ∀ G' j' st', Sc C lvh G' j' v b12Offset st' → (st'.data.regs.get64 .r14).toNat % 2 ^ 16 ≠ 0 →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
-  refine B.T.test C.hdk (b10_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q10_exit ▸ q10.run)
+  refine B.T.test (b10_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q10_exit ▸ q10.run)
     (Env.wf_nil _) (match_nil st.data 0) rfl q10_mem ⟨(q10_regs .rsp (by simp)).trans (nS_reg .rsp).symm, rfl⟩
     B.pc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp],

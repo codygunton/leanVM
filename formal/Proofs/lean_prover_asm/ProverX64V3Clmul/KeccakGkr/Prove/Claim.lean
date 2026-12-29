@@ -198,7 +198,7 @@ theorem fresh_mu {g : Nat → BitVec 64} {d2 : MachineData}
 
 /-- **From `c199`**: a null table stops; otherwise `fill_eq_doubling` fills it, at `c207`. -/
 theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (FillDblPost r)) (hdk : DfKept)
+    (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -292,10 +292,7 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
     · exact apart_stk_rd he hr1 (by decide) fun i hi ↦ (constAt_rd he.s32.1 i hi).1
     · exact apart_stk_rd he hr1 (by decide) fun i hi ↦ (constAt_rd he.s16.1 i hi).1
   have hg : ∀ d2, gC [] [] [] env d2 = g := fun _ ↦ funext fun _ ↦ rfl
-  have hfd' : Spec (Kraken.label! fillDblSym) (FillDblPre r)
-      (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df) := fun m hm ↦
-    ((hfd r m hm).dfKept hdk).mono fun _ h ↦ ⟨h.1.1, h.1.2.1, h.1.2.2, h.2⟩
-  refine (At2.call hA hm hpc hfd' hpre rfl (σ := []) (res := []) (resM := []) (p := 8)
+  refine (At2.call hA hm hpc (hfd r) hpre rfl (σ := []) (res := []) (resM := []) (p := 8)
     (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) e207 fun st2 hq ↦ ?_).mono
     fun st2 h ↦ .inr ⟨_, h⟩
   obtain ⟨⟨hvals, hsame, hsv⟩, hdf2⟩ := hq

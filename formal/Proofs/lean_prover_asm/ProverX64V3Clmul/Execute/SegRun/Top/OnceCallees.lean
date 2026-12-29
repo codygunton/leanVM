@@ -128,7 +128,7 @@ theorem a2Lib_of_calls (hRC : SegRunCalls c.rt S0 Si Sd tb off) (h : SegRunPlace
   obtain ⟨_, hcell⟩ := h ExecuteCellGrowOne.code (by code)
   obtain ⟨_, hfg⟩ := h Runtime.FinishGrowCore.code (by code)
   have hL := hRC.lib
-  refine ⟨?_, ?_, .of_kept hRC.df (hRC.compare.up ?_), hRC.rustAlloc.up ?_, hL.calloc.up ?_, ProverX64V3Clmul.Runtime.cell_abort hcell hfg hL.malloc hL.realloc ?_,
+  refine ⟨?_, ?_, hRC.compare.up ?_, hRC.rustAlloc.up ?_, hL.calloc.up ?_, ProverX64V3Clmul.Runtime.cell_abort hcell hfg hL.malloc hL.realloc ?_,
     WalkMem.memExtendHole_of_holed fun H hH ↦ ?_⟩
   · exact SegRun.Args.args_spec hargs (SegRun.Args.Seeds.seedsReserve_spec (rt := c.rt.withBudget S0) hseeds hfc hRC.alloc (by
       show S0 + 176 ≤ c.S + 2688 - 224
@@ -178,7 +178,7 @@ theorem onceLibs_of_calls {σs : RtState} {ms : MachineData} {KE : (BitVec 64 �
     align := hal
     malloc := hRC.lib.malloc.up (by omega)
     free := hRC.lib.free.up (by omega) } hRC h hx hS
-  have W : WalkMemSpec e.K e.rt e.S := WalkMem.walkMem_of_calls h.walkPlaced.1 h.walkPlaced.2 hal' hRC.lib hRC.once hRC.df h2 h2'
+  have W : WalkMemSpec e.K e.rt e.S := WalkMem.walkMem_of_calls h.walkPlaced.1 h.walkPlaced.2 hal' hRC.lib hRC.once h2 h2'
   exact ⟨.of_calls J W hRC h.merge (h.finish hx) (h _ (by code)) (by omega) (by omega) (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
     .of_calls hRC rfl (h _ (by code)) htab J.counts.own (gpowNew_of_calls hRC h hS) (workerPlaced_of_codes h hx hal') h1 (by omega) h3 hE.env⟩
 

@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Hints.RunKit
 public import ProverX64V3Clmul.Hints.Words
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Pool.Basic
+import ProverX64V3Clmul.Runtime.DfWalk
 
 /-!
 # `GPow::find`'s loops
@@ -230,14 +231,14 @@ variable [Host] {k : Nat} {c : Co} {E bound x s : BitVec 64} {d1 : DataMem}
 
 /-- **A block of the loops run** from `st` at its offset, the direction flag kept. -/
 theorem run_block {ds : List Directive} {o : Nat} {S S' : SState} {ex : Exit} {env : Env}
-    {st : MachineState} {R : MachineState → Prop} (hdk : DfKept)
+    {st : MachineState} {R : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog (k + o)) (hx : exec ds S = some (S', ex)) (hwf : env.WF)
     (hret : ∀ l, ex = .call l → env.ret = (Host.addrOf (k + o + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf (k + o)) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env ex (Host.addrOf (k + o + ds.length)) st' →
       st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  df_then hdk (exec_at (R := fun st' ↦ Match env S' st'.data ∧
+  block_then hm (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env ex (Host.addrOf (k + o + ds.length)) st') hk hx hwf hret hpc hm
     fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨h1, h2⟩ hd ↦ cont st' h1 h2 hd
 

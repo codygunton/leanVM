@@ -45,7 +45,6 @@ theorem MergeLib.of_calls (hR : SegRunCalls rt S0 Si Sd tb off) (hS : S0 + 176 +
   obtain ⟨_, hrd⟩ := hp.rowSetDrop
   obtain ⟨_, hed⟩ := hp.errDrop
   have hc := hR.lib
-  have hdk := hR.df
   have hf : argsFrame = 224 := rfl
   have hre : Args.SeedsReserveSpec rt (S - argsFrame) :=
     Args.Seeds.seedsReserve_spec (rt := rt.withBudget S0) hsr hfc hR.alloc (show S0 + 176 ≤ S - argsFrame by omega)
@@ -54,14 +53,13 @@ theorem MergeLib.of_calls (hR : SegRunCalls rt S0 Si Sd tb off) (hS : S0 + 176 +
       free := hc.free.up (by omega)
       bcmp := hR.compare.up (by omega)
       memcpy := hc.memcpy.up (by omega)
-      df := hdk
       args := Args.args_spec har hre
       grow := hgrow
       link := hlink
       conflict := hconf
       spread := hspread
-      outDrop := DropGlue.RunVec2.runVec2DropH_placed hod hrd hsd hdk hc.free (by omega)
-      errDrop := DropGlue.ExecResult.execResultDropH_spec hed hdk hc.free (by omega)
+      outDrop := DropGlue.RunVec2.runVec2DropH_placed hod hrd hsd hc.free (by omega)
+      errDrop := DropGlue.ExecResult.execResultDropH_spec hed hc.free (by omega)
       rehash := Links.linksRehash_of_run (rt := rt.withBudget S0) hlr hfc hc.seqOk (show S0 + 184 ≤ S by omega)
       reserve := ProverX64V3Clmul.Runtime.reserve_core_alloc hrs hfg hc.malloc hc.realloc (S := S) (size := 4)
         (align := 4) (by omega) (by decide) (by decide) (by decide) (by decide) }

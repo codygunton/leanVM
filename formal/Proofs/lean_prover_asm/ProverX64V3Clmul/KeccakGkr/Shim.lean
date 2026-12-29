@@ -7,6 +7,7 @@ public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockShim
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockShim
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
+import ProverX64V3Clmul.Runtime.DfWalk
 
 /-!
 # The `call_once` shim of `skip_sums`' claim closure (x86-64)
@@ -159,9 +160,8 @@ theorem ShimPre.match0 (V : ShimPre k P Q w0 w1 m) (ret : BitVec 64) : Match (eE
     have := (rspOf m).isLt
     omega
 
-/-- **The shim meets its contract**, from Closure1's (`P`, `Q`), in a host whose every step keeps
-the direction flag (`DfKept`). -/
-theorem shim_spec (hp : Placed code k) (hdk : DfKept)
+/-- **The shim meets its contract**, from Closure1's (`P`, `Q`). -/
+theorem shim_spec (hp : Placed code k)
     (hc : Closure1Spec P Q) (w0 w1 : BitVec 64) :
     SpecOrStop (Kraken.label! entryLabel) (ShimPre k P Q w0 w1) (ShimPost k Q w0 w1) := by
   intro m V
@@ -175,7 +175,7 @@ theorem shim_spec (hp : Placed code k) (hdk : DfKept)
   have hwf := V.wf ret
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match (eEnv m ret) q0.out st.data ∧
+  refine block_then (V.match0 ret) (exec_then (R := fun st ↦ Match (eEnv m ret) q0.out st.data ∧
       PcOk (eEnv m ret) q0.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 q0.run hwf
     (fun _ _ ↦ rfl) (V.match0 ret) fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
@@ -237,7 +237,7 @@ theorem shim_spec (hp : Placed code k) (hdk : DfKept)
       show rspOf st2.data = stackBelow m 32 + BitVec.ofInt 64 8
       rw [hrsp2, C.rsp, hb0, show BitVec.ofInt 64 8 = 8#64 by decide]
     have hpc2' : st2.pc = Host.addrOf (k + b1Offset) := hpc2.trans C.ret
-    refine df_then hdk (exec_at (R := fun st' ↦ Match (frameEnv m st2.data 32 []) q1.out
+    refine block_then hm2 (exec_at (R := fun st' ↦ Match (frameEnv m st2.data 32 []) q1.out
         st'.data ∧ PcOk (frameEnv m st2.data 32 []) q1.exit
           (Host.addrOf (k + b1Offset + b1.length)) st') hk1 q1.run hwf2
       (fun _ h ↦ by rw [q1_exit] at h; cases h) hpc2' hm2 fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)

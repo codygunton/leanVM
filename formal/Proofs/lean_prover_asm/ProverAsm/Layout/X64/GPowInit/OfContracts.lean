@@ -28,7 +28,7 @@ theorem gpow_init_of_contracts [Host] {kI kC kF kc kr kf : Nat}
     (hpF : Placed ProverX64V3Clmul.Isa.FieldKFromIter.code kF)
     (hpc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
     (hpr : Placed ProverX64V3Clmul.Runtime.ReserveIsa.code kr)
-    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kf) (hdk : DfKept)
+    (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowIsa.code kf)
     {rt : Runtime} {S0 Sw Sc : Nat} {tb cell : BitVec 64} {off : Nat}
     (h : RuntimeContracts rt S0 Sw tb cell off) (hSc : S0 + 128 ≤ Sc) :
     GPowInitSpec rt (Sc + 96 + Closure.gFrame + onceFrame + 48) := by
@@ -36,7 +36,7 @@ theorem gpow_init_of_contracts [Host] {kI kC kF kc kr kf : Nat}
   obtain ⟨-, -, -, -, -, -, hmal, -, hre, -⟩ := hc
   have hres := ProverAsm.Runtime.X64.ReserveIsa.reserve_isa_spec (size := 8) (align := 8) hpr hpf hmal hre hSc
     (by decide) (by decide) (by decide)
-  exact gpow_init (Sc := Sc) hpI hpC hpF hdk
+  exact gpow_init (Sc := Sc) hpI hpC hpF
     (ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_spec hpc (by omega)) (hmal.up (by omega)) hres
     (honce _)
 

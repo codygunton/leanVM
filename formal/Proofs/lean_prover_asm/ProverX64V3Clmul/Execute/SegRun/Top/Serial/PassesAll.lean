@@ -23,9 +23,9 @@ public section
 
 /-- **The tail's drop of the g-power table**, from its placed code and `free`'s contract at `S0`, 16 bytes below. -/
 theorem gpowDropH_of [Host] {rt : Runtime} {S0 S : Nat}
-    (hp : ∃ k, Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code k) (hdk : DfKept) (hfree : FreeSpec rt S0)
+    (hp : ∃ k, Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code k) (hfree : FreeSpec rt S0)
     (hS : S0 + 16 ≤ S) : DropGlue.GPow.GPowDropSpecH rt S :=
-  DropGlue.GPow.gpowDropH_spec hp.choose_spec hdk hfree hS
+  DropGlue.GPow.gpowDropH_spec hp.choose_spec hfree hS
 
 /-- **What the passes take of a call**, from what its serial part takes (`JoinLib`). -/
 theorem PassLib.of_join [Host] {c : Ctx} (J : JoinLib c) (hcpy : MemcpySpec (c.S + walkFrame))

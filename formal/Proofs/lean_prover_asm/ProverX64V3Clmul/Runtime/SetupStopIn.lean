@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.SetupStop
+public import ProverX64V3Clmul.Runtime.DfCalls
 import ProverAsm.Heavy
 
 /-!
@@ -121,9 +122,9 @@ theorem setupStops_cold {Stp : MachineState → Prop} (h : ∀ st, ColdStop st �
   topo _ _ hc σ m hm := (callOrStop_cold (by simp) (hc σ) m hm).mono fun _ h' ↦ h'.imp_right (h _)
   pool _ hc σ T m hm := (callOrStop_cold (by simp) (hc σ T) m hm).mono fun _ h' ↦ h'.imp_right (h _)
 
-/-- **`POOL`'s setup, its stops in `Stp`**, from the trusted `PoolInitSpec`. -/
-theorem SetupStops.poolIn {Stp : MachineState → Prop} {S : Nat} (h : SetupStops Stp rt tb off) (hdk : DfKept) (hp : PoolInitSpec rt S tb off) :
-    PoolInitIn Stp rt S tb off := h.pool hp (.of_spec hdk hp)
+/-- **`POOL`'s setup, its stops in `Stp`**, from its contract with the direction flag. -/
+theorem SetupStops.poolIn {Stp : MachineState → Prop} {S : Nat} (h : SetupStops Stp rt tb off) (hp : PoolSpecDf rt S tb off) :
+    PoolInitIn Stp rt S tb off := h.pool hp.1 hp.2
 
 /-- A call's contract with its stops inside the run from `s0`, or at a state that this run does not reach. -/
 theorem callOrStop_tied {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallOrStop AtStop e P Q)

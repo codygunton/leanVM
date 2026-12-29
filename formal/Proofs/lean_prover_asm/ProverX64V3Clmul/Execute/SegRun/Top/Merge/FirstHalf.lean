@@ -66,8 +66,7 @@ structure Callees [Host] (c : Ctx) : Prop where
   layout : Layout c
   alloc : RustAllocSpec c.rt (c.S + walkFrame)
   free : FreeSpec c.rt (c.S + walkFrame)
-  bcmp : BcmpSpec (c.S + walkFrame)
-  df : DfKept
+  bcmp : BcmpSpecDf (c.S + walkFrame)
   args : ArgsSpec c.rt (c.S + walkFrame - argsFrame)
   grow : MemGrowHoleSpec c.rt (c.S + walkFrame)
   drop : OutDropSpec c.KS c.rt (c.S + walkFrame)
@@ -140,7 +139,7 @@ theorem mergeHead_mid [ObPin] (C : Callees c) (hM : MergeHead c s t yp p n j es'
   have kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
       FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) _ st' := fun σ1 ab st' h ↦
     (h.next hp hL C.free C.drop).mono fun _ ↦ fin
-  refine mergeHead_toSeeds hp hL C.alloc C.free C.bcmp C.df hM hlo hlines
+  refine mergeHead_toSeeds hp hL C.alloc C.free C.bcmp hM hlo hlines
     (fun _ h ↦ stop h) kA
     (fun σ1 ab bb st' h ↦ (h.next hp hL C.free C.drop).mono fun _ ↦ fin) fun it g st1 hg h1 ↦ ?_
   refine seeds_walk hp hL hKR hg h1 kA fun g2 st2 hg2 h2 ↦ ?_

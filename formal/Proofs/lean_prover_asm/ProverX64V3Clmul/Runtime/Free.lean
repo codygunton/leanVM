@@ -5,6 +5,7 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Ntt.ScratchLineRefCell
+import ProverX64V3Clmul.Runtime.DfWalk
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.ScratchLineRefCell
 
 /-!
@@ -19,8 +20,8 @@ zero, tail-calls `free` on its buffer (at `p + 16`) through `free`'s GOT slot.
 uses: with capacity `0` it returns with the byte written and nothing else changed (`Saved`); else it
 reaches `free` with the buffer in RDI, in a state `m1` with the byte written, and returns where
 `free` returns, with `free`'s postcondition (`FreePost`) between `m1` and the return. Its
-precondition (`DestroyPre`) takes the direction flag clear, which `free`'s needs: every step of the
-host keeps it (`DfKept`).
+precondition (`DestroyPre`) takes the direction flag clear, which `free`'s needs: the
+function's own blocks keep it (`block_then`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.ScratchDestroy
@@ -141,7 +142,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **The destructor meets its contract**, using `free`'s (`FreeSpec`). -/
-theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat} (hfree : FreeSpec rt S)
+theorem destroy_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hfree : FreeSpec rt S)
     (σ : RtState) (n : Nat) (cap buf : BitVec 64) :
     Spec (Kraken.label! entryLabel) (DestroyPre rt S σ n cap buf) (DestroyPost rt S σ n cap buf) := by
   intro m ⟨hrt, hmap, hnw, hap, hown, hslot, hgot, hcap, hbuf, hlive, hdf⟩
@@ -182,7 +183,7 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
   have hb1 : env.regions[1]? = some (reg m .rdi, 40) := rfl
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hcapE : (env.load 1 8 8) = cap := KeccakF.load_of_wordAt hcap
-  refine df_then hdk (exec_then (R := fun st ↦ Match env head.out st.data ∧
+  refine block_then hm (exec_then (R := fun st ↦ Match env head.out st.data ∧
       PcOk env head.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 head.run hwf
     (fun _ h ↦ by rw [head_exit] at h; cases h) hm fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st ⟨hm1, hpc⟩ hdf1 ↦ ?_
@@ -217,7 +218,7 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
         exact absurd h hc
       · rw [hpc, Nat.add_assoc, b0_next]
     have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine df_then hdk (exec_at (R := fun st2 ↦ Match env tail.out st2.data ∧
+    refine block_then hm1 (exec_at (R := fun st2 ↦ Match env tail.out st2.data ∧
         PcOk env tail.exit (Host.addrOf (k + b1Offset + b1.length)) st2) hk1 tail.run hwf
       (fun _ h ↦ by rw [tail_exit] at h; cases h) hpc hm1 fun st2 h1 h2 ↦ .done _ ⟨h1, h2⟩)
       fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_

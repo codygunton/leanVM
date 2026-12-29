@@ -316,7 +316,7 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
 `hM` are what the stages ask of the caller beside the function's precondition. -/
 theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
@@ -360,7 +360,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
   have hH' := hH.add (E := InRegions (lateObjs mx)) (fun q hq ↦ hole_isSome hhole (hmap q hq)) hmap
     (fun q hq ↦ (hobj q hq).1) (fun q ⟨r, hr, hq⟩ ↦ ((hM r hr).2.2 q hq).1) (fun q hq ↦ (hobj q hq).2.1)
     fun l hl i hi ⟨r, hr, hq⟩ ↦ (hM r hr).2.1 l hl i hi hq
-  refine Eventually.bind (prove_head hp hp2 hdk hSf hfree C hX hpre) fun st hs ↦ ?_
+  refine Eventually.bind (prove_head hp hp2 hSf hfree C hX hpre) fun st hs ↦ ?_
   obtain ⟨d, pc⟩ := st
   rcases hs with ⟨-, hpc, hA⟩ | hs
   swap
@@ -437,7 +437,7 @@ Premises that no theorem of the package gives: `W` and `hT` (the state that an e
 theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl) (hX : HeadRepr XR)
     {iv pi : Digest256}
@@ -455,7 +455,7 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
         HeldTo m₀ (S + 8) σ2 T { sc with lines := lines } st.data) ∨
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (front_run (C := C) W hT hla hp hp2 hdk hSf hfree hX hSl hlo h hL hM) fun st hs ↦ ?_
+  refine Eventually.bind (front_run (C := C) W hT hla hp hp2 hSf hfree hX hSl hlo h hL hM) fun st hs ↦ ?_
   rcases hs with ⟨hpc, d, σ1, h1⟩ | hs
   swap
   · exact .done _ (.inr hs)
@@ -480,7 +480,7 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
     sc)
     (hT : GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
-    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
+    (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
     (hlo : LayoutOfImageSpec rt Sl) (hX : HeadRepr XR)
     {iv pi : Digest256}
@@ -498,7 +498,7 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
       (st.pc = Host.addrOf (k + 3748) ∧ AtOod rt (S + 8) T pool wp cell sc iv pi st.data) ∨
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (prove_execution_to_build (C := C) W hT hla hp hp2 hdk hSf hfree hSl hlo hX hbuild links h
+  refine Eventually.bind (prove_execution_to_build (C := C) W hT hla hp hp2 hSf hfree hSl hlo hX hbuild links h
     hL hM)
     fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ2, lines, msg, p, len, w, hA, hH⟩ | hs
@@ -508,7 +508,7 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
   obtain rfl : pc = _ := hpc
   dsimp only at hA hH
   have hdrop : DropTraceSpec rt (Sf + 48) :=
-    ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_spec hp2 hdk hfree (Nat.le_refl _)
+    ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_spec hp2 hfree (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := by
     rw [← W.tbs]
     exact W.poolReady.1.2.2.2.2.1

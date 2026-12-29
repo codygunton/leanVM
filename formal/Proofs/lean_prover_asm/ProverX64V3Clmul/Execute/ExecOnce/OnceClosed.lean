@@ -61,7 +61,7 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Si Sc k ks km 
     (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : SegRun.Top.SegRunCalls rt Sl Si (Sc + SegRun.workerFrame) tb off) (topo : TopologyInitSpec rt Si tb) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : SegRun.Top.SegRunCalls rt Sl Si (Sc + SegRun.workerFrame) tb off) (topo : ProverX64V3Clmul.DispKit.TopoSpecDf rt Si tb) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sl + 2960 ≤ Si) (h2' : Si + 384 ≤ S) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
     OnceStops (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
@@ -80,9 +80,9 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Si Sc k ks km 
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
   obtain ⟨_, hkr⟩ := h.merge.rowSetDrop
   exact once_in hpl hs loaded.image hsp hv hser hset hcs hca hst (show Si + 8 ≤ _ by omega) (show Si + 8 ≤ _ by omega) topo hR.pool (by omega) (by omega) hR.drain hRC.alloc
-    hR.compare hcode (by omega) henv loaded.key hR.df hkr hkm
+    hR.compare hcode (by omega) henv loaded.key hkr hkm
     (SegRun.Top.segRun_once hR hps h hx pools hal' loaded.tableAt h1 h2 h2' h3 hv hsp j1 hset)
-    fun R ↦ walkIn_of_spec (WalkMem.walkMem_of_calls h.walkPlaced.1 h.walkPlaced.2 hal' hR.lib hR.once hR.df h2 (by omega)) hset.alloc seed_sizes
+    fun R ↦ walkIn_of_spec (WalkMem.walkMem_of_calls h.walkPlaced.1 h.walkPlaced.2 hal' hR.lib hR.once h2 (by omega)) hset.alloc seed_sizes
 
 /-- **`once_closed_in` with the stops in one set** `Stp`: `j1`, `j2`, `hst`: the stops of a dispatch and of the pool's setup are the caller's. -/
 theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Si Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
@@ -91,7 +91,7 @@ theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Si Sc k ks km : N
     (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : SegRun.Top.SegRunCalls rt Sl Si (Sc + SegRun.workerFrame) tb off) (topo : TopologyInitSpec rt Si tb) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : SegRun.Top.SegRunCalls rt Sl Si (Sc + SegRun.workerFrame) tb off) (topo : ProverX64V3Clmul.DispKit.TopoSpecDf rt Si tb) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sl + 2960 ≤ Si) (h2' : Si + 384 ≤ S) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) (hst : StopsOk Stp) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)

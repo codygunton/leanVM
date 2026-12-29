@@ -44,13 +44,13 @@ theorem keepOf {m m' : MachineData} {l : List Reg64} (hk : ∀ r ∈ regs16.remo
 /-- A block without regions, from an `At` state: the state after it, its registers, memory equal. -/
 theorem run_plain {ds : List Directive} {o : Nat} {S' : SState} {ex : Exit} {σ : RtState}
     {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {st : MachineState} {R : MachineState → Prop}
-    (hdk : DfKept) (hk : ds.IsInfixAt Host.prog (k + o)) (hx : exec ds (init []) = some (S', ex))
+    (hk : ds.IsInfixAt Host.prog (k + o)) (hx : exec ds (init []) = some (S', ex))
     (hex : ∀ l, ex ≠ .call l) (hst : At k c σ h t tb o st) (hmem : S'.mem = [])
     (cont : ∀ st', PcOk (Env.ofMachine st.data []) ex (Host.addrOf (k + o + ds.length)) st' →
       (∀ r v, S'.reg r = some v → reg st'.data r = v.eval (Env.ofMachine st.data [])) →
       st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  FindProof.run_block hdk hk hx (Env.wf_of (env := Env.ofMachine st.data []) trivial .nil)
+  FindProof.run_block hk hx (Env.wf_of (env := Env.ofMachine st.data []) trivial .nil)
     (fun l h ↦ absurd h (hex l)) hst.pc
     (match_ofMachine trivial trivial trivial trivial trivial) fun st' hm hpc hdf ↦
       cont st' hpc (fun r v hv ↦ hm.regs r v hv)
@@ -65,7 +65,7 @@ structure PLoop (k : Nat) (c : Call) (σ : RtState) (h : GPowHdr) (t : GPow) (tb
   rdi : reg st.data .rdi = BitVec.ofNat 64 ((FindProof.homeOf (idxOf h t) y + j) % (idxOf h t).n)
 
 /-- **The probe from `b6`**: the slot count's check, the slots' block, the loop. -/
-theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem probe6 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop}
     {y dx : BitVec 64} {st : MachineState} (hst : At k c σ h t tb b6Offset st)
     (P : PRegs c h t y dx st.data)
@@ -90,7 +90,7 @@ theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
     intro r hr; simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl <;> simp [regs16]
   -- `b6`: the slot count is not zero.
-  refine run_plain hdk (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) p6.run
+  refine run_plain (b6_in_code.trans hp.1 (List.cons_ne_nil _ _)) p6.run
     (fun _ h ↦ by rw [p6_exit] at h; cases h) hst p6_mem fun st6 hpc6 hr6 hd6 hdf6 ↦ ?_
   have hk6 : ∀ r ∈ regs16, reg st6.data r = reg st.data r := fun r hr ↦ hr6 _ _ (p6_regs r hr)
   rw [p6_exit] at hpc6
@@ -113,7 +113,7 @@ theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
     refine match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨?_, trivial⟩
     show reg st6.data .rbx = c.a + BitVec.ofInt 64 0
     rw [hat6.rbx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine FindProof.run_block hdk (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) p7.run hwf7
+  refine FindProof.run_block (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) p7.run hwf7
     (fun _ h ↦ by rw [p7_exit] at h; cases h) hat6.pc hm7 fun st7 hm7' hpc7 hdf7 ↦ ?_
   obtain ⟨hrax7, hk7⟩ := p7_regs
   have hk7' : ∀ r ∈ regs16.removeAll [.rax], reg st7.data r = reg st6.data r :=
@@ -157,7 +157,7 @@ theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
       show ((4#64).setWidth 8).toNat &&& 63 = 4 from rfl, FindProof.shl4_ofNat (by omega),
       show (FindProof.slotEnv ci q st.data).base 0 = ci.slots + BitVec.ofNat 64 (16 * q) from rfl,
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine FindProof.run_block hdk (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) p8.run hwf8
+  refine FindProof.run_block (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) p8.run hwf8
     (fun _ h ↦ by rw [p8_exit] at h; cases h) P.at_.pc hm8 fun st8 hm8' hpc8 hdf8 ↦ ?_
   obtain ⟨hr88, hk8⟩ := p8_regs
   have hk8' : ∀ r ∈ regs16.removeAll [.r8], reg st8.data r = reg st.data r :=
@@ -190,7 +190,7 @@ theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
     At.keep C P.at_ (by rw [hpc8, Nat.add_assoc, b8_next]) hkeep8 hdf8 hd8
   have h88 : reg st8.data .r8 = (ci.t.slots[q]!).1.lane.toBitVec := (hm8'.regs _ _ hr88).trans hkey
   -- `b9`: the key against `y`.
-  refine run_plain hdk (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) p9.run
+  refine run_plain (b9_in_code.trans hp.1 (List.cons_ne_nil _ _)) p9.run
     (fun _ h ↦ by rw [p9_exit] at h; cases h) hat8 p9_mem fun st9 hpc9 hr9 hd9 hdf9 ↦ ?_
   have hk9 : ∀ r ∈ regs16, reg st9.data r = reg st8.data r := fun r hr ↦ hr9 _ _ (p9_regs r hr)
   rw [p9_exit] at hpc9
@@ -213,7 +213,7 @@ theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
       At.keep C hat8 (by rw [hpc9, Nat.add_assoc, b9_next]) (fun r hr ↦ hk9 r (hall r hr)) hdf9 hd9
     have P9 : PRegs c h t y dx st9.data := P8.keep fun r hr ↦ hk9 r (hP r hr)
     -- `b10`: the next slot.
-    refine run_plain hdk (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) p10.run
+    refine run_plain (b10_in_code.trans hp.1 (List.cons_ne_nil _ _)) p10.run
       (fun _ h ↦ by rw [p10_exit] at h; cases h) hat9 p10_mem fun st10 hpc10 hr10 hd10 hdf10 ↦ ?_
     obtain ⟨hrdi10, hk10⟩ := p10_regs
     have hk10' : ∀ r ∈ regs16.removeAll [.rdi], reg st10.data r = reg st9.data r :=
@@ -247,7 +247,7 @@ theorem probe6 (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h
       Nat.mod_add_mod, Nat.add_assoc]
 
 /-- **The probe**, from `b5`: on to `b12` with `y` missed, or to `b14` with `y` found. -/
-theorem probe (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h : GPowHdr}
+theorem probe (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop}
     {y dx : BitVec 64} {st : MachineState} (hst : At k c σ h t tb b5Offset st)
     (P : PRegs c h t y dx st.data)
@@ -306,7 +306,7 @@ theorem probe (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h 
         ci.tags + BitVec.ofNat 64 i + BitVec.ofInt 64 0
       rw [l56, hrdi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       simp only [BinOp.apply, low_W64, ext_W64]
-  refine FindProof.run_block hdk (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) p5.run hwf
+  refine FindProof.run_block (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) p5.run hwf
     (fun _ h ↦ by rw [p5_exit] at h; cases h) hst.pc hm fun st5 hm5 hpc5 hdf5 ↦ ?_
   have hk5 : ∀ r ∈ regs16.removeAll [.rax, .r9, .r10], reg st5.data r = reg st.data r :=
     fun r hr ↦ hm5.regs _ _ (p5_regs r hr)
@@ -336,7 +336,7 @@ theorem probe (hp : Placed code k) (hdk : DfKept) (C : Ctx c) {σ : RtState} {h 
   · simp only [PcOk, SBool.eval, hset, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc5
     have hat5 : At k c σ h t tb b6Offset st5 :=
       At.keep C hst (by rw [hpc5, Nat.add_assoc, b5_next]) hkeep5 hdf5 hd5
-    exact probe6 hp hdk C hat5 P5 ((keepOf hk5 .rdi rfl).trans hrdi) ((keepOf hk5 .r8 rfl).trans hr8)
+    exact probe6 hp C hat5 P5 ((keepOf hk5 .rdi rfl).trans hrdi) ((keepOf hk5 .r8 rfl).trans hr8)
       hmiss hfound
   · simp only [Bool.not_eq_true] at hset
     simp only [PcOk, SBool.eval, hset, Bool.not_false, ↓reduceIte] at hpc5

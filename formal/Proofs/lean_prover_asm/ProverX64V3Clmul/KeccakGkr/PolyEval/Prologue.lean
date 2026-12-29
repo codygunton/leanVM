@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 public import ProverX64V3Clmul.Shim.Spec
+import ProverX64V3Clmul.Runtime.DfWalk
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 
 /-!
@@ -203,7 +204,7 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
   · exact .inr ⟨by omega, by rw [hl, show 24 * (8 * nOf m0) = 192 * nOf m0 by ring]⟩
 
 /-- **The prologue**: `b0`, then `powers`; at `b1` the machine is `In`, RBX `out`. -/
-theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
+theorem prologue (hp : Placed code k) (hpow : PowersSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
       LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
@@ -217,7 +218,7 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
     (fun _ _ h ↦ h)
   have hm0 : Match (fEnv m0 m0 (Host.addrOf (k + b0Offset + b0.length)).toBitVec) eS m0 :=
     match_baseS (o := 6592) (by decide) (by simp) P.gotBytes
-  refine df_then hdk (exec_then (R := fun st ↦
+  refine block_then hm0 (exec_then (R := fun st ↦
       Match (fEnv m0 m0 (Host.addrOf (k + b0Offset + b0.length)).toBitVec) p0.out st.data ∧
       PcOk (fEnv m0 m0 (Host.addrOf (k + b0Offset + b0.length)).toBitVec) p0.exit
         (Host.addrOf (k + b0Offset + b0.length)) st) hk0 p0.run hwf (fun _ _ ↦ rfl) hm0

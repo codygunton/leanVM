@@ -39,7 +39,7 @@ structure LaunchLib [Host] (c : Ctx) (off S : Nat) : Prop where
   table : (addrOf tableLabel).toNat % 8 = 0
   own : Prep.OwnSpecA c.rt (c.S + walkFrame - ownFrame)
   gpow : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame)
-  init : ∃ Si ≤ c.S + walkFrame, PoolInitSpec c.rt Si (c.σ0.tls 0) off
+  init : ∃ Si ≤ c.S + walkFrame, ProverX64V3Clmul.DispKit.PoolSpecDf c.rt Si (c.σ0.tls 0) off
   drain : DrainSpecMachine c.rt (S + workerFrame) (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off
   /-- The code of a claim's callees, and their stack. -/
   code : Prep.WorkerPlaced
@@ -94,7 +94,7 @@ theorem LaunchLib.cold {I : Image} {P : PoolPlace} {σ1 : RtState} {line : BitVe
   own := F.own
   gpow := F.gpow
   init := by
-    show ∃ Si ≤ c.S + walkFrame, PoolInitSpec c.rt Si (σ1.tls 0) off
+    show ∃ Si ≤ c.S + walkFrame, ProverX64V3Clmul.DispKit.PoolSpecDf c.rt Si (σ1.tls 0) off
     rw [h.main]
     exact F.init
   drain := by
@@ -159,7 +159,7 @@ theorem launch_cold (h2 : SetupStops Stop c.rt tls off) (L0 : CallLib c tls cell
   obtain ⟨Si, hSi, hinit⟩ := F.init
   replace hinit : PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := by
     rw [L0.finish.tls] at hinit ⊢
-    exact h2.poolIn L0.merge.df hinit
+    exact h2.poolIn hinit
   have so := L.sofar
   have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
   have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq

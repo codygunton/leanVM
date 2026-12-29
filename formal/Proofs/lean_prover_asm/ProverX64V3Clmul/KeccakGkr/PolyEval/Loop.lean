@@ -302,7 +302,7 @@ theorem rsp_call {ret : BitVec 64} {S' : SState} {d d' : MachineData}
   exact this
 
 /-- **`b12` and `memset`**: chunk `c`'s slots, the frame's table zeroed. -/
-theorem memset_step (hp : Placed code k) (hdk : DfKept) (hset : MemsetSpec S)
+theorem memset_step (hp : Placed code k) (hset : MemsetSpec S)
     (P : PolyEvalPre rt S σ s m0) {c : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (A : AtC rt S σ s m0 pbuf σc buf c st.data)
     {R : MachineState → Prop}
@@ -318,7 +318,7 @@ theorem memset_step (hp : Placed code k) (hdk : DfKept) (hset : MemsetSpec S)
     rw [A.buf.1]; exact List.mem_cons_of_mem _ List.mem_cons_self
   have hk12 : b12.IsInfixAt Host.prog (k + b12Offset) := b12_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := (Host.addrOf (k + b12Offset + b12.length)).toBitVec) P I.fr.1
-  refine I.run hdk P hpc hk12 p12.run (ret := (Host.addrOf (k + b12Offset + b12.length)).toBitVec)
+  refine I.run P hpc hk12 p12.run (ret := (Host.addrOf (k + b12Offset + b12.length)).toBitVec)
     (fun _ _ ↦ rfl) fun c1 hm1 hpc1 hdf1 ↦ ?_
   rw [p12_exit] at hpc1
   obtain ⟨hr_sp, hr_di, hr_si, hr_dx, hr_14, hr_15, hr_bx⟩ := p12_regs
@@ -518,7 +518,7 @@ theorem chunk_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
     at this
 
 /-- **`b17` and `memmove`**: the frame's table copied to table `c` of the buffer. -/
-theorem memmove_step (hp : Placed code k) (hdk : DfKept) (hmove : MemmoveSpec S)
+theorem memmove_step (hp : Placed code k) (hmove : MemmoveSpec S)
     (P : PolyEvalPre rt S σ s m0) {c : Nat} {w : Nat → F192} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b17Offset)) (T : AtT rt S σ s m0 pbuf σc buf c w st.data)
     {R : MachineState → Prop}
@@ -538,7 +538,7 @@ theorem memmove_step (hp : Placed code k) (hdk : DfKept) (hmove : MemmoveSpec S)
   unfold NoWrap at hbnw
   have hk17 : b17.IsInfixAt Host.prog (k + b17Offset) := b17_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := (Host.addrOf (k + b17Offset + b17.length)).toBitVec) P I.fr.1
-  refine I.run hdk P hpc hk17 p17.run (ret := (Host.addrOf (k + b17Offset + b17.length)).toBitVec)
+  refine I.run P hpc hk17 p17.run (ret := (Host.addrOf (k + b17Offset + b17.length)).toBitVec)
     (fun _ _ ↦ rfl) fun c4 hm4 hpc4 hdf4 ↦ ?_
   rw [p17_exit] at hpc4
   obtain ⟨hr_sp, hr_di, hr_si, hr_dx, hr_bx, hr_14⟩ := p17_regs
@@ -659,7 +659,7 @@ theorem memmove_step (hp : Placed code k) (hdk : DfKept) (hmove : MemmoveSpec S)
   · exact (hsv .r14 rfl).trans ((hm4.regs .r14 _ hr_14 : reg c4.data .r14 = reg st.data .r14).trans T.r14)
 
 /-- **`b18`**: the next chunk at `b12`, or after the last the end `b19`. -/
-theorem next_step (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) {c : Nat}
+theorem next_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
     (V : AtV rt S σ s m0 pbuf σc buf c st.data) {R : MachineState → Prop}
     (hnext : ∀ st, st.pc = Host.addrOf (k + b12Offset) →
@@ -672,7 +672,7 @@ theorem next_step (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s
   have I := V.I
   have hk18 : b18.IsInfixAt Host.prog (k + b18Offset) := b18_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := fEnv_wf (ret := 0) P I.fr.1
-  refine I.run hdk P hpc hk18 p18.run (ret := 0) (fun _ h ↦ by rw [p18_exit] at h; cases h)
+  refine I.run P hpc hk18 p18.run (ret := 0) (fun _ h ↦ by rw [p18_exit] at h; cases h)
     fun st6 hm6 hpc6 hdf6 ↦ ?_
   rw [p18_exit] at hpc6
   obtain ⟨hr_sp, hr_ax, hr_bx, hr_14⟩ := p18_regs
@@ -713,7 +713,7 @@ theorem next_step (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s
         hw V.w152, hw V.w160, by rw [hd6]; exact V.tabs, V.buf, by omega⟩
 
 /-- **The chunks**: from chunk `c` at `b12`, the end `b19` with all tables. -/
-theorem loop (hp : Placed code k) (hdk : DfKept) (hset : MemsetSpec S) (hmove : MemmoveSpec S)
+theorem loop (hp : Placed code k) (hset : MemsetSpec S) (hmove : MemmoveSpec S)
     (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop}
     (hend : ∀ st, st.pc = Host.addrOf (k + b19Offset) →
       Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (step1 Host.exe) R st) :
@@ -724,10 +724,10 @@ theorem loop (hp : Placed code k) (hdk : DfKept) (hset : MemsetSpec S) (hmove : 
   | zero => intro c st hj _ A; have := A.lt; omega
   | succ j ih =>
     intro c st hj hpc A
-    exact memset_step hp hdk hset P hpc A fun st2 hpc2 M ↦
+    exact memset_step hp hset P hpc A fun st2 hpc2 M ↦
       chunk_step hp P hpc2 M fun st3 w hpc3 T ↦
-        memmove_step hp hdk hmove P hpc3 T fun st5 hpc5 V ↦
-          next_step hp hdk P hpc5 V (fun st6 hpc6 A' ↦ ih (c + 1) st6 (by omega) hpc6 A') hend
+        memmove_step hp hmove P hpc3 T fun st5 hpc5 V ↦
+          next_step hp P hpc5 V (fun st6 hpc6 A' ↦ ih (c + 1) st6 (by omega) hpc6 A') hend
 
 end
 

@@ -48,7 +48,6 @@ structure FinishPlaced [Host] : Prop where
 block `tls`, `WORKER_ID` at `cell` and `SCRATCH` at the offset `off`. -/
 structure FinishCalls [Host] (rt : Runtime) (S Sd : Nat) (tls cell : BitVec 64) (off : Nat) : Prop where
   code : FinishPlaced
-  df : DfKept
   budget : rt.budget ≤ Sd
   cellE : cell = tls + addrOf workerIdDtpoffLabel
   memcpy : MemcpySpec Sd
@@ -70,12 +69,11 @@ public section
 variable [Host] {rt : Runtime} {S Sr Sd off : Nat} {tls cell : BitVec 64}
 
 /-- **From the C library's contracts at `Sr`** and the pool's dispatch at a claim's stack `Sd`. -/
-theorem FinishCalls.of_parts (code : FinishPlaced) (df : DfKept) (hb : rt.budget ≤ Sr) (hcell : cell = tls + addrOf workerIdDtpoffLabel)
+theorem FinishCalls.of_parts (code : FinishPlaced) (hb : rt.budget ≤ Sr) (hcell : cell = tls + addrOf workerIdDtpoffLabel)
     (hcpy : MemcpySpec Sr) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tls)
     (hplt : PltJmp "__tls_get_addr") (halloc : RustAllocSpec rt Sr) (hd : DrainSpec rt Sd cell off) (hle : Sr ≤ Sd) (h208 : 208 ≤ Sd)
     (hfit : Sd + drainFrame + 232 ≤ S) : FinishCalls rt S Sd tls cell off where
   code := code
-  df := df
   budget := Nat.le_trans hb hle
   cellE := hcell
   memcpy := hcpy.up hle
@@ -113,7 +111,7 @@ theorem AtFin.finish_calls (h : AtFin c s t yp p n es bl own σ tb st) (hpre : E
   exact h.finish_drops hpre hLy A S0 I hls
     (z := ⟨c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame, c.S + WalkMem.walkFrame - 232, c.S + WalkMem.walkFrame - 232⟩)
     ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by dsimp only; omega, Nat.le_refl _, by dsimp only; omega⟩ hp f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12
-    F.df F.drain.claims F.h208 F.budget (by dsimp only; omega) (F.memcpy.up (by dsimp only; omega)) F.alloc F.malloc F.realloc
+    F.drain.claims F.h208 F.budget (by dsimp only; omega) (F.memcpy.up (by dsimp only; omega)) F.alloc F.malloc F.realloc
     (F.tlsGet.up (by dsimp only; omega)) F.plt (F.free.up (by dsimp only; omega)) F.free (by dsimp only; omega)
 
 end

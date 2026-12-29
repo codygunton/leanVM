@@ -31,8 +31,8 @@ theorem CallLib.of_calls (J : JoinLib c) (W : WalkMemSpec c.K c.rt c.S) (hR : Se
   join := J
   walk := walkFails_of_mem W
   merge := mergeLib_placed hR h1 hm
-  drop := gpowDropH_of hg hR.df hR.lib.free (by omega)
-  finish := ⟨.of_parts hf hR.df (Nat.le_trans hR.budget (Nat.le_add_right _ 16)) rfl (hR.lib.memcpy.up (Nat.le_add_right _ _)) (hR.lib.malloc.up (Nat.le_add_right _ _))
+  drop := gpowDropH_of hg hR.lib.free (by omega)
+  finish := ⟨.of_parts hf (Nat.le_trans hR.budget (Nat.le_add_right _ 16)) rfl (hR.lib.memcpy.up (Nat.le_add_right _ _)) (hR.lib.malloc.up (Nat.le_add_right _ _))
     (hR.lib.realloc.up (Nat.le_add_right _ _)) (hR.lib.free.up (Nat.le_add_right _ _)) (hR.tls.up (Nat.le_add_right _ _)) hR.tlsPlt hR.rustAlloc hR.drain h2 h4 h5, htls, hoff, ro, reads⟩
 
 end

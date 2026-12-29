@@ -158,7 +158,7 @@ theorem Cx.rh_free {t j : Nat} (T : Tail hF rt S σ (cb m0 a) m0 mp
   have hp : pre m0 a t ++ ups (rbk m0 a t) j ++ b :: [] <+: cb m0 a := by
     rw [pfx_rh hrb]
     exact C.pfx_elem L.ht L.hj
-  refine T.call C.V C.P C.hdk C.hSf C.hfree (b13_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) hx hwf rfl hm
+  refine T.call C.V C.P C.hSf C.hfree (b13_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) hx hwf rfl hm
     hd rfl hmem hrsp hkeep hrdi ?_ hpc hp fun st3 T3 hpc3 hsv hloc ↦ ?_
   · show (rhE (k := k) (m0 := m0) m (elem m0 a t j)).load 1 o 8 = _
     rw [load_rest (r := 0) rfl, ← hdm, C.el_word T L.ht L.hj L.hj.le ho (by decide), hb1]

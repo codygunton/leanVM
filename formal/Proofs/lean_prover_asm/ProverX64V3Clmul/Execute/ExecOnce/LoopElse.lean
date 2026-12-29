@@ -267,7 +267,7 @@ theorem else_group (he : Entry c) (hl : EoLabs c) (hC : BktCut A) (hM : HeldM c 
       cnt := (hoff 123 (by decide) (by decide) (by decide)).trans hG.pr.cnt }
 
 /-- **543's step**: a key of another length, past the match; else `bcmp`'s return (551). -/
-theorem c543_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem c543_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S)
     (H : NmH c bl M X o e p s) (hT : TabIn bl M ctrl t tm) (hE : TabEnt M ctrl t) (hS : Seen t s n)
     (hL : Left t s n m) (hG : BktG g1 e p s v ctrl t n m b g) (hA : AtD k c D c543 (PAft c g0 bl M) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AftMiss k c D g0 g1 bl M e p s v ctrl t tm n m st' ∨
@@ -295,7 +295,7 @@ theorem c543_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
       (left_none hG.mt (hG.drop hL (hkey hc.2.2.1)) hc.2.1) hA hP k1 hm hc.1 hpc))
   · exact .done _ (.inl (else_group he hl bkt543 H.held hT hG.mt hS
       (left_none hG.mt (hG.drop hL (hkey hc.2.2.1)) hc.2.1) hA hP k2 hm hc.1 hpc))
-  · refine (c543_call he hl hbcmp hdk H hT hE hL hG hA hm hpc hc.1).mono fun st2 ⟨g', hg, hiff, hB⟩ ↦
+  · refine (c543_call he hl hbcmp H hT hE hL hG hA hm hpc hc.1).mono fun st2 ⟨g', hg, hiff, hB⟩ ↦
       .inr ⟨g', ⟨hG.mt.of fun j hj ↦ hg j (by omega), hG.bit, hG.low, (hg 128 (by decide)).trans hG.bkt⟩, hiff, hB⟩
 
 #guard_axioms c543_step

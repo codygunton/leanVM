@@ -225,7 +225,7 @@ claim's end (`F + 248`), the slot (`F + 464`) and the masks (`F + 3680`); the to
 or the next task's `b44` (`b135` after the last) with the totals `skipTask`'s, the frame's words
 kept, the run's effect a `Frame` writing `m0`'s stack, the box's first `30016` bytes and the
 totals. `SkipBlock::run` is `StageSpec`. -/
-theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : Nat}
+theorem task_step (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {written nb len nG : Nat} {rounds : ℕ → ℕ}
     {sb : SkipBlock} {gs : ℕ → ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} {F stop : BitVec 64}
@@ -506,7 +506,7 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
   have hFin8 : ∀ {p : BitVec 64}, InRange (F - 8#64) 16 p → InRange (F - 8#64) 33896 p := fun h ↦ by
     unfold InRange at h ⊢; omega
   have hfN16 : NoWrap (F - 8#64) 16 := by unfold NoWrap; omega
-  refine (Eventually.dfKept hdk (reduce_task hp s2 hpc2 hE2.gvn (fun h ↦ hRedIn _ h)
+  refine (reduce_task hp s2 hpc2 hE2.gvn (fun h ↦ hRedIn _ h)
     (fun h ↦ hRedIn _ h) hE2.gvM hw.gv
     (by
       rw [hrsp2']
@@ -525,9 +525,8 @@ theorem task_step (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : N
     (by rw [hrsp2']; exact hw2 (o := 16) (by decide) hbuf1)
     (by rw [hrsp2']; exact hw2 (o := 240) (by decide) hfc1) hE2.fc24
     (by rw [hrsp2']; exact hw2 (o := 480) (by decide) hnext1)
-    (by rw [hrsp2']; exact hw2 (o := 248) (by decide) hstop1) htot2)).mono fun s3 h3 ↦ ?_
-  obtain ⟨h3, hdf3⟩ := h3
-  rcases h3 with h3 | ⟨hpc3, hrdi3, hr133, hr123, hreg3, hr143, htot3, hkeep3, hk3⟩
+    (by rw [hrsp2']; exact hw2 (o := 248) (by decide) hstop1) htot2).mono fun s3 h3 ↦ ?_
+  rcases h3 with h3 | ⟨hdf3, hpc3, hrdi3, hr133, hr123, hreg3, hr143, htot3, hkeep3, hk3⟩
   · exact .inl h3
   rw [hrsp2'] at hr123 hr143 hkeep3
   have hnoF : ∀ p, InRange (F - 8#64) 33896 p → ¬ InRange (F + 536#64) 8 p → ¬ σ.own p :=
@@ -638,7 +637,7 @@ state `s0` at the first task's `b44`: each a `task_step`. The tasks' memory (`Ta
 RDI `t`, R12 the slot, R13 the task closure, R14 `F + 3816`, RBP `rbp0`, the frame's words, the
 totals the model's state `mst`'s. A stop, or `b135` with the totals `skipTask`'s over the tasks
 `t` to `stop`. -/
-theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : Nat}
+theorem claim_loop (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F rbp0 : BitVec 64} {stopN : Nat}
@@ -691,7 +690,7 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
       exact hE.congr hw hwfr fun p hp hm ↦ hFl.get_eq (hFp p hp).1 (fun h ↦ by
         rcases h with h | h | h
         exacts [(hFp p hp).2.1 h, (hFp p hp).2.2.1 h, (hFp p hp).2.2.2 h]) id hm
-    refine (task_step hp hdk hms hlay hwfr hstg h0
+    refine (task_step hp hms hlay hwfr hstg h0
       ((hf0.trans hFl).mono (fun _ h ↦ h) fun _ h ↦ h.elim id id) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
       hbAl hbG hbufG (fun i hi ↦ hFl.kept_at (hbM i hi) (hbx _ (.inl (inRange_add (by decide) hi))).1 id) (fun i hi ↦ hFl.kept_at (hbufM i hi) (hbx _ (.inr (inRange_add (by decide) hi))).1 id) hr13 hr12
       hr14 hrdi (by omega) (by omega) (hrows t (by omega)) hfc hstop hs hmask htot hdf).mono
@@ -711,7 +710,7 @@ theorem claim_loop (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' j : 
       exact hE.congr hw hwfr fun p hp hm ↦ hFl.get_eq (hFp p hp).1 (fun h ↦ by
         rcases h with h | h | h
         exacts [(hFp p hp).2.1 h, (hFp p hp).2.2.1 h, (hFp p hp).2.2.2 h]) id hm
-    refine (task_step hp hdk hms hlay hwfr hstg h0
+    refine (task_step hp hms hlay hwfr hstg h0
       ((hf0.trans hFl).mono (fun _ h ↦ h) fun _ h ↦ h.elim id id) hpc hrsp hj hS hfr hfrN hal hE' hw hFp hbx hbW hcB hbb
       hbAl hbG hbufG (fun i hi ↦ hFl.kept_at (hbM i hi) (hbx _ (.inl (inRange_add (by decide) hi))).1 id) (fun i hi ↦ hFl.kept_at (hbufM i hi) (hbx _ (.inr (inRange_add (by decide) hi))).1 id) hr13 hr12
       hr14 hrdi (by omega) (by omega) (hrows t (by omega)) hfc hstop hs hmask htot hdf).bind

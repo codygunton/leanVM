@@ -137,7 +137,7 @@ theorem to_931_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState
     (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hC : OnceConsts Z σ0 m0)
     (hCl : LoopConsts Z σ0 m0) (hP : ProgramLaws PR) (hN : NameLaw PR) (hl : EoLabs (onceCall V rt S σ H program m))
-    (hbcmp : BcmpSpec S) (hdk : DfKept) (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S)
+    (hbcmp : BcmpSpecDf S) (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S)
     (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S) (hcal : CallocSpec rt S) (hmal : MallocSpec rt S)
     (hfree : FreeSpec rt S) (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr")
     (hrh : StrRehashSpec (plainRt rt V.Sh) S)
@@ -159,7 +159,7 @@ theorem to_931_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState
     have h1 := hF.size
     have h2 := hF.entries
     omega
-  refine (head_run hp he he1 he2 hidx hbcmp hdk hfmt hnew (hcal.plain V.Sh) (hmal.plain V.Sh) (htls.plain V.Sh)
+  refine (head_run hp he he1 he2 hidx hbcmp hfmt hnew (hcal.plain V.Sh) (hmal.plain V.Sh) (htls.plain V.Sh)
     hplt).bind fun s1 h1 ↦ ?_
   rcases h1 with ⟨g, h1⟩ | h1 | h1
   rotate_left
@@ -168,7 +168,7 @@ theorem to_931_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState
   refine (hdisp ctrl N g s1 h1).bind fun s2 h2 ↦ ?_
   rcases h2 with h2 | ⟨D, M, bl', g', E, ph, h2, h3⟩
   · exact .done _ (.inr (.inr h2))
-  exact (plan_run hp he hl (loopRo_of_shared h hCl) (namesOk_of_shared h hP) hrh hbcmp hdk hgs hgu
+  exact (plan_run hp he hl (loopRo_of_shared h hCl) (namesOk_of_shared h hP) hrh hbcmp hgs hgu
     (hfree.shared V.Sh _ _) (hmal.plain V.Sh) hcnt hT program.decoded.witness h2 h3).mono fun _ h4 ↦
       h4.elim (fun ⟨pn, hp', h4⟩ ↦ .inl ⟨D, g', E, ph, pn, hp', h4⟩) fun h4 ↦ .inr (.inr (hStp _ h4))
 

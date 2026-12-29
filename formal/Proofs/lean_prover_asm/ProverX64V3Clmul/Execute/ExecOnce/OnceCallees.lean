@@ -72,7 +72,7 @@ theorem once_errNew (C : OnceCode) (L : AllocLib rt tb) (hS : rt.budget + onceCa
     (siteFormatSpec_of_inner (inner_shared C L Sh) (by unfold onceCallRoom at hS; omega))
 
 /-- **The other callees**: the tables' and the `Vec`s' growth, `GPow::new`, `Mem::grow`, `bcmp` and the allocator. -/
-theorem once_lib (C : OnceCode) (L : AllocLib rt tb) (hb : BcmpSpec rt.budget) (hdk : DfKept) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) :
+theorem once_lib (C : OnceCode) (L : AllocLib rt tb) (hb : BcmpSpecDf rt.budget) (hS : rt.budget + onceCallRoom ≤ S) (Sh : Shared) :
     OnceLib (plainRt rt Sh) S := by
   unfold onceCallRoom at hS
   obtain ⟨_, h1⟩ := C.rehash
@@ -87,7 +87,6 @@ theorem once_lib (C : OnceCode) (L : AllocLib rt tb) (hb : BcmpSpec rt.budget) (
   exact {
     rehash := StrRehash.strRehash_spec h1 h2 (L.plain Sh) (show rt.budget + 192 ≤ S by omega)
     bcmp := hb.up (by omega)
-    df := hdk
     streams := g1
     pops := g2
     free := (L.free.shared Sh _ _).up (by omega)

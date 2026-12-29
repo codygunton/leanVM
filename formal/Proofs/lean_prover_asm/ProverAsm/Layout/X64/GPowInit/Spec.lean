@@ -25,12 +25,12 @@ public section
 /-- **`g_pow`'s `TABLES` initializer meets `GPowInitSpec`.** -/
 theorem gpow_init [Host] {kI kC kF : Nat} (hpI : Placed ProverX64V3Clmul.Isa.FieldKClosure0.code kI)
     (hpC : Placed ProverX64V3Clmul.Isa.FieldKClosure05.code kC)
-    (hpF : Placed ProverX64V3Clmul.Isa.FieldKFromIter.code kF) (hdk : DfKept) {rt : Runtime} {Sc : Nat}
+    (hpF : Placed ProverX64V3Clmul.Isa.FieldKFromIter.code kF) {rt : Runtime} {Sc : Nat}
     (hc : ClmulSpec Sc) (hmal : MallocSpec rt Sc) (hres : ReserveSpecFor isaReserveSym 8 8 true rt Sc)
     (honce : OnceCallSpec rt (Sc + 96 + Closure.gFrame)) :
     GPowInitSpec rt (Sc + 96 + Closure.gFrame + onceFrame + 48) :=
-  ProverAsm.Layout.X64.GPowInit.Init.gpow_init_spec hpI hdk honce
-    (Closure.closure_spec hpC hdk (FromIter.from_iter_spec hpF hc hmal hres le_rfl))
+  ProverAsm.Layout.X64.GPowInit.Init.gpow_init_spec hpI honce
+    (Closure.closure_spec hpC (FromIter.from_iter_spec hpF hc hmal hres le_rfl))
 
 end
 

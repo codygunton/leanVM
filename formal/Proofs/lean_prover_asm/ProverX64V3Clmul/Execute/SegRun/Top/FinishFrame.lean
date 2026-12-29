@@ -43,9 +43,8 @@ error, the links' `reserve_rehash` and `Vec<u32>`'s `reserve`. -/
 structure MergeLib [Host] (rt : Runtime) (S : Nat) : Prop where
   alloc : RustAllocSpec rt S
   free : FreeSpec rt S
-  bcmp : BcmpSpec S
+  bcmp : BcmpSpecDf S
   memcpy : MemcpySpec S
-  df : DfKept
   args : ArgsSpec rt (S - argsFrame)
   grow : MemGrowHoleSpec rt S
   link : MemLinkHoleSpec rt S
@@ -70,7 +69,6 @@ theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustc
   alloc := L.alloc
   free := L.free
   bcmp := L.bcmp
-  df := L.df
   args := L.args
   grow := L.grow
   drop := outDropSpec L.outDrop _ _
