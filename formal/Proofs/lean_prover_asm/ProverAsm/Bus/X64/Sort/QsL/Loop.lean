@@ -6,11 +6,10 @@ public import ProverAsm.Bus.X64.Sort.QsL.Fs
 # A Lomuto `quicksort`'s contract
 
 - `part_loop`: a partition's turns, to the pivot's swap back, by induction on the turns' phase `phT`.
-- `loop`: from the loop's head, the function's end or `Stp`, by induction on the elements' count (ghost 21): after
+- `loop`: from the loop's head, the function's end or a stop, by induction on the elements' count (ghost 21): after
   a partition the loop goes on with fewer.
 - `spec`: a monomorph meets `QuicksortSpec` for limits at most `L` with `B + 96 (L + 1)` bytes of stack, `B` its
-  callees', by induction on the limit: the call on the left part is on a limit one less, `96` bytes lower. A run ends
-  where the callees' may (`Stp`): the code itself calls no stop entry, and its `ud2` is refuted by the count.
+  callees', by induction on the limit: the call on the left part is on a limit one less, `96` bytes lower.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.QsL
@@ -25,8 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {Stp : MachineState → Prop} {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime}
-  {S S' L k : Nat}
+variable [Host] {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime} {S S' L k : Nat}
   {σ : RtState} {xs : List α} {m0 : MachineData}
 
 /-- **A partition's turns**: from a turn's cut with phase below `μ`, the pivot's swap back, ghost 21 kept. -/
@@ -46,15 +44,15 @@ theorem part_loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0)
     · exact ih last' same' g' st1 (by omega) (e'.trans e21) hA'
     · exact .done _ ⟨zero, g', hA', e'.trans e21⟩
 
-/-- **The loop**: from the loop's head on fewer than `n` elements, the function's end or `Stp`. -/
+/-- **The loop**: from the loop's head on fewer than `n` elements, the function's end or a stop. -/
 theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS' : S' + 96 ≤ S)
     (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1)
-    (hheap : UnstableS Stp C.heapL rt S E.At s.sz 1 n1 E.Le) (hm3 : Median3S Stp C.m3L rt S' E.At s.sz)
-    (hss : UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le) {L' : Nat} (hL' : L - 1 ≤ L')
-    (hq : 0 < L → QuicksortS Stp C.selfL rt S' E.At s.sz E.Le L') :
+    (hheap : UnstableSpec C.heapL rt S E.At s.sz 1 n1 E.Le) (hm3 : Median3Spec C.m3L rt S' E.At s.sz)
+    (hss : UnstableSpec C.smallL rt S E.At s.sz 0 32 E.Le) {L' : Nat} (hL' : L - 1 ≤ L')
+    (hq : 0 < L → QuicksortSpec C.selfL rt S' E.At s.sz E.Le L') :
     ∀ (n : Nat) (g : Nat → BitVec 64) (st : MachineState), (g 21).toNat < n →
       AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g st →
-      Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st := by
+      Eventually (step1 Host.exe) (DoneQ s E rt S σ xs m0) st := by
   have hS : 96 ≤ S := by omega
   intro n
   induction n with
@@ -62,14 +60,14 @@ theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS'
   | succ n ih =>
     intro g st hlt hA
     -- the loop's next turn: on fewer elements
-    have next : ∀ (m : Nat) st', m ≤ (g 21).toNat → RNext Stp s E k S L rt σ xs m0 m st' →
-        Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st' := by
+    have next : ∀ (m : Nat) st', m ≤ (g 21).toNat → RNext s E k S L rt σ xs m0 m st' →
+        Eventually (step1 Host.exe) (DoneQ s E rt S σ xs m0) st' := by
       rintro m st' hm (hd | ⟨g', hA', hlt'⟩)
       · exact .done _ hd
       · exact ih g' st' (by omega) hA'
     -- from a partition's start
     have part : ∀ st1, PcNext s E k S L rt σ xs m0 (g 21) st1 →
-        Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st1 := by
+        Eventually (step1 Host.exe) (DoneQ s E rt S σ xs m0) st1 := by
       rintro st1 ⟨eq, r, o, g1, hA1, e1⟩
       refine (pc_step C hs hpre hS hp hA1).bind fun st2 ⟨g2, hA2, e2⟩ => ?_
       refine (part_loop C hs hpre hS hp eq (g 21) (phT false g2 + 1) false true g2 st2 (Nat.lt_succ_self _)
@@ -84,7 +82,7 @@ theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS'
         · exact .done _ (.inr hstop)
     -- from the pivot's choice
     have piv : ∀ st1, PivNext s E k S L rt σ xs m0 (g 21) st1 →
-        Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st1 := by
+        Eventually (step1 Host.exe) (DoneQ s E rt S σ xs m0) st1 := by
       rintro st1 (⟨born, g1, hA1, e1⟩ | hpc)
       · exact (an_step C hs hpre hS hp hA1).bind fun st2 h => part st2 (e1 ▸ h)
       · exact part st1 hpc
@@ -97,11 +95,11 @@ theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS'
 /-- **A limit's step**: the contract for limits at most `L` with `St` bytes of stack, given it for `L - 1` with `96`
 bytes less. -/
 theorem spec_step (C : Code s) (hs : ShapeOk s) (hp : Placed C.code k) (hl : Kraken.label! C.selfL = Host.addrOf k)
-    {B : Nat} (hss : ∀ S, B ≤ S → UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le)
-    (hheap : ∀ S n1, B ≤ S → UnstableS Stp C.heapL rt S E.At s.sz 1 n1 E.Le)
-    (hm3 : ∀ S, B ≤ S → Median3S Stp C.m3L rt S E.At s.sz) (Lm St : Nat) (hS : B + 96 * (Lm + 1) ≤ St)
-    (hq : 0 < Lm → QuicksortS Stp C.selfL rt (St - 96) E.At s.sz E.Le (Lm - 1)) :
-    QuicksortS Stp C.selfL rt St E.At s.sz E.Le Lm := by
+    {B : Nat} (hss : ∀ S, B ≤ S → UnstableSpec C.smallL rt S E.At s.sz 0 32 E.Le)
+    (hheap : ∀ S n1, B ≤ S → UnstableSpec C.heapL rt S E.At s.sz 1 n1 E.Le)
+    (hm3 : ∀ S, B ≤ S → Median3Spec C.m3L rt S E.At s.sz) (Lm St : Nat) (hS : B + 96 * (Lm + 1) ≤ St)
+    (hq : 0 < Lm → QuicksortSpec C.selfL rt (St - 96) E.At s.sz E.Le (Lm - 1)) :
+    QuicksortSpec C.selfL rt St E.At s.sz E.Le Lm := by
   intro σ0 ys d0 hqp
   have hpre : Pre s E rt St Lm σ0 ys d0 := ⟨hqp, ElemsAt.mapped E.mapped (pre_parts hqp.1).2.1⟩
   rw [hl]
@@ -114,10 +112,10 @@ theorem spec_step (C : Code s) (hs : ShapeOk s) (hp : Placed C.code k) (hl : Kra
 /-- **A monomorph meets its contract** for limits at most `L` with `B + 96 (L + 1)` bytes of stack, given the
 small sort's, `heapsort`'s and `median3_rec`'s with `B`: by induction on the limit. -/
 theorem spec (C : Code s) (hs : ShapeOk s) (hp : Placed C.code k) (hl : Kraken.label! C.selfL = Host.addrOf k)
-    {B : Nat} (hss : ∀ S, B ≤ S → UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le)
-    (hheap : ∀ S n1, B ≤ S → UnstableS Stp C.heapL rt S E.At s.sz 1 n1 E.Le)
-    (hm3 : ∀ S, B ≤ S → Median3S Stp C.m3L rt S E.At s.sz) :
-    ∀ Lm St, B + 96 * (Lm + 1) ≤ St → QuicksortS Stp C.selfL rt St E.At s.sz E.Le Lm := by
+    {B : Nat} (hss : ∀ S, B ≤ S → UnstableSpec C.smallL rt S E.At s.sz 0 32 E.Le)
+    (hheap : ∀ S n1, B ≤ S → UnstableSpec C.heapL rt S E.At s.sz 1 n1 E.Le)
+    (hm3 : ∀ S, B ≤ S → Median3Spec C.m3L rt S E.At s.sz) :
+    ∀ Lm St, B + 96 * (Lm + 1) ≤ St → QuicksortSpec C.selfL rt St E.At s.sz E.Le Lm := by
   intro Lm
   induction Lm with
   | zero => exact fun St hS => spec_step C hs hp hl hss hheap hm3 0 St hS fun h => absurd h (by omega)

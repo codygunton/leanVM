@@ -128,8 +128,7 @@ end
 /-! ## The pivot's leaves -/
 
 section
-variable [Host] {Stp : MachineState → Prop} {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime}
-  {S S' L k : Nat}
+variable [Host] {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime} {S S' L k : Nat}
   {σ : RtState} {xs : List α} {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
@@ -152,10 +151,10 @@ theorem pivIn_of {B : Cut2} {Sy : SState} {piv : Sym → Bool} (hok : edgeOk2 (�
   change 0 < L ∧ (g 22).toNat - 1 < 2 ^ 32 ∧ (g 22).toNat - 1 ≤ L - 1
   omega
 
-/-- Where a step of the loop's head goes: the function's end or `Stp`, `m3`, or a pivot's cut, ghost 21 still `n`. -/
-def LpNext (Stp : MachineState → Prop) (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (k S L : Nat)
-    (rt : Runtime) (σ : RtState) (xs : List α) (m0 : MachineData) (n : BitVec 64) (st : MachineState) : Prop :=
-  DoneQ Stp s E rt S σ xs m0 st ∨
+/-- Where a step of the loop's head goes: the function's end, `m3`, or a pivot's cut, ghost 21 still `n`. -/
+def LpNext (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime) (σ : RtState)
+    (xs : List α) (m0 : MachineData) (n : BitVec 64) (st : MachineState) : Prop :=
+  DoneQ s E rt S σ xs m0 st ∨
     (∃ g, AtP s k S σ xs m0 (m3 s) (PM3 E.At s.sz E.Le rt S L σ xs m0) g st ∧ g 21 = n) ∨
     PivNext s E k S L rt σ xs m0 n st
 
@@ -211,10 +210,10 @@ theorem gC28 [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineDat
 /-- **The loop's head**: the limit spent, `heapsort`'s tail call; from `64` elements, `median3_rec`; else the pivot
 the median of the candidates, to the ancestor test or the partition's start. -/
 theorem lp_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS' : S' + 96 ≤ S)
-    (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1)
-    (hheap : UnstableS Stp C.heapL rt S E.At s.sz 1 n1 E.Le) (hm3 : Median3S Stp C.m3L rt S' E.At s.sz)
+    (hp : Placed C.code k) {n1 : Nat} (hn1 : xs.length ≤ n1) (hheap : UnstableSpec C.heapL rt S E.At s.sz 1 n1 E.Le)
+    (hm3 : Median3Spec C.m3L rt S' E.At s.sz)
     (hA : AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g st) :
-    Eventually (step1 Host.exe) (LpNext Stp s E k S L rt σ xs m0 (g 21)) st := by
+    Eventually (step1 Host.exe) (LpNext s E k S L rt σ xs m0 (g 21)) st := by
   have hS : 96 ≤ S := by omega
   obtain ⟨hdf, h33, ⟨hL1, hL2⟩, σc, pre, cur, hrt, hv, hperm, hdone, e20, e21, hanc⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wLp

@@ -28,14 +28,13 @@ theorem σLpOk_parts {s : Shape} {σ' : List (Nat × Sym)} {v n a : Sym} (h : σ
   exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 section
-variable [Host] {Stp : MachineState → Prop} {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime}
-  {S L k : Nat}
+variable [Host] {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime} {S L k : Nat}
   {σ : RtState} {xs : List α} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
-/-- Where the loop's next turn goes: the function's end or `Stp`, or the loop's head over a rest shorter than `n`. -/
-def RNext (Stp : MachineState → Prop) (s : Shape) (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime) (σ : RtState)
-    (xs : List α) (m0 : MachineData) (n : Nat) (st : MachineState) : Prop :=
-  DoneQ Stp s E rt S σ xs m0 st ∨
+/-- Where the loop's next turn goes: the function's end, or the loop's head over a rest shorter than `n`. -/
+def RNext (s : Shape) (E : Elem α s.sz s.ko) (k S L : Nat) (rt : Runtime) (σ : RtState) (xs : List α)
+    (m0 : MachineData) (n : Nat) (st : MachineState) : Prop :=
+  DoneQ s E rt S σ xs m0 st ∨
     ∃ g', AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g' st ∧ (g' 21).toNat < n
 
 omit [Inhabited α] in
@@ -126,9 +125,9 @@ theorem ev_nextV (hs : ShapeOk s) {E0 : Env} {kk : Nat} (h30 : E0.vars 30 = BitV
 /-- **After the equal partition**: its left part and the pivot done, the loop on the right part, no ancestor pivot,
 or the small sort's tail call on it. -/
 theorem fe_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hp : Placed C.code k)
-    (hss : UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le) {zero : Bool}
+    (hss : UnstableSpec C.smallL rt S E.At s.sz 0 32 E.Le) {zero : Bool}
     (hA : AtP s k S σ xs m0 (fe s zero) (PFs s E rt S L σ xs m0 true zero) g st) :
-    Eventually (step1 Host.exe) (RNext Stp s E k S L rt σ xs m0 (g 21).toNat) st := by
+    Eventually (step1 Host.exe) (RNext s E k S L rt σ xs m0 (g 21).toNat) st := by
   obtain ⟨lv, hw, hall⟩ := C.wFe zero
   have hA' : AtP s k S σ xs m0 (bcut s true zero) (PFs s E rt S L σ xs m0 true zero) g st := hA
   have hlb := len_bound hpre
@@ -205,9 +204,9 @@ omit [Inhabited α] in
 /-- **After the call on the left part**: the loop on the right part, the pivot the ancestor, or the small sort's
 tail call on it. -/
 theorem rq_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hp : Placed C.code k)
-    (hss : UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le)
+    (hss : UnstableSpec C.smallL rt S E.At s.sz 0 32 E.Le)
     (hA : AtP s k S σ xs m0 (rq s) (PRq s E rt S L σ xs m0) g st) :
-    Eventually (step1 Host.exe) (RNext Stp s E k S L rt σ xs m0 ((g 43).toNat + 1)) st := by
+    Eventually (step1 Host.exe) (RNext s E k S L rt σ xs m0 ((g 43).toNat + 1)) st := by
   obtain ⟨hdf, hlim, σc, pre, cur, hrt, hv, hperm, hdone, hne, e41, e42, e43⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wRq
   have hlb := len_bound hpre

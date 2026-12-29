@@ -23,18 +23,17 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {Stp : MachineState → Prop} {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime}
-  {S S' L k : Nat}
+variable [Host] {s : Shape} {α : Type} [Inhabited α] {E : Elem α s.sz s.ko} {rt : Runtime} {S S' L k : Nat}
   {σ : RtState} {xs : List α} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **After the partition by `is_less`**: the pivot back to the count and the call of `quicksort` on the left part,
-back at `rq` with a right part shorter than `cur`; or `Stp`. -/
+back at `rq` with a right part shorter than `cur`; or a stop. -/
 theorem fs_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS' : S' + 96 ≤ S)
     (hp : Placed C.code k) {L' : Nat} (hL' : L - 1 ≤ L')
-    (hq : 0 < L → QuicksortS Stp C.selfL rt S' E.At s.sz E.Le L') {zero : Bool}
+    (hq : 0 < L → QuicksortSpec C.selfL rt S' E.At s.sz E.Le L') {zero : Bool}
     (hA : AtP s k S σ xs m0 (fs s zero) (PFs s E rt S L σ xs m0 false zero) g st) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', AtP s k S σ xs m0 (rq s) (PRq s E rt S L σ xs m0) g' st' ∧
-      (g' 43).toNat < (g 21).toNat) ∨ Stp st') st := by
+      (g' 43).toNat < (g 21).toNat) ∨ AtStop st') st := by
   have hS : 96 ≤ S := by omega
   have hA' : AtP s k S σ xs m0 (bcut s false zero) (PFs s E rt S L σ xs m0 false zero) g st := hA
   obtain ⟨σc, pre, p, ys, M, kk, hP, hMp, hsp, hkM, hz, h30⟩ := hA.p
