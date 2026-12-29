@@ -128,7 +128,7 @@ structure MergeAt [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (
   base : Base c i σ (bl ++ own) tb st
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   passE : PassE c p n yp es'
-  site : SiteAt c σ tb (bl ++ own) st.data.dmem
+  site : SiteIn c σ tb (bl ++ own) st.data.dmem
   slots : ∃ it, HeadSlots c it st.data.dmem
   env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
   fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)
@@ -252,14 +252,14 @@ def HeadInDrop [Host] (c : Ctx) : Prop :=
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} {ob : BitVec 64} {pg : Nat → BitVec 64}
     {obl : Nat → List Region} {w : WalkState GPow},
-    Ran c s t yp p n es' bl own σ tb st →
+    Ran c s t yp p n es' bl own σ tb st → SiteIn c σ tb (bl ++ own) st.data.dmem →
     reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads) →
     RanSegs c yp p n ob pg obl own st.data.dmem →
     RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem →
     ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl →
     (∃ j < segmentCount n c.threads, WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) →
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
-      ∃ own' σ', own' ⊆ own ∧ SiteAt c σ' tb (bl ++ own') st'.data.dmem ∧ FailPost c yp n bl own' σ' tb st') st
+      ∃ own' σ', own' ⊆ own ∧ SiteIn c σ' tb (bl ++ own') st'.data.dmem ∧ FailPost c yp n bl own' σ' tb st') st
 
 end
 
@@ -758,6 +758,7 @@ theorem headIn [ObPin] (hL : Layout c) (hW : HeadInWalk c)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
     (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
     Eventually (step1 Host.exe) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
@@ -789,7 +790,7 @@ theorem headIn [ObPin] (hL : Layout c) (hW : HeadInWalk c)
   obtain ⟨q24, q104, q16, q192⟩ := hQ.outs
   have hM : MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' := by
     refine ⟨Base.leafW hR.base hWb hQ.at' hQ.df hQ.kept hQ.same, hR.pass, hR.passE,
-      hR.site.write hL hso (fun _ hx ↦ .inl (inWords_scratch hso hWb hx)) hQ.same hQ.kept
+      hsi.write hL hso (fun _ hx ↦ .inl (inWords_scratch hso hWb hx)) hQ.same hQ.kept
         (fa (o := 64) (m := 8) (by decide) (by decide)),
       hR.slots.imp fun _ hsS ↦ slots_leafW hso hWb hQ.same (by decide) hsS,
       ⟨hG.env.1.step hL hso hSt, hG.env.2.step hSt⟩, hG.fit, ?_, ⟨hsmall, hQ.setup⟩, ?_, ?_,
@@ -873,18 +874,19 @@ theorem ran_next [ObPin] (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob) :
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by
   by_cases hall : ∀ j < segmentCount n c.threads,
       ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)
-  · exact (headIn hL hW hR hbx hS hK hF hC hpin hall).mono fun _ h ↦ .inr (.inl h)
+  · exact (headIn hL hW hR hbx hS hK hF hC hpin hsi hall).mono fun _ h ↦ .inr (.inl h)
   · push Not at hall
     obtain ⟨j, hj, hn⟩ := hall
     obtain ⟨hfail, f, hobj⟩ := ran_failed hR hS hK hj hn
-    refine (hD hR hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
+    refine (hD hR hsi hbx hS hK hobj ⟨j, hj, hn⟩).mono fun st' h ↦ ?_
     rcases h with h | ⟨own', σ', hsub, hsite, w, es'', h⟩
     · exact .inl h
     · exact .inr (.inr ⟨own', σ', hsub, h.base, hR.pass, hR.passE, h.slots, hfail, h.env,

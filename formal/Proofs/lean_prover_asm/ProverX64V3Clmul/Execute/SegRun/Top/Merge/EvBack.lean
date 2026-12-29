@@ -38,7 +38,7 @@ def CallBack [Host] (c : Ctx) (σ : RtState) (hm : MemHdrs) (x x' : Mem GPow) (t
     Disjoint (hm'.blocks x' ++ eb) ∧
     RtPostRel c.rt (c.S + walkFrame) σ σ' (fun q ↦ MemW c.ma hm x q ∨ W q ∨ TableMem tb' q) (InRegions (hm.blocks x))
       m m' ∧
-    (SiteAt c σ tb (hm.blocks x ++ rest) m.dmem → SiteAt c σ' tb' (rest ++ (hm'.blocks x' ++ eb)) m'.dmem)
+    (SiteIn c σ tb (hm.blocks x ++ rest) m.dmem → SiteIn c σ' tb' (rest ++ (hm'.blocks x' ++ eb)) m'.dmem)
 
 /-- **The frame agrees off a call's result**, the 104 bytes at `R + 1024`. -/
 def FrameC [Host] (c : Ctx) (d d' : DataMem) : Prop :=
@@ -132,8 +132,8 @@ theorem MergeEnv.callBack (hL : Layout c) (hE : MergeEnv c i s t yp p n (hm.bloc
     (hk2 : Kept d2 st'.data.dmem)
     (heb : ∀ b ∈ eb, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, MemQuiet c σ tb hm x st.data.dmem q → ¬ InRange b.1 b.2 q)
     (hdE : Disjoint (hm'.blocks x' ++ eb))
-    (hsite : SiteAt c σ tb (hm.blocks x ++ (rs ++ (own ++ ab))) st.data.dmem →
-      SiteAt c σ' tb' ((rs ++ (own ++ ab)) ++ (hm'.blocks x' ++ eb)) st'.data.dmem)
+    (hsite : SiteIn c σ tb (hm.blocks x ++ (rs ++ (own ++ ab))) st.data.dmem →
+      SiteIn c σ' tb' ((rs ++ (own ++ ab)) ++ (hm'.blocks x' ++ eb)) st'.data.dmem)
     (hat : c.At i' st') (hdf : st'.data.df = false) (hsv : Saved c st'.data.dmem)
     (henv' : RunEnv c σ' tb' st'.data.dmem ∧ ArgsEnv c σ' st'.data.dmem)
     (hf : FrameE c st.data.dmem st'.data.dmem)
@@ -197,8 +197,8 @@ theorem EvMid.callSplit [ObPin] (hL : Layout c) (hK : KitImage c)
         (∀ b ∈ eb, b ∈ σ'.live ∧ 0 < b.2 ∧
           ∀ q, MemQuiet c σ tb hm (gless mo) st.data.dmem q → ¬ InRange b.1 b.2 q) →
         Disjoint (hm'.blocks (gless mo') ++ eb) →
-        (SiteAt c σ tb (hm.blocks (gless mo) ++ (rs ++ (own ++ ab))) st.data.dmem →
-          SiteAt c σ' tb' ((rs ++ (own ++ ab)) ++ (hm'.blocks (gless mo') ++ eb)) st'.data.dmem) →
+        (SiteIn c σ tb (hm.blocks (gless mo) ++ (rs ++ (own ++ ab))) st.data.dmem →
+          SiteIn c σ' tb' ((rs ++ (own ++ ab)) ++ (hm'.blocks (gless mo') ++ eb)) st'.data.dmem) →
         c.At i' st' → st'.data.df = false → Saved c st'.data.dmem →
         EvMid c i' s t yp p n j es' (hm'.blocks (gless mo') ++ rs) own ab eb σ' tb' l mc mo' st' ∧
           FrameC c st.data.dmem st'.data.dmem ∧

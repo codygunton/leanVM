@@ -195,7 +195,7 @@ theorem HeadB.changed [ObPin] (hL : Layout c) {i0 b : Nat} {st' : MachineState}
     simp [Hdrs.all, Hdrs.vecs]
   have agOb : ∀ q, InRange ob (outBytes * gs.length) q → st'.data.dmem.get? q = d.get? q :=
     agOwn _ hob (neNam _ hobN)
-  refine ⟨⟨hb, hH.pass, SiteAt.sub (hH.site.write hL hso (fun _ ↦ deltaW_wable F)
+  refine ⟨⟨hb, hH.pass, SiteIn.sub (hH.site.write hL hso (fun _ ↦ deltaW_wable F)
       (fun _ hq ↦ F.same hW hnwT fun h0 h ↦ hq ⟨h0, h⟩) hW.kept (fa (u := 64) (k := 8) (by decide)))
       (fun b hb ↦ by simp only [List.mem_append] at hb ⊢; tauto), ?_,
     ⟨hH.env.1.agree (fun p hp ↦ hW.kept p (hH.env.1.mapped hp)) agR, hH.env.2.agree agA⟩, hH.fit, ?_,

@@ -86,7 +86,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Fail.run (hp : Placed code c.
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
     (h : Fail c s t yp p n es' bl own σ tb st) : Eventually (step1 Host.exe) (AtRet c) st := by
   have hT0 : 0 < c.threads := by
-    obtain ⟨_, _, hS⟩ := h.site
+    obtain ⟨_, _, hS, -⟩ := h.site
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
   have hP := h.site.poolAt h.base.sofar hT0

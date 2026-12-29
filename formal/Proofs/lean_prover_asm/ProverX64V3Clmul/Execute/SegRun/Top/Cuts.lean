@@ -98,6 +98,10 @@ named. From the segments' dispatch on; producer at `Ran`: the end of that dispat
 def SiteAt [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
   ∃ P l, AtSite c P σ l tb lv d
 
+/-- **The pool at a cut of the merge**: `SiteAt`, and `PoolHeld` for the same places. -/
+def SiteIn [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
+  ∃ P l, AtSite c P σ l tb lv d ∧ PoolHeld c P σ l d
+
 /-- **The rows' continuation** (`SegRunPost`'s `LoopsRows`): the steps `es'` pushed since the entry
 are the emits of rows `rs`, and the rows of every run with segments from `s` follow `rs` to make
 the rows of a run from the entry's `x0`. -/
@@ -338,7 +342,7 @@ structure MergeHead [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow)
   base : Base c 2241 σ (bl ++ own) tb st
   pass : ∃ v, Pass c s t p n v ∧ yp = (execDriver c.plan).prepare v (reach p n)
   passE : PassE c p n yp es'
-  site : SiteAt c σ tb (bl ++ own) st.data.dmem
+  site : SiteIn c σ tb (bl ++ own) st.data.dmem
   slots : ∃ it, HeadSlots c it st.data.dmem
   env : RunEnv c σ tb st.data.dmem ∧ ArgsEnv c σ st.data.dmem
   fit : StartsFit p (Pass.bs n c.threads) ∧ ArgsFit p (Pass.bs n c.threads)
@@ -408,7 +412,7 @@ def Failed [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkSt
 
 /-- **`Fail` (4355, `.LBB485_696`)**: the dispatch failed (`Failed`); the objects hold some state, which
 the caller drops; the outputs are dropped, their blocks no longer in `own`, which is the blocks the tail
-puts back or frees (`OwnHeld`), the outputs' `Vec` (`192`, `24`) among them; the pool is set up (`SiteAt`). -/
+puts back or frees (`OwnHeld`), the outputs' `Vec` (`192`, `24`) among them; the pool is set up (`SiteIn`). -/
 structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region)
     (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
@@ -424,7 +428,7 @@ structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
   held : ∃ h buf, OwnHeld c yp own (fun _ ↦ False) h buf st.data.dmem ∧
     WordAt st.data.dmem (c.R + 24#64) 8 h.ob.toNat ∧
     WordAt st.data.dmem (c.R + 192#64) 8 h.cap ∧ h.cap = segmentCount n c.threads
-  site : SiteAt c σ tb (bl ++ own) st.data.dmem
+  site : SiteIn c σ tb (bl ++ own) st.data.dmem
 
 /-- **`Ret` (4843, `.LBB485_786`)**: the epilogue next; the result written for the model's end `r`
 from the entry, as `ExecOnce.SegRunPost`'s cases say; no block of the function's own live; the blocks

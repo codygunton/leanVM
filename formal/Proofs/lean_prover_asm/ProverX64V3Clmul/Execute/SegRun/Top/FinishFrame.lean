@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.OutDrop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Origin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Origin
+public import ProverX64V3Clmul.Execute.SegRun.Top.SitePlace
 import ProverAsm.Heavy
 
 /-!
@@ -80,35 +81,8 @@ theorem MergeLib.writes [ObPin] (L : MergeLib c.rt (c.S + walkFrame)) (hp : Nati
   mergeWrites (L.callees hp E) ⟨L.grow, L.link, L.conflict, L.spread, E.held.table⟩ ⟨L.free, L.errDrop⟩ L.rehash L.reserve L.memcpy
 
 /-- **The pool at a cut with another stack for `drain`**, which only has to fit (`hs`). -/
-theorem AtSite.withSd (h : AtSite c P σ l tb lv d) (hs : Sd + drainFrame + 232 ≤ c.S + walkFrame) : AtSite c { P with Sd := Sd } σ l tb lv d := by
-  have still : ∀ {q}, (site c P σ l d).Still q → (site c { P with Sd := Sd } σ l d).Still q := fun h ↦ ⟨h.m, h.off, h.stk, h.it, h.pool⟩
-  have quiet : ∀ {q}, Quiet (site c P σ l d) q → Quiet (site c { P with Sd := Sd } σ l d) q := fun h ↦ ⟨still h.1, h.2⟩
-  have k := h.ctx
-  exact
-    { ctx :=
-        { stack := ⟨k.stack.frame, k.stack.align, hs, k.stack.low⟩
-          rtp := k.rtp
-          scr := k.scr
-          ex := k.ex
-          topo := k.topo
-          cellW := k.cellW
-          topoNw := k.topoNw
-          poolNw := k.poolNw
-          panicNw := k.panicNw
-          tlt := k.tlt
-          itM := k.itM
-          itOff := k.itOff
-          itStk := k.itStk
-          stat := fun hq ↦ still (k.stat hq)
-          ro := fun hT _ hq ↦ still (k.ro hT hq) }
-      ready := h.ready
-      image := h.image
-      objs := fun q hq ↦ quiet (h.objs q hq)
-      ro := fun q hq ↦ ⟨still (h.ro q hq).1, (h.ro q hq).2⟩
-      blks := h.blks
-      table := fun q hq ↦ quiet (h.table q hq)
-      inTask := h.inTask
-      clear := h.clear }
+theorem AtSite.withSd (h : AtSite c P σ l tb lv d) (hs : Sd + drainFrame + 232 ≤ c.S + walkFrame) : AtSite c { P with Sd := Sd } σ l tb lv d :=
+  ⟨h.toPoolSite.withPlace hs rfl, h.inTask, h.clear⟩
 
 /-- **From the joined segments (2131) to `finish` (3625)**, when the model's merge gives `w`. `hz`: the stacks of `finish`'s callees fit with the pool where the segments
 ran. The last output's bytes, the counts and the runtime are those of `AtFin`'s memory; the outputs' array is the segments' run's (`hob`: the code reads its address
@@ -117,14 +91,14 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
     (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : ProverAsm.Model.Segments.LinksBy s) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
-    (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
     Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
-        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
+        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ PoolHeld c P σ' l fin.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
         F.base = ob ∧ F.L = gs.length ∧ 0 < F.L ∧ WordAt fin.data.dmem (c.R + 984#64) 8 (2 ^ 55 - 2) ∧ InsMatch c.plan c.prog ∧ F.FinPre c.rt ∧
         F.OutsHeap obl ∧ PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧ F.RowSetForm fin.data.dmem) st := by
-  obtain ⟨P0, l0, S0⟩ := h.ran.site
+  obtain ⟨P0, l0, S0, -⟩ := id hsi
   have hz0 := hz P0 l0 S0
   let _ : ObPin := ⟨(· = ob)⟩
   -- the model's merge does not fail
@@ -133,8 +107,8 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
     · cases hr.det hx
     · cases hr.det hx
       cases hm.symm.trans hy
-  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)).mono fun fin h1 ↦ ?_
-  rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1⟩, hpin⟩
+  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)) hsi).mono fun fin h1 ↦ ?_
+  rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1, F1⟩, hpin⟩
   · exact .inl (h1.abort hok)
   · exact absurd hF.failed hok
   have S := S1.withSd (Sd := P0.Sd) S0.ctx.stack.sd
@@ -144,7 +118,7 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
   have hL : wordOf fin.data.dmem (c.R + 16#64) 8 = gs.length := h16.2
   obtain rfl : ob2 = ob := hpin ob2 h24
   obtain ⟨it, hs⟩ := hA.slots
-  refine .inr ⟨bl', own', σ', tb', _, l1, obl, fx, sb, hA.base.at', hA, S, hz0, ?_, hL, ?_, ?_, hA.ins, f1, f6, f8, f5, f2, f3, f4, f7⟩
+  refine .inr ⟨bl', own', σ', tb', _, l1, obl, fx, sb, hA.base.at', hA, S, ⟨F1.fit, F1.wr⟩, hz0, ?_, hL, ?_, ?_, hA.ins, f1, f6, f8, f5, f2, f3, f4, f7⟩
   · show BitVec.ofNat 64 (wordOf fin.data.dmem (c.R + 24#64) 8) = ob2
     rw [h24.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   · show 0 < wordOf fin.data.dmem (c.R + 16#64) 8
@@ -160,11 +134,11 @@ theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt
     (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
-    (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
     Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
-        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
+        c.At 3625 fin ∧ AtFin c s t yp p n es' bl' own' σ' tb' fin ∧ AtSite c P σ' l tb' (bl' ++ own') fin.data.dmem ∧ PoolHeld c P σ' l fin.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
         F.base = ob ∧ F.L = gs.length ∧ 0 < F.L ∧ WordAt fin.data.dmem (c.R + 984#64) 8 (2 ^ 55 - 2) ∧ InsMatch c.plan c.prog ∧ F.FinPre c.rt ∧
         F.OutsHeap obl ∧ PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧ F.RowSetForm fin.data.dmem) st := by
   obtain ⟨_, _, S0⟩ := h.ran.site
@@ -172,7 +146,7 @@ theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt
   have hal : (addrOf Serial.lcpi0).toNat % 16 = 0 ∧ (addrOf Serial.lcpi1).toNat % 16 = 0 :=
     ⟨(hK.keep.env.1.runRo _ List.mem_cons_self).2.2, (hK.keep.env.1.runRo _ (.tail _ List.mem_cons_self)).2.2⟩
   have E := entryFacts he hks hpl S0.ctx.topoNw hc h.ran.base.sofar hal
-  exact finish_frame L hp E h hlk hob hr hm hz
+  exact finish_frame L hp E h hlk hob hr hm hsi hz
 
 end
 
