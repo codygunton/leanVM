@@ -64,8 +64,8 @@ structure MemBack [Host] (c : Ctx) (σ σ' : RtState) (hm hm' : MemHdrs) (x x' :
     (tb tb' : Option GPowHdr) (rest : List Region) (d d' : DataMem) : Prop where
   after : Sofar c σ' (rest ++ hm'.blocks x') tb' d'
   held : MemHeld σ' d' c.ma hm' x' tb'
-  site : RunEnv c σ tb d → SiteAt c σ tb (hm.blocks x ++ rest) d →
-    SiteAt c σ' tb' (rest ++ hm'.blocks x') d'
+  site : RunEnv c σ tb d → SiteIn c σ tb (hm.blocks x ++ rest) d →
+    SiteIn c σ' tb' (rest ++ hm'.blocks x') d'
   kept : KeptOff (fun p ↦ σ.own p ∨ InRegions (hm.blocks x) p) d d'
   quiet : ∀ p, MemQuiet c σ tb hm x d p → d'.get? p = d.get? p ∧ Good σ' d' p ∧ ¬ TableMem tb' p ∧
     ∀ b ∈ σ'.live, InRange b.1 b.2 p → b ∈ σ.live ∧ b ∉ hm.blocks x

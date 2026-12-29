@@ -20,8 +20,8 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 
 /-- **The pool's state**, with no fact about the call's frame: set up, or cold, and `IN_TASK` clear. -/
 structure PoolRest [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop where
-  pool : (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0) ∨
-    ∃ I off line, ColdSite I c σ (c.σ0.tls 0) off line d ∧ ColdOff I c (c.σ0.tls 0) line tb lv
+  pool : (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0 ∧ PoolHeld c P σ l d) ∨
+    ∃ I off line, ColdSite I c σ (c.σ0.tls 0) off line d ∧ ColdOff I c (c.σ0.tls 0) line tb lv ∧ ColdWrites c off line
   clear : WordAt d (itOf c) 1 0
 
 end
@@ -43,12 +43,12 @@ theorem PoolRest.step (h : PoolRest c σ tb lv d) (hL : Layout c) (so : Sofar c 
     PoolRest c σ' tb' lv' d' := by
   have hO := hL.objs_noWrap
   refine ⟨?_, ?_⟩
-  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff⟩
-    · exact .inl ⟨P, l, hP.step so H so' hO hlv htb, h0⟩
-    · exact .inr ⟨I, off, line, hC.step hoff H so' hlv hL.hole fun q hq ↦
-        (htb q hq).imp_right fun ⟨_, _, hin, hs⟩ ↦ hs q hin⟩
-  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff⟩
-    · have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0
+  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
+    · exact .inl ⟨P, l, hP.step so H so' hO hlv htb, h0.1, h0.2.step hP so H⟩
+    · have h2 := hC.step hoff H so' hlv hL.hole fun q hq ↦ (htb q hq).imp_right fun ⟨_, _, hin, hs⟩ ↦ hs q hin
+      exact .inr ⟨I, off, line, h2.1, h2.2, hl⟩
+  · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, -⟩
+    · have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0.1
       exact h.clear.of_agree fun i hi ↦ (H.needed hP so (.inl (.inr (.inl (e ▸ inRange_ofLt hi))))).1
     · refine h.clear.of_agree fun i hi ↦ H.same _ fun h' ↦ ?_
       have hB : ColdByte I (c.σ0.tls 0) line (itOf c + BitVec.ofNat 64 i) := .inl ⟨_, hC.it_region, inRange_ofLt hi⟩

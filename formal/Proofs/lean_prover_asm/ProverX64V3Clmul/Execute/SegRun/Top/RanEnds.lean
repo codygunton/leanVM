@@ -38,14 +38,15 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Na
 theorem ran_ends (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c)
     (hpre : EntryPre c) (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (hdc : DispatchCounts c)
     (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : LinksBy s)
-    (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → c.pin ob) :
+    (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → c.pin ob)
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
-        SiteAt c σ' tb' (bl' ++ own') st'.data.dmem ∧
+        SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob) ∨
       (Failed c p n yp ∧ AtRet c st') ∨
       FailStop (Failed c p n yp) st') st := by
-  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk hpin).bind fun st1 h1 ↦ ?_
+  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk hpin hsi).bind fun st1 h1 ↦ ?_
   rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | h1
   · exact .done _ (.inr (.inr h1))
   · exact (hF.run hp E.layout hpre L.free L.memcpy hdrop hdc).mono fun _ h2 ↦ .inr (.inl ⟨hF.failed, h2⟩)

@@ -177,7 +177,7 @@ omit [Host] in
 /-- At least one group when the map has entries. -/
 theorem grp_first (he2 : Entry2 c nc hs ctrl N) (hne : hs ≠ []) : 16 * 0 + 16 ≤ N := by
   have h1 := fullPos_length_le (d := c.m0.dmem) (ctrl := ctrl) (N := N)
-  rw [he2.count] at h1
+  have h3 := he2.count
   have h2 : hs.length ≠ 0 := fun h => hne (List.eq_nil_of_length_eq_zero h)
   have := he2.nmod
   omega

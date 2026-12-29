@@ -123,7 +123,7 @@ def CountsSpec [Host] (c : Ctx) : Prop :=
     ob.toNat + outBytes * L < 2 ^ 64 → CountsOff d ob L obl fx
 
 /-- **`finish`'s head's site**: `IN_TASK` (at `it`) clear, it and `TOPOLOGY` off the frame and each other
-(`SiteAt.fin`, from the pool's site). -/
+(`SiteIn.fin`, from the pool's site). -/
 structure FinSite [Host] (c : Ctx) (it : BitVec 64) (d : DataMem) : Prop where
   frameTopo : Apart (c.R - 8#64) 2456 (addrOf topologyLabel) topoBytes
   frameIt : Apart (c.R - 8#64) 2456 it 1
@@ -236,10 +236,10 @@ variable [Host] {c : Ctx} {σ : RtState} {tb : Option GPowHdr} {s t yp : WalkSta
   {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
   {st : MachineState}
 
-/-- **`finish`'s head's site**, from the pool's (`SiteAt`): the statics and `IN_TASK` are off the call's stack. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteAt.fin {lv : List Region} {d : DataMem} {it : BitVec 64}
-    (h : SiteAt c σ tb lv d) (so : Sofar c σ lv tb d) (hsl : HeadSlots c it d) : FinSite c it d := by
-  obtain ⟨P, l, h⟩ := h
+/-- **`finish`'s head's site**, from the pool's (`SiteIn`): the statics and `IN_TASK` are off the call's stack. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteIn.fin {lv : List Region} {d : DataMem} {it : BitVec 64}
+    (h : SiteIn c σ tb lv d) (so : Sofar c σ lv tb d) (hsl : HeadSlots c it d) : FinSite c it d := by
+  obtain ⟨P, l, h, -⟩ := h
   obtain rfl : it = (site c P σ l d).it := BitVec.eq_of_toNat_eq (hsl.inTask.2.symm.trans h.inTask.2)
   have stk : ∀ {q}, InRange (c.R - 8#64) 2456 q → Pool.FinishCall.stk c.R (c.S + WalkMem.walkFrame) q := fun hq ↦
     (stk_iff c d _).2 (so.frame_stack hq)
@@ -375,7 +375,7 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
         MergeHead c s t yp p n (j + 1) es' bl own σ tb st') ∨
       (j + 1 = segmentCount n c.threads ∧ AtFin c s t yp p n es' bl own σ tb st' ∧
-        SiteAt c σ tb (bl ++ own) st'.data.dmem ∧ ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob)) st := by
+        SiteIn c σ tb (bl ++ own) st'.data.dmem ∧ ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob)) st := by
   have h := hO.at'
   have hso := h.base.sofar
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model

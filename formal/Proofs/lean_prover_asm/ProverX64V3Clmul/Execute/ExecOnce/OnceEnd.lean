@@ -46,14 +46,14 @@ abbrev callOf (rt : Runtime) (S : Nat) (σ : RtState) (p : ProverAsm.Model.Shim.
 `walk::<Mem>`, `s` the walk's state, `pb` the plan's buffers; at `segments::run`, `D` of the
 callee's blocks, and the precondition for each write set in `W`. -/
 def EndAt [Host] (rt : Runtime) (c : Call) (plan : Plan) (pr : LeanVM.Semantics.LeanIsaProgram)
-    (s : WalkState ProverAsm.Model.Hints.GPow) (W : BitVec 64 → Prop) (D : List Region → Prop) (S T k ke ks : Nat) (seg : Bool) (r : RtState)
+    (s : WalkState ProverAsm.Model.Hints.GPow) (W : BitVec 64 → Prop) (D : (BitVec 64 → Prop) → List Region → Prop) (S T k ke ks : Nat) (seg : Bool) (r : RtState)
     (t : Option Hints.GPowHdr) (st : MachineState) : Prop :=
   (rspOf st.data = c.fr.base ∧ reg st.data .rdi = c.fr.base + 216#64 ∧ reg st.data .rsi = c.fr.base + 600#64 ∧
     reg st.data .rdx = c.fr.base + 1496#64 ∧ reg st.data .rcx = c.fr.base + 808#64 ∧ reg st.data .r8 = c.vec) ∧
   NoWrap (reg st.data .rsi) 48 ∧ ∃ pb bl : List Region, (∀ b ∈ pb, b ∈ r.live ∧ b ∉ bl) ∧
     if seg then
       st.pc = Host.addrOf ks ∧ retOf st.data = Host.addrOf (k + 1230) ∧
-        (∀ W' : BitVec 64 → Prop, (∀ q, W' q → W q) → SegRunPre (fixedKit (eoReads c pb) rowsHeld) (topoEnv W') rt S r plan pr T s [] bl t st.data) ∧ D bl
+        (∀ W' : BitVec 64 → Prop, (∀ q, W' q → W q) → SegRunPre (fixedKit (eoReads c pb) rowsHeld) (topoEnv W') rt S r plan pr T s [] bl t st.data) ∧ D (eoReads c pb) bl
     else
       st.pc = Host.addrOf ke ∧ retOf st.data = Host.addrOf (k + 1250) ∧ reg st.data .r9 = c.fr.base + 88#64 ∧
         WalkMemPre (fixedKit (eoReads c pb) rowsHeld) rt (S + 2448) r plan pr s [] .never bl t st.data
@@ -116,7 +116,7 @@ private theorem walkMem_at (h : Placed ExecuteMem.code ke) :
 
 /-- **`RealCall` in the caller's terms**, for the places `ks`, `ke` of the two callees' labels. -/
 theorem endAt_of {c c' : Call} {cp : Compiled} {wit : List (String × List (List E))}
-    {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {W : BitVec 64 → Prop} {D : List Region → Prop} {t : Option Hints.GPowHdr} {T : Nat}
+    {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {W : BitVec 64 → Prop} {D : (BitVec 64 → Prop) → List Region → Prop} {t : Option Hints.GPowHdr} {T : Nat}
     {Hq : BitVec 64 → Prop}
     {st : MachineState} (ls : Kraken.label! segRunLabel = Host.addrOf ks)
     (le : Kraken.label! ExecuteMem.entryLabel = Host.addrOf ke) (hf : c'.fr.base = c.fr.base)
@@ -177,6 +177,7 @@ theorem seed_end (hpl : Placed code k) (hke : Placed ExecuteMem.code ke)
     (htls : TlsGetAddrSpec rt (S + segRunFrame) tb) (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame))
     (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
+      ExecuteOncePre (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x p bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms m.dmem σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) p { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),

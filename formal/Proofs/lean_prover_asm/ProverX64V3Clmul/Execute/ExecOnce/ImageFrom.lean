@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.EntryFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PartsShared
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.State
 public import ProverX64V3Clmul.Execute.ExecOnce.Disp
+public import ProverX64V3Clmul.Execute.ExecOnce.EnvSteps
 public import ProverAsm.Contract.Prove.ColdStatics
 public import ProverAsm.Contract.Prove.ColdTopology
 public import ProverAsm.Contract.Prove.ImageProject
@@ -25,15 +26,24 @@ import all Init.Data.Repr
 `ExecLoaded` is the one fact of the linked and loaded library that `execute_once` and its callees take. It is a proof-side interface: the image
 `execImage` is loaded at the entry of `prove`. `execImage` is `proveImage` (`ImageLists.lean`) with `execOnly`: the objects that the executor reads
 and that those lists do not have (the strings and templates of its errors, the hints' names, the Keccak cells, the vtables of the trace's jobs, one
-group of the hash tables). Its suppliers:
+group of the hash tables). Its suppliers (P.02, P.03: the checked
+ELF file and its load, `verifyX64Elf`'s accepted layout, the bias and the captured bindings), or OPEN where none proves it for a process yet:
 
-- `link` (addresses, alignments, apartness): P.03, the symbol placement and the loader's bias;
-- `file`, `mapped` (the file's bytes): P.03, the checked image;
-- `loader` (GOT, `tls_index`, `DTPOFF`): P.03, the captured bindings;
-- `off` (the read-only bytes are none of the heap's and none that the run may write): P.03's mapping with the entry's contract;
-- `hole`: the entry's precondition (`EntryPre`'s clause `HoleUnmapped`);
-- `tableAt`, `tablePos` (`TABLE` at a multiple of 8, not at 0): P.03, the symbol's address and the bias;
-- `code` (the five bodies of the segment workers, E40): P.02 and P.03, the checked placement.
+| field | supplier |
+| --- | --- |
+| `link.link` | P.03: the accepted layout and the bias (alignments, no wrap, apartness) |
+| the same for the `tls_index` labels | P.02: the layout's extension, which chooses their places: the process has none, its accesses are relaxed |
+| `link.cells…` | P.03: the thread-locals' offsets in the layout; for the block at `tb`, the captured thread pointer |
+| `link.path` | P.03: the accepted layout |
+| `file`, `mapped` | P.03 for the file's bytes. OPEN: that memory at `prove`'s entry still holds them (P.03's `Observed`, no capture at that point yet) |
+| `loader.got`, `.weak`, `.cxa`, `.scratch` | P.03: the captured bias and bindings, at the process's start; to `prove`'s entry as for `file` |
+| `loader.tls` | P.02: the extension's words (its `joint_memory`), with the proposal H4 there. OPEN until that is accepted |
+| `off` | OPEN: the entry's contract for `σ0` and `Z`; the layout says nothing of the runtime |
+| `hole` | the entry's precondition (`EntryPre`'s clause `HoleUnmapped`) |
+| `tableAt`, `tablePos` | P.03: `TABLE`'s address, evaluated on the accepted layout (the checker asks alignment 1), at a page-aligned base (E39) |
+| `code` | P.02: the five functions are in the checked specification (E40) |
+
+P.02 and P.03 are proved at another base than this file, and not yet for `execImage`.
 
 The rest is derived here. `Cov r`: the region `r` is in one of the image's read-only objects, which `covered` decides by the lists.
 `SegConsts`, `OnceConsts`, `LoopConsts` and `PlanConsts`: the places from `Cov`, the bytes and alignments from the same lists.
@@ -67,6 +77,7 @@ def execOnly : Image where
     (popLengthLabel, 0, [9, 119, 105, 116, 110, 101, 115, 115, 32, 96, 192, 8, 96, 32, 101, 110, 116, 114, 121, 32, 192, 7, 32, 104, 111, 108, 100,
       115, 32, 192, 25, 32, 118, 97, 108, 117, 101, 115, 44, 32, 116, 104, 101, 32, 100, 101, 115, 116, 105, 110, 97, 116, 105, 111, 110, 32, 192, 0]),
     (twiceTemplateLabel, 0, twiceTemplateBytes), (HashTable.linksPoolLabel, 0, List.replicate 16 HashTable.ctrlDeleted),
+    (profKeyLabel, 0, [68, 66, 71, 95, 80, 82, 79, 70]),
     (WalkMem.cellPartsLabel, 0, ProverAsm.Model.Execute.keccakCells.flatMap fun c ↦ wordLE c.1 ++ wordLE c.2),
     (WalkMem.zeroWordLabel, 0, List.replicate 24 0), (SegRun.segWorkerVt, 0, wordLE 0 ++ wordLE 8 ++ wordLE 8),
     (strWriteVtLabel, 8, wordLE 24 ++ wordLE 8)]
@@ -180,14 +191,20 @@ theorem cov_run : ∀ r ∈ (ProverAsm.Statement.tableRegions runRoData : List R
   obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hr
   exact cov_label ((show ∀ t ∈ runRoData, covered execImage t.1 0 t.2.length = true by decide +kernel) t ht)
 
+theorem cov_append : ∀ r ∈ (appendRoRegions : List Region), Cov r := by
+  unfold appendRoRegions
+  simp only [List.forall_mem_append, List.forall_mem_map, List.forall_mem_cons]
+  exact ⟨fun v hv ↦ cov_of ((show ∀ v ∈ appendVts, covered execImage v.1 vtableCall 8 = true by decide +kernel) v hv), cov_label (by decide +kernel),
+    fun _ h ↦ absurd h List.not_mem_nil⟩
+
+theorem cov_args : ∀ q ∈ SegRun.Args.argsConsts, Cov (addrOf q.1, 16) := fun q hq ↦
+  cov_label ((show ∀ q ∈ SegRun.Args.argsConsts, covered execImage q.1 0 16 = true by decide +kernel) q hq)
+
 theorem cov_segRo : ∀ r ∈ (segRunRoRegions : List Region), Cov r := by
-  unfold segRunRoRegions appendRoRegions
+  unfold segRunRoRegions
   simp only [List.forall_mem_append, List.forall_mem_map, List.forall_mem_cons]
   exact ⟨⟨cov_label (by decide +kernel), cov_label (by decide +kernel), cov_label (by decide +kernel), cov_of (by decide +kernel), cov_of (by decide +kernel),
-    cov_label (by decide +kernel), cov_label (by decide +kernel), cov_label (by decide +kernel), fun _ h ↦ absurd h List.not_mem_nil⟩,
-    ⟨fun v hv ↦ cov_of ((show ∀ v ∈ appendVts, covered execImage v.1 vtableCall 8 = true by decide +kernel) v hv), cov_label (by decide +kernel),
-      fun _ h ↦ absurd h List.not_mem_nil⟩,
-    fun q hq ↦ cov_label ((show ∀ q ∈ SegRun.Args.argsConsts, covered execImage q.1 0 16 = true by decide +kernel) q hq)⟩
+    cov_label (by decide +kernel), cov_label (by decide +kernel), cov_label (by decide +kernel), fun _ h ↦ absurd h List.not_mem_nil⟩, cov_append, cov_args⟩
 
 theorem cov_pool : ∀ r ∈ (SegWalk.segPoolRegions : List Region), Cov r := by
   have tab : ∀ {ps : List (Label × List UInt8)}, (∀ p ∈ ps, covered execImage p.1 0 p.2.length = true) →
@@ -529,7 +546,7 @@ theorem ExecLoaded.seg (h : ExecLoaded Z σ0 m0 tb off) : SegConsts Z σ0 m0 whe
   mapped r hr := (h.place (cov_segImage r hr)).1
   noWrap r hr := (cov_segImage r hr).noWrap h.link
   off r hr := (h.place (cov_segImage r hr)).2
-  got r hr := (cov_segImage r (List.mem_append_right _ hr)).got h.link
+  got r hr := (cov_segImage r hr).got h.link
   image := h.segImage
 
 /-- **The caller's `Vec<Lanes>` is none of the image's** (`hvi` of `seed_run`): the run may write it. -/

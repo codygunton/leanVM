@@ -53,8 +53,8 @@ theorem heldW_kept : ∀ r ∈ heldW, ∀ i < r.2, FinKept (r.1 + i) ∧ ¬ (16 
 theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
     (K : FinCut c P σ l0 st.data.dmem bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs nn hd) (al : RowsAligned st.data.dmem (c.ra + 48#64))
     (E : FinEndAt c (finG c P σ l0 st.data.dmem obl fx z) sb obl σ1 l1 m1 σ2 l2 m2 b σ' pp m d1 dS hh σE l st'.data.dmem)
-    (I : FinInput c P σ l0 tb st.data.dmem) (hLy : Layout c) (hdc : DispatchCounts c) (hat : AtR c.k 4690 c.R st') :
-    ∃ es2 bl' own', DropsDone c s t yp p n es2 bl' own' σE tb st' ∧ SiteAt c σE tb (bl' ++ own') st'.data.dmem := by
+    (I : FinInput c P σ l0 tb st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (hLy : Layout c) (hdc : DispatchCounts c) (hat : AtR c.k 4690 c.R st') :
+    ∃ es2 bl' own', DropsDone c s t yp p n es2 bl' own' σE tb st' ∧ SiteIn c σE tb (bl' ++ own') st'.data.dmem := by
   obtain ⟨s', gs, w, R⟩ := h.ran K
   obtain ⟨rows, rh', H⟩ := h.finHeld K al E R
   have L := E.finLeft
@@ -205,9 +205,9 @@ theorem AtFin.dropsDone (h : AtFin c s t yp p n es' bl own σ tb st)
     rw [ecap]
     exact K.wCap
   have owns : ∀ b0 ∈ own', b0 ∈ σE.live := fun b0 hb ↦ hso.live_of_lv (List.mem_append_left _ hb)
-  have site : SiteAt c σE tb ((hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own') st'.data.dmem :=
-    ⟨P, l0, K.site_end L I.env hso2 fun b0 hb hl ↦ (List.mem_append.1 hb).elim
-      (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1⟩
+  have site : SiteIn c σE tb ((hm.blocks (gless w.1) ++ hs.block 40 ++ hc0.block 4 ++ rowSetBlocks rh' ++ hh.block lanesBytes) ++ own') st'.data.dmem :=
+    ⟨P, l0, K.site_end L I.env hso2 (fun b0 hb hl ↦ (List.mem_append.1 hb).elim
+      (fun h ↦ List.mem_append_left _ ((nbOld b0 h).resolve_right fun h0 ↦ h0 hl)) fun h ↦ List.mem_append_right _ ((memO b0).1 h).1), ⟨S0.fit, FinCut.siteW_end L S0.wr⟩⟩
   refine ⟨es', _, own', ⟨hpass, hpassE, segFinish w gs, rows.map (·.emit), ?_, hdisp, s', gs, rows, R.run, H.segRows, rfl⟩, site⟩
   exact
     { base := base
@@ -230,7 +230,7 @@ start (`DropsDone`, 4690) with the dispatch merged, and the pool ready for the n
 The premises: `S` is the pool at the cut; `I` the call's environment there (INPUT facts, `FinInput`); `hz` the callees' stacks; the placed code; the drain's
 claims and the C library's contracts. -/
 theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
-    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
+    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
     {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
     (hpA : NativeRustcX64.Placed Execute.RowSetAppend.code ka) (hpD : NativeRustcX64.Placed Execute.TraceRowsClosure0.code kd)
@@ -243,7 +243,7 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
     (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0)) (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf)
     (hSf : Sf + 80 ≤ z.Sap) :
     Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
-      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteAt c σ' tb' (bl' ++ own') st'.data.dmem) st := by
+      ∃ es2 bl' own' σ' tb', DropsDone c s t yp p n es2 bl' own' σ' tb' st' ∧ SiteIn c σ' tb' (bl' ++ own') st'.data.dmem) st := by
   have hdc := Leave.dispatchCounts_of_entry hpre
   obtain ⟨obl, fx, sb, rh, Nr, hk, nk, hc, hl, X, N, pcs, nn, hd', K, al⟩ := h.finCut (EntryPre.held hpre) S hz
   have hF := K.finPre
@@ -268,7 +268,7 @@ theorem AtFin.finish_drops (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : 
       left := by rw [FinG.dropped_holed]; exact a5
       rt := a6
       hole := hole }
-  obtain ⟨es2, bl', own', D⟩ := h.dropsDone K al E I hLy hdc a4
+  obtain ⟨es2, bl', own', D⟩ := h.dropsDone K al E I S0 hLy hdc a4
   exact .done _ (.inr ⟨es2, bl', own', σE, tb, D⟩)
 
 end

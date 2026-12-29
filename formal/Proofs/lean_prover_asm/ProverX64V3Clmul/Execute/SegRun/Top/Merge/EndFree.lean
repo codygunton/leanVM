@@ -61,7 +61,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
 theorem end_env (hL : Layout c) (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hv : VecHdrAt st.data.dmem c.ra h m)
     (hb : h.block 40 ⊆ bl) (hk : Kept st.data.dmem d') (hag : ∀ q, ¬ RunEndW c h m q →
       d'.get? q = st.data.dmem.get? q) :
-    Sofar c σ (bl ++ own ++ ab) tb d' ∧ SiteAt c σ tb (bl ++ own ++ ab) d' ∧ RunEnv c σ tb d' ∧ ArgsEnv c σ d' ∧
+    Sofar c σ (bl ++ own ++ ab) tb d' ∧ SiteIn c σ tb (bl ++ own ++ ab) d' ∧ RunEnv c σ tb d' ∧ ArgsEnv c σ d' ∧
       ∀ q, RoByte c q → d'.get? q = st.data.dmem.get? q := by
   have hso := hE.base.sofar
   have hW : ∀ q, RunEndW c h m q → Wable c (bl ++ own ++ ab) q := fun q ↦
@@ -95,11 +95,11 @@ theorem end_env (hL : Layout c) (hE : MergeEnv c i s t yp p n bl own ab σ tb st
 
 /-- **After `end`'s free** (`Drops`): the call, the environments, the objects and the bytes the merge asks for. -/
 theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own ++ ab) tb d)
-    (hsite : SiteAt c σ tb (bl ++ own ++ ab) d) (henv : RunEnv c σ tb d)
+    (hsite : SiteIn c σ tb (bl ++ own ++ ab) d) (henv : RunEnv c σ tb d)
     (hargs : ArgsEnv c σ d) {w : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     (ho : ObjsHeld c σ tb d w es bl) (hlv : ∀ b ∈ own ++ ab, b ∈ σ.live ∧ 0 < b.2)
     (hdj : Disjoint (bl ++ own ++ ab)) (hbs : ∀ b, b ∈ bs ↔ b ∈ ab) (D : Drops c [] σ d bs σ' d') :
-    Sofar c σ' (bl ++ own) tb d' ∧ SiteAt c σ' tb (bl ++ own) d' ∧ RunEnv c σ' tb d' ∧ ArgsEnv c σ' d' ∧ ObjsHeld c σ' tb d' w es bl ∧
+    Sofar c σ' (bl ++ own) tb d' ∧ SiteIn c σ' tb (bl ++ own) d' ∧ RunEnv c σ' tb d' ∧ ArgsEnv c σ' d' ∧ ObjsHeld c σ' tb d' w es bl ∧
       (∀ b ∈ own, b ∈ σ'.live) ∧
       ∀ q, InRange c.R 2448 q ∨ InRegions own q ∨ RoByte c q ∨ InRange c.ra runBytes q → d'.get? q = d.get? q := by
   have hsub : ∀ b ∈ bs, b ∈ bl ++ own ++ ab := fun b hb ↦ List.mem_append_right _ ((hbs b).mp hb)
@@ -201,7 +201,7 @@ theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : Pass
       (g.1, taken (midSeg w.1 g (lastOf j gs.length)), g.2.2) st.data.dmem)
     (hmg : segMerge w g p (bnd n c.threads j) (lastOf j gs.length) = some w') {st' : MachineState}
     (hpc : st'.pc = Host.addrOf (c.k + 3620)) (hrsp : rspOf st'.data = c.R) (hdf : st'.data.df = false)
-    (hso : Sofar c σ' (bl ++ own) tb st'.data.dmem) (hsite : SiteAt c σ' tb (bl ++ own) st'.data.dmem)
+    (hso : Sofar c σ' (bl ++ own) tb st'.data.dmem) (hsite : SiteIn c σ' tb (bl ++ own) st'.data.dmem)
     (henv : RunEnv c σ' tb st'.data.dmem) (hargs : ArgsEnv c σ' st'.data.dmem)
     (hobj : ObjsHeld c σ' tb st'.data.dmem w' (c.es0 ++ es') bl) (hlive : ∀ b ∈ own, b ∈ σ'.live)
     (hfr : ∀ q, InRange c.R 2448 q → st'.data.dmem.get? q = st.data.dmem.get? q)

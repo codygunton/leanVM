@@ -168,9 +168,9 @@ theorem MergeEnv.memBack (hL : Layout c) (hK : KitImage c) {i i' : Nat} {st st' 
     · exact apart_of_inRange (show 0 < 2456 by decide) (hnw b hb').2 fun q h1 h2 ↦
         (hso'.live_safe (hlv b hb') h2).2 (hso'.frame_stack h1)
     · exact hso'.objsLive r (by simpa [objRegions] using hr') b (hlv b hb')
-  have hsite : SiteAt c σ' tb' (hm'.blocks x' ++ rs ++ own ++ ab) st'.data.dmem := by
+  have hsite : SiteIn c σ' tb' (hm'.blocks x' ++ rs ++ own ++ ab) st'.data.dmem := by
     have hso := hE.base.sofar
-    have h1 : SiteAt c σ tb (hm.blocks x ++ rs ++ own ++ ab) d1 :=
+    have h1 : SiteIn c σ tb (hm.blocks x ++ rs ++ own ++ ab) d1 :=
       hE.site.write hL hso (W := c.callStk) (fun _ h ↦ .inl (c.call_scratch h)) hs1 hk1 fun i hi ↦
         hs1 _ (hso.not_callStk (inRange_off (show 64 + i < 2448 by omega)))
     exact (hB.site henv1 (h1.sub fun b hb ↦ by simpa only [List.append_assoc] using hb)).sub fun b hb ↦ by

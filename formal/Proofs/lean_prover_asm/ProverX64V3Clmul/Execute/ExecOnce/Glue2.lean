@@ -44,7 +44,7 @@ structure HintMapAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat) : Prop where
   ctrlW : WordAt d (a + 72#64) 8 ctrl.toNat
   nmod : N % 16 = 0
-  count : (fullPos d ctrl N).length = hs.length
+  count : hs.length ≤ (fullPos d ctrl N).length
   al : hs ≠ [] → ctrl.toNat % 16 = 0
   bytes : hs ≠ [] → NoWrap ctrl N ∧ Mapped d ctrl N ∧ ReadsIn R ctrl N
   bkt : ∀ t (ht : t < hs.length),

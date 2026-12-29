@@ -176,6 +176,7 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
     (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame))
     (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ InRegions proveImage.fixed q) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (r : RtState) (t : Option Hints.GPowHdr)
@@ -205,7 +206,7 @@ theorem seed_run {wb : List Region} (hpl : Placed code k)
       exact keep _ fun hx ↦ hr9.2.2.2 j hj (.inr (.inl (.inl hx)))
     obtain ⟨hk, lq, ops, hS⟩ := entrySeg_blocks h2 hsp hv hO hCl hC hP hlive hvec (fun b hb ↦ ⟨(hwl b hb).1, hbuf ▸ (hwl b hb).2⟩) (hws V w keep)
     exact ⟨hk, wb, lq, ops, rfl, hS⟩
-  · obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
+  · obtain ⟨r, t, Hq, b1, b2⟩ := calls_real (m2 := { m with dmem := w }) hT (topoRo_of h2 hC fun _ h ↦ h) hC.got (fun q hq ↦ entryWr_heap h hq) hlive (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
       (imageHere_topo hD.img.here (by decide +kernel) hout fun q hq ↦ ((ExecVocab.Sh _).off h2.shared.1 q (ExecVocab.topology _ h2.shared.1 q hq)).1)
       (fun q hq ↦ (hD.img.fixed q hq).1) hvi a
     exact ⟨w, T, r, t, Hq, hout, hT, b1, h2.prog.2.2.symm.trans h.prog.2.2, h2, hlv, hlb, e ▸ b2⟩

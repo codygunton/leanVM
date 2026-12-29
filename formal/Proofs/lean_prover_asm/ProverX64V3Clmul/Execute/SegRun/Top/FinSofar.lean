@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 `FinCut.sofar`: from the cut where `finish` starts (`FinCut`) to the end of the outputs' drops (`FinLeft`), `Sofar` for the function's blocks that are
 no output's and the objects' new blocks. It is `Sofar.swapE`: `finish` gives back the objects' blocks and the outputs', and its pool writes at any time what
-the pool and its threads may write (`PoolB`).
+the pool and its threads may write (`SiteW`).
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -25,16 +25,10 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt TableStep tableNew)
 
 @[expose] public section
 
-/-- **The bytes that a dispatch of the call may write beside its job**, at the site `F`: with two threads or more the pool's memory, what its threads write at
-any time; the workers' scratches; `IN_TASK`. -/
-def PoolB [Kraken.Labels] (F : SiteG) (q : BitVec 64) : Prop :=
-  (2 ≤ F.T ∧ (PoolMem F.p F.wp F.T F.d q ∨ LateMem F.σ F.T F.tbs q)) ∨ (∃ i < F.T, InScratch (scratchCell (F.tbs i) F.off) (F.lines i) q) ∨ InRange F.it 1 q
-
-/-- **The pool's environment and what a dispatch writes** at memory `d`: the environment may write it, does not read it, and it is
-no byte of `TABLE` and no read-only byte. INPUT fact. Producer: the environment's instance for the prover's pool (`topoEnv W`, the set `W` fixed at the
-entry), as for each dispatch of the call. -/
+/-- **The call and what a dispatch writes** at memory `d`: the call may write it (`EnvW`), the environment does not read it, and it is
+no byte of `TABLE` and no read-only byte. Producer: `FinInput.of_site`. -/
 def EnvOk [Kraken.Labels] (c : Ctx) (W : BitVec 64 → Prop) (tb : Option GPowHdr) (d : DataMem) : Prop :=
-  ∀ q, W q → c.E.writes c.m0 q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt d) q ∧ ¬ RoByte c q
+  ∀ q, W q → EnvW c q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt d) q ∧ ¬ RoByte c q
 
 end
 
@@ -51,9 +45,9 @@ variable (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl X N pcs 
 include K
 
 omit K in
-/-- What `finish` may write of the pool's is `PoolB`. -/
-theorem poolW {q : BitVec 64} (hq : (finG c P σ l d obl fx z).PoolW q) : PoolB (Top.site c P σ l d) q :=
-  hq.imp_right .inl
+/-- What `finish` may write of the pool's is `SiteW`. -/
+theorem poolW {q : BitVec 64} (hq : (finG c P σ l d obl fx z).PoolW q) : SiteW (Top.site c P σ l d) q :=
+  .inr hq
 
 /-- **The regions `rs0`**: the `RowSet`'s header and `steps`', objects of the caller; `IN_TASK`; the `RowSet`'s blocks, `steps`' and the outputs'. -/
 theorem rs0_blocks {r : Region} (hr : r ∈ (finG c P σ l d obl fx z).rs0) :
@@ -121,7 +115,7 @@ theorem mine {q : BitVec 64} (hq : (finG c P σ l d obl fx z).Mine q) : (σ.own 
     · exact .inr (.inr hin)
 
 /-- **A byte of `TABLE`** is one that `finish` does not write. -/
-theorem table_same (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d) {q : BitVec 64} (hq : TableMem tb q) : ¬ (finG c P σ l d obl fx z).Wrote q := by
+theorem table_same (hE : EnvOk c (SiteW (Top.site c P σ l d)) tb d) {q : BitVec 64} (hq : TableMem tb q) : ¬ (finG c P σ l d obl fx z).Wrote q := by
   have hQ := K.site.table q hq
   have hw : ¬ Wable c (bl ++ own) q := fun h ↦ (K.so.wOk q h).2.1 hq
   have lv : ∀ {b}, b ∈ bl ++ own → ¬ InRange b.1 b.2 q := fun hb hin ↦ hw (.inr ⟨_, List.mem_append_right _ hb, hin⟩)
@@ -144,7 +138,7 @@ include L hrt
 
 omit hrt in
 /-- **`TABLE` after `finish`.** -/
-theorem table (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d) (hT : DlogTableAt σ d tb) : DlogTableAt σE d' tb := by
+theorem table (hE : EnvOk c (SiteW (Top.site c P σ l d)) tb d) (hT : DlogTableAt σ d tb) : DlogTableAt σE d' tb := by
   have hN : ∀ {q}, TableMem tb q → ¬ (finG c P σ l d obl fx z).Mine q := fun hq h ↦ K.table_same hE hq (.inl h)
   refine WalkMem.DlogTableAt.of_rt (Hints.DlogTableAt.of_agree hT fun q hq ↦ L.same q (K.table_same hE hq)) (fun q ⟨r, hr, hin⟩ ↦ ?_) ?_
   · rw [List.mem_singleton] at hr
@@ -179,7 +173,7 @@ theorem handed {b : Region} (hb : b ∈ σE.live) (hn : b ∉ σ.live) :
   · exact (K.so.live_safe (K.so.live_of_lv (K.obs_own hb')) h).2 hs
 
 /-- **`Sofar` after `finish`**: for the function's blocks that no output owns (`own'`, the outputs' array among them), and the objects' blocks `nb`, each of them an old one or new. -/
-theorem sofar (hLy : Layout c) (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d)
+theorem sofar (hLy : Layout c) (hE : EnvOk c (SiteW (Top.site c P σ l d)) tb d)
     (hole : ∀ p, InHole p → (d.get? p).isNone → (d'.get? p).isNone)
     (hown : ∀ b, b ∈ own' ↔ b ∈ own ∧ b ∉ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) (hnd : Disjoint nb) (hnl : ∀ b ∈ nb, b ∈ σE.live)
     (hnb : ∀ b ∈ nb, b ∈ bl ∨ b ∉ σ.live) : Sofar c σE (own' ++ nb) tb d' := by
@@ -204,10 +198,10 @@ theorem sofar (hLy : Layout c) (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d)
   have wab : ∀ {q}, Wable c (bl ++ own) q → Wable c ((bl ++ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) ++ own') q := fun h ↦
     h.imp_right fun ⟨r, hr, hin⟩ ↦ ⟨r, (List.mem_append.1 hr).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ ((mem r).2 h), hin⟩
   have hdrW : ∀ {q}, InRange c.la 24 q ∨ InRange (Top.site c P σ l d).it 1 q ∨ InRange (c.ra + 48#64) 192 q →
-      Wable c (bl ++ own) q ∨ PoolB (Top.site c P σ l d) q := fun h ↦ by
+      Wable c (bl ++ own) q ∨ SiteW (Top.site c P σ l d) q := fun h ↦ by
     rcases h with h | h | h
     · exact .inl (.inr ⟨_, List.mem_append_left _ (la_obj c), h⟩)
-    · exact .inr (.inr (.inr h))
+    · exact .inr (.inl h)
     · exact .inl (.inr ⟨_, List.mem_append_left _ (ra_obj c), rows_ra h⟩)
   have la : LiveApart σE d' := hrt.2.1
   have own1 : ∀ q, σE.own q → σ.own q ∨ (d.get? q).isNone ∨ InRegions (bl ++ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) q := fun q hq ↦ by
@@ -222,7 +216,7 @@ theorem sofar (hLy : Layout c) (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d)
         · exact .inr (.inr ⟨b, hb, h⟩)
     · exact absurd hq (L.off q hM).2.1
   refine so'.swapE hLy (m := c.virt d) (m' := c.virt d') (S' := c.S + segRunFrame) rfl (fun _ h ↦ h) (fun _ h ↦ h)
-    (G := fun q ↦ Wable c ((bl ++ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) ++ own') q ∨ TableMem tb q ∨ PoolB (Top.site c P σ l d) q) (fun _ h ↦ h)
+    (G := fun q ↦ Wable c ((bl ++ (List.range (wordOf d (c.R + 16#64) 8)).flatMap obl) ++ own') q ∨ TableMem tb q ∨ SiteW (Top.site c P σ l d) q) (fun _ h ↦ h)
     (fun q hq ↦ (hE q hq).1) (fun q hq ↦ (hE q hq).2.2.1) (fun q hr hq ↦ (hE q hq).2.2.2 hr) htb0 (fun b hb hb' ↦ ?_) (fun _ ↦ rfl) (K.table L hE hT)
     (fun q hq ↦ so.tabReads q hq) ⟨⟨fun _ _ ↦ rfl, fun q hq hm ↦ ?_⟩, hrt.1, hrt.2.1, fun q hq ↦ ?_, fun q hq ↦ ?_, hrt.2.2, L.threads⟩ own1 hole
     ?_ (fun b hb ↦ ?_) (fun b hb hn ↦ ?_) (fun b hb ↦ ?_) (fun b hb ↦ ?_)
@@ -245,7 +239,7 @@ theorem sofar (hLy : Layout c) (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d)
     obtain ⟨n2, hq⟩ := not_or.1 hq
     obtain ⟨n3, n4⟩ := not_or.1 hq
     have nw : ¬ Wable c (bl ++ own) q := fun h ↦ n3 (.inl (wab h))
-    have np : ¬ PoolB (Top.site c P σ l d) q := fun h ↦ n3 (.inr (.inr h))
+    have np : ¬ SiteW (Top.site c P σ l d) q := fun h ↦ n3 (.inr (.inr h))
     by_cases hs : scratchRet c.m0 (c.S + segRunFrame) q
     · -- the call's return address
       obtain ⟨o, ho, rfl⟩ : ∃ o < 8, q = c.R + BitVec.ofNat 64 (2440 + o) := by

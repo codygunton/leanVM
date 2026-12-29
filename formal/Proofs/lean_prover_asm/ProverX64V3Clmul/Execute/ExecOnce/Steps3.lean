@@ -512,7 +512,7 @@ theorem item_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
     have hcnt : ((fullPos c.m0.dmem ctrl N).filter (· < 16 * (G + 1))).length = t :=
       (iter_grp hL.j0Le hnone).trans hL.tEq.symm
     have hnext : 16 * (G + 1) + 16 ≤ N :=
-      grp_next_in he2.nmod (by rw [hcnt, he2.count]; exact htl)
+      grp_next_in he2.nmod (by rw [hcnt]; exact Nat.lt_of_lt_of_le htl he2.count)
     have hpc' : st'.pc = Host.addrOf (k + grp.i) := hpc
     have hW := edgeOk2_within hk1
     have hkm : c.fr.Keeps st'.data := hA.kept.trans (hm.kept_ro hA.wf)
@@ -599,7 +599,7 @@ theorem grp_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
     have hcnt : ((fullPos c.m0.dmem ctrl N).filter (· < 16 * (G + 1 + 1))).length = t := by
       rw [iter_grp (Nat.zero_le _) hnone, hL.tEq, show 16 * (G + 1) + 0 = 16 * G + 16 by ring]
     have hnext' : 16 * (G + 1 + 1) + 16 ≤ N :=
-      grp_next_in he2.nmod (by rw [hcnt, he2.count]; exact htl)
+      grp_next_in he2.nmod (by rw [hcnt]; exact Nat.lt_of_lt_of_le htl he2.count)
     have hpc' : st'.pc = Host.addrOf (k + grp.i) := hpc
     have hW := edgeOk2_within hk0
     have hkm : c.fr.Keeps st'.data := hA.kept.trans (hm.kept_ro hA.wf)

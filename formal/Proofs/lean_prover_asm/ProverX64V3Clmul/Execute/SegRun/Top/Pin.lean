@@ -133,6 +133,11 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Merge.AtRan.pinned (h : AtRan
   obtain ⟨it, hs⟩ := hR.slots
   exact ⟨⟨hR.base.pinned, ⟨v, hv.pinned, e⟩, hR.passE.pinned, ⟨P, l, S.pinned⟩, ⟨it, hs.pinned⟩, hR.ran, hR.ownLive⟩, hbx, ⟨ob, pg, obl, hS, hK.pinned, hC⟩, hcb⟩
 
+/-- The pool at a cut of the merge does not read `pin`. -/
+theorem SiteIn.pinned (h : SiteIn c σ tb lv d) : SiteIn (c.pinned f) σ tb lv d :=
+  have ⟨P, l, S, F⟩ := h
+  ⟨P, l, S.pinned, F.fit, F.wr⟩
+
 /-- **`AtFin` does not read `pin`.** -/
 theorem AtFin.unpin (h : AtFin (c.pinned f) s t yp p n es' bl own σ tb st) : AtFin c s t yp p n es' bl own σ tb st := by
   obtain ⟨v, hv, e⟩ := h.pass

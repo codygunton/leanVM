@@ -77,7 +77,7 @@ structure MergeFail [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction A
   live : ∀ b ∈ own ++ xb, b ∈ σ.live ∧ 0 < b.2
   disj : Disjoint (bl ++ own ++ xb)
   kitOff : ∀ b ∈ xb, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q
-  pool : SiteAt c σ tb (bl ++ own ++ xb) d
+  pool : SiteIn c σ tb (bl ++ own ++ xb) d
   outs : ∃ (ob : BitVec 64) (obl : Nat → List Region),
     (ob, outBytes * segmentCount n c.threads) ∈ own ∧
     OutsHeld c yp own ob obl (segmentCount n c.threads) d ∧

@@ -109,6 +109,29 @@ theorem cold_next (so : Sofar c σ lv tbl d) (hs : (site c (coldPlace σ' tb p w
   · have e : b = (σ'.thr i, threadBytes) := e
     exact nf first (fresh _ (.inr (.inl ⟨i, h0, hi, .inl (e ▸ first)⟩)))
 
+/-- **What the first dispatch may change of the pool set up in the call, the call may write.** `hEi`, `hEl`: the environment writes `IN_TASK`, the statics of a thread's
+start, the dispatcher's `SCRATCH` and its line; the rest was the runtime's or unmapped. `fresh`, `scr`: where the pool's bytes come from (`cold_setup`). -/
+theorem cold_wr (so : Sofar c σ lv tbl d) (main : σ'.tls 0 = tb)
+    (fresh : ∀ q, PoolMem p wp c.threads d' q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone)
+    (scr : ∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q)
+    (hEi : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → c.E.writes c.m0 q)
+    (hEl : ∀ q, StartStatic q ∨ InRange (tb + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
+    (pn : List Region) {q : BitVec 64} (hq : SiteW (site (c.rebase σ' pn) (coldPlace σ' tb p wp off Sd) σ' (coldLines line) d') q) : EnvW (c.rebase σ' pn) q := by
+  have free : ∀ q, σ.own q ∨ (d.get? q).isNone → EnvW (c.rebase σ' pn) q := fun q hq ↦ by
+    rcases so.free_src hq with h | h | h
+    · exact .inr (.inl (.inl h))
+    · exact .inr (.inr (.inl h))
+    · exact .inr ((rebase_bl h).imp_right .inr)
+  rcases hq with hq | ⟨hT, hq | hq⟩ | ⟨i, hi, hq⟩
+  · exact .inl (hEi q (by rw [← main]; exact hq))
+  · exact free q (fresh q (.inl hq))
+  · rcases lateMem_iff.1 hq with hq | hq
+    · exact free q (fresh q (.inr hq))
+    · exact .inl (hEl q (.inl hq))
+  · rcases scr q (Pool.FinishCall.inScratch_regions (sc := setUpScratches σ' off line) hi hq) with hq | hq
+    · exact free q hq
+    · exact .inl (hEl q (.inr hq))
+
 /-- **The segments' dispatch in a process with no pool**: from the site's start (`2006`), with two threads or more, through the pool's setup and the
 dispatch, to a stop of the setup (`ColdStop`), a stop of a claim (`AtStop`), or the site's end (`2131`) with `AtSite` of the rebased call, for each list of
 the call's blocks and each `TABLE` that are none of the pool's there. `job`: the segments' job at each pool that the setup can make, as in a warm

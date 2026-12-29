@@ -69,7 +69,7 @@ theorem slots_frameE (h : FrameE c d d') {it : BitVec 64} (H : HeadSlots c it d)
 /-- **`MergeEnv` at new memory**: the frame agrees off the scratch words, the function's own blocks agree, the
 callees' environments, the blocks, `Base` and the pool's site given. -/
 theorem MergeEnv.move {ab' : List Region} (hE : MergeEnv c i s t yp p n bl own ab σ tb st)
-    (hb : Base c i' σ' (bl' ++ own ++ ab') tb' st') (hsite : SiteAt c σ' tb' (bl' ++ own ++ ab') st'.data.dmem)
+    (hb : Base c i' σ' (bl' ++ own ++ ab') tb' st') (hsite : SiteIn c σ' tb' (bl' ++ own ++ ab') st'.data.dmem)
     (henv : RunEnv c σ' tb' st'.data.dmem ∧ ArgsEnv c σ' st'.data.dmem)
     (hf : FrameE c st.data.dmem st'.data.dmem)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q)
