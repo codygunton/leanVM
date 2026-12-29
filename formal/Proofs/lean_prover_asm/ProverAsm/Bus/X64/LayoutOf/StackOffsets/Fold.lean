@@ -61,7 +61,7 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (h35 : g' 35 = reg m0 .rsi + BitVec.ofNat 64 o) (hmap : Mapped d.dmem (g' 35) 8)
     (hnb : NewBlk σ0 m0 σ d (g' 28) 8) : Fresh2 m0 d (Out σ0 S m0) gq g' 10 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨-, -, hsz, -, -, -, -, ⟨-, hpw⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, hsz, -⟩ := pre_parts hpre
   have hmine : ∀ i < 8, Mine σ0 S m0 (g' 35 + BitVec.ofNat 64 i) := fun i hi => by
     rw [h35, addr_add]; exact sizes_mine hpre (by omega)
   have hnwS := hsz.1
@@ -93,8 +93,7 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
       rw [e, Option.some.injEq, Prod.mk.injEq] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
       rw [h5, show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi, h35]
-      have h1 : Apart (reg m0 .rdi) 32 (reg m0 .rsi) (8 * sizes.length) := by
-        simpa using hpw
+      have h1 := res_sizes_apart hpre (by omega)
       exact apart_symm (apart_sub h1 hnwS ho (by decide))
     iterate 8 · exact absurd (by decide) hro'
     · exact absurd rfl hne
@@ -126,9 +125,9 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 
 /-- **The fold's head**: the order's `j`th index, then the body at the same position; its bounds
 check ends at a stop. -/
-theorem f_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧ g' 33 = g 33) st := by
   obtain ⟨hdf, h27, j, hj, h33, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord,
     hoffs, h34⟩ := hA.p
@@ -144,18 +143,9 @@ theorem f_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : StackO
     show UsizeAt st.data.dmem _ _
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, h28, h33']
     exact hord.2 j hjo
-  have h3n : (g 3).toNat = sizes.length := by
-    rw [show (3 : Nat) = Reg64.rdx.idx from rfl, hA.fixed.regs .rdx]
-    exact (pre_parts hpre).2.2.2.1
-  have h3x : ∀ {cs}, CondsOk (f.envAt k g st.data) ((SBool.not (.cmp .ult .W64 ldIdx (.var 3)), true) :: cs) →
-      False := fun h => by
-    have := h.1
-    simp only [ldIdx, SBool.eval, Sym.eval, ult64, hld, BitVec.toNat_ofNat, Coarsen.envAt_vars, h3n] at this
-    rw [Nat.mod_eq_of_lt (by omega), Bool.not_eq_true', decide_eq_false_iff_not] at this
-    exact this hidx
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ =>
-    (h3x hc).elim,
+    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hw : writesWithin wF.S1 [] = true := by decide +kernel

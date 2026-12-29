@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Model.Sort
 open ProverAsm.Bus.X64.Sort.Qs
+open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 
 set_option Elab.async false
 
@@ -41,7 +42,8 @@ variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : 
 theorem fn_regs {eq zero : Bool} (hA : AtK s k S σ xs m0 (fnC s eq zero) P g st) {kk : Nat}
     (e30 : g 30 = BitVec.ofNat 64 kk) (hk : 16 * kk < 2 ^ 64) :
     ((fnC s eq zero).envAt k g st.data).regions[1]? = some (g 20, 16) ∧
-      (zero = false → ((fnC s eq zero).envAt k g st.data).regions[2]? = some (g 20 + BitVec.ofNat 64 (16 * kk), 16)) := by
+      (zero = false → ((fnC s eq zero).envAt k g st.data).regions[2]? = some (g 20 + BitVec.ofNat 64 (16 * kk),
+          16)) := by
   refine ⟨by show ((fnC s eq zero).regions g)[1]? = _; rw [Cut.regions_get, fnC_rs]; cases zero <;> rfl, fun hz => ?_⟩
   have r2 : ((fnC s eq zero).envAt k g st.data).regions[2]? = some (g 40, 16) := by
     show ((fnC s eq zero).regions g)[2]? = _; rw [Cut.regions_get, fnC_rs, hz]; rfl
@@ -194,7 +196,8 @@ theorem ev_nR {kk n : Nat} (e30 : E.vars 30 = BitVec.ofNat 64 kk) (e21 : E.vars 
   apply BitVec.eq_of_toNat_eq
   have hw : 2 ^ Width.W64.bits = 2 ^ 64 := rfl
   simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, hw]
-  rw [Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega : kk + 1 < 2 ^ 64), Nat.mod_eq_of_lt (by omega : n - (kk + 1) < 2 ^ 64)]
+  rw [Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega : kk + 1 < 2 ^ 64), Nat.mod_eq_of_lt (by omega : n -
+      (kk + 1) < 2 ^ 64)]
   omega
 
 theorem ev_lt33 {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
@@ -209,7 +212,8 @@ variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : 
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- `fs`' or `fe`'s writes: the frame and its regions, inside the slice. -/
-theorem fn_lim {Le : T → T → Prop} (hpre : Pre Le rt S L σ xs m0) {eq zero : Bool} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem fn_lim {Le : T → T → Prop} (hpre : Pre Le rt S L σ xs m0) {eq zero : Bool} {P :
+    (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtK s k S σ xs m0 (fnC s eq zero) P g st) {pre : List T} {n kk : Nat}
     (hlen : pre.length + n = xs.length) (hkn : kk < n) (e20 : g 20 = off (reg m0 .rdi) (16 * pre.length))
     (e30 : g 30 = BitVec.ofNat 64 kk) :
@@ -377,7 +381,8 @@ theorem ev_notAdd {kk n : Nat} (e30 : E.vars 30 = BitVec.ofNat 64 kk) (e21 : E.v
   apply BitVec.eq_of_toNat_eq
   have hw : 2 ^ Width.W64.bits = 2 ^ 64 := rfl
   simp only [BitVec.toNat_add, BitVec.toNat_not, BitVec.toNat_ofNat, hw]
-  rw [Nat.mod_eq_of_lt (by omega : kk < 2 ^ 64), Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega : n - (kk + 1) < 2 ^ 64)]
+  rw [Nat.mod_eq_of_lt (by omega : kk < 2 ^ 64), Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (by omega : n -
+      (kk + 1) < 2 ^ 64)]
   omega
 
 end
@@ -543,10 +548,11 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     have hv20 : reg st1.data .rdi = off (reg m0 .rdi) (16 * pre.length) := (hm.regs .rdi _ rdi).trans e20
     have t20 : (g 20).toNat = (reg m0 .rdi).toNat + 16 * pre.length := by rw [e20, tv]
     refine call_at (B := rq s) (P' := PRq C.Le rt S L σ xs m0 (g 21).toNat) hpre hS hS' hA hA0 hAd hregs hP.now rfl
-      rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lft) hPc rfl hok hl (G := G) hG (fun r b n hr hb i hi hGi => ?_)
-      (fun a ha => ?_) (fun d2 hq2 => ?_) (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)
+      rfl hb0 rfl hm hrsp hpc (hq hP.lim.1 σc Lft) hPc rfl hok hl (G := G) (fun a h => .inl (hG a h))
+      (fun r b n hr hb i hi hGi => ?_) (fun a ha => .inl ?_) (fun d2 hq2 => ?_) (fun d2 σc' hq2 hrt2 hpost hdf2 => ?_)
     · -- a region the call writes: `v[0]`, in its written ranges
       have hb' : E.regions[r]? = some (b, n) := hr
+      have hGs := hG _ hGi
       rw [hGd, inRange_iff (by rw [tv]; omega), tv] at hGi
       have hk0 : kk ≠ 0 := fun h0 => by rw [hLl, h0] at hGi; omega
       have hz' : zero = false := by cases zero; rfl; exact absurd (hz.mp rfl) hk0
@@ -562,10 +568,19 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
         rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
           hLl, t20] at hGi
         omega
-      | 0, _ =>
-        have : (0 : Nat) ∉ A.born := by
-          rw [hAdef, show (fnC s false zero).born = if zero then [1] else [1, 2] from rfl]; cases zero <;> simp
-        exact absurd hb this
+      | 0, hb' =>
+        -- the frame: off the slice
+        exfalso
+        have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
+        have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
+        rw [show E.regions = A.regions g from rfl, Cut.regions_get, hA0, Option.map_some, Option.some.injEq,
+          Prod.mk.injEq, base_fr hA] at hb'
+        obtain ⟨rfl, rfl⟩ := hb'
+        have hF := rsp_sub (x := rspOf m0) (n := s.F) (by omega)
+        refine (sl_byte hpre hGs).2.2 ?_
+        unfold scratchRet
+        rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, toNat_add_ofNat _ _ (by rw [hF]; omega), hF]
+        omega
       | r + 3, hb' =>
         rw [show E.regions = A.regions g from rfl, Cut.regions_get, fnC_rs] at hb'
         cases zero <;> simp [rs0] at hb'
@@ -599,7 +614,8 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
           (fun y hy => by have := hRq y hy; simp only [Qf, Bool.false_eq_true, ↓reduceIte] at this; exact this) hp2 hs2
       have hv' : (ys.length + 1) < 2 ^ 64 := by omega
       obtain ⟨hL0, hL1, hL2⟩ := hP.lim
-      refine ⟨hdf2, ⟨hL0, ?_⟩, σc', pre ++ ys2 ++ [p], R, hrt2, by simpa using hmem2, ?_, hdone', by simp, ?_, ?_, ?_, ?_⟩
+      refine ⟨hdf2, ⟨hL0, ?_⟩, σc', pre ++ ys2 ++ [p], R, hrt2, by simpa using hmem2, ?_, hdone', by simp, ?_, ?_, ?_,
+          ?_⟩
       · show (gC σ' [] [] E d2 22).toNat < 2 ^ 32 ∧ (gC σ' [] [] E d2 22).toNat ≤ L - 1
         rw [gc]
         rcases ev_keep22 (E := E) s22 with h' | h'

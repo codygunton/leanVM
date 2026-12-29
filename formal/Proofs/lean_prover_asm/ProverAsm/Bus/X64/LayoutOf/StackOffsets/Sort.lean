@@ -92,13 +92,15 @@ theorem kind_offStack (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
   refine ⟨⟨hnw, ?_⟩, fun i hi ho => ?_⟩
   · have hsr : (rspOf d - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 80 - Sr := by
       rw [hrsp, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h80]; omega), h80]
-    refine apart_of_disj (P := fun a => Kind σ0 S m0 σ a p) (Q := fun a => scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 72) hn
+    refine apart_of_disj (P := fun a => Kind σ0 S m0 σ a p) (Q := fun a => scratchRet m0 S a ∧ a.toNat <
+        (rspOf m0).toNat - 72) hn
       (by omega) hk (fun i hi => ?_) fun a h1 h2 => ?_
     · have ht : (rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i).toNat =
           (rspOf m0).toNat - 80 - Sr + i := by rw [toNat_add_ofNat _ _ (by omega), hsr]
       refine ⟨?_, by rw [ht]; omega⟩
       unfold scratchRet
-      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0, ht]
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
+          ProverAsm.Commit.X64.toNat_sub_ofNat hS0, ht]
       omega
     · match p, hp, h1 with
       | 0, _, h => have h : FrHi m0 a := h; unfold FrHi at h; omega
@@ -167,11 +169,11 @@ theorem kind_regions (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) 
 
 /-- **The call of `insertion_sort_shift_left`**: the order's buffer becomes the model's order, at
 `ri`; or the sort stops. -/
-theorem si_step {Stp : MachineState → Prop} (hp : Placed code k) (hins : InsertionS Stp rt Sr) (hSr : Sr + 80 ≤ S)
+theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -248,7 +250,8 @@ theorem si_step {Stp : MachineState → Prop} (hp : Placed code k) (hins : Inser
   have hcl : ∀ i < 16, FrHi m0 (reg st1.data .rdx + BitVec.ofNat 64 i) := fun i hi => by
     rw [hrdx, e8]
     unfold FrHi
-    rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
+    rw [toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]; omega),
+        ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)]
     omega
   have hmine : ∀ i < 8 * sizes.length, Kind σ0 S m0 σ1 (reg m0 .rsi + BitVec.ofNat 64 i) 1 :=
     fun i hi => sizes_mine hpre hi
@@ -265,7 +268,7 @@ theorem si_step {Stp : MachineState → Prop} (hp : Placed code k) (hins : Inser
       rcases hx with rfl | rfl | rfl
       · exact ⟨by omega, hnwB, 2, by decide, hbk, by intro h; cases h⟩
       · exact ⟨by omega, hnwS, 1, by decide, hmine, fun _ =>
-          ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rsi, 8 * sizes.length) (by simp)).2.2⟩
+          (pre_parts hpre).2.2.2.2.2.2.2.2.1.1⟩
       · exact ⟨Nat.lt_of_sub_eq_succ rfl, hnwC, 0, by decide, hcl, by intro h; cases h⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
         forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
@@ -277,7 +280,7 @@ theorem si_step {Stp : MachineState → Prop} (hp : Placed code k) (hins : Inser
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
       (Coarsen.df_leaf hm).trans hdf⟩
-  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
     (hins σ1 sizes (List.range sizes.length) (reg m0 .rsi)) ⟨hPc, by rw [List.length_range]; omega⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨

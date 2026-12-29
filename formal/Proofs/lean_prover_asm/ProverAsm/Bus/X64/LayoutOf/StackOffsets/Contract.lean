@@ -1,8 +1,6 @@
 module
 
 public import ProverAsm.Model.Layout.Stack
-public import ProverAsm.Bus.X64.Sort.Stop
-public import ProverAsm.Runtime.X64.AllocStop
 public import Bridge.ProverAsm.Statement.Whir.Layout
 
 /-!
@@ -80,7 +78,8 @@ def SortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs :
     Prop :=
   let v := reg m .rdi
   ∃ (σ' : RtState) (ys : List Nat), RtPost rt S σ σ' (InRange v (8 * xs.length)) m m' ∧
-    (∀ x, InRange v (8 * xs.length) x → ¬ σ'.own x) ∧ σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs ∧ ys.Pairwise (KeyLe sizes) ∧
+    (∀ x, InRange v (8 * xs.length) x → ¬ σ'.own x) ∧ σ'.live = σ.live ∧ UsizesAt m'.dmem v ys ∧ ys.Perm xs
+        ∧ ys.Pairwise (KeyLe sizes) ∧
     m'.df = false
 
 /-- **`insertion_sort_shift_left`'s contract**, for the offset `1` `sort_by_key` gives it: the closure
@@ -103,29 +102,6 @@ def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
       sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
         (reg m .rdx, 8)] ∧ xs.Nodup ∧ 0 < xs.length ∧ (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64)
     (SortPost rt S σ sizes xs)
-
-/-! ## The contracts with the stop as a parameter -/
-
-/-- `InsertionSpec`, a run ending at its return or at `Stp`. -/
-def InsertionS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sizes xs sp, Sort.SpecS Stp (Kraken.label! insertionLabel)
-    (fun m ↦ SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 sizes xs sp m ∧ 2 ≤ xs.length)
-    (SortPost rt S σ sizes xs)
-
-/-- `DriftsortSpec` for a slice of less than `2^63` bytes, a run ending at its return or at `Stp`. Without this
-bound the size of the scratch may be too large, and that is a panic. -/
-def DriftsortS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ sizes xs sp (c : BitVec 64), Sort.SpecS Stp (Kraken.label! driftsortLabel)
-    (fun m ↦ (SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8
-      sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
-        (reg m .rdx, 8)] ∧ xs.Nodup ∧ 0 < xs.length ∧ (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64) ∧
-      8 * xs.length < 2 ^ 63)
-    (SortPost rt S σ sizes xs)
-
-theorem InsertionSpec.toS [Host] {rt : Runtime} {S : Nat} (h : InsertionSpec rt S) : InsertionS AtStop rt S := h
-
-theorem DriftsortSpec.toS [Host] {rt : Runtime} {S : Nat} (h : DriftsortSpec rt S) : DriftsortS AtStop rt S :=
-  fun σ sizes xs sp c m hm ↦ h σ sizes xs sp c m hm.1
 
 /-! ## `stack_offsets` -/
 
@@ -150,34 +126,30 @@ def PoolsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 ×
   poolWords.Pairwise (fun p q ↦ Apart (labelAddr p.1) (8 * p.2.length) (labelAddr q.1) (8 * q.2.length)) ∧
   (labelAddr ".LCPI1167_0").toNat % 32 = 0
 
+/-- The `n` bytes of the slice `sizes` at `sp`, which `stack_offsets` only reads: none of the runtime's
+GOT slots, and no byte the stack's or the return address's, the runtime's, or one of the result's `32`
+at `a`. Bytewise, so an empty slice's dangling pointer is one. -/
+def SizesArea [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (a sp : BitVec 64) (n : Nat) : Prop :=
+  GotApart sp n ∧ ∀ i < n, ¬ scratchRet m S (off sp i) ∧ ¬ σ.own (off sp i) ∧ ¬ InRange a 32 (off sp i)
+
 /-- `stack_offsets`' entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32
 bytes at RDI; the slice `sizes` at RSI, its length in RDX; each size below `64`, their powers of two
-summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the two apart, off the stack, none the runtime's; the constant pools;
-the direction flag clear. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
+summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the result off the
+stack, none the runtime's; the slice's bytes (`SizesArea`); the constant pools; the direction flag
+clear. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
 def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let sp := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ UsizesAt m.dmem sp sizes ∧
     (reg m .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
-    (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
-    PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ m.df = false
+    (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32)] ∧
+    SizesArea σ m S a sp (8 * sizes.length) ∧ PoolsAt σ S [(a, 32)] m ∧ m.df = false
 
-/-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the
-model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
-during the call and the one new live block (none for no sizes), then the model's log-size; the
-direction flag clear. -/
+/-- `stack_offsets`' return: memory changes only in the result (`RtPost`), which the runtime is not
+given (`NoGift`); the result holds the model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p`
+a block of `8 n` bytes handed out during the call and the one new live block (none for no sizes),
+then the model's log-size; the direction flag clear. -/
 def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
-    Prop :=
-  let a := reg m .rdi; let n := sizes.length
-  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧
-    VecUsizesAt m'.dmem a p (stackOffsetsRs sizes).1 ∧ UsizeAt m'.dmem a n ∧
-    UsizeAt m'.dmem (off a 24) (stackOffsetsRs sizes).2 ∧
-    (n = 0 ∧ σ'.live = σ.live ∨
-      0 < n ∧ Handed S σ σ' (fun _ ↦ False) m m' p (8 * n) ∧ σ'.live = (p, 8 * n) :: σ.live) ∧
-    m'.df = false
-
-/-- `StackOffsetsPost`, where also the runtime takes no byte that was data memory at the call. -/
-def StackOffsetsPostK [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := sizes.length
   ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧ NoGift σ σ' m ∧
@@ -186,11 +158,6 @@ def StackOffsetsPostK [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s
     (n = 0 ∧ σ'.live = σ.live ∨
       0 < n ∧ Handed S σ σ' (fun _ ↦ False) m m' p (8 * n) ∧ σ'.live = (p, 8 * n) :: σ.live) ∧
     m'.df = false
-
-theorem StackOffsetsPostK.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sizes : List Nat}
-    {m m' : MachineData} (h : StackOffsetsPostK rt S σ sizes m m') : StackOffsetsPost rt S σ sizes m m' :=
-  let ⟨σ', p, h1, _, h2⟩ := h
-  ⟨σ', p, h1, h2⟩
 
 /-- **`stack_offsets`' contract.** -/
 def StackOffsetsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
