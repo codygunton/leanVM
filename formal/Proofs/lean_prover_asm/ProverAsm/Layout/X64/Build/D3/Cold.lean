@@ -42,10 +42,12 @@ def From3 [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T
         (fun _ ↦ False) σ a.blocksBuf (g 204)
       (g 209) a.blocks.size L (g 208).toNat s
 
-/-- **2009 with no pool**: `run`'s tasks done on the build's own thread, from the state `s` at 1856. -/
+/-- **2009 with no pool**: `run`'s tasks done on the build's own thread, from the state `s` at 1856, a cut with the
+ghosts `g`. -/
 def Lone3 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (n : Nat) (pool wp cell tb : BitVec 64) (off : Nat)
-    (line : BitVec 64 × Nat) (a : BuildArgs) (cd : Nat) (m0 : MachineData) (e : MachineState) : Prop :=
-  ∃ g s L σ σ1 l1, From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s ∧
+    (line : BitVec 64 × Nat) (a : BuildArgs) (cd : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
+    (s e : MachineState) : Prop :=
+  ∃ L σ σ1 l1, From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s ∧
     End3 (some n) cd rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0
       (coldScratch tb off line).lines [] (fun _ ↦ False) σ a.blocksBuf (g 204) a.blocks.size L s.data σ1 l1 e
 
@@ -53,8 +55,9 @@ def Lone3 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (n : Nat) (pool wp cel
 (1892), the first
 pool made from there (`ColdEnd`). The runtime `σ` before the setup is the one of all these facts. -/
 def Cold3 [Host] (rt : Runtime) (Si S : Nat) (σ0 : RtState) (n : Nat) (pool wp cell tb : BitVec 64) (off : Nat)
-    (line : BitVec 64 × Nat) (a : BuildArgs) (cd S'' Sd : Nat) (m0 : MachineData) (e : MachineState) : Prop :=
-  e.pc = Host.addrOf (cd + 1895) ∧ ∃ g s d L σ m σ' p wp', From3 (some n) rt S σ0 1 pool wp cell
+    (line : BitVec 64 × Nat) (a : BuildArgs) (cd S'' Sd : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
+    (s e : MachineState) : Prop :=
+  e.pc = Host.addrOf (cd + 1895) ∧ ∃ d L σ m σ' p wp', From3 (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a cd tb m0 L σ g s ∧
     Test3 (some n) cd rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0
       (coldScratch tb off line).lines [] (fun _ ↦ False) σ S'' Sd
@@ -84,23 +87,23 @@ theorem d3_cold (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328) (hd : DrainSpecMachine rt Sd cell off)
         (Lo : LoneLib rt tb)
     (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0) g s) :
-    Eventually (step1 Host.exe) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 e ∨
-      (SetupStop e ∧ RunTo Host.exe s e) ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 e) s := by
+    Eventually (step1 Host.exe) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨
+      (SetupStop e ∧ RunTo Host.exe s e) ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
   have F : From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s := ⟨hA, hR, hV, h3⟩
   refine (ProverX64V3Clmul.DispKit.eventually_runTo (Eventually.bind
       (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3)
-    (q := fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 e ∨ SetupStop e ∨
-      Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 e) fun d hd ↦ ?_)).mono
+    (q := fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨ SetupStop e ∨
+      Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) fun d hd ↦ ?_)).mono
     fun e ⟨he, hr⟩ ↦ he.imp_right fun he ↦ he.imp_right fun he ↦ he.imp_left fun he ↦ ⟨he, hr⟩
   rcases hd with hx | ⟨σ1, l1, E⟩ | ⟨-, hT⟩
   · exact .done _ (.inl hx)
-  · exact .done _ (.inr (.inl ⟨g, s, L, σ, σ1, l1, F, E⟩))
+  · exact .done _ (.inr (.inl ⟨L, σ, σ1, l1, F, E⟩))
   · obtain ⟨hpc, hn, perf, eff, -, H, P, -⟩ := id hT
     refine (cold_pool hp coldOk3 hup hl hi hc h hn hlt h8 hSi P hpc H.rsp (H.df.trans h3.df)).mono fun e he ↦ ?_
     rcases he with he | ⟨hpc', m, σ', p, wp', E⟩
     · exact .inr (.inr (.inl he.1))
-    · exact .inr (.inr (.inr ⟨hpc', g, s, d, L, σ, m, σ', p, wp', F, hT, E⟩))
+    · exact .inr (.inr (.inr ⟨hpc', d, L, σ, m, σ', p, wp', F, hT, E⟩))
 
 /-- **The build with no pool from S2's end (1038)**: to S4's start (2009) with still no pool, or to a stop in `Stp` or
 inside the setup, or
@@ -120,14 +123,14 @@ theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL k
     (hA : AtB cd σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g s) :
-    Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 e ∨
+    Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ (∃ g s, Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e) ∨
       (SetupStop e ∧ RunTo Host.exe s e) ∨ D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨
-      Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 e) s := by
+      ∃ g s, Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
   refine (ProverX64V3Clmul.DispKit.eventually_runTo (Eventually.bind
       (D2.d2_cold hp hup hl hi hc h hlt h8 hSi hSr hms hA)
-    (q := fun e ↦ Stp e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 e ∨ SetupStop e ∨
-      D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S''
-          Sd m0 e)
+    (q := fun e ↦ Stp e ∨ (∃ g s, Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e) ∨ SetupStop e ∨
+      D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨
+      ∃ g s, Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e)
     fun e1 h1 ↦ ?_)).mono fun e ⟨he, hr⟩ ↦ he.imp_right fun he ↦ he.imp_right fun he ↦ he.imp_left fun he ↦ ⟨he, hr⟩
   rcases h1 with ⟨_, h1⟩ | h1 | h1
   · refine Eventually.bind (s3_run (Stp := Stp) hp h hSr hbl h1) fun e2 h2 ↦ ?_
@@ -135,9 +138,9 @@ theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL k
     · refine (d3_cold hp hpR hpL hpLin hup hl hi hc h hL hlt h8 hSi hbud hS hSd hlin hd Lo h2).mono fun e he ↦ ?_
       rcases he with he | he | he | he
       · exact .inl (hst.fail _ he)
-      · exact .inr (.inl he)
+      · exact .inr (.inl ⟨_, _, he⟩)
       · exact .inr (.inr (.inl he.1))
-      · exact .inr (.inr (.inr (.inr he)))
+      · exact .inr (.inr (.inr (.inr ⟨_, _, he⟩)))
     · exact .done _ (.inl h2)
   · exact .done _ (.inr (.inr (.inl h1.1)))
   · exact .done _ (.inr (.inr (.inr (.inl h1))))

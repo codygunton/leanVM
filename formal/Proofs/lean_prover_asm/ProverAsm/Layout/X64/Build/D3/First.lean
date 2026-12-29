@@ -68,18 +68,18 @@ theorem first_2009 {Stp : MachineState → Prop} [hst : StopOk Stp (onFoot a m0)
       (PEAt (some n) rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line) (onFoot a m0) k tb
         (tb + addrOf inTaskDtpoffLabel) m0) g s) :
     Eventually (step1 Host.exe) (fun e ↦ Stp e ∨
-      Lone3 rt S σ0 n pool wp0 (tb + addrOf workerIdDtpoffLabel) tb off line (onFoot a m0) k m0 e ∨
+      (∃ g s, Lone3 rt S σ0 n pool wp0 (tb + addrOf workerIdDtpoffLabel) tb off line (onFoot a m0) k m0 g s e) ∨
       (SetupStop e ∧ RunTo Host.exe s e) ∨ First rt S σ0 n off tb line (onFoot a m0) k m0 e) s := by
   have h := F.buildPre
   refine Eventually.bind (cold_2009 hp hpR hpL hpLin hup hl hi hc h hL hlt h8 hSi hSr hms hbl hbud hS2 hSd hlin hd Lo
       hA)
     fun e he ↦ ?_
-  rcases he with he | he | he | ⟨hpc, hn, g1, d, σ, m, σ', p, wp', h0, hT, E⟩ | ⟨hpc, g1, s1, d, L, σ, m, σ', p, wp',
+  rcases he with he | he | he | ⟨hpc, hn, g1, d, σ, m, σ', p, wp', h0, hT, E⟩ | ⟨g1, s1, hpc, d, L, σ, m, σ', p, wp',
       hF, hT, E⟩
   · exact .done _ (.inl he)
   · exact .done _ (.inr (.inl he))
   · exact .done _ (.inr (.inr (.inl he)))
-  · obtain ⟨m1, N⟩ := newPool (k := k) F hl hreads hc (hT.p.past.toPast h) E hn (by omega) hSi
+  · obtain ⟨m1, N, -⟩ := newPool (k := k) F hl hreads hc (hT.p.past.toPast h) E hn (by omega) hSi
     have Lo1 : LoneLib rt ((setUpScratches σ' off line).tbs 0) := by
       rw [show (setUpScratches σ' off line).tbs 0 = tb from E.up.main]
       exact Lo
@@ -87,7 +87,7 @@ theorem first_2009 {Stp : MachineState → Prop} [hst : StopOk Stp (onFoot a m0)
         Lo1).mono
       fun st hy ↦ hy.imp_right fun ⟨g2, s2, hj⟩ ↦ .inr (.inr ⟨σ, σ', p, wp', m1, _, _, g2, s2, N, hj⟩)
   · obtain ⟨hpd, hn, perf, eff, hTT, H, P, -⟩ := hT
-    obtain ⟨m1, N⟩ := newPool (k := k) F hl hreads hc (P.toPast h) E hn (by omega) hSi
+    obtain ⟨m1, N, -⟩ := newPool (k := k) F hl hreads hc (P.toPast h) E hn (by omega) hSi
     exact (d3_warm hp hpR hpL hpLin N rfl h hL hF hTT H hpc hd hbud hS2 hSd hlin).mono fun st hy ↦
       hy.imp (hst.fail _) fun ⟨s2, hj⟩ ↦ .inr (.inr ⟨σ, σ', p, wp', m1, _, _, g1, s2, N, hj⟩)
 

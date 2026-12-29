@@ -101,7 +101,7 @@ theorem foot_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 
     (proveBuildLoc.layout { m0 with dmem := d' }) = _ from eLayout]
   rfl
 
-/-- **After the setup the build has a pool**, from a start that has it. -/
+/-- **After the setup the build has a pool**, from a start that has it; that start is a `WarmStart`. -/
 theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     (hc : ColdAt proveImage rt σ0 tb off line m0)
@@ -110,7 +110,9 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
     (E : ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) d m e σ' p wp) (h2 : 2 ≤ n) (h16 : 16 ≤ S)
     (hSi : Si + 8 ≤ S) :
     ∃ m1, NewPool rt (weakRt rt σ'.tls σ'.thr) S σ0 (movedRt σ0 σ σ') σ σ' n p wp (tb + addrOf workerIdDtpoffLabel) tb
-      (setUpScratches σ' off line) (onFoot a m0) k m0 m1 d e := by
+      (setUpScratches σ' off line) (onFoot a m0) k m0 m1 d e ∧
+      WarmStart (weakRt rt σ'.tls σ'.thr) S (movedRt σ0 σ σ') tb off prog img steps a n p wp
+          (setUpScratches σ' off line) m1 := by
   obtain ⟨d', M⟩ := exists_moved σ0 tb off line m0 e
   have hS := F.runtime.1.1
   have B := BeforeSetup.of_past hc E.cold F.buildPre hr E.callKept E.callSame h16 hS
@@ -148,7 +150,7 @@ theorem newPool (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 poo
     fresh := fun b h1 h0 ↦ ⟨E.up.kept.live b h1, fun hx ↦ (mem_movedRt.mp hx).2.elim h0 fun h ↦ h h1, fun q hq ↦
       ⟨.inr ⟨b, h1, h0, hq⟩, (Moved.fresh_same B E.up hsi hm0 h1 h0 hq).trans (E.callSame q fun hx ↦ by
         obtain ⟨m2, o2⟩ := hm0 q (below_stack h16 hS hx)
-        exact (B.new b h1 h0 q hq).elim o2 fun hu ↦ unm_none hu m2)⟩⟩ }⟩
+        exact (B.new b h1 h0 q hq).elim o2 fun hu ↦ unm_none hu m2)⟩⟩ }, W⟩
 
 end
 
