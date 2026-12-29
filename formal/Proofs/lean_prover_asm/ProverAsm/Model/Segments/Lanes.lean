@@ -359,7 +359,7 @@ theorem loopsRows_lanes (hg : GInj) (A : Arms T) (hP : PlanRel names plan C) (hs
     have hrv : Reaches (execInterp plan) s v := hw.reaches.trans hrr.reaches
     obtain ⟨σv, hev, hv⟩ := reaches_run hg A hP hsz hpos hrv hσ hok
     have hcv := reaches_serialOk hrv hc
-    obtain ⟨t', ht', hwr, hgw, hrows⟩ := dispatch_countRows A hsz' prog hv hcv hq hd hrsg hsr
+    obtain ⟨t', ht', hwr, hgw, hrows⟩ := dispatch_countRows hsz' prog hv hcv (ready_of_prep hq) hd hrsg hsr
     obtain ⟨σt, het, htr⟩ := reaches_run hg A hP hsz hpos ht' hv (hev ▸ hok)
     have hct := walk_serialOk hw hc
     have h1 := reachRows_lanes hsz hpos (reachRows_count hsz (hrs.reach hw) hc.1).1 hl

@@ -134,7 +134,7 @@ theorem back_facts (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z
 theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
-    (hser : SerialRun x program m1 y es) (h0 : y.1.unwrittenReads = #[]) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q)
+    (hser : SerialRun x program m1 y es) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q)
     (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -180,7 +180,7 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
     have hloops' := hloops
     rw [show (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }).mf = program.decoded.mainFrame from rfl,
       hstart] at hloops'
-    exact absurd hloops' (run_no_error hv hsp hser h0)
+    exact absurd hloops' (run_no_error hv hsp hser)
   · -- `Ok(false)`
     obtain ⟨rfl, ⟨z, es', hz⟩, ht0, ht1⟩ := hres
     rw [List.append_nil] at hstep
@@ -194,7 +194,7 @@ theorem back_seg {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Prov
     rw [show (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }).mf = program.decoded.mainFrame from rfl,
       hstart] at hrows'
     have hrun : RunSteps GPow (onePlan program) x.prog T true (x.input.word0, x.input.word1) y' (rows.map (·.emit)) := ⟨m1, hSer, rows, hrows', rfl⟩
-    obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser h0 hrun
+    obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser hrun
     refine (seg_post_ok (Block := Block) (Rel := pagedRun (serialExec program y es) ⟨y.2.2.toList⟩) (whole_stable _) h hm2 hs2 rfl hpl he hlv hlb hC hfree
       (fun _ ↦ False.elim) hA hm hd hrt hb hB hN hrest h1 hla h3 h4 rfl hstep hpc2 hsp2 (heldRows_fixed _) hz ⟨ht0, ht1⟩ hn (.inr ⟨y'.1.pages, q3, ?_, q2⟩)).mono fun _ ⟨a1, a2, a3⟩ ↦ .inl ⟨a1, a2, post_paged a3⟩
     have hn' : (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.prog.size = program.decoded.prog.length := (prog_size hv hsp).1
@@ -206,7 +206,7 @@ and `hT`, the threads that `PoolIn` names. -/
 theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
-    (hser : SerialRun x program m1 y es) (h0 : y.1.unwrittenReads = #[]) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
+    (hser : SerialRun x program m1 y es) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
     (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -255,7 +255,7 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
   rw [List.nil_append] at hz
   have hrun : RunSteps GPow (onePlan program) x.prog T false (x.input.word0, x.input.word1) (y1, y2, y3)
       (ProverAsm.Model.Execute.walkEmits (onePlan program) x.prog .never #[] m1 (run0 (onePlan program))) := ⟨m1, hSer, ⟨b, hw⟩, rfl⟩
-  obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser h0 hrun
+  obtain ⟨q1, q2, q3, -⟩ := runExec_same (Block := Block) hv hsp hser hrun
   obtain ⟨Hq', hback⟩ := onceBack_hist (whole_stable _) h hm2 rfl he hlv hd hrt hb h1 hla h3 h4 rfl hstep
   rw [hd.rdx, hd.rcx, hd.r8] at hz
   rw [hd.rcx] at hn
@@ -269,10 +269,10 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
   rfl
 
 /-- **A call of `execute_once` on the input of a known run**: from the entry it returns with this run, in at least its pages, or with `None` if it has segments; or it ends in
-`Stp`. The premises are `seed_run`'s, those of the code past the call, and the contracts of the two interpreters (`hseg`, `hwalk`). `h0`: the run has no unwritten read. -/
+`Stp`. The premises are `seed_run`'s, those of the code past the call, and the contracts of the two interpreters (`hseg`, `hwalk`). -/
 theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es) (h0 : y.1.unwrittenReads = #[])
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
@@ -314,8 +314,8 @@ theorem once_known {Block : Type} {n St Sp Sd : Nat} {y : WalkState GPow} {es : 
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, -, h2, hlv, hlb, hc⟩
   · exact .done _ (.inr hst)
   cases seg with
-  | true => exact back_seg hpl h hsp hv hO hP hLab hser h0 hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm hseg
-  | false => exact back_walk hpl h hsp hv hO hP hLab hser h0 hout htop hT h2 hlv hlb b1 hc hfree hwalk
+  | true => exact back_seg hpl h hsp hv hO hP hLab hser hout htop h2 hlv hlb b1 hc hfree hfs hSf hdk hkr hkm hseg
+  | false => exact back_walk hpl h hsp hv hO hP hLab hser hout htop hT h2 hlv hlb b1 hc hfree hwalk
 
 end
 

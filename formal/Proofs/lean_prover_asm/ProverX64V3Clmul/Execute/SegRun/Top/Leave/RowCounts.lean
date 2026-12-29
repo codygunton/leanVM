@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Counts
-public import ProverX64V3Clmul.Execute.SegRun.Launch.Indep
+public import ProverAsm.Model.Segments.Indep
 public import ProverX64V3Clmul.Execute.WalkMem.StepRows
 public import ProverAsm.Model.Segments.FinRows
 public import ProverAsm.Model.Trace.CountRows
@@ -163,7 +163,7 @@ theorem CntInv.fix (hsz : plan.prog.size ≤ 2 ^ 32)
   | true =>
     -- the segment's own cell
     have hsik : si.1.cells k = s0.1.cells k := hsi.1 k fun ⟨j, hj, hjk⟩ ↦ by
-      have := own_unique hq (by omega) hc (segCells_ownIn hq (by omega : j < _) k hjk) ho
+      have := own_unique hq (by omega) hc (segCells_ownIn (ready_of_prep hq) (by omega : j < _) k hjk) ho
       omega
     rw [I.now (by omega) k (.inl ho), ← segInit_cells_congr hsik]
     unfold SegMem.cnt
@@ -192,22 +192,22 @@ theorem CntInv.fix (hsz : plan.prog.size ≤ 2 ^ 32)
       have hnl : ownIn (sOwn p bs c) k = false → Later p bs c k → ¬ Later p bs (c + 1) k → False := by
         rintro h2 ⟨i, hi, hi', hik⟩ h1
         rcases Nat.eq_or_lt_of_le hi with rfl | hi
-        · rw [segCells_ownIn hq hc k hik] at h2; cases h2
+        · rw [segCells_ownIn (ready_of_prep hq) hc k hik] at h2; cases h2
         · exact h1 ⟨i, hi, hi', hik⟩
       cases hs : mergeSkip g.2.1 last k with
       | true =>
         -- an argument of the next segment: nothing counted it yet
         have hL := held_later hc hw k hs
-        have h1 := (held_untouched hq hc hw k hs).2
+        have h1 := (held_untouched (ready_of_prep hq) hc hw k hs).2
         have h2 := held_overlay_init hw k o hs hoo
         have h3 : esCnt E k = 0 := I.after k hL fun h ↦ by
-          rw [segCells_ownIn hq hc k h] at ho; cases ho
+          rw [segCells_ownIn (ready_of_prep hq) hc k h] at ho; cases ho
         simp only [↓reduceIte]
         rw [hn.2.2, h2, h3]
         exact h1.symm
       | false =>
         have hL : ¬ Later p bs c k := fun h ↦ hnl ho h
-          (((hovG_of hq hw hab) k o hoo).resolve_right (by rw [hs]; decide))
+          (((hovG_of (ready_of_prep hq) hw hab) k o hoo).resolve_right (by rw [hs]; decide))
         have h1 := I.out k hL
         have h3 := hinit k (hKM.keys k o hoo).2 hs o hoo
         have h4 : (memCell m.1 k).count = (m.1.cells k).count := by
@@ -338,7 +338,7 @@ theorem finRows_step (hsz : plan.prog.size ≤ ProverAsm.Model.Execute.maxIndex)
       (dispatchStart plan v p n) s' (fun _ ↦ 0) rows := by
     refine segsCountRows_of hr hm fun i si hi hat ↦ ?_
     rw [Nat.zero_add]
-    exact runSegs_rows (arms GPow) hq hsz hr (by omega) hat (hR i (by omega))
+    exact runSegs_rows (ready_of_prep hq) hsz hr (by omega) hat (hR i (by omega))
   suffices hE : rows = countRows (rows.map (·.emit)) (esCnt es) (esBc es) from
     ⟨hrows, hE, WalkMem.stepRows_of_rows hE⟩
   have h := CntInv.rows h32 hq hvl hvc hr hrows (E := []) .here (by funext i; simp [esBc])
