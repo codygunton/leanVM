@@ -85,7 +85,7 @@ structure BuildIn [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx 
   offLive : StackOffLive σ1 (Fragment.fragBase m1) (2888 + 8)
   liveIn : proveBuildLoc.liveIn m1
   atStart : a.AtStart proveBuildLoc m1 m1.dmem
-  at_ : a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d
+  at_ : a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m1.dmem.get? p) → a.At32 proveBuildLoc m1 d
   inputs : ∀ p, a.inputs p → CallerByte H Sx mx σ1 m1 p ∨ InRange (proveBuildLoc.layout m1) 208 p
   mine : ∀ r ∈ argRegions a m1, 0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → CallerByte H Sx mx σ1 m1 q
   apart : (argRegions a m1).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
@@ -440,7 +440,7 @@ structure ArgBytes [Kraken.Labels] (mx d m1 : MachineData) (bl rbl bs : List Hea
   layout : a.layout = proveLayoutOfLoc.layoutRs d
   inputs : ∀ q, a.inputs q ↔ argBytes (reg mx .rdx) (reg mx .rcx) (reg mx .rsi) (bl ++ rbl)
     (fun q ↦ InRange (frameAt m1 2432) 208 q ∨ InRegions bs q) q
-  at_ : ∀ d', (∀ p, a.inputs p → d'.get? p = m1.dmem.get? p) → a.At proveBuildLoc m1 d'
+  at_ : ∀ d', (∀ p, a.inputs p → d'.get? p = m1.dmem.get? p) → a.At32 proveBuildLoc m1 d'
   perm : (a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)).Perm rbl
 
 /-- **`ArgBytes`, and the rows are those of a run of a program.** -/
@@ -472,7 +472,7 @@ theorem argBytes_of_at118 {bs : List HeapBlock} {Sx S : Nat}
     at_ := fun d' hd ↦ ?_
     perm := by rw [F.exec]; exact hperm }⟩
   have := hAt d' hd
-  unfold BuildArgs.At
+  unfold BuildArgs.At32
   rw [F.lanes, F.program, F.exec]
   exact this
 

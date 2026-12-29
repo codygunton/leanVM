@@ -62,7 +62,7 @@ theorem At2656.toOod_run {S0 Sw Sf T off : Nat} {σ : RtState} {pool wp cell tb 
       ⟨m, Host.addrOf (cd + 2656)⟩ := by
   obtain ⟨_, hp⟩ := K.dropTrace
   refine (commit_chain K.commit K.main hR hbc
-    (ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_spec hp hdk hfree (Nat.le_refl _)) hSw hS (by omega) htb hoff h.commit
+    (ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_spec32 hp hdk hfree (Nat.le_refl _)) hSw hS (by omega) htb hoff h.commit
     h.start h.trace h.regions h.lend h.late hI h.msgNe).mono fun st hs ↦ hs.imp_left ?_
   rintro ⟨hpc, σ3, m3, pv, hst, -, -, hc, ho, hq⟩
   exact ⟨hpc, sc.lines, msg, m, σ3, m3, pv, hc, ho, hst.1.hole, hq⟩

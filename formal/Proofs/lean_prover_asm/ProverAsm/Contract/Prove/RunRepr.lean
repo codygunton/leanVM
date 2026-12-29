@@ -8,17 +8,19 @@ import ProverAsm.Heavy
 /-!
 # `ExecRepr`'s instance: the pinned build's `Execution` and Keccak lanes in memory
 
-`runRepr`: a run of 296 bytes as `cpu::Execution` lies in memory (`RunAt`, `Statement.ExecutionAt`'s offsets), its trace
+`runRepr`: a run of 296 bytes as `cpu::Execution` lies in memory (`RunAt32`, `Statement.ExecutionAt`'s offsets), its
+trace
 a
-`cpu::trace::Trace` (`RunTrace`, `Contract.Layout.TraceAt`), and the lanes of the `KECCAK` steps, 200 bytes each. The
+`cpu::trace::Trace` (`RunTrace`, `Contract.Layout.TraceAt32`), and the lanes of the `KECCAK` steps, 200 bytes each. The
 run's
 heap blocks are its pages, their `Vec`'s buffer, its unconstrained reads' buffer and its trace's blocks, in the order of
 `BuildArgs.taken` and `traceBlocks` (`runBlocks`).
 
-`ExecRepr.execAt_move` moves the 296 bytes to any address, so `RunAt` cannot say that they do not wrap around, which
+`ExecRepr.execAt_move` moves the 296 bytes to any address, so `RunAt32` cannot say that they do not wrap around, which
 `CellsAt`
-and `RowsAt` say of their own structs. `RunAt` is those layouts without that clause (`RowsBody`, `TraceBody`), and the
-clause comes back from the 296 bytes' own `NoWrap` (`TraceBody.traceAt`).
+and `RowsAt` say of their own structs. `RunAt32` is those layouts without that clause (`RowsBody`, `TraceBody32`), and
+the
+clause comes back from the 296 bytes' own `NoWrap` (`TraceBody32.traceAt`).
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -134,12 +136,21 @@ def TraceBody (d : DataMem) (a : BitVec 64) (t : RunTrace) : Prop :=
   RowsBody 24 XrowAt d (off a 0) t.rows.xor ∧ RowsBody 24 XrowAt d (off a 32) t.rows.mul ∧
     RowsBody 16 SrowAt d (off a 64) t.rows.set ∧ RowsBody 24 DrowAt d (off a 96) t.rows.deref ∧
     RowsBody 24 JrowAt d (off a 128) t.rows.jump ∧ RowsBody 176 KrowAt d (off a 160) t.rows.keccak ∧
+    (∃ p, VecAt d (off a 192) p t.bytecodeCount.size ∧
+      ∀ i (h : i < t.bytecodeCount.size), U32At d (off p (4 * i)) t.bytecodeCount[i]) ∧
+    UsizeAt d (off a 216) t.counts
+
+/-- `TraceBody` with a counts' buffer of alignment `4`: `TraceAt32` but that its tables' structs do not wrap around. -/
+def TraceBody32 (d : DataMem) (a : BitVec 64) (t : RunTrace) : Prop :=
+  RowsBody 24 XrowAt d (off a 0) t.rows.xor ∧ RowsBody 24 XrowAt d (off a 32) t.rows.mul ∧
+    RowsBody 16 SrowAt d (off a 64) t.rows.set ∧ RowsBody 24 DrowAt d (off a 96) t.rows.deref ∧
+    RowsBody 24 JrowAt d (off a 128) t.rows.jump ∧ RowsBody 176 KrowAt d (off a 160) t.rows.keccak ∧
     (∃ p, Vec32At d (off a 192) p t.bytecodeCount.size ∧
       ∀ i (h : i < t.bytecodeCount.size), U32At d (off p (4 * i)) t.bytecodeCount[i]) ∧
     UsizeAt d (off a 216) t.counts
 
-theorem TraceBody.traceAt (h : TraceBody d a t) (hn : NoWrap a 224) :
-    TraceAt d a t.rows t.bytecodeCount t.counts := by
+theorem TraceBody32.traceAt (h : TraceBody32 d a t) (hn : NoWrap a 224) :
+    TraceAt32 d a t.rows t.bytecodeCount t.counts := by
   obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := h
   rw [off_zero] at h0
   have nw : ∀ o, o + 32 ≤ 224 → NoWrap (off a o) 32 := fun o ho ↦ by
@@ -149,14 +160,14 @@ theorem TraceBody.traceAt (h : TraceBody d a t) (hn : NoWrap a 224) :
   exact ⟨⟨by unfold NoWrap at hn ⊢; omega, h0⟩, ⟨nw _ (by decide), h1⟩, ⟨nw _ (by decide), h2⟩,
     ⟨nw _ (by decide), h3⟩, ⟨nw _ (by decide), h4⟩, ⟨nw _ (by decide), h5⟩, h6⟩
 
-theorem TraceBody.of_traceAt (h : TraceAt d a t.rows t.bytecodeCount t.counts) : TraceBody d a t := by
+theorem TraceBody32.of_traceAt (h : TraceAt32 d a t.rows t.bytecodeCount t.counts) : TraceBody32 d a t := by
   obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨by rw [off_zero]; exact h0.2, h1.2, h2.2, h3.2, h4.2, h5.2, h6⟩
 
 /-- **The trace moved**: its 224 bytes at another address, its blocks as they were. -/
-theorem TraceBody.move (h : TraceBody d a t) (he : Moved d d' a a' 224)
+theorem TraceBody32.move (h : TraceBody32 d a t) (he : Moved d d' a a' 224)
     (hag : ∀ q, InRegions (traceBlocks d a) q → d'.get? q = d.get? q) :
-    TraceBody d' a' t ∧ traceBlocks d' a' = traceBlocks d a := by
+    TraceBody32 d' a' t ∧ traceBlocks d' a' = traceBlocks d a := by
   obtain ⟨hx, hm, hs, hd, hj, hk, ⟨p, hv, hbc⟩, hn⟩ := h
   have e0 : traceBlocks d a = rowsBlocks d (off a 0) 24 ++ rowsBlocks d (off a 32) 24 ++ rowsBlocks d (off a 64) 16 ++
       rowsBlocks d (off a 96) 24 ++ rowsBlocks d (off a 128) 24 ++ rowsBlocks d (off a 160) 176 ++
@@ -224,7 +235,7 @@ its
 length), the unconstrained reads at `32` (a `Vec<u32>`), the trace at `56`, `cycles` at `280`, `mem_used` at `288`. No
 page's pointer is null (a `Box`'s): `Mem::grow` stops where `calloc` fails, and the build reads a null page as an absent
 one. -/
-structure RunAt (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes RunTrace Block)) (g : RunPtrs) : Prop where
+structure RunAt32 (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes RunTrace Block)) (g : RunPtrs) : Prop where
   pagesCap : UsizeAt d a g.pagesCap
   pagesBuf : UsizeAt d (off a 8) g.pagesBuf.toNat
   np : UsizeAt d (off a 16) e.mem.pages
@@ -240,7 +251,7 @@ structure RunAt (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes RunTrac
   urLen : UsizeAt d (off a 48) e.unconstrainedReads.length
   urLe : e.unconstrainedReads.length ≤ g.urCap
   reads : ∀ i (h : i < e.unconstrainedReads.length), U32At d (off g.urBuf (4 * i)) e.unconstrainedReads[i]
-  trace : TraceBody d (off a 56) e.trace
+  trace : TraceBody32 d (off a 56) e.trace
   cycles : UsizeAt d (off a 280) e.cycles
   memUsed : UsizeAt d (off a 288) e.memUsed
 
@@ -249,10 +260,10 @@ def runBlocks (d : DataMem) (a : BitVec 64) (e : Execution (EntryTypes RunTrace 
     (g : RunPtrs) : List HeapBlock :=
   g.blocks e.mem.pages ++ traceBlocks d (off a 56)
 
-theorem RunAt.move {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {g : RunPtrs}
-    (h : RunAt d a e g) (he : Moved d d' a a' 296)
+theorem RunAt32.move {d d' : DataMem} {a a' : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {g : RunPtrs}
+    (h : RunAt32 d a e g) (he : Moved d d' a a' 296)
     (hb : ∀ b ∈ runBlocks d a e g, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) :
-    RunAt d' a' e g ∧ runBlocks d' a' e g = runBlocks d a e g := by
+    RunAt32 d' a' e g ∧ runBlocks d' a' e g = runBlocks d a e g := by
   have hpg : ∀ p < e.mem.pages, (g.pages p, 32 * 2 ^ 16) ∈ runBlocks d a e g := fun p hp ↦
     List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩)))
@@ -306,10 +317,10 @@ def LanesAt (d : DataMem) (p : BitVec 64) (n : Nat) (ks : Blocks) : Prop :=
   n = ks.lanes.length ∧ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ ∀ x (h : x < ks.lanes.length), ∀ l (hl : l < 25),
     WordAt d (off p (200 * x + 8 * l)) 8 (ks.lanes[x][l]).toNat
 
-/-- **`ExecRepr`'s instance: the pinned build's `Execution` and lanes** (`RunAt`, `LanesAt`). The run's blocks are
+/-- **`ExecRepr`'s instance: the pinned build's `Execution` and lanes** (`RunAt32`, `LanesAt`). The run's blocks are
 `runBlocks`, at distinct addresses. -/
 def runRepr (Block : Type) : ExecRepr RunTrace Block where
-  execAt d a e bl := ∃ g, RunAt d a e g ∧ bl = runBlocks d a e g ∧ bl.Pairwise fun b b' ↦ b.1 ≠ b'.1
+  execAt d a e bl := ∃ g, RunAt32 d a e g ∧ bl = runBlocks d a e g ∧ bl.Pairwise fun b b' ↦ b.1 ≠ b'.1
   execAt_move := by
     rintro d d' a a' e bl ⟨g, h, rfl, hk⟩ he hb
     obtain ⟨h', e'⟩ := h.move he hb
@@ -324,7 +335,7 @@ def runRepr (Block : Type) : ExecRepr RunTrace Block where
 
 end
 
-#guard_axioms RunAt.move
+#guard_axioms RunAt32.move
 #guard_axioms runRepr
 
 end ProverAsm.Contract.Prove

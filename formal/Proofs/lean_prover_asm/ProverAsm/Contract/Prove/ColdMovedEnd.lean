@@ -40,7 +40,7 @@ theorem Cx.movedEnd9 [Host] {c : Cx} [∀ i, StopOk c.Stp { c.a with inputs := i
   exact (run_2009 (Stp := c.Stp) hp hpC hpM St.pre hL (St.off.symm ▸ hd) hbud hSf hSr hSm hfree hcpy hcpyM
       (κ := κ) hκ hτ
     (hfills T p wp sc St.off) (.inr ⟨g, s1, hQ, J⟩)).mono fun st hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
-      ⟨h1, rt₀, σ1, T, p, wp, sc, _, m1, St, h2, h3⟩
+      ⟨h1, h2, h3.mono fun _ ⟨h4, h5⟩ ↦ ⟨h4, rt₀, σ1, T, p, wp, sc, _, m1, St, h5⟩⟩
 
 end
 

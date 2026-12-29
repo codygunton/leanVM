@@ -239,11 +239,12 @@ theorem taken_argsOf (e : Execution (EntryTypes RunTrace Block)) (g : RunPtrs) (
   rw [show (argsOf e g p ks buf cap L inputs).mem.pages.size = e.mem.pages from Array.size_ofFn]
   rfl
 
-/-- **A run without unconstrained reads, as the build reads it** (`ExecAt`), where its 296 bytes do not wrap around. -/
-theorem RunAt.execAt {d : DataMem} {ea : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {g : RunPtrs}
-    (h : RunAt d ea e g) (hn : NoWrap ea 296) (hu : e.unconstrainedReads = []) {p : ProverAsm.Model.Shim.Program}
+/-- **A run without unconstrained reads, as the build reads it** (`ExecAt32`), where its 296 bytes do not wrap around.
+-/
+theorem RunAt32.execAt {d : DataMem} {ea : BitVec 64} {e : Execution (EntryTypes RunTrace Block)} {g : RunPtrs}
+    (h : RunAt32 d ea e g) (hn : NoWrap ea 296) (hu : e.unconstrainedReads = []) {p : ProverAsm.Model.Shim.Program}
     {ks : Blocks} {buf : BitVec 64} {cap : Nat} {L : ProverAsm.Model.Layout.LayoutRs} {inputs : BitVec 64 → Prop} :
-    ExecAt d ea (argsOf e g p ks buf cap L inputs) := by
+    ExecAt32 d ea (argsOf e g p ks buf cap L inputs) := by
   have hsz : (imageOf e.mem).pages.size = e.mem.pages := Array.size_ofFn
   have hl := h.urLen
   rw [hu] at hl
@@ -299,7 +300,7 @@ theorem args_of_run {d : DataMem} {ea v pa la : BitVec 64} {e : Execution (Entry
     ∃ (g : RunPtrs) (a : BuildArgs), a = argsOf e g p ks (BitVec.ofNat 64 (fieldOf d v 1)) (fieldOf d v 0) L
         (argBytes ea v pa (bl ++ ebl ++ kbl) Li) ∧
       (∀ d', (∀ q, a.inputs q → d'.get? q = d.get? q) →
-        ExecAt d' ea a ∧ ProgAt d' pa a.prog ∧ BlocksAt d' v a.blocksBuf a.blocks ∧ UsizeAt d' v a.blocksCap ∧
+        ExecAt32 d' ea a ∧ ProgAt d' pa a.prog ∧ BlocksAt d' v a.blocksBuf a.blocks ∧ UsizeAt d' v a.blocksCap ∧
           LayoutAt d' la a.layout) ∧
       (a.taken ++ traceBlocks d (off ea 56)).Perm (ebl ++ kbl) := by
   obtain ⟨g, hR, hebl, -⟩ := hE

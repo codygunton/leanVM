@@ -14,11 +14,11 @@ base, is RSP − 8, so that frame slot `o(%rsp)` is offset `o + 8` of region 0.
 
 - `startG`, `buildRegions`: the start's ghosts and S1's regions over them: the frame, the execution's 296 bytes and
   the steps' `Blocks` (`buildReads`), `malloc`'s GOT slot;
-- `OutB`: the outer memory, what code that dispatches may write from `m0` (`DispatchMem`, `BuildPost`'s frame) but
+- `OutB`: the outer memory, what code that dispatches may write from `m0` (`DispatchMem`, `BuildPost32`'s frame) but
   `buildRegions`; `b_off` and `outB_own`, `outB_below`, `outB_unm`: the regions are none of the runtime's, data
   memory, and above the callees' stack, so the runtime's memory, the stack below the frame and the unmapped bytes
   are outer memory;
-- `execAt_mapped`, `blocksAt_mapped`: the execution's 296 bytes are data memory, from `ExecAt`'s 37 words, and
+- `execAt_mapped`, `blocksAt_mapped`: the execution's 296 bytes are data memory, from `ExecAt32`'s 37 words, and
   the `Blocks`' 24 from its `Vec`;
 - `frameAligned_ok`: the frame's aligned slots (`frameAligned`) at any cut whose region 0 is the frame.
 -/
@@ -68,7 +68,7 @@ theorem rowsAt_mapped {α : Type} {size : Nat} {rowAt : DataMem → BitVec 64 �
 
 /-- A `Trace`'s 224 bytes are data memory. -/
 theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace}
-    {bc : Array Nat} {n : Nat} (h : TraceAt d a tr bc n) : Mapped d a 224 := by
+    {bc : Array Nat} {n : Nat} (h : TraceAt32 d a tr bc n) : Mapped d a 224 := by
   obtain ⟨h0, h1, h2, h3, h4, h5, ⟨_, ⟨_, c0, c8, c16, -⟩, -⟩, h216⟩ := h
   exact mapped_append (n := 216) (mapped_append (n := 192) (mapped_append (n := 160)
     (mapped_append (n := 128) (mapped_append (n := 96) (mapped_append (n := 64) (mapped_append (n := 32)
@@ -77,7 +77,7 @@ theorem traceAt_mapped {d : DataMem} {a : BitVec 64} {tr : ProverAsm.Model.Witne
       (usize_mapped c16))) (usize_mapped h216)
 
 /-- **The execution's 296 bytes are data memory**: its 37 words. -/
-theorem execAt_mapped {d : DataMem} {e : BitVec 64} {a : BuildArgs} (h : ExecAt d e a) : Mapped d e 296 := by
+theorem execAt_mapped {d : DataMem} {e : BitVec 64} {a : BuildArgs} (h : ExecAt32 d e a) : Mapped d e 296 := by
   obtain ⟨⟨-, h24, hv, -⟩, -, h32, h40, h48, htr, h280, h288⟩ := h
   exact mapped_append (n := 288) (mapped_append (n := 280) (mapped_append (n := 56) (mapped_append (n := 48)
     (mapped_append (n := 40) (mapped_append (n := 32) (mapped_append (n := 24) (vecAt_mapped hv)

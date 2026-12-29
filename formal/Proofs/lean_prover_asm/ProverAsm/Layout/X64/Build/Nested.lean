@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.Back.Release2624
 public import ProverAsm.Layout.X64.Build.Run
 public import ProverAsm.Layout.X64.Build.S4.Entry
 public import ProverAsm.Layout.X64.Build.S4.Start
@@ -118,9 +119,8 @@ theorem lanes_2009 {Stp : MachineState → Prop} (h : BuildPreAt .none rt₀ S �
   have hst : stepsOf a = 2 ^ rowsLog a := congrArg (2 ^ ·) W.height
   rwa [e, hst] at hk
 
-/-- **2009 to 2656**: the tables' fills, the counters, the memory and the release, or a stop in `Stp`. The committed
-stack of the cut at
-1856 is `Q`. -/
+/-- **2009 to 2656, with the cut at 2624 kept**: the tables' fills, the counters, the memory and the release, or a stop
+in `Stp`. The committed stack of the cut at 1856 is `Q`. -/
 theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × BitVec 64} (hp : Placed code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
@@ -129,14 +129,16 @@ theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × 
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
     (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout) (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
     (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
-    Eventually (step1 Host.exe) (fun stop ↦ Stp stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
-      BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧ StackAt Q stop.data)) st := by
+    Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧ Exec2624 rt S a Q mid.data ∧
+      Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+        BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧ StackAt Q stop.data) mid)) st := by
   refine (hfills rt₀ Q σ0 a m0 st ⟨κ, hκ⟩ hτ inferInstance hL h h9).bind fun s2 h3 ↦ ?_
   rcases h3 with h3 | ⟨g2, h3⟩
   · exact .done _ (.inl h3)
-  · exact back_run hp hpM hpC h hd hbud hSf hSr hSm hfree hcpy hcpyM hκ h3
+  · exact (back_2624 hp hpM hpC h hd hbud hSf hSr hSm hfree hcpy hcpyM hκ h3).mono fun _ hx ↦ hx.imp_right
+      fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2.release h (by omega), h3⟩
 
-/-- **1856 to 2656 with the cut at 2009 kept**, or to a stop in `Stp`. -/
+/-- **1856 to 2656 with the cuts at 2009 and 2624 kept**, or to a stop in `Stp`. -/
 theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
@@ -153,9 +155,11 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data) :
     Eventually (step1 Host.exe) (fun joined ↦ Stp joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
       KsAt joined.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-      Eventually (step1 Host.exe) (fun stop ↦ Stp stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
-        BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
-        StackAt (stackQ s.data) stop.data)) joined)) s :=
+      Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+        Exec2624 rt S a (stackQ s.data) mid.data ∧
+        Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+          BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
+          StackAt (stackQ s.data) stop.data) mid)) joined)) s :=
   (site_2009 (Stp := Stp) hp hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo hA).mono fun st hx ↦ by
     have h9 : At2009 none Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st :=
       hx.imp id fun hx ↦ ⟨g, s, cut_stack hA, hx⟩

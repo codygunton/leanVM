@@ -19,7 +19,7 @@ pointer of the lane-major message. `CommitPre` does not say it. The message is t
 (`Stages.WitnessAt`) says that a `Vec`'s buffer is not at address 0.
 
 - `witness_msgNe`: the fact at a state that holds the `Witness`.
-- `build_msgNe`: at the commitment's start, from `BuildPost` and from the word at `1832(%rsp)` kept since the build's
+- `build_msgNe`: at the commitment's start, from `BuildPost32` and from the word at `1832(%rsp)` kept since the build's
   end (2656). In the pinned code one store names the word, at 2603, before the build's end.
 - `run_msgNe`: the same with the build's result proved, for a run at the verifier's layout (`build_isSome`).
 - `start_msgNe`: the transcript's start (2950 to 3267) keeps the fact, from its postcondition `StartPost`.
@@ -72,7 +72,7 @@ theorem witness_msgNe {R : BitVec 64 → Prop} {q : List K} {virtOut virtIn : Li
 /-- **The message's address at the commitment's start `m0`**, from the build's end `m`: the build has a witness, and the
 code between the two keeps the word at `1832(%rsp)`. -/
 theorem build_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a
+    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a
         m1 m)
     (hw : ∀ chunk, 0 < chunk →
       (ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout).isSome)
@@ -92,7 +92,7 @@ theorem build_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {p
 `acc`, their layout is the verifier's of the rows' sizes, and the code after the build keeps the word at
 `1832(%rsp)`. -/
 theorem run_msgNe [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a
+    {sc : Scratches} {a : BuildArgs} {m1 : MachineData} (h : BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a
         m1 m)
     {κ : Nat} {img : LeanVM.Semantics.MemoryImage κ} {acc : LeanVM.Prover.Rows} {bytecode : List K}
     {L : LeanVM.Protocol.Verifier.Layout}

@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 `WarmStart.nested`: from a warm start the machine reaches 1856 with the window of the KECCAK states ready; from there
 2009 with the steps' lanes in that window; from there 2656 with the build's result, whose committed stack is the buffer
-of 1856 with its length (`StackAt`), and which leaves the hole alone (`HoleKept`, in `BuildPost`). The only stop is a
+of 1856 with its length (`StackAt`), and which leaves the hole alone (`HoleKept`, in `BuildPost32`). The only stop is a
 failed allocation (`FailStop`).
 
 The table fills are a premise here (`FillsRun`); `WarmStart.build` (`WarmBuild.lean`) has them for the placed tables.
@@ -36,7 +36,7 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ : RtState} {tb : BitVec
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {m : MachineData} {cd kt kj ka kr kf kb kl kn kR kL kc km : Nat}
 
-/-- **118 to 2656 from the start, with the cuts at 1856 and 2009 kept.** `hpad`, `hbud`: as in `build_cut`.
+/-- **118 to 2656 from the start, with the cuts at 1856, 2009 and 2624.** `hpad`, `hbud`: as in `build_cut`.
 `hS2` to `hlin`: the stacks of the padding claims after 1856, of the pool's jobs and of the memory's copies. `Lo`: the
 library at the budget of a claim. -/
 theorem build_nested {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell tb sc proveBuildLoc a m)
@@ -62,9 +62,11 @@ theorem build_nested {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp c
       (∃ σw, StateWindow rt S σ σw T pool wp cell tb sc a m cut.data) ∧
       Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
         KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-        Eventually (step1 Host.exe) (fun stop ↦ FailStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
-          BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m stop.data ∧
-          StackAt (stackQ cut.data) stop.data)) joined)) cut))
+        Eventually (step1 Host.exe) (fun mid ↦ FailStop mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+          Exec2624 rt S a (stackQ cut.data) mid.data ∧
+          Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+            BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a m stop.data ∧
+            StackAt (stackQ cut.data) stop.data) mid)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   refine (build_cut h hf hp hpT hpJ hpA hc hpad hmal hcal hre hpos hfree hms htls hplt hd (by omega) hSd).mono
     fun st hx ↦ ?_
@@ -94,8 +96,8 @@ theorem loneLib_hole {d0 : DataMem} {t : BitVec 64} (L : LoneLib rt t) : LoneLib
   ⟨L.mem, L.plt, tls_get_addr_hole L.tls, cxa_thread_atexit_hole L.cxa, posix_memalign_hole L.memalign,
     malloc_hole L.malloc, calloc_hole L.calloc, free_hole L.free, realloc_hole L.realloc⟩
 
-/-- **118 to 2656 for a warm start, with the cuts at 1856 and 2009 kept**, the hole left alone (`HoleKept`, in
-`BuildPost`). The premises are those of `build_nested`; the table fills are taken at the runtimes that own the hole's
+/-- **118 to 2656 for a warm start, with the cuts at 1856, 2009 and 2624**, the hole left alone (`HoleKept`, in
+`BuildPost32`). The premises are those of `build_nested`; the table fills are taken at the runtimes that own the hole's
 unmapped bytes. -/
 theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld)
     (hspan : a.run.span < 2 ^ 60)
@@ -119,9 +121,11 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
       (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut.data) ∧
       Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
         KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-        Eventually (step1 Host.exe) (fun stop ↦ FailStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
-          BuildPost rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m stop.data ∧
-          StackAt (stackQ cut.data) stop.data)) joined)) cut))
+        Eventually (step1 Host.exe) (fun mid ↦ FailStop mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+          Exec2624 rt S a (stackQ cut.data) mid.data ∧
+          Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+            BuildPost32 rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m
+              stop.data ∧ StackAt (stackQ cut.data) stop.data) mid)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
   have hP := F.placed
@@ -139,7 +143,8 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (tls_get_addr_hole htls) hplt (by rw [F.offEq]; exact drainSpec_hole hd) hbud hS2 hSd hSj hSm hlin (loneLib_hole Lo)
     hcpy hcpyM hτ (hfills _)).mono fun _ hx ↦ hx.imp_right fun ⟨h1, ⟨_, h2⟩, h3⟩ ↦
       ⟨h1, window_unhole h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
-        ⟨h1, h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, buildPost_unhole h2, h3⟩⟩⟩
+        ⟨h1, h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
+          ⟨h1, h2.unhole, h3.mono fun _ ⟨h4, h5, h6⟩ ↦ ⟨h4, buildPost_unhole h5, h6⟩⟩⟩⟩
 
 end
 

@@ -43,8 +43,8 @@ variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat}
 runtime).
 The trace's 224 bytes have no held byte and its blocks are none of the hidden ones. The live blocks at the return are
 those of the call without the trace's. -/
-theorem dropTrace_held (h : DropTraceSpec (rt.hold H) S) (σ : RtState) :
-    Spec (Kraken.label! dropTraceLabel) (fun m ↦ DropTracePre rt S σ m ∧ HeldAt H S σ m ∧
+theorem dropTrace_held (h : DropTraceSpec32 (rt.hold H) S) (σ : RtState) :
+    Spec (Kraken.label! dropTraceLabel) (fun m ↦ DropTracePre32 rt S σ m ∧ HeldAt H S σ m ∧
         (∀ i < 224, ¬ H.F (reg m .rdi + BitVec.ofNat 64 i)) ∧ ∀ b ∈ traceBlocks m.dmem (reg m .rdi), b ∉ H.L)
       (fun m m' ↦ ∃ σ', RtPostRel rt S σ σ' (InRegions (traceBlocks m.dmem (reg m .rdi)))
           (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' ∧ (∀ b ∈ σ'.live, b ∈ σ.live) ∧

@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The start with no pool, with the hole owned
 
-The build leaves the hole alone (`HoleKept`, in `BuildPost`). As for a pool that is set up (`WarmStart.nested`), the
+The build leaves the hole alone (`HoleKept`, in `BuildPost32`). As for a pool that is set up (`WarmStart.nested`), the
 proof takes the run at the
 runtime `holeRt rt m.dmem`, which also owns the hole's bytes that are unmapped at the start `m`. Here the start's facts
 are moved there:

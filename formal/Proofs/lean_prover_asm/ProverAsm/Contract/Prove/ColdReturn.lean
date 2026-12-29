@@ -195,16 +195,23 @@ theorem StartKept.layout : layoutBlocks a2.layout m1.dmem (proveBuildLoc.layout 
   refine List.append_inj_right K.caller ?_
   simp only [argRegions, buildReads, K.trace, List.length_append, List.length_cons, List.length_nil]
 
+include hreads in
+/-- A word of the execution is the same at the two starts. -/
+theorem StartKept.exec_word {o : Nat} (ho : o + 8 ≤ 296) :
+    wordOf m1.dmem (Statement.Commit.off (proveBuildLoc.exec m0) o) 8 =
+      wordOf m0.dmem (Statement.Commit.off (proveBuildLoc.exec m0) o) 8 :=
+  ProverAsm.Runtime.wordOf_congr fun i hi ↦ K.read_same F hreads
+    ⟨(proveBuildLoc.exec m0, 296), List.mem_cons_of_mem _ (by simp [buildReads]), by
+      show InRange (proveBuildLoc.exec m0) 296 (proveBuildLoc.exec m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)
+      rw [ProverAsm.Runtime.add_ofNat_add]
+      exact inRange_offset (by omega)⟩
+
 include hreads hr in
 /-- The frame's slots have the same values at the two starts. -/
 theorem StartKept.slots : proveBuildLoc.slots m1 = proveBuildLoc.slots m0 := by
   have hw : ∀ o, o + 8 ≤ 296 → wordOf m1.dmem (Statement.Commit.off (BitVec.ofNat 64 (frameWord m0 192)) o) 8 =
-      wordOf m0.dmem (Statement.Commit.off (BitVec.ofNat 64 (frameWord m0 192)) o) 8 := fun o ho ↦
-    ProverAsm.Runtime.wordOf_congr fun i hi ↦ K.read_same F hreads
-      ⟨(proveBuildLoc.exec m0, 296), List.mem_cons_of_mem _ (by simp [buildReads]), by
-        show InRange (proveBuildLoc.exec m0) 296 (proveBuildLoc.exec m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i)
-        rw [ProverAsm.Runtime.add_ofNat_add]
-        exact inRange_offset (by omega)⟩
+      wordOf m0.dmem (Statement.Commit.off (BitVec.ofNat 64 (frameWord m0 192)) o) 8 := fun _ ho ↦
+    K.exec_word F hreads ho
   simp only [proveBuildLoc, frameAt_regs hr, reg_regs hr, K.word_same F hreads hr (o := 192) (by decide),
     hw 288 (by decide), hw 280 (by decide)]
 
@@ -288,14 +295,21 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     seedPi := E.seedPi
     lateIn := E.lateIn }
 
-omit F in
-include ha in
+include hreads ha hr in
 /-- **The trace at the end**, from the build's own start. -/
 theorem TraceEnd.back {cell : BitVec 64} {msg : List LeanVM.Parameters.K}
     (E : TraceEnd S σ' T p wp cell sc' a2 msg bs m1 m') : TraceEnd S σ' T p wp cell sc' a msg bs m0 m' := by
   have hs := K.trace.symm.trans E.same
+  have e : proveBuildLoc.exec m1 = proveBuildLoc.exec m0 :=
+    congrArg (BitVec.ofNat 64) (K.word_same F hreads hr (o := 192) (by decide))
+  have h3 : ∀ x : BitVec 64, Statement.Commit.off (Statement.Commit.off (Statement.Commit.off x 56) 192) 8 =
+      Statement.Commit.off x 256 := fun x ↦
+    (congrArg (Statement.Commit.off · 8) (ProverAsm.Runtime.add_ofNat_add x 56 192)).trans
+      (ProverAsm.Runtime.add_ofNat_add x 248 8)
+  have hc := E.counts
+  rw [e, h3, K.exec_word F hreads (by decide), ← h3] at hc
   rcases ha with rfl | rfl
-  all_goals exact { at_ := E.at_, now := E.now, same := hs, lend := E.lend, regions := E.regions }
+  all_goals exact { at_ := E.at_, counts := hc, now := E.now, same := hs, lend := E.lend, regions := E.regions }
 
 end
 
@@ -372,7 +386,7 @@ theorem Cx.Ended.back (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = withHole
   obtain ⟨rt₀, σ1, T, p, wp, sc, a1, m1, St, hB, -⟩ := E
   obtain ⟨a2, gone, ha, ⟨i, rfl⟩, hg, -, W1, K⟩ := St.kept
   have hr := St.regs
-  obtain ⟨σ2, lines, hE⟩ := BuildPostRt.toEnd hB
+  obtain ⟨σ2, lines, hE⟩ := BuildPostRt32.toEnd hB
   have hR := build_rt W1.buildPre hE
   rw [hrt] at hR
   obtain ⟨_, -, -, hn⟩ := rtPre_hole hR
@@ -383,7 +397,7 @@ theorem Cx.Ended.back (hrt : c.rt = holeRt rt c.m0.dmem) (hσ : c.σ0 = withHole
       rw [K.layout, K.trace]
       rcases ha with rfl | rfl <;> exact hlt)
   have E := EndAt.back F hreads K hg ha hr hd St.main hh E
-  have D := D.back K ha
+  have D := D.back F hreads K ha hr
   rw [hrt, hσ] at E
   obtain ⟨σ', rfl, E2⟩ := E.unhole
   exact ⟨σ', T, p, wp, _, w', E2, D.unhole, W1.tbs, St.off, St.count, fun q hq _ ↦ hU q hq⟩

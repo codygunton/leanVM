@@ -13,7 +13,7 @@ With two threads or more some dispatch sets the pool up: `g_powers` (D1), the pa
 fill, the KECCAK fill at the
 latest, since it always dispatches. From there on the facts are from a moved start. With one thread no setup runs.
 
-`Cx` is the data of a run. `Cx.Nest`, `.Tail`, `.Last` are the nested cuts at 1856, 2009 and 2656, as in
+`Cx` is the data of a run. `Cx.Nest`, `.Tail`, `.Last` are the nested cuts at 1856, 2009 and 2624 (then 2656), as in
 `WarmStart.nested`; the start of each fact may be
 moved. The arms are statements: `MovedArm`, `ColdArm`, `Arm1069`, `Arm1856`, `ColdEnd9`, `MovedEnd9`, `OneArm`. `join`:
 they give the whole run.
@@ -73,7 +73,7 @@ structure Started (rt₀ : Runtime) (σ1 : RtState) (T : Nat) (p wp : BitVec 64)
 
 /-- **2656**: the build's result, from a start with a pool. -/
 def Ended (cut stop : MachineData) : Prop :=
-  ∃ rt₀ σ1 T p wp sc a1 m1, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ BuildPostRt c.rt c.S σ1 T p wp c.cell c.tb sc
+  ∃ rt₀ σ1 T p wp sc a1 m1, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ BuildPostRt32 c.rt c.S σ1 T p wp c.cell c.tb sc
       proveBuildLoc a1 m1 stop ∧
     StackAt (stackQ cut) stop
 
@@ -85,8 +85,10 @@ def Window (cut : MachineData) : Prop :=
   c.coldWin cut ∨ ∃ rt₀ σ1 T p wp sc a1 m1 σw, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ a1.LanesHeld ∧
     StateWindow c.rt c.S σ1 σw T p wp c.cell c.tb sc a1 m1 cut
 
-def Last (cut : MachineData) (stop : MachineState) : Prop :=
-  c.Stp stop ∨ (stop.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended cut stop.data)
+/-- **2624**, where the execution is not copied yet, and from there **2656**. -/
+def Last (cut : MachineData) (mid : MachineState) : Prop :=
+  c.Stp mid ∨ (mid.pc = Host.addrOf (c.cd + 2624) ∧ Exec2624 c.rt c.S c.a (stackQ cut) mid.data ∧
+    Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended cut stop.data) mid)
 
 /-- The lanes at 2009, in the window of the cut at 1856. -/
 def Lanes (cut st : MachineData) : Prop := KsAt st.dmem (windowBase cut) (keccakInputsOf c.a.blocks

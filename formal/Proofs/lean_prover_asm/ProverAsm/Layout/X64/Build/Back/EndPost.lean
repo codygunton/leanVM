@@ -217,14 +217,14 @@ theorem end_trace (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
     False) σ d)
     (hmv : ∀ i < 296, d.dmem.get? (rspOf m0 + BitVec.ofNat 64 (480 + i)) = m0.dmem.get? (proveBuildLoc.exec m0 +
     BitVec.ofNat 64 i)) :
-    TraceAt d.dmem (frameAt m0 536) a.trace a.bytecodeCount a.counts ∧
+    TraceAt32 d.dmem (frameAt m0 536) a.trace a.bytecodeCount a.counts ∧
       traceBlocks d.dmem (frameAt m0 536) = traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) ∧
       (∀ b ∈ traceBlocks d.dmem (frameAt m0 536), b ∈ σ.live) ∧ Regions σ d S ((frameAt m0 536, 224) :: traceBlocks
           d.dmem (frameAt m0 536)) := by
   have hE := execAt_mapped h.args.1
   have hfr : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have hF : (frameAt m0 536).toNat = (rspOf m0).toNat + 536 := toNat_add_ofNat _ _ (by omega)
-  obtain ⟨t1, t2⟩ := TraceAt.congr h.args.1.2.2.2.2.2.1 (d' := d.dmem) fun q hq ↦ by
+  obtain ⟨t1, t2⟩ := TraceAt32.congr h.args.1.2.2.2.2.2.1 (d' := d.dmem) fun q hq ↦ by
     rcases hq with hq | ⟨b, hb, hq⟩
     · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
       rw [off, add_ofNat_add]

@@ -208,6 +208,17 @@ def CountersInv (y : CountersEnv) (w n : Nat) (gpow : Array K) (bc : Array Nat) 
     ProverAsm.Runtime.WordAt d y.h 8 w ∧ ProverAsm.Runtime.WordAt d y.g 8 y.k.toNat ∧
     ProverAsm.Runtime.WordAt d y.k 8 y.gp.toNat ∧ ProverAsm.Runtime.WordAt d (y.k + 8#64) 8 y.tr.toNat ∧
     ChunksAt d y.v y.base w n ∧ 0 < w ∧ VecAt d y.gp y.gb gpow.size ∧ KsAt d y.gb gpow.toList ∧
+    VecAt d (off y.tr 192) y.bb bc.size ∧ (∀ i (h : i < bc.size), U32At d (off y.bb (4 * i)) bc[i]) ∧
+    ColumnsOut d [y.base] n (countersReads y gpow bc)
+
+/-- `CountersInv` with a counts' buffer of alignment `4` (`Vec32At`). -/
+def CountersInv32 (y : CountersEnv) (w n : Nat) (gpow : Array K) (bc : Array Nat) (d : DataMem) : Prop :=
+  ProverAsm.Runtime.WordAt d y.data 8 y.e.toNat ∧ ProverAsm.Runtime.WordAt d y.e 8 y.e0.toNat ∧
+    ProverAsm.Runtime.WordAt d (y.e + 8#64) 8 y.v.toNat ∧ ProverAsm.Runtime.WordAt d y.e0 8 y.f.toNat ∧
+    ProverAsm.Runtime.WordAt d y.f 8 y.g.toNat ∧ ProverAsm.Runtime.WordAt d (y.f + 8#64) 8 y.h.toNat ∧
+    ProverAsm.Runtime.WordAt d y.h 8 w ∧ ProverAsm.Runtime.WordAt d y.g 8 y.k.toNat ∧
+    ProverAsm.Runtime.WordAt d y.k 8 y.gp.toNat ∧ ProverAsm.Runtime.WordAt d (y.k + 8#64) 8 y.tr.toNat ∧
+    ChunksAt d y.v y.base w n ∧ 0 < w ∧ VecAt d y.gp y.gb gpow.size ∧ KsAt d y.gb gpow.toList ∧
     Vec32At d (off y.tr 192) y.bb bc.size ∧ (∀ i (h : i < bc.size), U32At d (off y.bb (4 * i)) bc[i]) ∧
     ColumnsOut d [y.base] n (countersReads y gpow bc)
 
@@ -322,7 +333,7 @@ trace at `24`, the memory at `32`, `gpow` at `40` and `48`, the instructions at 
 at `72` and `80`, the height at `88` (`filled`, at `96`, is the fill's to write). -/
 def FillCtxAt (d : DataMem) (c : BitVec 64) (kind : TableKind) (a : FillArgs) : Prop :=
   (∃ pp, VecAt d c pp kind.padding.size ∧ KsAt d pp kind.padding.toList) ∧
-    (∃ ta : BitVec 64, UsizeAt d (off c 24) ta.toNat ∧ TraceAt d ta a.trace a.bytecodeCount a.counts) ∧
+    (∃ ta : BitVec 64, UsizeAt d (off c 24) ta.toNat ∧ TraceAt32 d ta a.trace a.bytecodeCount a.counts) ∧
     (∃ ma : BitVec 64, UsizeAt d (off c 32) ma.toNat ∧ CellsAt d ma a.mem a.pages a.pagesBuf) ∧
     (∃ gb : BitVec 64, UsizeAt d (off c 40) gb.toNat ∧ UsizeAt d (off c 48) a.gpow.size ∧ KsAt d gb a.gpow.toList) ∧
     (∃ pb : BitVec 64, UsizeAt d (off c 56) pb.toNat ∧ UsizeAt d (off c 64) a.prog.size ∧

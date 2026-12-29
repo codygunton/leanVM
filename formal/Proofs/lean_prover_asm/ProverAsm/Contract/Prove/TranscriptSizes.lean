@@ -14,14 +14,14 @@ at 2950 owes. Its writers:
 
 | slot of `%rsp` | word | writer |
 | --- | --- | --- |
-| `2104` | the memory's log-size | `layout::build` (`BuildPost`): `Witness::log_mem`, offset `280` of the `Witness` at
+| `2104` | the memory's log-size | `layout::build` (`BuildPost32`): `Witness::log_mem`, offset `280` of the `Witness` at
 `1824` |
-| `2056` to `2096` | the row counts | `BuildPost`: `Layout::rows`, offset `160` of the `Layout` at offset `72` of the
+| `2056` to `2096` | the row counts | `BuildPost32`: `Layout::rows`, offset `160` of the `Layout` at offset `72` of the
 `Witness` |
-| `136` | `log_inv_rate` | `BuildPost`'s live slot (`proveBuildLoc.slots`), from R13, `LayoutOfFragSpec`'s live register
+| `136` | `log_inv_rate` | `BuildPost32`'s live slot (`proveBuildLoc.slots`), R13, `LayoutOfFragSpec`'s live register
 |
 
-`proveSizes_of_witness` gives it at a state that has the `Witness` and the slot. Between `BuildPost`'s stop (2656) and
+`proveSizes_of_witness` gives it at a state that has the `Witness` and the slot. Between `BuildPost32`'s stop (2656) and
 2950 run `drop_glue::<Trace>` and `Witness::committed_size`, which write none of these slots.
 
 `sizesOf_eq`, `announced_eq`, `announcedBytes_eq`: the announced scalars are the specification's (`eOfNat`, as the
@@ -87,7 +87,7 @@ theorem wordOf_natAt {R : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {n :
   interval_cases i <;> refine UInt8.toNat_inj.mp ?_ <;>
     first | (simp [Nat.shiftRight_eq_div_pow]; done) | (simp [Nat.shiftRight_eq_div_pow]; omega)
 
-/-- **The clause at 2950 from the `Witness`** at `1824(%rsp)` (`BuildPost`) and the slot of `log_inv_rate`. -/
+/-- **The clause at 2950 from the `Witness`** at `1824(%rsp)` (`BuildPost32`) and the slot of `log_inv_rate`. -/
 theorem proveSizes_of_witness {R : BitVec 64 → Prop} {m : MachineData} {q : List K} {virtOut virtIn : List (List K)}
     {L : ProverAsm.Model.Layout.LayoutRs} {logMem nLog depth steps ρ : Nat}
     (hw : ProverAsm.Statement.WitnessAt R m.dmem (frameAt m 1824) q virtOut virtIn

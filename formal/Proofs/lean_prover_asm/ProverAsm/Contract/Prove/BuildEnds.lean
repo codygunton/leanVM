@@ -67,7 +67,10 @@ theorem WarmStartAt.stage
   refine hcut.bind fun st hst ↦ ?_
   rcases hst with hst | ⟨-, -, hst⟩
   · exact .done _ (.inl hst)
-  refine hst.mono fun e he ↦ he.imp_right fun ⟨hpc, hE⟩ ↦ ⟨hpc, ?_⟩
+  refine hst.bind fun mid hmid ↦ ?_
+  rcases hmid with hmid | ⟨-, -, hmid⟩
+  · exact .done _ (.inl hmid)
+  refine hmid.mono fun e ⟨hpc, hE⟩ ↦ .inr ⟨hpc, ?_⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hQ⟩ := id hE
   obtain ⟨σ', T, p, wp', sc, W, E, D, h1, h2, rfl, h4⟩ := Cx.Ended.back (rt := rt) (σ := σ)
     (c := { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
@@ -102,7 +105,10 @@ theorem WarmStart.stage {T : Nat} {sc : Scratches}
   refine hcut.bind fun st hst ↦ ?_
   rcases hst with hst | ⟨-, -, hst⟩
   · exact .done _ (.inl hst)
-  refine hst.mono fun e he ↦ he.imp_right fun ⟨hpc, hE, hQ⟩ ↦ ⟨hpc, ?_⟩
+  refine hst.bind fun mid hmid ↦ ?_
+  rcases hmid with hmid | ⟨-, -, hmid⟩
+  · exact .done _ (.inl hmid)
+  refine hmid.mono fun e ⟨hpc, hE, hQ⟩ ↦ .inr ⟨hpc, ?_⟩
   obtain ⟨σ', lines, W, E, D⟩ := F.endAt_of_post hE hQ hs hrate hh hlt
   exact ⟨_, σ', pool, wp, _, W, E, D, F.tbs, F.offEq, hE.2⟩
 

@@ -43,7 +43,7 @@ theorem fill_claims {B Sd : Nat} (h : B + 51608 ≤ Sd) (hs : 51888 ≤ Sd) :
         (by decide),
     key3 8 51600 (by decide), key2 ProverAsm.Statement.Keccak.keccakFStack (by decide), Nat.le_trans (by decide) hs⟩
 
-/-- **118 to 2656 for a warm start, with the table fills and the cuts at 1856 and 2009 kept.** `hfb`, `hfs`: the stack
+/-- **118 to 2656 for a warm start, with the table fills and the cuts at 1856, 2009 and 2624.** `hfb`, `hfs`: the stack
 of a claim of the KECCAK fill, the
 largest of the fills' claims. `hfd`, `hfl`: the KECCAK fill's frame above the drain and above a call of the library. -/
 theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m) (hL : a.LanesHeld)
@@ -69,9 +69,11 @@ theorem WarmStart.build (F : WarmStart rt S σ tb tlsOff prog img steps a T pool
       (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut.data) ∧
       Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
         KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-        Eventually (step1 Host.exe) (fun stop ↦ FailStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
-          BuildPost rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m stop.data ∧
-          StackAt (stackQ cut.data) stop.data)) joined)) cut))
+        Eventually (step1 Host.exe) (fun mid ↦ FailStop mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+          Exec2624 rt S a (stackQ cut.data) mid.data ∧
+          Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+            BuildPost32 rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m
+              stop.data ∧ StackAt (stackQ cut.data) stop.data) mid)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have e6 : drainFrame = 128 := rfl
   refine F.nested (S2 := S2) (Sm := Sm) hL hspan hp hpT hpJ hpA hc hpR hpL hpC hpM hpad hmal hcal hre hpos hfree hms

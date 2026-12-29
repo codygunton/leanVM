@@ -21,7 +21,7 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpec)
+open ProverAsm.Contract.Layout (TraceAt32 traceBlocks DropTraceSpec32)
 open ProverAsm.Contract.Transcript
 open ProverAsm.Layout.X64.Committed (SizePre sizeConsts size_spec)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
@@ -247,10 +247,10 @@ theorem drop_commit (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
-    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S)
+    (hre : ReallocSpec rt Sr) (hdrop : DropTraceSpec32 rt Sd) (hSd : Sd + 8 ≤ S)
     (hSx : ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S)
     (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
-    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (htr : ∃ tr bc n, TraceAt32 m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hb : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m)
     (hl : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m) :

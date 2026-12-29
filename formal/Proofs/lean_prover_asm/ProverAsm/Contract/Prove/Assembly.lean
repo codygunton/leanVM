@@ -108,8 +108,8 @@ abbrev At118 (rt : Runtime) (H : HoldSet) (m : MachineData) (S : Nat) (σ : RtSt
     (pool wp cell tb : BitVec 64) (sc : Scratches) (mx d : MachineData) (σ1 : RtState) (m1 : MachineData) : Prop :=
   At118At none rt H m S σ T pool wp cell tb sc mx d σ1 m1
 
-/-- `BuildPostRt` for `prove_execution`, with its state `σ'` and the scratches' new lines `lines'` named
-    (`BuildPostRt.toEnd`,
+/-- `BuildPostRt32` for `prove_execution`, with its state `σ'` and the scratches' new lines `lines'` named
+    (`BuildPostRt32.toEnd`,
 `BuildEnd.post`). -/
 def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches)
     (lines' : Nat → BitVec 64 × Nat) (a : BuildArgs) (m m' : MachineData) : Prop :=
@@ -121,7 +121,9 @@ def BuildEnd (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp cell
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
-    TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+    (TraceAt32 m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+      ProverAsm.Runtime.wordOf m'.dmem (off (off (loc.trace m) 192) 8) 8 =
+        ProverAsm.Runtime.wordOf m.dmem (off (off (off (loc.exec m) 56) 192) 8) 8) ∧
     (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
     Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧
     (∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
@@ -142,7 +144,7 @@ structure At2656 (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell
     (msg : List K) (iv pi : Digest256) (p : BitVec 64) (len : Nat) (w : BitVec 64) (m : MachineData) : Prop where
   commit : CommitPre rt S σ T pool wp cell sc startLoc msg m
   start : OodStart S σ T pool wp cell sc msg m
-  trace : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n
+  trace : ∃ tr bc n, TraceAt32 m.dmem (frameAt m 536) tr bc n
   regions : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536))
   lend : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m
   late : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m

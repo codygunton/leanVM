@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 # The `Mem`'s pages as the build reads them
 
 - `cellAt_build`: a cell of the executor's `Mem` is the build's `Cell`, its state byte left out;
-- `MemFullAt.runPage`: the clause `Contract.Prove.RunAt.page` of each page of a `Mem` whose blocks are live. A page is
+- `MemFullAt.runPage`: the clause `Contract.Prove.RunAt32.page` of each page of a `Mem` whose blocks are live. A page is
   a block that `Mem::grow`'s `calloc` handed out, and no live block is at address 0 (`LiveMapped`);
 - `WalkMemRet.runPages`: `walk::<Mem>`'s return gives the clause for each page.
 -/
@@ -42,7 +42,8 @@ theorem cellAt_build {d : DataMem} {a : BitVec 64} {c : ProverAsm.Model.Execute.
   · rw [List.length_append, len, len]
     exact limb h.c2
 
-/-- **A page of a `Mem` whose blocks are live, as the build reads it** (`Contract.Prove.RunAt.page`): its pointer in the
+/-- **A page of a `Mem` whose blocks are live, as the build reads it** (`Contract.Prove.RunAt32.page`): its pointer in
+the
 page table, not null, its bytes not wrapping around, its `2^16` cells. -/
 theorem MemFullAt.runPage {σ : RtState} {d : DataMem} {a : BitVec 64} {h : MemHdrs} {x : Mem GPow}
     (hM : MemFullAt d a h x) (hb : ∀ b ∈ h.blocks x, b ∈ σ.live) (hL : LiveMapped σ d) {p : Nat} (hp : p < x.pages) :

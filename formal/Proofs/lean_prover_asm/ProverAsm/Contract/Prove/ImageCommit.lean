@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 `m0`. `CallImage.imageSource` gives it from Prove's image at the entry `m`, cold or warm, and from what the code between
 the two states keeps (`RunTo`).
 
-**Open.** No theorem gives `RunTo`: the contracts of the code before the commitment (`ProveExecutionPre`, `BuildPost`)
+**Open.** No theorem gives `RunTo`: the contracts of the code before the commitment (`ProveExecutionPre`, `BuildPost32`)
 do not have its clauses. Each clause speaks of the run only, not of the linked file. The pieces compose
 (`RunSeg.trans`), so each stage before the commitment owes a `RunSeg` of its own.
 -/

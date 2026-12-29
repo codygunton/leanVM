@@ -89,7 +89,8 @@ variable [Host] {rt : Runtime} {S add j k' k'' : Nat} {tb : BitVec 64} {W : BitV
   {stop : MachineState → Prop} {st : MachineState}
 
 /-- **After the call**: the new header, the return. -/
-theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 112 ≤ S) (h : At32 S add W m0 nb b st.data)
+theorem at32 (hp : NativeRustcX64.Placed code k') (he : Ent S add W m0) (hS : 112 ≤ S) (h : At32 S add W m0 nb b
+  st.data)
     (hpc : st.pc = Host.addrOf (k' + 32)) :
     AllocGo rt S tb (fun _ ↦ False) W m0 (fun _ _ ↦ True) stop (End add m0) 0 [(nb, nbN 40 b)] st := by
   have hf := h.frm

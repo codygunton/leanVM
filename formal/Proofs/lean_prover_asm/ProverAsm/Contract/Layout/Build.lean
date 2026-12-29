@@ -115,15 +115,26 @@ def KrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Kro
     ProverAsm.Runtime.WordAt d (off a 152) 8 r.fill.toNat ∧ U32At d (off a 160) r.pc ∧ U32At d (off a 164) r.fp ∧
     U32At d (off a 168) r.bytecodeRead
 
+/-- `cpu::trace::Trace` at `a`, 224 bytes: the six tables' rows at `0`, `32`, …, `160`, `bytecode_count` (a
+`Vec<u32>`) at `192`, `counts` at `216`. -/
+def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.Trace) (bytecodeCount : Array Nat)
+    (counts : Nat) : Prop :=
+  RowsAt 24 XrowAt d a tr.xor ∧ RowsAt 24 XrowAt d (off a 32) tr.mul ∧ RowsAt 16 SrowAt d (off a 64) tr.set ∧
+    RowsAt 24 DrowAt d (off a 96) tr.deref ∧ RowsAt 24 JrowAt d (off a 128) tr.jump ∧
+    RowsAt 176 KrowAt d (off a 160) tr.keccak ∧
+    (∃ p, VecAt d (off a 192) p bytecodeCount.size ∧
+      ∀ i (h : i < bytecodeCount.size), U32At d (off p (4 * i)) bytecodeCount[i]) ∧
+    UsizeAt d (off a 216) counts
+
 /-- **A `Vec<u32>` at `a`**, its buffer at `ptr`, `len` elements: as `VecAt`, but the buffer has the alignment of a
 `u32`, `4` (`calloc` aligns a block of one `u32` no more, and an empty `Vec<u32>` has the dangling pointer `4`). -/
 def Vec32At (d : DataMem) (a ptr : BitVec 64) (len : Nat) : Prop :=
   ∃ cap, UsizeAt d a cap ∧ UsizeAt d (off a 8) ptr.toNat ∧ UsizeAt d (off a 16) len ∧ len ≤ cap ∧
     cap < 2 ^ 63 ∧ ptr ≠ 0 ∧ ptr.toNat % 4 = 0
 
-/-- `cpu::trace::Trace` at `a`, 224 bytes: the six tables' rows at `0`, `32`, …, `160`, `bytecode_count` (a
-`Vec<u32>`) at `192`, `counts` at `216`. -/
-def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.Trace) (bytecodeCount : Array Nat)
+/-- `TraceAt` with a weaker clause for the bytecode counts: the buffer has the alignment `4` (`Vec32At`). The pinned
+code needs no more, and the executor gives no more. -/
+def TraceAt32 (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.Trace) (bytecodeCount : Array Nat)
     (counts : Nat) : Prop :=
   RowsAt 24 XrowAt d a tr.xor ∧ RowsAt 24 XrowAt d (off a 32) tr.mul ∧ RowsAt 16 SrowAt d (off a 64) tr.set ∧
     RowsAt 24 DrowAt d (off a 96) tr.deref ∧ RowsAt 24 JrowAt d (off a 128) tr.jump ∧
@@ -370,6 +381,18 @@ def ExecAt (d : DataMem) (e : BitVec 64) (a : BuildArgs) : Prop :=
 layout. -/
 def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem) : Prop :=
   ExecAt d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧ BlocksAt d (loc.blocks m) a.blocksBuf a.blocks ∧
+    UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
+
+/-- `ExecAt` with `TraceAt32`. -/
+def ExecAt32 (d : DataMem) (e : BitVec 64) (a : BuildArgs) : Prop :=
+  CellsAt d e a.mem a.pages a.pagesBuf ∧ UsizeAt d e a.pagesCap ∧
+    UsizeAt d (off e 32) a.urCap ∧ UsizeAt d (off e 40) a.urBuf.toNat ∧ UsizeAt d (off e 48) 0 ∧
+    TraceAt32 d (off e 56) a.trace a.bytecodeCount a.counts ∧ UsizeAt d (off e 280) a.cycles ∧
+    UsizeAt d (off e 288) a.memUsed
+
+/-- `BuildArgs.At` with `TraceAt32`. -/
+def BuildArgs.At32 (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem) : Prop :=
+  ExecAt32 d (loc.exec m) a ∧ ProgAt d (loc.program m) a.prog ∧ BlocksAt d (loc.blocks m) a.blocksBuf a.blocks ∧
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
 /-- What the fragment reads while it writes, the caller's heap objects: the execution's 296 bytes, the steps'
@@ -665,10 +688,10 @@ rows). RSP is as at the start, the
 direction flag clear, the live registers and slots hold their values; the runtime after the dispatches
 (`DispatchRt`, the blocks the fragment frees `taken`): its invariant, every live block but the scratches' lines and
 `taken` still live, the pool ready for the next dispatch with the scratches' new lines, and the runtime owning
-nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; `g_pow`'s `TABLES` in place;
-memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's slots and in the freed blocks,
-so not in `TABLES`, which is built at the start; data memory kept but what the runtime could change at the start and the
-freed blocks (`free` may unmap them); the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
+nothing new but what was unmapped, `taken` and the old lines; `IN_TASK` is clear; `g_pow`'s `TABLES` built or not;
+memory changed only where code that dispatches may write, in `IN_TASK`, in the frame's slots, in the freed blocks
+and in `TABLES`; data memory kept but what the runtime could change at the start and the freed
+blocks (`free` may unmap them); the execution's trace at `loc.trace` (`TraceAt`), its heap blocks (`traceBlocks`)
 those of the execution's trace at the start (the fragment moves the 224 bytes and frees none of the blocks),
     the layout's 208 bytes those of the start (moved into the `Witness`,
         so its placements' `Vec` has the same block); the trace's blocks
@@ -683,7 +706,7 @@ def BuildPostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
     ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
-      InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
+      InRegions (loc.frame m) p ∨ InRegions a.taken p ∨ InRange (addrOf gPowTablesLabel) 56 p) ∧
     (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
     traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
@@ -703,6 +726,38 @@ one at the runtime that owns the hole. -/
 def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
   BuildPostRt rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
+
+/-- **The build's result as the proofs have it**: `BuildPostRt` but for two clauses. The trace is `TraceAt32`, as at the
+start (`BuildPreAt`), with the counts' buffer of the start: so from a start with `TraceAt` it is `TraceAt`
+(`TraceAt32.strong`). Memory does not change in `TABLES`, which is built at the start. -/
+def BuildPostRt32 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
+  ∃ σ' chunk, 0 < chunk ∧ rspOf m' = rspOf m ∧ m'.df = false ∧ RegsAt loc.regs m m' ∧ SlotsAt (loc.slots m) m'.dmem ∧
+    (∃ lines', DispatchRt rt σ σ' pool wp cell T sc a.taken lines' m m' ∧
+      (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), ∀ i < T, b ≠ lineBlock (lines' i)) ∧
+      TablesApart S T wp { sc with lines := lines' } (traceBlocks m'.dmem (loc.trace m)) m') ∧
+    KeptOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions a.taken p) m.dmem m'.dmem ∧
+    ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ GPowTablesAt σ' m'.dmem ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
+      InRegions (loc.frame m) p ∨ InRegions a.taken p) ∧
+    (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
+    (TraceAt32 m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
+      ProverAsm.Runtime.wordOf m'.dmem (off (off (loc.trace m) 192) 8) 8 =
+        ProverAsm.Runtime.wordOf m.dmem (off (off (off (loc.exec m) 56) 192) 8) 8) ∧
+    traceBlocks m'.dmem (loc.trace m) = traceBlocks m.dmem (off (loc.exec m) 56) ∧
+    (∀ i < 208, m'.dmem.get? (off (loc.witness m) (72 + i)) = m.dmem.get? (off (loc.layout m) i)) ∧
+    (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
+    Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧
+    ∀ w, ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w →
+      ProverAsm.Statement.WitnessAt (fun _ ↦ True) m'.dmem (loc.witness m) w.q.toList
+        (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList)) (fun d p ↦ LayoutAt d p a.layout)
+        a.mem.len.log2 (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) keccakDepth
+        a.trace.keccak.size
+
+/-- `BuildPostRt32`, and the hole left alone (`HoleKept`). -/
+def BuildPost32 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m m' : MachineData) : Prop :=
+  BuildPostRt32 rt S σ T pool wp cell tb sc loc a m m' ∧ HoleKept m m'
 
 /-- `core::ptr::drop_glue::<cpu::trace::Trace>`. -/
 def dropTraceLabel : Label :=
@@ -727,9 +782,20 @@ def DropTracePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' 
     HoleKept m m'
 
 /-- **`drop_glue::<Trace>`'s contract**: the call that ends the build fragment (`proveBuildLoc`'s `stop`, RDI
-`536(%rsp)`). It has no stop: it only frees. -/
+`536(%rsp)`). -/
 def DropTraceSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+  ∀ σ, SpecOrStop (Kraken.label! dropTraceLabel) (DropTracePre rt S σ) (DropTracePost rt S σ)
+
+/-- `DropTracePre` with `TraceAt32`. -/
+def DropTracePre32 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+  let bs := traceBlocks m.dmem (reg m .rdi)
+  RtPre rt S σ m ∧ m.df = false ∧ (∃ tr bc n, TraceAt32 m.dmem (reg m .rdi) tr bc n) ∧
+    Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
+    ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
+
+/-- **The drop's contract as the proofs have it**: from `DropTracePre32`, and with no stop, as it only frees. -/
+def DropTraceSpec32 [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! dropTraceLabel) (DropTracePre32 rt S σ) (DropTracePost rt S σ)
 
 /-- **`layout::build` and `drop(exec)` inlined into `cpu::prove_execution`**, from `.LBB325_19` (directive `118`,
 assembly line 100361) to the call of `drop_glue::<Trace>` (directive `2656`, line 102975), with the state
@@ -760,6 +826,29 @@ def proveBuildLoc : BuildLoc where
     (frameAt m 2152, 8, wordOf m.dmem (off (BitVec.ofNat 64 (frameWord m 192)) 280) 8)]
   liveIn m := frameWord m 112 = wordOf m.dmem (off (reg m .r12) 16) 8
   frameBytes := 2888
+
+end ProverAsm.Contract.Layout
+
+end
+
+public section
+
+namespace ProverAsm.Contract.Layout
+
+open NativeRustcX64 LeanVM.Parameters LeanVM.Semantics LeanVM.Prover ProverAsm.Runtime
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Bus.Callees
+open ProverAsm.Statement.Build.X64 LeanVM.Protocol.Verifier
+open ProverAsm.Statement (TablesAt tableRegions vtableRegions dispatchVtables tlsIndexRegions RodataSafe)
+
+/-- **`TraceAt` gives `TraceAt32`.** -/
+theorem TraceAt.to32 {d : DataMem} {x : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat}
+    {n : Nat} (h : TraceAt d x tr bc n) : TraceAt32 d x tr bc n := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, ⟨p, ⟨cap, c0, c1, c2, c3, c4, c5, c6⟩, hb⟩, hn⟩ := h
+  exact ⟨h0, h1, h2, h3, h4, h5, ⟨p, ⟨cap, c0, c1, c2, c3, c4, c5, by omega⟩, hb⟩, hn⟩
+
+theorem BuildArgs.At.to32 {a : BuildArgs} {loc : BuildLoc} {m : MachineData} {d : DataMem} (h : a.At loc m d) :
+    a.At32 loc m d :=
+  ⟨⟨h.1.1, h.1.2.1, h.1.2.2.1, h.1.2.2.2.1, h.1.2.2.2.2.1, h.1.2.2.2.2.2.1.to32, h.1.2.2.2.2.2.2⟩, h.2⟩
 
 end ProverAsm.Contract.Layout
 

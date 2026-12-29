@@ -42,11 +42,12 @@ theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf S
   rcases hx with ⟨line, rt₀, σn, p, wp, sc, m1, h1, h3, h4, K, W, g', hA⟩ | hx | hx
   · have : StopOk c.Stp (onFoot c.a.freeLanes m1) := S4.stopOk_freed (E.stopOk c.a.inputs)
     have ho : sc.off = c.off := by rw [h1]; rfl
-    exact (back_run (Stp := c.Stp) E.code.main E.code.memory E.code.counters W.buildPre (ho.symm ▸ E.drain) (by omega)
+    exact (back_2624 (Stp := c.Stp) E.code.main E.code.memory E.code.counters W.buildPre (ho.symm ▸ E.drain) (by omega)
       E.drainS E.sr E.sm E.free E.memcpy E.memcpyM hκ hA).mono fun st hx ↦ hx.imp_right fun ⟨h5, h6, h7⟩ ↦
-        ⟨h5, rt₀, σn, c.n, p, wp, sc, _, m1, ⟨h3, h4, ho, ⟨_, .inr rfl⟩, W.buildPre, by rw [← W.tbs, h1]; rfl, rfl,
+        ⟨h5, (h6.release W.buildPre (by have := E.sr; omega)).of_freeLanes, h7.mono fun _ ⟨h8, h9⟩ ↦
+          ⟨h8, rt₀, σn, c.n, p, wp, sc, _, m1, ⟨h3, h4, ho, ⟨_, .inr rfl⟩, W.buildPre, by rw [← W.tbs, h1]; rfl, rfl,
           ⟨_, _, .inr rfl, ⟨_, rfl⟩, fun b hb ↦ (List.mem_cons.mp hb).imp_right freed1_taken,
-            fun ha ↦ absurd (congrArg BuildArgs.blocksBuf ha).symm E.held, W, K⟩⟩, h6, h7⟩
+            fun ha ↦ absurd (congrArg BuildArgs.blocksBuf ha).symm E.held, W, K⟩⟩, h9⟩⟩
   · exact .done _ (.inl hx)
   · exact .done _ (.inl hx)
 

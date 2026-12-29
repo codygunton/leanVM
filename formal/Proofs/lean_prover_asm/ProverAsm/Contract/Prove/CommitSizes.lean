@@ -15,7 +15,7 @@ the frame's words that the code reads (`1840`, `1992`, `2000`).
 
 - `CommitSizes.clauses`: `CommitPre`'s numeric clauses, at a rate in `1..=4`;
 - `commitSizes_of_witness`: from the `Witness` at `1824(%rsp)` with a layout that `buildLayout` accepts;
-- **`commitSizes_of_build`**: from `BuildPost`, for a run (`RunRows`) at the layout of its sizes, with `mu` in the
+- **`commitSizes_of_build`**: from `BuildPost32`, for a run (`RunRows`) at the layout of its sizes, with `mu` in the
   range that the check after `layout_of` leaves (`LayoutOfFragOk`);
 - `layoutRs_of_args`: `LayoutOfFragOk`'s layout is the layout of the run's sizes.
 
@@ -23,7 +23,7 @@ The code from the build's end (2656) to the commitment's start (3267) keeps the 
 (`CommitSizes.of_words`).
 
 **Open.** `RunRows` (lane B, see there), and that `BuildArgs` are the execution's at the start of the `layout_of`
-fragment (`ExecAt`, `ProgAt`: the executor's contract).
+fragment (`ExecAt32`, `ProgAt`: the executor's contract).
 -/
 
 namespace ProverAsm.Contract.Prove
@@ -131,7 +131,7 @@ variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Arra
 /-- **The build's `Witness`**, for a run at the layout of its sizes whose `mu` passes the check: `Columns::build` gives
 some `w` for some chunk, `1824(%rsp)` holds it, and the frame's words are the sizes of its stack. -/
 theorem witness_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    {sc : Scratches} {m1 : MachineData} (h : BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
     (hr : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
     (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) :
@@ -161,7 +161,7 @@ theorem witness_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtStat
 /-- **The commitment's sizes from the build**, for a run at the layout of its sizes whose `mu` passes the check: the
 build's `Witness` at `1824(%rsp)` holds some `w`, and the frame's words are the sizes of its stack. -/
 theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
-    {sc : Scratches} {m1 : MachineData} (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
+    {sc : Scratches} {m1 : MachineData} (h : BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
     (hr : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
     (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) :
@@ -176,7 +176,7 @@ theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : Rt
 
 /-- **`LayoutOfFragOk`'s layout is the layout of the run's sizes**: the state `m` at the fragment's start holds the
 run's execution and program. -/
-theorem layoutRs_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (execAt m) a)
+theorem layoutRs_of_args (hr : RunRows prog img steps a) (he : ExecAt32 m.dmem (execAt m) a)
     (hp : ProgAt m.dmem (reg m .rsi) a.prog) :
     proveLayoutOfLoc.layoutRs m = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps) := by
   obtain ⟨⟨-, hlen, -⟩, -, -, -, -, ht, -⟩ := he
@@ -242,9 +242,9 @@ run's execution and program are, then the build with that layout. -/
 theorem commitSizes_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ σ0 : RtState}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {m0 m0' m1 : MachineData}
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)
-    (he : ExecAt m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
+    (he : ExecAt32 m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
     (hl : a.layout = proveLayoutOfLoc.layoutRs m0)
-    (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) :
+    (h : BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) :
     ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
       ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList
         (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList))

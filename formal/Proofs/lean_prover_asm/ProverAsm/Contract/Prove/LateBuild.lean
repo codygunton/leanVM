@@ -28,12 +28,12 @@ variable [Kraken.Labels] {rt rt₀ : Runtime} {S T : Nat} {σe σ1 σ2 : RtState
   {lines' : Nat → BitVec 64 × Nat}
 
 theorem BuildEnd.post (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
-    BuildPostRt rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2 := by
+    BuildPostRt32 rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2 := by
   obtain ⟨chunk, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19⟩ := h
   exact ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16, h19⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14, h15⟩
 
-/-- `BuildPostRt` is `BuildEnd` at some end state and lines. -/
-theorem BuildPostRt.toEnd (h : BuildPostRt rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2) :
+/-- `BuildPostRt32` is `BuildEnd` at some end state and lines. -/
+theorem BuildPostRt32.toEnd (h : BuildPostRt32 rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 m2) :
     ∃ σ2 lines', BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2 := by
   obtain ⟨σ2, chunk, h1, h2, h3, h4, h5, ⟨lines', h6, h16, h19⟩, h7, h8, h9, h10, h11, h12, h17, h18, h13, h14,
     h15⟩ := h

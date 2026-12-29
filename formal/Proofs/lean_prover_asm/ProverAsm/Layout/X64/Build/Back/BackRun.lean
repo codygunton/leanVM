@@ -44,7 +44,7 @@ theorem back_2624 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code
     Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨
       mid.pc = Host.addrOf (cd + 2624) ∧ At2624 Q rt S σ0 T pool wp cell tb sc a m0 mid.data ∧
         Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
-          BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) mid) st := by
+          BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) mid) st := by
   refine (d4_run (Stp := Stp) hp hpM h hd hSd480 hSd (by omega) (Sr := S - 8) (by omega) (by omega) hcpyM hκ hA).bind
       fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨wins, b, ba, g1, h1⟩
@@ -65,7 +65,7 @@ theorem back_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code 
     (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
-      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧
+      st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧
         StackAt Q st'.data) st :=
   (back_2624 (Stp := Stp) hp hpM hpC h hd hSd480 hSd hSr hSm hfree hcpy hcpyM hκ hA).bind fun _ hx ↦
     hx.elim (fun hx ↦ .done _ (.inl hx)) fun ⟨_, _, hx⟩ ↦ hx.mono fun _ hx ↦ .inr hx

@@ -1,17 +1,17 @@
 module
 
 public import ProverAsm.Layout.X64.Build.Back.At2624
-public import ProverAsm.Layout.X64.Build.FrozenStart
 public import ProverX64V3Clmul.Shim.Drop.Trace.Spec
+public import ProverX64V3Clmul.Runtime.HoleCalls
 
 /-!
 # The execution at 2624, for its move and its drop (x86-64)
 
-`At2624.release`: what the code from 2624 to 2658 needs of the state, read from the execution's 296 bytes where they
-still are:
-the frame, the source, its words, and the heap blocks that it owns, with the trace's. `At2624.release8`: the same from
-the frozen
-start (`BuildPre8`).
+`Exec2624`: what the code from 2624 to 2658 needs of the state, read from the execution's 296 bytes where they still
+are: the frame, the source, its words, and the heap blocks that it owns, with the trace's. It names no start.
+
+- `At2624.release`: it holds at the cut; `At2624.release_pre`: also from `BuildPre`.
+- `Exec2624.unhole`: from the runtime that owns the hole to the runtime itself.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Back
@@ -23,37 +23,45 @@ open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.Disp
 
 set_option Elab.async false
 
+@[expose] public section
+
+/-- **What the execution's move and its drop need at 2624.** `src`: its address. `remL a`: its pages, their `Vec`'s
+buffer, the unconstrained reads' buffer. The trace's blocks come after them. `Q`: the committed stack's length and
+buffer, in the `Witness` (`StackAt`). -/
+def Exec2624 [Host] (rt : Runtime) (S : Nat) (a : BuildArgs) (Q : BitVec 64 × BitVec 64) (m : MachineData) : Prop :=
+  StackAt Q m ∧ ∃ σ src, RtPre rt S σ m ∧ m.df = false ∧ (Mapped m.dmem (rspOf m) 2208 ∧ NoWrap (rspOf m) 2208) ∧
+    (∀ q, InRange (rspOf m) 2208 q → ¬ σ.own q ∧ GotApart q 1) ∧
+    -- the source
+    ProverAsm.Runtime.WordAt m.dmem (rspOf m + 192#64) 8 src.toNat ∧
+    Mapped m.dmem src 296 ∧ NoWrap src 296 ∧
+    Apart (rspOf m) 2208 src 296 ∧
+    (∀ q, InRange src 296 q → ¬ scratchRet m S q ∧ ¬ σ.own q) ∧
+    -- its words
+    UsizeAt m.dmem (off src 0) a.pagesCap ∧
+    UsizeAt m.dmem (off src 8) a.pagesBuf.toNat ∧
+    UsizeAt m.dmem (off src 16) a.mem.pages.size ∧ a.mem.pages.size ≤ a.pagesCap ∧
+    UsizeAt m.dmem (off src 32) a.urCap ∧
+    UsizeAt m.dmem (off src 40) a.urBuf.toNat ∧
+    (∀ j < a.mem.pages.size, UsizeAt m.dmem (off a.pagesBuf (8 * j)) (a.pages j).toNat) ∧
+    ProverX64V3Clmul.Shim.Drop.Trace.CapOk m.dmem (off src 56) ∧
+    -- its heap blocks
+    (remL a ++ traceBlocks m.dmem (off src 56)).Nodup ∧
+    ∀ x ∈ remL a ++ traceBlocks m.dmem (off src 56), x ∈ σ.live ∧
+      ∀ q, InRange x.1 x.2 q → ¬ scratchRet m S q ∧ ¬ InRange (rspOf m) 2208 q
+
+end
+
 public section
 
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb
     : BitVec 64}
-  {sc : Scratches} {a : BuildArgs} {m0 m : MachineData}
+  {sc : Scratches} {a : BuildArgs} {m0 m : MachineData} {σ : RtState}
 
-/-- **What the execution's move and its drop need at 2624.** `remL a`: its pages, their `Vec`'s buffer, the
-unconstrained reads'
-buffer. The trace's blocks come after them. -/
+/-- **The execution at the cut.** -/
 theorem At2624.release (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (H : At2624 Q rt S σ0 T pool wp cell tb sc a m0 m) :
-    ∃ σ, RtPre rt S σ m ∧ m.df = false ∧ (Mapped m.dmem (rspOf m) 2208 ∧ NoWrap (rspOf m) 2208) ∧
-      (∀ q, InRange (rspOf m) 2208 q → ¬ σ.own q ∧ GotApart q 1) ∧
-      -- the source
-      ProverAsm.Runtime.WordAt m.dmem (rspOf m + 192#64) 8 (proveBuildLoc.exec m0).toNat ∧
-      Mapped m.dmem (proveBuildLoc.exec m0) 296 ∧ NoWrap (proveBuildLoc.exec m0) 296 ∧
-      Apart (rspOf m) 2208 (proveBuildLoc.exec m0) 296 ∧
-      (∀ q, InRange (proveBuildLoc.exec m0) 296 q → ¬ scratchRet m S q ∧ ¬ σ.own q) ∧
-      -- its words
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 0) a.pagesCap ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 8) a.pagesBuf.toNat ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 16) a.mem.pages.size ∧ a.mem.pages.size ≤ a.pagesCap ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 32) a.urCap ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 40) a.urBuf.toNat ∧
-      (∀ j < a.mem.pages.size, UsizeAt m.dmem (off a.pagesBuf (8 * j)) (a.pages j).toNat) ∧
-      ProverX64V3Clmul.Shim.Drop.Trace.CapOk m.dmem (off (proveBuildLoc.exec m0) 56) ∧
-      -- its heap blocks
-      (remL a ++ traceBlocks m.dmem (off (proveBuildLoc.exec m0) 56)).Nodup ∧
-      ∀ x ∈ remL a ++ traceBlocks m.dmem (off (proveBuildLoc.exec m0) 56), x ∈ σ.live ∧
-        ∀ q, InRange x.1 x.2 q → ¬ scratchRet m S q ∧ ¬ InRange (rspOf m) 2208 q := by
-  obtain ⟨hrsp, hdf, he, hsame, -, fr, l, σ, hp, hrt, P, hrem⟩ := H
+    Exec2624 rt S a Q m := by
+  obtain ⟨hrsp, hdf, he, hsame, hQ, fr, l, σ, hp, hrt, P, hrem⟩ := H
   obtain ⟨f1, f2, f3⟩ := rem_facts h hp
   have hfr : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have hrE : (proveBuildLoc.exec m0, 296) ∈ buildReads proveBuildLoc m0 := List.mem_cons_self
@@ -77,7 +85,7 @@ theorem At2624.release (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc pr
   obtain ⟨-, -, hle, -⟩ := args_lt h
   -- the trace
   have tbs : ∀ {b}, b ∈ traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56) → _ := fun {b} hb ↦ end_tbs h hS8 f1 P hb
-  obtain ⟨t1, t2⟩ := TraceAt.congr htr (d' := m.dmem) fun q hq ↦ by
+  obtain ⟨t1, t2⟩ := TraceAt32.congr htr (d' := m.dmem) fun q hq ↦ by
     rcases hq with hq | ⟨b, hb, hq⟩
     · obtain ⟨i, hi, rfl⟩ := inRange_eq hq
       rw [off, add_ofNat_add]
@@ -89,7 +97,7 @@ theorem At2624.release (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc pr
     (fun hx ↦ ⟨(hrem x hx).1, List.mem_append_left _ (List.mem_append_right _ (f2 x hx).1)⟩)
     fun hx ↦ ⟨(tbs hx).1, List.mem_append_right _ hx⟩
   have hpw := List.pairwise_append.1 h.front_pw
-  refine ⟨σ, hrt, hdf, ⟨fun i hi ↦ (P.inFrag h hS8 (fin (inR _ hi)).2).2.2, by unfold NoWrap; rw [hrsp]; omega⟩,
+  refine ⟨hQ, σ, _, hrt, hdf, ⟨fun i hi ↦ (P.inFrag h hS8 (fin (inR _ hi)).2).2.2, by unfold NoWrap; rw [hrsp]; omega⟩,
     fun q hq ↦ ⟨(P.inFrag h hS8 (fin hq).2).1, (P.inFrag h hS8 (fin hq).2).2.1⟩, ?_,
         fun i hi ↦ by rw [hsame i hi]; exact hE i hi,
     hnE, ?_, fun q hq ↦ ⟨fun hs ↦ (arg_byte h hrs hq).2.1 (stk.1 hs), fun ho ↦ ?_⟩,
@@ -129,32 +137,29 @@ theorem At2624.release (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc pr
       (arg_byte h (hin hx).2 hq).2.2.2.2 (fin hf).1⟩⟩
 
 /-- **`At2624.release` from the frozen start.** -/
-theorem At2624.release8 (h : BuildPre8 rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem At2624.release_pre (h : BuildPre rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (H : At2624 Q rt S σ0 T pool wp cell tb sc a m0 m) :
-    ∃ σ, RtPre rt S σ m ∧ m.df = false ∧ (Mapped m.dmem (rspOf m) 2208 ∧ NoWrap (rspOf m) 2208) ∧
-      (∀ q, InRange (rspOf m) 2208 q → ¬ σ.own q ∧ GotApart q 1) ∧
-      -- the source
-      ProverAsm.Runtime.WordAt m.dmem (rspOf m + 192#64) 8 (proveBuildLoc.exec m0).toNat ∧
-      Mapped m.dmem (proveBuildLoc.exec m0) 296 ∧ NoWrap (proveBuildLoc.exec m0) 296 ∧
-      Apart (rspOf m) 2208 (proveBuildLoc.exec m0) 296 ∧
-      (∀ q, InRange (proveBuildLoc.exec m0) 296 q → ¬ scratchRet m S q ∧ ¬ σ.own q) ∧
-      -- its words
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 0) a.pagesCap ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 8) a.pagesBuf.toNat ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 16) a.mem.pages.size ∧ a.mem.pages.size ≤ a.pagesCap ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 32) a.urCap ∧
-      UsizeAt m.dmem (off (proveBuildLoc.exec m0) 40) a.urBuf.toNat ∧
-      (∀ j < a.mem.pages.size, UsizeAt m.dmem (off a.pagesBuf (8 * j)) (a.pages j).toNat) ∧
-      ProverX64V3Clmul.Shim.Drop.Trace.CapOk m.dmem (off (proveBuildLoc.exec m0) 56) ∧
-      -- its heap blocks
-      (remL a ++ traceBlocks m.dmem (off (proveBuildLoc.exec m0) 56)).Nodup ∧
-      ∀ x ∈ remL a ++ traceBlocks m.dmem (off (proveBuildLoc.exec m0) 56), x ∈ σ.live ∧
-        ∀ q, InRange x.1 x.2 q → ¬ scratchRet m S q ∧ ¬ InRange (rspOf m) 2208 q :=
-  At2624.release h.toAt.1 hS8 H
+    Exec2624 rt S a Q m :=
+  At2624.release h.held.1 hS8 H
+
+/-- It does not speak of the steps' lanes, nor of the arguments' bytes. -/
+theorem Exec2624.of_freeLanes {i : BitVec 64 → Prop} (h : Exec2624 rt S { a.freeLanes with inputs := i } Q m) :
+    Exec2624 rt S a Q m := by
+  cases a
+  exact h
+
+/-- **The same with the runtime itself**, from the one that owns the hole. -/
+theorem Exec2624.unhole {d0 : DataMem} (h : Exec2624 (ProverX64V3Clmul.Runtime.holeRt rt d0) S a Q m) :
+    Exec2624 rt S a Q m := by
+  obtain ⟨hQ, σ, src, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  obtain ⟨σ, rfl, hr, -⟩ := ProverX64V3Clmul.Runtime.rtPre_hole h1
+  exact ⟨hQ, σ, src, hr, h2, h3, fun q hq ↦ ⟨ProverX64V3Clmul.Runtime.not_own_of_withHole (h4 q hq).1, (h4 q hq).2⟩, h5,
+    h6, h7, h8, fun q hq ↦ ⟨(h9 q hq).1, ProverX64V3Clmul.Runtime.not_own_of_withHole (h9 q hq).2⟩, h10⟩
 
 end
 
-#guard_axioms At2624.release8
+#guard_axioms Exec2624.unhole
+#guard_axioms At2624.release_pre
 #guard_axioms At2624.release
 
 end ProverAsm.Layout.X64.Build.Back

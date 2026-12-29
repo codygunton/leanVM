@@ -5,7 +5,7 @@ public import ProverAsm.Layout.X64.Build.S3.PadRun
 import ProverAsm.Contract.Prove.HoldWarm
 
 /-!
-# The build's return (2656) (x86-64): `BuildPostRt`
+# The build's return (2656) (x86-64): `BuildPostRt32`
 
 - `end_witness`: the `Witness` holds the model's `build`, when that is a witness.
 - `end_gpow`: `g_pow`'s `TABLES` is as at the start.
@@ -309,7 +309,7 @@ theorem end_gpow (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
 theorem end_post (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
     (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
-    BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st.data := by
+    BuildPostRt32 rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st.data := by
   have hrsp : rspOf st.data = rspOf m0 := D2.rsp_cut hA rfl (by decide +kernel)
   obtain ⟨hsl, hrg⟩ := end_slots h hA
   obtain ⟨hly, -⟩ := end_layout h hS8 hA
@@ -320,9 +320,22 @@ theorem end_post (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
   obtain ⟨t1, t2, t3, t4⟩ := end_trace h hS8 hrsp f1 hP hmv
   obtain ⟨wins, b, ba, hM, hln, hb⟩ := HE.ex
   have hbl := end_blocks hA rfl rfl hM hb
+  -- the counts' buffer is the execution's
+  have tw : ProverAsm.Runtime.wordOf st.data.dmem (off (off (proveBuildLoc.trace m0) 192) 8) 8 =
+      ProverAsm.Runtime.wordOf m0.dmem (off (off (off (proveBuildLoc.exec m0) 56) 192) 8) 8 := by
+    refine wordOf_move fun i hi ↦ ?_
+    have e1 : off (off (proveBuildLoc.trace m0) 192) 8 + BitVec.ofNat 64 i =
+        rspOf m0 + BitVec.ofNat 64 (480 + (256 + i)) := by
+      show off (off (off (rspOf m0) 536) 192) 8 + BitVec.ofNat 64 i = _
+      rw [off_off, off_off, off, add_ofNat_add, show 536 + 192 + 8 + i = 480 + (256 + i) by omega]
+    have e2 : off (off (off (proveBuildLoc.exec m0) 56) 192) 8 + BitVec.ofNat 64 i =
+        proveBuildLoc.exec m0 + BitVec.ofNat 64 (256 + i) := by
+      rw [off_off, off_off, off, add_ofNat_add]
+    rw [e1, e2, hmv _ (by omega)]
   refine ⟨σ, 1, by decide, hrsp, HE.base.1, hrg, hsl, ⟨l, hP.rt, fun x hx ↦ hln x (hbl x hx).1, ?_⟩,
     fun q hq hm ↦ hP.kept q (fun hx ↦ hq (loose_mono f1 hx)) hm, ?_, end_gpow h hS8 f1 hP, fun q hq ↦ ?_,
-    fun x hx ↦ fresh_post h hS8 hP.rt.1.2.1 (hb.fresh x (hbl x hx).1 (hbl x hx).2), t1, t2, hly, t3, t4, fun w hw ↦
+    fun x hx ↦ fresh_post h hS8 hP.rt.1.2.1 (hb.fresh x (hbl x hx).1 (hbl x hx).2),
+    ⟨t1, tw⟩, t2, hly, t3, t4, fun w hw ↦
         hwit w hw⟩
   · rw [show traceBlocks st.data.dmem (proveBuildLoc.trace m0) = _ from t2]
     exact end_tabs h hS8 hrsp f1 hP

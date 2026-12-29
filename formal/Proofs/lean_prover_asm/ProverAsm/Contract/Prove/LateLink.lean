@@ -333,7 +333,7 @@ theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n u
   refine ⟨msg, p, len, reg mx .r8, {
     commit := hL.commitPre h hc hw
     start := hL.oodStart h htb
-    trace := ⟨_, _, _, htr⟩
+    trace := ⟨_, _, _, htr.1⟩
     regions := hreg
     lend := lendOff_build hB hr hD hlive (fun b hb ↦ ?_) hL.capLe hsame
       (fun q hq ↦ ⟨fun hx ↦ hoffF q hq (h1.poolIn q (.inl hx)), fun i h0 hi hx ↦

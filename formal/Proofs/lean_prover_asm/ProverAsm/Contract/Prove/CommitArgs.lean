@@ -17,7 +17,8 @@ stack `q`, at the address and with the length in the `Vec`'s header at `1824(%rs
 The rest of `CommitPre` (the frame, the runtime, the pool, the tables and the regions) is not here. Its writer is the
 carry of the loaded image (`Commit.X64.Ood.Entry.FromDrop` and what precedes it).
 
-**Open.** `RunRows`, `ExecAt` and `ProgAt` (lane B's executor: see `RunRows`), and that `BuildArgs` have the fragment's
+**Open.** `RunRows`, `ExecAt32` and `ProgAt` (lane B's executor: see `RunRows`), and that `BuildArgs` have the
+fragment's
 layout, which the composition of the two fragments chooses.
 -/
 
@@ -98,9 +99,9 @@ theorem commitArgs_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ �
     {pool wp cell tb : BitVec 64} {sc : Scratches} {m m0 m0' m1 : MachineData} {prog : LeanIsaProgram} {κ : Nat}
     {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs}
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)
-    (he : ExecAt m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
+    (he : ExecAt32 m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)
     (hl : a.layout = proveLayoutOfLoc.layoutRs m0)
-    (h : BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) (h1 : 1 ≤ (reg m1 .r13).toNat)
+    (h : BuildPostRt32 rt S σ T pool wp cell tb sc proveBuildLoc a m1 m) (h1 : 1 ≤ (reg m1 .r13).toNat)
     (h4 : (reg m1 .r13).toNat ≤ 4) :
     ∃ w : ProverAsm.Model.Witness.Columns.StackWitness,
       ProverAsm.Statement.WitnessAt (fun _ => True) m.dmem (frameAt m 1824) w.q.toList

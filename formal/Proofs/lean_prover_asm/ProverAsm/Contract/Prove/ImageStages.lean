@@ -29,7 +29,7 @@ still clear after the last two stages.
 
 **Open.** `NewLiveFrom`: a heap block that a call leaves live is one that was live, or its bytes were the runtime's,
 unmapped or in a live block. `StartPostM`, `ExecuteWithPostM` and `LayoutOfFragOk` do not say it. `HoleKept`:
-`StartPostM`, `ExecuteWithPostM`, `FragRt`, `BuildPost` and `AnnouncePost` do not say that the hole stays unmapped,
+`StartPostM`, `ExecuteWithPostM`, `FragRt`, `BuildPost32` and `AnnouncePost` do not say that the hole stays unmapped,
 while each contract of the C library does.
 -/
 
@@ -111,7 +111,7 @@ theorem mem_of_foldl_erase {α : Type} [BEq α] {a : α} : ∀ (bs l : List α),
   | b :: bs, l, h => List.mem_of_mem_erase (mem_of_foldl_erase bs (l.erase b) h)
 
 /-- **`drop_glue::<Trace>`** keeps what `RunSeg` asks: it frees blocks that were live. -/
-theorem dropTrace_seg (hpre : DropTracePre rt S σ m) (h : DropTracePost rt S σ m m')
+theorem dropTrace_seg (hpre : DropTracePre32 rt S σ m) (h : DropTracePost rt S σ m m')
     (hS : ∀ q, scratch m S q → Z q) : ∃ σ', RunSeg Z σ m σ' m' ∧ m'.df = false ∧
       RtPostRel rt S σ σ' (InRegions (traceBlocks m.dmem (reg m .rdi)))
         (InRegions (traceBlocks m.dmem (reg m .rdi))) m m' := by
@@ -196,7 +196,7 @@ theorem start_seg {iv pi : LeanVM.Protocol.Digest256} {pv : ProverAsm.Statement.
 workers' old lines are `SrcByte`. `hframe`, `hstat`: the frame's slots and the dispatcher's `IN_TASK` are in `Z`. The
 blocks that the stage frees are live by `BuildPre`. -/
 theorem build_seg {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs}
-    (hlive : ∀ b ∈ a.taken, b ∈ σ.live) (hh : HoleKept m m') (h : BuildPostRt rt S σ T pool wp cell tb sc loc a m m')
+    (hlive : ∀ b ∈ a.taken, b ∈ σ.live) (hh : HoleKept m m') (h : BuildPostRt32 rt S σ T pool wp cell tb sc loc a m m')
     (hpool : ∀ q, DispatchMem S σ pool wp T sc m q → HeapByte Z σ m q)
     (hold : ∀ q, RtMem σ T sc.lines m.dmem q → SrcByte σ m q) (hframe : ∀ q, InRegions (loc.frame m) q → Z q)
     (hstat : ∀ q, InRange (tb + addrOf inTaskDtpoffLabel) 1 q → Z q) :

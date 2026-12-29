@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # What the head of `cpu::prove_execution` reads of a run, from `ExecRepr`'s instance
 
 - `headRepr_run`: `HeadRepr` of `runRepr`: the words, the trace's rows and the blocks that the head's frees read.
-- `execAt_of_runAt`: what a writer of the run owes for `runRepr`, the bytes (`RunAt`) and the blocks apart.
+- `execAt_of_runAt`: what a writer of the run owes for `runRepr`, the bytes (`RunAt32`) and the blocks apart.
 - `memLen_word`, `rows_word`: the words of the run that `layout_of`'s fragment takes, the memory's length and the six
 tables' row counts, are the run's; `layoutPre_sizes` gives `LayoutPre`'s two clauses on them from the run's own bounds.
 -/
@@ -50,7 +50,7 @@ theorem rowsOk_szOf {d : DataMem} {T : BitVec 64} (hcap : CapOk d T)
   exact Nat.mul_le_mul_left _ hle
 
 /-- A trace's chunks are within their `Vec`s' capacities. -/
-theorem capOk_of_body {d : DataMem} {T : BitVec 64} {t : RunTrace} (h : TraceBody d T t) : CapOk d T := by
+theorem capOk_of_body {d : DataMem} {T : BitVec 64} {t : RunTrace} (h : TraceBody32 d T t) : CapOk d T := by
   have hv : ∀ {α : Type} {sz : Nat} {f : DataMem → BitVec 64 → α → Prop} {a : BitVec 64} {rows : Array α},
       RowsBody sz f d a rows → ncOf d a ≤ wordOf d a 8 ∧ ncOf d a < 2 ^ 64 := by
     intro α sz f a rows hr
@@ -112,7 +112,7 @@ variable {Block : Type} {d : DataMem} {ea : BitVec 64} {bl : List HeapBlock}
   {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)}
 
 /-- **A run in memory whose blocks are pairwise apart, as live blocks are, is `runRepr`'s.** -/
-theorem execAt_of_runAt {g : RunPtrs} (h : RunAt d ea e g)
+theorem execAt_of_runAt {g : RunPtrs} (h : RunAt32 d ea e g)
     (hap : (runBlocks d ea e g).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) :
     (runRepr Block).execAt d ea e (runBlocks d ea e g) := by
   refine ⟨g, h, rfl, keys_ne (fun b hb ↦ ?_) hap⟩

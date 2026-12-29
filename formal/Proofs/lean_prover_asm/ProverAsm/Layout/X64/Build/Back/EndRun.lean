@@ -535,7 +535,7 @@ theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
 theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt32 rt S σ0 T pool wp cell tb sc
         proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) st
       := by
   have hS8 : 8 ≤ S := by omega
@@ -543,7 +543,8 @@ theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
   have tail : ∀ {st' : MachineState}, (∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g'
       st')
       →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt32 rt S σ0 T pool wp cell tb
+        sc
           proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data)
         st' :=
     fun ⟨_, h5⟩ ↦ (ur_step hp h hSr hfree h5).bind fun _ ⟨_, h6⟩ ↦ (last_step hp h hS8 h6).bind fun _ ⟨_, h7⟩ ↦

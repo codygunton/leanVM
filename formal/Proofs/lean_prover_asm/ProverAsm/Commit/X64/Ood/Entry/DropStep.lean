@@ -20,7 +20,7 @@ namespace ProverAsm.Commit.X64.Ood.Entry
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpec DropTracePre DropTracePost dropTraceLabel)
+open ProverAsm.Contract.Layout (TraceAt32 traceBlocks DropTraceSpec32 DropTracePre32 DropTracePost dropTraceLabel)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open ProverAsm.Transcript.X64Tier (inRange_add)
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -107,9 +107,9 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ : RtState} {T : Nat} {pool wp ce
 /-- **The call of `drop_glue::<Trace>` at 2656** returns to 2658, or the machine stops. The memory, the runtime and the
 live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks; they are
 erased from the live list. -/
-theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
+theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpec32 rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
     (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hdf : m.df = false)
-    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (htr : ∃ tr bc n, TraceAt32 m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hlive : ∀ b ∈ traceBlocks m.dmem (frameAt m 536), b ∈ σ.live) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
@@ -197,8 +197,8 @@ theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd 
   have hmapT : Mapped m.dmem (frameAt m 536) 224 := fun i hi =>
     hF.isSome hstk hS (hF.inFrag_slot (o := 536) (n := 224) (by decide) (inRange_add _ hi))
   generalize hbs : traceBlocks m.dmem (frameAt m 536) = bs at *
-  have hPre : DropTracePre rt Sd σ st1.data := by
-    unfold DropTracePre
+  have hPre : DropTracePre32 rt Sd σ st1.data := by
+    unfold DropTracePre32
     dsimp only
     rw [hrdi1, hcong.2]
     exact ⟨hRt1, hm.df.trans hdf, ⟨tr, bc, n, hcong.1⟩, fun i hi => hk1 _ (hmapT i hi),
@@ -241,9 +241,9 @@ theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd 
 
 /-- **The call of `drop_glue::<Trace>` at 2656** returns to 2658, or the machine stops. The memory, the runtime and the
 live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks. -/
-theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
+theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec32 rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
     (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hdf : m.df = false)
-    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (htr : ∃ tr bc n, TraceAt32 m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hlive : ∀ b ∈ traceBlocks m.dmem (frameAt m 536), b ∈ σ.live) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',

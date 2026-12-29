@@ -94,7 +94,8 @@ theorem Cx.Env.nest1856 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitV
       (St.off.symm ▸ E.drain) hbu hcl E.job E.drainS E.sr E.sm E.linear (ht.symm ▸ E.lone) E.free E.memcpy E.memcpyM
           (κ := κ) hκ
       E.taus (E.fills T p wp sc St.off) hA W).mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
-        ⟨h1, h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, rt₀, σ1, T, p, wp, sc, _, m1, St, h2, h3⟩⟩⟩
+        ⟨h1, h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.mono fun _ ⟨h4, h5⟩ ↦
+          ⟨h4, rt₀, σ1, T, p, wp, sc, _, m1, St, h5⟩⟩⟩⟩
 
 /-- **1552 to 2656 from a start with a pool.** -/
 theorem Cx.Env.nest1552 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs}

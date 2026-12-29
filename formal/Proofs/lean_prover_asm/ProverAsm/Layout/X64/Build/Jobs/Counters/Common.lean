@@ -81,7 +81,7 @@ structure Ctx (m : MachineData) (y : CountersEnv) (w n : Nat) (gpow : Array K) (
   hS : 48 ≤ S
   stk : StackOk m S
   stkJ : ∀ p, scratchRet m S p → ¬ CountersJ y n gpow bc p
-  inv : CountersInv y w n gpow bc m.dmem
+  inv : CountersInv32 y w n gpow bc m.dmem
   bound : CountersBound n gpow bc
 
 /-- The facts at a task's head or a slot of task `t` of the claim `c`, the words
@@ -370,13 +370,13 @@ variable {m : MachineData} {y : CountersEnv} {w n : Nat} {gpow : Array K} {bc : 
   {De : DataMem}
 
 /-- The invariant's last fact: the column, apart from what the trampoline reads. -/
-theorem inv_out {d : DataMem} (h : CountersInv y w n gpow bc d) :
+theorem inv_out {d : DataMem} (h : CountersInv32 y w n gpow bc d) :
     ColumnsOut d [y.base] n (countersReads y gpow bc) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h⟩ := h
   exact h
 
 /-- A read region does not wrap. -/
-theorem inv_readNoWrap {d : DataMem} (h : CountersInv y w n gpow bc d) {r : BitVec 64 × Nat}
+theorem inv_readNoWrap {d : DataMem} (h : CountersInv32 y w n gpow bc d) {r : BitVec 64 × Nat}
     (hr : r ∈ countersReads y gpow bc) : NoWrap r.1 r.2 :=
   (inv_out h).2.2.2 r hr
 

@@ -179,8 +179,8 @@ theorem Cx.nest_untie {c : Cx} {G : MachineState → Prop} {s : MachineState}
     h2.imp_right fun ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, St, W⟩ ↦
       ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, St.stops G, W⟩,
     (untie hr h3).mono fun st ⟨hy, hr2⟩ ↦ hy.imp_right fun ⟨p1, p2, p3⟩ ↦ ⟨p1, p2, (untie hr2 p3).mono fun _ hz ↦
-      hz.1.imp_right fun ⟨q1, y1, y2, y3, y4, y5, y6, y7, y8, St, q2⟩ ↦ ⟨q1, y1, y2, y3, y4, y5, y6, y7, y8,
-          St.stops G, q2⟩⟩⟩
+      hz.1.imp_right fun ⟨q1, qE, q2⟩ ↦ ⟨q1, qE, q2.mono fun _ ⟨r1, y1, y2, y3, y4, y5, y6, y7, y8, St, r2⟩ ↦
+        ⟨r1, y1, y2, y3, y4, y5, y6, y7, y8, St.stops G, r2⟩⟩⟩⟩
 
 /-- **The premises of the arms, for the prover's build.** `F`: the start's facts with no pool; `hl`, `hreads`, `hi`,
 `hc`: the image, the

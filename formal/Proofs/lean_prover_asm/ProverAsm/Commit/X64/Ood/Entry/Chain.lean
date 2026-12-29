@@ -28,7 +28,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime hiding digestBytes
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle (absorbTables)
-open ProverAsm.Contract.Layout (TraceAt traceBlocks DropTraceSpec)
+open ProverAsm.Contract.Layout (TraceAt32 traceBlocks DropTraceSpec32)
 open ProverAsm.Contract.Transcript
 open ProverAsm.Commit.X64.Absorb (CodePlaced)
 open ProverAsm.Commit.X64.Keep (ImageAt ImageKept ImageSource RunOff commitCode CommitCode jobStack transformStack
@@ -119,10 +119,10 @@ announces are the frame's words at 2656. The hole is left alone from 2656 to 326
 (`OodStop`). -/
 theorem commit_chain (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hdrop : DropTraceSpec rt Sd)
+    (hR : RuntimeContracts rt S0 Sw tb cell off) (hbc : BcmpSpecDf S0) (hdrop : DropTraceSpec32 rt Sd)
     (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S) (hSd : Sd + 8 ≤ S) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (h : CommitPre rt S σ T pool wp cell sc startLoc msg m) (e : OodStart S σ T pool wp cell sc msg m)
-    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (htr : ∃ tr bc n, TraceAt32 m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
     (hb : LendOff σ S T pool wp cell sc msg (traceBlocks m.dmem (frameAt m 536)) m)
     (hl : LateIn S σ (traceBlocks m.dmem (frameAt m 536)) iv pi p len w m) (hI : ImageSource S σ T cell sc m)
