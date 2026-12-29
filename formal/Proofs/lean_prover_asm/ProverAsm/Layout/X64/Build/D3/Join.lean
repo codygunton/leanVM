@@ -37,11 +37,13 @@ from `s`. -/
         (g 204)
       a.blocks.size L s.data σ1 l1 st
 
-/-- **The state after D3's site** (2009), or a stop. The committed stack's length and address at 1856 are `Q`. -/
-@[expose] def At2009 [Host] (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+/-- **The state after D3's site** (2009), or a stop in `Stp`. The committed stack's length and address at 1856 are `Q`.
+-/
+@[expose] def At2009 [Host] (Stp : MachineState → Prop) (Q : BitVec 64 × BitVec 64) (rt : Runtime) (S : Nat)
+    (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (cd : Nat)
     (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g s, (g 94, g 95) = Q ∧ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st
+  Stp st ∨ ∃ g s, (g 94, g 95) = Q ∧ JoinedAt rt S σ0 T pool wp cell sc a cd tb m0 g s st
 
 section
 variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Ss Sd S2 : Nat} {σ0 : RtState} {T : Nat}
@@ -77,7 +79,7 @@ theorem build_2009 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     (hfree : FreeSpec rt Sr) (hres : ReserveSpecFor coreReserveSym 24 8 true rt Sr) (hsort : IpnsortHoleSpec rt Ss)
     (hms : MemsetSpec Sr)
     (hbl : BlockLanesIntoSpec rt Sr) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 Q rt S σ0 T pool wp cell sc a cd tb m0 st)
+    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 AtStop Q rt S σ0 T pool wp cell sc a cd tb m0 st)
       ⟨m0, Host.addrOf (cd + 118)⟩ :=
   (build_1856 (Stp := AtStop) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree (.of_spec hres)
     (.of_spec hsort) hms (.of_spec hbl)).bind fun s hx ↦ by

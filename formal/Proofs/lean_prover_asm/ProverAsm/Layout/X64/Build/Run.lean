@@ -36,13 +36,15 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The tables' fills** (S4, 2009 to 2126), from D3's end to the facts that the back part starts from, or to a stop.
+/-- **The tables' fills** (S4, 2009 to 2126), from D3's end to the facts that the back part starts from, or to a stop
+in `Stp`.
 -/
-def FillsRun [Host] (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) : Prop :=
+def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) : Prop :=
   ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
-      At2009 Q rt S σ0 T pool wp cell sc a cd tb m0
+      At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ g, AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
 
 /-- **The code that the build's fragment runs**: `prove_execution`'s at `cd`, and the jobs' closures. -/
@@ -80,7 +82,7 @@ structure BuildLibs [Host] (rt : Runtime) (S Sr Ss Sd : Nat) (cd T : Nat) (pool 
   reserve : ReserveSpecFor coreReserveSym 24 8 true rt Sr
   sort : IpnsortHoleSpec rt Ss
   blockLanes : BlockLanesIntoSpec rt Sr
-  fills : FillsRun rt S cd T pool wp cell tb sc
+  fills : FillsRun AtStop rt S cd T pool wp cell tb sc
 
 end
 

@@ -55,7 +55,7 @@ theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb 
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
-    (hfills : FillsRun rt S cd T pool wp cell tb sc) :
+    (hfills : FillsRun AtStop rt S cd T pool wp cell tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp cell tb sc a m cut.data) ∧
       Eventually (step1 Host.exe) (fun joined ↦ AtStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
@@ -110,7 +110,7 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
-    (hfills : ∀ d0, FillsRun (holeRt rt d0) S cd T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc) :
+    (hfills : ∀ d0, FillsRun AtStop (holeRt rt d0) S cd T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut.data) ∧
       Eventually (step1 Host.exe) (fun joined ↦ AtStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧

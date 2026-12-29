@@ -256,9 +256,10 @@ theorem padV_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     exact H.apart _ hx _ hin hin
 
 /-- **From D3's end to S4's first cut**, or a stop. -/
-theorem start_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
-    (hx : At2009 Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
-    AtStop st ∨ ∃ g, AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
+theorem start_at {Stp : MachineState → Prop} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
+    (hx : At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    Stp st ∨ ∃ g, AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by
   rcases hx with hx | ⟨g, s, hQ, L, σ, σ1, l1, hA, hR, hV, h3, E⟩
   · exact .inl hx
   refine .inr ⟨g, ?_⟩

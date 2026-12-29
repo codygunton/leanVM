@@ -181,7 +181,7 @@ theorem LinkP.model {n : Nat} (H : LinkP a n wins bP) : ModelAt a n wins (fillTa
 theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp) (hfs : TableFill.FillsSpec rt Sf cell tb
     sc.off) :
-    FillsRun rt S cd T pool wp cell tb sc := by
+    FillsRun AtStop rt S cd T pool wp cell tb sc := by
   intro Q σ0 a m0 st hκ h hx
   have hS8 : 8 ≤ S := by omega
   have hmem : 0 < a.mem.len := by obtain ⟨κ, hκ⟩ := hκ; rw [hκ]; exact Nat.two_pow_pos κ

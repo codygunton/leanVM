@@ -61,7 +61,7 @@ theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) {r
     (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd)
     (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off)
-    (hK : FillClaimIn rt Sd .keccak) : FillsRun rt S cd T pool wp cell tb sc := by
+    (hK : FillClaimIn rt Sd .keccak) : FillsRun AtStop rt S cd T pool wp cell tb sc := by
   obtain ⟨⟨_, pS⟩, ⟨_, pD⟩, ⟨_, pJ⟩, ⟨_, pK⟩, ⟨_, pA⟩, ⟨_, tS⟩, ⟨_, tD⟩, ⟨_, tJ⟩, ⟨_, tA⟩, ⟨_, pC⟩, ⟨_, pI⟩, ⟨_, pF⟩,
     ⟨⟨_, q1⟩, ⟨_, q2⟩, ⟨_, q3⟩, ⟨_, q4⟩, ⟨_, q5⟩⟩, ⟨_, n1⟩, ⟨_, n2⟩, ⟨_, n3⟩, ⟨_, n4⟩, ⟨_, n5⟩⟩ := hc
   exact fills_run hp (by omega) hSf hfree (nCommitted_spec n1 n2 n3 n4 n5) (Sp := Sc + 512) (by omega)
