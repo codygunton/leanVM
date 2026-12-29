@@ -95,7 +95,7 @@ theorem namesOk_of_shared (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) �
       fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q := by
   have hlm := h.rt.2.2.1.2.2
   have hprog := obj_area h (o := (reg m .rsi, 216)) (by simp [onceWr, onceRd]) (Nat.succ_pos _)
-  have hPI := hP.program h.prog hprog.2.1 fun b hb ↦ (hlm b (h.blLive b hb)).2.1
+  have hPI := hP.program h.prog hprog.2.1 (fun b hb ↦ (hlm b (h.blLive b hb)).2.1) fun b hb ↦ (hlm b (h.blLive b hb)).1
   refine ⟨reads_off h, fun q hq ↦ ?_, fun q hq ↦ ?_, fun e he a ha s hs ↦ ?_⟩
   · rcases hq with hq | ⟨b, hb, hq⟩
     · obtain ⟨j, hj, rfl⟩ := range_exists hq

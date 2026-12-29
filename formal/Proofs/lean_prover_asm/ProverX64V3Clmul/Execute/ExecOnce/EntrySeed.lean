@@ -205,7 +205,8 @@ theorem entrySeg_seed {wb : List Region} {hk : VecHdr} (hP : ProgramLaws shimRep
       EntrySeg c (p.decoded.compiled p.decoded.hints) p.decoded.witness wb hk (PlanJob.hintPtr c ctrl N) ops := by
   obtain rfl : pb = programBlocks c.m0.dmem c.prog := hprog.2.2
   have hPI : ProgramIn (ProgIn c) c.m0.dmem c.prog p :=
-    hP.program hprog he.prog.2.1 fun b hb ↦ (he.ok.2.2.1.2.2 b (hq.live b (List.mem_append_left _ hb)).1).2.1
+    hP.program hprog he.prog.2.1 (fun b hb ↦ (he.ok.2.2.1.2.2 b (hq.live b (List.mem_append_left _ hb)).1).2.1)
+      fun b hb ↦ (he.ok.2.2.1.2.2 b (hq.live b (List.mem_append_left _ hb)).1).1
   obtain ⟨ops, hops⟩ := progSrc_of (c := c) (hs := p.decoded.hints) hPI he.prog.2.1
   obtain ⟨ctrl, N, hM⟩ := hintMapAt_of hPI.2.1
   exact ⟨ctrl, N, ops, hM, {

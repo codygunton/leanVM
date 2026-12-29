@@ -90,14 +90,14 @@ def bucketOf (ctrl : BitVec 64) (j : Nat) : BitVec 64 := ctrl - BitVec.ofNat 64 
 /-- **The program's `HashMap<u32, Vec<RHint>>` at `a + 72` iterates `hs`**: its control bytes'
 address at `72`, its items at `96`; when it has entries, the control bytes 16-aligned, the first `n`
 of them (a multiple of `16`) data memory among `R`, not wrapping, each full bucket above address `0`;
-exactly `hs.length` of them full, the `t`th full bucket (32 bytes among `R`) the `u32` key
+at least `hs.length` of them full, the `t`th full bucket (32 bytes among `R`) the `u32` key
 `hs[t].1` and the `Vec<RHint>` of `hs[t].2` at `8`, its pointer not null. -/
 def HintMapIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64)
     (hs : List (Nat × List RHint)) : Prop :=
   ∃ (ctrl : BitVec 64) (n : Nat), WordAt d (a + 72#64) 8 ctrl.toNat ∧
     WordAt d (a + 96#64) 8 hs.length ∧
     (hs ≠ [] → ctrl.toNat % 16 = 0 ∧ n % 16 = 0 ∧ NoWrap ctrl n ∧
-      Mapped d ctrl n ∧ ReadsIn R ctrl n ∧ (fullPos d ctrl n).length = hs.length ∧
+      Mapped d ctrl n ∧ ReadsIn R ctrl n ∧ hs.length ≤ (fullPos d ctrl n).length ∧
       ∀ t (ht : t < hs.length),
         32 * ((fullPos d ctrl n).getD t 0 + 1) ≤ ctrl.toNat ∧
         Mapped d (bucketOf ctrl ((fullPos d ctrl n).getD t 0)) 32 ∧
@@ -131,14 +131,15 @@ def ElemIn (R : BitVec 64 → Prop) (d : DataMem) (e : BitVec 64) (x : String ×
 
 /-- **The laws of `PR` that `execute_once` reads by**: a program `PR.programAt` holds is
 `ProgramIn` on its 216 bytes and its blocks; a witness element `PR.witnessElem` holds is `ElemIn`
-on its 48 bytes and its blocks; each when those bytes and blocks do not wrap around (the caller's
-live blocks and objects do not); a program with hints owns their map's table, a block of `33` bytes
+on its 48 bytes and its blocks; each when those bytes and blocks do not wrap around, the program's blocks data memory (as the caller's
+live blocks are); a program with hints owns their map's table, a block of `33` bytes
 (a 32-byte bucket and a control byte) and more for each entry; the
 program's instructions are a `Vec` of a capacity below `2 ^ 63` and an aligned pointer that is not null. The instance
 belongs to the representation's (`Program::new`'s integrator). -/
 structure ProgramLaws (PR : ProgramRepr) : Prop where
   program : ∀ {d : DataMem} {a : BitVec 64} {p : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock}, PR.programAt d a p bl → NoWrap a 216 → (∀ b ∈ bl, NoWrap b.1 b.2) →
+    (∀ b ∈ bl, Mapped d b.1 b.2) →
     ProgramIn (fun q ↦ InRange a 216 q ∨ InRegions bl q) d a p
   elem : ∀ {d : DataMem} {e : BitVec 64} {x : String × List (List E)}, PR.witnessElem d e x →
     NoWrap e 48 → (∀ b ∈ elemBlocks d e, NoWrap b.1 b.2) →

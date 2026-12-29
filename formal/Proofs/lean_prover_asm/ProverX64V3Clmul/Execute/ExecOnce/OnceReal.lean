@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.ExecOnce.PoolFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.CallOpen
 public import ProverX64V3Clmul.Execute.ExecOnce.ImageAt
 public import ProverX64V3Clmul.Hints.DlogUnique
+import ProverAsm.Contract.Prove.WarmRestart
 import ProverAsm.Heavy
 
 /-!
@@ -39,32 +40,37 @@ def EntryWr [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : Machi
     (m : MachineData) (F0 : HeapBlock → Prop) (q : BitVec 64) : Prop :=
   HeldMem σ H q ∨ Src0 ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0 q
 
-/-- **The shared memory at the call `d` of `segments::run`**, for the callee's blocks `bl` and `TABLE` at `t`: the pool is in the ready state, in memory
-that is off the call's stack, none of the callee's objects and blocks, none of `TABLE`'s and of its read-only data, and in `G`; the image is there, and
+/-- **A byte that the call `d` of `segments::run` only reads**: its read-only data, the shared reads `R`, the plan's first word. -/
+def CallRo [Kraken.Labels] (R : BitVec 64 → Prop) (d : MachineData) (q : BitVec 64) : Prop :=
+  InRegions segRunImageRegions q ∨ R q ∨ InRange (reg d .rsi) 8 q
+
+/-- **The shared memory at the call `d` of `segments::run`**, for the shared reads `R`, the callee's blocks `bl` and `TABLE` at `t`: the pool is in the ready state, in memory
+that is off the call's stack, none of the callee's objects and blocks, none of `TABLE`'s and of the bytes that it only reads (`CallRo`), and in `G`; the image is there, and
 none of the callee's; nor is the plan's first word. -/
 structure CallShare [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (G : BitVec 64 → Prop) (S T : Nat) (r : RtState)
-    (t : Option GPowHdr) (d : MachineData) (bl : List Region) : Prop where
+    (t : Option GPowHdr) (d : MachineData) (R : BitVec 64 → Prop) (bl : List Region) : Prop where
   pool : ∃ H, ReadySharedAt tb cell off σs ms r d.dmem H ∧
-    ∀ q, H q → ¬ scratchRet d (S + segRunFrame) q ∧ ¬ WalkW d bl q ∧ ¬ TableMem t q ∧ ¬ InRegions segRunRoRegions q ∧ G q
+    ∀ q, H q → ¬ scratchRet d (S + segRunFrame) q ∧ ¬ WalkW d bl q ∧ ¬ TableMem t q ∧ ¬ CallRo R d q ∧ G q
   table : ∀ q, TableMem t q → (d.dmem.get? q).isSome ∧ ¬ r.own q ∧ GotApart q 1 ∧ ¬ scratchRet d (S + segRunFrame) q
   here : ImageHere proveImage (S + segRunFrame) r tb off d
   image : ∀ q, InRegions (imageRegions setupImage tb) q → ¬ WalkW d bl q
   topo : TopologyAt T d.dmem
   plan : ∀ q, InRange (reg d .rsi) 8 q → ¬ TableMem t q ∧ ¬ WalkW d bl q
+  ro : ∀ q, CallRo R d q → GotApart q 1 ∧ ¬ InRegions (setupImage.writable ++ setupImage.cells tb) q
 
 /-- **At the interpreter's call, the callee's precondition at the real runtime** `rt`, in the state `r`: the frame's
 budget split, the pool's environment `topoEnv W` with `T` threads for each write set `W` in `G`: the dispatch's own set is known only here; at
 `segments::run`, `D` of the callee's blocks; and the walk's state behind the call, which owns the shared memory `Hq` (`CallBack`). -/
 def RealCall [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (rt : Runtime) (S T : Nat) (G : BitVec 64 → Prop)
-    (D : List Region → Prop) (seg : Bool)
+    (D : (BitVec 64 → Prop) → List Region → Prop) (seg : Bool)
     (r : RtState) (Hq : BitVec 64 → Prop) (t : Option GPowHdr) (st : MachineState) : Prop :=
   ∃ (d0 : MachineData) (pb bl : List Region), SegIn c d0 st.data ∧ (∀ b ∈ pb, b ∈ r.live ∧ b ∉ bl) ∧
     (∃ hk, VecHdrAt c.m0.dmem c.vec hk 0 ∧ CallBack k c hk seg (view r Hq fun _ ↦ False) bl st.data) ∧
     if seg then
       (st.pc = Kraken.label! segRunLabel ∧ retOf st.data = Host.addrOf (k + 1230)) ∧
         (∀ W : BitVec 64 → Prop, (∀ q, W q → G q) → SegRunPre (fixedKit (eoReadsOf c wb pb) rowsHeld) (topoEnv W) rt S r (planNew cp wit).1 pr T
-          (seedState cp wit c.mf v0 v1) [] bl t st.data) ∧ D bl
+          (seedState cp wit c.mf v0 v1) [] bl t st.data) ∧ D (eoReadsOf c wb pb) bl
     else
       (st.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st.data = Host.addrOf (k + 1250)) ∧
         reg st.data .r9 = c.fr.base + 88#64 ∧
@@ -85,6 +91,12 @@ theorem topo_table {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
   obtain ⟨⟨H1, h1, -, -, h4⟩, -, -⟩ := h
   obtain ⟨⟨Ha, Hb, -, ⟨t, ht, hHb, -⟩, -, hH⟩, -⟩ := h1
   exact ⟨t, ht, fun q hq ↦ h4.held_mono (d := { m with dmem := d }) (.inl ((hH q).mpr (.inr ((hHb q).mpr hq))))⟩
+
+omit [Host] in
+/-- A byte of a region that is off the GOT slots is off them. -/
+theorem got_byte [Kraken.Labels] {a : BitVec 64} {n : Nat} {q : BitVec 64} (h : GotApart a n) (hq : InRange a n q) : GotApart q 1 := fun l hl i hi hx ↦ by
+  obtain rfl := BarFix.one hx
+  exact h l hl i hi hq
 
 omit [Host] in
 private theorem stk_noWrap {r a : Nat} (h1 : a ≤ r) (h2 : r + 8 ≤ 2 ^ 64) : r - a + (a + 8) ≤ 2 ^ 64 := by omega
@@ -168,12 +180,13 @@ theorem fixed_area [Kraken.Labels] {c : Call} {τ : RtState} (he : Entry c) (hI 
       ((ProverX64V3Clmul.Runtime.inRange_iff hn').2 (by omega))
 
 /-- **The callee's precondition at the real runtime**, and the shared memory there. `hro`: the pool's dispatches write
-none of the read-only regions (`W`: any set that holds what the function may write, `hEW`); `hlive`: no live block of the entry on the stack; `hI`, `hfix`: the image at the entry `m2`, its fixed bytes none of the walk's runtime; `hvec`: nor of the caller's
+none of the read-only regions (`W`: any set that holds what the function may write, `hEW`), and these are off the GOT slots; `hlive`: no live block of the entry on the stack; `hI`, `hfix`: the image at the entry `m2`, its fixed bytes none of the walk's runtime; `hvec`: nor of the caller's
 `Vec<Lanes>`. -/
 theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0} {S T k : Nat}
     {program : ProverAsm.Model.Shim.Program} {cp : Compiled} {wit : List (String × List (List E))} {wb : List Region}
     {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {seg : Bool} {st : MachineState} (hT : TopologyAt T w)
     (hro : ∀ p, InRegions segRunImageRegions p → ¬ W p ∧ ¬ InRange (addrOf topologyLabel) topoBytes p)
+    (hgot : ∀ r ∈ segRunImageRegions, GotApart r.1 r.2)
     (hEW : ∀ q, EntryWr tb cell off σs ms w0 σ H m F0 q → W q)
     (hlive : ∀ b ∈ σ.live, Apart b.1 b.2 (rspOf m2 - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (he : Entry (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame)
@@ -187,7 +200,7 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
       RealCall k (onceCall (topoVocab ((readyVocab tb cell off σs ms).tabled w0) σ H m F0 h0 (ImgRw tb) w) rt (S + segRunFrame)
         σ (HeldMem σ H) program m2) cp wit wb pr v0 v1 rt S T W
         (CallShare tb cell off σs ms (EntryWr tb cell off σs ms w0 σ H m F0) S T r t st.data) seg r Hq t st := by
-  obtain ⟨d0, pb, σ', bl, a1, a2, ⟨⟨B, hrt⟩, hkeep, hsame⟩, a3, a5, ⟨vh, a6, a7⟩, a4⟩ := h
+  obtain ⟨d0, pb, σ', bl, a1, a2, ⟨⟨B, hrt⟩, hkeep, hsame, hreads⟩, a3, a5, ⟨vh, a6, a7⟩, a4⟩ := h
   obtain ⟨r, Hq, t, b1, b2, b3, hv⟩ := rtOpen_call a2 fun _ _ hh ↦ topo_table hh
   have hp : ∀ {W' : BitVec 64 → Prop}, (∀ q, W' q → W q) → PoolIn (topoEnv W') r (S + segRunFrame) T bl st.data := fun hW ↦
     poolIn_of b2 hT b3 a3 fun p hp ↦ ⟨fun hx ↦ (hro p hp).1 (hW p hx), (hro p hp).2⟩
@@ -198,7 +211,8 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
     have P := a4.2 rfl b1 (hp fun _ h ↦ h)
     refine ⟨a4.1, fun W' hW ↦ a4.2 rfl b1 (hp hW), ?_⟩
     obtain ⟨⟨H1, h1, -, -, h4⟩, hw, hX⟩ := id b2
-    obtain ⟨⟨Ha, Hb, hr, ⟨t', ht', hHb, hoff⟩, hap, hH⟩, -⟩ := h1
+    obtain ⟨h1', -⟩ := h1
+    obtain ⟨Ha, Hb, hr, ⟨t', ht', hHb, hoff⟩, hap, hH⟩ := id h1'
     obtain rfl : t' = t := Hints.dlog_unique ht' b1.table fun _ _ ↦ rfl
     have held : ∀ q, Ha q → HeldMem r H1 q := fun q hq ↦ .inl ((hH q).mpr (.inl hq))
     have hHq : ∀ q, Ha q → Hq q := fun q hq ↦ h4.held_mono (d := { m with dmem := st.data.dmem }) (held q hq)
@@ -209,10 +223,34 @@ theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
         (hQ := fun h hd p hp ↦ (h p hp).trans (hd p hp)) hI
         (fun q hq hh ↦ hfix q hq (.inr (.inl (.inl hh)))) (hv ▸ hrt) b2 hkeep (fun q ⟨g, hg, hq⟩ ↦ ?_) stk
       exact hsame (fixed_area he hI hfix hg (Nat.zero_lt_of_lt hq)) q hq
+    -- the shared memory is the walk's runtime's, and no byte that the call only reads is
+    have own : ∀ q, Hq q → σ'.own q := fun q hq ↦ (b3 q hq).2
+    have plan : ∀ q, InRange (reg st.data .rsi) 8 q → ¬ σ'.own q ∧ GotApart q 1 := fun q hq ↦ by
+      obtain ⟨-, -, w3, w4⟩ := win_safe he hrt a1.rsp hkeep (o := 600) (n := 8) (by decide) (by decide) (by decide)
+      rw [a1.rsi] at hq
+      exact ⟨(w4 q hq).1, got_byte w3 hq⟩
+    have image : ∀ q, InRegions segRunImageRegions q → ∀ q', HeldMem r H1 q' → q' ≠ q := fun q hq q' hq' e ↦
+      (hro q hq).1 (hEW q (e ▸ h4.grow q' hq'))
+    have offPool : ∀ {R : BitVec 64 → Prop}, (∀ q, R q → ¬ σ'.own q ∧ GotApart q 1) → ∀ q, Ha q → ¬ CallRo R st.data q := fun hreads q hq hx ↦ by
+      rcases hx with hx | hx | hx
+      · exact image q hx q (held q hq) rfl
+      · exact (hreads q hx).1 (own q (hHq q hq))
+      · exact (plan q hx).1 (own q (hHq q hq))
+    have ro : ∀ {R : BitVec 64 → Prop}, (∀ q, R q → ¬ σ'.own q ∧ GotApart q 1) →
+        ∀ q, CallRo R st.data q → GotApart q 1 ∧ ¬ InRegions (setupImage.writable ++ setupImage.cells tb) q := fun hreads q hx ↦ by
+      have up : InRegions (setupImage.writable ++ setupImage.cells tb) q → ImgRw tb q := fun ⟨g, hg, hin⟩ ↦ ⟨g, (List.mem_append.1 hg).elim
+        (fun hg ↦ List.mem_append_left _ (setup_sub_prove.writable hg)) (fun hg ↦ by
+          obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hg
+          exact List.mem_append_right _ (List.mem_map.2 ⟨l, setup_sub_prove.locals hl, rfl⟩)), hin⟩
+      rcases hx with hx | hx | hx
+      · obtain ⟨g, hg, hin⟩ := id hx
+        exact ⟨got_byte (hgot g hg) hin, fun hw ↦ image q hx q (.inl (image_shared hI.loader.scratch h1' (up hw))) rfl⟩
+      · exact ⟨(hreads q hx).2, fun hw ↦ (hreads q hx).1 (own q (hX q (up hw)).1)⟩
+      · exact ⟨(plan q hx).2, fun hw ↦ (plan q hx).1 (own q (hX q (up hw)).1)⟩
     refine ⟨⟨Ha, hr, fun q hq ↦ ⟨(b3 q (hHq q hq)).1, fun hx ↦ a3 q hx (b3 q (hHq q hq)).2, fun hx ↦ hap q hq ((hHb q).mpr hx),
-      fun ⟨r, hr, hx⟩ ↦ (hro q ⟨r, List.mem_append_right _ (List.mem_append_left _ hr), hx⟩).1 (hEW q (h4.grow q (held q hq))), h4.grow q (held q hq)⟩⟩, fun q hq ↦
+      offPool hreads q hq, h4.grow q (held q hq)⟩⟩, fun q hq ↦
       have ho := hoff q ((hHb q).mpr hq)
-      ⟨ho.1, ho.2.1, ho.2.2, b1.stack q hq⟩, here, fun q hq hx ↦ ?_, topoIs_at hw hT, fun q hq ↦ ?_⟩
+      ⟨ho.1, ho.2.1, ho.2.2, b1.stack q hq⟩, here, fun q hq hx ↦ ?_, topoIs_at hw hT, fun q hq ↦ ?_, ro hreads⟩
     rotate_left
     · -- the plan's first word is in the function's frame, which is none of the runtime's and in no block
       have hq : InRange (reg st.data .rsi) 8 q := hq

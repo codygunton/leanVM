@@ -220,7 +220,7 @@ theorem entry_of_shared (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv
   have hvec := obj (reg m .r9, 24) (by simp [onceWr]) (Nat.succ_pos _)
   have hprog := obj (reg m .rsi, 216) (by simp [onceRd]) (Nat.succ_pos _)
   have hpub := obj (reg m .r8, 48) (by simp [onceRd]) (Nat.succ_pos _)
-  have hPI := hP.program h.prog hprog.2.1 fun b hb ↦ (hlm b (h.blLive b hb)).2.1
+  have hPI := hP.program h.prog hprog.2.1 (fun b hb ↦ (hlm b (h.blLive b hb)).2.1) fun b hb ↦ (hlm b (h.blLive b hb)).1
   have hcr : ∀ {r : Region}, r ∈ errConstRegions → r ∈ onceConstRegions := fun hr ↦
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
   have hrt := rtPre_view h.rt h.shared.1 ⟨fun _ h ↦ h.elim, fun _ _ _ _ ↦ trivial⟩ fun p hp ↦

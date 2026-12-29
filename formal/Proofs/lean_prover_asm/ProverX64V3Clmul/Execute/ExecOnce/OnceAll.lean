@@ -1,5 +1,8 @@
 module
 
+public import ProverAsm.Model.End.ReprLaws
+public import ProverX64V3Clmul.Execute.ExecOnce.EnvLookup
+public import ProverX64V3Clmul.Execute.ExecOnce.OnceCallees
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
 import ProverAsm.Contract.Prove.HoldShared
 import ProverAsm.Heavy
@@ -22,7 +25,7 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr)
+open ProverAsm.Model.End.Repr (shimRepr shimRepr_laws)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Trace (Emit)
@@ -46,6 +49,16 @@ structure OnceImage [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : Machin
     (m : MachineData), ExecuteOncePre V Z σ0 m0 shimRepr rt (S + frameSize) σ H x p bl seg m → ImageHere proveImage (S + frameSize) σ tb off m →
       PlanJob.EoImage (onceCall V rt S σ H p m) tb off σ ∧ EoLabRo (onceCall V rt S σ H p m) ∧ PlanJob.EoPlanRo (onceCall V rt S σ H p m) ∧
         EoVt (onceCall V rt S σ H p m) ∧ NoWrap (addrOf Disp.eoK.vt) (vtableCall + 8)
+
+/-- **`segments::run`'s contract in the calls of `execute_once`** that the run of `cpu::prove` from `m0` makes: at the start `seedState` of the walk, with the
+plan's header in the caller's frame, and what the call says of the pool (`CallShare`). `S0`: the stack of `cpu::prove`'s call. -/
+def SegRunAtOnce [Host] (Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off S0 S : Nat) (x : Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState)
+    (H0 : BitVec 64 → Prop) (m0 : MachineData) : Prop :=
+  SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) fun T s r t d R bl' ↦
+    s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg d .rsi) 48 ∧
+    ∃ σ H bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x
+        program bl seg m ∧
+      CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem σ H m (· ∈ onceBuf m)) S T r t d R bl'
 
 end
 
@@ -94,27 +107,21 @@ theorem call_image (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0) {
 
 /-- **`execute_once` meets its contract in the published run's call of `cpu::prove`** from `m0`, for the run of the serial observation (`hser`), which has no unwritten read
 (`h0`). `hs`: the start of the call; `hl`: the image that the executor reads; `hseg`, `hwalk`: the contracts of the two interpreters; `henv`: the lookup of the profile's
-variable finds none. -/
-theorem once_in {k St Sp Sd Sf kr km : Nat} {Stp : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
+variable finds none, at the key `hkey`; `lone`, `hbc`: the C library's contracts, `hcode`: the placed code of the other callees. `hStp`: a stop inside a setup is in `Stp`, for the setups' contracts
+(`topo`, `pool`) allow any stop entry. -/
+theorem once_in {k St Sp Sd kr km : Nat} {Stp : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
     (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
-    (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off) (hP : ProgramLaws shimRepr)
+    (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es) (h0 : y.1.unwrittenReads = #[])
-    (hStp : ∀ st, AtStop st → Stp st) (hst : StopsOk Stp)
+    (hStp : ∀ st, ProverX64V3Clmul.DispKit.ColdStop st → Stp st) (hst : StopsOk Stp)
     (roomT : St + 8 ≤ S + segRunFrame) (roomP : Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
-    (roomD : Sd + drainFrame ≤ S + segRunFrame) (budget : rt.budget ≤ Sd + drainFrame) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
-    (lone : LoneLib rt tb) (clos : ∀ tb', ProverX64V3Clmul.Execute.ExecOnce.PlanJob.ClosFn rt Sd tb' Stp) (hfmt : ∀ Sh, TwiceFormatSpec (plainRt rt Sh) (S + segRunFrame))
-    (hnew : ∀ Sh, ProverX64V3Clmul.Execute.SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame)) (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
-    (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame))
-    (henv : ∀ σ H bl seg m (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt
-        (S + segRunFrame + frameSize) σ H x program bl seg m) w, SameOutside m.dmem w InTopo →
-      EnvLookupP (onceCall (callVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
-    (hfree : FreeSpec rt (S + segRunFrame)) (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
-    (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
-    (hseg : SegRunIn Stp (publishVocab tb off σ0 m0 m0.dmem) rt S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) fun T r t d bl' ↦
-      ∃ σ H bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x
-          program bl seg m ∧
-        CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem σ H m (· ∈ onceBuf m)) S T r t d bl')
-    (hwalk : ∀ R, WalkMem.WalkMemSpec (fixedKit R rowsHeld) rt (S + 2448)) :
+    (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (lone : LoneLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
+    (hdk : DfKept) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hseg : SegRunAtOnce Stp rt tb off S0 S x program σ0 H0 m0)
+    (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448)
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) rt
       (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
   intro σ H p bl seg m h
@@ -130,10 +137,10 @@ theorem once_in {k St Sp Sd Sf kr km : Nat} {Stp : MachineState → Prop} {y : W
     obtain ⟨-, hn, -, -, hb0, -⟩ := h.rt.2.2.1.2.2 b hb
     exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
   obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
-  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known (Block := Block) hpl h hsp hv hser h0 hl.once hl.loop hl.seg hl.labs hP hlive hvec hStp hst
-    ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, budget, drain, lone, clos⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI hfmt hnew htls L hl.errno
-    (henv σ H bl seg m h) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) hfree hfs hSf hdk hkr hkm
-    (fun R r H' plan prog T s bl' t d ⟨a, b, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
+  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known (Block := Block) hpl h hsp hv hser h0 hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec hStp hst
+    ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC fun st h ↦ hStp st (.inl h)⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
+    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hdk hkr hkm
+    (fun R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, b⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨e, hw, σ, H, bl, seg, m, h, b⟩, c⟩) hwalk
   rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]
   exact hw
 

@@ -59,7 +59,7 @@ and the blocks that the callee owns; the walk's state behind the call (`CallBack
 def AtCalls [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (seg : Bool) (st : MachineState) : Prop :=
   ∃ (d0 : MachineData) (pb : List Region) (σ' : RtState) (bl : List Region),
-    SegIn c d0 st.data ∧ RtPre c.rt c.S σ' st.data ∧ CallKeep c σ' st.data ∧ (∀ a, WalkW st.data bl a → ¬ σ'.own a) ∧
+    SegIn c d0 st.data ∧ RtPre c.rt c.S σ' st.data ∧ CallKeep c wb pb σ' st.data ∧ (∀ a, WalkW st.data bl a → ¬ σ'.own a) ∧
     (∀ b ∈ pb, b ∈ σ'.live ∧ b ∉ bl) ∧
     (∃ hk, VecHdrAt c.m0.dmem c.vec hk 0 ∧ CallBack k c hk seg σ' bl st.data) ∧
     if seg then
