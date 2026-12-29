@@ -14,8 +14,9 @@ import ProverAsm.Heavy
 of 1856 with its length (`StackAt`), and which leaves the hole alone (`HoleKept`, in `BuildPost`). The only stop is a
 failed allocation (`FailStop`).
 
-**Open.** A `WarmStart` at 118, the contracts of the library and of the pool's drain, the table fills (`FillsRun`); a
-pool that is not set up yet.
+The table fills are a premise here (`FillsRun`); `WarmStart.build` (`WarmBuild.lean`) has them for the placed tables.
+
+**Open.** A `WarmStart` at 118, the contracts of the library and of the pool's drain; a pool that is not set up yet.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
