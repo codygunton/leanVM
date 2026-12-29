@@ -1,0 +1,12 @@
+module	main_only_name	on_the_line	why
+Trace/Append/Body/{XWay,XDropWay,XPoolWay,DrowWay,MulEntry,MulRStart,JobPooled}	PoolWay.{of_write*,of_free*,of_release,of_winLow,of_loop,of_resize*,poolRt}	PoolWayNew.{same}	the same lemma of the stronger `PoolWayNew`
+Trace/Append/Body/{Out,MulEntry,PoolFree}	Foreign.{safe,lineNe}; OutAt.{first,next}; PoolWayFree.keep	Outside.{safe,lineNe}; OutAtOff.{first,next}; PoolWayFreeNew.keep	the same lemma of the stronger form
+Pool/FinishCall/{Left,FinishFrees,FinishRows,OutDrops,TraceForm}	FinG.Left.{free,freeAt,frees,write,mono,frameW,stkOk,rows,steps,bs_same,drop_pre,tables}; FinG.PoolLeft.{frees,write}	FinG.LeftOff.{same}; FinG.PoolLeftNew.{same}	the same lemma of the stronger form; `LeftOff.toLeft` gives `Left`
+Pool/Fixups/{Panic,Probe,States}	panic_of, panic_spec, leaf_panic, panicLeaf	walk_good with deadLeaf	the line proves the panic blocks dead; main let them end in `AtStop`
+Pool/SegRun/ColdCode	sI_run, sJ_run, sI_ok, sJ_ok	sIc_run, sJc_run, sIc_ok, sJc_ok	renamed
+Pool/SegRun/Inline	sInlI, sInlJ, sInl{I,J}_eq, sInl{I,J}_S	sI, sJ, s{I,J}_eq, s{I,J}_S	renamed; `Shim/PoolEntry/Progress` uses `sInlJ_eq`, `sInlJ_S` (C102)
+DropGlue/Obj	glueH	glueE	the same for any run `ρ` (`GlueSpecE`); `.seq` gives the program's own run
+DropGlue/RunVec2	runVec2DropH_spec	runVec2DropE_spec, runVec2DropE_placed	the same for any run; `runVec2DropH_placed` keeps its statement
+Execute/SegRun/Top/Serial/WalkFromMem	walkFrom_of_mem	STAYS	WAVE_0_PLAN counts it (P.06). Group W's repair keeps statement and proof, only the imports differ
+Trace/Append/{Tasks,Resize,Copy}	tasks_spec, resize_spec, copy_spec (counted, C6.05)	STAY, with main's statements	the line had them for any stops `Stp`: that form is now `tasks_spec_in`, `resize_spec_in`, `copy_spec_in`, and main's follow at `AtStop`. No caller had to change
+Execute/SegRun/Top/CtxPin	CtxPin, CtxPin.toCtx, cold_setup_pin (counted, P.05)	STAY	main's file, unchanged; it already proves the statement from `cold_setup` at `c.toCtx`

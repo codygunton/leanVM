@@ -1,0 +1,12 @@
+ProverX64V3Clmul.Execute.LibHoles	ProverX64V3Clmul.Execute.SegRun.Top.MergeLibPlaced
+ProverX64V3Clmul.Execute.SegRun.Args.ContractAbort	ProverX64V3Clmul.Execute.SegRun.Args.Contract
+ProverX64V3Clmul.Execute.SegRun.Args.ContractG	ProverX64V3Clmul.Execute.SegRun.Args.Contract
+ProverX64V3Clmul.Execute.SegRun.Args.SpecAbort	ProverX64V3Clmul.Execute.SegRun.Args.Spec
+ProverX64V3Clmul.Execute.SegRun.Args.SpecAbortOf	ProverX64V3Clmul.Execute.SegRun.Args.Spec
+ProverAsm.Runtime.HashTableRel	ProverAsm.Runtime.HashTable
+ProverX64V3Clmul.Execute.WalkMem.CalleesIn	ProverX64V3Clmul.Execute.WalkMem.Callees
+ProverX64V3Clmul.Execute.WalkMem.CallHoleOfDef	ProverX64V3Clmul.Execute.WalkMem.CallHoleOf
+ProverX64V3Clmul.Execute.WalkMem.GrowHoleOfLib	ProverX64V3Clmul.Execute.WalkMem.HolesOfLib
+ProverX64V3Clmul.Execute.WalkMem.Callee.SwapFacts	ProverX64V3Clmul.Hints.LogMiss.Keep ProverX64V3Clmul.Execute.WalkMem.E3.Common ProverX64V3Clmul.Execute.WalkMem.Callee.Held ProverX64V3Clmul.Hints.Dlog.Ends ProverX64V3Clmul.Hints.LogMiss.Ctx ProverX64V3Clmul.Execute.WalkMem.ReadLeaf ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Regions ProverX64V3Clmul.Execute.WalkMem.RowChunkProof ProverX64V3Clmul.Execute.GrowLoop ProverX64V3Clmul.Execute.WalkMem.E2.Callee.Bridge ProverX64V3Clmul.Execute.WalkMem.E5.Read
+ProverX64V3Clmul.Shim.Drop.Trace.Hole	ProverX64V3Clmul.Shim.Drop.Trace.Spec
+ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkFrom	ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkStep ProverX64V3Clmul.Execute.SegRun.Top.Serial.Other

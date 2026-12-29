@@ -1,0 +1,9 @@
+INCOMPLETE: c108-42: the run did not finish; no verification credit for any target
+It has no END line, so it can have compiled some modules before it stopped. Launch log: 
+Log: d
+22:10:10 NOT REUSED ProverAsm.Runtime.AllocCallee of mergecounts-89: its files are not as recorded
+22:10:18 NOT REUSED ProverX64V3Clmul.Execute.ExecOnce.Disp of mergecounts-86: its files are not as recorded
+22:10:23 kernel ON; sha 28c1e90e04445953b79c67b906e7bf05b65d07d1; base 4ac72c33098c275bdd3c5b5eef80d819f5f546c1: 4305 oleans reused, 0 from w2b, 0 from w3b's dev build, 4305 from 242 lane runs (same inputs, outputs hashed); to compile 2405 
+22:10:25 progress: 0 compiled, 18 running, 2386 waiting, 0 failed, 0 blocked, 1 held
+PFV-RESULT 1798582170171242824.1212010.11882 success killed TERM
+

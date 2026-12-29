@@ -1,0 +1,8 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run c108-43, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 3ac7e300c7904a2989a7be593e8b66fb85fe1b90; check lane, not evidence
+22:11:28 END: 3 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 4 of 4; red only by WARNINGS (errors in a root build): 0 
+green    ProverAsm.Commit.X64.Merkle.EdgeL 4.0s 0.43GB
+green    ProverAsm.Commit.X64.Merkle.EdgeB 4.8s 0.42GB
+green    ProverAsm.Commit.X64.Merkle.EdgeC2 5.5s 0.45GB
+green    ProverAsm.Commit.X64.Merkle.CCall (not compiled again: a lane run or w2b/w3b already has it from exactly the same inputs)
+

@@ -1,0 +1,3 @@
+module	theorem	superseded_by	premises_that_differ
+ProverAsm.Transcript.X64Tier.AddRoot (main text of HCall W / RetCase / DoneW / Ret in AddRoot/{Grow,Tail})	HCall, HCall.of_spec, RetCase, DoneW, Ret (main-only helpers, no counted theorem)	line: Grows Stp c, Done Stp c, add_root_in; K-forms GrowsK/ReserveInK/RetP (new, AddRoot/Tail)	the reserve call told as a function W of its continuation (GrowsK) instead of HCall W c k
+ProverAsm.Transcript.X64Tier.AddRoot.Stop: add_root_stop (main statement)	add_root_stop	renamed add_root_stop_k; the line keeps add_root_stop (SpecOrAllocIf form, AddRoot.lean)	main: Eventually RetR ∨ ReserveStopAt; line: SpecOrAllocIf q; the counted add_root_stop_spec keeps its text

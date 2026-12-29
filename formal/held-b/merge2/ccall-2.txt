@@ -1,0 +1,20 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run c108-44, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree fa54ca47726f568d4678876c833dc252c80e31eb; check lane, not evidence
+22:24:30 END: 21 compiled, 1 failed, 0 blocked; 0 more taken from other runs; targets green 7 of 8; red only by WARNINGS (errors in a root build): 1 ProverAsm.Commit.X64.Merkle.CCall
+green    ProverAsm.Commit.X64.Merkle.EdgeE 2.0s 0.22GB
+green    ProverAsm.Commit.X64.Merkle.EdgeMB 1.5s 0.17GB
+RED      ProverAsm.Commit.X64.Merkle.CCall 1.3s 0.16GB [warning: an error in a root build]
+green    ProverAsm.Commit.X64.Merkle.EdgeC2 3.8s 0.46GB
+green    ProverAsm.Commit.X64.Merkle.EdgeC1 4.8s 0.61GB
+green    ProverAsm.Commit.X64.Merkle.EdgeB 3.3s 0.42GB
+green    ProverAsm.Commit.X64.Merkle.EdgeL 3.0s 0.43GB
+green    ProverAsm.Commit.X64.Merkle.Spec 1.3s 0.13GB
+
+### ProverAsm.Commit.X64.Merkle.CCall
+ProverAsm/Commit/X64/Merkle/CCall.lean:182:77: warning: Variable name `i` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _i
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+

@@ -1,0 +1,6 @@
+options: skipKernelTC: off; proverAsm.kernelChecks: off; source: runner: only the modules this run compiled itself, not linked, copied or cached imports; no trace evidence
+run c108-45, kernel type checking ON; heavy_decide = native_decide (proverAsm.kernelChecks off); tree 30f182a2b9f3b706f7ea8e0bcea552ff97711f34; check lane, not evidence
+22:25:41 END: 6 compiled, 0 failed, 0 blocked; 0 more taken from other runs; targets green 2 of 2; red only by WARNINGS (errors in a root build): 0 
+green    ProverAsm.Commit.X64.Merkle.CCall 1.3s 0.16GB
+green    ProverAsm.Commit.X64.Merkle.Spec 1.3s 0.13GB
+

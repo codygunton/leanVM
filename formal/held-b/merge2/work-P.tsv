@@ -1,0 +1,148 @@
+kind	file	main_only_names	names_with_other_text
+conflict	ProverX64V3Clmul/DropGlue/GPow.lean	-	ProverX64V3Clmul.DropGlue.GPow.gpowDropH_spec
+conflict	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.glueH	ProverX64V3Clmul.DropGlue.Obj.tS ProverX64V3Clmul.DropGlue.Obj.tEnv ProverX64V3Clmul.DropGlue.Obj.Cx ProverX64V3Clmul.DropGlue.Obj.glue_callee ProverX64V3Clmul.DropGlue.Obj.Cx.wf ProverX64V3Clmul.DropGlue.Obj.Cx.mt ProverX64V3Clmul.DropGlue.Obj.Cx.test ProverX64V3Clmul.DropGlue.Obj.Cx.free ProverX64V3Clmul.DropGlue.Obj.Cx.vecTail ProverX64V3Clmul.DropGlue.Obj.Cx.vec ProverX64V3Clmul.DropGlue.Obj.Cx.optVec ProverX64V3Clmul.DropGlue.Obj.Cx.glue ProverX64V3Clmul.DropGlue.Obj.Cx.ret ProverX64V3Clmul.DropGlue.Obj.Cx.freeTail ProverX64V3Clmul.DropGlue.Obj.Cx.vecEnd ProverX64V3Clmul.DropGlue.Obj.enter
+conflict	ProverX64V3Clmul/DropGlue/RowSet/Spec.lean	-	ProverX64V3Clmul.DropGlue.RowSet.tEnv ProverX64V3Clmul.DropGlue.RowSet.tEnv_wf ProverX64V3Clmul.DropGlue.RowSet.match_t ProverX64V3Clmul.DropGlue.RowSet.loop_spec ProverX64V3Clmul.DropGlue.RowSet.chunks_spec ProverX64V3Clmul.DropGlue.RowSet.head_spec ProverX64V3Clmul.DropGlue.RowSet.outer_spec ProverX64V3Clmul.DropGlue.RowSet.rows_spec ProverX64V3Clmul.DropGlue.RowSet.end_spec ProverX64V3Clmul.DropGlue.RowSet.rowSetDropH_spec
+conflict	ProverX64V3Clmul/DropGlue/RunVec2.lean	ProverX64V3Clmul.DropGlue.RunVec2.runVec2DropH_spec	ProverX64V3Clmul.DropGlue.RunVec2.runVec2DropH_placed
+conflict	ProverX64V3Clmul/DropGlue/SegExec.lean	-	ProverX64V3Clmul.DropGlue.Seg.g0S
+conflict	ProverX64V3Clmul/DropGlue/SegLinks.lean	-	ProverX64V3Clmul.DropGlue.Seg.scan_groups ProverX64V3Clmul.DropGlue.Seg.scan_head ProverX64V3Clmul.DropGlue.Seg.scan_next ProverX64V3Clmul.DropGlue.Seg.bv_free ProverX64V3Clmul.DropGlue.Seg.bv_test ProverX64V3Clmul.DropGlue.Seg.scan_bucket ProverX64V3Clmul.DropGlue.Seg.scan_all
+conflict	ProverX64V3Clmul/DropGlue/Segment.lean	-	ProverX64V3Clmul.DropGlue.Seg.mask_test ProverX64V3Clmul.DropGlue.Seg.tbl ProverX64V3Clmul.DropGlue.Seg.links_spec ProverX64V3Clmul.DropGlue.Seg.segDropH_spec
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/ColdWalk.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.cold_setup
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/FinCut.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.FinCut ProverX64V3Clmul.Execute.SegRun.Top.FinCut.ro_live
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/FinDrops.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finish_to_drops
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.appendRo ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finCut ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finIn
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/Merge/FirstHalf.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.Merge.Callees
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/Merge/Fit.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.Merge.runSegs_ownSteps
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldArgs.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB.argsPre
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldCall.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.Merge.held0_args
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldFree.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.Merge.held_walk
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/PassPre.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finRo ProverX64V3Clmul.Execute.SegRun.Top.AtFin.passPre
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/PoolCold.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.coldSrc_of_post
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/Serial/WalkFromMem.lean	ProverX64V3Clmul.Execute.SegRun.Top.Serial.walkFrom_of_mem	ProverX64V3Clmul.Execute.SegRun.Top.Serial.walkFails_of_mem
+conflict	ProverX64V3Clmul/Execute/SegRun/Top/SiteAfter.lean	-	ProverX64V3Clmul.Execute.SegRun.Top.PoolSite.seg_next
+conflict	ProverX64V3Clmul/Pool/FinishCall/CntHead.lean	-	ProverX64V3Clmul.Pool.FinishCall.Cnt.cnt_head
+conflict	ProverX64V3Clmul/Pool/FinishCall/Copy.lean	-	ProverX64V3Clmul.Pool.FinishCall.Cnt.copy_spec
+conflict	ProverX64V3Clmul/Pool/FinishCall/FinishFrees.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.freeAt ProverX64V3Clmul.Pool.FinishCall.FinG.Left.frameW	ProverX64V3Clmul.Pool.FinishCall.FinG.finish_frees
+conflict	ProverX64V3Clmul/Pool/FinishCall/FinishRows.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.rows ProverX64V3Clmul.Pool.FinishCall.FinG.Left.steps	ProverX64V3Clmul.Pool.FinishCall.FinG.outs_end
+conflict	ProverX64V3Clmul/Pool/FinishCall/FirstPass.lean	-	ProverX64V3Clmul.Pool.FinishCall.FinG.pass_inline ProverX64V3Clmul.Pool.FinishCall.FinG.first_pass
+conflict	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean	-	ProverX64V3Clmul.Pool.FinishCall.Fix.head_div1 ProverX64V3Clmul.Pool.FinishCall.Fix.head_tail ProverX64V3Clmul.Pool.FinishCall.Fix.head_spec
+conflict	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.PoolLeft.frees ProverX64V3Clmul.Pool.FinishCall.FinG.Left.frees ProverX64V3Clmul.Pool.FinishCall.FinG.Left.free ProverX64V3Clmul.Pool.FinishCall.FinG.PoolLeft.write ProverX64V3Clmul.Pool.FinishCall.FinG.Left.stkOk ProverX64V3Clmul.Pool.FinishCall.FinG.Left.mono ProverX64V3Clmul.Pool.FinishCall.FinG.Left.write	ProverX64V3Clmul.Pool.FinishCall.FinG.Here.poolLeft ProverX64V3Clmul.Pool.FinishCall.FinG.Here.left
+conflict	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.bs_same ProverX64V3Clmul.Pool.FinishCall.FinG.Left.drop_pre	ProverX64V3Clmul.Pool.FinishCall.FinG.DropAt ProverX64V3Clmul.Pool.FinishCall.xfrees_of_glue ProverX64V3Clmul.Pool.FinishCall.FinG.drop_step ProverX64V3Clmul.Pool.FinishCall.FinG.drops_loop ProverX64V3Clmul.Pool.FinishCall.FinG.outs_drop
+conflict	ProverX64V3Clmul/Pool/FinishCall/ToDrops.lean	-	ProverX64V3Clmul.Pool.FinishCall.finish_to_drops
+conflict	ProverX64V3Clmul/Pool/FinishCall/ToRet.lean	-	ProverX64V3Clmul.Pool.FinishCall.finish_to_ret ProverX64V3Clmul.Pool.FinishCall.finish_to_ret_placed
+conflict	ProverX64V3Clmul/Pool/FinishCall/TraceForm.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.tables	-
+conflict	ProverX64V3Clmul/Pool/Fixups/Claim.lean	-	ProverX64V3Clmul.Pool.Fixups.LoopAt ProverX64V3Clmul.Pool.Fixups.after_seg ProverX64V3Clmul.Pool.Fixups.LoopAt.of_same ProverX64V3Clmul.Pool.Fixups.segs_loop
+conflict	ProverX64V3Clmul/Pool/Fixups/FixArms.lean	-	ProverX64V3Clmul.Pool.Fixups.FSame ProverX64V3Clmul.Pool.Fixups.FixPost ProverX64V3Clmul.Pool.Fixups.FSame.refl ProverX64V3Clmul.Pool.Fixups.FSame.trans ProverX64V3Clmul.Pool.Fixups.cnt_step ProverX64V3Clmul.Pool.Fixups.arm24_spec ProverX64V3Clmul.Pool.Fixups.arm1_spec ProverX64V3Clmul.Pool.Fixups.armSet_spec ProverX64V3Clmul.Pool.Fixups.armK_spec
+conflict	ProverX64V3Clmul/Pool/Fixups/Fixup.lean	-	ProverX64V3Clmul.Pool.Fixups.SegAt ProverX64V3Clmul.Pool.Fixups.fix_head ProverX64V3Clmul.Pool.Fixups.fix_disp ProverX64V3Clmul.Pool.Fixups.fix_arm ProverX64V3Clmul.Pool.Fixups.fix_spec
+conflict	ProverX64V3Clmul/Pool/Fixups/Local.lean	-	ProverX64V3Clmul.Pool.Fixups.fixups_run ProverX64V3Clmul.Pool.Fixups.fixups_dispatch
+conflict	ProverX64V3Clmul/Pool/Fixups/Panic.lean	ProverX64V3Clmul.Pool.Fixups.panic_of ProverX64V3Clmul.Pool.Fixups.panic_spec	ProverX64V3Clmul.Pool.Fixups.walk_good
+conflict	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.leaf_panic	ProverX64V3Clmul.Pool.Fixups.ProbeAt ProverX64V3Clmul.Pool.Fixups.PSame ProverX64V3Clmul.Pool.Fixups.PSame.refl ProverX64V3Clmul.Pool.Fixups.PSame.trans ProverX64V3Clmul.Pool.Fixups.ProbeAt.of_same ProverX64V3Clmul.Pool.Fixups.leaf_same ProverX64V3Clmul.Pool.Fixups.bit_loop ProverX64V3Clmul.Pool.Fixups.group_loop ProverX64V3Clmul.Pool.Fixups.probe_spec
+conflict	ProverX64V3Clmul/Pool/Fixups/SegHead.lean	-	ProverX64V3Clmul.Pool.Fixups.SegOut ProverX64V3Clmul.Pool.Fixups.seg_spec
+conflict	ProverX64V3Clmul/Pool/Fixups/SegLoop.lean	-	ProverX64V3Clmul.Pool.Fixups.SegPost ProverX64V3Clmul.Pool.Fixups.fixes_loop
+conflict	ProverX64V3Clmul/Pool/Fixups/States.lean	ProverX64V3Clmul.Pool.Fixups.panicLeaf	ProverX64V3Clmul.Pool.Fixups.taskS ProverX64V3Clmul.Pool.Fixups.segS ProverX64V3Clmul.Pool.Fixups.frameS ProverX64V3Clmul.Pool.Fixups.fixS ProverX64V3Clmul.Pool.Fixups.withX ProverX64V3Clmul.Pool.Fixups.bitS ProverX64V3Clmul.Pool.Fixups.dispS ProverX64V3Clmul.Pool.Fixups.armS ProverX64V3Clmul.Pool.Fixups.arm2S ProverX64V3Clmul.Pool.Fixups.pickS ProverX64V3Clmul.Pool.Fixups.cntS ProverX64V3Clmul.Pool.Fixups.LeafOk
+conflict	ProverX64V3Clmul/Pool/Fixups/TaskHead.lean	-	ProverX64V3Clmul.Pool.Fixups.HeadOut ProverX64V3Clmul.Pool.Fixups.after_div ProverX64V3Clmul.Pool.Fixups.task_head
+conflict	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean	-	ProverX64V3Clmul.Pool.Fixups.task_loop ProverX64V3Clmul.Pool.Fixups.trampoline_run ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec
+conflict	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sI_run ProverX64V3Clmul.Pool.SegRun.sJ_run ProverX64V3Clmul.Pool.SegRun.sI_ok ProverX64V3Clmul.Pool.SegRun.sJ_ok	ProverX64V3Clmul.Pool.SegRun.sI ProverX64V3Clmul.Pool.SegRun.sJ
+conflict	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlI ProverX64V3Clmul.Pool.SegRun.sInlJ ProverX64V3Clmul.Pool.SegRun.sInlI_eq ProverX64V3Clmul.Pool.SegRun.sInlI_S ProverX64V3Clmul.Pool.SegRun.sInlJ_eq ProverX64V3Clmul.Pool.SegRun.sInlJ_S	ProverX64V3Clmul.Pool.SegRun.inline_call ProverX64V3Clmul.Pool.SegRun.seg_inline
+conflict	ProverX64V3Clmul/Trace/Append/Body/Copied.lean	-	ProverX64V3Clmul.Trace.Append.Body.append_copy ProverX64V3Clmul.Trace.Append.Body.AtCopied.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/Copy.lean	-	ProverX64V3Clmul.Trace.Append.Body.fail_stop2 ProverX64V3Clmul.Trace.Append.Body.dst_spec ProverX64V3Clmul.Trace.Append.Body.copy_specR ProverX64V3Clmul.Trace.Append.Body.copy_spec_r12 ProverX64V3Clmul.Trace.Append.Body.copy_spec
+conflict	ProverX64V3Clmul/Trace/Append/Body/DerefEntry.lean	-	ProverX64V3Clmul.Trace.Append.Body.deref_next_tasks
+conflict	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean	-	ProverX64V3Clmul.Trace.Append.Body.Opening ProverX64V3Clmul.Trace.Append.Body.LoopRt.way ProverX64V3Clmul.Trace.Append.Body.AtStart.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowDispatch.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.dispatch
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean	-	ProverX64V3Clmul.Trace.Append.Body.DrowPool.Ok.next ProverX64V3Clmul.Trace.Append.Body.deref_next ProverX64V3Clmul.Trace.Append.Body.jump_next
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowNext.lean	-	ProverX64V3Clmul.Trace.Append.Body.DrowTab.Ok.pub_at
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowOpenJob.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.openJob
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowPoolDrop.lean	-	ProverX64V3Clmul.Trace.Append.Body.drow_poolDrop ProverX64V3Clmul.Trace.Append.Body.AtDOpen.dropped
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowPoolEnd.lean	-	ProverX64V3Clmul.Trace.Append.Body.drow_poolEnd
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowPoolFree.lean	-	ProverX64V3Clmul.Trace.Append.Body.drow_lockOut
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowPoolKeep.lean	-	ProverX64V3Clmul.Trace.Append.Body.drow_keepOut ProverX64V3Clmul.Trace.Append.Body.drow_tabIn
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowPoolOpen.lean	-	ProverX64V3Clmul.Trace.Append.Body.DPool.pool
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean	-	ProverX64V3Clmul.Trace.Append.Body.drow_wayOut ProverX64V3Clmul.Trace.Append.Body.drow_srcBlk ProverX64V3Clmul.Trace.Append.Body.drow_poolWay ProverX64V3Clmul.Trace.Append.Body.drow_linesOff
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowRelJoin.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.release
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowSite.lean	-	ProverX64V3Clmul.Trace.Append.Body.DPool.pb ProverX64V3Clmul.Trace.Append.Body.AtDOpen.cert
+conflict	ProverX64V3Clmul/Trace/Append/Body/DrowWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_winLow	ProverX64V3Clmul.Trace.Append.Body.drow_way_st ProverX64V3Clmul.Trace.Append.Body.dview_way
+conflict	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean	-	ProverX64V3Clmul.Trace.Append.Body.JobLoop ProverX64V3Clmul.Trace.Append.Body.tsrc_loose ProverX64V3Clmul.Trace.Append.Body.src_off ProverX64V3Clmul.Trace.Append.Body.job_poolFree
+conflict	ProverX64V3Clmul/Trace/Append/Body/JobEnd.lean	-	ProverX64V3Clmul.Trace.Append.Body.count_end_pub
+conflict	ProverX64V3Clmul/Trace/Append/Body/JobEndPooled.lean	-	ProverX64V3Clmul.Trace.Append.Body.jobDone_pooled
+conflict	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.poolRt	ProverX64V3Clmul.Trace.Append.Body.job_wayOut ProverX64V3Clmul.Trace.Append.Body.job_poolOut ProverX64V3Clmul.Trace.Append.Body.job_relFree
+conflict	ProverX64V3Clmul/Trace/Append/Body/KecDispatch.lean	-	ProverX64V3Clmul.Trace.Append.Body.KDispatched ProverX64V3Clmul.Trace.Append.Body.kec_dispatch
+conflict	ProverX64V3Clmul/Trace/Append/Body/KecEnd.lean	-	ProverX64V3Clmul.Trace.Append.Body.kec_end ProverX64V3Clmul.Trace.Append.Body.kec_finish
+conflict	ProverX64V3Clmul/Trace/Append/Body/KecEntry.lean	-	ProverX64V3Clmul.Trace.Append.Body.kec_next_tasks
+conflict	ProverX64V3Clmul/Trace/Append/Body/KecJob.lean	-	ProverX64V3Clmul.Trace.Append.Body.kec_job_head ProverX64V3Clmul.Trace.Append.Body.kec_end_pub
+conflict	ProverX64V3Clmul/Trace/Append/Body/KecPooled.lean	-	ProverX64V3Clmul.Trace.Append.Body.kec_open
+conflict	ProverX64V3Clmul/Trace/Append/Body/KecRsz.lean	-	ProverX64V3Clmul.Trace.Append.Body.kecFailStops ProverX64V3Clmul.Trace.Append.Body.kec_to_job
+conflict	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean	-	ProverX64V3Clmul.Trace.Append.Body.FailStops ProverX64V3Clmul.Trace.Append.Body.mal_stepR ProverX64V3Clmul.Trace.Append.Body.mal_loopR ProverX64V3Clmul.Trace.Append.Body.mal_step_gen ProverX64V3Clmul.Trace.Append.Body.mal_loop_gen
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulDrop.lean	-	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_drop
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_loop ProverX64V3Clmul.Trace.Append.Body.Foreign.safe	ProverX64V3Clmul.Trace.Append.Body.TabGap ProverX64V3Clmul.Trace.Append.Body.MulStartAt ProverX64V3Clmul.Trace.Append.Body.MulEndAt ProverX64V3Clmul.Trace.Append.Body.XHead.tabOut ProverX64V3Clmul.Trace.Append.Body.mulGap_of ProverX64V3Clmul.Trace.Append.Body.mul_start_of ProverX64V3Clmul.Trace.Append.Body.append_mulTasks_at ProverX64V3Clmul.Trace.Append.Body.append_mulTasks
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulFix.lean	-	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_clear
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulInline.lean	-	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_inline
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean	-	ProverX64V3Clmul.Trace.Append.Body.tab_to_jobR ProverX64V3Clmul.Trace.Append.Body.tab_to_job ProverX64V3Clmul.Trace.Append.Body.mul_to_job
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulMal.lean	-	ProverX64V3Clmul.Trace.Append.Tab.RszOk.failStops ProverX64V3Clmul.Trace.Append.Body.tab_mal_loop
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtMOpen.openJob ProverX64V3Clmul.Trace.Append.Body.xdropped_mulOpen ProverX64V3Clmul.Trace.Append.Body.xor_mulOpen ProverX64V3Clmul.Trace.Append.Body.AtMOpen.setReady
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean	-	ProverX64V3Clmul.Trace.Append.Body.tab_end_pub ProverX64V3Clmul.Trace.Append.Body.mul_start_pub ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_pub
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resizeL ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resize	ProverX64V3Clmul.Trace.Append.Body.mul_end_job ProverX64V3Clmul.Trace.Append.Body.mul_start_job
+conflict	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean	-	ProverX64V3Clmul.Trace.Append.Body.tab_rsv ProverX64V3Clmul.Trace.Append.Body.tab_r72_done ProverX64V3Clmul.Trace.Append.Body.tab_resizeR ProverX64V3Clmul.Trace.Append.Body.tab_resize ProverX64V3Clmul.Trace.Append.Body.mul_resize
+conflict	ProverX64V3Clmul/Trace/Append/Body/Out.lean	ProverX64V3Clmul.Trace.Append.Body.Foreign.lineNe ProverX64V3Clmul.Trace.Append.Body.OutAt.first ProverX64V3Clmul.Trace.Append.Body.OutAt.next	ProverX64V3Clmul.Trace.Append.Body.tabOut_of
+conflict	ProverX64V3Clmul/Trace/Append/Body/PoolFree.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWayFree.keep	-
+conflict	ProverX64V3Clmul/Trace/Append/Body/Resize.lean	-	ProverX64V3Clmul.Trace.Append.Body.fail_stop
+conflict	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean	-	ProverX64V3Clmul.Trace.Append.Body.xmal_step ProverX64V3Clmul.Trace.Append.Body.xmal_loop ProverX64V3Clmul.Trace.Append.Body.xrsv_spec ProverX64V3Clmul.Trace.Append.Body.xr72_done ProverX64V3Clmul.Trace.Append.Body.xresize_spec
+conflict	ProverX64V3Clmul/Trace/Append/Body/Resized.lean	-	ProverX64V3Clmul.Trace.Append.Body.EntrySince.way ProverX64V3Clmul.Trace.Append.Body.append_resize ProverX64V3Clmul.Trace.Append.Body.AtResized.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetClear.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_end_clear
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetDispatchJob.lean	-	ProverX64V3Clmul.Trace.Append.Body.SOpened
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetDrain.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_vtSlot
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetDrop.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_end_drop
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean	-	ProverX64V3Clmul.Trace.Append.Body.SetStartAt ProverX64V3Clmul.Trace.Append.Body.SetEndAt ProverX64V3Clmul.Trace.Append.Body.set_start_of ProverX64V3Clmul.Trace.Append.Body.append_setTasks_at ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_setTasks
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	-	ProverX64V3Clmul.Trace.Append.Body.way_mapped ProverX64V3Clmul.Trace.Append.Body.pool_mapped ProverX64V3Clmul.Trace.Append.Body.static_at ProverX64V3Clmul.Trace.Append.Body.poolStatic ProverX64V3Clmul.Trace.Append.Body.frame_mapped ProverX64V3Clmul.Trace.Append.Body.gpc_mapped ProverX64V3Clmul.Trace.Append.Body.gpc_notLow ProverX64V3Clmul.Trace.Append.Body.lock_wf ProverX64V3Clmul.Trace.Append.Body.lock_hL0 ProverX64V3Clmul.Trace.Append.Body.guard_wf ProverX64V3Clmul.Trace.Append.Body.win_wf ProverX64V3Clmul.Trace.Append.Body.gpc_zero ProverX64V3Clmul.Trace.Append.Body.set_winPre
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetInline.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_end_inline
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetJob.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_to_job ProverX64V3Clmul.Trace.Append.Body.set_end_words
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean	-	ProverX64V3Clmul.Trace.Append.Body.pool_init ProverX64V3Clmul.Trace.Append.Body.pool_test_run ProverX64V3Clmul.Trace.Append.Body.set_pool_test
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_start_next ProverX64V3Clmul.Trace.Append.Body.xor_next ProverX64V3Clmul.Trace.Append.Body.xdropped_next
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtSOpen ProverX64V3Clmul.Trace.Append.Body.set_pooledOpen ProverX64V3Clmul.Trace.Append.Body.set_atOpen ProverX64V3Clmul.Trace.Append.Body.AtSOpen.cert
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetOpening.lean	-	ProverX64V3Clmul.Trace.Append.Body.sview_way ProverX64V3Clmul.Trace.Append.Body.set_opening
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetPoolKeep.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_tabIn
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_wayOut ProverX64V3Clmul.Trace.Append.Body.set_srcBlk ProverX64V3Clmul.Trace.Append.Body.set_poolWay ProverX64V3Clmul.Trace.Append.Body.set_linesOff
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetPub.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_end_pub
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetPubFree.lean	-	ProverX64V3Clmul.Trace.Append.Body.set_start_pub
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetRelease.lean	-	ProverX64V3Clmul.Trace.Append.Body.sview_vals
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetStart.lean	-	ProverX64V3Clmul.Trace.Append.Body.xor_setStart ProverX64V3Clmul.Trace.Append.Body.xdropped_setStart
+conflict	ProverX64V3Clmul/Trace/Append/Body/SetView.lean	-	ProverX64V3Clmul.Trace.Append.Body.sview_job
+conflict	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	-	ProverX64V3Clmul.Trace.Append.Body.TLoopEndAt ProverX64V3Clmul.Trace.Append.Body.AtTDroppedAt ProverX64V3Clmul.Trace.Append.Body.TRaw.way ProverX64V3Clmul.Trace.Append.Body.TRaw.loose ProverX64V3Clmul.Trace.Append.Body.TRaw.tabOut ProverX64V3Clmul.Trace.Append.Body.TRaw.outAt
+conflict	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean	-	ProverX64V3Clmul.Trace.Append.Body.TabStartAt ProverX64V3Clmul.Trace.Append.Body.TabEndAt ProverX64V3Clmul.Trace.Append.Body.tab_tasks_at
+conflict	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean	-	ProverX64V3Clmul.Trace.Append.Body.JobDone ProverX64V3Clmul.Trace.Append.Body.TabFreed ProverX64V3Clmul.Trace.Append.Body.TRaw.dstNe
+conflict	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean	-	ProverX64V3Clmul.Trace.Append.Body.TabIn ProverX64V3Clmul.Trace.Append.Body.NextAt ProverX64V3Clmul.Trace.Append.Body.AtTDroppedAt.tabIn
+conflict	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean	-	ProverX64V3Clmul.Trace.Append.Body.head_spec ProverX64V3Clmul.Trace.Append.Body.chunk_loop ProverX64V3Clmul.Trace.Append.Body.part_loop ProverX64V3Clmul.Trace.Append.Body.append_tasks ProverX64V3Clmul.Trace.Append.Body.AtTasksEnd.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/Tls.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtTls.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/Whole.lean	-	ProverX64V3Clmul.Trace.Append.Body.append_whole
+conflict	ProverX64V3Clmul/Trace/Append/Body/XDropEnd.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtXDropped.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/XDropWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_freeW ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_freeL ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_freeG ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_free	-
+conflict	ProverX64V3Clmul/Trace/Append/Body/XHead.lean	-	ProverX64V3Clmul.Trace.Append.Body.XHead.way ProverX64V3Clmul.Trace.Append.Body.AtXPool.way ProverX64V3Clmul.Trace.Append.Body.AtXInline.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/XInline.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtXTask0.way ProverX64V3Clmul.Trace.Append.Body.AtXNone.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/XJobBytes.lean	-	ProverX64V3Clmul.Trace.Append.Body.XHead.jobBytes
+conflict	ProverX64V3Clmul/Trace/Append/Body/XPool.lean	-	ProverX64V3Clmul.Trace.Append.Body.AtXLock.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/XPoolDrop.lean	-	ProverX64V3Clmul.Trace.Append.Body.XHead.poolDrop
+conflict	ProverX64V3Clmul/Trace/Append/Body/XPoolEnd.lean	-	ProverX64V3Clmul.Trace.Append.Body.XHead.poolEnd
+conflict	ProverX64V3Clmul/Trace/Append/Body/XPoolFree.lean	-	ProverX64V3Clmul.Trace.Append.Body.XHead.poisonOut
+conflict	ProverX64V3Clmul/Trace/Append/Body/XPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_release	ProverX64V3Clmul.Trace.Append.Body.XPoolDroppedW ProverX64V3Clmul.Trace.Append.Body.XHead.wayOut
+conflict	ProverX64V3Clmul/Trace/Append/Body/XSite.lean	-	ProverX64V3Clmul.Trace.Append.Body.PSite.At ProverX64V3Clmul.Trace.Append.Body.PSite.open_run ProverX64V3Clmul.Trace.Append.Body.PSite.At.cert
+conflict	ProverX64V3Clmul/Trace/Append/Body/XSiteView.lean	-	ProverX64V3Clmul.Trace.Append.Body.PSite.vtSlot ProverX64V3Clmul.Trace.Append.Body.PSite.At.way
+conflict	ProverX64V3Clmul/Trace/Append/Body/XViewJob.lean	-	ProverX64V3Clmul.Trace.Append.Body.XHead.wayView
+conflict	ProverX64V3Clmul/Trace/Append/Body/XWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_writeL ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_writeG ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_write	ProverX64V3Clmul.Trace.Append.Body.AtXCleared.way
+extract with other text	ProverAsm/Model/Segments/IndepDef.lean	-	ProverAsm.Model.Segments.segInit_same ProverAsm.Model.Segments.runSegs_walk
+extract with other text	ProverX64V3Clmul/Execute/SegRun/Worker/ContractPart.lean	-	ProverX64V3Clmul.Execute.SegRun.OutDropSpec
+git merges it, check	ProverAsm/Model/Segments/E2Facts.lean	-	-
+git merges it, check	ProverAsm/Model/Segments/E3Links.lean	-	-
+git merges it, check	ProverX64V3Clmul/DropGlue/Contract.lean	-	-
+git merges it, check	ProverX64V3Clmul/Pool/Fixups/Common.lean	-	-
+git merges it, check	ProverX64V3Clmul/Pool/Fixups/Count.lean	-	-
+main-only file	ProverAsm/Model/Segments/E1Ready.lean	ProverAsm.Model.Segments.DispatchReady.segCells_owns ProverAsm.Model.Segments.DispatchReady.owns_unique	-
+main-only file	ProverAsm/Model/Segments/LoopsDet.lean	ProverAsm.Model.Segments.Dispatch.det ProverAsm.Model.Segments.body_det ProverAsm.Model.Segments.Loops.pass ProverAsm.Model.Segments.Loops.det	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/CtxPin.lean	ProverX64V3Clmul.Execute.SegRun.Top.CtxPin ProverX64V3Clmul.Execute.SegRun.Top.CtxPin.toCtx ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_pin	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/FinFrame.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finPass ProverX64V3Clmul.Execute.SegRun.Top.fin_frame	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/LinesOffDef.lean	-	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/PoolStartPart.lean	ProverX64V3Clmul.Execute.SegRun.Top.ColdWr	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/RanFin.lean	ProverX64V3Clmul.Execute.SegRun.Top.ran_fin	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/RanHead.lean	ProverX64V3Clmul.Execute.SegRun.Top.Failed.loops ProverX64V3Clmul.Execute.SegRun.Top.AtRet.okFalse ProverX64V3Clmul.Execute.SegRun.Top.ran_head	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/RanHeld.lean	ProverX64V3Clmul.Execute.SegRun.Top.HeldAt ProverX64V3Clmul.Execute.SegRun.Top.seeds_held ProverX64V3Clmul.Execute.SegRun.Top.merge_held ProverX64V3Clmul.Execute.SegRun.Top.ran_held	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Top/RanSeeds.lean	ProverX64V3Clmul.Execute.SegRun.Top.SeedsAt ProverX64V3Clmul.Execute.SegRun.Top.RetFalse ProverX64V3Clmul.Execute.SegRun.Top.Fail.retFalse ProverX64V3Clmul.Execute.SegRun.Top.merge_seeds ProverX64V3Clmul.Execute.SegRun.Top.ran_seeds	-
+main-only file	ProverX64V3Clmul/Shim/P08/Append.lean	ProverX64V3Clmul.Wave0.p08AppendCountFixup	-
+main-only file	ProverX64V3Clmul/Shim/P08/AppendStatement.lean	ProverX64V3Clmul.Wave0.P08AppendCountFixup	-
+main-only file	ProverX64V3Clmul/Shim/P08/RanJoin.lean	ProverX64V3Clmul.Wave0.AppendCalls ProverX64V3Clmul.Wave0.DropsEnd ProverX64V3Clmul.Wave0.ran_drops	-

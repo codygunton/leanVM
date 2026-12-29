@@ -1,0 +1,924 @@
+both changed proof	ProverAsm/Transcript/X64Tier/AddRoot.lean	ProverAsm.Transcript.X64Tier.AddRoot.add_root_spec	ProverAsm/Transcript/X64Tier/AddRoot.lean
+both changed proof	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.ProbeAt.of_same	ProverX64V3Clmul/Pool/Fixups/Probe.lean
+both changed proof	ProverX64V3Clmul/Pool/Fixups/FixArms.lean	ProverX64V3Clmul.Pool.Fixups.cnt_step	ProverX64V3Clmul/Pool/Fixups/FixArms.lean
+both changed proof	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean	ProverX64V3Clmul.Pool.Fixups.fixupsTrampoline_spec	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean
+both changed statement	ProverAsm/Runtime/ClaimTls.lean	ProverAsm.Runtime.ClaimRunTls.slotJob	ProverAsm/Runtime/ClaimTls.lean
+both changed statement	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.Done	ProverAsm/Runtime/X64/FinishGrowFs.lean
+both changed statement	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.PostP	ProverAsm/Runtime/X64/FinishGrowFs.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean	ProverAsm.Transcript.X64Tier.AddRoot.Done	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot.lean	ProverAsm.Transcript.X64Tier.AddRoot.afterDuplex1_spec	ProverAsm/Transcript/X64Tier/AddRoot.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean	ProverAsm.Transcript.X64Tier.AddRoot.afterDuplex2_spec	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot.lean	ProverAsm.Transcript.X64Tier.AddRoot.entry_spec	ProverAsm/Transcript/X64Tier/AddRoot.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean	ProverAsm.Transcript.X64Tier.AddRoot.grown_spec	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot.lean	ProverAsm.Transcript.X64Tier.AddRoot.join1_spec	ProverAsm/Transcript/X64Tier/AddRoot.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean	ProverAsm.Transcript.X64Tier.AddRoot.join2_spec	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean	ProverAsm.Transcript.X64Tier.AddRoot.obs1_spec	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean	ProverAsm.Transcript.X64Tier.AddRoot.obs2_spec	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean	ProverAsm.Transcript.X64Tier.AddRoot.reserve_leaf	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean	ProverAsm.Transcript.X64Tier.AddRoot.room_leaf	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean	ProverAsm.Transcript.X64Tier.AddRoot.slot_spec	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot.lean	ProverAsm.Transcript.X64Tier.AddRoot.store1_leaf	ProverAsm/Transcript/X64Tier/AddRoot.lean
+both changed statement	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean	ProverAsm.Transcript.X64Tier.AddRoot.store2_leaf	ProverAsm/Transcript/X64Tier/AddRoot/Second.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.ProbeAt	ProverX64V3Clmul/Pool/Fixups/Probe.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Fixup.lean	ProverX64V3Clmul.Pool.Fixups.SegAt	ProverX64V3Clmul/Pool/Fixups/Fixup.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/TaskHead.lean	ProverX64V3Clmul.Pool.Fixups.after_div	ProverX64V3Clmul/Pool/Fixups/TaskHead.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/FixArms.lean	ProverX64V3Clmul.Pool.Fixups.arm1_spec	ProverX64V3Clmul/Pool/Fixups/FixArms.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/FixArms.lean	ProverX64V3Clmul.Pool.Fixups.arm24_spec	ProverX64V3Clmul/Pool/Fixups/FixArms.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/FixArms.lean	ProverX64V3Clmul.Pool.Fixups.armK_spec	ProverX64V3Clmul/Pool/Fixups/FixArms.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/FixArms.lean	ProverX64V3Clmul.Pool.Fixups.armSet_spec	ProverX64V3Clmul/Pool/Fixups/FixArms.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.bit_loop	ProverX64V3Clmul/Pool/Fixups/Probe.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Count.lean	ProverX64V3Clmul.Pool.Fixups.cnt_spec	ProverX64V3Clmul/Pool/Fixups/Count.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Fixup.lean	ProverX64V3Clmul.Pool.Fixups.fix_arm	ProverX64V3Clmul/Pool/Fixups/Fixup.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Fixup.lean	ProverX64V3Clmul.Pool.Fixups.fix_disp	ProverX64V3Clmul/Pool/Fixups/Fixup.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Fixup.lean	ProverX64V3Clmul.Pool.Fixups.fix_head	ProverX64V3Clmul/Pool/Fixups/Fixup.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Fixup.lean	ProverX64V3Clmul.Pool.Fixups.fix_spec	ProverX64V3Clmul/Pool/Fixups/Fixup.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/SegLoop.lean	ProverX64V3Clmul.Pool.Fixups.fixes_loop	ProverX64V3Clmul/Pool/Fixups/SegLoop.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.group_loop	ProverX64V3Clmul/Pool/Fixups/Probe.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.probe_spec	ProverX64V3Clmul/Pool/Fixups/Probe.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/SegHead.lean	ProverX64V3Clmul.Pool.Fixups.seg_spec	ProverX64V3Clmul/Pool/Fixups/SegHead.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Claim.lean	ProverX64V3Clmul.Pool.Fixups.segs_loop	ProverX64V3Clmul/Pool/Fixups/Claim.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/TaskHead.lean	ProverX64V3Clmul.Pool.Fixups.task_head	ProverX64V3Clmul/Pool/Fixups/TaskHead.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean	ProverX64V3Clmul.Pool.Fixups.task_loop	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean	ProverX64V3Clmul.Pool.Fixups.trampoline_run	ProverX64V3Clmul/Pool/Fixups/Trampoline.lean
+both changed statement	ProverX64V3Clmul/Pool/Fixups/Panic.lean	ProverX64V3Clmul.Pool.Fixups.walk_good	ProverX64V3Clmul/Pool/Fixups/Panic.lean
+both new, differ proof	ProverAsm/Model/End/ProgramLaws.lean	ProverAsm.Model.End.HintMapIn	ProverAsm/Model/End/ProgramLaws.lean
+both new, differ proof	ProverAsm/Model/Segments/IndepDef.lean	ProverAsm.Model.Segments.runSegs_walk	ProverAsm/Model/Segments/Indep.lean
+both new, differ proof	ProverAsm/Model/Segments/IndepDef.lean	ProverAsm.Model.Segments.segInit_same	ProverAsm/Model/Segments/Indep.lean
+both new, differ proof	ProverAsm/Runtime/X64/DispSite/Cfg.lean	ProverAsm.Runtime.X64.DispSite.pub_run	ProverAsm/Runtime/X64/DispSite/Cfg.lean
+both new, differ proof	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.poly_spec	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean
+both new, differ proof	ProverX64V3Clmul/Runtime/DispKit/ColdHead.lean	ProverX64V3Clmul.DispKit.topoInitIn_of_cold	ProverX64V3Clmul/Runtime/DispKit/ColdHead.lean
+both new, differ proof	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.mt	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ proof	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.wf	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ proof	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.tEnv	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ proof	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.tS	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ proof	ProverX64V3Clmul/DropGlue/SegExec.lean	ProverX64V3Clmul.DropGlue.Seg.g0S	ProverX64V3Clmul/DropGlue/SegExec.lean
+both new, differ proof	ProverX64V3Clmul/Execute/ExecOnce/Steps2.lean	ProverX64V3Clmul.Execute.ExecOnce.grp_first	ProverX64V3Clmul/Execute/ExecOnce/Steps2.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Args/Contract.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsSpec	ProverX64V3Clmul/Execute/SegRun/Args/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Contract.lean	ProverX64V3Clmul.Execute.SegRun.Args.SeedsReserveFor	ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Contract.lean	ProverX64V3Clmul.Execute.SegRun.Args.SeedsReserveSpec	ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Args/EntryStep.lean	ProverX64V3Clmul.Execute.SegRun.Args.entry_call	ProverX64V3Clmul/Execute/SegRun/Args/EntryStep.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Worker/ContractPart.lean	ProverX64V3Clmul.Execute.SegRun.OutDropSpec	ProverX64V3Clmul/Execute/SegRun/Worker/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Top/FinCut.lean	ProverX64V3Clmul.Execute.SegRun.Top.FinCut.ro_live	ProverX64V3Clmul/Execute/SegRun/Top/FinCut.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Top/Merge/Fit.lean	ProverX64V3Clmul.Execute.SegRun.Top.Merge.runSegs_ownSteps	ProverX64V3Clmul/Execute/SegRun/Top/Merge/Fit.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Top/PoolCold.lean	ProverX64V3Clmul.Execute.SegRun.Top.coldSrc_of_post	ProverX64V3Clmul/Execute/SegRun/Top/PoolCold.lean
+both new, differ proof	ProverX64V3Clmul/Execute/SegRun/Top/ColdWalk.lean	ProverX64V3Clmul.Execute.SegRun.Top.cold_setup	ProverX64V3Clmul/Execute/SegRun/Top/ColdWalk.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Callee/Swap.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.SwapRun.new_handed	ProverX64V3Clmul/Execute/WalkMem/Callee/Swap.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Callee/Swap.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.SwapRun.struct_same	ProverX64V3Clmul/Execute/WalkMem/Callee/Swap.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Contract.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemRetSpec	ProverX64V3Clmul/Execute/WalkMem/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Contract.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemSpec	ProverX64V3Clmul/Execute/WalkMem/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/GrowHoleOfLib.lean	ProverX64V3Clmul.Execute.WalkMem.memGrowHole_of_lib	ProverX64V3Clmul/Execute/WalkMem/HolesOfLib.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.DlogSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.FindSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.GPowNewAllocSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.IndexNewSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.InsertAllocSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	ProverX64V3Clmul.Hints.LogMissProof.FrobeniusAt.mapped	ProverX64V3Clmul/Hints/LogMiss/Keep.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	ProverX64V3Clmul.Hints.LogMissProof.inRange_elim	ProverX64V3Clmul/Hints/LogMiss/Ctx.lean
+both new, differ proof	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	ProverX64V3Clmul.Hints.LogMissProof.not_in_of_apart	ProverX64V3Clmul/Hints/LogMiss/Ctx.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.LogMissSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.TableClosureSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Hints/Contract.lean	ProverX64V3Clmul.Hints.TableInitSpec	ProverX64V3Clmul/Hints/Contract.lean
+both new, differ proof	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.xfrees_of_glue	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean
+both new, differ proof	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.inline_call	ProverX64V3Clmul/Pool/SegRun/Inline.lean
+both new, differ proof	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sI	ProverX64V3Clmul/Pool/SegRun/Inline.lean
+both new, differ proof	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sJ	ProverX64V3Clmul/Pool/SegRun/Inline.lean
+both new, differ proof	ProverX64V3Clmul/Runtime/GrowOneAbort.lean	ProverX64V3Clmul.Runtime.post_rdi	ProverX64V3Clmul/Runtime/GrowOneAbort.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/DrowSite.lean	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.cert	ProverX64V3Clmul/Trace/Append/Body/DrowSite.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean	ProverX64V3Clmul.Trace.Append.Body.AtSOpen	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean	ProverX64V3Clmul.Trace.Append.Body.AtSOpen.cert	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	ProverX64V3Clmul.Trace.Append.Body.AtTDroppedAt	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/DrowSite.lean	ProverX64V3Clmul.Trace.Append.Body.DPool.pb	ProverX64V3Clmul/Trace/Append/Body/DrowSite.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/DrowPoolOpen.lean	ProverX64V3Clmul.Trace.Append.Body.DPool.pool	ProverX64V3Clmul/Trace/Append/Body/DrowPoolOpen.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.MulEndAt	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.MulStartAt	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XSite.lean	ProverX64V3Clmul.Trace.Append.Body.PSite.At.cert	ProverX64V3Clmul/Trace/Append/Body/XSite.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean	ProverX64V3Clmul.Trace.Append.Body.SetEndAt	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean	ProverX64V3Clmul.Trace.Append.Body.SetStartAt	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	ProverX64V3Clmul.Trace.Append.Body.TLoopEndAt	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean	ProverX64V3Clmul.Trace.Append.Body.TRaw.dstNe	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	ProverX64V3Clmul.Trace.Append.Body.TRaw.loose	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean	ProverX64V3Clmul.Trace.Append.Body.TabEndAt	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean	ProverX64V3Clmul.Trace.Append.Body.TabStartAt	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XJobBytes.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.jobBytes	ProverX64V3Clmul/Trace/Append/Body/XJobBytes.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XPoolFree.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.poisonOut	ProverX64V3Clmul/Trace/Append/Body/XPoolFree.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XPoolDrop.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.poolDrop	ProverX64V3Clmul/Trace/Append/Body/XPoolDrop.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XPoolEnd.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.poolEnd	ProverX64V3Clmul/Trace/Append/Body/XPoolEnd.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.wayOut	ProverX64V3Clmul/Trace/Append/Body/XPoolWay.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/XPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.XPoolDroppedW	ProverX64V3Clmul/Trace/Append/Body/XPoolWay.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/Whole.lean	ProverX64V3Clmul.Trace.Append.Body.append_whole	ProverX64V3Clmul/Trace/Append/Body/Whole.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.drow_linesOff	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean	ProverX64V3Clmul.Trace.Append.Body.pool_test_run	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.set_linesOff	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.set_srcBlk	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.src_off	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean
+both new, differ proof	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.tsrc_loose	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean
+both new, differ statement	ProverAsm/Model/End/ProgramLaws.lean	ProverAsm.Model.End.ProgramLaws	ProverAsm/Model/End/ProgramLaws.lean
+both new, differ statement	ProverAsm/Runtime/X64/TableLone.lean	ProverAsm.Runtime.HashTable.TablePre.post	ProverAsm/Runtime/X64/TableLone.lean
+both new, differ statement	ProverAsm/Transcript/X64Tier/AddRoot/Stop.lean	ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop	ProverAsm/Transcript/X64Tier/AddRoot.lean
+both new, differ statement	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.add_step	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean
+both new, differ statement	ProverAsm/Transcript/X64Tier/ObserveSite/WhirGrind.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.grind_step	ProverAsm/Transcript/X64Tier/ObserveSite/WhirGrind.lean
+both new, differ statement	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.last_step	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean
+both new, differ statement	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.send_step	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean
+both new, differ statement	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.site_spec	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/GPow.lean	ProverX64V3Clmul.DropGlue.GPow.gpowDropH_spec	ProverX64V3Clmul/DropGlue/GPow.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.free	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.freeTail	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.glue	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.optVec	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.ret	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.test	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.vec	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.vecEnd	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.Cx.vecTail	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.enter	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.glue_callee	ProverX64V3Clmul/DropGlue/Obj.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/RowSet/Spec.lean	ProverX64V3Clmul.DropGlue.RowSet.rowSetDropH_spec	ProverX64V3Clmul/DropGlue/RowSet/Spec.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/RunVec2.lean	ProverX64V3Clmul.DropGlue.RunVec2.runVec2DropH_placed	ProverX64V3Clmul/DropGlue/RunVec2.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.bv_free	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.bv_test	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Segment.lean	ProverX64V3Clmul.DropGlue.Seg.links_spec	ProverX64V3Clmul/DropGlue/Segment.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Segment.lean	ProverX64V3Clmul.DropGlue.Seg.mask_test	ProverX64V3Clmul/DropGlue/Segment.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.scan_all	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.scan_bucket	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.scan_groups	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.scan_head	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/SegLinks.lean	ProverX64V3Clmul.DropGlue.Seg.scan_next	ProverX64V3Clmul/DropGlue/SegLinks.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Segment.lean	ProverX64V3Clmul.DropGlue.Seg.segDropH_spec	ProverX64V3Clmul/DropGlue/Segment.lean
+both new, differ statement	ProverX64V3Clmul/DropGlue/Segment.lean	ProverX64V3Clmul.DropGlue.Seg.tbl	ProverX64V3Clmul/DropGlue/Segment.lean
+both new, differ statement	ProverX64V3Clmul/Execute/ExecOnce/Inv2.lean	ProverX64V3Clmul.Execute.ExecOnce.Entry2	ProverX64V3Clmul/Execute/ExecOnce/Inv2.lean
+both new, differ statement	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean	ProverX64V3Clmul.Execute.ExecOnce.PlanJob.enter_pool	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean
+both new, differ statement	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean	ProverX64V3Clmul.Execute.ExecOnce.PlanJob.enter_topo	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean
+both new, differ statement	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean	ProverX64V3Clmul.Execute.ExecOnce.PlanJob.plan_enter	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean
+both new, differ statement	ProverX64V3Clmul/Execute/GrowLoop.lean	ProverX64V3Clmul.Execute.Grow.grow_spec	ProverX64V3Clmul/Execute/GrowLoop.lean
+both new, differ statement	ProverX64V3Clmul/Execute/GrowOneCore.lean	ProverX64V3Clmul.Execute.GrowOne.grow_spec_alloc	ProverX64V3Clmul/Execute/GrowOneCore.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Args/Contract.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsPre	ProverX64V3Clmul/Execute/SegRun/Args/Contract.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.appendRo	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finCut	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finIn	ProverX64V3Clmul/Execute/SegRun/Top/FinOf.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/PassPre.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finRo	ProverX64V3Clmul/Execute/SegRun/Top/PassPre.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/FinDrops.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finish_to_drops	ProverX64V3Clmul/Execute/SegRun/Top/FinDrops.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/PassPre.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.passPre	ProverX64V3Clmul/Execute/SegRun/Top/PassPre.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/FinCut.lean	ProverX64V3Clmul.Execute.SegRun.Top.FinCut	ProverX64V3Clmul/Execute/SegRun/Top/FinCut.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/Merge/FirstHalf.lean	ProverX64V3Clmul.Execute.SegRun.Top.Merge.Callees	ProverX64V3Clmul/Execute/SegRun/Top/Merge/FirstHalf.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldArgs.lean	ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB.argsPre	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldArgs.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldCall.lean	ProverX64V3Clmul.Execute.SegRun.Top.Merge.held0_args	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldCall.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldFree.lean	ProverX64V3Clmul.Execute.SegRun.Top.Merge.held_walk	ProverX64V3Clmul/Execute/SegRun/Top/Merge/HeldFree.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/SiteAfter.lean	ProverX64V3Clmul.Execute.SegRun.Top.PoolSite.seg_next	ProverX64V3Clmul/Execute/SegRun/Top/SiteAfter.lean
+both new, differ statement	ProverX64V3Clmul/Execute/SegRun/Top/Serial/WalkFromMem.lean	ProverX64V3Clmul.Execute.SegRun.Top.Serial.walkFails_of_mem	ProverX64V3Clmul/Execute/SegRun/Top/Serial/WalkFromMem.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/Conflict.lean	ProverX64V3Clmul.Execute.WalkMem.Conflict.memConflict_spec	ProverX64V3Clmul/Execute/WalkMem/Callee/Conflict.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_run	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_spec	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_spec0	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/ReadsGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.readsGrowOne_spec	ProverX64V3Clmul/Execute/WalkMem/Callee/ReadsGrow.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/CallHoleOfDef.lean	ProverX64V3Clmul.Execute.WalkMem.memGrowHole_of_holed	ProverX64V3Clmul/Execute/WalkMem/CallHoleOf.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	ProverX64V3Clmul.Execute.WalkMem.mem_blocks_rd	ProverX64V3Clmul/Execute/WalkMem/E5/Read.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	ProverX64V3Clmul.Hints.DlogProof.babyTable_inv	ProverX64V3Clmul/Hints/Dlog/Ends.lean
+both new, differ statement	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	ProverX64V3Clmul.Hints.TableBuilt.blocks_pos	ProverX64V3Clmul/Hints/Dlog/Ends.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/CntHead.lean	ProverX64V3Clmul.Pool.FinishCall.Cnt.cnt_head	ProverX64V3Clmul/Pool/FinishCall/CntHead.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/Copy.lean	ProverX64V3Clmul.Pool.FinishCall.Cnt.copy_spec	ProverX64V3Clmul/Pool/FinishCall/Copy.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.DropAt	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Here.left	ProverX64V3Clmul/Pool/FinishCall/Left.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Here.poolLeft	ProverX64V3Clmul/Pool/FinishCall/Left.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.drop_step	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.drops_loop	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FinishFrees.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.finish_frees	ProverX64V3Clmul/Pool/FinishCall/FinishFrees.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FirstPass.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.first_pass	ProverX64V3Clmul/Pool/FinishCall/FirstPass.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.outs_drop	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FinishRows.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.outs_end	ProverX64V3Clmul/Pool/FinishCall/FinishRows.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FirstPass.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.pass_inline	ProverX64V3Clmul/Pool/FinishCall/FirstPass.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean	ProverX64V3Clmul.Pool.FinishCall.Fix.head_div1	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean	ProverX64V3Clmul.Pool.FinishCall.Fix.head_spec	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean	ProverX64V3Clmul.Pool.FinishCall.Fix.head_tail	ProverX64V3Clmul/Pool/FinishCall/FixHead.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/ToDrops.lean	ProverX64V3Clmul.Pool.FinishCall.finish_to_drops	ProverX64V3Clmul/Pool/FinishCall/ToDrops.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/ToRet.lean	ProverX64V3Clmul.Pool.FinishCall.finish_to_ret	ProverX64V3Clmul/Pool/FinishCall/ToRet.lean
+both new, differ statement	ProverX64V3Clmul/Pool/FinishCall/ToRet.lean	ProverX64V3Clmul.Pool.FinishCall.finish_to_ret_placed	ProverX64V3Clmul/Pool/FinishCall/ToRet.lean
+both new, differ statement	ProverX64V3Clmul/Pool/Fixups/Local.lean	ProverX64V3Clmul.Pool.Fixups.fixups_dispatch	ProverX64V3Clmul/Pool/Fixups/Local.lean
+both new, differ statement	ProverX64V3Clmul/Pool/Fixups/Local.lean	ProverX64V3Clmul.Pool.Fixups.fixups_run	ProverX64V3Clmul/Pool/Fixups/Local.lean
+both new, differ statement	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.seg_inline	ProverX64V3Clmul/Pool/SegRun/Inline.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copied.lean	ProverX64V3Clmul.Trace.Append.Body.AtCopied.way	ProverX64V3Clmul/Trace/Append/Body/Copied.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.dispatch	ProverX64V3Clmul/Trace/Append/Body/DrowDispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolDrop.lean	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.dropped	ProverX64V3Clmul/Trace/Append/Body/DrowPoolDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowOpenJob.lean	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.openJob	ProverX64V3Clmul/Trace/Append/Body/DrowOpenJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowRelJoin.lean	ProverX64V3Clmul.Trace.Append.Body.AtDOpen.release	ProverX64V3Clmul/Trace/Append/Body/DrowRelJoin.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean	ProverX64V3Clmul.Trace.Append.Body.AtMOpen.openJob	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean	ProverX64V3Clmul.Trace.Append.Body.AtMOpen.setReady	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Resized.lean	ProverX64V3Clmul.Trace.Append.Body.AtResized.way	ProverX64V3Clmul/Trace/Append/Body/Resized.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean	ProverX64V3Clmul.Trace.Append.Body.AtStart.way	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean	ProverX64V3Clmul.Trace.Append.Body.AtTDroppedAt.tabIn	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean	ProverX64V3Clmul.Trace.Append.Body.AtTasksEnd.way	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Tls.lean	ProverX64V3Clmul.Trace.Append.Body.AtTls.way	ProverX64V3Clmul/Trace/Append/Body/Tls.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XWay.lean	ProverX64V3Clmul.Trace.Append.Body.AtXCleared.way	ProverX64V3Clmul/Trace/Append/Body/XWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XDropEnd.lean	ProverX64V3Clmul.Trace.Append.Body.AtXDropped.way	ProverX64V3Clmul/Trace/Append/Body/XDropEnd.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XHead.lean	ProverX64V3Clmul.Trace.Append.Body.AtXInline.way	ProverX64V3Clmul/Trace/Append/Body/XHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XPool.lean	ProverX64V3Clmul.Trace.Append.Body.AtXLock.way	ProverX64V3Clmul/Trace/Append/Body/XPool.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XInline.lean	ProverX64V3Clmul.Trace.Append.Body.AtXNone.way	ProverX64V3Clmul/Trace/Append/Body/XInline.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XHead.lean	ProverX64V3Clmul.Trace.Append.Body.AtXPool.way	ProverX64V3Clmul/Trace/Append/Body/XHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XInline.lean	ProverX64V3Clmul.Trace.Append.Body.AtXTask0.way	ProverX64V3Clmul/Trace/Append/Body/XInline.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean	ProverX64V3Clmul.Trace.Append.Body.DrowPool.Ok.next	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowNext.lean	ProverX64V3Clmul.Trace.Append.Body.DrowTab.Ok.pub_at	ProverX64V3Clmul/Trace/Append/Body/DrowNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Resized.lean	ProverX64V3Clmul.Trace.Append.Body.EntrySince.way	ProverX64V3Clmul/Trace/Append/Body/Resized.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean	ProverX64V3Clmul.Trace.Append.Body.FailStops	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean	ProverX64V3Clmul.Trace.Append.Body.JobDone	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.JobLoop	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.KDispatched	ProverX64V3Clmul/Trace/Append/Body/KecDispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean	ProverX64V3Clmul.Trace.Append.Body.LoopRt.way	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean	ProverX64V3Clmul.Trace.Append.Body.NextAt	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean	ProverX64V3Clmul.Trace.Append.Body.Opening	ProverX64V3Clmul/Trace/Append/Body/Dispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XSite.lean	ProverX64V3Clmul.Trace.Append.Body.PSite.At	ProverX64V3Clmul/Trace/Append/Body/XSite.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XSiteView.lean	ProverX64V3Clmul.Trace.Append.Body.PSite.At.way	ProverX64V3Clmul/Trace/Append/Body/XSiteView.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XSite.lean	ProverX64V3Clmul.Trace.Append.Body.PSite.open_run	ProverX64V3Clmul/Trace/Append/Body/XSite.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XSiteView.lean	ProverX64V3Clmul.Trace.Append.Body.PSite.vtSlot	ProverX64V3Clmul/Trace/Append/Body/XSiteView.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetDispatchJob.lean	ProverX64V3Clmul.Trace.Append.Body.SOpened	ProverX64V3Clmul/Trace/Append/Body/SetDispatchJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	ProverX64V3Clmul.Trace.Append.Body.TRaw.outAt	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	ProverX64V3Clmul.Trace.Append.Body.TRaw.tabOut	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean	ProverX64V3Clmul.Trace.Append.Body.TRaw.way	ProverX64V3Clmul/Trace/Append/Body/TabDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean	ProverX64V3Clmul.Trace.Append.Body.TabFreed	ProverX64V3Clmul/Trace/Append/Body/TabFrees.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.TabGap	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean	ProverX64V3Clmul.Trace.Append.Body.TabIn	ProverX64V3Clmul/Trace/Append/Body/TabNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.tabOut	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XHead.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.way	ProverX64V3Clmul/Trace/Append/Body/XHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/XViewJob.lean	ProverX64V3Clmul.Trace.Append.Body.XHead.wayView	ProverX64V3Clmul/Trace/Append/Body/XViewJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copied.lean	ProverX64V3Clmul.Trace.Append.Body.append_copy	ProverX64V3Clmul/Trace/Append/Body/Copied.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.append_mulTasks	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.append_mulTasks_at	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Resized.lean	ProverX64V3Clmul.Trace.Append.Body.append_resize	ProverX64V3Clmul/Trace/Append/Body/Resized.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean	ProverX64V3Clmul.Trace.Append.Body.append_setTasks_at	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean	ProverX64V3Clmul.Trace.Append.Body.append_tasks	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean	ProverX64V3Clmul.Trace.Append.Body.chunk_loop	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copy.lean	ProverX64V3Clmul.Trace.Append.Body.copy_spec	ProverX64V3Clmul/Trace/Append/Body/Copy.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copy.lean	ProverX64V3Clmul.Trace.Append.Body.copy_specR	ProverX64V3Clmul/Trace/Append/Body/Copy.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copy.lean	ProverX64V3Clmul.Trace.Append.Body.copy_spec_r12	ProverX64V3Clmul/Trace/Append/Body/Copy.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobEnd.lean	ProverX64V3Clmul.Trace.Append.Body.count_end_pub	ProverX64V3Clmul/Trace/Append/Body/JobEnd.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean	ProverX64V3Clmul.Trace.Append.Body.deref_next	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DerefEntry.lean	ProverX64V3Clmul.Trace.Append.Body.deref_next_tasks	ProverX64V3Clmul/Trace/Append/Body/DerefEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolKeep.lean	ProverX64V3Clmul.Trace.Append.Body.drow_keepOut	ProverX64V3Clmul/Trace/Append/Body/DrowPoolKeep.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolFree.lean	ProverX64V3Clmul.Trace.Append.Body.drow_lockOut	ProverX64V3Clmul/Trace/Append/Body/DrowPoolFree.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolDrop.lean	ProverX64V3Clmul.Trace.Append.Body.drow_poolDrop	ProverX64V3Clmul/Trace/Append/Body/DrowPoolDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolEnd.lean	ProverX64V3Clmul.Trace.Append.Body.drow_poolEnd	ProverX64V3Clmul/Trace/Append/Body/DrowPoolEnd.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.drow_poolWay	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.drow_srcBlk	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolKeep.lean	ProverX64V3Clmul.Trace.Append.Body.drow_tabIn	ProverX64V3Clmul/Trace/Append/Body/DrowPoolKeep.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.drow_wayOut	ProverX64V3Clmul/Trace/Append/Body/DrowPoolWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowWay.lean	ProverX64V3Clmul.Trace.Append.Body.drow_way_st	ProverX64V3Clmul/Trace/Append/Body/DrowWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copy.lean	ProverX64V3Clmul.Trace.Append.Body.dst_spec	ProverX64V3Clmul/Trace/Append/Body/Copy.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowWay.lean	ProverX64V3Clmul.Trace.Append.Body.dview_way	ProverX64V3Clmul/Trace/Append/Body/DrowWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Resize.lean	ProverX64V3Clmul.Trace.Append.Body.fail_stop	ProverX64V3Clmul/Trace/Append/Body/Resize.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Copy.lean	ProverX64V3Clmul.Trace.Append.Body.fail_stop2	ProverX64V3Clmul/Trace/Append/Body/Copy.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.frame_mapped	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.gpc_mapped	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.gpc_notLow	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.gpc_zero	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.guard_wf	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean	ProverX64V3Clmul.Trace.Append.Body.head_spec	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobEndPooled.lean	ProverX64V3Clmul.Trace.Append.Body.jobDone_pooled	ProverX64V3Clmul/Trace/Append/Body/JobEndPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.job_poolFree	ProverX64V3Clmul/Trace/Append/Body/JobDispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean	ProverX64V3Clmul.Trace.Append.Body.job_poolOut	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean	ProverX64V3Clmul.Trace.Append.Body.job_relFree	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean	ProverX64V3Clmul.Trace.Append.Body.job_wayOut	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean	ProverX64V3Clmul.Trace.Append.Body.jump_next	ProverX64V3Clmul/Trace/Append/Body/DrowJoin.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecRsz.lean	ProverX64V3Clmul.Trace.Append.Body.kecFailStops	ProverX64V3Clmul/Trace/Append/Body/KecRsz.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecDispatch.lean	ProverX64V3Clmul.Trace.Append.Body.kec_dispatch	ProverX64V3Clmul/Trace/Append/Body/KecDispatch.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecEnd.lean	ProverX64V3Clmul.Trace.Append.Body.kec_end	ProverX64V3Clmul/Trace/Append/Body/KecEnd.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecJob.lean	ProverX64V3Clmul.Trace.Append.Body.kec_end_pub	ProverX64V3Clmul/Trace/Append/Body/KecJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecEnd.lean	ProverX64V3Clmul.Trace.Append.Body.kec_finish	ProverX64V3Clmul/Trace/Append/Body/KecEnd.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecJob.lean	ProverX64V3Clmul.Trace.Append.Body.kec_job_head	ProverX64V3Clmul/Trace/Append/Body/KecJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecEntry.lean	ProverX64V3Clmul.Trace.Append.Body.kec_next_tasks	ProverX64V3Clmul/Trace/Append/Body/KecEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecPooled.lean	ProverX64V3Clmul.Trace.Append.Body.kec_open	ProverX64V3Clmul/Trace/Append/Body/KecPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/KecRsz.lean	ProverX64V3Clmul.Trace.Append.Body.kec_to_job	ProverX64V3Clmul/Trace/Append/Body/KecRsz.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.lock_hL0	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.lock_wf	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean	ProverX64V3Clmul.Trace.Append.Body.mal_loopR	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean	ProverX64V3Clmul.Trace.Append.Body.mal_loop_gen	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean	ProverX64V3Clmul.Trace.Append.Body.mal_stepR	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean	ProverX64V3Clmul.Trace.Append.Body.mal_step_gen	ProverX64V3Clmul/Trace/Append/Body/MalCommon.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.mulGap_of	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean	ProverX64V3Clmul.Trace.Append.Body.mul_end_job	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean	ProverX64V3Clmul.Trace.Append.Body.mul_resize	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean	ProverX64V3Clmul.Trace.Append.Body.mul_start_job	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.mul_start_of	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean	ProverX64V3Clmul.Trace.Append.Body.mul_start_pub	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean	ProverX64V3Clmul.Trace.Append.Body.mul_to_job	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulFix.lean	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_clear	ProverX64V3Clmul/Trace/Append/Body/MulFix.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulDrop.lean	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_drop	ProverX64V3Clmul/Trace/Append/Body/MulDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulInline.lean	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_inline	ProverX64V3Clmul/Trace/Append/Body/MulInline.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_pub	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean	ProverX64V3Clmul.Trace.Append.Body.mul_xdropped_setTasks	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean	ProverX64V3Clmul.Trace.Append.Body.part_loop	ProverX64V3Clmul/Trace/Append/Body/Tasks.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.poolStatic	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean	ProverX64V3Clmul.Trace.Append.Body.pool_init	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.pool_mapped	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean	ProverX64V3Clmul.Trace.Append.Body.set_atOpen	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetClear.lean	ProverX64V3Clmul.Trace.Append.Body.set_end_clear	ProverX64V3Clmul/Trace/Append/Body/SetClear.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetDrop.lean	ProverX64V3Clmul.Trace.Append.Body.set_end_drop	ProverX64V3Clmul/Trace/Append/Body/SetDrop.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetInline.lean	ProverX64V3Clmul.Trace.Append.Body.set_end_inline	ProverX64V3Clmul/Trace/Append/Body/SetInline.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetPub.lean	ProverX64V3Clmul.Trace.Append.Body.set_end_pub	ProverX64V3Clmul/Trace/Append/Body/SetPub.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetJob.lean	ProverX64V3Clmul.Trace.Append.Body.set_end_words	ProverX64V3Clmul/Trace/Append/Body/SetJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetOpening.lean	ProverX64V3Clmul.Trace.Append.Body.set_opening	ProverX64V3Clmul/Trace/Append/Body/SetOpening.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.set_poolWay	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean	ProverX64V3Clmul.Trace.Append.Body.set_pool_test	ProverX64V3Clmul/Trace/Append/Body/SetJoin.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean	ProverX64V3Clmul.Trace.Append.Body.set_pooledOpen	ProverX64V3Clmul/Trace/Append/Body/SetOpen.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean	ProverX64V3Clmul.Trace.Append.Body.set_start_next	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean	ProverX64V3Clmul.Trace.Append.Body.set_start_of	ProverX64V3Clmul/Trace/Append/Body/SetEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetPubFree.lean	ProverX64V3Clmul.Trace.Append.Body.set_start_pub	ProverX64V3Clmul/Trace/Append/Body/SetPubFree.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetPoolKeep.lean	ProverX64V3Clmul.Trace.Append.Body.set_tabIn	ProverX64V3Clmul/Trace/Append/Body/SetPoolKeep.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetJob.lean	ProverX64V3Clmul.Trace.Append.Body.set_to_job	ProverX64V3Clmul/Trace/Append/Body/SetJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetDrain.lean	ProverX64V3Clmul.Trace.Append.Body.set_vtSlot	ProverX64V3Clmul/Trace/Append/Body/SetDrain.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.set_wayOut	ProverX64V3Clmul/Trace/Append/Body/SetPoolWay.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.set_winPre	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.static_at	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetView.lean	ProverX64V3Clmul.Trace.Append.Body.sview_job	ProverX64V3Clmul/Trace/Append/Body/SetView.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetRelease.lean	ProverX64V3Clmul.Trace.Append.Body.sview_vals	ProverX64V3Clmul/Trace/Append/Body/SetRelease.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetOpening.lean	ProverX64V3Clmul.Trace.Append.Body.sview_way	ProverX64V3Clmul/Trace/Append/Body/SetOpening.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/Out.lean	ProverX64V3Clmul.Trace.Append.Body.tabOut_of	ProverX64V3Clmul/Trace/Append/Body/Out.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean	ProverX64V3Clmul.Trace.Append.Body.tab_end_pub	ProverX64V3Clmul/Trace/Append/Body/MulPub.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulMal.lean	ProverX64V3Clmul.Trace.Append.Body.tab_mal_loop	ProverX64V3Clmul/Trace/Append/Body/MulMal.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean	ProverX64V3Clmul.Trace.Append.Body.tab_r72_done	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean	ProverX64V3Clmul.Trace.Append.Body.tab_resize	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean	ProverX64V3Clmul.Trace.Append.Body.tab_resizeR	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean	ProverX64V3Clmul.Trace.Append.Body.tab_rsv	ProverX64V3Clmul/Trace/Append/Body/MulResize.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean	ProverX64V3Clmul.Trace.Append.Body.tab_tasks_at	ProverX64V3Clmul/Trace/Append/Body/TabEntry.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean	ProverX64V3Clmul.Trace.Append.Body.tab_to_job	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean	ProverX64V3Clmul.Trace.Append.Body.tab_to_jobR	ProverX64V3Clmul/Trace/Append/Body/MulJob.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.way_mapped	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean	ProverX64V3Clmul.Trace.Append.Body.win_wf	ProverX64V3Clmul/Trace/Append/Body/SetHead.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean	ProverX64V3Clmul.Trace.Append.Body.xdropped_mulOpen	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean	ProverX64V3Clmul.Trace.Append.Body.xdropped_next	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetStart.lean	ProverX64V3Clmul.Trace.Append.Body.xdropped_setStart	ProverX64V3Clmul/Trace/Append/Body/SetStart.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean	ProverX64V3Clmul.Trace.Append.Body.xmal_loop	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean	ProverX64V3Clmul.Trace.Append.Body.xmal_step	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean	ProverX64V3Clmul.Trace.Append.Body.xor_mulOpen	ProverX64V3Clmul/Trace/Append/Body/MulPooled.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean	ProverX64V3Clmul.Trace.Append.Body.xor_next	ProverX64V3Clmul/Trace/Append/Body/SetNext.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/SetStart.lean	ProverX64V3Clmul.Trace.Append.Body.xor_setStart	ProverX64V3Clmul/Trace/Append/Body/SetStart.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean	ProverX64V3Clmul.Trace.Append.Body.xr72_done	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean	ProverX64V3Clmul.Trace.Append.Body.xresize_spec	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean	ProverX64V3Clmul.Trace.Append.Body.xrsv_spec	ProverX64V3Clmul/Trace/Append/Body/ResizeXor.lean
+both new, differ statement	ProverX64V3Clmul/Trace/Append/Body/MulMal.lean	ProverX64V3Clmul.Trace.Append.Tab.RszOk.failStops	ProverX64V3Clmul/Trace/Append/Body/MulMal.lean
+branch removed it	ProverAsm/Model/Segments/MergeStep.lean	ProverAsm.Model.Segments.dispatchSoundRel_segMachine_gpow	-
+branch removed it	ProverAsm/Model/Segments/Ready.lean	ProverAsm.Model.Segments.ready_owns_disjoint	-
+branch removed it	ProverAsm/Runtime/ClaimTls.lean	ProverAsm.Runtime.Folds.invs	-
+branch removed it	ProverAsm/Runtime/ClaimTls.lean	ProverAsm.Runtime.Folds.run_own	-
+branch removed it	ProverAsm/Runtime/ClaimTls.lean	ProverAsm.Runtime.Folds.run_reads	-
+branch removed it	ProverAsm/Runtime/LibcWitness/SiteWait.lean	ProverAsm.Runtime.LibcWitness.all_and	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.atomicAt_frame	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.choice_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.directive_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.directives_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Host.lean	ProverAsm.Runtime.LibcWitness.host_plain	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.load_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.op_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.operand_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.plain	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.plainOp	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.regOrMem_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.relRegOrMem_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.set_fr	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.step1In_frame	-
+branch removed it	ProverAsm/Runtime/LibcWitness/Confine.lean	ProverAsm.Runtime.LibcWitness.store_fr	-
+branch removed it	ProverAsm/Transcript/X64Tier/SampleVec/Run.lean	ProverAsm.Transcript.X64Tier.SampleVec.atStop_of_atAllocFailure	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/FoldGroup/HeadFacts.lean	ProverX64V3Clmul.KeccakGkr.FoldGroup.walk_df	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.baseWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.blockRegs	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.blockWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.blocksS	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c115	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c127	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c133	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c135	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c142	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c144	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c15	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c153	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c155	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c164	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c170	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c192	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c21	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c261	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c34	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c35	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c40	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c41	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c69	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.c98	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.cQuot	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.cRet	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.callRegs	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.chainWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.chunkS	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.climOut	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.cuts	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.dirtyF	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.divRegs	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.endS	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.entry	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.entryA	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.fsz	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.groupWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.groupsS	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.labWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.labs	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.labsB	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.limE	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.limF	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.limX	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.mk	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.msGot	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w115_16	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w115_32	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w115_64	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w115_8	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w127	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w133	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w135	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w142	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w144	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w15	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w153	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w155	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w15_end	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w164	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w170_block	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w170_group	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w170_task	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w192	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w21_32	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w21_64	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w21_panic	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w35	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w41	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w41_empty	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w69	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w69_noblock	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w69_none	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_w98	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_wE	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.ok_wE_end	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.permWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.readWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.regsB	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.restRs	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.retRegs	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.roB	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.rsB	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.savedWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.taskWords	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w115	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w127	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w133	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w135	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w142	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w144	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w15	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w153	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w155	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w164	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w170	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w192	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w21	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w261	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w34	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w35	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w40	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w41	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w69	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.w98	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampWalks.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.wE	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.wtS	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σCall	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σChunk	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σE	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σEmpty	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σGroup	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σGroups	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σNextG	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σNextT	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampCuts.lean	ProverX64V3Clmul.KeccakGkr.Prove.STramp.σXor	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsDrainSpec	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsInlineSpec	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsInv	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsJ	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.BufAt	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.bufAt_block	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.bufAt_end	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.bufAt_nextGroup	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.bufAt_nextTask	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.bufAt_skip	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.bufAt_start	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.buf_get	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.buf_inj	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.buf_isSome	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.covered	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.doneG	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.doneN	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.dvd512	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.eff	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.entryEff	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.entryReg	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.entryReg_buf	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.entryReg_of_lt	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.entry_taskRegions	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.entry_unique	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.f192At_of_getD	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.foldBls	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.getD_pair	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.groupAt	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.halfA	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.n	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.newE	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.newE_congr	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.newE_zero	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.pairsAt	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.partE	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.partE_all	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.partE_succ	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.partE_zero	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.reg	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.regionsW_buf	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.row	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.sHi	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.sHi_eq	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.sLo	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.sRanges	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.sums	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.task	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.taskRegions	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.tasks	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.tasksRun_entry	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.tasks_eq	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.toBytes_length	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.w	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsLayout.w_eq	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsMem	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsMemPre	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsPost	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsR	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.SumsTrampSpec	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.bytesAt_append	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.bytesAt_drop	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.bytesAt_eOf	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.bytesAt_take	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.bytesAt_word	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_all	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_blk	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_nextGroup	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_nextTask	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_none	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_out	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_skip	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.doneN_start	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.eOf	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsTasks.lean	ProverX64V3Clmul.KeccakGkr.Prove.eOf_congr	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.eOf_zero	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.f192At_of_bytes	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.foldl_add_eq	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.kAt_of_bytes	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.leBytes_wordBytes	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.not_rtMem	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.sumsDrainSpec	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.sumsInlineSpec	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.sumsInv_frame	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsSpec.lean	ProverX64V3Clmul.KeccakGkr.Prove.sumsJob	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/SumsDrain.lean	ProverX64V3Clmul.KeccakGkr.Prove.tasksRun_out	-
+branch removed it	ProverX64V3Clmul/KeccakGkr/Prove/Mid/STrampModel.lean	ProverX64V3Clmul.KeccakGkr.Prove.wordOf_lt	-
+branch removed it	ProverX64V3Clmul/Mle/PackedEq/Proof.lean	ProverX64V3Clmul.Mle.PackedEq.stop_of_walk	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/Probe.lean	ProverX64V3Clmul.Pool.Fixups.leaf_panic	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/States.lean	ProverX64V3Clmul.Pool.Fixups.panicLeaf	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/Panic.lean	ProverX64V3Clmul.Pool.Fixups.panic_of	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/Panic.lean	ProverX64V3Clmul.Pool.Fixups.panic_spec	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecProbe.lean	ProverX64V3Clmul.Pool.Fixups.wCmp_S2	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecProbe.lean	ProverX64V3Clmul.Pool.Fixups.wGrp_S0	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP298	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP303	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP306	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP309	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP312	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP315	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP320	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP325	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP330	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP335	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP340	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP345	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecPanic.lean	ProverX64V3Clmul.Pool.Fixups.wP349	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecTask.lean	ProverX64V3Clmul.Pool.Fixups.wSeg_S1	-
+branch removed it	ProverX64V3Clmul/Pool/Fixups/ExecTask.lean	ProverX64V3Clmul.Pool.Fixups.wTask_S0	-
+main only	ProverX64V3Clmul/Mle/C1/ScalarStatement.lean	Deployment.C1.C102BaseScale	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquareStatement.lean	Deployment.C1.C102FusedSquare	-
+main only	ProverX64V3Clmul/Mle/C1/PackedStatement.lean	Deployment.C1.C102Packed	-
+main only	ProverX64V3Clmul/Mle/C1/ScalarStatement.lean	Deployment.C1.C102Scalar	-
+main only	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.C102ScalarFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/SquareStatement.lean	Deployment.C1.C102ScalarSquare	-
+main only	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.C102SegmentFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/SitesStatement.lean	Deployment.C1.C108FieldSites	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.C108PackedScalingSite	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.C108SquareFrobSites	-
+main only	ProverX64V3Clmul/Mle/C1/Packed.lean	Deployment.C1.c102_packed	-
+main only	ProverX64V3Clmul/Mle/C1/Sites.lean	Deployment.C1.c108FieldSites	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSites.lean	Deployment.C1.c108PackedScalingSite	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSites.lean	Deployment.C1.c108SquareFrobSites	-
+main only	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.frobeniusFactors	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.fusedSquareAt	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.fusedSquareFirst	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.fusedSquareLast	-
+main only	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.invHintFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSites.lean	Deployment.C1.isInfixAt_of_prefix	-
+main only	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.mulBacksolveFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.quadSquare	-
+main only	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.segInvHintFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/SquareSites.lean	Deployment.C1.site_of_prefix	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearchStatement.lean	Deployment.C3.C306GrindSearch	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearch.lean	Deployment.C3.call_siteA	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearch.lean	Deployment.C3.call_siteB	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearch.lean	Deployment.C3.firstWith_none	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearch.lean	Deployment.C3.firstWith_some	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearchStatement.lean	Deployment.C3.grindCall	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearch.lean	Deployment.C3.grindFound_firstWith	-
+main only	ProverAsm/Transcript/X64Tier/GrindSearch.lean	Deployment.C3.grindSearch	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.SendRes	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.call_covC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.call_okC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.call_regsC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.entry_stepC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.room_covC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.room_edgeC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.send_stop	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.w0_limC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.w1_limC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.wEntryC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.σSlotC	-
+main only	ProverAsm/Runtime/X64/ReserveStop/SendCaller.lean	ProverAsm.Bus.X64.BalanceCallees.Send.σWordsC	-
+main only	ProverAsm/Model/Segments/LoopsDet.lean	ProverAsm.Model.Segments.Dispatch.det	-
+main only	ProverAsm/Model/Segments/E1Ready.lean	ProverAsm.Model.Segments.DispatchReady.owns_unique	-
+main only	ProverAsm/Model/Segments/E1Ready.lean	ProverAsm.Model.Segments.DispatchReady.segCells_owns	-
+main only	ProverAsm/Model/Segments/LoopsDet.lean	ProverAsm.Model.Segments.Loops.det	-
+main only	ProverAsm/Model/Segments/LoopsDet.lean	ProverAsm.Model.Segments.Loops.pass	-
+main only	ProverAsm/Model/Segments/LoopsDet.lean	ProverAsm.Model.Segments.body_det	-
+main only	ProverAsm/Runtime/HashTableRel.lean	ProverAsm.Runtime.HashTable.TablePost.rel	-
+main only	ProverAsm/Runtime/HashTableRel.lean	ProverAsm.Runtime.HashTable.TablePostRel	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.AllocEntered	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.AllocReturned	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.AtFg	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.AtWhirReserve	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.CalleeStop	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.DoneErr	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.DoneOk	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.FgStopRes	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.HandoffN	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.HandoffN.map	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.HandoffN.of_q	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.HandoffN.succ	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.PostQW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.Refusal	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.Refusal.toK	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.RefusalK	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.RefusalK.bind	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.ResReturn	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.ResReturned	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.ResReturnedK	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.ResStopRes	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.ReserveAtK	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Handoff.lean	ProverAsm.Runtime.X64.ReserveStop.ReserveAtK.toHandoff	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.ReserveCases	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.ReserveCases.bind	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.StopAt	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.cOvf_lt	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.cPos_false	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.cap_lt	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.entry_region0	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.entry_region1	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.entry_stepW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.eventually_at	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.fg_stop	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.g17_eq	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.mal_stepW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.mid_region0	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.mid_region1	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.nbOf_one	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.ncapFs_eq	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.newCapOf	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.ovf_stopW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.postM_stepW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.postR_stepW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.post_leaf_errW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.post_stepW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Caller.lean	ProverAsm.Runtime.X64.ReserveStop.reserve_cases	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.reserve_entryW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.reserve_stop	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.returned_of_post	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.rsp_post	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.wEntryR	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.wEntryW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.wMalW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.wOvfR	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.wPostMW	-
+main only	ProverAsm/Runtime/X64/ReserveStop/Reserve.lean	ProverAsm.Runtime.X64.ReserveStop.wPostR2	-
+main only	ProverAsm/Runtime/X64/ReserveStop/FgStop.lean	ProverAsm.Runtime.X64.ReserveStop.wPostRW	-
+main only	ProverAsm/Runtime/X64/PoolInitRun.lean	ProverAsm.Runtime.poolWrites_eq	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean	ProverAsm.Transcript.X64Tier.AddRoot.DoneW	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean	ProverAsm.Transcript.X64Tier.AddRoot.HCall	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean	ProverAsm.Transcript.X64Tier.AddRoot.HCall.of_spec	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Stop.lean	ProverAsm.Transcript.X64Tier.AddRoot.ReserveStopAt	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Tail.lean	ProverAsm.Transcript.X64Tier.AddRoot.Ret	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Grow.lean	ProverAsm.Transcript.X64Tier.AddRoot.RetCase	-
+main only	ProverAsm/Transcript/X64Tier/AddRoot/Stop.lean	ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop_spec	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean	ProverAsm.Transcript.X64Tier.AddScalar.DoneW	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Reserve.lean	ProverAsm.Transcript.X64Tier.AddScalar.HCall	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Reserve.lean	ProverAsm.Transcript.X64Tier.AddScalar.HCall.of_spec	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Stop.lean	ProverAsm.Transcript.X64Tier.AddScalar.ReserveStopAt	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean	ProverAsm.Transcript.X64Tier.AddScalar.Ret	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Reserve.lean	ProverAsm.Transcript.X64Tier.AddScalar.RetCase	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Stop.lean	ProverAsm.Transcript.X64Tier.AddScalar.add_scalar_stop	-
+main only	ProverAsm/Transcript/X64Tier/AddScalar/Stop.lean	ProverAsm.Transcript.X64Tier.AddScalar.add_scalar_stop_spec	-
+main only	ProverAsm/Transcript/X64Tier/CalleesStop.lean	ProverAsm.Transcript.X64Tier.Callees.grind_stop_of_runtime	-
+main only	ProverAsm/Transcript/X64Tier/Grind/DispatchIface.lean	ProverAsm.Transcript.X64Tier.Grind.DispatchSpec.of_ns	-
+main only	ProverAsm/Transcript/X64Tier/Grind/DispatchIface.lean	ProverAsm.Transcript.X64Tier.Grind.DispatchSpecNS	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Exit.lean	ProverAsm.Transcript.X64Tier.Grind.DoneW	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean	ProverAsm.Transcript.X64Tier.Grind.HCallG	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean	ProverAsm.Transcript.X64Tier.Grind.HCallG.mono	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Caller.lean	ProverAsm.Transcript.X64Tier.Grind.HCallG.of_reserve_cases	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean	ProverAsm.Transcript.X64Tier.Grind.HCallG.of_spec	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Caller.lean	ProverAsm.Transcript.X64Tier.Grind.ReserveStopAtG	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Exit.lean	ProverAsm.Transcript.X64Tier.Grind.Ret	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean	ProverAsm.Transcript.X64Tier.Grind.RetCaseG	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Disp.lean	ProverAsm.Transcript.X64Tier.Grind.disp_step_ns	-
+main only	ProverAsm/Transcript/X64Tier/Grind/DispatchProof.lean	ProverAsm.Transcript.X64Tier.Grind.dispatch_spec_ns	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Caller.lean	ProverAsm.Transcript.X64Tier.Grind.grind_stop	-
+main only	ProverAsm/Transcript/X64Tier/Grind/CallerNS.lean	ProverAsm.Transcript.X64Tier.Grind.grind_stop_ns	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Spec.lean	ProverAsm.Transcript.X64Tier.Grind.hit_doneW	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Caller.lean	ProverAsm.Transcript.X64Tier.Grind.hit_stop	-
+main only	ProverAsm/Transcript/X64Tier/Grind/Spec.lean	ProverAsm.Transcript.X64Tier.Grind.join_doneW	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.AfterSend	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirGrind.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.GrindFin	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.ReserveAtK.bindK	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.add_step_atStop	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.call_leafD	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.call_leafW	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolyCallees.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.calleeStop_add	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolyCallees.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.calleeStop_grind	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirSpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.calleeStop_send	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolySpec.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.last_step_atStop	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolyStop.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.poly_stop	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/PolyClosed.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.poly_stop_of_runtime	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirGrind.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.site_stop	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirGrind.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.site_stop_at	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/WhirStop.lean	ProverAsm.Transcript.X64Tier.ObserveSite.Whir.site_stop_of_runtime	-
+main only	ProverAsm/Transcript/X64Tier/ObserveSite/Handoffs.lean	ProverAsm.Transcript.X64Tier.ObserveSite.whir_handoffs	-
+main only	ProverX64V3Clmul/DropGlue/Obj.lean	ProverX64V3Clmul.DropGlue.Obj.glueH	-
+main only	ProverX64V3Clmul/DropGlue/RunVec2.lean	ProverX64V3Clmul.DropGlue.RunVec2.runVec2DropH_spec	-
+main only	ProverX64V3Clmul/Execute/GrowContract.lean	ProverX64V3Clmul.Execute.Grow.GrowSpecIn	-
+main only	ProverX64V3Clmul/Execute/GrowOneCore.lean	ProverX64V3Clmul.Execute.GrowOne.cell_abort	-
+main only	ProverX64V3Clmul/Execute/SegRun/Args/ContractAbort.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsPreAbort	-
+main only	ProverX64V3Clmul/Execute/SegRun/Args/ContractG.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsPreAbort.toArgsPreG	-
+main only	ProverX64V3Clmul/Execute/SegRun/Args/ContractAbort.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsSpecAbort	-
+main only	ProverX64V3Clmul/Execute/SegRun/Args/SpecAbort.lean	ProverX64V3Clmul.Execute.SegRun.Args.args_spec_abort	-
+main only	ProverX64V3Clmul/Execute/SegRun/Args/SpecAbortOf.lean	ProverX64V3Clmul.Execute.SegRun.Args.args_spec_abort_of_lone	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/FinFrame.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtFin.finPass	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHead.lean	ProverX64V3Clmul.Execute.SegRun.Top.AtRet.okFalse	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/PoolStartPart.lean	ProverX64V3Clmul.Execute.SegRun.Top.ColdWr	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/CtxPin.lean	ProverX64V3Clmul.Execute.SegRun.Top.CtxPin	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/CtxPin.lean	ProverX64V3Clmul.Execute.SegRun.Top.CtxPin.toCtx	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanSeeds.lean	ProverX64V3Clmul.Execute.SegRun.Top.Fail.retFalse	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHead.lean	ProverX64V3Clmul.Execute.SegRun.Top.Failed.loops	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHeld.lean	ProverX64V3Clmul.Execute.SegRun.Top.HeldAt	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanSeeds.lean	ProverX64V3Clmul.Execute.SegRun.Top.RetFalse	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanSeeds.lean	ProverX64V3Clmul.Execute.SegRun.Top.SeedsAt	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/Serial/WalkFromMem.lean	ProverX64V3Clmul.Execute.SegRun.Top.Serial.walkFrom_of_mem	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/CtxPin.lean	ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_pin	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/FinFrame.lean	ProverX64V3Clmul.Execute.SegRun.Top.fin_frame	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHeld.lean	ProverX64V3Clmul.Execute.SegRun.Top.merge_held	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanSeeds.lean	ProverX64V3Clmul.Execute.SegRun.Top.merge_seeds	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanFin.lean	ProverX64V3Clmul.Execute.SegRun.Top.ran_fin	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHead.lean	ProverX64V3Clmul.Execute.SegRun.Top.ran_head	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHeld.lean	ProverX64V3Clmul.Execute.SegRun.Top.ran_held	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanSeeds.lean	ProverX64V3Clmul.Execute.SegRun.Top.ran_seeds	-
+main only	ProverX64V3Clmul/Execute/SegRun/Top/RanHeld.lean	ProverX64V3Clmul.Execute.SegRun.Top.seeds_held	-
+main only	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.MemConflictSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.MemGrowSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.MemLinkSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.MemNoteSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.MemSpreadSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.ReadsGrowOneSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_of_contracts	-
+main only	ProverX64V3Clmul/Execute/WalkMem/Callee/ReadsGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.readsGrowOne_of_contracts	-
+main only	ProverX64V3Clmul/Execute/WalkMem/ContractIn.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemRetSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/ContractIn.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemSpecIn	-
+main only	ProverX64V3Clmul/Execute/WalkMem/HolePost.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemSpecIn.of_holed	-
+main only	ProverX64V3Clmul/Execute/LibHoles.lean	ProverX64V3Clmul.Execute.args_spec_abort_of_contracts	-
+main only	ProverX64V3Clmul/Execute/LibHoles.lean	ProverX64V3Clmul.Execute.libHoles_of_contracts	-
+main only	ProverX64V3Clmul/Execute/LibHoles.lean	ProverX64V3Clmul.Execute.memGrowHole_of_contracts	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.addr_add'	-
+main only	ProverX64V3Clmul/Mle/C1/Scalar.lean	ProverX64V3Clmul.Mle.C1.c102BaseScale	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.c102FusedSquare	-
+main only	ProverX64V3Clmul/Mle/C1/Scalar.lean	ProverX64V3Clmul.Mle.C1.c102Scalar	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.c102ScalarFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.c102ScalarSquare	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.c102SegmentFrobenius	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.even_lit	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.frobeniusFactors_of	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquareUnique.lean	ProverX64V3Clmul.Mle.C1.fusedFirst_length	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquareUnique.lean	ProverX64V3Clmul.Mle.C1.fusedFirst_unique	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.fusedProg	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.fusedProg_eq	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.fusedProg_length	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.fused_spec	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.imm_32	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.imm_4	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.imm_60'	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.imm_61	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.invHint_length	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.invHint_spec	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.lanes_of_pair	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.mulBacksolve_length	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.mulBacksolve_spec	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.noOdd	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.quad_length	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.quad_spec	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquareUnique.lean	ProverX64V3Clmul.Mle.C1.scan	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquareUnique.lean	ProverX64V3Clmul.Mle.C1.scan_fusedFirst	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquareUnique.lean	ProverX64V3Clmul.Mle.C1.scan_mem	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.segInvHint_length	-
+main only	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.segInvHint_spec	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.sqAsm_xor	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.sq_c0	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.sq_c1	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.sq_c2	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.take_32_8	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.take_4_8	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.take_61_8	-
+main only	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.ushr	-
+main only	ProverX64V3Clmul/Mle/C1/Scalar.lean	ProverX64V3Clmul.Mle.C1.xmm_eq_lane128	-
+main only	ProverX64V3Clmul/Mle/C1/Scalar.lean	ProverX64V3Clmul.Mle.C1.xmm_eq_pair	-
+main only	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.xor_lc	-
+main only	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.bs_same	-
+main only	ProverX64V3Clmul/Pool/FinishCall/OutDrops.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.drop_pre	-
+main only	ProverX64V3Clmul/Pool/FinishCall/FinishFrees.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.frameW	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.free	-
+main only	ProverX64V3Clmul/Pool/FinishCall/FinishFrees.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.freeAt	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.frees	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.mono	-
+main only	ProverX64V3Clmul/Pool/FinishCall/FinishRows.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.rows	-
+main only	ProverX64V3Clmul/Pool/FinishCall/FinishRows.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.steps	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.stkOk	-
+main only	ProverX64V3Clmul/Pool/FinishCall/TraceForm.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.tables	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.Left.write	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.PoolLeft.frees	-
+main only	ProverX64V3Clmul/Pool/FinishCall/Left.lean	ProverX64V3Clmul.Pool.FinishCall.FinG.PoolLeft.write	-
+main only	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sI_ok	-
+main only	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sI_run	-
+main only	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlI	-
+main only	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlI_S	-
+main only	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlI_eq	-
+main only	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlJ	-
+main only	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlJ_S	-
+main only	ProverX64V3Clmul/Pool/SegRun/Inline.lean	ProverX64V3Clmul.Pool.SegRun.sInlJ_eq	-
+main only	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sJ_ok	-
+main only	ProverX64V3Clmul/Pool/SegRun/ColdCode.lean	ProverX64V3Clmul.Pool.SegRun.sJ_run	-
+main only	ProverX64V3Clmul/Trace/Append/Body/Out.lean	ProverX64V3Clmul.Trace.Append.Body.Foreign.lineNe	-
+main only	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.Foreign.safe	-
+main only	ProverX64V3Clmul/Trace/Append/Body/Out.lean	ProverX64V3Clmul.Trace.Append.Body.OutAt.first	-
+main only	ProverX64V3Clmul/Trace/Append/Body/Out.lean	ProverX64V3Clmul.Trace.Append.Body.OutAt.next	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XDropWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_free	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XDropWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_freeG	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XDropWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_freeL	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XDropWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_freeW	-
+main only	ProverX64V3Clmul/Trace/Append/Body/MulEntry.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_loop	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XPoolWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_release	-
+main only	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resize	-
+main only	ProverX64V3Clmul/Trace/Append/Body/MulRStart.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_resizeL	-
+main only	ProverX64V3Clmul/Trace/Append/Body/DrowWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_winLow	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_write	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_writeG	-
+main only	ProverX64V3Clmul/Trace/Append/Body/XWay.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.of_writeL	-
+main only	ProverX64V3Clmul/Trace/Append/Body/JobPooled.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWay.poolRt	-
+main only	ProverX64V3Clmul/Trace/Append/Body/PoolFree.lean	ProverX64V3Clmul.Trace.Append.Body.PoolWayFree.keep	-
+main only	ProverX64V3Clmul/Shim/P08/RanJoin.lean	ProverX64V3Clmul.Wave0.AppendCalls	-
+main only	ProverX64V3Clmul/Shim/P08/RanJoin.lean	ProverX64V3Clmul.Wave0.DropsEnd	-
+main only	ProverX64V3Clmul/Shim/P08/AppendStatement.lean	ProverX64V3Clmul.Wave0.P08AppendCountFixup	-
+main only	ProverX64V3Clmul/Shim/P08/Append.lean	ProverX64V3Clmul.Wave0.p08AppendCountFixup	-
+main only	ProverX64V3Clmul/Shim/P08/RanJoin.lean	ProverX64V3Clmul.Wave0.ran_drops	-
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.Ent	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.MalP	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.Out	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.Rls	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.RtAt	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.frameRs	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Runtime/X64/FinishGrowFs.lean	ProverAsm.Runtime.X64.FinishGrowFs.okq	ProverAsm/Runtime/X64/FinishGrowFs.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean	ProverAsm.Transcript.X64Tier.AddScalar.Done	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar.lean	ProverAsm.Transcript.X64Tier.AddScalar.add_scalar_spec	ProverAsm/Transcript/X64Tier/AddScalar.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar.lean	ProverAsm.Transcript.X64Tier.AddScalar.afterDuplex_spec	ProverAsm/Transcript/X64Tier/AddScalar.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar.lean	ProverAsm.Transcript.X64Tier.AddScalar.entry_spec	ProverAsm/Transcript/X64Tier/AddScalar.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean	ProverAsm.Transcript.X64Tier.AddScalar.grown_spec	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar.lean	ProverAsm.Transcript.X64Tier.AddScalar.join_spec	ProverAsm/Transcript/X64Tier/AddScalar.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar/Reserve.lean	ProverAsm.Transcript.X64Tier.AddScalar.reserve_leaf	ProverAsm/Transcript/X64Tier/AddScalar/Reserve.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar/Store.lean	ProverAsm.Transcript.X64Tier.AddScalar.room_leaf	ProverAsm/Transcript/X64Tier/AddScalar/Store.lean
+only main changed	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean	ProverAsm.Transcript.X64Tier.AddScalar.slot_spec	ProverAsm/Transcript/X64Tier/AddScalar/Slot.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Exit.lean	ProverAsm.Transcript.X64Tier.Grind.Done	ProverAsm/Transcript/X64Tier/Grind/Exit.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/DispatchProof.lean	ProverAsm.Transcript.X64Tier.Grind.dispatch_spec	ProverAsm/Transcript/X64Tier/Grind/DispatchProof.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Spec.lean	ProverAsm.Transcript.X64Tier.Grind.hit_done	ProverAsm/Transcript/X64Tier/Grind/Spec.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Spec.lean	ProverAsm.Transcript.X64Tier.Grind.join_done	ProverAsm/Transcript/X64Tier/Grind/Spec.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Exit.lean	ProverAsm.Transcript.X64Tier.Grind.miss_exit	ProverAsm/Transcript/X64Tier/Grind/Exit.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Exit.lean	ProverAsm.Transcript.X64Tier.Grind.push_exit	ProverAsm/Transcript/X64Tier/Grind/Exit.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean	ProverAsm.Transcript.X64Tier.Grind.reserve_call	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean
+only main changed	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean	ProverAsm.Transcript.X64Tier.Grind.reserve_leaf	ProverAsm/Transcript/X64Tier/Grind/Reserve.lean

@@ -1,0 +1,36 @@
+kind	file	main_only_names	names_with_other_text
+conflict	ProverAsm/Model/End/ProgramLaws.lean	-	ProverAsm.Model.End.HintMapIn ProverAsm.Model.End.ProgramLaws
+conflict	ProverAsm/Runtime/ClaimTls.lean	ProverAsm.Runtime.Folds.invs ProverAsm.Runtime.Folds.run_reads ProverAsm.Runtime.Folds.run_own	ProverAsm.Runtime.TlsB ProverAsm.Runtime.runClaims_off ProverAsm.Runtime.ClaimRunTls.walkB ProverAsm.Runtime.ClaimRunTls.slotJob ProverAsm.Runtime.slotEnd_late ProverAsm.Runtime.ClaimRunTls.dispatch
+conflict	ProverAsm/Runtime/X64/DispSite/Cfg.lean	-	ProverAsm.Runtime.X64.DispSite.pub_run
+conflict	ProverAsm/Runtime/X64/GrowOne.lean	-	ProverAsm.Runtime.X64.GrowOne.PostG ProverAsm.Runtime.X64.GrowOne.entry_atG ProverAsm.Runtime.X64.GrowOne.entry_step
+conflict	ProverAsm/Runtime/X64/PoolInitRun.lean	ProverAsm.Runtime.poolWrites_eq	-
+conflict	ProverAsm/Runtime/X64/TableLone.lean	-	ProverAsm.Runtime.HashTable.TablePre.post
+conflict	ProverX64V3Clmul/Execute/ExecOnce/Inv2.lean	-	ProverX64V3Clmul.Execute.ExecOnce.Entry2
+conflict	ProverX64V3Clmul/Execute/ExecOnce/PlanJob/EnterRun.lean	-	ProverX64V3Clmul.Execute.ExecOnce.PlanJob.enter_topo ProverX64V3Clmul.Execute.ExecOnce.PlanJob.enter_pool ProverX64V3Clmul.Execute.ExecOnce.PlanJob.plan_enter
+conflict	ProverX64V3Clmul/Execute/ExecOnce/Steps2.lean	-	ProverX64V3Clmul.Execute.ExecOnce.grp_first
+conflict	ProverX64V3Clmul/Execute/GrowContract.lean	ProverX64V3Clmul.Execute.Grow.GrowSpecIn	-
+conflict	ProverX64V3Clmul/Execute/GrowLoop.lean	-	ProverX64V3Clmul.Execute.Grow.grow_spec
+conflict	ProverX64V3Clmul/Execute/GrowOneCore.lean	ProverX64V3Clmul.Execute.GrowOne.cell_abort	ProverX64V3Clmul.Execute.GrowOne.grow_spec_alloc
+conflict	ProverX64V3Clmul/Execute/SegRun/Args/Contract.lean	-	ProverX64V3Clmul.Execute.SegRun.Args.ArgsPre ProverX64V3Clmul.Execute.SegRun.Args.ArgsSpec
+conflict	ProverX64V3Clmul/Execute/SegRun/Args/EntryStep.lean	-	ProverX64V3Clmul.Execute.SegRun.Args.entry_call
+conflict	ProverX64V3Clmul/Execute/SegRun/Args/Seeds/Contract.lean	-	ProverX64V3Clmul.Execute.SegRun.Args.SeedsReserveSpec ProverX64V3Clmul.Execute.SegRun.Args.SeedsReserveFor
+conflict	ProverX64V3Clmul/Execute/WalkMem/Callee/Conflict.lean	-	ProverX64V3Clmul.Execute.WalkMem.Conflict.memConflict_spec
+conflict	ProverX64V3Clmul/Execute/WalkMem/Callee/PagesGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_of_contracts	ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_run ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_spec0 ProverX64V3Clmul.Execute.WalkMem.Swap.memGrow_spec
+conflict	ProverX64V3Clmul/Execute/WalkMem/Callee/ReadsGrow.lean	ProverX64V3Clmul.Execute.WalkMem.Swap.readsGrowOne_of_contracts	ProverX64V3Clmul.Execute.WalkMem.Swap.readsGrowOne_spec
+conflict	ProverX64V3Clmul/Execute/WalkMem/Callee/Swap.lean	-	ProverX64V3Clmul.Execute.WalkMem.Swap.SwapRun.struct_same ProverX64V3Clmul.Execute.WalkMem.Swap.SwapRun.new_handed
+conflict	ProverX64V3Clmul/Execute/WalkMem/Contract.lean	-	ProverX64V3Clmul.Execute.WalkMem.WalkMemRetSpec ProverX64V3Clmul.Execute.WalkMem.WalkMemSpec
+conflict	ProverX64V3Clmul/Execute/WalkMem/HolePost.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemSpecIn.of_holed	-
+conflict	ProverX64V3Clmul/Hints/Contract.lean	-	ProverX64V3Clmul.Hints.IndexNewSpec ProverX64V3Clmul.Hints.InsertAllocSpec ProverX64V3Clmul.Hints.GPowNewAllocSpec ProverX64V3Clmul.Hints.FindSpec ProverX64V3Clmul.Hints.LogMissSpec ProverX64V3Clmul.Hints.DlogSpec ProverX64V3Clmul.Hints.TableClosureSpec ProverX64V3Clmul.Hints.TableInitSpec
+conflict	ProverX64V3Clmul/Runtime/DispKit/ColdHead.lean	-	ProverX64V3Clmul.DispKit.topoInitIn_of_cold
+conflict	ProverX64V3Clmul/Runtime/GrowOneAbort.lean	-	ProverX64V3Clmul.Runtime.post_rdi
+extract with other text	ProverX64V3Clmul/Execute/WalkMem/CallHoleOfDef.lean	-	ProverX64V3Clmul.Execute.WalkMem.memGrowHole_of_holed
+extract with other text	ProverX64V3Clmul/Execute/WalkMem/Callee/SwapFacts.lean	-	ProverX64V3Clmul.Hints.DlogProof.babyTable_inv ProverX64V3Clmul.Hints.TableBuilt.blocks_pos ProverX64V3Clmul.Hints.LogMissProof.not_in_of_apart ProverX64V3Clmul.Hints.LogMissProof.inRange_elim ProverX64V3Clmul.Hints.LogMissProof.FrobeniusAt.mapped ProverX64V3Clmul.Execute.WalkMem.mem_blocks_rd
+extract with other text	ProverX64V3Clmul/Execute/WalkMem/GrowHoleOfLib.lean	-	ProverX64V3Clmul.Execute.WalkMem.memGrowHole_of_lib
+main-only file	ProverAsm/Runtime/HashTableRel.lean	ProverAsm.Runtime.HashTable.TablePostRel ProverAsm.Runtime.HashTable.TablePost.rel	-
+main-only file	ProverX64V3Clmul/Execute/LibHoles.lean	ProverX64V3Clmul.Execute.args_spec_abort_of_contracts ProverX64V3Clmul.Execute.memGrowHole_of_contracts ProverX64V3Clmul.Execute.libHoles_of_contracts	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Args/ContractAbort.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsPreAbort ProverX64V3Clmul.Execute.SegRun.Args.ArgsSpecAbort	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Args/ContractG.lean	ProverX64V3Clmul.Execute.SegRun.Args.ArgsPreAbort.toArgsPreG	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Args/SpecAbort.lean	ProverX64V3Clmul.Execute.SegRun.Args.args_spec_abort	-
+main-only file	ProverX64V3Clmul/Execute/SegRun/Args/SpecAbortOf.lean	ProverX64V3Clmul.Execute.SegRun.Args.args_spec_abort_of_lone	-
+main-only file	ProverX64V3Clmul/Execute/WalkMem/CalleesIn.lean	ProverX64V3Clmul.Execute.WalkMem.MemGrowSpecIn ProverX64V3Clmul.Execute.WalkMem.MemSpreadSpecIn ProverX64V3Clmul.Execute.WalkMem.MemConflictSpecIn ProverX64V3Clmul.Execute.WalkMem.MemLinkSpecIn ProverX64V3Clmul.Execute.WalkMem.ReadsGrowOneSpecIn ProverX64V3Clmul.Execute.WalkMem.MemNoteSpecIn	-
+main-only file	ProverX64V3Clmul/Execute/WalkMem/ContractIn.lean	ProverX64V3Clmul.Execute.WalkMem.WalkMemRetSpecIn ProverX64V3Clmul.Execute.WalkMem.WalkMemSpecIn	-

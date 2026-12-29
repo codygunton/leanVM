@@ -1,0 +1,16 @@
+kind	file	main_only_names	names_with_other_text
+main-only file	ProverX64V3Clmul/Mle/C1/Frobenius.lean	ProverX64V3Clmul.Mle.C1.invHint_length ProverX64V3Clmul.Mle.C1.mulBacksolve_length ProverX64V3Clmul.Mle.C1.segInvHint_length ProverX64V3Clmul.Mle.C1.invHint_spec ProverX64V3Clmul.Mle.C1.mulBacksolve_spec ProverX64V3Clmul.Mle.C1.segInvHint_spec ProverX64V3Clmul.Mle.C1.lanes_of_pair ProverX64V3Clmul.Mle.C1.frobeniusFactors_of ProverX64V3Clmul.Mle.C1.c102ScalarFrobenius ProverX64V3Clmul.Mle.C1.c102SegmentFrobenius	-
+main-only file	ProverX64V3Clmul/Mle/C1/FrobeniusStatement.lean	Deployment.C1.invHintFrobenius Deployment.C1.mulBacksolveFrobenius Deployment.C1.segInvHintFrobenius Deployment.C1.frobeniusFactors Deployment.C1.C102ScalarFrobenius Deployment.C1.C102SegmentFrobenius	-
+main-only file	ProverX64V3Clmul/Mle/C1/FusedSquare.lean	ProverX64V3Clmul.Mle.C1.fusedProg ProverX64V3Clmul.Mle.C1.fusedProg_eq ProverX64V3Clmul.Mle.C1.fusedProg_length ProverX64V3Clmul.Mle.C1.xor_lc ProverX64V3Clmul.Mle.C1.fused_spec ProverX64V3Clmul.Mle.C1.c102FusedSquare	-
+main-only file	ProverX64V3Clmul/Mle/C1/FusedSquareStatement.lean	Deployment.C1.C102FusedSquare	-
+main-only file	ProverX64V3Clmul/Mle/C1/FusedSquareUnique.lean	ProverX64V3Clmul.Mle.C1.scan ProverX64V3Clmul.Mle.C1.scan_mem ProverX64V3Clmul.Mle.C1.fusedFirst_length ProverX64V3Clmul.Mle.C1.scan_fusedFirst ProverX64V3Clmul.Mle.C1.fusedFirst_unique	-
+main-only file	ProverX64V3Clmul/Mle/C1/Packed.lean	Deployment.C1.c102_packed	-
+main-only file	ProverX64V3Clmul/Mle/C1/PackedStatement.lean	Deployment.C1.C102Packed	-
+main-only file	ProverX64V3Clmul/Mle/C1/Scalar.lean	ProverX64V3Clmul.Mle.C1.xmm_eq_lane128 ProverX64V3Clmul.Mle.C1.xmm_eq_pair ProverX64V3Clmul.Mle.C1.c102Scalar ProverX64V3Clmul.Mle.C1.c102BaseScale	-
+main-only file	ProverX64V3Clmul/Mle/C1/ScalarStatement.lean	Deployment.C1.C102Scalar Deployment.C1.C102BaseScale	-
+main-only file	ProverX64V3Clmul/Mle/C1/Sites.lean	Deployment.C1.c108FieldSites	-
+main-only file	ProverX64V3Clmul/Mle/C1/SitesStatement.lean	Deployment.C1.C108FieldSites	-
+main-only file	ProverX64V3Clmul/Mle/C1/Square.lean	ProverX64V3Clmul.Mle.C1.imm_32 ProverX64V3Clmul.Mle.C1.imm_61 ProverX64V3Clmul.Mle.C1.imm_60' ProverX64V3Clmul.Mle.C1.imm_4 ProverX64V3Clmul.Mle.C1.take_32_8 ProverX64V3Clmul.Mle.C1.take_61_8 ProverX64V3Clmul.Mle.C1.take_4_8 ProverX64V3Clmul.Mle.C1.even_lit ProverX64V3Clmul.Mle.C1.ushr ProverX64V3Clmul.Mle.C1.noOdd ProverX64V3Clmul.Mle.C1.sqAsm_xor ProverX64V3Clmul.Mle.C1.sq_c0 ProverX64V3Clmul.Mle.C1.sq_c1 ProverX64V3Clmul.Mle.C1.sq_c2 ProverX64V3Clmul.Mle.C1.quad_length ProverX64V3Clmul.Mle.C1.quad_spec ProverX64V3Clmul.Mle.C1.addr_add' ProverX64V3Clmul.Mle.C1.c102ScalarSquare	-
+main-only file	ProverX64V3Clmul/Mle/C1/SquareSites.lean	Deployment.C1.isInfixAt_of_prefix Deployment.C1.site_of_prefix Deployment.C1.c108SquareFrobSites Deployment.C1.c108PackedScalingSite	-
+main-only file	ProverX64V3Clmul/Mle/C1/SquareSitesStatement.lean	Deployment.C1.quadSquare Deployment.C1.fusedSquareFirst Deployment.C1.fusedSquareLast Deployment.C1.fusedSquareAt Deployment.C1.C108SquareFrobSites Deployment.C1.C108PackedScalingSite	-
+main-only file	ProverX64V3Clmul/Mle/C1/SquareStatement.lean	Deployment.C1.C102ScalarSquare	-
