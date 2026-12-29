@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.StepK
-public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Stop
+public import ProverX64V3Clmul.Shim.ProgramNew.StopFail
 
 /-!
 # `Program::new`'s IV phase: the block freed, `bytecode.blocks` allocated
@@ -191,7 +191,7 @@ theorem fr_a2 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
 `PChunk 0`. -/
 theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
     (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S a2 (PA2 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ r.In S chunk (PChunk rt r 0) st') st := by
+    Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ r.In S chunk (PChunk rt r 0) st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, hiv, h64, hcase⟩ := hA.p
@@ -199,7 +199,8 @@ theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fs
   have hn57 := hG.2.2.1
   refine At2.walk hp hA (cuts := ivCuts) (jt := []) wA2 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (herr_leaf hp hA (region0 (by decide)) (by decide) hm rfl hpc).mono fun _ h => .inl h
+  · exact (herr_fail hp hA (region0 (by decide)) (by decide) hm rfl (lit_ne hm (n := 8) (by decide +kernel) (by decide)) hpc).mono
+      fun _ h => .inl (.of_fail h)
   · have hc1 : (BinOp.apply .and .W64 (g 65) (g 65) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64] using this
     have h0 : g 65 ≠ 0#64 := by simpa [and64] using hc1

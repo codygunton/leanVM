@@ -205,7 +205,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run} {Sr : Nat}
 
 theorem sa_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11) :
-    r.Reach S (SA i) (PSA rt r cj w i) fun st => AtStop st ∨ r.In S (SB i) (SP rt r cj w QSB) st := by
+    r.Reach S (SA i) (PSA rt r cj w i) fun st => PnStop st ∨ r.In S (SB i) (SP rt r cj w QSB) st := by
   intro g st hA
   have h := sa_ok i (by omega)
   simp only [saChk, Bool.and_eq_true] at h

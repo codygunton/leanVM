@@ -42,14 +42,8 @@ theorem st329_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → 
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 0 8))
     (hpc : st'.pc = Host.addrOf (k + stopAt)) :
-    Eventually (step1 Host.exe) AtStop st' :=
-  At2.stop_leaf hA h0 hn hm hrsp (d := stopAt)
-    (fun _ hpc h8 hmap => stop_call hp wSt
-      (fun lf hlf => by
-        simp only [List.mem_singleton] at hlf
-        subst hlf
-        exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap)
-    hpc
+    Eventually (step1 Host.exe) PnStop st' :=
+  (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hp wSt rfl hpc (ProverAsm.Runtime.X64.StopSite.leaf_site hA h0 hn hm hrsp)).mono fun _ h => .of_alloc h
 
 end
 

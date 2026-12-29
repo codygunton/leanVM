@@ -328,15 +328,15 @@ theorem chunk_step_of [Host] {rt : Runtime} {S : Nat} (hins : InsertStep rt S) (
   intro r hr cj g st hA
   have key : ∀ b w, hiW r.prog.length cj - w ≤ b →
       (∀ g st, r.At S W (PW rt r cj w) g st → Eventually (step1 Host.exe)
-        (fun st ↦ AtStop st ∨ r.In S coll (PColl rt r cj) st) st) ∧
+        (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st) ∧
       (∀ g st, r.At S H (PH rt r cj w) g st → Eventually (step1 Host.exe)
-        (fun st ↦ AtStop st ∨ r.In S coll (PColl rt r cj) st) st) := by
+        (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st) := by
     intro b
     induction b with
     | zero =>
       intro w hb
       have hW : ∀ g st, r.At S W (PW rt r cj w) g st → Eventually (step1 Host.exe)
-          (fun st ↦ AtStop st ∨ r.In S coll (PColl rt r cj) st) st := by
+          (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st := by
         intro g st hA
         obtain ⟨-, -, hw⟩ := hA.p
         omega
@@ -347,7 +347,7 @@ theorem chunk_step_of [Host] {rt : Runtime} {S : Nat} (hins : InsertStep rt S) (
     | succ b ih =>
       intro w hb
       have hW : ∀ g st, r.At S W (PW rt r cj w) g st → Eventually (step1 Host.exe)
-          (fun st ↦ AtStop st ∨ r.In S coll (PColl rt r cj) st) st := by
+          (fun st ↦ PnStop st ∨ r.In S coll (PColl rt r cj) st) st := by
         intro g st hA
         obtain ⟨-, -, hw⟩ := hA.p
         refine Eventually.bind (W_step hr hS hA) fun st1 h1 => ?_

@@ -1,7 +1,9 @@
 module
 
-public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Stop
-public import ProverAsm.Runtime.X64.StopSite
+public import ProverX64V3Clmul.Shim.ProgramNew.Cuts
+public import ProverX64V3Clmul.Shim.ProgramNew.Stops
+public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Cuts
@@ -25,6 +27,9 @@ sym_walk wSite348 := run ProverX64V3Clmul.Isa.ProgramNew.code [] [] label_348Off
 
 sym_walk wSite21 := run ProverX64V3Clmul.Isa.ProgramNew.code [] [] 21 stopS
 
+/-- `.LBB188_348`'s label. -/
+theorem label348 : ProverX64V3Clmul.Isa.ProgramNew.code[label_348Offset]? = some (.label ".LProgramNew_348") := by decide +kernel
+
 public section
 
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
@@ -36,7 +41,7 @@ theorem herr_fail (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ProgramNew.co
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (h14 : reg st'.data .r14 ≠ 0)
     (hpc : Stop.Ok (A.envAt k g st.data) k st' (.out ".LProgramNew_348")) : Eventually (step1 Host.exe) FailStop st' :=
-  stop_call_fail hp wSite348 rfl (v := .reg .r14) (by decide +kernel) (hpc.trans (hp.label Iv.label348)) (leaf_site hA h0 hn hm hrsp) h14
+  stop_call_fail hp wSite348 rfl (v := .reg .r14) (by decide +kernel) (hpc.trans (hp.label label348)) (leaf_site hA h0 hn hm hrsp) h14
 
 /-- **A leaf at directive 21** with RDI not `0`. -/
 theorem ent_fail (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ProgramNew.code k) (hA : At2 k m0 fsz Out H A P g st rel)

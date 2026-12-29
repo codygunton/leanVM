@@ -46,7 +46,7 @@ theorem gNext_word {env : Env} {i : Nat} (hi : i < 13) :
 
 /-- What the loop reaches: the check's end. -/
 def VOut (rt : Runtime) (S : Nat) (r : Run) (st : MachineState) : Prop :=
-  AtStop st ∨ r.In S iv (PIv rt r) st ∨ r.In S err (PErr rt r) st
+  PnStop st ∨ r.In S iv (PIv rt r) st ∨ r.In S err (PErr rt r) st
 
 /-- What an instruction's checks reach: the check's end or the next instruction's head. -/
 def NextOut (rt : Runtime) (S : Nat) (r : Run) (pc : Nat) (st : MachineState) : Prop :=

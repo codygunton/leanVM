@@ -9,10 +9,10 @@ import ProverAsm.Heavy
 `rd_step`: after `drift::sort`, the scratch's block (above 128 entries) `free`d, to `x`. `x_step`:
 the return, the slice a permutation of its entries, the live blocks the entry's.
 
-`driftsort_spec`: the ingested code placed on the host meets `DriftsortBcSpec` with `S` bytes of
+`driftsort_fail`: the ingested code placed on the host meets `DriftsortBcFail` with `S` bytes of
 stack, given the contracts of `malloc` and `free` and of `drift::sort` in lazy mode, each with at
 most `S - 4176` bytes (its frame and a callee's return slot below the return address). The run
-stops only at `handle_error`, after `malloc` failed (`SpecOrAlloc`).
+stops only at `handle_error`, with a failed allocation (`SpecOrFail`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Drift.Main
@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverAsm.Bus.X64.Coarsen (ult64 eq64)
 open ProverX64V3Clmul.Isa.FieldKVec2
 open ProverX64V3Clmul.Shim.ProgramNew.Coll (Ent entBytes)
-open ProverX64V3Clmul.Shim.ProgramNew (DriftsortBcSpec DriftsortBcPre DriftsortBcPost driftsortBcLabel)
+open ProverX64V3Clmul.Shim.ProgramNew (DriftsortBcFail DriftsortBcPre DriftsortBcPost driftsortBcLabel)
 
 set_option Elab.async false
 
@@ -131,7 +131,7 @@ allocation failure. -/
 def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (xs : List Ent) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    DriftsortBcPost rt S σ0 (xs.map entBytes) m0 st.data) ∨ ProverAsm.Statement.AtAllocFailure st
+    DriftsortBcPost rt S σ0 (xs.map entBytes) m0 st.data) ∨ FailStop st
 
 /-- **The return**: `DriftsortBcPost`. -/
 theorem x_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0)
@@ -177,9 +177,9 @@ theorem x_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0
 
 /-- **`driftsort_main<(K, Vec<u16>)>` meets its contract**, with the contracts of `malloc` and
 `free` for `Sm` bytes of stack and of `drift::sort` in lazy mode for `Sd`, each at most `S - 4176`. -/
-theorem driftsort_spec (hp : Placed code k) {Sm Sd : Nat} (hmal : MallocSpec rt Sm)
+theorem driftsort_fail (hp : Placed code k) {Sm Sd : Nat} (hmal : MallocSpec rt Sm)
     (hfree : FreeSpec rt Sm) (hSm : Sm + 4176 ≤ S) (hdrift : Drift.DriftSpec rt Sd false)
-    (hSd : Sd + 4176 ≤ S) : DriftsortBcSpec rt S := by
+    (hSd : Sd + 4176 ≤ S) : DriftsortBcFail rt S := by
   intro σ0 es m0 hpre0
   obtain ⟨hrt, hdf, hn, hpos, h14, hl32, hby, hobj, hgot, hend⟩ := hpre0
   obtain ⟨xs, hxs, hv⟩ := Drift.bytes_ents es (reg m0 .rdi) hl32 hby
@@ -205,6 +205,6 @@ end
 
 end
 
-#guard_axioms driftsort_spec
+#guard_axioms driftsort_fail
 
 end ProverX64V3Clmul.Shim.ProgramNew.Drift.Main

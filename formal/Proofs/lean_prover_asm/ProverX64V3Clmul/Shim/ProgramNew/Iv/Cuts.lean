@@ -38,9 +38,9 @@ def kw : List Write :=
   [slotW 8 (.var 40), slotW 24 (.var 41), slotW 152 (.var 31), slotW 224 (.var 30),
     slotW 232 (.var 36)]
 
-/-- After the first `__rust_alloc`: RAX the block (ghost `73`). -/
+/-- After the first `__rust_alloc`: RAX the block (ghost `73`), R14 its alignment. -/
 def a1 : Cut2 :=
-  mk (label_134Offset + 7) [(.rax, .var 73), (.rbx, .var 74), (.r13, .var 55)] kw
+  mk (label_134Offset + 7) [(.rax, .var 73), (.rbx, .var 74), (.r13, .var 55), (.r14, .lit 1)] kw
 
 /-- The block (region `11`, its first 9 bytes, born). -/
 def bk : Cut2 :=
@@ -61,9 +61,9 @@ def kh : Cut2 :=
 def fr : Cut2 := mk (label_134Offset + 25) [(.rbp, .var 31)] (kw ++ ivW) (ret := label_134Offset + 35)
 
 /-- After the second `__rust_alloc`: RAX `bytecode.blocks`' buffer (ghost `65`), `224(%rsp)` its
-capacity `nBlk n` (`64`). -/
+capacity `nBlk n` (`64`), R14 its alignment. -/
 def a2 : Cut2 :=
-  mk (label_134Offset + 35) [(.rax, .var 65), (.rbp, .var 31)]
+  mk (label_134Offset + 35) [(.rax, .var 65), (.rbp, .var 31), (.r14, .lit 8)]
     ([slotW 8 (.var 40), slotW 24 (.var 41), slotW 152 (.var 31), slotW 224 (.var 64),
       slotW 232 (.var 36)] ++ ivW)
 

@@ -223,7 +223,7 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (FM pi) (fun g' d ↦ QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d)
       g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
+    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
       QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d) st') st := by
   simp only [okF, Bool.and_eq_true] at hok
   obtain ⟨l0, l1, hw, hP⟩ := m2_spec hok.1.1.1.1.1.1.1.1.2
@@ -235,9 +235,8 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 464)`
     rw [hs0] at hpc
-    refine (At2.stop_leaf hA (b := g 17) (n := fsz + 8) rfl (by decide) hm hrsp0 (d := splitStop)
-      (fun st1 hpc1 h8 hmap => stop_one hr.1 wSS ⟨_, by simp [stopEntries], _, rfl⟩ hpc1 h8 hmap)
-      hpc).mono fun _ h => .inl h
+    exact (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hr.1 wSS rfl hpc
+      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm hrsp0)).mono fun _ h => .inl (.of_alloc h)
   · rw [hal.stop] at hpc
     have hc96 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 96) (g 96)) (BitVec.ofNat 64 0) =
         false := allOf_mem hc _ hc1

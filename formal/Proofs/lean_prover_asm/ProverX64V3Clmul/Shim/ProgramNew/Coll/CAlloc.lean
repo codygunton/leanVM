@@ -67,10 +67,10 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
     obtain ⟨-, σ, -, -, -, -, ⟨hnd, -⟩, -, -⟩ := hrt
     exact ((List.nodup_append.mp hnd).2.1).sublist (List.sublist_append_left _ _)
 
-/-- **From `al`**: a null buffer, `handle_error`; else the loop's head. -/
+/-- **From `al`**: a null buffer, `handle_error` with the alignment `8`; else the loop's head. -/
 theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S al (PAl rt r cj) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', r.At S hd0 (PHd0 rt r cj) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ ∃ g', r.At S hd0 (PHd0 rt r cj) g' st') st := by
   have h77z : ∀ t : PNode, 0 < t.count → t.count ≤ 2 ^ 14 → g 77 = BitVec.ofNat 64 t.count →
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var 77) (.var 77)) (.lit 0)).eval
         (al.envAt r.k g st.data) = false := by
@@ -103,7 +103,7 @@ theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_,
     fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-    fun st' ⟨_, _, hpc⟩ => ?_, trivial⟩
+    fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · simp only [CondsOk, AllOf] at hc
     exact (dead _ _ hc.2.1 rfl hc.2.2.1 rfl).elim
   · simp only [CondsOk, AllOf] at hc
@@ -131,7 +131,7 @@ theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
         by rw [e 70 (by decide)]; exact h70, by rw [gOf_some rfl]; exact h71,
         by unfold Tag; rw [e 79 (by decide)]; exact htag⟩⟩)
   · -- `handle_error`
-    exact .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩)
+    exact .done _ (.inl (.of_fail ⟨hpc.1, lit_ne hm rdi_al (by decide)⟩))
 
 end
 

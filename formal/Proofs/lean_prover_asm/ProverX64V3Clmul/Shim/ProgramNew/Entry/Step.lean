@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.ProgramNew.Entry.Facts
 public import ProverX64V3Clmul.Shim.ProgramNew.Entry.Walk
 public import ProverX64V3Clmul.Shim.ProgramNew.Err.Facts
 public import ProverX64V3Clmul.Shim.ProgramNew.Valid.Spec
+public import ProverX64V3Clmul.Shim.ProgramNew.StopFail
 public import ProverAsm.Heavy
 
 /-!
@@ -334,18 +335,15 @@ to the first instruction's arm; the branch to `err` is dead (`n > 0`). -/
 theorem from_ent2 (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S ent2 (P2 rt r) g st) :
     Eventually (step1 Host.exe)
-      (fun st' => AtStop st' ∨ ∃ j, r.In S (arm j) (PArm rt r 0 j) st') st := by
+      (fun st' => PnStop st' ∨ ∃ j, r.In S (arm j) (PArm rt r 0 j) st') st := by
   have hpre := hr.2
   have hN := pre_len hpre
   obtain ⟨⟨hn0, h30, h40, h55⟩, hcase⟩ := hA.p
   refine At2.walk hr.1 hA wEnt2 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, trivial⟩
   · -- a null block: `handle_error`
-    refine (At2.stop_leaf hA (Iv.region0 (by decide)) (by decide) hm rspN (d := 21)
-      (fun _ hpc h8 hmap => stop_call hr.1 wStop (fun lf hlf => by
-        simp only [List.mem_singleton] at hlf
-        subst hlf
-        exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap) hpc).mono fun _ h => .inl h
+    exact (ent_fail hr.1 hA (Iv.region0 (by decide)) (by decide) hm rspN (lit_ne hm rdiN (by decide)) hpc).mono
+      fun _ h => .inl (.of_fail h)
   · -- the block: to `ent3`
     have h31 : g 31 ≠ 0 := fun h => by
       have h2 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 31) (g 31)) (BitVec.ofNat 64 0) =

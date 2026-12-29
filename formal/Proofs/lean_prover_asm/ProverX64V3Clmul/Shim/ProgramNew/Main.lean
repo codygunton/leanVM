@@ -6,7 +6,7 @@ public import ProverAsm.Heavy
 /-!
 # `Program::new`'s contract, from its phases' steps
 
-`program_new_spec`: the steps of `Iface.lean` give `ProgramNewSpec`. The encode loop ends by
+`program_new_to`: the steps of `Iface.lean` give `ProgramNewTo`. The encode loop ends by
 induction on the instructions left (`PArm`'s `pc < n`), the blocks' loop on the blocks left
 (`PChunk`'s and `PColl`'s `cj < nBlk n`); every other step moves to a later phase.
 -/
@@ -24,8 +24,8 @@ set_option Elab.async false
 section
 variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
-/-- A stop entry ends the run. -/
-theorem done_of_stop {st : MachineState} (h : AtStop st) :
+/-- A stop ends the run. -/
+theorem done_of_stop {st : MachineState} (h : PnStop st) :
     Eventually (step1 Host.exe) (r.Done rt S) st :=
   Eventually.done _ (Or.inr h)
 
@@ -84,10 +84,10 @@ theorem from_arm (h1 : EncStep rt S) (h2 : ValidStep rt S) (h3 : IvStep rt S)
     · exact h8 r hr g1 st1 hE
 
 /-- **`Program::new` meets its contract**, given its phases' steps. -/
-theorem program_new_spec {k : Nat} (hp : Placed code k) (h0 : EntryStep rt S)
+theorem program_new_to {k : Nat} (hp : Placed code k) (h0 : EntryStep rt S)
     (h1 : EncStep rt S) (h2 : ValidStep rt S) (h3 : IvStep rt S) (h4 : ChunkStep rt S)
     (h5 : CollStep rt S) (h6 : FinStep rt S) (h7 : ErrStep rt S) (h8 : Err87Step rt S) :
-    ProgramNewSpec rt S := by
+    ProgramNewTo rt S := by
   intro σ0 cbs prog hints cbl m0 hpre
   let r : Run := ⟨k, σ0, cbs, prog, hints, cbl, m0⟩
   have hr : r.Ok rt S := ⟨hp, hpre⟩
@@ -104,6 +104,6 @@ end
 
 end
 
-#guard_axioms program_new_spec
+#guard_axioms program_new_to
 
 end ProverX64V3Clmul.Shim.ProgramNew

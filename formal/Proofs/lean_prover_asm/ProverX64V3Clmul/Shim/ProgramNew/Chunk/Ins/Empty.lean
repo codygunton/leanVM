@@ -257,16 +257,12 @@ theorem mb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
 is `MB`'s region, and the new root follows (`mb_step`). -/
 theorem m0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S M0 (PM0 rt r cj w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S PG (PPG rt r cj w) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S PG (PPG rt r cj w) st') st := by
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) weM0 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 368)`
-    refine (At2.stop_leaf hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_eStop (d := stopAt)
-      (fun st1 hpc1 h8 hmap => stop_call hr.1 weStop (d' := 2106) (fun lf hlf => ?_) hpc1 h8 hmap) hpc).mono
-      fun _ h => .inl h
-    simp only [List.mem_singleton] at hlf
-    subst hlf
-    exact ⟨_, by simp [stopEntries], rfl⟩
+    exact (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hr.1 weStop rfl hpc
+      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_eStop)).mono fun _ h => .inl (.of_alloc h)
   · -- the block
     have hc1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 81) (g 81)) (BitVec.ofNat 64 0) =
         false := hc.1

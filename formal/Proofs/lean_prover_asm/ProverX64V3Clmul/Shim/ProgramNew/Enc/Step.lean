@@ -12,7 +12,7 @@ induction on the calls left, `to_st`), the stores (`st_step`) and the dispatch (
 next instruction's arm or, past the last, to `valid0`; or a stop entry. The internal panics on the
 way are dead: `.LBB188_26` (`tab_step`: `TABLES`' first table has `2^16` words), `.LBB188_327`
 (`st_step`: every stored index is below `16 n`) and `.LBB188_87` (`arm_step`: a `KECCAK`'s flags
-are valid). The callees' contracts are hypotheses: `g_pow`'s (`GPowSpec`) and the initializer's
+are valid). The callees' contracts are hypotheses: `g_pow`'s (`GPowTo`) and the initializer's
 call (`GInitCall`), with `Sc` bytes of stack.
 -/
 
@@ -31,7 +31,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 
 /-- What an instruction's encoding reaches: `EncStep`'s ends. -/
 def EncOut (rt : Runtime) (S : Nat) (r : Run) (pc : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ (∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') st) ∨ r.In S valid0 (PValid0 rt r) st ∨
+  PnStop st ∨ (∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') st) ∨ r.In S valid0 (PValid0 rt r) st ∨
     r.In S err87 (PErr87 rt r) st
 
 /-- **From the stores**: the next instruction's arm or `valid0`. -/
@@ -43,7 +43,7 @@ theorem from_st (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec
     fun h => .done _ (.inr (.inr (.inl h)))
 
 /-- **After call `t` of `g_pow`**, by induction on the calls left: to the stores, then on. -/
-theorem from_aft (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) {pc j : Nat} :
+theorem from_aft (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc j : Nat} :
     ∀ n t, nCalls j - t ≤ n → 1 ≤ t → t ≤ nCalls j → ∀ g s,
       r.At S (aft j t) (F rt r pc j (knownAt j t) true) g s →
       Eventually (step1 Host.exe) (EncOut rt S r pc) s := by
@@ -63,7 +63,7 @@ theorem from_aft (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) {
       exact (to_st hr hS' hA).bind fun _ ⟨_, hB⟩ => from_st hr hS' hB
 
 /-- **From `TABLES` built**: the arm's calls of `g_pow`, then on. -/
-theorem from_tab (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) {pc j : Nat}
+theorem from_tab (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc j : Nat}
     {b : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (tab j b) (Ptab rt r pc j) g st) :
     Eventually (step1 Host.exe) (EncOut rt S r pc) st := by
@@ -75,7 +75,7 @@ theorem from_tab (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) {
 
 /-- **W1, `EncStep`**: an instruction encoded and stored, to the next one's arm or `valid0`, given
 `g_pow`'s contract and the initializer's call with `Sc` bytes of stack. -/
-theorem enc_step (hS : Sc + fsz ≤ S) (hgp : GPowSpec rt Sc) (hgi : GInitCall rt Sc) :
+theorem enc_step (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) (hgi : GInitCall rt Sc) :
     EncStep rt S := by
   intro r hr pc j g st hA
   have hS' : fsz ≤ S := by omega
