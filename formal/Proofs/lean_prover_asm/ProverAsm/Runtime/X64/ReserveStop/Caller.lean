@@ -18,6 +18,7 @@ block arm does not end at the reserve's return but goes on to the caller's norma
    `handle_error` with RDI `1`, or RAX not `0` and `K` (reached from the reserve's return).
 
 `reserve_cases` gives it from `reserve_stop`, given that the reserve's return reaches `K`.
+`ReserveCases.bind` changes `K` to what each of its states goes on to.
 -/
 
 namespace ProverAsm.Runtime.X64.ReserveStop
@@ -81,6 +82,22 @@ theorem reserve_cases (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Reser
   obtain ⟨a, b, c⟩ := reserve_stop hp hpf hmal hre hS hpre
   exact ⟨fun hb => eventually_at hpc (a hb), fun hb hn => eventually_at hpc (b hb hn),
     fun hb hn => eventually_at hpc ((c hb hn).mono fun _ ⟨h1, h2⟩ => ⟨h1, h2.toK hK⟩)⟩
+
+end
+
+section
+variable [Host] {kr kf : Nat} {h : VecHdr} {K K' : MachineState → Prop}
+
+/-- `RefusalK` with a longer continuation. -/
+theorem RefusalK.bind {st1 : MachineState} (hK : ∀ r, K r → Eventually (step1 Host.exe) K' r)
+    (hR : RefusalK kf K st1) : RefusalK kf K' st1 :=
+  hR.mono fun _ ⟨hent, hret⟩ => ⟨hent, hret.mono fun _ ⟨h1, h2, h3⟩ =>
+    ⟨h1, h2, h3.imp id fun ⟨h0, hE⟩ => ⟨h0, hE.bind hK⟩⟩⟩
+
+/-- **The cases of the reserve with a longer continuation**: every state of `K` goes on to `K'`. -/
+theorem ReserveCases.bind {s : MachineState} (hK : ∀ r, K r → Eventually (step1 Host.exe) K' r)
+    (hc : ReserveCases kr kf h K s) : ReserveCases kr kf h K' s :=
+  ⟨hc.1, hc.2.1, fun hb hn => (hc.2.2 hb hn).mono fun _ ⟨h1, h2⟩ => ⟨h1, h2.bind hK⟩⟩
 
 end
 
