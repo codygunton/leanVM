@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.S4.Run
+public import ProverAsm.Layout.TableFill.Keccak.Claim
 public import ProverAsm.Layout.TableFill.Spec
 public import ProverAsm.Layout.X64.Tables.KeccakPadding
 public import ProverAsm.Layout.X64.Tables.NCommitted
@@ -8,11 +9,8 @@ public import ProverAsm.Layout.X64.Tables.NCommitted
 /-!
 # The tables' fills (S4) (x86-64), for the placed code
 
-`fills_run_of`: `FillsRun` from the placed code of the tables' methods and the contracts of the C library, of `drain`
-and
-of the runtime. **Open**: `FillClaimIn rt Sd .keccak`, the claim of `KECCAK`'s fill's tasks, from
-`Layout/FillJob/Keccak`
-(`keccak_run` with `KeccakBlockIn`); it needs `Sb + 51600 ≤ Sd` with `rt.budget + 8 ≤ Sb` and `288 ≤ Sb`.
+`fills_run_of`: `FillsRun` from the placed code of the tables' methods (`FillsCode`), the contracts of the C library, of
+the runtime and of `drain`, and the bounds of the stack.
 -/
 
 namespace ProverAsm.Layout.X64.Build.S4
@@ -26,8 +24,8 @@ set_option Elab.async false
 
 public section
 
-/-- **The placed code of the tables' methods**: the five `fill`s, their trampolines and field functions, the five
-`padding`s and `n_committed_columns`. -/
+/-- **The placed code of the tables' methods**: the five `fill`s, their trampolines, the field functions and `keccak_f`,
+the five `padding`s and `n_committed_columns`. -/
 structure FillsCode [Host] : Prop where
   setF : ∃ k, Placed ProverX64V3Clmul.Witness.TableFill.code k
   derefF : ∃ k, Placed ProverX64V3Clmul.Witness.TableFill2.code k
@@ -38,6 +36,8 @@ structure FillsCode [Host] : Prop where
   derefT : ∃ k, Placed ProverX64V3Clmul.Witness.Closure0Closure23.code k
   jumpT : ∃ k, Placed ProverX64V3Clmul.Witness.Closure2Closure2.code k
   arithT : ∃ k, Placed ProverX64V3Clmul.Witness.Closure0Closure24.code k
+  keccakT : ∃ k, Placed ProverX64V3Clmul.Witness.Closure0Closure2.code k
+  perm : ∃ k, Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code k
   clmul : ∃ k, Placed ProverX64V3Clmul.Verifier.FieldClmul.code k
   inv : ∃ k, Placed ProverX64V3Clmul.Field.F64Inv.code k
   frob : ∃ k, Placed ProverX64V3Clmul.Field.Gf264Frobenius.code k
@@ -58,15 +58,18 @@ theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) {r
     (hSr : Sr + 72464 ≤ Sf) (hSc : Sc + 520 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ Sf) (hSf : Sf + 8 ≤ S)
     (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd)
     (hSj : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
-    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd)
+    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSk : rt.budget + 8 + 51600 ≤ Sd)
+    (hSp : ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd) (hSl : 56 + 51600 ≤ Sd)
     (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
-    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off)
-    (hK : FillClaimIn rt Sd .keccak) : FillsRun AtStop rt S cd T pool wp cell tb sc := by
-  obtain ⟨⟨_, pS⟩, ⟨_, pD⟩, ⟨_, pJ⟩, ⟨_, pK⟩, ⟨_, pA⟩, ⟨_, tS⟩, ⟨_, tD⟩, ⟨_, tJ⟩, ⟨_, tA⟩, ⟨_, pC⟩, ⟨_, pI⟩, ⟨_, pF⟩,
+    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
+    FillsRun AtStop rt S cd T pool wp cell tb sc := by
+  obtain ⟨⟨_, pS⟩, ⟨_, pD⟩, ⟨_, pJ⟩, ⟨_, pK⟩, ⟨_, pA⟩, ⟨_, tS⟩, ⟨_, tD⟩, ⟨_, tJ⟩, ⟨_, tA⟩, ⟨_, tK⟩, ⟨_, pP⟩,
+    ⟨_, pC⟩, ⟨_, pI⟩, ⟨_, pF⟩,
     ⟨⟨_, q1⟩, ⟨_, q2⟩, ⟨_, q3⟩, ⟨_, q4⟩, ⟨_, q5⟩⟩, ⟨_, n1⟩, ⟨_, n2⟩, ⟨_, n3⟩, ⟨_, n4⟩, ⟨_, n5⟩⟩ := hc
   exact fills_run hp (by omega) hSf hfree (nCommitted_spec n1 n2 n3 n4 n5) (Sp := Sc + 512) (by omega)
       (paddingSpec q1 q2 q3 q4 q5 hcal (Nat.le_refl _))
-    (fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr hK)
+    (fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr
+      (keccak_claim tK pC pP hSk hSp hSl))
 
 end
 
