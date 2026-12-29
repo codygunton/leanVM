@@ -51,7 +51,7 @@ open ProverX64V3Clmul.Execute.WalkMem (walkFrame)
 
 /-- **The links moved** (`3022`): the events' cut, every event left (as many as the events' `Vec` at output `j`'s byte
 `304` holds), the function's blocks `own'` those before but the links' that were given back. -/
-def LinksOut [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def LinksOut [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (own ab : List Region) (st : MachineState) : Prop :=
   ∃ (bl own' : List Region) (σ : RtState) (tb : Option GPowHdr) (l : List Event) (m : Mem GPow) (it : BitVec 64)
     (g : Nat → BitVec 64), own' ⊆ own ∧ BaseG c it g ∧ EvAt c 3022 s t yp p n j es' bl own' ab σ tb l m st ∧
@@ -134,7 +134,7 @@ variable [Host] {P : LoopP} {i v G j0 : Nat} {bl own xb : List Region} {σ : RtS
   {mo : Mem GPow} {st : MachineState} {d0 : DataMem} {R : MachineState → Prop}
 
 /-- **Every item moved, the table freed**: the events next. -/
-theorem LoopP.St.events (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P.T).fullList.length ≤ v) (hown : P.own ⊆ own)
+theorem LoopP.St.events [ObPin] (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P.T).fullList.length ≤ v) (hown : P.own ⊆ own)
     (h : P.St 3022 bl σ tb [] (P.mem v) st) :
     LinksOut P.c P.s P.t P.yp P.p P.n P.j P.es' own P.ab st := by
   obtain ⟨it, mctrl, m, -, F⟩ := h.facts hL
@@ -173,7 +173,7 @@ theorem LoopP.St.events (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P.T).full
     exact h3.2.symm.trans h2.2
 
 /-- **The loop over the table taken** (`2822` to `3022`), or a stop: by induction on the items left. -/
-theorem LoopP.loop (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.loop [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hfree : FreeSpec P.c.rt (P.c.S + walkFrame))
     (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))

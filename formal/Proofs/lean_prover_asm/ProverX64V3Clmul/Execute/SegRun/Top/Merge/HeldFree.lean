@@ -51,7 +51,7 @@ open ProverAsm.Commit.X64 (not_inRange_of_apart')
 @[expose] public section
 
 /-- At `cScanDone`: the map freed. -/
-def DoneP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def DoneP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   SeedsP c s t yp p n j es' bl own tb lines g m ∧ SeedsOk c p n j yp ∧
@@ -147,7 +147,7 @@ theorem HeldW.agree {d d' : DataMem} (h : HeldW c p n j yp d)
         exact hfr (36 + i) (by omega)⟩⟩
 
 /-- **The map without a block**: nothing to free. -/
-theorem EndP.done {m m' : MachineData} (h : EndP c s t yp p n j es' bl own tb lines g m)
+theorem EndP.done [ObPin] {m m' : MachineData} (h : EndP c s t yp p n j es' bl own tb lines g m)
     (h0 : g 68 = 0#64) (hd : m'.dmem = m.dmem) (hdf : m'.df = m.df) :
     DoneP c s t yp p n j es' bl own tb lines g m' := by
   obtain ⟨⟨h50, hdf0, hok, hsd, h176, h936, hW, σ, ab, mb, ctrl, T, hH, hAE, hlo, hoff, hseed, hmb,
@@ -165,7 +165,7 @@ theorem EndP.done {m m' : MachineData} (h : EndP c s t yp p n j es' bl own tb li
   exact ⟨⟨h50, hdf0, hok, h176, σ, ab, hH, hAE, hlo, hW.1, hoff⟩, hsd, h936, hW, hst⟩
 
 /-- A leaf of `cEndScan` without a call. -/
-private theorem end_plain (hL : Layout c) (hg : BaseG c it g)
+private theorem end_plain [ObPin] (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEndScan (EndP c s t yp p n j es' bl own tb
         lines)
       g st c.rel) (h0 : g 68 = 0#64) {S : SState} {st' : MachineState}
@@ -188,7 +188,7 @@ private theorem end_plain (hL : Layout c) (hg : BaseG c it g)
 /-! ## The free -/
 
 /-- **A map with a block** at `cEndScan`: the block's size, as the code computes it. -/
-private theorem end_blk {ctrl : BitVec 64} {T : RawTable Nat Cell} {σ : RtState}
+private theorem end_blk [ObPin] {ctrl : BitVec 64} {T : RawTable Nat Cell} {σ : RtState}
     {ab mb : List Region} {d : DataMem} (hH : HeadB c s t yp p n j es' bl own (ab ++ mb) σ tb d)
     {mp : Nat → Option Cell} (hr : T.Rep ProverAsm.Model.Segments.foldHash mp)
     (hmb : (T.mask = 0 ∧ T.items = 0 ∧ ctrl = addrOf Args.emptyGroupLabel ∧ mb = []) ∨
@@ -215,7 +215,7 @@ private theorem end_blk {ctrl : BitVec 64} {T : RawTable Nat Cell} {σ : RtState
 
 /-- **The map's free, the call**: the block `ctrl` and `T` give leaves the function's, the rest of
 the state stays (`HeadB.free`). -/
-private theorem end_call (hL : Layout c)
+private theorem end_call [ObPin] (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEndScan (EndP c s t yp p n j es' bl own tb lines)
       g st c.rel) {σ : RtState} {ab : List Region} {ctrl : BitVec 64} {T : RawTable Nat Cell}
@@ -406,7 +406,7 @@ private theorem end_call (hL : Layout c)
     exact hfr2 _ (by omega)
 
 /-- **The map's free** (`2683` to `2695`). -/
-theorem end_free (hp : Placed code c.k) (hL : Layout c)
+theorem end_free [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEndScan (EndP c s t yp p n j es' bl own tb
         lines)
@@ -436,13 +436,13 @@ theorem end_free (hp : Placed code c.k) (hL : Layout c)
 /-! ## The outcome -/
 
 /-- At `cFailA` (`4339`): the held cells are not the arguments. -/
-@[expose] def HFailP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def HFailP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   SeedsP c s t yp p n j es' bl own tb lines g m ∧ ¬ HeldOk c p n j yp
 
 /-- **`cFailA` with a held cell that is not the argument is `FailA`**: the merge's fourth check. -/
-theorem held_failA (hL : Layout c)
+theorem held_failA [ObPin] (hL : Layout c)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (HFailP c s t yp p n j es' bl own tb lines) g st c.rel) :
     ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by
@@ -459,7 +459,7 @@ theorem held_failA (hL : Layout c)
   exact List.any_eq_true.mpr ⟨k, hk, bne_iff_ne.mpr hne⟩
 
 /-- **The scan's outcome** (`2695`): a failure (`kA`), or the deltas next (`kD`). -/
-theorem done_step (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem done_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cScanDone
       (DoneP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),
@@ -538,7 +538,7 @@ theorem done_step (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg 
 /-- **The merge's check of the next segment's first frame** (`2528` to `2698` or `4339`): the run
 stops (`hR`: an allocation failure in `Prediction::args`), fails (`kA`), or the deltas are next with
 the check passed (`kD`, `HeldOk`). -/
-theorem held_walk (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
+theorem held_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
     (hargs : ArgsSpec c.rt (c.S + WalkMem.walkFrame - argsFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0

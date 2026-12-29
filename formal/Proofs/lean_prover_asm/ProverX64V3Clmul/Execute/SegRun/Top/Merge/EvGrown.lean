@@ -42,7 +42,7 @@ theorem FrameC.wordE {c : Ctx} {d d' : DataMem} (h : FrameC c d d') {o : Nat} (h
   wordE_agree hw fun x hx ↦ h o 24 (by omega) (.inl ho) x hx
 
 /-- The `Mem`'s address in RDI or RSI at a call's leaf. -/
-theorem mem_arg {i r : Nat} {xb : List Region} (h : EvM F (evB i r) xb l m mo g st) {S : SState} {st1 : MachineState}
+theorem mem_arg [ObPin] {i r : Nat} {xb : List Region} (h : EvM F (evB i r) xb l m mo g st) {S : SState} {st1 : MachineState}
     (hm : Match ((evB i r).envAt F.c.k g st.data) S st1.data) {X : Reg64} (hX : S.reg X = some (.ptr 3 0)) :
     reg st1.data X = F.c.ma := by
   refine (hm.regs X _ hX).trans ?_
@@ -52,7 +52,7 @@ theorem mem_arg {i r : Nat} {xb : List Region} (h : EvM F (evB i r) xb l m mo g 
     show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero]
 
 /-- **`Mem::grow(k)`** from its block, `k` in `X`: the return's join, the objects grown. -/
-theorem EvM.growCall (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat}
+theorem EvM.growCall [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat}
     (h : EvS F (evB i r) (v :: l) m g st) {S : SState}
     (hwk : run code jumpTargets evCuts (evB i r).i (evB i r).S = some [⟨[], S, .call memGrowLabel r⟩])
     (hmem : S.mem = [⟨0, 0, 8, .retAddr⟩]) (hrsp : S.reg .rsp = some (.ptr 0 0)) (hdi : S.reg .rdi = some (.ptr 3 0))
@@ -74,13 +74,13 @@ theorem EvM.growCall (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F
   exact kJ g' st' h' ((hregs X hcs eX).trans hx) hf hcur'
 
 /-- The cell's page is one of the pages. -/
-theorem EvM.pageLt (hL : Layout F.c) {r : Nat} (h : EvM F (evJ r) [] l m mo g st) (hlt : k < mo.used) :
+theorem EvM.pageLt [ObPin] (hL : Layout F.c) {r : Nat} (h : EvM F (evJ r) [] l m mo g st) (hlt : k < mo.used) :
     g 66 = BitVec.ofNat 64 mo.pages ∧ mo.pages < 2 ^ 64 ∧ k / pageCells < mo.pages := by
   obtain ⟨-, g66, -, hpg, hcell⟩ := h.cell hL (rest := []) rfl evT_memW
   exact ⟨g66, hpg, (hcell k hlt).1⟩
 
 /-- **From the return to the cell's page's slot.** -/
-theorem EvM.growPage (hL : Layout F.c) {r p : Nat} (h : EvM F (evJ r) [] l m mo g st) (hk : k < 2 ^ 32)
+theorem EvM.growPage [ObPin] (hL : Layout F.c) {r p : Nat} (h : EvM F (evJ r) [] l m mo g st) (hk : k < 2 ^ 32)
     (hlt : k < mo.used) {X : Reg64} (hx : reg st.data X = BitVec.ofNat 64 k) {K : Nat} (hcur : EvCur F K st.data)
     {S : SState} {st' : MachineState} (hm : Match ((evJ r).envAt F.c.k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (F.c.k + p)) (hmem : S.mem = []) (hw : writesWithin S scrLim = true)
@@ -114,7 +114,7 @@ theorem EvM.growPage (hL : Layout F.c) {r p : Nat} (h : EvM F (evJ r) [] l m mo 
     exact h.leaf_reg hL (rest := []) rfl hm hw e14 hcur
 
 /-- **`Put`'s cell** past `used`, from `Mem::grow`'s block (`3406`) to the cell's page's slot (`3120`). -/
-theorem growP_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem growP_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3406 3411) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 448) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 704) w) (hcur : EvCur F l.length st.data)
@@ -144,7 +144,7 @@ theorem growP_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c
       (by rw [q4]; exact hf.wordE (by decide) w2) q5
 
 /-- **A link's second cell** past `used`, from `Mem::grow`'s block (`3432`) to the cell's page's slot (`3269`). -/
-theorem growB_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem growB_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3432 3437) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .r12 = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
@@ -174,7 +174,7 @@ theorem growB_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c
     exact absurd (hq.mp hpl) (by decide)
 
 /-- **A link's first cell** past `used`, from `Mem::grow`'s block (`3444`) to the cell's page's slot (`3334`). -/
-theorem growA_step (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem growA_step [ObPin] (C : EvCallees F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F (evB 3444 3449) (v :: l) m g st) (hput : EvPutOf F v m m k w) (hk : k < 2 ^ 32) (hu : m.used ≤ k)
     (hx : reg st.data .rbx = BitVec.ofNat 64 k) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)

@@ -60,7 +60,7 @@ def TakeWr [Kraken.Labels] (c : Ctx) (o q : BitVec 64) : Prop :=
 /-- **The links taken** at directive `i`, `d0` the memory at `Mid`: output `j` holds its segment without
 links; the table taken, `t` at `ctrl`, and its `Vec`s `lvh` are among the extra blocks and hold what they held in
 `d0`, the segment's links. -/
-structure TakenAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure TakenAt [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d0 : DataMem) (ctrl : BitVec 64)
     (T : ProverAsm.Model.Segments.RawTable (List Nat)) (lvh : Nat → VecHdr) (st : MachineState) : Prop where
@@ -117,7 +117,7 @@ theorem takeW_below : Below takeW := by decide
 
 /-- **Memory across a leaf of the take**: the caller's own words, objects and blocks are as before but output
 `j`'s links' header, and with them the merge's shared facts. -/
-theorem MergeEnv.takeWr (hL : Layout c)
+theorem MergeEnv.takeWr [ObPin] (hL : Layout c)
     (hE : MergeEnv c i s t yp p n bl own ab σ tb st) {s' w : WalkState GPow} {gs : List SegOut}
     {g gj : SegOut} {ob : BitVec 64} {obl : Nat → List Region}
     (hO : MergeOuts c yp p n j own s' gs w g ob obl gj st.data.dmem) (hat : c.At i' st')
@@ -317,7 +317,7 @@ theorem MergeEnv.takeWr (hL : Layout c)
 
 /-- **Blocks `ys` moved from the function's `own` to the extra ones**: the merge's named blocks stay in `own'`
 (its outputs' facts `hO`). -/
-theorem MergeEnv.repart (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp : own.Perm (own' ++ ys))
+theorem MergeEnv.repart [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp : own.Perm (own' ++ ys))
     {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
     {obl : Nat → List Region} (hO : MergeOuts c yp p n j own' s' gs w g ob obl gj st.data.dmem) :
     MergeEnv c i s t yp p n bl own' (ab ++ ys) σ tb st := by
@@ -376,7 +376,7 @@ theorem MergeEnv.repart (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp : 
 
 /-- **The take**: a leaf from `Mid` that writes frame words and hashbrown's empty table over output `j`'s
 links' header (`hw0`, `hwz`). -/
-theorem Mid.take (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st)
+theorem Mid.take [ObPin] (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st)
     (hW : HeldW c p n j yp st.data.dmem) (hN : NextOut c j st.data.dmem) {o : BitVec 64}
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) (hat : c.At i' st')
     (hdf : st'.data.df = false) (hk : Kept st.data.dmem st'.data.dmem)

@@ -44,7 +44,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The counts and the end of output `j`'s merge** (3480 to 3620): every event replayed, the counts are made serial, the
 run is set to `end`, `end`'s block is given back. -/
-theorem counts_stage (C : Callees c) (hcb : HeadBy s) (hg : BaseG c it g)
+theorem counts_stage [ObPin] (C : Callees c) (hcb : HeadBy s) (hg : BaseG c it g)
     (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨

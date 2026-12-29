@@ -148,7 +148,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 leaves, `bcmp`), the runtime unchanged, the frame's bytes kept but the words at `684`, `936`,
 `944`, `36` and `160` (`hfr`): `Sofar` by `Sofar.write`; the function's blocks, the objects, the environments' and the
 kit's bytes are safe, so off the call's stack. -/
-theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : DataMem}
+theorem HeadB.keepFr [ObPin] (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d0) (hk : Kept d0 d) {W : BitVec 64 → Prop}
     (hso : SameOutside d0 d W) (hW : ∀ q, W q → scratch c.m0 (c.S + segRunFrame) q)
     (hfr : ∀ t, t < 2448 → (t < 684 ∨ 688 ≤ t) → (t < 936 ∨ 952 ≤ t) →
@@ -250,7 +250,7 @@ theorem HeadB.keepFr (hL : Layout c) {xb : List Region} {σ : RtState} {d0 d : D
 
 /-- **Output `j`'s bytes are in a live block** (output `j` at `o`, the frame's word `176`: the
 outputs' block, one of the function's). -/
-theorem HeadB.out_live {xb : List Region} {σ : RtState} {d : DataMem}
+theorem HeadB.out_live [ObPin] {xb : List Region} {σ : RtState} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) :
     ∀ i < 584, ∃ x ∈ σ.live, InRange x.1 x.2 (o + BitVec.ofNat 64 i) := by
@@ -605,7 +605,7 @@ fact alone (`HeadOk`'s second half), so no write touches it. -/
 
 /-- **`StartOk` as the walks decide it** (`StartIs` at a memory with `HeadB`): output `j`'s run is
 the model's segment `j` (`HeadB.model`), the segments' runs are unique (`RunSegs.det`). -/
-theorem HeadB.startOk_iff [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg}
+theorem HeadB.startOk_iff [ObPin] [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg}
     {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d : DataMem} (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {ok : Prop}
     (h : StartIs c p (bnd n c.threads j) d ok) : StartOk c p n j yp ↔ ok := by

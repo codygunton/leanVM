@@ -77,7 +77,7 @@ def left (v : Nat) : List Region := HashTable.block 32 P.ctrl P.T.mask ++ leftBl
 end LoopP
 
 /-- **The state at directive `i`**: the blocks `xb` beside the call's own, memory's model `mo`. -/
-structure LoopP.St [Host] (P : LoopP) (i : Nat) (bl : List Region) (σ : RtState) (tb : Option GPowHdr)
+structure LoopP.St [ObPin] [Host] (P : LoopP) (i : Nat) (bl : List Region) (σ : RtState) (tb : Option GPowHdr)
     (xb : List Region) (mo : Mem GPow)
     (st : MachineState) : Prop where
   env : MergeEnv P.c i P.s P.t P.yp P.p P.n bl P.own (P.ab ++ xb) σ tb st
@@ -106,7 +106,7 @@ private theorem argsRo {c : Ctx} {q : BitVec 64} (hq : ArgsFoot q) : RoByte c q 
       (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨x, hx, rfl⟩))) hq
 
 /-- **The merge's outputs at new memory**, the frame the same at the words they read. -/
-theorem MergeOuts.agreeAt {c : Ctx} {yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {own : List Region}
+theorem MergeOuts.agreeAt [ObPin] {c : Ctx} {yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {own : List Region}
     {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
     {obl : Nat → List Region} (h : MergeOuts c yp p n j own s' gs w g ob obl gj d)
     (hf : ∀ r ∈ [(16, 8), (24, 8), (104, 8), (176, 8), (192, 8), (240, 8), (1744, gpowBytes)] ++ heldW,
@@ -160,7 +160,7 @@ private theorem heldOff {u : Nat} (hu : (36 ≤ u ∧ u < 40) ∨ (160 ≤ u ∧
   rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> omega
 
 /-- **A leaf that writes words of the frame** (`takeW`) and a call's return address. -/
-theorem LoopP.St.wr (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st) (hat : P.c.At i' st')
+theorem LoopP.St.wr [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st) (hat : P.c.At i' st')
     (hdf : st'.data.df = st.data.df) (hk : Kept st.data.dmem st'.data.dmem)
     (hs : SameOutside st.data.dmem st'.data.dmem (fun q ↦ InWords P.c takeW q ∨ InRange (P.c.R - 8#64) 8 q)) :
     P.St i' bl σ tb xb mo st' ∧
@@ -200,7 +200,7 @@ private theorem frame_facts {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp : Wal
       (fa 936 8 (by decide))⟩
 
 /-- **A call that gives back the blocks `eb`** of `xb`, `xb'` the ones left. -/
-theorem LoopP.St.frees (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st)
+theorem LoopP.St.frees [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st)
     (hsub : ∀ b ∈ eb, b ∈ xb) (hsl : xb'.Sublist xb) (hiff : ∀ b, b ∈ xb' ↔ b ∈ xb ∧ b ∉ eb)
     (F : Frame P.c.rt σ σ' P.c.callStk (InRegions eb) (P.c.virt st.data.dmem) (P.c.virt st'.data.dmem))
     (hlive : LiveSwap σ σ' eb []) (hhole : HoleKept (P.c.virt st.data.dmem) (P.c.virt st'.data.dmem))
@@ -322,7 +322,7 @@ theorem LoopP.St.frees (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ t
 
 /-- **The `Mem` and the rest**: the `Mem`'s headers `hm`, the other objects' blocks `rs`; after a run that leaves the
 `Mem` at `mo'` (`MemBack`), the state there. -/
-theorem LoopP.St.back (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st) :
+theorem LoopP.St.back [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st) :
     ∃ (hm : MemHdrs) (rs : List Region), bl = hm.blocks (gless mo) ++ rs ∧
       MemHeld σ st.data.dmem P.c.ma hm (gless mo) tb ∧
       (hm.t.mask = 0 → Apart hm.ctrl 16 (rspOf P.c.m0 - BitVec.ofNat 64 (P.c.S + segRunFrame))

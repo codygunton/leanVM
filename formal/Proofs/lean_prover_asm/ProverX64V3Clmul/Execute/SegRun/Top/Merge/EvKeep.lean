@@ -103,7 +103,7 @@ theorem MergeEnv.move {ab' : List Region} (hE : MergeEnv c i s t yp p n bl own a
       hf.word h4 (by decide), hf.word h5 (by decide)⟩
 
 /-- **The merge's outputs at new memory** (`MergeOuts.agree`, the frame off the scratch words). -/
-theorem MergeOuts.move {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
+theorem MergeOuts.move [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
     {obl : Nat → List Region} (h : MergeOuts c yp p n j own s' gs w g ob obl gj d) (hf : FrameE c d d')
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → d'.get? q = d.get? q)

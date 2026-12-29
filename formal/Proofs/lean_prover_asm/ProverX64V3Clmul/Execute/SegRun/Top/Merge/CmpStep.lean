@@ -135,7 +135,7 @@ theorem Sofar.own_range {σ : RtState} {lv : List Region} {d : DataMem} (h : Sof
 `HeadB` with `end`'s block `ab` filled (`AEnd`) and `start_of(r)`'s `bb` (`B`, ghost `73`, `8 len`
 bytes, `len` ghost `52`; none with no streams); the workers' lines off the blocks; the blocks'
 bytes off the environments and the kit; output `j` (ghost `45`) at the frame's word `176`. -/
-@[expose] def BlkP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def BlkP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧
@@ -147,20 +147,20 @@ bytes off the environments and the kit; output `j` (ghost `45`) at the frame's w
       WordAt m.dmem (c.R + 176#64) 8 (g 45).toNat
 
 /-- **At `cFailB`** (`4332`, `Merge.FailB`): `BlkP`, segment `j` not stopping where `b` starts. -/
-@[expose] def FailBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def FailBP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   BlkP c s t yp p n j es' bl own tb lines g m ∧ ¬ StartOk c p n j yp
 
 /-- **At `cBcmp`** (`2456`): `BlkP`; EAX, `bcmp`'s result, zero exactly when segment `j` stops where
 `b` starts; `end`'s `fp` and `next_free` in the frame (`EndW`). -/
-@[expose] def BcmpP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def BcmpP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   BlkP c s t yp p n j es' bl own tb lines g m ∧
     ((reg m .rax).setWidth 32 = 0 ↔ StartOk c p n j yp) ∧ EndW c p (bnd n c.threads j) m.dmem
 
-theorem CmpBP.blk {g : Nat → BitVec 64} {m : MachineData}
+theorem CmpBP.blk [ObPin] {g : Nat → BitVec 64} {m : MachineData}
     (h : CmpBP c s t yp p n j es' bl own tb lines g m) :
     BlkP c s t yp p n j es' bl own tb lines g m := by
   obtain ⟨h50, hdf, σ', ab, bb, hbb, hH, hAE, hlo, hoff, -, h176, -⟩ := h
@@ -168,7 +168,7 @@ theorem CmpBP.blk {g : Nat → BitVec 64} {m : MachineData}
 
 /-- **`BlkP` across writes on the call's stack** (`W`) off the frame but its words `684`, `936` and
 `944` (`hfr`), the runtime unchanged (`HeadB.keepFr`). -/
-theorem BlkP.keep (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
+theorem BlkP.keep [ObPin] (hL : Layout c) {g : Nat → BitVec 64} {m m' : MachineData}
     (h : BlkP c s t yp p n j es' bl own tb lines g m) (hdf : m'.df = false)
     (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop} (hso : SameOutside m.dmem m'.dmem W)
     (hW : ∀ q, W q → scratch c.m0 (c.S + segRunFrame) q)
@@ -203,7 +203,7 @@ theorem EndW.leaf {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
 
 /-- **`BlkP` at a leaf** of a template `A` (the frame its region `0`) whose writes `lim` are the
 frame's, below its last word and off all but the words `684`, `936` and `944`. -/
-theorem BlkP.leaf (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem BlkP.leaf [ObPin] (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel)
     (h : BlkP c s t yp p n j es' bl own tb lines g st.data)
@@ -231,7 +231,7 @@ theorem BlkP.leaf (hL : Layout c) {A : Cut2} {P : (Nat → BitVec 64) → Machin
 (ghost `53`'s low half), its `next_free` `v` (which the frame's word `88` holds, `NF88`), its
 streams' pointer and count (ghosts `51`, `52`), and each of the three tests of the walk `false`
 exactly when that part of the run's start is `start(b)`'s. -/
-theorem cmp_facts {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
+theorem cmp_facts [ObPin] {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) :
     ∃ v, WordAt st.data.dmem (g 45 + 276#64) 4 ((g 53).toNat % 2 ^ 32) ∧
@@ -321,7 +321,7 @@ theorem cmp_facts {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {
 
 /-- **A leaf of `wCmp` at `cFailB`**: a part of the start differs (`StartIs … False`), so the
 start check failed: `FailBP`. -/
-theorem cmp_fail (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+theorem cmp_fail [ObPin] (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {st st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) {S : SState} (hm : Match (cCmp.envAt c.k g st.data) S st'.data)
@@ -347,7 +347,7 @@ theorem cmp_fail (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : 
   exact h
 
 /-- **`wCmp`'s call leaf stores `end`'s `fp` and `next_free`** (`EndW`). -/
-theorem cmp_endW {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st st1 : MachineState}
+theorem cmp_endW [ObPin] {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st st1 : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) (hm : Match (cCmp.envAt c.k g st.data) wCmp.S3 st1.data) :
     EndW c p (bnd n c.threads j) st1.data.dmem := by
@@ -384,7 +384,7 @@ theorem cmp_endW {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {s
 counts agree), from `cCmp` (`CmpBP`): it returns to `cBcmp` with `BcmpP`. EAX is zero exactly when
 `B`'s `8 len` bytes (the streams' cursors, `BFill`) and `A`'s (`start(b)`'s, `AEnd`) are equal
 (`startIs_bytes`); `bcmp` writes only its scratch stack, off the frame and the blocks. -/
-theorem cmp_call (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept)
+theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept)
     {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st st1 : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
       g st c.rel) (hm : Match (cCmp.envAt c.k g st.data) wCmp.S3 st1.data)
@@ -507,7 +507,7 @@ theorem cmp_call (hL : Layout c) (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk
 
 /-- **`wCmp` from `cCmp`** (`CmpBP`): a differing frame, `next_free` or count reaches `cFailB` with
 `FailBP` (`kF`); otherwise `bcmp` returns to `cBcmp` with `BcmpP` (`kB`). -/
-theorem cmp_walk (hp : Placed code c.k) (hL : Layout c)
+theorem cmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
@@ -543,7 +543,7 @@ theorem cmp_walk (hp : Placed code c.k) (hL : Layout c)
 /-- **At `cFailB` the merge of `j` failed** (`FailB`): as `failAP_failA`, output `j` the model's
 segment `j`, its start not `start(b)`'s (`FailBP`), so the merge is `none`; `start_of(r)`'s block at
 R12 (ghost `73`), its count in R14 (ghost `52`). -/
-theorem failBP_failB (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
+theorem failBP_failB [ObPin] (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailB
       (FailBP c s t yp p n j es' bl own tb lines) g st c.rel) :
     ∃ (σ : RtState) (ab bb : List Region), FailB c s t yp p n j es' bl own ab bb σ tb st := by

@@ -184,7 +184,7 @@ theorem allocA_word128 {P : (Nat → BitVec 64) → MachineData → Prop} {g : N
 (`R` holds at a stop: `hR`); otherwise, with `nn` at the frame's word `224`, the machine is at
 `cVecA` for `nn ≥ 8` (`k1`) or `cOneA` for `nn < 8` (`k2`), `A ≠ 0`, memory as at `cAllocA` but
 the frame's word `128` (`limA`). -/
-theorem allocA_leaves (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
+theorem allocA_leaves [ObPin] (hp : Placed code c.k) {s t yp : WalkState GPow} {p : Prediction Arg}
     {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
     {tb : Option GPowHdr} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64}
     {st : MachineState}

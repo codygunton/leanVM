@@ -49,7 +49,7 @@ private theorem gMem_keep {E : Env} {d : MachineData} {x : Nat} (h1 : x ≠ 64) 
 /-- **`Mem::grow(k)`** from a leaf of the cut `A` that writes only scratch words, each of its
 windows in the function's blocks: `EvAt` at the return's join `evJ i'` with memory `m.grow k` (`kB`), the model's step `hstep` given; or a
 stop (`hR`). -/
-theorem EvAt.grow (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
+theorem EvAt.grow [ObPin] (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame)) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
     (hg : BaseG c it g) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel) {rest : List (Nat × Nat)}

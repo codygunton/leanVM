@@ -175,7 +175,7 @@ theorem OutsHeld.predOff {ob : BitVec 64} {obl : Nat → List Region} {L : Nat} 
   tauto
 
 /-- **Every count put**: the overlay's cells are the scan's full buckets. -/
-theorem itemsPut_all {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : Cut2} (hS : CountSt c x A q g st)
+theorem itemsPut_all [ObPin] {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : Cut2} (hS : CountSt c x A q g st)
     (hI : ItemsPut x q.m x.items.length) {s' w : WalkState GPow} {gs : List SegOut} {g0 : SegOut}
     (h1 : RunSegs (segMachine c.plan) x.p (Pass.bs x.n c.threads) 0 x.yp (some (s', gs))) (h2 : gs[x.j]? = some g0)
     (h3 : mergeAll (segMachine c.plan) x.p (Pass.bs x.n c.threads) ((Pass.bs x.n c.threads).length - 1) 0 s'
@@ -195,7 +195,7 @@ theorem itemsPut_all {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {A : 
     exact Worker.mem_fullList hy hf
 
 /-- **`OutDone j`** from the merge's facts at the end's memory `st0` and the bytes kept to `3620`. -/
-theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
+theorem outDone_of [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
     (hnx : NextOut c j st.data.dmem) (hcb : HeadBy s) {s' w w' : WalkState GPow} {gs : List SegOut}
     {g : SegOut} {ob : BitVec 64} {obl : Nat → List Region} (hO : MergeOuts c yp p n j own s' gs w g ob obl
       (g.1, taken (midSeg w.1 g (lastOf j gs.length)), g.2.2) st.data.dmem)
@@ -286,7 +286,7 @@ theorem outDone_of (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hpE : Pass
 
 /-- **The end of output `j`'s merge** (`3480` to `3620`): every event replayed, the counts made serial, the run at `end`,
 `end`'s block freed: `OutDone j` (`kO`); or a stop (`hR`). -/
-theorem mergeEnd_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcb : HeadBy s) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {mm : Mem GPow} (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] mm st)

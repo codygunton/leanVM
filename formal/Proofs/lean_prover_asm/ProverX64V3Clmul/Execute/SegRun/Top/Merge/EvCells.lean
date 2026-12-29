@@ -43,7 +43,7 @@ public section
 variable [Host] {F : EvFix} {l : List Event} {m : Mem GPow} {g : Nat → BitVec 64} {st : MachineState} {a b : Nat}
 
 /-- **A leaf that copies the cell's word** leaves it in the frame at `528` and `800`. -/
-theorem copy_words {i : Nat} {pg of : Reg64} (hL : Layout F.c) (h : EvS F (evCl i pg of) l m g st) (ha : a < m.used)
+theorem copy_words [ObPin] {i : Nat} {pg of : Reg64} (hL : Layout F.c) (h : EvS F (evCl i pg of) l m g st) (ha : a < m.used)
     (hc : ClAt a g st.data.dmem) {S : SState} {st' : MachineState}
     (hm : Match ((evCl i pg of).envAt F.c.k g st.data) S st'.data) (hmem : S.mem = copyMem) :
     WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) (m.cells a).word ∧
@@ -74,7 +74,7 @@ theorem evAll_deref (ha : EvSkip F a false) (hb : EvSkip F b false) :
   fun s' gs w gj a1 a2 ↦ replay_deref (ha s' gs w gj a1 a2) (hb s' gs w gj a1 a2)
 
 /-- **The first cell of a link**, from its page's slot. -/
-theorem readA_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3246 .rcx) (.link a b :: l) m g st)
+theorem readA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3246 .rcx) (.link a b :: l) m g st)
     (ha : a < m.used) (hb : b < 2 ^ 32) (sa : EvSkip F a false) (sb : EvSkip F b false) (hg : PgAt a g)
     (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a)) (hk : EvLk m a b st.data)
     (hcur : EvCur F l.length st.data) {R : MachineState → Prop}
@@ -176,7 +176,7 @@ theorem readA_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3
       ((hm3.regs .r12 _ e12).trans x12) w1 w2 (cur hm3 ew e13 e14)
 
 /-- **The second cell of a link**, from its page's slot, the first one not written. -/
-theorem readB_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3311 .rcx) (.link a b :: l) m g st)
+theorem readB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3311 .rcx) (.link a b :: l) m g st)
     (hna : ¬(a < m.used ∧ (m.cells a).state = .written)) (hbu : b < m.used) (ha : a < 2 ^ 32) (sa : EvSkip F a false)
     (sb : EvSkip F b false) (hg : PgAt b g)
     (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b)) (hk : EvLk m a b st.data)

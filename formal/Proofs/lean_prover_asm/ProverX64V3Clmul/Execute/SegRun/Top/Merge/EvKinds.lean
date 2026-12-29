@@ -40,7 +40,7 @@ theorem EvPutOf.linked (h : EvPutOf F v m mo k w) (hl : (mo.cells k).state = .li
   fun s' gs w' gj a1 a2 ↦ (h s' gs w' gj a1 a2).trans (put_linked hl)
 
 /-- **A `Put`'s store** from the cell's page's slot (`3120`). -/
-theorem putP_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putP_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3120 .rax) [] (v :: l) m mo g st) (hk : k < 2 ^ 32) (hlt : k < mo.used)
     (hput : EvPutOf F v m mo k w) (hg : PgAt k g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k))
@@ -56,7 +56,7 @@ theorem putP_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k)
     fun _ _ h1 _ hno hx1 q hcur1 ↦ putConflict_step C D hp hL hK h1 hno hlt hk hx1 q hcur1 hR kF
 
 /-- **A link's store to its second cell** from the cell's page's slot (`3269`). -/
-theorem putB_all (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putB_all [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3269 .rax) [] (v :: l) m mo g st) (hk : k < 2 ^ 32) (hlt : k < mo.used)
     (hput : EvPutOf F v m mo k w) (hg : PgAt k g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k))
@@ -73,7 +73,7 @@ theorem putB_all (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) 
     fun _ _ h1 _ hno hx1 q hcur1 ↦ conflictB_step C D hp hL hK h1 hno hlt hk hx1 q hcur1 hR kF
 
 /-- **A link's store to its first cell** from the cell's page's slot (`3334`). -/
-theorem putA_all (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putA_all [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3334 .rax) [] (v :: l) m mo g st) (hk : k < 2 ^ 32) (hlt : k < mo.used)
     (hput : EvPutOf F v m mo k w) (hg : PgAt k g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k))
@@ -90,7 +90,7 @@ theorem putA_all (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) 
     fun _ _ h1 _ hno hx1 q hcur1 ↦ conflictA_step C D hp hL hK h1 hno hlt hk hx1 q hcur1 hR kF
 
 /-- **`Put a w`** from its read. -/
-theorem evP_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem evP_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F cEv (.put a w :: l) m g st) (hv : EventAt st.data.dmem (g 46) (.put a w))
     (hr : EvReg F.c (l.length + 1) (g 46) st.data) (h13 : reg st.data .r13 = g 46 + 8#64)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')
@@ -107,7 +107,7 @@ theorem evP_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) 
   · exact putP_step C D hp hL hK h1 ha hlt (put hs) hg hcx hx w1 w2 hcur hR kL kF
 
 /-- **A link whose first cell is not written**, from the second one's page's slot (`3311`). -/
-theorem linkB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem linkB_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (h : EvS F (evPg 3311 .rcx) (.link a b :: l) m g st)
     (hna : ¬(a < m.used ∧ (m.cells a).state = .written)) (hbu : b < m.used) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32)
     (sa : EvSkip F a false) (sb : EvSkip F b false) (hg : PgAt b g)
@@ -125,7 +125,7 @@ theorem linkB_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k
   · exact putA_all C D hp hL hK h1 ha hlt hput hg hcx hx w1 w2 hcur1 hR kL kF
 
 /-- **`Link a b`** from its read. -/
-theorem evL_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem evL_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F cEv (.link a b :: l) m g st) (hv : EventAt st.data.dmem (g 46) (.link a b))
     (hr : EvReg F.c (l.length + 1) (g 46) st.data) (h13 : reg st.data .r13 = g 46 + 8#64)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')
@@ -157,7 +157,7 @@ theorem evL_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) 
 
 /-- **One event** from its read (`3070`): the next event's head with the memory its replay gives, the failure's exit, or
 a callee's stop. -/
-theorem ev_step (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem ev_step [ObPin] (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvS F cEv (v :: l) m g st) (hv : EventAt st.data.dmem (g 46) v)
     (hr : EvReg F.c (l.length + 1) (g 46) st.data) (h13 : reg st.data .r13 = g 46 + 8#64)
     {R : MachineState → Prop} (hR : ∀ st', FailStop (Failed F.c F.p F.n F.yp) st' → R st')

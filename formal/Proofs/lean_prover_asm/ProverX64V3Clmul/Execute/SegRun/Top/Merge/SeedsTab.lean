@@ -128,7 +128,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {σ : RtState} {d : DataMem}
 
 /-- **The seeds' scan's facts** from `HeadB`, output `j` at the frame's word `176`. -/
-theorem HeadB.seedF (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
+theorem HeadB.seedF [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) :
     ∃ (ctrl : BitVec 64) (T : RawTable Nat Cell) (m : Mem GPow) (hm : MemHdrs),
       SeedF c p n j yp bl own d o ctrl T m hm := by

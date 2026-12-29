@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 
 /-- **The links moved** (3022): the events' cut, every event left (`hall`: as many as the events' `Vec` at output `j`'s
 byte `304` holds), the function's blocks those before but the links' that were given back. -/
-def AtEvents [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def AtEvents [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (own ab : List Region) (st : MachineState) : Prop :=
   ∃ (bl own' : List Region) (σ : RtState) (tb : Option GPowHdr) (l : List Event) (m : Mem GPow) (it : BitVec 64)
     (g : Nat → BitVec 64), own' ⊆ own ∧ BaseG c it g ∧ EvAt c 3022 s t yp p n j es' bl own' ab σ tb l m st ∧
@@ -42,7 +42,7 @@ def AtEvents [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n 
       WordAt st.data.dmem (o + BitVec.ofNat 64 304) 8 N → l.length = N
 
 /-- **The links stage** (2767 to 3022): from `MidAt j`, output `j`'s links moved into memory's; or a stop. -/
-def LinksStage [Host] (c : Ctx) : Prop :=
+def LinksStage [ObPin] [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit}
     {bl own ab : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState},
     MidAt c s t yp p n j es' bl own ab σ tb st →
@@ -55,7 +55,7 @@ public section
 variable [Host] {c : Ctx}
 
 /-- **The second half of an output's merge** from its stages. -/
-theorem mergeWrites_of_links (C : Callees c) (E : EvCallees c) (D : EvDrops c) (hLk : LinksStage c) :
+theorem mergeWrites_of_links [ObPin] (C : Callees c) (E : EvCallees c) (D : EvDrops c) (hLk : LinksStage c) :
     MergeWrites c := by
   intro s t yp p n j es' bl own ab σ tb st _ hcb hM
   refine (hLk hM).bind fun st1 h1 ↦ ?_

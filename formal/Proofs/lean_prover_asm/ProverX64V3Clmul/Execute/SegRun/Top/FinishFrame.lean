@@ -5,7 +5,8 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.MergeStages
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.OutDrop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Origin
-public import ProverX64V3Clmul.Execute.SegRun.Top.Pin
+public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
+public import ProverX64V3Clmul.Execute.SegRun.Top.Origin
 import ProverAsm.Heavy
 
 /-!
@@ -75,7 +76,7 @@ theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustc
   table0 := E.held.table
   kit := E.kit
 
-theorem MergeLib.writes (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c) : MergeWrites c :=
+theorem MergeLib.writes [ObPin] (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c) : MergeWrites c :=
   mergeWrites (L.callees hp E) ⟨L.grow, L.link, L.conflict, L.spread, E.held.table⟩ ⟨L.free, L.errDrop⟩ L.rehash L.reserve L.memcpy
 
 /-- **The pool at a cut with another stack for `drain`**, which only has to fit (`hs`). -/
@@ -113,7 +114,7 @@ theorem AtSite.withSd (h : AtSite c P σ l tb lv d) (hs : Sd + drainFrame + 232 
 ran. The last output's bytes, the counts and the runtime are those of `AtFin`'s memory; the outputs' array is the segments' run's (`hob`: the code reads its address
 at the frame's word `536`). -/
 theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c)
-    (E' : EntryFacts (c.pinned (· = ob))) (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : ProverAsm.Model.Segments.LinksBy s) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)
+    (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : ProverAsm.Model.Segments.LinksBy s) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
     (hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + walkFrame) P.Sd) :
@@ -125,19 +126,18 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
         F.OutsHeap obl ∧ PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧ F.RowSetForm fin.data.dmem) st := by
   obtain ⟨P0, l0, S0⟩ := h.ran.site
   have hz0 := hz P0 l0 S0
-  have L' : MergeLib (c.pinned (· = ob)).rt ((c.pinned (· = ob)).S + walkFrame) := L
+  let _ : ObPin := ⟨(· = ob)⟩
   -- the model's merge does not fail
   have hok : ¬Failed c p n yp := by
     rintro (hx | ⟨s2, gs2, hx, hy⟩)
     · cases hr.det hx
     · cases hr.det hx
       cases hm.symm.trans hy
-  refine (ran_atFin (L'.callees hp E') (L'.writes hp E') h.pinned hlk fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)).mono fun fin h1 ↦ ?_
+  refine (ran_atFin (L.callees hp E) (L.writes hp E) h hlk fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)).mono fun fin h1 ↦ ?_
   rcases h1 with (h1 | ⟨_, _, _, _, hF⟩) | ⟨bl', own', σ', tb', -, hA, ⟨P1, l1, S1⟩, hpin⟩
   · exact .inl (h1.abort hok)
   · exact absurd hF.failed hok
-  replace hA := hA.unpin
-  have S := S1.unpin.withSd (Sd := P0.Sd) S0.ctx.stack.sd
+  have S := S1.withSd (Sd := P0.Sd) S0.ctx.stack.sd
   obtain ⟨obl, fx, sb, f1, f2, f3, f4, f5, f6, f7, f8⟩ := hA.finIn E.held S hz0
   obtain ⟨s2, gs2, _, ob2, _, hx, -, hpos, -, -, -, -, -, h24, -, h16, -⟩ := hA.model
   cases hr.det hx
@@ -172,9 +172,7 @@ theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt
   have hal : (addrOf Serial.lcpi0).toNat % 16 = 0 ∧ (addrOf Serial.lcpi1).toNat % 16 = 0 :=
     ⟨(hK.keep.env.1.runRo _ List.mem_cons_self).2.2, (hK.keep.env.1.runRo _ (.tail _ List.mem_cons_self)).2.2⟩
   have E := entryFacts he hks hpl S0.ctx.topoNw hc h.ran.base.sofar hal
-  have he' : SegRunPre e.K e.E e.rt e.S e.σ0 e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.tb0 e.m0 := he
-  have hc' : Origin (e.pinned (· = ob)) (c.pinned (· = ob)) := hc.pinned
-  exact finish_frame L hp E (entryFacts (e := e.pinned (· = ob)) he' hks hpl S0.ctx.topoNw hc' h.ran.base.sofar.pinned hal) h hlk hob hr hm hz
+  exact finish_frame L hp E h hlk hob hr hm hz
 
 end
 

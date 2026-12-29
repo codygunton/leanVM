@@ -1434,7 +1434,7 @@ theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
 the outputs' bytes, to the merge of output `0` or, a segment having failed, to `Fail`; or a stop.
 Open: `drop_glue::<Out>`'s contract (`hdrop`; its machine proof has no module yet), the merge's words
 fit (`hF`, as `headIn`'s). -/
-theorem ran_merge (hp : Placed code c.k) (hL : Layout c)
+theorem ran_merge [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
@@ -1442,7 +1442,7 @@ theorem ran_merge (hp : Placed code c.k) (hL : Layout c)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : c.pin ob) :
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨

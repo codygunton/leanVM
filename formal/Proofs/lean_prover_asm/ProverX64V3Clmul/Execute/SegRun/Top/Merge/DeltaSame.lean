@@ -70,13 +70,13 @@ theorem DeltaF.blk (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) (h0 : T.
     (ovBase ctrl T.mask, ovLen T.mask) ∈ own := F.tab.blk h0
 
 /-- The table's block does not wrap. -/
-theorem HeadB.tab_noWrap (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.tab_noWrap [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) (h0 : T.mask ≠ 0) :
     NoWrap (ovBase ctrl T.mask) (ovLen T.mask) :=
   hH.objs.1.1 _ (List.mem_append_left _ (List.mem_append_right _ (F.blk h0)))
 
 /-- **The frame, the caller's objects and the objects' blocks** are as before. -/
-theorem HeadB.delta_objs (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.delta_objs [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) (hW : DeltaWr d d' ctrl T D) {y : Region}
     (hy : y ∈ [(c.R - 8#64, 2456), (c.res, walkResBytes), (c.ma, memBytes), (c.ra, runBytes),
       (c.la, 24)] ++ bl) : AgreeAt d d' y.1 y.2 := by
@@ -87,7 +87,7 @@ theorem HeadB.delta_objs (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     fun h0 ↦ p3.2.2 _ hy _ (F.blk h0)
 
 /-- **Output `j`'s bytes** are as before: the table's block is not the outputs' block. -/
-theorem HeadB.delta_out (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.delta_out [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) (hW : DeltaWr d d' ctrl T D) :
     AgreeAt d d' o outBytes := by
@@ -106,7 +106,7 @@ theorem HeadB.delta_out (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb
   exact apart_swap (e ▸ h)
 
 /-- **The table's control bytes and each bucket's first 44 bytes** are as before. -/
-theorem HeadB.delta_tab (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
+theorem HeadB.delta_tab [ObPin] (hH : HeadB c s t yp p n j es' bl own xb σ tb d)
     (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) (hW : DeltaWr d d' ctrl T D) :
     AgreeAt d d' ctrl (T.mask + 16) ∧ ∀ i ≤ T.mask, AgreeAt d d' (bucketAt ctrl i) 44 :=
   hW.agree (hH.tab_noWrap F) F.empty0

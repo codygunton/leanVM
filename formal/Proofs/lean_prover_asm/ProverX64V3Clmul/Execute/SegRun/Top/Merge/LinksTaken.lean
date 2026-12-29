@@ -73,7 +73,7 @@ variable [Host] {c : Ctx} {yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
 /-- **The outputs once output `j`'s links are taken**: memory as before but the links' header, now the empty
 table's (`e` its static group). The table taken, `t` at `ctrl` with the `Vec`s `lvh`, is in the old memory; its
 blocks leave `obl j` and `own`. `hlow`: no block of the function's ends at `2 ^ 64`. -/
-theorem MergeOuts.take {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut}
+theorem MergeOuts.take [ObPin] {d d' : DataMem} {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut}
     {ob : BitVec 64} {obl : Nat → List Region}
     (h : MergeOuts c yp p n j own s' gs w g ob obl gj d)
     (hdj : Disjoint own) (hpos : ∀ b ∈ own, 0 < b.2) (hlow : ∀ b ∈ own, b.1.toNat + b.2 < 2 ^ 64)

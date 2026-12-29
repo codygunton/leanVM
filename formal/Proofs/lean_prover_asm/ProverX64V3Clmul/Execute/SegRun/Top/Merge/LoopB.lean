@@ -162,7 +162,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 `B`), the runtime unchanged: as `HeadA.keep`, `Sofar` by `Sofar.write` (the block is the
 function's); the frame, the objects and the function's blocks are apart from the block, the
 environments' and the kit's bytes off it (`XbOff`). -/
-theorem HeadB.keep (hL : Layout c) {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {d0 d : DataMem}
+theorem HeadB.keep [ObPin] (hL : Layout c) {xb : List Region} {σ : RtState} {b : BitVec 64} {N : Nat} {d0 d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d0) (hbx : (b, N) ∈ xb)
     (hoff : ∀ x, InRange b N x → XbOff c tb x) (hk : Kept d0 d) (hso : SameOutside d0 d (InRange b N)) :
     HeadB c s t yp p n j es' bl own xb σ tb d := by
@@ -276,7 +276,7 @@ theorem HeadB.keep (hL : Layout c) {xb : List Region} {σ : RtState} {b : BitVec
 `end`'s `ab`, `HeadB` (`HeadB.keep`), `end`'s block (`AEnd.agree`: the frame and `ab` are apart
 from `B`), `next_free` at the frame's word `88` and output `j` (at `o`, the frame's word `176`)
 in the outputs' block, apart from `B`. -/
-theorem keep_atB (hL : Layout c) {σ : RtState} {ab : List Region} {b o : BitVec 64} {N : Nat} {d0 d : DataMem}
+theorem keep_atB [ObPin] (hL : Layout c) {σ : RtState} {ab : List Region} {b o : BitVec 64} {N : Nat} {d0 d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own (ab ++ [(b, N)]) σ tb d0)
     (hAE : AEnd c p (bnd n c.threads j) ab d0) (hNF : NF88 c o d0)
     (h176 : WordAt d0 (c.R + 176#64) 8 o.toNat) (hoff : ∀ q, InRange b N q → XbOff c tb q)
@@ -315,27 +315,27 @@ theorem keep_atB (hL : Layout c) {σ : RtState} {ab : List Region} {b o : BitVec
     exact hfr _ (by omega)
 
 /-- **A block of the function is apart from the writable regions** (`HeadB.objs`). -/
-theorem HeadB.wrs_own {σ : RtState} {xb : List Region} {d : DataMem}
+theorem HeadB.wrs_own [ObPin] {σ : RtState} {xb : List Region} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {K : Region} (hK : K ∈ own) :
     ∀ w ∈ wrs c, Apart w.1 w.2 K.1 K.2 := fun w hw ↦
   (List.pairwise_append.mp (List.pairwise_append.mp hH.objs.1.2).1).2.2 w
     (List.mem_append_left _ (wrs_eq c ▸ hw)) K hK
 
 /-- **An extra block is apart from the writable regions** (`HeadB.objs`). -/
-theorem HeadB.wrs_xb {σ : RtState} {xb : List Region} {d : DataMem}
+theorem HeadB.wrs_xb [ObPin] {σ : RtState} {xb : List Region} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {K : Region} (hK : K ∈ xb) :
     ∀ w ∈ wrs c, Apart w.1 w.2 K.1 K.2 := fun w hw ↦
   (List.pairwise_append.mp hH.objs.1.2).2.2 w
     (List.mem_append_left _ (List.mem_append_left _ (wrs_eq c ▸ hw))) K hK
 
 /-- **An extra block's bytes are outer memory.** -/
-theorem HeadB.out_xb (hL : Layout c) {σ : RtState} {xb : List Region} {d : DataMem}
+theorem HeadB.out_xb [ObPin] (hL : Layout c) {σ : RtState} {xb : List Region} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {b : BitVec 64} {N : Nat} (hK : (b, N) ∈ xb)
     {q : BitVec 64} (hq : InRange b N q) : Out c q :=
   out_of_apart hL (x := (b, N)) (hH.objs.1.1 _ (List.mem_append_right _ hK)) (hH.wrs_xb hK) hq
 
 /-- **A block of the function is apart from `B`**, the last extra block. -/
-theorem HeadB.streams_off {σ : RtState} {ab : List Region} {b sp : BitVec 64} {M N : Nat}
+theorem HeadB.streams_off [ObPin] {σ : RtState} {ab : List Region} {b sp : BitVec 64} {M N : Nat}
     {d : DataMem} (hH : HeadB c s t yp p n j es' bl own (ab ++ [(b, M)]) σ tb d)
     (hK : (sp, N) ∈ own) : ∀ q, InRange sp N q → ¬ InRange b M q := fun _ hq ↦
   not_inRange_of_apart'
@@ -397,7 +397,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 streams' pointer `sp` and count `len > 0` (its words `8`, `16`); the streams' `Vec`'s block is
 one of output `j`'s (`WalkKit.heap_streams`), so the function's, of at least `40 len` bytes, not
 the outputs' block (`HeadB.strOff`), so apart from it. -/
-theorem HeadB.strWin {σ : RtState} {xb : List Region} {d : DataMem}
+theorem HeadB.strWin [ObPin] {σ : RtState} {xb : List Region} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o sp : BitVec 64}
     {len : Nat} (hlen : 0 < len) (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (h8 : WordAt d (o + 8#64) 8 sp.toNat) (h16 : WordAt d (o + 16#64) 8 len) :
@@ -448,7 +448,7 @@ read by neither environment nor the kit (`XbOff`), the streams' block (`StrWin`,
 the ghost `51`), `next_free` at the frame's word `88` (`NF88`) and output `j` (ghost `45`) at
 the frame's word `176`; memory since kept and changed only in `B`; `b = bounds[j + 1]`
 (ghost `50`); `B`'s first `i ≤ len` entries the streams' cursors (`BFill`). -/
-@[expose] def LoopB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def LoopB [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) (i : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ (σ' : RtState) (ab : List Region) (d0 : DataMem), g 73 ≠ 0 ∧
@@ -464,7 +464,7 @@ the frame's word `176`; memory since kept and changed only in `B`; `b = bounds[j
 at stream `i` and entry `i`; `len ≥ 17`, the rest after the loop (ghost `77`) `rest 16 len` and
 its end (ghost `76`) `len - rest 16 len`, `i` a multiple of `16` with `i + 16` at most the end;
 the direction flag clear. -/
-@[expose] def VecB16P (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def VecB16P [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopB c s t yp p n j es' bl own tb lines (g 74).toNat g m ∧
@@ -475,7 +475,7 @@ the direction flag clear. -/
 
 /-- **At `cVecB4`** (`2413`): as `VecB16P`, four at a time: `len ≥ 5`, the end (ghost `76`)
 `len - rest 4 len`, `i` a multiple of `4` with `i + 4` at most the end. -/
-@[expose] def VecB4P (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def VecB4P [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopB c s t yp p n j es' bl own tb lines (g 74).toNat g m ∧
@@ -486,7 +486,7 @@ the direction flag clear. -/
 
 /-- **At `cOneB`** (`2430`): `LoopB` at entry `i < len` (ghost `74`), the windows at stream `i`
 and entry `i`; the direction flag clear. -/
-@[expose] def OneBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def OneBP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   LoopB c s t yp p n j es' bl own tb lines (g 74).toNat g m ∧
@@ -499,7 +499,7 @@ block `ab` filled (`AEnd`) and `start_of(r)`'s `bb` (`B`, ghost `73`, `8 len` by
 streams); the workers' lines off the blocks; the blocks' bytes off the environments and the kit;
 `next_free` at the frame's word `88`, output `j` (ghost `45`) at the frame's word `176`; `B`'s
 `len` entries the streams' cursors (`BFill`). -/
-@[expose] def CmpBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def CmpBP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧
@@ -513,7 +513,7 @@ streams); the workers' lines off the blocks; the blocks' bytes off the environme
 
 /-- **`LoopB` now**: `HeadB`, `end`'s block, `next_free` and output `j`'s address at the machine's
 memory (`keep_atB`), the streams' block. -/
-theorem LoopB.now (hL : Layout c) {i : Nat} {g : Nat → BitVec 64} {m : MachineData}
+theorem LoopB.now [ObPin] (hL : Layout c) {i : Nat} {g : Nat → BitVec 64} {m : MachineData}
     (h : LoopB c s t yp p n j es' bl own tb lines i g m) :
     ∃ (σ' : RtState) (ab : List Region),
       HeadB c s t yp p n j es' bl own (ab ++ [(g 73, 8 * (g 52).toNat)]) σ' tb m.dmem ∧
@@ -525,7 +525,7 @@ theorem LoopB.now (hL : Layout c) {i : Nat} {g : Nat → BitVec 64} {m : Machine
   exact ⟨σ', ab, hH', hAE', hNF', h176', hSW⟩
 
 /-- **`LoopB` for other ghosts** that agree on output `j`, `b`, the streams, `len` and `B`. -/
-theorem LoopB.congr {i : Nat} {g g' : Nat → BitVec 64} {m : MachineData}
+theorem LoopB.congr [ObPin] {i : Nat} {g g' : Nat → BitVec 64} {m : MachineData}
     (h : LoopB c s t yp p n j es' bl own tb lines i g m) (e45 : g' 45 = g 45) (e50 : g' 50 = g 50)
     (e51 : g' 51 = g 51) (e52 : g' 52 = g 52) (e73 : g' 73 = g 73) :
     LoopB c s t yp p n j es' bl own tb lines i g' m := by
@@ -538,7 +538,7 @@ theorem LoopB.congr {i : Nat} {g g' : Nat → BitVec 64} {m : MachineData}
 entries, each the streams' window's word at `40 u + 32` (`hnew`): `LoopB` at `i + k`. The
 streams' bytes are apart from `B` (`HeadB.streams_off`), so they and the entries filled before
 stay. -/
-theorem LoopB.step {i : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
+theorem LoopB.step [ObPin] {i : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
     (h : LoopB c s t yp p n j es' bl own tb lines i g m)
     (g46 : g 46 = g 51 + BitVec.ofNat 64 (40 * i)) (g47 : g 47 = g 73 + BitVec.ofNat 64 (8 * i))
     {k : Nat} (hik : i + k ≤ (g 52).toNat) (hk' : Kept m.dmem m'.dmem)
@@ -589,7 +589,7 @@ theorem LoopB.step {i : Nat} {g : Nat → BitVec 64} {m m' : MachineData}
 
 /-- **The loops' end**: `LoopB` at entry `len`, the direction flag clear: `CmpBP`. `len ≠ 0`:
 `B`'s block has `8 len > 0` bytes. -/
-theorem LoopB.cmp (hL : Layout c) {g : Nat → BitVec 64} {m : MachineData}
+theorem LoopB.cmp [ObPin] (hL : Layout c) {g : Nat → BitVec 64} {m : MachineData}
     (h : LoopB c s t yp p n j es' bl own tb lines (g 52).toNat g m) (hdf : m.df = false) :
     CmpBP c s t yp p n j es' bl own tb lines g m := by
   obtain ⟨σ', ab, d0, h73, hH, hAE, hlo, hoff, -, hNF, h176, hk, hso, h50, -, hf⟩ := h
@@ -606,7 +606,7 @@ theorem LoopB.cmp (hL : Layout c) {g : Nat → BitVec 64} {m : MachineData}
 
 /-- **`CmpBP` with no streams**, from `CmpP` (`steps_walk`'s leaf at `cCmp`): no block `B`,
 nothing to fill; output `j` at the frame's word `176` (`hO`). -/
-theorem cmpB_of_cmpP {g : Nat → BitVec 64} {m : MachineData}
+theorem cmpB_of_cmpP [ObPin] {g : Nat → BitVec 64} {m : MachineData}
     (h : CmpP c s t yp p n j es' bl own tb lines g m)
     (hO : WordAt m.dmem (c.R + 176#64) 8 (g 45).toNat) :
     CmpBP c s t yp p n j es' bl own tb lines g m := by

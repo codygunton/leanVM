@@ -78,7 +78,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 (`k4`) or at `cOneB` with `OneBP` (`k1`), entry `0`: `LoopB` with `cAllocB`'s memory as `d0`, the
 streams' block (`HeadB.strWin`: the streams' pointer and count output `j`'s words `8` and `16`,
 ghosts `51` and `52`). -/
-theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem allocB_loops [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB
       (HeadBP c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -255,7 +255,7 @@ theorem allocB_loops (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
 /-- **`wVecB16`'s step** from `cVecB16` (`VecB16P`, entry `i`): sixteen entries stored, then
 `cVecB16` at `i + 16` (`k16`) while below the loop's end `len - rest 16 len`; at its end `cOneB`
 (`k1`, at most four entries left) or `cVecB4` (`k4`). -/
-theorem vecB16_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
+theorem vecB16_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB16
       (VecB16P c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -455,7 +455,7 @@ theorem vecB16_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g :
 
 /-- **`wVecB4`'s step** from `cVecB4` (`VecB4P`, entry `i`): four entries stored, then `cVecB4`
 at `i + 4` (`k4`) while below the loop's end `len - rest 4 len`; at its end `cOneB` (`k1`). -/
-theorem vecB4_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
+theorem vecB4_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB4
       (VecB4P c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -604,7 +604,7 @@ theorem vecB4_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : 
 
 /-- **`wOneB`'s step** from `cOneB` (`OneBP`, entry `i`): entry `i` stored, then `cOneB` at
 `i + 1` (`k1`) while below `len`, else `cCmp` with `CmpBP` (`kC`, `LoopB.cmp`). -/
-theorem oneB_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
+theorem oneB_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneB
       (OneBP c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -726,7 +726,7 @@ theorem oneB_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
 /-! ## The loops to `cCmp` -/
 
 /-- **The loop of one reaches `cCmp`**, by its remaining entries `r`. -/
-theorem oneB_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem oneB_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
@@ -747,7 +747,7 @@ theorem oneB_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
 
 /-- **The loop of four reaches `cCmp`** (through the loop of one), by its remaining blocks of
 four entries `r`. -/
-theorem vecB4_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem vecB4_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
@@ -767,7 +767,7 @@ theorem vecB4_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
       (fun g' st' hg' hB ↦ oneB_loop hp hL kC _ g' st' hg' hB rfl)
 
 /-- The remaining blocks of four at `cVecB4`. -/
-theorem vecB4_rest {g : Nat → BitVec 64} {m : MachineData}
+theorem vecB4_rest [ObPin] {g : Nat → BitVec 64} {m : MachineData}
     (h : VecB4P c s t yp p n j es' bl own tb lines g m) :
     (g 74).toNat + 4 * (((g 76).toNat - (g 74).toNat) / 4) = (g 76).toNat := by
   obtain ⟨-, -, -, h5, h76, hi4, hie, -⟩ := h
@@ -776,7 +776,7 @@ theorem vecB4_rest {g : Nat → BitVec 64} {m : MachineData}
 
 /-- **The loop of sixteen reaches `cCmp`** (through the loops of four and one), by its remaining
 blocks of sixteen entries `r`. -/
-theorem vecB16_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem vecB16_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
@@ -799,7 +799,7 @@ theorem vecB16_loop (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
       (fun g' st' hg' hB ↦ oneB_loop hp hL kC _ g' st' hg' hB rfl)
 
 /-- The remaining blocks of sixteen at `cVecB16`. -/
-theorem vecB16_rest {g : Nat → BitVec 64} {m : MachineData}
+theorem vecB16_rest [ObPin] {g : Nat → BitVec 64} {m : MachineData}
     (h : VecB16P c s t yp p n j es' bl own tb lines g m) :
     (g 74).toNat + 16 * (((g 76).toNat - (g 74).toNat) / 16) = (g 76).toNat := by
   obtain ⟨-, -, -, h17, -, h76, hi16, hie, -⟩ := h
@@ -807,7 +807,7 @@ theorem vecB16_rest {g : Nat → BitVec 64} {m : MachineData}
   omega
 
 /-- **From `cAllocB` to `cCmp`**: `start_of(r).cursors` into `B`, or a stop on a null `B` (`hR`). -/
-theorem allocB_toCmp (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem allocB_toCmp [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB
       (HeadBP c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -823,7 +823,7 @@ theorem allocB_toCmp (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
 
 /-- **`CmpBP` at `cCmp` with no streams** (`steps_walk`'s leaf, `CmpP`): output `j` at the frame's
 word `176` from the alias `outAl` (`cmpB_of_cmpP`). -/
-theorem cmpB_at {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
+theorem cmpB_at [ObPin] {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp
       (CmpP c s t yp p n j es' bl own tb lines) g st c.rel) :
     At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines) g

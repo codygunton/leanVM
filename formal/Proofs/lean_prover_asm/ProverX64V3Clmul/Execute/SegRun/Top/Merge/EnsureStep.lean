@@ -76,7 +76,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **`Mid` but the ensured memory**, at directive `i`: the scan's end. The objects hold the merged memory
 `w.1`, `end`'s block `ab` holds none of what the environments and the kit read. -/
-structure Ends (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure Ends [ObPin] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (mm : Mem GPow) (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own ab σ tb st
@@ -95,7 +95,7 @@ structure Ends (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg
       (c.es0 ++ es') bl
 
 /-- **The scan's end** at a cut `C` of the serial part's shape. -/
-theorem DeltaAt.ends (hL : Layout c) {C : Cut2} {i : Nat} {regs : List (Reg64 × Sym)}
+theorem DeltaAt.ends [ObPin] (hL : Layout c) {C : Cut2} {i : Nat} {regs : List (Reg64 × Sym)}
     {words : List Write} {rs : List (Nat × Nat)} {al : List (Sym × Nat × Int)} {ro born : List Nat}
     {vregs : List (RegMm × List Sym)} {ret : Nat} {labs : List (Label × Nat)}
     {bnds : List (Sym × Nat)} {dty : List (Nat × Nat × Nat)}
@@ -134,7 +134,7 @@ theorem DeltaAt.ends (hL : Layout c) {C : Cut2} {i : Nat} {regs : List (Reg64 ×
     exact hD.frame (o := 936) hD.word (by decide)
 
 /-- `Mid` when memory already covers the segment's cells. -/
-theorem Ends.mid {ab : List Region} {σ : RtState}
+theorem Ends.mid [ObPin] {ab : List Region} {σ : RtState}
     (h : Ends c 2767 s t yp p n j es' bl own ab σ tb mm st)
     (hu : ∀ (s' : WalkState GPow) (gs : List SegOut) (g : SegOut),
       RunSegs (segMachine c.plan) p
@@ -149,7 +149,7 @@ theorem Ends.mid {ab : List Region} {σ : RtState}
 
 /-- **The return of `Mem::grow`** from `Ends`, its model given (`hO`, `hmg`): the memory at the call `d1` is
 the cut's off the callee's stack; the caller gives the objects (`hobj`) and `Base` at `2767`. -/
-theorem Ends.grown (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : List Region}
+theorem Ends.grown [ObPin] (hL : Layout c) (hK : KitImage c) {i : Nat} {ab rs : List Region}
     {σ σ' : RtState} {hm hm' : MemHdrs} {tb' : Option GPowHdr} {d1 : DataMem} {st' : MachineState}
     (h : Ends c i s t yp p n j es' bl own ab σ tb mm st)
     {s' w : WalkState GPow} {gs : List SegOut} {g : SegOut} {ob : BitVec 64}
@@ -295,7 +295,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`ensure`** (`2758` to `2767`): `Mid`, or a stop of `Mem::grow` stops the run (`hR`). -/
-theorem ensure_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem ensure_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame)) (hg : BaseG c it g)
     (hs : SeedsOk c p n j yp) (hh : HeldOk c p n j yp)

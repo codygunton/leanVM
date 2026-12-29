@@ -66,7 +66,7 @@ private theorem argsArea_of {S' : Nat} (hS : S' + argsFrame = c.S + WalkMem.walk
 
 /-- **`Prediction::args(b)`'s precondition** at its call in `merge` (RSP `R - 8`, the result at the
 frame's `1024`, the prediction at `328`, segment `j`'s end in RDX), from `HeadB`. -/
-theorem HeadB.argsPre (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb m.dmem)
+theorem HeadB.argsPre [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb m.dmem)
     (hj : j < segmentCount n c.threads) {S' : Nat}
     (hS : S' + argsFrame = c.S + WalkMem.walkFrame) (hdf : m.df = false)
     (hrsp : rspOf m = c.R - 8#64) (hrdi : reg m .rdi = c.R + 1024#64)
@@ -201,7 +201,7 @@ theorem HeadB.argsPre (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb �
 /-- **`HeadB` after `Prediction::args(b)`** (memory `m'`): the frame kept but the result's bytes, the
 map of segment `j`'s end there (`SeedTableAt`), its block `mb` the function's, live and off
 everything the function reads; no block for hashbrown's static empty table. -/
-theorem HeadB.argsPost (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb m.dmem)
+theorem HeadB.argsPost [ObPin] (hL : Layout c) (hH : HeadB c s t yp p n j es' bl own xb σ tb m.dmem)
     {S' : Nat} (hS : S' + argsFrame = c.S + WalkMem.walkFrame) {m' : MachineData}
     (hrsp : rspOf m = c.R - 8#64) (hrdi : reg m .rdi = c.R + 1024#64)
     (hrdx : (reg m .rdx).toNat = bnd n c.threads j) (hpost : ArgsPost c.rt S' σ p m m') :

@@ -259,11 +259,16 @@ frame and `next_free`; the cursors are modulo `2 ^ 64`): discharged from `qualif
 def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
   ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32
 
-/-- **The outputs with their walks' rows, their array's address held**: `OutsRan`, and `Ctx.pin` at `ob`. -/
-structure OutsPin [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+/-- **What the outputs' array's address is held to while they merge** (`OutsPin`): the merge's cuts have the address under `∃`, and this keeps it the
+segments' run's (`finish_frame`). -/
+class ObPin where
+  holds : BitVec 64 → Prop
+
+/-- **The outputs with their walks' rows, their array's address held**: `OutsRan`, and `ObPin` at `ob`. -/
+structure OutsPin [ObPin] [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
     extends OutsRan c yp p n own ob obl L d where
-  pin : c.pin ob
+  pin : ObPin.holds ob
 
 /-- **An allocated table's block** whose buckets are `size` bytes, `mask + 1` of them (a power of two,
 `size (mask + 1)` a multiple of 16): the buckets below the control bytes `ctrl`, the control bytes
@@ -327,7 +332,7 @@ fact of the cuts, produced by part (d) (`Ran` to `MergeHead 0`) and part (e) (`M
 for the merge's windows over them (`Merge.LoopA`). Output `j`'s streams' block and its seeds' and
 overlay's tables' blocks are not the outputs' block (`strOff`, `StreamsOff`): the same kind of fact,
 with the same producers, for the windows over them (`Merge.LoopB`, `Merge.SeedsWin`). -/
-structure MergeHead [Host] (c : Ctx) (s t yp : WalkState GPow)
+structure MergeHead [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   base : Base c 2241 σ (bl ++ own) tb st

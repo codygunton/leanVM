@@ -118,7 +118,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 /-! ## From the failed merge -/
 
 /-- **`MergeFail` where the merge of output `j` failed.** -/
-theorem MergeFailed.toFail {i : Nat} (h : MergeFailed c i s t yp p n j es' bl own ab xb σ tb st) :
+theorem MergeFailed.toFail [ObPin] {i : Nat} (h : MergeFailed c i s t yp p n j es' bl own ab xb σ tb st) :
     MergeFail c s t yp p n es' bl own xb σ tb st.data.dmem := by
   obtain ⟨s', gs, w, g, gj, ob, obl, hO, hno, r, hobj⟩ := h.model
   have hlen := hO.len
@@ -333,7 +333,7 @@ theorem failA_run (hp : Placed code c.k) (hL : Layout c)
       ((hds _).mp (List.mem_append_right _ hm)))).1 (hno _ hm)
 
 /-- **From `FailA`** (4339): to `Fail`, or a stop. -/
-theorem FailA.next (hp : Placed code c.k) (hL : Layout c)
+theorem FailA.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailA c s t yp p n j es' bl own ab σ tb st) :
@@ -347,7 +347,7 @@ theorem FailA.next (hp : Placed code c.k) (hL : Layout c)
     hb.at'.1
 
 /-- **From `FailB`** (4332): `start_of(r)`'s block freed, then as from `FailA`. -/
-theorem FailB.next (hp : Placed code c.k) (hL : Layout c)
+theorem FailB.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailB c s t yp p n j es' bl own ab bb σ tb st) :

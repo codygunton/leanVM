@@ -33,7 +33,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **From the slot of cell `k`'s page to the cell**: the walk `hw` loads the page's address into `pg` and shifts the
 cell's place in `of`; it writes nothing. -/
-theorem EvM.page (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat} {b pg of : Reg64}
+theorem EvM.page [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat} {b pg of : Reg64}
     (h : EvM F (evPg i b) [] l m mo g st) {k : Nat} (hk : k < mo.used) (hg : PgAt k g)
     (hof : reg st.data of = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k)) {S : SState}
     (hw : run code jumpTargets evCuts (evPg i b).i (evPg i b).S = some [⟨[], S, .at i'⟩])
@@ -73,7 +73,7 @@ theorem EvM.page (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat} {b pg o
   exact Trace.add_apply _ _
 
 /-- **A cell's fields** as a cut with its window (region `14`) reads them. -/
-theorem EvM.cellVals (hL : Layout F.c) {i : Nat} {pg of : Reg64} (h : EvM F (evCl i pg of) [] l m mo g st) {k : Nat}
+theorem EvM.cellVals [ObPin] (hL : Layout F.c) {i : Nat} {pg of : Reg64} (h : EvM F (evCl i pg of) [] l m mo g st) {k : Nat}
     (hk : k < mo.used) (hc : ClAt k g st.data.dmem) :
     CellAt st.data.dmem (g 46) (mo.cells k) ∧
       CellVals (mo.cells k) ((Sym.load 14 0 8).eval ((evCl i pg of).envAt F.c.k g st.data))

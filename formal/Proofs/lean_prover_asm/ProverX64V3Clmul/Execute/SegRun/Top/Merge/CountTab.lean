@@ -63,7 +63,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
   {T : ProverAsm.Model.Segments.RawTable Over} {ov : Nat → Option Over} {held : Nat × Nat}
 
 /-- **The scan's facts** from the events' state, output `j` at the frame's word `176`. -/
-theorem EvAt.countF (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
+theorem EvAt.countF [ObPin] (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) :
     ∃ (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over) (ov : Nat → Option Over) (held : Nat × Nat),
       CountF c p n j yp own st.data.dmem o ctrl T ov held := by
@@ -193,7 +193,7 @@ theorem CountF.agree (F : CountF c p n j yp own d o ctrl T ov held)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h
 
 /-- **A bucket's window** of output `j`'s overlay's table, an allocated one. -/
-theorem EvAt.overBucket (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
+theorem EvAt.overBucket [ObPin] (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) (F : CountF c p n j yp own st.data.dmem o ctrl T ov held)
     (h0 : T.mask ≠ 0) {x : Nat} (hx : x ≤ T.mask) : WinW c st.data.dmem o (bucketAt ctrl x) 48 := by
   obtain ⟨_, gs, _, gj, ob, obl, hO, -⟩ := id h.model
@@ -208,7 +208,7 @@ theorem EvAt.overBucket (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab
   rwa [← SegWalk.bucket_base hx] at hw
 
 /-- **A group's window** of output `j`'s overlay's control bytes, 16-aligned. -/
-theorem EvAt.overGrp (hL : Layout c) (hK : KitImage c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
+theorem EvAt.overGrp [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) (F : CountF c p n j yp own st.data.dmem o ctrl T ov held)
     {G : Nat} (hG : G = 0 ∨ T.mask ≠ 0 ∧ 16 * G + 16 ≤ T.mask + 1) :
     WinOk c st.data.dmem o (ctrl + BitVec.ofNat 64 (16 * G)) 16 := by
@@ -219,7 +219,7 @@ theorem EvAt.overGrp (hL : Layout c) (hK : KitImage c) (h : EvAt c i s t yp p n 
   exact (h.env.overGroup hL hK hO F.tab.ctrlW h2 hG).1
 
 /-- Output `j`'s bytes are the function's. -/
-theorem EvAt.slot_own (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
+theorem EvAt.slot_own [ObPin] (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 o.toNat) : ∀ q, InRange o 584 q → InRegions own q := fun q hq ↦ by
   obtain ⟨_, gs, _, gj, ob, obl, hO, -⟩ := id h.model
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1

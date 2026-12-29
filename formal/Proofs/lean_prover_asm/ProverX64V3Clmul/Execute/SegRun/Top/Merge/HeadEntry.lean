@@ -188,7 +188,7 @@ variable [Host] {c : Ctx}
 with the shared ghosts and the head's own (`headOwn`: output `j` at `slot ob j`, `bounds[j + 1]`
 at `bp + 8 (j + 1)`), for facts `P` that hold at every such choice with `IN_TASK` at `it`
 (`HeadSlots`), output `j`'s address at the frame's word `176` and the bounds' at `112`. -/
-theorem at2_head {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem at2_head [ObPin] {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hL : Layout c)
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)

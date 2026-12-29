@@ -33,7 +33,7 @@ variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} 
 
 /-- **A bucket** (`3511`): nothing to put, the scan done (`kE`) or the next item (`kT`); or its count to put (`kP`),
 its cell covered; a stop of `Mem::grow` stops the run (`hR`). -/
-theorem cbucket_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (h : CountSt c x cCountBucket q g st) (hB : CountBkt x st.data G j0 v y) (h46 : g 46 = bucketAt x.ctrl y)
     (hI : ItemsPut x q.m v) {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')

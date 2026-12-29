@@ -93,7 +93,7 @@ def mergeWords : List (Nat × Nat) :=
 /-- **The outputs, `k` of them merged**, in memory `d`: `MergeHead.model`'s facts, its witnesses
 named, but the words of the output next; the outputs' blocks are pairwise apart and none is the
 outputs' block. -/
-structure Merged [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n k : Nat)
+structure Merged [ObPin] [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n k : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) (s' : WalkState GPow) (gs : List SegOut)
     (w : WalkState GPow) (ob : BitVec 64) (obl : Nat → List Region) : Prop where
@@ -122,7 +122,7 @@ structure Merged [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n 
   num : WordAt d (c.R + 16#64) 8 gs.length
 
 /-- **Between two merges**, at directive `i` with `k` outputs merged (the module doc). -/
-structure MergeAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg)
+structure MergeAt [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n k : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
   base : Base c i σ (bl ++ own) tb st
@@ -381,7 +381,7 @@ theorem outAt_aligned {o : BitVec 64} {x0 : OutHdrs} {g : SegOut} {b : List Regi
 
 /-- **The outputs' facts where memory agrees** on the outputs' block, each output's blocks and the
 kit's data. -/
-theorem Merged.outs_agree {yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
+theorem Merged.outs_agree [ObPin] {yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {s' : WalkState GPow}
     {gs : List SegOut} {w : WalkState GPow} {ob : BitVec 64} {obl : Nat → List Region}
     (hM : Merged c yp p n k es' bl own σ tb d s' gs w ob obl)
@@ -414,7 +414,7 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n k : Nat}
 
 /-- **`StreamsOff` for every output**: an output's streams' block (`WalkKit.heap_streams`) and its
 seeds' and overlay's tables' (`heap_tabBlk`) are among its own blocks, none the outputs' block. -/
-theorem MergeAt.streamsOff {i : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) :
+theorem MergeAt.streamsOff [ObPin] {i : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) :
     ∀ j < segmentCount n c.threads, StreamsOff c j st.data.dmem := by
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
   intro j hj
@@ -439,7 +439,7 @@ theorem MergeAt.streamsOff {i : Nat} (h : MergeAt c i s t yp p n k es' bl own σ
     exact hM.held.fresh j hj' _ ((heap_tabBlk hH).2 ctrl mask h1 h2 h0)
 
 /-- **`MergeHead k` from `MergeAt`** at 2241, with output `k` next. -/
-theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
+theorem MergeAt.head [ObPin] (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
     (hk : k < segmentCount n c.threads) (h240 : WordAt st.data.dmem (c.R + 240#64) 8 k)
     (h176 : ∀ ob : BitVec 64, WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat →
       WordAt st.data.dmem (c.R + 176#64) 8 (slot ob k).toNat) :
@@ -451,7 +451,7 @@ theorem MergeAt.head (h : MergeAt c 2241 s t yp p n k es' bl own σ tb st)
     h.streamsOff k hk⟩
 
 /-- **`MergeAt` across a leaf on frame words it does not name.** -/
-theorem MergeAt.leaf (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st)
+theorem MergeAt.leaf [ObPin] (hL : Layout c) {i j : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st)
     {W : List (Nat × Nat)} (hW : Below W) (hsl : ∀ o ∈ slotOffs, OffW W o 8)
     (hmw : ∀ o ∈ mergeWords, OffW W o.1 o.2) (hhw : ∀ o ∈ heldW, OffW W o.1 o.2)
     (hat : c.At j st') (hdf : st'.data.df = false)
@@ -751,14 +751,14 @@ and RBX the outputs' bytes, to the merge of output `0` (2241): `MergeAt` with no
 
 The walk is `headInWalk` (`Merge.InWalk`). Open hypothesis: the merge's words fit (`hF`, `Fits`:
 `Model/Segments/CountBound` and `MAX_STEPS`). -/
-theorem headIn (hL : Layout c) (hW : HeadInWalk c)
+theorem headIn [ObPin] (hL : Layout c) (hW : HeadInWalk c)
     (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : c.pin ob)
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
     Eventually (step1 Host.exe) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
@@ -867,14 +867,14 @@ theorem headIn (hL : Layout c) (hW : HeadInWalk c)
 /-- **Part (d)**: from `Ran` (2131), with what the dispatch kept, to the merge of output `0` (2241)
 or, a segment having failed, to `Fail` (4355), the dispatch `none` (`ran_failed`), the `Mem` holding
 some memory. -/
-theorem ran_next (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
+theorem ran_next [ObPin] (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))
     (hS : RanSegs c yp p n ob pg obl own st.data.dmem)
     (hK : RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem)
     (hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs)
-    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : c.pin ob) :
+    (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨

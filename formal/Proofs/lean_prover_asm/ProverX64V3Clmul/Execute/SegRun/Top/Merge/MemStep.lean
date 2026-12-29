@@ -59,7 +59,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The merge's outputs where memory agrees** on the frame (`hf`), the counts' length (`hr`), the
 function's own blocks (`ho`) and the kit's data (`hk`). -/
-theorem MergeOuts.agree {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
+theorem MergeOuts.agree [ObPin] {s' w : WalkState GPow} {gs : List SegOut} {g gj : SegOut} {ob : BitVec 64}
     {obl : Nat → List Region} (h : MergeOuts c yp p n j own s' gs w g ob obl gj d)
     (hf : ∀ o k, o + k ≤ 2448 → AgreeAt d d' (c.R + BitVec.ofNat 64 o) k)
     (hr : AgreeAt d d' (c.ra + 40#64) 8)

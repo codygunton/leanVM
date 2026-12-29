@@ -64,7 +64,7 @@ open ProverX64V3Clmul.Trace (ofNat_toNat')
 /-! ## The cut and the walk -/
 
 /-- **`OutDone j` (3620, `.LBB485_566`)**: output `j` merged, the next output's address at `936`. -/
-structure OutDone [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure OutDone [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
   at' : MergeAt c 3620 s t yp p n (j + 1) es' bl own σ tb st
@@ -250,7 +250,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteAt.fin {lv : List Region}
     h.ctx.T59, h.clear, apart_of_inRange (by decide) (by decide) fun q h1 h2 ↦ (topo h2).it h1⟩
 
 /-- **`AtFin` from `MergeAt`** at 3625 with every output merged. -/
-theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) es' bl own σ tb st)
+theorem MergeAt.atFin [ObPin] (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) es' bl own σ tb st)
     (hCnt : CountsSpec c) :
     AtFin c s t yp p n es' bl own σ tb st := by
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model
@@ -358,16 +358,16 @@ theorem MergeAt.atFin (h : MergeAt c 3625 s t yp p n (segmentCount n c.threads) 
       it, fx, _, hcut, fun q ⟨k, hk, _, _, _, _, _, _, _, hA, hq⟩ ↦ (hA.2 q hq).imp (slot_sub hk) fun hq ↦ ⟨k, hk, hq⟩⟩,
     h.ownLive, h.disj, h.objs⟩
 
-/-- **The outputs' array is the segments' run's** (`Ctx.pin`), at the word that has its address. -/
-theorem MergeAt.pinned {i k : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) (ob : BitVec 64)
-    (h24 : WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat) : c.pin ob := by
+/-- **The outputs' array is the segments' run's** (`ObPin`), at the word that has its address. -/
+theorem MergeAt.pinned [ObPin] {i k : Nat} (h : MergeAt c i s t yp p n k es' bl own σ tb st) (ob : BitVec 64)
+    (h24 : WordAt st.data.dmem (c.R + 24#64) 8 ob.toNat) : ObPin.holds ob := by
   obtain ⟨_, _, _, ob', _, hM⟩ := h.model
   obtain rfl : ob = ob' := BitVec.eq_of_toNat_eq (h24.2.symm.trans hM.base.2)
   exact hM.held.pin
 
 /-- **Part (e)**: from output `j` merged to the next merge head, or past the last output to
 `finish`. -/
-theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
+theorem outDone_next [ObPin] (hp : Placed code c.k) (hL : Layout c) {j : Nat}
     (hO : OutDone c s t yp p n j es' bl own σ tb st)
     (hCnt : CountsSpec c) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -375,7 +375,7 @@ theorem outDone_next (hp : Placed code c.k) (hL : Layout c) {j : Nat}
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
         MergeHead c s t yp p n (j + 1) es' bl own σ tb st') ∨
       (j + 1 = segmentCount n c.threads ∧ AtFin c s t yp p n es' bl own σ tb st' ∧
-        SiteAt c σ tb (bl ++ own) st'.data.dmem ∧ ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob)) st := by
+        SiteAt c σ tb (bl ++ own) st'.data.dmem ∧ ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob)) st := by
   have h := hO.at'
   have hso := h.base.sofar
   obtain ⟨s', gs, w, ob, obl, hM⟩ := h.model

@@ -130,7 +130,7 @@ variable [Host] {c : Ctx}
       g 46 = bp + BitVec.ofNat 64 (8 * (j + 1))
 
 /-- **From `MergeHead j` to `cHead`** (`at2_head`), with `headP`. -/
-theorem mergeHead_at2 {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem mergeHead_at2 [ObPin] {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hL : Layout c)
     (hM : MergeHead c s t yp p n j es' bl own σ tb st) :
@@ -150,7 +150,7 @@ theorem mergeHead_at2 {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
 
 /-- **The frame's words `wHead` tests at `MergeHead j`**: `j` at `240`, `L` at `424` with
 `j < L`, `nn = min (at2.cursors.len(), dcur.len())` at `224`. -/
-theorem mergeHead_words {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem mergeHead_words [ObPin] {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState}
     (hM : MergeHead c s t yp p n j es' bl own σ tb st) :

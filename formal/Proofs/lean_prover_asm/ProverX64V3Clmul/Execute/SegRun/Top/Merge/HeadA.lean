@@ -236,7 +236,7 @@ theorem OutsRan.agree {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own 
     fun hq ↦ ho _ (h.sub i hi) q hq⟩
 
 /-- **`OutsPin` where memory agrees**, as `OutsRan.agree`: the address does not depend on it. -/
-theorem OutsPin.agree {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own : List Region} {ob : BitVec 64}
+theorem OutsPin.agree [ObPin] {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own : List Region} {ob : BitVec 64}
     {obl : Nat → List Region} {L : Nat} {d d' : DataMem} (h : OutsPin c yp p n own ob obl L d)
     (ht : SegWalk.AgreeAt d d' (c.R + 1744#64) gpowBytes)
     (hc : SegWalk.AgreeAt d d' (c.R + 192#64) 8)
@@ -250,7 +250,7 @@ theorem OutsPin.agree {yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {own 
 `j + 1`, the runtime at `σ`, memory `d`; `Sofar` with `end`'s block `xb` beside the function's
 blocks; the frame's saved words; the prediction's blocks not the outputs' (`MergeHead.pred`'s,
 from parts (d) and (e)). -/
-structure HeadA (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure HeadA [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) : Prop where
   sofar : Sofar c σ (xb ++ (bl ++ own)) tb d
@@ -325,7 +325,7 @@ the head's leaf (memory `m1`'s: changed only in `limH` of the template's environ
 `m2` with `end`'s block `xb` (`hsoX`), its blocks live, disjoint and new (their bytes were the
 runtime's or unmapped, `hxbA`). The frame's words off `limH` by `FrameKeep`; the bytes of the
 function's own blocks, the outputs' and the kit's data by `Safe`. -/
-theorem HeadA.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadA.of_step [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     {E : Env} (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {m1 m2 : MachineData}
@@ -477,7 +477,7 @@ bytes were the runtime's or unmapped), none of its bytes read by the environment
 (`XbOff`). The leaf and the call are steps (`Step.leaf`, `Step.alloc`, composed by `Step.trans`;
 `HeadA.of_step`). The workers' lines stay off the blocks (`LinesOffLv.of_handed`, the lines live:
 `hlive`). -/
-theorem HeadA.of_head (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadA.of_head [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     {E : Env} (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {m1 m2 : MachineData}
@@ -584,7 +584,7 @@ theorem head_240 {g : Nat → BitVec 64} {P : (Nat → BitVec 64) → MachineDat
 /-- **`HeadA` at `wHead`'s leaf with no block** (`nn = 0`, no call): the leaf is a step
 (`Step.leaf`, memory changed only in `limH`, the call's stack), `Sofar` by `Sofar.write`; `end`'s
 block none (`HeadA.of_step`). -/
-theorem HeadA.of_leaf (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadA.of_leaf [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     {E : Env} (h0 : E.regions[0]? = some (c.R - 8#64, 2456)) {m1 : MachineData}
@@ -602,7 +602,7 @@ theorem HeadA.of_leaf (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction 
 
 /-- **`b = bounds[j + 1]`** at `cHead` (`headP`): the load of the bounds' window (region `14`, at
 `bp + 8 (j + 1)`, `j < L`). -/
-theorem head_b {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem head_b [ObPin] {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     {g : Nat → BitVec 64} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead (headP c j) g st c.rel) :
@@ -625,7 +625,7 @@ theorem head_b {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
 `__rust_alloc` only then); the direction flag clear; `HeadA` for some runtime and
 `end`'s block the result's (RAX's) `8 nn` bytes, none if it is `0`; the workers' lines off the
 blocks; `end`'s bytes read by neither environment nor the kit (`XbOff`). -/
-@[expose] def HeadAP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def HeadAP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) ∧
@@ -640,7 +640,7 @@ blocks; `end`'s bytes read by neither environment nor the kit (`XbOff`). -/
 `__rust_alloc(8 nn, 8)` and returns to `cAllocA` with `HeadAP`; the leaf writes `j + 1` at the
 frame's word `240` (`head_240`). The workers' lines off the function's blocks (`hlo`) and live
 (`hlines`): from `MergeHead`'s caller. -/
-theorem mergeHead_toA (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
+theorem mergeHead_toA [ObPin] (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState} (hM : MergeHead c s t yp p n j es' bl own σ tb st)
@@ -683,7 +683,7 @@ frame's word `128` (which then holds `A`). -/
 unchanged: `Sofar` by `Sofar.write` (`A` is the function's, the word the call's stack); the frame's
 other words; the function's blocks, the objects and the environments' and the kit's bytes, which
 are off `A` (apart from it, or `XbOff`) and off the call's stack (safe). -/
-theorem HeadA.keep (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadA.keep [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {a : BitVec 64} {d0 d : DataMem}
     (hH : HeadA c s t yp p n j es' bl own [(a, 8 * min p.at2.cursors.length p.dcur.length)] σ tb

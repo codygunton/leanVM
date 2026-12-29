@@ -44,7 +44,7 @@ variable {x : HX} {k F n pos stride R0 j0 : Nat} {g : Nat → BitVec 64} {st : M
   {R : MachineState → Prop}
 
 /-- **The group's position masked**, its window. -/
-theorem ar0_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar0_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cArgProbe0 (x.Ar0Q k F n pos stride) g st)
     (kG : x.Co cArgProbe (x.ArQ k F n pos stride) R) : Eventually (step1 Host.exe) R st := by
   obtain ⟨-, hd, -, -, -, ec, em, -, hB, h92⟩ := id hA.2.p
@@ -75,7 +75,7 @@ theorem ar0_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     exact (BitVec.add_zero _).symm
 
 /-- **A group**: no such key (`kC`), the next group (`kN`) or a matching byte (`kD`). -/
-theorem ar_group (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar_group [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cArgProbe (x.ArQ k F n pos stride) g st)
     (kC : x.Co cCmpCells (x.CmpQ k) R)
     (kN : ∀ F' n', n = n' + 1 → x.Co cArgProbe0 (x.Ar0Q k F' n' ((pos + stride + 16) &&& x.T.mask)
@@ -169,7 +169,7 @@ theorem ar_group (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
 
 /-- **A matching byte's bucket**: the key (`kC`), another matching byte (`kD`), or none left:
 no such key, or the next group (`kN`). -/
-theorem ar_cand (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar_cand [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cArgCand (x.ArCQ k F n pos stride R0 j0) g st)
     (kC : x.Co cCmpCells (x.CmpQ k) R)
     (kN : ∀ F' n', n = n' + 1 → x.Co cArgProbe0 (x.Ar0Q k F' n' ((pos + stride + 16) &&& x.T.mask)
@@ -295,7 +295,7 @@ theorem ar_cand (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
       ⟨⟨hI.congr rfl rfl, h0, hcv, hP', next_stride hs, hh⟩, next_pos ep hs HE.args.lt⟩)
 
 /-- **The whole probe** from a group, by induction on the groups left and on the bytes of a group. -/
-theorem ar_walk (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar_walk [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kC : x.Co cCmpCells (x.CmpQ k) R) :
     ∀ n F pos stride, x.Co cArgProbe0 (x.Ar0Q k F n pos stride) R := by
   intro n

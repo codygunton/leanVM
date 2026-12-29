@@ -59,11 +59,11 @@ end
 variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {st : MachineState} {G j0 v y : Nat}
 
 /-- The table's shape and its items' number below `2 ^ 64`. -/
-theorem CountSt.items_lt {A : Cut2} (h : CountSt c x A q g st) : x.items.length < 2 ^ 64 :=
+theorem CountSt.items_lt [ObPin] {A : Cut2} (h : CountSt c x A q g st) : x.items.length < 2 ^ 64 :=
   wordAt8_lt h.tab.tab.itemsW
 
 /-- A full bucket's cell is a `u32`. -/
-theorem CountSt.key_lt {A : Cut2} (h : CountSt c x A q g st) (hy : y ≤ x.T.mask) (hf : (x.T.ctrl y).toNat < 0x80) :
+theorem CountSt.key_lt [ObPin] {A : Cut2} (h : CountSt c x A q g st) (hy : y ≤ x.T.mask) (hf : (x.T.ctrl y).toNat < 0x80) :
     x.T.key y < 2 ^ 32 := wordAt4_lt (h.tab.entry y hy hf).1
 
 /-- **The items left** (`sub $1; je`): zero exactly when the bucket is the last. -/
@@ -83,7 +83,7 @@ theorem CountBkt.item (hB : CountBkt x st.data G j0 v y) (hlen : x.items.length 
   omega
 
 /-- **To the next group** (`3500`): group `G` has no full bucket from bit `j0`. -/
-theorem CountSt.group (hL : Layout c) (hK : KitImage c) {A : Cut2} (h : CountSt c x A q g st)
+theorem CountSt.group [ObPin] (hL : Layout c) (hK : KitImage c) {A : Cut2} (h : CountSt c x A q g st)
     {rest : List (Nat × Nat)} (hrs : A.rs = Serial.baseRs ++ outR :: rest) {S : SState} {st' : MachineState}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hmem : S.mem = [])
     (hpc : st'.pc = Host.addrOf (c.k + cCountGroup.i)) {a : Sym}
@@ -119,7 +119,7 @@ theorem CountSt.group (hL : Layout c) (hK : KitImage c) {A : Cut2} (h : CountSt 
 
 /-- **To a bucket** (`3511`), the first of the mask in `RBP`: `RAX` its offset, the window (ghost `46`, `RAX + R15`
 less 48) at its 48 bytes. -/
-theorem CountSt.bucket (hL : Layout c) {A : Cut2} (h : CountSt c x A q g st)
+theorem CountSt.bucket [ObPin] (hL : Layout c) {A : Cut2} (h : CountSt c x A q g st)
     {rest : List (Nat × Nat)} (hrs : A.rs = Serial.baseRs ++ outR :: rest) {S : SState} {st' : MachineState}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hmem : S.mem = [])
     (hpc : st'.pc = Host.addrOf (c.k + cCountBucket.i)) {a b : Sym}
@@ -171,7 +171,7 @@ theorem CountSt.bucket (hL : Layout c) {A : Cut2} (h : CountSt c x A q g st)
 /-! ## The groups -/
 
 /-- **The head** (`3496`): the mask gives a bucket (`kB`) or none (`kG`). -/
-theorem ctest_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3496) q g st)
+theorem ctest_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3496) q g st)
     (hS : CountScan x st.data G j0 v) {R : MachineState → Prop}
     (kB : ∀ (y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
       CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st')
@@ -200,7 +200,7 @@ theorem ctest_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h :
     exact kG _ st' h1 h2 (hS.keep hs) hz
 
 /-- **The next group** (`3500`), to itself or a bucket. -/
-theorem cgroup_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountGroup q g st)
+theorem cgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountGroup q g st)
     (h46 : g 46 = reg st.data .r12) (hS : CountScan x st.data G j0 v)
     (hz : fullBits (oview x.T) G >>> j0 <<< j0 = 0) {R : MachineState → Prop}
     (kB : ∀ (y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
@@ -250,7 +250,7 @@ theorem cgroup_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h 
     exact kB y g' st' h1 h2 h3
 
 /-- **Past the groups without a full bucket**, to the next bucket: by induction on the groups left. -/
-theorem cgroups_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) {R : MachineState → Prop}
+theorem cgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) {R : MachineState → Prop}
     (kB : ∀ (G j0 y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
       CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), x.T.mask < 16 * G + N →

@@ -62,7 +62,7 @@ theorem DeltaF.count_lt {d : DataMem} {o : BitVec 64}
 
 /-- **The write** (`2717` to `2722`): the count below `init` is the failure (`kF`), else `delta` is
 written (`kN`). -/
-theorem dsub_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dsub_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaSub
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
         (DSubQ T mm held ctrl G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -173,7 +173,7 @@ theorem dsub_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
         exact .inr (hW.ok.out _ (by rw [← B.win]; omega))
 
 /-- **The next item** (`2722`): the last bucket is done (`kE`), or the head after one more (`kT`). -/
-theorem dnext_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dnext_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaNext
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T (v + 1))
         (DNextQ T mm held ctrl G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -229,7 +229,7 @@ theorem dnext_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
       (hSc.pass B hok hmore (sub_apply64 _ _) rfl rfl rfl))
 
 /-- **The scan from its head**: by induction on the full buckets left. -/
-theorem dscan_walk (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
+theorem dscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
     {R : MachineState → Prop}
     (kF : ∀ (K : List Nat) (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
@@ -278,7 +278,7 @@ end
 
 /-- **The delta scan** (`2698` to `2758` or `4339`): a cell whose count in memory is below the one the
 segment found is the failure (`kF`); else every delta is written and `ensure` is next (`kE`). -/
-theorem delta_walk (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem delta_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDelta0
       (DeltaP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kF : ∀ (m1 : MachineData) (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over)

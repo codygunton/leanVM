@@ -59,7 +59,7 @@ theorem evPos_inj {e : BitVec 64} {N K : Nat} (hN : 32 * N < 2 ^ 64) (hK : K ≤
 
 /-- **The events in output `j`**: its `Vec`'s pointer `e` and length `N`; the next event, the `l.length`-th
 from the end, and its window. -/
-theorem EvAt.events (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) :
+theorem EvAt.events [ObPin] (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) :
     ∃ (o e : BitVec 64) (N : Nat), WordAt st.data.dmem (c.R + 176#64) 8 o.toNat ∧
       WordAt st.data.dmem (o + BitVec.ofNat 64 296) 8 e.toNat ∧ WordAt st.data.dmem (o + BitVec.ofNat 64 304) 8 N ∧
       l.length ≤ N ∧ 32 * N < 2 ^ 64 ∧
@@ -125,7 +125,7 @@ theorem EvAt.events (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ 
 
 /-- **To the next event's read** (`3070`) from a leaf without writes of a cut `A`: the event `v` at `a`, R13 eight bytes
 past it, R14 at the end. -/
-theorem EvAt.toEvent (hL : Layout c) {v : Event} {l' : List Event}
+theorem EvAt.toEvent [ObPin] (hL : Layout c) {v : Event} {l' : List Event}
     (h : EvAt c i s t yp p n j es' bl own ab σ tb (v :: l') m st) (hg : BaseG c it g) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel)
     {S : SState} (hm : Match (A.envAt c.k g st.data) S st'.data) (hmem : S.mem = [])
@@ -190,7 +190,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The loop's head** (`3064`), the event before the next at R13 less eight bytes: no event left (`kC`), or the next
 event's read (`kE`). -/
-theorem evHead_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem evHead_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (h : EvAt c 3064 s t yp p n j es' bl own ab σ tb l m st) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH (evJ 3064) (fun _ _ ↦ True) g st c.rel)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 (g 45).toNat)
@@ -254,7 +254,7 @@ theorem evHead_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
       (by rw [h46]; exact h4)
 
 /-- **The events' start** (`3022`), all of them left (`hall`): none (`kC`), or the first event's read (`kE`). -/
-theorem evStart_step (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem evStart_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (h : EvAt c 3022 s t yp p n j es' bl own ab σ tb l m st) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEvents0 (fun _ _ ↦ True) g st c.rel)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 (g 45).toNat)

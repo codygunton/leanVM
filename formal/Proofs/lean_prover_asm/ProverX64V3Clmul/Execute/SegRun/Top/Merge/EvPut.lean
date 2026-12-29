@@ -160,7 +160,7 @@ theorem Stored.frame {c : Ctx} {d d' : DataMem} {o b : BitVec 64} (hW : WinW c d
 
 /-- **A store to a covered cell**, from its cut to one without a window: the objects at the memory `stored`, the
 model's equation as it was; memory the same off the cell. -/
-theorem EvM.store (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} {pg of : Reg64}
+theorem EvM.store [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} {pg of : Reg64}
     (h : EvM F (evCl i pg of) [] l m mo g st) (ha : a < mo.used) (hc : ClAt a g st.data.dmem) {o : Nat} {w : E}
     (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 o) w) {b : Bool} (hb : b = false → (mo.cells a).state = .written)
     {S : SState} (hm : Match ((evCl i pg of).envAt F.c.k g st.data) S st'.data) (hmem : S.mem = storeMem o b)

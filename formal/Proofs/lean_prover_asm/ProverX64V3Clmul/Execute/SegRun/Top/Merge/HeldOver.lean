@@ -43,7 +43,7 @@ variable {x : HX} {k F n pos stride R0 j0 : Nat} {g : Nat → BitVec 64} {st : M
   {R : MachineState → Prop}
 
 /-- **The group's position masked**, its window. -/
-theorem ov0_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ov0_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cOvProbe0 (x.Ov0Q k F n pos stride) g st)
     (kG : x.Co cOvProbe (x.OvQ k F n pos stride) R) : Eventually (step1 Host.exe) R st := by
   obtain ⟨-, hd, -, ec, em, -, -, -, hB, h92⟩ := id hA.2.p
@@ -73,7 +73,7 @@ theorem ov0_step (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     exact (BitVec.add_zero _).symm
 
 /-- **A group**: no such key (`kC`, `kA`), the next group (`kN`) or a matching byte (`kD`). -/
-theorem ov_group (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ov_group [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cOvProbe (x.OvQ k F n pos stride) g st)
     (kA : ∀ n, x.Co cArgProbe0 (x.Ar0Q k (x.T.mask + 1) n (foldHash k &&& x.T.mask) 0) R)
     (kC : x.Co cCmpCells (x.CmpQ k) R)
@@ -188,7 +188,7 @@ theorem ov_group (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
 
 /-- **A matching byte's bucket**: the key (`kC`, `kA`), another matching byte (`kD`), or none left:
 no such key, or the next group (`kN`). -/
-theorem ov_cand (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ov_cand [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cOvCand (x.OvCQ k F n pos stride R0 j0) g st)
     (kA : ∀ n, x.Co cArgProbe0 (x.Ar0Q k (x.T.mask + 1) n (foldHash k &&& x.T.mask) 0) R)
     (kC : x.Co cCmpCells (x.CmpQ k) R)
@@ -351,7 +351,7 @@ theorem ov_cand (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
             HE.over.lt⟩)
 
 /-- **The whole probe** from a group, by induction on the groups left and on the bytes of a group. -/
-theorem ov_walk (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ov_walk [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kA : ∀ n, x.Co cArgProbe0 (x.Ar0Q k (x.T.mask + 1) n (foldHash k &&& x.T.mask) 0) R)
     (kC : x.Co cCmpCells (x.CmpQ k) R) :
     ∀ n F pos stride, x.Co cOvProbe0 (x.Ov0Q k F n pos stride) R := by

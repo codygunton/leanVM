@@ -135,7 +135,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **The loop's registers across a call** of the events: R13 and R14 are callee-saved, the frame's word `176` and the
 function's blocks as they were. -/
-theorem EvCur.call {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st) {K : Nat} (hcur : EvCur F K st.data)
+theorem EvCur.call [ObPin] {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st) {K : Nat} (hcur : EvCur F K st.data)
     {st' : MachineState} (h13 : reg st'.data .r13 = reg st.data .r13) (h14 : reg st'.data .r14 = reg st.data .r14)
     (h176 : WordAt st'.data.dmem (F.c.R + 176#64) 8 (g 45).toNat)
     (ho : ∀ l : List Region, l ⊆ F.own ++ F.ab → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q)
@@ -169,7 +169,7 @@ theorem call_frame {c : Ctx} {A : Cut2} {P : (Nat → BitVec 64) → MachineData
 
 /-- **A call on the `Mem`** from its block `i`, whose callee's return, or stop, is `hcall`'s: at the return's cut `r`,
 the objects at the memory `mo'` it left, its error's blocks `eb` beside; its result `ret`. -/
-theorem EvM.memCall (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : EvM F (evB i r) [] l m mo g st)
+theorem EvM.memCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat} (h : EvM F (evB i r) [] l m mo g st)
     {S : SState} (hm : Match ((evB i r).envAt F.c.k g st.data) S st1.data) (hmem : S.mem = [⟨0, 0, 8, .retAddr⟩])
     (e13 : S.reg .r13 = some (.reg .r13)) (e14 : S.reg .r14 = some (.reg .r14)) {K : Nat}
     (hcur : EvCur F K st.data) (hrsp : S.reg .rsp = some (.ptr 0 0)) {lab : Label}

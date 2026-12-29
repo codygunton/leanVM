@@ -102,7 +102,7 @@ theorem wordE_frame {d d' : DataMem} {w : E} {o : Nat} (ho : o + 24 ≤ 2448)
   exact hf _ (by omega)
 
 /-- **The word `w` of the frame at `o`** as a cut of the events reads it. -/
-theorem EvM.frameWord {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st)
+theorem EvM.frameWord [ObPin] {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st)
     {rest : List (Nat × Nat)} (hrs : A.rs = Serial.baseRs ++ outR :: rest) {o : Nat} {w : E}
     (hw : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 o) w) :
     (Sym.load 0 (o + 8) 8).eval (A.envAt F.c.k g st.data) = BitVec.ofNat 64 w.c0.lane.toNat ∧
@@ -117,7 +117,7 @@ theorem EvM.frameWord {A : Cut2} {xb : List Region} (h : EvM F A xb l m mo g st)
 
 /-- **`Put a w`'s cell**, from its page's slot: the next event with the word stored (`kL`); `Mem::spread`'s block, the
 cell linked (`kS`); or `Mem::conflict`'s, the replay failing (`kC`). -/
-theorem putCell_step (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {w : E}
+theorem putCell_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {w : E}
     (h : EvM F (evPg 3120 .rax) [] (v :: l) m mo g st) (hlt : a < mo.used) (hput : EvPutOf F v m mo a w) (hg : PgAt a g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a))
     (hbx : reg st.data .rbx = BitVec.ofNat 64 a) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 448) w)

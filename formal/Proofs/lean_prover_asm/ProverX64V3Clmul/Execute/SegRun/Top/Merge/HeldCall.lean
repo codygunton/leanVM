@@ -46,7 +46,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get (load_of eq64)
 hashbrown's static empty table) beside the function's, the map at the frame's `1024` and its control
 bytes, mask and items in the ghosts `67` to `69`; the earlier checks; `held`'s ends in the frame;
 the next output's address at the frame's word `936`. -/
-def MapP [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def MapP [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧ HeadOk c p n j yp ∧
@@ -70,7 +70,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {lines : Nat → BitVec 64 × Nat} {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **Output `j`'s `next`** (`held`), the output at the frame's word `176`. -/
-theorem HeadB.nextAt {xb : List Region} {σ : RtState} {d : DataMem}
+theorem HeadB.nextAt [ObPin] {xb : List Region} {σ : RtState} {d : DataMem}
     (hH : HeadB c s t yp p n j es' bl own xb σ tb d) {o : BitVec 64}
     (h176 : WordAt d (c.R + 176#64) 8 o.toNat) :
     ∃ nx : Nat × Nat, WordAt d (o + 528#64) 4 nx.1 ∧ WordAt d (o + 532#64) 4 nx.2 ∧
@@ -107,7 +107,7 @@ private theorem gMap_keep {E : Env} {d : MachineData} {i : Nat} (h1 : i ≠ 67) 
 
 /-- **The fourth check's map** (`2528` to `2543`), output `j` not the last: `Prediction::args(b)`'s
 contract from `HeadB` (`HeadB.argsPre`, `HeadB.argsPost`); a stop of the call stops the run (`hR`). -/
-theorem held0_args (hp : Placed code c.k) (hL : Layout c)
+theorem held0_args [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hargs : ArgsSpec c.rt (c.S + WalkMem.walkFrame - argsFrame)) (hg : BaseG c it g)
     (hne : j + 1 ≠ segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0

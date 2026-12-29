@@ -71,7 +71,7 @@ structure DBkt (ctrl : BitVec 64) (g : Nat → BitVec 64) (G i : Nat) : Prop whe
   win : g 46 = ctrl - BitVec.ofNat 64 (48 * (i + 1))
 
 /-- **The facts at the scan's cuts**, the scan started at the state `m1`, `K` the keys passed. -/
-structure DeltaAt [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure DeltaAt [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) (m1 : MachineData) (ctrl : BitVec 64)
     (T : ProverAsm.Model.Segments.RawTable Over) (mm : Mem GPow) (hd : MemHdrs) (held : Nat × Nat)

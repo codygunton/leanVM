@@ -77,7 +77,7 @@ theorem AEnd.agree {p : Prediction Arg} {b : Nat} {ab : List Region} {d d' : Dat
 
 /-- **`HeadB` (from `cSteps`'s leaf on)**: `HeadA`'s facts, the objects holding `w` with its run's
 steps `w`'s plus segment `j`'s (`g`, output `j`'s run's), `run.steps += r.steps`. -/
-structure HeadB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure HeadB [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (d : DataMem) : Prop where
   sofar : Sofar c σ (xb ++ (bl ++ own)) tb d
@@ -153,7 +153,7 @@ memory kept, changed only at `W`, which is the `Run`'s steps word or the call's 
 frame's bytes kept but the word at `88` (`hfr`); the steps word now `v`, the sum of the `Run`'s
 steps and output `j`'s run's modulo `2 ^ 64` (`hv`), which is the model's sum (`Fits`). The
 links' static empty group, if used, is apart from the `Run` (`ObjsHeld`'s `EmptyGroupOk`). -/
-theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadA.setSteps [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d0 d : DataMem} (hH : HeadA c s t yp p n j es' bl own xb σ tb d0)
     (hk : Kept d0 d) {W : BitVec 64 → Prop} (hso : SameOutside d0 d W)
@@ -338,7 +338,7 @@ theorem HeadA.setSteps (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction
 bytes `1024` to `1055`, where `Prediction::args` returns its map (`hfr`), with `Sofar` at `d'` for the
 new blocks `nb` too (`hsoX`), live, disjoint and new (their bytes were the runtime's or unmapped,
 `hnbA`): `__rust_alloc`'s and `Prediction::args`'. As `HeadA.of_step`. -/
-theorem HeadB.of_step (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
+theorem HeadB.of_step [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} {bl own xb : List Region} {σ : RtState}
     {tb : Option GPowHdr} {d : DataMem} (hB : HeadB c s t yp p n j es' bl own xb σ tb d)
     {σ' : RtState} {d' : DataMem} (hS : Step c σ d σ' d')

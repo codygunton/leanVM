@@ -50,7 +50,7 @@ open ProverX64V3Clmul.Execute.SegRun.Args (ArgsSpec argsFrame)
 
 /-- **`Mid` as the second half takes it** (2767): the machine at the template `cLinks0`, the held cells' ends (`HeldW`)
 and the next output's address (`NextOut`) in the frame, the kit's data in none of `end`'s block. -/
-structure MidAt [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure MidAt [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) : Prop where
   mid : Mid c s t yp p n j es' bl own ab σ tb st
@@ -97,7 +97,7 @@ structure AtRan [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) 
 /-- **The second half of output `j`'s merge**, from `MidAt` (2767) to `OutDone` (3620): the segment's links moved, its
 events replayed, its counts made serial, the run set to the stop. The links' blocks of output `j` are given back (`own' ⊆ own`). The counts and the links fit by `HeadBy`
 (`fits_of_countsBy`). -/
-def MergeWrites [Host] (c : Ctx) : Prop :=
+def MergeWrites [ObPin] [Host] (c : Ctx) : Prop :=
   ∀ {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List ProverAsm.Model.Trace.Emit}
     {bl own ab : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState},
     j < segmentCount n c.threads → HeadBy s → MidAt c s t yp p n j es' bl own ab σ tb st →
@@ -124,7 +124,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.SiteAt.lines {lv : List Regio
   ⟨l, fun b hb _ i hi e ↦ h.blks b hb (.inl ⟨i, hi, e⟩), fun i hi hp ↦ (h.ctx.tls i hi).2.1 hp⟩
 
 /-- **One output's merge up to its writes.** -/
-theorem mergeHead_mid (C : Callees c) (hM : MergeHead c s t yp p n j es' bl own σ tb st) :
+theorem mergeHead_mid [ObPin] (C : Callees c) (hM : MergeHead c s t yp p n j es' bl own σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' ab σ' tb', MidAt c s t yp p n j es' bl' own ab σ' tb' st') st := by
   have hp := C.code
@@ -155,13 +155,13 @@ theorem mergeHead_mid (C : Callees c) (hM : MergeHead c s t yp p n j es' bl own 
         .done _ (.inr ⟨bl', ab, σ', tb', hMid, hHW, hNx, hk, it, g5, hg5, hT⟩)
 
 /-- **Every output merged**, from `MergeHead j`. -/
-theorem merge_loop (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s) : ∀ (k j : Nat) {bl own : List Region} {σ : RtState}
+theorem merge_loop [ObPin] (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s) : ∀ (k j : Nat) {bl own : List Region} {σ : RtState}
     {tb : Option GPowHdr} {st : MachineState}, j + k = segmentCount n c.threads → 0 < k →
     MergeHead c s t yp p n j es' bl own σ tb st →
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteAt c σ' tb' (bl' ++ own') st'.data.dmem ∧
-          ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob) st
+          ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) st
   | 0, _, _, _, _, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | k + 1, j, bl, own, σ, tb, st, hk, _, hM => by
     refine (mergeHead_mid C hM).bind fun st1 h1 ↦ ?_
@@ -178,13 +178,13 @@ theorem merge_loop (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s) : ∀ (
 
 /-- **From the segments' run to `finish`** (`AtRan` at 2131 to `AtFin` at 3625, with the pool's site), or the failed merge,
 or a stop. -/
-theorem ran_atFin (C : Callees c) (hW : MergeWrites c) (h : AtRan c s t yp p n es' bl own σ tb st)
+theorem ran_atFin [ObPin] (C : Callees c) (hW : MergeWrites c) (h : AtRan c s t yp p n es' bl own σ tb st)
     (hlk : ProverAsm.Model.Segments.LinksBy s)
-    (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → c.pin ob) :
+    (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob) :
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteAt c σ' tb' (bl' ++ own') st'.data.dmem ∧
-          ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → c.pin ob) st := by
+          ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) st := by
   obtain ⟨hR, hbx, ⟨ob, pg, obl, hS, hK, hC⟩, hcb⟩ := id h
   have hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs := fun s' gs hr ↦ by

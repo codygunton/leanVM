@@ -52,7 +52,7 @@ variable [Host] {P : LoopP} {i v G j0 x : Nat} {bl xb : List Region} {σ : RtSta
   {mo : Mem GPow} {st : MachineState} {d0 : DataMem} {R : MachineState → Prop}
 
 /-- **The empty table's static group**, where memory's links have no block: a window. -/
-theorem LoopP.St.empty_win (h : P.St i bl σ tb xb mo st) {ctrl : BitVec 64}
+theorem LoopP.St.empty_win [ObPin] (h : P.St i bl σ tb xb mo st) {ctrl : BitVec 64}
     (h1 : WordAt st.data.dmem (P.c.ma + 696#64) 8 ctrl.toNat) (h2 : WordAt st.data.dmem (P.c.ma + 704#64) 8 0)
     (hL : Layout P.c) : WinOk P.c st.data.dmem (slot P.ob P.j) ctrl 16 := by
   have hso := h.env.base.sofar
@@ -90,7 +90,7 @@ theorem LoopP.Ok.links_lt (hP : P.Ok d0) (v : Nat) : ∀ k, ∀ q ∈ P.links v 
   exact hq
 
 /-- **An item of the segment's own** (`2882` to `2968`): its links moved, or a stop. -/
-theorem LoopP.Probe.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.Probe.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
     (hP : P.Ok d0) (h : P.Probe d0 v G j0 x st) (kS : ∀ st', AllocAbort st' → R st')

@@ -98,7 +98,7 @@ theorem deltaW_wable (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) {q : B
   .inr ⟨_, List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (F.blk hq.1))), hq.2⟩
 
 /-- **`Sofar` at the changed memory**: the block is one the call writes itself. -/
-theorem HeadB.sofar_changed (hH : HeadB c s t yp p n j es' bl own ab σ tb d)
+theorem HeadB.sofar_changed [ObPin] (hH : HeadB c s t yp p n j es' bl own ab σ tb d)
     (F : DeltaF c p n j yp bl own d o ctrl T mm hd held) (hW : DeltaWr d d' ctrl T D) :
     Sofar c σ (bl ++ own ++ ab) tb d' :=
   Sofar.congr (hH.sofar.write (fun _ ↦ deltaW_wable F)
@@ -106,7 +106,7 @@ theorem HeadB.sofar_changed (hH : HeadB c s t yp p n j es' bl own ab σ tb d)
     fun b ↦ by simp only [List.mem_append]; tauto
 
 /-- **The merge's shared facts at the changed memory** (`st'`'s), at directive `i0`. -/
-theorem HeadB.changed (hL : Layout c) {i0 b : Nat} {st' : MachineState}
+theorem HeadB.changed [ObPin] (hL : Layout c) {i0 b : Nat} {st' : MachineState}
     (hH : HeadB c s t yp p n j es' bl own ab σ tb d) (h176 : WordAt d (c.R + 176#64) 8 o.toNat)
     (F : DeltaF c p n j yp bl own d o ctrl T mm hd held)
     (hW : DeltaWr d st'.data.dmem ctrl T D) (hAE : AEnd c p b ab d)
@@ -359,7 +359,7 @@ end
 
 /-- **A count below the one the segment found is `FailA`**: the merge's fifth check fails, some deltas
 written. -/
-theorem delta_failA (hL : Layout c) {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64}
+theorem delta_failA [ObPin] (hL : Layout c) {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64}
     {st : MachineState} {m1 : MachineData} {ctrl : BitVec 64}
     {T : ProverAsm.Model.Segments.RawTable Over} {mm : Mem GPow} {hd : MemHdrs} {held : Nat × Nat}
     {K : List Nat}

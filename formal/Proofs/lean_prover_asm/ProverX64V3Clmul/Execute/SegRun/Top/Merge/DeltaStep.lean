@@ -102,7 +102,7 @@ variable {m1 : MachineData} {ctrl : BitVec 64} {T : ProverAsm.Model.Segments.Raw
   {mm : Mem GPow} {hd : MemHdrs} {held : Nat × Nat} {K : List Nat}
 
 /-- A word of the frame of the scan's start is one now. -/
-theorem DeltaAt.frame {Q : (Nat → BitVec 64) → MachineData → Prop} {m : MachineData}
+theorem DeltaAt.frame [ObPin] {Q : (Nat → BitVec 64) → MachineData → Prop} {m : MachineData}
     (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m) {o k v : Nat}
     (hw : WordAt m1.dmem (c.R + BitVec.ofNat 64 o) k v) (ho : o + k ≤ 2448) :
     WordAt m.dmem (c.R + BitVec.ofNat 64 o) k v := by
@@ -112,7 +112,7 @@ theorem DeltaAt.frame {Q : (Nat → BitVec 64) → MachineData → Prop} {m : Ma
 
 /-- **A leaf without writes into one of the scan's templates** `B`, its windows fresh, its ghosts
 `50` and `45` kept: the facts at every cut stay, its own (`Q'`) given. -/
-theorem delta_next (hL : Layout c) (hg : BaseG c it g) {A B : Cut2}
+theorem delta_next [ObPin] (hL : Layout c) (hg : BaseG c it g) {A B : Cut2}
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q) g st c.rel) {S : SState}
@@ -150,7 +150,7 @@ theorem delta_next (hL : Layout c) (hg : BaseG c it g) {A B : Cut2}
     exact hD.wr
 
 /-- **A group's window** at the current memory (`HeadB.winGroup`). -/
-theorem DeltaAt.winGroup (hL : Layout c) (hKR : KitRoOff c)
+theorem DeltaAt.winGroup [ObPin] (hL : Layout c) (hKR : KitRoOff c)
     {Q : (Nat → BitVec 64) → MachineData → Prop} {m : MachineData}
     (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m) {G : Nat}
     (hG : G = 0 ∨ T.mask ≠ 0 ∧ 16 * G + 16 ≤ T.mask + 1) :
@@ -159,7 +159,7 @@ theorem DeltaAt.winGroup (hL : Layout c) (hKR : KitRoOff c)
   exact (hH.winGroup hL hKR h176 (a := 408) h.facts.tab hH.strOff.2.2 hG).kept h.wr.kept
 
 /-- **A bucket's window** at the current memory, writable (`HeadB.winBucketW`). -/
-theorem DeltaAt.winBucket (hL : Layout c) {Q : (Nat → BitVec 64) → MachineData → Prop}
+theorem DeltaAt.winBucket [ObPin] (hL : Layout c) {Q : (Nat → BitVec 64) → MachineData → Prop}
     {m : MachineData}
     (h : DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q g m)
     (h0 : T.mask ≠ 0) {i : Nat} (hi : i ≤ T.mask) :
@@ -170,7 +170,7 @@ theorem DeltaAt.winBucket (hL : Layout c) {Q : (Nat → BitVec 64) → MachineDa
 
 /-- **A leaf without writes to a template with the bucket's window** (region 14), its facts `Q'`: the
 iterator's facts at its ghosts. -/
-theorem to_win (hL : Layout c) (hg : BaseG c it g) {A C : Cut2}
+theorem to_win [ObPin] (hL : Layout c) (hg : BaseG c it g) {A C : Cut2}
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q) g st c.rel) {S : SState}
@@ -213,7 +213,7 @@ theorem to_win (hL : Layout c) (hg : BaseG c it g) {A C : Cut2}
 
 /-- **A leaf without writes to the next group** (`cDeltaScan`): group `G` has no full bucket from bit
 `j0`. -/
-theorem to_group (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g) {A : Cut2}
+theorem to_group [ObPin] (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {st' : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K Q) g st c.rel) {S : SState}
@@ -260,7 +260,7 @@ theorem to_group (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g) {A : Cut
     exact align16 (by rw [hb14, e46]; exact hal)
 
 /-- **The head** (`2726`): the mask gives a bucket (`kB`) or none (`kG`). -/
-theorem test_step (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem test_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     {G j0 v : Nat}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaTest
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
@@ -301,7 +301,7 @@ theorem test_step (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg 
       wDeltaTest_edges.2 wDeltaTest_cov.2 rfl rfl (hSc.congr rfl rfl rfl rfl) hz rfl)
 
 /-- **The next group** (`2729`), to itself or a bucket. -/
-theorem dgroup_step (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem dgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     {G j0 v : Nat}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaScan
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
@@ -367,7 +367,7 @@ theorem dgroup_step (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (h
 
 /-- **Past the groups without a full bucket**, to the next bucket: by induction on the groups
 left. -/
-theorem dgroups_walk (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) {v : Nat}
+theorem dgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) {v : Nat}
     {R : MachineState → Prop}
     (kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
@@ -393,7 +393,7 @@ theorem dgroups_walk (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) {
 end
 
 /-- **The scan's start** (`2698`): no entry (`kE`), or the head at the first group (`kT`). -/
-theorem delta0_step (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem delta0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDelta0
       (DeltaP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kE : ∀ (m1 : MachineData) (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over)

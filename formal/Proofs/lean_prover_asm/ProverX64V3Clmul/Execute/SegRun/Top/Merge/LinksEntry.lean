@@ -52,7 +52,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
   {tb : Option GPowHdr} {st : MachineState} {ob : BitVec 64}
 
 /-- **The first group of output `j`'s links' control bytes**, 16-aligned. -/
-theorem MergeEnv.linkGroup (hL : Layout c) (hK : KitImage c)
+theorem MergeEnv.linkGroup [ObPin] (hL : Layout c) (hK : KitImage c)
     (hE : MergeEnv c i s t yp p n bl own ab σ tb st) {s' w : WalkState GPow} {gs : List SegOut}
     {g gj : SegOut} {obl : Nat → List Region}
     (hO : MergeOuts c yp p n j own s' gs w g ob obl gj st.data.dmem) :
@@ -92,7 +92,7 @@ theorem MergeEnv.linkGroup (hL : Layout c) (hK : KitImage c)
     rwa [BitVec.sub_add_cancel] at h
 
 /-- **The take is next**: `Mid` at `cTake`. -/
-theorem Mid.toTake (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st) :
+theorem Mid.toTake [ObPin] (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n j es' bl own ab σ tb st) :
     ∃ (it : BitVec 64) (g : Nat → BitVec 64), BaseG c it g ∧
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (TakeQ c) g st c.rel := by
   obtain ⟨s', gs, w, gj, ob, obl, hO, -, hobj⟩ := h.model

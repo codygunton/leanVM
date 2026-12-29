@@ -118,7 +118,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
   {σ : RtState} {st : MachineState} {d0 : DataMem} {ctrl : BitVec 64} {T : RawTable (List Nat)} {lvh : Nat → VecHdr}
 
 /-- **The links taken, as the loop's state** before any item. -/
-theorem TakenAt.loop (h : TakenAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T lvh st)
+theorem TakenAt.loop [ObPin] (h : TakenAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T lvh st)
     (hkit : ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q) :
     ∃ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut) (ob : BitVec 64)
       (obl : Nat → List Region),
@@ -148,7 +148,7 @@ theorem TakenAt.loop (h : TakenAt c i s t yp p n j es' bl own ab σ tb d0 ctrl T
     hLk.hdr, h176, o1, o2, o3, o4⟩
 
 /-- **The links' stage**: from output `j`'s links taken next (`2767`) to the events (`3022`), or a stop. -/
-theorem links_stage (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame))
+theorem links_stage [ObPin] (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 c.rt (c.S + walkFrame)) (hcp : MemcpySpec (c.S + walkFrame))
     (h : MidAt c s t yp p n j es' bl own ab σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st := by

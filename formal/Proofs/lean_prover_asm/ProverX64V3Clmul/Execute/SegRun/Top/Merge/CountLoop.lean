@@ -32,7 +32,7 @@ public section
 variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The scan from its head** (`3496`): by induction on the full buckets left. -/
-theorem cscan_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem cscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
@@ -62,7 +62,7 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List 
 
 /-- **The counts made serial** (`3480` to `3551`): every full bucket of output `j`'s overlay passed (`kE`), or a stop of
 `Mem::grow` (`hR`). -/
-theorem counts_walk (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem counts_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (hg : BaseG c it g) (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) {R : MachineState → Prop}

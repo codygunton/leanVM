@@ -106,7 +106,7 @@ theorem MergeEnv.winRo (hE : MergeEnv c i s t yp p n bl own ab σ tb st)
 
 /-- **A group of output `j`'s overlay's control bytes** (the output's byte `408`, its mask at `416`): the
 first, or a whole one; 16-aligned. -/
-theorem MergeEnv.overGroup (hL : Layout c) (hK : KitImage c)
+theorem MergeEnv.overGroup [ObPin] (hL : Layout c) (hK : KitImage c)
     (hE : MergeEnv c i s t yp p n bl own ab σ tb st) {s' w : WalkState GPow} {gs : List SegOut}
     {g gj : SegOut} {obl : Nat → List Region}
     (hO : MergeOuts c yp p n j own s' gs w g ob obl gj st.data.dmem) {ctrl : BitVec 64} {mask : Nat}
@@ -165,7 +165,7 @@ theorem MergeEnv.atPc (hE : MergeEnv c i s t yp p n bl own ab σ tb st)
   objs := by rw [hd]; exact hE.objs
 
 /-- **`EvAt` at another directive**, memory the same. -/
-theorem EvAt.atPc {l : List Event} {m : Mem GPow}
+theorem EvAt.atPc [ObPin] {l : List Event} {m : Mem GPow}
     (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) (hd : st'.data.dmem = st.data.dmem)
     (hb : Base c i' σ (bl ++ own ++ ab) tb st') :
     EvAt c i' s t yp p n j es' bl own ab σ tb l m st' where
@@ -180,7 +180,7 @@ theorem EvAt.atPc {l : List Event} {m : Mem GPow}
 
 /-- **Every event replayed: into the counts** (`3480`), from a leaf without writes of a cut `A` whose words
 are the merge's (`mw`; `3022` with `wEvents0_edges.1`, `3064` with `wJ3064_edges.1`). -/
-theorem EvAt.toCounts (hL : Layout c) (hK : KitImage c) {m : Mem GPow}
+theorem EvAt.toCounts [ObPin] (hL : Layout c) (hK : KitImage c) {m : Mem GPow}
     (h : EvAt c i s t yp p n j es' bl own ab σ tb [] m st) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel) {rest : List (Nat × Nat)}

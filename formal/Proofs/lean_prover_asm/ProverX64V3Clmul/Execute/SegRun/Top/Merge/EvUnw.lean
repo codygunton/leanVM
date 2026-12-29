@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 @[expose] public section
 
 /-- **The failure's exit** (`4339`): the merge of output `j` failed. -/
-def EvFail [Host] (F : EvFix) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+def EvFail [ObPin] [Host] (F : EvFix) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   BaseG F.c F.it g ∧ (∃ (bl : List Region) (σ : RtState) (tb : Option GPowHdr),
     FailA F.c F.s F.t F.yp F.p F.n F.j F.es' bl F.own F.ab σ tb st) ∧
     At2 F.c.k F.c.m0 Serial.frameSize (Out F.c) NoH cFailA (fun _ _ ↦ True) g st F.c.rel
@@ -38,7 +38,7 @@ variable [Host] {F : EvFix} {A : Cut2} {l : List Event} {m mo : Mem GPow} {g : N
 
 /-- **A leaf of scratch writes to the failure's exit**, the event `v`'s replay failing; the objects at whatever memory
 `mo` holds. -/
-theorem EvM.toFail (hL : Layout F.c) (h : EvM F A [] (v :: l) m mo g st)
+theorem EvM.toFail [ObPin] (hL : Layout F.c) (h : EvM F A [] (v :: l) m mo g st)
     (hno : EvAll F fun sk ↦ replay sk m v = none) (hrs : A.rs = Serial.baseRs ++ outR :: rest)
     (hm : Match (A.envAt F.c.k g st.data) S st'.data) (hw : writesWithin S scrLim = true)
     (hpc : st'.pc = Host.addrOf (F.c.k + 4339)) (hok : edgeOk2 [] A cFailA 14 S Serial.writable = true)
@@ -60,7 +60,7 @@ theorem EvM.toFail (hL : Layout F.c) (h : EvM F A [] (v :: l) m mo g st)
     hobj⟩, hA'⟩
 
 /-- **`Unwritten a`** from its read: the next event's head with the same memory (`kL`), or the failure (`kF`). -/
-theorem evU_step (hp : Placed code F.c.k) (hL : Layout F.c) {a : Nat} (h : EvS F cEv (.unwritten a :: l) m g st)
+theorem evU_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {a : Nat} (h : EvS F cEv (.unwritten a :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.unwritten a)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →

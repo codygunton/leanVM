@@ -60,7 +60,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 /-- **Past `run.steps += r.steps`** (`wSteps`'s leaves): `b = bounds[j + 1]` (ghost `50`); the
 direction flag clear; `HeadB` with `end`'s block `ab` filled (`AEnd`); the workers' lines off the
 blocks; `ab`'s bytes read by neither environment nor the kit. -/
-@[expose] def StepsB (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def StepsB [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ m.df = false ∧
@@ -71,7 +71,7 @@ blocks; `ab`'s bytes read by neither environment nor the kit. -/
 
 /-- **At `cFailA`** (`4339`, `Merge.FailA`): `StepsB` with the `Run`'s steps word past
 `MAX_STEPS`, so the model's merge of `j` fails (`HeadB.merge_none`). -/
-@[expose] def FailAP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def FailAP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   StepsB c s t yp p n j es' bl own tb lines g m ∧
@@ -84,7 +84,7 @@ byte by byte: `wSteps` copies it there (`wSteps_store88`) for `wCmp`'s check. -/
 
 /-- **At `cCmp`** (`2437`) with no streams: `StepsB`, `len` (ghost `52`) zero, `next_free` at the
 frame's word `88` (`NF88`, output `j` the ghost `45`). -/
-@[expose] def CmpP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def CmpP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   StepsB c s t yp p n j es' bl own tb lines g m ∧ g 52 = 0#64 ∧ NF88 c (g 45) m.dmem
@@ -94,7 +94,7 @@ flag clear; `next_free` at the frame's word `88` (`NF88`); `HeadB` with `end`'s 
 (`AEnd`) and `start_of(r)`'s block `bb` the result's (RAX's) `8 len` bytes, none if it is `0`; the
 workers' lines off `ab` and the function's blocks; `ab`'s and `bb`'s bytes read by neither
 environment nor the kit. -/
-@[expose] def HeadBP (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+@[expose] def HeadBP [ObPin] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧ m.df = false ∧ NF88 c (g 45) m.dmem ∧
@@ -116,7 +116,7 @@ most `maxSteps`. The model's fact alone (`HeadOk`'s first half), so no write tou
 
 /-- **`StepsOk` from `HeadB`** with the `Run`'s steps word `v` at most `maxSteps`: that word is
 `HeadB.model`'s sum, and the segments' runs are unique (`RunSegs.det`). -/
-theorem HeadB.stepsOk {xb : List Region} {σ : RtState} {d : DataMem}
+theorem HeadB.stepsOk [ObPin] {xb : List Region} {σ : RtState} {d : DataMem}
     (hB : HeadB c s t yp p n j es' bl own xb σ tb d) {v : Nat}
     (hv : WordAt d (c.ra + 264#64) 8 v) (hle : v ≤ maxSteps) : StepsOk c p n j yp := by
   obtain ⟨s', gs, w, g, -, -, hrs, -, hg, hmg, -, hobj, -⟩ := hB.model
@@ -211,7 +211,7 @@ filled: `AEnd`) that stores the steps' sum at the `Run`'s word `264` (`hst`) and
 `limS` (`hsoL`): `HeadB` and `AEnd` at its memory, the runtime and `ab` the same, the `Run`'s
 steps word the sum's value (`HeadA.setSteps`; the sum is the `Run`'s word plus output `j`'s,
 ghost `45` at the frame's word `176`, `hv`). -/
-theorem steps_leaf (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+theorem steps_leaf [ObPin] (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st c.rel) {σ : RtState}
     {ab : List Region} (hH : HeadA c s t yp p n j es' bl own ab σ tb st.data.dmem)
@@ -339,7 +339,7 @@ theorem nf88_leaf {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
 (`RunAt.streams`), at most their `Vec`'s capacity `cap`; for `cap ≠ 0` the `Vec`'s block of
 `40 cap` bytes is among output `j`'s blocks (`WalkKit.heap_streams`), which are the function's,
 so it does not wrap. -/
-theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
+theorem steps_len [ObPin] {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
     {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st c.rel) {σ : RtState}
     {ab : List Region} (hH : HeadA c s t yp p n j es' bl own ab σ tb st.data.dmem) :
@@ -401,7 +401,7 @@ theorem steps_len {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g)
 (`kB`).
 
 `8 len < 2 ^ 64` for the call: `steps_len`. -/
-theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
+theorem steps_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
@@ -584,7 +584,7 @@ theorem steps_walk (hp : Placed code c.k) (hL : Layout c)
 segment `j`, the objects holding the run with the summed steps): `HeadB` gives `MergeFailed`'s facts
 (`base_of_at2`, the blocks reordered: `Sofar.congr`); output `j` is the model's segment `j`
 (`HeadB.model` at `i = j`); the merge memory at `j` the first `j` merges' (`mergeMems_getD`). -/
-theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
+theorem failA_of [ObPin] (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA P g st c.rel) (hdf : st.data.df = false)
     {σ : RtState} {ab : List Region} (hB : HeadB c s t yp p n j es' bl own ab σ tb st.data.dmem)
@@ -620,7 +620,7 @@ theorem failA_of (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`FailA` past `MAX_STEPS`**: the `Run`'s steps word (`FailAP`) is `w`'s steps plus segment
 `j`'s. -/
-theorem failAP_failA (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
+theorem failAP_failA [ObPin] (hL : Layout c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) g st c.rel) :
     ∃ (σ : RtState) (ab : List Region), FailA c s t yp p n j es' bl own ab σ tb st := by

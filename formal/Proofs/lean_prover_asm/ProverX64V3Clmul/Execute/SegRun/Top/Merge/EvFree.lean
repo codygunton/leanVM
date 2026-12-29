@@ -67,14 +67,14 @@ theorem argsFoot_ro {q : BitVec 64} (h : ArgsFoot q) : RoByte c q := by
       (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, ha, rfl⟩))) h
 
 /-- The error's blocks are apart from the function's. -/
-theorem EvMid.ebApart (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
+theorem EvMid.ebApart [ObPin] (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
     ∀ r ∈ bl ++ own ++ ab, ∀ b ∈ eb, Apart r.1 r.2 b.1 b.2 := by
   have hd := h.env.disj.2
   rw [← List.append_assoc] at hd
   exact (List.pairwise_append.mp hd).2.2
 
 /-- The error's blocks are none of the function's. -/
-theorem EvMid.ebNe (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
+theorem EvMid.ebNe [ObPin] (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st) :
     ∀ r ∈ bl ++ own ++ ab, r ∉ eb := fun r hr hb ↦ by
   have h1 := h.ebApart r hr r hb
   have h2 := (h.env.ownLive r (List.mem_append_right _ (List.mem_append_right _ hb))).2
@@ -83,7 +83,7 @@ theorem EvMid.ebNe (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st)
 
 /-- **The state inside an event after the error's blocks `eb` are given back**: memory changed only in the runtime's,
 on the callees' stack and in `eb`. -/
-theorem EvMid.frees (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st)
+theorem EvMid.frees [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n j es' bl own ab eb σ tb l m mo st)
     (F : Frame c.rt σ σ' c.callStk (InRegions eb) (c.virt st.data.dmem) (c.virt st'.data.dmem))
     (hlive : LiveSwap σ σ' eb []) (hhole : HoleKept (c.virt st.data.dmem) (c.virt st'.data.dmem))
     (hat : c.At i' st') (hdf : st'.data.df = false) (hsv : Saved c st'.data.dmem) :
@@ -189,7 +189,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **A call that frees the error's blocks `eb`** from its block `i`, whose callee's run is `hcall`'s: the return's cut
 `B`, no error's block left, the callee-saved registers and the frame as at the call. -/
-theorem EvM.freeCall (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat} (h : EvM F (evB i r) eb l m mo g st)
+theorem EvM.freeCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat} (h : EvM F (evB i r) eb l m mo g st)
     {S : SState} (hm : Match ((evB i r).envAt F.c.k g st.data) S st1.data) (hwr : writesWithin S scrLim = true)
     (hrsp : S.reg .rsp = some (.ptr 0 0)) {lab : Label}
     (hpc : Stop.Ok ((evB i r).envAt F.c.k g st.data) F.c.k st1 (.call lab r)) {B : Cut2} (hBi : B.i = r)

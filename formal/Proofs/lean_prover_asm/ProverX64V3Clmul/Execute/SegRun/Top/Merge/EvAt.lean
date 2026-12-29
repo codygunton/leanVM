@@ -77,7 +77,7 @@ def mergeEvs (l : List Event) (m : Mem T) (run : Run) (ks : Array KeccakState) (
 end
 
 /-- **Past the links' move**, at directive `i`: memory `m`, the events `l` to replay. -/
-structure EvAt [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure EvAt [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (l : List Event) (m : Mem GPow) (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own ab σ tb st
@@ -147,7 +147,7 @@ variable [Host] {c : Ctx} {i : Nat} {s t yp : WalkState GPow} {p : Prediction Ar
 
 /-- **A failed event is `FailA`** (`4339`), whatever memory `m` the machine holds there. The failure is
 asked of the model's memory `m0` before the event. -/
-theorem failA_of_event (hE : MergeEnv c 4339 s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
+theorem failA_of_event [ObPin] (hE : MergeEnv c 4339 s t yp p n bl own ab σ tb st) (hpE : PassE c p n yp es')
     (hkit : ∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q)
     (hAE : AEnd c p (bnd n c.threads j) ab st.data.dmem) {s' w : WalkState GPow} {gs : List SegOut}
     {g gj : SegOut} {ob : BitVec 64} {obl : Nat → List Region} {m0 : Mem GPow} {run r : Run}

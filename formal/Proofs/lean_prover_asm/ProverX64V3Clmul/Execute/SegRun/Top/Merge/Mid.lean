@@ -222,7 +222,7 @@ first `j` merged into `w`, `g` is segment `j`, `b` its bound, `last` whether it 
 merge memories (`mergeMems`) through `j`; outputs other than `j` as at `MergeHead`, each owning
 its blocks `obl i`; output `j` holding `gj` (`OutAt`, `Heap`, `SegFixupsAt`); the frame's words
 of the outputs, `j + 1` at `240` (the head writes it first: `Merge.limH`). -/
-structure MergeOuts [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure MergeOuts [ObPin] [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (own : List Region) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow)
     (g : SegOut) (ob : BitVec 64) (obl : Nat → List Region) (gj : SegOut) (d : DataMem) : Prop where
   segs : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))
@@ -266,7 +266,7 @@ ensured; the links' move next. `MergeEnv` with `end`'s block `ab`; the objects h
 memory `ensured w.1 g` (with the placeholder table), `w`'s run with the segment's steps and `w`'s
 Keccak steps, with the steps `es0 ++ es'`; output `j` holds
 `midSeg`; the model's merge of `j` is `mergeRest` from there. -/
-structure Mid [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure Mid [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   env : MergeEnv c 2767 s t yp p n bl own ab σ tb st
   passE : PassE c p n yp es'
@@ -285,7 +285,7 @@ structure Mid [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n
 `xb = ab ++ bb`, `start_of(r)`'s block `bb` in R12, its length in R14): the merge is `none`;
 the objects hold some memory (the merged one before `ensure`; a failed event leaves the replayed one) and
 some run (its steps may be written); output `j` some out (its deltas may be half written). -/
-structure MergeFailed [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg)
+structure MergeFailed [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg)
     (n j : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own ab xb : List Region) (σ : RtState) (tb : Option GPowHdr)
     (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own xb σ tb st
@@ -300,14 +300,14 @@ structure MergeFailed [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : 
     ∃ r : Mem GPow × Run, ObjsHeld c σ tb st.data.dmem (r.1, r.2, w.2.2) (c.es0 ++ es') bl
 
 /-- **`4339`**: a failed check with `end`'s block live. -/
-abbrev FailA [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+abbrev FailA [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop :=
   MergeFailed c 4339 s t yp p n j es' bl own ab ab σ tb st
 
 /-- **`4332`**: a failed check with `end`'s and `start_of(r)`'s blocks live: `start_of`'s,
 `8 len` bytes at R12 (`len` in R14), the list `bb` (none for `len = 0`). -/
-structure FailB [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure FailB [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab bb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (st : MachineState) : Prop where
   failed : MergeFailed c 4332 s t yp p n j es' bl own ab (ab ++ bb) σ tb st

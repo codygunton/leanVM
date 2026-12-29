@@ -78,7 +78,7 @@ end
 variable [Host] {F : EvFix} {l : List Event} {m : Mem GPow} {g : Nat → BitVec 64} {st : MachineState} {a b : Nat}
 
 /-- **The covered cells' places**: each cell's address from its page's slot, and two cells apart. -/
-theorem EvM.places {A : Cut2} {xb : List Region} {mo : Mem GPow} {rest : List (Nat × Nat)} (hL : Layout F.c)
+theorem EvM.places [ObPin] {A : Cut2} {xb : List Region} {mo : Mem GPow} {rest : List (Nat × Nat)} (hL : Layout F.c)
     (h : EvM F A xb l m mo g st) (hrs : A.rs = Serial.baseRs ++ outR :: rest) (hmw : ∀ w ∈ memW, w ∈ A.words) :
     ∃ ad : Nat → BitVec 64, (∀ k < mo.used, WinW F.c st.data.dmem (g 45) (ad k) 32 ∧
       CellAt st.data.dmem (ad k) (mo.cells k) ∧ ∀ g' : Nat → BitVec 64, g' 65 = g 65 → ClAt k g' st.data.dmem →
@@ -99,7 +99,7 @@ theorem EvM.places {A : Cut2} {xb : List Region} {mo : Mem GPow} {rest : List (N
 
 /-- **The second cell's page** (`3220`), the first cell at `RCX + RDX`: to the comparison's cut, both cells in its
 windows. -/
-theorem EvS.page2 (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3220 .r8) l m g st) (ha : a < m.used)
+theorem EvS.page2 [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3220 .r8) l m g st) (ha : a < m.used)
     (hb : b < m.used) (hne : a ≠ b) (hg : PgAt b g)
     (hsi : reg st.data .rsi = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b)) {ga : Nat → BitVec 64}
     (e65 : ga 65 = g 65) (hca : ClAt a ga st.data.dmem) (h46 : ga 46 = reg st.data .rcx + reg st.data .rdx)
@@ -216,7 +216,7 @@ theorem EvS.page2 (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 32
 
 /-- **A link into the held frame**, from the first cell's page's slot: the next event with the same memory (`kL`), or
 the failure (`kF`). -/
-theorem heldL_step (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3209 .r8) (.link a b :: l) m g st)
+theorem heldL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3209 .r8) (.link a b :: l) m g st)
     (ha : a < m.used) (hb : b < 2 ^ 32) (hne : a ≠ b) (hs : EvAll F fun sk ↦ sk a ≠ sk b)
     (hg : PgAt a g) (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a))
     (h8 : reg st.data .r8 = g 65) (hk : EvLk m a b st.data) (hcur : EvCur F l.length st.data) {R : MachineState → Prop}

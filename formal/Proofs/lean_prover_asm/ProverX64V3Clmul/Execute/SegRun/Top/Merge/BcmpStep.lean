@@ -106,7 +106,7 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
 the live blocks without `b`): `Sofar.free`; the frame is above the callee's stack
 (`Sofar.free_frame`), the function's other blocks and the objects apart from `b`, the environments'
 and the kit's bytes off it (`XbOff`). -/
-theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
+theorem HeadB.free [ObPin] (hL : Layout c) {ab : List Region} {b : Region}
     (hH : HeadB c s t yp p n j es' bl own (ab ++ [b]) σ tb d)
     (hoff : ∀ q, InRange b.1 b.2 q → XbOff c tb q)
     (F : Frame c.rt σ σ' c.callStk (InRange b.1 b.2) (c.virt d) (c.virt d'))
@@ -268,7 +268,7 @@ theorem HeadB.free (hL : Layout c) {ab : List Region} {b : Region}
 passed (`StepsOk`, `StartOk`): it returns to `cSeedsIn` with `SeedsP`, `B` freed (`HeadB.free`).
 The callee writes its own stack, the runtime's memory and `B`: outer memory, off the template's
 regions. -/
-theorem bcmp_free (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
+theorem bcmp_free [ObPin] (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c it g) {st st1 : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp (BcmpP c s t yp p n j es' bl own tb lines)
       g st c.rel) (hst : StepsOk c p n j yp) (hok : StartOk c p n j yp) (h52 : g 52 ≠ 0#64)
@@ -403,7 +403,7 @@ theorem bcmp_free (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFram
 /-- **`wBcmp` from `cBcmp`** (`BcmpP`), the steps within `MAX_STEPS` (`StepsOk`): a result of
 `bcmp` other than zero reaches `cFailB` with `FailBP` (`kF`); zero, the seeds' check at `cSeedsIn`
 with `SeedsP` (`kS`), `start_of(r)`'s block freed (`bcmp_free`) if there is one. -/
-theorem bcmp_walk (hp : Placed code c.k) (hL : Layout c)
+theorem bcmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) (hst : StepsOk c p n j yp) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp (BcmpP c s t yp p n j es' bl own tb lines)
@@ -467,7 +467,7 @@ theorem bcmp_walk (hp : Placed code c.k) (hL : Layout c)
 null allocation (`hR`), reaches `4339` with `FailA` past `MAX_STEPS` (`kA`), `4332` with `FailB`
 when segment `j` does not stop where `b` starts (`kB`), or `cSeedsIn` with `SeedsP` (`kS`). The
 workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `MergeHead`'s caller. -/
-theorem mergeHead_toSeeds (hp : Placed code c.k) (hL : Layout c)
+theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hbc : BcmpSpec (c.S + WalkMem.walkFrame)) (hdk : DfKept) {st : MachineState}

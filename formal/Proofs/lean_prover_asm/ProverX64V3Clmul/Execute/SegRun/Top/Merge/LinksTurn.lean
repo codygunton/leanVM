@@ -119,25 +119,25 @@ structure Ok (d0 : DataMem) : Prop extends P.Ok0 d0 where
 
 /-- **The loop's state at directive `i`**: the `Vec`s of the items from `u` on not freed, `v` items' links moved, `k`
 items off the count. -/
-def At (d0 : DataMem) (i u v k : Nat) (st : MachineState) : Prop :=
+def At [ObPin] (d0 : DataMem) (i u v k : Nat) (st : MachineState) : Prop :=
   ∃ bl σ tb, P.St i bl σ tb (P.left u) (P.mem v) st ∧
     (∀ q, InRegions (P.left u) q → st.data.dmem.get? q = d0.get? q) ∧ P.Words st.data.dmem ∧
     LeftW P.c P.T k st.data.dmem
 
 /-- **At `2822`**, `v` items done. -/
-structure Head (d0 : DataMem) (v G j0 : Nat) (st : MachineState) : Prop where
+structure Head [ObPin] (d0 : DataMem) (v G j0 : Nat) (st : MachineState) : Prop where
   at' : P.At d0 2822 v v v st
   scan : LScan P.T P.ctrl (gh st.data []) G j0 v
 
 /-- **At `2829`**: the mask is empty, an item is left. -/
-structure Group (d0 : DataMem) (v G j0 : Nat) (st : MachineState) : Prop where
+structure Group [ObPin] (d0 : DataMem) (v G j0 : Nat) (st : MachineState) : Prop where
   at' : P.At d0 2829 v v v st
   scan : LScan P.T P.ctrl (gh st.data []) G j0 v
   lt : v < (lview P.T).fullList.length
   zero : (st.data.regs.get64 .r12).toNat % 2 ^ 16 = 0
 
 /-- **At `2848`**: item `v` is bucket `x`, its end in RAX; the iterator is past it, the count taken down. -/
-structure Item (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
+structure Item [ObPin] (d0 : DataMem) (v G j0 x : Nat) (st : MachineState) : Prop where
   at' : P.At d0 2848 v v (v + 1) st
   scan : LScan P.T P.ctrl (gh st.data []) G j0 (v + 1)
   item : (lview P.T).fullList[v]? = some x
@@ -201,7 +201,7 @@ variable {P : LoopP} {i i' u v k : Nat} {bl xb : List Region} {σ : RtState} {tb
   {mo : Mem GPow} {st st' : MachineState} {d0 d d' : DataMem} {R : MachineState → Prop} {G j0 : Nat}
 
 /-- The frame off the loop's words across such a leaf. -/
-theorem LoopP.St.off (h : P.St i bl σ tb xb mo st)
+theorem LoopP.St.off [ObPin] (h : P.St i bl σ tb xb mo st)
     (hs : SameOutside st.data.dmem d' (fun q ↦ InWords P.c loopW q ∨ InRange (P.c.R - 8#64) 8 q)) {o k : Nat}
     (hon : o + k ≤ 2448) (hav : OffW loopW o k) : AgreeAt st.data.dmem d' (P.c.R + BitVec.ofNat 64 o) k :=
   fun u hu ↦ hs _ fun hq ↦ hq.elim (frameW_off h.env.base.sofar loopW_below hon hav hu) fun hq ↦ by
@@ -220,7 +220,7 @@ theorem LoopP.Words.agree (h : P.Words d)
     WordAt.of_agree h.hi2 (hf (o := 680) (by decide) (by decide))⟩
 
 /-- **The state across a leaf that writes the loop's words.** -/
-theorem LoopP.At.wr (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0 i u v k st) (hat : P.c.At i' st')
+theorem LoopP.At.wr [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0 i u v k st) (hat : P.c.At i' st')
     (hdf : st'.data.df = st.data.df) (hk : Kept st.data.dmem st'.data.dmem)
     (hs : SameOutside st.data.dmem st'.data.dmem (fun q ↦ InWords P.c loopW q ∨ InRange (P.c.R - 8#64) 8 q)) {k' : Nat}
     (hw : LeftW P.c P.T k' st'.data.dmem) : P.At d0 i' u v k' st' := by
@@ -231,7 +231,7 @@ theorem LoopP.At.wr (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0 i u v k s
     hW.agree (hS.off hs), hw⟩
 
 /-- **What the templates ask of the machine.** -/
-theorem LoopP.St.facts (hL : Layout P.c) (h : P.St i bl σ tb xb mo st) :
+theorem LoopP.St.facts [ObPin] (hL : Layout P.c) (h : P.St i bl σ tb xb mo st) :
     ∃ (it mctrl : BitVec 64) (m : Nat), m < 2 ^ 64 ∧
       LkFacts P.c i σ (bl ++ P.own ++ (P.ab ++ xb)) tb it (slot P.ob P.j) mctrl m st := by
   have hE := h.env
@@ -252,7 +252,7 @@ theorem LoopP.St.facts (hL : Layout P.c) (h : P.St i bl σ tb xb mo st) :
     hE.objs.2.2.1, hh.ptr, wm, win_got hso hob h584, hS1, hS2⟩
 
 /-- The loop's state as `LinksLoop`'s. -/
-theorem LoopP.St.move (hP : P.Ok d0) (h : P.St i bl σ tb (P.left v) (P.mem v) st)
+theorem LoopP.St.move [ObPin] (hP : P.Ok d0) (h : P.St i bl σ tb (P.left v) (P.mem v) st)
     (hs : ∀ q, InRegions (P.left v) q → st.data.dmem.get? q = d0.get? q) :
     MoveAt P.c i P.s P.t P.yp P.p P.n P.j P.es' bl P.own P.ab σ tb d0 P.ctrl P.T P.lvh v st :=
   ⟨h.env, hP.passE, h.aEnd, h.held, h.next, fun q hq ↦ hq.elim (hs q) fun h0 ↦ absurd h0.1 hP.mask,
@@ -261,7 +261,7 @@ theorem LoopP.St.move (hP : P.Ok d0) (h : P.St i bl σ tb (P.left v) (P.mem v) s
 /-- **`free` of the block `b`**, one of the function's others: from the call (its leaf wrote only the return address,
 the
 state `h` at its memory) to the return. -/
-theorem LoopP.St.free (hL : Layout P.c) (hK : KitImage P.c) (hfree : FreeSpec P.c.rt (P.c.S + walkFrame))
+theorem LoopP.St.free [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (hfree : FreeSpec P.c.rt (P.c.S + walkFrame))
     {b : Region} {l1 l2 : List Region} (h : P.St i bl σ tb (l1 ++ b :: l2) mo st) {st1 : MachineState} {r : Nat}
     (hd : st1.data.dmem = st.data.dmem) (hdf : st1.data.df = false) (hrsp : rspOf st1.data = P.c.R - 8#64)
     (hrdi : reg st1.data .rdi = b.1) (hpc : st1.pc = Kraken.label! "free")
@@ -323,7 +323,7 @@ theorem LoopP.St.free (hL : Layout P.c) (hK : KitImage P.c) (hfree : FreeSpec P.
     hpost.1.1
 
 /-- **A call's leaf of the loop**: it writes the return address only; the state at the call's memory. -/
-theorem LoopP.St.atCall (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st) {st1 : MachineState}
+theorem LoopP.St.atCall [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl σ tb xb mo st) {st1 : MachineState}
     (hk : Kept st.data.dmem st1.data.dmem)
     (hs : SameOutside st.data.dmem st1.data.dmem (InRange (P.c.R - 8#64) 8)) :
     P.St i bl σ tb xb mo { st with data := { st.data with dmem := st1.data.dmem } } ∧
@@ -360,7 +360,7 @@ theorem left_taken {g : Nat → BitVec 64} (K : Cur c C rs o g m) (hm : Match (C
   rwa [show (96 : Nat) = 88 + 8 from rfl, frame_add] at h
 
 /-- **An item**, from a leaf that takes it: the iterator before it in the values `r12`, `rbx`, `r15`. -/
-theorem LoopP.At.item (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0 i v v v st) {it : Nat → BitVec 64}
+theorem LoopP.At.item [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0 i v v v st) {it : Nat → BitVec 64}
     (hS : LScan P.T P.ctrl it G j0 v) (hv : v < (lview P.T).fullList.length) (hnz : (it 70).toNat % 2 ^ 16 ≠ 0)
     (K : Cur P.c C rs o g st.data) {X E' F' : Sym} (hm : Match (C.envAt P.c.k g st.data) S st'.data)
     (hl : LeafN S [(.rax, ctzEnd E' X), (.r12, blsrS X), (.rbx, E'), (.r15, F')] takenS)
@@ -388,7 +388,7 @@ theorem LoopP.At.item (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0 i v v v
   rw [sub_apply64, show BitVec.ofNat 64 32 = 32#64 from rfl, BitVec.sub_add_cancel]
 
 /-- **The next group** (`2829`), to itself or an item. -/
-theorem LoopP.Group.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
+theorem LoopP.Group.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
     (h : P.Group d0 v G j0 st) (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kG : ∀ st', 16 * (G + 1) + 16 ≤ P.T.mask + 1 → P.Group d0 v (G + 1) 0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -446,7 +446,7 @@ theorem LoopP.Group.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitIma
     exact kI _ _ x st' hx
 
 /-- **Past the groups without a full bucket**, to the next item. -/
-theorem LoopP.Group.walk (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
+theorem LoopP.Group.walk [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
     (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (st : MachineState), P.T.mask < 16 * G + N → P.Group d0 v G j0 st →
       Eventually (step1 Host.exe) R st := by
@@ -458,7 +458,7 @@ theorem LoopP.Group.walk (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitIma
   | succ N ih => exact fun G j0 st hN h ↦ h.step hp hL hK hP kI fun st' _ h' ↦ ih (G + 1) 0 st' (by omega) h'
 
 /-- **The head** (`2822`): the next item (`kI`), or the table freed after the last (`kE`, `3022`). -/
-theorem LoopP.Head.step (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.Head.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (hfree : FreeSpec P.c.rt (P.c.S + walkFrame)) (hP : P.Ok d0) (h : P.Head d0 v G j0 st)
     (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kE : (lview P.T).fullList.length ≤ v → ∀ bl σ tb st', P.St 3022 bl σ tb [] (P.mem v) st' →

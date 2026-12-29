@@ -40,7 +40,7 @@ open ProverX64V3Clmul.Execute.SegWalk (AgreeAt)
 
 /-- **The state inside an event**: `EvAt` with the objects at memory `mo`, the model's equation still at `m` (a cell
 stored, its word's `spread` still to come; an error's memory), and with an error's blocks `xb` live beside. -/
-structure EvMid [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+structure EvMid [ObPin] [Host] (c : Ctx) (i : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (bl own ab xb : List Region) (σ : RtState)
     (tb : Option GPowHdr) (l : List Event) (m mo : Mem GPow) (st : MachineState) : Prop where
   env : MergeEnv c i s t yp p n bl own (ab ++ xb) σ tb st
@@ -71,7 +71,7 @@ variable [Host] {c : Ctx} {i i' : Nat} {s t yp : WalkState GPow} {p : Prediction
   {tb tb' : Option GPowHdr} {l l' : List Event} {m m' mo mo' : Mem GPow} {st st' : MachineState} {d d' : DataMem}
 
 /-- **`EvAt` is the state inside an event** with the objects at the model's memory and no error's block. -/
-theorem evMid_iff : EvMid c i s t yp p n j es' bl own ab [] σ tb l m m st ↔
+theorem evMid_iff [ObPin] : EvMid c i s t yp p n j es' bl own ab [] σ tb l m m st ↔
     EvAt c i s t yp p n j es' bl own ab σ tb l m st := by
   constructor
   · intro h
@@ -80,7 +80,7 @@ theorem evMid_iff : EvMid c i s t yp p n j es' bl own ab [] σ tb l m m st ↔
     exact ⟨by simpa only [List.append_nil] using h.env, h.passE, h.kitOff, h.aEnd, h.held, h.next, h.room, h.model⟩
 
 /-- **The state inside an event at another directive**, memory the same. -/
-theorem EvMid.atPc (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
+theorem EvMid.atPc [ObPin] (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
     (hd : st'.data.dmem = st.data.dmem) (hb : Base c i' σ (bl ++ own ++ (ab ++ xb)) tb st') :
     EvMid c i' s t yp p n j es' bl own ab xb σ tb l m mo st' where
   env := h.env.atPc hd hb
@@ -94,7 +94,7 @@ theorem EvMid.atPc (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
 
 /-- **The state inside an event at new memory**, the events `l'` left on the model's memory `m'`, the objects at
 `mo'`: the model's step (`hstep`) and the objects there (`hO`) given. -/
-theorem EvMid.move (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
+theorem EvMid.move [ObPin] (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
     (hE : MergeEnv c i' s t yp p n bl' own (ab ++ xb) σ' tb' st') (hf : FrameE c st.data.dmem st'.data.dmem)
     (hr : AgreeAt st.data.dmem st'.data.dmem (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own ++ (ab ++ xb) → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q)
@@ -125,7 +125,7 @@ theorem EvMid.move (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
 
 /-- **The state inside an event after writes of the frame's scratch words**: memory kept mapped, the same off the
 call's stack (`hag`: its return address too), the frame the same off the scratch words. -/
-theorem EvMid.frame (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
+theorem EvMid.frame [ObPin] (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st)
     (hk : Kept st.data.dmem st'.data.dmem)
     (hag : ∀ q, ¬ scratch c.m0 (c.S + segRunFrame) q → st'.data.dmem.get? q = st.data.dmem.get? q)
     (hf : FrameE c st.data.dmem st'.data.dmem) (hb : Base c i' σ (bl ++ own ++ (ab ++ xb)) tb st') :
@@ -191,7 +191,7 @@ theorem leaf_off {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
 /-- **The state inside an event after a leaf that writes scratch words only** (`scrLim`: the frame's, and the slot of
 a call's return address), at the leaf's memory and the cut's directive: a cut after the leaf takes it by `EvAt.atPc`,
 a call by `EvAt.split`, whose memory at the call it is. -/
-theorem EvMid.leaf (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st) {A : Cut2}
+theorem EvMid.leaf [ObPin] (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel)
     (h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456)) {S : SState}
@@ -216,7 +216,7 @@ theorem EvMid.leaf (hL : Layout c) (h : EvMid c i s t yp p n j es' bl own ab xb 
 /-- **The events' state after a leaf that writes scratch words only** (`scrLim`: the frame's, and the slot of a call's
 return address), at the leaf's memory and the cut's directive: a cut after the leaf takes it by `EvAt.atPc`, a call by
 `EvAt.split`, whose memory at the call it is. -/
-theorem EvAt.leaf (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) {A : Cut2}
+theorem EvAt.leaf [ObPin] (hL : Layout c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH A P g st c.rel)
     (h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456)) {S : SState}
@@ -267,7 +267,7 @@ theorem MemBack.ofCell (hL : Layout c) {hm : MemHdrs} {x : Mem GPow} {rest : Lis
 /-- **The state inside an event as the `Mem` and the rest**: the `Mem`'s headers `hm`, the other objects' blocks `rs`;
 after whatever leaves the `Mem` at `m'` (`MemBack`), the state with the events `l'` left, the model's step (`hstep`)
 and `Base` given. -/
-theorem EvMid.split (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st) :
+theorem EvMid.split [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n j es' bl own ab xb σ tb l m mo st) :
     ∃ (hm : MemHdrs) (rs : List Region), bl = hm.blocks (gless mo) ++ rs ∧ (∀ b ∈ rs, b ∉ hm.blocks (gless mo)) ∧
       MemHeld σ st.data.dmem c.ma hm (gless mo) tb ∧
       (hm.t.mask = 0 → Apart hm.ctrl 16 (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame))
@@ -327,7 +327,7 @@ theorem EvMid.split (hL : Layout c) (hK : KitImage c) (h : EvMid c i s t yp p n 
 /-- **The events' state as the `Mem` and the rest**: the `Mem`'s headers `hm`, the other objects' blocks `rs`; after
 whatever leaves the `Mem` at `m'` (`MemBack`), the state with the events `l'` left, the model's step (`hstep`) and
 `Base` given. -/
-theorem EvAt.split (hL : Layout c) (hK : KitImage c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) :
+theorem EvAt.split [ObPin] (hL : Layout c) (hK : KitImage c) (h : EvAt c i s t yp p n j es' bl own ab σ tb l m st) :
     ∃ (hm : MemHdrs) (rs : List Region), bl = hm.blocks (gless m) ++ rs ∧ (∀ b ∈ rs, b ∉ hm.blocks (gless m)) ∧
       MemHeld σ st.data.dmem c.ma hm (gless m) tb ∧
       (hm.t.mask = 0 → Apart hm.ctrl 16 (rspOf c.m0 - BitVec.ofNat 64 (c.S + segRunFrame))

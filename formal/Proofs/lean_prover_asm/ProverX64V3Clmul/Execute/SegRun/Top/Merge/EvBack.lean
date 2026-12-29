@@ -183,7 +183,7 @@ theorem MergeEnv.callBack (hL : Layout c) (hE : MergeEnv c i s t yp p n (hm.bloc
 /-- **The state inside an event as the `Mem` and the rest**: the `Mem`'s headers `hm`, the other objects' blocks `rs`;
 and the state after a call on the `Mem` (`CallBack`'s parts), an error's blocks `eb` beside, at the memory `mo'` the
 callee left. -/
-theorem EvMid.callSplit (hL : Layout c) (hK : KitImage c)
+theorem EvMid.callSplit [ObPin] (hL : Layout c) (hK : KitImage c)
     (h : EvMid c i s t yp p n j es' bl own ab [] σ tb l mc mo st) :
     ∃ (hm : MemHdrs) (rs : List Region), bl = hm.blocks (gless mo) ++ rs ∧
       MemHeld σ st.data.dmem c.ma hm (gless mo) tb ∧
