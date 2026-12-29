@@ -53,7 +53,8 @@ variable [Host] {k S : Nat} {m0 : MachineData}
 variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From the reversal to the return**, under `tr`. -/
-theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64}
+theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hpre : ClmulPre S m0) (hS : 48 ≤ S)
+    (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 NoOut NoH rev (PRev S m0) g st) (hin : rev.In Rd Wr g) :
     Eventually tr
       (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ClmulPost S m0 st.data) st := by
@@ -79,7 +80,8 @@ theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hpre
     rw [Lin.or_apply, Lin.and_apply, show reg m0 .rdi = m0.regs.get64 .rdi from rfl,
       show reg m0 .rsi = m0.regs.get64 .rsi from rfl, ← h5, ← h4]
     exact hlow
-  · rw [show reg st'.data .rdx = st'.data.regs.get64 .rdx from rfl, hm.regs .rdx _ rdx_ret, ← eval_fuse env, Lin.eval_eq_of_check high_check env]
+  · rw [show reg st'.data .rdx = st'.data.regs.get64 .rdx from rfl, hm.regs .rdx _ rdx_ret, ← eval_fuse env,
+        Lin.eval_eq_of_check high_check env]
     show BinOp.apply .shr .W64 ((Lin.revS _).eval env) (BitVec.ofNat 64 1) = _
     rw [Lin.shr_apply _ (show 1 < 64 by decide), Lin.eval_revS, Lin.eval_clmulLowS]
     show (NativeRustcVm.Field.clmulLow (g 34) (g 33)).reverse >>> 1 = _
