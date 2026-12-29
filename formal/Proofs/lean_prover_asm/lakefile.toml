@@ -67,6 +67,7 @@ defaultTargets = [
   "ProverX64V3ClmulMle",
   "ProverX64V3ClmulKeccakGkr",
   "ProverAsmWitnessX64",
+  "ProverX64V3ClmulHints",
   "ProverX64V3ClmulShim",
   "ProverX64V3ClmulDropGlue",
   "ProverAsmContractWhir",
@@ -755,6 +756,12 @@ globs = ["ProverX64V3Clmul.KeccakGkr.+"]
 name = "ProverAsmWitnessX64"
 roots = []
 globs = ["ProverAsm.Witness.X64.+"]
+
+# The memory of the executor's discrete-logarithm table (`bounded_dlog`'s `TABLE`) on the `x86v3clmul` prover pin.
+[[lean_lib]]
+name = "ProverX64V3ClmulHints"
+roots = []
+globs = ["ProverX64V3Clmul.Hints.+"]
 
 # The shim's `leanvm_prover_prove` entry on its callees' contracts: the walk of its machine code.
 [[lean_lib]]
