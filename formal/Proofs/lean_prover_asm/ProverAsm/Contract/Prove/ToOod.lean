@@ -24,6 +24,7 @@ open ProverAsm.Commit.X64.Absorb (CodePlaced)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Execution Blocks Callees)
+open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Shim.ProveExec (hF LayoutPre headRepr_run)
 open LeanVM LeanVM.Prover
 
@@ -35,6 +36,7 @@ variable [Host] {rt : Runtime} {S T k : Nat} {pool wp cell tb : BitVec 64} {sc :
   {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {x : ProverAsm.Statement.Input}
   {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
   {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ : RtState} {mx : MachineData}
+  {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`prove_execution` from its entry to the end of `ood_sample` (3748), from a warm state `m₀`.** The pool, `TOPOLOGY`
 and `TABLES` are ready at `m₀` (`WarmBase`), and nothing dispatched since (`h`). `prove_execution_to_ood_shared` gives
@@ -48,7 +50,7 @@ theorem prove_execution_to_ood_warm (hP : CodePlaced commitCode)
     (hT : GPowTablesAt σ₀ m₀.dmem) (hb : TablesBuilt m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
     (hc : CommitLink) (hbl : BuildLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
@@ -64,7 +66,7 @@ theorem prove_execution_to_ood_warm (hP : CodePlaced commitCode)
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨-, -, hprog, -, -, -, -, hpi, hρ, h1, h4, hobj⟩ := h.1.1
-  refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hSl hlo (headRepr_run Block) hbuild
+  refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hlo (headRepr_run Block) hbuild
     ⟨hargs_of_run W hP0 hla hT hb hbl h hL hC hrun, fun d σ1 m1 a σ2 lines' m2 h1' hk hB hE hH hh ↦
       at2656_of_build (by omega) W.image W.tbs hc hw h1' hk hB hE hH hh hprog hpi
         (fun r hr ↦ ⟨(hM r hr).1, ?_⟩) (hρ ▸ ⟨h1, h4⟩)⟩ hR hSw hS hbc h hL hM
@@ -92,7 +94,7 @@ theorem prove_execution_to_ood_shared
     (hb : TablesBuilt mx.dmem) (hP : CodePlaced commitCode)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (hbuild : ∀ T pool wp sc, BuildStage rt (S + 8) T k pool wp cell tb sc)
     (hc : CommitLink) (hbl : BuildLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
@@ -107,7 +109,7 @@ theorem prove_execution_to_ood_shared
         ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨T, pool, wp, sc, hW, hT, hpre⟩ := warmBase_shared h himg hZ hu hwarm
   exact ⟨T, pool, wp, sc, hW, prove_execution_to_ood_warm (C := C) hP hW (hP0 T pool wp sc hW.poolReady) hT hb
-    hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hSl hlo (hbuild T pool wp sc) hc hbl hw hR hSw hS hbc hpre hL hM hC hrun⟩
+    hpre.1.1.1.2.2.1 hp hp2 hdk hSf hfree hlo (hbuild T pool wp sc) hc hbl hw hR hSw hS hbc hpre hL hM hC hrun⟩
 
 end
 

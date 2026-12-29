@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Prove.LayoutCut
+public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Contract.Prove.CommitSizes
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Commit.X64.Ood.Entry.Chain
@@ -18,7 +18,7 @@ process's first call is NOT covered.
 | directives | stage | what is used |
 | --- | --- | --- |
 | 0 to 69 | the head | `prove_head`, `At69.layoutPre` |
-| 69 to 118 | `layout_of`, the stack's size | `front_cut`, from `layout_cut` (`LayoutCut.lean`) |
+| 69 to 118 | `layout_of`, the stack's size | `front_cut`, from `layout_cut` and `layoutOf_placed` |
 | 118 to 2656 | `layout::build` | the premise `BuildStage` |
 | 2656 to 3748 | the trace's drop to `ood_sample` | `commit_chain` |
 
@@ -46,6 +46,7 @@ open ProverAsm.Contract.Transcript (announced announcedBytes sizesOf)
 open ProverAsm.Commit.X64.Keep (ImageSource commitCode jobStack commitStack)
 open ProverAsm.Commit.X64.Absorb (CodePlaced)
 open ProverX64V3Clmul.Shim (EntryHyp frameSize)
+open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre HeadRepr prove_head headPre_of)
 open ProverAsm.Model.End (HeapBlock)
 open LeanVM.Prover LeanVM.Protocol LeanVM.Parameters
@@ -275,6 +276,7 @@ variable {Trace Block : Type} {PR : ProverAsm.Model.End.ProgramRepr}
   {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
   {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Trace Block)} {ks : ProverAsm.Model.Orch.Blocks}
   {ρ : Nat} {σ : RtState} {mx : MachineData}
+  {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **The error exits before the build**: the return of a run with unconstrained reads; or directive 112, on the path
 that returns `WitnessOutOfRange`, with `H` held. -/
@@ -291,7 +293,7 @@ def FrontErr (H : HoldSet) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.En
 the head's: `hu` and `hA` are what `prove_head` gives at 69. -/
 theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
-    (hX : HeadRepr XR) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
+    (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
       mx)
@@ -335,8 +337,8 @@ theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
   have hH' := hH.add (E := InRegions (lateObjs mx)) (fun q hq ↦ hole_isSome hhole (hmap q hq)) hmap
     (fun q hq ↦ (hobj q hq).1) (fun q ⟨r, hr, hq⟩ ↦ ((hM r hr).2.2 q hq).1) (fun q hq ↦ (hobj q hq).2.1)
     fun l hl i hi ⟨r, hr, hq⟩ ↦ (hM r hr).2.1 l hl i hi hq
-  refine (layout_cut hp hSl hlo hh hA (hA.layoutPre hh hL) hH' (W.holdsLayout.add hH.same) (W.holdsFormat.add hH.same)
-    fun o ho q hq hf ↦ ?_).mono fun st hs ↦ ?_
+  refine (layout_cut hp (Nat.le_refl _) (layoutOf_placed hlo) hh hA (hA.layoutPre hh hL) hH'
+    (W.holdsLayout.add hH.same) (W.holdsFormat.add hH.same) fun o ho q hq hf ↦ ?_).mono fun st hs ↦ ?_
   · simp only [cutObjs, List.mem_cons, List.not_mem_nil, or_false] at ho
     obtain ⟨i, hi, rfl⟩ := range_offset hq
     rcases ho with rfl | rfl | rfl <;> dsimp only at hi hf
@@ -384,8 +386,8 @@ theorem front_cut (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
 theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hT : GPowTablesAt σ₀ m₀.dmem)
     (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR) (hSl : Sl ≤ S)
-    (hlo : LayoutOfFormatSpec rt Sl)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hX : HeadRepr XR)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
       mx)
@@ -401,7 +403,7 @@ theorem front_run (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cel
   swap
   · exact .done _ (.inr (.inl (.inl hs)))
   obtain rfl : pc = _ := hpc
-  exact (front_cut W hT hla hp hX hSl hlo h hL hM hu hA).mono fun st hs ↦
+  exact (front_cut W hT hla hp hX hlo h hL hM hu hA).mono fun st hs ↦
     hs.imp (fun ⟨hpc, σ1, h1⟩ ↦ ⟨hpc, d, σ1, h1⟩) (Or.imp_left fun ⟨hpc, he⟩ ↦ .inr ⟨hpc, d, hA, he⟩)
 
 /-! ## The whole -/
@@ -416,8 +418,8 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
     (hT : GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfFormatSpec rt Sl) (hX : HeadRepr XR)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (hX : HeadRepr XR)
     {iv pi : Digest256}
     {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
@@ -432,7 +434,7 @@ theorem prove_execution_to_build (W : WarmBase σ₀ m₀ tb off n unit R buf ca
         HeldTo m₀ (S + 8) σ2 T { sc with lines := lines } st.data) ∨
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (front_run (C := C) W hT hla hp hp2 hdk hSf hfree hX hSl hlo h hL hM) fun st hs ↦ ?_
+  refine Eventually.bind (front_run (C := C) W hT hla hp hp2 hdk hSf hfree hX hlo h hL hM) fun st hs ↦ ?_
   rcases hs with ⟨hpc, d, σ1, h1⟩ | hs
   swap
   · exact .done _ (.inr hs)
@@ -458,8 +460,8 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
     (hT : GPowTablesAt σ₀ m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {k2 Sf Sl S0 Sw : Nat}
     (hp2 : Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k2) (hdk : NativeRustcX64.DfKept)
-    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (hSl : Sl ≤ S)
-    (hlo : LayoutOfFormatSpec rt Sl) (hX : HeadRepr XR)
+    (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
+    (hlo : LayoutCall rt S Sl szs secs sp sq sv) (hX : HeadRepr XR)
     {iv pi : Digest256}
     {Known : MachineData → RtState → MachineData → BuildArgs → Prop}
     (hbuild : BuildStage rt (S + 8) T k pool wp cell tb sc)
@@ -474,7 +476,7 @@ theorem prove_execution_to_ood (hP : CodePlaced commitCode) (W : WarmBase σ₀ 
       (st.pc = Host.addrOf (k + 3748) ∧ AtOod rt (S + 8) T pool wp cell sc iv pi st.data) ∨
       FrontErr (warmHold σ₀ tb T pool wp sc m₀.dmem) C rt S k σ x program e ks ebl kbl ρ mx st ∨ AtStop st)
       ⟨mx, Host.addrOf k⟩ := by
-  refine Eventually.bind (prove_execution_to_build (C := C) W hT hla hp hp2 hdk hSf hfree hSl hlo hX hbuild links h
+  refine Eventually.bind (prove_execution_to_build (C := C) W hT hla hp hp2 hdk hSf hfree hlo hX hbuild links h
     hL hM)
     fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ2, lines, msg, p, len, w, hA, hH⟩ | hs
