@@ -20,7 +20,7 @@ set_option Elab.async false
 
 public section
 
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sd Sr Sm : Nat} {σ0 : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
     {cd kc km κ : Nat}
@@ -30,7 +30,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd Sr Sm : Nat} {
 `2^κ` cells and every thread count. -/
 theorem back_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
-    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPreAt .none rt S σ0 T pool wp
+    (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPreAt .none rt₀ S σ0 T pool wp
     cell tb sc
     proveBuildLoc a m0)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hSd480 : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)

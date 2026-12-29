@@ -75,7 +75,7 @@ theorem zeroC_false {env : Env} {j : Nat} (h : (zeroC j).eval env = false) : env
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
@@ -115,7 +115,7 @@ omit [Host] in
 theorem cB_aliases (n : Nat) : (cB n).aliases = aliasD ++ [] := rfl
 
 /-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
-theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
@@ -153,7 +153,8 @@ theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       set e : EdgeB := { B := cM1b n }
       have hg' : gOf (σB e lf.S) ((cM1 n).envAt k g st.data) = g := σIs_nil hσ _
       obtain ⟨-, hD, σ, hr, hbuf, hx⟩ := id hA.p
-      obtain ⟨hP1, hkb, hk1⟩ := runB_walk h hS8 hA (cM1_rs n) (cM1_dirty n) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
+      obtain ⟨hP1, hkb, hk1⟩ := runB_walk h hS8 hA (cM1_rs n) (cM1_dirty n) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm
+          (writes_of_edgeOk2 hok)
       have hblk : Blk σs m0 (gbOf g) (g 166, 96) σ st1.data ∧ ∀ y ∈ LU a g 27, 0 < y.2 → y ≠ (g 166, 96) := by
         rcases hx.2.2.2.2.2.1 with h0 | ⟨hb1, hn1⟩
         · exact absurd h0 hne
@@ -237,7 +238,7 @@ theorem pl_lt {d : DataMem} {b : BitVec 64} (hpl : PlAt a m0 b a.layout.placemen
   exact ⟨h.2.1.1, h.2.2.1⟩
 
 /-- **The first pair** (`cM1b n`): `(n, p)` written in the block, capacity `4`, length `1`, on to `cB (n + 1)`. -/
-theorem cM1b_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM1b_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1b n) (tgtM1b n) (fM1b n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st) :

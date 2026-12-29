@@ -89,7 +89,8 @@ theorem σIs_gOf {σ l : List (Nat × Sym)} (h : σIs σ l = true) (env : Env) (
         rfl
 
 /-- An edge's ghosts below its new ones, from `n` on, are the source's. -/
-theorem g_low (n : Nat) {σ l : List (Nat × Sym)} {env : Env} (hσ : σIs σ l = true) (hl : (l.all fun q => decide (n ≤ q.1)) = true) :
+theorem g_low (n : Nat) {σ l : List (Nat × Sym)} {env : Env} (hσ : σIs σ l = true) (hl : (l.all fun q => decide
+    (n ≤ q.1)) = true) :
     ∀ j < n, gOf σ env j = env.vars j := fun j hj => by
   rw [σIs_gOf hσ env j]
   cases hq : l.lookup j with
@@ -99,7 +100,8 @@ theorem g_low (n : Nat) {σ l : List (Nat × Sym)} {env : Env} (hσ : σIs σ l 
     exact absurd this (by show ¬ n ≤ j; omega)
 
 omit [Kraken.Labels] in
-theorem ult_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (BitVec.ofNat 64 x).ult (BitVec.ofNat 64 y) = decide (x < y) := by
+theorem ult_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (BitVec.ofNat 64 x).ult
+    (BitVec.ofNat 64 y) = decide (x < y) := by
   simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
 /-- `σIs σ []`: the ghosts kept. -/
@@ -111,7 +113,8 @@ end
 /-! ## A walk -/
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
+variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel
+    : Option (BitVec 64 → Prop)}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A walk of the placements** whose leaves pass `leafOkB` and `f` (`walkOkBG`). -/
@@ -171,19 +174,23 @@ theorem edge_parts {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} {i : Nat}
   · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
 /-- The writes of a walk whose leaf is an edge. -/
-theorem edge_writes {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} {i : Nat} {e : EdgeB} {l : List (Nat × Sym)} {n : Nat}
-    (htgt : tgt i = some e) (hl : leafOkB A tgt (limS2 A) lf = true) (hE : edgeTo A tgt lf i l n = true) (hst : stopSites.contains i = false) :
+theorem edge_writes {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} {i : Nat} {e : EdgeB} {l : List
+    (Nat × Sym)} {n : Nat}
+    (htgt : tgt i = some e) (hl : leafOkB A tgt (limS2 A) lf = true) (hE : edgeTo A tgt lf i l n = true)
+        (hst : stopSites.contains i = false) :
     writesWithin lf.S (limS2 A) = true := writes_of_edgeOk2 (edge_parts htgt hl hE hst).2.2.2.1
 
 /-! ## Addresses -/
 
-theorem off_back (b : BitVec 64) {x y : Nat} (h : y ≤ x) : b + BitVec.ofNat 64 x - BitVec.ofNat 64 y = b + BitVec.ofNat 64 (x - y) := by
+theorem off_back (b : BitVec 64) {x y : Nat} (h : y ≤ x) : b + BitVec.ofNat 64 x - BitVec.ofNat 64 y = b + BitVec.ofNat
+    64 (x - y) := by
   rw [← Nat.sub_add_cancel h, ← addr_add, BitVec.add_sub_cancel, Nat.sub_add_cancel h]
 
 theorem ofNat_sub {x y : Nat} (h : y ≤ x) : BitVec.ofNat 64 x - BitVec.ofNat 64 y = BitVec.ofNat 64 (x - y) := by
   rw [← Nat.sub_add_cancel h, BitVec.ofNat_add, BitVec.add_sub_cancel, Nat.sub_add_cancel h]
 
-theorem ofNat_back {x y : Nat} (h : y ≤ x) (hy : y < 2 ^ 64) : BitVec.ofNat 64 x + BitVec.ofNat 64 (2 ^ 64 - y) = BitVec.ofNat 64 (x - y) := by
+theorem ofNat_back {x y : Nat} (h : y ≤ x) (hy : y < 2 ^ 64) : BitVec.ofNat 64 x + BitVec.ofNat 64
+    (2 ^ 64 - y) = BitVec.ofNat 64 (x - y) := by
   rw [← BitVec.ofNat_add, show x + (2 ^ 64 - y) = (x - y) + 2 ^ 64 by omega, BitVec.ofNat_add]
   simp
 
@@ -195,13 +202,13 @@ theorem ofNat_inj {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : BitVec.ofNat
 /-! ## The placements at a cut -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The placements at a cut of the placements**: the start's, at `g 40`. -/
-theorem plAt_now (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem plAt_now (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) : PlAt a m0 (g 40) a.layout.placements st.data.dmem :=
     by
   obtain ⟨⟨hB, -⟩, -, σ, P, -⟩ := id hA.p

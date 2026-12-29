@@ -104,7 +104,8 @@ theorem bytes_eval [Kraken.Labels] {E : Env} {n w t : Nat} (h2 : E.vars 276 = Bi
   · rw [decide_eq_false hx, ite_eq_right Bool.false_ne_true, Nat.min_eq_right (Nat.le_of_not_lt hx)]
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb
+    : BitVec
     64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
@@ -143,7 +144,7 @@ theorem gOf_same [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {E : Env} (h
   · exact gOf_some h
 
 /-- `bytecode_count`'s length, as the inline loop reads it. -/
-theorem count_eval (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem count_eval (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {m : Nat}
     (hA : AtT cd m0 c2693 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st) :
     (Sym.load 1 264 8).eval (c2693.envAt cd g st.data) = BitVec.ofNat 64 a.bytecodeCount.size := by
@@ -156,7 +157,7 @@ theorem count_eval (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
   exact e2
 
 /-- **A task's chunk** (2693 to 2743). -/
-theorem head_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem head_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w t g st) :
@@ -222,14 +223,14 @@ theorem head_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp
 
 omit [Host] in
 /-- `bytecode_count`'s pointer. -/
-theorem bc_ptr [Kraken.Labels] (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem bc_ptr [Kraken.Labels] (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     ∃ p : BitVec 64, UsizeAt m0.dmem (off (off (proveBuildLoc.exec m0) 56) 200) p.toNat := by
   obtain ⟨-, -, -, -, -, ⟨-, -, -, -, -, -, ⟨p, ⟨cap, -, c1, -⟩, -⟩, -⟩, -⟩ := h.args.1
   rw [off_off] at c1
   exact ⟨p, c1⟩
 
 /-- **To task `t`'s first slot** (2743 to 2745). -/
-theorem slot0_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem slot0_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Mid5 rt S σ0 T pool wp cell sc a cd tb m0
     g0 dS wins b l σ ba w t st) :
@@ -264,7 +265,7 @@ theorem slot0_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool w
     v86, v89, v90⟩
 
 /-- The slot's count, as the loop reads it. -/
-theorem slot_count (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem slot_count (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {m : Nat}
     (hA : AtT cd m0 c2745 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m) g st)
     (h85 : g 285 = BitVec.ofNat 64 i) (hi : i < lenOf wins 4) :
@@ -292,7 +293,7 @@ theorem slot_count (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuil
   exact b3 i hb
 
 /-- **A slot is written** (2745 to 2756). -/
-theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Slot5 rt S σ0 T pool wp cell sc a cd tb
     m0
@@ -389,7 +390,7 @@ theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp
       (k _ (by decide)).trans h86⟩
 
 /-- **After a slot** (2756): the next slot, the next task, or the end. -/
-theorem next5_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem next5_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote5 rt S σ0 T pool wp cell sc a cd tb
     m0
@@ -493,7 +494,7 @@ theorem next5_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool w
         rw [H1.off8, ← BitVec.ofNat_add, Nat.mul_succ, Nat.add_comm]
 
 /-- **The inline loop from a slot on.** -/
-theorem slots_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem slots_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : ∀ (k t j : Nat) {st : MachineState},
     lenOf wins 4 ≤ w * t + j + k →
@@ -517,7 +518,7 @@ theorem slots_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp
     · exact .done _ h2
 
 /-- **The inline loop writes all slots.** -/
-theorem loop5_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop5_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {g : Nat → BitVec 64}
     (H : Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w 0 g st) :
@@ -527,7 +528,7 @@ theorem loop5_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp
   exact (slot0_step hp h hS8 C h3).bind fun s4 h4 ↦ slots_run hp h hS8 C _ 0 0 (Nat.le_add_left _ _) h4
 
 /-- **S5 with the inline path of D5** (2382): to the end with all slots written, or to the publication. -/
-theorem s5_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem s5_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} (hA : AtT cd m0 c2382 P g st)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :

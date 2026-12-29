@@ -49,7 +49,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+    64}
     {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
@@ -57,7 +58,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Op
   {b : Bufs} {ba : BufAddrs} {wins wins' : Array Win}
 
 /-- **What S3's walks write.** -/
-theorem inLim3 (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
+theorem inLim3 (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)
     (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hq : InLim (A.envAt k g st.data) lim3 q) :
     Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ InRange (g 173) (16 * nCols) q := by
@@ -78,7 +79,7 @@ theorem inLim3 (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc 
 
 /-- **From a cut to a leaf**, the windows changed as the leaf says: column `c`'s two words are `f c`, those of `wins'`,
 or were not written and `wins'` has the window of `wins`. -/
-theorem wins_edge (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem wins_edge (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)
     (hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)

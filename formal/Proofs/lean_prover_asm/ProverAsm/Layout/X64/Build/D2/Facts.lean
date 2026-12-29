@@ -46,7 +46,8 @@ end
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec
+    64}
     {sc : Scratches}
     {a : BuildArgs} {k : Nat}
   {tb it : BitVec 64} {m0 : MachineData} {g g' : Nat → BitVec 64} {d d' : MachineData} {J J' : Nat}
@@ -62,7 +63,7 @@ theorem pe_set91 {x : BitVec 64} (hP : PEAt cold rt S σ0 T pool wp cell sc a k 
     fun j hj ↦ by rw [setG_ne (by rintro rfl; revert hj; decide)]; exact c9 j hj⟩, wins, placed, h1, h2, h3, σ, ba,
     P, ⟨x1, x2, x3, x4, x5, x6, x7⟩⟩
 
-theorem Tail.of_PE (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem Tail.of_PE (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hP : PEAt cold rt S σ0 T pool wp
     cell sc a k
     tb it m0 g d) (h91 : g 91 = pubW m0) :
@@ -73,7 +74,8 @@ theorem Tail.of_PE (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **With all of the rest zeroed** the memory holds `splitStack`'s buffers. -/
-theorem Tail.done (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : Tail cold rt S σ0 T pool wp
+theorem Tail.done (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (H : Tail cold rt S σ0 T pool wp
     cell sc a k
     tb it m0 J g d)
     (hJ : (g 183).toNat ≤ J) : PSk cold rt S σ0 T pool wp cell sc a k tb it m0 g d := by

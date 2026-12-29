@@ -48,7 +48,7 @@ the runtime `σ` before the setup is the one of the cut's facts. -/
 def Cold2 [Host] (rt : Runtime) (Si S : Nat) (σ0 : RtState) (n : Nat) (pool wp cell : BitVec 64) (tb : BitVec 64)
     (off : Nat)
     (line : BitVec 64 × Nat) (a : BuildArgs) (k : Nat) (m0 : MachineData) (e : MachineState) : Prop :=
-  e.pc = Host.addrOf (k + 1069) ∧ ∃ g d σ m σ' p wp', 0 < (g 183).toNat ∧
+  e.pc = Host.addrOf (k + 1069) ∧ 2 ≤ n ∧ ∃ g d σ m σ' p wp', 0 < (g 183).toNat ∧
     AtT k m0 c1066 (TailOn (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a k tb
         (tb + addrOf inTaskDtpoffLabel) m0 σ 0) g d ∧
     ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) d.data m e.data σ' p wp'
@@ -96,7 +96,7 @@ theorem d2_cold (hp : Placed code k) (hup : PoolUpAt rt Si tb off (PlAt tb off))
         (rsp_cut hB rfl rfl) H.base.base.1).mono fun e he ↦ ?_
     rcases he with he | ⟨hpc, m, σ', p, wp', E⟩
     · exact .inr (.inl he.1)
-    · exact .inr (.inr ⟨hpc, g1, s, σ, m, σ', p, wp', h0, hB.imp H, E⟩)
+    · exact .inr (.inr ⟨hpc, hn, g1, s, σ, m, σ', p, wp', h0, hB.imp H, E⟩)
   · exact .done _ (.inl hs)
 
 end

@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.WalkFast
-public import ProverAsm.Layout.X64.Build.CallFast
+public import Elf.X64.Sym.Cfg.CallFast
 
 /-!
 # `split_stack`'s allocations (S2): `walkOkS`'s form for the kernel

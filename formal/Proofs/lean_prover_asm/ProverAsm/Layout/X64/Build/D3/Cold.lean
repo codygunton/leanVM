@@ -96,7 +96,7 @@ theorem d3_cold (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
   rcases hd with hx | ⟨σ1, l1, E⟩ | ⟨-, hT⟩
   · exact .done _ (.inl hx)
   · exact .done _ (.inr (.inl ⟨g, s, L, σ, σ1, l1, F, E⟩))
-  · obtain ⟨hpc, hn, perf, eff, H, P, -⟩ := id hT
+  · obtain ⟨hpc, hn, perf, eff, -, H, P, -⟩ := id hT
     refine (cold_pool hp coldOk3 hup hl hi hc h hn hlt h8 hSi P hpc H.rsp (H.df.trans h3.df)).mono fun e he ↦ ?_
     rcases he with he | ⟨hpc', m, σ', p, wp', E⟩
     · exact .inr (.inr (.inl he.1))

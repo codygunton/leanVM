@@ -25,7 +25,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64} {sc
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64}
+    {sc
     : Scratches}
     {a : BuildArgs} {k : Nat}
   {tb : BitVec 64} {m0 : MachineData} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -40,7 +41,7 @@ abbrev TailT (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : N
 
 /-- **D2's facts across writes** in the frame, in `IN_TASK`, on the callees' stack, and in the rest's words from `J` on.
 -/
-theorem Tail.write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem Tail.write (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {d d1 : MachineData}
     (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g d) (hJ : J ≤ (g 183).toNat) (hdf : d1.df = d.df)
     (hk : Kept d.dmem d1.dmem) {W : BitVec 64 → Prop}
@@ -92,7 +93,7 @@ theorem Tail.write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
         omega
 
 /-- **An edge of D2.** -/
-theorem edge_step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem edge_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT k m0 A P g st)
     (hAr : A.rs = rsE) (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g st.data) (hJ : J ≤
         (g 183).toNat) {lf : Leaf}
@@ -145,7 +146,7 @@ theorem word_loose (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g st.d
   exact ⟨this, ho _ this⟩
 
 /-- **A chunk's `memset`**, from the leaf that calls it. -/
-theorem memset_step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem memset_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec Sr) {t : Nat}
     (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) {lf : Leaf}
     (ho : oldTo 260 cMS tgtD lf = true)

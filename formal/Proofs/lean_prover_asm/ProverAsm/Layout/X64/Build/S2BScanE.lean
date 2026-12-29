@@ -46,7 +46,7 @@ theorem twoC_eval {env : Env} : twoC.eval env = !decide ((env.vars 168).toNat < 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
@@ -59,7 +59,8 @@ theorem cSort_aliases : cSort.aliases = aliasD ++ [] := rfl
 
 /-- **The scan's head after the first stacked placement** (`cB n`): placement `n` `None`, to `cB (n + 1)`; past the
 last, to the sort or the join. -/
-theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat}
     (hw : walkOkBG (cB n) (tgtB n) (fB n) = true) (hwR : walkB (cB n) fBR = true) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) :
@@ -256,7 +257,8 @@ theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       exact .done _ (.inr (.inr (.inr (.inl ⟨_, edgeB (e := e) (X := XB σs m0 a 210) (X' := XSort σs m0 a)
         (xs := rsP) (ys := []) (dx := []) (ax := []) (bx := []) h hS8 (cB_rs 210)
         (cB_dirty 210) (cB_alookup 210) (cB_dirtyIn 210) cSort_rs cSort_bounds cSort_aliases hA hb
-        hm hpc (fun _ h => absurd h List.not_mem_nil) hok hcov (by rw [hpB]; exact fresh2_none (by rw [cSort_rs]; decide))
+        hm hpc (fun _ h => absurd h List.not_mem_nil) hok hcov
+            (by rw [hpB]; exact fresh2_none (by rw [cSort_rs]; decide))
         (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
         (fun σ _ hx hkb _ => by
           have hel := hkeep σ lf.S st1 hx hm (writes_of_edgeOk2 hok)
@@ -305,7 +307,8 @@ theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
           decide) hok hcov ?_ ?_ (fun _ h => absurd h List.not_mem_nil) ?_⟩)))))
       · rw [hpB]
         obtain ⟨-, hD, σ, hr, hbuf, hx⟩ := id hA.p
-        obtain ⟨hP1, hkb, -⟩ := runB_walk h hS8 hA (cB_rs 210) (cB_dirty 210) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
+        obtain ⟨hP1, hkb, -⟩ := runB_walk h hS8 hA (cB_rs 210) (cB_dirty 210) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm
+            (writes_of_edgeOk2 hok)
         have hvb := (hb σ hx).1.keep hkb (fun _ h => h)
         exact fresh2_lcpi1 h hS8 c907b_rs c907b_ro c907b_born ((hlow 17 (by omega)).trans (Fragment.base17 hA))
           ((hlow 56 (by omega)).trans hB.2.2.2.1) h165 hP1

@@ -31,13 +31,14 @@ and in R13 (ghost 211). -/
 public section
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+    64}
     {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
 /-- **S3's end is D3's start**, with the witness's buffers at the same runtime state `σ`. -/
-theorem at3_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
+theorem at3_of (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1856 (PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     ∃ L σ, RowsAt a L g ∧

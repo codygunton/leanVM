@@ -43,6 +43,9 @@ def site2 : SiteC where
   pubX := [1468, 1472, 1480, 1487]
   relX := [1171, 1506, 1513, 1519, 1529, 1541, 7245, 7253]
 
+/-- D2's site, entered at `i` of its code before the publication. -/
+def site2At (i : Nat) : SiteC := { site2 with start := i }
+
 /-- **D4's site**: the memory image. -/
 def site4 : SiteC where
   code := ProverX64V3Clmul.Prove.CpuProveExecution.code

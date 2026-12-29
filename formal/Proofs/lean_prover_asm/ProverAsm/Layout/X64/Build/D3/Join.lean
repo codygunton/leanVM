@@ -49,7 +49,7 @@ from `s`. -/
   Stp st ∨ ∃ g s, (g 94, g 95) = Q ∧ JoinedAt cold rt S σ0 T pool wp cell sc a cd tb m0 g s st
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Ss Sd S2 : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr Ss Sd S2 : Nat} {σ0 : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {cd kt kj kR kL kLin : Nat} {m0 : MachineData}
@@ -58,7 +58,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr Ss Sd S2 : Nat
 theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a m0) (hL : a.LanesHeld)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))

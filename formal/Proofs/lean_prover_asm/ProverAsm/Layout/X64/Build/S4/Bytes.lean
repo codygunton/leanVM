@@ -52,7 +52,8 @@ end
 public section
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option
+    Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd t : Nat}
   {m0 d d1 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs}
@@ -83,7 +84,7 @@ theorem _root_.ProverAsm.Contract.Layout.PoolAtStart.live_net {d : DataMem}
 /-! ## `TABLES` and its buffers -/
 
 /-- **What the build reads or is given, and its frame**, hold none of `TABLES` and its buffers. -/
-theorem gt_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : InRange (rspOf m0) 2888 q ∨
+theorem gt_off (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : InRange (rspOf m0) 2888 q ∨
     InRegions (buildRs tb a m0) q) :
     ¬ TabB q ∧ ¬ InRegions (gPowBlocks m0.dmem) q := by
   have hTr := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -98,7 +99,7 @@ theorem taken_rs {b : BitVec 64 × Nat} (hb : b ∈ a.taken) : b ∈ buildRs tb 
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
 
 /-- **A loose byte** is none of `TABLES`' and its buffers'. -/
-theorem gt_loose (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hl : LooseA σ0 T sc a m0 q) :
+theorem gt_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hl : LooseA σ0 T sc a m0 q) :
     ¬ TabB q ∧ ¬ InRegions (gPowBlocks m0.dmem) q := by
   refine ⟨fun hx ↦ (tab_firm h hx).2 hl, fun ⟨b, hb, hq⟩ ↦ ?_⟩
   have hla := h.rtPre.2.2.1
@@ -112,7 +113,7 @@ theorem gt_loose (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLo
   · exact (gt_off h (.inr ⟨r, taken_rs hr, h1⟩)).2 ⟨b, hb, hq⟩
 
 /-- `TABLES`' buffers later. -/
-theorem gb_same (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem gb_same (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) :
     gPowBlocks d.dmem = gPowBlocks m0.dmem :=
   ProverAsm.Contract.Prove.EntryImage.gPowBlocks_same fun _ hi ↦ gpow_same h hS8 P.sub P hi
@@ -120,7 +121,7 @@ theorem gb_same (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc
 /-! ## Bytes that the caller may give -/
 
 /-- A byte off the frame is off the callees' stack. -/
-theorem stack_num (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hs : ¬ scratchRet m0 S q) :
+theorem stack_num (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hs : ¬ scratchRet m0 S q) :
     ¬ ((rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat) := fun hx ↦ by
   have h1 := h.rtPre.1.1
   have h2 : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -130,7 +131,7 @@ theorem stack_num (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
   omega
 
 /-- **A byte of the read-only data** is one that a job may use, and not loose; it is off the frame and `IN_TASK`. -/
-theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.back (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.back (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a
     m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
@@ -152,7 +153,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.back (h : BuildPreAt cold
       (back_byte h hS8 hr hq).1.2.2.2⟩
 
 /-- **A byte of `TABLES`** is one that a job may use, and not loose. -/
-theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.gt (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.gt (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     (hq : TabB q) :
@@ -165,7 +166,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.gt (h : BuildPreAt cold r
     stack_num h (Fragment.not_scratchRet_of_offStack h.rtPre.1 hO hq)⟩, hl⟩
 
 /-- **A byte of `TABLES`' buffers** may be given to a fill. -/
-theorem gb_usable (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem gb_usable (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     (hrsp : rspOf d = Fragment.fragBase m0)
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {fa : FillArgs} (hq : InRegions (gPowBlocks m0.dmem) q) :
@@ -190,7 +191,7 @@ theorem gb_usable (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
 
 omit [Host] in
 /-- **The words that the threads' code reads** are not loose. -/
-theorem ro_loose [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem ro_loose [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (hq : ThreadRo q) :
     ¬ LooseA σ0 T sc a m0 q := by
   obtain rfl := h.2.2.2.2.1.two hT
@@ -203,7 +204,7 @@ theorem ro_loose [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb
   · exact (h.entryOk (v := (gPowersVtableLabel, gPowersTrampoline)) List.mem_cons_self).ro hT q hq h1
 
 /-- A loose byte is off the frame and `IN_TASK`. -/
-theorem loose_nf (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem loose_nf (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hl : LooseA σ0 T sc a m0
     q) :
     ¬ InRange (rspOf m0) 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q :=
@@ -213,13 +214,13 @@ theorem loose_nf (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLo
 /-! ## What a fill writes -/
 
 /-- The context's 104 bytes are in the frame. -/
-theorem ctx_frame (_ : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < 104) :
+theorem ctx_frame (_ : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < 104) :
     InRange (rspOf m0) 2888 (ctxP m0 + BitVec.ofNat 64 i) := by
   rw [ctxP, Fragment.fragBase_add m0 (by omega), add_ofNat_add]
   exact inR _ (by omega)
 
 /-- **A byte of a block of the witness**: a job may use it; it was the runtime's or not data memory at the start. -/
-theorem SG.job (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem SG.job (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) {x : BitVec 64 × Nat}
     (hx : x ∈ blocksE g ba
     bP) (hq : InRange x.1 x.2 q) :
@@ -240,7 +241,7 @@ theorem blocks_mem {x : BitVec 64 × Nat} (hx : x ∈ ba.blocks bP) : x ∈ bloc
   List.mem_append_right [gbOf g, (g 98, 864), (g 99, 648), (g 173, 16 * nCols)] hx
 
 /-- **What a fill writes, the build may give.** -/
-theorem ws_ok (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem ws_ok (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) (hq : WsB tb m0 ba (winsB a wins) t q)
     :
     JobByte S σ0 T pool wp cell sc m0 l σ d q ∧ (2 ≤ T → ¬ ThreadRo q) := by
@@ -278,7 +279,7 @@ theorem ws_cls (ht : t < 6) (hwa : WinsAt d.dmem (g 173) ba (winsB a wins))
     · exact .inr (.inr hq)
 
 /-- A byte off the windows, the frame and `IN_TASK` is none that a fill writes. -/
-theorem not_ws (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h1 : ∀ i < tableWidths.getD t 0,
+theorem not_ws (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h1 : ∀ i < tableWidths.getD t 0,
     ¬ WinQ
     ba (tableWin (winsB a wins) t i) q)
     (h2 : ¬ InRange (rspOf m0) 2888 q) (h3 : ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) :
@@ -329,7 +330,7 @@ structure ReadB (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell
   src : InRange (rspOf m0) 2888 q ∨ LooseA σ0 T sc a m0 q ∨ InRegions (buildRs tb a m0) q
 
 /-- What the build reads and does not write. -/
-theorem read_src (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG cold Q rt S σ0 T pool wp
+theorem read_src (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG cold Q rt S σ0 T pool wp
     cell
     sc a cd
     tb m0 t fr wins bP l ba σ g d)
@@ -338,7 +339,7 @@ theorem read_src (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLo
   ⟨K.job, not_ws h (fun i _ ↦ H.not_win K.own i) K.frame K.task, gt_off h (.inr hr), .inr (.inr hr)⟩
 
 /-- A loose byte in no window. -/
-theorem read_loose (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem read_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hj : JobByte S σ0 T pool wp cell sc m0 l σ d q) (hl : LooseA σ0 T sc a m0 q) (hw : ∀ i < tableWidths.getD t 0, ¬
     WinQ ba (tableWin (winsB a wins) t i) q) :
     ReadB rt S σ0 T pool wp cell tb sc a m0 l σ d ba (winsB a wins) t q :=
@@ -357,7 +358,7 @@ theorem SG.head_win (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wi
     x hx y hy q hq hin
 
 /-- **The arguments' bytes** that a fill reads: what the build reads and does not write. -/
-theorem arg_src (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem arg_src (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l (freed1 a) (fun _ ↦ False) σ d)
     (hq : ArgReads a m0 (progB m0) q) :
     SrcByte S σ0 T pool wp cell tb sc m0 l σ d q ∧ InRegions (buildRs tb a m0) q := by
@@ -396,7 +397,7 @@ theorem arg_src (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc
     exact srcm (List.mem_append_left _ hr) hin (BarFix.mapped (h.read_mapped (List.mem_append_left _ hr)) hin)
 
 /-- **`fa4`'s bytes.** -/
-theorem reads_cls (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (ht : t < 6)
+theorem reads_cls (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (ht : t < 6)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t
     (freed1 a) l
     ba

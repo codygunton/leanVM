@@ -6,11 +6,15 @@ public import ProverAsm.Commit.X64.Absorb.ASink
 /-!
 # `split_stack` (S2): the data that no code of the build writes
 
-`Quiet q`: a byte of data memory at the start that neither the fragment's code, nor the runtime, nor a dispatch writes. So it has its value at each
-later point (`Quiet.same`), a cut's read-only region of such bytes is `Fresh2` (`fresh2_quiet`), and no block handed out holds it.
+`Quiet q`: a byte of data memory at the start that neither the fragment's code, nor the runtime, nor a dispatch writes.
+So it has its value at each
+later point (`Quiet.same`), a cut's read-only region of such bytes is `Fresh2` (`fresh2_quiet`), and no block handed
+out holds it.
 
-`split_stack` reads two such ranges: the layout's placements (the buffer of its `Vec` at `72`) from `c839` on, long after the fragment has written
-its frame (`BuildPre` makes that buffer inputs off the frame, `PlByte`), and the constants of `buildRod` (`quiet_rod`). The outer memory of the cuts of
+`split_stack` reads two such ranges: the layout's placements (the buffer of its `Vec` at `72`) from `c839` on, long
+after the fragment has written
+its frame (`BuildPre` makes that buffer inputs off the frame, `PlByte`), and the constants of `buildRod` (`quiet_rod`).
+The outer memory of the cuts of
 the placements is without the first (`OutP`): `AtP.toQ` and `AtQ.toP` go to it and back.
 -/
 
@@ -28,11 +32,12 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 d : MachineData}
 
 /-- **A byte that no code of the build writes**, `IN_TASK` at `it`. -/
-structure Quiet (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (m0 : MachineData) (q : BitVec 64) :
+structure Quiet (S : Nat) (σs : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (it : BitVec 64)
+    (m0 : MachineData) (q : BitVec 64) :
     Prop where
   some : (m0.dmem.get? q).isSome
   own : ¬ σs.own q
@@ -55,20 +60,24 @@ theorem Quiet.notOwn {it q : BitVec 64} (hq : Quiet S σs T pool wp sc it m0 q) 
     ¬ σ.own q := fun ho => src_quiet (P.own q ho) hq.own hq.some
 
 /-- No block handed out along the fragment holds it. -/
-theorem Quiet.notFresh {it q : BitVec 64} (hq : Quiet S σs T pool wp sc it m0 q) {x : BitVec 64 × Nat} (hf : FreshK σs σ m0 x d)
+theorem Quiet.notFresh {it q : BitVec 64} (hq : Quiet S σs T pool wp sc it m0 q) {x : BitVec 64 × Nat}
+    (hf : FreshK σs σ m0 x d)
     (hin : InRange x.1 x.2 q) : False := by
   obtain ⟨i, hi, rfl⟩ := inRange_eq hin
   exact src_quiet (hf.2.2.2.2 i hi) hq.own hq.some
 
 /-- No walk of the fragment writes it. -/
-theorem Quiet.notWr {it q : BitVec 64} (hq : Quiet S σs T pool wp sc it m0 q) {g : Nat → BitVec 64} (hw : Wr σs σ it m0 g d q) : False :=
+theorem Quiet.notWr {it q : BitVec 64} (hq : Quiet S σs T pool wp sc it m0 q) {g : Nat → BitVec 64}
+    (hw : Wr σs σ it m0 g d q) : False :=
   hw.elim hq.frame fun hw => hw.elim hq.task fun ⟨_, hb, hin⟩ => hq.notFresh hb.1.1 hin
 
 /-- **A byte of a table or of a constant of `buildRod`.** -/
-theorem quiet_rod (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem quiet_rod (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ buildRod)
-    {q : BitVec 64} (hq : InRange r.1 r.2 q) (hm : (m0.dmem.get? q).isSome) : Quiet S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 q := by
-  have hr' : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod := List.mem_append_right _ hr
+    {q : BitVec 64} (hq : InRange r.1 r.2 q) (hm : (m0.dmem.get? q).isSome) : Quiet S σs T pool wp sc
+        (tb + addrOf inTaskDtpoffLabel) m0 q := by
+  have hr' : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      buildRod := List.mem_append_right _ hr
   obtain ⟨⟨h1, h2, h3, h4⟩, h5⟩ := back_byte h hS8 hr' hq
   refine ⟨hm, h1, h2, h3, h4, ?_⟩
   rintro (hs | ho | hu | hp | ⟨i, hi, hc | hl⟩ | ho | hu)
@@ -80,13 +89,14 @@ theorem quiet_rod (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
   · exact unm_none hu hm
   · exact h5 (hp.elim (fun hp => .inl (.inl hp)) fun hp => lateMem_bytes hp.1 hp.2)
   · exact back_scratch h hr' hq ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_self⟩, hc⟩
-  · exact back_scratch h hr' hq ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
+  · exact back_scratch h hr' hq ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi,
+      List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
   · exact h1 ho
   · exact unm_none hu hm
 
 /-- **The arguments' bytes** (`BuildPre`'s clause on `a.inputs`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.inputs
-    (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {p : BitVec 64} (hp : a.inputs p) :
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬ σs.own p ∧ ¬ scratchRet m0 S p ∧
       (InRange (rspOf m0) proveBuildLoc.frameBytes p → InRange (proveBuildLoc.layout m0) 208 p) ∧
       ¬ PoolLate σs pool wp T sc.tbs m0.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧
@@ -104,7 +114,7 @@ def PlByte (a : BuildArgs) (m0 : MachineData) (q : BitVec 64) : Prop :=
   a.inputs q ∧ ¬ InRange (rspOf m0) proveBuildLoc.frameBytes q ∧ (m0.dmem.get? q).isSome
 
 /-- **No placements' byte is the frame's.** -/
-theorem plByte_notFrag (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem plByte_notFrag (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {q : BitVec 64}
     (hq : PlByte a m0 q) : ¬ Fragment.InFrag m0 2888 q := by
   intro hf
@@ -127,7 +137,7 @@ theorem plByte_notFrag (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveB
     exact ⟨by omega, hf.2⟩
 
 /-- **A placements' byte is one that no code of the build writes.** -/
-theorem quiet_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {q : BitVec 64}
+theorem quiet_pl (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {q : BitVec 64}
     (hq : PlByte a m0 q) :
     Quiet S σs T pool wp sc (tb + addrOf inTaskDtpoffLabel) m0 q := by
   have hi := h.inputs hq.1
@@ -148,7 +158,7 @@ theorem quiet_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
 /-- **The outer memory of the cuts of the placements**: all but the start's regions and the placements. -/
 def OutP (a : BuildArgs) (it : BitVec 64) (m0 : MachineData) (q : BitVec 64) : Prop := OutA it m0 q ∧ ¬ PlByte a m0 q
 
-theorem outP_ok (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+theorem outP_ok (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
     OutOk S σs m0 (OutP a (tb + addrOf inTaskDtpoffLabel) m0) :=
   ⟨fun q hq => ⟨(outA_ok h hS8).own q hq, fun hp => src_quiet hq (h.inputs hp.1).1 hp.2.2⟩,
     fun q hq => ⟨(outA_ok h hS8).stack q hq, fun hp => (h.inputs hp.1).2.1 (below_ret hq)⟩⟩
@@ -160,7 +170,8 @@ def PlAt (a : BuildArgs) (m0 : MachineData) (b : BitVec 64) (pl : List (Option L
     ∀ i (hi : i < pl.length), OptPlacementAt d (off b (24 * i)) pl[i]
 
 omit [Kraken.Labels] in
-theorem inR2 (a : BitVec 64) {k j n : Nat} (h : k + j < n) : InRange a n (a + BitVec.ofNat 64 k + BitVec.ofNat 64 j) := by
+theorem inR2 (a : BitVec 64) {k j n : Nat} (h : k + j < n) : InRange a n
+    (a + BitVec.ofNat 64 k + BitVec.ofNat 64 j) := by
   rw [add_ofNat_add]
   exact inR a h
 
@@ -190,13 +201,17 @@ theorem PlAt.keep {b : BitVec 64} {pl : List (Option LeanVM.Protocol.Verifier.Pl
     · rw [ho] at h3 ⊢
       exact ProverAsm.Runtime.usizeAt_congr h3 (hw 16 (by omega))
 
-/-- **A cut's last region of such bytes**, read-only and not born, is `Fresh2`: the cut's regions that are not read-only are the frame, `IN_TASK` and
+/-- **A cut's last region of such bytes**, read-only and not born, is `Fresh2`: the cut's regions that are not
+read-only are the frame, `IN_TASK` and
 blocks handed out along the fragment. -/
-theorem fresh2_quiet {it : BitVec 64} {Out : BitVec 64 → Prop} {B : Cut2} {g g' : Nat → BitVec 64} {p : Nat} (hlen : B.rs.length = p + 1)
-    (hborn : p ∉ B.born) (hro : p ∈ B.ro) {x : BitVec 64 × Nat} (hb : (B.regions g')[p]? = some x) (hnw : NoWrap x.1 x.2) (hpos : 0 < x.2)
+theorem fresh2_quiet {it : BitVec 64} {Out : BitVec 64 → Prop} {B : Cut2} {g g' : Nat → BitVec 64} {p : Nat}
+    (hlen : B.rs.length = p + 1)
+    (hborn : p ∉ B.born) (hro : p ∈ B.ro) {x : BitVec 64 × Nat} (hb : (B.regions g')[p]? = some x)
+        (hnw : NoWrap x.1 x.2) (hpos : 0 < x.2)
     (hq : ∀ q, InRange x.1 x.2 q → Quiet S σs T pool wp sc it m0 q) (P : PastAt cold rt S σs T pool wp cell sc a it m0 σ
     d)
-    (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) → r2 ∉ B.ro → 0 < n2 ∧ ∀ q, InRange b2 n2 q → Wr σs σ it m0 g d q)
+    (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) → r2 ∉ B.ro → 0 < n2 ∧ ∀ q,
+        InRange b2 n2 q → Wr σs σ it m0 g d q)
     (hout : ∀ q, InRange x.1 x.2 q → ¬ Out q) : Fresh2 m0 d Out B g' p := by
   intro r hr b n hrb
   have hrp : r = p := by
@@ -207,7 +222,8 @@ theorem fresh2_quiet {it : BitVec 64} {Out : BitVec 64 → Prop} {B : Cut2} {g g
   subst hrp
   rw [hb, Option.some.injEq] at hrb
   subst hrb
-  refine ⟨fun i hi => ?_, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ i hi => hout _ (inR _ hi), fun hx => absurd hx hborn⟩
+  refine ⟨fun i hi => ?_, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_, fun _ i hi => hout _ (inR _ hi),
+      fun hx => absurd hx hborn⟩
   · rw [(hq _ (inR _ hi)).same P]
     exact (hq _ (inR _ hi)).some
   · obtain ⟨hn2, hw⟩ := hreg r2 b2 n2 hne hb2 (hro2.resolve_left fun hx => hx hro)
@@ -217,37 +233,43 @@ theorem fresh2_quiet {it : BitVec 64} {Out : BitVec 64 → Prop} {B : Cut2} {g g
     obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
     exact (hq _ (inR _ hi)).notWr (hw _ (by rw [hj']; exact inR _ hj))
 
-/-- **The regions of a cut of the placements up to the allocations' that are not read-only** are the frame, `IN_TASK` and the allocated `Vec`
+/-- **The regions of a cut of the placements up to the allocations' that are not read-only** are the frame, `IN_TASK`
+and the allocated `Vec`
 buffers. -/
 theorem regB_wr {B : Cut2} {g' : Nat → BitVec 64} {xs : List (Nat × Nat)}
-    (hBr : B.rs = rsB xs) (hro : ∀ r ∈ roD, r ∈ B.ro) (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)
-    (hb : VecBlks σs m0 true true g' σ d) {r : Nat} (hr : r < rD + 2) {b : BitVec 64} {n : Nat} (hrb : (B.regions g')[r]? = some (b, n))
+    (hBr : B.rs = rsB xs) (hro : ∀ r ∈ roD, r ∈ B.ro) (h17 : g' 17 = Fragment.fragBase m0)
+        (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)
+    (hb : VecBlks σs m0 true true g' σ d) {r : Nat} (hr : r < rD + 2) {b : BitVec 64} {n : Nat}
+        (hrb : (B.regions g')[r]? = some (b, n))
     (hnr : r ∉ B.ro) : 0 < n ∧ ∀ q, InRange b n q → Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g' d q := by
   rw [Cut.regions_get, hBr, rsB_lt xs hr] at hrb
   have hcase : ∀ r < rD + 2, r ∉ roD → r = 0 ∨ r = 4 ∨ r = rD ∨ r = rD + 1 := by decide
   rcases hcase r hr (fun hx => hnr (hro r hx)) with rfl | rfl | rfl | rfl
-  · rw [show (rsS2 true true)[0]? = some (17, 2896) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq, h17] at hrb
+  · rw [show (rsS2 true true)[0]? = some (17, 2896) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq,
+      h17] at hrb
     obtain ⟨rfl, rfl⟩ := hrb
     exact ⟨by decide, fun q hq => .inl hq⟩
-  · rw [show (rsS2 true true)[4]? = some (56, 1) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq, h56] at hrb
+  · rw [show (rsS2 true true)[4]? = some (56, 1) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq,
+      h56] at hrb
     obtain ⟨rfl, rfl⟩ := hrb
     exact ⟨by decide, fun q hq => .inr (.inl hq)⟩
   · rw [show (rsS2 true true)[rD]? = some (98, 864) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb
     obtain ⟨rfl, rfl⟩ := hrb
     exact ⟨by decide, fun q hq => .inr (.inr ⟨_, hb.1 rfl, hq⟩)⟩
-  · rw [show (rsS2 true true)[rD + 1]? = some (99, 648) from rfl, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrb
+  · rw [show (rsS2 true true)[rD + 1]? = some (99, 648) from rfl, Option.map_some, Option.some.injEq,
+      Prod.mk.injEq] at hrb
     obtain ⟨rfl, rfl⟩ := hrb
     exact ⟨by decide, fun q hq => .inr (.inr ⟨_, hb.2 rfl, hq⟩)⟩
 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The layout's placements at the start**: the pointer of its `Vec` at `72` (the start's ghost 40), the
 placements `PlAt` there, at most the `Vec`'s capacity. -/
-theorem start_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_pl (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
     PlAt a m0 (g 40) a.layout.placements m0.dmem := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -270,7 +292,8 @@ theorem start_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
     · simp
   have hvb : vecBlock m0.dmem (off (proveBuildLoc.layout m0) 72) 24 = (p, 24 * cap) := by
     unfold vecBlock
-    rw [ProverAsm.Commit.X64.Absorb.usizeAt_wordOf hp8, ProverAsm.Commit.X64.Absorb.usizeAt_wordOf hc0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [ProverAsm.Commit.X64.Absorb.usizeAt_wordOf hp8, ProverAsm.Commit.X64.Absorb.usizeAt_wordOf hc0,
+        BitVec.ofNat_toNat, BitVec.setWidth_eq]
   obtain ⟨hm, hnw, hin⟩ := h.placements
   rw [hvb] at hm hnw hin
   have hlen : 24 * a.layout.placements.length ≤ 24 * cap := Nat.mul_le_mul_left _ hle
@@ -283,23 +306,27 @@ theorem start_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
-  {m0 : MachineData} {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+  {m0 : MachineData} {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st
+      : MachineState}
 
 /-- **At a cut of the placements** `A` with the facts `X`. -/
 abbrev AtQ (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (k : Nat) (tb : BitVec 64)
-    (m0 : MachineData) (A : Cut2) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+    (m0 : MachineData) (A : Cut2) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64)
+        (st : MachineState) : Prop :=
   AtO (OutP a (tb + addrOf inTaskDtpoffLabel) m0) cold rt S σs T pool wp cell sc a k tb m0 A X g st
 
-/-- **The placements out of the outer memory**: no code before has written them. The cut's born regions are blocks handed out. -/
-theorem AtP.toQ (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+/-- **The placements out of the outer memory**: no code before has written them. The cut's born regions are blocks
+handed out. -/
+theorem AtP.toQ (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hb : ∀ σ, X g σ st.data → ∀ r ∈ A.born, ∀ b n, (A.regions g)[r]? = some (b, n) → FreshK σs σ m0 (b, n) st.data) :
     AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st := by
   obtain ⟨-, -, σ, P, -, hx⟩ := id hA.p
-  refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, fun q hq => ?_, fun r b n hr hn i hi ho => hA.outer r b n hr hn i hi ho.1,
+  refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, fun q hq => ?_,
+      fun r b n hr hn i hi ho => hA.outer r b n hr hn i hi ho.1,
     fun r hr b n hrb i hi => (hA.born r hr b n hrb i hi).imp_left fun ho =>
       ⟨ho, fun hp => (quiet_pl h hS8 hp).notFresh (hb σ hx r hr b n hrb) (inR _ hi)⟩, hA.p⟩
   by_cases hp : PlByte a m0 q
@@ -311,8 +338,10 @@ theorem AtQ.toP (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hk : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∉ A.born → ∀ i < n,
       InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i)) :
     AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st :=
-  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame.mono fun _ hw => hw.imp_right fun hw => hw.imp_right fun hw => hw.imp_left (·.1),
-    fun r b n hr hn i hi ho => ho (hk r b n hr hn i hi), fun r hr b n hrb i hi => (hA.born r hr b n hrb i hi).imp_left (·.1), hA.p⟩
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame.mono fun _ hw => hw.imp_right fun hw => hw.imp_right fun hw =>
+      hw.imp_left (·.1),
+    fun r b n hr hn i hi ho => ho (hk r b n hr hn i hi), fun r hr b n hrb i hi => (hA.born r hr b n hrb i hi).imp_left
+        (·.1), hA.p⟩
 
 end
 

@@ -24,7 +24,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64} {sc
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64}
+    {sc
     : Scratches}
     {a : BuildArgs} {k : Nat}
   {tb : BitVec 64} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
@@ -37,7 +38,7 @@ abbrev EndAt (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : N
   ∃ g, AtT k m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
 
 /-- The loop's body, from its head to its `memset`. -/
-theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec Sr) {t : Nat}
     (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) :
@@ -143,7 +144,7 @@ theorem body_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp c
           rw [e262, v183, hq.2])) fun s' ⟨hps, hms'⟩ ↦ fin hw hps hms'
 
 /-- After a chunk: the next task, or D2's end. -/
-theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {t : Nat}
     (hA : AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (min (65536 * (t + 1)) (g 183).toNat)) g st) :
@@ -185,7 +186,7 @@ theorem next_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp c
   · rcases hc with ⟨hs, -⟩ | ⟨⟨hs, -⟩, -⟩ <;> rw [hs] at h' <;> rcases h' with h' | h' <;> cases h'
 
 /-- **The inline loop**, by the tasks left. -/
-theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hms : MemsetSpec Sr) :
     ∀ m t g st, nT (g 183).toNat - t < m → AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
@@ -208,7 +209,7 @@ theorem loop_run (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp ce
     · exact .done _ h2
 
 /-- **The caller's word** at `472(%rsp)` is as at the start at a cut whose frame says so. -/
-theorem pub_word (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem pub_word (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 A P g st) (h0 : A.rs[0]? = some (17, 2888 + 8))
     (hb : 0 ∉ A.born) (hro : 0 ∉ A.ro)
@@ -259,7 +260,7 @@ theorem pub_word (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLo
     · exact unm_none hx hm
 
 /-- **From S2's end** to the publication, with two threads, or inline to D2's end. -/
-theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt cold rt S σ0 T pool wp cell sc a k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :

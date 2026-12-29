@@ -48,7 +48,7 @@ end
 public section
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
@@ -67,7 +67,7 @@ theorem tgtF_of {i : Nat} {tg : Tgt} (h : tgtF i = some tg) :
   · cases h
 
 /-- An edge between two cuts of S4, `SG` with it. -/
-theorem edge_sg (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem edge_sg (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {n t : Nat}
     (hn : 216 ≤ n) {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs} {l : Nat → BitVec 64 × Nat}
     {ba : BufAddrs} {σ : RtState}
@@ -89,7 +89,7 @@ theorem edge_sg (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc
     fun _ _ _ ↦ hP _ he rfl h1 h2⟩
 
 /-- **The padding block's lanes freed**, if any (2009 to 2022). -/
-theorem start_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2009 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF1 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS)
@@ -124,7 +124,7 @@ theorem start_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
 
 /-- The `Blocks`' capacity and buffer, as ghosts. -/
-theorem blocks_ghost (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) {k : Nat}
+theorem blocks_ghost (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) {k : Nat}
     {it : BitVec 64}
     {d : MachineData} (hB : PB k it m0 g d) :
     g 27 = BitVec.ofNat 64 a.blocksCap ∧ g 28 = a.blocksBuf := by
@@ -141,7 +141,7 @@ theorem blocks_ghost (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBui
       (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
 
 /-- **The `Blocks`' buffer freed**, if any (2022 to 2027). -/
-theorem f1_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem f1_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hL : a.LanesHeld)
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)

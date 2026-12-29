@@ -48,7 +48,7 @@ theorem shl_fifty : ∀ s < 64, BinOp.apply .shl .W64 (BitVec.ofNat 64 50) (BitV
     (50 * 2 ^ s) := by decide +kernel
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ σ2 : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sf : Nat} {σ0 σ σ2 : RtState} {T : Nat}
     {cold : Option Nat}
     {pool wp cell tb it : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {cd t : Nat}
@@ -57,7 +57,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ
   {g g' : Nat → BitVec 64} {st st1 : MachineState} {q : BitVec 64}
 
 /-- **Table `t`'s log-height** (ghost `44 + t`), the start's word. -/
-theorem taus_g (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d)
+theorem taus_g (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d)
     (ht : t < 6) :
     g (44 + t) = BitVec.ofNat 64 (a.layout.taus.toList.getD t 0) := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -85,7 +85,7 @@ theorem taus_g (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc 
     rfl
 
 /-- **The program's length** (ghost 21), the start's word. -/
-theorem prog_len (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) :
+theorem prog_len (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) :
     (g 21).toNat = a.prog.size := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
   obtain ⟨-, ⟨pb, ⟨cap, -, -, p3, -⟩, -⟩, -⟩ := h.args
@@ -101,7 +101,7 @@ theorem prog_len (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLo
       Nat.mod_eq_of_lt p3.1]
 
 /-- **A leaf at the call of table `t`'s fill** that passes `fillOk`: its arguments, the `FillCtx`, `IN_TASK`. -/
-theorem regs_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem regs_of (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hτ : TausFit a.layout) (ht : t < 6) {P : (Nat → BitVec 64) →
     MachineData → Prop}
     (hA : AtT cd m0 (cPd t) P g st) (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data)
@@ -188,7 +188,7 @@ theorem regs_of (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc
 /-- **The witness after table `t`'s fill**: the ghosts' facts and the buffers with the table's columns, from what the
 fill says of its windows (`hcols`) and that the witness's other bytes stay (`hs`). The runtime after it (`σ2`) has the
 witness's blocks live. -/
-theorem sg_core (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (ht : t < 6)
+theorem sg_core (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (ht : t < 6)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d)
     (R : RowS σ0 T sc m0 t (freed1 a) l ba bP σ g d)
     (E : TableFill.Entry (callOf cold rt Sf σ T pool wp cell tb sc a m0 (winsB a wins) t l g d)) {σ2 : RtState}
@@ -256,7 +256,7 @@ theorem sg_core (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc
     simp [InRange, h0])).1) (fun x hx ↦ hs x ((hbl x).1 hx)) he2
 
 /-- **The state after table `t`'s fill**, from its postcondition. -/
-theorem sg_fill (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
+theorem sg_fill (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t
     (freed1 a) l
     ba
@@ -360,7 +360,7 @@ theorem slice_dead [Kraken.Labels] {env : Env} (ht : t < 6) (h : (env.vars 222).
     omega
 
 /-- **`fill`** (2076 to 2113). -/
-theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a)
     (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
     (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)

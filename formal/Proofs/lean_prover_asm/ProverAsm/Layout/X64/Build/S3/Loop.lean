@@ -82,7 +82,8 @@ theorem rest0_eval (h93 : E.vars 93 = BitVec.ofNat 64 l) (h96 : E.vars 96 = BitV
 end
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+    {sc
     : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
@@ -107,7 +108,7 @@ theorem tgtW_plain {i : Nat} {t : Tgt} (h : tgtW k i = some t) : t.na = [] ∧ t
   · cases h
 
 /-- **To a cut of the windows' walks**, `k` slots handed out there. -/
-theorem wins_to (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem wins_to (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) (hB : BaseK (threadsOf cold T) cd a tb
         (tb + addrOf inTaskDtpoffLabel) m0 g st.data)

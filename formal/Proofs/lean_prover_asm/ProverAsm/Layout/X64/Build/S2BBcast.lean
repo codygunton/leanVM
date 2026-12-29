@@ -61,7 +61,8 @@ end
 def bc940 : AvxRegOrMem .W128 :=
   .mem { base := some .rip, idx := none, disp := .sub (.label ".LCPI325_1") .after_current_instruction }
 
-theorem code940 : ProverX64V3Clmul.Prove.CpuProveExecution.code[940]? = some (.instr (.avx .W64 .W256 (.vbroadcasti128 (.avx (.ymm .mm0)) bc940))) := by
+theorem code940 : ProverX64V3Clmul.Prove.CpuProveExecution.code[940]? = some (.instr (.avx .W64 .W256 (.vbroadcasti128
+    (.avx (.ymm .mm0)) bc940))) := by
   decide +kernel
 
 theorem read940 : c940.S.readV bc940 = some [.lit 8, .lit 0] := by decide +kernel
@@ -78,15 +79,16 @@ theorem c941_aliases : c941.aliases = aliasD ++ alC := rfl
 theorem c941_bounds : c941.bounds = boundsD := List.append_nil _
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : ProverAsm.Statement.Commit.X64.Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-  {P P' : (Nat → BitVec 64) → MachineData → Prop} {rel : Option (BitVec 64 → Prop)} {g : Nat → BitVec 64} {st : MachineState}
+  {P P' : (Nat → BitVec 64) → MachineData → Prop} {rel : Option
+      (BitVec 64 → Prop)} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From `c940`**, `vbroadcasti128` to `c941`: the state `S941` describes the machine after it, in `c940`'s
 environment; `P'` there. -/
 theorem c940_step (hp : Placed code k)
-    (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H c940 P g st rel) (h87 : g 87 = addrOf ".LCPI325_0")
     (hP : ∀ st' : MachineState, Match (c940.envAt k g st.data) S941 st'.data → P' g st'.data) :
     Eventually (step1 Host.exe) (fun st' => At2 k m0 8 Out H c941 P' g st' rel) st := by

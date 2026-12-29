@@ -136,7 +136,8 @@ theorem win4_le {a : BuildArgs} {n : Nat} {wins : Array Win} {b : Bufs} (hM : Mo
   · cases h1
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb
+    : BitVec
     64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS d d' : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
@@ -248,7 +249,7 @@ theorem C5.start (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b
   ⟨fun _ _ ↦ rfl, C.base.base.1, C.past, fun _ _ _ _ _ ↦ rfl, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **Across writes** of the frame, of `IN_TASK` and of slots from `m` on. -/
-theorem I5.move (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem I5.move (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
@@ -336,7 +337,7 @@ theorem C5.done (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b 
       hs hw
 
 /-- `bytecode_count` in memory: its buffer and length in the execution, its words, off the frame and `IN_TASK`. -/
-theorem bc_words (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem bc_words (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {l' : Nat → BitVec 64 ×
     Nat} {σ' : RtState}
     {fr : List (BitVec 64 × Nat)} (f1 : ∀ b ∈ fr, b ∈ a.taken)

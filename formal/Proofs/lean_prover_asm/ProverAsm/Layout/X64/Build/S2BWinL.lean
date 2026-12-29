@@ -42,7 +42,7 @@ def XWin (σs : RtState) (m0 : MachineData) (a : BuildArgs) (n : Nat)
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- What a cut of the windows asks of its blocks: the allocations' `Vec` buffers and the windows. -/
@@ -58,10 +58,12 @@ theorem XWin.blks {n : Nat}
   rfl
 
 /-- **`X919` across a walk of a cut of the windows** that keeps the blocks handed out and `TABLES`' buffers. -/
-theorem X919.walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem X919.walk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Out : BitVec 64 → Prop}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {rel : Option (BitVec 64 → Prop)}
-    (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB rsWin) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 3, 0, 3360)])
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {rel : Option
+        (BitVec 64 → Prop)}
+    (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB rsWin) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 3, 0,
+        3360)])
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hx : X919 σs m0 a g σ st.data)
     {S' : SState} (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true)
     (hkb : KeepsB σs m0 σ σ st.data st1.data) :
@@ -71,7 +73,8 @@ theorem X919.walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
     inRange_of_inLim (b := g 173) (n := 3360) (by
       show (A.regions g)[rD + 3]? = _
       rw [Cut.regions_get, hAr]
-      rfl) (hbl.1 _ (List.mem_append_right _ (List.mem_singleton_self _)) (by show 0 < 3360; decide)).1.1.2.2.2.1 (Nat.le_refl _) hq
+      rfl) (hbl.1 _ (List.mem_append_right _ (List.mem_singleton_self _)) (by show 0 < 3360; decide)).1.1.2.2.2.1
+          (Nat.le_refl _) hq
   refine ⟨X907.keep hx907 hkb (fun _ h => h) fun ps hpb hle => pairsB_walk h hS8 hA hAr hAd hg56 hx907.1 hpb hle
     (fun q hq hin => ?_) hm hw, hbl.keep hkb (fun _ h => h), hg22⟩
   have hap := List.pairwise_append.mp hbl.2
@@ -81,7 +84,7 @@ theorem X919.walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
 
 /-- **An edge between two cuts of the windows** (every region inherited, no new ghost): `X919` on, the first `n'`
 windows the empty slice after the walk. -/
-theorem winEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A B : Cut2}
+theorem winEdge (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A B : Cut2}
     (hAr : A.rs = rsB rsWin) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 3, 0, 3360)])
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAl : A.S.aliases.lookup (.label ".LCPI325_1") = some (rD + 2, 0))
     (hin : dirtyIn A = true) (hBr : B.rs = rsB rsWin)
@@ -211,7 +214,7 @@ theorem winEdge_parts {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} {i : N
   · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
 /-- **`c919` to `c940`**: the windows' pointer kept at `80(%rsp)`. -/
-theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c919 tgt919 f919 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (XWin σs m0 a 0) g st) :
@@ -225,7 +228,7 @@ theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp c
     c940_bounds c940_aliases hA hm hpc hσ hpB hok hcov fun _ _ c hc => absurd hc (Nat.not_lt_zero _))
 
 /-- **`vbroadcasti128`** (`c940` to `c941`): no byte written. -/
-theorem c940_step' (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c940_step' (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c940 (XWin σs m0 a 0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -239,7 +242,7 @@ theorem c940_step' (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp 
     ⟨X919.walk h hS8 hA c940_rs c940_dirty hB.2.2.2.1 hx.1 hm hw hkb, fun c hc => absurd hc (Nat.not_lt_zero _)⟩
 
 /-- **`c941` to the windows' loop** (`cWinV 0`). -/
-theorem c941_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c941_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c941 tgt941 f941 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c941 (XWin σs m0 a 0) g st) :
@@ -254,7 +257,7 @@ theorem c941_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp c
 
 /-- **A turn of the windows' loop** (`cWinV j`, `j < 12`): windows `16 j` to `16 j + 15` the empty slice, on to
 `cWinV (j + 1)`. -/
-theorem cWinV_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWinV_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {j : Nat} (hj : j < 12)
     (hw : walkOkBG (cWinV j) (tgtWinV j) (fWinV j) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV j) (XWin σs m0 a (16 * j)) g st) :

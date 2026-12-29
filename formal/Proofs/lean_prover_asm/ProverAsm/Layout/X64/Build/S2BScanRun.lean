@@ -37,7 +37,7 @@ structure ScanWalks : Prop where
   wP : ∀ n, 1 ≤ n → n ≤ 210 → walkOkBG (cPush n) (tgtP n) (fP n) = true
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
@@ -55,7 +55,7 @@ theorem atB_X {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData �
   exact ⟨σ, hx⟩
 
 /-- **The scan after the first stacked placement**, from `cB m`. -/
-theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d m, 210 - m = d → 1 ≤ m → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -94,7 +94,7 @@ theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp c
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan before the first stacked placement**, from `cA n`. -/
-theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d n, 210 - n = d → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -123,7 +123,7 @@ theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp c
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan** from `c829P`: to the sort or the join, or a stop. -/
-theorem scan_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem scan_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
     {g : Nat → BitVec 64} {st : MachineState}

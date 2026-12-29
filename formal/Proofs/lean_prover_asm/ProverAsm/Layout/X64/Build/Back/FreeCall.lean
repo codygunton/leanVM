@@ -27,7 +27,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+    : BitVec 64}
     {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr fr2 : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
@@ -62,7 +63,7 @@ theorem regF_cls (hA : AtT cd m0 A P g st) {rest : List (Nat × Nat)} (hAr : A.r
       exact .inl ⟨(addrOf ".LCPI325_1", 16), by simp [keptRegions], inR _ hi⟩
 
 /-- **`free` of the live block `y`** from a leaf of a walk from `A` that writes in `lim`, to the cut `B`. -/
-theorem free_call (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem free_call (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 A P g st) (h0 : A.rs[0]? = some (17, 2888 + 8)) (hdf : st.data.df = false)
     {lim : List (Nat × Nat × Nat)}

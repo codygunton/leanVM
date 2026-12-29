@@ -23,7 +23,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+    64}
     {sc : Scratches}
     {a : BuildArgs} {k cd : Nat}
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
@@ -46,7 +47,7 @@ theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
   · cases h
 
 /-- **From `block_lanes_into`'s return** to D3's start. -/
-theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1829 (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
@@ -120,7 +121,7 @@ theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp 
       rcases hs with hs | hs <;> cases hs
 
 /-- **From the windows' end** to D3's start. -/
-theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
@@ -191,7 +192,7 @@ theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp c
 
 /-- **S3: from D2's end (1552) to D3's start (1856)**, or a stop: `build`'s windows, the rows' numbers, the padding
 block's lanes. -/
-theorem s3_run (hp : Placed code cd) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem s3_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :

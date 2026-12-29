@@ -46,7 +46,7 @@ theorem c1418_dirtyIn : dirtyIn c1418 = true := by decide +kernel
 theorem ins_born : rD + 2 ∈ cO.born ∧ rD + 2 ∈ cI.born ∧ rD + 2 ∈ cI2.born ∧ rD + 2 ∈ c1418.born := by decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
   {Stp : MachineState → Prop}
@@ -58,21 +58,27 @@ def InsNext (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Na
   (∃ g L, AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a (i + 1) L) g st) ∨
     ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st
 
-/-- **Pair `i` in its place** after the walk from `A`: on to the outer loop at `i + 1`, or past the last pair to the join. -/
-theorem insFinish (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+/-- **Pair `i` in its place** after the walk from `A`: on to the outer loop at `i + 1`, or past the last pair to the
+join. -/
+theorem insFinish (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {tgt : Nat → Option EdgeB}
-    {ys : List (Nat × Nat)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 2, 0, 48)]) (hAl : A.labels = labs1)
-    (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true) {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
+    {ys : List (Nat × Nat)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 2, 0, 48)])
+        (hAl : A.labels = labs1)
+    (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true) {X : (Nat → BitVec 64) → RtState →
+        MachineData → Prop}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) (hb : ∀ σ, X g σ st.data →
     BlksB σs m0 (A.envAt k g st.data) [(rD + 2, 0, 48)] g σ st.data)
     (hX : ∀ σ, X g σ st.data → SortAt σs m0 a g σ st.data) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hl : leafOkB A tgt (limS2 A) lf = true) (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) (htj : tgt 907 = some e907) (hto : tgt 1430 = some eO)
-    {i : Nat} {L : List Tri} (hel : ElemsAt TripleAt 24 st1.data.dmem (g 166) L) (hp : L.Perm (trisOf a)) (hi : i < L.length)
+    (hl : leafOkB A tgt (limS2 A) lf = true) (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop)
+        (htj : tgt 907 = some e907) (hto : tgt 1430 = some eO)
+    {i : Nat} {L : List Tri} (hel : ElemsAt TripleAt 24 st1.data.dmem (g 166) L) (hp : L.Perm (trisOf a))
+        (hi : i < L.length)
     (hs : (L.take (i + 1)).Pairwise (fun x y => x.2.2 ≤ y.2.2)) (h191 : g 191 = BitVec.ofNat 64 (24 * i))
     (h192 : g 192 = g 166 + BitVec.ofNat 64 (24 * L.length)) {v : Sym}
     (hv : v.eval (A.envAt k g st.data) = g 166 + BitVec.ofNat 64 (24 * i))
     (hf : (edgeTo A tgt lf 907 [(165, .label ".LCPI325_1")] (rD + 2) = true ∧ i + 1 = L.length) ∨
-      (edgeTo A tgt lf 1430 [(190, v), (191, .bin .add .W64 (.lit 24) (.var 191))] (rD + 2) = true ∧ i + 1 ≠ L.length)) :
+      (edgeTo A tgt lf 1430 [(190, v), (191, .bin .add .W64 (.lit 24) (.var 191))]
+          (rD + 2) = true ∧ i + 1 ≠ L.length)) :
     InsNext cold rt S σs T pool wp cell sc a k tb m0 i st1 := by
   rcases hf with ⟨hE, hi'⟩ | ⟨hE, hi'⟩
   · obtain ⟨hst, hσ, hpB, hok, hcov⟩ := edge_parts (e := e907) htj hl hE (by decide)
@@ -93,9 +99,11 @@ theorem insFinish (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
       · rw [he 167 (by omega)]
         show i + 2 ≤ (g 167).toNat
         omega
-    refine .inl ⟨_, L, insEdge (e := eO) (r := 190) (p := i) (ax := []) (X' := XO σs m0 a (i + 1) L) h hS8 hAr hAd hAl hAa hAin cO_rs rfl rfl
+    refine .inl ⟨_, L, insEdge (e := eO) (r := 190) (p := i) (ax := []) (X' := XO σs m0 a
+        (i + 1) L) h hS8 hAr hAd hAl hAa hAin cO_rs rfl rfl
       ins_born.1 hA hb hX hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 190; decide) hpB hok hcov rfl
-      (fun j hj => he j (by omega)) h2 (fun _ h => absurd h List.not_mem_nil) fun σ' hS' _ => ⟨hS', ?_, hp, by omega, by omega, hs, h2, ?_, ?_⟩⟩
+      (fun j hj => he j (by omega)) h2 (fun _ h => absurd h List.not_mem_nil) fun σ' hS' _ => ⟨hS', ?_, hp, by omega,
+          by omega, hs, h2, ?_, ?_⟩⟩
     · rw [h166]
       exact hel
     · refine (hgv 191).trans ?_
@@ -106,7 +114,8 @@ theorem insFinish (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
       exact (hgv 192).trans h192
 
 /-- **The outer loop's head**: pair `i` in place, or out and the inner loop. -/
-theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     {i : Nat} {L : List Tri}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st) :
     Eventually (step1 Host.exe) (fun st2 => InsNext cold rt S σs T pool wp cell sc a k tb m0 i st2 ∨
@@ -122,16 +131,20 @@ theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   have hW1 := triW_of (env := env) (c := i) (o := 24) hbase hel hi (by omega)
   have hge : insGeC.eval env = !decide ((L.getD i default).2.2 < (L.getD (i - 1) default).2.2) := by
     simp only [insGeC, SBool.eval, CmpOp.apply, low_W64]
-    rw [show (Sym.load (rD + 2) 40 8).eval env = _ from hW1.2.2.1, show (Sym.load (rD + 2) 16 8).eval env = _ from hW0.2.2.1,
+    rw [show (Sym.load (rD + 2) 40 8).eval env = _ from hW1.2.2.1,
+        show (Sym.load (rD + 2) 16 8).eval env = _ from hW0.2.2.1,
       ult_ofNat hW1.2.2.2.2.2 hW0.2.2.2.2.2]
   have hp48 : env.base (rD + 2) + BitVec.ofInt 64 48 = g 166 + BitVec.ofNat 64 (24 * (i + 1)) := by
-    rw [hbase, show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 from rfl, addr_add, show 24 * (i - 1) + 48 = 24 * (i + 1) by omega]
+    rw [hbase, show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 from rfl, addr_add,
+        show 24 * (i - 1) + 48 = 24 * (i + 1) by omega]
   have hend : insEndO.eval env = decide (i + 1 = L.length) := by
     simp only [insEndO, SBool.eval, Sym.eval, CmpOp.apply, low_W64]
-    rw [hp48, show env.vars 192 = g 192 from rfl, h192, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, BitVec.add_right_inj,
+    rw [hp48, show env.vars 192 = g 192 from rfl, h192, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq,
+        BitVec.add_right_inj,
       ofNat_inj (by omega) (by omega)]
     omega
-  have hb : ∀ σ, XO σs m0 a i L g σ st.data → BlksB σs m0 env [(rD + 2, 0, 48)] g σ st.data := fun σ hx => (hx.1.two (k := k) cO_rs hx.2.2.2.2.2.2.1).1
+  have hb : ∀ σ, XO σs m0 a i L g σ st.data → BlksB σs m0 env [(rD + 2, 0,
+      48)] g σ st.data := fun σ hx => (hx.1.two (k := k) cO_rs hx.2.2.2.2.2.2.1).1
   have hw : writesWithin lf.S (limS2 cO) = true := by
     rcases leafOkB_cases hl with ⟨j, hs', hi, -⟩ | ⟨j, e, -, -, -, hok, -⟩ | ⟨l, e, hs', -⟩
     · exfalso
@@ -162,12 +175,14 @@ theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   · obtain ⟨hC1, hC2⟩ := hasC_two hC
     have h3 := cond_of hc hC2
     rw [hend, decide_eq_false_iff_not] at h3
-    exact .done _ (.inl (insFinish h hS8 cO_rs cO_dirty rfl cO_alookup cO_dirtyIn hA hb (fun _ hx => hx.1) hm hl hpc rfl rfl hel1 hperm hi
+    exact .done _ (.inl (insFinish h hS8 cO_rs cO_dirty rfl cO_alookup cO_dirtyIn hA hb
+        (fun _ hx => hx.1) hm hl hpc rfl rfl hel1 hperm hi
       (hin (cond_of hc hC1)) h191 h192 hv (.inr ⟨hE, h3⟩)))
   · obtain ⟨hC1, hC2⟩ := hasC_two hC
     have h3 := cond_of hc hC2
     rw [hend, decide_eq_true_eq] at h3
-    exact .done _ (.inl (insFinish h hS8 cO_rs cO_dirty rfl cO_alookup cO_dirtyIn hA hb (fun _ hx => hx.1) hm hl hpc rfl rfl hel1 hperm hi
+    exact .done _ (.inl (insFinish h hS8 cO_rs cO_dirty rfl cO_alookup cO_dirtyIn hA hb
+        (fun _ hx => hx.1) hm hl hpc rfl rfl hel1 hperm hi
       (hin (cond_of hc hC1)) h191 h192 hv (.inl ⟨hE, h3⟩)))
   · have hlt : (L.getD i default).2.2 < (L.getD (i - 1) default).2.2 := by
       have := cond_of hc hC
@@ -185,13 +200,18 @@ theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 166) (g 191)) (BitVec.ofNat 64 24) = _
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [h191, off_back _ (by omega), show 24 * i - 24 = 24 * (i - 1) by omega]
-    have h2' : TwoAt g' 195 (i - 1) := ⟨by rw [h166]; exact h195, by rw [show g' 167 = g 167 from he 167 (by omega)]; omega⟩
-    have hN : ∀ {s : Sym} {x : Nat}, s.eval env = BitVec.ofNat 64 x → x < 2 ^ 64 → (s.eval env).toNat = x := fun h1 h2 => by
+    have h2' : TwoAt g' 195 (i - 1) := ⟨by rw [h166]; exact h195,
+        by rw [show g' 167 = g 167 from he 167 (by omega)]; omega⟩
+    have hN : ∀ {s : Sym} {x : Nat}, s.eval env = BitVec.ofNat 64 x → x < 2 ^ 64 →
+        (s.eval env).toNat = x := fun h1 h2 => by
       rw [h1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
     refine .done _ (.inr ⟨g', insEdge (e := eI) (r := 195) (p := i - 1) (ax := [(at9 (.var 193), rD + 2, 24)])
-      (X' := XI σs m0 a i i L (L.getD i default)) h hS8 cO_rs cO_dirty rfl cO_alookup cO_dirtyIn cI_rs rfl rfl ins_born.2.1 hA hb (fun _ hx => hx.1)
-      hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 195; decide) hpB hok hcov hg'.symm (fun j hj => he j (by omega)) h2' ?_
-      fun σ' hS' _ => ⟨⟨hS', ?_, hperm, hi1, hi, Nat.le_refl i, hs, fun r h1 h2 => absurd h1 (by omega), (hgv 191).trans h191, ?_, ?_,
+      (X' := XI σs m0 a i i L (L.getD i default)) h hS8 cO_rs cO_dirty rfl cO_alookup cO_dirtyIn cI_rs rfl rfl
+          ins_born.2.1 hA hb (fun _ hx => hx.1)
+      hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 195; decide) hpB hok hcov hg'.symm
+          (fun j hj => he j (by omega)) h2' ?_
+      fun σ' hS' _ => ⟨⟨hS', ?_, hperm, hi1, hi, Nat.le_refl i, hs, fun r h1 h2 => absurd h1 (by omega),
+          (hgv 191).trans h191, ?_, ?_,
         ?_, ?_, ?_⟩, hi1, hlt, h2', h193⟩⟩)
     · intro q hq
       rw [List.mem_singleton.mp hq]
@@ -206,7 +226,8 @@ theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     · rw [h166]
       refine (hgv 196).trans ?_
       show env.base (rD + 2) + BitVec.ofInt 64 24 = _
-      rw [hbase, show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl, addr_add, show 24 * (i - 1) + 24 = 24 * i by omega]
+      rw [hbase, show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl, addr_add,
+          show 24 * (i - 1) + 24 = 24 * i by omega]
     · rw [hgv 198]
       exact hN hW1.1 hW1.2.2.2.1
     · rw [hgv 199]
@@ -215,7 +236,8 @@ theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       exact hN hW1.2.2.1 hW1.2.2.2.2.2
 
 /-- **The inner loop's head**: the pair below the hole one place up. -/
-theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     {i t : Nat} {L : List Tri}
     {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i t L y) g st) :
     Eventually (step1 Host.exe) (fun st2 => (t = 1 ∧ ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1418
@@ -223,7 +245,8 @@ theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       (2 ≤ t ∧ ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L (L.getD (t - 1) default)) g
           st2)) st := by
   refine walkStepB hp hA wIG_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
-  obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, ht1, hlt, h2, h193⟩ := id hA.p
+  obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, ht1, hlt, h2,
+      h193⟩ := id hA.p
   have hlen : L.length = (placedCols a.layout.placements).length := by rw [hperm.length_eq, List.length_map]
   have hcap := hS.2.2.2.1
   have hcap2 := hS.2.2.2.2.2.1
@@ -233,18 +256,21 @@ theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   have hbase : env.base (rD + 2) = g 166 + BitVec.ofNat 64 (24 * (t - 1)) := (two_base cI_rs g st.data k).trans h2.1
   have hW0 := triW_of (env := env) (c := t - 1) (o := 0) hbase hel (by omega) rfl
   rw [holeAt_get_lt (by omega) hti hi] at hW0
-  have hN : ∀ {s : Sym} {x : Nat}, s.eval env = BitVec.ofNat 64 x → x < 2 ^ 64 → (s.eval env).toNat = x := fun h1 h2 => by
+  have hN : ∀ {s : Sym} {x : Nat}, s.eval env = BitVec.ofNat 64 x → x < 2 ^ 64 →
+      (s.eval env).toNat = x := fun h1 h2 => by
     rw [h1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
   have hb : ∀ σ, XI σs m0 a i t L y g σ st.data → BlksB σs m0 env [(rD + 2, 0, 48)] g σ st.data := fun σ hx =>
     (hx.1.1.two (k := k) cI_rs hx.2.2.2.1).1
   have h1e : insAt1.eval env = decide (t = 1) := by
     simp only [insAt1, SBool.eval, Sym.eval, CmpOp.apply, low_W64]
-    rw [show env.vars 193 = g 193 from rfl, h193, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ofNat_inj (by omega) (by omega)]
+    rw [show env.vars 193 = g 193 from rfl, h193, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq,
+        ofNat_inj (by omega) (by omega)]
     omega
   unfold fI at hf
   simp only [Bool.and_eq_true, Bool.or_eq_true] at hf
   obtain ⟨⟨hn, hwr⟩, hf⟩ := hf
-  have hwT := triple_wr (x := L.getD (t - 1) default) (c := t) hm hwr hreg (by omega) (hN hW0.1 hW0.2.2.2.1) (hN hW0.2.1 hW0.2.2.2.2.1)
+  have hwT := triple_wr (x := L.getD (t - 1) default) (c := t) hm hwr hreg (by omega) (hN hW0.1 hW0.2.2.2.1)
+      (hN hW0.2.1 hW0.2.2.2.2.1)
     (hN hW0.2.2.1 hW0.2.2.2.2.2) h2.1 (by omega)
   have hw : writesWithin lf.S (limS2 cI) = true := by
     rcases hf with ⟨hE, -⟩ | ⟨hE, -⟩
@@ -263,9 +289,12 @@ theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     obtain ⟨hst, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := c1418 }) rfl hl hE (by decide)
     rw [hst] at hpc
     have hg' : gOf (σB { B := c1418 } lf.S) env = g := σIs_nil hσ env
-    refine .done _ (.inl ⟨rfl, g, insEdge (e := { B := c1418 }) (r := 166) (p := 0) (ax := [(.var 166, rD + 2, 0), (at9 (.var 193), rD + 2, 24)])
-      (X' := X1418 σs m0 a i L (L.getD 0 default)) h hS8 cI_rs cI_dirty rfl cI_alookup cI_dirtyIn c1418_rs rfl rfl ins_born.2.2.2 hA hb
-      (fun _ hx => hx.1.1) hm hpc (fun _ h => absurd h List.not_mem_nil) hpB hok hcov hg' (fun _ _ => rfl) ⟨by simp, by omega⟩ ?_
+    refine .done _ (.inl ⟨rfl, g, insEdge (e := { B := c1418 }) (r := 166) (p := 0) (ax := [(.var 166, rD + 2, 0), (at9
+        (.var 193), rD + 2, 24)])
+      (X' := X1418 σs m0 a i L (L.getD 0 default)) h hS8 cI_rs cI_dirty rfl cI_alookup cI_dirtyIn c1418_rs rfl rfl
+          ins_born.2.2.2 hA hb
+      (fun _ hx => hx.1.1) hm hpc (fun _ h => absurd h List.not_mem_nil) hpB hok hcov hg' (fun _ _ => rfl) ⟨by simp,
+          by omega⟩ ?_
       fun σ' hS' _ => ⟨⟨hS', hel1, hperm, hi1, hi, Nat.zero_le _, hs, hhi', h191, h192, h196, h198, h199, h194⟩, h193⟩⟩)
     have hb1 := two_base c1418_rs g st1.data k
     intro q hq
@@ -280,7 +309,8 @@ theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       rfl
   · have h1 := cond_of hc hC
     rw [h1e, decide_eq_false_iff_not] at h1
-    let e : EdgeB := { B := cI2, extra := fun S => [(197, .bin .sub .W64 (.bin .add .W64 (rg S .r9) (rg S .rdi)) (.lit 48))] }
+    let e : EdgeB := { B := cI2, extra := fun S => [(197, .bin .sub .W64 (.bin .add .W64 (rg S .r9) (rg S .rdi))
+        (.lit 48))] }
     obtain ⟨hst, hσ, hpB, hok, hcov⟩ := edge_parts (e := e) rfl hl hE (by decide)
     rw [hst] at hpc
     have hgv := σIs_gOf hσ env
@@ -293,14 +323,19 @@ theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
       show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 166) (g 193)) (BitVec.ofNat 64 48) = _
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [h193, off_back _ (by omega), show 24 * t - 48 = 24 * (t - 2) by omega]
-    have h2' : TwoAt g' 197 (t - 2) := ⟨by rw [h166]; exact h197, by rw [show g' 167 = g 167 from he 167 (by omega)]; omega⟩
+    have h2' : TwoAt g' 197 (t - 2) := ⟨by rw [h166]; exact h197,
+        by rw [show g' 167 = g 167 from he 167 (by omega)]; omega⟩
     refine .done _ (.inr ⟨by omega, g', insEdge (e := e) (r := 197) (p := t - 2)
       (ax := [(at9 (.var 193), rD + 2, 48), (at9 (.bin .add .W64 (.var 193) (.lit (2 ^ 64 - 24))), rD + 2, 24)])
-      (X' := XI2 σs m0 a i t L (L.getD (t - 1) default)) h hS8 cI_rs cI_dirty rfl cI_alookup cI_dirtyIn cI2_rs rfl rfl ins_born.2.2.1 hA hb
-      (fun _ hx => hx.1.1) hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 197; decide) hpB hok hcov hg'.symm
+      (X' := XI2 σs m0 a i t L (L.getD (t - 1) default)) h hS8 cI_rs cI_dirty rfl cI_alookup cI_dirtyIn cI2_rs rfl rfl
+          ins_born.2.2.1 hA hb
+      (fun _ hx => hx.1.1) hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 197; decide) hpB hok hcov
+          hg'.symm
       (fun j hj => he j (by omega)) h2' ?_
-      fun σ' hS' _ => ⟨⟨hS', by rw [h166]; exact hel1, hperm, hi1, hi, by omega, hs, hhi', (hgv 191).trans h191, by rw [h166]; exact (hgv 192).trans h192,
-        by rw [h166]; exact (hgv 196).trans h196, by rw [hgv 198]; exact h198, by rw [hgv 199]; exact h199, by rw [hgv 194]; exact h194⟩,
+      fun σ' hS' _ => ⟨⟨hS', by rw [h166]; exact hel1, hperm, hi1, hi, by omega, hs, hhi', (hgv 191).trans h191,
+          by rw [h166]; exact (hgv 192).trans h192,
+        by rw [h166]; exact (hgv 196).trans h196, by rw [hgv 198]; exact h198, by rw [hgv 199]; exact h199,
+            by rw [hgv 194]; exact h194⟩,
         by omega, h2', h193'⟩⟩)
     have hb1 := two_base (A := e.B) cI2_rs g' st1.data k
     intro q hq
@@ -308,20 +343,25 @@ theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     rcases hq with rfl | rfl
     · show BinOp.apply .add .W64 (g' 166) (g' 193) = (e.B.envAt k g' st1.data).base (rD + 2) + BitVec.ofInt 64 48
       simp only [BinOp.apply, low_W64, ext_W64]
-      rw [hb1, h197, h193', h166, show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 from rfl, addr_add, show 24 * (t - 2) + 48 = 24 * t by omega]
+      rw [hb1, h197, h193', h166, show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 from rfl, addr_add,
+          show 24 * (t - 2) + 48 = 24 * t by omega]
     · show BinOp.apply .add .W64 (g' 166) (BinOp.apply .add .W64 (g' 193) (BitVec.ofNat 64 (2 ^ 64 - 24))) =
         (e.B.envAt k g' st1.data).base (rD + 2) + BitVec.ofInt 64 24
       simp only [BinOp.apply, low_W64, ext_W64]
-      rw [hb1, h197, h193', h166, ofNat_back (by omega) (by decide), show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl, addr_add,
+      rw [hb1, h197, h193', h166, ofNat_back (by omega) (by decide),
+          show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl, addr_add,
         show 24 * (t - 2) + 24 = 24 * t - 24 by omega]
 
 /-- Past pair `i`, the pairs' end. -/
-theorem insEnd_eval {A : Cut2} {i n : Nat} (h196 : g 196 = g 166 + BitVec.ofNat 64 (24 * i)) (h192 : g 192 = g 166 + BitVec.ofNat 64 (24 * n))
+theorem insEnd_eval {A : Cut2} {i n : Nat} (h196 : g 196 = g 166 + BitVec.ofNat 64 (24 * i))
+    (h192 : g 192 = g 166 + BitVec.ofNat 64 (24 * n))
     (hi : 24 * i + 24 < 2 ^ 64) (hn : 24 * n < 2 ^ 64) : insEndI.eval (A.envAt k g st.data) = decide (i + 1 = n) ∧
-      (Sym.bin .sub .W64 (.bin .add .W64 (.var 196) (.lit 24)) (.lit 24)).eval (A.envAt k g st.data) = g 166 + BitVec.ofNat 64 (24 * i) := by
+      (Sym.bin .sub .W64 (.bin .add .W64 (.var 196) (.lit 24)) (.lit 24)).eval
+          (A.envAt k g st.data) = g 166 + BitVec.ofNat 64 (24 * i) := by
   constructor
   · simp only [insEndI, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
-    rw [show (A.envAt k g st.data).vars 196 = g 196 from rfl, show (A.envAt k g st.data).vars 192 = g 192 from rfl, h196, h192, addr_add,
+    rw [show (A.envAt k g st.data).vars 196 = g 196 from rfl, show (A.envAt k g st.data).vars 192 = g 192 from rfl,
+        h196, h192, addr_add,
       Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, BitVec.add_right_inj, ofNat_inj hi hn]
     omega
   · show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 196) (BitVec.ofNat 64 24)) (BitVec.ofNat 64 24) = _
@@ -329,13 +369,14 @@ theorem insEnd_eval {A : Cut2} {i n : Nat} (h196 : g 196 = g 166 + BitVec.ofNat 
     rw [BitVec.add_sub_cancel, h196]
 
 /-- **At `cI2`**: the hole one place down more, or pair `i` in it. -/
-theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {i t : Nat} {L : List Tri}
     {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L y) g st) :
     Eventually (step1 Host.exe) (fun st2 => InsNext cold rt S σs T pool wp cell sc a k tb m0 i st2 ∨
       ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i (t - 1) L y) g st2) st := by
   refine walkStepB hp hA wI2G_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
-  obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, ht2, h2, h193⟩ := id hA.p
+  obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, ht2, h2,
+      h193⟩ := id hA.p
   have hlen : L.length = (placedCols a.layout.placements).length := by rw [hperm.length_eq, List.length_map]
   have hcap := hS.2.2.2.1
   have hcap2 := hS.2.2.2.2.2.1
@@ -365,7 +406,8 @@ theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
     set g' := gOf (σB eI lf.S) env with hg'
     have h166 : g' 166 = g 166 := he 166 (by omega)
     have hs24 : g 193 + BitVec.ofNat 64 18446744073709551592 = BitVec.ofNat 64 (24 * (t - 1)) := by
-      rw [h193, show (18446744073709551592 : Nat) = 2 ^ 64 - 24 from rfl, ofNat_back (by omega) (by decide), show 24 * t - 24 = 24 * (t - 1) by omega]
+      rw [h193, show (18446744073709551592 : Nat) = 2 ^ 64 - 24 from rfl, ofNat_back (by omega) (by decide),
+          show 24 * t - 24 = 24 * (t - 1) by omega]
     have h193' : g' 193 = BitVec.ofNat 64 (24 * (t - 1)) := by
       refine (hgv 193).trans ?_
       show BinOp.apply .add .W64 (g 193) (BitVec.ofNat 64 18446744073709551592) = _
@@ -373,16 +415,22 @@ theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       exact hs24
     have h195 : g' 195 = g 166 + BitVec.ofNat 64 (24 * (t - 1 - 1)) := by
       refine (hgv 195).trans ?_
-      show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 166) (BinOp.apply .add .W64 (g 193) (BitVec.ofNat 64 18446744073709551592)))
+      show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 166) (BinOp.apply .add .W64 (g 193)
+          (BitVec.ofNat 64 18446744073709551592)))
         (BitVec.ofNat 64 24) = _
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [hs24, off_back _ (by omega), show 24 * (t - 1) - 24 = 24 * (t - 1 - 1) by omega]
-    have h2' : TwoAt g' 195 (t - 1 - 1) := ⟨by rw [h166]; exact h195, by rw [show g' 167 = g 167 from he 167 (by omega)]; omega⟩
+    have h2' : TwoAt g' 195 (t - 1 - 1) := ⟨by rw [h166]; exact h195,
+        by rw [show g' 167 = g 167 from he 167 (by omega)]; omega⟩
     refine .done _ (.inr ⟨g', insEdge (e := eI) (r := 195) (p := t - 1 - 1) (ax := [(at9 (.var 193), rD + 2, 24)])
-      (X' := XI σs m0 a i (t - 1) L y) h hS8 cI2_rs cI2_dirty rfl cI2_alookup cI2_dirtyIn cI_rs rfl rfl ins_born.2.1 hA hb (fun _ hx => hx.1.1)
-      hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 195; decide) hpB hok hcov hg'.symm (fun j hj => he j (by omega)) h2' ?_
-      fun σ' hS' _ => ⟨⟨hS', by rw [h166]; exact hel1, hperm, hi1, hi, hti, hs, hhi, (hgv 191).trans h191, by rw [h166]; exact (hgv 192).trans h192,
-        by rw [h166]; exact (hgv 196).trans h196, by rw [hgv 198]; exact h198, by rw [hgv 199]; exact h199, by rw [hgv 194]; exact h194⟩,
+      (X' := XI σs m0 a i (t - 1) L y) h hS8 cI2_rs cI2_dirty rfl cI2_alookup cI2_dirtyIn cI_rs rfl rfl ins_born.2.1 hA
+          hb (fun _ hx => hx.1.1)
+      hm hpc (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 195; decide) hpB hok hcov hg'.symm
+          (fun j hj => he j (by omega)) h2' ?_
+      fun σ' hS' _ => ⟨⟨hS', by rw [h166]; exact hel1, hperm, hi1, hi, hti, hs, hhi, (hgv 191).trans h191,
+          by rw [h166]; exact (hgv 192).trans h192,
+        by rw [h166]; exact (hgv 196).trans h196, by rw [hgv 198]; exact h198, by rw [hgv 199]; exact h199,
+            by rw [hgv 194]; exact h194⟩,
         by omega, by rw [show t - 1 - 1 = t - 2 by omega]; exact h3, h2', h193'⟩⟩)
     intro q hq
     rw [List.mem_singleton.mp hq]
@@ -405,7 +453,8 @@ theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       omega
     obtain ⟨hp', hl', hs'⟩ := ins_done hperm hi hti hs (fun _ => hle) hhi
     obtain ⟨hE1, hE2⟩ := insEnd_eval (k := k) (A := cI2) (st := st) h196 h192 (by omega) (by omega)
-    refine .done _ (.inl (insFinish h hS8 cI2_rs cI2_dirty rfl cI2_alookup cI2_dirtyIn hA hb (fun _ hx => hx.1.1) hm hl hpc rfl rfl hel1 hp'
+    refine .done _ (.inl (insFinish h hS8 cI2_rs cI2_dirty rfl cI2_alookup cI2_dirtyIn hA hb
+        (fun _ hx => hx.1.1) hm hl hpc rfl rfl hel1 hp'
       (by rw [hl']; exact hi) hs' h191 (by rw [hl']; exact h192) hE2 ?_))
     rw [hl']
     rcases hf with ⟨hE, hC⟩ | ⟨hE, hC⟩
@@ -417,7 +466,7 @@ theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       exact .inr ⟨hE, h3⟩
 
 /-- **At `c1418`**: pair `i` first. -/
-theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {i : Nat} {L : List Tri}
     {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c1418 (X1418 σs m0 a i L y) g st) :
     Eventually (step1 Host.exe) (InsNext cold rt S σs T pool wp cell sc a k tb m0 i) st := by
@@ -428,7 +477,8 @@ theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp 
   have hcap2 := hS.2.2.2.2.2.1
   have hhl := holeAt_length (y := y) hti hi
   have h2 : ∀ {σ}, X1418 σs m0 a i L y g σ st.data → TwoAt g 166 0 := fun _ => ⟨by simp, by omega⟩
-  have hb : ∀ σ, X1418 σs m0 a i L y g σ st.data → BlksB σs m0 (c1418.envAt k g st.data) [(rD + 2, 0, 48)] g σ st.data := fun σ hx =>
+  have hb : ∀ σ, X1418 σs m0 a i L y g σ st.data → BlksB σs m0 (c1418.envAt k g st.data) [(rD + 2, 0,
+      48)] g σ st.data := fun σ hx =>
     (hx.1.1.two (k := k) c1418_rs (h2 hx)).1
   have h20 : TwoAt g 166 0 := ⟨by simp, by omega⟩
   unfold f1418 at hf
@@ -438,12 +488,14 @@ theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp 
     rcases hf with ⟨hE, -⟩ | ⟨hE, -⟩
     · exact edge_writes (e := e907) rfl hl hE (by decide)
     · exact edge_writes (e := eO) rfl hl hE (by decide)
-  have hwT := triple_wr (x := L.getD i default) (c := 0) hm hwr (two_region c1418_rs g st.data k) (by omega) h198 h199 h194 h20.1 rfl
+  have hwT := triple_wr (x := L.getD i default) (c := 0) hm hwr (two_region c1418_rs g st.data k)
+      (by omega) h198 h199 h194 h20.1 rfl
   have hel1 := ins_set h hS8 hA c1418_rs c1418_dirty hS h20 hm hw hn (.inl ⟨rfl, rfl⟩) hel (by omega) hwT
   rw [holeAt_set hti hi] at hel1
   obtain ⟨hp', hl', hs'⟩ := ins_done hperm hi hti hs (fun h0 => absurd h0 (Nat.lt_irrefl 0)) hhi
   obtain ⟨hE1, hE2⟩ := insEnd_eval (k := k) (A := c1418) (st := st) h196 h192 (by omega) (by omega)
-  refine .done _ (insFinish h hS8 c1418_rs c1418_dirty rfl c1418_alookup c1418_dirtyIn hA hb (fun _ hx => hx.1.1) hm hl hpc rfl rfl hel1 hp'
+  refine .done _ (insFinish h hS8 c1418_rs c1418_dirty rfl c1418_alookup c1418_dirtyIn hA hb
+      (fun _ hx => hx.1.1) hm hl hpc rfl rfl hel1 hp'
     (by rw [hl']; exact hi) hs' h191 (by rw [hl']; exact h192) hE2 ?_)
   rw [hl']
   rcases hf with ⟨hE, hC⟩ | ⟨hE, hC⟩
@@ -457,7 +509,7 @@ theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp 
 /-! ## The runs -/
 
 /-- **The inner loop**: to the next pair or the join. -/
-theorem ins_inner (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem ins_inner (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {i : Nat} {L : List Tri} :
     ∀ t {y : Tri} {g : Nat → BitVec 64} {st : MachineState}, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI
         (XI σs m0 a i t L y) g st →
@@ -476,7 +528,8 @@ theorem ins_inner (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp c
     · exact (cI2_step hp h hS8 h1).bind fun st2 h2 => h2.elim (.done _) fun ⟨_, h2⟩ => ih h2
 
 /-- **The insertion sort** from the outer loop's head: to the join. -/
-theorem ins_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem ins_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     :
     ∀ n i, i + n = (placedCols a.layout.placements).length → ∀ {L : List Tri} {g : Nat → BitVec 64} {st : MachineState},
       AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st →
@@ -498,7 +551,7 @@ theorem ins_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     exact (cO_step hp h hS8 hA).bind fun st1 h1 => h1.elim (next st1) fun ⟨_, h1⟩ => (ins_inner hp h hS8 i h1).bind next
 
 /-- **The sort** (`cSort`): `ipnsort` from `21` pairs on, else the insertion sort; to the join, or a stop. -/
-theorem sort_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem sort_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
     (hsort : SortS Stp rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g
@@ -550,15 +603,23 @@ theorem sort_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       refine (hgv 192).trans ?_
       show BinOp.apply .add .W64 (g 166) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (g 168)
         (BinOp.apply .mul .W64 (g 168) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
-      rw [show g 168 = BitVec.ofNat 64 (trisOf a).length by rw [hlen, ← h168, BitVec.ofNat_toNat, BitVec.setWidth_eq], sortEnd_eval]
-    have h2' : TwoAt (gOf (σB eO lf.S) env) 190 (1 - 1) := ⟨by rw [h166]; exact h190, by rw [he 167 (by omega)]; show 0 + 2 ≤ (g 167).toNat; omega⟩
-    have hel := pairsB_walk h hS8 hA cSort_rs cSort_dirty hB.2.2.2.1 hx829 hpb hle (fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil) hm
+      rw [show g 168 = BitVec.ofNat 64 (trisOf a).length by rw [hlen, ← h168, BitVec.ofNat_toNat, BitVec.setWidth_eq],
+          sortEnd_eval]
+    have h2' : TwoAt (gOf (σB eO lf.S) env) 190 (1 - 1) := ⟨by rw [h166]; exact h190,
+        by rw [he 167 (by omega)]; show 0 + 2 ≤ (g 167).toNat; omega⟩
+    have hel := pairsB_walk h hS8 hA cSort_rs cSort_dirty hB.2.2.2.1 hx829 hpb hle (fun _ ⟨_, ht,
+        _⟩ => absurd ht List.not_mem_nil) hm
       (writes_of_edgeOk2 hok)
-    refine (ins_run hp h hS8 ((placedCols a.layout.placements).length - 1) 1 (by omega) (L := trisOf a) (insEdge (e := eO) (r := 190) (p := 1 - 1)
-      (ax := []) (X' := XO σs m0 a 1 (trisOf a)) h hS8 cSort_rs cSort_dirty rfl cSort_alookup cSort_dirtyIn cO_rs rfl rfl ins_born.1 hA
-      (fun σ hx => X829.blks hx.1) (fun σ hx => ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.2.1, hx.2.2.2.2.2.2.2⟩) hm hpc
-      (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 190; decide) hpB hok hcov rfl (fun j hj => he j (by omega)) h2'
-      (fun _ h => absurd h List.not_mem_nil) fun σ' hS' _ => ⟨hS', ?_, List.Perm.refl _, Nat.le_refl 1, by omega, pairwise_take_one _, h2',
+    refine (ins_run hp h hS8 ((placedCols a.layout.placements).length - 1) 1 (by omega) (L := trisOf a) (insEdge
+        (e := eO) (r := 190) (p := 1 - 1)
+      (ax := []) (X' := XO σs m0 a 1 (trisOf a)) h hS8 cSort_rs cSort_dirty rfl cSort_alookup cSort_dirtyIn cO_rs rfl
+          rfl ins_born.1 hA
+      (fun σ hx => X829.blks hx.1) (fun σ hx => ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.2.1,
+          hx.2.2.2.2.2.2.2⟩) hm hpc
+      (fun q hq => by rw [List.mem_singleton.mp hq]; show 93 ≤ 190; decide) hpB hok hcov rfl (fun j hj => he j
+          (by omega)) h2'
+      (fun _ h => absurd h List.not_mem_nil) fun σ' hS' _ => ⟨hS', ?_, List.Perm.refl _, Nat.le_refl 1, by omega,
+          pairwise_take_one _, h2',
         (hgv 191).trans rfl, by rw [h166]; exact h192⟩)).mono fun _ h => .inl h
     rw [h166]
     exact hel

@@ -39,7 +39,7 @@ theorem start_ok : ∀ t < 2, edgeT (c2581 t) [] { e := { B := c2581F t } } (c25
       by decide +kernel
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {A B : Cut2}
@@ -76,7 +76,7 @@ theorem end_start {t : Nat} (ht : t < 2)
       ⟨hf.1, fun _ _ ↦ rfl⟩
 
 /-- **`free` of the first of the build's own blocks.** -/
-theorem own_free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem own_free (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     {y : BitVec 64 × Nat} {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG Q rt S σ0 T pool wp cell sc a cd tb m0
     fun _ ↦ y :: ys) g st)
@@ -146,7 +146,7 @@ theorem own_free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildL
       exact Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)
 
 /-- **An edge** that drops an empty block. -/
-theorem own_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem own_edge (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {y : BitVec 64 × Nat}
     {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ y :: ys) g st)
     (hAr : A.rs = rsF)

@@ -70,7 +70,7 @@ end
 public section
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat}
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat}
     {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {cd t : Nat}
@@ -122,7 +122,7 @@ theorem SG.next (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins b
     exact ⟨(hk x hx' h0).1, (P2.rt.1.2.1.2.2 x (hk x hx' h0).1).1⟩
 
 /-- What a walk of S4 writes. -/
-theorem SG.lim (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG cold Q rt S σ0 T pool wp
+theorem SG.lim (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG cold Q rt S σ0 T pool wp
     cell
     sc a cd
     tb
@@ -133,7 +133,7 @@ theorem SG.lim (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc 
 
 /-- **`SG` across a walk** that writes the frame and `IN_TASK`; each byte that the runtime could give at the start
 stays. -/
-theorem SG.walk (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem SG.walk (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) {lS : SState}
     (hm : Match (A.envAt cd g st.data) lS st1.data) (hw : writesWithin lS limF = true) (he : ∀ j < 216, g' j = g j) :
@@ -161,7 +161,7 @@ theorem SG.regs (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins b
   rcases hx with rfl | rfl | rfl | rfl <;> simp [blocksE]
 
 /-- **`free` of the block `y`**, none of the witness's, from a leaf of a walk of S4. -/
-theorem SG.free (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem SG.free (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (H : SG cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) (hAl : A.labels = labs1)

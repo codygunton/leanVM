@@ -31,13 +31,13 @@ theorem cPush_bounds (n : Nat) : (cPush n).bounds = boundsD ++ [] := rfl
 theorem cPush_aliases (n : Nat) : (cPush n).aliases = aliasD ++ [(slotS, rD + 3, 0)] := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The edge to the push** of placement `n - 1` from a cut `A` of the placements whose only region past the
 allocations' is the placements: the pairs, fewer than the capacity, stay in their block, and the next pair's slot
 (ghost 172), right past them, is a born region of `cPush n`. -/
-theorem push_edge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem push_edge (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     (hAr : A.rs = rsB rsP) (hAd : A.dirty = dirtyS2 true true ++ []) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true)
     {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -144,7 +144,8 @@ theorem push_edge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
       exact h168
     show slotS.eval ((cPush n).envAt k g' st1.data) =
       (((cPush n).regions g')[rD + 3]?.map (·.1)).getD 0 + BitVec.ofInt 64 0
-    rw [pairSlot_eval hl', Cut.regions_get, cPush_rs, show (rsB (rsP ++ [(172, 24)]))[rD + 3]? = some (172, 24) from rfl,
+    rw [pairSlot_eval hl', Cut.regions_get, cPush_rs, show (rsB (rsP ++ [(172, 24)]))[rD + 3]? = some (172,
+        24) from rfl,
       Option.map_some, Option.map_some, Option.getD_some, h172]
     show g' 166 + _ = _
     rw [he 166 (by omega)]

@@ -7,9 +7,12 @@ public import ProverAsm.Layout.X64.Build.S2BChk
 /-!
 # `split_stack` (S2), its placements: the steps' kit (x86-64)
 
-The placements' cuts (`S2BCuts`) have the allocations' regions (`rsS2 true true`) and more past them (`rsB xs`): the placements, the pairs at hand,
-`.LCPI325_1`, the windows. The extra dirty ranges `dx` lie in blocks handed out along the fragment (`BlksB`), so a walk keeps the runtime
-(`runB_walk`). An edge (`leafOkB`) drops the born regions that the target does not inherit: their bytes are outer memory or were not data memory at
+The placements' cuts (`S2BCuts`) have the allocations' regions (`rsS2 true true`) and more past them (`rsB xs`): the
+placements, the pairs at hand,
+`.LCPI325_1`, the windows. The extra dirty ranges `dx` lie in blocks handed out along the fragment (`BlksB`), so a walk
+keeps the runtime
+(`runB_walk`). An edge (`leafOkB`) drops the born regions that the target does not inherit: their bytes are outer
+memory or were not data memory at
 the start (`At2.born`), so the frame need not cover them (`covL`).
 
 - `leafOkB_cases`: a leaf of `walkOkB` is a stop, an edge to its target or a call of the edge's label;
@@ -101,7 +104,8 @@ def dirtyIn (A : Cut2) : Bool := A.dirty.all fun t => decide (t.2.2 ≤ sizeAt A
 
 section
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-  {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+  {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {rel : Option
+      (BitVec 64 → Prop)}
   {d' : MachineData}
 
 /-- **A byte of a range `covL` leaves out** (a born region the target does not inherit) is outer memory or was not data
@@ -157,28 +161,32 @@ theorem aliasD_lookup (al : List (Sym × Nat × Int)) : (aliasD ++ al).lookup in
   rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
   {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {xs ys : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)}
   {ax : List (Sym × Nat × Int)}
 
-/-- What a cut of the placements asks of its blocks: the allocated `Vec` buffers, and the extra dirty ranges in blocks handed out along the
+/-- What a cut of the placements asks of its blocks: the allocated `Vec` buffers, and the extra dirty ranges in blocks
+handed out along the
 fragment. -/
-def BlksB (σs : RtState) (m0 : MachineData) (env : Env) (dx : List (Nat × Nat × Nat)) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) :
+def BlksB (σs : RtState) (m0 : MachineData) (env : Env) (dx : List (Nat × Nat × Nat)) (g : Nat → BitVec 64)
+    (σ : RtState) (d : MachineData) :
     Prop :=
   VecBlks σs m0 true true g σ d ∧ ∀ q, InLim env dx q → ∃ b, Blk σs m0 (gbOf g) b σ d ∧ InRange b.1 b.2 q
 
 /-- **A byte a walk of the placements writes** (`limS2`). -/
-theorem limB_blk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st
+theorem limB_blk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st
     rel)
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
-    {σ : RtState} (hb : BlksB σs m0 (A.envAt k g st.data) dx g σ st.data) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) (limS2 A) q) :
+    {σ : RtState} (hb : BlksB σs m0 (A.envAt k g st.data) dx g σ st.data) {q : BitVec 64} (hq : InLim
+        (A.envAt k g st.data) (limS2 A) q) :
     Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g st.data q := by
   rw [show limS2 A = _ from hAd] at hq
   rcases inLim_append.mp hq with hq | hq
-  · have hreg : ∀ r < rD + 2, (A.envAt k g st.data).regions[r]? = ((rsS2 true true)[r]?).map fun p : Nat × Nat => (g p.1, p.2) :=
+  · have hreg : ∀ r < rD + 2, (A.envAt k g st.data).regions[r]? = ((rsS2 true true)[r]?).map fun p : Nat × Nat =>
+      (g p.1, p.2) :=
       fun r hr => by
         show (A.regions g)[r]? = _
         rw [Cut.regions_get, hAr, rsB_lt xs hr]
@@ -196,12 +204,13 @@ theorem limB_blk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
   · exact .inr (.inr (hb.2 q hq))
 
 /-- **A walk of the placements** (its writes in `limS2`) keeps the runtime and the blocks handed out. -/
-theorem runB_walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem runB_walk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel)
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hr : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st.data)
     (hD : Done g st.data (nOf g))
-    (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) (hb : BlksB σs m0 (A.envAt k g st.data) dx g σ st.data)
+    (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) (hb : BlksB σs m0
+        (A.envAt k g st.data) dx g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) :
     PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data ∧ KeepsB σs m0 σ σ st.data
         st1.data ∧ Kept st.data.dmem st1.data.dmem :=
@@ -214,22 +223,26 @@ def ExtraOffB (S : Nat) (m0 : MachineData) (env : Env) (σ : RtState) : Prop :=
   ∀ r, rD + 2 ≤ r → ∀ b n, env.regions[r]? = some (b, n) → ∀ i < n,
     ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 i)
 
-theorem extraB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hAr : A.rs = rsB xs)
+theorem extraB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hAr : A.rs = rsB xs)
     {σ : RtState}
-    {d d' : MachineData} (hla : LiveApart σ d.dmem) (hb : VecBlks σs m0 true true g σ d') (hx : ExtraOffB S m0 (A.envAt k g st.data) σ) :
+    {d d' : MachineData} (hla : LiveApart σ d.dmem) (hb : VecBlks σs m0 true true g σ d') (hx : ExtraOffB S m0
+        (A.envAt k g st.data) σ) :
     ExtraOff S m0 (A.envAt k g st.data) σ := fun r hr b n hrb j hj => by
   by_cases h2 : rD + 2 ≤ r
   · exact hx r h2 b n hrb j hj
-  · refine extraS2 (k := k) (A := { A with rs := rsS2 true true }) (st := st) h hS8 (o := true) (i := true) rfl hla hb r hr b n ?_ j hj
+  · refine extraS2 (k := k) (A := { A with rs := rsS2 true true }) (st := st) h hS8 (o := true)
+      (i := true) rfl hla hb r hr b n ?_ j hj
     have hrb : (A.regions g)[r]? = some (b, n) := hrb
     show (({ A with rs := rsS2 true true } : Cut2).regions g)[r]? = _
     rw [Cut.regions_get, hAr, rsB_lt xs (by omega)] at hrb
     rw [Cut.regions_get]
     exact hrb
 
-/-- **An edge between two cuts of the placements**: the target's regions from `pB` on `Fresh2`, its extra aliases and bounds, `X` to `X'` across
+/-- **An edge between two cuts of the placements**: the target's regions from `pB` on `Fresh2`, its extra aliases and
+bounds, `X` to `X'` across
 the walk. -/
-theorem edgeB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {e : EdgeB}
+theorem edgeB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {e : EdgeB}
     {bx : List (Sym × Nat)} (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hin : dirtyIn A = true) (hBr : e.B.rs = rsB ys)
     (hBb : e.B.bounds = boundsD ++ bx) (hBa : e.B.aliases = aliasD ++ ax)
@@ -252,7 +265,7 @@ theorem edgeB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a
     (fun _ hq => covL_spec hA hin (fun _ _ => rfl) (fun _ h => h) hcov ((inLim_append.mp hq).elim id id)) hfr hax hbx hX
 
 /-- **An allocator's call from a cut of the placements**: `allocP`. -/
-theorem allocB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem allocB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hO : OutOk S σs m0 Out) {l : Label}
     {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
@@ -282,17 +295,20 @@ theorem allocB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc 
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) →
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
-      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
+      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
+          n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
-  exact allocP h hSr hO hspec (by rw [hAr]; exact rsB_eq xs) hAl hAa (by rw [hBr]; exact rsB_eq ys) (hBb.trans (List.append_nil _)) hBa hBi hres hσ hax hA
+  exact allocP h hSr hO hspec (by rw [hAr]; exact rsB_eq xs) hAl hAa (by rw [hBr]; exact rsB_eq ys) (hBb.trans
+      (List.append_nil _)) hBa hBi hres hσ hax hA
     (fun σ hx _ hq => limB_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
     (fun σ hP hx => extraB h hS8 hAr hP.rt.1.2.1 (hb σ hx).1 (hxo σ hP hx)) hm hpc hrsp hpre hrdi hn hal8 hp hok
-    (fun d2 q hq => covL_spec hA hin (gC_gok _ _ _ _ d2) (fun t ht => by rwa [List.append_nil] at ht) hcov (by rwa [List.append_nil])) hX
+    (fun d2 q hq => covL_spec hA hin (gC_gok _ _ _ _ d2) (fun t ht => by rwa [List.append_nil] at ht) hcov
+        (by rwa [List.append_nil])) hX
 
 /-- **`free` of a block `y` from a cut of the placements**: `freeP`. -/
-theorem freeB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem freeB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hO : OutOk S σs m0 Out) (hfree : FreeSpec rt Sr) {B : Cut2}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hin : dirtyIn A = true) (hBr : B.rs = rsB ys)
@@ -312,7 +328,8 @@ theorem freeB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a
         ¬ InRange y.1 y.2 (b + BitVec.ofNat 64 i))
     {p : Nat} (hfr : ∀ σ σ' (st2 : MachineState), X g σ st.data → PastAt cold rt S σs T pool wp cell sc a
     (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data →
-      KeepsB σs m0 σ σ' st.data st2.data → σ'.live = σ.live.erase y → Fresh2 m0 st2.data Out B (gC σl [] [] (A.envAt k g st.data) st2.data) p)
+      KeepsB σs m0 σ σ' st.data st2.data → σ'.live = σ.live.erase y → Fresh2 m0 st2.data Out B (gC σl [] []
+          (A.envAt k g st.data) st2.data) p)
     (hok : callOk2 σl [] [] A B p lf.S (limS2 A) [] [] = true)
     (hcov : (covL A p (A.dirty ++ [])).all (covered σl (exOf [] []) A B) = true)
     (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data → PastAt cold rt S σs T pool wp cell sc a
@@ -326,10 +343,12 @@ theorem freeB (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a
       X' (gC σl [] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
-  exact freeP h hSr hO hfree (by rw [hAr]; exact rsB_eq xs) hAl hAa (by rw [hBr]; exact rsB_eq ys) (hBb.trans (List.append_nil _)) hBa hBi hσ hax hA
+  exact freeP h hSr hO hfree (by rw [hAr]; exact rsB_eq xs) hAl hAa (by rw [hBr]; exact rsB_eq ys) (hBb.trans
+      (List.append_nil _)) hBa hBi hσ hax hA
     (fun σ hx _ hq => limB_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
     (fun σ hP hx => extraB h hS8 hAr hP.rt.1.2.1 (hb σ hx).1 (hxo σ hP hx)) hm hpc hrsp hrdi hy hfr hok
-    (fun d2 q hq => covL_spec hA hin (gC_gok _ _ _ _ d2) (fun t ht => by rwa [List.append_nil] at ht) hcov (by rwa [List.append_nil])) hX
+    (fun d2 q hq => covL_spec hA hin (gC_gok _ _ _ _ d2) (fun t ht => by rwa [List.append_nil] at ht) hcov
+        (by rwa [List.append_nil])) hX
 
 end
 

@@ -34,12 +34,13 @@ public section
   { A with i := i, regs := regs, words := statW A.words, vregs := [], ret := ret }
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+    : BitVec 64}
     {sc : Scratches}
     {a : BuildArgs} {k : Nat}
   {m0 : MachineData} {l l' : Nat → BitVec 64 × Nat} {fr fr' : List (BitVec 64 × Nat)} {Ex Ex' : BitVec 64 → Prop}
 
-theorem at_later (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem at_later (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {s st : MachineState} (hA : AtT k m0 A PA g s) (hrs : A.rs = rsE) (hAl : A.labels = labs1)
     (hB : BaseK (threadsOf cold T) k a tb (tb + addrOf inTaskDtpoffLabel) m0 g s.data)

@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
@@ -86,7 +86,7 @@ theorem vt_in {x : BitVec 64} (hq : InRange (x + BitVec.ofNat 64 vtableCall) 8 q
     (by decide)
 
 /-- The pool's memory is data memory off `POOL`, the statics and the words of the threads' code. -/
-theorem pool_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
+theorem pool_off (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     {v : Label × Label}
     (hv : v ∈ buildJobVtables) (hq : ReadOnly cell v.1 q) : ¬ PoolMem pool wp T m0.dmem q := by
   obtain rfl := h.2.2.2.2.1.two hT
@@ -102,7 +102,7 @@ theorem pool_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLo
 
 /-- **What a dispatch reads and nobody writes** is at any point as at the start: data memory, and none of the runtime's,
 of the frame and of `IN_TASK`. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.statics (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.statics (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc
     a m0)
     (hS8 : 8 ≤ S) (hT : 2 ≤ T)
@@ -159,7 +159,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.statics (h : BuildPreAt cold r
 /-! ## The bytes of a job -/
 
 /-- The frame's byte at `F + c`. -/
-theorem frame_iff (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem frame_iff (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     InRange (rspOf m0) 2888 q ↔ (rspOf m0).toNat ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 2888 :=
         Sym.inRange_iff h.frame.2.1
 
@@ -174,7 +174,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.offRt {it : BitVec 64}
     fun hs ↦ hl (P.lines i hi q hs)⟩
 
 /-- **A byte of the frame.** -/
-theorem JobByte.frame (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem JobByte.frame (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {it : BitVec 64}
     (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) (hq : InRange (rspOf m0) 2888 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by
@@ -205,7 +205,7 @@ theorem JobByte.live {it : BitVec 64} (P : PastLAt cold rt S σ0 T pool wp cell 
     · exact live_not_both P.rt.1.2.1 hb (t2 (line_pos hin)) (hn i hi) hq hin
 
 /-- The pool's bytes are data memory at the start, for every thread count. -/
-theorem pool_isSome (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : PoolBytes σ0 T pool wp
+theorem pool_isSome (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : PoolBytes σ0 T pool wp
     cell
     sc.tbs m0.dmem q) :
     (m0.dmem.get? q).isSome := by
@@ -236,7 +236,7 @@ theorem pool_isSome (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuil
   · exact absurd h2 hT
 
 /-- **A byte of a block handed out along the fragment.** -/
-theorem JobByte.fresh (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem JobByte.fresh (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     (hn : ∀ i < T, b ≠ lineBlock (l i)) (hq : InRange b.1 b.2 q) (hl : LooseF σ0 T sc fr m0 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by

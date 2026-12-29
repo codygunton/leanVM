@@ -105,7 +105,8 @@ end
 
 public section
 
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+    64}
     {sc : Scratches}
     {a : BuildArgs}
   {m0 s : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
@@ -113,7 +114,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Op
 omit [Host] in
 /-- **A byte of the tables and constants**, at any point: one that a job may use, off the frame, not loose, as at the
 start. -/
-theorem rod_byte [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rod_byte [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) {r : BitVec 64 × Nat}
     (hr : r ∈ buildRod)
     (hm : Mapped m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) :
@@ -146,7 +147,7 @@ theorem rod_byte [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb
 
 omit [Host] in
 /-- **The constants that `run`'s claims read**, at any point. -/
-theorem tables_at [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem tables_at [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) :
     ProverAsm.Witness.X64.Lanes.TablesIn s.dmem rdTables ∧ ∀ t ∈ rdTables, ∀ q, InRange (tableAddr t) t.2.1.length q →
       JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ InRange (rspOf m0) 2888 q ∧ ¬ LooseF σ0 T sc fr m0 q := by
@@ -180,7 +181,7 @@ theorem tables_at [Kraken.Labels] (h : BuildPreAt cold rt S σ0 T pool wp cell t
 
 omit [Host] in
 /-- **The facts of `run`'s job**, with `Sd` bytes of stack a claim, of which the C library gets `S''`. -/
-theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
     {inp col pad : BitVec 64} {nInputs nLog padLen : Nat} (hn : 9 ≤ nLog)
@@ -305,14 +306,14 @@ theorem RunOk.inputs [Kraken.Labels] {S'' Sd : Nat} {e : RunEnv} (K : RunOk S σ
     hag p (.inr (.inr ⟨(e.inp, 200 * e.nInputs), by simp [RunEnv.rs], hp⟩))
 
 /-- **`run`'s job at the site.** Its claims stop only where the allocator fails (`AtStop`). -/
-theorem run_jobAt {k : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code k) {kL kLin S'' Sd : Nat}
+theorem run_jobAt {k i : Nat} (hp : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code k) {kL kLin S'' Sd : Nat}
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     {e : RunEnv} (K : RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e s) (hdata : e.data = rspOf m0 + 928#64)
     (h50 : e.slots = 50)
     (htasks : (reg s .rbx).toNat = e.nBlocks) (hl : ∀ q, InRange e.col (8 * (e.slots * e.n)) q → LooseF σ0 T sc fr m0 q)
     (hbud : rt.budget ≤ S'') (hd : DrainSpecMachine rt Sd cell sc.off) (hhu : HoleUnmapped s.dmem) :
-    JobAt site3 rt S σ0 T pool wp cell sc m0 l fr σ Sd (forEachJob runTrampoline e.data (addrOf runVtableLabel)
+    JobAt (site3At i) rt S σ0 T pool wp cell sc m0 l fr σ Sd (forEachJob runTrampoline e.data (addrOf runVtableLabel)
         e.nBlocks) e.J
       (fun _ ↦ e.Rd) (blocksW (bufsRanges e.bufs)) e.eff (InRange e.col (8 * (e.slots * e.n))) FailStop s := by
   refine ⟨hdata, rfl, htasks.symm, ?_, K.byte, fun _ _ _ hq ↦ .inl (.inr hq), fun c q _ hq ↦ K.writes hq, fun q hq ↦

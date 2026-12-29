@@ -18,13 +18,14 @@ open ProverAsm.Statement ProverAsm.Statement.Build.X64
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- **The read-only data stays**, and the runtime owns none of it. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.back (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.back (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc
+    a
     m0)
     (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) {r : BitVec 64 × Nat}
@@ -84,7 +85,7 @@ theorem blT_mem {t : Label × List UInt8} (ht : t ∈ blockLanesTables ++ Prover
   tauto
 
 /-- **`block_lanes_into`'s tables** at a call from the frame's base. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.blTables (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.blTables (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (hSr : Sr + 8 ≤ S)

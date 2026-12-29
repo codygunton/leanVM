@@ -43,7 +43,8 @@ end
 public section
 
 section
-variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb : BitVec
+variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell tb
+    : BitVec
     64} {sc : Scratches}
     {a : BuildArgs} {cd κ : Nat}
   {m0 dS : MachineData} {g0 g g' : Nat → BitVec 64} {wins : Array Win} {b : Bufs} {l : Nat → BitVec 64 × Nat}
@@ -63,7 +64,7 @@ theorem S5.keep (H : S5 a wins ba w t g) (he : ∀ j, 274 ≤ j → j < 285 ∨ 
     (he _ (by decide) (by decide)).trans h9⟩
 
 /-- The build's own writes of a walk within the frame and `IN_TASK`. -/
-theorem walk5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem walk5 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)
@@ -78,7 +79,7 @@ theorem walk5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc 
       (inLimF h hA h0 h4 h56 hq).imp_right .inl
 
 /-- The bounds of `bytecode_count` at a slot. -/
-theorem slot_bound (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (C : C5 Q rt S σ0 T pool wp
+theorem slot_bound (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (C : C5 Q rt S σ0 T pool wp
     cell sc a
     cd
     tb m0 κ g0 dS wins b l σ ba)
@@ -109,7 +110,7 @@ theorem noWrap_in {x : BitVec 64 × Nat} {c : BitVec 64} {n : Nat} (hnw : NoWrap
     omega
 
 /-- **The slot's three regions are fresh**: its count's cell, its power's word, the slot. -/
-theorem fresh5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem fresh5 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
@@ -171,7 +172,7 @@ theorem fresh5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
       · exact absurd rfl hne
 
 /-- **An edge to the slot loop's head** at slot `i`. -/
-theorem open5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem open5 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins b
     l σ ba)

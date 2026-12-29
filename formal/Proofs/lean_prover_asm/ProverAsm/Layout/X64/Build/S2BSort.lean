@@ -56,7 +56,8 @@ section
 variable [Kraken.Labels]
 
 /-- **The pairs' block during the sort**: the allocations' blocks, the pairs' count and capacity, their block. -/
-def SortAt (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
+def SortAt (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64) (σ : RtState)
+    (d : MachineData) : Prop :=
   X829 σs m0 a g σ d ∧ g 171 = g 40 ∧ (g 168).toNat = (placedCols a.layout.placements).length ∧
     (placedCols a.layout.placements).length ≤ (g 167).toNat ∧
     Blks σs m0 (gbOf g) (LU a g 27 ++ [(g 166, 24 * (g 167).toNat)]) σ d ∧ 24 * (g 167).toNat < 2 ^ 63 ∧
@@ -84,7 +85,8 @@ theorem c7873_alookup : c7873.aliases.lookup inTaskS = some (4, 0) := aliasD_loo
 /-- **A byte a walk does not write** (`noW`) holds the cut's. -/
 theorem noW_byte [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {r o n : Nat}
     (hw : noW S r o n = true) {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : o + n ≤ sz)
-    {i : Nat} (hi : i < n) : d.dmem.get? (b + BitVec.ofNat 64 (o + i)) = env.mem0.get? (b + BitVec.ofNat 64 (o + i)) := by
+    {i : Nat} (hi : i < n) : d.dmem.get? (b + BitVec.ofNat 64 (o + i)) = env.mem0.get? (b + BitVec.ofNat 64
+        (o + i)) := by
   rw [hm.mem r b sz hb (o + i) (by omega)]
   unfold memByte
   have := List.all_eq_true.mp hw i (List.mem_range.mpr hi)
@@ -100,15 +102,16 @@ theorem sortEnd_eval {b : BitVec 64} {n : Nat} :
   rw [show 24 * n = (n + n * 2) * 8 by omega, BitVec.ofNat_mul, BitVec.ofNat_add, BitVec.ofNat_mul]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop}
 
 /-- **A byte of a cut of the placements with no extra region is none of the pairs' block's** (`regB_notPairs` without
 the placements' region). -/
-theorem regS_notPairs (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regS_notPairs (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option
+        (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB []) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -138,7 +141,7 @@ theorem regS_notPairs (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBu
 
 /-- **`ipnsort` on the pairs** from `cSort`, `21` or more: they come back sorted, `placedOrder`, to `c7873`; or a
 stop. -/
-theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cSort_ipn (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hsort : SortS Stp rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) {lf : Leaf} {st1 : MachineState}
@@ -147,11 +150,15 @@ theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (h21 : hasC lf.conds [(c21, true)] = true)
     (hrdi : regIs lf .rdi (.var 166) = true) (hrsi : regIs lf .rsi (.var 168) = true)
     (hσ : σIs (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) [] = true)
-    (hpB : pB (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873 = rD + 2)
+    (hpB : pB (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S)
+        (exOf [] []) cSort c7873 = rD + 2)
     (hok : callOk2 (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) [] [] cSort c7873
-      (pB (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873) lf.S (limS2 cSort) [] [] = true)
-    (hcov : (covL cSort (pB (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873)
-      (cSort.dirty ++ [])).all (covered (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873)
+      (pB (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873) lf.S
+          (limS2 cSort) [] [] = true)
+    (hcov : (covL cSort (pB (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S)
+        (exOf [] []) cSort c7873)
+      (cSort.dirty ++ [])).all (covered (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S)
+          (exOf [] []) cSort c7873)
         = true) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st2) ∨ Stp st2) st1 := by
@@ -243,15 +250,18 @@ theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
     cases hb
   have hoff : ∀ {r : Nat} {b : BitVec 64} {nb : Nat}, env.regions[r]? = some (b, nb) → ∀ {j : Nat}, j < nb →
       ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 j) := fun {_ _ _} hrb {_} hj =>
-    regs_off h hS8 hA (by rw [cSort_rs]; exact rsB_eq []) rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hr1 (extraB h hS8 cSort_rs hla1 hb1 hxo) hrb hj
+    regs_off h hS8 hA (by rw [cSort_rs]; exact rsB_eq []) rfl ⟨hB.2.1, hB.2.2.1,
+        hg56⟩ h87 hr1 (extraB h hS8 cSort_rs hla1 hb1 hxo) hrb hj
   have hgv := σIs_gOf hσ env
-  have hall : ∀ {d2 : MachineData} j, gC (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) [] [] env d2 j = g j :=
+  have hall : ∀ {d2 : MachineData} j, gC (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) []
+      [] env d2 j = g j :=
     fun {d2} j => by
       rw [gC_gok _ _ _ _ d2 j (by simp [exOf])]
       show gOf _ env j = _
       rw [hgv]
       rfl
-  refine Eventually.mono (At2.callS (Qc := fun m m' => SortPost rt Sr σ TripleAt 24 (List.Pairwise fun x y => x.2.2 ≤ y.2.2) xs m m' ∧ HoleKept m m') hA hm hpc
+  refine Eventually.mono (At2.callS (Qc := fun m m' => SortPost rt Sr σ TripleAt 24
+      (List.Pairwise fun x y => x.2.2 ≤ y.2.2) xs m m' ∧ HoleKept m m') hA hm hpc
       (hsort σ xs) hPre rfl
       (σ := σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (res := []) (resM := [])
       (lim := limS2 cSort) (clim := []) (cp := [])
@@ -266,12 +276,16 @@ theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
   have hkl : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb => by rw [hlive]; exact hb
   have hG' : ∀ q, InRange (g 166) (24 * len) q → (σs.own q ∨ Unm m0 q) ∧ ¬ InRange (g 22) (8 * (g 26).toNat) q :=
     fun q hq => ⟨hblkIn (hsub hq), hblk1.2.1 q (hsub hq)⟩
-  obtain ⟨hR', hD2, hbuf', hkb2⟩ := callP h hSr hr1 hD1 hbuf1 hrsp1 hpost (G' := InRange (g 166) (24 * len)) (fun _ hq => .inr hq)
-    (fun _ hq => hq.elim) hG' hpost.2.2.2.2.1 (fun b hb => hkl b (hr1.live b hb)) (fun b hb hnb => absurd (by rw [← hlive]; exact hb) hnb) hhole
+  obtain ⟨hR', hD2, hbuf', hkb2⟩ := callP h hSr hr1 hD1 hbuf1 hrsp1 hpost (G' := InRange (g 166) (24 * len))
+      (fun _ hq => .inr hq)
+    (fun _ hq => hq.elim) hG' hpost.2.2.2.2.1 (fun b hb => hkl b (hr1.live b hb)) (fun b hb hnb => absurd
+        (by rw [← hlive]; exact hb) hnb) hhole
     (hbuf1.imp_right fun hf => hkl _ hf.1)
   have hkb12 : KeepsB σs m0 σ σ' st.data st2.data := hkb1.trans hkb2 fun _ h => h
-  refine ⟨callEffP h hSr (outP_ok h hS8) hr1 hrsp1 hpost (G' := InRange (g 166) (24 * len)) (fun _ hq => .inr hq) (fun _ hq => hq.elim)
-      (fun q hq => (hG' q hq).1) (fun r b nb hrb i hi => ⟨hk _ (hA.wf.mapped r b nb hrb i hi), (hoff hrb hi).1, (hoff hrb hi).2,
+  refine ⟨callEffP h hSr (outP_ok h hS8) hr1 hrsp1 hpost (G' := InRange (g 166) (24 * len)) (fun _ hq => .inr hq)
+      (fun _ hq => hq.elim)
+      (fun q hq => (hG' q hq).1) (fun r b nb hrb i hi => ⟨hk _ (hA.wf.mapped r b nb hrb i hi), (hoff hrb hi).1,
+          (hoff hrb hi).2,
         fun hq => regS_notPairs h hS8 hA cSort_rs rfl ⟨hB.2.1, hB.2.2.1, hg56⟩ h87 hblk1.1
         (fun q h1 h2 => hLUap (g 98, 864) (by simp [LU, LO, L1]) q h1 h2)
         (fun q h1 h2 => hLUap (g 99, 648) (by simp [LU]) q h1 h2) hrb hi (hsub hq)⟩),
@@ -301,7 +315,8 @@ theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
       · exact .inr (.inl (.inr h1))
     · exact .inr (.inr hq.elim)
   · -- the facts after the call
-    have hg2 : gC (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) [] [] env st2.data = g := funext hall
+    have hg2 : gC (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) [] [] env st2.data
+        = g := funext hall
     rw [hg2]
     refine hA.p.move (fun j _ => rfl) (hdf2.trans hB.1.symm) hD2 hR' hbuf' ?_
     have hys : ys = (placedOrder a.layout.placements).map tri := sorted_eq_placedOrder h.carveOk hperm hsorted
@@ -314,11 +329,14 @@ theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
     rw [← hys]
     exact hel2
 
-/-- **An edge to the join** (`c907b`) from a cut `A` of the placements, `.LCPI325_1` new: the pairs in their block, after the walk `placedOrder`. -/
-theorem joinEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+/-- **An edge to the join** (`c907b`) from a cut `A` of the placements, `.LCPI325_1` new: the pairs in their block,
+after the walk `placedOrder`. -/
+theorem joinEdge (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {ys : List (Nat × Nat)}
-    {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAa : A.aliases.lookup inTaskS = some (4, 0))
-    (hAin : dirtyIn A = true) {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
+    {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ dx)
+        (hAa : A.aliases.lookup inTaskS = some (4, 0))
+    (hAin : dirtyIn A = true) {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st st1
+        : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hb : ∀ σ, X g σ st.data → BlksB σs m0 (A.envAt k g st.data) dx g σ st.data) {lf : Leaf}
     (hm : Match (A.envAt k g st.data) lf.S st1.data) (hpc : st1.pc = Host.addrOf (k + c907b.i))
@@ -330,7 +348,8 @@ theorem joinEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
     ∃ g', AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g' st1 := by
   obtain ⟨⟨hB, -⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   rw [hL] at hel
-  have hlenO : (placedOrder a.layout.placements).length = (placedCols a.layout.placements).length := (placedOrder_perm _).length_eq
+  have hlenO : (placedOrder a.layout.placements).length = (placedCols a.layout.placements).length := (placedOrder_perm
+      _).length_eq
   set env := A.envAt k g st.data
   set g' := gOf (σB e907 lf.S) env with hg'
   have hgv := σIs_gOf hσ env
@@ -339,7 +358,8 @@ theorem joinEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
     simp only [List.lookup, show (j == 165) = false from beq_false_of_ne (by omega), Option.getD_none]
     rfl
   have h165 : g' 165 = addrOf ".LCPI325_1" := by rw [hg', hgv]; rfl
-  refine ⟨g', edgeB (e := e907) (X := X) (X' := X907 σs m0 a) (xs := ys) (ys := rsC) (dx := dx) (ax := alC) (bx := []) h hS8 hAr
+  refine ⟨g', edgeB (e := e907) (X := X) (X' := X907 σs m0 a) (xs := ys) (ys := rsC) (dx := dx) (ax := alC)
+      (bx := []) h hS8 hAr
     hAd hAa hAin c907b_rs c907b_bounds c907b_aliases hA hb hm hpc
     (fun q hq => by
       simp only [e907, List.mem_singleton] at hq
@@ -382,7 +402,7 @@ theorem joinEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
       exact ⟨hcap, hne⟩
 
 /-- **`c7873` on to the join** (`c907b`): the sorted pairs `placedOrder`, `.LCPI325_1` new. -/
-theorem c7873_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c7873_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c7873 tgt7873 f7873 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st) :
@@ -395,11 +415,13 @@ theorem c7873_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp 
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := e907) rfl hl hf (by decide)
   rw [hs] at hpc
   obtain ⟨-, -, σ, -, -, hx829, h171, h168, hle, hpb⟩ := id hA.p
-  have hlenO : (placedOrder a.layout.placements).length = (placedCols a.layout.placements).length := (placedOrder_perm _).length_eq
+  have hlenO : (placedOrder a.layout.placements).length = (placedCols a.layout.placements).length := (placedOrder_perm
+      _).length_eq
   exact .done _ (joinEdge h hS8 c7873_rs c7873_dirty c7873_alookup c7873_dirtyIn hA hb hm hpc hσ hpB hok hcov
     (fun σ hx => ⟨hx.1, hx.2.1, hx.2.2.1.trans hlenO, hlenO ▸ hx.2.2.2.1, hx.2.2.2.2.1, hx.2.2.2.2.2.2⟩)
     rfl
-    (pairsB_walk h hS8 hA c7873_rs c7873_dirty hB.2.2.2.1 hx829 hpb hle (fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil) hm
+    (pairsB_walk h hS8 hA c7873_rs c7873_dirty hB.2.2.2.1 hx829 hpb hle (fun _ ⟨_, ht,
+        _⟩ => absurd ht List.not_mem_nil) hm
       (writes_of_edgeOk2 hok)))
 
 end

@@ -5,11 +5,14 @@ public import ProverAsm.Layout.X64.Build.PastL
 /-!
 # The runtime and the pool along the build after a dispatch
 
-`Past` says what the runtime, the pool and all other memory are from the start (`m0`), also after a dispatch. These lemmas carry it across the
+`Past` says what the runtime, the pool and all other memory are from the start (`m0`), also after a dispatch. These
+lemmas carry it across the
 fragment's own code between two dispatches, for every thread count.
 
-- `Past.step`: from `σ` in `d` to `σ2` in `d2`, where each byte of the start's data memory that is none of the runtime's, of the stack, of the
-  frame and `IN_TASK`'s is the same: the pool, its threads' memory, the scratches' cells and the statics are among these bytes.
+- `Past.step`: from `σ` in `d` to `σ2` in `d2`, where each byte of the start's data memory that is none of the
+runtime's, of the stack, of the
+  frame and `IN_TASK`'s is the same: the pool, its threads' memory, the scratches' cells and the statics are among
+  these bytes.
 - `Past.write`: writes in the frame, in `IN_TASK` and in blocks handed out along the fragment.
 - `Past.call`: a call into the runtime that can write frame bytes and take back blocks handed out along the fragment.
 - `Past.handed`: a block that such a call hands out is `FreshK`.
@@ -24,12 +27,12 @@ open ProverAsm.Commit.X64.Keep (FreshK)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
+variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 d d1 d2 : MachineData}
 
 /-- What is not data memory at a later point was the runtime's at the start or was not data memory then. -/
-theorem PastAt.none (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastAt.none (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d) {q : BitVec 64} (hn : (d.dmem.get? q).isNone) :
     σ0.own q ∨ Unm m0 q :=
   Classical.byContradiction fun hx ↦ by
@@ -49,10 +52,11 @@ theorem PastAt.none (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuil
   · exact no (P.kept q hl hm)
 
 /-- **With no pool, from one point of the fragment to a later one.** -/
-theorem PastAt.step_cold {n : Nat} (h : BuildPreAt (.some n) rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem PastAt.step_cold {n : Nat} (h : BuildPreAt (.some n) rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastAt (some n) rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hrt : RtAt rt σ2 d2.dmem)
     (hlive : ∀ b ∈ σ0.live, b ∈ σ2.live) (hown : ∀ q, σ2.own q → σ0.own q ∨ Unm m0 q)
-    (hnew : ∀ b ∈ σ2.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ0.own q ∨ Unm m0 q) (hth : SameThreads σ σ2) (hhole : HoleKept d d2)
+    (hnew : ∀ b ∈ σ2.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ0.own q ∨ Unm m0 q) (hth : SameThreads σ σ2)
+        (hhole : HoleKept d d2)
     (hk : KeptOff (fun q ↦ σ0.own q ∨ Unm m0 q) d.dmem d2.dmem)
     (hs : ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ scratchRet m0 S q → ¬ Fragment.InFrag m0 2888 q →
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q → d2.dmem.get? q = d.dmem.get? q) :
@@ -104,11 +108,12 @@ theorem PastAt.step_cold {n : Nat} (h : BuildPreAt (.some n) rt S σ0 T pool wp 
     exact (hs q g1 g2 g3 g4 g5).trans (P.same q hq)
 
 /-- **From one point of the fragment to a later one, without a dispatch.** -/
-theorem PastAt.step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem PastAt.step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hrt : RtAt rt σ2 d2.dmem)
     (hlive : ∀ b ∈ σ0.live, b ∈ σ2.live)
     (hown : ∀ q, σ2.own q → σ0.own q ∨ Unm m0 q)
-    (hnew : ∀ b ∈ σ2.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ0.own q ∨ Unm m0 q) (hth : SameThreads σ σ2) (hhole : HoleKept d d2)
+    (hnew : ∀ b ∈ σ2.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ0.own q ∨ Unm m0 q) (hth : SameThreads σ σ2)
+        (hhole : HoleKept d d2)
     (hk : KeptOff (fun q ↦ σ0.own q ∨ Unm m0 q) d.dmem d2.dmem)
     (hs : ∀ q, (m0.dmem.get? q).isSome → ¬ σ0.own q → ¬ scratchRet m0 S q → ¬ Fragment.InFrag m0 2888 q →
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q → d2.dmem.get? q = d.dmem.get? q) :
@@ -124,7 +129,7 @@ theorem PastAt.step (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuil
     hs q hm (fun ho ↦ hn (looseF_own (.inl ho))) h1 h2 h3).toPast h
 
 /-- A frame byte is none of the runtime's and of the GOT's, and is data memory. -/
-theorem PastAt.inFrag (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem PastAt.inFrag (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {it : BitVec 64}
     (P : PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) :
     ¬ σ.own q ∧ GotApart q 1 ∧ (d.dmem.get? q).isSome :=
@@ -132,9 +137,10 @@ theorem PastAt.inFrag (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBu
   ⟨fun ho ↦ hf.2 (.inl ((P.own q ho).imp_right .inl)), fun x hx i hi hin ↦ h.frame.gotApart x hx i hi
       (BarFix.one hin ▸ hq), P.kept q hf.2 hf.1⟩
 
-/-- **Across writes** in `W`: data memory, none of the runtime's bytes and no GOT slot's, and each in the frame, in `IN_TASK`, the runtime's at the
+/-- **Across writes** in `W`: data memory, none of the runtime's bytes and no GOT slot's, and each in the frame, in
+`IN_TASK`, the runtime's at the
 start or not data memory then. -/
-theorem PastAt.write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem PastAt.write (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hk : Kept d.dmem d1.dmem)
     {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d1.dmem W)
@@ -142,7 +148,8 @@ theorem PastAt.write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBui
       (Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ σ0.own q ∨ Unm m0 q)) :
     PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1 := by
   refine P.step h (ProverX64V3Clmul.Runtime.RtAt.of_same P.rt.1 hk hs (fun q hq ↦ (hW q hq).1) fun l hl i hi hq ↦
-      (hW _ hq).2.1 l hl i hi (BarFix.self _)) P.live P.own (fun b hb hn ↦ absurd hb hn) ⟨rfl, rfl⟩ (fun q _ hn ↦ ?_) (fun q _ hm ↦ hk q hm)
+      (hW _ hq).2.1 l hl i hi (BarFix.self _)) P.live P.own (fun b hb hn ↦ absurd hb hn) ⟨rfl,
+          rfl⟩ (fun q _ hn ↦ ?_) (fun q _ hm ↦ hk q hm)
     fun q hm hn _ hf hi ↦ hs q fun hw ↦ ?_
   · rw [hs q fun hw ↦ ?_]
     · exact hn
@@ -155,15 +162,19 @@ theorem PastAt.write (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBui
     · exact hn h1
     · exact unm_none h1 hm
 
-/-- **Across a call into the runtime**, entered at the frame's base with `Sr + 8 ≤ S` bytes. The caller gives it `G`: frame bytes, and blocks
+/-- **Across a call into the runtime**, entered at the frame's base with `Sr + 8 ≤ S` bytes. The caller gives it `G`:
+frame bytes, and blocks
 handed out along the fragment (`Rel` among them), which it can unmap. -/
-theorem PastAt.call (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem PastAt.call (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1) (hSr : Sr + 8 ≤ S)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
-    {G Rel : BitVec 64 → Prop} (hpost : RtPostRel rt Sr σ σ2 G Rel d1 d2) (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ σ0.own q ∨ Unm m0 q)
-    (hRel : ∀ q, Rel q → σ0.own q ∨ Unm m0 q) (hng : ∀ q, σ2.own q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ σ0.own q ∨ Unm m0 q)
+    {G Rel : BitVec 64 → Prop} (hpost : RtPostRel rt Sr σ σ2 G Rel d1 d2) (hG : ∀ q,
+        G q → Fragment.InFrag m0 2888 q ∨ σ0.own q ∨ Unm m0 q)
+    (hRel : ∀ q, Rel q → σ0.own q ∨ Unm m0 q) (hng : ∀ q, σ2.own q → σ.own q ∨
+        (d1.dmem.get? q).isNone ∨ σ0.own q ∨ Unm m0 q)
     (hl : ∀ b ∈ σ0.live, b ∈ σ2.live)
-    (hn : ∀ b ∈ σ2.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ σ0.own q ∨ Unm m0 q) (hh : HoleKept d1 d2) :
+    (hn : ∀ b ∈ σ2.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ σ0.own q ∨ Unm m0 q)
+        (hh : HoleKept d1 d2) :
     PastAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ2 d2 := by
   obtain ⟨⟨-, hk⟩, hinv, hla, hso, -, hgs, hth⟩ := hpost
   have src : ∀ {q}, σ.own q ∨ (d1.dmem.get? q).isNone ∨ σ0.own q ∨ Unm m0 q → σ0.own q ∨ Unm m0 q := fun hx ↦
@@ -181,7 +192,7 @@ theorem PastAt.call (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuil
   · exact no (P.none h h1)
 
 /-- **A callee's runtime precondition**, entered at the frame's base. -/
-theorem PastAt.pre (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastAt.pre (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d) (hSr : Sr + 8 ≤ S) (hd : rspOf d = Fragment.fragBase m0) :
     RtPre rt Sr σ d := by
   have hst := h.rtPre.1
@@ -196,8 +207,9 @@ theorem PastAt.pre (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
     fun q hq ho ↦ firm hq (.inl ((P.own q ho).imp_right .inl)), P.rt.1.2.2, fun x hx i hi hq ↦
         h.rtPre.2.2.2.2.2 x hx i hi (on hq)⟩
 
-/-- **A block that a call into the runtime hands out along the fragment.** `G` is what the caller gives: blocks handed out along the fragment. -/
-theorem PastAt.handed (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+/-- **A block that a call into the runtime hands out along the fragment.** `G` is what the caller gives: blocks handed
+out along the fragment. -/
+theorem PastAt.handed (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d1) {G : BitVec 64 → Prop} (hG : ∀ q, G q → σ0.own q ∨
     Unm m0 q) {p : BitVec 64} {n : Nat}
     (hH : Handed Sr σ σ2 G d1 d2 p n) (hl : (p, n) ∈ σ2.live) (hn : 0 < n) : FreshK σ0 σ2 m0 (p, n) d2 := by

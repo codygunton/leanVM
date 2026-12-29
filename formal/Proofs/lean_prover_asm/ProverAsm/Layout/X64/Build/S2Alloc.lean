@@ -123,12 +123,12 @@ abbrev stepsLog (a : BuildArgs) : Nat := a.layout.taus.toList.getD opKeccak 0
 theorem stepsOf_eq (a : BuildArgs) : stepsOf a = 2 ^ stepsLog a := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The `Layout`'s `taus[KECCAK]`** (ghost 49), the start's word. -/
-theorem start_taus (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_taus (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
     g 49 = BitVec.ofNat 64 (stepsLog a) := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -230,7 +230,8 @@ def qB (g : Nat → BitVec 64) : BitVec 64 × Nat := (g 95, 8 * (g 94).toNat)
 /-- `q`'s length (`QLen`), the dangling `8` with no slot. -/
 def XQ (g : Nat → BitVec 64) : Prop := QLen g ∧ (g 94 = 0 → g 95 = 8)
 
-/-- `build`'s steps' ghosts: `steps` (93), `2^steps` (96), `8 · 2^steps` (97), `steps < 61`; and the memory's length's trailing zeros (100). -/
+/-- `build`'s steps' ghosts: `steps` (93), `2^steps` (96), `8 · 2^steps` (97), `steps < 61`; and the memory's length's
+trailing zeros (100). -/
 def StepsG (a : BuildArgs) (g : Nat → BitVec 64) : Prop :=
   g 93 = BitVec.ofNat 64 (stepsLog a) ∧ g 96 = BitVec.ofNat 64 (stepsOf a) ∧
     g 97 = BitVec.ofNat 64 (8 * stepsOf a) ∧ stepsLog a < 61 ∧ g 100 = UnOp.apply .ctz .W64 (g 24)
@@ -288,7 +289,8 @@ theorem NewB.of_malloc {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : 
 
 /-- `NewB` across a step that keeps the live blocks and the blocks handed out. -/
 theorem NewB.keep {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
-    (h : NewB σs m0 gb x L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live, y ∈ σ'.live) : NewB σs m0 gb x L σ' d' :=
+    (h : NewB σs m0 gb x L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live,
+        y ∈ σ'.live) : NewB σs m0 gb x L σ' d' :=
   h.imp id fun ⟨hb, hn⟩ => ⟨hb.keep hkb (hl _ hb.1.1.1), hn⟩
 
 /-- **A block not null** joins the blocks before it. -/
@@ -329,14 +331,15 @@ theorem ins_congr {a : BuildArgs} {g g' : Nat → BitVec 64} {j : Nat} (he : ∀
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **A walk of the allocations** whose leaves pass `walkOkS` and `f`. -/
 theorem walkS2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option Cut2} {res : Nat} (h1 : walkOkS A tgt res = true)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option Cut2} {res : Nat}
+        (h1 : walkOkS A tgt res = true)
     {f : Leaf → Bool} (h2 : walkA A f = true) {Q : MachineState → Prop}
     (cont : ∀ lf, leafOkS A tgt res (limS2 A) lf = true → f lf = true → ∀ st',
       lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
@@ -378,7 +381,7 @@ theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env
   exact ⟨hm.regs _ _ h.1, h.2⟩
 
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
@@ -400,7 +403,8 @@ theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp c
     rw [hs] at hpc
     refine (mallocS2 h hSr hmal (A := c574) (B := c578) (o := false) (i := false) (o' := false) (i' := false)
       rfl rfl rfl rfl rfl rfl rfl rfl (by decide) (res := 98) (by decide) hA
-      (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) hm hpc hrsp (n := 864) (by rw [hrdi]; rfl) (by decide)
+      (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) hm hpc hrsp (n := 864)
+          (by rw [hrdi]; rfl) (by decide)
       hok hcov fun σ σ' st2 ⟨hq, hb⟩ hR' hkb hla hkl hnew => ?_).mono fun _ h => .inl h
     rw [hσ]
     have he : ∀ j < 96, gC [] [(.rax, 98)] [] (c574.envAt k g st.data) st2.data j = g j := fun j hj => by

@@ -28,7 +28,8 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S Sf : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+    : BitVec 64}
     {sc : Scratches}
     {a : BuildArgs}
   {m0 d1 d2 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {q : BitVec 64}
@@ -62,7 +63,7 @@ theorem pool_back (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf in
   · exact (net_back P (.inr (.inr hq))).bytes
 
 /-- **`SharedApart` at a call from the frame's base.** -/
-theorem shared_later (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem shared_later (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) :
     SharedApart σ Sf pool wp T cell { sc with lines := l } [] d1 := by
@@ -112,7 +113,7 @@ theorem shared_later (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBui
     exact (P.statics h hS8 hT (v := (gPowersVtableLabel, gPowersTrampoline)) List.mem_cons_self (.inr (.inl hq))).1
 
 /-- **A byte that a job may use** is one that the build may give to a fill, and none of the pool's or its statics. -/
-theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a
     m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
@@ -134,7 +135,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPreAt co
 
 /-- **What a call that dispatches may write besides its arguments** it could write at the start, or it is of the blocks
 given back. -/
-theorem disp_back (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem disp_back (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
     (hq : DispatchMem Sf σ pool wp T { sc with lines := l } d1 q) : DispatchMem S σ0 pool wp T sc m0 q ∨
@@ -162,7 +163,7 @@ theorem disp_back (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
   · exact lo (P.none hx)
 
 /-- **A byte of the cuts' regions** is none that such a call writes: the call's stack is below the frame. -/
-theorem kept_disp (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem kept_disp (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hk : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) :
     ¬ DispatchMem Sf σ pool wp T { sc with lines := l } d1 q := by
@@ -193,7 +194,7 @@ theorem kept_disp (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildL
     · exact keep_loose h hS8 hk (.inr ⟨b, P.sub b hb, hy⟩)
 
 /-- **A byte that a job may use** is none that such a call writes. -/
-theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.disp (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.disp (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a
     m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
@@ -214,7 +215,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.disp (h : BuildPreAt cold
 /-- **`PastL` after a call of a fill's kind**, from what such a call says of its own entry `d1`: the runtime, the pool,
 the live blocks and the workers' lines are as there, and memory changed where code that dispatches may write, and in the
 bytes `W`: loose bytes, the frame, `IN_TASK`. The state may be one inside the call. -/
-theorem later_past (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem later_past (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat} {W : BitVec 64 → Prop}
     (hrt : RtAt rt σ2 d2.dmem) (hready : PoolAtStart cold σ2 T pool wp cell { sc with lines := l2 } d2.dmem)
@@ -268,7 +269,7 @@ theorem later_past (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
     · exact hy
 
 /-- **`PastL` after a fill**, which writes windows of loose bytes and `filled` in the frame. -/
-theorem fill_past (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem fill_past (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {fa : FillArgs}

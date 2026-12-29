@@ -5,7 +5,8 @@ public import ProverAsm.Layout.X64.Build.S2Call
 /-!
 # `split_stack` (S2), its allocations: the steps' kit (x86-64)
 
-The allocations' cuts have the regions `rsS2`: the dispatch's, the output words' `Vec` buffer (region `rD`, ghost 98) and the input words'
+The allocations' cuts have the regions `rsS2`: the dispatch's, the output words' `Vec` buffer (region `rD`, ghost 98)
+and the input words'
 (region `rD + 1`, ghost 99) once allocated (`VecBlks`).
 
 - `σOfX_ge`: an edge's ghosts are from 93 on;
@@ -137,7 +138,8 @@ theorem leafOkS_cases {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} {lim : 
 
 /-- The allocations' walks' writes: the frame, `IN_TASK`, the output and input words' `Vec` buffers when allocated. -/
 theorem limS2_eq (A : Cut2) {o i : Bool} (hAd : A.dirty = dirtyS2 o i) :
-    limS2 A = dirtyB ++ [(4, 0, 1)] ++ (if o then [(rD, 0, 864)] else []) ++ (if i then [(rD + 1, 0, 648)] else []) := hAd
+    limS2 A = dirtyB ++ [(4, 0, 1)] ++ (if o then [(rD, 0, 864)] else []) ++ (if i then [(rD + 1, 0,
+        648)] else []) := hAd
 
 theorem rsS2_0 (o i : Bool) : (rsS2 o i)[0]? = some (17, 2896) := by cases o <;> cases i <;> rfl
 
@@ -168,14 +170,16 @@ theorem inRange_of_inLim {env : Env} {r lo hi : Nat} {b : BitVec 64} {n : Nat}
   omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
   {S' : SState} {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop}
 
-/-- The allocated `Vec` buffers of a cut of the allocations: blocks handed out along the fragment, apart from `g_powers`' buffer. -/
-def VecBlks (σs : RtState) (m0 : MachineData) (o i : Bool) (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
+/-- The allocated `Vec` buffers of a cut of the allocations: blocks handed out along the fragment, apart from
+`g_powers`' buffer. -/
+def VecBlks (σs : RtState) (m0 : MachineData) (o i : Bool) (g : Nat → BitVec 64) (σ : RtState)
+    (d : MachineData) : Prop :=
   (o = true → Blk σs m0 (gbOf g) (g 98, 864) σ d) ∧ (i = true → Blk σs m0 (gbOf g) (g 99, 648) σ d)
 
 omit [Host] in
@@ -184,13 +188,14 @@ theorem VecBlks.keep {o i : Bool} {σ σ' : RtState} {d d' : MachineData} (hb : 
   ⟨fun ho => (hb.1 ho).keep hkb (hl _ (hb.1 ho).1.1.1), fun hi => (hb.2 hi).keep hkb (hl _ (hb.2 hi).1.1.1)⟩
 
 /-- **A byte a walk of the allocations writes** (`limS2`). -/
-theorem limS2_blk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st
+theorem limS2_blk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st
     rel)
     {o i : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hb : VecBlks σs m0 o i g σ st.data) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) (limS2 A) q) :
     Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g st.data q := by
   rw [limS2_eq A hAd] at hq
-  have hreg : ∀ r : Nat, (A.envAt k g st.data).regions[r]? = ((rsS2 o i)[r]?).map fun p : Nat × Nat => (g p.1, p.2) := fun r => by
+  have hreg : ∀ r : Nat, (A.envAt k g st.data).regions[r]? = ((rsS2 o i)[r]?).map fun p : Nat × Nat => (g p.1,
+      p.2) := fun r => by
     show (A.regions g)[r]? = _
     rw [Cut.regions_get, hAr]
   have hb4 : (A.envAt k g st.data).regions[4]? = some (tb + addrOf inTaskDtpoffLabel, 1) := by
@@ -203,7 +208,8 @@ theorem limS2_blk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
     · cases o
       · obtain ⟨_, hm, -⟩ := hq
         cases hm
-      · exact .inr (.inr ⟨_, hb.1 rfl, inRange_of_inLim (by rw [hreg]; cases i <;> rfl) (hb.1 rfl).1.1.2.2.2.1 (Nat.le_refl _) hq⟩)
+      · exact .inr (.inr ⟨_, hb.1 rfl, inRange_of_inLim (by rw [hreg]; cases i <;> rfl) (hb.1 rfl).1.1.2.2.2.1
+          (Nat.le_refl _) hq⟩)
   · cases i
     · obtain ⟨_, hm, -⟩ := hq
       cases hm
@@ -220,7 +226,7 @@ theorem limS2_blk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
         exact .inr (.inr ⟨_, hB, (inRange_iff hB.1.1.2.2.2.1).mpr ⟨by simpa using h1, by simpa using h2⟩⟩)
 
 /-- **A walk of the allocations** (its writes in `limS2`) keeps the runtime and the blocks handed out. -/
-theorem runS2_walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem runS2_walk (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel)
     {o i : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hr : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st.data)
@@ -235,14 +241,15 @@ theorem runS2_walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuild
   ⟨hx.1, hx.2.2.2, hk⟩
 
 /-- The allocated `Vec` buffers are off the runtime and the callees' stack. -/
-theorem extraS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {o i : Bool}
+theorem extraS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {o i : Bool}
     (hAr : A.rs = rsS2 o i)
     {σ : RtState} {d : MachineData} (hla : LiveApart σ d.dmem) {d' : MachineData} (hb : VecBlks σs m0 o i g σ d') :
     ExtraOff S m0 (A.envAt k g st.data) σ := fun r hr b n hrb j hj => by
   have hrb : (A.regions g)[r]? = some (b, n) := hrb
   rw [Cut.regions_get, hAr] at hrb
   obtain ⟨⟨q, m⟩, hq, he⟩ := Option.map_eq_some_iff.mp hrb
-  have key : ∀ {x : BitVec 64 × Nat}, Blk σs m0 (gbOf g) x σ d' → (b, n) = x → ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 j) := by
+  have key : ∀ {x : BitVec 64 × Nat}, Blk σs m0 (gbOf g) x σ d' → (b,
+      n) = x → ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 j) := by
     rintro _ hx rfl
     exact ⟨hla.1 _ hx.1.1.1 j hj, fun hs => (fresh_byte h hS8 hx.1.1 (inR _ hj)).1 (below_ret hs)⟩
   rcases rsS2_hi hr hq with ⟨ho, e⟩ | ⟨hi, e⟩ <;> cases e
@@ -250,7 +257,7 @@ theorem extraS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc
   · exact key (hb.2 hi) he.symm
 
 /-- **A byte of the dispatch's regions** at a cut that has them first. -/
-theorem rsD_start (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rsD_start (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -262,13 +269,16 @@ theorem rsD_start (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildL
   ⟨hx.1, hx.2.1⟩
 
 omit [Host] in
-/-- **A block handed out along the fragment, born at a cut** as its last region `p`: data memory, not wrapping, outer memory or unmapped at the
+/-- **A block handed out along the fragment, born at a cut** as its last region `p`: data memory, not wrapping, outer
+memory or unmapped at the
 start, and apart from the cut's other regions, each of start's bytes or another live block. -/
 theorem fresh2_freshB {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : Cut2} {g' : Nat → BitVec 64}
-    {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born) {x : BitVec 64 × Nat} (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData}
+    {p : Nat} (hlen : B.rs.length = p + 1) (hborn : p ∈ B.born) {x : BitVec 64 × Nat}
+        (hb : (B.regions g')[p]? = some x) {σ : RtState} {d : MachineData}
     (hf : FreshB σs σ m0 x d) (hla : LiveApart σ d.dmem)
     (hreg : ∀ r2 b2 n2, r2 ≠ p → (B.regions g')[r2]? = some (b2, n2) →
-      (0 < n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome) ∨ ((b2, n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
+      (0 < n2 ∧ ∀ j < n2, ¬ σs.own (b2 + BitVec.ofNat 64 j) ∧ (m0.dmem.get? (b2 + BitVec.ofNat 64 j)).isSome) ∨ ((b2,
+          n2) ∈ σ.live ∧ (b2, n2) ≠ x)) :
     Fresh2 m0 d Out B g' p := by
   obtain ⟨⟨hl, -, hmap, hnw, hsrc⟩, hpos⟩ := hf
   refine fresh2_new hlen hborn hb hmap hnw (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => .inl (hO.own _ (hsrc i hi))
@@ -283,8 +293,9 @@ theorem fresh2_freshB {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : 
     exact (hsrc i hi).elim ho fun hu => unm_none hu hsome
   · exact live_disj hla hl hl2 (Ne.symm hne2) (inR _ hi) (by rw [hj']; exact inR _ hj)
 
-/-- **An edge between two cuts of the allocations**: the target's regions past the source's `Fresh2`, `X` to `X'` across the walk. -/
-theorem edgeS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+/-- **An edge between two cuts of the allocations**: the target's regions past the source's `Fresh2`, `X` to `X'`
+across the walk. -/
+theorem edgeS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAa : A.aliases = aliasD)
     (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
@@ -292,20 +303,23 @@ theorem edgeS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc 
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 (σOfX [] B S') A B (pOf A B) S' (limS2 A) = true)
     (hcov : (A.dirty ++ limS2 A).all (covered (σOfX [] B S') [] A B) = true)
-    (hfr : Fresh2 m0 st1.data (OutA (tb + addrOf inTaskDtpoffLabel) m0) B (gOf (σOfX [] B S') (A.envAt k g st.data)) (pOf A B))
+    (hfr : Fresh2 m0 st1.data (OutA (tb + addrOf inTaskDtpoffLabel) m0) B (gOf (σOfX [] B S') (A.envAt k g st.data))
+        (pOf A B))
     (hX : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
       X' (gOf (σOfX [] B S') (A.envAt k g st.data)) σ st1.data) :
     AtP cold rt S σs T pool wp cell sc a k tb m0 B X' (gOf (σOfX [] B S') (A.envAt k g st.data)) st1 :=
-  edgeP h hS8 (by rw [hAr]; exact rsS2_eq _ _) (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _) (hBb.trans (List.append_nil _).symm)
+  edgeP h hS8 (by rw [hAr]; exact rsS2_eq _ _) (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _) (hBb.trans
+      (List.append_nil _).symm)
     (hBa.trans (List.append_nil _).symm) hA hm hpc (σOfX_ge _ _ _) hok
     (fun σ hx _ hq => limS2_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
     (fun _ hq => .inl (covered_all (fun _ _ => rfl) hcov hq)) hfr (fun _ hq => absurd hq List.not_mem_nil)
     (fun _ hq => absurd hq List.not_mem_nil) hX
 
-/-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`: null, or a block
+/-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result
+ghost `res`: null, or a block
 of `n` bytes handed out along the fragment, and not live before. -/
-theorem mallocS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
+theorem mallocS2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr)
     {B : Cut2} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)
     (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
@@ -321,14 +335,17 @@ theorem mallocS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLo
       PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
           st2.data →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
+      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
+          n) ∉ σ.live)) →
       X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
-  exact allocP h hSr (outA_ok h (by omega)) hmal (by rw [hAr]; exact rsS2_eq _ _) hAl (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _) hBb
+  exact allocP h hSr (outA_ok h (by omega)) hmal (by rw [hAr]; exact rsS2_eq _ _) hAl (by rw [hAa]; rfl)
+      (by rw [hBr]; exact rsS2_eq _ _) hBb
     (hBa.trans (List.append_nil _).symm) hBi hres (σOfX_ge _ _ _) (fun _ _ hq => absurd hq List.not_mem_nil) hA
     (fun σ hx _ hq => limS2_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
-    (fun σ hP hx => extraS2 h hS8 hAr hP.rt.1.2.1 (hb σ hx)) hm hpc hrsp (fun σ hp hdf => ⟨hp, by rw [hrdi]; exact hn, hdf⟩) hrdi hn
+    (fun σ hP hx => extraS2 h hS8 hAr hP.rt.1.2.1 (hb σ hx)) hm hpc hrsp (fun σ hp hdf => ⟨hp, by rw [hrdi]; exact hn,
+        hdf⟩) hrdi hn
     (fun p hal => al8_malloc (by rwa [hrdi] at hal)) (by unfold pOf; omega) hok
     (fun d2 q hq => .inl (covered_all (gC_gok _ _ _ _ d2) hcov (inLim_append.mpr (.inl hq))))
     fun σ σ' st2 hx _ hR hkb hla hkl _ _ _ _ hr => hX σ σ' st2 hx hR hkb hla hkl hr

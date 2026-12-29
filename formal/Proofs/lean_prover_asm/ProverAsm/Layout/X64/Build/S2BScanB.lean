@@ -110,21 +110,23 @@ end
 /-! ## `.LCPI325_1` -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **`.LCPI325_1`, a region of a cut of the placements** (`rD + 2`, read-only, not born) is `Fresh2`. -/
-theorem fresh2_lcpi1 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem fresh2_lcpi1 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsC) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
-    (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h165 : g' 165 = addrOf ".LCPI325_1")
+    (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)
+        (h165 : g' 165 = addrOf ".LCPI325_1")
     {σ : RtState} {d : MachineData} (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
     (hb : VecBlks σs m0 true true g' σ d) : Fresh2 m0 d (OutP a (tb + addrOf inTaskDtpoffLabel) m0) B g' (rD + 2) := by
   obtain ⟨hnw, hmap, -⟩ := lcpi1_ok h hS8
   refine fresh2_quiet (g := g') (x := (addrOf ".LCPI325_1", 16)) (by rw [hBr]; rfl) hBb (by rw [hBro]; simp)
     (by rw [Cut.regions_get, hBr, ← h165]; rfl) hnw (by show 0 < 16; decide)
     (fun q hq => quiet_rod h hS8 lcpi1_rod hq (by obtain ⟨i, hi, rfl⟩ := inRange_eq hq; exact hmap i hi)) P
-    (fun r2 b2 n2 hne hb2 hnr => ?_) fun q hq ho => ho.1 ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
+    (fun r2 b2 n2 hne hb2 hnr => ?_) fun q hq ho => ho.1 ⟨_, List.mem_append_right _
+        (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
   rcases Nat.lt_or_ge r2 (rD + 2) with h1 | h1
   · exact regB_wr hBr (fun r hr => by rw [hBro]; exact List.mem_append_left _ hr) h17 h56 hb h1 hb2 hnr
   · rw [Cut.regions_get, hBr, List.getElem?_eq_none (by show rD + 3 ≤ r2; omega)] at hb2
@@ -180,13 +182,13 @@ theorem cond_of {env : Env} {cs : List (SBool × Bool)} (hc : CondsOk env cs) {c
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The placements' bytes are none of the runtime's and off the callees' stack** (`ExtraOff` of a cut whose only
 region past the allocations' is the placements). -/
-theorem extraOff_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {env : Env}
+theorem extraOff_pl (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {env : Env}
     (hreg : ∀ r, rD + 2 ≤ r → ∀ b n, env.regions[r]? = some (b, n) → b = env.base (rD + 2) ∧ n = 5040)
     (hpl : PlAt a m0 (env.base (rD + 2)) a.layout.placements env.mem0) (hn : a.layout.placements.length = 210)
     {σ : RtState} {d : MachineData} (hr : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ
@@ -198,7 +200,8 @@ theorem extraOff_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuil
 
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
 `malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
-theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st) :
@@ -316,7 +319,8 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
         rfl
       refine (allocB h hSr (outP_ok h hS8) (l := "malloc")
         (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
-        (al := fun m => MallocAligned (reg m .rdi).toNat) hmal (B := cM1 n) (xs := rsP) (ys := rsP) (dx := []) (ax := [])
+        (al := fun m => MallocAligned (reg m .rdi).toNat) hmal (B := cM1 n) (xs := rsP) (ys := rsP) (dx := [])
+            (ax := [])
         (cA_rs n) (cA_dirty n) (cA_labels n) (cA_alookup n) (cA_dirtyIn n) (cM1_rs n) (cM1_bounds n)
         (cM1_aliases n) rfl (res := 166) (by decide) (lf := lf)
         (σB_ge (e := e) fun q hq => by rw [hex] at hq; exact absurd hq List.not_mem_nil)
@@ -414,7 +418,8 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
           decide) hok hcov ?_ ?_ (fun _ h => absurd h List.not_mem_nil) ?_⟩)))
       · rw [hpB]
         obtain ⟨-, hD, σ, hr, hbuf, hx⟩ := id hA.p
-        obtain ⟨hP1, hkb, -⟩ := runB_walk h hS8 hA (cA_rs 210) (cA_dirty 210) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)
+        obtain ⟨hP1, hkb, -⟩ := runB_walk h hS8 hA (cA_rs 210) (cA_dirty 210) hB.2.2.2.1 hr hD hbuf (hb σ hx) hm
+            (writes_of_edgeOk2 hok)
         have hvb := (hb σ hx).1.keep hkb (fun _ h => h)
         exact fresh2_lcpi1 h hS8 c907b_rs c907b_ro c907b_born ((hlow 17 (by omega)).trans (Fragment.base17 hA))
           ((hlow 56 (by omega)).trans hB.2.2.2.1) h165 hP1

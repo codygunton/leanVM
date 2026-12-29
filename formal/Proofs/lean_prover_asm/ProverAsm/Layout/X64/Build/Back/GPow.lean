@@ -42,19 +42,20 @@ theorem gPowers_getD {n i : Nat} (hi : i < n) : (gPowers n).getD i 0 = LeanVM.Pa
   simp [gPowers, Array.getD_eq_getD_getElem?, hi]
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb it : BitVec 64}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb it : BitVec
+    64}
     {sc : Scratches}
     {a : BuildArgs} {cd : Nat}
   {m0 d : MachineData} {g : Nat → BitVec 64}
 
 /-- **`g_powers`' length is the model's `span`.** -/
-theorem span_eq (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) :
+theorem span_eq (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) :
     (g 26).toNat = a.run.span := by
   rw [hB.2.2.2.2.1 26 (by decide) (by decide)]
   exact nS_span h
 
 /-- **`g_powers`' words** are the model's. -/
-theorem gpow_words (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : BaseE (threadsOf cold T)
+theorem gpow_words (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : BaseE (threadsOf cold T)
     cd a tb it m0 g
     d)
     {i : Nat} (hi : i < a.run.span) :
@@ -63,7 +64,7 @@ theorem gpow_words (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
   exact hB.gpow i (by unfold nOf; rw [span_eq h hB.base]; exact hi)
 
 /-- **`g_powers`' buffer** is the model's `gPowers`. -/
-theorem gpow_ks (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : BaseE (threadsOf cold T) cd
+theorem gpow_ks (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : BaseE (threadsOf cold T) cd
     a tb it m0 g d)
     (hn : NoWrap (g 22) (8 * (g 26).toNat)) : KsAt d.dmem (g 22) (gPowers a.run.span).toList := by
   have hs := span_eq h hB.base

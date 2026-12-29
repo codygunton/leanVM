@@ -21,14 +21,14 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {q : BitVec 64}
 
 /-- **A byte of a block that the build gives back** is no byte of the pool, of the stack, of the frame, of `IN_TASK`,
 and is data memory and none of the runtime's at the start. -/
-theorem taken_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem taken_byte (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hq : InRegions a.taken
     q) :
     ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧
@@ -46,7 +46,7 @@ theorem taken_byte (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuild
   · exact unm_none hx ((h.rtPre.2.2.1.2.2 b hlv).1 j hj)
 
 /-- A block that the build gives back is no worker's line. -/
-theorem taken_line (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
+theorem taken_line (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
     (hb : b ∈ a.taken) {i : Nat} (hi : i < T) :
     b ≠ lineBlock (sc.lines i) := fun he ↦ by
   have h0 := (h.rtPre.2.2.1.2.2 b (taken_live h hb)).2.2.2.2.1

@@ -96,7 +96,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
@@ -105,7 +105,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} 
 
 omit [Host] in
 /-- **`IN_TASK`'s byte** is one that a job may use. -/
-theorem inTask_job [Kraken.Labels] {d : MachineData} (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem inTask_job [Kraken.Labels] {d : MachineData} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
     m0)
     (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) :
@@ -127,34 +127,21 @@ theorem inTask_job [Kraken.Labels] {d : MachineData} (h : BuildPreAt cold rt S �
 omit [Host] in
 theorem headR_frame : ∀ w ∈ headR, w.1 + w.2 ≤ 2888 := by decide
 
-/-- **After the head** (1892 or 2003): the job's facts hold. -/
-theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {S'' Sd : Nat}
-    (hS : S'' + 2728 ≤ Sd)
-    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
+/-- **After the head the job's facts hold.** -/
+theorem head_facts (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {S'' Sd perf eff : Nat}
+    (hS : S'' + 2728 ≤ Sd) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
     (A : At3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
-        padLen
-    s) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ perf eff, perf + eff = threadsOf cold T ∧ HeadEnd k (rspOf m0)
-        (tb + addrOf inTaskDtpoffLabel) perf eff s.data st ∧
-      PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ st.data ∧
-      RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) st.data) s := by
+        padLen s) {st : MachineState}
+    (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data st) :
+    PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ st.data ∧
+      RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) st.data := by
   have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   have P := A.past
-  obtain ⟨perf, eff, ht0, ht8, ht16, hTT, -⟩ := P.rt.2.2.1.topo
   have hfr : ∀ {q}, InRange (rspOf m0) 2888 q → Fragment.InFrag m0 2888 q := fun hq ↦
     h.frame.inFrag_iff.2 (by have := (frame_iff h).1 hq; omega)
-  have hst : ∀ {q}, InRange (addrOf topologyLabel) 20 q → PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := fun hq ↦
-      .inl (.inr (.inl hq))
   have hitF : ¬ InRange (rspOf m0) 2888 (tb + addrOf inTaskDtpoffLabel) := fun hq ↦ it_notFrag h hS8 (hfr hq)
   have hself : InRange (tb + addrOf inTaskDtpoffLabel) 1 (tb + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
-  refine (head_run (it := tb + addrOf inTaskDtpoffLabel) (F := rspOf m0) hp A.pc A.rsp A.rax (fun i hi ↦
-      (P.inFrag h hS8 (hfr (inR _ hi))).2.2) hF
-    (lab_ok h hS8 (q := (topologyLabel, 80, 20)) (by decide)).1 hitF
-    (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hx ↦
-    (pool_byte h (hst (inR _ hi))).2.2.1 (hfr hx))
-    (fun hx ↦ (pool_byte h (hst hx)).2.2.2.1 hself) A.taskW A.clear ht0 ht8 ht16).mono fun st H ↦
-    ⟨perf, eff, hTT.symm, H, ?_⟩
   -- What the head writes.
   have hW : ∀ {q}, (∃ w ∈ headR, InRange (rspOf m0 + BitVec.ofNat 64 w.1) w.2 q) → InRange (rspOf m0) 2888 q :=
       fun ⟨w, hw, hq⟩ ↦
@@ -221,15 +208,165 @@ theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     rw [show padLen = 512 * 50 from (A.padB hw).1, add_ofNat_add]
     exact inR _ (by omega)
 
+/-- **After the head** (1892 or 2003): the job's facts hold. -/
+theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {S'' Sd : Nat}
+    (hS : S'' + 2728 ≤ Sd)
+    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
+    (A : At3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
+        padLen
+    s) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ perf eff, perf + eff = threadsOf cold T ∧ HeadEnd k (rspOf m0)
+        (tb + addrOf inTaskDtpoffLabel) perf eff s.data st ∧
+      PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ st.data ∧
+      RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) st.data) s := by
+  have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
+  have P := A.past
+  obtain ⟨perf, eff, ht0, ht8, ht16, hTT, -⟩ := P.rt.2.2.1.topo
+  have hfr : ∀ {q}, InRange (rspOf m0) 2888 q → Fragment.InFrag m0 2888 q := fun hq ↦
+    h.frame.inFrag_iff.2 (by have := (frame_iff h).1 hq; omega)
+  have hst : ∀ {q}, InRange (addrOf topologyLabel) 20 q → PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q := fun hq ↦
+      .inl (.inr (.inl hq))
+  have hitF : ¬ InRange (rspOf m0) 2888 (tb + addrOf inTaskDtpoffLabel) := fun hq ↦ it_notFrag h hS8 (hfr hq)
+  have hself : InRange (tb + addrOf inTaskDtpoffLabel) 1 (tb + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
+  refine (head_run (it := tb + addrOf inTaskDtpoffLabel) (F := rspOf m0) hp A.pc A.rsp A.rax (fun i hi ↦
+      (P.inFrag h hS8 (hfr (inR _ hi))).2.2) hF
+    (lab_ok h hS8 (q := (topologyLabel, 80, 20)) (by decide)).1 hitF
+    (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hx ↦
+    (pool_byte h (hst (inR _ hi))).2.2.1 (hfr hx))
+    (fun hx ↦ (pool_byte h (hst hx)).2.2.2.1 hself) A.taskW A.clear ht0 ht8 ht16).mono fun st H ↦
+    ⟨perf, eff, hTT.symm, H, head_facts h hS8 hS hlin A H⟩
+
 /-- **D3's test of `POOL`** (1892), from the state `s` at 1856: two threads or more, the job written, `IN_TASK` set. -/
 @[expose] def Test3 (cold : Option Nat) (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (it : BitVec 64) (m0 : MachineData) (l : Nat → BitVec 64 × Nat)
     (fr : List (BitVec 64 × Nat)) (Ex : BitVec 64 → Prop) (σ : RtState) (S'' Sd : Nat) (e : RunEnv) (s : MachineData)
     (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 1892) ∧ 2 ≤ threadsOf cold T ∧ ∃ perf eff, HeadEnd k (rspOf m0) it perf eff s st ∧
+  st.pc = Host.addrOf (k + 1892) ∧ 2 ≤ threadsOf cold T ∧ ∃ perf eff, perf + eff = threadsOf cold T ∧
+    HeadEnd k (rspOf m0) it perf eff s st ∧
     PastLAt cold rt S σ0 T pool wp cell sc a it m0 l fr Ex σ st.data ∧ RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd e
         st.data
+
+/-- **D3's dispatch**, with the pool ready: from the test of `POOL` or from the instruction after it (the code goes on
+at `i`) to S4's
+start, or to a stop where the allocator fails. `s1` is the state at the test, `s` the one at S3's end. -/
+theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    {kR kL kLin S'' Sd perf eff : Nat}
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
+    (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+    (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
+    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
+    (hd : DrainSpecMachine rt Sd cell sc.off) (hhu : HoleUnmapped m0.dmem)
+    (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
+        padLen s) {s1 : MachineState}
+    (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data s1) :
+    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
+        (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st)
+      ⟨s1.data, Host.addrOf (k + i)⟩ := by
+  have hS8 : 8 ≤ S := by omega
+  have hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
+  have hself : InRange (tb + addrOf inTaskDtpoffLabel) 1 (tb + addrOf inTaskDtpoffLabel) := by unfold InRange; simp
+  have hfr : ∀ {q}, InRange (rspOf m0) 2888 q → Fragment.InFrag m0 2888 q := fun hq ↦
+    h.frame.inFrag_iff.2 (by have := (frame_iff h).1 hq; omega)
+  have hitF : ¬ InRange (rspOf m0) 2888 (tb + addrOf inTaskDtpoffLabel) := fun hq ↦ it_notFrag h hS8 (hfr hq)
+  obtain ⟨P, K⟩ := head_facts h hS8 hS hlin A H
+  generalize he : env3 (rspOf m0) inp col pad nInputs nLog padLen = e at K
+  have hdata : e.data = rspOf m0 + 928#64 := by subst he; rfl
+  have hslots : e.slots = 50 := by subst he; rfl
+  have hen : e.n = 2 ^ nLog := by subst he; rfl
+  have hsize : 8 * (e.slots * e.n) = 8 * (50 * 2 ^ nLog) := by rw [hslots, hen]
+  have hcole : e.col = col := by subst he; rfl
+  have hinpe : e.inp = inp := by subst he; rfl
+  have hnine : e.nInputs = nInputs := by subst he; rfl
+  have hshape : e.shape = ⟨nLog, 12⟩ := by subst he; rfl
+  have hnb : e.nBlocks = 2 ^ nLog / 512 := by subst he; rfl
+  have hColL : ∀ q, InRange e.col (8 * (e.slots * e.n)) q → LooseF σ0 T sc fr m0 q := fun q hq ↦ by
+    rw [hsize, hcole] at hq
+    exact (A.colB q hq).2
+  have hrbx : (reg s1.data .rbx).toNat = e.nBlocks := by rw [H.rbx, A.rbx, hnb]
+  have jb : ∀ {q}, JobByte S σ0 T pool wp cell sc m0 l σ s.data q → JobByte S σ0 T pool wp cell sc m0 l σ s1.data q :=
+      fun hj ↦
+    ⟨H.kept _ hj.mapped, hj.pool, hj.off, hj.stack⟩
+  have hhead : ∀ {q}, q ≠ tb + addrOf inTaskDtpoffLabel → (∀ w ∈ wr3, ¬ InRange (rspOf m0 + BitVec.ofNat 64 w.1) w.2 q)
+      →
+      s1.data.dmem.get? q = s.data.dmem.get? q := fun hq hw ↦ H.off _ hq fun w hx ↦ hw w (List.mem_append_left _ hx)
+  have hin1 : decodeInputs e.inp e.nInputs s1.data.dmem = decodeInputs inp nInputs s.data.dmem := by
+    rw [hinpe, hnine]
+    have hnw := A.inpNoWrap
+    unfold NoWrap at hnw
+    refine decodeInputs_congr inp (by omega) _ _ fun p hp ↦ H.off p (A.inpB p hp).2.2.1 fun w hw hx ↦
+        (A.inpB p hp).2.1 ?_
+    exact BarFix.sub hx (headR_frame w hw) (by decide)
+  have hitJ := inTask_job h hS8 P
+  have hitC : ¬ InRange e.col (8 * (e.slots * e.n)) (tb + addrOf inTaskDtpoffLabel) := fun hx ↦
+    (frame_firm h hS8 (.inr hself)).2 (loose_mono P.sub (hColL _ hx))
+  have hitW : ∀ {d : DataMem}, d.get? (tb + addrOf inTaskDtpoffLabel) = s1.data.dmem.get?
+      (tb + addrOf inTaskDtpoffLabel) →
+      WordAt d (tb + addrOf inTaskDtpoffLabel) 1 1 := fun hx ↦ H.task.of_agree fun i hi ↦ by
+    obtain rfl : i = 0 := by omega
+    rwa [BitVec.add_zero]
+  have hfrB : ∀ {q}, InRange (rspOf m0) 2888 q → JobByte S σ0 T pool wp cell sc m0 l σ s1.data q := fun hq ↦
+      .frame h hS8 P hq
+  have hfrC : ∀ {q}, InRange (rspOf m0) 2888 q → ¬ InRange e.col (8 * (e.slots * e.n)) q := fun hq hx ↦
+    (frame_firm h hS8 (.inl (hfr hq))).2 (loose_mono P.sub (hColL _ hx))
+  have capB : ∀ i < 8, InRange (rspOf m0) 2888 (rspOf m0 + 2192#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [show rspOf m0 + 2192#64 + BitVec.ofNat 64 i = _ from add_ofNat_add _ 2192 i]
+    exact inR _ (by omega)
+  refine (site_run hok hp h hT (tr := runTrampoline)
+    (show (runVtableLabel, runTrampoline) ∈ buildJobVtables from by decide) (s := ⟨s1.data,
+        Host.addrOf (k + i)⟩) P rfl H.rsp (H.df.trans A.df) (Sd := Sd)
+    (by show Sd + 128 + 8 ≤ S; omega) (by omega) failStop_ok rfl
+    (run_jobAt hpR hpL hpLin K hdata hslots hrbx hColL hbud hd (hhu.of_kept P.hole))).mono fun st hst ↦
+        hst.imp_right fun ⟨σ1, l1, E⟩ ↦ ?_
+  have hline := E.lines fun i hi q hq hx ↦ (word_firm h hi (.inl hq)).2 (loose_mono P.sub (hColL q hx))
+  have frw : ∀ {q}, (∀ w ∈ wr3, ¬ InRange (rspOf m0 + BitVec.ofNat 64 w.1) w.2 q) → ¬ FrW (site3At i) (rspOf m0) q :=
+      fun hw ⟨x, hx, hin⟩ ↦
+    hw x (List.mem_append_right _ hx) hin
+  have wrel : ∀ o : Nat, o + 8 ≤ 2888 → (∀ w ∈ headR, o + 8 ≤ w.1 ∨ w.1 + w.2 ≤ o) →
+      wordOf s1.data.dmem (rspOf m0 + BitVec.ofNat 64 o) 8 = wordOf s.data.dmem (rspOf m0 + BitVec.ofNat 64 o) 8 :=
+          fun o ho hd ↦
+    wordOf_congr fun i hi ↦ by
+      have hin : InRange (rspOf m0) 2888 (rspOf m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+          by rw [add_ofNat_add]; exact inR _ (by omega)
+      refine H.off _ (fun hx ↦ hitF (hx ▸ hin)) fun w hw hx ↦ ?_
+      have h1 := hd w hw
+      have h2 := headR_frame w hw
+      have h3 : 0 < w.2 := Nat.pos_of_ne_zero fun h0 ↦ by
+        rw [h0] at hx
+        exact absurd hx (Nat.not_lt_zero _)
+      rw [add_ofNat_add, Sym.inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by
+          omega),
+        toNat_add_ofNat _ _ (by omega)] at hx
+      omega
+  refine ⟨σ1, l1, E.pc, E.rsp, E.df, (E.regs (.r13, .kept) (by simp [site3At, site3])).trans H.r13, ?_, ?_, E.past,
+    fun b hb hn ↦ ⟨E.live b hb hn, fun i hi ↦ by rw [hline i hi]; exact hn i hi⟩,
+    hitW (E.same _ hitJ hitC fun hx ↦ hitF (frW_frame hok hx)),
+    H.cap.of_agree fun i hi ↦ E.same _ (hfrB (capB i hi)) (hfrC (capB i hi)) fun ⟨x, hx, hin⟩ ↦ ?_, fun q hj ↦
+        E.mapped q (jb hj),
+    fun q hj hc hi hw ↦ (E.same q (jb hj) (by rwa [hsize, hcole]) (frw hw)).trans (hhead hi hw), fun q hq ↦ ?_⟩
+  rotate_left 2
+  · -- the site's own frame words are below the capacity word
+    have hx2 : x.1 + x.2 ≤ 108 := by
+      have : ∀ x ∈ site3.frW, x.1 + x.2 ≤ 108 := by decide
+      exact this x hx
+    rw [show rspOf m0 + 2192#64 + BitVec.ofNat 64 i = _ from add_ofNat_add _ 2192 i,
+      Sym.inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
+          toNat_add_ofNat _ _ (by omega)] at hin
+    omega
+  rotate_left 1
+  · refine (E.regs (.r14, .rel 224) (by simp [site3At, site3])).trans ?_
+    show BitVec.ofNat 64 (wordOf s1.data.dmem (rspOf m0 + BitVec.ofNat 64 224) 8) = _
+    rw [wrel 224 (by decide) (by decide)]
+  · refine (E.regs (.r15, .rel 160) (by simp [site3At, site3])).trans ?_
+    show BitVec.ofNat 64 (wordOf s1.data.dmem (rspOf m0 + BitVec.ofNat 64 160) 8) = _
+    rw [wrel 160 (by decide) (by decide)]
+  · rw [← hcole, ← hsize] at hq
+    have hqJ : e.J q := .inl ⟨_, List.mem_singleton_self _, by rw [K.size]; exact hq⟩
+    obtain ⟨m, m', hend, hag, hhole, hst'⟩ := E.ends
+    rw [hst' q hqJ, run_column K hend hag (hhole q hqJ) hq, hin1, hshape, hcole]
 
 /-- **D3**, from S3's end to S4's start, or to a stop where the allocator fails, or, with no pool, to the test of
 `POOL`. `S''` bytes of stack serve the C
@@ -239,7 +376,7 @@ bytes a claim; the hole is unmapped at the start; `kR`, `kL` and `kLin` place th
 theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack
     ≤ S'' + 1328)
@@ -385,67 +522,20 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
       rw [K.inputs fun q hq ↦ j2 (K.byte q hq).1, hin1, hshape, hcole]
   · -- the dispatch
     cases cold with
-    | some n => exact .done _ (.inr (.inr ⟨nofun, hpc, by omega, perf, eff, H, P, K⟩))
+    | some n => exact .done _ (.inr (.inr ⟨nofun, hpc, by omega, perf, eff, hTT, H, P, K⟩))
     | none =>
     have hT : 2 ≤ T := by
       have : perf + eff = T := hTT
       omega
-    refine (site_run site3_ok hp h hT (tr := runTrampoline) (by decide) P hpc H.rsp (H.df.trans A.df) (Sd := Sd)
-      (by show Sd + 128 + 8 ≤ S; omega) (by omega) failStop_ok rfl
-      (run_jobAt hpR hpL hpLin K hdata hslots hrbx hColL hbud hd (hhu.of_kept P.hole))).mono fun st hst ↦
-          hst.imp_right fun ⟨σ1, l1, E⟩ ↦ ?_
-    have hline := E.lines fun i hi q hq hx ↦ (word_firm h hi (.inl hq)).2 (loose_mono P.sub (hColL q hx))
-    have frw : ∀ {q}, (∀ w ∈ wr3, ¬ InRange (rspOf m0 + BitVec.ofNat 64 w.1) w.2 q) → ¬ FrW site3 (rspOf m0) q :=
-        fun hw ⟨x, hx, hin⟩ ↦
-      hw x (List.mem_append_right _ hx) hin
-    have wrel : ∀ o : Nat, o + 8 ≤ 2888 → (∀ w ∈ headR, o + 8 ≤ w.1 ∨ w.1 + w.2 ≤ o) →
-        wordOf s1.data.dmem (rspOf m0 + BitVec.ofNat 64 o) 8 = wordOf s.data.dmem (rspOf m0 + BitVec.ofNat 64 o) 8 :=
-            fun o ho hd ↦
-      wordOf_congr fun i hi ↦ by
-        have hin : InRange (rspOf m0) 2888 (rspOf m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-            by rw [add_ofNat_add]; exact inR _ (by omega)
-        refine H.off _ (fun hx ↦ hitF (hx ▸ hin)) fun w hw hx ↦ ?_
-        have h1 := hd w hw
-        have h2 := headR_frame w hw
-        have h3 : 0 < w.2 := Nat.pos_of_ne_zero fun h0 ↦ by
-          rw [h0] at hx
-          exact absurd hx (Nat.not_lt_zero _)
-        rw [add_ofNat_add, Sym.inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by
-            omega),
-          toNat_add_ofNat _ _ (by omega)] at hx
-        omega
-    refine .inl ⟨σ1, l1, E.pc, E.rsp, E.df, (E.regs (.r13, .kept) (by simp [site3])).trans H.r13, ?_, ?_, E.past,
-      fun b hb hn ↦ ⟨E.live b hb hn, fun i hi ↦ by rw [hline i hi]; exact hn i hi⟩,
-      hitW (E.same _ hitJ hitC fun hx ↦ hitF (frW_frame site3_ok hx)),
-      H.cap.of_agree fun i hi ↦ E.same _ (hfrB (capB i hi)) (hfrC (capB i hi)) fun ⟨x, hx, hin⟩ ↦ ?_, fun q hj ↦
-          E.mapped q (jb hj),
-      fun q hj hc hi hw ↦ (E.same q (jb hj) (by rwa [hsize, hcole]) (frw hw)).trans (hhead hi hw), fun q hq ↦ ?_⟩
-    rotate_left 2
-    · -- the site's own frame words are below the capacity word
-      have hx2 : x.1 + x.2 ≤ 108 := by
-        have : ∀ x ∈ site3.frW, x.1 + x.2 ≤ 108 := by decide
-        exact this x hx
-      rw [show rspOf m0 + 2192#64 + BitVec.ofNat 64 i = _ from add_ofNat_add _ 2192 i,
-        Sym.inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
-            toNat_add_ofNat _ _ (by omega)] at hin
-      omega
-    rotate_left 1
-    · refine (E.regs (.r14, .rel 224) (by simp [site3])).trans ?_
-      show BitVec.ofNat 64 (wordOf s1.data.dmem (rspOf m0 + BitVec.ofNat 64 224) 8) = _
-      rw [wrel 224 (by decide) (by decide)]
-    · refine (E.regs (.r15, .rel 160) (by simp [site3])).trans ?_
-      show BitVec.ofNat 64 (wordOf s1.data.dmem (rspOf m0 + BitVec.ofNat 64 160) 8) = _
-      rw [wrel 160 (by decide) (by decide)]
-    · rw [← hcole, ← hsize] at hq
-      have hqJ : e.J q := .inl ⟨_, List.mem_singleton_self _, by rw [K.size]; exact hq⟩
-      obtain ⟨m, m', hend, hag, hhole, hst'⟩ := E.ends
-      rw [hst' q hqJ, run_column K hend hag (hhole q hqJ) hq, hin1, hshape, hcole]
+    have hx := disp_2009 (i := 1892) site3_ok hp hpR hpL hpLin h hT hbud hS hSd hlin hd hhu A H
+    rw [show (⟨s1.data, Host.addrOf (k + 1892)⟩ : MachineState) = s1 from by rw [← hpc]] at hx
+    exact hx.mono fun _ hx ↦ hx.imp_right .inl
 
 /-- **D3 with the pool ready**, from S3's end to S4's start, or to a stop where the allocator fails. -/
 theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack
     ≤ S'' + 1328)

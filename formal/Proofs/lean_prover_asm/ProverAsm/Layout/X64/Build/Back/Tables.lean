@@ -31,7 +31,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt₀ rt : Runtime} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
 
 /-- **A call that dispatches keeps the pool's placement**: `hu` says that what the pool and its threads use and
 `TABLES`' buffers are data memory, off the
@@ -82,13 +82,13 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.PoolPlaced.dispatch {freed : 
 end
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {a : BuildArgs} {m0 m : MachineData}
   {lines : Nat → BitVec 64 × Nat} {q : BitVec 64}
 
 /-- **`TABLES` and its buffers at the build's start**: data memory, off the runtime, the stack, the pool, the scratches,
 the frame, `IN_TASK` and the blocks that the build frees. -/
-theorem tables_quiet (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem tables_quiet (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hq : InRegions ((addrOf gPowTablesLabel, 56) :: gPowBlocks m0.dmem) q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ PoolLate σ0 pool wp T sc.tbs m0.dmem q ∧
     ¬ InRegions (sc.regions T) q ∧
@@ -126,7 +126,7 @@ abbrev BuildMem (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : 
       p ∨ InRegions a.taken p
 
 /-- **The build writes no byte of `TABLES` and of its buffers.** -/
-theorem tables_kept (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem tables_kept (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hs : SameOutside m0.dmem m.dmem (BuildMem S σ0 pool wp T sc a tb m0))
     (hq : InRegions ((addrOf gPowTablesLabel, 56) :: gPowBlocks m0.dmem) q) : m.dmem.get? q = m0.dmem.get? q := by
   obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8⟩ := tables_quiet h hq
@@ -157,12 +157,12 @@ theorem tables_kept (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBui
   · exact q8 h1
 
 /-- **`TABLES`' buffers after the build** are those of its start. -/
-theorem gPowBlocks_kept (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem gPowBlocks_kept (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hs : SameOutside m0.dmem m.dmem (BuildMem S σ0 pool wp T sc a tb m0)) : gPowBlocks m.dmem = gPowBlocks m0.dmem :=
   gPowBlocks_same fun _ hi ↦ tables_kept h hs ⟨_, List.mem_cons_self, inR _ hi⟩
 
 /-- **`TABLES` is built after the build.** -/
-theorem tablesBuilt_kept (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem tablesBuilt_kept (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hs : SameOutside m0.dmem m.dmem (BuildMem S σ0 pool wp T sc a tb m0)) : TablesBuilt m.dmem := by
   have h0 := h.tablesBuilt
   unfold TablesBuilt at h0 ⊢
@@ -172,7 +172,7 @@ theorem tablesBuilt_kept (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc pro
   exact inR _ (by omega)
 
 /-- What the pool and its threads use and `TABLES`' buffers are quiet at the build's start. -/
-theorem use_quiet (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem use_quiet (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hq : Shared σ0 T pool wp cell sc m0.dmem q ∨ InRegions (gPowBlocks m0.dmem) q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ InRegions a.taken q := by
   rcases hq with hq | hq
@@ -186,7 +186,7 @@ theorem use_quiet (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuild
     exact ⟨q1, q2, q8⟩
 
 /-- **The pool's placement after the build**, for its end's runtime and lines. -/
-theorem placed_of_build (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem placed_of_build (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hP : PoolPlaced σ0 T pool wp
     cell sc m0.dmem)
     (hD : DispatchRt rt σ0 σ pool wp cell T sc a.taken lines m0 m) (hs : SameOutside m0.dmem m.dmem

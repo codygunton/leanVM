@@ -34,12 +34,12 @@ theorem cPush_dirtyIn (n : Nat) : dirtyIn (cPush n) = true :=
 theorem cPush_alookup (n : Nat) : (cPush n).aliases.lookup inTaskS = some (4, 0) := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **From `do_reserve_and_handle`'s return** (`cRv n`): to the push `cPush n`. -/
-theorem cRv_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cRv_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cRv n) (tgtRv n) (fRv n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv n) (XRv σs m0 a n) g st) :
@@ -97,7 +97,7 @@ theorem XP_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
   exact inRange_in (by omega) this
 
 /-- **The push** (`cPush n`): the pair `(n - 1, p)` written in the next slot, the length one more, on to `cB n`. -/
-theorem cPush_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cPush_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cPush n) (tgtP n) (fP n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) g st) :
