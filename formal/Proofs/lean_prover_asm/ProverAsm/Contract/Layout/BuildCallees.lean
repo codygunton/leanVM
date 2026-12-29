@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverAsm.Contract.Layout.Build
 public import ProverAsm.Runtime.Sites.Common
 
@@ -267,9 +268,9 @@ def PaddingKeptPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kin
     VecAt m'.dmem (reg m .rdi) ptr kind.padding.size ∧ UsizeAt m'.dmem (reg m .rdi) kind.padding.size ∧
     Fresh S σ σ' m m' ptr (8 * kind.padding.size) ∧ KsAt m'.dmem ptr kind.padding.toList
 
-/-- **`Table::padding`'s contract with `PaddingKeptPost`**, each table's. -/
+/-- **`Table::padding`'s contract with `PaddingKeptPost`**, each table's; its run stops only at a failed allocation. -/
 def PaddingKeptSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind)
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrFail (Kraken.label! v.padding) (PaddingPre rt S σ kind)
     (PaddingKeptPost rt S σ kind)
 
 theorem PaddingKeptPost.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {kind : TableKind}
@@ -278,7 +279,8 @@ theorem PaddingKeptPost.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtSt
   exact ⟨σ', ptr, h1, fun b hb ↦ h2 ▸ List.mem_cons_of_mem _ hb, h3⟩
 
 theorem PaddingKeptSpec.spec [Host] {rt : Runtime} {S : Nat} (h : PaddingKeptSpec rt S) : PaddingSpec rt S :=
-  fun v kind hv σ m hm ↦ (h v kind hv σ m hm).mono fun _ hx ↦ hx.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩
+  fun v kind hv σ m hm ↦ (h v kind hv σ m hm).mono fun _ hx ↦ hx.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩)
+      FailStop.atStop
 
 /-- A fill's arguments: the trace (its bytecode counts and `counts`, which the fill does not read but `TraceAt`
 states), the memory (its pages at `pages`, their `Vec`'s buffer `pagesBuf`), `gpow`, the program's instructions, the

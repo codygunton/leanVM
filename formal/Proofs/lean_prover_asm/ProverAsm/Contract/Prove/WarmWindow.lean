@@ -77,7 +77,8 @@ theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool w
       (S3.PD rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m) cd tb m) g st) ∨ FailStop st)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
-  exact build_cut F.buildPre ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory⟩ hp hpT
+  exact build_cut F.buildPre ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory,
+    hf.ops⟩ hp hpT
       hpJ hpA hc
     hpad hmal hcal hre hpos hfree hms htls hplt (by rw [F.offEq]; exact hd) hbud hSd
 

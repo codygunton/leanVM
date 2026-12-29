@@ -20,6 +20,12 @@ open NativeRustcX64
 @[expose] public def FailStop [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0
 
+/-- **A contract whose run stops only at a failed `Vec` allocation**: `SpecOrStop` with `FailStop`. -/
+@[expose] public def SpecOrFail [Host] (entry : Int64) (P : MachineData → Prop)
+    (Q : MachineData → MachineData → Prop) : Prop :=
+  ∀ m, P m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ FailStop st) ⟨m, entry⟩
+
 public section
 
 variable [Kraken.Labels] {st : MachineState}
@@ -27,6 +33,10 @@ variable [Kraken.Labels] {st : MachineState}
 theorem FailStop.alloc (h : FailStop st) : AllocStop st := .inr h
 
 theorem FailStop.atStop (h : FailStop st) : AtStop st := h.alloc.atStop
+
+omit [Kraken.Labels] in
+theorem SpecOrFail.orStop [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (h : SpecOrFail entry P Q) : SpecOrStop entry P Q := fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right FailStop.atStop
 
 /-- A dispatch's claims may end at it: it is a stop entry, and it ends the process. -/
 theorem failStop_ok : StopsOk FailStop := ⟨fun _ h ↦ h.atStop, .inl fun _ h ↦ .inr h⟩

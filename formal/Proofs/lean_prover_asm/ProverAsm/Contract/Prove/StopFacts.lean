@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Contract.Prove.BuildRows
+public import ProverAsm.Contract.Prove.RunOps
 public import ProverAsm.Layout.X64.Build.Stops
 import Common.Log2Ceil
 import ProverAsm.Model.Orch.LayoutFacts
@@ -122,7 +123,7 @@ theorem stopFacts_of_run (h : RunRows prog img steps a)
     rw [hl]
     exact tau_le_mu _ _ _ (by decide)
   have hm : Whir.maxLogStack = 30 := rfl
-  refine ⟨hspan, ⟨κ, h.agrees.memLen⟩, h.agrees.blocksSize, ?_, ?_, by omega, ?_, fun c hc ↦ ?_⟩
+  refine ⟨hspan, ⟨κ, h.agrees.memLen⟩, h.agrees.blocksSize, ?_, ?_, by omega, ?_, fun c hc ↦ ?_, opsFit_of_run h⟩
   · rw [hl] at hmu ⊢
     exact lt_of_le_of_lt (stack_le hmu) (by decide)
   · rw [hrows, hl]

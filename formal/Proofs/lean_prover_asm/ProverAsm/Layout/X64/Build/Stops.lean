@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.Cuts
 public import ProverAsm.Contract.Layout.Build
+public import ProverAsm.Contract.Layout.FillStops
 public import ProverAsm.Runtime.X64.FailStop
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.Fragment
@@ -55,7 +56,8 @@ theorem stops_ok : stopSites.all stopOk = true := by
 /-- **The facts of the arguments that refute the build's panics** and that `BuildPre` does not have: `g_powers`' span
 and the stack's length are below the largest allocation; the memory's length is a power of two; the `Blocks` are the
 trace's `KECCAK` rows; `taus[KECCAK]` is the rounded rows' log, and `q_keccak`'s window has `64` slots a row; the
-memory's four columns are placed, each as long as the memory. -/
+memory's four columns are placed, each as long as the memory; every trace row's instruction is its
+table's. -/
 structure StopFacts (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   span : a.run.span < 2 ^ 60
   memLen : ∃ k, a.mem.len = 2 ^ k
@@ -67,6 +69,7 @@ structure StopFacts (a : ProverAsm.Contract.Layout.BuildArgs) : Prop where
   window : ∃ p, a.layout.placements.getD LeanVM.Protocol.Verifier.qkeccak none = some p ∧
     p.variableCount = a.layout.taus.toList.getD LeanVM.Protocol.Verifier.opKeccak 0 + 6
   memory : ∀ c < 4, ∃ p, a.layout.placements.getD c none = some p ∧ 2 ^ p.variableCount = a.mem.len
+  ops : ProverAsm.Contract.Layout.OpsFit a.trace a.prog
 
 /-- **What the stops `Stp` of a run of the build hold**: a failed allocation, and every stop entry, unless the arguments
 refute the panics. -/

@@ -77,6 +77,9 @@ theorem wA_ok : wA.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 496, 8, .reg .rbx⟩
     wA.S0.reg .r14 = some (.ptr 1 0) ∧ ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], wA.S0.reg q = some (.reg q) := by
   decide +kernel
 
+/-- `handle_error` is called with the alignment `8`. -/
+theorem wB_rdi : wB.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 theorem wB_ok : wB.S1.mem = [] ∧ wB.S1.reg .rsp = some (.ptr 0 8) ∧
     ∀ q ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r14, .r15], wB.S1.reg q = some (.reg q) := by
   decide +kernel

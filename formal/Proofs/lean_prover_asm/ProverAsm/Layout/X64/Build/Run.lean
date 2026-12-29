@@ -41,7 +41,7 @@ in `Stp`.
 -/
 def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) : Prop :=
-  ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → TausFit a.layout →
+  ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → TausFit a.layout → StopOk Stp a →
     BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
       At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
@@ -109,7 +109,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
         budget claim job drain linear
       hl.lone hl.alloc hl.free (.of_spec hl.reserve) (.of_spec hl.sort) hms (.of_spec hl.blockLanes)).bind fun s1
           ⟨Q, h1⟩ ↦ ?_
-    refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ hτ h h1).bind fun s2 h2 ↦ ?_
+    refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ hτ inferInstance h h1).bind fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g, h2⟩
     · exact .done _ (.inl h2)
     exact (back_run (Stp := AtStop) hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy
