@@ -18,8 +18,8 @@ code still uses; the layout; the sizes; the program's IV and the public input.
 
 `WarmStart.kept`: a live block that the build does not free, off the pool and the scratches, is as it was.
 
-**Open.** A `WarmStart` at 118; the seed's bytes there (`SeedIn`); that the layout's placements are in none of the
-trace's blocks (`At118.layout_old` gives it).
+**Open.** A `WarmStart` at 118; the seed's bytes there (`SeedIn`) and the blocks that the caller keeps (`Keeps`); that
+no block of the layout is one of the trace's (`At118.layout_old` gives it).
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -52,10 +52,12 @@ structure SeedIn [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb 
 
 /-- **The state at 2656 and at 2658**, the runtime at `σ'`, for a build that started at `m` with the runtime at `σ`. `w`
 is what `Columns::build` gives, `Q` the length and the address of the committed stack at 1856, `iv`, `pi` and `p` the
-transcript's seed (`SeedIn`), `bs` the trace's blocks, none once the trace is dropped. -/
+transcript's seed (`SeedIn`), `hold` blocks that the caller keeps (`Keeps`), `bs` the trace's blocks, none once the
+trace is dropped. -/
 structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (pool wp tb : BitVec 64) (tlsOff : Nat)
     (sc : Scratches) (a : BuildArgs) (w : ProverAsm.Model.Witness.Columns.StackWitness) (Q : BitVec 64 × BitVec 64)
-    (iv pi : LeanVM.Protocol.Digest256) (p : BitVec 64) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
+    (iv pi : LeanVM.Protocol.Digest256) (p : BitVec 64) (hold bs : List (BitVec 64 × Nat)) (m m' : MachineData) :
+    Prop where
   build : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w
   rsp : rspOf m' = rspOf m
   regs : RegsAt proveBuildLoc.regs m m'
@@ -81,6 +83,10 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   msgFrame : Apart Q.2 (8 * Q.1.toNat) (rspOf m') 2888
   msgOff : ∀ q, InRange Q.2 (8 * Q.1.toNat) q →
     ¬ PoolLate σ' pool wp T sc.tbs m'.dmem q ∧ ¬ InRegions (sc.regions T ++ gPowBlocks m'.dmem) q
+  caps : frameWord m' 1848 = 36 ∧ frameWord m' 1872 = 27
+  witnessOff : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m), b ∉ bs ∧
+    ∀ q, InRange b.1 b.2 q → ¬ scratchRet m' S q
+  layoutFree : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ bs
   layoutAt : LayoutAt m'.dmem (frameAt m' 1896) a.layout
   layoutSame : layoutBlocks a.layout m'.dmem (frameAt m' 1896) = layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)
   mu : frameWord m' 1992 = a.layout.shape.mu
@@ -88,6 +94,7 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   sizes : ProveSizes a.mem.len.log2 a.layout.rows (reg m .r13).toNat m'
   owned : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m) ++ layoutBlocks a.layout m'.dmem (frameAt m' 1896) ++
     gPowBlocks m'.dmem, b ∈ σ'.live
+  held : ∀ b ∈ hold, b ∈ σ.live ∧ b ∉ bs ∧ b ∈ σ'.live ∧ ∀ q, InRange b.1 b.2 q → m'.dmem.get? q = m.dmem.get? q
   seedSlot : frameWord m' 472 = p.toNat
   seedIv : BytesAt m'.dmem (reg m .r12 + 184#64) (LeanVM.Protocol.KeccakHash.digestBytes iv)
   seedPi : BytesAt m'.dmem p (piBytes pi)
@@ -102,6 +109,15 @@ structure TraceEnd [Kraken.Labels] (S : Nat) (σ' : RtState) (T : Nat) (pool wp 
   same : traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) = bs
   lend : LendOff σ' S T pool wp cell sc msg bs m'
   regions : Regions σ' m' S ((frameAt m' 536, 224) :: bs)
+
+/-- **The caller keeps the blocks `hold`** at 118: they are live, none is one that the code frees, and none of their
+bytes is the pool's or a scratch's. -/
+structure Keeps [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : BuildArgs)
+    (hold : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+  live : ∀ b ∈ hold, b ∈ σ.live
+  freed : RegionsApart hold (a.taken ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
+  scratch : ScratchPre T sc hold
+  offPool : BlocksOffPool σ pool wp T sc.tbs m.dmem hold
 
 end
 
@@ -303,12 +319,14 @@ theorem seed_bytes (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot
   · exact ProverAsm.Commit.X64.Finish.length_digestBytes iv ▸ hi
   · exact piBytes_len pi ▸ hi
 
-/-- **The state at 2656.** `hlt`: the layout's placements are in none of the trace's blocks (`At118.layout_old`). -/
+/-- **The state at 2656.** `hlt`: no block of the layout is one of the trace's (`At118.layout_old`). -/
 theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m) m m') (hhole : HoleKept m m')
     {Q : BitVec 64 × BitVec 64} (hQ : StackAt Q m') {iv pi : LeanVM.Protocol.Digest256} {p : BitVec 64}
     (hs : SeedIn S σ T pool wp tb sc iv pi p m) (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4)
-    (hlt : layoutVec m ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) :
-    ∃ w, EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a w Q iv pi p
+    {hold : List (BitVec 64 × Nat)} (hh : Keeps σ T pool wp sc a hold m)
+    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
+      b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) :
+    ∃ w, EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a w Q iv pi p hold
         (traceBlocks m'.dmem (frameAt m' 536)) m m' ∧
       TraceEnd S σ' T pool wp cell { sc with lines := lines } a w.q.toList (traceBlocks m'.dmem (frameAt m' 536)) m
           m' := by
@@ -326,7 +344,7 @@ theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m)
   have e536 : proveBuildLoc.trace m = frameAt m' 536 := hfr 536
   have e1824 : proveBuildLoc.witness m = frameAt m' 1824 := hfr 1824
   rw [e536] at htr hlive hreg htsame htab
-  obtain ⟨q1, q2, q3⟩ := hQ
+  obtain ⟨q1, q2, q3, q4, q5⟩ := hQ
   have hmsg : proveCommitLoc.msg m' = Q.2 := by
     show BitVec.ofNat 64 (frameWord m' 1832) = _
     rw [q2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -375,7 +393,7 @@ theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m)
     rcases List.mem_append.mp hx with hx | hx
     · have h0 := inRange_self (a := (layoutVec m).1) (F.runtime.2.2.1.2.2 _ (F.layout_live F.place_mem).2).2.2.2.2.1
       exact F.layoutOffTaken _ ⟨_, F.place_mem, h0⟩ ⟨_, hx, h0⟩
-    · exact hlt hx
+    · exact hlt _ F.place_mem hx
   rw [← e536] at hpl
   have ep : p0 = (vecBlock m'.dmem (frameAt m' 1968) 24).1 := by
     unfold vecBlock
@@ -435,6 +453,15 @@ theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m)
           rw [hgs] at hr
           exact gPow_live F.tables hr
         exact hnew (live_eq hla' hblk (gPow_live hgt hr) hq hx ▸ h1)⟩
+    caps := ⟨q4, q5⟩
+    witnessOff := fun b hb ↦ by
+      obtain ⟨h1, -, h3⟩ := hfresh b hb
+      refine ⟨fun hx ↦ h3 (htc b (htsame ▸ hx)).2, fun q hq hx ↦ ?_⟩
+      obtain ⟨i, hi, rfl⟩ := range_offset hq
+      refine (h1.2.2 i hi).2.2 ?_
+      unfold scratchRet at hx ⊢
+      rwa [hr'] at hx
+    layoutFree := fun b hb hx ↦ hlt b hb (htsame ▸ hx)
     layoutAt := hlay
     layoutSame := hlsame
     mu := by
@@ -451,6 +478,12 @@ theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m)
         · rw [hlsame] at hb
           exact (hkeep b hb).1
       · exact gPow_live hgt hb
+    held := fun b hb ↦ by
+      have hl := hh.live b hb
+      have h0 := inRange_self (a := b.1) (F.runtime.2.2.1.2.2 b hl).2.2.2.2.1
+      have h1 := F.kept hE hl (fun q hq ⟨c, hc, hx⟩ ↦ hh.freed q ⟨b, hb, hq⟩ ⟨c, List.mem_append_left _ hc, hx⟩)
+        (fun q hq hx ↦ hh.scratch q hx ⟨b, hb, hq⟩) fun q hq ↦ hh.offPool b hb q hq
+      exact ⟨hl, fun hx ↦ hh.freed _ ⟨b, hb, h0⟩ ⟨b, List.mem_append_right _ (htsame ▸ hx), h0⟩, h1⟩
     seedSlot := h472.2
     seedIv := hiv
     seedPi := hpi
@@ -481,13 +514,15 @@ theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m)
 theorem endAt_of_post (hE : BuildPost rt S σ T pool wp cell tb sc proveBuildLoc (onFoot a m) m m')
     {Q : BitVec 64 × BitVec 64} (hQ : StackAt Q m') {iv pi : LeanVM.Protocol.Digest256} {p : BitVec 64}
     (hs : SeedIn S σ T pool wp tb sc iv pi p m) (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4)
-    (hlt : layoutVec m ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) :
-    ∃ σ' lines w, EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a w Q iv pi p
+    {hold : List (BitVec 64 × Nat)} (hh : Keeps σ T pool wp sc a hold m)
+    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
+      b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) :
+    ∃ σ' lines w, EndAt rt S σ σ' T pool wp tb tlsOff { sc with lines := lines } a w Q iv pi p hold
         (traceBlocks m'.dmem (frameAt m' 536)) m m' ∧
       TraceEnd S σ' T pool wp cell { sc with lines := lines } a w.q.toList (traceBlocks m'.dmem (frameAt m' 536)) m
           m' :=
   let ⟨σ', lines, h⟩ := BuildPostRt.toEnd hE.1
-  ⟨σ', lines, F.endAt h hE.2 hQ hs hrate hlt⟩
+  ⟨σ', lines, F.endAt h hE.2 hQ hs hrate hh hlt⟩
 
 end WarmStart
 

@@ -228,7 +228,7 @@ theorem gPowBlocks_same (ha : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitV
   · rw [gPowBlocks_none h0, gPowBlocks_none fun h => h0 (h48.symm.trans h)]
 
 /-- **`TABLES` survives** a change of memory that keeps its 56 bytes and its buffers. -/
-theorem gPowTables_kept (h : GPowTablesAt σ d) (hk : Kept d d')
+theorem gPowTables_same (h : GPowTablesAt σ d)
     (ha : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i))
     (hb : ∀ p, InRegions (gPowBlocks d) p → d'.get? p = d.get? p) : GPowTablesAt σ d' := by
@@ -240,7 +240,9 @@ theorem gPowTables_kept (h : GPowTablesAt σ d) (hk : Kept d d')
   have h48 : ∀ v, ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 v →
       ProverAsm.Runtime.WordAt d' (addrOf gPowTablesLabel + 48#64) 4 v := fun _ hv =>
     hv.of_agree fun i hi => hw 48 i (by omega) (by omega)
-  refine ⟨hown, fun i hi => hk _ (hmap i hi), hnw, hal, ?_⟩
+  refine ⟨hown, fun i hi => by
+    rw [ha i hi]
+    exact hmap i hi, hnw, hal, ?_⟩
   rcases hst with h3 | ⟨h0, hv⟩
   · exact .inl (h48 3 h3)
   refine .inr ⟨h48 0 h0, fun k hk2 => ?_⟩
@@ -387,7 +389,7 @@ theorem ReadyState.kept_but (h : ReadyState σ tb cell off M d) (hk : Kept d d')
     topology := ht
     pool := hp
     starts := ⟨fun l hl _ hi => hk _ (h.starts.mapped l hl _ hi), h.starts.noWrap, h.starts.off⟩
-    tables := gPowTables_kept h.tables hk hgp hg
+    tables := gPowTables_same h.tables hgp hg
     tablesMem := fun p hp => h.tablesMem p (by rwa [gPowBlocks_same hgp] at hp)
     panic := ProverAsm.Runtime.WordAt.of_agree h.panic
       (hb (globalPanicCountLabel, 8) (by decide +kernel) (by decide +kernel))

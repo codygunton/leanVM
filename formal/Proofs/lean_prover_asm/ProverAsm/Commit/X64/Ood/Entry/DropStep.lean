@@ -105,8 +105,9 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ : RtState} {T : Nat} {pool wp ce
   {rs ro : List (BitVec 64 × Nat)} {m : MachineData} {k : Nat}
 
 /-- **The call of `drop_glue::<Trace>` at 2656** returns to 2658, or the machine stops. The memory, the runtime and the
-live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks. -/
-theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
+live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks; they are
+erased from the live list. -/
+theorem drop_quiet_live (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
     (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hdf : m.df = false)
     (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
     (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
@@ -114,7 +115,8 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd 
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
       Quiet (lendRt rt (traceBlocks m.dmem (frameAt m 536))) S (lend σ (traceBlocks m.dmem (frameAt m 536))) [] noVec m
         σ' st.data ∧
-      rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg m r)
+      rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ (∀ r, calleeSaved r = true → reg st.data r = reg m r) ∧
+      σ'.live = (traceBlocks m.dmem (frameAt m 536)).foldl List.erase σ.live)
       ⟨m, Host.addrOf (k + 2656)⟩ := by
   obtain ⟨tr, bc, n, htr⟩ := htr
   have hS : 8 ≤ S := by omega
@@ -217,7 +219,7 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd 
   refine .done _ ⟨hpc2, σ', ⟨?_, .inl p2, p3, p6, p7, fun b hb => ?_, fun b hb => .inl ?_,
     fun _ h => (by cases h), fun q hq => ?_, fun _ h => (by cases h), fun q hq h => p1.2 q hq (hk1 q h),
     fun q hq hn => hhole q hq ?_,
-    fun q hq => ?_⟩, p2, hdf2, fun r hr => (p1.1 r hr).trans (hsav1 r hr)⟩
+    fun q hq => ?_⟩, p2, hdf2, fun r hr => (p1.1 r hr).trans (hsav1 r hr), hlv⟩
   · rw [hsp2, hrsp1]
     exact hbase
   · rw [hlv]
@@ -237,11 +239,27 @@ theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd 
     · exact hq (.inl (.inr h))
     · exact hq (.inr (.inl (hnone q h)))
 
+/-- **The call of `drop_glue::<Trace>` at 2656** returns to 2658, or the machine stops. The memory, the runtime and the
+live blocks are as after a quiet piece from the state in which the runtime already has the trace's blocks. -/
+theorem drop_quiet (hp : Placed code k) (hdrop : DropTraceSpec rt Sd) (hSd : Sd + 8 ≤ S) (hRt : RtPre rt S σ m)
+    (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hdf : m.df = false)
+    (htr : ∃ tr bc n, TraceAt m.dmem (frameAt m 536) tr bc n)
+    (hreg : Regions σ m S ((frameAt m 536, 224) :: traceBlocks m.dmem (frameAt m 536)))
+    (hlive : ∀ b ∈ traceBlocks m.dmem (frameAt m 536), b ∈ σ.live) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2658) ∧ ∃ σ',
+      Quiet (lendRt rt (traceBlocks m.dmem (frameAt m 536))) S (lend σ (traceBlocks m.dmem (frameAt m 536))) [] noVec m
+        σ' st.data ∧
+      rt.Inv σ' st.data.dmem ∧ st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg m r)
+      ⟨m, Host.addrOf (k + 2656)⟩ :=
+  (drop_quiet_live hp hdrop hSd hRt hF hdf htr hreg hlive).mono fun _ ⟨h, σ', h1, h2, h3, h4, _⟩ ↦
+    ⟨h, σ', h1, h2, h3, h4⟩
+
 end
 
 end
 
 #guard_axioms quiet_of_size
+#guard_axioms drop_quiet_live
 #guard_axioms drop_quiet
 
 end ProverAsm.Commit.X64.Ood.Entry
