@@ -1,29 +1,35 @@
 module
 
-public import ProverAsm.Runtime.QuietKit
-public import Bridge.ProverX64V3Clmul.Code.Execute.RowSetAppend
-public import ProverX64V3Clmul.Trace.Append.Body.XLock
-public import ProverX64V3Clmul.Trace.Append.States
-public import ProverX64V3Clmul.Runtime.WakeLoop
+public import ProverX64V3Clmul.Trace.Append.Body.XWait
+public import ProverX64V3Clmul.Trace.Append.Body.XWake
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Acc
 public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverX64V3Clmul.Trace.Append.Body.XLock
-public meta import ProverX64V3Clmul.Runtime.WakeLoop
+public meta import ProverX64V3Clmul.Trace.Append.Body.XWake
 public meta import ProverX64V3Clmul.Trace.Append.States
 
 /-!
-# The release of the two locks after a table's dispatch (x86-64)
+# From the `XOR` table's wait to the dispatch lock's release (x86-64)
 
-After the wait, with R13 the `Pool` `p` and the guard's word the dispatch lock's address `p + 536`, the code takes the
-result mutex at `p + 544`, tests its poison byte, takes the panic payload, and stores `0` into both locks. A waiter, a
-panicking thread and a poisoned lock are the walk's other leaves; their tests fail.
+From the wait's `out` (`.LBB507_55`, block 62, `xor_quiet`'s `out`), with R13 the `Pool` `p`, RSP the frame `F`, RBP `0` (the
+guard's "was panicking", `XWoken.rbp`) and the guard's word at `F + 24` the dispatch lock's address `p + 536` (`XGuard.guard`):
 
-`xrel_run` proves this for the `XOR` table from `XOut`, with the exact writes (`XRelW`: `p + 536` 4 bytes `0`,
-`p + 544` 4 bytes `0`, `p + 552` 8 bytes `0`, nothing else). `rel_run` proves it for every table: a release at any
-segment whose leaves pass `RelCheck`, for the pool's register and the guard's slot, ends with its writes (`XRelL`, by
-`relL_post`) when the tested bytes are known (`XVals`).
+- `.LBB507_55`: `lock cmpxchgl` `1` into the result mutex at `p + 544` (from `0`), else `.LBB507_90` (`lock_contended`);
+  `GLOBAL_PANIC_COUNT` tested, else `.LBB507_91` (`is_zero_slow_path`);
+- `.LBB507_57`: its poison byte `p + 548` tested, else `.LBB507_92` (`unwrap_failed`, a stop);
+- `.LBB507_58`: R15, RBX the panic payload `p + 552`, `p + 560`; `p + 552 := 0`; `GLOBAL_PANIC_COUNT` again, else `.LBB507_665`;
+- `.LBB507_60`: `xchgl 0` into `p + 544` (the mutex released); `2` there (a waiter) goes to `.LBB507_93`'s futex wake, which the
+  sequential walk rules out (the word is the `1` it wrote); RBP `0`, so `.LBB507_62`: `GLOBAL_PANIC_COUNT` again, else `.LBB507_667`;
+- `.LBB507_63`: `xchgl 0` into the dispatch lock through the guard (`[F + 24] = p + 536`): released; `2` there goes to
+  `.LBB507_94` (futex wake); R15 (the payload) `0` goes to `.LBB507_95`, the release's end; else `.LBB507_65` (directive 45),
+  `resume_unwind`'s call: the panic raised again.
+
+`xrel_run` proves this from `XOut`, carrying the exact writes (`XRelW`: `p + 536` 4 bytes `0`, `p + 544` 4 bytes `0`, `p + 552` 8
+bytes `0`, nothing else). The other exits are cases, not claims.
+
+ONE PROOF FOR EVERY TABLE. `rel_run`: a release at any segment whose leaves pass `RelCheck`, for the pool's register and the
+guard's slot, ends with its writes (`XRelL`, by `relL_post`) when the tested bytes are known (`XVals`).
 -/
 
 namespace ProverX64V3Clmul.Trace.Append.Body
@@ -37,10 +43,8 @@ open ProverX64V3Clmul.Execute.RowSetAppend
 def xrelSeg : List Directive :=
   b62 ++ (b63 ++ (b64 ++ (b65 ++ (b66 ++ (b67 ++ (b68 ++ (b69 ++ (b70 ++ (b71 ++ b72)))))))))
 
-/-- At `out`: region 0 the guard's word at `F + 24` (RSP `F`, its `-24`), region 1 `GLOBAL_PANIC_COUNT`, both read
-only; region 2
-the `Pool`'s 32 bytes from `p + 536` (R13 `p`, its `-536`), the dispatch lock to the payload; the guard's word their
-base. -/
+/-- At `out`: region 0 the guard's word at `F + 24` (RSP `F`, its `-24`), region 1 `GLOBAL_PANIC_COUNT`, both read only; region 2
+the `Pool`'s 32 bytes from `p + 536` (R13 `p`, its `-536`), the dispatch lock to the payload; the guard's word their base. -/
 def xrelS : SState := initRo [0, 1] [8, 8, 32] [(.rsp, .ptr 0 (-24)), (.r13, .ptr 2 (-536)), (.rbp, .lit 0)]
   [(globalPanicCountLabel, 1)] [] [(.load 0 0 8, 2, 0)]
 
@@ -55,10 +59,8 @@ sym_walk wXRel := run xrelSeg (jumpTable xrelSeg) [45] 0 xrelS
 section
 variable [Host]
 
-/-- **At the wait's `out`**, for the `Pool` `p` and the frame `F`: RSP, R13, RBP, the direction flag; the frame's
-region, the
-bytes it reads: the guard's word at `F + 24`, the `Pool`'s 32 bytes from `p + 536` and `GLOBAL_PANIC_COUNT`, data
-memory not
+/-- **At the wait's `out`**, for the `Pool` `p` and the frame `F`: RSP, R13, RBP, the direction flag; the frame's region, the
+bytes it reads: the guard's word at `F + 24`, the `Pool`'s 32 bytes from `p + 536` and `GLOBAL_PANIC_COUNT`, data memory not
 wrapping around, the `Pool`'s apart from both; the guard's word the dispatch lock's address. -/
 structure XOut (k : Nat) (p F : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + b62Offset)
@@ -76,11 +78,8 @@ structure XOut (k : Nat) (p F : BitVec 64) (st : MachineState) : Prop where
   apG : Apart (p + BitVec.ofNat 64 536) 32 (addrOf globalPanicCountLabel) 8
   guard : WordAt st.data.dmem (slot F 24) 8 (p + BitVec.ofNat 64 536).toNat
 
-/-- **The release's writes**, from memory `d0` to `d`: memory kept,
-changed only at the dispatch lock's word (`p + 536`),
-the
-result mutex's (`p + 544`) and the payload's (`p + 552`), each now `0`; RSP the frame, `pr` the pool, the direction
-flag clear. -/
+/-- **The release's writes**, from memory `d0` to `d`: memory kept, changed only at the dispatch lock's word (`p + 536`), the
+result mutex's (`p + 544`) and the payload's (`p + 552`), each now `0`; RSP the frame, `pr` the pool, the direction flag clear. -/
 structure XRelL (pr : Reg64) (p F : BitVec 64) (d0 : DataMem) (d : MachineData) : Prop where
   kept : Kept d0 d.dmem
   same : SameOutside d0 d.dmem (fun q ↦ InRange (p + BitVec.ofNat 64 536) 4 q ∨ InRange (p + BitVec.ofNat 64 544) 4 q ∨
@@ -107,15 +106,13 @@ structure XVals [Kraken.Labels] (p : BitVec 64) (d : DataMem) : Prop where
 
 /-! ## The release, for any table -/
 
-/-- The release's environment: region 0 the guard's word at `F + gs`, region 1 `GLOBAL_PANIC_COUNT`, both read only;
-region 2 the
+/-- The release's environment: region 0 the guard's word at `F + gs`, region 1 `GLOBAL_PANIC_COUNT`, both read only; region 2 the
 `Pool`'s 32 bytes from `p + 536`. -/
 def relEnv (gs : Nat) (p F : BitVec 64) (ms : MachineData) : Env :=
   { Env.ofMachine ms [(slot F gs, 8), (addrOf globalPanicCountLabel, 8), (p + BitVec.ofNat 64 536, 32)] with
     roRegions := [0, 1] }
 
-/-- **The memory the release's walk needs**, for the guard's word at `F + gs`: its three regions mapped, not wrapping
-around, the
+/-- **The memory the release's walk needs**, for the guard's word at `F + gs`: its three regions mapped, not wrapping around, the
 `Pool`'s apart from both others. -/
 structure RelMem (gs : Nat) (p F : BitVec 64) (d : DataMem) : Prop where
   frameM : Mapped d (slot F gs) 8
@@ -127,19 +124,16 @@ structure RelMem (gs : Nat) (p F : BitVec 64) (d : DataMem) : Prop where
   apF : Apart (p + BitVec.ofNat 64 536) 32 (slot F gs) 8
   apG : Apart (p + BitVec.ofNat 64 536) 32 (addrOf globalPanicCountLabel) 8
 
-/-- **What a release's leaf at its end does**: it writes only the `Pool`'s 32 bytes from `p + 536` (region 2), there
-only the two
+/-- **What a release's leaf at its end does**: it writes only the `Pool`'s 32 bytes from `p + 536` (region 2), there only the two
 futex words and the payload, all `0`; RSP the frame, `pr` the pool. -/
 def RelLeafL (pr : Reg64) (gs : Nat) (S' : SState) : Prop :=
   writesIn [2] S' = true ∧ keepsOff 2 32 [(0, 4), (8, 12), (16, 24)] S'.mem = true ∧
-    wroteAt 2 0 4 (.lit 0) S'.mem = true ∧ wroteAt 2 8 4 (.lit 0) S'.mem = true ∧ wroteAt 2 16 8
-        (.lit 0) S'.mem = true ∧
+    wroteAt 2 0 4 (.lit 0) S'.mem = true ∧ wroteAt 2 8 4 (.lit 0) S'.mem = true ∧ wroteAt 2 16 8 (.lit 0) S'.mem = true ∧
     S'.reg .rsp = some (.ptr 0 (-(gs : Int))) ∧ S'.reg pr = some (.ptr 2 (-536))
 
 instance (pr : Reg64) (gs : Nat) (S' : SState) : Decidable (RelLeafL pr gs S') := by unfold RelLeafL; infer_instance
 
-/-- **The tests of the release's side exits**, each with the value that takes the exit: `GLOBAL_PANIC_COUNT` not `0`,
-the result
+/-- **The tests of the release's side exits**, each with the value that takes the exit: `GLOBAL_PANIC_COUNT` not `0`, the result
 mutex's poison byte not `0`, the mutex not free, a waiter on the dispatch lock, a payload. -/
 def relTests : List (SBool × Bool) :=
   [((SBool.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 1 0 8) (.lit 1))
@@ -173,8 +167,7 @@ theorem xrelSeg_placed [Host] {K : Nat} (hp : Placed code K) : Placed xrelSeg (K
     (append_ne_nil (ne_nil_of_length b62_length (by decide)))
 
 /-- **The segment's labels**: `out` and the blocks' of the pinned assembly. -/
-theorem xrel_labels : xrelSeg[0]? = some (.label ".LRowSetAppend_55") ∧ xrelSeg[10]? = some
-    (.label ".LRowSetAppend_57") ∧
+theorem xrel_labels : xrelSeg[0]? = some (.label ".LRowSetAppend_55") ∧ xrelSeg[10]? = some (.label ".LRowSetAppend_57") ∧
     xrelSeg[15]? = some (.label ".LRowSetAppend_58") ∧ xrelSeg[25]? = some (.label ".LRowSetAppend_60") ∧
     xrelSeg[32]? = some (.label ".LRowSetAppend_62") ∧ xrelSeg[37]? = some (.label ".LRowSetAppend_63") ∧
     xrelSeg[45]? = some (.label ".LRowSetAppend_65") := by
@@ -187,8 +180,7 @@ section
 variable [Host] {pr : Reg64} {gs : Nat} {p F : BitVec 64} {ms : MachineData}
 
 theorem RelMem.wf (h : RelMem gs p F ms.dmem) : (relEnv gs p F ms).WFRo := by
-  refine Env.wf_of_ro (env := relEnv gs p F ms) ⟨⟨h.frameM, h.frameNw⟩, ⟨h.gpcM, h.gpcNw⟩, ⟨h.poolM, h.poolNw⟩,
-      trivial⟩ ?_
+  refine Env.wf_of_ro (env := relEnv gs p F ms) ⟨⟨h.frameM, h.frameNw⟩, ⟨h.gpcM, h.gpcNw⟩, ⟨h.poolM, h.poolNw⟩, trivial⟩ ?_
   intro r r' b b' n n' hr hne h1 h2
   have hr3 : r < 3 := (List.getElem?_eq_some_iff.mp h1).1
   have hr3' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1
@@ -241,8 +233,7 @@ theorem relL_post (h : RelMem gs p F ms.dmem) (hdf : ms.df = false) {S' : SState
   · have e := hm.mem 2 _ 32 hb2 _ hin
     unfold memByte at e
     have hi : (q - (p + BitVec.ofNat 64 536)).toNat < 32 := hin
-    have hn : findWrite 2 (q - (p + BitVec.ofNat 64 536)).toNat S'.mem = none :=
-        keepsOff_none hko hi fun ab hab hab' ↦ by
+    have hn : findWrite 2 (q - (p + BitVec.ofNat 64 536)).toNat S'.mem = none := keepsOff_none hko hi fun ab hab hab' ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
       unfold NoWrap at hnw
       rcases hab with rfl | rfl | rfl
@@ -283,20 +274,15 @@ theorem relTests_false (hv : XVals p ms.dmem) : ∀ c ∈ relTests, c.1.eval (re
   simp only [relTests, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl <;> simp only [SBool.eval, Sym.eval, hG, hL, hMu, hP, hY] <;> decide
 
-/-- **The release with the bytes it tests known** (`XVals`), at a segment `seg` placed at `K`, for the pool's register
-`pr` and the
-guard's word at `F + gs`: the dispatch lock `1`, the result mutex and its poison byte `0`, no payload,
-`GLOBAL_PANIC_COUNT` `0`.
+/-- **The release with the bytes it tests known** (`XVals`), at a segment `seg` placed at `K`, for the pool's register `pr` and the
+guard's word at `F + gs`: the dispatch lock `1`, the result mutex and its poison byte `0`, no payload, `GLOBAL_PANIC_COUNT` `0`.
 Every side exit's test fails (`RelCheck` on each leaf), so the release ends at `l` with its writes. -/
-theorem rel_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {cuts : List Nat} {s : SState} {lv : List Leaf}
-    {l : Label}
+theorem rel_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {cuts : List Nat} {s : SState} {lv : List Leaf} {l : Label}
     (hw : run seg (jumpTable seg) cuts 0 s = some lv) (hc : ∀ lf ∈ lv, RelCheck pr gs l lf) {st : MachineState}
-    (h : RelMem gs p F st.data.dmem) (hdf : st.data.df = false) (hv : XVals p st.data.dmem)
-        (hpc : st.pc = Host.addrOf K)
+    (h : RelMem gs p F st.data.dmem) (hdf : st.data.df = false) (hv : XVals p st.data.dmem) (hpc : st.pc = Host.addrOf K)
     (hm : Match (relEnv gs p F st.data) s st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! l ∧ XRelL pr p F st.data.dmem st'.data) st := by
-  refine walk_cases hp hw h.wf (fun lf hlf ↦ ?_) (hpc.trans (by rw [Nat.add_zero])) hm fun lf hlf st' ⟨hm', hcs,
-      hpc'⟩ ↦ ?_
+  refine walk_cases hp hw h.wf (fun lf hlf ↦ ?_) (hpc.trans (by rw [Nat.add_zero])) hm fun lf hlf st' ⟨hm', hcs, hpc'⟩ ↦ ?_
   · have := (hc lf hlf).1
     cases hs : lf.stop <;> rw [hs] at this <;> trivial
   · rcases (hc lf hlf).2 with ⟨hs, hl⟩ | ⟨c, hc1, hc2⟩
@@ -304,10 +290,8 @@ theorem rel_run {K : Nat} {seg : List Directive} (hp : Placed seg K) {cuts : Lis
       exact .done _ ⟨hpc', relL_post h hdf hm' hl⟩
     · exact absurd (mem_of_allOf hcs hc1) (relTests_false hv c hc2)
 
-/-- **The walk's start with the lock's address in the frame**: RSP `F`, R13 the pool, RBP `0`,
-the guard's word at `F + gs`
-the
-dispatch lock's address (`xrelS`). -/
+/-- **The walk's start with the lock's address in the frame**: RSP `F`, R13 the pool, RBP `0`, the guard's word at `F + gs` the
+dispatch lock's address (`xrelS`, `srelS`). -/
 theorem relHeld_match (hsp : reg ms .rsp = F) (h13 : reg ms .r13 = p) (hbp : reg ms .rbp = 0)
     (hg : WordAt ms.dmem (slot F gs) 8 (p + BitVec.ofNat 64 536).toNat) {s : SState}
     (hs : s = initRo [0, 1] [8, 8, 32] [(.rsp, .ptr 0 (-(gs : Int))), (.r13, .ptr 2 (-536)), (.rbp, .lit 0)]
@@ -329,12 +313,9 @@ end
 section
 variable [Host] {k : Nat} {p F : BitVec 64}
 
-/-- **From the wait's `out` through the release** (x86-64): the dispatch lock released and no payload (`.LBB507_95`),
-or a
-payload and `resume_unwind`'s call next (directive 45, `.LBB507_65`), both with the release's writes (`XRelW`); or one
-of the
-other exits: the mutex contended (`.LBB507_90`), a panicking thread (`.LBB507_91`, `.LBB507_665`, `.LBB507_667`), the
-mutex
+/-- **From the wait's `out` through the release** (x86-64): the dispatch lock released and no payload (`.LBB507_95`), or a
+payload and `resume_unwind`'s call next (directive 45, `.LBB507_65`), both with the release's writes (`XRelW`); or one of the
+other exits: the mutex contended (`.LBB507_90`), a panicking thread (`.LBB507_91`, `.LBB507_665`, `.LBB507_667`), the mutex
 poisoned (`.LBB507_92`), a waiter on the dispatch lock (`.LBB507_94`). -/
 theorem xrel_run (hp : Placed code k) {st : MachineState} (h : XOut k p F st) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -374,10 +355,8 @@ public section
 section
 variable [Host] {k : Nat} {p F : BitVec 64}
 
-/-- **The release with the bytes it tests known** (`XVals`): the dispatch lock `1`, the result mutex and its poison
-byte `0`, no
-payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends at `.LBB507_95` with its writes.
--/
+/-- **The release with the bytes it tests known** (`XVals`): the dispatch lock `1`, the result mutex and its poison byte `0`, no
+payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends at `.LBB507_95` with its writes. -/
 theorem xrel_sel (hp : Placed code k) {st : MachineState} (h : XOut k p F st) (hv : XVals p st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦
       st'.pc = Kraken.label! ".LRowSetAppend_95" ∧ XRelW p F st.data.dmem st'.data) st :=
