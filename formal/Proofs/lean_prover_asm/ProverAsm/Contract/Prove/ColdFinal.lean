@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Contract.Prove.ColdArms
+public import ProverAsm.Contract.Prove.ColdEnd
 public import ProverAsm.Layout.X64.Build.S2Cold
 import ProverAsm.Heavy
 
@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 - `Cx.Env.first`: 118 to 1038 (`cold_1038`).
 - `Cx.Env.oneArm`: with one thread the start itself is a start with a pool of one thread.
-- `Cx.Env.whole`: the run, from the fills with no pool (`Cx.ColdEnd9`) only.
+- `Cx.Env.run`: the run, 118 to 2656.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -33,6 +33,15 @@ structure Cx.Head [Host] (c : Cx) (Sr Ss : Nat) : Prop where
   alloc : RustAllocSpec c.rt Sr
   reserve : ReserveS c.Stp c.rt Sr
   sort : SortS c.Stp c.rt Ss
+
+/-- **What the fills take**: their stack and their contracts, with a pool and with none. -/
+structure Cx.Fills [Host] (c : Cx) (Sf Sp : Nat) : Prop where
+  sf : Sf + 8 ≤ c.S
+  sp : Sp + 8 ≤ c.S
+  columns : NCommittedSpec
+  padding : PaddingKeptSpec c.rt Sp
+  cold : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off)
+  warm : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off
 
 end
 
@@ -94,12 +103,13 @@ theorem Cx.Env.coldWin {s : MachineState} (hs : c.Cold1856 s) : c.coldWin s.data
   obtain ⟨g, hA⟩ := hs
   exact cold_window E.link E.offFrame E.cold E.start.buildPre E.held E.start.eight hA
 
-/-- **118 to 2656 with no pool at 118**, but for the fills that set the pool up. -/
-theorem Cx.Env.whole (h9 : c.ColdEnd9) : Eventually (step1 Host.exe) c.Nest ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
-  E.join (E.first H) (E.oneArm H) (fun _ hs ↦ E.coldWin hs) h9
+/-- **118 to 2656 with no pool at 118.** -/
+theorem Cx.Env.run {Sf Sp : Nat} (I : c.Fills Sf Sp) : Eventually (step1 Host.exe) c.Nest
+    ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
+  E.join (E.first H) (E.oneArm H) (fun _ hs ↦ E.coldWin hs) (E.coldEnd9 I.sf I.sp I.columns I.padding I.cold I.warm)
 
 end
 
-#guard_axioms Cx.Env.whole
+#guard_axioms Cx.Env.run
 
 end ProverAsm.Contract.Prove.EntryImage
