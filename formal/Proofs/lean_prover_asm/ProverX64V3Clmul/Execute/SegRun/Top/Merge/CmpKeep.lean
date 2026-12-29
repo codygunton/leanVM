@@ -226,7 +226,8 @@ theorem HeadB.keepFr [ObPin] (hL : Layout c) {xb : List Region} {σ : RtState} {
         (fun r hr ↦ fa (heldW_le r hr)
           ((by decide : ∀ r ∈ heldW, (r.1 + r.2 ≤ 684 ∨ 688 ≤ r.1) ∧ (r.1 + r.2 ≤ 936 ∨ 952 ≤ r.1) ∧
           (r.1 + r.2 ≤ 36 ∨ 40 ≤ r.1) ∧ (r.1 + r.2 ≤ 160 ∨ 168 ≤ r.1)) r hr))
-        (fun i hi ↦ ag _ (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn,
+        (fun i hi ↦ ag _ (hso0.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) (countsLen_in hi)).2) inOwn
+        (linksKept_of fun i hi ↦ ag _ (hso0.obj_safe hL (r := (c.ma, WalkMem.memBytes)) (by simp [objRegions]) (linksW_in hi)).2),
       fw h24 (by omega) (by omega), fw h104 (by omega) (by omega),
       fw h16 (by omega) (by omega), fw h240 (by omega) (by omega), fw h176 (by omega) (by omega)⟩
     have hi : i < gs.length := by

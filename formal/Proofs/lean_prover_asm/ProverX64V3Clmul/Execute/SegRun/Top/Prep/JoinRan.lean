@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LinksMove
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinOut
 public import ProverAsm.Model.Segments.FixupsOk
 import ProverAsm.Heavy
@@ -212,9 +213,10 @@ theorem launch_ran (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdr
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
-    (hh : PoolHeld c P σ l st.data.dmem) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hh : PoolHeld c P σ l st.data.dmem) (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hcnt : CountsBy s) {st' : MachineState} (ho : SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') :
-    ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteIn c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
+    ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteIn c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧
+      ExecOnce.LinksStatic st'.data.dmem c.ma ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
       WordAt st'.data.dmem (c.R + 536#64) 8 ob.toNat := by
   obtain ⟨hpc, ho⟩ := ho
   obtain ⟨σ', l', tb', cs, gs, J⟩ := launch_out L hH hR A hwit hro ho
@@ -351,7 +353,7 @@ theorem launch_ran (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdr
         exact ⟨hl, (hla.2.2 b hl).2.2.2.2.1⟩ }
     rbx := ho.rbx.trans hbx
     outs := ⟨ob, pg, obl, hsegs, hrk, hcounts⟩
-    counts := hcnt }, ⟨P, l', hsite, hh.reach hso J.reach⟩, ⟨pg, obl, hsegs⟩, hrk.keep.outVec.2⟩
+    counts := hcnt }, ⟨P, l', hsite, hh.reach hso J.reach⟩, hls.kept (.of_same fun q hq ↦ Ag.objs _ (mem_obj c) q hq), ⟨pg, obl, hsegs⟩, hrk.keep.outVec.2⟩
 
 /-- **Each output holds the model's segment**, at a cut that holds the segments' results, for the segments' run of the model. -/
 theorem ran_slots {σ' : RtState} {tb' : Option GPowHdr} {bl own : List Region} {st' : MachineState} {pg : Nat → BitVec 64} {obl : Nat → List Region}

@@ -31,6 +31,7 @@ theorem Go.pool (hL : Layout c) (h : Go c σ d σ' d') (hso : Sofar c σ lv tb d
       live := fun b hb _ ↦ h.live b hb
       new := fun b hb hn q hq ↦ ((h.fresh b hb hn).2 q hq).imp_right .inl
       threads := h.threads } hso' (fun b hb q hq ↦ ?_) (fun _ hq ↦ .inl hq) (hP.inTask.of_agree fun i hi ↦ ?_)
+    (.of_words fun i h1 h2 ↦ h.safe _ (hso.mem_byte hL (ProverX64V3Clmul.Hints.inRange_off0 (Nat.lt_trans h2 (show 712 < 768 by decide)))).1 fun ht ↦ ?_)
   · cases e : d.get? q with
     | none => exact absurd (.inr (.inl (by rw [e]; rfl))) hq
     | some v => rfl
@@ -39,6 +40,9 @@ theorem Go.pool (hL : Layout c) (h : Go c σ d σ' d') (hso : Sofar c σ lv tb d
     · exact ((h.fresh b (hso'.live_of_lv hb) hn).2 q hq).imp_right .inl
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h.frame _ (.inl (by omega))
+  · have ht : (c.ma + BitVec.ofNat 64 i - (c.ma + 48#64)).toNat < 648 := ht
+    rw [show c.ma + BitVec.ofNat 64 i - (c.ma + 48#64) = BitVec.ofNat 64 (i - 48) by bv_omega, BitVec.toNat_ofNat] at ht
+    omega
 
 end
 

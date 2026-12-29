@@ -113,7 +113,8 @@ theorem MergeOuts.agreeAt [ObPin] {c : Ctx} {yp : WalkState GPow} {p : Predictio
       AgreeAt d d' (c.R + BitVec.ofNat 64 r.1) r.2)
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → d'.get? q = d.get? q)
-    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q) :
+    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q)
+    (hl : WalkMem.LinksKept c.ma d d') :
     MergeOuts c yp p n j own s' gs w g ob obl gj d' := by
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp h.gj').1
   have hag : ∀ i < gs.length, ∀ q, InRange ob (outBytes * gs.length) q ∨ InRegions (obl i) q ∨
@@ -131,7 +132,7 @@ theorem MergeOuts.agreeAt [ObPin] {c : Ctx} {yp : WalkState GPow} {p : Predictio
     others := fun i g' hne hg' ↦ ?_
     out := ?_
     blocks := ⟨h.blocks.1, OutsPin.agree h.blocks.2 (hf (1744, gpowBytes) (by simp)) (hf (192, 8) (by simp))
-      (fun r hr' ↦ hf r (List.mem_append_right _ hr')) hr ho⟩
+      (fun r hr' ↦ hf r (List.mem_append_right _ hr')) hr ho hl⟩
     words := ⟨fw (List.mem_append_left _ (by simp)) h.words.1, fw (List.mem_append_left _ (by simp)) h.words.2.1,
       fw (List.mem_append_left _ (by simp)) h.words.2.2.1, fw (List.mem_append_left _ (by simp)) h.words.2.2.2.1,
       fw (List.mem_append_left _ (by simp)) h.words.2.2.2.2⟩ }
@@ -168,7 +169,7 @@ theorem LoopP.St.wr [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl
       (∀ r ∈ bl ++ P.own ++ (P.ab ++ xb), ∀ q, InRange r.1 r.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∀ q, RoByte P.c q → st'.data.dmem.get? q = st.data.dmem.get? q := by
   have hso := h.env.base.sofar
-  obtain ⟨hE, fa, hra, -, -, ro, hobj⟩ := h.env.takeWr hL h.outs hat (hdf.trans h.env.base.df) hk
+  obtain ⟨hE, fa, hra, -, -, ro, hobj, hlk⟩ := h.env.takeWr hL h.outs hat (hdf.trans h.env.base.df) hk
     (hs.mono fun _ hq ↦ hq.imp_right .inl)
   have live : ∀ r ∈ bl ++ P.own ++ (P.ab ++ xb), ∀ q, InRange r.1 r.2 q →
       st'.data.dmem.get? q = st.data.dmem.get? q := fun r hr q hq ↦ hs q fun hw ↦ by
@@ -179,7 +180,7 @@ theorem LoopP.St.wr [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i bl
     fun l hl q ⟨r, hr, hq⟩ ↦ live r (List.mem_append_left _ (List.mem_append_right _ (hl hr))) q hq
   refine ⟨⟨hE, h.aEnd.agree (fun u hu ↦ fa 128 8 (by decide) (by decide) u hu) fun q ⟨r, hr, hq⟩ ↦
     live r (List.mem_append_right _ (List.mem_append_left _ hr)) q hq, h.held.agree fun u hu ↦ ?_, fun ob' h' ↦ ?_,
-    h.outs.agreeAt (fun r hr ↦ fa _ _ (outsW_off r hr).1 (outsW_off r hr).2) hra hown fun q hq ↦ ro q (hK q hq),
+    h.outs.agreeAt (fun r hr ↦ fa _ _ (outsW_off r hr).1 (outsW_off r hr).2) hra hown (fun q hq ↦ ro q (hK q hq)) hlk,
     hobj h.objs⟩, fa, live, ro⟩
   · have h1 := fa u 1 (heldOff hu).1 (heldOff hu).2 0 (by decide)
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h1
@@ -316,7 +317,10 @@ theorem LoopP.St.frees [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i
   obtain ⟨g1, g2, g3⟩ := frame_facts hfr h.aEnd h.held h.next fun q ⟨r, hr, hq⟩ ↦
     hblk r (List.mem_append_right _ (List.mem_append_left _ hr)) q hq
   have inL : ∀ x ∈ bl, x ∈ bl ++ P.own ++ P.ab := fun x hx ↦ List.mem_append_left _ (List.mem_append_left _ hx)
-  exact ⟨⟨hE', g1, g2, g3, h.outs.agree fa hra40 ho fun q hq ↦ rokeep q (hK q hq),
+  exact ⟨⟨hE', g1, g2, g3, h.outs.agree fa hra40 ho (fun q hq ↦ rokeep q (hK q hq))
+    (linksKept_of fun i hi ↦ keep _ (hso.obj_safe hL (r := (P.c.ma, memBytes)) (by simp [objRegions]) (linksW_in hi)) fun ⟨b, h1, h2⟩ ↦
+      not_inRange_of_apart' (hso.objsLive (P.c.ma, memBytes) (by simp [objRegions]) b (hbσ b h1))
+        (hL.objs_noWrap (P.c.ma, memBytes) (by simp [objRegions])) (hnw b h1) (linksW_in hi) h2),
     ObjsHeld.frees hL hso hR hb h.objs (fun x hx ↦ hso.live_of_lv (List.mem_append_left _ (List.mem_append_left _ hx)))
       (fun x hx ↦ hne x (inL x hx)) F' hlive⟩, hfr, hblk, rokeep⟩
 
@@ -374,7 +378,7 @@ theorem LoopP.St.back [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.St i 
   obtain ⟨hE', hf, hr, ho, hk⟩ := hE.memBack hL hK hbl' (fun _ _ ↦ rfl) (fun _ h ↦ h) hso hE.env.1 hE.env.2 hrs hB hb
   obtain ⟨g1, g2, g3⟩ := frame_facts hfr h.aEnd h.held h.next
     (ho P.ab fun _ hx ↦ List.mem_append_right _ (List.mem_append_left _ hx))
-  exact ⟨⟨hE', g1, g2, g3, h.outs.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk,
+  exact ⟨⟨hE', g1, g2, g3, h.outs.agree hf hr (fun l hl ↦ ho l fun _ hx ↦ List.mem_append_left _ (hl hx)) hk (hB.linksKept hM),
     hback hso hB⟩, hfr, fun r hr q hq ↦ ho [r] (fun x hx ↦ by rw [List.mem_singleton.mp hx]; exact hr) q
       ⟨r, List.mem_singleton_self _, hq⟩⟩
 

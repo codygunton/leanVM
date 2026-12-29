@@ -131,8 +131,9 @@ theorem MergeEnv.takeWr [ObPin] (hL : Layout c)
         st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InRegions ab q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, RoByte c q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∀ {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit},
-        ObjsHeld c σ tb st.data.dmem x es bl → ObjsHeld c σ tb st'.data.dmem x es bl := by
+      (∀ {x : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit},
+        ObjsHeld c σ tb st.data.dmem x es bl → ObjsHeld c σ tb st'.data.dmem x es bl) ∧
+      WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem := by
   have hso := hE.base.sofar
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1
   obtain ⟨hob, hR⟩ := hO.blocks
@@ -224,7 +225,8 @@ theorem MergeEnv.takeWr [ObPin] (hL : Layout c)
         hE.disj, hE.objs.1,
     fun u hu ↦ hk _ (hE.objs.2.1 u hu), fun u hu ↦ hk _ (hE.objs.2.2.1 u hu),
     fun u hu ↦ hk _ (hE.objs.2.2.2 u hu)⟩, fun o k h1 h2 ↦ fa h1 h2, agRa,
-    fun q ⟨r, hr, hq⟩ h2 ↦ lvl r hr q hq h2, agAb, ro, fun hobj ↦ ?_⟩
+    fun q ⟨r, hr, hq⟩ h2 ↦ lvl r hr q hq h2, agAb, ro, fun hobj ↦ ?_,
+    linksKept_of fun u hu ↦ obj (c.ma, memBytes) (by simp [objRegions]) (objA _ (by simp)) _ (linksW_in hu)⟩
   · -- the saved registers
     have hlen : savedRegs.length = 6 := rfl
     refine WordAt.of_agree (hsv.1 u hu) (fa (by omega) fun x hx ↦ .inr ?_)
@@ -391,7 +393,7 @@ theorem Mid.take [ObPin] (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n
   have hE := h.env
   have hso := hE.base.sofar
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1
-  obtain ⟨hE1, fa, hra, hown, hab, ro, hobj'⟩ := hE.takeWr hL hO hat hdf hk hs
+  obtain ⟨hE1, fa, hra, hown, hab, ro, hobj', hlk⟩ := hE.takeWr hL hO hat hdf hk hs
   have fw : ∀ {u k v : Nat}, WordAt st.data.dmem (c.R + BitVec.ofNat 64 u) k v → u + k ≤ 2448 →
       OffW takeW u k → WordAt st'.data.dmem (c.R + BitVec.ofNat 64 u) k v := fun hw h1 h2 ↦
     WordAt.of_agree hw (fa _ _ h1 h2)
@@ -412,7 +414,7 @@ theorem Mid.take [ObPin] (hL : Layout c) (hK : KitImage c) (h : Mid c s t yp p n
     hO.take hdO (fun b hb ↦ (hE.ownLive b (List.mem_append_left _ hb)).2)
       (fun b hb ↦ (hso.apart.2.2 b (hE.ownLive b (List.mem_append_left _ hb)).1).2.2.2.2.2) hfix
       (fun r hr ↦ fa _ _ (hf r hr).1 (hf r hr).2) hra
-      (fun q ⟨r, hr, hq⟩ ↦ hown q ⟨r, List.mem_append_left _ hr, hq⟩) (fun q hq ↦ ro q (hK q hq))
+      (fun q ⟨r, hr, hq⟩ ↦ hown q ⟨r, List.mem_append_left _ hr, hq⟩) (fun q hq ↦ ro q (hK q hq)) hlk
       (e := addrOf emptyGroupLabel) hw0
       (by have := hwz 0 (by decide); rwa [BitVec.add_assoc] at this)
       (by have := hwz 1 (by decide); rwa [BitVec.add_assoc] at this)

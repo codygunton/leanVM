@@ -224,7 +224,7 @@ theorem res_off (hL : Layout c) (hg : BaseG c (itOf c) g) {P : (Nat → BitVec 6
     have h0 : (c.R - 8#64, 2456) ∈ baseRegions c := List.mem_cons_self
     exact off_res hL hout (Merge.apart_comm (hL.apart 0 1 (c.R - 8#64, 2456) (c.res, 104) (by decide) (by decide)
       rfl rfl)) (hL.noWrap _ h0) _ (word64_in c.R hi)
-  exact ⟨hso', hP.write hL hso hso' hW hsoL hk (hP.inTask.of_agree hfr), hk, hout⟩
+  exact ⟨hso', hP.write hL hso hso' hW (fun p hp ↦ hL.res_mem (hin p hp)) hsoL hk (hP.inTask.of_agree hfr), hk, hout⟩
 
 /-- **No own block left**: the leaf to the epilogue (4843). -/
 theorem ErrS.atRet (hL : Layout c) (h : ErrS c e eb bl [] tb σ A g st) {i ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write}

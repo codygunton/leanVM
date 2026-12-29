@@ -68,7 +68,7 @@ theorem pool_of_call (h : CallShare tb cell off σs ms G c.S c.threads c.σ0 c.t
       tableAt := h.table
       tableLive := fun _ eq _ hb ↦ table_live (hP (fun _ ↦ False) fun _ h ↦ h.elim).table.1 eq hb
       image := fun q hq hx ↦ h.image q (e ▸ hq) hx } hpre h.here h.topo hSd
-  exact ⟨W, fun q hq ↦ (hH q (h1 q hq)).2.2.2.2, h2, h3, PoolCall.rest (c := c.withW W) h3 h.here.loader.scratch h4, fun q hq ↦
+  exact ⟨W, fun q hq ↦ (hH q (h1 q hq)).2.2.2.2, h2, h3, PoolCall.rest (c := c.withW W) h3 h.here.loader.scratch h4 h.links, fun q hq ↦
     ⟨(h.ro q hq).1, fun hw ↦ (hH q (h1 q hw)).2.2.2.1 hq, fun o ho hin ↦ (h.ro q hq).2 (objs_rw ho (e ▸ hin))⟩,
     fun m _ hq ↦ h3.reads h2 m hq, e, h.here.loader.scratch⟩
 

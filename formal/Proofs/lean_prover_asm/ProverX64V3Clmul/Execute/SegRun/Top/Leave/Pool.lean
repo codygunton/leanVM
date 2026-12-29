@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Calls
+public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.Objs
 public import ProverX64V3Clmul.Execute.SegRun.Top.PoolAt
 
 /-!
@@ -32,6 +33,7 @@ theorem TRun.pool (hL : Layout c) (hso : Sofar c σ lv tb me.dmem) (hd : ∀ x �
       new := fun b hb hn ↦ absurd ((D.mem_live b).mp hb).1 hn
       threads := hthr } hso' (fun b hb _ hq ↦ .inr (.inr ⟨b, hlv b hb, hq⟩)) (fun _ hq ↦ .inl hq)
     (D.slot hL hso hd (o := 64) (n := 8) (by decide) h.inTask)
+    (.of_words fun i h1 h2 ↦ ((Quiet.mem hL hso hd (Nat.lt_trans h2 (show 712 < 768 by decide)) (.inr h1)).eq D).1)
   rcases hp with hp | (hp | hp) | ⟨b, hb, hp⟩ | hp
   · exact hq (.inl hp)
   · exact hq (.inr (.inr (.inl (scratchRet_of_scratch (c.call_scratch hp)))))

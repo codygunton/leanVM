@@ -4,6 +4,7 @@ public import ProverAsm.Model.Segments.LinkBound
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
 public import ProverAsm.Model.Segments.Exec
+public import ProverX64V3Clmul.Execute.ExecOnce.CallPlaced
 public import ProverX64V3Clmul.Execute.ExecOnce.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Contract
 public import ProverX64V3Clmul.Execute.SegRun.Outs.Contract
@@ -263,16 +264,18 @@ frame and `next_free`; the cursors are modulo `2 ^ 64`): discharged from `qualif
 def StartsFit (p : Prediction Arg) (bs : List Nat) : Prop :=
   ∀ b ∈ bs, (p.start b).fp < 2 ^ 32 ∧ (p.start b).nextFree < 2 ^ 32
 
-/-- **What the outputs' array's address is held to while they merge** (`OutsPin`): the merge's cuts have the address under `∃`, and this keeps it the
-segments' run's (`finish_frame`). -/
+/-- **What the merge carries from the segments' run** (`OutsPin`), for a caller to choose: `holds`, a fact of the outputs' array's address, which the merge's cuts
+have under `∃` (`finish_frame`: it is the segments' run's); `links`, whether the links' table, where empty, points at the static group. -/
 class ObPin where
   holds : BitVec 64 → Prop
+  links : Prop
 
-/-- **The outputs with their walks' rows, their array's address held**: `OutsRan`, and `ObPin` at `ob`. -/
+/-- **The outputs with their walks' rows, and what the merge carries** (`ObPin`): the fact of their array's address, and the links' static empty group. -/
 structure OutsPin [ObPin] [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (own : List Region) (ob : BitVec 64) (obl : Nat → List Region) (L : Nat) (d : DataMem) : Prop
     extends OutsRan c yp p n own ob obl L d where
   pin : ObPin.holds ob
+  links : ObPin.links → ExecOnce.LinksStatic d c.ma
 
 /-- **An allocated table's block** whose buckets are `size` bytes, `mask + 1` of them (a power of two,
 `size (mask + 1)` a multiple of 16): the buckets below the control bytes `ctrl`, the control bytes
@@ -413,7 +416,7 @@ def Failed [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n : Nat) (yp : WalkSt
 /-- **`Fail` (4355, `.LBB485_696`)**: the dispatch failed (`Failed`); the objects hold some state, which
 the caller drops; the outputs are dropped, their blocks no longer in `own`, which is the blocks the tail
 puts back or frees (`OwnHeld`), the outputs' `Vec` (`192`, `24`) among them; the pool is set up (`SiteIn`). -/
-structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
+structure Fail [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow)
     (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region)
     (σ : RtState) (tb : Option GPowHdr) (st : MachineState) : Prop where
   base : Base c 4355 σ (bl ++ own) tb st
@@ -429,6 +432,7 @@ structure Fail [Host] (c : Ctx) (s t yp : WalkState GPow)
     WordAt st.data.dmem (c.R + 24#64) 8 h.ob.toNat ∧
     WordAt st.data.dmem (c.R + 192#64) 8 h.cap ∧ h.cap = segmentCount n c.threads
   site : SiteIn c σ tb (bl ++ own) st.data.dmem
+  links : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma
 
 /-- **`Ret` (4843, `.LBB485_786`)**: the epilogue next; the result written for the model's end `r`
 from the entry, as `ExecOnce.SegRunPost`'s cases say; no block of the function's own live; the blocks

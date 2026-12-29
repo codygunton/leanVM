@@ -47,16 +47,14 @@ structure ObjsParts [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (d : D
   al : RhAligned rh
   form : WalkMem.VecsForm hc hk
 
-/-- **What `finish` takes of the call's environment**, at its start. INPUT facts, none stated by a theorem of this base, with the producer of each:
-- `env`: the environment may write what the pool writes, and none of it is `TABLE`'s, read by the environment or read-only: the environment's instance for
-  the prover's pool (`topoEnv W`, the set `W` fixed at the entry), as for each dispatch of the call;
-- `kit`: the workers' kit's data are read-only bytes: the composition that fixes `c.KS`, as for `RunEnv.kitSafe`;
-- `group`: the links' static empty group, if used, is none of the pool's bytes: the entry, where that group is hashbrown's constant. -/
+/-- **What `finish` takes of the call's environment**, at its start: `env`: what the pool writes the call may write, and none of it is `TABLE`'s, read by the
+environment or read-only; `kit`: the workers' kit's data are read-only bytes; `group`: the links' static empty group, if used, is none of the pool's bytes.
+Producer: `FinInput.of_site`. -/
 structure FinInput [Host] (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (tb : Option GPowHdr) (d : DataMem) : Prop where
-  env : EnvOk c (PoolB (site c P σ l d)) tb d
+  env : EnvOk c (SiteW (site c P σ l d)) tb d
   kit : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → RoByte c q
   group : ∀ ctrl : BitVec 64, WordAt d (c.ma + 696#64) 8 ctrl.toNat → WordAt d (c.ma + 704#64) 8 0 → ∀ q, InRange ctrl 16 q →
-    ¬ PoolB (site c P σ l d) q
+    ¬ SiteW (site c P σ l d) q
 
 end
 
@@ -317,7 +315,7 @@ theorem objs_end (I : FinInput c P σ l0 tb d) (hLy : Layout c) (hrt : RtAt c.rt
       · exact a3 q ⟨_, List.mem_singleton_self _, hq⟩ h
       · exact not_none hm h
       · exact obj _ (la_obj c) h
-      · exact hP (.inr (.inr h))
+      · exact hP (.inl h)
       · exact obj _ (ra_obj c) (rows_ra h)
       · exact dead b (K.lay.live b (K.bs_own hb)) h
     refine ⟨L.same q ?_, (L.off q nM).2.1⟩

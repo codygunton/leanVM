@@ -422,7 +422,7 @@ theorem segRun_head (hp : Placed code c.k)
       (nb := []) (fun b hb ↦ by cases hb) (fun x ↦ by rw [hlv']; simp)
   -- the pool's state across `b0` and the call
   have pr1 : PoolRest c c.σ0 c.tb0 c.bl0 st1.data.dmem :=
-    hpool.write hL so0 so1 (fun p h ↦ .inl (hfrS p h)) hso1' hk1
+    hpool.write hL so0 so1 (fun p h ↦ .inl (hfrS p h)) (fun p h hq ↦ (so0.mem_byte hL hq).1.2 (scratchRet_of_scratch (hfrS p h))) hso1' hk1
   have pr2 : PoolRest c σ' c.tb0 c.bl0 m2.dmem := pr1.call (m := st1.data) (m' := m2) hL so1 so2 hscS hpost hlv'
   -- the frame from `R` after the call: as before it
   have agree2 : ∀ j < 2448, m2.dmem.get? (c.R + BitVec.ofNat 64 j) =
@@ -463,7 +463,7 @@ theorem segRun_head (hp : Placed code c.k)
     omega
   have so3 : Sofar c σ' c.bl0 c.tb0 st3.data.dmem := so2.write (fun p h ↦ .inl (hfrS1 p h)) hso3 hk3
   have pr3 : PoolRest c σ' c.tb0 c.bl0 st3.data.dmem :=
-    pr2.write hL so2 so3 (fun p h ↦ .inl (hfrS1 p h)) hso3 hk3
+    pr2.write hL so2 so3 (fun p h ↦ .inl (hfrS1 p h)) (fun p h hq ↦ (so2.mem_byte hL hq).1.2 (scratchRet_of_scratch (hfrS1 p h))) hso3 hk3
   -- the words: `b0`'s, kept by the call and by `b1`
   have wB0 : ∀ (o : Nat) (v : Sym), o + 16 ≤ 2448 →
       (∀ i < 8, findWrite 0 (o + 8 + i) proS0.mem = some (v, i)) →

@@ -159,6 +159,11 @@ theorem walk_back (hpre : EntryPre c) (hL : Layout c) (hc : CallAt c m) (htb0 : 
       live := fun b hb ↦ ((hswap b).1 hb).imp_right .inl
       disj := hdisj }
   rw [hc.rdi, hc.rdx, hc.rcx, hc.r8] at hres
+  have hlk : LinksKept c.ma m.dmem m'.dmem := by
+    revert hres
+    cases ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
+    | error e => exact fun ⟨_, _, _, h, _⟩ ↦ h
+    | ok y => exact fun ⟨_, _, _, _, h, _⟩ ↦ h
   have hgrp : ∀ e, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e → ∀ ctrl : BitVec 64,
       WordAt m'.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt m'.dmem (c.ma + 704#64) 8 0 → ∀ q, InRange ctrl 16 q →
         Safe c σ' m'.dmem q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q := fun e he ctrl h1 h2 q hq ↦ by
@@ -170,7 +175,7 @@ theorem walk_back (hpre : EntryPre c) (hL : Layout c) (hc : CallAt c m) (htb0 : 
       ((h.emptyLive ctrl w1 w2).2.2.2.2 b (s3 b hb hin).1) (h.empty.1 ctrl w1 w2).1
       (hso.apart.2.2 b (s3 b hb hin).1).2.1 hq hin⟩
   refine ⟨σ', bl' ++ eb, tb', hB, hdf, fun hP hw ↦
-    hP.swapT hL hso hso' hsc hG hstep hrt hgift hsrc hswap hw, hrt, ?_, hgrp⟩
+    hP.swapT hL hso hso' hsc hG hstep hrt hgift hsrc hswap hw hlk, hrt, ?_, hgrp⟩
   cases hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 with
   | error e =>
     rw [hw] at hres

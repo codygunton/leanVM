@@ -82,7 +82,7 @@ theorem MergeOuts.take [ObPin] {d d' : DataMem} {s' w : WalkState GPow} {gs : Li
       AgreeAt d d' (c.R + BitVec.ofNat 64 r.1) r.2)
     (hr : AgreeAt d d' (c.ra + 40#64) 8)
     (ho : ∀ q, InRegions own q → ¬ InRange (slot ob j + 440#64) 32 q → d'.get? q = d.get? q)
-    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q)
+    (hk : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → d'.get? q = d.get? q) (hlk : WalkMem.LinksKept c.ma d d')
     {e : BitVec 64} (w0 : WordAt d' (slot ob j + 440#64) 8 e.toNat)
     (w8 : WordAt d' (slot ob j + 448#64) 8 0) (w16 : WordAt d' (slot ob j + 456#64) 8 0)
     (w24 : WordAt d' (slot ob j + 464#64) 8 0) (hal : e.toNat % 16 = 0)
@@ -222,7 +222,8 @@ theorem MergeOuts.take [ObPin] {d d' : DataMem} {s' w : WalkState GPow} {gs : Li
       held := ⟨hh, buf, hH', eob, ecap⟩
       counts := ⟨m, hm1.of_agree hr, fun i hi ↦ (hm2 i hi).of_agree fun k hk' ↦ ?_⟩
       rows := fun i hi ↦ ?_
-      pin := hR.pin }
+      pin := hR.pin
+      links := fun h ↦ (hR.links h).kept hlk }
     · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hsl hi (show 40 + k < 584 by omega) fun _ ↦ .inl (by omega)
     · by_cases hij : i = j

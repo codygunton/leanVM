@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.AtFin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
 public import ProverX64V3Clmul.Execute.SegRun.Top.ColdMove
 public import ProverX64V3Clmul.Execute.SegRun.Top.Cuts
+public import ProverX64V3Clmul.Execute.SegRun.Top.LinksMove
 public import ProverX64V3Clmul.Execute.SegRun.Top.PoolStart
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Call
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteMove
@@ -41,6 +42,8 @@ structure PoolAt [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : Lis
   inTask : WordAt d (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat
   /-- `IN_TASK` is clear: no job of this thread runs. -/
   clear : WordAt d (itOf c) 1 0
+  /-- A links' table with no bucket has hashbrown's static group, which no dispatch writes. -/
+  links : ExecOnce.LinksStatic d c.ma
 
 end
 
@@ -55,11 +58,11 @@ theorem PoolAt.warm {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (h : PoolAt c
   exact ⟨P, l, ⟨hP, e ▸ h.inTask, e ▸ h.clear⟩, hh⟩
 
 /-- **A cut after a dispatch has the pool's state.** -/
-theorem SiteIn.poolAt (h : SiteIn c σ tb lv d) (so : Sofar c σ lv tb d) (hT : 0 < c.threads) : PoolAt c σ tb lv d := by
+theorem SiteIn.poolAt (h : SiteIn c σ tb lv d) (so : Sofar c σ lv tb d) (hT : 0 < c.threads) (hls : ExecOnce.LinksStatic d c.ma) : PoolAt c σ tb lv d := by
   obtain ⟨P, l, h, hh⟩ := h
   have h0 : P.tbs 0 = c.σ0.tls 0 := (h.ctx.tls 0 hT).2.2.2.2.1.symm.trans (congrFun so.threads.1 0)
   have e : (site c P σ l d).it = itOf c := congrArg (· + addrOf inTaskDtpoffLabel) h0
-  exact ⟨.inl ⟨P, l, h.toPoolSite, h0, hh⟩, e ▸ h.inTask, e ▸ h.clear⟩
+  exact ⟨.inl ⟨P, l, h.toPoolSite, h0, hh⟩, e ▸ h.inTask, e ▸ h.clear, hls⟩
 
 /-- The frame's word names `IN_TASK`. -/
 theorem PoolAt.it_eq (h : PoolAt c σ tb lv d) (hs : HeadSlots c it d) : it = itOf c :=
@@ -71,10 +74,10 @@ theorem PoolAt.step (h : PoolAt c σ tb lv d) (hL : Layout c) (so : Sofar c σ l
     (so' : Sofar c σ' lv' tb' d') (hlv : ∀ b ∈ lv', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q)
     (htb : ∀ q, TableMem tb' q → TableMem tb q ∨ ∃ b ∈ σ'.live, InRange b.1 b.2 q ∧
       ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q)
-    (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
+    (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hk : WalkMem.LinksKept c.ma d d') :
     PoolAt c σ' tb' lv' d' := by
   have hO := hL.objs_noWrap
-  refine ⟨?_, hw, ?_⟩
+  refine ⟨?_, hw, ?_, h.links.kept hk⟩
   · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
     · exact .inl ⟨P, l, hP.step so H so' hO hlv htb, h0.1, h0.2.step hP so H⟩
     · have h2 := hC.step hoff H so' hlv hL.hole fun q hq ↦ (htb q hq).imp_right fun ⟨_, _, hin, hs⟩ ↦ hs q hin
@@ -99,13 +102,14 @@ theorem PoolAt.sub (h : PoolAt c σ tb lv d) (hs : ∀ b ∈ lv', b ∈ lv) : Po
       (List.mem_append.1 hb).elim (List.mem_append_left _) fun hb ↦ List.mem_append_right _ (hs b hb), hin⟩, (hoff q hq).2⟩, hl⟩
   inTask := h.inTask
   clear := h.clear
+  links := h.links
 
 /-- The call's own writes. -/
 theorem PoolAt.write (h : PoolAt c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d') {W : BitVec 64 → Prop}
-    (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d')
+    (hW : ∀ p, W p → Wable c lv p) (hWm : ∀ p, W p → ¬ InRange c.ma WalkMem.memBytes p) (hso : SameOutside d d' W) (hk : Kept d d')
     (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
     PoolAt c σ tb lv d' :=
-  h.step hL so (.of_write hW hso hk) so' (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) (fun _ hq ↦ .inl hq) hw
+  h.step hL so (.of_write hW hso hk) so' (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) (fun _ hq ↦ .inl hq) hw (.of_same fun q hq ↦ hso q fun h ↦ hWm q h hq)
 
 /-- **A walk's leaf** whose writes leave the frame's word `64` (`lim`, in the template's offsets). -/
 theorem PoolAt.leaf {lim : List (Nat × Nat × Nat)} (h : PoolAt c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d)
@@ -118,6 +122,7 @@ theorem PoolAt.leaf {lim : List (Nat × Nat × Nat)} (h : PoolAt c σ tb lv d) (
       live := fun _ hb _ ↦ hb
       new := fun _ hb hn ↦ absurd hb hn
       threads := ⟨rfl, rfl⟩ } hl.sofar (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) (fun _ hq ↦ .inl hq) (h.inTask.of_agree fun i hi ↦ ?_)
+      (.of_same fun q hq ↦ hl.out q (so.mem_byte hL hq).1.2)
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   refine hl.frame (64 + i) (by omega) fun q hq ↦ ?_
   have := of_decide_eq_true (List.all_eq_true.1 hlim q hq)
@@ -126,13 +131,20 @@ theorem PoolAt.leaf {lim : List (Nat × Nat × Nat)} (h : PoolAt c σ tb lv d) (
 /-- **A call into the runtime** that hands out the blocks `nb` and takes none (`Sofar.call`'s hypotheses). -/
 theorem PoolAt.call {m m' : MachineData} {nb : List Region} (h : PoolAt c σ tb lv m.dmem) (hL : Layout c) (so : Sofar c σ lv tb m.dmem)
     (so' : Sofar c σ' (nb ++ lv) tb m'.dmem) {S' : Nat} {G : BitVec 64 → Prop}
-    (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c lv p) (hpost : RtPost c.rt S' σ σ' G m m')
+    (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) (hG : ∀ p, G p → Wable c lv p)
+    (hGm : ∀ p, G p → ¬ InRange c.ma WalkMem.memBytes p) (hpost : RtPost c.rt S' σ σ' G m m')
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) (hnb : ∀ b ∈ nb, Handed S' σ σ' (fun _ ↦ False) m m' b.1 b.2)
     (hlive : ∀ x, x ∈ σ'.live ↔ x ∈ nb ∨ x ∈ σ.live)
     (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
     PoolAt c σ' tb (nb ++ lv) m'.dmem :=
   have H := SiteStep.of_call (tb := tb) hsc hG hpost hgift hnb hlive
-  h.step hL so H.1 so' H.2 (fun _ hq ↦ .inl hq) hw
+  h.step hL so H.1 so' H.2 (fun _ hq ↦ .inl hq) hw (.of_same fun q hq ↦ hpost.2.2.2.1 q fun hc ↦ by
+    have hs := (so.mem_byte hL hq).1
+    rcases hc with hc | hc | hc | hc
+    · exact hs.1.1 hc
+    · exact hs.2 (scratchRet_of_scratch (hsc q hc))
+    · exact hGm q hc hq
+    · exact isSome_isNone hs.1.2 hc)
 
 /-- **An allocation** (`Sofar.alloc`'s hypotheses): a block handed out joins the call's. -/
 theorem PoolAt.alloc {m m' : MachineData} (h : PoolAt c σ tb lv m.dmem) (hL : Layout c) (so : Sofar c σ lv tb m.dmem) {S' : Nat}
@@ -146,10 +158,10 @@ theorem PoolAt.alloc {m m' : MachineData} (h : PoolAt c σ tb lv m.dmem) (hL : L
     (hpost.2.2.2.2.1 x hx).elim .inl fun h' ↦ h'.elim .inr False.elim
   refine ⟨fun h0 so' ↦ ?_, fun h0 so' ↦ ?_⟩
   · have hl := (hcase.resolve_right fun h1 ↦ h1.1 h0).2
-    exact h.call hL so (nb := []) so' hsc (fun _ hg ↦ False.elim hg) hpost hgift (fun b hb ↦ absurd hb List.not_mem_nil)
+    exact h.call hL so (nb := []) so' hsc (fun _ hg ↦ False.elim hg) (fun _ hg ↦ False.elim hg) hpost hgift (fun b hb ↦ absurd hb List.not_mem_nil)
       (fun x ↦ by rw [hl]; simp) hw
   · obtain ⟨-, hH, -, hl⟩ := hcase.resolve_left fun h1 ↦ h0 h1.1
-    exact h.call hL so (nb := [(q, n)]) so' hsc (fun _ hg ↦ False.elim hg) hpost hgift
+    exact h.call hL so (nb := [(q, n)]) so' hsc (fun _ hg ↦ False.elim hg) (fun _ hg ↦ False.elim hg) hpost hgift
       (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH) (fun x ↦ by rw [hl]; simp) hw
 
 /-- **Frees of the call's own blocks `bs`** (`Sofar.frees`' hypotheses). -/
@@ -159,6 +171,8 @@ theorem PoolAt.frees {bs : List Region} (h : PoolAt c σ tb lv d) (hL : Layout c
     (hw : WordAt d' (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
     PoolAt c σ' tb lv' d' :=
   h.step hL so (.of_frees hb hf hlive) so' (fun b hb _ hq ↦ .inr (.inr ⟨b, hlv b hb, hq⟩)) (fun _ hq ↦ .inl hq) hw
+    (.of_same fun _ hq ↦ have ⟨hs, hn⟩ := so.mem_byte hL hq
+      hf.get_eq hs.1.1 (fun h ↦ hs.2 (scratchRet_of_scratch h)) (fun ⟨b, hb', hin⟩ ↦ hn b (hb b hb') hin) hs.1.2)
 
 /-- **A call that swaps the blocks `bl` for `nb` and may build `TABLE`** (`Sofar.swapT`'s hypotheses). -/
 theorem PoolAt.swapT {bl own nb : List Region} {m m' : MachineData} (h : PoolAt c σ tb (bl ++ own) m.dmem) (hL : Layout c)
@@ -168,10 +182,10 @@ theorem PoolAt.swapT {bl own nb : List Region} {m m' : MachineData} (h : PoolAt 
     (hgift : ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions bl p)
     (hnew : ∀ b ∈ nb ++ tableNew tb tb', b ∈ bl ∨ Handed S' σ σ' (InRegions bl) m m' b.1 b.2)
     (hswap : LiveSwap σ σ' bl (nb ++ tableNew tb tb'))
-    (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
+    (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) (hk : WalkMem.LinksKept c.ma m.dmem m'.dmem) :
     PoolAt c σ' tb' (own ++ nb) m'.dmem :=
   have H := SiteStep.of_swapT (own := own) hsc hG hstep hpost hgift hnew hswap
-  h.step hL so H.1 so' H.2.1 H.2.2 hw
+  h.step hL so H.1 so' H.2.1 H.2.2 hw hk
 
 end
 

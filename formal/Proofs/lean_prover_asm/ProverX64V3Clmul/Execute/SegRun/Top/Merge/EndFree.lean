@@ -101,7 +101,7 @@ theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own 
     (hdj : Disjoint (bl ++ own ++ ab)) (hbs : ∀ b, b ∈ bs ↔ b ∈ ab) (D : Drops c [] σ d bs σ' d') :
     Sofar c σ' (bl ++ own) tb d' ∧ SiteIn c σ' tb (bl ++ own) d' ∧ RunEnv c σ' tb d' ∧ ArgsEnv c σ' d' ∧ ObjsHeld c σ' tb d' w es bl ∧
       (∀ b ∈ own, b ∈ σ'.live) ∧
-      ∀ q, InRange c.R 2448 q ∨ InRegions own q ∨ RoByte c q ∨ InRange c.ra runBytes q → d'.get? q = d.get? q := by
+      ∀ q, InRange c.R 2448 q ∨ InRegions own q ∨ RoByte c q ∨ (∃ r ∈ objRegions c, InRange r.1 r.2 q) → d'.get? q = d.get? q := by
   have hsub : ∀ b ∈ bs, b ∈ bl ++ own ++ ab := fun b hb ↦ List.mem_append_right _ ((hbs b).mp hb)
   have hpw := List.pairwise_append.mp hdj.2
   have hno : ∀ b ∈ bl ++ own, b ∉ bs := fun b hb hbb ↦ by
@@ -139,7 +139,7 @@ theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own 
     · exact not_isNone_of_isSome h2 h'
     · exact roOff q (argsFoot_ro hq) h'
   · exact (mem_of_swap D.live b).mpr ⟨(hlv b (List.mem_append_left _ hb)).1, hno b (List.mem_append_right _ hb)⟩
-  · rcases hq with hq | ⟨r, hr, hq⟩ | hq | hq
+  · rcases hq with hq | ⟨r, hr, hq⟩ | hq | ⟨r, hr, hq⟩
     · exact getFr q hq
     · have hrσ := (hlv r (List.mem_append_left _ hr)).1
       obtain ⟨⟨h1, h2⟩, h3⟩ := hso.live_safe hrσ hq
@@ -147,11 +147,11 @@ theorem free_env (hL : Layout c) (hK : KitImage c) (hso : Sofar c σ (bl ++ own 
       exact KeccakGkr.not_inRange_of_apart' (hso.apart.2.2 r hrσ).2.1 (hso.apart.2.2 b (hbl b (hsub b hb))).2.1
         (hpw.2.2 r (List.mem_append_right _ hr) b ((hbs b).mp hb)) hq hin
     · exact getRo q hq
-    · obtain ⟨⟨h1, h2⟩, h3⟩ := hso.obj_safe hL (r := (c.ra, runBytes)) (by simp [objRegions]) hq
+    · obtain ⟨⟨h1, h2⟩, h3⟩ := hso.obj_safe hL hr hq
       refine get q h1 h2 (fun h ↦ h3 (scratchRet_of_scratch (c.call_scratch h))) fun ⟨b, hb, hin⟩ ↦ ?_
       have hbσ := hbl b (hsub b hb)
-      exact KeccakGkr.not_inRange_of_apart' (hL.objs_noWrap (c.ra, runBytes) (by simp [objRegions]))
-        (hso.apart.2.2 b hbσ).2.1 (hso.objsLive (c.ra, runBytes) (by simp [objRegions]) b hbσ) hq hin
+      exact KeccakGkr.not_inRange_of_apart' (hL.objs_noWrap r hr)
+        (hso.apart.2.2 b hbσ).2.1 (hso.objsLive r hr b hbσ) hq hin
 
 /-! ## Output `j` merged -/
 
@@ -207,7 +207,7 @@ theorem outDone_of [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp
     (hfr : ∀ q, InRange c.R 2448 q → st'.data.dmem.get? q = st.data.dmem.get? q)
     (how : ∀ q, InRegions own q → st'.data.dmem.get? q = st.data.dmem.get? q)
     (hkit : ∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → st'.data.dmem.get? q = st.data.dmem.get? q)
-    (hra : AgreeAt st.data.dmem st'.data.dmem (c.ra + 40#64) 8) :
+    (hra : AgreeAt st.data.dmem st'.data.dmem (c.ra + 40#64) 8) (hlk : WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem) :
     OutDone c s t yp p n j es' bl own σ' tb st' := by
   have fa : ∀ {o k : Nat}, o + k ≤ 2448 → AgreeAt st.data.dmem st'.data.dmem (c.R + BitVec.ofNat 64 o) k :=
     fun hon x hx ↦ hfr _ (inRange_off (by omega))
@@ -216,7 +216,7 @@ theorem outDone_of [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp
   have hoO : ∀ l : List Region, l ⊆ own → ∀ q, InRegions l q → st'.data.dmem.get? q = st.data.dmem.get? q :=
     fun l hl q ⟨r, hr, hin⟩ ↦ how q ⟨r, hl hr, hin⟩
   have hj : j < gs.length := (List.getElem?_eq_some_iff.mp hO.gj').1
-  have hO' := hO.move (fun o k ho ↦ fa ho.1) hra hoO hkit
+  have hO' := hO.move (fun o k ho ↦ fa ho.1) hra hoO hkit hlk
   have hbs : (Pass.bs n c.threads).length - 1 = gs.length := by
     unfold Pass.bs
     rw [bounds_length, hO.len, Nat.add_sub_cancel]
@@ -380,13 +380,13 @@ theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIm
     (fun b ↦ by rw [List.nil_append]) D
   refine kO q.bl σ3 q.tb st3 (outDone_of hE hS.ev.passE hS.ev.next hcb hO hmg' hpc3 D3.rsp D3.df
     hso3 hsite3 henv3 hargs3 hobj3 hlv3 (fun y hy ↦ ?_) (fun y hy ↦ ?_) (fun y hy ↦ ?_)
-    fun y hy ↦ ?_)
+    (fun y hy ↦ ?_) (linksKept_of fun y hy ↦ ?_))
   · exact (hq3 y (.inl hy)).trans (hF.run.same y (C.frOff y hy))
   · obtain ⟨r, hr, hin⟩ := id hy
     exact (hq3 y (.inr (.inl hy))).trans (hF.run.same y (hE.endOff hv hb (.inr (List.mem_append_left _ hr)) hin))
   · exact (hq3 y (.inr (.inr (.inl (hK y hy))))).trans (hro1 y (hK y hy))
   · have hin : InRange c.ra runBytes (c.ra + 40#64 + BitVec.ofNat 64 y) := inRange_off (show 40 + y < 288 by omega)
-    refine (hq3 _ (.inr (.inr (.inr hin)))).trans (hF.run.same _ fun hw ↦ ?_)
+    refine (hq3 _ (.inr (.inr (.inr ⟨(c.ra, runBytes), by simp [objRegions], hin⟩)))).trans (hF.run.same _ fun hw ↦ ?_)
     rcases hw with hw | hw | ⟨k, hk, hw⟩
     · exact KeccakGkr.not_inRange_of_apart' C.nma C.nra C.mara
         (ProverX64V3Clmul.Hints.inRange_sub (o := 760) (show 760 + 4 ≤ 768 by decide) hw) hin
@@ -394,6 +394,16 @@ theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIm
       exact off_word (o := 276) C.nra (show 40 + y < 288 by omega) (show 276 + 8 ≤ 288 by decide) (.inl (by omega)) hw
     · have hk0 := Nat.zero_lt_of_lt hk
       exact KeccakGkr.not_inRange_of_apart' C.nra (C.noWrap hk0) (C.offRa hk0) hin (C.next_in hk hw)
+  · -- the links' table's words: the end writes the `Mem`'s count of steps alone
+    have hin := linksW_in (a := c.ma) hy
+    refine (hq3 _ (.inr (.inr (.inr ⟨(c.ma, memBytes), by simp [objRegions], hin⟩)))).trans (hF.run.same _ fun hw ↦ ?_)
+    rcases hw with hw | hw | ⟨k, hk, hw⟩
+    · rw [BitVec.add_assoc, show (696#64 : BitVec 64) = BitVec.ofNat 64 696 from rfl, ← BitVec.ofNat_add] at hw
+      exact off_word (o := 760) C.nma (show 696 + y < 768 by omega) (show 760 + 4 ≤ 768 by decide) (.inl (by omega)) hw
+    · exact KeccakGkr.not_inRange_of_apart' C.nma C.nra C.mara hin
+        (ProverX64V3Clmul.Hints.inRange_sub (o := 276) (show 276 + 8 ≤ 288 by decide) hw)
+    · have hk0 := Nat.zero_lt_of_lt hk
+      exact KeccakGkr.not_inRange_of_apart' C.nma (C.noWrap hk0) (C.offMa hk0) hin (C.next_in hk hw)
 
 end
 

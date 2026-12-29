@@ -23,6 +23,7 @@ structure PoolRest [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : L
   pool : (∃ P l, PoolSite c P σ l tb lv d ∧ P.tbs 0 = c.σ0.tls 0 ∧ PoolHeld c P σ l d) ∨
     ∃ I off line, ColdSite I c σ (c.σ0.tls 0) off line d ∧ ColdOff I c (c.σ0.tls 0) line tb lv ∧ ColdWrites c off line
   clear : WordAt d (itOf c) 1 0
+  links : ExecOnce.LinksStatic d c.ma
 
 end
 
@@ -32,17 +33,17 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {lv lv' rs : List Region} {tb tb' :
 
 /-- With the frame's word it is `PoolAt`. -/
 theorem PoolRest.poolAt (h : PoolRest c σ tb lv d) (hw : WordAt d (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
-    PoolAt c σ tb lv d := ⟨h.pool, hw, h.clear⟩
+    PoolAt c σ tb lv d := ⟨h.pool, hw, h.clear, h.links⟩
 
 /-- **The pool's state across a step** (`PoolAt.step`, without the frame's word). -/
 theorem PoolRest.step (h : PoolRest c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d)
     (H : SiteStep c σ tb lv rs d σ' d') (so' : Sofar c σ' lv' tb' d')
     (hlv : ∀ b ∈ lv', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q)
     (htb : ∀ q, TableMem tb' q → TableMem tb q ∨ ∃ b ∈ σ'.live, InRange b.1 b.2 q ∧
-      ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) :
+      ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) (hk : WalkMem.LinksKept c.ma d d') :
     PoolRest c σ' tb' lv' d' := by
   have hO := hL.objs_noWrap
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, h.links.kept hk⟩
   · rcases h.pool with ⟨P, l, hP, h0⟩ | ⟨I, off, line, hC, hoff, hl⟩
     · exact .inl ⟨P, l, hP.step so H so' hO hlv htb, h0.1, h0.2.step hP so H⟩
     · have h2 := hC.step hoff H so' hlv hL.hole fun q hq ↦ (htb q hq).imp_right fun ⟨_, _, hin, hs⟩ ↦ hs q hin
@@ -62,9 +63,9 @@ theorem PoolRest.step (h : PoolRest c σ tb lv d) (hL : Layout c) (so : Sofar c 
 
 /-- The call's own writes. -/
 theorem PoolRest.write (h : PoolRest c σ tb lv d) (hL : Layout c) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d')
-    {W : BitVec 64 → Prop} (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') :
+    {W : BitVec 64 → Prop} (hW : ∀ p, W p → Wable c lv p) (hWm : ∀ p, W p → ¬ InRange c.ma WalkMem.memBytes p) (hso : SameOutside d d' W) (hk : Kept d d') :
     PoolRest c σ tb lv d' :=
-  h.step hL so (.of_write hW hso hk) so' (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) fun _ hq ↦ .inl hq
+  h.step hL so (.of_write hW hso hk) so' (fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)) (fun _ hq ↦ .inl hq) (.of_same fun q hq ↦ hso q fun h ↦ hWm q h hq)
 
 /-- **A call into the runtime** that hands out no block. -/
 theorem PoolRest.call {m m' : MachineData} (h : PoolRest c σ tb lv m.dmem) (hL : Layout c) (so : Sofar c σ lv tb m.dmem)
@@ -73,7 +74,13 @@ theorem PoolRest.call {m m' : MachineData} (h : PoolRest c σ tb lv m.dmem) (hL 
   have H := SiteStep.of_call (tb := tb) (nb := []) (lv := lv) hsc (fun _ h ↦ h.elim) hpost
     (fun p hp ↦ (hpost.2.2.2.2.1 p hp).imp_right fun h ↦ h.resolve_right id) (fun _ hb ↦ absurd hb List.not_mem_nil)
     fun x ↦ by rw [hlive]; simp
-  h.step hL so H.1 so' H.2 fun _ hq ↦ .inl hq
+  h.step hL so H.1 so' H.2 (fun _ hq ↦ .inl hq) (.of_same fun q hq ↦ hpost.2.2.2.1 q fun hc ↦ by
+    have hs := (so.mem_byte hL hq).1
+    rcases hc with hc | hc | hc | hc
+    · exact hs.1.1 hc
+    · exact hs.2 (scratchRet_of_scratch (hsc q hc))
+    · exact hc
+    · exact isSome_isNone hs.1.2 hc)
 
 end
 

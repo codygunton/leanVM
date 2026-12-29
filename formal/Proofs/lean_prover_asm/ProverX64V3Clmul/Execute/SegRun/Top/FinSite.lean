@@ -229,7 +229,7 @@ theorem needs_end {b : Region} (old : b ∈ σ.live → ¬ SiteNeeds (Top.site c
     exact congrArg (fun f ↦ (f i, threadBytes)) L.threads.2
 
 /-- **The pool after `finish`**, for the call's blocks `lv'` there, each of them an old one of the call's or new. -/
-theorem site_end (hE : EnvOk c (PoolB (Top.site c P σ l d)) tb d) (so' : Sofar c σE lv' tb d') (hb : ∀ b ∈ lv', b ∈ σ.live → b ∈ bl ++ own) :
+theorem site_end (hE : EnvOk c (SiteW (Top.site c P σ l d)) tb d) (so' : Sofar c σE lv' tb d') (hb : ∀ b ∈ lv', b ∈ σ.live → b ∈ bl ++ own) :
     AtSite c P σE l tb lv' d' where
   ctx := K.ctx_end L so'
   ready := K.ready_end L

@@ -31,12 +31,14 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 /-- **What the walk knows at the call** besides the callee's precondition: its runtime `σ'` in `d`, the data memory kept, each area of the entry with
-the entry's bytes, and the shared reads (`wb pb`: the witness's blocks, the plan's buffers) none of its memory. -/
+the entry's bytes, and the shared reads (`wb pb`: the witness's blocks, the plan's buffers) none of its memory; the links'
+table of its `Mem` has the static empty group. -/
 structure CallKeep [Kraken.Labels] (c : Call) (wb pb : List Region) (σ' : RtState) (d : MachineData) : Prop where
   now : ∃ B, c.fr.RtNow σ' B d
   keeps : c.fr.Keeps d
   same : ∀ {a : BitVec 64} {n : Nat}, c.fr.Area a n → ∀ q, InRange a n q → d.dmem.get? q = c.m0.dmem.get? q
   reads : ∀ q, eoReadsOf c wb pb q → ¬ σ'.own q ∧ GotApart q 1
+  links : LinksStatic d.dmem (reg d .rdx)
 
 /-- **What the call takes from the entry**: where the live blocks, the read-only data and the shared reads lie, the
 image's bytes, the program, the witness's columns in the blocks `wb`, the caller's empty `Vec<Lanes>` (`hk`). -/
@@ -163,7 +165,7 @@ theorem segRunPre_at (hS : EntrySeg c cp wit wb hk lq ops) (hDs : DispSeg cp mf 
         (fun b hb ↦ ⟨blk_perm.mem_iff.1 (List.mem_append_right _ hb), (planBufs_1229 he hPM.nd hS.lanes hrt b hb).2⟩) rfl q hq
       exact ⟨r2, fun l hl i hi hx ↦ by
         obtain rfl := BarFix.one hx
-        exact r5 l hl i hi rfl⟩⟩,
+        exact r5 l hl i hi rfl⟩, linksStatic_call hd (callMem_1216 hM hA hd)⟩,
     wOwn_1229 he hS.live hPM.nd hS.lanes hd hrt, stop_1229 he hS.live hPM.nd hS.lanes hd hrt,
     planBufs_1229 he hPM.nd hS.lanes hrt,
     ⟨_, _, hrt, callBlks_1229 blk_perm hPM.nd hS.lanes, rfl, blk_perm.symm, hPM.nd⟩, ?_⟩

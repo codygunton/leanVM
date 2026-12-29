@@ -37,7 +37,8 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Na
 is at `continue 'loops` with the dispatch's result, or is at `segments::run`'s epilogue (4843).
 The premises: those of `AtFin.finish_drops`, and the C library's contracts at the tail's stack. -/
 theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : EntryPre c) (hLy : Layout c)
-    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
+    (S : AtSite c P σ l0 tb (bl ++ own) st.data.dmem) (S0 : PoolHeld c P σ l0 st.data.dmem) (I : FinInput c P σ l0 tb st.data.dmem)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hz : z.Fit (c.S + WalkMem.walkFrame) P.Sd)
     {kt kc ka kd ks kk ko kr kg kE kR kF : Nat} (hp : NativeRustcX64.Placed Execute.SegmentsRun.code c.k)
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc)
     (hpA : NativeRustcX64.Placed Execute.RowSetAppend.code ka) (hpD : NativeRustcX64.Placed Execute.TraceRowsClosure0.code kd)
@@ -54,16 +55,16 @@ theorem AtFin.finish_run (h : AtFin c s t yp p n es' bl own σ tb st) (hpre : En
       (∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
         ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧ PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem) ∨
       AtRet c st') st := by
-  refine (h.finish_drops hpre hLy S S0 I hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud hSr
+  refine (h.finish_drops hpre hLy S S0 I hls hz hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG hpE hpR hpF hdk hd h208 hbud hSr
     hcpy halloc hmalSd hreSd htls hplt hfree hfreeO hSf).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨es2, bl', own', σ', tb', D, hS⟩
+  rcases h1 with h1 | ⟨es2, bl', own', σ', tb', D, hS, hls'⟩
   · exact .done _ (.inl h1)
   have hT0 : 0 < c.threads := by
     obtain ⟨_, _, hS, -⟩ := hS
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
   obtain ⟨_, _, hD, -⟩ := D.model
-  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre) (hS.poolAt hD.base.sofar hT0)).mono fun _ h2 ↦ .inr h2
+  exact (D.run hp hLy hpre hfreeT hcpyT hdrop (Leave.dispatchCounts_of_entry hpre) (hS.poolAt hD.base.sofar hT0 hls')).mono fun _ h2 ↦ .inr h2
 
 end
 

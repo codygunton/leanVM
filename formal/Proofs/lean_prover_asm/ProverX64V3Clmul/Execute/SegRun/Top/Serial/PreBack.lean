@@ -133,7 +133,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Since.pool (S : Since c tb lv
         · rfl⟩, hq ∘ .inr ∘ .inr ∘ .inl⟩
       live := fun b hb _ ↦ S.step.live b hb
       new := fun b hb hn q hq ↦ ((S.step.fresh b hb hn).2 q hq).imp_right .inl
-      threads := S.step.threads } S.sofar (fun b hb q hq ↦ ?_) (fun _ hq ↦ .inl hq) hw
+      threads := S.step.threads } S.sofar (fun b hb q hq ↦ ?_) (fun _ hq ↦ .inl hq) hw (.of_same fun q hq ↦ S.step.safe q (h0.mem_byte hL hq).1)
   rcases List.mem_append.mp hb with hb | hb
   · exact (S.src ⟨b, hb, hq⟩).imp_right .inl
   · exact .inr (.inr ⟨b, hb, hq⟩)

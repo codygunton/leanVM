@@ -158,7 +158,10 @@ theorem res_leaf {C : Cut2} {i ret : Nat} {regs : List (Reg64 × Sym)}
     exact off_res hL hout (Merge.apart_comm (hL.apart 0 1 (c.R - 8#64, 2456) (c.res, 104) (by decide) (by decide)
       rfl rfl)) (hL.noWrap _ h0) _ (word64_in c.R hi)
   exact ⟨hb1, hout, fun hP ↦ hP.write hL hb.sofar hb1.sofar
-    (fun a ⟨q, hq, h'⟩ ↦ (hlim q hq a ⟨q, List.mem_singleton_self _, h'⟩).1) (hm.sameOutside_within hA.wf hw)
+    (fun a ⟨q, hq, h'⟩ ↦ (hlim q hq a ⟨q, List.mem_singleton_self _, h'⟩).1) (fun a ⟨q, hq, b, sz, hb', h2, h3⟩ ↦ by
+      rw [List.mem_singleton.mp hq] at hb' h2 h3
+      cases h1.symm.trans hb'
+      exact hL.res_mem ((ProverX64V3Clmul.Runtime.inRange_iff hn).mpr ⟨h2, h3⟩)) (hm.sameOutside_within hA.wf hw)
     (hm.kept_ro hA.wf) (hP.inTask.of_agree hfr)⟩
 
 /-! ## The exits -/

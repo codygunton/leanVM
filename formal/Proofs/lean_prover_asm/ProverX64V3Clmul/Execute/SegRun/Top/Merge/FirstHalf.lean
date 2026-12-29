@@ -76,7 +76,7 @@ structure Callees [Host] (c : Ctx) : Prop where
 
 /-- **The failed merge or a stop** (`Fail` at 4355: the outputs' blocks given back). The stop is a failed allocation; only
 where the model's dispatch fails it may be a capacity overflow, of a conflict's message. -/
-def FailOrStop [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+def FailOrStop [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) (st : MachineState) : Prop :=
   FailStop (Failed c p n yp) st ∨ ∃ bl own σ tb, Fail c s t yp p n es' bl own σ tb st
 
@@ -161,7 +161,8 @@ theorem merge_loop [ObPin] (C : Callees c) (hW : MergeWrites c) (hcb : HeadBy s)
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
-          ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) st
+          (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
+            (ObPin.links → ExecOnce.LinksStatic st'.data.dmem c.ma)) st
   | 0, _, _, _, _, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | k + 1, j, bl, own, σ, tb, st, hk, _, hM => by
     refine (mergeHead_mid C hM).bind fun st1 h1 ↦ ?_
@@ -181,17 +182,19 @@ or a stop. -/
 theorem ran_atFin [ObPin] (C : Callees c) (hW : MergeWrites c) (h : AtRan c s t yp p n es' bl own σ tb st)
     (hlk : ProverAsm.Model.Segments.LinksBy s)
     (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob)
-    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) :
+    (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
+    (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) :
     Eventually (step1 Host.exe) (fun st' ↦ FailOrStop c s t yp p n es' st' ∨
       ∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
-          ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) st := by
+          (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧
+            (ObPin.links → ExecOnce.LinksStatic st'.data.dmem c.ma)) st := by
   obtain ⟨hR, hbx, ⟨ob, pg, obl, hS, hK, hC⟩, hcb⟩ := id h
   have hF : ∀ s' gs, RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       Fits s'.1 s'.2.1 gs := fun s' gs hr ↦ by
     simpa using fits_of_countsBy (j := 0) (segs := segmentCount n c.threads) ⟨hcb, hlk⟩ hR.pass hr rfl
   refine (ran_next C.layout (headInWalk C.code C.layout) (headInDrop C.code C.layout C.drop) hR hbx hS hK hF hC
-    (hpin ob hK.keep.outVec.2) hsi).bind
+    (hpin ob hK.keep.outVec.2) hsi hln).bind
     fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨-, h1⟩ | ⟨own', σ', -, h1⟩
   · exact .done _ (.inl (.inl (.inl h1)))
