@@ -8,6 +8,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Bytecode.Spec
 public import ProverAsm.Bus.X64.LayoutTables.MemoryCols.Spec
 public import ProverAsm.Bus.X64.LayoutTables.Hint.Spec
 public import ProverAsm.Bus.X64.LayoutTables.Counted.Exit
+public import ProverAsm.Bus.X64.LayoutTables.Pair.GrowOne
+public import ProverAsm.Bus.X64.LayoutTables.FormatOf
 public import ProverAsm.Contract.Prove.TablesFrom
 import ProverAsm.Heavy
 
@@ -16,14 +18,13 @@ import ProverAsm.Heavy
 
 `tablesI`: `tables()` meets `TablesSpecI`, from its code, the code of its callees and the runtime's contracts.
 `layoutOf_spec`: `layout_of` meets `LayoutOfFormatSpec`, from the code of all its functions, the runtime's contracts and
-`LayoutLinked`, the facts of the linked image that `tables()` needs. Open: `grow_one` for forms (`GrowOneSpecFor`) and
-`format_inner` (`FormatSpecI`).
+`LayoutLinked`, the facts of the linked image that `tables()` needs.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail.End
 
 open NativeRustcX64
-open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage ProverAsm.Statement.RawVec
+open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Bus.X64.LayoutTables
 
 @[expose] public section
@@ -66,22 +67,25 @@ structure PlacedT [Host] : Prop where
   counted : ∃ k, Placed ProverX64V3Clmul.Verifier.CountedClosure0.code k
   reserve : ∃ k, Placed ProverX64V3Clmul.Runtime.ReserveVerifier.code k
   finish : ∃ k, Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code k
+  formsGrow : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormGrowOne.code k
+  format : ProverAsm.Runtime.X64.Fmt.FmtPlaced
 
 end
 
 public section
 
-variable [Host] {rt : Runtime} {S Sr Sf Sc : Nat}
+variable [Host] {rt : Runtime} {S Sr Sc : Nat}
 
-/-- **`tables()` meets `TablesSpecI`**: `Sr` bytes of stack for the runtime's functions, `Sf` for `format_inner`. -/
+/-- **`tables()` meets `TablesSpecI`**: `Sr` bytes of stack for the runtime's functions. -/
 theorem tablesI (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
-    (hgrow : GrowOneSpecFor formsGrowOneLabel 24 8 rt (Sr + 128)) (hfmt : FormatSpecI rt Sf) (hr : 176 ≤ Sr)
-    (h1 : 2 * Sr + 4704 ≤ Sc) (h2 : Sf + 2064 ≤ Sc) : TablesSpecI rt Sc := by
+    (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesSpecI rt Sc := by
   obtain ⟨⟨_, p⟩, ⟨_, pk⟩, ⟨_, pa⟩, ⟨_, pc⟩, ⟨_, pd⟩, ⟨_, pn⟩, ⟨_, ps⟩, ⟨_, pfa⟩, ⟨_, pdn⟩, ⟨_, pdf⟩, ⟨_, pe⟩, ⟨_, pcm⟩,
     ⟨_, psq⟩, ⟨_, ppr⟩, ⟨_, ppa⟩, ⟨_, pcl⟩, ⟨_, pcc⟩, ⟨_, px⟩, ⟨_, p9⟩, ⟨_, p5⟩, ⟨_, p4⟩, ⟨_, p3⟩, ⟨_, pq⟩, ⟨_, pl⟩,
-    ⟨_, pll⟩, ⟨_, pid⟩, ⟨_, pv⟩, ⟨_, pm⟩, ⟨_, pmi⟩, ⟨_, pbc⟩, ⟨_, pmc⟩, ⟨_, ph⟩, ⟨_, phi⟩, ⟨_, pct⟩, ⟨_, prv⟩, ⟨_, pfg⟩⟩
-    := P
+    ⟨_, pll⟩, ⟨_, pid⟩, ⟨_, pv⟩, ⟨_, pm⟩, ⟨_, pmi⟩, ⟨_, pbc⟩, ⟨_, pmc⟩, ⟨_, ph⟩, ⟨_, phi⟩, ⟨_, pct⟩, ⟨_, prv⟩, ⟨_, pfg⟩,
+    ⟨_, pg⟩, pft⟩ := P
+  have hgrow := Pair.forms_spec pg pfg hmal hre (S := Sr + 128) le_rfl
+  have hfmt := formatSpecI_spec (S := Sr + 400) pft hmal hre hcpy le_rfl (by omega)
   have hle : Sr ≤ Sr + 176 := Nat.le_add_right _ _
   have hm := hmal.up hle
   have hf := hfree.up hle
@@ -108,22 +112,21 @@ theorem tablesI (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr
     simp only [flushesArithStack, memoryColsStack, memoryStack, bytecodeStack, countedClosureStack, specExtendStack]
     omega
   exact Tables.tables_spec p hm hf (hset.up hle) hc hv hres hgrow (by omega) (by omega) (by omega) pk pa pc pd pn ps
-    pfa pdn pdf pe pcm psq ppr ppa pcl pcc px p9 p5 p4 p3 pq pl (by unfold verifierKeccakFStack; omega) hfmt h2
-    (Hint.columnsHint_spec ph phi) (by unfold columnsHintStack; omega)
+    pfa pdn pdf pe pcm psq ppr ppa pcl pcc px p9 p5 p4 p3 pq pl (by unfold verifierKeccakFStack; omega) hfmt
+    (by omega) (Hint.columnsHint_spec ph phi) (by unfold columnsHintStack; omega)
     (by unfold keccakLimbStack layoutLimbStack formAddStack; omega) le_rfl pll pid pv (Sc := 152) le_rfl (by omega)
     (by omega) (Bytecode.bytecode_spec pbc hm hf hmul' hsq' hcol hcat hcnt hpair hdrop)
     (MemoryCols.memoryCols_spec pmc hm hf hmem hdrop) hmem
     (MemoryIfAny.memoryIfAny_spec pmi hm hprod hadd hcnt hpair hdrop)
 
-/-- **`layout_of` meets `LayoutOfFormatSpec`**: `Sr` bytes of stack for the runtime's functions, `Sf` for
-`format_inner`. For `1280 ≤ Sr ≤ 17424` and a small `Sf`, `Sr + 23040` bytes are sufficient. -/
+/-- **`layout_of` meets `LayoutOfFormatSpec`**: `Sr` bytes of stack for the runtime's functions. For
+`1280 ≤ Sr ≤ 17424`, `Sr + 23040` bytes are sufficient. -/
 theorem layoutOf_spec {k : Nat} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (P : PlacedL)
     (Q : PlacedT) (hL : LayoutLinked) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
-    (hgrow : GrowOneSpecFor formsGrowOneLabel 24 8 rt (Sr + 128)) (hfmt : FormatSpecI rt Sf) (hr : 176 ≤ Sr)
-    (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) (h4 : Sf + 2976 ≤ S) : LayoutOfFormatSpec rt S :=
+    (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) : LayoutOfFormatSpec rt S :=
   layoutOf_format' (Sc := S - 912) hp P hmal hcal hre hfree hcpy hmov
-    (tablesImageSpec_of hL (tablesI Q hmal hre hfree hset hcpy hmov hgrow hfmt hr (by omega) (by omega))) (by omega)
+    (tablesImageSpec_of hL (tablesI Q hmal hre hfree hset hcpy hmov hr (by omega))) (by omega)
     (by omega) (by omega)
 
 end
