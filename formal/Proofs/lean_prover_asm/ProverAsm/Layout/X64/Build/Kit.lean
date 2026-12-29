@@ -170,10 +170,20 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.gotTables
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) : GotApart (addrOf gPowTablesLabel) 56 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- The layout's shifts fit in 64 bits (`ShiftsFit`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.shape
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) : ShiftsFit a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
 /-- Each table's placed columns are over its height (`TableVars`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.tableVars
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) : TableVars a.layout :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `split_stack` carves the stack (`CarveOk`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.carveOk
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) : CarveOk a.layout :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- Each cell's count is below `build`'s `span` (`CountsBelowSpan`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.counts
@@ -195,6 +205,19 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.gbPool
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     BlocksOffPool σ pool wp T sc.tbs m.dmem (gPowBlocks m.dmem) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.placements
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    Mapped m.dmem (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      NoWrap (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
+      a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
+  have h := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  ⟨h.1, h.2.1, h.2.2.1⟩
 
 /-- `g_pow`'s `TABLES` is built. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.tablesBuilt
