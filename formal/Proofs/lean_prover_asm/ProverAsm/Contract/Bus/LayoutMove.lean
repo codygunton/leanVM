@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # A layout moved to another address
 
 `layoutAt_move`: the `Layout` at `a` in `d` lies at `a'` in `d'` when `d'` has its 208 bytes at `a'` and each byte of
-its heap blocks (`LayoutDrop.layoutBlocks`) where `d` has it.
+its heap blocks (`LayoutDrop.layoutBlocks`) where `d` has it. `layoutBlocks_move`: its heap blocks are then the same.
 -/
 
 namespace ProverAsm.Contract.Bus.Callees
@@ -163,8 +163,97 @@ theorem layoutAt_move {L : LayoutRs} (hL : LayoutAt d a L) (h : Moved d d' a a' 
   · exact ⟨usizeAt_congr this.1 (hs.take (by omega)), usizeAt_congr this.2.1 (hs.sub (by omega)),
       usizeAt_congr this.2.2 (hs.sub (by omega))⟩
 
+/-! ## The blocks of a moved layout -/
+
+theorem field_move {n k : Nat} (h : Moved d d' a a' n) (hk : 8 * k + 8 ≤ n) : fieldOf d' a' k = fieldOf d a k :=
+  (h.sub (o := 8 * k) (k := 8) hk).word
+
+theorem bufOf_move {n : Nat} (h : Moved d d' a a' n) (hn : 16 ≤ n) : bufOf d' a' = bufOf d a := by
+  unfold bufOf
+  rw [field_move (k := 1) h (by omega)]
+
+theorem vecBuf_move {n size : Nat} (h : Moved d d' a a' n) (hn : 16 ≤ n) : vecBuf d' size a' = vecBuf d size a := by
+  unfold vecBuf
+  rw [field_move (k := 0) h (by omega), bufOf_move h hn]
+
+mutual
+
+/-- The blocks of a coordinate at another address. -/
+theorem coordBlocks_move {a a' : BitVec 64} (h : Moved d d' a a' 32) : ∀ {c : Coord}, LCoordAt d a c →
+    (∀ q, InRegions (coordBlocks d a c) q → d'.get? q = d.get? q) → coordBlocks d' a' c = coordBlocks d a c
+  | .const _, _, _ => by simp only [coordBlocks]
+  | .col _, _, _ => by simp only [coordBlocks]
+  | .scaled _ _, _, _ => by simp only [coordBlocks]
+  | .prod _ _ _, _, _ => by simp only [coordBlocks]
+  | .index, _, _ => by simp only [coordBlocks]
+  | .pub _, _, _ => by simp only [coordBlocks]
+  | .sum _, hc, hb => by
+    simp only [LCoordAt] at hc
+    simp only [coordBlocks] at hb ⊢
+    obtain ⟨-, p, h2, h3⟩ := hc
+    have hs : Moved d d' (off a 8) (off a' 8) 24 := h.sub (by omega)
+    rw [bufOf_move hs (by omega), vecBuf_move hs (by omega)]
+    rw [bufOf_eq h2] at hb ⊢
+    rw [coordsBlocks_move (vecBuf_moved h2 (agree_right hb)) h3 (agree_left hb)]
+
+/-- The blocks of coordinates in a buffer that stays. -/
+theorem coordsBlocks_move {p : BitVec 64} : ∀ {cs : List Coord}, Moved d d' p p (32 * cs.length) → LCoordsAt d p cs →
+    (∀ q, InRegions (coordsBlocks d p cs) q → d'.get? q = d.get? q) → coordsBlocks d' p cs = coordsBlocks d p cs
+  | [], _, _, _ => by simp only [coordsBlocks]
+  | _ :: _, h, hc, hb => by
+    simp only [List.length_cons] at h
+    simp only [LCoordsAt] at hc
+    simp only [coordsBlocks] at hb ⊢
+    rw [coordBlocks_move (h.take (by omega)) hc.1 (agree_left hb),
+      coordsBlocks_move (h.sub (o := 32) (by omega)) hc.2 (agree_right hb)]
+
+end
+
+/-- The blocks of `Block`s in a buffer that stays. -/
+theorem blocksBlocks_move : ∀ {bs : List Block} {p : BitVec 64}, Moved d d' p p (40 * bs.length) →
+    (∀ i (hi : i < bs.length), ∃ q, VecAt d (off p (40 * i)) q bs[i].coords.length ∧ LCoordsAt d q bs[i].coords) →
+    (∀ q, InRegions (blocksBlocks d p bs) q → d'.get? q = d.get? q) → blocksBlocks d' p bs = blocksBlocks d p bs
+  | [], _, _, _, _ => by simp only [blocksBlocks]
+  | b :: bs, p, h, hc, hb => by
+    simp only [List.length_cons] at h
+    simp only [blocksBlocks] at hb ⊢
+    obtain ⟨q, h2, h3⟩ := hc 0 (Nat.succ_pos _)
+    rw [show off p (40 * 0) = p from BitVec.add_zero _] at h2
+    simp only [List.getElem_cons_zero] at h2 h3
+    have h0 : Moved d d' p p 24 := h.take (by omega)
+    have h1 := agree_left hb
+    unfold coordsVecBlocks at h1 ⊢
+    rw [bufOf_move h0 (by omega), vecBuf_move h0 (by omega)]
+    rw [bufOf_eq h2] at h1 ⊢
+    rw [coordsBlocks_move (vecBuf_moved h2 (agree_right h1)) h3 (agree_left h1),
+      blocksBlocks_move (h.sub (o := 40) (by omega)) (fun i hi ↦ ?_) (agree_right hb)]
+    have := hc (i + 1) (Nat.succ_lt_succ hi)
+    rwa [show off p (40 * (i + 1)) = off (off p 40) (40 * i) by
+      unfold off; rw [addr_add, show 40 + 40 * i = 40 * (i + 1) by omega]] at this
+
+theorem blocksVecBlocks_move {bs : List Block} (h : Moved d d' a a' 24) (hc : LBlocksVecAt d a bs)
+    (hb : ∀ q, InRegions (blocksVecBlocks d a bs) q → d'.get? q = d.get? q) :
+    blocksVecBlocks d' a' bs = blocksVecBlocks d a bs := by
+  obtain ⟨p, hv, h1⟩ := hc
+  unfold blocksVecBlocks at hb ⊢
+  rw [bufOf_move h (by omega), vecBuf_move h (by omega)]
+  rw [bufOf_eq hv] at hb ⊢
+  rw [blocksBlocks_move (vecBuf_moved hv (agree_right hb)) (fun i hi ↦ (h1 i hi).1) (agree_left hb)]
+
+/-- **The heap blocks of a moved layout** are the same. -/
+theorem layoutBlocks_move {L : LayoutRs} (hL : LayoutAt d a L) (h : Moved d d' a a' 208)
+    (hb : ∀ q, InRegions (layoutBlocks L d a) q → d'.get? q = d.get? q) :
+    layoutBlocks L d' a' = layoutBlocks L d a := by
+  obtain ⟨h1, h2, h3, -⟩ := hL
+  unfold layoutBlocks at hb ⊢
+  rw [blocksVecBlocks_move (h.take (by omega)) h1 (agree_left (agree_left (agree_left hb))),
+    blocksVecBlocks_move (h.sub (by omega)) h2 (agree_right (agree_left (agree_left hb))),
+    blocksVecBlocks_move (h.sub (by omega)) h3 (agree_right (agree_left hb)),
+    vecBuf_move (n := 24) (h.sub (o := 72) (by omega)) (by omega)]
+
 end
 
 #guard_axioms layoutAt_move
+#guard_axioms layoutBlocks_move
 
 end ProverAsm.Contract.Bus.Callees

@@ -170,18 +170,20 @@ variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Arra
 /-- The block of the build's message: the buffer and the capacity of the `Vec` at `1824(%rsp)`. -/
 def msgBlock (m1 m2 : MachineData) : BitVec 64 × Nat := vecBlock m2.dmem (frameAt m1 1824) 8
 
-/-- **`LateState` at the build's end**, with the `Witness` that the memory holds. `hrows` to `hmu`: the arguments are a
-run's, at the layout of its sizes, whose `mu` passed the check. `hrate`: R13 is the rate at 118. -/
-theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
+/-- **`LateState` at the build's end**, for the `Witness` `w` that the memory holds. `hrate`: R13 is the rate at 118. -/
+theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
-    (hrows : RunRows prog img steps a)
-    (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
-    (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) (hrate : 1 ≤ (reg m1 .r13).toNat ∧ (reg m1 .r13).toNat ≤ 4) :
-    ∃ msg, LateState rt me S σ2 T pool wp cell { sc with lines := lines' } msg (frameWord m2 1824) m2 ∧
+    {w : ProverAsm.Model.Witness.Columns.StackWitness}
+    (hW : ProverAsm.Statement.WitnessAt (fun _ ↦ True) m2.dmem (frameAt m2 1824) w.q.toList
+      (w.words.toList.map (·.toList)) (w.inputs.toList.map (·.toList))
+      (fun d p ↦ ProverAsm.Contract.Bus.Callees.LayoutAt d p a.layout) a.mem.len.log2
+      (ProverAsm.Model.Witness.Columns.nStepsLog a.trace.keccak.size) LeanVM.Protocol.Verifier.keccakDepth
+      a.trace.keccak.size)
+    (hsz : CommitSizes w.q.toList m2) (hrate : 1 ≤ (reg m1 .r13).toNat ∧ (reg m1 .r13).toNat ≤ 4) :
+    LateState rt me S σ2 T pool wp cell { sc with lines := lines' } w.q.toList (frameWord m2 1824) m2 ∧
       proveCommitLoc.msg m2 ≠ 0 := by
-  obtain ⟨w, hW, hsz⟩ := commitSizes_of_build hE.post hrows hl hmu
   have hF := build_frame hS hb hB hE hR
   have hRt := build_rt hB hE
   have hit := build_it hb h htb hB hE
@@ -205,7 +207,7 @@ theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n u
   have hlv : msgBlock m1 m2 ∈ σ2.live := hf.2.1
   have hks := vec_message hW.1
   obtain ⟨-, hal, hF1, hRt1, hP1, -⟩ := hB
-  refine ⟨w.q.toList, {
+  refine ⟨{
     rt := hRt
     eight := hS
     df := hdf
@@ -252,12 +254,27 @@ theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n u
         dsimp only at hx
         omega
 
+/-- **`LateState` at the build's end**, with the `Witness` that the memory holds. `hrows` to `hmu`: the arguments are a
+run's, at the layout of its sizes, whose `mu` passed the check. `hrate`: R13 is the rate at 118. -/
+theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImage σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
+    (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
+    (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
+    (hrows : RunRows prog img steps a)
+    (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
+    (hmu : a.layout.shape.mu ≤ Whir.maxLogStack) (hrate : 1 ≤ (reg m1 .r13).toNat ∧ (reg m1 .r13).toNat ≤ 4) :
+    ∃ msg, LateState rt me S σ2 T pool wp cell { sc with lines := lines' } msg (frameWord m2 1824) m2 ∧
+      proveCommitLoc.msg m2 ≠ 0 := by
+  obtain ⟨w, hW, hsz⟩ := commitSizes_of_build hE.post hrows hl hmu
+  exact ⟨_, lateState_of_witness hS h htb hb hB hE hR hhole hW hsz hrate⟩
+
 end
 
 end
 
 #guard_axioms build_frame
 #guard_axioms build_it
+#guard_axioms lateState_of_witness
 #guard_axioms lateState_of_build
 
 end ProverAsm.Contract.Prove.EntryImage
