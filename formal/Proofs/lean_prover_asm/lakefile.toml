@@ -507,6 +507,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.BarNet",
   "ProverAsm.Runtime.OnceOwner", "ProverAsm.Runtime.SegQuiet",
   "ProverAsm.Runtime.ClaimAlloc",
+  "ProverAsm.Runtime.RunKept",
   "ProverAsm.Runtime.OnceSlot", "ProverAsm.Runtime.SharedRt", "ProverAsm.Runtime.FinishSiteTail", "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.Late",
   "ProverAsm.Runtime.LocalJob", "ProverAsm.Runtime.OpenCheck", "ProverAsm.Runtime.OpenKit",
   "ProverAsm.Runtime.OpenQuiet", "ProverAsm.Runtime.OpenSat", "ProverAsm.Runtime.OpenSite",
