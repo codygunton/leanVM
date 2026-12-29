@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Cuts
+public import ProverX64V3Clmul.Shim.ProgramNew.Stops
 public import ProverAsm.Bus.X64.Kit
 
 /-!
@@ -236,7 +237,7 @@ def Reach (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (R : Mac
 /-- **The end**: `ProgramNewSpec`'s return, or a stop entry. -/
 def Done (st : MachineState) : Prop :=
   (st.pc = retOf r.m0 ∧ rspOf st.data = rspOf r.m0 + 8#64 ∧
-    ProgramNewPost rt S r.σ0 r.cbs r.prog r.cbl r.m0 st.data) ∨ AtStop st
+    ProgramNewPost rt S r.σ0 r.cbs r.prog r.cbl r.m0 st.data) ∨ PnStop st
 
 end
 
@@ -341,33 +342,33 @@ variable [Host] (rt : Runtime) (S : Nat)
 /-- **P0**: from the entry to the first instruction's arm, or to `err` (no instruction). -/
 def EntryStep : Prop :=
   ∀ r : Run, r.Ok rt S → Eventually (step1 Host.exe)
-    (fun st ↦ AtStop st ∨ (∃ j, r.In S (arm j) (PArm rt r 0 j) st) ∨ r.In S err (PErr rt r) st)
+    (fun st ↦ PnStop st ∨ (∃ j, r.In S (arm j) (PArm rt r 0 j) st) ∨ r.In S err (PErr rt r) st)
     ⟨r.m0, Host.addrOf r.k⟩
 
 /-- **W1**: an instruction encoded and stored, to the next one's arm, `valid0` or `err87`. -/
 def EncStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ pc j, r.Reach S (arm j) (PArm rt r pc j) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ pc j, r.Reach S (arm j) (PArm rt r pc j) fun st ↦ PnStop st ∨
     (∃ j', r.In S (arm j') (PArm rt r (pc + 1) j') st) ∨ r.In S valid0 (PValid0 rt r) st ∨
     r.In S err87 (PErr87 rt r) st
 
 /-- **W2**: the check, to `iv` or `err`. -/
 def ValidStep : Prop :=
-  ∀ r : Run, r.Ok rt S → r.Reach S valid0 (PValid0 rt r) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → r.Reach S valid0 (PValid0 rt r) fun st ↦ PnStop st ∨
     r.In S iv (PIv rt r) st ∨ r.In S err (PErr rt r) st
 
 /-- **W3, the IV**: to the first block. -/
 def IvStep : Prop :=
-  ∀ r : Run, r.Ok rt S → r.Reach S iv (PIv rt r) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → r.Reach S iv (PIv rt r) fun st ↦ PnStop st ∨
     r.In S chunk (PChunk rt r 0) st
 
 /-- **W4**: block `cj`'s map built. -/
 def ChunkStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S chunk (PChunk rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S chunk (PChunk rt r cj) fun st ↦ PnStop st ∨
     r.In S coll (PColl rt r cj) st
 
 /-- **W5**: block `cj`'s map collected, sorted and pushed, to the next block or `fin`. -/
 def CollStep : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj, r.Reach S coll (PColl rt r cj) fun st ↦ PnStop st ∨
     r.In S chunk (PChunk rt r (cj + 1)) st ∨ r.In S fin (PFin rt r) st
 
 /-- **W3, the result**: to the return. -/

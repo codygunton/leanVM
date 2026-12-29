@@ -14,8 +14,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 `wEnt` from the entry: `err` (`n = 0`), `ent3` (dead: `n ≠ 0` with `128 n = 0`), `calloc`'s call
 (back at `ent2`), `.LBB188_2` (the capacity check failed, dead under `n < 2^56`). `wEnt2` from
 `ent2`: `.LBB188_2` (`calloc` returned null: `handle_error(8, 128 n)`, an allocation failure),
-`ent3`, `err` (dead: `n > 0`). `wEnt3` from `ent3`: the jump through `.LJTI188_0`. `wStop`: from
-`.LBB188_2` (directive `21`) to `handle_error`.
+`ent3`, `err` (dead: `n > 0`). `wEnt3` from `ent3`: the jump through `.LJTI188_0`. From `.LBB188_2` (directive `21`)
+to `handle_error`: `ent_fail`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProgramNew.Entry
@@ -36,9 +36,6 @@ sym_walk wEnt := run code jt cuts entry.i entry.S
 sym_walk wEnt2 := run code jt cuts ent2.i ent2.S
 
 sym_walk wEnt3 := run code jt cuts ent3.i ent3.S
-
--- `.LBB188_2`: `handle_error(RDI, 128 n)`, a stop entry.
-sym_walk wStop := run code [] [] 21 stopS
 
 /-! ## The edges' ghosts -/
 

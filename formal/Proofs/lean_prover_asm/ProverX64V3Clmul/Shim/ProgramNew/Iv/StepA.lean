@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Inv
-public import ProverX64V3Clmul.Shim.ProgramNew.Kit.Stop
+public import ProverX64V3Clmul.Shim.ProgramNew.StopFail
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
@@ -110,13 +110,14 @@ theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
 /-- **At `a1`**: a null block ends at `raw_vec::handle_error`; a block is `bk`'s born region. -/
 theorem a1_bk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
     (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S a1 (PA1 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', r.At S bk (PBk rt r) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ ∃ g', r.At S bk (PBk rt r) g' st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, h74, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := ivCuts) (jt := []) wA1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact (herr_leaf hp hA (region0 (by decide)) (by decide) hm rfl hpc).mono fun _ h => .inl h
+  · exact (herr_fail hp hA (region0 (by decide)) (by decide) hm rfl (lit_ne hm (n := 1) (by decide +kernel) (by decide)) hpc).mono
+      fun _ h => .inl (.of_fail h)
   · have hc1 : (BinOp.apply .and .W64 (g 73) (g 73) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64] using this
     have h0 : g 73 ≠ 0#64 := by simpa [and64] using hc1

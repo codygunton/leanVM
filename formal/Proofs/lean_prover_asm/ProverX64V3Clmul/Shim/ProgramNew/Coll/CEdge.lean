@@ -418,6 +418,7 @@ theorem ww_pa : writesWithin wPa.S0 [(0, 0, 8)] = true := by decide +kernel
 theorem rsp_pa : wPa.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
 theorem rdi_pa : wPa.S0.reg .rdi = some (.var 82) := by decide +kernel
 theorem rsi_pa : wPa.S0.reg .rsi = some (.lit 8) := by decide +kernel
+theorem rdi_al : wAl.S5.reg .rdi = some (.lit 8) := by decide +kernel
 theorem ww_al4 : writesWithin wAl.S4 [(0, 0, fsz)] = true := by decide +kernel
 theorem cov_z_zc : (z.dirty ++ []).all (covered [(89, .ptr 11 0)] [] z zc) = true := by decide +kernel
 theorem ww_z0 : writesWithin wZ.S0 [] = true := by decide +kernel

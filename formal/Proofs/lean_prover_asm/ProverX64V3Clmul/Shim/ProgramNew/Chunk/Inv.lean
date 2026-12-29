@@ -82,7 +82,7 @@ end
 
 /-- **A key's insert**: from `K` to `H`, the same words consumed, or a stop entry. -/
 def InsertStep [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (PK rt r cj w) fun st ↦ AtStop st ∨
+  ∀ r : Run, r.Ok rt S → ∀ cj w, r.Reach S K (PK rt r cj w) fun st ↦ PnStop st ∨
     r.In S H (PH rt r cj w) st
 
 /-! ## Across memory -/

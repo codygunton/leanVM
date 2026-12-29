@@ -9,7 +9,7 @@ public import ProverAsm.Runtime.X64.GrowOneSmall
 # A key's insert: the `Vec` grown
 
 `pg_step`: from the key's entry (`PG`) to the `Vec` with room (`PA`): when full, through
-`RawVec<u16>::grow_one` (`GrowOneSmallFor`, for a capacity of at most `2^15`, as `VecsOk` bounds
+`RawVec<u16>::grow_one` (`GrowOneSmallFail`, for a capacity of at most `2^15`, as `VecsOk` bounds
 it), which takes the entry's `RawVecInner` (the first 16 bytes of its `Vec`) and its buffer and
 gives a buffer of twice the capacity, at least 4. `push_step`: `PG` to `H`, the push done.
 -/
@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive NotOwned stackRegion Disjoint)
 open ProverAsm.Statement.RawVec (GrowOnePreFor RawVecAt GrownPost)
-open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFor)
+open ProverAsm.Runtime.X64.GrowOne (GrowOneSmallFail)
 open ProverAsm.Model.End hiding arrayBlocks bucketBlocks bytecodeBlocks hintsBlocks rhintBlocks
 open ProverAsm.Model.End.Repr
 open ProverX64V3Clmul.Isa.ProgramNew
@@ -85,9 +85,9 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 /-- **From the key's entry to the `Vec` with room**: directly, or through `grow_one`, or to a stop
 entry. -/
 theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) {cj w : Nat} {g : Nat → BitVec 64}
+    (hgrow : GrowOneSmallFail pnGrowOneSym 2 2 rt Sc) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S PG (PPG rt r cj w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ r.In S PA (PPA rt r cj w) st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S PA (PPA rt r cj w) st') st := by
   obtain ⟨hp, hpre⟩ := hr
   obtain ⟨ns, n, v, hP, hlo, hvo, ⟨hn, hna, hv, h85⟩⟩ := hA.p
   have hP0 := hP
@@ -369,7 +369,7 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
       (resM := []) (p := 12) (lim := [(0, 0, fsz)]) (clim := climG) (cp := [])
       (Rc := fun a ↦ σ.own a ∨ scratch st1.data Sc a ∨
         ProverAsm.Statement.TranscriptTier.InRegions (h0.block 2) a ∨ (st1.data.dmem.get? a).isNone)
-      ok_GgA ?_) fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
+      ok_GgA ?_) fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) fun h => .inl (.of_fail h)
     intro st2 hq
     obtain ⟨σ', h', hpost, hraw', hcap', hsz', -, -, -, hlive', hmov, -, -, hhq, hdf2⟩ := hq
     rw [hrdi] at hpost hraw'
@@ -560,8 +560,8 @@ theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
 /-- **The push**: from the key's entry (`PG`) to the next word (`H`), the `Vec` grown if full, the
 word's index pushed, or a stop entry (`grow_one`'s allocation failure). -/
 theorem push_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hgrow : GrowOneSmallFor pnGrowOneSym 2 2 rt Sc) (cj w : Nat) :
-    r.Reach S PG (PPG rt r cj w) fun st ↦ AtStop st ∨ r.In S H (PH rt r cj w) st := by
+    (hgrow : GrowOneSmallFail pnGrowOneSym 2 2 rt Sc) (cj w : Nat) :
+    r.Reach S PG (PPG rt r cj w) fun st ↦ PnStop st ∨ r.In S H (PH rt r cj w) st := by
   intro g st hA
   refine Eventually.bind (pg_step hr hS hSc hgrow hA) fun st1 h => ?_
   rcases h with h | ⟨g1, hA1⟩
