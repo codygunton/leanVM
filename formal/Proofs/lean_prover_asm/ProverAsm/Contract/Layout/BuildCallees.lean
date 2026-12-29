@@ -244,12 +244,10 @@ def PaddingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : T
       ∀ r ∈ tableRegions (keccakPaddingTables ++ keccakWindowsTables), ∀ i < r.2, ¬ σ.own (off r.1 i))
 
 /-- `Table::padding`'s return: at RDI a `Vec<F64>` of the table's padding row (`TableKind.padding`), its capacity its
-length, in a fresh heap block, the only new one; memory changed only in the result and the runtime's; the runtime is
-given no byte; the hole left alone. -/
+length, in a fresh heap block; memory changed only in the result and the runtime's; every live block kept. -/
 def PaddingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
     Prop :=
-  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
-    σ'.live = (ptr, 8 * kind.padding.size) :: σ.live ∧ m'.df = false ∧
+  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr kind.padding.size ∧ UsizeAt m'.dmem (reg m .rdi) kind.padding.size ∧
     Fresh S σ σ' m m' ptr (8 * kind.padding.size) ∧ KsAt m'.dmem ptr kind.padding.toList
 
@@ -257,6 +255,30 @@ def PaddingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : 
 def PaddingSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind)
     (PaddingPost rt S σ kind)
+
+/-- **`Table::padding`'s return, with what `PaddingPost` does not say** of the live blocks, of the runtime and of the
+hole: at RDI a `Vec<F64>` of the table's padding row (`TableKind.padding`), its capacity its
+length, in a fresh heap block, the only new one; memory changed only in the result and the runtime's; the runtime is
+given no byte; the hole left alone. -/
+def PaddingKeptPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
+    Prop :=
+  ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
+    σ'.live = (ptr, 8 * kind.padding.size) :: σ.live ∧ m'.df = false ∧
+    VecAt m'.dmem (reg m .rdi) ptr kind.padding.size ∧ UsizeAt m'.dmem (reg m .rdi) kind.padding.size ∧
+    Fresh S σ σ' m m' ptr (8 * kind.padding.size) ∧ KsAt m'.dmem ptr kind.padding.toList
+
+/-- **`Table::padding`'s contract with `PaddingKeptPost`**, each table's. -/
+def PaddingKeptSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind)
+    (PaddingKeptPost rt S σ kind)
+
+theorem PaddingKeptPost.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {kind : TableKind}
+    {m m' : MachineData} (h : PaddingKeptPost rt S σ kind m m') : PaddingPost rt S σ kind m m' := by
+  obtain ⟨σ', ptr, h1, -, -, h2, h3⟩ := h
+  exact ⟨σ', ptr, h1, fun b hb ↦ h2 ▸ List.mem_cons_of_mem _ hb, h3⟩
+
+theorem PaddingKeptSpec.spec [Host] {rt : Runtime} {S : Nat} (h : PaddingKeptSpec rt S) : PaddingSpec rt S :=
+  fun v kind hv σ m hm ↦ (h v kind hv σ m hm).mono fun _ hx ↦ hx.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩
 
 /-- A fill's arguments: the trace (its bytecode counts and `counts`, which the fill does not read but `TraceAt`
 states), the memory (its pages at `pages`, their `Vec`'s buffer `pagesBuf`), `gpow`, the program's instructions, the
@@ -315,6 +337,56 @@ def WindowsAt (d : DataMem) (o : BitVec 64) (ws : List (BitVec 64 × Nat)) : Pro
 def SelfAt (d : DataMem) (a : BitVec 64) : TableKind → Prop
   | .arith isXor => BytesAt d a [boolByte isXor]
   | _ => True
+
+/-- `Table::fill`'s entry state (RDI the table, RSI the `FillCtx`, RDX and RCX the windows' slice), with `S` bytes of
+stack, the direction flag clear, RSP `8` modulo `16`: the runtime at `σ`, the pool set up with the workers' scratches
+`sc` (`FillCtx::runs` dispatches), the thread's `tls_index` at `inTaskTlsIndexLabel` and its `IN_TASK` at
+`tb + addrOf inTaskDtpoffLabel` clear; the
+table's receiver; one window per committed column, each empty or of the height; the context and the windows'
+slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
+pool's, a scratch's, the GOT's, `IN_TASK`'s, `TABLES`' or its buffers'; the windows and `filled` pairwise apart, off the
+stack, none
+of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
+(`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills'
+read-only data, `Cell::UNWRITTEN`, the round
+constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the
+windows and `filled`, its buffers too (so apart from
+the environment the fill writes in its frame before it dispatches); no thread has panicked, and the counter is apart
+from the windows, `filled`, the read-only
+data, the vtables, `TABLES` and the scratches (`PanicFree`, `rd`: `ro` but the counter);
+the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's
+memory and the statics a dispatch reads apart from what the call writes (`SharedApart`). -/
+def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
+    (m : MachineData) : Prop :=
+  let ctx := reg m .rsi
+  let gt := addrOf gPowTablesLabel
+  let ws := a.regions ++ [(off ctx 96, 8)]
+  let vt := vtableRegions (dispatchVtables tableFillVtables ++ [(gPowInitVtableLabel, 40)])
+  let ro := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+    ProverAsm.Statement.TranscriptTier.rcSize), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (gt, 56)]
+  let rd := tableRegions (tableFillTables ++ unwrittenCellTables) ++ vt ++ [(ProverAsm.Statement.TranscriptTier.rcAddr,
+    ProverAsm.Statement.TranscriptTier.rcSize), (gt, 56)]
+  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧
+    ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧ SelfAt m.dmem (reg m .rdi) kind ∧
+    (reg m .rcx).toNat = kind.nCommittedColumns ∧ a.windows.length = kind.nCommittedColumns ∧
+    (∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height) ∧
+    FillCtxAt m.dmem ctx kind a ∧ WindowsAt m.dmem (reg m .rdx) a.windows ∧
+    (∀ d, (∀ p, a.reads p → d.get? p = m.dmem.get? p) →
+      FillCtxAt d ctx kind a ∧ WindowsAt d (reg m .rdx) a.windows) ∧
+    (∀ p, a.reads p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p ∧
+      ¬ (DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p) ∧
+      ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∧ ¬ InRange gt 56 p ∧
+      ¬ InRegions (gPowBlocks m.dmem) p) ∧
+    Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
+    TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
+    ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
+    GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
+    PanicFree S (ws ++ rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
 /-! ## The fills' jobs -/
 

@@ -95,7 +95,8 @@ theorem prog_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       Nat.mod_eq_of_lt p3.1]
 
 /-- **A leaf at the call of table `t`'s fill** that passes `fillOk`: its arguments, the `FillCtx`, `IN_TASK`. -/
-theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (ht : t < 6) {P : (Nat → BitVec 64) →
+theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hτ : TausFit a.layout) (ht : t < 6) {P : (Nat → BitVec 64) →
     MachineData → Prop}
     (hA : AtT cd m0 (cPd t) P g st) (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data)
     (h223 : g 223 = BitVec.ofNat 64 (kindOf t).padding.size) (h225 : g 225 = BitVec.ofNat 64 (kindOf t).padding.size)
@@ -173,7 +174,7 @@ theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
       rw [H.base.log, shl_fifty _ (hlog (by rw [← hsteps]; omega)), hsz, ← hsteps, BitVec.toNat_ofNat, Nat.mod_eq_of_lt
           hlt]
     · show (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (g (44 + t))).toNat = 2 ^ a.layout.taus.toList.getD t 0
-      have hs := h.shape.2.2.1 t ht
+      have hs := hτ t ht
       rw [taus_g h hB ht, shl_one _ hs, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hs)]
 
 /-! ## After the fill -/
@@ -296,7 +297,7 @@ theorem sg_fill (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **`fill`** (2076 to 2113). -/
 theorem fill_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hSf : Sf + 8 ≤ S)
+    (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
     (hfs : TableFill.FillsSpec rt Sf cell tb sc.off) (ht : t < 6)
     (hA : AtT cd m0 (cPd t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (RowS σ0 T sc m0 t (freed1 a))) g
     st)
@@ -327,7 +328,7 @@ theorem fill_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
       · exact hn.2 hx
   have R1 : RowS σ0 T sc m0 t (freed1 a) l ba bP σ g s.data :=
     ⟨R.prog, R.count, R.cap, R.len, R.ptr, R.own, ksAt_agree R.row fun i hi ↦ hrow _ (inR _ (by simpa using hi))⟩
-  have hrg := regs_of h ht hA H R.cap R.len C.hl.1 hrsp hrdi hk.2
+  have hrg := regs_of h hτ ht hA H R.cap R.len C.hl.1 hrsp hrdi hk.2
   have E := fill_entry h hSf ht H1 R1 hrg
   have hrsp1 := hrg.rsp
   have P1 := H1.past

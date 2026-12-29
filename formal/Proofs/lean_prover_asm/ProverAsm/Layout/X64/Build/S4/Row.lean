@@ -196,7 +196,7 @@ theorem count_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 
 /-- **`padding`** (2068 to 2076). -/
 theorem pad_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hpad : PaddingSpec rt Sr) (ht : t < 6)
+    (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cN t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
         (RowS σ0 T sc m0 t fr)) g' s) ∨

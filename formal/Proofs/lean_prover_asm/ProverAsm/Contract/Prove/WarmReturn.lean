@@ -54,7 +54,7 @@ theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb 
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2)
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
+    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hτ : TausFit a.layout)
     (hfills : FillsRun FailStop rt S cd T pool wp cell tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp cell tb sc a m cut.data) ∧
@@ -71,7 +71,7 @@ theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb 
     obtain ⟨k, hk⟩ := hf.memLen
     have := StopOk.failStop hf
     exact .inr ⟨hA.pc, ⟨σw, W⟩, nested_run (S2 := S2) hp hpR hpL hc.linear hpC hpM h hd hbud hS2 hSj hSd (by omega) hSm
-      hlin Lo hfree hcpy hcpyM hk hfills hA W⟩
+      hlin Lo hfree hcpy hcpyM hk hτ hfills hA W⟩
   · exact .inl hx
 
 /-- **The window at `rt`**, from the one with the hole owned. -/
@@ -122,6 +122,10 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
       ⟨m, Host.addrOf (cd + 118)⟩ := by
   have hf := stopFacts_of_run F.rows F.layout F.admitted hspan
   have hP := F.placed
+  have hτ : TausFit a.layout := by
+    have h := F.admitted
+    rw [F.layout] at h ⊢
+    exact tausFit_of_layoutOf h
   refine (build_nested (rt := holeRt rt m.dmem) (σ := withHole σ m.dmem) (a := (onFoot a m).mappedIn m.dmem) (S2 := S2)
     (Sm := Sm) (buildPre_hole F.eight F.buildPre)
     ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory⟩
@@ -129,7 +133,7 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (fun hT ↦ ⟨(F.places hT).start, (F.places hT).lines, (F.places hT).cells⟩) hp hpT hpJ hpA hc hpR hpL hpC hpM hpad
     (malloc_hole hmal) (calloc_hole hcal) (realloc_hole hre) (posix_memalign_hole hpos) (free_hole hfree) hms
     (tls_get_addr_hole htls) hplt (by rw [F.offEq]; exact drainSpec_hole hd) hbud hS2 hSd hSj hSm hlin (loneLib_hole Lo)
-    hcpy hcpyM (hfills _)).mono fun _ hx ↦ hx.imp_right fun ⟨h1, ⟨_, h2⟩, h3⟩ ↦
+    hcpy hcpyM hτ (hfills _)).mono fun _ hx ↦ hx.imp_right fun ⟨h1, ⟨_, h2⟩, h3⟩ ↦
       ⟨h1, window_unhole h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦
         ⟨h1, h2, h3.mono fun _ hx ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, buildPost_unhole h2, h3⟩⟩⟩
 

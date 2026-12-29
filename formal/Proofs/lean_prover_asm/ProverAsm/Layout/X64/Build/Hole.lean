@@ -252,11 +252,13 @@ end
 bytes gives the one with `BuildPost` at `rt`. -/
 theorem build_hole [Host] {rt : Runtime} {S : Nat} (hS : 8 ≤ S) {start stop : Int64} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc}
-    (h : ∀ d0 σ a, FragmentOrStop start stop (BuildPre (holeRt rt d0) S σ T pool wp cell tb sc loc a)
-      (BuildPostRt (holeRt rt d0) S σ T pool wp cell tb sc loc a)) (σ : RtState) (a : BuildArgs) :
+    (σ : RtState) (a : BuildArgs) (h : ∀ d0 σ' a', a'.layout = a.layout →
+      FragmentOrStop start stop (BuildPre (holeRt rt d0) S σ' T pool wp cell tb sc loc a')
+        (BuildPostRt (holeRt rt d0) S σ' T pool wp cell tb sc loc a')) :
     FragmentOrStop start stop (BuildPre rt S σ T pool wp cell tb sc loc a)
       (BuildPost rt S σ T pool wp cell tb sc loc a) := fun m hm ↦
-  (h m.dmem _ _ m (buildPre_hole hS hm)).mono fun _ hst ↦ hst.imp_left fun ⟨hpc, hq⟩ ↦ ⟨hpc, buildPost_unhole hq⟩
+  (h m.dmem _ (a.mappedIn m.dmem) rfl m (buildPre_hole hS hm)).mono fun _ hst ↦
+    hst.imp_left fun ⟨hpc, hq⟩ ↦ ⟨hpc, buildPost_unhole hq⟩
 
 end
 

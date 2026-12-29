@@ -296,7 +296,7 @@ theorem c580_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
       (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 (cL 0) (XL σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have h49 := start_taus h hB
-  have hs64 : stepsLog a < 64 := h.shape.2.2.1 LeanVM.Protocol.Verifier.opKeccak (by decide)
+  have hs64 : stepsLog a < 64 := h.shape.2.2.left
   refine edgeStep (A := c580) (B := cL 0) hp h hS8 (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl rfl rfl rfl
     w580_ok rfl gx580 rfl hA (fun _ h hc hf => cond580_ge hf.heightLt h49 (allOf_mem hc (List.contains_iff_mem.mp h)))
     (fun _ hx => ⟨fun _ => hx.2.1 _ (by simp [L1]) (by simp),

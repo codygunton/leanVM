@@ -135,13 +135,13 @@ theorem done_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
 /-- **A table**: its column count, its padding row, its fill. -/
 theorem table_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S)
-    (hpad : PaddingSpec rt Sp)
+    (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpec rt Sf cell tb sc.off) (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st) :
     Eventually (step1 Host.exe) (NextS Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)) st :=
   (count_step hp h (by omega) hnc ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
     (pad_step hp h hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
-      (fill_step hp h hSf hfs ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ done_step hp h hSr hfree ht hA)
+      (fill_step hp h hτ hSf hfs ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ done_step hp h hSr hfree ht hA)
         fun hx ↦ .done _ (.inr (.inr hx)))
       fun hx ↦ .done _ (.inr (.inr hx)))
     fun hx ↦ .done _ (.inr (.inr hx))
@@ -149,7 +149,7 @@ theorem table_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
 /-- **The tables from `t` on.** -/
 theorem loop_tables (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr) (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S)
-    (hpad : PaddingSpec rt Sp)
+    (hpad : PaddingKeptSpec rt Sp) (hτ : TausFit a.layout)
     (hfs : TableFill.FillsSpec rt Sf cell tb sc.off) : ∀ k t g st, t + k = 5 →
     AtT cd m0 (cH t) (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) (HeadS m0)) g st →
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 c2126 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 6 (freed1 a)
@@ -158,14 +158,14 @@ theorem loop_tables (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell 
   induction k with
   | zero =>
     intro t g st hk hA
-    refine (table_step hp h hSr hSf hfree hnc hSp hpad hfs (by omega) hA).mono fun _ hx ↦ ?_
+    refine (table_step hp h hSr hSf hfree hnc hSp hpad hτ hfs (by omega) hA).mono fun _ hx ↦ ?_
     rcases hx with ⟨h5, -⟩ | ⟨h5, hx⟩ | hx
     · omega
     · subst h5; exact .inl hx
     · exact .inr hx
   | succ k ih =>
     intro t g st hk hA
-    refine (table_step hp h hSr hSf hfree hnc hSp hpad hfs (by omega) hA).bind fun s hx ↦ ?_
+    refine (table_step hp h hSr hSf hfree hnc hSp hpad hτ hfs (by omega) hA).bind fun s hx ↦ ?_
     rcases hx with ⟨-, g', hx⟩ | ⟨h5, -⟩ | hx
     · exact ih (t + 1) g' s (by omega) hx
     · omega
@@ -179,10 +179,10 @@ theorem LinkP.model {n : Nat} (H : LinkP a n wins bP) : ModelAt a n wins (fillTa
 
 /-- **The tables' fills** (2009 to 2126): the back part's facts with the tables' columns, or a stop. -/
 theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sr)
-    (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingSpec rt Sp) (hfs : TableFill.FillsSpec rt Sf cell tb
+    (hnc : NCommittedSpec) (hSp : Sp + 8 ≤ S) (hpad : PaddingKeptSpec rt Sp) (hfs : TableFill.FillsSpec rt Sf cell tb
     sc.off) :
     FillsRun AtStop rt S cd T pool wp cell tb sc := by
-  intro Q σ0 a m0 st hκ h hx
+  intro Q σ0 a m0 st hκ hτ h hx
   have hS8 : 8 ≤ S := by omega
   have hmem : 0 < a.mem.len := by obtain ⟨κ, hκ⟩ := hκ; rw [hκ]; exact Nat.two_pow_pos κ
   rcases start_at h hS8 hmem hx with hx | ⟨g, hA⟩
@@ -199,7 +199,7 @@ theorem fills_run (hp : Placed code cd) (hSr : Sr + 8 ≤ S) (hSf : Sf + 8 ≤ S
   rcases hx with ⟨g, hA⟩ | hx
   swap
   · exact .done _ (.inl hx)
-  refine (loop_tables hp h hSr hSf hfree hnc hSp hpad hfs 5 0 g s rfl hA).mono fun s hx ↦ ?_
+  refine (loop_tables hp h hSr hSf hfree hnc hSp hpad hτ hfs 5 0 g s rfl hA).mono fun s hx ↦ ?_
   rcases hx with ⟨g, hA⟩ | hx
   swap
   · exact .inl hx

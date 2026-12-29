@@ -41,7 +41,8 @@ in `Stp`.
 -/
 def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) : Prop :=
-  ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
+  ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → TausFit a.layout →
+    BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
       At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
@@ -96,7 +97,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
     (hl : BuildLibs rt S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr") (hms : MemsetSpec Sr)
     (hcpy : MemcpySpec Sr)
     (hcpyM : MemcpySpec Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPre rt S σ0 T pool wp cell tb sc
-    proveBuildLoc a m0) :
+    proveBuildLoc a m0) (hτ : TausFit a.layout) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data)
           ⟨m0, Host.addrOf (cd + 118)⟩ := by
@@ -108,7 +109,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
         budget claim job drain linear
       hl.lone hl.alloc hl.free (.of_spec hl.reserve) (.of_spec hl.sort) hms (.of_spec hl.blockLanes)).bind fun s1
           ⟨Q, h1⟩ ↦ ?_
-    refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ h h1).bind fun s2 h2 ↦ ?_
+    refine (hl.fills Q σ0 a m0 s1 ⟨κ, hκ⟩ hτ h h1).bind fun s2 h2 ↦ ?_
     rcases h2 with h2 | ⟨g, h2⟩
     · exact .done _ (.inl h2)
     exact (back_run (Stp := AtStop) hc.main hc.memory hc.counters h hl.drain (by omega) drain lib copy hl.free hcpy
@@ -121,13 +122,15 @@ hole's unmapped bytes. -/
 theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
     (hl : ∀ d0, BuildLibs (holeRt rt d0) S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr")
     (hms : MemsetSpec Sr)
-    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (σ : RtState) (a : BuildArgs) :
+    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (σ : RtState) (a : BuildArgs)
+    (hτ : TausFit a.layout) :
     FragmentOrStop (Host.addrOf (cd + 118)) (Host.addrOf (cd + 2656)) (BuildPre rt S σ T pool wp cell tb sc
         proveBuildLoc a)
       (BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a) :=
-  build_hole (by have := hs.lib; omega)
-    (fun d0 _ _ _ hm ↦ (build_run (rt := holeRt rt d0) hc ⟨hs.lib, hs.sort, hs.copy, hs.budget, hs.claim, hs.drain,
-    hs.job, hs.linear⟩ (hl d0) hplt hms hcpy hcpyM hm).mono fun _ hx ↦ hx.symm) σ a
+  build_hole (by have := hs.lib; omega) σ a
+    (fun d0 _ _ ha _ hm ↦ (build_run (rt := holeRt rt d0) hc ⟨hs.lib, hs.sort, hs.copy, hs.budget, hs.claim, hs.drain,
+    hs.job, hs.linear⟩ (hl d0) hplt hms hcpy hcpyM hm (ha ▸ hτ)).mono
+      fun _ hx ↦ hx.symm)
 
 end
 

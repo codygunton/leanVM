@@ -505,12 +505,12 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
     {m m' : MachineData} (hpre : PaddingPre rt S σ kind m) (hS : Sc + j ≤ S) (hn : 0 < kind.padding.size)
     (hb : 8 * kind.padding.size < 2 ^ 63)
     (h : PadPost rt Sc j σ kind.padding.size (kind.padding.toList.flatMap K.toBytes) m m') :
-    PaddingPost rt S σ kind m m' := by
+    PaddingKeptPost rt S σ kind m m' := by
   obtain ⟨hrt, -, hdf, hom, ⟨hreg, -⟩, -⟩ := hpre
   obtain ⟨⟨hnw, -⟩, hown, hga⟩ := hreg _ List.mem_cons_self
   obtain ⟨m1, m2, hrdi1, hrsi1, hrsp1, hk1, hso1, hcal, hdf2, hp0, hk3, hso3, hu0, hu8, hu16, hrax, hdf', hsv,
     hrow⟩ := h
-  unfold PaddingPost
+  unfold PaddingKeptPost
   set n := kind.padding.size
   obtain ⟨σ', ⟨hrtp, halloc, hhole⟩, -⟩ := hcal
   have hN : (reg m1 .rdi).toNat * (reg m1 .rsi).toNat = 8 * n := by
@@ -588,7 +588,7 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
 theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Directive}
     (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S)
     (hn : 0 < n) {kind : TableKind} (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
-    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
+    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   intro m hpre
   have hrt := hpre.1
   obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self

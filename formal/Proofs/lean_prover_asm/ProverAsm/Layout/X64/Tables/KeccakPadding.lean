@@ -18,7 +18,7 @@ bytes below the entry's RSP (`F`). The proof runs its four walks (`KeccakWalks`)
 - `stageD`: `out` filled and the return (`wD`).
 
 `keccakPadding_spec` chains them around `calloc`'s contract; `paddingSpec` joins it to `callocPadding_spec`, giving
-`PaddingSpec`.
+`PaddingKeptSpec`.
 -/
 
 namespace ProverAsm.Layout.X64.Tables.Keccak
@@ -555,7 +555,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
 `calloc`'s and the frame's. -/
 theorem keccakPadding_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 512 ≤ S) (σ : RtState) :
-    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingPost rt S σ .keccak) := by
+    SpecOrStop (Host.addrOf k) (PaddingPre rt S σ .keccak) (PaddingKeptPost rt S σ .keccak) := by
   intro m hpre
   refine (keccakPadding_run hp hcal hS σ m hpre).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [padding_size]; decide)
@@ -577,7 +577,7 @@ of them `calloc`'s and the frame's. -/
 theorem paddingSpec [Host] {k1 k2 k3 k4 k5 : Nat} (h1 : Placed TablePadding3.code k1)
     (h2 : Placed TablePadding4.code k2) (h3 : Placed TablePadding2.code k3) (h4 : Placed TablePadding5.code k4)
     (h5 : Placed TablePadding.code k5) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 512 ≤ S) :
-    PaddingSpec rt S := by
+    PaddingKeptSpec rt S := by
   intro v kind hv σ
   by_cases hk : kind = .keccak
   · subst hk

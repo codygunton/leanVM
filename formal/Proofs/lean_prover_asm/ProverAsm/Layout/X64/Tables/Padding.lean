@@ -107,7 +107,7 @@ theorem entry_spec {code : List Directive} {k e o k3 n : Nat} {l lbl : Label} {b
     (hp : Placed code k) (he : code[e]? = some (.label l)) (heo : e = o) (hc : PadCode (k + o) k3 n lbl b0 b1 b2 b3)
     {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) (hn : 0 < n) {kind : TableKind}
     (hpad : kind.padding = Array.replicate n 0) (σ : RtState) :
-    SpecOrStop (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
+    SpecOrStop (Kraken.label! l) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   rw [hp.label he, heo]
   exact padding_spec hc hcal hS hn hpad σ
 
@@ -117,7 +117,7 @@ theorem callocPadding_spec {k1 k2 k3 k4 : Nat} (h1 : Placed TablePadding3.code k
     (h3 : Placed TablePadding2.code k3) (h4 : Placed TablePadding5.code k4) {rt : Runtime} {S Sc : Nat}
     (hcal : CallocSpec rt Sc) (hS : Sc + 16 ≤ S) :
     ∀ v kind, (v, kind) ∈ tableKinds → kind ≠ .keccak → ∀ σ,
-      SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
+      SpecOrStop (Kraken.label! v.padding) (PaddingPre rt S σ kind) (PaddingKeptPost rt S σ kind) := by
   intro v kind hv hk σ
   simp only [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables, List.zip_cons_cons, List.zip_nil_left,
     List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv
