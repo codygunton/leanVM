@@ -20,7 +20,6 @@ open ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Prove.EntryI
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
 
-open ProverX64V3Clmul.DispKit (SetupStop)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -36,11 +35,11 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Sr Ss Si off n : Nat} {σ0 : RtSt
 
 /-- **The build from its start (118) to `c1038` with no pool**, `n` threads detected: from the same start, or from a
 moved start with a pool, or a stop. -/
-theorem cold_1038 [∀ m, StopOk Stp (onFoot a m)] (hstop : ∀ e, SetupStop e → Stp e)
+theorem cold_1038 {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a m)] (hstop : ∀ e, Gs e → Stp e)
     (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
-    (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (Disp.PlAt tb off)) (hlt : n < 2 ^ 64)
+    (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (Disp.PlAt tb off) Gs) (hlt : n < 2 ^ 64)
     (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd : Nat} (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
     (h40 : 40 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S)
@@ -62,7 +61,7 @@ theorem cold_1038 [∀ m, StopOk Stp (onFoot a m)] (hstop : ∀ e, SetupStop e �
   · have h2 : 2 ≤ n := h2
     refine (d1_cold hp hpT F hreads hl hc hup h2 hlt h8 hSi hd h40 hSd hbud hA).bind fun e he ↦ ?_
     rcases he with he | ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, g, hB⟩
-    · exact .done _ (.inr (hstop e he.1))
+    · exact .done _ (.inr (hstop e he))
     · exact (s2_run (Stp := Stp) hp W.buildPre hSr hSs hmal hal hfree hres hsort hB).mono fun _ hx ↦
         hx.imp_left fun hx ↦ .inr ⟨h2, rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, hx⟩
   · exact .done _ (.inr hs)

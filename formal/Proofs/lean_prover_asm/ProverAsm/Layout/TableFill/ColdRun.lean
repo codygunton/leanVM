@@ -27,7 +27,7 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Layout ProverX64V3Clmul.Ru
     ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.FnSite (SiteC FnC FrW inRange_split)
 open ProverAsm.Model.Witness.Tables (runRows)
-open ProverX64V3Clmul.DispKit (SetupStop RunTo initOk jmpOk onceS callS)
+open ProverX64V3Clmul.DispKit (initOk jmpOk onceS callS)
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt keptRegs cold_site ColdEnd)
 
 @[expose] public section
@@ -135,9 +135,9 @@ section
 variable [Host] {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd) {k : Nat}
     (hC : C.Ok)
   (hp : Placed C.code k) {cuts : List Nat} {back s' : Nat} (hW : SetupWalk C cuts back s') {Si : Nat}
-  {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} (hup : PoolUpAt c.rt Si c.tb c.sc.off
-      Pl)
-  (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si + 8 ≤ c.S) (h8 : 8 ≤ Si)
+  {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
+  (hup : PoolUpAt c.rt Si c.tb c.sc.off Pl Gs)
+  (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si)
 include he K hN hC hp hW hup hPl hSi h8
 
 /-- **From the test of `POOL`, not set up, to the directive after it**, with the pool that the setup made; or to a stop
@@ -145,7 +145,7 @@ of the setup. -/
 theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hn : 2 ≤ n) :
-    Eventually (step1 Host.exe) (fun e ↦ SetupStop e ∨ (e.pc = Host.addrOf (k + s') ∧ ∃ σ' p wp m me, PoolMade c n Si Pl
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧ ∃ σ' p wp m me, PoolMade c n Si Pl
         σc σ' p wp m me ∧
       AtTest (C.from s') (c.warm n σ' p wp (c.offTask me)) F y σ' e)) st := by
   have h56 := hC.size
@@ -217,7 +217,7 @@ theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz +
     exact (N.live b).2 (gPowBlocks_live he.gTables.2 b hb)
   · rw [hgb] at hb
     exact (he.src q (.inr (.inr (.inr (.inl hb))))).1.off.2.2 0 (by omega) (.inr hq)
-  rcases he0 with ⟨hs, -⟩ | ⟨hpc2, m, σ', p, wp, E⟩
+  rcases he0 with hs | ⟨hpc2, m, σ', p, wp, E⟩
   · exact .inl hs
   refine .inr ⟨hpc2, σ', p, wp, m, e.data, ?_⟩
   obtain ⟨iq, iq'⟩ := insert_get (d := e.data.dmem) (a := c.it) (v := 0)
@@ -320,7 +320,7 @@ theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 
     (A : AtHead C k c F y σc st) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
         st.data) ∨
-      Stp st ∨ SetupStop st) st := by
+      Stp st ∨ Gs st) st := by
   refine (fn_head he hN hC hp hF A).bind fun s1 ⟨T1, hpc⟩ ↦ ?_
   have hth : threadsOf c.cold c.T = n := by rw [K.cold]; rfl
   rw [hth, Nat.mod_eq_of_lt K.lt] at hpc

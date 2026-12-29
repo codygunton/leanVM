@@ -27,7 +27,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.X64.Build.T
 open ProverAsm.Runtime.X64.DispSite (cold_site ColdEnd PoolUpAt keptRegs)
-open ProverX64V3Clmul.DispKit (SetupStop RunTo initOk jmpOk onceS callS)
+open ProverX64V3Clmul.DispKit (initOk jmpOk onceS callS)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 set_option Elab.async false
@@ -135,8 +135,9 @@ variable [Host] {rt : Runtime} {S Si off n k : Nat} {σ0 σ : RtState} {pool wp 
 /-- **The build's first dispatch**, from its test of `POOL`: to a stop inside the setup, or past the test with a pool.
 The memory at
 the test and the memory at the setup's call are two states of the run; `ColdEnd` relates them. -/
-theorem cold_pool (hp : Placed code k) {s back s' : Nat} (hok : coldOk s back s' = true) (hup : PoolUpAt rt Si tb off
-    (PlAt tb off))
+theorem cold_pool {Gs : MachineState → Prop} (hp : Placed code k) {s back s' : Nat} (hok : coldOk s back s' = true)
+    (hup : PoolUpAt rt Si tb off
+    (PlAt tb off) Gs)
     (hl : ImageLink proveImage tb) (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hn : 2 ≤ n)
         (hlt : n < 2 ^ 64)
@@ -144,7 +145,7 @@ theorem cold_pool (hp : Placed code k) {s back s' : Nat} (hok : coldOk s back s'
     (P : PastLAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0
       (coldScratch tb off line).lines [] (fun _ ↦ False) σ st.data)
     (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = rspOf m0) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun e ↦ (SetupStop e ∧ RunTo Host.exe st e) ∨ (e.pc = Host.addrOf (k + s') ∧
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
       ∃ m σ' p wp', ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) st.data m e.data σ' p wp')) st := by
   have hS8 : 8 ≤ S := by omega
   have Pa := P.toPast h

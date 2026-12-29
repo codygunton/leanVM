@@ -28,7 +28,7 @@ with one. -/
 theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf Sp : Nat}
     (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (hSf : Sf + 8 ≤ c.S) (hSp : Sp + 8 ≤ c.S)
     (hnc : NCommittedSpec) (hpad : PaddingKeptSpec c.rt Sp)
-    (hcf : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off))
+    (hcf : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off) c.Stp)
     (hfs : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off) : c.ColdEnd9 := by
   rintro h2 s e ⟨g, hQ, J⟩
   have C : S4.ColdIn c.rt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a c.n c.pool c.wp0 c.line c.m0 :=
@@ -46,7 +46,7 @@ theorem Cx.Env.coldEnd9 [Host] {c : Cx} {Sr Sd S2 Sm kt kj kR kL kLin kc km Sf S
       E.drainS E.sr E.sm E.free E.memcpy E.memcpyM hκ hA).mono fun st hx ↦ hx.imp_right fun ⟨h5, h6, h7⟩ ↦
         ⟨h5, rt₀, σn, c.n, p, wp, sc, _, m1, ⟨h3, h4, ho, ⟨_, .inr rfl⟩, W.buildPre⟩, h6, h7⟩
   · exact .done _ (.inl hx)
-  · exact .done _ (.inl (E.setupStop _ hx))
+  · exact .done _ (.inl hx)
 
 end
 

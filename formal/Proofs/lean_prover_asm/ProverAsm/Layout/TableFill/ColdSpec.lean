@@ -18,7 +18,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.State
     ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove.EntryImage ProverAsm.Layout.FnSite
 open ProverAsm.Model.Witness.Tables (TableKind)
-open ProverX64V3Clmul.DispKit (SetupStop)
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
 
 @[expose] public section
@@ -26,21 +25,22 @@ open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
 /-- **One table's contract in a process with no pool**, `n` threads detected: the fill `v` of the table `kind` returns
 with `ColdPost`, or it ends at a
 stop of `Stp`, which holds every stop entry unless the trace rows' instructions are their tables' (`FillStop`), or at a
-stop of the pool's setup. -/
+stop `Gs` of the pool's setup. -/
 def ColdClauseS [Host] (rt : Runtime) (S Si : Nat) (cell tb : BitVec 64) (off : Nat)
-    (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (v : Kraken.Label)
+    (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (Gs : MachineState → Prop)
+    (v : Kraken.Label)
     (kind : TableKind) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a n Stp, sc.off = off → FillStop a.trace a.prog Stp → ∀ m,
     Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, some n⟩ → ColdFill ⟨rt, S, σ, T, pool, wp, cell, tb, sc,
         kind, a, m, some n⟩ n →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ColdPost ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, some n⟩ n Si Pl st.data) ∨ Stp st ∨
-          SetupStop st) ⟨m, Kraken.label! v⟩
+          Gs st) ⟨m, Kraken.label! v⟩
 
 /-- Every table's contract in a process with no pool. -/
 def ColdFillsSpecS [Host] (rt : Runtime) (S Si : Nat) (cell tb : BitVec 64) (off : Nat)
-    (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) : Prop :=
-  ∀ v kind, (v, kind) ∈ tableKinds → ColdClauseS rt S Si cell tb off Pl v.fill kind
+    (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (Gs : MachineState → Prop) : Prop :=
+  ∀ v kind, (v, kind) ∈ tableKinds → ColdClauseS rt S Si cell tb off Pl Gs v.fill kind
 
 end
 
@@ -63,9 +63,9 @@ variable [Host]
 theorem cold_of_head {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
     {k : Nat} (hC : C.Ok)
     (hp : Placed C.code k) {cuts : List Nat} {back s' : Nat} (hW : SetupWalk C cuts back s') {Si : Nat}
-    {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} (hup : PoolUpAt c.rt Si c.tb
-    c.sc.off Pl)
-    (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si + 8 ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
+    {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
+    (hup : PoolUpAt c.rt Si c.tb c.sc.off Pl Gs)
+    (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
     (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
@@ -73,21 +73,21 @@ theorem cold_of_head {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill
       ⟨c.m0, Host.addrOf k⟩) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
         st.data) ∨
-      Stp st ∨ SetupStop st) ⟨c.m0, Host.addrOf k⟩ := by
+      Stp st ∨ Gs st) ⟨c.m0, Host.addrOf k⟩ := by
   obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
   exact hA.bind fun st ⟨_, _, A⟩ ↦ (cold_run he K hN hC hp hW hup hPl hSi h8 rfl hst' hso hbud hmem hD hdr A).mono
     fun _ h ↦ h.imp_right (·.imp_left (hle _))
 
 variable {rt : Runtime} {S Sr Sd Si k : Nat} {cell tb : BitVec 64} {off : Nat}
-  {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop}
+  {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
 
 /-- **`SET`'s fill in a process with no pool.** -/
 theorem Set.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill.code k) (hSr : Sr + Set.O.fsz ≤ S)
     (hSd : Set.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Set.O.fsz + Si + 8 ≤ S) (h8 : 8 ≤ Si) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hSi : Set.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .set)
     (hdr : DrainSpecMachine rt Sd cell off)
-    (hup : PoolUpAt rt Si tb off Pl) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl setVtable.fill
+    (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs setVtable.fill
     .set := by
   intro σ T pool wp sc a n Stp hoff hst m he K
   have hl : Kraken.label! setVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -99,11 +99,12 @@ theorem Set.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill.code k) (h
 /-- **`DEREF`'s fill in a process with no pool.** -/
 theorem Deref.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill2.code k) (hSr : Sr + Deref.O.fsz ≤ S)
     (hSd : Deref.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Deref.O.fsz + Si + 8 ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Deref.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .deref)
     (hdr : DrainSpecMachine rt Sd cell off)
-    (hup : PoolUpAt rt Si tb off Pl) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl derefVtable.fill
+    (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
+        derefVtable.fill
     .deref := by
   intro σ T pool wp sc a n Stp hoff hst m he K
   have hl : Kraken.label! derefVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -115,11 +116,12 @@ theorem Deref.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill2.code k)
 /-- **`JUMP`'s fill in a process with no pool.** -/
 theorem Jump.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill3.code k) (hSr : Sr + Jump.O.fsz ≤ S)
     (hSd : Jump.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Jump.O.fsz + Si + 8 ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Jump.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .jump)
     (hdr : DrainSpecMachine rt Sd cell off)
-    (hup : PoolUpAt rt Si tb off Pl) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl jumpVtable.fill
+    (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
+        jumpVtable.fill
     .jump := by
   intro σ T pool wp sc a n Stp hoff hst m he K
   have hl : Kraken.label! jumpVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -131,11 +133,12 @@ theorem Jump.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill3.code k) 
 /-- **`XOR` and `MUL`'s fill in a process with no pool.** -/
 theorem Arith.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill5.code k) (hSr : Sr + 8176 ≤ S)
     (hSd : 8176 + Sd + drainFrame ≤ S)
-    (hSi : 8176 + Si + 8 ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : 8176 + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
     (hdr : DrainSpecMachine rt Sd cell off)
-    (hup : PoolUpAt rt Si tb off Pl) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl arithVtable.fill
+    (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
+        arithVtable.fill
     (.arith x) := by
   intro σ T pool wp sc a n Stp hoff hst m he K
   have hl : Kraken.label! arithVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -150,11 +153,12 @@ theorem Arith.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill5.code k)
 /-- **`KECCAK`'s fill in a process with no pool.** -/
 theorem Keccak.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill4.code k) (hSr : Sr + Keccak.O.fsz ≤ S)
     (hSd : Keccak.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Keccak.O.fsz + Si + 8 ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Keccak.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .keccak)
     (hdr : DrainSpecMachine rt Sd cell off)
-    (hup : PoolUpAt rt Si tb off Pl) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl keccakVtable.fill
+    (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
+        keccakVtable.fill
     .keccak := by
   intro σ T pool wp sc a n Stp hoff hst m he K
   have hl : Kraken.label! keccakVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -183,11 +187,11 @@ theorem cold_fills_spec {kS kD kJ kK kA tS tD tJ tA kC kI kF : Nat}
     (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
     (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak)
-    (hSi : 72464 + Si + 8 ≤ S) (h8 : 8 ≤ Si) (hup : PoolUpAt rt Si tb off Pl) (hPl : PlaceOk tb off Pl) :
-    ColdFillsSpecS rt S Si cell tb off Pl := by
+    (hSi : 72464 + Si ≤ S) (h8 : 8 ≤ Si) (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) :
+    ColdFillsSpecS rt S Si cell tb off Pl Gs := by
   have leR : ∀ {n}, n ≤ 72464 → Sr + n ≤ S := fun hn => Nat.le_trans (Nat.add_le_add_left hn Sr) hSr
   have leD : ∀ {n}, n ≤ 72464 → n + Sd + drainFrame ≤ S := fun hn => by omega
-  have leI : ∀ {n}, n ≤ 72464 → n + Si + 8 ≤ S := fun hn => by omega
+  have leI : ∀ {n}, n ≤ 72464 → n + Si ≤ S := fun hn => by omega
   intro v kind hk
   simp only [tableKinds, tableVtables, ProverAsm.Model.Witness.Tables.tables, List.zip_cons_cons, List.zip_nil_right,
     List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hk

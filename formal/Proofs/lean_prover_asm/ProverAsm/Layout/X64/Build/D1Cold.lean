@@ -28,7 +28,6 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt keptRegs)
 open ProverAsm.Layout.X64.Build.Disp (PlAt cold_pool coldOk1)
 open ProverAsm.Commit.X64.Keep (FreshK)
-open ProverX64V3Clmul.DispKit (SetupStop RunTo)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 open D1
@@ -203,17 +202,18 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
 
 /-- **D1 with no pool**: from the test of `POOL` (230), with more than `4096` words, to a stop inside the setup or to
 `split_stack`'s start (339) from a moved start. -/
-theorem d1_cold (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+theorem d1_cold {Gs : MachineState → Prop} (hp : Placed code k)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
-    (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (PlAt tb off)) (h2 : 2 ≤ n)
+    (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs) (h2 : 2 ≤ n)
     (hlt : n < 2 ^ 64)
     (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd : Nat} (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
     (h40 : 40 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hA : AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 cP
       (PD rt S σ0 n k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun e ↦ (SetupStop e ∧ RunTo Host.exe st e) ∨
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨
       MovedAt S σ0 tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
           ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339
         (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g

@@ -30,7 +30,7 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ : RtState} {tb : BitVec
 
 omit [Host] in
 /-- The stacks of the fills' claims, `B` the library's budget: the KECCAK claim's is the largest. -/
-private theorem fill_claims {B Sd : Nat} (h : B + 51608 ≤ Sd) (hs : 51888 ≤ Sd) :
+theorem fill_claims {B Sd : Nat} (h : B + 51608 ≤ Sd) (hs : 51888 ≤ Sd) :
     FillTramp.Set.O.fsz + 56 + B + 16 ≤ Sd ∧ FillTramp.Deref.O.fsz + 56 + B + 16 ≤ Sd ∧
       FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + B + 16 ≤ Sd ∧ FillTramp.Arith.O.fsz + 56 + B +
           16 ≤ Sd ∧

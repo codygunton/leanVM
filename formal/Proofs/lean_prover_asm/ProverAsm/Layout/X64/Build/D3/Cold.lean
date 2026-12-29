@@ -22,7 +22,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.Disp ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt)
-open ProverX64V3Clmul.DispKit (SetupStop RunTo)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 set_option Elab.async false
@@ -75,10 +74,10 @@ variable [Host] {rt : Runtime} {S Si off n : Nat} {σ0 : RtState} {pool wp cell 
 /-- **D3 with no pool**: from S3's end (1856) to S4's start (2009) with no pool, or to a stop where the allocator
 fails; or to a stop
 inside the setup, or past the test of `POOL` (1895) with a pool. -/
-theorem d3_cold (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
+theorem d3_cold {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off))
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
         (hl : ImageLink proveImage tb)
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hL : a.LanesHeld)
@@ -88,30 +87,27 @@ theorem d3_cold (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
         (Lo : LoneLib rt tb)
     (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨
-      (SetupStop e ∧ RunTo Host.exe s e) ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
+      Gs e ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
   have F : From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s := ⟨hA, hR, hV, h3⟩
-  refine (ProverX64V3Clmul.DispKit.eventually_runTo (Eventually.bind
-      (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3)
-    (q := fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨ SetupStop e ∨
-      Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) fun d hd ↦ ?_)).mono
-    fun e ⟨he, hr⟩ ↦ he.imp_right fun he ↦ he.imp_right fun he ↦ he.imp_left fun he ↦ ⟨he, hr⟩
+  refine (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3).bind fun d hd ↦ ?_
   rcases hd with hx | ⟨σ1, l1, E⟩ | ⟨-, hT⟩
   · exact .done _ (.inl hx)
   · exact .done _ (.inr (.inl ⟨L, σ, σ1, l1, F, E⟩))
   · obtain ⟨hpc, hn, perf, eff, -, H, P, -⟩ := id hT
     refine (cold_pool hp coldOk3 hup hl hi hc h hn hlt h8 hSi P hpc H.rsp (H.df.trans h3.df)).mono fun e he ↦ ?_
     rcases he with he | ⟨hpc', m, σ', p, wp', E⟩
-    · exact .inr (.inr (.inl he.1))
+    · exact .inr (.inr (.inl he))
     · exact .inr (.inr (.inr ⟨hpc', d, L, σ, m, σ', p, wp', F, hT, E⟩))
 
 /-- **The build with no pool from S2's end (1038)**: to S4's start (2009) with still no pool, or to a stop in `Stp` or
 inside the setup, or
 past the test of `POOL` of the pad tail (`Cold2`) or of `run` (`Cold3`) with a pool. -/
-theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL kLin S'' Sd : Nat} (hp : Placed code cd)
+theorem cold_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL kLin S'' Sd
+    : Nat} (hp : Placed code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off))
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
         (hl : ImageLink proveImage tb)
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hL : a.LanesHeld)
@@ -124,14 +120,9 @@ theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL k
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g s) :
     Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ (∃ g s, Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e) ∨
-      (SetupStop e ∧ RunTo Host.exe s e) ∨ D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨
+      Gs e ∨ D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨
       ∃ g s, Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
-  refine (ProverX64V3Clmul.DispKit.eventually_runTo (Eventually.bind
-      (D2.d2_cold hp hup hl hi hc h hlt h8 hSi hSr hms hA)
-    (q := fun e ↦ Stp e ∨ (∃ g s, Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e) ∨ SetupStop e ∨
-      D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨
-      ∃ g s, Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e)
-    fun e1 h1 ↦ ?_)).mono fun e ⟨he, hr⟩ ↦ he.imp_right fun he ↦ he.imp_right fun he ↦ he.imp_left fun he ↦ ⟨he, hr⟩
+  refine (D2.d2_cold hp hup hl hi hc h hlt h8 hSi hSr hms hA).bind fun e1 h1 ↦ ?_
   rcases h1 with ⟨_, h1⟩ | h1 | h1
   · refine Eventually.bind (s3_run (Stp := Stp) hp h hSr hbl h1) fun e2 h2 ↦ ?_
     rcases h2 with ⟨_, h2⟩ | h2
@@ -139,10 +130,10 @@ theorem cold_2009 {Stp : MachineState → Prop} [hst : StopOk Stp a] {Sr kR kL k
       rcases he with he | he | he | he
       · exact .inl (hst.fail _ he)
       · exact .inr (.inl ⟨_, _, he⟩)
-      · exact .inr (.inr (.inl he.1))
+      · exact .inr (.inr (.inl he))
       · exact .inr (.inr (.inr (.inr ⟨_, _, he⟩)))
     · exact .done _ (.inl h2)
-  · exact .done _ (.inr (.inr (.inl h1.1)))
+  · exact .done _ (.inr (.inr (.inl h1)))
   · exact .done _ (.inr (.inr (.inr (.inl h1))))
 
 end

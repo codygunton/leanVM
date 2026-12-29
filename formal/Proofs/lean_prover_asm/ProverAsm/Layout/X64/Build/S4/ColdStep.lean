@@ -32,7 +32,6 @@ open ProverAsm.Layout.TableFill (ColdFill PoolMade insert_get)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3 ProverAsm.Layout.X64.Build.Disp
     ProverAsm.Layout.X64.Build.Back
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
-open ProverX64V3Clmul.DispKit (SetupStop)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -294,8 +293,8 @@ end
 section
 variable {Stp : MachineState → Prop} {Sr Sp : Nat} (hp : Placed code cd)
   (C : ColdIn rt S σ0 tb off prog img steps a n pool wp0 line0 m0) (hst : StopOk Stp (onFoot a m0)) (hSf : Sf + 8 ≤ S)
-  (hτ : TausFit a.layout) (hmem : 0 < a.mem.len)
-  (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off Pl)
+  (hτ : TausFit a.layout) (hmem : 0 < a.mem.len) {Gs : MachineState → Prop}
+  (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off Pl Gs)
   (hPl : ∀ σ' line T p wp d, Pl σ' line T p wp d →
     PoolPlaced σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d)
 include hp C hst hSf hτ hmem hcf hPl
@@ -311,7 +310,7 @@ theorem ColdIn.fill_step (ht : t < 6)
         (DoneS σ0 1 (coldScratch tb off line0) m0 t (freed1 a))) g' s) ∨
       (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 (cFl t)
         (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 (t + 1) []
-          (DoneS σn n sc m1 t [])) g' s) ∨ Stp s ∨ SetupStop s) st := by
+          (DoneS σn n sc m1 t [])) g' s) ∨ Stp s ∨ Gs s) st := by
   have h := C.start.buildPre
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
   refine fill_walk hp h hτ C.start.eight ht hA fun wins bP l ba σ lf s A ↦ ?_
@@ -325,7 +324,7 @@ theorem ColdIn.fill_step (ht : t < 6)
       (fa4 (onFoot a m0) (winsB (onFoot a m0) wins) t m0 g s.data.dmem) n Stp rfl ⟨hst.panic.imp_left (·.ops)⟩ m hm.1
           hm.2
   rw [← hf (·.fill)] at hsp
-  refine call_leafS (Stp := fun s ↦ Stp s ∨ SetupStop s) A.pc hsp
+  refine call_leafS (Stp := fun s ↦ Stp s ∨ Gs s) A.pc hsp
     ⟨fill_entry h hSf ht A.sg A.row A.regs, C.fill hSf ht A.sg A.regs A.row⟩ (fun st2 h1 h2 hQ ↦ .done _ ?_)
     fun _ h ↦ .done _ (.inr (.inr h))
   rcases hQ with ⟨hr, hQ⟩ | ⟨σ1, σ', p, wp, m, me, M, hQ⟩
@@ -364,8 +363,8 @@ theorem moved_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
   · subst h5
     exact .done _ (.inl hx)
 
-variable (hmem : 0 < a.mem.len)
-  (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off Pl)
+variable (hmem : 0 < a.mem.len) {Gs : MachineState → Prop}
+  (hcf : TableFill.ColdFillsSpecS rt Sf Si (tb + addrOf workerIdDtpoffLabel) tb off Pl Gs)
   (hPl : ∀ σ' line T p wp d, Pl σ' line T p wp d →
     PoolPlaced σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d)
 include hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hPl
@@ -378,7 +377,7 @@ theorem ColdIn.table_step (ht : t < 6)
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 t (freed1 a) s) ∨
       (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦
         NextS none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 t [] s) ∨
-      Stp s ∨ SetupStop s) st := by
+      Stp s ∨ Gs s) st := by
   have h := C.start.buildPre
   refine (count_step hp h C.start.eight hnc ht hA).bind fun _ ⟨_, hA⟩ ↦
     (pad_step hp h hst.fail hSp hpad ht hA).bind fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦
@@ -399,7 +398,7 @@ theorem ColdIn.loop_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf worker
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 6 (freed1 a) noS) g' s) ∨
       (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0 fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 c2126
         (PS4 none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g'
-        s) ∨ Stp s ∨ SetupStop s) st := by
+        s) ∨ Stp s ∨ Gs s) st := by
   intro k
   induction k with
   | zero =>
@@ -429,7 +428,7 @@ theorem ColdIn.fills (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
       (onFoot a m0) cd tb m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ (∃ line, MovedAt S σ0 tb off prog img steps a.freeLanes n line m0
       fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 c2126 (BackF Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc
-        (onFoot a.freeLanes m1) cd tb m1 (fun _ b ↦ b) []) g' s) ∨ Stp s ∨ SetupStop s) st := by
+        (onFoot a.freeLanes m1) cd tb m1 (fun _ b ↦ b) []) g' s) ∨ Stp s ∨ Gs s) st := by
   have h := C.start.buildPre
   have hS8 := C.start.eight
   rcases start_at h hL hS8 hmem hx with hx | ⟨g, hA⟩

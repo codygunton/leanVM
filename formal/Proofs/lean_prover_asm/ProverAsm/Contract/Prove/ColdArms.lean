@@ -24,7 +24,6 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3
     ProverAsm.Layout.X64.Build.Back
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
-open ProverX64V3Clmul.DispKit (SetupStop)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
 set_option Elab.async false
@@ -40,13 +39,12 @@ structure Cx.Env [Host] (c : Cx) (Sr Sd S2 Sm kt kj kR kL kLin kc km : Nat) : Pr
   reads : RegionsApart (imageList c.tb) (buildReads proveBuildLoc c.m0)
   offFrame : ImageOffFrame c.S c.tb c.m0
   cold : ColdAt proveImage c.rt c.σ0 c.tb c.off c.line c.m0
-  up : PoolUpAt c.rt c.Si c.tb c.off (Disp.PlAt c.tb c.off)
+  up : PoolUpAt c.rt c.Si c.tb c.off (Disp.PlAt c.tb c.off) c.Stp
   held : c.a.LanesHeld
   threads : c.n < 2 ^ 64
   memLen : ∃ κ, c.a.mem.len = 2 ^ κ
   taus : TausFit c.a.layout
   stopOk : ∀ i, StopOk c.Stp { c.a with inputs := i }
-  setupStop : ∀ e, SetupStop e → c.Stp e
   si8 : 8 ≤ c.Si
   si : c.Si + 8 ≤ c.S
   sr : Sr + 8 ≤ c.S
@@ -131,7 +129,7 @@ theorem Cx.Env.coldArm : c.ColdArm := by
   rcases h1 with ⟨_, h1⟩ | h1 | h1
   · exact (s3_run (Stp := c.Stp) E.code.main h E.sr E.blockLanes h1).mono fun s2 h2 ↦ h2.elim (fun h2 ↦ .inr
       (.inl h2)) .inl
-  · exact .done _ (.inl (E.setupStop _ h1.1))
+  · exact .done _ (.inl h1)
   · exact .done _ (.inr (.inr h1))
 
 /-- **From 1069 with the pool that D2 set up.** -/
@@ -168,7 +166,7 @@ theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) : Eventually (step
       ⟨L, σ, σ1, l1, F.1, F.2.1, F.2.2.1, F.2.2.2, En⟩
     exact .done _ ((lanes_at (Stp := c.Stp) h E.held (by omega) hmem hW (.inr ⟨g, s, hQ, J⟩)).imp_right fun ⟨h1, h2⟩ ↦
       ⟨h1, h2, .inl ⟨g, hQ, J⟩⟩)
-  · exact .done _ (.inl (E.setupStop _ he.1))
+  · exact .done _ (.inl he)
   · obtain ⟨-, hn, perf, eff, hTT, H, P, -⟩ := hT
     obtain ⟨m1, N, W, -⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (P.toPast h) En hn (by omega) hsi
     refine (D3.d3_warm E.code.main E.code.run E.code.lanes E.code.linear N rfl h E.held F hTT H hpc E.drain E.budget

@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Runtime.DispKit.InitCall
-public import ProverX64V3Clmul.Runtime.SetupStop
 public import ProverAsm.Contract.Prove.ColdPool
 import ProverAsm.Contract.Prove.ReadyState
 import ProverAsm.Commit.X64.Keep.PubFlag
@@ -14,8 +13,8 @@ test.
 `cold_site`: from the test, for any code and any frame, to a stop inside the setup or to that instruction, with the pool
 that the setup made.
 
-- `PoolUpAt`: what a call of the setup gives, with `Pl` for what more a reader of the pool wants of its place.
-`poolUpAt_of` gives it with nothing more;
+- `PoolUpAt`: what a call of the setup gives, with `Pl` for what more a reader of the pool wants of its place, and `Gs`
+for the stops inside it. `Layout/X64/Build/Disp/PoolPlace.lean` proves it;
 - `SetUp.at_same`: `SetUp` at a later state with the same memory and the same callee-saved registers.
 -/
 
@@ -24,7 +23,7 @@ namespace ProverAsm.Runtime.X64.DispSite
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
-open ProverX64V3Clmul.DispKit (SetupStop RunTo AtSetupCall initOk jmpOk onceS init_step eventually_runTo)
+open ProverX64V3Clmul.DispKit (AtSetupCall initOk jmpOk onceS init_step)
 
 set_option Elab.async false
 
@@ -36,9 +35,9 @@ def keptRegs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 /-- **The setup of `POOL`, at its entry**: in a process with no pool, with `T ≥ 2` threads detected, it returns with a
 pool that is
 ready, its place as `Pl` says (the runtime, the dispatcher's line, the threads, the pool, the workers' array, the
-memory), or it stops inside. -/
+memory), or it stops in `Gs`. -/
 def PoolUpAt [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat)
-    (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) : Prop :=
+    (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (Gs : MachineState → Prop) : Prop :=
   ∀ σ line T m,
     2 ≤ T → T < 2 ^ 64 → ImageLink proveImage tb → ColdAt proveImage rt σ tb off line m →
     SetupStack proveImage Si σ tb line m → TopologyAt T m.dmem →
@@ -47,7 +46,7 @@ def PoolUpAt [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat)
     Eventually (step1 Host.exe) (fun e =>
       (e.pc = retOf m ∧ rspOf e.data = rspOf m + 8#64 ∧ e.data.df = false ∧ ∃ σ' p wp,
         SetUp proveImage rt Si σ σ' tb off line T p wp m e.data ∧ Pl σ' line T p wp e.data.dmem) ∨
-      (SetupStop e ∧ RunTo Host.exe ⟨m, Kraken.label! poolInitLabel⟩ e))
+      Gs e)
       ⟨m, Kraken.label! poolInitLabel⟩
 
 /-- **The state after the setup**, `st` at the instruction after the test, from the state `d` at the test, RSP `F`. The
@@ -93,17 +92,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.SetUp.at_same (su : SetUp I r
 end
 
 section
-variable [Host] {rt : Runtime} {Si off : Nat} {tb : BitVec 64}
-
-/-- **The setup's contract gives `PoolUpAt`** with nothing more said of the pool's place. -/
-theorem poolUpAt_of (hdk : DfKept) (hspec : PoolInitSpec rt Si tb off) : PoolUpAt rt Si tb off fun _ _ _ _ _ _ ↦
-    True := by
-  intro σ line T m h2 hT hl hc hs ht _ _
-  refine (eventually_runTo (Eventually.dfKept hdk (pool_setup hspec hl setup_sub_prove σ h2 hT m ⟨hc, hs, ht⟩))).mono
-    fun st ⟨⟨h, hd⟩, hr⟩ ↦ ?_
-  rcases h with ⟨hpc, hsp, σ', p, wp, su⟩ | h
-  · exact .inl ⟨hpc, hsp, hd.trans hs.df, σ', p, wp, su, trivial⟩
-  · exact .inr ⟨⟨h, poolInitLabel, List.mem_cons_of_mem _ List.mem_cons_self, m, hr⟩, hr⟩
+variable [Host] {rt : Runtime} {Si off : Nat} {tb : BitVec 64} {Gs : MachineState → Prop}
 
 /-- **A dispatch that finds no pool**, from its test of `POOL` at `s`: to a stop inside the setup, or, with the pool
 that the setup
@@ -115,7 +104,7 @@ theorem cold_site {code : List Directive} {k : Nat} (hp : NativeRustcX64.Placed 
     (hw : run code jt cuts s (onceS (N + 16)) = some lv) (hok : initOk poolInitLabel keptRegs back lv = true)
     (hw' : run code jt cuts' back (ProverX64V3Clmul.DispKit.callS (N + 16)) = some lv') (hok' : jmpOk s' keptRegs lv'
         = true)
-    {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} (hup : PoolUpAt rt Si tb off Pl)
+    {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} (hup : PoolUpAt rt Si tb off Pl Gs)
     {T : Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) (hl : ImageLink proveImage tb) {σ : RtState} {line : BitVec 64 × Nat}
     {F : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = F)
     (hdf : st.data.df = false) (hc : ColdAt proveImage rt σ tb off line st.data) (ht : TopologyAt T st.data.dmem)
@@ -125,7 +114,7 @@ theorem cold_site {code : List Directive} {k : Nat} (hp : NativeRustcX64.Placed 
     (hstk : ∀ m, rspOf m = F - 8#64 → m.df = false → Kept st.data.dmem m.dmem → SetupStack proveImage Si σ tb line m)
     (hlive : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ σ.live)
     (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks st.data.dmem) q) :
-    Eventually (step1 Host.exe) (fun e ↦ (SetupStop e ∧ RunTo Host.exe st e) ∨ (e.pc = Host.addrOf (k + s') ∧
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
       ∃ m σ' p wp, ColdEnd rt Si σ tb off line T F Pl st.data m e.data σ' p wp)) st := by
   have e8 : F - 16#64 + 8#64 = F - 8#64 := by bv_omega
   have e16 : F - 16#64 + 16#64 = F := by bv_omega
@@ -183,22 +172,22 @@ theorem cold_site {code : List Directive} {k : Nat} (hp : NativeRustcX64.Placed 
     · exact gPowBlocks_same fun i hi ↦ hso (.static (ProverAsm.Statement.Build.X64.gPowTablesLabel, 56))
         (proveImage_statics.statics _ (by decide +kernel)) _
         (ProverAsm.Runtime.inRange_add hi)
-  refine (eventually_runTo (init_step (Stp := fun e ↦ SetupStop e)
+  refine (init_step (Stp := Gs)
     (P := fun m ↦ AtSetupCall k back (F - 16#64) keptRegs st.data m)
     (Q := fun m m' ↦ m'.df = false ∧ ∃ σ' p wp, SetUp proveImage rt Si σ σ' tb off line T p wp m m' ∧
         Pl σ' line T p wp m'.dmem)
     hp hw hok hw' hok' (fun m hA ↦ ?_) (fun m m' hq q hin hqm ↦
         ?_) (Nat.le_add_left _ _) hnw hpc (hrsp.trans e16.symm) hmap
     (by unfold NoWrap at hPn ⊢; omega) (fun i hi ↦
-        (hc.image _ hPr).1 i (by show i < 16; omega)) hap hc.once fun _ hA ↦ hA)).mono
-    fun e ⟨h, hr⟩ ↦ ?_
+        (hc.image _ hPr).1 i (by show i < 16; omega)) hap hc.once fun _ hA ↦ hA).mono
+    fun e h ↦ ?_
   · obtain ⟨-, -, hs, c1, c2, c3⟩ := call hA
     refine (hup σ line T m h2 hT hl c1 hs c2 (by rw [c3]; exact hlive) (by rw [c3]; exact hline)).mono fun e he ↦ ?_
-    exact he.imp (fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3, h4⟩) fun h ↦ h.1
+    exact he.imp (fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3, h4⟩) id
   · obtain ⟨-, σ', p, wp, su, -⟩ := hq
     exact su.kept.kept q hqm (hown q hin)
   · rcases h with h | ⟨m, m', hA, ⟨hd', σ', p, wp, su, pl⟩, hpc2, hrsp2, hmem2, hregs2, hdf2⟩
-    · exact .inl ⟨h, hr⟩
+    · exact .inl h
     · obtain ⟨c1, c2, c3, c4, -, -⟩ := call hA
       have em : e.data.dmem = m'.dmem := ProverAsm.Commit.X64.Keep.dmem_ext hmem2
       have cs : ∀ r, calleeSaved r = true → r ∈ keptRegs := fun r hr' ↦ by
@@ -214,7 +203,6 @@ end
 
 end
 
-#guard_axioms poolUpAt_of
 #guard_axioms cold_site
 
 end ProverAsm.Runtime.X64.DispSite

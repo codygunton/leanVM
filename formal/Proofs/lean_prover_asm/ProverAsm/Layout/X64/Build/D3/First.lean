@@ -20,7 +20,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.Disp ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
-open ProverX64V3Clmul.DispKit (SetupStop RunTo)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -50,12 +49,13 @@ variable [Host] {rt : Runtime} {S Si off n k : Nat} {σ0 : RtState} {pool wp0 tb
   {g : Nat → BitVec 64} {s : MachineState}
 
 /-- **From S2's end (1038) to S4's start (2009) with no pool at the start.** -/
-theorem first_2009 {Stp : MachineState → Prop} [hst : StopOk Stp (onFoot a m0)] {Sr kt kR kL kLin S1 S2 Sd : Nat}
+theorem first_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [hst : StopOk Stp
+    (onFoot a m0)] {Sr kt kR kL kLin S1 S2 Sd : Nat}
     (hp : Placed code k)
     (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (Disp.PlAt tb off))
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (Disp.PlAt tb off) Gs)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
@@ -70,7 +70,7 @@ theorem first_2009 {Stp : MachineState → Prop} [hst : StopOk Stp (onFoot a m0)
         (tb + addrOf inTaskDtpoffLabel) m0) g s) :
     Eventually (step1 Host.exe) (fun e ↦ Stp e ∨
       (∃ g s, Lone3 rt S σ0 n pool wp0 (tb + addrOf workerIdDtpoffLabel) tb off line (onFoot a m0) k m0 g s e) ∨
-      (SetupStop e ∧ RunTo Host.exe s e) ∨ First rt S σ0 n off tb line (onFoot a m0) k m0 e) s := by
+      Gs e ∨ First rt S σ0 n off tb line (onFoot a m0) k m0 e) s := by
   have h := F.buildPre
   refine Eventually.bind (cold_2009 hp hpR hpL hpLin hup hl hi hc h hL hlt h8 hSi hSr hms hbl hbud hS2 hSd hlin hd Lo
       hA)

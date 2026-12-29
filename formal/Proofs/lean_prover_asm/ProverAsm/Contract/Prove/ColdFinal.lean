@@ -41,6 +41,7 @@ structure Cx.Fills [Host] (c : Cx) (Sf Sp : Nat) : Prop where
   columns : NCommittedSpec
   padding : PaddingKeptSpec c.rt Sp
   cold : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off)
+    c.Stp
   warm : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off
 
 end
@@ -73,7 +74,8 @@ theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf 
   have hb := E.budget
   have hs := E.claim
   have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
-  exact cold_1038 E.setupStop E.code.main E.code.gPowers E.start E.reads E.link E.cold E.up E.threads E.si8 E.si E.drain
+  exact cold_1038 (fun _ h ↦ h) E.code.main E.code.gPowers E.start E.reads E.link E.cold E.up E.threads E.si8 E.si
+      E.drain
       (by omega) E.drainS (by omega)
     E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
 
