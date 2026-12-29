@@ -1,5 +1,8 @@
 module
 
+public import ProverAsm.Model.Segments.SizesBy
+public import ProverX64V3Clmul.Runtime.FailStop
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.KeccakGkr.Frame
 
@@ -40,6 +43,7 @@ it writes the frame only elsewhere, and `fp`, `next_free` and the rows through `
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverX64V3Clmul.Runtime (FailStop)
 open ProverAsm.Model.Trace (esCnt esBc cntBump readCountsN rowCounts countsOf rowCounts_one
   rowCounts_three esCnt_append esBc_append)
 
@@ -369,6 +373,15 @@ def ErrFor (c : Ctx) (d : DataMem) (eb : List Region) (t : Nat) : Prop :=
 
 /-! ## The hint handlers -/
 
+/-- **The run's streams are enough**: the plan's, so that a mark and a hint's stream number (`PlanWF.streams`) are in range, and
+the one that a `Stop::At` names. -/
+def StreamsOk (plan : Plan) (stop : Stop) (r : Run) : Prop :=
+  plan.streams.size ≤ r.streams.size ∧ ∀ p q n, stop = .at p q n → q < r.streams.size
+
+theorem StreamsOk.of_size {plan : Plan} {stop : Stop} {r r' : Run} (h : StreamsOk plan stop r) (he : r'.streams.size = r.streams.size) :
+    StreamsOk plan stop r' :=
+  ⟨he ▸ h.1, fun p q n hs ↦ he ▸ h.2 p q n hs⟩
+
 /-- **At a hint handler's entry**, the hint `h` the `i`th of `n` at `hp + 40 i` in the plan's list
 at the pc, its stream `sid`, the loop in `s`: RSP `R` (`On`), R14 the hint (also at `96`), EBX its
 stream, RBP the `Mem`, EAX the tag, its fields (`hintFields`), `hintWF` and no print; the iteration's locals
@@ -382,6 +395,8 @@ structure HintPre [Host] (c : Ctx) (s : LS) (L : Nat) (i n : Nat) (hp sp : BitVe
   w96 : WordAt m.dmem (c.slot 96) 8 (hp + BitVec.ofNat 64 (40 * i)).toNat
   rbx : (reg m .rbx).toNat = sid
   sidLt : sid < 2 ^ 32
+  /-- A witness hint's stream is one of the run's. -/
+  sidIn : h.streamName.isSome → sid < s.r.streams.size
   rbp : reg m .rbp = c.ma
   rax : (reg m .rax).toNat = hintTag h
   wf : hintWF h
@@ -407,7 +422,7 @@ def HintPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (h : RHint) (sid : Na
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runHint s.mem s.r h sid = .error f ∧ s'.ks = s.ks ∧ s'.es = s.es))) ∨
-    AtStop st
+    FailStop (∃ f, runHint s.mem s.r h sid = .error f) st
 
 /-- **Hint handler `t`'s obligation** (`RHint`'s tag `t`, the target of `.LJTI484_0`'s entry `t`),
 for the walk's kit `K`, runtime `rt` and callees' stack `S` (a call from the loop's RSP `R - 8` has
@@ -450,6 +465,8 @@ structure OpPre [Host] (c : Ctx) (s : LS) (L : Nat) (op : Op) (m : MachineData) 
     s.r.steps < ProverAsm.Model.Execute.maxSteps
   rows : s.mem.cnt = esCnt s.es ∧ s.r.bytecodeCount = cntBump (esBc s.es) s.r.pc
   clean : s.mem.Clean
+  /-- The run's lists are within its steps. -/
+  sizes : ProverAsm.Model.Segments.SizesBy (s.mem, s.r, s.ks)
 
 /-- The loop's head's registers: EDI the pc, EDX `ending_pc`, RCX the step count, RAX the lists'
 count, RBP the `Mem`, R14 the `Run`. -/
@@ -481,7 +498,7 @@ def OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : MachineD
     (st.pc = Host.addrOf (k + 7658) ∧ ∃ (s' : LS) (eb : List Region) (f : Fault),
       On c s' L st.data ∧ Step c s s' eb m st.data ∧ ErrFor c st.data.dmem eb (SegWalk.faultTag f) ∧
       (∀ b ∈ eb, b ∉ s'.blocks) ∧ runOp c.plan s.ks s.mem s.r op = .error f))) ∨
-    AtStop st
+    FailStop (∃ f, runOp c.plan s.ks s.mem s.r op = .error f) st
 
 /-- **Op handler `t`'s obligation** (`Op`'s tag `t`, the target of `.LJTI484_2`'s entry `t`), for
 `K`, `rt` and `S` as `HintOk`'s: from its entry in `OpPre`, the machine reaches `OpPost`. -/

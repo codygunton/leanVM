@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.LogMiss.Probe
 
 /-!
@@ -15,7 +16,7 @@ namespace ProverX64V3Clmul.Hints.LogMissProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.GPowLogMiss ProverX64V3Clmul.Calib ProverX64V3Clmul.Runtime
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 public section
 
@@ -52,7 +53,7 @@ theorem n_ins : c.S + 32 + insertFrame = c.n := by simp only [Call.n, insertFram
 table with `y` announced at `k`. -/
 theorem callInsert (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hins : InsertAllocSpec c.rt (c.S + 32))
     {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → R st) {y dx : BitVec 64} {kk : Nat} {st : MachineState}
+    (hstop : ∀ st, AllocAbort st → R st) {y dx : BitVec 64} {kk : Nat} {st : MachineState}
     (hst : At k c σ h t tb b12Offset st) (P : PRegs c h t y dx st.data)
     (hy0 : FindProof.kOf y ≠ 0) (hfind : t.index.find (FindProof.kOf y) = none)
     (hdx : dx.setWidth 32 = BitVec.ofNat 32 kk) (hk32 : kk < 2 ^ 32)

@@ -1,13 +1,14 @@
 module
 
-public import ProverX64V3Clmul.Hints.AllocContract
+public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Hints.AbortContract
 public import ProverX64V3Clmul.Hints.LogMiss.Ends
 
 /-!
 # `GPow::log_miss`: `grow_to(k)`
 
 From `b2` with `k` in EDX: `b2` reads the strides' count; covered, through `b3` to `b4`; not
-covered, `b16` calls `GPow::extend(self, k)` (by `ExtendAllocSpec`) and `b17` goes on to `b4`. At `b4`
+covered, `b16` calls `GPow::extend(self, k)` (by `ExtendAbort`) and `b17` goes on to `b4`. At `b4`
 the table is `growTo k` (`grow`), `k / 64` in R14, `k` in R15 and EDX.
 -/
 
@@ -17,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.Tra
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr LeanVM.Parameters ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute.GPowLogMiss ProverX64V3Clmul.Calib ProverX64V3Clmul.Runtime
 open ProverAsm.Runtime.LibcWitness (load_of_wordAt)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 public section
 
@@ -61,8 +62,8 @@ theorem load_len {d : DataMem} {h : GPowHdr} {t : GPow} (hg : GPowAt d c.a h t) 
 
 /-- **`b16`, the call of `GPow::extend(self, k)`**: from `b16`, at `b17` with the table
 `t.extend k`. -/
-theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAllocSpec c.rt c.S)
-    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
+theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
+    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     {kk : Nat} {st : MachineState} (hst : At k c σ c.h0 c.t0 tb b16Offset st)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (kk / 64)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 kk)
     (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk) (hkk : kk < maxIndex)
@@ -161,8 +162,8 @@ theorem callExtend (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : Exten
 
 /-- **`grow_to(k)`**: from `b2` with `k` in EDX, at `b4` with the table `growTo k`, `k / 64` in R14
 and `k` in R15 and EDX. -/
-theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAllocSpec c.rt c.S)
-    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
+theorem grow (hp : Placed code k) (hdk : DfKept) (C : Ctx c) (hext : ExtendAbort c.rt c.S)
+    {σ : RtState} {tb : Option GPowHdr} {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
     {kk : Nat} (hkk : kk < maxIndex) {st : MachineState} (hst : At k c σ c.h0 c.t0 tb b2Offset st)
     (hdx : (reg st.data .rdx).setWidth 32 = BitVec.ofNat 32 kk)
     (cont : ∀ st' σ' h', At k c σ' h' (c.t0.growTo kk) tb b4Offset st' →

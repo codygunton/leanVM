@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Inv
 
 /-!
@@ -15,7 +16,7 @@ namespace ProverX64V3Clmul.Hints.ClosureProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.HintsGPowClosure02
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim wordAt_write
   not_inRange_of_apart inRange_mono)
 
@@ -28,7 +29,7 @@ theorem ret_step (hp : Placed code k) (C : CCtx c)
     {st : MachineState} (H : AtB6 k c st) :
     Eventually c.run.tr (fun st' ↦ (st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ TableClosurePost c.rt c.S c.σ0 c.slot c.m0 st'.data) ∨
-      AtAllocFailure st') st := by
+      AllocAbort st') st := by
   obtain ⟨hpc, hr, hdf, h14, hsl, ⟨σ, h, cr, hgc⟩, hgi⟩ := H
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq; have := c.S_eq
   have hcpyN : c.cpy.toNat = c.base.toNat + 680 := (frame_byte C (by decide)).2

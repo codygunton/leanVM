@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Callees
+public import ProverX64V3Clmul.Execute.SegWalk.ErrCallees
 public import ProverX64V3Clmul.Runtime.Ghost.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 public import ProverX64V3Clmul.Hints.Words
@@ -464,10 +465,10 @@ public theorem keccakFault_E {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S
         Mapped.isSome_of_inRange (fun i hi ↦ hst.2.2 i (by omega)) h
       exact fun p hp hn ↦ by rw [hd3]; exact hhk p hp (hhk1 p hp hn)
 
-/-- **`{closure#20}`'s sequential contract** (`KeccakFaultSpec`): the program's own run, which may stop at any stop entry. -/
+/-- **`{closure#20}`'s sequential contract** (`KeccakFaultSpec`): the program's own run, which stops only at an allocation failure. -/
 public theorem keccakFault_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (he : ExecErrorNewSpec rt S) : KeccakFaultSpec rt (S + 80) := fun σ cell m hpre ↦
-  keccakFault_E (seqStop_walks rt) hp (fun σ m h ↦ he σ m h.1) σ cell m ⟨hpre, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
+    (he : ExecErrorNewAllocSpec rt S) : KeccakFaultSpec rt (S + 80) := fun σ cell m hpre ↦
+  keccakFault_E (seq_walks rt) hp (fun σ m h ↦ he σ m h.1) σ cell m ⟨hpre, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
     fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩
 
 end

@@ -1020,10 +1020,12 @@ end
 
 /-! ## The contract -/
 
-/-- **`next` meets `ShuntNextE`** on any run `E`, from `ExecError::new`'s contract on it: `ShuntNextSpec`, and the hole left alone. -/
-public theorem shuntNext_E [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat}
-    (he : ExecErrorNewE E E.rt S) : ShuntNextE E E.rt (S + 224) := by
-  intro σ ep bp res prog pc base j n m ⟨h, hI⟩
+/-- **`next`'s run** on any run `E`: it calls `ExecError::new` only for a cell past `MAX_CELLS`. -/
+public theorem shuntNext_run [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat} {σ : RtState} {ep bp res prog : BitVec 64}
+    {pc base j n : Nat} {m : MachineData} (he : j < n ∧ 2 ^ 28 ≤ base + j → ExecErrorNewE E E.rt S)
+    (h : ShuntNextPre E.rt (S + 224) σ ep bp res prog pc base j n m) (hI : ShuntIn E σ (S + 224) ep bp res prog m) :
+    Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ShuntNextPost E.rt (S + 224) σ res pc base j n m st.data ∧
+      HoleKept m st.data) ∨ E.Stp st) ⟨m, Kraken.label! shuntNextLabel⟩ := by
   change Eventually _ _ ({ data := m, pc := Kraken.label! entryLabel } : MachineState)
   rw [hp.label entry_at, entry_zero]
   obtain ⟨hs, hne, hb, -⟩ := pre_loads (k := k) h
@@ -1062,16 +1064,22 @@ public theorem shuntNext_E [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Pl
     have hd := none_case h hm (by simpa using hr.symm.trans hc) hpc
     exact .done _ (.inl ⟨hd.1, hd.2.1, hd.2.2, ent_hole h hm fun w hw ↦ by rw [none_leaf.1] at hw; cases hw⟩)
   · rintro st ⟨hm, ⟨hc, hc', -⟩, hpc⟩
-    exact err_case hE hp he h hI hm (by simpa using hr.symm.trans hc')
-      (of_decide_eq_true (hq.symm.trans hc)) hpc
+    have hjn : j < n := by simpa using hr.symm.trans hc'
+    have hpast : 2 ^ 28 ≤ base + j := of_decide_eq_true (hq.symm.trans hc)
+    exact err_case hE hp (he ⟨hjn, hpast⟩) h hI hm hjn hpast hpc
   · rintro st ⟨hm, ⟨hc, hc', -⟩, hpc⟩
     have hd := some_case h hm (by simpa using hr.symm.trans hc') (by simpa using hq.symm.trans hc) hpc
     exact .done _ (.inl ⟨hd.1, hd.2.1, hd.2.2, ent_hole h hm some_writes⟩)
 
-/-- **`next`'s sequential contract** (`ShuntNextSpec`): the program's own run, which may stop at any stop entry. -/
+/-- **`next` meets `ShuntNextE`** on any run `E`, from `ExecError::new`'s contract on it: `ShuntNextSpec`, and the hole left alone. -/
+public theorem shuntNext_E [Host] {k : Nat} {E : RunCfg} (hE : E.Walks) (hp : Placed code k) {S : Nat}
+    (he : ExecErrorNewE E E.rt S) : ShuntNextE E E.rt (S + 224) := fun _ _ _ _ _ _ _ _ _ _ ⟨h, hI⟩ ↦ shuntNext_run hE hp (fun _ ↦ he) h hI
+
+/-- **`next`'s sequential contract** (`ShuntNextSpec`): the program's own run, which stops only in `ExecError::new`, so for a cell past `MAX_CELLS`. -/
 public theorem shuntNext_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S : Nat}
-    (he : ExecErrorNewSpec rt S) : ShuntNextSpec rt (S + 224) := fun σ ep bp res prog pc base j n m h ↦
-  (shuntNext_E (seqStop_walks rt) hp (fun σ m h ↦ he σ m h.1) σ ep bp res prog pc base j n m ⟨h, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩,
+    (he : ExecErrorNewAllocSpec rt S) : ShuntNextSpec rt (S + 224) := fun _ _ _ _ _ _ base j n _ h ↦
+  (shuntNext_run (E := { seqStopCfg rt with Stp := ProverX64V3Clmul.Runtime.FailStop (j < n ∧ 2 ^ 28 ≤ base + j) }) ⟨(seqStop_walks rt).run, (seqStop_walks rt).stk⟩ hp
+    (fun hF σ m h ↦ (he σ m h.1).mono fun _ h ↦ h.imp_right fun h ↦ .inr ⟨hF, h⟩) h ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩,
     fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial,
     fun _ _ _ _ h ↦ h⟩).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 

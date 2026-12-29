@@ -139,9 +139,9 @@ theorem WalkMemRet.unholed (hH : ∀ p, H p → m.dmem.get? p = none)
 /-- **`walk::<Mem>`'s contract from its return at the runtimes that also own bytes of the hole.** -/
 theorem WalkMemSpec.of_holed (h : ∀ H, (∀ p, H p → InHole p) → WalkMemRetSpec K (rt.holed H) S) :
     WalkMemSpec K rt S := by
-  intro σ plan prog x es stop bl tb m P
+  intro σ plan prog x es stop bl tb hin m P
   have hH : ∀ p, InHole p ∧ m.dmem.get? p = none → m.dmem.get? p = none := fun _ h ↦ h.2
-  refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ plan prog x es stop bl tb m
+  refine (h (fun p ↦ InHole p ∧ m.dmem.get? p = none) (fun _ h ↦ h.1) _ plan prog x es stop bl tb hin m
     (P.holed hH)).mono fun st hst ↦ hst.imp_left fun ⟨hpc, hsp, hr⟩ ↦ ⟨hpc, hsp, ?_⟩
   obtain ⟨hr, hH'⟩ := hr.unholed hH
   exact ⟨hr, fun p hp hn ↦ Option.isNone_iff_eq_none.mpr

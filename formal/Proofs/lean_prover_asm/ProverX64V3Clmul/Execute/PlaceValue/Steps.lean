@@ -33,6 +33,36 @@ theorem stackOk_zero {m : MachineData} {S : Nat} (h : StackOk m S) : StackOk m 0
 
 variable [Host] {k : Nat} {c : Call}
 
+/-! ## `handle_error`'s argument -/
+
+/-- Each leaf of a walk that calls `handle_error` has the layout's alignment in RDI. -/
+def alignLeaf (l : Leaf) : Bool :=
+  match l.stop with
+  | .call f _ => f != handleErrorLabel || match l.S.reg .rdi with | some (.lit v) => v != 0#64 | _ => false
+  | _ => true
+
+omit [Host] in
+/-- **The two walks after `malloc` call `handle_error` with an alignment (`1`, then `8`).** -/
+theorem alloc_stop : ∀ cc : Fin 8,
+    ((run code (jumpTable code) cuts 24 (allocA cc.val).S).getD []).all alignLeaf = true ∧
+      ((run code (jumpTable code) cuts 302 (allocB cc.val).S).getD []).all alignLeaf = true := by
+  decide +kernel
+
+omit [Host] in
+/-- RDI at `handle_error`. -/
+theorem stop_rdi [Kraken.Labels] {E : Env} {S : SState} {d : MachineData} {i j : Nat} {S0 : SState} {cs : List (SBool × Bool)} {ls : List Leaf}
+    (hm : Match E S d) (h : ((run code (jumpTable code) cuts i S0).getD []).all alignLeaf = true)
+    (hw : run code (jumpTable code) cuts i S0 = some (⟨cs, S, .call handleErrorLabel j⟩ :: ls)) : reg d .rdi ≠ 0 := by
+  rw [hw] at h
+  simp only [Option.getD_some, List.all_cons, alignLeaf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true] at h
+  replace h := h.1
+  split at h
+  · rename_i v hv
+    have e : reg d .rdi = v := hm.regs .rdi _ hv
+    rw [e]
+    exact bne_iff_ne.mp h
+  · cases h
+
 /-! ## After the first `malloc` -/
 
 /-- **After the first `malloc`**: an allocation failure on a null pointer, else `memcpy`'s call. -/
@@ -50,7 +80,7 @@ theorem allocA_step (hE : c.E.Ok) (he : Entry c) (w : WalkSet c.cc.val) (hp : Pl
     exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll]))
       fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun _ h => nomatch h) (by simp [allocA, mk, dirtyAll])
   refine At2.walkE hE hp hA hin w.hA ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr (handle_alloc hE hpc)), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).1 w.hA))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   set E := (allocA c.cc.val).envAt k g st.data with hV
   have ha0 : g 30 ≠ 0 := fun h0 => absurd ((cond_nz hc.1).mp h0) (by decide)
@@ -403,7 +433,7 @@ theorem allocB_step (hE : c.E.Ok) (he : Entry c) (w : WalkSet c.cc.val) (hp : Pl
     exact h0.elim (fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_singleton_self _⟩) (by simp [allocB, mk, dirtyAll]))
       fun h0 => cut_in hE he hrs hlab rfl hA h0.2 (fun p hp => by obtain rfl := List.mem_singleton.mp hp; exact ⟨rfl, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩) (by simp [allocB, mk, dirtyAll])
   refine At2.walkE hE hp hA hin w.hB ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inr (handle_alloc hE hpc)), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (handle_alloc hE hpc (stop_rdi hm (alloc_stop c.cc).2 w.hB))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   set E := (allocB c.cc.val).envAt k g st.data with hV
   have hb0 : g 31 ≠ 0 := fun h0 => absurd ((cond_nz hc.1).mp h0) (by decide)

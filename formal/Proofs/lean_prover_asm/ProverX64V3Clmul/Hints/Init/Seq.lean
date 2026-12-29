@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Init.Out
 public import ProverAsm.Runtime.OnceSlot
 
@@ -18,7 +19,7 @@ namespace ProverX64V3Clmul.Hints.Init
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Execute.HintsGPowClosure0 ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Statement.TranscriptTier ProverAsm.Model.Hints
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -74,7 +75,7 @@ private theorem seq_load (hC : (seqCfg rt).Ok) {n : Nat} (hk : wordLoad.IsInfixA
 private theorem seq_call (honce : OnceCallSpec rt (S + closureFrame)) (hcl : ClosureIn (seqCfg rt) S) {σ : RtState}
     {m : MachineData} (H : OnceSite (seqCfg rt) seqView S σ m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      ∃ σ' h, OnceOut (seqCfg rt) seqView S σ σ' h m st.data) ∨ AtAllocFailure st) ⟨m, Kraken.label! onceCallLabel⟩ := by
+      ∃ σ' h, OnceOut (seqCfg rt) seqView S σ σ' h m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! onceCallLabel⟩ := by
   have hrt : RtPre rt (onceStack S) σ m := H.rt
   have hcs := H.consts
   have hct := H.off
@@ -121,13 +122,13 @@ private theorem seq_call (honce : OnceCallSpec rt (S + closureFrame)) (hcl : Clo
     refine ⟨⟨hpost.1.1, fun p hp hm ↦ hpost.1.2 p (fun h ↦ h.elim hp id) hm⟩, hdfm2, fun p hp ↦ ?_, hhk⟩
     exact H.closure_frame hj hrsp1 (fun _ ↦ H.byte) (fun p h ↦ hk21 p (h.elim (fun h ↦ (hZ p (by omega) (by omega)).2) (hTmap' p))) hpost p
       (by rwa [H.rdi] at hp)
-  have hcb : ∀ m', m' = m → SpecOrStopIn AtAllocFailure (Kraken.label! tableClosureLabel) (OnceCallback rt A σ m')
+  have hcb : ∀ m', m' = m → SpecOrStopIn AllocAbort (Kraken.label! tableClosureLabel) (OnceCallback rt A σ m')
       (fun m1 m2 ↦ OnceReturn σ m' m1 m2 ∧ TableClosurePost rt S σ slot m1 m2) := by
     rintro _ rfl m1 hcb1
     refine (hcl hct.linked σ slot m1 ⟨hpre1 m1 hcb1, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial⟩
       fun _ _ ↦ trivial).mono fun st h ↦ ?_
     exact h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hret1 m1 st.data hcb1 h3, h3⟩) fun h ↦
-      ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h, h⟩
+      ⟨ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1, h⟩
   -- `Once::call`.
   have hnwS : NoWrap (rspOf m - BitVec.ofNat 64 (A + onceFrame)) (A + onceFrame + 8) := by
     unfold NoWrap
@@ -164,7 +165,7 @@ private theorem seq_call (honce : OnceCallSpec rt (S + closureFrame)) (hcl : Clo
       rw [H.rdi, hwN]
       simp only [tableBytes] at hap
       omega
-  refine Eventually.mono (honce AtAllocFailure σ (Kraken.label! tableClosureLabel) (fun m' ↦ m' = m)
+  refine Eventually.mono (honce AllocAbort σ (Kraken.label! tableClosureLabel) (fun m' ↦ m' = m)
     (fun _ m1 m2 ↦ TableClosurePost rt S σ slot m1 m2) hcb m ⟨rfl, hpreO⟩) fun st3 h3 ↦ ?_
   rcases h3 with ⟨hpc3, hrsp3, hsv3, hdf3, hpost3, -, hhk3⟩ | hstop
   swap

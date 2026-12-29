@@ -79,13 +79,11 @@ theorem insert_alloc_of_calls (hS : S0 ≤ S) : InsertAllocSpec rt S :=
   let ⟨_, h⟩ := hp.insert
   Insert.insert_alloc_spec hc.ok h (hc.budget.le.trans hS)
 
-variable (h32 : 32 ≤ S0)
-include h32
-
 /-- **`GPow::extend`** below `MAX_INDEX`, which stops only on an allocation failure. -/
-theorem extend_alloc_of_calls (hS : S0 + 128 ≤ S) : ExtendAllocSpec rt S := by
+theorem extend_alloc_of_calls (hS : S0 + 128 ≤ S) (h160 : 160 ≤ S) : ExtendAbort rt S := by
   obtain ⟨Si, rfl⟩ : ∃ Si, S = Si + insertFrame := ⟨S - 80, by show S = S - 80 + 80; omega⟩
   have hS' : S0 + 128 ≤ Si + 80 := hS
+  have h160' : 160 ≤ Si + 80 := h160
   obtain ⟨_, h⟩ := hp.extend
   obtain ⟨_, hg⟩ := hp.growOne
   obtain ⟨_, hf⟩ := hp.finishGrow
@@ -106,7 +104,7 @@ theorem find_of_calls (hS : S0 + 3168 ≤ S) : FindSpec rt S := by
   obtain ⟨Sd, rfl⟩ : ∃ Sd, S = Sd + dlogFrame := ⟨S - 48, by show S = S - 48 + 48; omega⟩
   have hS' : S0 + 3168 ≤ Sd + 48 := hS
   obtain ⟨_, h⟩ := hp.find
-  exact FindProof.find_spec h hc.ok.toOk (dlog_of_calls hp hc h32 (by omega))
+  exact FindProof.find_spec h hc.ok.toOk (dlog_of_calls hp hc (by omega))
 
 variable (hdk : DfKept)
 include hdk
@@ -116,8 +114,8 @@ theorem logMiss_of_calls (hS : S0 + 3248 ≤ S) : LogMissSpec rt S := by
   obtain ⟨T, rfl⟩ : ∃ T, S = T + extendFrame := ⟨S - 112, by show S = S - 112 + 112; omega⟩
   have hS' : S0 + 3248 ≤ T + 112 := hS
   obtain ⟨_, h⟩ := hp.logMiss
-  exact LogMissProof.log_miss_spec h hdk (by omega) (find_of_calls hp hc h32 (by omega))
-    (extend_alloc_of_calls hp hc h32 (by omega)) (insert_alloc_of_calls hp hc (by omega))
+  exact LogMissProof.log_miss_spec h hdk (by omega) (find_of_calls hp hc (by omega))
+    (extend_alloc_of_calls hp hc (by omega) (by omega)) (insert_alloc_of_calls hp hc (by omega))
 
 end
 

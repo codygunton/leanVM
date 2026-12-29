@@ -34,15 +34,31 @@ end
 
 public section
 
-/-- A list of fewer than `2 ^ 50` elements of at most `2 ^ 10` bytes fits. -/
-theorem GrowFits.of_lt {size : Nat} {h : VecHdr} (hs : size ≤ 2 ^ 10) (hc : h.cap.toNat < 2 ^ 50) : GrowFits size h := by
+/-- A list of at most `2 ^ 51` elements of at most `2 ^ 10` bytes fits. -/
+theorem GrowFits.of_lt {size : Nat} {h : VecHdr} (hs : size ≤ 2 ^ 10) (hc : h.cap.toNat ≤ 2 ^ 51) : GrowFits size h := by
   unfold GrowFits
-  have h1 : max (2 * h.cap.toNat) 4 ≤ 2 ^ 51 := by omega
+  have h1 : max (2 * h.cap.toNat) 4 ≤ 2 ^ 52 := by omega
   have := Nat.mul_le_mul hs h1
   omega
 
 variable [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)} {rt : Runtime} {σ0 : RtState} {S Sf n size align : Nat} {h : VecHdr}
   {m0 : MachineData}
+
+/-- **The error of `finish_grow` has an alignment in RDI**, not `0`, for a list that `GrowFits`. -/
+theorem post_rdi {F : BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 48 F NoH (post n) (PostG rt σ0 S size h m0) g st rel)
+    (hm : Match ((post n).envAt k g st.data) ((postLeaves n)[0]'(by simp [postLeaves])).S st'.data)
+    (hc : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval ((post n).envAt k g st.data) = true) (hfit : GrowFits size h) :
+    reg st'.data .rdi ≠ 0 := by
+  obtain ⟨-, hn, htag⟩ := hA.p
+  rw [show reg st'.data .rdi = g 22 from hm.regs .rdi _ rfl]
+  rcases htag with ⟨-, he⟩ | ⟨h0, -⟩
+  · exact he.1 (by rw [hn]; exact hfit)
+  · exfalso
+    have hv : ((post n).envAt k g st.data).vars 21 = 0#64 := h0
+    simp only [SBool.eval, Sym.eval, hv] at hc
+    revert hc
+    decide
 
 /-- **After `finish_grow`** for a list that `GrowFits`: a failed allocation ends the process; else the function returns. -/
 theorem post_abort (hp : NativeRustcX64.Placed code k)
@@ -53,17 +69,7 @@ theorem post_abort (hp : NativeRustcX64.Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨ AllocAbort st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' h' ↦ ?_, trivial⟩
-  · refine .done _ (.inr (AllocAbort.of_raw hpc.1 ?_))
-    obtain ⟨-, hn, htag⟩ := hA.p
-    rw [show reg st'.data .rdi = g 22 from hm.regs .rdi _ rfl]
-    rcases htag with ⟨-, he⟩ | ⟨h0, -⟩
-    · exact he.1 (by rw [hn]; exact hfit)
-    · exfalso
-      have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval ((post n).envAt k g st.data) = true := hc.1
-      have hv : ((post n).envAt k g st.data).vars 21 = 0#64 := h0
-      simp only [SBool.eval, Sym.eval, hv] at hc1
-      revert hc1
-      decide
+  · exact .done _ (.inr (.of_raw hpc.1 (post_rdi hA hm hc.1 hfit)))
   · exact .done _ (.inl (post_ret hpre hS48 hsz hdvd hA h'))
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneAbortFor`**, given the contract of the

@@ -1,6 +1,8 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.AllocContract
+public import ProverX64V3Clmul.Hints.AbortContract
 public import ProverX64V3Clmul.Hints.Extend.Entry
 
 /-!
@@ -12,7 +14,7 @@ product, and indexes each in `coarse` by `Index::insert`.
 
 **`extend_spec`**: it meets `ExtendSpec`, from `Index::insert`'s contract (`InsertSpec`) and
 `RawVec<F64>::grow_one`'s (`GrowOneSpecFor growOneLabel 8 8`). **`extend_alloc_spec`**: below `MAX_INDEX` it stops
-only on an allocation failure (`ExtendAllocSpec`), from the two callees' contracts of that form. Both are
+only on an allocation failure (`ExtendAbort`), from the two callees' contracts of that form. Both are
 `extend_in`, the run with its stops in any `Stp`.
 
 The proof (`Extend/`):
@@ -105,12 +107,12 @@ theorem extend_spec {rt : Runtime} (hC : (seqCfg rt).OkW) (hp : Placed code k) {
   extend_run hC hp hSb hSi (Stp := AtStop) (fun σ h t _ m hm _ ↦ hins σ h t m hm.1) (fun σ h m hm _ ↦ hgrow σ h m hm.1.1)
     σ h t m ⟨hpre, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial, fun _ _ h ↦ h⟩ fun _ _ ↦ trivial
 
-/-- **`GPow::extend` below `MAX_INDEX` stops only on an allocation failure** (`ExtendAllocSpec`): the strides'
+/-- **`GPow::extend` below `MAX_INDEX` stops only on an allocation failure** (`ExtendAbort`): the strides'
 index has at most `2 ^ 32` slots and their `Vec` fewer than `2 ^ 24` elements when it grows. -/
 theorem extend_alloc_spec {rt : Runtime} (hC : (seqCfg rt).OkW) (hp : Placed code k) {Si : Nat} (hSb : rt.budget ≤ Si)
     (hSi : insertFrame ≤ Si) (hins : InsertAllocSpec rt Si) (hgrow : F64GrowAllocSpec rt (Si + insertFrame)) :
-    ExtendAllocSpec rt (Si + insertFrame) := fun σ h t m hpre ↦
-  extend_run hC hp hSb hSi (Stp := ProverAsm.Statement.AtAllocFailure) (fun σ h t h58 m hm _ ↦ hins σ h t h58 m hm.1)
+    ExtendAbort rt (Si + insertFrame) := fun σ h t m hpre ↦
+  extend_run hC hp hSb hSi (Stp := ProverX64V3Clmul.Runtime.AllocAbort) (fun σ h t h58 m hm _ ↦ hins σ h t h58 m hm.1)
     (fun σ h m hm _ ↦ hgrow σ h m hm.1) σ h t m ⟨hpre.1, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
       fun hge ↦ absurd hpre.2 (Nat.not_lt.mpr hge)⟩ fun _ _ ↦ trivial
 

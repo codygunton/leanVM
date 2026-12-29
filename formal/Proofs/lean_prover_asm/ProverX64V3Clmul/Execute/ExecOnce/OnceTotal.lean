@@ -223,10 +223,11 @@ theorem back_walk {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : Pro
       fun hx ↦ (wOwn_call he hlv hrt hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
   have est : st = ⟨st.data, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩ := by rw [← hpc]
   rw [est]
-  refine ((hwalk _) r _ _ _ _ _ _ t st.data hpre).bind fun st2 hst ↦ ?_
+  refine ((hwalk _) r _ _ _ _ .never _ t ?_ st.data hpre).bind fun st2 hst ↦ ?_
+  · exact ⟨nofun, .of_seed (fun _ ↦ rfl) rfl rfl (Nat.zero_le _)⟩
   rcases hst with ⟨hpc2, hsp2, hpost⟩ | hst
   swap
-  · exact .done _ (.inr (hStp _ hst))
+  · exact .done _ (.inr (hStp _ hst.atStop))
   rw [hret] at hpc2
   have hSer : startMem GPow (onePlan program) (x.input.word0, x.input.word1) = .ok m1 := hser.start
   have hstart : seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 =

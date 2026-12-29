@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Runtime.AllocAbort
 /-!
 # `GPow::extend` and `GPow::new` whose only stop is a failed allocation
 
-`ExtendAbort`, `GPowNewAbort`: `ExtendAllocSpec` and `GPowNewAllocSpec` with the narrow stop (`AllocAbort`): no capacity overflow.
+`ExtendAbort`, `GPowNewAbort`: `GPow::extend` and `GPow::new` below `MAX_INDEX` with the narrow stop (`AllocAbort`): no capacity overflow.
 -/
 
 namespace ProverX64V3Clmul.Hints

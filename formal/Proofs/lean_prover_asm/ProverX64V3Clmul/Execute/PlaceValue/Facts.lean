@@ -74,9 +74,12 @@ def Post [Kraken.Labels] (c : Call) (m' : MachineData) : Prop :=
     LiveSwap c.σ σ' [] (hv.block 16) ∧ HandedAll c.T c.σ σ' c.m0 m' (hv.block 16) ∧
     HoleKept c.m0 m'
 
+/-- **The process ends at `raw_vec::handle_error`**, with a layout's alignment in RDI. -/
+def Aborts [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! handleErrorLabel ∧ reg st.data .rdi ≠ 0
+
 /-- The return `PlaceValueSpec` asks for, or an allocation failure. -/
 def Q [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Post c st.data) ∨ c.E.Stp st
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Post c st.data) ∨ c.E.Stp st ∧ Aborts st
 
 /-- At the entry: the entry's state. -/
 def Pe (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
@@ -324,8 +327,8 @@ variable [Host]
 
 /-- **A call of `handle_error`**: an allocation failure. -/
 theorem handle_alloc {c : Call} (hE : c.E.Ok) {E : Env} {k : Nat} {st' : MachineState} {i : Nat}
-    (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) : c.E.Stp st' :=
-  hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩
+    (hpc : Stop.Ok E k st' (.call handleErrorLabel i)) (hr : reg st'.data .rdi ≠ 0) : c.E.Stp st' ∧ Aborts st' :=
+  ⟨hE.stop _ ⟨handleErrorLabel, by simp [allocFailureEntries, handleErrorLabel], hpc.1⟩, hpc.1, hr⟩
 
 end
 

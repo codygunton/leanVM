@@ -833,7 +833,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
 /-- **`Index::new` meets its contract** in the program's own run. -/
 theorem index_new_spec {rt : Runtime} (hC : (seqCfg rt).OkW) (hp : Placed code k) {S : Nat} (hSb : rt.budget ≤ S) :
     Hints.IndexNewSpec rt S := fun σ m hpre ↦
-  (index_new_run hC hp hSb σ m ⟨hpre, fun _ _ _ ↦ ⟨trivial, trivial⟩⟩ fun _ _ ↦ trivial).monoR fun _ h ↦ h.imp_right (·.1)
+  index_new_run hC hp hSb σ m ⟨hpre, fun _ _ _ ↦ ⟨trivial, trivial⟩⟩ fun _ _ ↦ trivial
 
 end
 

@@ -195,7 +195,7 @@ theorem runOp_reads_le {plan : Plan} {ks ks' : Array KeccakState} {m m' : Mem T}
     op_auto
 
 /-- A `pc`'s hints record no read. -/
-theorem hints_reads : ∀ {hs : List (RHint × Nat)} {m m' : Mem T} {r r' : Run}, hs.foldlM hintStep (m, r) = .ok (m', r') →
+public theorem hints_reads : ∀ {hs : List (RHint × Nat)} {m m' : Mem T} {r r' : Run}, hs.foldlM hintStep (m, r) = .ok (m', r') →
     m'.unwrittenReads = m.unwrittenReads
   | [], _, _, _, _, h => by
     simp only [List.foldlM_nil] at h

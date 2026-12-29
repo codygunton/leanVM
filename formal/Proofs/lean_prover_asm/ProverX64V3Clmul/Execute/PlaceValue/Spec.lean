@@ -19,7 +19,7 @@ public import ProverAsm.Heavy
 
 `placeValue_spec`: placed anywhere, with the runtime's contracts (`(seqCfg rt).Ok`) and the linked image's alignments
 (`LinkOk`), `place_value` meets `PlaceValueSpec` with `S + 192` bytes of stack: it returns the cells `placeValue`
-gives in a new `Vec`, and the fills, or stops where an allocation fails. `run` is the same for any run (`RunCfg.Ok`). The
+gives in a new `Vec`, and the fills, or the process ends at a failed allocation. `run` is the same for any run (`RunCfg.Ok`). The
 proof runs the steps from the entry (`entry_step`) to the tail call of `free` (`tail_step`) over
 the cell's walks (`walksOf`).
 -/
@@ -62,8 +62,8 @@ theorem placeValue_of_align (hal : (addrOf ".LCPI195_0").toNat % 32 = 0) (hp : P
     (hb : rt.budget ≤ S) : SegWalk.PlaceValueSpec rt (S + fsz) := by
   intro σ prior lanes cc m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
-  exact run hp (c := ⟨seqCfg rt, S, σ, prior, lanes, cc, m0⟩) hC hb ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hal,
-    fun _ _ => trivial, fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ _ => trivial, fun _ _ _ _ _ _ _ => trivial, fun _ _ _ _ h => h⟩
+  exact (run hp (c := ⟨seqCfg rt, S, σ, prior, lanes, cc, m0⟩) hC hb ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hal,
+    fun _ _ => trivial, fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ _ => trivial, fun _ _ _ _ _ _ _ => trivial, fun _ _ _ _ h => h⟩).mono fun _ h => h.imp_right fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_raw h.2.1 h.2.2
 
 omit [Host] in
 /-- **The linked image aligns `.LCPI195_0` to 32 bytes**: it is one of the alignments of what `leanvm_prover_execute` reads. -/

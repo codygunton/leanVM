@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.OnceSlot
 public import ProverX64V3Clmul.Hints.RunKit
@@ -30,7 +31,7 @@ namespace ProverX64V3Clmul.Hints
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.HintsGPowClosure0 (b0)
 
@@ -106,7 +107,7 @@ structure TabOut (C : RunCfg) (V : TableView) (n : Nat) (σ σ' : RtState) (tb :
 
 /-- **`TABLE`'s closure under the run `C`** with `S` bytes of stack below its frame. -/
 def ClosureIn [Host] (C : RunCfg) (S : Nat) : Prop :=
-  0 < (addrOf tableLabel).toNat → ∀ σ slot, C.FnS AtAllocFailure (S + closureFrame) (Kraken.label! tableClosureLabel)
+  0 < (addrOf tableLabel).toNat → ∀ σ slot, C.FnS AllocAbort (S + closureFrame) (Kraken.label! tableClosureLabel)
     (fun m ↦ TableClosurePre C.rt S σ slot m ∧
       (∀ q, InRange slot 8 q ∨ InRange (addrOf tableLabel) (giantOff + 8) q → C.Mine q) ∧
       (∀ q, InRange (reg m .rdi) 8 q → ∀ d, C.Rd d q) ∧ ∀ q, ConstByte q → ∀ d, C.Rd d q)
@@ -174,7 +175,7 @@ structure TableRun [Host] (C : RunCfg) (V : TableView) (S : Nat) : Prop where
   call : (∀ C' : RunCfg, C'.OkW → C'.rt.budget = C.rt.budget → ClosureIn C' S) → ∀ {σ : RtState} {m : MachineData},
     OnceSite C V S σ m → C.OnStk (onceStack S) m →
     Eventually C.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' h, OnceOut C V S σ σ' h m st.data) ∨
-      AtAllocFailure st) ⟨m, Kraken.label! onceCallLabel⟩
+      AllocAbort st) ⟨m, Kraken.label! onceCallLabel⟩
 
 /-- The table's 664 bytes. -/
 def tabS : SState := init [664] [] [(tableLabel, 0)]

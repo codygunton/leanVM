@@ -828,7 +828,7 @@ public theorem keccakInput_spec (hp : Placed code k) (hF : 424 ≤ S) : KeccakIn
   rw [show Kraken.label! keccakInputLabel = Host.addrOf k from hp.label (j := 0) rfl]
   have h : Eventually (step1 Host.exe) (Ret rt S σ m0 fl reads) ⟨m0, Host.addrOf k⟩ :=
     entry_step (E := seqCfg rt) (seq_walks rt) hp hrt hF ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial⟩ hdf hout hfl hlen hrd hl hap
-  refine h.mono fun st h ↦ .inl ?_
+  refine h.mono fun st h ↦ ?_
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, h4, h5, ?_⟩
   unfold ResAt at h6

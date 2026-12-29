@@ -37,8 +37,8 @@ theorem growOne_L (hE : E.Ok) {code : List Directive} {sym : Label} {size align 
     GrowOneL E sym size align E.rt S := fun σ h m ⟨hpre, hin⟩ ↦
   ProverX64V3Clmul.Runtime.GrowRun.grow_one_run hE hp hsym hwE hwP
     (ProverX64V3Clmul.Runtime.GrowRun.fg_run hE hpf (Nat.le_refl _) (Nat.le_refl _))
-    (fun st h ↦ hE.stop st ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩) (by omega) hsz hsz64 hdvd h0 σ h m hpre hin.stk
-    hin.hdr hin.thaw
+    (by omega) hsz hsz64 hdvd h0 σ h m hpre hin.stk hin.hdr hin.thaw
+    fun st h _ ↦ hE.stop st ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩
 
 /-- `grow_one` of the pending counts' `Vec<(u8, u32)>`. -/
 theorem pendGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)

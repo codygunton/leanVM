@@ -1,7 +1,9 @@
 module
 
-public import ProverX64V3Clmul.Execute.WalkMem.Contract
 public import ProverX64V3Clmul.Runtime.FailStop
+public import ProverX64V3Clmul.Execute.GrowOneAlloc
+public import ProverX64V3Clmul.Execute.SegWalk.ErrCallees
+public import ProverX64V3Clmul.Execute.WalkMem.Contract
 
 /-!
 # `walk::<Mem>`'s callees on the `Mem` (x86-64)
@@ -23,9 +25,9 @@ The contracts of the functions `walk::<Mem>` calls on its `Mem`, as its handlers
 
 A call on the `Mem` at `ma` (`MemCallPre`, `MemCallPost`) steps the model's `Mem GPow`, held in
 memory as `MemHeld`: `MemFullAt` and the facts a call needs (the regions apart, live, none the runtime's). The GPow ones are
-`Hints.ExtendAllocSpec`, `LogMissSpec` and `InsertSpec` at the `Mem`'s g-power table (`ma + 48`), as
-the walk calls them; `Mem::grow`'s is `Grow.GrowSpec` on the `Mem`. Each contract is a `SpecOrStop`
-over the stack `S` its proof needs; a panic or an allocation failure ends the run at a stop entry.
+`Hints.ExtendAbort`, `LogMissSpec` and `InsertSpec` at the `Mem`'s g-power table (`ma + 48`), as
+the walk calls them; `Mem::grow`'s is `Grow.GrowSpec` on the `Mem`. Each contract is
+over the stack `S` its proof needs; its one stop is a failed allocation (`SpecOrAbort`), but where the model fails (`Mem::spread`, `Mem::conflict`).
 
 `Mem::conflict` has no success path: it always builds an `ExecError` (`Fault::Conflict`, tag `0`),
 as `ExecError::new` makes it (`SegWalk.NewErrAt`). The walk calls it with a written cell, below
@@ -34,6 +36,8 @@ as `ExecError::new` makes it (`SegWalk.NewErrAt`). The walk calls it with a writ
 
 namespace ProverX64V3Clmul.Execute.WalkMem
 
+open ProverX64V3Clmul.Shim (SpecOrAlloc)
+open ProverX64V3Clmul.Runtime (SpecOrAbort SpecOrFail)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open LeanVM LeanVM.Parameters
 open ProverAsm.Model.Execute (Mem Cell CellState)
@@ -145,7 +149,7 @@ def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : Bi
 /-- **`Mem::grow(self, idx)`** (RDI, RSI, `execute.rs:565`), `Machine::ensure`'s cold path: the
 model's `grow`, `idx` a cell (`u32`) at or past `used`. -/
 def MemGrowSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! memGrowLabel)
+  ∀ σ hm (x : Mem GPow) tb, SpecOrAbort (Kraken.label! memGrowLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
       x.used ≤ (reg m .rsi).toNat)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.grow (reg m .rsi).toNat)
@@ -189,7 +193,7 @@ def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemH
 the conflict's `ExecError` (`NewErrAt`, its fault `Fault::Conflict`, tag `0`, at the `Mem`'s pc (`764`);
 its site's block `eb` new, none of the `Mem`'s blocks), and the `Mem` is then some `x'` the walk drops. -/
 def MemSpreadSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb (v : E), ProverX64V3Clmul.Runtime.SpecOrFail (Kraken.label! memSpreadLabel)
+  ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memSpreadLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)
     (fun m ↦ ∃ e, x.spread (u32Arg m .rdx) v = .error e)
     (fun m m' ↦ let out := reg m .rdi
@@ -231,10 +235,9 @@ def LinkPoolsOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs :
       ∀ q ∈ rs, Apart r.1 r.2 q.1 q.2
 
 /-- **`Mem::link(self, a, b)`** (RDI, ESI, EDX; `execute.rs:633`): the model's `link`. The code reads
-its constant pools (`LinkPoolsOk`); each cell's list is short enough to double its capacity. A failed allocation is the
-only stop. -/
+its constant pools (`LinkPoolsOk`); each cell's list is short enough to double its capacity. -/
 def MemLinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! memLinkLabel)
+  ∀ σ hm (x : Mem GPow) tb, SpecOrAbort (Kraken.label! memLinkLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rdi) hm x tb m ∧
       LinkPoolsOk σ m S (memRegions (reg m .rdi) hm x) tb ∧ ∀ k, (x.links k).length < 2 ^ 59)
     (fun m m' ↦ MemCallPost rt S σ (reg m .rdi) hm x tb (x.link (u32Arg m .rsi) (u32Arg m .rdx))
@@ -246,9 +249,9 @@ def MemLinkSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 calls it on a full `Vec` (`execute.rs:674`): the model's `Mem` unchanged, its unwritten reads in
 the new header `hm'.rd`, below its capacity. -/
 def ReadsGrowOneSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb ma, SpecOrStop (Kraken.label! u32GrowOneLabel)
+  ∀ σ hm (x : Mem GPow) tb ma, SpecOrAbort (Kraken.label! u32GrowOneLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 24#64 ∧
-      x.unwrittenReads.size = hm.rd.cap.toNat)
+      x.unwrittenReads.size = hm.rd.cap.toNat ∧ x.unwrittenReads.size < 2 ^ 59)
     (fun m m' ↦ MemCallPost rt S σ ma hm x tb x (fun _ ↦ False) []
       (fun hm' _ ↦ x.unwrittenReads.size < hm'.rd.cap.toNat) m m')
 
@@ -258,7 +261,7 @@ def ReadsGrowOneSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 when `upto`'s stride is not covered: the model's `gGrow`. `upto` is below `MAX_INDEX`, `extend`'s assertion, so
 only an allocation failure stops it. -/
 def MemExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb ma, Shim.SpecOrAlloc (Kraken.label! gpowExtendLabel)
+  ∀ σ hm (x : Mem GPow) tb ma, SpecOrAbort (Kraken.label! gpowExtendLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 48#64 ∧
       x.g.strides.size ≤ (reg m .rsi).toNat / ProverAsm.Model.Hints.stride ∧
       (reg m .rsi).toNat < ProverAsm.Model.Hints.maxIndex)
@@ -268,7 +271,7 @@ def MemExtendSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **`GPow::log_miss(&mut self.g, x, bound)`** (RDI `ma + 48`, RSI, RDX), `bound ≤ MAX_INDEX`:
 the model's `logMiss`, its logarithm in EAX:EDX (`OptU32`). -/
 def MemLogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb ma, SpecOrStop (Kraken.label! gpowLogMissLabel)
+  ∀ σ hm (x : Mem GPow) tb ma, SpecOrAbort (Kraken.label! gpowLogMissLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 48#64 ∧
       (reg m .rdx).toNat ≤ ProverAsm.Model.Hints.maxIndex)
     (fun m m' ↦ let r := x.g.logMiss ⟨UInt64.ofBitVec (reg m .rsi)⟩ (reg m .rdx).toNat
@@ -279,7 +282,7 @@ def MemLogMissSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 calls it: `k`'s stride covered and `g^k` not in the index; the model's `gNote`. It stops only on an
 allocation failure: a sound table's index has at most `2^32` slots (`GPow.Inv.index_size`). -/
 def MemNoteSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ hm (x : Mem GPow) tb ma (k : Nat), Shim.SpecOrAlloc (Kraken.label! indexInsertLabel)
+  ∀ σ hm (x : Mem GPow) tb ma (k : Nat), SpecOrAbort (Kraken.label! indexInsertLabel)
     (fun m ↦ MemCallPre rt S σ ma hm x tb m ∧ reg m .rdi = ma + 72#64 ∧
       k < ProverAsm.Model.Hints.maxIndex ∧ x.g.covers k = true ∧
       (x.g.index.find (x.g.pow k)).isNone ∧ reg m .rsi = (x.g.pow k).lane.toBitVec ∧

@@ -73,7 +73,7 @@ theorem bounded_dlog_E {E : RunCfg} (P : DlogPlaced) (hE : E.Ok) (hS : E.rt.budg
         exact .inl ⟨(O.held.table.2.2.2.2.2.2.2.1 b hb).1, List.not_mem_nil⟩)
     exact .inl ⟨hpc, hrsp, O.post_of_table (hok.2.2.1.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)) hreg hemp D.rt hdf D.own htab A.step hsw hha
       ⟨rfl, D.tag, D.val⟩ A.hole⟩
-  · exact .inr (hE.stop st hstop)
+  · exact .inr (hE.stop st hstop.1)
 
 /-- **`bounded_dlog` on the segment's machine in a claim's run** (`ClaimTable`). -/
 theorem once_dlog_E {F : List Region} {rt : Runtime} {S0 : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m0 : MachineData} {d0 : DataMem} (P : DlogPlaced)

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Dlog.Ends
 public import ProverX64V3Clmul.Hints.Addr
 public import ProverX64V3Clmul.Hints.IndexNew
@@ -21,7 +22,7 @@ open ProverX64V3Clmul.Runtime ProverAsm.Model.Hints LeanVM.Parameters ProverX64V
 open ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Calib ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.Hints.FindProof (not_both add_sub_toNat)
 open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf)
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -128,7 +129,7 @@ variable [Host] {C : RunCfg} {V : TableView} {k Sc : Nat}
 /-- **From the entry to `b1`**, through `OnceLock::initialize` when the table is not seen. -/
 theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : Init.InitIn C V Sc) {σ : RtState}
     {tb : Option GPowHdr} {m0 : MachineData} {R : MachineState → Prop} (H : DlogIn C V Sc σ tb m0) (hstk : C.OnStk (dlogStack Sc) m0)
-    (hstop : ∀ st, AtAllocFailure st → R st)
+    (hstop : ∀ st, AllocAbort st → R st)
     (cont : ∀ st σ1 h, Mid C V k (dlogStack Sc) σ σ1 tb h m0 st → Eventually C.tr R st) :
     Eventually C.tr R ⟨m0, Kraken.label! boundedDlogLabel⟩ := by
   obtain ⟨hrt, hdf, h16, hcs, ⟨-, homap, hdis, hnown, -⟩, -, hofft, htab, htoff, htboff, hvt, hvoff, hct, hrd⟩ := id H
@@ -359,7 +360,7 @@ theorem to_b1 (hC : C.Ok) (hp : Placed code k) (T : TableRun C V Sc) (hinit : In
     have hap : Apart (addrOf tableLabel) tableBytes (E - BitVec.ofNat 64 S) (S + 8) := htoff
     show Apart _ _ _ _
     unfold Apart at hap ⊢; rw [hstkN] at hap; rw [hstk4N]; omega
-  refine fnS_then hpc4 (show C.FnS AtAllocFailure _ (Kraken.label! initL) _ _ from hinit σ none) hpre4
+  refine fnS_then hpc4 (show C.FnS AllocAbort _ (Kraken.label! initL) _ _ from hinit σ none) hpre4
     (hstk.below (j := 48) e_rsp4 (Nat.le_refl _) hT htop) (fun st5 hpc5 hrsp5 hpost ↦ ?_) fun st5 hs ↦ .done _ (hstop _ hs)
   obtain ⟨hdf5, σ1, h, hrp, O'⟩ := hpost
   have hh04 : HoleKept m0 st4.data := holeKept_of_writes hrt hs04 hW04

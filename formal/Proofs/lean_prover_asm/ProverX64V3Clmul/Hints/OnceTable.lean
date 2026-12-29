@@ -22,7 +22,6 @@ namespace ProverX64V3Clmul.Hints
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
-open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Statement.TranscriptTier
 
 @[expose] public section
@@ -200,7 +199,7 @@ private theorem rtPost_from {rt : Runtime} {n : Nat} {σ0 σ σ' : RtState} {G :
 theorem cell_call (hh : ∀ q, GBase S0 R W (tableCellZ Z).B m0 q → ¬ InHole q) (hF : ∀ q, ConstByte q → ¬ InWords F q) (hS : rt.budget ≤ S)
     (hcl : ∀ C' : RunCfg, C'.OkW → C'.rt.budget = rt.budget → ClosureIn C' S) {σ : RtState} {m : MachineData} (H : OnceSite (CC) (cellView Z) S σ m)
     (hstk : (CC).OnStk (onceStack S) m) : Eventually (CC).tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      ∃ σ' h, OnceOut (CC) (cellView Z) S σ σ' h m st.data) ∨ AtAllocFailure st) ⟨m, Kraken.label! onceCallLabel⟩ := by
+      ∃ σ' h, OnceOut (CC) (cellView Z) S σ σ' h m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨hp, hTmap, hw3⟩ := H.tab
   obtain ⟨hst, hi, hl, hsn, hg, hgo⟩ := H.rt
   have hi : GInv S0 tb R W (tableCellZ Z).B m0 σ m.dmem := hi
@@ -315,7 +314,7 @@ theorem cell_call (hh : ∀ q, GBase S0 R W (tableCellZ Z).B m0 q → ¬ InHole 
     · exact .inl ((cell_reads (H.rd q (.inl hq)) (hF q hq)).imp .inl (Or.imp_left .inl))
     rcases h2 with ⟨hpc2, hrsp2, hdf2, σ2, g, hpost, -, hbuilt, hnoSlot, hnoT, hswap, hhand, -⟩ | h2
     swap
-    · exact .inl ⟨h2, .inr h2⟩
+    · exact .inl ⟨h2.1, .inr h2⟩
     rw [show (C1.hide F m1.dmem).rt = hideRt C1.rt F m1.dmem from rfl, e1] at hpost
     -- The state that the closure's stands for.
     have hU := rtPost_from (σ := σ) (hHide.unpost (fun _ _ ↦ rfl) hpost) (fun q ↦ ⟨fun h ↦ h.1.resolve_right h.2, fun h ↦ ⟨.inl h, fun h' ↦

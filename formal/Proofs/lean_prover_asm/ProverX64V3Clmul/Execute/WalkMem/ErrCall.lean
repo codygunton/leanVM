@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 A handler that fails calls `ExecError::new(out, program, pc, &fault)` with `out` and the fault in
 its frame. The call leaves the `Mem`: `MemCallPost.of_keep` states its postcondition
 (`ErrNewPost`) as a call on the `Mem` that writes only `out`, and `On.of_memCall` puts the loop's
-state back together. `On.errNewPre`: the call's precondition (`ExecErrorNewSpec`'s), `out` and the
+state back together. `On.errNewPre`: the call's precondition (`ExecErrorNewAllocSpec`'s), `out` and the
 fault in the frame. `On.of_errNew`: from the loop's state at `m0`, spills and the call, the loop
 holds the state with the runtime's new state and `TABLE`'s, a `Step` handing out the error's
 blocks, and the error at `out`; `On.of_frameCallW`, the same for any call that writes only frame

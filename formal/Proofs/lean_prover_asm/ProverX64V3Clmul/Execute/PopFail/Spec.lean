@@ -758,7 +758,7 @@ public theorem popFail_E (hp : Placed code k) {Sr : Nat} (hE : E.Ok) (hfmt : For
 /-- **In the program's own run**, given `format_inner`'s contract. -/
 public theorem popFailHole_spec (hp : Placed code k) {Sr : Nat} (hC : (seqCfg rt).Ok) (hfmt : FormatInnerSpec rt Sr) :
     PopFailHoleOk rt (Sr + 304) := fun σ stm e len rd f hpop m hm ↦
-  Eventually.mono (popFail_E (E := seqStopCfg rt) hp (hC.withStp fun _ ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure) (.of_seq hfmt) σ stm e len rd f hpop m
+  Eventually.mono (popFail_E (E := seqCfg rt) hp hC (fun σ ps xs ts m h ↦ hfmt σ ps xs ts m h.1) σ stm e len rd f hpop m
     ⟨hm, fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ .inl fun _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ _ h ↦ h⟩) fun _ h ↦ h
 
 end

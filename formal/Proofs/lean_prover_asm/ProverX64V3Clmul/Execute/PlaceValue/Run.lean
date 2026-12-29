@@ -24,9 +24,9 @@ theorem placeValue_E [Host] {k : Nat} (hal : (addrOf ".LCPI195_0").toNat % 32 = 
   obtain ⟨S, rfl⟩ : ∃ S', S = S' + fsz := ⟨S - 192, (Nat.sub_add_cancel (Nat.le_trans (Nat.le_add_left _ _) hS)).symm⟩
   intro σ prior lanes cc m0 ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, hin⟩
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
-  exact run hp (c := ⟨E, S, σ, prior, lanes, cc, m0⟩) hE (Nat.le_of_add_le_add_right (b := 192) hS)
+  exact (run hp (c := ⟨E, S, σ, prior, lanes, cc, m0⟩) hE (Nat.le_of_add_le_add_right (b := 192) hS)
     ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hal, hin.stk, hin.out, hin.reads,
-      fun σ' d hi ha hb q hq => (hE.live σ' d hi ha q ⟨_, hb _ hin.prior, hq⟩).1, hin.thaw⟩
+      fun σ' d hi ha hb q hq => (hE.live σ' d hi ha q ⟨_, hb _ hin.prior, hq⟩).1, hin.thaw⟩).monoR fun _ h ↦ h.imp_right And.left
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Hints.RunKit
+public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Runtime.Ghost.Fns
 public import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.X64.GrowOne
@@ -174,12 +175,12 @@ theorem grow_one_run (hC : C.Ok) {code : List Directive} {sym fgL : Label} {alig
     (hE : run code (jumpTable code) [] (GrowOne.entry 16).i (GrowOne.entry 16).S = some [GrowOne.callLeaf fgL align (some size) 16])
     (hP : run code (jumpTable code) [] (GrowOne.post 16).i (GrowOne.post 16).S = some (GrowOne.postLeaves 16))
     (hfg : ∀ σ, SpecR C.tr (Kraken.label! fgL) (fun m ↦ FgPreAl C.rt Sf size σ m ∧ FgIn C σ Sf size m)
-      (fun m ↦ FgPostAl (reg m .r8).toNat C.rt Sf size σ m)) {Stp : MachineState → Prop}
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
-    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64) (hdvd : align ∣ 8) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
+      (fun m ↦ FgPostAl (reg m .r8).toNat C.rt Sf size σ m)) {Stp : MachineState → Prop} (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64) (hdvd : align ∣ 8) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : GrowOnePreFor size C.rt S σ0 h m0) (hstk : C.OnStk S m0)
     (hown : ∀ q, InRange (reg m0 .rdi) 16 q → (∀ d, C.Rd d q ∧ C.Wr d q) ∨ ∃ b ∈ σ0.live, b ∉ h.block size ∧ InRange b.1 b.2 q)
-    (hthaw : Thaw C σ0 S m0 fun q ↦ InRange (reg m0 .rdi) 16 q ∨ InRegions (h.block size) q) :
+    (hthaw : Thaw C σ0 S m0 fun q ↦ InRange (reg m0 .rdi) 16 q ∨ InRegions (h.block size) q)
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
+      (GrowFits size h → reg st.data .rdi ≠ 0) → Stp st) :
     Eventually C.tr (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align C.rt S σ0 h m0 st.data) ∨
       Stp st) ⟨m0, Kraken.label! sym⟩ := by
   obtain ⟨hT, htop, -⟩ := hpre.2.1.1
@@ -270,7 +271,7 @@ theorem grow_one_run (hC : C.Ok) {code : List Directive} {sym fgL : Label} {alig
     · exact .inr (.inr (.inr h')))
   refine At2.walkE hC hp hA (hin _ hinv hla hlive hso hreg) (cuts := [])
       (jt := jumpTable code) hP ⟨rfl, trivial, trivial⟩
-      ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inr (hpc.call_stop hstp)), fun st' h' ↦
+      ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ hpc.1 (post_rdi hA hm hc.1))), fun st' h' ↦
         .done _ (.inl (GrowOne.post_ret hpre (by omega) hsz hdvd hA h')), trivial⟩
 
 end

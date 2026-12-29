@@ -19,7 +19,6 @@ and `frobenius`. What it takes of the runtime is `OkW`'s allocator.
 namespace ProverX64V3Clmul.Hints
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
 public section
@@ -41,18 +40,16 @@ theorem closure_in [Host] {C : RunCfg} (P : ClosurePlaced) (hC : C.OkW) {S : Nat
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩, ⟨_, h8⟩, ⟨_, h9⟩⟩ := P
   obtain ⟨Si, rfl, hSi⟩ : ∃ Si, S = Si + insertFrame + extendFrame + 1312 ∧ C.rt.budget + 80 ≤ Si :=
     ⟨S - 1504, by simp only [insertFrame, extendFrame]; omega, by omega⟩
-  have hinsA : ∀ {T}, C.rt.budget ≤ T → ExtendProof.InsertIn C AllocAbort T := fun hT σ h t h58 ↦
+  have hins : ∀ {T}, C.rt.budget ≤ T → ExtendProof.InsertIn C AllocAbort T := fun hT σ h t h58 ↦
     Insert.insert_alloc_run_spec hC h5 hT σ h t h58
-  have hins : ∀ {T}, C.rt.budget ≤ T → ExtendProof.InsertIn C AtAllocFailure T := fun hT σ h t h58 m hm hstk ↦
-    (hinsA hT σ h t h58 m hm hstk).monoR fun _ h ↦ h.imp_right (·.1)
-  have hgrow : ExtendProof.GrowIn C AtAllocFailure (Si + insertFrame) :=
-    GrowProof.grow_one_run hC h6 h7 (Sr := Si - 48) (fun _ h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩) (by omega)
+  have hgrow : ExtendProof.GrowIn C AllocAbort (Si + insertFrame) :=
+    GrowProof.grow_one_run hC h6 h7 (Sr := Si - 48) (fun _ ↦ AllocAbort.of_raw) (by omega)
       (by simp only [insertFrame]; omega)
-  have hext : ∀ n, n < 2 ^ 30 → NewProof.ExtendIn C AtAllocFailure (Si + insertFrame) n := fun n hn σ h t m ⟨⟨hpre, hn'⟩, hself, hrd⟩ hstk ↦
+  have hext : ∀ n, n < 2 ^ 30 → NewProof.ExtendIn C AllocAbort (Si + insertFrame) n := fun n hn σ h t m ⟨⟨hpre, hn'⟩, hself, hrd⟩ hstk ↦
     extend_run hC h3 (by omega) (by simp only [insertFrame]; omega) (hins (by omega)) hgrow σ h t m
       ⟨hpre, hself, hrd, fun hge ↦ absurd hge (by omega)⟩ hstk
-  refine closure_run hC h1 (by omega) (fun σ ↦ gpow_new_run hC h2 (by simp only [insertFrame]; omega) (by omega) (fun _ h ↦ h.1)
-    (fun σ ↦ IndexNewProof.index_new_run hC h4 (by omega) σ) (hinsA (by omega)) (· < 2 ^ 30) hext σ) (hins (by omega))
+  refine closure_run hC h1 (by omega) (fun σ ↦ gpow_new_run hC h2 (by simp only [insertFrame]; omega) (by omega) (fun _ h ↦ h)
+    (fun σ ↦ IndexNewProof.index_new_run hC h4 (by omega) σ) (hins (by omega)) (· < 2 ^ 30) hext σ) (hins (by omega))
     fun Rd Wr ↦ Field.Inv.inv_specR (Rd := Rd) (Wr := Wr) (fun _ _ h ↦ h) h8 h9
 
 end

@@ -98,7 +98,7 @@ def PopFailE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 /-- **The pop's failure in the program's own run.** -/
 def PopFailHoleOk [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (st : Stream) e len rd (f : Fault), st.pop len = .error f →
-    SpecOrStop (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailHolePost rt S σ f)
+    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! popLabel) (PopFailPre rt S σ st e len rd) (PopFailHolePost rt S σ f)
 
 end
 

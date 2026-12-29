@@ -482,7 +482,7 @@ theorem insert_spec {rt : Runtime} (hC : (seqCfg rt).OkW) (hp : Placed code k) (
 /-- **`InsertAllocSpec`** in the program's own run. -/
 theorem insert_alloc_spec {rt : Runtime} (hC : (seqCfg rt).OkW) (hp : Placed code k) (hSb : rt.budget ≤ S) : InsertAllocSpec rt S :=
   fun σ hc t h58 m0 hpre ↦
-    (insert_alloc_run_spec hC hp hSb σ hc t h58 m0 ⟨hpre, fun _ _ _ ↦ ⟨trivial, trivial⟩⟩ fun _ _ ↦ trivial).monoR fun _ h ↦ h.imp_right (·.1)
+    insert_alloc_run_spec hC hp hSb σ hc t h58 m0 ⟨hpre, fun _ _ _ ↦ ⟨trivial, trivial⟩⟩ fun _ _ ↦ trivial
 
 end
 

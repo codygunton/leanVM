@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Runtime.FailStop
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
 public import ProverX64V3Clmul.Execute.WalkMem.Fields
 public import ProverX64V3Clmul.Execute.WalkMem.Leaf
@@ -23,9 +25,11 @@ An op handler (`Xor`/`Mul`, `Set`, `Jump`) runs from its entry `m0` in the loop'
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E3
 
+open ProverX64V3Clmul.Runtime (SpecAt)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Execute (Op)
 open ProverAsm.Model.Hints (GPow)
+open ProverX64V3Clmul.Execute.SegRun (pageCells)
 
 
 @[expose] public section
@@ -58,6 +62,20 @@ theorem mem_load {ex : List Region} {ro : List Nat} {ret : BitVec 64} {o n v : N
   apply E1.load_of_wordAt
   rw [Env.base_eq (c.env_base_fixed m ex ro ret (j := 2) (r := (c.ma, memBytes)) rfl)]
   exact h
+
+/-- **A page index of a cell in the pages fails no bounds check** `i < b`, `b` the pages' count. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.page_deadR (h : On c s L m) {env : Env} {a : Nat} {i b : Sym}
+    (hc : (SBool.not (.cmp .ult .W64 i b)).eval env = true) (ha : a < pageCells * s.mem.pages)
+    (hi : i.eval env = BitVec.ofNat 64 (a / pageCells)) (hb : b.eval env = BitVec.ofNat 64 s.mem.pages) : False := by
+  refine E1.not_ult_dead hc hi hb ?_ (by have := E1.wordAt_lt h.held.mem.mem.pages.len; simpa using this)
+  rw [Nat.div_lt_iff_lt_mul (by decide), Nat.mul_comm]
+  exact ha
+
+/-- The same with the pages' count read from the `Mem`. -/
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.page_dead (h : On c s L m) {ex : List Region} {ro : List Nat} {ret : BitVec 64} {a : Nat}
+    {i : Sym} (hc : (SBool.not (.cmp .ult .W64 i (.load 2 16 8))).eval (c.env m ex ro ret) = true)
+    (ha : a < pageCells * s.mem.pages) (hi : i.eval (c.env m ex ro ret) = BitVec.ofNat 64 (a / pageCells)) : False :=
+  h.page_deadR hc ha hi (mem_load (o := 16) h.held.mem.mem.pages.len)
 
 /-- **The op's fields** at its place in the plan. -/
 theorem _root_.ProverX64V3Clmul.Execute.WalkMem.OpPre.fields {op : Op} (h : OpPre c s L op m) :
@@ -597,7 +615,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemCallPost.ret_mono [Kraken.Lab
 
 /-- **A walk's call leaf on the `Mem`**: from the loop's state `s` at `m`, a leaf (RSP `R - 8`, its
 writes `lim` spills and the return address, `frameFree`) that calls a callee whose contract
-(`SpecOrStop`) takes `MemCallPre` (and what `hP` adds) to `MemCallPost` into some `x'` with new
+(`SpecAt`) takes `MemCallPre` (and what `hP` adds) to `MemCallPost` into some `x'` with new
 blocks `eb` (the result `ret' x' eb`), writing `Wc` frame
 bytes off what `Held` reads and the fixed locals. At the return, the loop holds the callee's state,
 a step from `m`, the call's result, the frame above `R` kept but `Wc`, the locals kept by the leaf;
@@ -608,16 +626,16 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
     (hrsp1 : S.reg .rsp = some (.ptr 0 0)) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin S lim = true) {hl : Bool} (hok : frameFree hl ro lim = true) {l : Label}
     {i : Nat}
-    (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i)) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (hspec : SpecOrStop (Kraken.label! l) P Q)
-    (hP : MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb st1.data → P st1.data)
+    (hpc : Stop.Ok (c.env m ex ro ret) k st1 (.call l i)) {P : Prop} {Stp : MachineState → Prop}
+    {Q : MachineData → Prop} (hspec : SpecAt (Kraken.label! l) st1.data P Stp Q)
+    (hP : MemCallPre c.rt c.S s.σ c.ma s.hm s.mem s.tb st1.data → P)
     {Wc : BitVec 64 → Prop}
     {ret' : ProverAsm.Model.Execute.Mem GPow → List Region → MemHdrs → MachineData → Prop}
-    (hQ : ∀ m', Q st1.data m' → ∃ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region),
+    (hQ : ∀ m', Q m' → ∃ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region),
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb (ret' x' eb) st1.data m')
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ st, AtStop st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region)
         (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
@@ -637,7 +655,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
   have hdf : st1.data.df = false := hm1.df.trans h.df
   obtain ⟨hk, hs, hW, hkeep⟩ := h.leafW hwf hm1 hw hok
   have hpre := h.memCallPre hrsp hdf hk hs fun p hp ↦ ⟨(hW p hp).1, (hW p hp).2.1⟩
-  refine call_leafS hpc hspec (hP hpre) (fun st2 hpc2 hrsp2 hQ2 ↦ ?_) hstop
+  refine hspec.leaf hpc (hP hpre) (fun st2 hpc2 hrsp2 hQ2 ↦ ?_) hstop
   have hrsp2' : rspOf st2.data = c.R := by rw [hrsp2, hrsp]; exact BitVec.sub_add_cancel _ _
   obtain ⟨x', eb, hpost⟩ := hQ _ hQ2
   have hsv : SavedRegs st1.data st2.data := by

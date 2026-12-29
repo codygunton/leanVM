@@ -144,6 +144,65 @@ theorem env_field {a : BitVec 64} {n : Nat} {ex' : List Region} {o v : Nat}
   rw [env_base5]
   exact h
 
+/-! ## Leaves that no run takes
+
+A bounds check's panic, where the index is known to be below the bound. -/
+
+section
+omit [Host]
+variable [Kraken.Labels] {env : Env} {i b : Sym} {x n : Nat}
+
+/-- **An index below its bound fails no check** `i < b`. -/
+theorem ult_dead (hc : (SBool.cmp .ult .W64 i b).eval env = false)
+    (hi : i.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 64) : False := by
+  have e : CmpOp.apply .ult .W64 (i.eval env) (b.eval env) = false := hc
+  rw [hi, hb] at e
+  simp only [CmpOp.apply, low_W64, BitVec.ult, toNat_ofNat_lt hn, toNat_ofNat_lt (h.trans hn), decide_eq_false_iff_not] at e
+  exact e h
+
+/-- The same where the check is negated. -/
+theorem not_ult_dead (hc : (SBool.not (.cmp .ult .W64 i b)).eval env = true)
+    (hi : i.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 64) : False :=
+  ult_dead (by
+    have e : (!(SBool.cmp .ult .W64 i b).eval env) = true := hc
+    simpa using e) hi hb h hn
+
+/-- The same where the check is `b ≤ i` (`cmp; jbe`). -/
+theorem ule_dead (hc : (SBool.or (.cmp .ult .W64 b i) (.cmp .eq .W64 b i)).eval env = true)
+    (hi : i.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 64) : False := by
+  have e : (CmpOp.apply .ult .W64 (b.eval env) (i.eval env) || CmpOp.apply .eq .W64 (b.eval env) (i.eval env)) = true := hc
+  rw [hi, hb, Bool.or_eq_true] at e
+  rcases e with e | e
+  · simp only [CmpOp.apply, low_W64, BitVec.ult, toNat_ofNat_lt hn, toNat_ofNat_lt (h.trans hn), decide_eq_true_eq] at e
+    omega
+  · simp only [CmpOp.apply, low_W64, beq_iff_eq] at e
+    have := congrArg BitVec.toNat e
+    rw [toNat_ofNat_lt hn, toNat_ofNat_lt (h.trans hn)] at this
+    omega
+
+/-- **Two unequal values are not equal.** -/
+theorem eq_dead (hc : (SBool.cmp .eq .W64 i b).eval env = true)
+    (hi : i.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 64) : False := by
+  have e : CmpOp.apply .eq .W64 (i.eval env) (b.eval env) = true := hc
+  rw [hi, hb] at e
+  simp only [CmpOp.apply, low_W64, beq_iff_eq] at e
+  have := congrArg BitVec.toNat e
+  rw [toNat_ofNat_lt hn, toNat_ofNat_lt (h.trans hn)] at this
+  omega
+
+/-- `not_ult_dead` at 32 bits. -/
+theorem not_ult32_dead (hc : (SBool.not (.cmp .ult .W32 i b)).eval env = true)
+    (hi : i.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 32) : False := by
+  have e : (!CmpOp.apply .ult .W32 (i.eval env) (b.eval env)) = true := hc
+  rw [hi, hb] at e
+  simp only [CmpOp.apply, low, Width.bits, BitVec.ult, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Bool.not_eq_true',
+    decide_eq_false_iff_not] at e
+  rw [Nat.mod_eq_of_lt (a := x) (by omega), Nat.mod_eq_of_lt (a := n) (by omega), Nat.mod_eq_of_lt (a := x) (by omega),
+    Nat.mod_eq_of_lt (a := n) (by omega)] at e
+  exact e h
+
+end
+
 end
 
 end ProverX64V3Clmul.Execute.WalkMem.E1

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.SegWalk.Callees
 
 /-!
@@ -89,7 +90,7 @@ def ShuntNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (res :
 `ShuntNextPost`, or a stop. -/
 def ShuntNextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ (env bp res prog : BitVec 64) (pc base j n : Nat),
-    SpecOrStop (Kraken.label! shuntNextLabel) (ShuntNextPre rt S σ env bp res prog pc base j n)
+    ProverX64V3Clmul.Runtime.SpecOrFail (Kraken.label! shuntNextLabel) (ShuntNextPre rt S σ env bp res prog pc base j n) (fun _ ↦ j < n ∧ 2 ^ 28 ≤ base + j)
       (ShuntNextPost rt S σ res pc base j n)
 
 end

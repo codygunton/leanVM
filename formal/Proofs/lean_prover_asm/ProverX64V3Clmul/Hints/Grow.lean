@@ -31,7 +31,6 @@ namespace ProverX64V3Clmul.Hints.GrowProof
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
-open ProverAsm.Statement (AtAllocFailure)
 open ProverAsm.Runtime.X64.FinishGrow (fgEntry fgMid nbytes cOk cLe cLe_spec frameWords FgPreAl FgPre FgPostAl
   FgArgs Rls Out NoH Done MalP PostP ghosts size_ok entry_at no_dangling entry_mal frameRs entry_regions mid_regions
   entry_realloc mal_call post_ok post_err entry_err MallocP ReallocP)
@@ -204,17 +203,18 @@ open ProverAsm.Runtime.X64 in
 `handle_error`, which `Stp` holds. -/
 theorem grow_one_run (hC : C.OkW) {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264F64GrowOne.code k)
     (hpf : NativeRustcX64.Placed code kf) {Stp : MachineState → Prop}
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
-    {S Sr : Nat} (hSb : C.rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn C Stp S := fun σ0 h m0 ⟨⟨hpre, _⟩, hown⟩ hstk ↦
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0 → Stp st)
+    {S Sr : Nat} (hSb : C.rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn C Stp S := fun σ0 h m0 ⟨⟨hpre, hcap⟩, hown⟩ hstk ↦
   ProverX64V3Clmul.Runtime.GrowRun.grow_one_run hC.toOk hp rfl (GrowOneCopies.f64WE.trans (rfl : _ = some [GrowOne.callLeaf pcsFgSym 8 (some 8) 16]))
-    (GrowOneCopies.f64WP.trans rfl) (fun σ m hm ↦ fg_run hC hpf hSb (Nat.le_refl _) σ m ⟨hm.1, hm.2.mine⟩) hstp (by omega) (by decide) (by decide)
-    (by decide) (by decide) σ0 h m0 hpre hstk (fun q hq ↦ .inl (hown q hq)) fun _ _ q _ ↦ hC.thaw _ q
+    (GrowOneCopies.f64WP.trans rfl) (fun σ m hm ↦ fg_run hC hpf hSb (Nat.le_refl _) σ m ⟨hm.1, hm.2.mine⟩) (by omega) (by decide) (by decide)
+    (by decide) (by decide) σ0 h m0 hpre hstk (fun q hq ↦ .inl (hown q hq)) (fun _ _ q _ ↦ hC.thaw _ q)
+    fun st hpc hrdi ↦ hstp st hpc (hrdi (by unfold ProverX64V3Clmul.Runtime.GrowFits; omega))
 
 /-- **`RawVec<F64>::grow_one` meets its contract** in the program's own run. -/
 theorem grow_one_spec {rt : Runtime} (hC : (seqCfg rt).OkW) {k kf : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264F64GrowOne.code k) (hpf : NativeRustcX64.Placed code kf) {S Sr : Nat}
-    (hSb : rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn (seqCfg rt) AtAllocFailure S :=
-  grow_one_run hC hp hpf (fun _ h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩) hSb hS
+    (hSb : rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn (seqCfg rt) ProverX64V3Clmul.Runtime.AllocAbort S :=
+  grow_one_run hC hp hpf (fun _ ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_raw) hSb hS
 
 end
 

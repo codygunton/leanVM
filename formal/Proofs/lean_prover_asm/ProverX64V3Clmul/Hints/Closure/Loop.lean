@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Hints.Closure.Head
 public import ProverX64V3Clmul.Hints.Closure.Probe
 
@@ -18,7 +19,7 @@ namespace ProverX64V3Clmul.Hints.ClosureProof
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverAsm.Model.Hints ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Calib LeanVM.Parameters
 open ProverX64V3Clmul.Execute.HintsGPowClosure02
-open ProverAsm.Statement (AtAllocFailure)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints.ExtendProof (add_off inRange_elim apart_of_pred load_word
   alignAt_eval align_eval)
 open ProverX64V3Clmul.Hints (wordAt_of_kword apart_symm)
@@ -39,7 +40,7 @@ theorem found_step (hp : Placed code k) (C : CCtx c) {j : Nat} (hj : j < 131072)
     (hsl : WordAt d0.dmem c.slot 8 0) {y : BitVec 64} (hy : FindProof.kOf y = (tAt j).pow j)
     {st : MachineState} (Q : QAt k c j b20Offset d0 y st)
     (hf : ((tAt j).index.find (FindProof.kOf y)).isSome) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ LAt k c (j + 1) (nextOff j) st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ LAt k c (j + 1) (nextOff j) st') st := by
   have hcov : (tAt j).covers j = true :=
     covers_of (tAt_inv j (by omega)).2 (show j ≤ 131071 by omega)
   have he : tAt (j + 1) = tAt j := by
@@ -95,12 +96,12 @@ theorem found_step (hp : Placed code k) (C : CCtx c) {j : Nat} (hj : j < 131072)
 /-- **`g^j` missed**, at `b9`: `Index::insert(&index, g^j, j)`, so the table is `tAt (j + 1)`;
 `b10`. -/
 theorem miss_step (hp : Placed code k) (C : CCtx c)
-    (hins : ExtendProof.InsertIn c.run AtAllocFailure (c.U + 1232)) {j : Nat} (hj : j < 131072) {σ : RtState} {h : GPowHdr}
+    (hins : ExtendProof.InsertIn c.run AllocAbort (c.U + 1232)) {j : Nat} (hj : j < 131072) {σ : RtState} {h : GPowHdr}
     {d0 : MachineData} (cr : CCarry c σ (h.blocks (tAt j)) d0) (hg : GPowAt d0.dmem c.loc h (tAt j))
     (h27 : WordAt d0.dmem (c.base + BitVec.ofNat 64 8) 8 27) (hsl : WordAt d0.dmem c.slot 8 0)
     {y : BitVec 64} (hy : FindProof.kOf y = (tAt j).pow j) {st : MachineState}
     (Q : QAt k c j b9Offset d0 y st) (hf : (tAt j).index.find (FindProof.kOf y) = none) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ LAt k c (j + 1) (nextOff j) st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ LAt k c (j + 1) (nextOff j) st') st := by
   obtain ⟨hinv, hcovU⟩ := tAt_inv j (by omega)
   have hcov := covers_of hcovU (show j ≤ 131071 by omega)
   have hT := C.T; have htop := C.top; have hb := C.base_toNat; have := c.N_eq
@@ -197,9 +198,9 @@ theorem miss_step (hp : Placed code k) (C : CCtx c)
 /-- **One turn of the loop**: from `LAt j` at `b11` to `LAt (j + 1)` at `b11`, or at `b3` after the
 last exponent, or an allocation failure. -/
 theorem iter_step (hp : Placed code k) (C : CCtx c)
-    (hins : ExtendProof.InsertIn c.run AtAllocFailure (c.U + 1232)) {j : Nat} (hj : j < 131072) {st : MachineState}
+    (hins : ExtendProof.InsertIn c.run AllocAbort (c.U + 1232)) {j : Nat} (hj : j < 131072) {st : MachineState}
     (H : LAt k c j b11Offset st) :
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ LAt k c (j + 1) (nextOff j) st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ LAt k c (j + 1) (nextOff j) st') st := by
   obtain ⟨hpc, hr, hdf, L, hdx, h27, hsl, σ, h, cr, hg⟩ := H
   have hinv := (tAt_inv j (by omega)).1
   refine head_step hp C hj hpc hr hdf L hdx h27 cr hg
@@ -210,9 +211,9 @@ theorem iter_step (hp : Placed code k) (C : CCtx c)
 
 /-- **The loop**: from `LAt j` at its head to `LAt 131072` at `b3`, or an allocation failure. -/
 theorem loop_step (hp : Placed code k) (C : CCtx c)
-    (hins : ExtendProof.InsertIn c.run AtAllocFailure (c.U + 1232)) : ∀ n j st, 131072 - j = n → j < 131072 →
+    (hins : ExtendProof.InsertIn c.run AllocAbort (c.U + 1232)) : ∀ n j st, 131072 - j = n → j < 131072 →
     LAt k c j b11Offset st →
-    Eventually c.run.tr (fun st' ↦ AtAllocFailure st' ∨ LAt k c 131072 b3Offset st') st := by
+    Eventually c.run.tr (fun st' ↦ AllocAbort st' ∨ LAt k c 131072 b3Offset st') st := by
   intro n
   induction n with
   | zero => intro j st hn hj; omega

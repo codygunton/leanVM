@@ -251,7 +251,7 @@ theorem c1026_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg : Nat
     hok hcov rsp hM hA hP hm hpc (R := fun eb d2 ↦ ∃ h : GPowHdr, eb = h.blocks (ProverAsm.Model.Hints.GPow.new
       (max (nc + 2) mf)) ∧ TranscriptTier.Disjoint (h.blocks (ProverAsm.Model.Hints.GPow.new (max (nc + 2) mf))) ∧
       GPowAt d2.dmem (c.fr.base + BitVec.ofNat 64 808) h (ProverAsm.Model.Hints.GPow.new (max (nc + 2) mf)))
-    fun σ' hrt1 hrsp1 hkm hdf1 hmem1 ↦ ⟨_, _, hnew σ', ?_, fun d2 hq ↦ ?_⟩).mono fun st' h ↦ ?_
+    fun σ' hrt1 hrsp1 hkm hdf1 hmem1 ↦ ⟨_, _, (hnew σ').orAlloc, ?_, fun d2 hq ↦ ?_⟩).mono fun st' h ↦ ?_
   · -- the precondition
     obtain ⟨w1, w2, w3, w4⟩ := win_safe he hrt1 hrsp1 hkm (o := 808) (n := 648) (by decide) (by decide) (by decide)
     obtain ⟨hs1, hs2, hs4, hsb⟩ := stack_facts he
