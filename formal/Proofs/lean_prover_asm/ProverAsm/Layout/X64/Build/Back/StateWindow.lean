@@ -6,6 +6,7 @@ public import ProverAsm.Layout.X64.Build.Back.BcFacts
 public import ProverAsm.Model.Witness.Columns.Order
 public import ProverAsm.Layout.X64.Build.D3.From3
 public import ProverAsm.Contract.Prove.ReadyState
+public import ProverAsm.Contract.Prove.ColdRun
 import ProverAsm.Heavy
 
 /-!
@@ -16,7 +17,7 @@ the KECCAK states has not run. `StateWindow` lists what holds there: the frame's
 lanes of the steps, and the window of `q_keccak` in the stack, apart from the window of each other column.
 
 - `split_placed`, `split_unplaced`: the window of a column is its placement's part of the stack, or empty.
-- `state_window`: the cut at 1856 has a `StateWindow`.
+- `state_window`: the cut at 1856 has a `StateWindow`; `cold_window`: with no pool, a `ColdWindow`.
 -/
 
 namespace ProverAsm.Layout.X64.Build.Back
@@ -24,7 +25,9 @@ namespace ProverAsm.Layout.X64.Build.Back
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Contract.Prove.EntryImage (PoolPlaced PoolPlaces gPowBlocks_same)
+open ProverAsm.Contract.Prove.EntryImage (PoolPlaced PoolPlaces gPowBlocks_same ColdAt ImageLink ImageOffFrame
+    proveImage Obj setupObj_in setup_sub_prove
+  coldScratch shared_one)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.D2 ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Layout.X64.Build.Disp
 open ProverAsm.Model.Witness.Columns LeanVM.Protocol.Verifier
@@ -158,9 +161,8 @@ def windowRegions (a : BuildArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
 def windowAll (S : Nat) (a : BuildArgs) (m : MachineData) : List (BitVec 64 × Nat) :=
   (rspOf m - BitVec.ofNat 64 S, S + 2888) :: windowRegions a m
 
-/-- **The state at 1856**, the runtime at `σ`, since 118 with the runtime at `σ0` and memory `m0`. -/
-structure StateWindow [Host] (rt : Runtime) (S : Nat) (σ0 σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
-    (sc : Scratches) (a : BuildArgs) (m0 m : MachineData) : Prop where
+/-- **The part of the window that names no pool**: the frame's words, the runtime, the lanes and the column's window. -/
+structure WindowCore [Host] (rt : Runtime) (S : Nat) (σ0 σ : RtState) (a : BuildArgs) (m0 m : MachineData) : Prop where
   height : a.layout.taus.toList.getD opKeccak 0 = rowsLog a
   nine : 9 ≤ rowsLog a
   rowsLe : a.blocks.size ≤ 2 ^ rowsLog a
@@ -169,11 +171,6 @@ structure StateWindow [Host] (rt : Runtime) (S : Nat) (σ0 σ : RtState) (T : Na
   runtime : RtPre rt S σ m
   frame : OwnFrame σ 2888 m
   apart : ∀ r ∈ windowRegions a m, OffStack m S r.1 r.2 ∧ Apart r.1 r.2 (rspOf m) 2888
-  ready : PoolReady σ T pool wp cell sc m.dmem
-  places : 2 ≤ T → PoolPlaces σ T pool wp cell sc m.dmem
-  placed : PoolPlaced σ T pool wp cell sc m.dmem
-  scratch : ScratchPre T sc (windowAll S a m)
-  offPool : BlocksOffPool σ pool wp T sc.tbs m.dmem (windowAll S a m)
   threads : SameThreads σ0 σ
   buf : frameWord m 912 = a.blocksBuf.toNat
   cap : frameWord m 1256 = a.blocksCap
@@ -204,12 +201,31 @@ structure StateWindow [Host] (rt : Runtime) (S : Nat) (σ0 σ : RtState) (T : Na
     ∀ c (Q' : Placement), c ≠ qkeccak → a.layout.placements.getD c none = some Q' →
       Apart (windowBase m) (8 * windowWords a) (off (stackBuf m) (8 * Q'.index)) (8 * 2 ^ Q'.variableCount)
 
+/-- **The state at 1856**, the runtime at `σ`, since 118 with the runtime at `σ0` and memory `m0`. -/
+structure StateWindow [Host] (rt : Runtime) (S : Nat) (σ0 σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+    (sc : Scratches) (a : BuildArgs) (m0 m : MachineData) : Prop extends WindowCore rt S σ0 σ a m0 m where
+  ready : PoolReady σ T pool wp cell sc m.dmem
+  places : 2 ≤ T → PoolPlaces σ T pool wp cell sc m.dmem
+  placed : PoolPlaced σ T pool wp cell sc m.dmem
+  scratch : ScratchPre T sc (windowAll S a m)
+  offPool : BlocksOffPool σ pool wp T sc.tbs m.dmem (windowAll S a m)
+
+/-- **The window at 1856 when no pool is set up**, `n` threads detected: std's part is as at the start (`ColdAt`), and
+the dispatcher's scratch is off the stack, the frame, the window and the lanes. -/
+structure ColdWindow [Host] (rt : Runtime) (S : Nat) (σ0 σ : RtState) (n : Nat) (tb : BitVec 64) (off : Nat)
+    (line : BitVec 64 × Nat)
+    (a : BuildArgs) (m0 m : MachineData) : Prop extends WindowCore rt S σ0 σ a m0 m where
+  topology : TopologyAt n m.dmem
+  cold : ColdAt proveImage rt σ tb off line m
+  scratch : ScratchPre 1 (coldScratch tb off line) (windowAll S a m)
+
 end
 
 public section
 
 section
-variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {cold : Option Nat} {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
   {a : BuildArgs} {cd : Nat} {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {freed : List (BitVec 64 × Nat)}
   {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
@@ -243,22 +259,23 @@ structure FreeByte (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64
   regions : ¬ InRegions (sc.regions T) q
 
 /-- A byte of a block that the build gives back. -/
-theorem free_taken (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem free_taken (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {b : BitVec 64 × Nat} (hb : b ∈ a.taken) (hq : InRange b.1 b.2 q) : FreeByte S σ0 T pool wp cell sc m0 q := by
   obtain ⟨t1, t2, t3, -, -⟩ := taken_byte h hS8 ⟨b, hb, hq⟩
   exact ⟨t2, t3, t1, fun hx ↦ h.scratchPre q hx
     ⟨b, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb)), hq⟩⟩
 
 /-- A byte of a block that was handed out since the start and is no worker's line. -/
-theorem free_new (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d)
+theorem free_new (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d)
     {b : BitVec 64 × Nat} (hf : ProverAsm.Commit.X64.Keep.FreshK σ0 σ m0 b d) (h0 : 0 < b.2)
+    (hsome : ∀ q, PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q → (m0.dmem.get? q).isSome)
     (hq : InRange b.1 b.2 q) : FreeByte S σ0 T pool wp cell sc m0 q := by
   have hl : LooseA σ0 T sc a m0 q := by
     obtain ⟨i, hi, rfl⟩ := inRange_eq hq
     exact loose_mono P.sub (looseF_own (fr := []) (hf.2.2.2.2 i hi))
   refine ⟨fun hx ↦ (stack_firm h hx).2 hl, fun hx ↦ (frame_firm h hS8 (.inl hx)).2 hl,
-    fun hx ↦ (pool_firm h hx (use_quiet h (.inl hx)).1).1 hl, fun ⟨r, hr, hx⟩ ↦ ?_⟩
+    fun hx ↦ (pool_firm h hx (hsome _ hx)).1 hl, fun ⟨r, hr, hx⟩ ↦ ?_⟩
   obtain ⟨i, hi, hr⟩ := List.mem_flatMap.1 hr
   have hi := List.mem_range.1 hi
   rcases List.mem_cons.1 hr with rfl | hr
@@ -268,7 +285,7 @@ theorem free_new (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
     exact fresh_ne h hf h0 hi (ProverAsm.Contract.Prove.EntryImage.live_eq P.rt.1.2.1 hf.1 hlv hq hx)
 
 /-- A byte of the stack or the frame is off the pool and the scratches of the start. -/
-theorem free_stack (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem free_stack (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hq : InRange (rspOf m0 - BitVec.ofNat 64 S) (S + 2888) q) :
     ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧ ¬ InRegions (sc.regions T) q := by
   have hs : scratchRet m0 S q ∨ Fragment.InFrag m0 2888 q := by
@@ -290,8 +307,8 @@ theorem free_stack (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveB
   · exact ⟨fun hb ↦ (pool_byte h hb).2.2.1 hs, (h.frame.byte hs).2⟩
 
 /-- **The runtime's precondition** at the function's own RSP. -/
-theorem past_pre (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d)
+theorem past_pre (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d)
     (hrsp : rspOf d = rspOf m0) : RtPre rt S σ d := by
   have hst := h.rtPre.1
   have e : ∀ {q}, scratchRet d S q → scratchRet m0 S q := fun hx ↦ by
@@ -305,8 +322,8 @@ theorem past_pre (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
   exact P.kept _ (nl (inR _ hi)) (hst.2.2 i hi)
 
 /-- **The frame** at a later point. -/
-theorem past_frame (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d)
+theorem past_frame (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ d)
     (hrsp : rspOf d = rspOf m0) : OwnFrame σ 2888 d := by
   have fb : ∀ {q}, Fragment.InFrag d 2888 q → Fragment.InFrag m0 2888 q := fun hx ↦ by
     unfold Fragment.InFrag Fragment.fragBase at hx ⊢
@@ -314,18 +331,28 @@ theorem past_frame (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveB
   refine ⟨by rw [hrsp]; exact h.frame.1, by rw [hrsp]; exact h.frame.2.1,
     fun i hi ↦ (P.inFrag h hS8 (fb (rsp_frag (inR _ hi)))).2.2, fun i hi ↦ (P.inFrag h hS8 (fb (inR _ hi))).1,
     GotApart.of_bytes fun q hq ↦ (P.inFrag h hS8 (fb hq)).2.1, ?_⟩
-  have := h.frame.stackOffLive_dispatch h.rtPre.1 hS8 P.rt fun q hq ht ↦ (taken_byte h hS8 ht).2.2.1 hq
+  have : StackOffLive σ (Fragment.fragBase m0) (2888 + 8) := fun b hb ↦ by
+    by_cases h0 : b ∈ σ0.live
+    · exact h.frame.stackOffLive b h0
+    · obtain ⟨-, hn, -, -, hp, -⟩ := P.rt.1.2.1.2.2 b hb
+      exact Fragment.apart_of_disjoint hp (Nat.succ_pos _) hn h.frame.noWrap fun q hq hx ↦
+        (frame_firm h hS8 (.inl hx)).2 (loose_mono P.sub (P.new b hb h0 q hq))
   unfold Fragment.fragBase at this
   rwa [← hrsp] at this
 
-/-- **The window at 1856**, before the KECCAK states' writer runs. `hP`, `hpl`: the pool's places at the start. -/
-theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
+/-- **The part of the window that names no pool**, for a pool that is ready or not set up. `hsome`: what the pool and
+its threads use is data memory. -/
+theorem window_core (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
     (hS8 : 8 ≤ S)
-    (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem)
-    (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g st) :
-    ∃ σ, StateWindow rt S σ0 σ T pool wp cell tb sc a m0 st.data := by
+    (hsome : ∀ q, PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q → (m0.dmem.get? q).isSome)
+    (hA : AtT cd m0 c1856 (S3.PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
+    ∃ σ, WindowCore rt S σ0 σ a m0 st.data ∧
+      PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st.data
+          ∧
+      ∀ r ∈ windowAll S a st.data, ∀ q, InRange r.1 r.2 q → ¬ PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q ∧
+          ¬ InRegions (sc.regions T) q := by
   obtain ⟨L, hR, hx⟩ := hA.p
-  have hV : PV none rt S σ0 T pool wp cell sc a cd tb m0 noX g st.data := by
+  have hV : PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX g st.data := by
     rcases hx with ⟨-, -, hV⟩ | ⟨-, -, hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩
     · exact hV
     · exact ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, trivial⟩
@@ -432,7 +459,7 @@ theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc prov
     unfold windowRegions at hr
     rw [f1680] at hr
     rcases List.mem_cons.1 hr with rfl | hr
-    · exact ⟨by simp only; omega, hcn, fun q hq ↦ free_new h hS8 P hqf h94 (hcolq q hq)⟩
+    · exact ⟨by simp only; omega, hcn, fun q hq ↦ free_new h hS8 P hqf h94 hsome (hcolq q hq)⟩
     · split at hr
       · exact absurd hr List.not_mem_nil
       · rename_i h0
@@ -459,12 +486,6 @@ theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc prov
     runtime := hpre
     frame := hfr
     apart := fun r hr ↦ ?_
-    ready := P.rt.2.2.1
-    places := fun hT ↦ (hpl hT).of_dispatchRt hT h.rtPre.2.2.1 h.2.2.2.2.1 P.rt fun q ⟨r, hr, hq⟩ ↦ ?_
-    placed := hP.dispatch P.rt (fun _ hq ↦ use_quiet h hq)
-      (gPowBlocks_same fun _ hi ↦ gpow_same h hS8 (fun _ hx ↦ absurd hx List.not_mem_nil) P hi)
-    scratch := fun q hq ⟨r, hr, hx⟩ ↦ (hall r hr q hx).2 hq
-    offPool := fun r hr q hq hx ↦ (hall r hr q hq).1 (late_bytes (late_back P.rt hx))
     threads := P.threads
     buf := wd (c := 920) (v := .var 28) (by decide) (by decide +kernel) h28
     cap := (wd (c := 1264) (v := .var 27) (by decide) (by decide +kernel) h27).trans
@@ -489,7 +510,7 @@ theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc prov
     aligned := ?_
     offLanes := fun h0 ↦ ?_
     column := ⟨Q, hQ, by rw [f1680, f448]; exact w4, hw3, by rw [f904]; exact hwin, fun hlt ↦ ?_, fun c Q' hc hQ' ↦
-        ?_⟩ }⟩
+        ?_⟩ }, P, hall⟩
   · obtain ⟨k, hk⟩ : 512 ∣ 2 ^ rowsLog a := Nat.pow_dvd_pow 2 hR.nine
     have hle : a.blocks.size ≤ 2 ^ rowsLog a := hR.le
     rw [hk] at hle ⊢
@@ -505,9 +526,6 @@ theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc prov
       omega
     · unfold scratchRet
       rwa [hrsp] at hx
-  · have ht := (taken_byte h hS8 ⟨r, hr, hq⟩).1
-    exact ⟨fun hx ↦ ht (late_bytes (.inl hx)), fun j j0 hj hx ↦
-      ht (late_bytes (.inr ⟨hT, .inl (.inl ⟨j, j0, hj, .inl hx⟩)⟩))⟩
   · refine (hln i hi l hl).of_agree fun j hj ↦ hsame _ (by omega) ?_
     rw [off, add_ofNat_add]
     exact inR _ (by omega)
@@ -544,10 +562,46 @@ theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc prov
     have := off_cases (Nat.two_pow_pos _) hp' hO
     exact slots_apart hqn hw0 hp' (by omega) hwin' (by omega)
 
+/-- **The window at 1856**, before the KECCAK states' writer runs. `hP`, `hpl`: the pool's places at the start. -/
+theorem state_window (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hS8 : 8 ≤ S)
+    (hP : PoolPlaced σ0 T pool wp cell sc m0.dmem) (hpl : 2 ≤ T → PoolPlaces σ0 T pool wp cell sc m0.dmem)
+    (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g st) :
+    ∃ σ, StateWindow rt S σ0 σ T pool wp cell tb sc a m0 st.data := by
+  obtain ⟨σ, W, P, hall⟩ := window_core h hL hS8 (fun _ hx ↦ (use_quiet h (.inl hx)).1) hA
+  refine ⟨σ, { W with
+    ready := P.rt.2.2.1
+    places := fun hT ↦ (hpl hT).of_dispatchRt hT h.rtPre.2.2.1 h.2.2.2.2.1 P.rt fun q ⟨r, hr, hq⟩ ↦ ?_
+    placed := hP.dispatch P.rt (fun _ hq ↦ use_quiet h hq)
+      (gPowBlocks_same fun _ hi ↦ gpow_same h hS8 (fun _ hx ↦ absurd hx List.not_mem_nil) P hi)
+    scratch := fun q hq ⟨r, hr, hx⟩ ↦ (hall r hr q hx).2 hq
+    offPool := fun r hr q hq hx ↦ (hall r hr q hq).1 (late_bytes (late_back P.rt hx)) }⟩
+  have ht := (taken_byte h hS8 ⟨r, hr, hq⟩).1
+  exact ⟨fun hx ↦ ht (late_bytes (.inl hx)), fun j j0 hj hx ↦
+    ht (late_bytes (.inr ⟨hT, .inl (.inl ⟨j, j0, hj, .inl hx⟩)⟩))⟩
+
+/-- **The window at 1856 with no pool.** -/
+theorem cold_window {n off : Nat} {line : BitVec 64 × Nat} (hl : ImageLink proveImage tb) (hi : ImageOffFrame S tb m0)
+    (hc : ColdAt proveImage rt σ0 tb off line m0)
+    (h : BuildPreAt (some n) rt S σ0 1 pool wp (tb + addrOf workerIdDtpoffLabel) tb (coldScratch tb off line)
+    proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line)
+    a cd tb m0) g st) :
+    ∃ σ, ColdWindow rt S σ0 σ n tb off line a m0 st.data := by
+  obtain ⟨σ, W, P, hall⟩ := window_core h hL hS8 (fun q hx ↦ by
+    obtain ⟨o, ho, -, hin⟩ := shared_one hx
+    exact BarFix.mapped (hc.image _ (Obj.region (setupObj_in setup_sub_prove ho))).1 hin) hA
+  exact ⟨σ, { W with
+    topology := P.rt.2.2.1.topo
+    cold := hc.past hl hi hS8 h (P.toPast h)
+    scratch := fun q hq ⟨r, hr, hx⟩ ↦ (hall r hr q hx).2 hq }⟩
+
 end
 
 end
 
 #guard_axioms state_window
+#guard_axioms cold_window
 
 end ProverAsm.Layout.X64.Build.Back

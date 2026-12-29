@@ -31,8 +31,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The data of a build's run with no pool, `n` threads detected. `coldWin` is the window at 1856 when no pool is set
-up there. -/
+/-- The data of a build's run with no pool, `n` threads detected. -/
 structure Cx where
   rt : Runtime
   (S Si off n cd : Nat)
@@ -46,7 +45,6 @@ structure Cx where
   a : BuildArgs
   m0 : MachineData
   Stp : MachineState → Prop
-  coldWin : MachineData → Prop
 
 namespace Cx
 
@@ -72,6 +70,9 @@ def Ended (cut stop : MachineData) : Prop :=
   ∃ rt₀ σ1 T p wp sc a1 m1, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ BuildPostRt c.rt c.S σ1 T p wp c.cell c.tb sc
       proveBuildLoc a1 m1 stop ∧
     StackAt (stackQ cut) stop
+
+/-- The window at 1856 when no pool is set up there. -/
+def coldWin (cut : MachineData) : Prop := ∃ σw, ColdWindow c.rt c.S c.σ0 σw c.n c.tb c.off c.line c.a0 c.m0 cut
 
 /-- **1856**: the window with no pool, or from a start with a pool. -/
 def Window (cut : MachineData) : Prop :=
