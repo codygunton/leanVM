@@ -19,6 +19,7 @@ Its writer is the pool's set-up, and each dispatch keeps it.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks)
@@ -38,12 +39,11 @@ theorem threadSlots_mem : (startVtableLabel, 24, startCallLabel) ∈ proveImageA
     (handleVtableLabel, 32, handleClosureLabel) ∈ proveImageAll.slots := by decide +kernel
 
 section
+variable {cold : Option Nat}
 variable [Host] {σ₀ σ σ1 : RtState} {m₀ mx m1 : MachineData} {tb pool wp cell buf : BitVec 64}
   {off n unit T S Sx cap : Nat} {R : BitVec 64 → Prop} {sc : Scratches} {d1 : DataMem} {q : BitVec 64}
 
-theorem WarmBase.pos (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) : 0 < T := by
-  obtain ⟨_, _, -, -, -, -, h1⟩ := W.poolReady.1.1
-  exact h1
+theorem WarmBaseAt.pos (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) : 0 < T := W.poolReady.pos
 
 /-- A byte of a static that the warm set has. -/
 theorem warm_static {l : Label × Nat} (hl : l ∈ warmStatics) {k : Nat} (hk : k ≤ l.2)
@@ -51,13 +51,13 @@ theorem warm_static {l : Label × Nat} (hl : l ∈ warmStatics) {k : Nat} (hk : 
   .inr (.inl ⟨_, List.mem_map.mpr ⟨l, hl, rfl⟩, Nat.lt_of_lt_of_le hq hk⟩)
 
 /-- **What a dispatch and the pool's threads use is held**, and is what they use at the warm state. -/
-theorem shared_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+theorem shared_held (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (h : ProverAsm.Runtime.Held (warmHold σ₀ tb T pool wp sc m₀.dmem) σ1 d1) (hq : Shared σ1 T pool wp cell sc d1 q) :
     (warmHold σ₀ tb T pool wp sc m₀.dmem).F q ∧ Shared σ₀ T pool wp cell sc m₀.dmem q := by
   have hP := W.poolReady
   have hthr : σ1.thr = σ₀.thr := h.threads.2
   have harr : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d1.get? q = m₀.dmem.get? q := fun hT q hx ↦
-    h.same q (.inr (.inr ⟨_, (hP.1.2.2.2.2.2.2.1 hT).2.1, .inl ⟨hT, .inr (.inl rfl)⟩, hx⟩))
+    h.same q (.inr (.inr ⟨_, (hP.live hT).2.1, .inl ⟨hT, .inr (.inl rfl)⟩, hx⟩))
   have flat : ∀ {q}, WarmFlat tb T sc q → (warmHold σ₀ tb T pool wp sc m₀.dmem).F q := fun hx ↦ .inr (.inl hx)
   have tls : ∀ {i q}, i < T → TlsByte sc i q → (warmHold σ₀ tb T pool wp sc m₀.dmem).F q := fun hi hx ↦
     flat (.inr (.inr (.inr ⟨_, hi, hx⟩)))
@@ -67,7 +67,7 @@ theorem shared_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp c
   · exact ⟨flat (warm_static (l := (poolLabel, 16)) (by simp [warmStatics]) (by decide) hx),
       .inl (.inr (.inr (.inl hx)))⟩
   · refine ⟨tls W.pos (.inr (.inl ?_)), .inl (.inr (.inr (.inr (.inl hx))))⟩
-    rw [← hP.1.2.2.2.2.1]
+    rw [← hP.cellEq]
     exact hx
   · exact ⟨flat (warm_static (l := (globalPanicCountLabel, 8)) (by simp [warmStatics]) (Nat.le_refl _) hx),
       .inl (.inr (.inr (.inr (.inr hx))))⟩
@@ -86,13 +86,13 @@ theorem shared_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp c
         rw [ProverAsm.Runtime.add_ofNat_add]
         exact hb j (Nat.lt_of_lt_of_le hj (by decide)))
     rw [ht] at hx
-    exact ⟨.inr (.inr ⟨_, ((hP.1.2.2.2.2.2.2.1 hT).2.2.1 i hi ho').1,
+    exact ⟨.inr (.inr ⟨_, ((hP.live hT).2.2.1 i hi ho').1,
       .inl ⟨hT, .inr (.inr (.inl ⟨i, hi, ho', rfl⟩))⟩, hx⟩), .inr (.inl ⟨i, hi, .inl ⟨hT, h0, ho', hx⟩⟩)⟩
   · exact ⟨tls hi (.inr (.inl hx)), .inr (.inl ⟨i, hi, .inr hx⟩)⟩
   · refine ⟨?_, .inr (.inr ⟨hT, ?_⟩)⟩
     · rcases hx with ⟨i, h0, hi, hx | ⟨l, hl, hx⟩⟩ | ⟨l, hl, hx⟩
       · rw [hthr] at hx
-        exact .inr (.inr ⟨_, ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1,
+        exact .inr (.inr ⟨_, ((hP.live hT).2.2.2 i h0 hi).1,
           .inl ⟨hT, .inr (.inr (.inr ⟨i, h0, hi, rfl⟩))⟩, hx⟩)
       · exact tls hi (.inr (.inr ⟨h0, l, hl, hx⟩))
       · exact flat (warm_static (List.mem_append_right _ hl) (Nat.le_refl _) hx)
@@ -100,7 +100,8 @@ theorem shared_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp c
       rwa [hthr] at hx
 
 /-- **The scratches are held.** -/
-theorem regions_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hq : InRegions (sc.regions T) q) :
+theorem regions_held (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+    (hq : InRegions (sc.regions T) q) :
     (warmHold σ₀ tb T pool wp sc m₀.dmem).F q := by
   obtain ⟨r, hr, hx⟩ := hq
   obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
@@ -124,7 +125,7 @@ theorem held_byte (hh : HoleUnmapped m₀.dmem) (hx : HeldAt (warmHold σ₀ tb 
   exact hx.got l hl i hi (by rwa [e])
 
 /-- What a dispatch and the pool's threads use is data memory at the warm state. -/
-theorem shared_isSome (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hla : LiveApart σ₀ m₀.dmem)
+theorem shared_isSome (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (hla : LiveApart σ₀ m₀.dmem)
     (hq : Shared σ₀ T pool wp cell sc m₀.dmem q) : (m₀.dmem.get? q).isSome := by
   have h := warmHold_held W.image hla W.poolReady W.hole
   have hP := W.poolReady
@@ -139,13 +140,13 @@ theorem shared_isSome (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp
   · exact static (l := (topologyLabel, 24)) (by simp [warmStatics]) (by decide) hx
   · exact static (l := (poolLabel, 16)) (by simp [warmStatics]) (by decide) hx
   · refine tls W.pos (.inr (.inl ?_))
-    rw [← hP.1.2.2.2.2.1]
+    rw [← hP.cellEq]
     exact hx
   · exact static (l := (globalPanicCountLabel, 8)) (by simp [warmStatics]) (Nat.le_refl _) hx
-  · exact live_isSome hla ((hP.1.2.2.2.2.2.2.1 hT).2.2.1 i hi ho).1 hx
+  · exact live_isSome hla ((hP.live hT).2.2.1 i hi ho).1 hx
   · exact tls hi (.inr (.inl hx))
   · rcases hx with ⟨i, h0, hi, hx | ⟨l, hl, hx⟩⟩ | ⟨l, hl, hx⟩
-    · exact live_isSome hla ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1 hx
+    · exact live_isSome hla ((hP.live hT).2.2.2 i h0 hi).1 hx
     · exact tls hi (.inr (.inr ⟨h0, l, hl, hx⟩))
     · exact static (List.mem_append_right _ hl) (Nat.le_refl _) hx
 
@@ -160,11 +161,11 @@ theorem threadImage_of (h : CallImage proveImageAll σ₀ tb off n unit R buf ca
 /-- **The enclosing frame at a state where the warm set is held** (`h`), since the function's entry `mx` with `Sx` bytes
 of stack. `hs`: the callees' stack and the frame are bytes of the entry's stack; `hmem`: these are data memory, none of
 the runtime's and off the GOT slots; `hlive`: the frame is off the live blocks. -/
-theorem frame_of_warm (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+theorem frame_of_warm (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ₀ T pool wp cell sc m₀.dmem) (hla : LiveApart σ₀ m₀.dmem)
     (hx : HeldAt (warmHold σ₀ tb T pool wp sc m₀.dmem) Sx σ mx)
     (h : ProverAsm.Runtime.Held (warmHold σ₀ tb T pool wp sc m₀.dmem) σ1 m1.dmem)
-    (hP : PoolReady σ1 T pool wp cell sc m1.dmem) (h8 : 8 ≤ (rspOf m1).toNat) (hnw : NoWrap (rspOf m1) 2888)
+    (hP : PoolAtStart cold σ1 T pool wp cell sc m1.dmem) (h8 : 8 ≤ (rspOf m1).toNat) (hnw : NoWrap (rspOf m1) 2888)
     (hstk : StackOk m1 S) (hs : ∀ q, scratch m1 S q ∨ Fragment.InFrag m1 2888 q → scratchRet mx Sx q)
     (hmem : ∀ q, Fragment.InFrag m1 2888 q → (m1.dmem.get? q).isSome ∧ ¬ σ1.own q ∧ GotApart q 1)
     (hlive : StackOffLive σ1 (Fragment.fragBase m1) (2888 + 8)) :
@@ -184,7 +185,7 @@ theorem frame_of_warm (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp
     exact ⟨(hmem _ hin).2.1, fun hr ↦ hoff _ (regions_held W hr) (hs _ (.inr hin))⟩
   · refine ⟨fun q hq ↦ ?_, hstat (l := (topologyLabel, 24)) (by simp [warmStatics]) _ (by decide),
       hstat (l := (poolLabel, 16)) (by simp [warmStatics]) _ (by decide), fun q hq ↦ ?_, fun hT q hq ↦ ?_, fun hT ↦ ?_⟩
-    · obtain ⟨h1, h2⟩ := (hP.1.2.1 hq.1).statics q hq
+    · obtain ⟨h1, h2⟩ := (hP.pre hq.1).statics q hq
       rintro (hx | hx | hx | hx)
       · exact h1 (.inl hx)
       · exact h1 (.inr (.inl hx))

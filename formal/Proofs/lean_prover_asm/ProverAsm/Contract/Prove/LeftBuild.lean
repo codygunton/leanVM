@@ -81,7 +81,7 @@ theorem tables_poolOff (hP : PoolReady σ T pool wp cell sc m.dmem) {M : BitVec 
     rcases List.mem_cons.mp hr with rfl | hr
     · exact tls_not_live hP hi (.inl hx) hbl hq
     · obtain rfl := List.mem_singleton.mp hr
-      exact ne _ (line_live hP hi hx) (hG.line b hb i hi) hx
+      exact ne _ (line_live (cold := none) hP hi hx) (hG.line b hb i hi) hx
 
 /-- What of `WarmMem` the frame's clauses speak of: a byte that a dispatch reads or that the threads use, or one of a
 scratch. The rest is the dispatcher's own thread-locals and `TABLES`. -/

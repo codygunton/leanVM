@@ -26,12 +26,13 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {
       {q : BitVec 64}
 
 /-- The build has a thread. -/
-theorem one_le (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : 0 < T := by
+theorem one_le (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : 0 < T := by
   obtain ⟨_, _, -, -, -, -, h0⟩ := h.2.2.2.2.1.1.1
   exact h0
 
 /-- **At a trampoline's entry** the fragment has given only the return address's row. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.entered (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.entered (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc
+    a m0)
     (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) (hk : Kept s.dmem e.dmem)
     (hs : SameOutside s.dmem e.dmem (InRange (rspOf m0 - 8#64) 8)) :
@@ -47,7 +48,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.entered (h : BuildPre rt S σ0 T
     exact ⟨h1, h2, h3, .inl hf⟩
 
 /-- A byte of the stack that the caller gives the trampoline. -/
-theorem lone_stk (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {Sc : Nat} (hSc : Sc + 768 ≤ S)
+theorem lone_stk (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {Sc : Nat} (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) (hq : LoneStk Sc e q) :
     (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 8 := by
   have h1 := h.rtPre.1.1
@@ -57,7 +58,8 @@ theorem lone_stk (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
   omega
 
 /-- **What the fragment has at a trampoline's entry**, with `Sc` bytes of stack for the claim. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) : LoneRoom rt Sc sc.tbs sc.off cell σ l e := by
@@ -126,7 +128,8 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.loneRoom (h : BuildPre rt S σ0 
       omega
 
 /-- **The bytes of a job for the claim that the fragment runs itself**, from what a dispatch of it needs (`JobByte`). -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone_bytes (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone_bytes (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a
     m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
@@ -166,7 +169,8 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone_bytes (h : BuildPre rt S σ
 
 /-- **At the trampoline's return**: the runtime at `σ1` with the workers' lines `l1`, every byte that a job may use and
 that the claim does not write as at its entry. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.lone (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ e) {Sc : Nat}
     (hSc : Sc + 768 ≤ S)
     (hsp : rspOf e = rspOf m0 - 8#64) {stop : MachineState → Prop} {job : Job} {W : Claim → BitVec 64 → Prop}

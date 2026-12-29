@@ -102,7 +102,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} 
 
 omit [Host] in
 /-- **`IN_TASK`'s byte** is one that a job may use. -/
-theorem inTask_job [Kraken.Labels] {d : MachineData} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem inTask_job [Kraken.Labels] {d : MachineData} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
     (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) :
     JobByte S σ0 T pool wp cell sc m0 l σ d (tb + addrOf inTaskDtpoffLabel) := by
@@ -125,7 +126,8 @@ theorem headR_frame : ∀ w ∈ headR, w.1 + w.2 ≤ 2888 := by decide
 
 /-- **After the head** (1892 or 2003): the job's facts hold. -/
 theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {S'' Sd : Nat} (hS : S'' + 2728 ≤ Sd)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {S'' Sd : Nat}
+    (hS : S'' + 2728 ≤ Sd)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
     (A : At3 k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog padLen
     s) :
@@ -222,7 +224,7 @@ bytes a claim; the hole is unmapped at the start; `kR`, `kL` and `kLin` place th
 theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
-    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPre rt S σ0 T pool wp cell tb sc
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
     proveBuildLoc a m0)
     (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack
     ≤ S'' + 1328)

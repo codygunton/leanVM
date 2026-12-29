@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Layout.X64.Build.PoolStart
 public import ProverAsm.Contract.Prove.Hold
 public import ProverAsm.Contract.Prove.ImageCommit
 import ProverAsm.Heavy
@@ -17,6 +18,7 @@ and from Prove's image.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions Scratches claimOnceSlot PoolReady DispatchMem DispatchRt)
 open ProverAsm.Commit.X64.Keep (ImageAt ImageKept ImageSource RunOff OffHeap)
@@ -25,6 +27,7 @@ open ProverAsm.Contract.Commit.Merkle (absorbTables)
 @[expose] public section
 
 section
+variable {cold : Option Nat}
 variable [Kraken.Labels] {σ σ0 : RtState} {tb cell : BitVec 64} {off n unit S T : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m m0 : MachineData} {sc : Scratches}
 
@@ -106,12 +109,12 @@ theorem HeldTo.isSome (hR : HeldTo m S σ0 T sc m0) (h : CallImage proveImageAll
 
 /-- **A dispatch writes no byte that the image fixes.** `pool` and `wp` are the warm pool's. -/
 theorem fixed_off_dispatch (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hR : HeldTo m S σ0 T sc m0)
-    {pool wp : BitVec 64} (hP : PoolReady σ0 T pool wp cell sc m0.dmem) {q : BitVec 64} (hq : FixedByte q) :
+    {pool wp : BitVec 64} (hP : PoolAtStart cold σ0 T pool wp cell sc m0.dmem) {q : BitVec 64} (hq : FixedByte q) :
     ¬ DispatchMem S σ0 pool wp T sc m0 q := by
   have hlive := (hR.heap q hq).2
   have hline : ∀ i < T, ¬ InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q := fun i hi hx ↦ by
     by_cases h0 : 0 < (sc.lines i).2
-    · exact hlive _ ((hP.1.2.2.2.1 i hi).2.1 h0) hx
+    · exact hlive _ ((hP.tls i hi).2.1 h0) hx
     · have : (lineBlock (sc.lines i)).2 = 0 := by
         show lineBytes * (sc.lines i).2 = 0
         rw [Nat.eq_zero_of_not_pos h0, Nat.mul_zero]
@@ -121,12 +124,12 @@ theorem fixed_off_dispatch (h : CallImage proveImageAll σ tb off n unit R buf c
   · exact (hR.stack q hq).1 hx
   · exact (hR.heap q hq).1 hx
   · exact ProverAsm.Runtime.not_none_of_some (hR.isSome h hq) hx
-  · obtain ⟨h1, h2, h3, -⟩ := hP.1.2.2.2.2.2.2.1 hT
+  · obtain ⟨h1, h2, h3, -⟩ := hP.live hT
     rcases hx with hx | hx | ⟨i, hi, ho, hx⟩
     · exact hlive _ h1 hx
     · exact hlive _ h2 hx
     · exact hlive _ (h3 i hi ho).1 (inRange_parker hx)
-  · obtain ⟨-, -, -, h4⟩ := hP.1.2.2.2.2.2.2.1 hT
+  · obtain ⟨-, -, -, h4⟩ := hP.live hT
     rcases hx with (⟨i, h0, hi, hx | hx⟩ | ⟨l, hl, hx⟩) | ⟨i, h0, hi, hx⟩
     · exact hlive _ (h4 i h0 hi).1 hx
     · exact hR.workers i hi q (.inr (.inr ⟨h0, hx⟩)) hq
@@ -149,7 +152,8 @@ theorem HeldTo.build (h : CallImage proveImageAll σ tb off n unit R buf cap m) 
     (hrt : DispatchRt rt σ0 σ1 pool wp cell T sc taken lines' m0 m1)
     (hs : SameOutside m0.dmem m1.dmem fun q ↦ DispatchMem S σ0 pool wp T sc m0 q ∨ InRegions taken q ∨ W q)
     (hr : rspOf m1 = rspOf m0) : HeldTo m S σ1 T { sc with lines := lines' } m1 := by
-  have hD : ∀ q, FixedByte q → ¬ DispatchMem S σ0 pool wp T sc m0 q := fun q hq ↦ fixed_off_dispatch h hR hP hq
+  have hD : ∀ q, FixedByte q → ¬ DispatchMem S σ0 pool wp T sc m0 q := fun q hq ↦ fixed_off_dispatch (cold := none) h hR
+      hP hq
   have hF : ∀ q, FixedByte q → ¬ InRegions taken q := fun q hq ⟨b, hb, hin⟩ ↦ (hR.heap q hq).2 b (ht b hb) hin
   have hM : ∀ q, FixedByte q → ¬ RtMem σ0 T sc.lines m0.dmem q := fun q hq hx ↦ by
     rcases hx with hx | hx | ⟨i, hi, hx⟩

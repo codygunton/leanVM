@@ -66,7 +66,7 @@ theorem tgtF_of {i : Nat} {tg : Tgt} (h : tgtF i = some tg) :
   · cases h
 
 /-- An edge between two cuts of S4, `SG` with it. -/
-theorem edge_sg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem edge_sg (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {n t : Nat}
     (hn : 216 ≤ n) {fr : List (BitVec 64 × Nat)} {wins : Array Win} {bP : Bufs} {l : Nat → BitVec 64 × Nat}
     {ba : BufAddrs} {σ : RtState}
@@ -88,7 +88,7 @@ theorem edge_sg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     fun _ _ _ ↦ hP _ he rfl h1 h2⟩
 
 /-- **The padding block's lanes freed**, if any (2009 to 2022). -/
-theorem start_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g' s)
@@ -122,7 +122,7 @@ theorem start_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
     · rw [hi] at hk; exact absurd (show false = true from hk) Bool.false_ne_true
 
 /-- The `Blocks`' capacity and buffer, as ghosts. -/
-theorem blocks_ghost (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {k : Nat} {it : BitVec 64}
+theorem blocks_ghost (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {k : Nat} {it : BitVec 64}
     {d : MachineData} (hB : PB k it m0 g d) :
     g 27 = BitVec.ofNat 64 a.blocksCap ∧ g 28 = a.blocksBuf := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -137,7 +137,8 @@ theorem blocks_ghost (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
       (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
 
 /-- **The `Blocks`' buffer freed**, if any (2022 to 2027). -/
-theorem f1_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem f1_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 cF1 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g st) :
     Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF2 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 (freed1 a)

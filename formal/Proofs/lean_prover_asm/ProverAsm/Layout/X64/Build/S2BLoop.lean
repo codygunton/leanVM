@@ -33,11 +33,11 @@ set_option Elab.async false
 /-! ## `carve` -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **`carve` at pair `t`** after the first `t` pairs: the pair's index the slots placed, its slots in `q`, its column one of the `210`. -/
-theorem carve_at (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem carve_at (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (hq : QLen g) {t : Nat} (ht : t < (placedOrder a.layout.placements).length)
     {wins : Array Win} {placed : Nat} (hcv : carve (g 94).toNat ((placedOrder a.layout.placements).take t) initW 0 = some (wins, placed)) :
     let x := (placedOrder a.layout.placements)[t]
@@ -124,14 +124,14 @@ end
 /-! ## A walk -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} {A : Cut2} {xs : List (Nat × Nat)}
   {dx : List (Nat × Nat × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop} {rel : Option (BitVec 64 → Prop)}
   {S' : SState} {σ : RtState}
 
 /-- **`X919` across a walk** that keeps the pairs' bytes among its extra dirty ranges. -/
-theorem X919.walkG (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem X919.walkG (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hx : X919 σs m0 a g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) (hkb : KeepsB σs m0 σ σ st.data st1.data)
@@ -147,7 +147,7 @@ theorem X919.walkG (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     (h2.pairVec _ hin).2 hm hw).elim id (hP _ hin)
 
 /-- **A byte of the windows across a walk**: the same, or in the extra dirty ranges. -/
-theorem win_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem win_byte (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hx : X919 σs m0 a g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) {q : BitVec 64} (hq : InRange (g 173) 3360 q) :
@@ -207,10 +207,11 @@ theorem XL2_blks {t : Nat} {d : MachineData} (hx : XL2 σs m0 a t g σ d) :
 /-! ## The end: `free` of the pairs' block -/
 
 /-- **`free` of the pairs' block** from the placements' last turn, to `c1038`: the windows `carve`'s on all the pairs. -/
-theorem place_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
+theorem place_free (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     {zs : List (Nat × Nat)} (hAr : A.rs = rsB ((165, 16) :: zs)) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true) (hAi : A.ret = 1038)
-    {X : (Nat → BitVec 64) → RtState → MachineData → Prop} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st)
+    {X : (Nat → BitVec 64) → RtState → MachineData → Prop} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hb : ∀ σ, X g σ st.data → BlksB σs m0 (A.envAt k g st.data) dx g σ st.data) (hX : ∀ σ, X g σ st.data → X919 σs m0 a g σ st.data)
     (h165 : g 165 = addrOf ".LCPI325_1")
     (hzs : ∀ r, rD + 3 ≤ r → ∀ b n, (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n, InRange (g 173) 3360 (b + BitVec.ofNat 64 i))
@@ -225,7 +226,8 @@ theorem place_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     {wins : Array Win} {placed : Nat} (hcv : carve (g 94).toNat (placedOrder a.layout.placements) initW 0 = some (wins, placed))
     (hva : va.eval (A.envAt k g st.data) = g 95 + BitVec.ofNat 64 (8 * placed))
     (hvb : vb.eval (A.envAt k g st.data) = BitVec.ofNat 64 ((g 94).toNat - placed)) (hW : WinsAt st1.data.dmem (g 173) (baQ (g 95)) wins) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
+        st2) st1 := by
   subst hpB
   rw [hres, hresM] at hp3
   rw [hres, hresM, hclim, heB] at hok hcov

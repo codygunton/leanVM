@@ -144,36 +144,45 @@ variable [Host]
 
 /-- **The facts of a cut of S2**: the start's ghosts, the thread's block, `TOPOLOGY`'s counts, `.LCPI325_0`'s place; `g_powers`' words; and at one
 state of the runtime `Past`, `g_powers`' buffer's block and `X`. -/
-def PA (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def PA (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat)
+    (σs : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs) (k : Nat) (tb it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (PB k it m0 g d ∧ g 23 = tb ∧ (g 84).toNat + (g 85).toNat = T ∧ g 87 = addrOf ".LCPI325_0") ∧ Done g d (nOf g) ∧
-    ∃ σ, Past rt S σs T pool wp cell sc a it m0 σ d ∧ (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) ∧ X g σ d
+  (PB k it m0 g d ∧ g 23 = tb ∧ (g 84).toNat + (g 85).toNat = threadsOf cold T ∧ g 87 = addrOf ".LCPI325_0") ∧
+      Done g d (nOf g) ∧
+    ∃ σ, PastAt cold rt S σs T pool wp cell sc a it m0 σ d ∧ (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) ∧
+        X g σ d
 
 /-- **At the cut `A`** with the facts `X`. -/
-abbrev AtP (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (k : Nat) (tb : BitVec 64)
+abbrev AtP (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (a : BuildArgs) (k : Nat) (tb : BitVec 64)
     (m0 : MachineData) (A : Cut2) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 A (PA X rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st
+  AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 A (PA X cold rt S σs T pool wp cell sc a k tb
+      (tb + addrOf inTaskDtpoffLabel) m0) g st
 
 /-- **At the cut `A`** with the facts `X`, the outer memory `Out`. -/
-abbrev AtO (Out : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs)
+abbrev AtO (Out : BitVec 64 → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs)
     (k : Nat) (tb : BitVec 64) (m0 : MachineData) (A : Cut2) (X : (Nat → BitVec 64) → RtState → MachineData → Prop) (g : Nat → BitVec 64)
     (st : MachineState) : Prop :=
-  At2 k m0 8 Out (fun _ _ => False) A (PA X rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st (rtRel (LooseA σs T sc a m0))
+  At2 k m0 8 Out (fun _ _ => False) A (PA X cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g
+      st (rtRel (LooseA σs T sc a m0))
 
-variable {rt : Runtime} {S : Nat} {σs σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : BuildArgs} {k : Nat}
+variable {rt : Runtime} {S : Nat} {σs σ σ' : RtState} {T : Nat} {cold : Option Nat} {pool wp cell : BitVec 64}
+    {sc : Scratches} {a : BuildArgs} {k : Nat}
   {tb it : BitVec 64} {m0 d d' : MachineData} {g g' : Nat → BitVec 64} {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop}
 
 /-- `PF`, the facts at `c339`, are `PA`'s. -/
-theorem PA.of_front (h : PF rt S σs T pool wp cell sc a k tb it m0 g d) :
-    PA (fun _ _ _ => True) rt S σs T pool wp cell sc a k tb it m0 g d := by
+theorem PA.of_front (h : PFAt cold rt S σs T pool wp cell sc a k tb it m0 g d) :
+    PA (fun _ _ _ => True) cold rt S σs T pool wp cell sc a k tb it m0 g d := by
   obtain ⟨h1, h2, h3, h4, h5, σ, h6, h7⟩ := h
   exact ⟨⟨h1, h2, h3, h4⟩, h5, σ, h6, h7, trivial⟩
 
 /-- **`PA` at a later point**, the ghosts below `88` kept. -/
-theorem PA.move (hP : PA X rt S σs T pool wp cell sc a k tb it m0 g d) (he : ∀ j < 88, g' j = g j) (hdf : d'.df = d.df)
-    (hD : Done g d' (nOf g)) (P : Past rt S σs T pool wp cell sc a it m0 σ' d')
+theorem PA.move (hP : PA X cold rt S σs T pool wp cell sc a k tb it m0 g d) (he : ∀ j < 88, g' j = g j)
+    (hdf : d'.df = d.df)
+    (hD : Done g d' (nOf g)) (P : PastAt cold rt S σs T pool wp cell sc a it m0 σ' d')
     (hbuf : g 26 = 0 ∨ FreshK σs σ' m0 (g 22, 8 * (g 26).toNat) d') (hX : X' g' σ' d') :
-    PA X' rt S σs T pool wp cell sc a k tb it m0 g' d' := by
+    PA X' cold rt S σs T pool wp cell sc a k tb it m0 g' d' := by
   obtain ⟨⟨⟨hdf0, h18, h19, h56, hσ, h26⟩, h23, hT, h87⟩, -⟩ := hP
   have hn : nOf g' = nOf g := by unfold nOf; rw [he 26 (by omega)]
   refine ⟨⟨⟨hdf.trans hdf0, by rw [he 18 (by omega)]; exact h18, by rw [he 19 (by omega)]; exact h19,
@@ -189,8 +198,8 @@ theorem PA.move (hP : PA X rt S σs T pool wp cell sc a k tb it m0 g d) (he : �
     exact hbuf
 
 /-- `PA`'s facts `X` give `PA`'s facts `X'` where each state's `X` gives its `X'`. -/
-theorem PA.imp (hP : PA X rt S σs T pool wp cell sc a k tb it m0 g d) (hf : ∀ σ, X g σ d → X' g σ d) :
-    PA X' rt S σs T pool wp cell sc a k tb it m0 g d := by
+theorem PA.imp (hP : PA X cold rt S σs T pool wp cell sc a k tb it m0 g d) (hf : ∀ σ, X g σ d → X' g σ d) :
+    PA X' cold rt S σs T pool wp cell sc a k tb it m0 g d := by
   obtain ⟨h1, h2, σ, h3, h4, h5⟩ := hP
   exact ⟨h1, h2, σ, h3, h4, hf σ h5⟩
 
@@ -205,7 +214,8 @@ theorem writes_of_edgeOk2 {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S' : 
 /-! ## Bytes -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σs σ σ' : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σs σ σ' : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 d d1 d2 : MachineData} {g : Nat → BitVec 64}
 
 /-- What a byte of the start's regions is: none of the start's runtime's, data memory at the start, in no block of `a.taken` and no scratch's
@@ -217,7 +227,7 @@ abbrev StartByte (σs : RtState) (T : Nat) (sc : Scratches) (a : BuildArgs) (m0 
 abbrev Below (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop := InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q
 
 /-- **A byte of the start's regions.** -/
-theorem kept_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {q : BitVec 64}
+theorem kept_start (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {q : BitVec 64}
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) : StartByte σs T sc a m0 q ∧ ¬ Below S m0 q := by
   obtain ⟨h1, h2, h3⟩ := keep_off h hS8 hq
   have hl := keep_loose h hS8 hq
@@ -226,7 +236,8 @@ theorem kept_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
   exact hl (.inl (.inr (.inr ⟨i, List.mem_range.1 hi, hin⟩)))
 
 /-- **A byte of a block handed out along the fragment** is none of the start's regions', and off the callees' stack. -/
-theorem fresh_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {x : BitVec 64 × Nat} (hf : FreshK σs σ m0 x d)
+theorem fresh_byte (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {x : BitVec 64 × Nat} (hf : FreshK σs σ m0 x d)
     {q : BitVec 64} (hq : InRange x.1 x.2 q) :
     ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q := by
   obtain ⟨i, hi, rfl⟩ := inRange_eq hq
@@ -260,13 +271,14 @@ def Wr (σs σ : RtState) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVe
   Fragment.InFrag m0 2888 q ∨ InRange it 1 q ∨ ∃ b, Blk σs m0 (gbOf g) b σ d ∧ InRange b.1 b.2 q
 
 /-- **The runtime, the blocks and `g_powers`' words across the fragment's own writes.** -/
-theorem writeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (P : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hD : Done g d (nOf g))
+theorem writeP (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hD : Done g d (nOf g))
     (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d) (hk : Kept d.dmem d1.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d1.dmem W) (hW : ∀ q, W q → Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g d q) :
-    Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1 ∧ Done g d1 (nOf g) ∧
+    PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1 ∧ Done g d1 (nOf g) ∧
       (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d1) ∧ KeepsB σs m0 σ σ d d1 := by
-  have P1 : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1 := P.write h hk hs fun q hq => by
+  have P1 : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1 :=
+      P.write h hk hs fun q hq => by
     rcases hW q hq with hf | hi | ⟨b, hb, hin⟩
     · have hx := P.inFrag h hS8 hf
       exact ⟨hx.1, hx.2.1, hx.2.2, .inl hf⟩
@@ -297,15 +309,15 @@ theorem writeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **The same across a call into the runtime**, entered at the frame's base with `Sr + 8 ≤ S` bytes: the caller gives it frame bytes and blocks
 apart from `g_powers`' buffer (`G'`), which it can unmap. -/
-theorem callP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (P : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1) (hD : Done g d1 (nOf g))
+theorem callP (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1) (hD : Done g d1 (nOf g))
     (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d1) (hrsp : rspOf d1 = Fragment.fragBase m0) {G Rel G' : BitVec 64 → Prop}
     (hpost : RtPostRel rt Sr σ σ' G Rel d1 d2) (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ G' q) (hRel : ∀ q, Rel q → G' q)
     (hG' : ∀ q, G' q → (σs.own q ∨ Unm m0 q) ∧ ¬ InRange (g 22) (8 * (g 26).toNat) q)
     (hng : ∀ q, σ'.own q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ G' q) (hl : ∀ b ∈ σs.live, b ∈ σ'.live)
     (hn : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d1.dmem.get? q).isNone ∨ G' q) (hh : HoleKept d1 d2)
     (hgb : g 26 = 0 ∨ (g 22, 8 * (g 26).toNat) ∈ σ'.live) :
-    Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' d2 ∧ Done g d2 (nOf g) ∧
+    PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' d2 ∧ Done g d2 (nOf g) ∧
       (g 26 = 0 ∨ FreshK σs σ' m0 (g 22, 8 * (g 26).toNat) d2) ∧ KeepsB σs m0 σ σ' d1 d2 := by
   have P2 := P.call h hSr hrsp hpost (fun q hq => (hG q hq).imp_right fun hx => (hG' q hx).1) (fun q hq => (hG' q (hRel q hq)).1)
     (fun q hq => (hng q hq).imp_right fun hx => hx.imp_right fun hx => (hG' q hx).1) hl
@@ -334,14 +346,16 @@ structure OutOk (S : Nat) (σs : RtState) (m0 : MachineData) (Out : BitVec 64 �
   own : ∀ q, σs.own q ∨ Unm m0 q → Out q
   stack : ∀ q, Below S m0 q → Out q
 
-theorem outA_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+theorem outA_ok (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
     OutOk S σs m0 (OutA (tb + addrOf inTaskDtpoffLabel) m0) :=
   ⟨fun _ hq => outA_loose h hS8 (loose_own hq), fun _ hq hk => (keep_off h hS8 hk).2.2 hq⟩
 
 /-- **A call into the runtime as a `CallEff`**: the regions of the cut are off the runtime's memory, the callee's stack and the blocks `G'` given
 to it; the rest of what it is given is in the ranges `clim`. -/
-theorem callEffP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out)
-    (P : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1) (hrsp : rspOf d1 = Fragment.fragBase m0)
+theorem callEffP (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out)
+    (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d1)
+    (hrsp : rspOf d1 = Fragment.fragBase m0)
     {G Rel G' : BitVec 64 → Prop} (hpost : RtPostRel rt Sr σ σ' G Rel d1 d2) {E : Env} {clim : List (Nat × Nat × Nat)}
     (hG : ∀ q, G q → InLim E clim q ∨ G' q) (hRel : ∀ q, Rel q → G' q) (hG' : ∀ q, G' q → σs.own q ∨ Unm m0 q)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
@@ -381,7 +395,8 @@ end
 /-! ## At a cut -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
   {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
   {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop}
@@ -410,12 +425,14 @@ def ExtraOff (S : Nat) (m0 : MachineData) (env : Env) (σ : RtState) : Prop :=
     ¬ σ.own (b + BitVec.ofNat 64 i) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 i)
 
 /-- **A byte of a cut's regions** is none of the runtime's, and off the callees' stack. -/
-theorem regs_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st rel)
+theorem regs_off (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st rel)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
     (h87 : g 87 = addrOf ".LCPI325_0") {σ : RtState} {d : MachineData}
-    (hP : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) (hx : ExtraOff S m0 (A.envAt k g st.data) σ)
+    (hP : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
+    (hx : ExtraOff S m0 (A.envAt k g st.data) σ)
     {r : Nat} {b : BitVec 64} {n : Nat} (hrb : (A.envAt k g st.data).regions[r]? = some (b, n)) {j : Nat} (hj : j < n) :
     ¬ σ.own (b + BitVec.ofNat 64 j) ∧ ¬ Below S m0 (b + BitVec.ofNat 64 j) := by
   by_cases hr : r < rD
@@ -437,10 +454,11 @@ theorem atP_of
 
 /-- **An edge between two cuts**: the target's regions from `p` on `Fresh2`, its aliases and bounds past the dispatch's, `X` to `X'` across the
 walk. The walk writes only the frame, `IN_TASK` and blocks handed out along the fragment (`hW`). -/
-theorem edgeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {rA rB : List (Nat × Nat)}
+theorem edgeP (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {rA rB : List (Nat × Nat)}
     {ax : List (Sym × Nat × Int)} {bx : List (Sym × Nat)} (hAr : A.rs = rsD ++ rA) (hAa : A.aliases.lookup inTaskS = some (4, 0))
     (hBr : B.rs = rsD ++ rB) (hBb : B.bounds = boundsD ++ bx) (hBa : B.aliases = aliasD ++ ax)
-    (hA : AtO Out rt S σs T pool wp cell sc a k tb m0 A X g st) (hm : Match (A.envAt k g st.data) S' st1.data)
+    (hA : AtO Out cold rt S σs T pool wp cell sc a k tb m0 A X g st) (hm : Match (A.envAt k g st.data) S' st1.data)
     (hpc : st1.pc = Host.addrOf (k + B.i)) {σl : List (Nat × Sym)} (hσ : ∀ q ∈ σl, 93 ≤ q.1) {p : Nat}
     (hok : edgeOk2 σl A B p S' (limS2 A) = true)
     (hW : ∀ σ, X g σ st.data → ∀ q, InLim (A.envAt k g st.data) (limS2 A) q → Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g st.data q)
@@ -450,9 +468,9 @@ theorem edgeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
     (hax : ∀ q ∈ ax, q.1.eval (B.envAt k (gOf σl (A.envAt k g st.data)) st1.data) =
       (B.envAt k (gOf σl (A.envAt k g st.data)) st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbx : ∀ q ∈ bx, (q.1.eval (B.envAt k (gOf σl (A.envAt k g st.data)) st1.data)).toNat < q.2)
-    (hX : ∀ σ, Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
+    (hX : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem → X' (gOf σl (A.envAt k g st.data)) σ st1.data) :
-    AtO Out rt S σs T pool wp cell sc a k tb m0 B X' (gOf σl (A.envAt k g st.data)) st1 := by
+    AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' (gOf σl (A.envAt k g st.data)) st1 := by
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   have he : ∀ j < 93, gOf σl (A.envAt k g st.data) j = g j := fun j hj => gOf_low hσ _ hj
   have h87' := (he 87 (by omega)).trans h87

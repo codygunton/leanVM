@@ -112,7 +112,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp c
 omit [Host] in
 /-- **A byte of the tables and constants**, at any point: one that a job may use, off the frame, not loose, as at the
 start. -/
-theorem rod_byte [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem rod_byte [Kraken.Labels] (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) {r : BitVec 64 × Nat}
     (hr : r ∈ buildRod)
     (hm : Mapped m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) :
@@ -145,7 +145,7 @@ theorem rod_byte [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc pro
 
 omit [Host] in
 /-- **The constants that `run`'s claims read**, at any point. -/
-theorem tables_at [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem tables_at [Kraken.Labels] (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s) :
     ProverAsm.Witness.X64.Lanes.TablesIn s.dmem rdTables ∧ ∀ t ∈ rdTables, ∀ q, InRange (tableAddr t) t.2.1.length q →
       JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ InRange (rspOf m0) 2888 q ∧ ¬ LooseF σ0 T sc fr m0 q := by
@@ -179,7 +179,7 @@ theorem tables_at [Kraken.Labels] (h : BuildPre rt S σ0 T pool wp cell tb sc pr
 
 omit [Host] in
 /-- **The facts of `run`'s job**, with `Sd` bytes of stack a claim, of which the C library gets `S''`. -/
-theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem run_facts [Kraken.Labels] {S'' Sd : Nat} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s)
     {inp col pad : BitVec 64} {nInputs nLog padLen : Nat} (hn : 9 ≤ nLog)

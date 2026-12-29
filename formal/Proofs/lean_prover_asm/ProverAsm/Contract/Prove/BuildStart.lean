@@ -19,6 +19,7 @@ is the check of the linked file (as for `CommitLink`), that of the others the po
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Statement.TranscriptTier (rcSize)
@@ -37,6 +38,7 @@ def buildTs : List (Label × List UInt8) :=
   buildTables ++ blockLanesTables ++ runRodata ++ Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables
 
 section
+variable {cold : Option Nat}
 variable [Kraken.Labels]
 
 /-- The build's vtables and the `tls_index` of `IN_TASK`. -/
@@ -214,23 +216,25 @@ end
 /-! ## The state -/
 
 section
+variable {cold : Option Nat}
 variable [Host] {rt : Runtime} {σ₀ σ σ1 : RtState} {m₀ mx m1 : MachineData} {tb pool wp cell buf : BitVec 64}
   {off n unit T S Sx cap : Nat} {R : BitVec 64 → Prop} {sc : Scratches} {a : BuildArgs} {q : BitVec 64}
   {r r' : BitVec 64 × Nat}
 
 /-- **What the proof of `BuildPre` has**: the warm state `m₀` with `TABLES` built, the linked file, and at 118 (`m1`)
 the held set, the image and the arguments. -/
-structure StartFacts (rt : Runtime) (σ₀ σ σ1 : RtState) (m₀ mx m1 : MachineData) (tb : BitVec 64) (off n unit : Nat)
+structure StartFacts (cold : Option Nat) (rt : Runtime) (σ₀ σ σ1 : RtState) (m₀ mx m1 : MachineData) (tb : BitVec 64)
+    (off n unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (Sx S : Nat)
     (a : BuildArgs) : Prop where
-  warm : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc
+  warm : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc
   placed : PoolPlaced σ₀ T pool wp cell sc m₀.dmem
   lives : LiveApart σ₀ m₀.dmem
   tables : GPowTablesAt σ₀ m₀.dmem
   built : TablesBuilt m₀.dmem
   link : BuildLink
   entry : HeldAt (warmHold σ₀ tb T pool wp sc m₀.dmem) Sx σ mx
-  start : WarmAt m₀ S σ1 T pool wp cell tb sc m1
+  start : WarmAtStart cold m₀ S σ1 T pool wp cell tb sc m1
   held : ProverAsm.Runtime.Held (warmHold σ₀ tb T pool wp sc m₀.dmem) σ1 m1.dmem
   args : BuildIn rt (warmHold σ₀ tb T pool wp sc m₀.dmem) Sx S mx σ1 m1 a
   eight : 8 ≤ S
@@ -243,7 +247,7 @@ def RegIn (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Sc
   RegOk S σ T pool wp cell sc m r ∧ ∀ q, InRange r.1 r.2 q → ¬ Fragment.InFrag m 2888 q
 
 namespace StartFacts
-variable (F : StartFacts rt σ₀ σ σ1 m₀ mx m1 tb off n unit R buf cap T pool wp cell sc Sx S a)
+variable (F : StartFacts cold rt σ₀ σ σ1 m₀ mx m1 tb off n unit R buf cap T pool wp cell sc Sx S a)
 include F
 
 theorem off_stack (h : ¬ scratchRet mx Sx q) : ¬ scratchRet m1 S q ∧ ¬ Fragment.InFrag m1 2888 q :=
@@ -301,12 +305,12 @@ theorem flat_not_shared (hq : WarmFlat tb T sc q)
     exact hl b hb hx
   · exact hs (topologyLabel, 24) (by simp) (Nat.lt_of_lt_of_le hx (show topoBytes ≤ 24 by decide))
   · exact hs (poolLabel, 16) (by simp) (Nat.lt_of_lt_of_le hx (show poolStaticBytes ≤ 16 by decide))
-  · exact ht 0 F.warm.pos (.inl (hP.1.2.2.2.2.1 ▸ hx))
+  · exact ht 0 F.warm.pos (.inl (hP.cellEq ▸ hx))
   · exact hs (globalPanicCountLabel, 8) (by simp) hx
-  · exact hl _ ((hP.1.2.2.2.2.2.2.1 hT).2.2.1 i hi ho).1 hx
+  · exact hl _ ((hP.live hT).2.2.1 i hi ho).1 hx
   · exact ht i hi (.inl hx)
   · rcases hx with ⟨i, h0, hi, hx | hx⟩ | ⟨l, hl', hx⟩
-    · exact hl _ ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1 hx
+    · exact hl _ ((hP.live hT).2.2.2 i h0 hi).1 hx
     · exact ht i hi (.inr ⟨h0, hx⟩)
     · exact hs l (List.mem_append_right _ hl') hx
 
@@ -359,7 +363,7 @@ theorem it_in : RegIn S σ1 T pool wp cell sc m1 (tb + addrOf inTaskDtpoffLabel,
     F.flat_not_scratch it_flat F.start.cellScr⟩
   by_cases h0 : 0 < i
   · have hT : 2 ≤ T := by omega
-    refine (F.warm.poolReady.2.2.2 hT).1 ?_
+    refine (F.warm.poolReady.last hT).1 ?_
     rw [F.warm.tbs]
     rcases hx with hx | ⟨-, hx⟩
     · exact .inr ⟨i, h0, hi, hx⟩

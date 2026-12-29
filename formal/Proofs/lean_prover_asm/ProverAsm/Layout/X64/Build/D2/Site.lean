@@ -37,7 +37,7 @@ variable [Host] {rt : Runtime} {S Sr Sd : Nat} {σ0 σ : RtState} {T : Nat} {poo
 abbrev padReads (F : BitVec 64) : List (BitVec 64 × Nat) :=
   padTailReads (F + BitVec.ofNat 64 320) (F + BitVec.ofNat 64 2192) (F + BitVec.ofNat 64 1344)
 
-theorem padReads_frame (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem padReads_frame (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hq : InRegions (padReads (rspOf m0)) q) :
     InRange (rspOf m0) 2888 q ∧ ¬ FrW site2 (rspOf m0) q := by
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -56,7 +56,7 @@ theorem padReads_frame (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc
   rcases hs with rfl | rfl <;> rw [Sym.inRange_iff (by rw [e (by decide)]; omega), e (by decide), e h2] at hx <;> omega
 
 /-- **The job's invariant** at the publication's start. -/
-theorem padInv (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT k m0 c1066
+theorem padInv (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT k m0 c1066
     (TailT rt S σ0 T pool wp cell sc a k tb m0 0) g st)
     (h0 : 0 < (g 183).toNat) :
     PadTailInv (rspOf m0 + BitVec.ofNat 64 320) (rspOf m0 + BitVec.ofNat 64 2192) (rspOf m0 + BitVec.ofNat 64 1344)
@@ -134,7 +134,8 @@ theorem rest_sub {J : Nat} (H : TailT rt S σ0 T pool wp cell sc a k tb m0 J g s
   exact ⟨this, ho _ this⟩
 
 /-- **The job at the generic site.** -/
-theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt) (h : BuildPre rt S σ0 T pool
+theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt) (h : BuildPreAt .none rt S σ0
+    T pool
     wp cell tb sc proveBuildLoc a
     m0)
     (hS8 : 8 ≤ S) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
@@ -201,7 +202,8 @@ theorem padJob (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0
 
 /-- **The publication, the dispatch and the release**, to D2's end. -/
 theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd cell
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T) (hd : DrainSpecMachine rt Sd
+    cell
     sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hA : AtT k m0 c1066 (TailT rt S σ0 T pool wp cell sc a k tb m0 0) g st)
     (h0 : 0 < (g 183).toNat) :
@@ -272,7 +274,7 @@ theorem pub_step (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.Spl
 /-- **D2: from S2's end (1038) to S3's start (1552)**, for every thread count and every length of the rest: the inline
 path and the dispatch. -/
 theorem d2_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kt)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
     (hd : DrainSpecMachine rt Sd cell sc.off)
     (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PE rt S σ0 T pool wp cell sc a k tb

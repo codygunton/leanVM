@@ -66,17 +66,18 @@ theorem stackOk_of {m : MachineData} {n : Nat} (h1 : n ≤ (rspOf m).toNat) (h2 
   ⟨h1, h2, fun _ hi ↦ h _ (inRange_ofLt hi)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+    64} {sc : Scratches}
   {a : BuildArgs} {m : MachineData}
 
 /-- **The entry's stack** is the fragment's and its frame. -/
-theorem entry_scratch (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64} :
+theorem entry_scratch (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64} :
     scratchRet (entryM m) (S + 2880) q ↔ (rspOf m).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 2888 := by
   have hnw : (rspOf m).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
   exact raise_iff (k := 2880) h.rtPre.1.1 (entryM_toNat hnw) hnw
 
 /-- A byte of it is on the fragment's stack or in the frame. -/
-theorem entry_or (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64}
+theorem entry_or (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {q : BitVec 64}
     (hq : scratchRet (entryM m) (S + 2880) q) : scratchRet m S q ∨ Fragment.InFrag m 2888 q := by
   rw [entry_scratch h] at hq
   have hst := h.rtPre.1
@@ -92,7 +93,7 @@ theorem entry_or (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {
     omega
 
 /-- A region of the build's (`buildReads`, `IN_TASK`, the blocks, the vtables, the constants) is off that stack. -/
-theorem region_off (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+theorem region_off (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
         (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
@@ -116,26 +117,27 @@ theorem region_off (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
     exact h2 i hi
 
 /-- **A vtable, the `tls_index`, a table or a constant is off the pool's bytes and its threads'.** -/
-theorem back_free (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+theorem back_free (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ PoolBytes σ T pool wp cell sc.tbs m.dmem q := fun hb ↦
   (h.frame.sharedApart.2.2.2.1 q hb).2.2.2 ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _
     (List.mem_append_left _ (List.mem_append_right _ hr))), hq⟩
 
 /-- **The `call` slot of a job's vtable is off the pool's bytes and its threads'.** -/
-theorem vtable_free (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {v : Label × Nat} (hv : v ∈ buildVtables)
+theorem vtable_free (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {v : Label × Nat}
+    (hv : v ∈ buildVtables)
     {q : BitVec 64} (hq : InRange (addrOf v.1) v.2 q) : ¬ PoolBytes σ T pool wp cell sc.tbs m.dmem q :=
   back_free h (List.mem_append_left _ (List.mem_append_left _
     (List.mem_map_of_mem (f := fun v : Label × Nat ↦ (addrOf v.1, v.2)) hv))) hq
 
 /-- **A vtable, the `tls_index`, a table or a constant is off the workers' scratches.** -/
-theorem back_scratch (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+theorem back_scratch (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ InRegions (sc.regions T) q := fun hs ↦
   h.scratchPre q hs ⟨r, List.mem_append_right _ hr, hq⟩
 
 /-- **A vtable, the `tls_index`, a table or a constant is off the blocks that the fragment frees.** -/
-theorem back_taken (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+theorem back_taken (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ InRegions a.taken q := fun ⟨b, hb, hin⟩ ↦ by
   have hf : b ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
@@ -149,7 +151,8 @@ theorem lateMem_bytes (hT : 2 ≤ T) {q : BitVec 64} (hq : LateMem σ T sc.tbs q
   · exact .inr (.inl ⟨w, hw, .inr hq⟩)
 
 /-- **The fragment's start is the entry of a call that dispatches**, for each job that the build publishes. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.entryOk (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m)
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entryOk (h : BuildPreAt .none rt S σ T pool wp cell tb sc
+    proveBuildLoc a m)
     {v : Label × Label} (hv : v ∈ buildJobVtables) :
     EntryOk rt (S + 2880) σ T pool wp cell sc a.taken (addrOf v.1) (entryM m) := by
   have hF := h.frame
@@ -239,7 +242,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.entryOk (h : BuildPre rt S σ 
 
 end
 
-#guard_axioms ProverAsm.Contract.Layout.BuildPre.entryOk
+#guard_axioms ProverAsm.Contract.Layout.BuildPreAt.entryOk
 
 end
 

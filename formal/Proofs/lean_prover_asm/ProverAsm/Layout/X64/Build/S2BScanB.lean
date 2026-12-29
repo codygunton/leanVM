@@ -110,15 +110,15 @@ end
 /-! ## `.LCPI325_1` -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **`.LCPI325_1`, a region of a cut of the placements** (`rD + 2`, read-only, not born) is `Fresh2`. -/
-theorem fresh2_lcpi1 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem fresh2_lcpi1 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsC) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
     (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel) (h165 : g' 165 = addrOf ".LCPI325_1")
-    {σ : RtState} {d : MachineData} (P : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
+    {σ : RtState} {d : MachineData} (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
     (hb : VecBlks σs m0 true true g' σ d) : Fresh2 m0 d (OutP a (tb + addrOf inTaskDtpoffLabel) m0) B g' (rD + 2) := by
   obtain ⟨hnw, hmap, -⟩ := lcpi1_ok h hS8
   refine fresh2_quiet (g := g') (x := (addrOf ".LCPI325_1", 16)) (by rw [hBr]; rfl) hBb (by rw [hBro]; simp)
@@ -180,16 +180,17 @@ theorem cond_of {env : Env} {cs : List (SBool × Bool)} (hc : CondsOk env cs) {c
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The placements' bytes are none of the runtime's and off the callees' stack** (`ExtraOff` of a cut whose only
 region past the allocations' is the placements). -/
-theorem extraOff_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {env : Env}
+theorem extraOff_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {env : Env}
     (hreg : ∀ r, rD + 2 ≤ r → ∀ b n, env.regions[r]? = some (b, n) → b = env.base (rD + 2) ∧ n = 5040)
     (hpl : PlAt a m0 (env.base (rD + 2)) a.layout.placements env.mem0) (hn : a.layout.placements.length = 210)
-    {σ : RtState} {d : MachineData} (hr : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d) : ExtraOffB S m0 env σ := by
+    {σ : RtState} {d : MachineData} (hr : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ
+    d) : ExtraOffB S m0 env σ := by
   intro r hr2 b n hb i hi
   obtain ⟨rfl, rfl⟩ := hreg r hr2 b n hb
   have hq : PlByte a m0 (env.base (rD + 2) + BitVec.ofNat 64 i) := hpl.2.1 _ (by rw [hn]; exact inR _ hi)
@@ -197,14 +198,14 @@ theorem extraOff_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 
 /-- **The scan's head before the first stacked placement** (`cA n`): placement `n` `None`, to `cA (n + 1)`; `Some`,
 `malloc` of the first block, to `cM1 n`; past the last, to the join `c907b` with no pairs. -/
-theorem cA_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {n : Nat}
     (hw : walkOkBG (cA n) (tgtA n) (fA n) = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA (n + 1)) (XA σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XA σs m0 a n g σ st.data → BlksB σs m0 ((cA n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => XA_blks hx

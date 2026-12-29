@@ -23,7 +23,8 @@ variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat
   {m0 d : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- **The read-only data stays**, and the runtime owns none of it. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.back (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.back (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a
+    m0)
     (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)
@@ -82,7 +83,8 @@ theorem blT_mem {t : Label × List UInt8} (ht : t ∈ blockLanesTables ++ Prover
   tauto
 
 /-- **`block_lanes_into`'s tables** at a call from the frame's base. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.blTables (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.blTables (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (hSr : Sr + 8 ≤ S)
     (hrsp : rspOf d = Fragment.fragBase m0) :

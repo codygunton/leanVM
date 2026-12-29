@@ -78,7 +78,7 @@ theorem c941_aliases : c941.aliases = aliasD ++ alC := rfl
 theorem c941_bounds : c941.bounds = boundsD := List.append_nil _
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : ProverAsm.Statement.Commit.X64.Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {rel : Option (BitVec 64 → Prop)} {g : Nat → BitVec 64} {st : MachineState}
@@ -86,7 +86,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
 /-- **From `c940`**, `vbroadcasti128` to `c941`: the state `S941` describes the machine after it, in `c940`'s
 environment; `P'` there. -/
 theorem c940_step (hp : Placed code k)
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hA : At2 k m0 8 Out H c940 P g st rel) (h87 : g 87 = addrOf ".LCPI325_0")
     (hP : ∀ st' : MachineState, Match (c940.envAt k g st.data) S941 st'.data → P' g st'.data) :
     Eventually (step1 Host.exe) (fun st' => At2 k m0 8 Out H c941 P' g st' rel) st := by

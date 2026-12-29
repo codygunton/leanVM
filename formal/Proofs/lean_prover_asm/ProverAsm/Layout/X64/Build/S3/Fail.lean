@@ -37,7 +37,7 @@ theorem build_1856_fail [Host] {rt : Runtime} {S Sl Sr Ss Sd : Nat} {σ0 : RtSta
     {sc : Scratches} {a : BuildArgs} {cd kt kj kr kf kb kl kn : Nat} {m0 : MachineData} (hp : Placed code cd)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj) (hc : Callees1856 kr kf kb kl kn)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hf : StopFacts a)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hf : StopFacts a)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hSo : 13696 ≤ Ss) (hSl : Sl + 1400 ≤ Sr) (h744 : 744 ≤ Sl)
     (hSn : ProverAsm.Statement.Keccak.linearStack ≤ Sl) (hmal : MallocSpec rt Sr) (hmalL : MallocSpec rt Sl)
     (hcalL : CallocSpec rt Sl) (hreL : ReallocSpec rt Sl) (hfreeL : FreeSpec rt Sl) (htls : TlsGetAddrSpec rt Sr tb)

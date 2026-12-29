@@ -55,7 +55,8 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ
   {g g' : Nat → BitVec 64} {st st1 : MachineState} {q : BitVec 64}
 
 /-- **Table `t`'s log-height** (ghost `44 + t`), the start's word. -/
-theorem taus_g (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) (ht : t < 6) :
+theorem taus_g (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d)
+    (ht : t < 6) :
     g (44 + t) = BitVec.ofNat 64 (a.layout.taus.toList.getD t 0) := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
   have hb : (c0.envAt cd (startG it m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 8 := by
@@ -82,7 +83,7 @@ theorem taus_g (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
     rfl
 
 /-- **The program's length** (ghost 21), the start's word. -/
-theorem prog_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) :
+theorem prog_len (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hB : PB cd it m0 g d) :
     (g 21).toNat = a.prog.size := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
   obtain ⟨-, ⟨pb, ⟨cap, -, -, p3, -⟩, -⟩, -⟩ := h.args
@@ -98,7 +99,7 @@ theorem prog_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       Nat.mod_eq_of_lt p3.1]
 
 /-- **A leaf at the call of table `t`'s fill** that passes `fillOk`: its arguments, the `FillCtx`, `IN_TASK`. -/
-theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem regs_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hτ : TausFit a.layout) (ht : t < 6) {P : (Nat → BitVec 64) →
     MachineData → Prop}
     (hA : AtT cd m0 (cPd t) P g st) (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data)
@@ -183,7 +184,7 @@ theorem regs_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
 /-! ## After the fill -/
 
 /-- **The state after table `t`'s fill**, from its postcondition. -/
-theorem sg_fill (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
+theorem sg_fill (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
     (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
     ba
     bP σ g d)
@@ -333,7 +334,7 @@ theorem slice_dead [Kraken.Labels] {env : Env} (ht : t < 6) (h : (env.vars 222).
     omega
 
 /-- **`fill`** (2076 to 2113). -/
-theorem fill_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem fill_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hst : StopOk Stp a)
     (hτ : TausFit a.layout) (hSf : Sf + 8 ≤ S)
     (hfs : TableFill.FillsSpecS rt Sf cell tb sc.off) (ht : t < 6)

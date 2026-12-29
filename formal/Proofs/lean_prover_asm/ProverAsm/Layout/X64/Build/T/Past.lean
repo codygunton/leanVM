@@ -46,7 +46,7 @@ variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat
       {q : BitVec 64}
 
 /-- A loose byte is none of the frame's, of `IN_TASK`'s and of the stack's. -/
-theorem loose_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem loose_off (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hs : ∀ b ∈ fr, b ∈ a.taken)
     (hq : LooseF σ0 T sc fr m0 q) : ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧
     ¬ scratchRet m0 S q :=
@@ -55,7 +55,7 @@ theorem loose_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     fun hx ↦ (stack_firm h hx).2 (loose_mono hs hq)⟩
 
 /-- A byte of `TABLES` is data memory at the start and not loose. -/
-theorem tab_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : TabB q) :
+theorem tab_firm (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hq : TabB q) :
     (m0.dmem.get? q).isSome ∧ ¬ LooseA σ0 T sc a m0 q := by
   have hr := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (addrOf gPowTablesLabel, 56)
     (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
@@ -73,7 +73,7 @@ theorem tab_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
 
 /-- **A block handed out along the fragment is no line of the start.** -/
-theorem fresh_ne (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
+theorem fresh_ne (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
     (hf : FreshK σ0 σ m0 b d) (h0 : 0 < b.2) {i : Nat}
     (hi : i < T) : b ≠ lineBlock (sc.lines i) := fun he ↦
   hf.2.1 (he ▸ (lines0 h i hi).2.1 (Nat.pos_of_ne_zero fun hz ↦ by
@@ -82,7 +82,8 @@ theorem fresh_ne (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     exact absurd h0 (Nat.lt_irrefl _)))
 
 /-- **`PastL` across the fragment's own writes**, and those of a callee that is not the runtime. -/
-theorem _root_.ProverAsm.Layout.X64.Build.PastL.own_write (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem _root_.ProverAsm.Layout.X64.Build.PastL.own_write (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (hEx : ∀ q, Ex q → Ex2 q)
     (htab : ∀ q, Ex2 q → TabB q)
@@ -131,7 +132,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
       {q : BitVec 64}
 
 /-- **What a walk writes** in the frame and in `IN_TASK`. -/
-theorem inLimF (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
+theorem inLimF (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
     (h0 : A.rs[0]? = some (17, 2896))
     (h4 : A.rs[4]? = some (56, 1)) (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hq : InLim (A.envAt k g st.data) limF
     q) :

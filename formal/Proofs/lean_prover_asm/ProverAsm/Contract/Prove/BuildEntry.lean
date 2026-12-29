@@ -16,6 +16,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Statement.TranscriptTier (rcSize)
@@ -56,6 +57,7 @@ theorem mem_vtL (h : x ∈ vt ++ tl ++ [rc] ++ s) : x ∈ tl ∨ x ∈ vt ++ [rc
 end
 
 section
+variable {cold : Option Nat}
 variable [Host] {rt : Runtime} {σ₀ σ σ1 : RtState} {m₀ mx m1 : MachineData} {tb pool wp cell buf : BitVec 64}
   {ofs n unit T S Sx cap : Nat} {R : BitVec 64 → Prop} {sc : Scratches} {a : BuildArgs} {q : BitVec 64}
   {r r' : BitVec 64 × Nat}
@@ -68,7 +70,7 @@ def startRs (a : BuildArgs) (tb : BitVec 64) (m1 : MachineData) : List (BitVec 6
     traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)
 
 namespace StartFacts
-variable (F : StartFacts rt σ₀ σ σ1 m₀ mx m1 tb ofs n unit R buf cap T pool wp cell sc Sx S a)
+variable (F : StartFacts cold rt σ₀ σ σ1 m₀ mx m1 tb ofs n unit R buf cap T pool wp cell sc Sx S a)
 
 /-- Those regions are the caller's and `IN_TASK`. -/
 theorem mem_startRs (hr : r ∈ startRs a tb m1) :
@@ -310,7 +312,7 @@ theorem rodata_safe : RodataSafe σ1 pool wp T m1.dmem (tableRegions buildTs ++ 
       h.1.shared _ (inRange_offset hi) (.inl (.inl hx))⟩⟩
   rcases mem_roL hr with h | rfl | rfl
   · exact key r (F.ro_in h)
-  · refine ⟨F.start.ready.1.2.2.2.2.2.2.2.2.1, fun i hi ↦ ⟨(F.frame0.sharedApart.2.2.2.1 _
+  · refine ⟨F.start.ready.noPanic.1, fun i hi ↦ ⟨(F.frame0.sharedApart.2.2.2.1 _
       (panic_shared (sc := sc) (σ := σ1) (inRange_offset hi))).2.1, fun hx ↦ F.frame0.sharedApart.1 _ hx
         (.inr (.inr (.inr (inRange_offset hi))))⟩⟩
   · exact key _ F.tables_in
@@ -332,7 +334,7 @@ theorem index118 : Mapped m1.dmem (addrOf inTaskTlsIndexLabel) 16 ∧
   exact inRange_offset (show 8 + i < 16 by omega)
 
 /-- **`BuildPre` at 118.** -/
-theorem buildPre : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
+theorem buildPre : BuildPreAt cold rt S σ1 T pool wp cell tb sc proveBuildLoc a m1 := by
   have hl := F.warm.image.link
   have hd := F.file118
   obtain ⟨v1, v3, v4⟩ := job_slots hl hd

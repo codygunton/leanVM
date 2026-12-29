@@ -160,7 +160,8 @@ end
 /-! ## A walk from a cut of the insertion sort -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {r p : Nat}
   {S' : SState}
 
@@ -187,7 +188,8 @@ theorem SortAt.two (hAr : A.rs = rsB [(r, 48)]) {σ : RtState} {d : MachineData}
   exact inRange_in (by have := h2.2; omega) this
 
 /-- **A byte of the pairs' block off the cut's two pairs** across a walk of the cut. -/
-theorem ins_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st)
+theorem ins_off (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hAr : A.rs = rsB [(r, 48)]) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 2, 0, 48)]) {σ : RtState} (hx : SortAt σs m0 a g σ st.data)
     (h2 : TwoAt g r p) (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) {t : Nat}
     (ht : t < 24 * (g 167).toNat) (ho : t < 24 * p ∨ 24 * p + 48 ≤ t) :
@@ -210,7 +212,8 @@ theorem ins_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   omega
 
 /-- **The pairs across a walk that writes neither**. -/
-theorem ins_keep (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st)
+theorem ins_keep (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hAr : A.rs = rsB [(r, 48)]) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 2, 0, 48)]) {σ : RtState} (hx : SortAt σs m0 a g σ st.data)
     (h2 : TwoAt g r p) (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) (hn : noW S' (rD + 2) 0 48 = true)
     {L : List Tri} (hel : ElemsAt TripleAt 24 st.data.dmem (g 166) L) (hL : L.length ≤ (g 167).toNat) :
@@ -223,7 +226,8 @@ theorem ins_keep (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       exact this
 
 /-- **The pairs across a walk that writes one of the two**, pair `c` at `o`, not the other, at `o'`. -/
-theorem ins_set (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st)
+theorem ins_set (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hAr : A.rs = rsB [(r, 48)]) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 2, 0, 48)]) {σ : RtState} (hx : SortAt σs m0 a g σ st.data)
     (h2 : TwoAt g r p) (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) {c o' : Nat}
     (hn : noW S' (rD + 2) o' 24 = true) (ho : (24 * c = 24 * p ∧ o' = 24) ∨ (24 * c = 24 * p + 24 ∧ o' = 0))
@@ -238,11 +242,13 @@ theorem ins_set (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       exact this
 
 /-- **An edge to a cut of the insertion sort**, its two pairs new, in the pairs' block. -/
-theorem insEdge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {e : EdgeB} {ys : List (Nat × Nat)}
+theorem insEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {e : EdgeB}
+    {ys : List (Nat × Nat)}
     {dx : List (Nat × Nat × Nat)} {ax : List (Sym × Nat × Int)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hAl : A.labels = labs1) (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true) (hBr : e.B.rs = rsB [(r, 48)])
     (hBb : e.B.bounds = boundsD ++ []) (hBa : e.B.aliases = aliasD ++ ax) (hBo : rD + 2 ∈ e.B.born)
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st) (hb : ∀ σ, X g σ st.data → BlksB σs m0 (A.envAt k g st.data) dx g σ st.data)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) (hb : ∀ σ, X g σ st.data →
+    BlksB σs m0 (A.envAt k g st.data) dx g σ st.data)
     (hX : ∀ σ, X g σ st.data → SortAt σs m0 a g σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     (hpc : st1.pc = Host.addrOf (k + e.B.i)) (hσ : ∀ q ∈ e.extra S', 93 ≤ q.1) (hpB : pB (σB e S') [] A e.B = rD + 2)
     (hok : edgeOk2 (σB e S') A e.B (pB (σB e S') [] A e.B) S' (limS2 A) = true)
@@ -250,7 +256,7 @@ theorem insEdge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
     (hg' : gOf (σB e S') (A.envAt k g st.data) = g') (he : ∀ j < 172, g' j = g j) (h2 : TwoAt g' r p)
     (hax : ∀ q ∈ ax, q.1.eval (e.B.envAt k g' st1.data) = (e.B.envAt k g' st1.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     {X' : (Nat → BitVec 64) → RtState → MachineData → Prop} (hX' : ∀ σ, SortAt σs m0 a g' σ st1.data → X g σ st.data → X' g' σ st1.data) :
-    AtQ rt S σs T pool wp cell sc a k tb m0 e.B X' g' st1 := by
+    AtQ cold rt S σs T pool wp cell sc a k tb m0 e.B X' g' st1 := by
   subst hg'
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   obtain ⟨-, hkb, -⟩ := runB_walk h hS8 hA hAr hAd hB.2.2.2.1 hr hD hbuf (hb σ hx) hm (writes_of_edgeOk2 hok)

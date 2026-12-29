@@ -76,7 +76,8 @@ theorem ext_cls (hA : AtT cd m0 A P g st) (hB : BaseK T cd a tb (tb + addrOf inT
     exact hr ▸ congrArg some (Prod.ext (he _ hq1).symm rfl)
 
 /-- **New regions.** -/
-theorem fresh_ext (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (H : BufMem σ0 m0 a g0 ba
+theorem fresh_ext (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (H : BufMem σ0 m0 a g0 ba
     bf W σ dS)
     (hla : LiveApart σ d'.dmem) (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)
     (hold : ∀ j < 264, g' j = g0 j)

@@ -27,12 +27,12 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The layout's placements, one a column** (`BuildPre`'s clause): `210`. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.nPlacements
-    (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) : a.layout.placements.length = 210 :=
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.nPlacements
+    (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) : a.layout.placements.length = 210 :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.trans (by decide)
 
 end
@@ -40,12 +40,12 @@ end
 /-! ## The count -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The start's ghost 41 is the placements' count `210`**: the length word of the layout's `Vec` at `72`. -/
-theorem start_g41 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_g41 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) : g 41 = 210#64 := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
   have hb : (c0.envAt k (startG it m0) m0).base 0 = rspOf m0 - BitVec.ofNat 64 8 := by
@@ -117,7 +117,7 @@ theorem X829.congr {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
@@ -129,10 +129,10 @@ theorem XA_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineDat
     fun _ ⟨_, ht, _⟩ => absurd ht List.not_mem_nil⟩
 
 /-- **The placements, a region of a cut of the placements** (`rD + 2`, read-only, not born) are `Fresh2`. -/
-theorem fresh2_pl (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem fresh2_pl (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} (hBr : B.rs = rsB rsP) (hBro : B.ro = roD ++ [rD + 2]) (hBb : rD + 2 ∉ B.born)
     (h17 : g' 17 = Fragment.fragBase m0) (h56 : g' 56 = tb + addrOf inTaskDtpoffLabel)
-    {σ : RtState} {d : MachineData} (P : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
+    {σ : RtState} {d : MachineData} (P : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ d)
     (hb : VecBlks σs m0 true true g' σ d)
     (hpl : PlAt a m0 (g' 171) a.layout.placements d.dmem) (hn : a.layout.placements.length = 210) :
     Fresh2 m0 d (OutP a (tb + addrOf inTaskDtpoffLabel) m0) B g' (rD + 2) := by
@@ -167,11 +167,12 @@ theorem cA_born (k : Nat) : rD + 2 ∉ (cA k).born := by
   decide
 
 /-- **The scan's start** (`c829P`): to `cA 0`, the placements at ghost 171. -/
-theorem c829P_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c829P_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hw : walkOkBG c829P tgt829 f829 = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cA 0) (XA σs m0 a 0) g st2) ∨ Stp st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA 0) (XA σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X829 σs m0 a g σ st.data → BlksB σs m0 (c829P.envAt k g st.data) [] g σ st.data :=
     fun σ hx => ⟨⟨fun _ => hx.2.2.1 _ (by simp [LU, LO, L1]) (by simp), fun _ => hx.2.2.1 _ (by simp [LU]) (by simp)⟩,

@@ -77,7 +77,7 @@ theorem win_words {F : Array Win → Bufs → Bufs} {n : Nat} (hM : ModelAt a n 
   exact ⟨ProverAsm.Bus.X64.wordAt_of_usizeAt this.1, fun h0 ↦ ProverAsm.Bus.X64.wordAt_of_usizeAt (this.2 h0)⟩
 
 /-- **The edge to a small memory's page**: the first page's address becomes a region. -/
-theorem page_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem page_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsz : a.mem.pages.size ≠ 0) {lf : Leaf}
     (hA : AtT cd m0 c2126 (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (h77 : g 277 = a.pagesBuf)
     (hs : lf.stop = .at 2164)
@@ -131,7 +131,8 @@ theorem page_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **From the tables' fills' end** (2126): the windows are as long as the memory; to a small memory's path or to the
 fill by blocks. -/
-theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell
+theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool
+    wp cell
     tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
@@ -258,7 +259,8 @@ theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code 
       o1 o2 hl, cols c3, (gOf_some c4).trans hshr⟩))
 
 /-- **To the loop's head from a page** (2164 to 2341). -/
-theorem page_small (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem page_small (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Page4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
       (fun st' ↦ Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st') st := by
@@ -297,7 +299,8 @@ theorem page_small (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
   · rcases hs with hs | hs <;> rw [hs'] at hs <;> cases hs
 
 /-- **To the loop's head** (2341 to 2348). -/
-theorem loop_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem loop_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
       (fun st' ↦ Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba 0 st') st := by
@@ -330,7 +333,8 @@ theorem loop_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb
   · rcases hs with hs | hs <;> rw [hs'] at hs <;> cases hs
 
 /-- **The end of the fill by blocks** (2336 to 2382). -/
-theorem blocks_end (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem blocks_end (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
         m0 κ g d wins b l σ ba) g st')

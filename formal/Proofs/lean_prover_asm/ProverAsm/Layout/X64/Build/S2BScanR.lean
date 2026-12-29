@@ -101,13 +101,13 @@ theorem elems_move {d d' : DataMem} {v v' : BitVec 64} {xs : List (Nat × Nat ×
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop}
 
 /-- **A byte of a callee's stack** (its `Sr` bytes and return address, entered at the frame's base) is below the
 frame or a frame byte. -/
-theorem stack_cases (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem stack_cases (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     {d : MachineData} (hd : rspOf d = Fragment.fragBase m0) {q : BitVec 64} (hq : scratchRet d Sr q) :
     InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q ∨ Fragment.InFrag m0 2888 q := by
   have hstk := h.rtPre.1
@@ -147,7 +147,7 @@ theorem toNat_addNoCarry {b : BitVec 64} {x : Nat} (h : b.toNat + x < 2 ^ 64) :
 
 /-- **A byte of a cut of the placements' regions is none of the pairs' block's**: each region's bytes are the
 start's (`StartByte`), an allocated `Vec` buffer's (apart from the block) or the placements'. -/
-theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regB_notPairs (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB rsP) (hAl : A.labels = labs1)
@@ -186,10 +186,10 @@ theorem regB_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 
 /-- **`do_reserve_and_handle` on the pairs' `Vec`** from `cB n`, placement `n` stacked and the block full: the
 pairs move to a block of a larger capacity, handed out along the fragment, to `cRv (n + 1)`; or a stop. -/
-theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cB_reserve (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat} (hn : n < 210)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) {lf : Leaf} {st1 : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) {lf : Leaf} {st1 : MachineState}
     (hm : Match ((cB n).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cB n).envAt k g st.data) lf.conds)
     (hpc : Stop.Ok ((cB n).envAt k g st.data) k st1 (.call coreReserveSym 883))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hCl : hasC lf.conds [(lenC, false)] = true)
@@ -206,7 +206,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         (exOf [] [(0, 1352, 167), (0, 1360, 166)]) (cB n) (cRv (n + 1))) = true)
     (hw1 : wordsIn lf.S 0 1352 (.var 167) = true) (hw2 : wordsIn lf.S 0 1360 (.var 166) = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ Stp st2)
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨ Stp st2)
       st1 := by
   set env := (cB n).envAt k g st.data with henv
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
@@ -393,7 +393,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange (g 166) (24 * (g 167).toNat) q ∨
         (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => OutP a (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q)
-      (P' := PA (XRv σs m0 a (n + 1)) rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
+      (P' := PA (XRv σs m0 a (n + 1)) cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
     fun _ h2 => h2.elim (fun h2 => .inl ⟨_, atP_of h2⟩) .inr
   rintro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hal', -, hby, hlive, hmv, hno, -, hdf2⟩
   have hG : (fun q => InRange (reg st1.data .rdi) 16 q ∨

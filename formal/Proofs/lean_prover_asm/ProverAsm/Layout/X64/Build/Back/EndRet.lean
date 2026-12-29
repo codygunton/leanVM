@@ -81,7 +81,7 @@ theorem vecs_of {d : DataMem} {x : BitVec 64} {k n : Nat} {ps : Nat → BitVec 6
   exact ⟨cap, (ps i).toNat, back h0, back h1, back h2, h3, h4, slice_of ⟨h5, h6⟩ s2 s3⟩
 
 /-- **The `Witness`** holds the model's `build`, when that is a witness. -/
-theorem end_witness (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
+theorem end_witness (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
     (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) {w : StackWitness}
     (hw : ProverAsm.Model.Witness.Columns.build 1 a.fill a.run a.stackLayout = some w) :
@@ -191,7 +191,7 @@ theorem end_witness (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a 
     exact nat8 (wit_word hA (k := 304) (v := .var 29) (by decide +kernel))
 
 /-- `TABLES`' bytes are as at the start. -/
-theorem gpow_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem gpow_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) {i : Nat}
     (hi : i < 56) :
@@ -212,7 +212,7 @@ theorem gpow_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
       (List.mem_append_right _ (f1 _ hb)))), hx⟩
 
 /-- A buffer of `TABLES`: a live block of the start, of `2^16` words or more. -/
-theorem gp_block (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
+theorem gp_block (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
     (hb : b ∈ gPowBlocks m0.dmem) :
     b ∈ σ0.live ∧ 8 * 2 ^ 16 ≤ b.2 ∧ InRange b.1 b.2 b.1 := by
   obtain ⟨-, -, -, -, hst⟩ := h.gpow
@@ -234,7 +234,7 @@ theorem gp_block (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
   omega
 
 /-- **Where `TABLES`' buffers are at the stop**: off the pool, the workers' lines, the trace's blocks and the stack. -/
-theorem end_tabs (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem end_tabs (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (hrsp : rspOf d = rspOf m0)
     (f1 : ∀ b ∈ fr, b ∈ a.taken) (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦
     False) σ d) :
@@ -267,7 +267,7 @@ theorem end_tabs (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     exact Fragment.not_scratchRet_of_offStack h.rtPre.1 (hO b hb) hq
 
 /-- **`g_pow`'s `TABLES`** at the stop. -/
-theorem end_gpow (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem end_gpow (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) :
     GPowTablesAt σ d.dmem := by
@@ -306,7 +306,7 @@ theorem end_gpow (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
 
 /-- **The build's result**, from the facts at the stop with every block of `a.taken` back, for a memory of `2^κ` cells.
 -/
-theorem end_post (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
+theorem end_post (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {κ : Nat}
     (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st.data := by

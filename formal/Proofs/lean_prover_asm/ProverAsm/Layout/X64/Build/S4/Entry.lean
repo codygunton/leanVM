@@ -73,7 +73,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sf : Nat} {σ0 σ
 /-! ## The read-only data -/
 
 /-- The read-only data is data memory at the start. -/
-theorem back_mapped (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
+theorem back_mapped (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)
     (hq : InRange r.1 r.2 q) :
     (m0.dmem.get? q).isSome := by
@@ -82,7 +82,7 @@ theorem back_mapped (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a 
   tauto
 
 /-- **A word of the read-only data** is as at the start. -/
-theorem back_word (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem back_word (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {r : BitVec 64 × Nat}
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) {o n v : Nat}
@@ -171,7 +171,7 @@ theorem lanes_ks (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l 
     exact this
 
 /-- **The `FillCtx` and the slices** are read from `fa4`'s bytes. -/
-theorem ctx_det (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (ht : t < 6)
+theorem ctx_det (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (ht : t < 6)
     (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
     ba
     bP σ g d)
@@ -221,7 +221,7 @@ theorem keccak_of (ht : t < 6) (hk : kindOf t = .keccak) : t = opKeccak := by
 /-! ## The windows -/
 
 /-- **The bytes that a fill writes** are in ranges that do not wrap around and are pairwise apart. -/
-theorem ws_layout (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (_ : t < 6)
+theorem ws_layout (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (_ : t < 6)
     (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g d) :
     (∀ r ∈ (fa4 a (winsB a wins) t m0 g d.dmem).regions ++ [(off (ctxP m0) 96, 8), (tb + addrOf inTaskDtpoffLabel, 1)],
     0 < r.2 → NoWrap r.1 r.2) ∧
@@ -307,7 +307,8 @@ theorem ws_layout (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 /-! ## The precondition -/
 
 /-- **The precondition of table `t`'s fill.** -/
-theorem fill_entry (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S) (ht : t < 6)
+theorem fill_entry (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+    (ht : t < 6)
     (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a) wins bP l ba σ g d) (R : RowS σ0 T sc m0 t (freed1 a) l
     ba
     bP σ g d)

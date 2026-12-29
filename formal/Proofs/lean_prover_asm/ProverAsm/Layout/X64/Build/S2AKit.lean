@@ -168,7 +168,7 @@ theorem inRange_of_inLim {env : Env} {r lo hi : Nat} {b : BitVec 64} {n : Nat}
   omega
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -184,7 +184,8 @@ theorem VecBlks.keep {o i : Bool} {σ σ' : RtState} {d d' : MachineData} (hb : 
   ⟨fun ho => (hb.1 ho).keep hkb (hl _ (hb.1 ho).1.1.1), fun hi => (hb.2 hi).keep hkb (hl _ (hb.2 hi).1.1.1)⟩
 
 /-- **A byte a walk of the allocations writes** (`limS2`). -/
-theorem limS2_blk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st rel)
+theorem limS2_blk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st
+    rel)
     {o i : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hb : VecBlks σs m0 o i g σ st.data) {q : BitVec 64} (hq : InLim (A.envAt k g st.data) (limS2 A) q) :
     Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g st.data q := by
@@ -219,19 +220,23 @@ theorem limS2_blk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
         exact .inr (.inr ⟨_, hB, (inRange_iff hB.1.1.2.2.2.1).mpr ⟨by simpa using h1, by simpa using h2⟩⟩)
 
 /-- **A walk of the allocations** (its writes in `limS2`) keeps the runtime and the blocks handed out. -/
-theorem runS2_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st rel)
+theorem runS2_walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st rel)
     {o i : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
-    {σ : RtState} (hr : Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st.data) (hD : Done g st.data (nOf g))
+    {σ : RtState} (hr : PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st.data)
+    (hD : Done g st.data (nOf g))
     (hbuf : g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) (hb : VecBlks σs m0 o i g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hw : writesWithin S' (limS2 A) = true) :
-    Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data ∧ KeepsB σs m0 σ σ st.data st1.data ∧
+    PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data ∧ KeepsB σs m0 σ σ st.data
+        st1.data ∧
       Kept st.data.dmem st1.data.dmem :=
   have hk := hm.kept_ro hA.wf
   have hx := writeP h hS8 hr hD hbuf hk (hm.sameOutside_within hA.wf hw) fun _ hq => limS2_blk h hA hAr hAd hg56 hb hq
   ⟨hx.1, hx.2.2.2, hk⟩
 
 /-- The allocated `Vec` buffers are off the runtime and the callees' stack. -/
-theorem extraS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {o i : Bool} (hAr : A.rs = rsS2 o i)
+theorem extraS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {o i : Bool}
+    (hAr : A.rs = rsS2 o i)
     {σ : RtState} {d : MachineData} (hla : LiveApart σ d.dmem) {d' : MachineData} (hb : VecBlks σs m0 o i g σ d') :
     ExtraOff S m0 (A.envAt k g st.data) σ := fun r hr b n hrb j hj => by
   have hrb : (A.regions g)[r]? = some (b, n) := hrb
@@ -245,7 +250,8 @@ theorem extraS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   · exact key (hb.2 hi) he.symm
 
 /-- **A byte of the dispatch's regions** at a cut that has them first. -/
-theorem rsD_start (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st rel)
+theorem rsD_start (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st rel)
     {rest : List (Nat × Nat)} (hAr : A.rs = rsD ++ rest) (hAl : A.labels = labs1)
     (hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
       g 56 = tb + addrOf inTaskDtpoffLabel)
@@ -278,19 +284,19 @@ theorem fresh2_freshB {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : 
   · exact live_disj hla hl hl2 (Ne.symm hne2) (inR _ hi) (by rw [hj']; exact inR _ hj)
 
 /-- **An edge between two cuts of the allocations**: the target's regions past the source's `Fresh2`, `X` to `X'` across the walk. -/
-theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
+theorem edgeS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {B : Cut2}
     {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAa : A.aliases = aliasD)
     (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
-    (hA : AtP rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
     (hm : Match (A.envAt k g st.data) S' st1.data) (hpc : st1.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 (σOfX [] B S') A B (pOf A B) S' (limS2 A) = true)
     (hcov : (A.dirty ++ limS2 A).all (covered (σOfX [] B S') [] A B) = true)
     (hfr : Fresh2 m0 st1.data (OutA (tb + addrOf inTaskDtpoffLabel) m0) B (gOf (σOfX [] B S') (A.envAt k g st.data)) (pOf A B))
-    (hX : ∀ σ, Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
+    (hX : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
       X' (gOf (σOfX [] B S') (A.envAt k g st.data)) σ st1.data) :
-    AtP rt S σs T pool wp cell sc a k tb m0 B X' (gOf (σOfX [] B S') (A.envAt k g st.data)) st1 :=
+    AtP cold rt S σs T pool wp cell sc a k tb m0 B X' (gOf (σOfX [] B S') (A.envAt k g st.data)) st1 :=
   edgeP h hS8 (by rw [hAr]; exact rsS2_eq _ _) (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _) (hBb.trans (List.append_nil _).symm)
     (hBa.trans (List.append_nil _).symm) hA hm hpc (σOfX_ge _ _ _) hok
     (fun σ hx _ hq => limS2_blk h hA hAr hAd hA.p.1.1.2.2.2.1 (hb σ hx) hq)
@@ -299,11 +305,12 @@ theorem edgeS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **`malloc`'s call from a cut of the allocations**, of `n > 0` bytes, returning at `B` (`A.ret`) with the result ghost `res`: null, or a block
 of `n` bytes handed out along the fragment, and not live before. -/
-theorem mallocS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
+theorem mallocS2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {Sr : Nat} (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr)
     {B : Cut2} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i) (hAl : A.labels = labs1)
     (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
     (hBi : B.i = A.ret) (hlen : B.rs.length ≤ A.rs.length) {res : Nat} (hres : 93 ≤ res)
-    (hA : AtP rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data) {lf : Leaf}
     (hm : Match (A.envAt k g st.data) lf.S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
@@ -311,11 +318,12 @@ theorem mallocS2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hok : callOk2 (σOfX [res] B lf.S) [(.rax, res)] [] A B (pOf A B) lf.S (limS2 A) [] [] = true)
     (hcov : (A.dirty ++ limS2 A).all (covered (σOfX [res] B lf.S) [res] A B) = true)
     (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data →
-      Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data st2.data →
+      PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
+          st2.data →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC (σOfX [res] B lf.S) [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   exact allocP h hSr (outA_ok h (by omega)) hmal (by rw [hAr]; exact rsS2_eq _ _) hAl (by rw [hAa]; rfl) (by rw [hBr]; exact rsS2_eq _ _) hBb
     (hBa.trans (List.append_nil _).symm) hBi hres (σOfX_ge _ _ _) (fun _ _ hq => absurd hq List.not_mem_nil) hA

@@ -54,7 +54,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp c
   {b : Bufs} {ba : BufAddrs} {wins wins' : Array Win}
 
 /-- **What S3's walks write.** -/
-theorem inLim3 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
+theorem inLim3 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)
     (h56 : g 56 = tb + addrOf inTaskDtpoffLabel) (hq : InLim (A.envAt k g st.data) lim3 q) :
     Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ InRange (g 173) (16 * nCols) q := by
@@ -75,7 +75,8 @@ theorem inLim3 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **From a cut to a leaf**, the windows changed as the leaf says: column `c`'s two words are `f c`, those of `wins'`,
 or were not written and `wins'` has the window of `wins`. -/
-theorem wins_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT k m0 A P g st)
+theorem wins_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT k m0 A P g st)
     (hrs : A.rs = rsE)
     (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     (hP : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines [] (fun _ ↦ False) σ st.data)

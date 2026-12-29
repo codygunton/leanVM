@@ -212,13 +212,13 @@ end
 /-! ## From the start (`c0`) -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 omit [StopOk Stp a] in
 /-- **`g_powers`' length at the start is the model's `span`.** -/
-theorem nS_span (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {cd : Nat} {it : BitVec 64} :
+theorem nS_span (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {cd : Nat} {it : BitVec 64} :
     (nS.eval (c0.envAt cd (startG it m0) m0)).toNat = a.run.span := by
   obtain ⟨⟨-, -, -, -, -, ⟨-, -, -, -, -, -, -, e6⟩, -, e8⟩, ⟨pb, ⟨cap, -, -, p3, -⟩, -⟩, -⟩ := h.args
   have hin : frameWord m0 112 = wordOf m0.dmem (off (reg m0 .r12) 16) 8 := h.2.2.2.2.2.1
@@ -247,7 +247,7 @@ theorem nS_span (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **From the start**: `w0` reaches a stop, `cZ` (`n = 0`) or `malloc`'s call; `malloc`'s contract (with
 `Sr + 8 ≤ S` bytes of stack) returns at `cM`. -/
-theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c0_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0)
       (startG (tb + addrOf inTaskDtpoffLabel) m0) st) :
@@ -369,7 +369,7 @@ theorem c0_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     omega
 
 /-- **From `malloc`'s return** (`cM`): a null block stops (`handle_error`, 7571), else `wM` reaches `cZ`. -/
-theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cM
@@ -412,7 +412,7 @@ theorem cM_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
 /-- **`__tls_get_addr`'s call to `cT`**: from `cZ`, `wZ` calls it through its procedure linkage table entry with
 `IN_TASK`'s `tls_index` (`addrOf inTaskTlsIndexLabel`, whose module offset at `addrOf inTaskTlsIndexLabel + 8` is `0`), so it returns the thread's block
 `tb` (ghost 23), `IN_TASK` at `@DTPOFF` (`dtpoff`) above it. -/
-theorem cZ_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ

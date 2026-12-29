@@ -106,7 +106,7 @@ theorem tgtW_plain {i : Nat} {t : Tgt} (h : tgtW k i = some t) : t.na = [] ∧ t
   · cases h
 
 /-- **To a cut of the windows' walks**, `k` slots handed out there. -/
-theorem wins_to (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+theorem wins_to (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     {σ : RtState} {ba : BufAddrs}

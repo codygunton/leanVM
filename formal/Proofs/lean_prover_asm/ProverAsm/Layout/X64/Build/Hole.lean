@@ -192,14 +192,43 @@ theorem regionsRo_hole {rs ts : List (BitVec 64 × Nat)} (h : RegionsRo σ m S r
       ((h.2.1 t htm).2.1 i hi),
     (h.2.1 t htm).2.2⟩, h.2.2⟩
 
+/-- `PoolAtStart` with the hole owned. -/
+theorem poolAtStart_hole {cold : Option Nat} {d d0 : DataMem} (h : PoolAtStart cold σ T pool wp cell sc d)
+    (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) : PoolAtStart cold (withHole σ d0) T pool wp cell sc d := by
+  cases cold with
+  | none => exact poolReady_hole h hn
+  | some n =>
+    obtain ⟨rfl, h1, h2, h3, h4⟩ := h
+    exact ⟨rfl, h1, h2, tlsScratch_hole h3 hn, h4⟩
+
+/-- What a dispatch reads and the threads use is data memory at the start. -/
+theorem poolBytes_start {cold : Option Nat} (hr : RtPre rt S σ m) (h : PoolAtStart cold σ T pool wp cell sc m.dmem)
+    (hs : StartReady σ T sc.tbs m.dmem) :
+    ∀ q, DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q → (m.dmem.get? q).isSome := fun q hq ↦
+        by
+  cases cold with
+  | none => exact poolBytes_mapped_of h hr.2.2.1.2.2 hs q hq
+  | some n =>
+    have n2 : ¬ 2 ≤ T := fun hT ↦ nomatch h.two hT
+    rcases hq with (hq | hq | hq | hq | hq) | ⟨i, hi, hq | hq⟩ | hq
+    · exact absurd hq.1 n2
+    · exact BarFix.mapped (ProverX64V3Clmul.Runtime.TopologyAt.mapped h.topo) hq
+    · exact BarFix.mapped h.mapped hq
+    · exact BarFix.mapped h.2.2.1.1 hq
+    · exact BarFix.mapped h.noPanic.1 hq
+    · exact absurd hq.1 n2
+    · exact (h.tlsByte hi (.inr (.inl hq))).1
+    · exact absurd hq.1 n2
+
 /-- **The start's state with the hole owned.** -/
-theorem buildPre_hole (hS : 8 ≤ S) (h : BuildPre rt S σ T pool wp cell tb sc loc a m) :
-    BuildPre (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp cell tb sc loc (a.mappedIn m.dmem) m := by
+theorem buildPre_hole {cold : Option Nat} (hS : 8 ≤ S) (h : BuildPreAt cold rt S σ T pool wp cell tb sc loc a m) :
+    BuildPreAt cold (holeRt rt m.dmem) S (withHole σ m.dmem) T pool wp cell tb sc loc (a.mappedIn m.dmem) m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
     h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45, h46,
     h47, h48, h49, h50, h51⟩ := h
   have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
-  refine ⟨h1, h2, fragmentFrame_hole h3 hS h4 h5 hn, rtPre_withHole h4, poolReady_hole h5 hn, h6, h7, h8, h9, h10,
+  refine ⟨h1, h2, fragmentFrame_hole h3 hS h4 (poolBytes_start h4 h5 h3.2.2.2.2.1.2.2.2.2.2) hn, rtPre_withHole h4,
+      poolAtStart_hole h5 hn, h6, h7, h8, h9, h10,
     fun d hd ↦ args_only_mapped h11 hd, fun p hp ↦ ⟨not_own_withHole hn hp.2 (h12 p hp.1).1, (h12 p hp.1).2⟩, h13,
     regionsRo_hole h14 (fun r hr ↦ ?_) (fun t ht ↦ (h29 t ?_).1) hn, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24,
     ⟨fun i hi ↦ not_own_withHole hn (h25.2.1 i hi)
@@ -253,9 +282,9 @@ bytes gives the one with `BuildPost` at `rt`. -/
 theorem build_hole [Host] {rt : Runtime} {S : Nat} (hS : 8 ≤ S) {start stop : Int64} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc}
     (σ : RtState) (a : BuildArgs) (h : ∀ d0 σ' a', a'.layout = a.layout →
-      FragmentOrStop start stop (BuildPre (holeRt rt d0) S σ' T pool wp cell tb sc loc a')
+      FragmentOrStop start stop (BuildPreAt .none (holeRt rt d0) S σ' T pool wp cell tb sc loc a')
         (BuildPostRt (holeRt rt d0) S σ' T pool wp cell tb sc loc a')) :
-    FragmentOrStop start stop (BuildPre rt S σ T pool wp cell tb sc loc a)
+    FragmentOrStop start stop (BuildPreAt .none rt S σ T pool wp cell tb sc loc a)
       (BuildPost rt S σ T pool wp cell tb sc loc a) := fun m hm ↦
   (h m.dmem _ (a.mappedIn m.dmem) rfl m (buildPre_hole hS hm)).mono fun _ hst ↦
     hst.imp_left fun ⟨hpc, hq⟩ ↦ ⟨hpc, buildPost_unhole hq⟩

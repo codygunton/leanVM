@@ -50,7 +50,7 @@ theorem cut_stack (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd t
     (wd (c := 456) (v := .var 95) (by decide) (by decide +kernel) rfl).symm
 
 /-- **The lanes at 2009** are in the window of 1856. -/
-theorem lanes_2009 {Stp : MachineState → Prop} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem lanes_2009 {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hmem : 0 < a.mem.len) (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data)
     (hx : At2009 Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st) :
@@ -77,7 +77,7 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hSf : Sd + drainFrame + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))

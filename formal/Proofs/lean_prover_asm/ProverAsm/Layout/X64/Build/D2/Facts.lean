@@ -59,7 +59,8 @@ theorem pe_set91 {x : BitVec 64} (hP : PE rt S σ0 T pool wp cell sc a k tb it m
     fun j hj ↦ by rw [setG_ne (by rintro rfl; revert hj; decide)]; exact c9 j hj⟩, wins, placed, h1, h2, h3, σ, ba,
     P, ⟨x1, x2, x3, x4, x5, x6, x7⟩⟩
 
-theorem Tail.of_PE (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hP : PE rt S σ0 T pool wp cell sc a k
+theorem Tail.of_PE (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hP : PE rt S σ0 T pool wp
+    cell sc a k
     tb it m0 g d) (h91 : g 91 = pubW m0) :
     Tail rt S σ0 T pool wp cell sc a k tb it m0 0 g d := by
   obtain ⟨hB, wins, placed, h1, h2, h3, σ, ba, P, hb⟩ := hP
@@ -68,7 +69,8 @@ theorem Tail.of_PE (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
     fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **With all of the rest zeroed** the memory holds `splitStack`'s buffers. -/
-theorem Tail.done (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : Tail rt S σ0 T pool wp cell sc a k
+theorem Tail.done (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : Tail rt S σ0 T pool wp
+    cell sc a k
     tb it m0 J g d)
     (hJ : (g 183).toNat ≤ J) : PSk rt S σ0 T pool wp cell sc a k tb it m0 g d := by
   obtain ⟨hB, ⟨wins, placed, h1, h2, h3, σc, dc, ba, σ, hb, P, hl, hs⟩, hz⟩ := H

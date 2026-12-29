@@ -145,15 +145,20 @@ structure BaseE (T k : Nat) (a : BuildArgs) (tb it : BitVec 64) (m0 : MachineDat
   mlog : g 100 = UnOp.apply .ctz .W64 (g 24)
   addrs : ∀ j ∈ [95, 98, 99], g j ≠ 0 ∧ (g j).toNat % 8 = 0
 
-variable (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (k : Nat)
+variable (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (a : BuildArgs) (k : Nat)
   (tb it : BitVec 64) (m0 : MachineData)
 
 /-- **The facts at `c1038`**, S2's end: `q`'s rest starts at ghost 182, past the `placed` slots, and has ghost 183 slots. -/
-def PE (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseE T k a tb it m0 g d ∧ ∃ wins placed,
+def PEAt (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  BaseE (threadsOf cold T) k a tb it m0 g d ∧ ∃ wins placed,
     carve (g 94).toNat (placedOrder a.stackLayout.placements) (Array.replicate a.stackLayout.placements.length Win.empty) 0 = some (wins, placed) ∧
     g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ (g 183).toNat = (g 94).toNat - placed ∧
-    ∃ σ ba, Past rt S σ0 T pool wp cell sc a it m0 σ d ∧ BufMem σ0 m0 a g ba (bufs0 (g 94).toNat (stepsOf a)) wins σ d
+    ∃ σ ba, PastAt cold rt S σ0 T pool wp cell sc a it m0 σ d ∧ BufMem σ0 m0 a g ba (bufs0 (g 94).toNat (stepsOf a))
+        wins σ d
+
+/-- **`PEAt` for a pool that is ready.** -/
+abbrev PE (g : Nat → BitVec 64) (d : MachineData) : Prop := PEAt none rt S σ0 T pool wp cell sc a k tb it m0 g d
 
 /-- **The facts after D2**: `splitStack`'s buffers and windows. -/
 def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=

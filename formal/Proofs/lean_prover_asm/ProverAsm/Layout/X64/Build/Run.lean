@@ -42,7 +42,7 @@ in `Stp`.
 def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) : Prop :=
   ∀ Q σ0 a m0 st, (∃ κ, a.mem.len = 2 ^ κ) → TausFit a.layout → StopOk Stp a →
-    BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
+    BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
       At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
@@ -96,7 +96,8 @@ variable [Host] {rt : Runtime} {S Sr Ss Sd S2 Sm : Nat} {T : Nat} {pool wp cell 
 theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks rt S Sr Ss Sd S2 Sm)
     (hl : BuildLibs rt S Sr Ss Sd cd T pool wp cell tb sc) (hplt : PltJmp "__tls_get_addr") (hms : MemsetSpec Sr)
     (hcpy : MemcpySpec Sr)
-    (hcpyM : MemcpySpec Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPre rt S σ0 T pool wp cell tb sc
+    (hcpyM : MemcpySpec Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPreAt .none rt S σ0 T pool wp
+    cell tb sc
     proveBuildLoc a m0) (hτ : TausFit a.layout) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data)
@@ -124,7 +125,7 @@ theorem build_fragment (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildSta
     (hms : MemsetSpec Sr)
     (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (σ : RtState) (a : BuildArgs)
     (hτ : TausFit a.layout) :
-    FragmentOrStop (Host.addrOf (cd + 118)) (Host.addrOf (cd + 2656)) (BuildPre rt S σ T pool wp cell tb sc
+    FragmentOrStop (Host.addrOf (cd + 118)) (Host.addrOf (cd + 2656)) (BuildPreAt .none rt S σ T pool wp cell tb sc
         proveBuildLoc a)
       (BuildPost rt S σ T pool wp cell tb sc proveBuildLoc a) :=
   build_hole (by have := hs.lib; omega) σ a

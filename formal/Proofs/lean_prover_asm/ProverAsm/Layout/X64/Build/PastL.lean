@@ -62,7 +62,8 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d d1 d2 : MachineData} {l l2 : Nat → BitVec 64 × Nat} {fr fr2 : List (BitVec 64 × Nat)}
       {Ex Ex2 : BitVec 64 → Prop}
@@ -78,7 +79,7 @@ theorem loose_mono {lines : Nat → BitVec 64 × Nat} {rs rs' : List (BitVec 64 
 theorem looseF_own {q : BitVec 64} (h : σ0.own q ∨ Unm m0 q) : LooseF σ0 T sc fr m0 q := .inl (h.imp_right .inl)
 
 /-- The blocks that the fragment gives back are live at the start. -/
-theorem taken_live (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
+theorem taken_live (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {b : BitVec 64 × Nat}
     (hb : b ∈ a.taken) : b ∈ σ0.live :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
 
@@ -90,12 +91,14 @@ theorem line_pos {x : BitVec 64 × Nat} {q : BitVec 64} (h : InRange (lineBlock 
     simp only [lineBlock, h0, Nat.mul_zero, Nat.not_lt_zero] at h
 
 /-- The start's lines. -/
-theorem lines0 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : TlsScratch σ0 T sc.tbs sc.off sc.lines
+theorem lines0 (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+    TlsScratch σ0 T sc.tbs sc.off sc.lines
     m0.dmem :=
-  h.2.2.2.2.1.1.2.2.2.1
+  h.2.2.2.2.1.tls
 
 /-- **A byte of a worker's `SCRATCH` cell or of its thread's words** is data memory at the start and not loose. -/
-theorem word_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < T) {q : BitVec 64}
+theorem word_firm (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < T)
+    {q : BitVec 64}
     (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q ∨ ThreadWord sc.tbs i q) :
     (m0.dmem.get? q).isSome ∧ ¬ LooseA σ0 T sc a m0 q := by
   obtain ⟨-, -, -, -, -, t6, t7⟩ := lines0 h i hi
@@ -111,7 +114,7 @@ theorem word_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **A byte of the pool, of its statics or of its threads** is data memory at the start for two threads or more, not
 loose, and none of `TABLES`'. -/
-theorem pool_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+theorem pool_firm (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : PoolBytes σ0 T pool wp cell sc.tbs m0.dmem q) (hm : (m0.dmem.get? q).isSome) : ¬ LooseA σ0 T sc a m0 q ∧
     ¬ TabB q := by
   obtain ⟨-, h2, -, h4⟩ := h.frame.sharedApart.2.2.2.1 q hq
@@ -137,7 +140,7 @@ theorem PastL.live_or {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a i
 /-! ## `PastL` from its parts -/
 
 /-- **`PastL` from its parts.** `hstat`: the statics that a dispatch reads are the start's. -/
-theorem PastL.of_parts (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastL.of_parts (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (hsub : ∀ b ∈ fr, b ∈ a.taken)
     (htab : ∀ q, Ex q → TabB q) (hrt : RtAt rt σ d.dmem) (hlive : ∀ b ∈ σ0.live, b ∉ sc.blocks T → b ∉ fr → b ∈ σ.live)
     (hown : ∀ q, σ.own q → LooseF σ0 T sc fr m0 q)
@@ -191,7 +194,7 @@ theorem PastL.threads {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a i
     P.rt.2.2.2.2.2.2.2
 
 /-- **`Past` is `PastL`** at the start's lines. -/
-theorem Past.toL (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastAt.toL (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : Past rt S σ0 T pool wp cell sc a it m0 σ d) :
     PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d := by
   have hla := P.rt.1.2.1
@@ -210,7 +213,7 @@ theorem Past.toL (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     · exact P.kept q (fun hx ↦ hx.elim (fun hx ↦ hn (.inl hx)) ht) hm
 
 /-- **`PastL` at the start's lines, with no block given back, is `Past`.** -/
-theorem PastL.toPast (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastL.toPast (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : PastL rt S σ0 T pool wp cell sc a it m0 sc.lines [] (fun _ ↦ False) σ d) : Past rt S σ0 T pool wp cell sc a it
     m0 σ d := by
   have hla := P.rt.1.2.1
@@ -244,7 +247,7 @@ theorem PastL.toPast (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
 /-! ## Across the fragment's own code -/
 
 /-- **A static that a dispatch reads** is none of what code that dispatches may write. -/
-theorem static_dispatch (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+theorem static_dispatch (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨ InRange cell 8 q ∨
       InRange (addrOf globalPanicCountLabel) 8 q) (hm : (m0.dmem.get? q).isSome) : ¬ DispatchMem S σ0 pool wp T sc m0
           q := by
@@ -257,7 +260,8 @@ theorem static_dispatch (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLo
   · exact hx.1 ho
   · exact unm_none hu hm
   · exact h.frame.sharedApart.1 q hp hq
-  · have hy := h.2.2.2.2.1.2.2.1 hT q hp
+  · obtain rfl := h.2.2.2.2.1.two hT
+    have hy := h.2.2.2.2.1.2.2.1 hT q hp
     rcases hq with hq | hq | hq | hq
     · exact hy.2.2.1 (.inl hq)
     · exact hy.2.2.1 (.inr (.inl hq))
@@ -270,7 +274,7 @@ theorem static_dispatch (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLo
 
 /-- A byte that neither code that dispatches nor the fragment writes: data memory, none of the runtime's, of the stack,
 the frame and `IN_TASK`. -/
-theorem off_dispatch (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it q : BitVec 64}
+theorem off_dispatch (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it q : BitVec 64}
     (hq : ¬ (DispatchMem S σ0 pool wp T sc m0 q ∨ Fragment.InFrag m0 2888 q ∨ InRange it 1 q)) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ scratchRet m0 S q ∧ ¬ Fragment.InFrag m0 2888 q ∧ ¬ InRange it 1 q := by
   have hm : (m0.dmem.get? q).isSome := by
@@ -304,7 +308,7 @@ theorem PastL.none {it : BitVec 64} (P : PastL rt S σ0 T pool wp cell sc a it m
     cases this
 
 /-- A byte of the frame or of `IN_TASK` is data memory at the start and not loose. -/
-theorem frame_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+theorem frame_firm (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) : (m0.dmem.get? q).isSome ∧
     ¬ LooseA σ0 T sc a m0 q := by
   have hk : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q := by
@@ -314,7 +318,7 @@ theorem frame_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   exact ⟨(keep_off h hS hk).2.1, keep_loose h hS hk⟩
 
 /-- A byte of the callees' stack is data memory at the start and not loose. -/
-theorem stack_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
+theorem stack_firm (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hq : scratchRet m0 S q) :
     (m0.dmem.get? q).isSome ∧ ¬ LooseA σ0 T sc a m0 q := by
   have hstk := h.rtPre.1
@@ -329,7 +333,7 @@ theorem stack_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
       (h.entry (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb)))).1 h1 hq
 
 /-- **From one point of the fragment to a later one, without a dispatch.** -/
-theorem PastL.step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastL.step (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (hit : it = tb + addrOf inTaskDtpoffLabel)
     (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) (hsub : ∀ b ∈ fr2, b ∈ a.taken)
     (hfr : ∀ b ∈ fr, b ∈ fr2) (hEx : ∀ q, Ex q → Ex2 q) (htab : ∀ q, Ex2 q → TabB q) (hrt : RtAt rt σ2 d2.dmem)
@@ -418,7 +422,8 @@ theorem PastL.step (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
       · exact .inr (.inr (.inr (.inr (hEx q hx))))
 
 /-- A frame byte is none of the runtime's and of the GOT's, and is data memory. -/
-theorem PastL.inFrag (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {it : BitVec 64}
+theorem PastL.inFrag (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {it : BitVec 64}
     (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) :
     ¬ σ.own q ∧ GotApart q 1 ∧ (d.dmem.get? q).isSome := by
   have hf := frame_firm h hS (.inl hq)
@@ -427,7 +432,8 @@ theorem PastL.inFrag (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
       P.kept q nl hf.1⟩
 
 /-- `IN_TASK`'s byte likewise. -/
-theorem PastL.inTask (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {it : BitVec 64}
+theorem PastL.inTask (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {it : BitVec 64}
     (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) {q : BitVec 64}
     (hq : InRange (tb + addrOf inTaskDtpoffLabel) 1 q) :
     ¬ σ.own q ∧ GotApart q 1 ∧ (d.dmem.get? q).isSome := by
@@ -438,7 +444,7 @@ theorem PastL.inTask (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
 
 /-- **Across writes** in `W`: data memory, none of the runtime's bytes and no GOT slot's, and each in the frame, in
 `IN_TASK`, in `Ex2` or loose. -/
-theorem PastL.write (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem PastL.write (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) (hEx : ∀ q, Ex q → Ex2 q)
     (htab : ∀ q, Ex2 q → TabB q)
     (hk : Kept d.dmem d1.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d1.dmem W)
@@ -463,7 +469,7 @@ theorem PastL.write (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a 
 
 /-- **Across a call into the runtime**, entered at the frame's base with `Sr + 8 ≤ S` bytes. The caller gives it `G`:
 frame bytes and loose bytes (those of the blocks `fr2` that it gives back among them, `Rel`), which it can unmap. -/
-theorem PastL.call (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem PastL.call (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d1) (hsub : ∀ b ∈ fr2, b ∈
     a.taken)
     (hfr : ∀ b ∈ fr, b ∈ fr2) (hSr : Sr + 8 ≤ S) (hrsp : rspOf d1 = Fragment.fragBase m0)
@@ -494,7 +500,7 @@ theorem PastL.call (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   · exact no (up (P.none h1))
 
 /-- **A callee's runtime precondition**, entered at the frame's base. -/
-theorem PastL.pre (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem PastL.pre (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     (P : PastL rt S σ0 T pool wp cell sc a it m0 l fr Ex σ d) (hSr : Sr + 8 ≤ S) (hd : rspOf d = Fragment.fragBase m0) :
     RtPre rt Sr σ d := by
   have hst := h.rtPre.1

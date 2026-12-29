@@ -59,7 +59,7 @@ theorem pool_back (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtp
   · exact (net_back P (.inr (.inr hq))).bytes
 
 /-- **`SharedApart` at a call from the frame's base.** -/
-theorem shared_later (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem shared_later (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) :
     SharedApart σ Sf pool wp T cell { sc with lines := l } [] d1 := by
@@ -107,7 +107,8 @@ theorem shared_later (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
     exact (P.statics h hS8 hT (v := (gPowersVtableLabel, gPowersTrampoline)) List.mem_cons_self (.inr (.inl hq))).1
 
 /-- **A byte that a job may use** is one that the build may give to a fill, and none of the pool's or its statics. -/
-theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a
     m0) (hSf : Sf + 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
@@ -128,7 +129,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.usable (h : BuildPre rt S
 
 /-- **What a call that dispatches may write besides its arguments** it could write at the start, or it is of the blocks
 given back. -/
-theorem disp_back (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem disp_back (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
     (hq : DispatchMem Sf σ pool wp T { sc with lines := l } d1 q) : DispatchMem S σ0 pool wp T sc m0 q ∨
@@ -156,7 +157,7 @@ theorem disp_back (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
   · exact lo (P.none hx)
 
 /-- **A byte of the cuts' regions** is none that such a call writes: the call's stack is below the frame. -/
-theorem kept_disp (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem kept_disp (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0) (hk : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) :
     ¬ DispatchMem Sf σ pool wp T { sc with lines := l } d1 q := by
@@ -187,7 +188,8 @@ theorem kept_disp (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     · exact keep_loose h hS8 hk (.inr ⟨b, P.sub b hb, hy⟩)
 
 /-- **A byte that a job may use** is none that such a call writes. -/
-theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.disp (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.disp (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc
+    proveBuildLoc a
     m0) (hSf : Sf + 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
@@ -205,7 +207,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.Disp.JobByte.disp (h : BuildPre rt S �
   · exact TableFill.none_of_usable hu hx
 
 /-- **`PastL` after a fill**, which writes windows of loose bytes and `filled` in the frame. -/
-theorem fill_past (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
+theorem fill_past (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSf : Sf + 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d1)
     (hrsp : rspOf d1 = Fragment.fragBase m0)
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {fa : FillArgs}

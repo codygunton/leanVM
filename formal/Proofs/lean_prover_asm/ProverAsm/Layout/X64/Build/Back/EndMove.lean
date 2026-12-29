@@ -49,7 +49,8 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ
       {st st1 : MachineState} {q : BitVec 64}
 
 /-- What the build reads of the caller's objects is off the blocks that it gives back, and off `IN_TASK`. -/
-theorem reads_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {r : BitVec 64 × Nat}
+theorem reads_off (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m0)
     (hq : InRange r.1 r.2 q) : ¬ InRegions a.taken q ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧
     ¬ Fragment.InFrag m0 2888 q ∧
@@ -85,7 +86,7 @@ theorem reads_off (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
       omega
 
 /-- **The execution's 296 bytes** are as at the start. -/
-theorem exec_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem exec_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d) {i : Nat}
     (hi : i < 296) :
@@ -99,7 +100,7 @@ theorem exec_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     (fun ⟨b, hb, hx⟩ ↦ o1 ⟨b, f1 b hb, hx⟩) o2
 
 /-- **The execution's `memcpy`.** -/
-theorem move_call (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem move_call (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hcpy : MemcpySpec Sr)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) {lf : Leaf}
     (hstop : lf.stop = .call "memcpy" 2632)

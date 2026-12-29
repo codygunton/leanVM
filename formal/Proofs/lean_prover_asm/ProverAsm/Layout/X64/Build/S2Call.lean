@@ -22,13 +22,15 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 : MachineData} {Out : BitVec 64 → Prop} {A B : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
   {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {rA rB : List (Nat × Nat)} {ax : List (Sym × Nat × Int)}
 
 /-- **An allocator's call** (`l`, with the precondition `Pre` and a postcondition `Allocated` of `rdi` bytes), of `n > 0` bytes, returning at `B`
 (`A.ret`) with the result ghost `res`: null, or a block of `n` bytes handed out along the fragment, not live before. -/
-theorem allocP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hO : OutOk S σs m0 Out) {l : Label}
+theorem allocP (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (hO : OutOk S σs m0 Out) {l : Label}
     {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (al m)) ∧
       m'.df = false))
@@ -37,9 +39,9 @@ theorem allocP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     {σl : List (Nat × Sym)} (hσ : ∀ q ∈ σl, 93 ≤ q.1)
     (hax : ∀ (d2 : MachineData), ∀ q ∈ ax, q.1.eval (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2) =
       (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hA : AtO Out rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtO Out cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hW : ∀ σ, X g σ st.data → ∀ q, InLim (A.envAt k g st.data) (limS2 A) q → Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g st.data q)
-    (hxo : ∀ σ, Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
+    (hxo : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
       ExtraOff S m0 (A.envAt k g st.data) σ)
     (hm : Match (A.envAt k g st.data) lf.S st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l A.ret))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hpre : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pre σ st1.data)
@@ -48,14 +50,15 @@ theorem allocP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
     (hc : ∀ (d2 : MachineData) q, InLim (A.envAt k g st.data) A.dirty q →
       InLim (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2) B.dirty q ∨ Out q ∨ Unm m0 q)
     (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data → (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) →
-      Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data st2.data →
+      PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
+          st2.data →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) →
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -74,7 +77,7 @@ theorem allocP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
   refine (At2.call (B := B) (σ := σl) (res := [(.rax, res)]) (resM := []) (p := p) (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => Out q ∨ Unm m0 q)
-      (P' := PA X' rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0)
+      (P' := PA X' cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm hpc (hspec σ) (hpre σ hpre1 (hm.df.trans hB.1)) hBi hok fun st2 hq => ?_).mono fun _ h2 => ⟨_, atP_of h2⟩
   obtain ⟨⟨σ', hpost, hres', hh⟩, hdf2⟩ := hq
   have hkl : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb => by
@@ -124,28 +127,31 @@ theorem allocP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (
         hal8 _ hal⟩, handed_new hla1 hH hn⟩
 
 /-- **`free` of a block `y`**, returning at `B` (`A.ret`): the runtime takes `y` back, the others stay live. -/
-theorem freeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hO : OutOk S σs m0 Out) (hfree : FreeSpec rt Sr)
+theorem freeP (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (hO : OutOk S σs m0 Out) (hfree : FreeSpec rt Sr)
     (hAr : A.rs = rsD ++ rA) (hAl : A.labels = labs1) (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hBr : B.rs = rsD ++ rB)
     (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD ++ ax) (hBi : B.i = A.ret) {lf : Leaf} {σl : List (Nat × Sym)}
     (hσ : ∀ q ∈ σl, 93 ≤ q.1)
     (hax : ∀ (d2 : MachineData), ∀ q ∈ ax, q.1.eval (B.envAt k (gC σl [] [] (A.envAt k g st.data) d2) d2) =
       (B.envAt k (gC σl [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hA : AtO Out rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtO Out cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hW : ∀ σ, X g σ st.data → ∀ q, InLim (A.envAt k g st.data) (limS2 A) q → Wr σs σ (tb + addrOf inTaskDtpoffLabel) m0 g st.data q)
-    (hxo : ∀ σ, Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
+    (hxo : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
       ExtraOff S m0 (A.envAt k g st.data) σ)
     (hm : Match (A.envAt k g st.data) lf.S st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" A.ret))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) {y : BitVec 64 × Nat} (hrdi : reg st1.data .rdi = y.1)
     (hy : ∀ σ, X g σ st.data → Blk σs m0 (gbOf g) y σ st.data ∧ (g 26 = 0 ∨ y ≠ (g 22, 8 * (g 26).toNat)) ∧
       ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
         ¬ InRange y.1 y.2 (b + BitVec.ofNat 64 i))
-    {p : Nat} (hfr : ∀ σ σ' (st2 : MachineState), X g σ st.data → Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data →
+    {p : Nat} (hfr : ∀ σ σ' (st2 : MachineState), X g σ st.data → PastAt cold rt S σs T pool wp cell sc a
+    (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data →
       KeepsB σs m0 σ σ' st.data st2.data → σ'.live = σ.live.erase y → Fresh2 m0 st2.data Out B (gC σl [] [] (A.envAt k g st.data) st2.data) p)
     (hok : callOk2 σl [] [] A B p lf.S (limS2 A) [] [] = true)
     (hc : ∀ (d2 : MachineData) q, InLim (A.envAt k g st.data) A.dirty q →
       InLim (B.envAt k (gC σl [] [] (A.envAt k g st.data) d2) d2) B.dirty q ∨ Out q ∨ Unm m0 q)
     (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data →
-      Past rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data st2.data →
+      PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
+          st2.data →
       σ'.live = σ.live.erase y →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone) →
@@ -153,7 +159,7 @@ theorem freeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
         σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone) →
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       X' (gC σl [] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   have hg : g 18 = startG (tb + addrOf inTaskDtpoffLabel) m0 18 ∧ g 19 = startG (tb + addrOf inTaskDtpoffLabel) m0 19 ∧
@@ -177,7 +183,7 @@ theorem freeP (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (h
   refine (At2.call (B := B) (σ := σl) (res := []) (resM := []) (p := p) (lim := limS2 A) (clim := []) (cp := [])
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => Out q ∨ Unm m0 q)
-      (P' := PA X' rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0)
+      (P' := PA X' cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0)
       hA hm hpc (hfree σ y.2) hPc hBi hok fun st2 hq => ?_).mono fun _ h2 => ⟨_, atP_of h2⟩
   obtain ⟨⟨σ', hpost, hh⟩, hdf2⟩ := hq
   rcases hpost with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩

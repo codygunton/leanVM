@@ -20,6 +20,7 @@ arguments are taken with the bytes that they are read from as their inputs (`onF
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Bus.Callees ProverAsm.Contract.Bus.LayoutDrop ProverAsm.Model.End
@@ -54,7 +55,7 @@ def warmList [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
 - `tables` to `tablesOff`: `TABLES` is built, its buffers are none of the caller's regions.
 - `owned` to `readsOff`: the caller's regions are live or off the image, and apart.
 - `tbs` to `thread`: the pool, its threads and the places of both. -/
-structure WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
+structure WarmStartAt [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs)
     (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m : MachineData) : Prop where
   rows : RunRows prog img steps a
@@ -88,7 +89,7 @@ structure WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 
   readsOff : RegionsApart (warmList tb) (buildReads proveBuildLoc m)
   tbs : sc.tbs 0 = tb
   offEq : sc.off = tlsOff
-  ready : PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem
+  ready : PoolAtStart cold σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem
   places : 2 ≤ T → PoolPlaces σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem
   placed : PoolPlaced σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem
   inTask : ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
@@ -97,6 +98,12 @@ structure WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 
   tlsOffImage : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q
   thread : 2 ≤ T → ProverAsm.Runtime.WordAt m.dmem (onceAddr wp 0) 4 0 →
     RegionsApart [(threadOf m.dmem wp 0, threadBytes)] (buildReads proveBuildLoc m)
+
+/-- **`WarmStartAt` for a pool that is set up.** -/
+abbrev WarmStart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
+    (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs)
+    (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m : MachineData) : Prop :=
+  WarmStartAt none rt S σ tb tlsOff prog img steps a T pool wp sc m
 
 /-- The state `m` with a pointer to its frame in RSI, as the state at the image's call. -/
 def imageM (m : MachineData) : MachineData := { m with regs := m.regs.set64 .rsi (rspOf m) }
@@ -129,11 +136,12 @@ theorem warmList_image [Kraken.Labels] {tb q : BitVec 64} (h : InRegions (warmLi
 theorem inRange_le {a q : BitVec 64} {n k : Nat} (h : InRange a n q) (hk : n ≤ k) : InRange a k q :=
   Nat.lt_of_lt_of_le h hk
 
-namespace WarmStart
+namespace WarmStartAt
+variable {cold : Option Nat}
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {prog : LeanIsaProgram}
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {m : MachineData} {q : BitVec 64}
-variable (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m)
+variable (F : WarmStartAt cold rt S σ tb tlsOff prog img steps a T pool wp sc m)
 include F
 
 local notation "Hw" => warmHold σ tb T pool wp sc m.dmem
@@ -243,7 +251,7 @@ theorem callImage : CallImage proveImageAll σ tb tlsOff 0 0 (fun _ ↦ False) 0
       cellsOff := F.link.cellsOff
       cellsApart := F.link.cellsApart } }
 
-theorem warmBase : WarmBase σ (imageM m) tb tlsOff 0 0 (fun _ ↦ False) 0 0 T pool wp
+theorem warmBase : WarmBaseAt cold σ (imageM m) tb tlsOff 0 0 (fun _ ↦ False) 0 0 T pool wp
     (tb + addrOf workerIdDtpoffLabel) sc where
   image := F.callImage
   poolReady := F.ready
@@ -298,7 +306,7 @@ theorem not_held {r : BitVec 64 × Nat} (hr : r ∈ callerRegions a m) (hq : InR
     · exact hP (.inl ⟨hT, .inl hx⟩)
     · exact hP (.inl ⟨hT, .inr (.inl hx)⟩)
     · by_cases h0 : 0 < i
-      · rw [((F.ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hiT).2.2 ho] at hx
+      · rw [((F.ready.live hT).2.2.2 i h0 hiT).2.2 ho] at hx
         exact hP (.inr ⟨hT, .inl (.inl ⟨i, h0, hiT, .inl hx⟩)⟩)
       · obtain rfl : i = 0 := by omega
         exact ht hT ho hx
@@ -314,7 +322,7 @@ theorem live_not_held {r : BitVec 64 × Nat} (hr : r ∈ callerRegions a m) (hl 
   refine F.not_held hr hq (live_isSome hla hl hq) (fun hx ↦ let ⟨r', hr', hx⟩ := warmList_image hx
     ((F.image r' hr').2 q hx).2 r hl hq) fun hT ho
       hx ↦ ?_
-  have hb := ((F.ready.1.2.2.2.2.2.2.1 hT).2.2.1 0 F.warmBase.pos ho).1
+  have hb := ((F.ready.live hT).2.2.1 0 F.warmBase.pos ho).1
   obtain rfl := live_eq hla hl hb hq hx
   have hp : InRange (threadOf m.dmem wp 0) threadBytes
       (threadOf m.dmem wp 0 + BitVec.ofNat 64 threadParker + BitVec.ofNat 64 0) := by
@@ -448,7 +456,7 @@ theorem buildIn : BuildIn rt Hw (S + 2880) S (entryM m) σ m (onFoot a m) := by
 
 /-! ## The precondition -/
 
-theorem startFacts : StartFacts rt σ σ σ (imageM m) (entryM m) m tb tlsOff 0 0 (fun _ ↦ False) 0 0 T pool wp
+theorem startFacts : StartFacts cold rt σ σ σ (imageM m) (entryM m) m tb tlsOff 0 0 (fun _ ↦ False) 0 0 T pool wp
     (tb + addrOf workerIdDtpoffLabel) sc (S + 2880) S (onFoot a m) := by
   have hla := F.runtime.2.2.1
   have hh : ProverAsm.Runtime.Held Hw σ m.dmem := warmHold_held (m := imageM m) F.callImage hla F.ready F.hole
@@ -466,13 +474,14 @@ theorem startFacts : StartFacts rt σ σ σ (imageM m) (entryM m) m tb tlsOff 0 
     eight := F.eight }
 
 /-- **`BuildPre` at 118 from the facts of the state.** -/
-theorem buildPre : BuildPre rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m :=
+theorem buildPre : BuildPreAt cold rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m)
+    m :=
   F.startFacts.buildPre
 
-end WarmStart
+end WarmStartAt
 
 end
 
-#guard_axioms WarmStart.buildPre
+#guard_axioms WarmStartAt.buildPre
 
 end ProverAsm.Contract.Prove.EntryImage

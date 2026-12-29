@@ -119,7 +119,8 @@ theorem SG.next (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l b
     exact ⟨(hk x hx' h0).1, (P2.rt.1.2.1.2.2 x (hk x hx' h0).1).1⟩
 
 /-- What a walk of S4 writes. -/
-theorem SG.lim (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG Q rt S σ0 T pool wp cell sc a cd
+theorem SG.lim (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (H : SG Q rt S σ0 T pool wp cell
+    sc a cd
     tb
     m0 t fr wins bP l ba σ g st.data)
     (hA : AtT cd m0 A P g st) (hrs : A.rs = rsE) (hq : InLim (A.envAt cd g st.data) limF q) :
@@ -128,7 +129,7 @@ theorem SG.lim (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (
 
 /-- **`SG` across a walk** that writes the frame and `IN_TASK`; each byte that the runtime could give at the start
 stays. -/
-theorem SG.walk (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem SG.walk (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) {lS : SState}
     (hm : Match (A.envAt cd g st.data) lS st1.data) (hw : writesWithin lS limF = true) (he : ∀ j < 216, g' j = g j) :
@@ -155,7 +156,7 @@ theorem SG.regs (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l b
   rcases hx with rfl | rfl | rfl | rfl <;> simp [blocksE]
 
 /-- **`free` of the block `y`**, none of the witness's, from a leaf of a walk of S4. -/
-theorem SG.free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem SG.free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (H : SG Q rt S σ0 T pool wp cell sc a cd tb m0 t fr wins bP l ba σ g st.data) (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE) (hAl : A.labels = labs1)

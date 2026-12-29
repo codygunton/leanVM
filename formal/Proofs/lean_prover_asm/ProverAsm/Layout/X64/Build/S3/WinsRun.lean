@@ -56,7 +56,8 @@ theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
   rfl
 
 /-- **From D2's end**: the words' windows redirected, `q_keccak`'s taken. -/
-theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem first_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
   obtain ⟨⟨hB0, b, wins, hsp, σ, ba, P0, hb⟩, h91⟩ := hA.p
@@ -215,7 +216,8 @@ theorem first_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell t
     all_goals rw [hs1] at hs; rcases hs with hs | hs <;> cases hs
 
 /-- **Spare slot `k`.** -/
-theorem slot_step (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hk : k < 49)
     (hA : AtT cd m0 (c1781 k) (PW rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
     Eventually (step1 Host.exe) (AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
@@ -353,7 +355,8 @@ states; `X` says more. -/
 /-- No more said. -/
 abbrev noX : RtState → BufAddrs → Bufs → MachineData → Prop := fun _ _ _ _ ↦ True
 
-theorem loop_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+theorem loop_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) :
     ∀ n k st, 49 - k < n → AfterW Stp rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe) (fun st ↦
       (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ Stp st) st := by
   intro n
@@ -369,7 +372,8 @@ theorem loop_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb 
     · exact .done _ (.inr hx)
 
 /-- **S3's windows, run**: from D2's end to 1790, or a stop. -/
-theorem wins_run (hp : Placed code cd) (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem wins_run (hp : Placed code cd) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790 (PV rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨
         Stp st) st :=

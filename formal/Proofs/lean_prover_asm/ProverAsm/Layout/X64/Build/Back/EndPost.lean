@@ -63,7 +63,7 @@ theorem wit_word (hA : AtT cd m0 c2656 P g st) {k : Nat} {v : Sym} (hw : (⟨0, 
   exact this
 
 /-- **The slots that the caller reads later.** -/
-theorem end_slots (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT cd m0 c2656
+theorem end_slots (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT cd m0 c2656
     (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     SlotsAt (proveBuildLoc.slots m0) st.data.dmem ∧ RegsAt proveBuildLoc.regs m0 st.data := by
   obtain ⟨fr, l, σ, -, HE, hw, -⟩ := hA.p
@@ -158,7 +158,8 @@ theorem end_blocks (hA : AtT cd m0 c2656 P g st) {n : Nat} {wins : Array Win} {b
     · rw [l5 k hk]
 
 /-- A block of the build is fresh for the caller. -/
-theorem fresh_post (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem fresh_post (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {d : MachineData}
     (hla : LiveApart σ d.dmem)
     {x : BitVec 64 × Nat} (hf : FreshK σ0 σ m0 x d) : Fresh S σ0 σ m0 d x.1 x.2 :=
   ⟨⟨hf.2.2.1, hf.2.2.2.1, fun i hi ↦ ⟨(hf.2.2.2.2 i hi).imp_right .inl, hla.1 _ hf.1 i hi,
@@ -166,7 +167,7 @@ theorem fresh_post (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
     (hf.2.2.2.2 i hi))).2.2⟩⟩, hf.1, hf.2.1⟩
 
 /-- **The trace's blocks**: as at the start, live, off the runtime. -/
-theorem end_tbs (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem end_tbs (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {b : BitVec 64 × Nat}
@@ -209,7 +210,7 @@ theorem end_tbs (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     exact off1 (x := (tb + addrOf inTaskDtpoffLabel, 1)) hq hit
 
 /-- **The moved trace.** -/
-theorem end_trace (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem end_trace (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
     (hrsp : rspOf d = rspOf m0)
     (f1 : ∀ b ∈ fr, b ∈ a.taken) (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦
     False) σ d)
@@ -266,7 +267,7 @@ theorem end_trace (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
         (arg_byte h (hrs hb) (inR _ hi)).2.2.2.2 (fin hx).1
 
 /-- **The layout moved into the `Witness`.** -/
-theorem end_layout (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem end_layout (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
     (∀ i < 208, st.data.dmem.get? (off (frameAt m0 1824) (72 + i)) = m0.dmem.get? (off (frameAt m0 2432) i)) ∧
       LayoutAt st.data.dmem (off (frameAt m0 1824) 72) a.layout := by

@@ -46,21 +46,25 @@ theorem c1418_dirtyIn : dirtyIn c1418 = true := by decide +kernel
 theorem ins_born : rD + 2 ∈ cO.born ∧ rD + 2 ∈ cI.born ∧ rD + 2 ∈ cI2.born ∧ rD + 2 ∈ c1418.born := by decide
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 : MachineData} {g : Nat → BitVec 64} {st st1 : MachineState}
   {Stp : MachineState → Prop}
 
 /-- After pair `i`: the outer loop at `i + 1`, or the join. -/
-def InsNext (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs) (k : Nat) (tb : BitVec 64)
+def InsNext (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (a : BuildArgs) (k : Nat) (tb : BitVec 64)
     (m0 : MachineData) (i : Nat) (st : MachineState) : Prop :=
-  (∃ g L, AtQ rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a (i + 1) L) g st) ∨
-    ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st
+  (∃ g L, AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a (i + 1) L) g st) ∨
+    ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st
 
 /-- **Pair `i` in its place** after the walk from `A`: on to the outer loop at `i + 1`, or past the last pair to the join. -/
-theorem insFinish (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2} {tgt : Nat → Option EdgeB}
+theorem insFinish (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+    {tgt : Nat → Option EdgeB}
     {ys : List (Nat × Nat)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ [(rD + 2, 0, 48)]) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hAin : dirtyIn A = true) {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st) (hb : ∀ σ, X g σ st.data → BlksB σs m0 (A.envAt k g st.data) [(rD + 2, 0, 48)] g σ st.data)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) (hb : ∀ σ, X g σ st.data →
+    BlksB σs m0 (A.envAt k g st.data) [(rD + 2, 0, 48)] g σ st.data)
     (hX : ∀ σ, X g σ st.data → SortAt σs m0 a g σ st.data) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st1.data)
     (hl : leafOkB A tgt (limS2 A) lf = true) (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) (htj : tgt 907 = some e907) (hto : tgt 1430 = some eO)
     {i : Nat} {L : List Tri} (hel : ElemsAt TripleAt 24 st1.data.dmem (g 166) L) (hp : L.Perm (trisOf a)) (hi : i < L.length)
@@ -69,7 +73,7 @@ theorem insFinish (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     (hv : v.eval (A.envAt k g st.data) = g 166 + BitVec.ofNat 64 (24 * i))
     (hf : (edgeTo A tgt lf 907 [(165, .label ".LCPI325_1")] (rD + 2) = true ∧ i + 1 = L.length) ∨
       (edgeTo A tgt lf 1430 [(190, v), (191, .bin .add .W64 (.lit 24) (.var 191))] (rD + 2) = true ∧ i + 1 ≠ L.length)) :
-    InsNext rt S σs T pool wp cell sc a k tb m0 i st1 := by
+    InsNext cold rt S σs T pool wp cell sc a k tb m0 i st1 := by
   rcases hf with ⟨hE, hi'⟩ | ⟨hE, hi'⟩
   · obtain ⟨hst, hσ, hpB, hok, hcov⟩ := edge_parts (e := e907) htj hl hE (by decide)
     rw [hst] at hpc
@@ -102,10 +106,11 @@ theorem insFinish (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       exact (hgv 192).trans h192
 
 /-- **The outer loop's head**: pair `i` in place, or out and the inner loop. -/
-theorem cO_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {i : Nat} {L : List Tri}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st) :
-    Eventually (step1 Host.exe) (fun st2 => InsNext rt S σs T pool wp cell sc a k tb m0 i st2 ∨
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i i L (L.getD i default)) g st2) st := by
+theorem cO_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {i : Nat} {L : List Tri}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st) :
+    Eventually (step1 Host.exe) (fun st2 => InsNext cold rt S σs T pool wp cell sc a k tb m0 i st2 ∨
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i i L (L.getD i default)) g st2) st := by
   refine walkStepB hp hA wOG_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   obtain ⟨-, -, σ, -, -, hS, hel, hperm, hi1, hi, hs, h2, h191, h192⟩ := id hA.p
   have hlen : L.length = (placedCols a.layout.placements).length := by rw [hperm.length_eq, List.length_map]
@@ -210,10 +215,13 @@ theorem cO_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
       exact hN hW1.2.2.1 hW1.2.2.2.2.2
 
 /-- **The inner loop's head**: the pair below the hole one place up. -/
-theorem cI_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {i t : Nat} {L : List Tri}
-    {y : Tri} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i t L y) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (t = 1 ∧ ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c1418 (X1418 σs m0 a i L (L.getD 0 default)) g st2) ∨
-      (2 ≤ t ∧ ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L (L.getD (t - 1) default)) g st2)) st := by
+theorem cI_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {i t : Nat} {L : List Tri}
+    {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i t L y) g st) :
+    Eventually (step1 Host.exe) (fun st2 => (t = 1 ∧ ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1418
+        (X1418 σs m0 a i L (L.getD 0 default)) g st2) ∨
+      (2 ≤ t ∧ ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L (L.getD (t - 1) default)) g
+          st2)) st := by
   refine walkStepB hp hA wIG_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, ht1, hlt, h2, h193⟩ := id hA.p
   have hlen : L.length = (placedCols a.layout.placements).length := by rw [hperm.length_eq, List.length_map]
@@ -321,10 +329,11 @@ theorem insEnd_eval {A : Cut2} {i n : Nat} (h196 : g 196 = g 166 + BitVec.ofNat 
     rw [BitVec.add_sub_cancel, h196]
 
 /-- **At `cI2`**: the hole one place down more, or pair `i` in it. -/
-theorem cI2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {i t : Nat} {L : List Tri}
-    {y : Tri} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L y) g st) :
-    Eventually (step1 Host.exe) (fun st2 => InsNext rt S σs T pool wp cell sc a k tb m0 i st2 ∨
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i (t - 1) L y) g st2) st := by
+theorem cI2_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {i t : Nat} {L : List Tri}
+    {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cI2 (XI2 σs m0 a i t L y) g st) :
+    Eventually (step1 Host.exe) (fun st2 => InsNext cold rt S σs T pool wp cell sc a k tb m0 i st2 ∨
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i (t - 1) L y) g st2) st := by
   refine walkStepB hp hA wI2G_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, ht2, h2, h193⟩ := id hA.p
   have hlen : L.length = (placedCols a.layout.placements).length := by rw [hperm.length_eq, List.length_map]
@@ -408,9 +417,10 @@ theorem cI2_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb s
       exact .inr ⟨hE, h3⟩
 
 /-- **At `c1418`**: pair `i` first. -/
-theorem c1418_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {i : Nat} {L : List Tri}
-    {y : Tri} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c1418 (X1418 σs m0 a i L y) g st) :
-    Eventually (step1 Host.exe) (InsNext rt S σs T pool wp cell sc a k tb m0 i) st := by
+theorem c1418_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {i : Nat} {L : List Tri}
+    {y : Tri} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c1418 (X1418 σs m0 a i L y) g st) :
+    Eventually (step1 Host.exe) (InsNext cold rt S σs T pool wp cell sc a k tb m0 i) st := by
   refine walkStepB hp hA w1418G_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   obtain ⟨-, -, σ, -, -, ⟨hS, hel, hperm, hi1, hi, hti, hs, hhi, h191, h192, h196, h198, h199, h194⟩, h193⟩ := id hA.p
   have hlen : L.length = (placedCols a.layout.placements).length := by rw [hperm.length_eq, List.length_map]
@@ -447,9 +457,11 @@ theorem c1418_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb
 /-! ## The runs -/
 
 /-- **The inner loop**: to the next pair or the join. -/
-theorem ins_inner (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {i : Nat} {L : List Tri} :
-    ∀ t {y : Tri} {g : Nat → BitVec 64} {st : MachineState}, AtQ rt S σs T pool wp cell sc a k tb m0 cI (XI σs m0 a i t L y) g st →
-      Eventually (step1 Host.exe) (InsNext rt S σs T pool wp cell sc a k tb m0 i) st := by
+theorem ins_inner (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {i : Nat} {L : List Tri} :
+    ∀ t {y : Tri} {g : Nat → BitVec 64} {st : MachineState}, AtQ cold rt S σs T pool wp cell sc a k tb m0 cI
+        (XI σs m0 a i t L y) g st →
+      Eventually (step1 Host.exe) (InsNext cold rt S σs T pool wp cell sc a k tb m0 i) st := by
   intro t
   induction t with
   | zero =>
@@ -464,10 +476,12 @@ theorem ins_inner (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     · exact (cI2_step hp h hS8 h1).bind fun st2 h2 => h2.elim (.done _) fun ⟨_, h2⟩ => ih h2
 
 /-- **The insertion sort** from the outer loop's head: to the join. -/
-theorem ins_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+theorem ins_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    :
     ∀ n i, i + n = (placedCols a.layout.placements).length → ∀ {L : List Tri} {g : Nat → BitVec 64} {st : MachineState},
-      AtQ rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st →
-      Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) st := by
+      AtQ cold rt S σs T pool wp cell sc a k tb m0 cO (XO σs m0 a i L) g st →
+      Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g
+          st2) st := by
   intro n
   induction n with
   | zero =>
@@ -477,15 +491,18 @@ theorem ins_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
     omega
   | succ n ih =>
     intro i hi L g st hA
-    have next : ∀ st2, InsNext rt S σs T pool wp cell sc a k tb m0 i st2 →
-        Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) st2 := fun st2 h2 =>
+    have next : ∀ st2, InsNext cold rt S σs T pool wp cell sc a k tb m0 i st2 →
+        Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g
+            st2) st2 := fun st2 h2 =>
       h2.elim (fun ⟨_, _, h2⟩ => ih (i + 1) (by omega) h2) fun h => .done _ h
     exact (cO_step hp h hS8 hA).bind fun st1 h1 => h1.elim (next st1) fun ⟨_, h1⟩ => (ins_inner hp h hS8 i h1).bind next
 
 /-- **The sort** (`cSort`): `ipnsort` from `21` pairs on, else the insertion sort; to the join, or a stop. -/
-theorem sort_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
-    (hsort : SortS Stp rt Sr) (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨
+theorem sort_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S)
+    (hsort : SortS Stp rt Sr) (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g
+        st2) ∨
         Stp st2) st := by
   refine walkStepB hp hA wSortG_ok fun lf hl hf st1 ⟨hm, hc, hpc⟩ => ?_
   unfold fSort at hf

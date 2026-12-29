@@ -30,7 +30,8 @@ variable [Host] {rt : Runtime} {S Sr Ss Sd : Nat} {σ0 : RtState} {T : Nat} {poo
 
 /-- **118 to 1856**: S1, D1, S2, D2, S3. -/
 theorem build_1856 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
-    (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj) (h : BuildPre rt S σ0 T pool wp cell tb
+    (hpJ : Placed ProverX64V3Clmul.Witness.SplitStackClosure3Closure0.code kj) (h : BuildPreAt .none rt S σ0 T pool wp
+    cell tb
     sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hSs : Ss + 8 ≤ S) (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")

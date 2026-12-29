@@ -100,13 +100,13 @@ theorem sortEnd_eval {b : BitVec 64} {n : Nat} :
   rw [show 24 * n = (n + n * 2) * 8 by omega, BitVec.ofNat_mul, BitVec.ofNat_add, BitVec.ofNat_mul]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop}
 
 /-- **A byte of a cut of the placements with no extra region is none of the pairs' block's** (`regB_notPairs` without
 the placements' region). -/
-theorem regS_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regS_notPairs (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) (hAr : A.rs = rsB []) (hAl : A.labels = labs1)
@@ -138,10 +138,10 @@ theorem regS_notPairs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
 
 /-- **`ipnsort` on the pairs** from `cSort`, `21` or more: they come back sorted, `placedOrder`, to `c7873`; or a
 stop. -/
-theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cSort_ipn (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hsort : SortS Stp rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) {lf : Leaf} {st1 : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) {lf : Leaf} {st1 : MachineState}
     (hm : Match (cSort.envAt k g st.data) lf.S st1.data) (hc : CondsOk (cSort.envAt k g st.data) lf.conds)
     (hpc : Stop.Ok (cSort.envAt k g st.data) k st1 (.call ProverAsm.Contract.Sort.ipnsortLabel 7873))
     (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (h21 : hasC lf.conds [(c21, true)] = true)
@@ -154,7 +154,7 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       (cSort.dirty ++ [])).all (covered (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S) (exOf [] []) cSort c7873)
         = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st2) ∨ Stp st2) st1 := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st2) ∨ Stp st2) st1 := by
   set env := cSort.envAt k g st.data with henv
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   have hg56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.2.2.2.1
@@ -258,7 +258,7 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ InRange (g 166) (24 * len) q ∨
         (st1.data.dmem.get? q).isNone)
       (H' := fun _ q => OutP a (tb + addrOf inTaskDtpoffLabel) m0 q ∨ Unm m0 q)
-      (P' := PA (X7873 σs m0 a) rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
+      (P' := PA (X7873 σs m0 a) cold rt S σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) hok ?_)
     fun _ h2 => h2.elim (fun h2 => .inl ⟨_, atP_of h2⟩) .inr
   rintro st2 ⟨⟨σ', ys, hpost, hlive, hno, hel2, hperm, hsorted, hdf2⟩, hhole⟩
   rw [hrdiV, hxl] at hpost hno
@@ -315,10 +315,11 @@ theorem cSort_ipn (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     exact hel2
 
 /-- **An edge to the join** (`c907b`) from a cut `A` of the placements, `.LCPI325_1` new: the pairs in their block, after the walk `placedOrder`. -/
-theorem joinEdge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2} {ys : List (Nat × Nat)}
+theorem joinEdge (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A : Cut2}
+    {ys : List (Nat × Nat)}
     {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB ys) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAa : A.aliases.lookup inTaskS = some (4, 0))
     (hAin : dirtyIn A = true) {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st)
     (hb : ∀ σ, X g σ st.data → BlksB σs m0 (A.envAt k g st.data) dx g σ st.data) {lf : Leaf}
     (hm : Match (A.envAt k g st.data) lf.S st1.data) (hpc : st1.pc = Host.addrOf (k + c907b.i))
     (hσ : σIs (σB e907 lf.S) [(165, .label ".LCPI325_1")] = true) (hpB : pB (σB e907 lf.S) [] A c907b = rD + 2)
@@ -326,7 +327,7 @@ theorem joinEdge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hcov : (covL A (pB (σB e907 lf.S) [] A c907b) A.dirty).all (covered (σB e907 lf.S) [] A c907b) = true)
     (hX : ∀ σ, X g σ st.data → SortAt σs m0 a g σ st.data) {L : List (Nat × Nat × Nat)}
     (hL : L = (placedOrder a.layout.placements).map tri) (hel : ElemsAt TripleAt 24 st1.data.dmem (g 166) L) :
-    ∃ g', AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g' st1 := by
+    ∃ g', AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g' st1 := by
   obtain ⟨⟨hB, -⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   rw [hL] at hel
   have hlenO : (placedOrder a.layout.placements).length = (placedCols a.layout.placements).length := (placedOrder_perm _).length_eq
@@ -381,11 +382,12 @@ theorem joinEdge (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       exact ⟨hcap, hne⟩
 
 /-- **`c7873` on to the join** (`c907b`): the sorted pairs `placedOrder`, `.LCPI325_1` new. -/
-theorem c7873_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem c7873_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hw : walkOkBG c7873 tgt7873 f7873 = true) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st) :
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) st := by
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X7873 σs m0 a g σ st.data → BlksB σs m0 (c7873.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1

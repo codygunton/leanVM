@@ -195,14 +195,15 @@ theorem ofNat_inj {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : BitVec.ofNat
 /-! ## The placements at a cut -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The placements at a cut of the placements**: the start's, at `g 40`. -/
-theorem plAt_now (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st) : PlAt a m0 (g 40) a.layout.placements st.data.dmem := by
+theorem plAt_now (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) : PlAt a m0 (g 40) a.layout.placements st.data.dmem :=
+    by
   obtain ⟨⟨hB, -⟩, -, σ, P, -⟩ := id hA.p
   exact (start_pl h hB).keep fun q hq => (quiet_pl h hS8 hq).same P
 

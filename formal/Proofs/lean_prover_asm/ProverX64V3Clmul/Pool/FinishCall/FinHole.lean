@@ -58,7 +58,8 @@ theorem FinPre.hole (h : F.FinPre rt) : (F.holed F.d).FinPre (holeRt rt F.d) whe
       have e := h.pool.entry tb
       { rt := rtPre_withHole e.rt
         ready := poolReady_hole e.ready holeFree_unmapped
-        shared := sharedApart_hole e.shared e.ready e.rt.2.2.1.2.2 holeFree_unmapped
+        shared := sharedApart_hole e.shared (poolBytes_mapped_of e.ready e.rt.2.2.1.2.2 e.shared.2.2.2.2.2)
+            holeFree_unmapped
         scr := e.scr
         given := e.given
         ro := e.ro

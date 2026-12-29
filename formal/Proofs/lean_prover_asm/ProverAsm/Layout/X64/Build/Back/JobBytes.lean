@@ -52,7 +52,7 @@ theorem tab_rod [Kraken.Labels] {r : BitVec 64 × Nat} (hr : r ∈ buildTabs) : 
   exact hr.imp_right .inr
 
 /-- **A byte of what the build reads**, that it has not given back. -/
-theorem src_byte (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem src_byte (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {r : BitVec 64 × Nat} (hr : r ∈ srcL a m0)
     (hq : InRange r.1 r.2 q) (hm : (m0.dmem.get? q).isSome) (hfr : ¬ InRegions fr q) : SrcByte S σ0 T pool wp cell tb sc
@@ -101,7 +101,7 @@ theorem src_byte (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
   omega
 
 /-- A byte of the execution or of the trace is in no block that the build gives back. -/
-theorem arg_nfr (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (f1 : ∀ b ∈ fr, b ∈ a.taken)
+theorem arg_nfr (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (f1 : ∀ b ∈ fr, b ∈ a.taken)
     {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m0 ++ traceBlocks m0.dmem (off (proveBuildLoc.exec m0) 56))
     (hq : InRange r.1 r.2 q) : ¬ InRegions fr q :=
@@ -122,7 +122,7 @@ theorem arg_nfr (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     · exact Fragment.not_apart hnb hnr hin hq (hpw.2.2 b hbm r hr)
 
 /-- **A byte of an argument** is one that a job may use, off the frame; it was no byte of the runtime's. -/
-theorem JobByte.arg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem JobByte.arg (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (f1 : ∀ b ∈ fr, b ∈ a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {r : BitVec 64 × Nat}
@@ -136,7 +136,7 @@ theorem JobByte.arg (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a 
   exact ⟨K.job, K.frame, K.own⟩
 
 /-- **A byte of a block of the build** is one that a job may use, off the frame. -/
-theorem JobByte.block (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem JobByte.block (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {x : BitVec 64 × Nat}
     (hl : x ∈ σ.live) (hn : ∀ i < T, x ≠ lineBlock (l i)) (hq : InRange x.1 x.2 q) (ho : σ0.own q ∨ Unm m0 q) :

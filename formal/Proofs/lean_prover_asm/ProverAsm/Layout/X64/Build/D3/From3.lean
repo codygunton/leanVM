@@ -36,7 +36,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp c
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
 /-- **S3's end is D3's start**, with the witness's buffers at the same runtime state `σ`. -/
-theorem at3_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem at3_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1856 (PD rt S σ0 T pool wp cell sc a cd tb m0) g st) :
     ∃ L σ, RowsAt a L g ∧
       PV rt S σ0 T pool wp cell sc a cd tb m0 (fun σ' ba b d ↦ σ' = σ ∧ Pad3 σ0 T sc m0 a L g σ' ba b d) g st.data ∧

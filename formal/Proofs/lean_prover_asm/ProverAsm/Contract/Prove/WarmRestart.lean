@@ -232,10 +232,10 @@ theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ 
     threads := fun i h0 hi ↦ by
       rw [← htb]
       exact fun hx ↦ (hpl (by omega)).cells i h0 hi _ hx (.inr (.inr (.inl rfl))) }
-  have hheld := warmHold_held himg' hla hpr hhole
+  have hheld := warmHold_held (cold := none) himg' hla hpr hhole
   refine ⟨T, pool, wp, sc, hW, hr.tables, hpre, { hheld with
     stack := fun q hq hx ↦ ?_
-    got := warm_got himg' hpr hRt.2.2.2.2.1 hhole }, fun o ho i hi hq ↦ ?_, fun b hb hL ↦
+    got := warm_got (cold := none) himg' hpr hRt.2.2.2.2.1 hhole }, fun o ho i hi hq ↦ ?_, fun b hb hL ↦
       hbl b hb (hmeet b (mem_warm.mp hL).1 (mem_warm.mp hL).2)⟩
   · rcases hF q hq with hq | hq | hq
     · obtain ⟨i, hi, rfl⟩ := range_offset hx

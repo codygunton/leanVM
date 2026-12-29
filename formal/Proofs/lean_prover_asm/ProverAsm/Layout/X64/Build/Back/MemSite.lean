@@ -72,7 +72,7 @@ theorem reads4 {F gb : BitVec 64} {gpow : Array K}
 
 /-- **The bytes that the closure reads**: in the frame above the words that the site writes, of the memory's cells, or
 of `g_powers`' buffer; none is of the windows. -/
-theorem read4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem read4 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0 g d)
     (hq : InRegions (memoryImageReads (env4 a ba wins (rspOf m0) (proveBuildLoc.exec m0) (g0 22)) a.mem
@@ -107,7 +107,7 @@ theorem read4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
     exact ⟨.inr (.inr hs), C.off (x := gbOf g0) (by simp) hs⟩
 
 /-- Such a byte is data memory and off the stack below the frame. -/
-theorem read4_mem (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem read4_mem (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0 g d)
     (hq : MemoryImageJ (env4 a ba wins (rspOf m0) (proveBuildLoc.exec m0) (g0 22)) a.mem (gPowers a.run.span) a.mem.len
@@ -136,7 +136,7 @@ theorem read4_mem (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     · exact own List.mem_cons_self hgb
 
 /-- **The closure's invariant** at a cut that knows its environment's words. -/
-theorem inv4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem inv4 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 A (I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st)
     (h0 : A.rs[0]? = some (17, 2888 + 8))
@@ -263,7 +263,7 @@ theorem inv4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS
       exact (hcs.2.2.2.2 p (List.mem_range.1 hp)).2.2.2.1
 
 /-- The counts are in bounds, no page is null. -/
-theorem bound4 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem bound4 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     MemoryImage.CountsBound a.mem (gPowers a.run.span) a.mem.len ∧
     ∀ p < a.mem.pages.size, (env4 a ba wins (rspOf m0) (proveBuildLoc.exec m0) (g0 22)).pages p ≠ 0 :=
   ⟨MemoryImage.countsBound_of_run (r := a.run) (Nat.le_refl _) h.counts, fun p hp e ↦ (h.args.1.1.2.2.2.2 p hp).2.2.1
@@ -280,7 +280,7 @@ theorem col_win
 
 /-- **The inline fill**: the closure on all blocks (2331 to 2336). -/
 theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
     (hcpy : MemcpySpec Sm)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb
     m0 g0 dS wins b l σ ba c2331
@@ -441,7 +441,8 @@ theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clo
     · exact (gC_gok _ _ _ _ _ j rfl).trans (gOf_low ho _ hj)
 
 /-- **The job at D4's site.** -/
-theorem job4 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc) (h : BuildPre rt S σ0 T pool wp cell tb sc
+theorem job4 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc) (h : BuildPreAt .none rt S σ0 T pool wp
+    cell tb sc
     proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hd : DrainSpecMachine rt Sd cell sc.off) (hSd : rt.budget + 480 ≤ Sd)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
@@ -522,7 +523,7 @@ theorem job4 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc) (h
 
 /-- **The publication, the dispatch and the release** (2191 to 2336). -/
 theorem pub4_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hT : 2 ≤ T) (C : C4 Q rt S σ0 T pool wp cell
     sc
@@ -605,7 +606,7 @@ thread count, or to a stop in `Stp`.
 -/
 theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
     (hcpy : MemcpySpec Sm)

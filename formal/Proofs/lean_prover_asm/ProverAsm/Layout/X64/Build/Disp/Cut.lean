@@ -33,7 +33,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' σ1 : RtState} {T : Nat} {p
 
 /-- **Two states along the build agree** on a byte of the start's regions that is none of the frame, of the slot below
 it, of `IN_TASK`, and of what the build gave back. -/
-theorem kept_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem kept_same (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
     (P' : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr' Ex' σ' d')
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) (hfr : ¬ InRegions fr q ∧ ¬ InRegions fr' q)
@@ -57,7 +57,7 @@ theorem kept_same (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
   exact (P'.same q (hx hfr.2 hEx.2)).trans (P.same q (hx hfr.1 hEx.1)).symm
 
 /-- **`IN_TASK`'s byte** is a job's byte. -/
-theorem JobByte.inTask (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem JobByte.inTask (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d)
     (hq : InRange (tb + addrOf inTaskDtpoffLabel) 1 q) :
     JobByte S σ0 T pool wp cell sc m0 l σ d q := by
@@ -75,7 +75,7 @@ theorem JobByte.inTask (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc
     omega
 
 /-- **A dispatch keeps the start's regions**, but for the slot below the frame and the site's own frame writes. -/
-theorem site_keep (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem site_keep (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) {C : SiteC} {Sd : Nat}
     {job : Job} {J : BitVec 64 → Prop}
     {eff : Claim → DataMem → DataMem} {Wr : BitVec 64 → Prop} {st : MachineState}
@@ -112,7 +112,7 @@ theorem site_keep (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **From the cut `A` at a dispatch's start to the cut `B` at its end.** Each byte of `A`'s regions is of the start's
 regions or one that the job leaves. -/
-theorem site_cut (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A B : Cut2}
+theorem site_cut (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s st : MachineState}
     (hA : AtT k m0 A PA g s)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ s.data) {C : SiteC} {Sd : Nat}

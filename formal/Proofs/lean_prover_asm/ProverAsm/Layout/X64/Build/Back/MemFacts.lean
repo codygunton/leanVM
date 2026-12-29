@@ -219,7 +219,8 @@ theorem I4.ghost (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba
   ⟨fun j hj ↦ (he j hj).trans (I.old j hj), I.df, I.past, I.same, I.done⟩
 
 /-- **Across writes** of the frame, of `IN_TASK`, of slots from `m` on and of the stack below. -/
-theorem I4.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C4 Q rt S σ0 T pool wp
+theorem I4.move (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (C : C4 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
     (I : I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m g d) (hm : m ≤ a.mem.len) (he : ∀ j < 264, g' j = g
@@ -296,14 +297,14 @@ unwritten cell. -/
     (List.range a.mem.pages.size).map fun p ↦ (a.pages p, 32 * 2 ^ 16)
 
 /-- The unwritten cell at the start. -/
-theorem unwritten_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
+theorem unwritten_at (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
     BytesAt m0.dmem (addrOf unwrittenCellLabel)
     (List.replicate 32 0) :=
   (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (unwrittenCellLabel, List.replicate 32 0) (by
       simp [buildTables, unwrittenCellTables])).1.1
 
 /-- **They are as at the start**, bytes that a job may use. -/
-theorem cell_src (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cell_src (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l (freed1 a) (fun _ ↦ False) σ d)
     (hq : InRegions (cellReads a m0) q) :
     SrcByte S σ0 T pool wp cell tb sc m0 l σ d q ∧ (m0.dmem.get? q).isSome := by
@@ -390,7 +391,7 @@ theorem cellsAt_agree {d0 d1 : DataMem} {e pb : BitVec 64} {mem : Memory} {pages
     exact h3 p hp _ (by omega)
 
 /-- **The memory's cells** later: the execution's pointer to them, the pages, and the unwritten cell. -/
-theorem cells_at (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cells_at (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l (freed1 a) (fun _ ↦ False) σ d) :
     CellsAt d.dmem (proveBuildLoc.exec m0) a.mem a.pages a.pagesBuf ∧ BytesAt d.dmem (addrOf unwrittenCellLabel)
         (List.replicate 32 0) := by

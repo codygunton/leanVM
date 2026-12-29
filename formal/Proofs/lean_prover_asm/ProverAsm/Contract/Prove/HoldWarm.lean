@@ -1,5 +1,7 @@
 module
 
+public import ProverAsm.Layout.X64.Build.PoolStart
+public import ProverAsm.Runtime.LocalJob
 public import ProverAsm.Contract.Prove.HoldEntry
 public import ProverAsm.Contract.Prove.HoldCommit
 public import ProverAsm.Contract.Prove.ReturnsWarm
@@ -26,6 +28,7 @@ and `TABLES` ready at a later state from `Held` there.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
@@ -41,6 +44,7 @@ def warmStatics : List (Label × Nat) :=
 theorem warmStatics_prove : ∀ l ∈ warmStatics, l ∈ proveImageAll.statics := by decide +kernel
 
 section
+variable {cold : Option Nat}
 variable [Kraken.Labels] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off n unit T : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {sc : Scratches} {d d' : DataMem} {q : BitVec 64}
 
@@ -74,7 +78,7 @@ theorem mem_warm {b : BitVec 64 × Nat} :
 
 /-- **A flat byte** is data memory, none of the runtime's and in no live heap block. -/
 theorem warmFlat_off (h : CallImage proveImageAll σ tb off n unit R buf cap m)
-    (hP : PoolReady σ T pool wp cell sc m.dmem) (hq : WarmFlat tb T sc q) :
+    (hP : PoolAtStart cold σ T pool wp cell sc m.dmem) (hq : WarmFlat tb T sc q) :
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
   rcases hq with ⟨r, hr, hq⟩ | ⟨r, hr, hq⟩ | hq | ⟨i, hi, hq⟩
   · obtain ⟨h1, h2⟩ := h.held.held r (List.mem_append_left _ hr)
@@ -86,8 +90,8 @@ theorem warmFlat_off (h : CallImage proveImageAll σ tb off n unit R buf cap m)
   · obtain ⟨h1, h2⟩ := h.held.cells (tb + addrOf inTaskDtpoffLabel, 1)
       (List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), by decide +kernel, rfl⟩)
     exact ⟨BarFix.mapped h1 hq, (h2 q hq).1, (h2 q hq).2.1⟩
-  · obtain ⟨h1, h2⟩ := PoolReady.tlsByte hP hi hq
-    exact ⟨h1, h2, (hP.1.2.2.2.1 i hi).2.2.2.2.2.2 q hq⟩
+  · obtain ⟨h1, h2⟩ := hP.tlsByte hi hq
+    exact ⟨h1, h2, (hP.tls i hi).2.2.2.2.2.2 q hq⟩
 
 omit [Kraken.Labels] in
 /-- Two live blocks with a common byte are the same. -/
@@ -107,7 +111,7 @@ theorem hole_isSome (hh : HoleUnmapped d) (hm : (d.get? q).isSome) : ¬ InHole q
 
 /-- **The set is held where it is made.** -/
 theorem warmHold_held (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hla : LiveApart σ m.dmem)
-    (hP : PoolReady σ T pool wp cell sc m.dmem) (hh : HoleUnmapped m.dmem) :
+    (hP : PoolAtStart cold σ T pool wp cell sc m.dmem) (hh : HoleUnmapped m.dmem) :
     ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc m.dmem) σ m.dmem where
   same _ _ := rfl
   mapped q hq hn := by
@@ -139,24 +143,22 @@ theorem warmHold_held (h : CallImage proveImageAll σ tb off n unit R buf cap m)
 /-! ## The pool and `TABLES` at a later state -/
 
 /-- **The pool is ready where the set is held.** -/
-theorem poolReady_held (hla : LiveApart σ d) (hP : PoolReady σ T pool wp cell sc d)
+theorem poolReady_held (hla : LiveApart σ d) (hP : PoolAtStart cold σ T pool wp cell sc d)
     (ht : ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc d) σ d)
     (h' : ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc d) σ' d')
-    (hla' : LiveApart σ' d') : PoolReady σ' T pool wp cell sc d' := by
+    (hla' : LiveApart σ' d') : PoolAtStart cold σ' T pool wp cell sc d' := by
   have hblk : ∀ b ∈ σ.live, WarmBlock σ T pool wp sc d b → b ∈ σ'.live := fun b hb hw ↦
     (h'.hid b (mem_warm.mpr ⟨hb, hw⟩)).1
   have hpool : ∀ {q}, PoolMem pool wp T d q → ∃ b ∈ σ.live, WarmBlock σ T pool wp sc d b ∧ InRange b.1 b.2 q := by
     rintro q ⟨hT, hq⟩
-    obtain ⟨h1, h2, h3, -⟩ := hP.1.2.2.2.2.2.2.1 hT
+    obtain ⟨h1, h2, h3, -⟩ := hP.live hT
     rcases hq with hq | hq | ⟨i, hi, ho, hq⟩
     · exact ⟨_, h1, .inl ⟨hT, .inl rfl⟩, hq⟩
     · exact ⟨_, h2, .inl ⟨hT, .inr (.inl rfl)⟩, hq⟩
     · exact ⟨_, (h3 i hi ho).1, .inl ⟨hT, .inr (.inr (.inl ⟨i, hi, ho, rfl⟩))⟩, inRange_parker hq⟩
   have htls : ∀ i < T, ∀ q, TlsByte sc i q → (warmHold σ tb T pool wp sc d).F q := fun i hi q hq ↦
     .inr (.inl (.inr (.inr (.inr ⟨i, hi, hq⟩))))
-  have hT1 : 0 < T := by
-    obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
-    exact h1
+  have hT1 : 0 < T := hP.pos
   have hrd : ∀ q, PoolReads pool wp T cell sc.tbs sc.off d q → (warmHold σ tb T pool wp sc d).F q := by
     rintro q ((hq | hq | hq | hq | hq) | ⟨i, hi, hq⟩)
     · exact .inr (.inr (hpool hq))
@@ -164,14 +166,31 @@ theorem poolReady_held (hla : LiveApart σ d) (hP : PoolReady σ T pool wp cell 
         Nat.lt_of_lt_of_le hq (show topoBytes ≤ 24 by decide)⟩)))
     · exact .inr (.inl (.inr (.inl ⟨_, List.mem_map.mpr ⟨(poolLabel, 16), by simp [warmStatics], rfl⟩,
         Nat.lt_of_lt_of_le hq (show poolStaticBytes ≤ 16 by decide)⟩)))
-    · exact htls 0 hT1 q (.inr (.inl (hP.1.2.2.2.2.1 ▸ hq)))
+    · exact htls 0 hT1 q (.inr (.inl (hP.cellEq ▸ hq)))
     · exact .inr (.inl (.inr (.inl ⟨_, List.mem_map.mpr ⟨(globalPanicCountLabel, 8), by simp [warmStatics], rfl⟩, hq⟩)))
     · exact htls i hi q (.inl hq)
   have hsame : ∀ q, (warmHold σ tb T pool wp sc d).F q → d'.get? q = d.get? q := fun q hq ↦ h'.same q hq
+  cases cold with
+  | some n =>
+    have own : ∀ i < T, ∀ q, TlsByte sc i q → ¬ σ'.own q := fun i hi q hq ↦
+      h'.own q (htls i hi q hq) (ht.not_hole (htls i hi q hq) (hP.tlsByte hi hq).1)
+    refine Layout.noPool_same (l := sc.lines) hP (fun i hi ↦ ?_) fun q hq _ ↦ hsame q (hrd q (.inl (.inr hq)))
+    obtain ⟨t1, t2, t3, t4, t5, t6, t7⟩ := hP.tls i hi
+    refine ⟨LocalJob.scratchAt_congr t1 (fun q hq ↦ hsame q (htls i hi q (.inl hq))) fun j hj ↦ ?_,
+      fun h0 ↦ hblk _ (t2 h0) (.inr (.inl ⟨i, hi, rfl⟩)), t3, fun q hq ↦ ⟨own i hi q (.inl hq), (t4 q hq).2⟩,
+      (congrFun h'.threads.1 i).trans t5, fun q hq ↦ ⟨?_, own i hi q (.inr hq), (t6 q hq).2.2⟩, fun q hq b hb hin ↦ ?_⟩
+    · have h0 : 0 < (sc.lines i).2 := Nat.pos_of_ne_zero fun h0 ↦ by rw [h0] at hj; exact absurd hj (Nat.not_lt_zero _)
+      exact (hla'.2.2 _ (hblk _ (t2 h0) (.inr (.inl ⟨i, hi, rfl⟩)))).1 j hj
+    · rw [hsame q (htls i hi q (.inr hq))]
+      exact (t6 q hq).1
+    · by_cases hL : b ∈ (warmHold σ tb T pool wp sc d).L
+      · exact t7 q hq b (ht.hid b hL).1 hin
+      · exact h'.not_live hb hL (htls i hi q hq) hin
+  | none =>
   refine PoolReady.of_agree_lines hP h'.threads hla' (fun i hi q hq ↦ ?_) (fun q hq _ ↦ hsame q (hrd q hq))
     (fun i hi _ hb ↦ hblk _ hb (.inr (.inl ⟨i, hi, rfl⟩))) (fun b hb hp ↦ ?_) (fun q hq ho ↦ ?_) fun b hb ↦ ?_
   · rw [hsame q (htls i hi q (.inr hq))]
-    exact (PoolReady.tlsByte hP hi (.inr hq)).1
+    exact (hP.tlsByte hi (.inr hq)).1
   · rcases hp with ⟨q, hq, hp⟩ | ⟨i, h0, hi, rfl⟩
     · obtain ⟨b', hb', hw, hq'⟩ := hpool hp
       exact hblk b hb (live_eq hla hb' hb hq' hq ▸ hw)
@@ -180,7 +199,7 @@ theorem poolReady_held (hla : LiveApart σ d) (hP : PoolReady σ T pool wp cell 
       rcases hq with hq | ⟨i, hi, hq⟩
       · obtain ⟨b, hb, hw, hin⟩ := hpool hq
         exact ⟨.inr (.inr ⟨b, hb, hw, hin⟩), live_isSome hla hb hin⟩
-      · exact ⟨htls i hi q hq, (PoolReady.tlsByte hP hi hq).1⟩
+      · exact ⟨htls i hi q hq, (hP.tlsByte hi hq).1⟩
     exact absurd ho (h'.own q hF.1 (ht.not_hole hF.1 hF.2))
   · by_cases hL : b ∈ (warmHold σ tb T pool wp sc d).L
     · exact .inl (ht.hid b hL).1
@@ -223,7 +242,7 @@ theorem gPowTables_carry (h : GPowTablesAt σ d) (hown : ∀ i < 56, ¬ σ'.own 
 
 /-- **`TABLES` is ready where the set is held.** -/
 theorem gPowTables_held (hT : GPowTablesAt σ d) (h : CallImage proveImageAll σ tb off n unit R buf cap m)
-    (hP : PoolReady σ T pool wp cell sc m.dmem) (hd : d = m.dmem) (hla : LiveApart σ d)
+    (hP : PoolAtStart cold σ T pool wp cell sc m.dmem) (hd : d = m.dmem) (hla : LiveApart σ d)
     (h' : ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc d) σ' d') : GPowTablesAt σ' d' := by
   have hflat : ∀ i < 56, WarmFlat tb T sc (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inl ⟨_, List.mem_map.mpr ⟨(gPowTablesLabel, 56), by simp [warmStatics], rfl⟩, inRange_offset hi⟩)
@@ -240,7 +259,8 @@ theorem gPowTables_held (hT : GPowTablesAt σ d) (h : CallImage proveImageAll σ
     exact isNone_not_some (h'.hole _ (.inr (.inl (hflat i hi))) hh) hm) h56 hlive hbuf
 
 /-- **The warm set is off the GOT slots.** -/
-theorem warm_got (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hP : PoolReady σ T pool wp cell sc m.dmem)
+theorem warm_got (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hP : PoolAtStart cold σ T pool wp cell sc
+    m.dmem)
     (hg : GotSlots σ m.dmem) (hh : HoleUnmapped m.dmem) : ∀ l ∈ runtimeSyms, ∀ i < 8,
       ¬ (warmHold σ tb T pool wp sc m.dmem).F (gotAddr l + BitVec.ofNat 64 i) := by
   intro l hl i hi hq
@@ -252,8 +272,8 @@ theorem warm_got (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hP 
       l hl i hi hq
   · exact h.held.cellsGot (tb + addrOf inTaskDtpoffLabel, 1)
       (List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), by decide +kernel, rfl⟩) l hl i hi hq
-  · exact (hP.2.1 j hj).1 l hl i hi hq
-  · exact (hP.2.1 j hj).2 _ hq l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)
+  · exact (hP.cellsGot j hj).1 l hl i hi hq
+  · exact (hP.cellsGot j hj).2 _ hq l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)
   · exact hg.2.1 b hb l hl i hi hq
 
 /-! ## `start`'s static data are the image's -/
@@ -351,17 +371,20 @@ end
 /-! ## A warm state -/
 
 section
+variable {cold : Option Nat}
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop}
   {tb cell pool wp : BitVec 64} {off T : Nat} {sc : Scratches}
 
 /-- **A warm state** `m₀`, the runtime at `σ₀`, from which the assembly holds the warm set: the image, the
-pool ready, the dispatcher in no task, the hole unmapped; no thread-local byte of a worker is one that the image fixes;
+pool as `PoolAtStart cold` says, the dispatcher in no task, the hole unmapped; no thread-local byte of a worker is one
+that the image fixes;
 and (`threads`) the dispatcher's `IN_TASK` is in no other thread's `SCRATCH`. `WarmRestart.lean` gives it at
 `prove_execution`'s entry. `n` to `cap` are the image's names for the call at `m₀`. -/
-structure WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
+structure WarmBaseAt (cold : Option Nat) (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off n unit : Nat)
+    (R : BitVec 64 → Prop)
     (buf : BitVec 64) (cap T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) : Prop where
   image : CallImage proveImageAll σ₀ tb off n unit R buf cap m₀
-  poolReady : PoolReady σ₀ T pool wp cell sc m₀.dmem
+  poolReady : PoolAtStart cold σ₀ T pool wp cell sc m₀.dmem
   tbs : sc.tbs 0 = tb
   offEq : sc.off = off
   inTask : ProverAsm.Runtime.WordAt m₀.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
@@ -369,6 +392,11 @@ structure WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off 
   cells : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q
   threads : ∀ i, 0 < i → i < T →
     ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
+
+/-- **`WarmBaseAt` for a pool that is ready.** -/
+abbrev WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
+    (buf : BitVec 64) (cap T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) : Prop :=
+  WarmBaseAt none σ₀ m₀ tb off n unit R buf cap T pool wp cell sc
 
 end
 

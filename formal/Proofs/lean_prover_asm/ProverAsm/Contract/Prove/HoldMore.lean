@@ -13,6 +13,7 @@ at each memory where the set is held (`warm_pool`).
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64
 
@@ -23,6 +24,7 @@ def _root_.ProverAsm.Runtime.HoldSet.add (H : HoldSet) (E : BitVec 64 → Prop) 
   { H with F := fun q ↦ H.F q ∨ E q, d₀ := d }
 
 section
+variable {cold : Option Nat}
 variable [Kraken.Labels] {H : HoldSet} {E : BitVec 64 → Prop} {S : Nat} {σ σ' : RtState} {m : MachineData}
   {d : DataMem}
 
@@ -71,12 +73,12 @@ theorem _root_.ProverAsm.Runtime.Held.drop {d1 : DataMem} (h : ProverAsm.Runtime
 variable {σ1 : RtState} {tb pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {d1 : DataMem} {q : BitVec 64}
 
 /-- **The pool's memory and its threads' records are held**, read in the memory `d1` where the set is held. -/
-theorem warm_pool (hP : PoolReady σ T pool wp cell sc d)
+theorem warm_pool (hP : PoolAtStart cold σ T pool wp cell sc d)
     (h : ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc d) σ1 d1)
     (hq : PoolMem pool wp T d1 q ∨ ∃ i, 0 < i ∧ i < T ∧ InRange (σ1.thr i) threadBytes q) :
     (warmHold σ tb T pool wp sc d).F q := by
   rcases hq with ⟨hT, hq⟩ | ⟨i, h0, hi, hq⟩
-  · obtain ⟨h1, h2, h3, -⟩ := hP.1.2.2.2.2.2.2.1 hT
+  · obtain ⟨h1, h2, h3, -⟩ := hP.live hT
     have hwp : ∀ i < T, ∀ j < workerBytes, d1.get? (wp + BitVec.ofNat 64 (workerBytes * i + j)) =
         d.get? (wp + BitVec.ofNat 64 (workerBytes * i + j)) := fun i hi j hj ↦
       h.same _ (.inr (.inr ⟨_, h2, .inl ⟨hT, .inr (.inl rfl)⟩, inRange_offset (by
@@ -98,7 +100,7 @@ theorem warm_pool (hP : PoolReady σ T pool wp cell sc d)
       rw [hw] at hq
       exact .inr (.inr ⟨_, (h3 i hi ho').1, .inl ⟨hT, .inr (.inr (.inl ⟨i, hi, ho', rfl⟩))⟩, inRange_parker hq⟩)
   · have hT : 2 ≤ T := by omega
-    obtain ⟨-, -, -, h4⟩ := hP.1.2.2.2.2.2.2.1 hT
+    obtain ⟨-, -, -, h4⟩ := hP.live hT
     rw [h.threads.2] at hq
     exact .inr (.inr ⟨_, (h4 i h0 hi).1, .inl ⟨hT, .inr (.inr (.inr ⟨i, h0, hi, rfl⟩))⟩, hq⟩)
 

@@ -61,12 +61,13 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sr : Nat} {σ0 σ
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {st st1 : MachineState} {q : BitVec 64}
 
 /-- The blocks of `a.taken` are pairwise apart. -/
-theorem taken_pw (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : a.taken.Pairwise fun r r' ↦
+theorem taken_pw (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) : a.taken.Pairwise fun r r' ↦
     Apart r.1 r.2 r'.1 r'.2 :=
   (List.pairwise_append.1 (List.pairwise_append.1 h.front_pw).1).2.1
 
 /-- What is still to give back: of `a.taken`, no byte of the blocks given back. -/
-theorem rem_facts (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hp : (fr ++ rem).Perm a.taken) :
+theorem rem_facts (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hp : (fr ++ rem).Perm a.taken)
+    :
     (∀ b ∈ fr, b ∈ a.taken) ∧ (∀ x ∈ rem, x ∈ a.taken ∧ ∀ q, InRange x.1 x.2 q → ¬ InRegions fr q) ∧
       rem.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
   have hpw : (fr ++ rem).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 :=
@@ -78,7 +79,7 @@ theorem rem_facts (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
   exact Fragment.not_apart (nw (h1 b hb)) (nw (hp.mem_iff.1 (List.mem_append_right _ hx))) hin hq (h3 b hb x hx)
 
 /-- A byte of a block of `a.taken` that is not given back is not loose. -/
-theorem taken_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {x : BitVec 64 × Nat}
+theorem taken_firm (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {x : BitVec 64 × Nat}
     (hx : x ∈ a.taken) (hq : InRange x.1 x.2 q)
     (hfr : ¬ InRegions fr q) : ¬ LooseF σ0 T sc fr m0 q := by
   have hr : x ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem
@@ -92,13 +93,14 @@ theorem taken_firm (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
       ⟨x, List.mem_append_left _ hr, hq⟩
   · exact hfr h1
 
-theorem taken_pos (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {x : BitVec 64 × Nat}
+theorem taken_pos (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {x : BitVec 64 × Nat}
     (hx : x ∈ a.taken) : InRange x.1 x.2 x.1 := by
   have := (h.rtPre.2.2.1.2.2 x (taken_live h hx)).2.2.2.2.1
   simp [InRange, this]
 
 /-- A block still to give back is live, and no worker's line. -/
-theorem rem_live (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData} (hp : (fr ++ rem).Perm
+theorem rem_live (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
+    (hp : (fr ++ rem).Perm
     a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     {x : BitVec 64 × Nat} (hx : x ∈ rem) :
@@ -114,7 +116,7 @@ theorem rem_live (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
   · exact hy
 
 /-- The callees' return slot is below the frame. -/
-theorem limZ_below (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT cd m0 A P g st)
+theorem limZ_below (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hA : AtT cd m0 A P g st)
     (h0 : A.rs[0]? = some (17, 2888 + 8))
     (hq : InLim (A.envAt cd g st.data) limZ q) : Fragment.InFrag m0 2888 q ∧ q.toNat < (rspOf m0).toNat := by
   have hr := Fragment.region0 hA h0 st.data
@@ -129,7 +131,7 @@ theorem limZ_below (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   omega
 
 /-- A byte of the frame from RSP on is not on the callees' stack. -/
-theorem frame_up (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < 2888) :
+theorem frame_up (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {i : Nat} (hi : i < 2888) :
     ¬ scratch m0 S (rspOf m0 + BitVec.ofNat 64 i) ∧ (rspOf m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + i := by
   have h1 := h.rtPre.1.1
   have h2 : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.frame.2.1
@@ -149,7 +151,7 @@ theorem ExW.congr {g' : Nat → BitVec 64} (hw : ExW a g) (he : ∀ j < 272, g' 
 
 /-- **`free` of the next of the start's blocks**, from a leaf of a walk from `A` that writes the return slot, to the cut
 `B`. The regions past `rsF` lie in blocks still to give back. -/
-theorem rem_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem rem_free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr) {y : BitVec 64 × Nat}
     (hA : AtT cd m0 A P g st) {rest : List (Nat × Nat)} (hAr : A.rs = rsF ++ rest) (hAl : A.labels = labs1)
     (H : EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (y :: rem) g st.data) {lf : Leaf} (hstop : lf.stop = .call "free"
@@ -234,7 +236,8 @@ theorem rem_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       omega
 
 /-- **An edge between two cuts of the end** that writes only the return slot. -/
-theorem end_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT cd m0 A P g st)
+theorem end_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 A P g st)
     (h0 : A.rs[0]? = some (17, 2888 + 8)) (H : EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem g st.data) {lf : Leaf}
     {t : Tgt} (hn : t.nb = [])
     (hstop : lf.stop = .at t.e.B.i) (hok : edgeT A limZ t lf.S = true) (ho : ∀ p ∈ σB t.e lf.S, 272 ≤ p.1)

@@ -92,7 +92,8 @@ theorem winsAt_of_eq {d d' : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : A
 
 /-- **The facts across a walk** that writes the frame and `IN_TASK`: the bytes that the runtime could give at the start
 stay. -/
-theorem PV.keep (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : AtT cd m0 A P g st)
+theorem PV.keep (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 A P g st)
     (hrs : A.rs = rsE)
     (hp : PV rt S σ0 T pool wp cell sc a cd tb m0 X g st.data) {lS : SState} (hm : Match (A.envAt cd g st.data) lS
     st1.data)
@@ -122,7 +123,8 @@ theorem PV.keep (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
           hX σ ba b hl hx⟩
 
 /-- **The `Blocks`' length** (ghost 29). -/
-theorem blocks_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64} {d : MachineData}
+theorem blocks_len (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+    {d : MachineData}
     (hB : PB cd it m0 g d) :
     g 29 = BitVec.ofNat 64 a.blocks.size ∧ a.blocks.size ≤ 2 ^ 57 := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -177,7 +179,8 @@ theorem kept_exec [Kraken.Labels] {it : BitVec 64} : (proveBuildLoc.exec m0, 296
     (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
 
 /-- **The execution's `KECCAK` rows' count** (`240` into it) is the trace's, as at the start. -/
-theorem keccak_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {d : MachineData}
+theorem keccak_len (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {d : MachineData}
     {l : Nat → BitVec 64 × Nat} {σ : RtState} (h18 : g 18 = proveBuildLoc.exec m0)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l [] (fun _ ↦ False) σ d) :
     (Sym.load 1 240 8).eval (c1790.envAt cd g d) = BitVec.ofNat 64 a.trace.keccak.size := by
@@ -219,7 +222,7 @@ theorem keccak_len (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   exact ProverX64V3Clmul.Mle.EqEval.load_of_wordAt' hw
 
 /-- The rows' numbers' ghosts from a leaf's. -/
-theorem rowsAt_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
+theorem rowsAt_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {d : MachineData}
     (hB : BaseK T cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g d)
     {E : Env} (hv : E.vars = g) (h58 : stepsOf a ≤ 2 ^ 58) {lf : Leaf} (hc : AllOf (fun p : SBool × Bool ↦
     p.1.eval E = p.2) lf.conds)

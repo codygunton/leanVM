@@ -23,6 +23,7 @@ vtables of the pool's threads are pairwise apart. It is a statement on addresses
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Contract.Layout (PoolAtStart BuildPreAt)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Keep (dispatchStatics threadStatics OffHeap)
@@ -58,6 +59,7 @@ def CommitLink [Kraken.Labels] : Prop :=
     fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
 
 section
+variable {cold : Option Nat}
 variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {me m : MachineData} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {r r' : BitVec 64 × Nat}
 
@@ -101,13 +103,11 @@ theorem fixed_off_statics (hl : LinkOk proveImageAll) {q : BitVec 64} (hq : Fixe
 
 /-- **What the pool uses is none of the image's fixed bytes.** -/
 theorem fixed_not_shared (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hR : HeldTo me S σ T sc m)
-    (hP : PoolReady σ T pool wp cell sc m.dmem) {q : BitVec 64} (hq : FixedByte q) :
+    (hP : PoolAtStart cold σ T pool wp cell sc m.dmem) {q : BitVec 64} (hq : FixedByte q) :
     ¬ Shared σ T pool wp cell sc m.dmem q := by
   have hD := fixed_off_dispatch h hR hP hq
   have hst := fixed_off_statics h.link hq
-  have hT : 0 < T := by
-    obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
-    exact h1
+  have hT : 0 < T := hP.pos
   have hstat : ∀ {r : BitVec 64 × Nat}, r ∈ dispatchStatics → ¬ InRange r.1 r.2 q := fun hr hx ↦
     hst ⟨_, List.mem_append_left _ hr, hx⟩
   have hpool : ¬ PoolMem pool wp T m.dmem q := fun hx ↦ hD (.inr (.inr (.inr (.inl (.inl hx)))))
@@ -116,14 +116,14 @@ theorem fixed_not_shared (h : CallImage proveImageAll σe tb off n unit R buf ca
   · exact hpool hx
   · exact hstat (r := (addrOf topologyLabel, topoBytes)) (by simp) hx
   · exact hstat (r := (addrOf poolLabel, poolStaticBytes)) (by simp) hx
-  · exact hR.workers 0 hT q (.inr (.inl (hP.1.2.2.2.2.1 ▸ hx))) hq
+  · exact hR.workers 0 hT q (.inr (.inl (hP.cellEq ▸ hx))) hq
   · exact hstat (r := (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)) (by simp) hx
-  · rw [((hP.1.2.2.2.2.2.2.1 hT2).2.2.2 i h0 hi).2.2 hw] at hx
+  · rw [((hP.live hT2).2.2.2 i h0 hi).2.2 hw] at hx
     exact hlate ⟨hT2, .inl (.inl ⟨i, h0, hi, .inl hx⟩)⟩
   · exact hR.workers i hi q (.inr (.inl hx)) hq
   · exact hlate ⟨hT2, .inl hx⟩
 
-theorem fixed_not_scratch (hR : HeldTo me S σ T sc m) (hP : PoolReady σ T pool wp cell sc m.dmem) {q : BitVec 64}
+theorem fixed_not_scratch (hR : HeldTo me S σ T sc m) (hP : PoolAtStart cold σ T pool wp cell sc m.dmem) {q : BitVec 64}
     (hq : FixedByte q) : ¬ InRegions (sc.regions T) q := fun ⟨r, hr, hx⟩ ↦ by
   obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
   have hi := List.mem_range.mp hi
@@ -131,7 +131,7 @@ theorem fixed_not_scratch (hR : HeldTo me S σ T sc m) (hP : PoolReady σ T pool
   · exact hR.workers i hi q (.inl hx) hq
   · obtain rfl := List.mem_singleton.mp hr
     by_cases h0 : 0 < (sc.lines i).2
-    · exact (hR.heap q hq).2 _ ((hP.1.2.2.2.1 i hi).2.1 h0) hx
+    · exact (hR.heap q hq).2 _ ((hP.tls i hi).2.1 h0) hx
     · have : (lineBlock (sc.lines i)).2 = 0 := by
         show lineBytes * (sc.lines i).2 = 0
         rw [Nat.eq_zero_of_not_pos h0, Nat.mul_zero]
@@ -140,7 +140,7 @@ theorem fixed_not_scratch (hR : HeldTo me S σ T sc m) (hP : PoolReady σ T pool
 
 /-- **A region that the image fixes.** -/
 theorem fixed_ok (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hR : HeldTo me S σ T sc m)
-    (hP : PoolReady σ T pool wp cell sc m.dmem) (hstk : StackOk m S) (h8 : 8 ≤ (rspOf m).toNat)
+    (hP : PoolAtStart cold σ T pool wp cell sc m.dmem) (hstk : StackOk m S) (h8 : 8 ≤ (rspOf m).toNat)
     (hnw : NoWrap (rspOf m) 2888) (hr : r ∈ proveImageAll.fixed)
     (hpos : 0 < r.2) : RegOk S σ T pool wp cell sc m r where
   pos := hpos
@@ -331,7 +331,7 @@ theorem LateState.msg_fixed (H : LateState rt me S σ T pool wp cell sc msg cp m
 
 theorem LateState.fixed (H : LateState rt me S σ T pool wp cell sc msg cp m)
     (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hr : r ∈ proveImageAll.fixed) (hpos : 0 < r.2) :
-    RegOk S σ T pool wp cell sc m r := fixed_ok h H.image H.ready H.rt.1 H.frame.1 H.frame.2.1 hr hpos
+    RegOk S σ T pool wp cell sc m r := fixed_ok (cold := none) h H.image H.ready H.rt.1 H.frame.1 H.frame.2.1 hr hpos
 
 /-- The slots of `CommitLoc.results`, and those of `CommitLoc.frame`. -/
 def resSlots : List (Nat × Nat) := [(2688, 32), (2792, 48), (2720, 72), (2880, 8), (2840, 40)]

@@ -88,13 +88,13 @@ theorem warmMem_kind (hP : PoolReady σ T pool wp cell sc d) (hT : GPowTablesAt 
     obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
     exact h1
   rcases h with (h | ⟨r, hr, h⟩ | ⟨i, hi, h⟩ | ⟨h2, ⟨i, h0, hi, h | h⟩ | ⟨i, h0, hi, h⟩⟩) | (h | h | h | h) | ⟨b, hb, h⟩
-  · exact .inl (poolMem_live hP h)
+  · exact .inl (poolMem_live (cold := none) hP h)
   · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
     have hi := List.mem_range.mp hi
     rcases List.mem_cons.mp hr with rfl | hr
     · exact .inr (.inl ⟨i, hi, .inl h⟩)
     · obtain rfl := List.mem_singleton.mp hr
-      exact .inl ⟨_, line_live hP hi h, h⟩
+      exact .inl ⟨_, line_live (cold := none) hP hi h, h⟩
   · exact .inr (.inl ⟨i, hi, .inr h⟩)
   · exact .inl ⟨_, ((hP.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).1, h⟩
   · exact .inr (.inl ⟨i, hi, .inr (.inr ⟨h0, h⟩)⟩)
@@ -214,7 +214,7 @@ theorem rtMem_src (hP : PoolReady σ T pool wp cell sc m.dmem) (hfl : ∀ b ∈ 
   rcases h with (h | h | ⟨i, hi, h⟩) | ⟨b, hb, h⟩
   · exact .inl h
   · exact .inr (.inl h)
-  · exact .inr (.inr ⟨_, line_live hP hi h, h⟩)
+  · exact .inr (.inr ⟨_, line_live (cold := none) hP hi h, h⟩)
   · exact .inr (.inr ⟨b, hfl b hb, h⟩)
 
 theorem heapSeg_of_dispatch (hP : PoolReady σ T pool wp cell sc m.dmem)
@@ -229,7 +229,7 @@ theorem heapSeg_of_dispatch (hP : PoolReady σ T pool wp cell sc m.dmem)
     · rcases List.mem_append.mp hb with hb | hb
       · exact .inr (.inr ⟨b, hfl b hb, hx⟩)
       · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
-        exact .inr (.inr ⟨_, line_live hP (List.mem_range.mp hi) hx, hx⟩)
+        exact .inr (.inr ⟨_, line_live (cold := none) hP (List.mem_range.mp hi) hx, hx⟩)
   live b hb q hq := by
     by_cases hbl : b ∈ σ.live
     · exact .inr (.inr ⟨b, hbl, hq⟩)
@@ -245,10 +245,10 @@ theorem heapSeg_of_dispatch (hP : PoolReady σ T pool wp cell sc m.dmem)
     · exact .inr (.inr (.inr (.inl (.inl (Nat.lt_of_lt_of_le hq (Nat.le_add_right _ _))))))
     · exact .inl hq
     · exact .inr (.inl hq)
-    · exact .inr (.inr (.inl (poolMem_live hP hq)))
+    · exact .inr (.inr (.inl (poolMem_live (cold := none) hP hq)))
     · exact .inr (.inr (.inr (.inr (.inl hq))))
     · exact .inr (.inr (.inr (.inr (.inr ⟨i, hi, .inl hq⟩))))
-    · exact .inr (.inr (.inl ⟨_, line_live hP hi hq, hq⟩))
+    · exact .inr (.inr (.inl ⟨_, line_live (cold := none) hP hi hq, hq⟩))
     · exact .inl hq
     · exact .inr (.inl hq)
     · exact .inr (.inr (.inl ⟨b, hfl b hb, hq⟩))
@@ -421,7 +421,7 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImageAll)
       thread := fun p hp => .inr (.inl hp) }
   · rcases hcl p hp with hx | ⟨i, hi, hx⟩
     · exact (h.safe p hx).2
-    · have hb := line_live hP' hi hx
+    · have hb := line_live (cold := none) hP' hi hx
       exact ⟨(hD.1.2.2.2.1 _ hb).at_byte hx, fun ⟨r, hr, hy⟩ =>
         ((himg r (List.mem_append_left _ hr)).2 p hy).2 _ hb hx⟩
   · have hq0 : KeepByte sc m.dmem q := by unfold KeepByte at hq ⊢; rwa [hgs] at hq

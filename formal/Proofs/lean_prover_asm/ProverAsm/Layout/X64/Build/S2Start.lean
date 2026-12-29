@@ -46,12 +46,12 @@ theorem shl_W64 (x y : BitVec 64) : BinOp.apply .shl .W64 x y = x <<< shiftCount
   simp only [BinOp.apply, low_W64, ext_W64]
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The `Layout`'s `mu` and `n_lanes`** (ghosts 42, 43), the start's words. -/
-theorem start_shape (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_shape (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
     g 42 = BitVec.ofNat 64 a.layout.shape.mu ∧ g 43 = BitVec.ofNat 64 a.layout.shape.nLanes := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -79,7 +79,7 @@ theorem start_shape (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     exact hn.2
 
 /-- **`q`'s length** in numbers: `n_lanes · 2^(mu - 6)`. -/
-theorem qLenV_nat (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem qLenV_nat (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h6 : 6 ≤ a.layout.shape.mu) :
     (qLenV g).toNat = a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) := by
   obtain ⟨h42, h43⟩ := start_shape h hB
@@ -92,7 +92,7 @@ theorem qLenV_nat (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
 
 /-- **`q`'s length is `committed_len`**: `w339`'s `qLenV` over the start's `mu` and `n_lanes`, `log_n_rows`
 above `5`. -/
-theorem qLenV_committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem qLenV_committed (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (h5 : 5 < (g 42).toNat) :
     ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (qLenV g).toNat := by
   obtain ⟨h42, -⟩ := start_shape h hB
@@ -105,7 +105,7 @@ theorem qLenV_committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLo
   rw [qLenV_nat h hB (by omega), Nat.shiftLeft_eq]
 
 /-- **`q`'s length (ghost 94) is `committed_len`** wherever S2 carries `QLen`. -/
-theorem QLen.committed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem QLen.committed (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) (hq : QLen g) :
     ProverAsm.Model.Witness.Columns.committedLen a.stackLayout.mu a.stackLayout.nLanes = some (g 94).toNat := by
   rw [hq.1]
@@ -163,18 +163,19 @@ end
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s bytes, its contract (with
 `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
-theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st2) ∨
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp st2) st := by
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st2) ∨
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp st2) st := by
   have hS8 : 8 ≤ S := by omega
   have hrs : c339.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cutsS2) (jt := jt) hp hA w339 ⟨trivial, trivial, rfl, trivial, trivial⟩ ?_
@@ -265,9 +266,12 @@ theorem c339_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     omega
 
 /-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/
-theorem c534_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : AtP rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp
+theorem c534_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st)
+    :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨
+        Stp
         st2) st := by
   have hrs : c534.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cutsS2) (jt := jt) hp hA w534 ⟨trivial, trivial, trivial⟩ ?_

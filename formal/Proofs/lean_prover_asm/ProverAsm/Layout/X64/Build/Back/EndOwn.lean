@@ -76,7 +76,7 @@ theorem end_start {t : Nat} (ht : t < 2)
       ⟨hf.1, fun _ _ ↦ rfl⟩
 
 /-- **`free` of the first of the build's own blocks.** -/
-theorem own_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem own_free (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     {y : BitVec 64 × Nat} {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG Q rt S σ0 T pool wp cell sc a cd tb m0
     fun _ ↦ y :: ys) g st)
@@ -146,7 +146,8 @@ theorem own_free (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
       exact Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)
 
 /-- **An edge** that drops an empty block. -/
-theorem own_edge (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {y : BitVec 64 × Nat}
+theorem own_edge (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {y : BitVec 64 × Nat}
     {ys : List (BitVec 64 × Nat)} (hA : AtT cd m0 A (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ y :: ys) g st)
     (hAr : A.rs = rsF)
     {lf : Leaf} {t : Tgt} (hna : t.na = []) (hnb : t.nb = []) (hstop : lf.stop = .at t.e.B.i) (hok : edgeT A limF t lf.S

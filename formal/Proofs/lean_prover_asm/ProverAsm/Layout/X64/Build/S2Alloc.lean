@@ -123,12 +123,12 @@ abbrev stepsLog (a : BuildArgs) : Nat := a.layout.taus.toList.getD opKeccak 0
 theorem stepsOf_eq (a : BuildArgs) : stepsOf a = 2 ^ stepsLog a := rfl
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **The `Layout`'s `taus[KECCAK]`** (ghost 49), the start's word. -/
-theorem start_taus (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
+theorem start_taus (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {g : Nat → BitVec 64} {d : MachineData} (hB : PB k it m0 g d) :
     g 49 = BitVec.ofNat 64 (stepsLog a) := by
   obtain ⟨-, -, -, -, hσ, -⟩ := hB
@@ -329,7 +329,7 @@ theorem ins_congr {a : BuildArgs} {g g' : Nat → BitVec 64} {j : Nat} (he : ∀
 /-! ## The steps -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
@@ -378,12 +378,12 @@ theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env
   exact ⟨hm.regs _ _ h.1, h.2⟩
 
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : AtP rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st2) ∨ Stp st2) st := by
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st2) ∨ Stp st2) st := by
   refine walkS2 hp hA w574_ok gx574 fun lf hl hf st1 hh => ?_
   rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
   · exact (stop_leafA (a := a) hp hA rfl hl hst (fun _ h => Bool.noConfusion h) hh).mono fun _ h => .inr h

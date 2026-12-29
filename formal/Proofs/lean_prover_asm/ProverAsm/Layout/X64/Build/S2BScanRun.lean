@@ -37,29 +37,30 @@ structure ScanWalks : Prop where
   wP : ∀ n, 1 ≤ n → n ≤ 210 → walkOkBG (cPush n) (tgtP n) (fP n) = true
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- The scan's end: the sort or the join. -/
-abbrev ScanEnd (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat)
+abbrev ScanEnd (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (m0 : MachineData)
     (a : BuildArgs) (st : MachineState) : Prop :=
-  (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) ∨
-    (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) ∨ Stp st
+  (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st) ∨
+    (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) ∨ Stp st
 
 /-- A cut's facts' bound on its index. -/
 theorem atB_X {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 A X g st) : ∃ σ, X g σ st.data := by
+    {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 A X g st) : ∃ σ, X g σ st.data := by
   obtain ⟨-, -, σ, -, -, hx⟩ := hA.p
   exact ⟨σ, hx⟩
 
 /-- **The scan after the first stacked placement**, from `cB m`. -/
-theorem scanB_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d m, 210 - m = d → 1 ≤ m → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      AtQ rt S σs T pool wp cell sc a k tb m0 (cB m) (XB σs m0 a m) g st →
-      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp rt S σs T pool wp cell tb sc m0 a) st := by
+      AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB m) (XB σs m0 a m) g st →
+      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -68,13 +69,15 @@ theorem scanB_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     have hm := hx.2.2.1
     refine (cB_step (Stp := Stp) hp h hS8 hSr hres (hW.wB m hm1 hm) (hW.wBR m hm1 hm) hA).bind fun st2 hs => ?_
     have next : ∀ {g : Nat → BitVec 64} {st : MachineState},
-        AtQ rt S σs T pool wp cell sc a k tb m0 (cB (m + 1)) (XB σs m0 a (m + 1)) g st →
-        Eventually (step1 Host.exe) (ScanEnd (k := k) Stp rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hB => by
+        AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB (m + 1)) (XB σs m0 a (m + 1)) g st →
+        Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hB =>
+            by
       obtain ⟨σ', hx'⟩ := atB_X hB
       exact ih (210 - (m + 1)) (by have := hx'.2.2.1; omega) (m + 1) rfl (by omega) hB
     have push : ∀ {g : Nat → BitVec 64} {st : MachineState},
-        AtQ rt S σs T pool wp cell sc a k tb m0 (cPush (m + 1)) (XP σs m0 a (m + 1)) g st →
-        Eventually (step1 Host.exe) (ScanEnd (k := k) Stp rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hP => by
+        AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush (m + 1)) (XP σs m0 a (m + 1)) g st →
+        Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hP =>
+            by
       obtain ⟨σ', hx'⟩ := atB_X hP
       have hm' := hx'.2.2.2.1
       exact (cPush_step (Stp := Stp) hp h hS8 (hW.wP (m + 1) (by omega) hm') hP).bind fun st3 hs3 =>
@@ -91,11 +94,12 @@ theorem scanB_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan before the first stacked placement**, from `cA n`. -/
-theorem scanA_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d n, 210 - n = d → ∀ {g : Nat → BitVec 64} {st : MachineState},
-      AtQ rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st →
-      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp rt S σs T pool wp cell tb sc m0 a) st := by
+      AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st →
+      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -119,11 +123,12 @@ theorem scanA_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb 
     · exact .done _ (.inr (.inr hst))
 
 /-- **The scan** from `c829P`: to the sort or the join, or a stop. -/
-theorem scan_run (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem scan_run (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
-    Eventually (step1 Host.exe) (ScanEnd (k := k) Stp rt S σs T pool wp cell tb sc m0 a) st :=
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
+    Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st :=
   (c829P_step (Stp := Stp) hp h hS8 hW.w829 hA).bind fun _ hs =>
     hs.elim (fun ⟨_, hA0⟩ => scanA_run hp h hS8 hSr hmal hres hW _ 0 rfl hA0) fun h => .done _ (.inr (.inr h))
 

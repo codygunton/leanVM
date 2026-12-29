@@ -83,7 +83,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S Sd : Nat} {σ0 : 
   {st : MachineState} {q p : BitVec 64}
 
 /-- The bytes that the job reads: they are ones that a job may use, off the site's own writes and off the window. -/
-theorem byte5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem byte5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0
     dS
     wins b l σ ba 0 g st.data)
@@ -154,7 +154,7 @@ theorem byte5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (h
     exact ⟨j1, offF j2, argc j3⟩
 
 /-- **The job's invariant** at the publication's start. -/
-theorem inv5 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem inv5 (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (hA : AtT cd m0 c2468 (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba 0) g st) (G : G5 wins ba w g)
     (hn0 : lenOf wins 4 ≠ 0)
@@ -279,7 +279,8 @@ theorem word_sub {c : BitVec 64} {n w : Nat} {t : Claim} (hq : wordsW [c] w n t 
   omega
 
 /-- **The job at D5's site.** -/
-theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPre rt S σ0 T pool wp
+theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc) (h : BuildPreAt .none rt S σ0 T
+    pool wp
     cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hd : DrainSpecMachine rt Sd cell sc.off) (hSd : 48 ≤ Sd)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
@@ -342,7 +343,7 @@ theorem job5 (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.cod
 
 /-- **The publication, the dispatch and the release**, to 2581 with all slots written. -/
 theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0
     κ
@@ -418,7 +419,7 @@ theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
 
 /-- **From the memory's fill (2382) to the end's start (2581)**, for every thread count. -/
 theorem d5_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
-    (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
+    (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :

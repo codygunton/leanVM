@@ -30,14 +30,15 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)}
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A byte a walk of the placements writes**: the frame's, `IN_TASK`'s, an allocated `Vec` buffer's, or one of the
 cut's extra dirty ranges'. -/
-theorem limB_cases (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st rel)
+theorem limB_cases (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hA : At2 k m0 8 Out H A P g st
+    rel)
     {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} (hb : VecBlks σs m0 true true g σ st.data) {q : BitVec 64}
@@ -63,7 +64,8 @@ theorem limB_cases (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **A byte of a block handed out along the fragment**, apart from the allocations' `Vec` buffers, across a walk of the placements: the same, or in
 the cut's extra dirty ranges. -/
-theorem block_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (hA : At2 k m0 8 Out H A P g st rel)
+theorem block_byte (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : At2 k m0 8 Out H A P g st rel)
     {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx)
     (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel) {σ : RtState} (hv : VecBlks σs m0 true true g σ st.data) {y : BitVec 64 × Nat}
     (hy : FreshB σs σ m0 y st.data) {q : BitVec 64} (hq : InRange y.1 y.2 q) (h98 : ¬ InRange (g 98) 864 q) (h99 : ¬ InRange (g 99) 648 q)
@@ -80,7 +82,7 @@ theorem block_byte (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
 
 /-- **The pairs across a walk of the placements** that writes none of their block's bytes among its extra dirty
 ranges. -/
-theorem pairsB_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem pairsB_walk (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} {dx : List (Nat × Nat × Nat)} (hAr : A.rs = rsB xs)
     (hAd : A.dirty = dirtyS2 true true ++ dx) (hg56 : g 56 = tb + addrOf inTaskDtpoffLabel)
     {σ : RtState} {ps : List (Nat × Placement)} (hx : X829 σs m0 a g σ st.data)
@@ -111,7 +113,7 @@ theorem pairsB_walk (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
 
 /-- **A region of a cut of the placements up to the allocations'**, `g'` the source's below `165`: the start's bytes, or one of the `Vec`s'
 buffers, apart from a block `y` apart from those. -/
-theorem regLo (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem regLo (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)

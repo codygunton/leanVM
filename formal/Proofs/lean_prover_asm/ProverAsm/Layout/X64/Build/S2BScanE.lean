@@ -46,7 +46,7 @@ theorem twoC_eval {env : Env} : twoC.eval env = !decide ((env.vars 168).toNat < 
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
@@ -59,16 +59,16 @@ theorem cSort_aliases : cSort.aliases = aliasD ++ [] := rfl
 
 /-- **The scan's head after the first stacked placement** (`cB n`): placement `n` `None`, to `cB (n + 1)`; past the
 last, to the sort or the join. -/
-theorem cB_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cB_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) {n : Nat}
     (hw : walkOkBG (cB n) (tgtB n) (fB n) = true) (hwR : walkB (cB n) fBR = true) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) :
+    {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cPush (n + 1)) (XP σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st2) ∨
-      (∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB (n + 1)) (XB σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush (n + 1)) (XP σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv (n + 1)) (XRv σs m0 a (n + 1)) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cSort (XSort σs m0 a) g st2) ∨
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XB σs m0 a n g σ st.data → BlksB σs m0 ((cB n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1

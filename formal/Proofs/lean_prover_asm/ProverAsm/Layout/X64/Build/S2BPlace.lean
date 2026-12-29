@@ -84,7 +84,7 @@ theorem X919.congr {σs : RtState} {m0 : MachineData} {a : BuildArgs}
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat}
+variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- `.LCPI325_1`'s place at a cut that has it as region `rD + 2` at its label. -/
@@ -99,7 +99,7 @@ theorem g165_of {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 6
 
 /-- **A region of a cut of the windows below `rD + 3`**, `g'` the source's below `166` with `.LCPI325_1` at 165:
 the start's bytes, or one of the `Vec`s' buffers, apart from a block `y` apart from those. -/
-theorem hregLo (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem hregLo (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel) {xs : List (Nat × Nat)} (hAr : A.rs = rsB xs) (hAl : A.labels = labs1)
@@ -157,9 +157,10 @@ theorem X907.pairsB {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx
 
 /-- **The windows' last turn to the placement loop** (`cWinV 12` to `cL2`, pair `0`), with pairs: windows `192` to
 `209` the empty slice, so all `210` `initW`; the first pair region `rD + 4`, inside the pairs' block. -/
-theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
+theorem cWinV12_cL2 (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {g : Nat → BitVec 64}
     {st st1 : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
     (hm : Match ((cWinV 12).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cWinV 12).envAt k g st.data) lf.conds)
     (hl : leafOkB (cWinV 12) (tgtWinV 12) (limS2 (cWinV 12)) lf = true)
     (hpc : Stop.Ok ((cWinV 12).envAt k g st.data) k st1 lf.stop)
@@ -168,7 +169,7 @@ theorem cWinV12_cL2 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
       [(176, .var 166), (177, sortEndS), (179, .var 95), (180, .var 94), (178, .lit 0)] (rD + 4) = true)
     (hC : hasC lf.conds [(zeroC 168, false)] = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a 0) g st2) st1 := by
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a 0) g st2) st1 := by
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := cL2 }) rfl hl hE (by decide)
   rw [hs] at hpc
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ0, hr0, hbuf, hx0⟩ := id hA.p
@@ -261,9 +262,10 @@ theorem c1038_aliases : c1038.aliases = aliasD ++ [] := rfl
 
 /-- **The windows' last turn to the placements' end** (`cWinV 12` to `c1038`), with no pairs and no pairs' block:
 the windows `initW`. -/
-theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
+theorem cWinV12_end (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {g : Nat → BitVec 64}
     {st st1 : MachineState}
-    (hA : AtQ rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st) {lf : Leaf}
     (hm : Match ((cWinV 12).envAt k g st.data) lf.S st1.data) (hc : CondsOk ((cWinV 12).envAt k g st.data) lf.conds)
     (hl : leafOkB (cWinV 12) (tgtWinV 12) (limS2 (cWinV 12)) lf = true)
     (hpc : Stop.Ok ((cWinV 12).envAt k g st.data) k st1 lf.stop)
@@ -271,7 +273,7 @@ theorem cWinV12_end (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hE : edgeTo (cWinV 12) (tgtWinV 12) lf 1038 [(182, .var 95), (183, .var 94)] (rD + 4) = true)
     (hC : hasC lf.conds [(plCap0, true), (zeroC 168, true)] = true) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st1 := by
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st1 := by
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ0, hr0, hbuf, hx0⟩ := id hA.p
   set env := (cWinV 12).envAt k g st.data
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := c1038, call := some "free" }) rfl hl hE (by decide)

@@ -190,10 +190,10 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt : Runtime} {S : Nat} {σ0 σ σ
   {wins : Array Win} {g : Nat → BitVec 64} {st : MachineState} {q : BitVec 64}
 
 /-- **Each block of the witness has a byte**: the memory has a cell, so `g_powers`' span is not zero. -/
-theorem blocks_pos (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hmem : 0 < a.mem.len)
+theorem blocks_pos (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hmem : 0 < a.mem.len)
     {it : BitVec 64} (hB : PB cd it m0 g d) {n : Nat} (hq : 0 < b.q.size) (hs : SameLen (bufs0 n (stepsOf a)) b) :
     ∀ x ∈ blocksE g ba b, 0 < x.2 := by
-  have hspan : 0 < a.run.span := Nat.lt_of_le_of_lt (Nat.zero_le _) (BuildPre.counts h 0 hmem)
+  have hspan : 0 < a.run.span := Nat.lt_of_le_of_lt (Nat.zero_le _) (BuildPreAt.counts h 0 hmem)
   have hst : 0 < stepsOf a := Nat.two_pow_pos _
   obtain ⟨h1, h2, h3⟩ := hs
   intro x hx
@@ -225,7 +225,7 @@ theorem blocks_pos (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
     omega
 
 /-- **The padding block's lanes at S4's start**: none, or a block of S4's own. -/
-theorem padV_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {L : Nat}
+theorem padV_of (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) {L : Nat}
     (hp : Pad3 σ0 T sc m0 a L g σ ba b d) (hbl : blocksE g ba bP = blocksE g ba b)
     (hl : ∀ x ∈ σ.live, (∀ i < T, x ≠ lineBlock (sc.lines i)) → x ∈ σ1.live ∧ ∀ i < T, x ≠ lineBlock (l1 i)) :
     PadV σ0 T sc m0 l1 ba bP σ1 g st.data := by
@@ -256,7 +256,7 @@ theorem padV_of (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) 
     exact H.apart _ hx _ hin hin
 
 /-- **From D3's end to S4's first cut**, or a stop. -/
-theorem start_at {Stp : MachineState → Prop} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem start_at {Stp : MachineState → Prop} (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hmem : 0 < a.mem.len)
     (hx : At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
     Stp st ∨ ∃ g, AtT cd m0 c2009 (PS4 Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st := by

@@ -248,7 +248,8 @@ theorem C5.start (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b
   ⟨fun _ _ ↦ rfl, C.base.base.1, C.past, fun _ _ _ _ _ ↦ rfl, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **Across writes** of the frame, of `IN_TASK` and of slots from `m` on. -/
-theorem I5.move (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) (C : C5 Q rt S σ0 T pool wp
+theorem I5.move (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (C : C5 Q rt S σ0 T pool wp
     cell sc a cd tb m0 κ g0 dS wins
     b l σ ba)
     (I : I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba m g d) (hm : m ≤ lenOf wins 4) (he : ∀ j < 264, g' j =
@@ -335,7 +336,8 @@ theorem C5.done (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b 
       hs hw
 
 /-- `bytecode_count` in memory: its buffer and length in the execution, its words, off the frame and `IN_TASK`. -/
-theorem bc_words (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) {l' : Nat → BitVec 64 ×
+theorem bc_words (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    {l' : Nat → BitVec 64 ×
     Nat} {σ' : RtState}
     {fr : List (BitVec 64 × Nat)} (f1 : ∀ b ∈ fr, b ∈ a.taken)
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l' fr (fun _ ↦ False) σ' d) :

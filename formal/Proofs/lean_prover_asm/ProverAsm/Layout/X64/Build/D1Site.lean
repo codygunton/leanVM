@@ -566,7 +566,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     rwa [hrdi] at hw3
 
 /-- What `BuildPre` says of the trampoline's constant: its bytes are data memory and none of the runtime's; its value; its alignment. -/
-theorem const_facts (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
+theorem const_facts (hpre : BuildPreAt .none rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
     (∀ q, InRange (addrOf gPowersConst) 16 q → (m0.dmem.get? q).isSome) ∧ (∀ q, InRange (addrOf gPowersConst) 16 q → ¬ σ.own q) ∧
       WordAt m0.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hw, hal, -, -, -, -, -, -, -, -, hro, -⟩ := hpre
@@ -576,13 +576,14 @@ theorem const_facts (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc 
   rwa [BarFix.at_off] at this
 
 /-- The job's vtable holds the trampoline. -/
-theorem vtable_word (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
+theorem vtable_word (hpre : BuildPreAt .none rt S σ T pool wp cell tb sc proveBuildLoc a m0) :
     VtableSlotAt m0.dmem (addrOf gPowersVtableLabel) vtableCall (Kraken.label! gPowersTrampoline) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hv, -⟩ := hpre
   exact hv (gPowersVtableLabel, gPowersTrampoline) List.mem_cons_self
 
 /-- **The trampoline's constant is in its place**, one of the start's read-only regions. -/
-theorem constOff (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) : ConstOff S σ T pool wp cell sc a.taken m0 := by
+theorem constOff (h : BuildPreAt .none rt S σ T pool wp cell tb sc proveBuildLoc a m0) : ConstOff S σ T pool wp cell sc
+    a.taken m0 := by
   have hr : (addrOf gPowersConst, 16) ∈ ProverAsm.Statement.vtableRegions buildVtables ++
       ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod :=
     List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -592,7 +593,7 @@ theorem constOff (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) 
 
 /-- **`g_powers`' dispatch**, from the store that opens it (259) to the locks' release (292), from the build's entry facts. -/
 theorem d1_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
-    (hpre : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
+    (hpre : BuildPreAt .none rt S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
     Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
