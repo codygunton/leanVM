@@ -334,8 +334,7 @@ end
 
 /-- `core::ptr::drop_glue::<core::array::iter::IntoIter<Option<verifier::layout::Form>, 3>>`. -/
 def intoIterDropLabel : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtB4_5array4iter8IntoIterINtNtB4_6option6OptionNtNtCs2L9M1WNSt1a_8verifier6layout4FormEKj3_EEB1v_
-        "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtB4_5array4iter8IntoIterINtNtB4_6option6OptionNtNtCs2L9M1WNSt1a_8verifier6layout4FormEKj3_EEB1v_"
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtNtB4_5array4iter8IntoIterINtNtB4_6option6OptionNtNtCs2L9M1WNSt1a_8verifier6layout4FormEKj3_EEB1v_"
 
 /-- The glue's frame below the return address: six pushes and 24 bytes of locals. -/
 def intoIterDropFrame : Nat := 72

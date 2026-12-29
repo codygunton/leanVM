@@ -20,8 +20,7 @@ set_option Elab.async false
 
 /-- The inner function. -/
 def innerLabel : Label :=
-  "_RNvXs_NtNtNtCskADBYZwJmSU_4core4iter8adapters5chainINtB4_5ChainIBO_INtNtB6_3map3MapINtNtNtBa_5slice4iter4IterReENCNvNtCs2L9M1WNSt1a_8verifier6layout14keccak_columnss0_0EIB14_INtNtNtBa_3ops5range5RangejENCNCB1O_00EEIB14_B2M_NCB1O_s1_0EENtNtNtB8_6traits8iterator8Iterator9size_hintB1S_
-        "_RNvXs_NtNtNtCskADBYZwJmSU_4core4iter8adapters5chainINtB4_5ChainIBO_INtNtB6_3map3MapINtNtNtBa_5slice4iter4IterReENCNvNtCs2L9M1WNSt1a_8verifier6layout14keccak_columnss0_0EIB14_INtNtNtBa_3ops5range5RangejENCNCB1O_00EEIB14_B2M_NCB1O_s1_0EENtNtNtB8_6traits8iterator8Iterator9size_hintB1S_"
+  "_RNvXs_NtNtNtCskADBYZwJmSU_4core4iter8adapters5chainINtB4_5ChainIBO_INtNtB6_3map3MapINtNtNtBa_5slice4iter4IterReENCNvNtCs2L9M1WNSt1a_8verifier6layout14keccak_columnss0_0EIB14_INtNtNtBa_3ops5range5RangejENCNCB1O_00EEIB14_B2M_NCB1O_s1_0EENtNtNtB8_6traits8iterator8Iterator9size_hintB1S_"
 
 /-- The inner chain's ten words. -/
 def innerW (p q : Nat) : List Nat := [1, p, 2, 0, 25, q, q + 288, 1, 0, 36]
