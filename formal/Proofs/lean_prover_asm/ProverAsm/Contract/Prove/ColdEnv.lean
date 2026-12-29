@@ -167,7 +167,7 @@ theorem untie {P G : MachineState → Prop} {s e : MachineState} (hr : Runs Host
 theorem Cx.Started.stops {c : Cx} (G : MachineState → Prop) {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64}
     {sc : Scratches}
     {a1 : BuildArgs} {m1 : MachineData} (h : c.Started rt₀ σ1 T p wp sc a1 m1) :
-    { c with Stp := G }.Started rt₀ σ1 T p wp sc a1 m1 := ⟨h.regs, h.ret, h.off, h.args, h.pre⟩
+    { c with Stp := G }.Started rt₀ σ1 T p wp sc a1 m1 := ⟨h.regs, h.ret, h.off, h.args, h.pre, h.main, h.count, h.kept⟩
 
 /-- **The nested cuts with the stops of this run**, from those with the tied stops. -/
 theorem Cx.nest_untie {c : Cx} {G : MachineState → Prop} {s : MachineState}
@@ -176,7 +176,8 @@ theorem Cx.nest_untie {c : Cx} {G : MachineState → Prop} {s : MachineState}
   unfold Cx.Nest Cx.Tail Cx.Last at h
   rw [hS] at h
   exact (untie (.refl s) h).mono fun cut ⟨hx, hr⟩ ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1,
-    h2.imp_right fun ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, St, W⟩ ↦ ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, St.stops G, W⟩,
+    h2.imp_right fun ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, St, W⟩ ↦
+      ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, St.stops G, W⟩,
     (untie hr h3).mono fun st ⟨hy, hr2⟩ ↦ hy.imp_right fun ⟨p1, p2, p3⟩ ↦ ⟨p1, p2, (untie hr2 p3).mono fun _ hz ↦
       hz.1.imp_right fun ⟨q1, y1, y2, y3, y4, y5, y6, y7, y8, St, q2⟩ ↦ ⟨q1, y1, y2, y3, y4, y5, y6, y7, y8,
           St.stops G, q2⟩⟩⟩
@@ -242,7 +243,7 @@ theorem coldCx_env (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     fills := fun T p wp' sc ho ↦ C.fills hcode.main hfc _ _ T p wp' sc ho }
 
 /-- **The contracts before 1038**, for the prover's build. -/
-theorem coldCx_head (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
+theorem coldCx_head (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hd : σ.tls 0 = tb)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hcs : Callees1856 kr kf kb kl kn) :
     (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Head
         (max Sr ProverAsm.Statement.Keccak.linearStack + 1400) 13696 := by
@@ -252,6 +253,7 @@ theorem coldCx_head (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
   have hle1 : Sr ≤ max Sr ProverAsm.Statement.Keccak.linearStack := by omega
   exact {
     ss := by show 13696 + 8 ≤ S; omega
+    dispatcher := hd
     malloc := (malloc_hole C.malloc).up hle
     tls := (tls_get_addr_hole C.tls).up hle
     plt := C.plt
@@ -297,11 +299,11 @@ theorem coldCx_run (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
         (buildReads proveBuildLoc m))
     (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (hd : σ.tls 0 = tb) (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) :
     Eventually (step1 Host.exe) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.Nest ⟨m, Host.addrOf (cd + 118)⟩ :=
-  Cx.nest_untie rfl ((coldCx_env F hL hspan hl hreads hi hc hn C hcode hfc hcs).run (coldCx_head C hpA hcs)
+  Cx.nest_untie rfl ((coldCx_env F hL hspan hl hreads hi hc hn C hcode hfc hcs).run (coldCx_head C hd hpA hcs)
     (coldCx_fills C hfc))
 
 end

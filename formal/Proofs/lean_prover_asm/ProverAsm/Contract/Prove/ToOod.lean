@@ -68,7 +68,7 @@ theorem prove_execution_to_ood_warm (hP : CodePlaced commitCode)
   obtain ⟨-, -, hprog, -, -, -, -, hpi, hρ, h1, h4, hobj⟩ := h.1.1
   refine prove_execution_to_ood (C := C) hP W hT hla hp hp2 hdk hSf hfree hlo (headRepr_run Block) hbuild
     ⟨hargs_of_run W hP0 hla hT hb hbl h hL hC hrun, fun d σ1 m1 a σ2 lines' m2 h1' hk hB hE hH hh ↦
-      at2656_of_build (by omega) W.image W.tbs hc hw h1' hk hB hE hH hh hprog hpi
+      at2656_of_build (by omega) W.image W.tbs hc hw h1' hk (buildPre_iff.1 hB).1 hE hH hh hprog hpi
         (fun r hr ↦ ⟨(hM r hr).1, ?_⟩) (hρ ▸ ⟨h1, h4⟩)⟩ hR hSw hS hbc h hL hM
   simp only [lateObjs, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl

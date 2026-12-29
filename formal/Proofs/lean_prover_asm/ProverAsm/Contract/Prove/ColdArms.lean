@@ -88,7 +88,7 @@ theorem Cx.Env.nest1856 {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitV
   have hcl := E.claim
   have hbu := E.budget
   obtain ⟨σw, W⟩ := state_window St.pre hL (by omega) hP hpl hA
-  exact .inr ⟨hA.pc, .inr ⟨rt₀, σ1, T, p, wp, sc, _, m1, σw, St, W⟩,
+  exact .inr ⟨hA.pc, .inr ⟨rt₀, σ1, T, p, wp, sc, _, m1, σw, St, hL, W⟩,
     (nested_run (Stp := c.Stp) (S2 := S2) (Sm := Sm) E.code.main E.code.run E.code.lanes E.code.linear E.code.counters
         E.code.memory St.pre hL
       (St.off.symm ▸ E.drain) hbu hcl E.job E.drainS E.sr E.sm E.linear (ht.symm ▸ E.lone) E.free E.memcpy E.memcpyM
@@ -140,10 +140,12 @@ theorem Cx.Env.arm1069 : c.Arm1069 := by
   have hsi := E.si
   have hcl := E.claim
   have hbu := E.budget
-  obtain ⟨m1, N, W, -⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (hT.p.past.toPast h) En hn (by omega)
+  obtain ⟨m1, N, W, K⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (hT.p.past.toPast h) En hn (by omega)
       hsi
   exact (D2.d2_warm E.code.main E.code.padTail N rfl hT h0 hpc E.drain (by omega) E.drainS).bind fun s1 h1 ↦
-    E.nest1552 ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre⟩ E.held W.tbs W.placed W.places h1
+    E.nest1552 ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
+        ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
+          fun _ ↦ W.line_live rfl, W, K⟩⟩ E.held W.tbs W.placed W.places h1
 
 /-- **From 1856 with no pool to 2009**: the steps' lanes written, still with no pool, or with the one that D3 set up;
 or a stop. -/
@@ -168,14 +170,16 @@ theorem Cx.Env.run1856 {s : MachineState} (hs : c.Cold1856 s) : Eventually (step
       ⟨h1, h2, .inl ⟨g, hQ, J⟩⟩)
   · exact .done _ (.inl he)
   · obtain ⟨-, hn, perf, eff, hTT, H, P, -⟩ := hT
-    obtain ⟨m1, N, W, -⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (P.toPast h) En hn (by omega) hsi
+    obtain ⟨m1, N, W, K⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (P.toPast h) En hn (by omega) hsi
     refine (D3.d3_warm E.code.main E.code.run E.code.lanes E.code.linear N rfl h E.held F hTT H hpc E.drain E.budget
         E.claim E.job
       E.linear).mono fun st hx ↦ ?_
     rcases hx with hx | ⟨s1, J⟩
     · exact .inl (StopOk.fail (a := c.a0) _ hx)
     exact (lanes_at (Stp := c.Stp) N.pre E.held (by omega) hmem hW (.inr ⟨g, s1, hQ, J⟩)).imp_right fun ⟨h1, h2⟩ ↦
-      ⟨h1, h2, .inr ⟨_, _, _, _, _, _, _, m1, g, s1, ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre⟩, E.held, hQ,
+      ⟨h1, h2, .inr ⟨_, _, _, _, _, _, _, m1, g, s1, ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
+        ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
+          fun _ ↦ W.line_live rfl, W, K⟩⟩, E.held, hQ,
           J⟩⟩
 
 /-- **The arm from 1856**, with the window there. -/

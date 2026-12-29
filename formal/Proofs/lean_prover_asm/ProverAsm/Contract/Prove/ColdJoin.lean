@@ -64,6 +64,12 @@ structure Started (rt₀ : Runtime) (σ1 : RtState) (T : Nat) (p wp : BitVec 64)
   off : sc.off = c.off
   args : ∃ i, a1 = { c.a with inputs := i } ∨ a1 = { c.a.freeLanes with inputs := i }
   pre : BuildPreAt none rt₀ c.S σ1 T p wp c.cell c.tb sc proveBuildLoc a1 m1
+  main : σ1.tls 0 = c.tb
+  count : T = c.n
+  kept : ∃ a2 gone, (a2 = c.a ∨ a2 = c.a.freeLanes) ∧ (∃ i, a1 = { a2 with inputs := i }) ∧
+    (∀ b ∈ gone, b = lineBlock c.line ∨ b ∈ c.a.taken) ∧ (a2 = c.a → ∀ b ∈ gone, 0 < b.2 → b ∈ σ1.live) ∧
+    WarmStart rt₀ c.S σ1 c.tb c.off c.prog c.img c.steps a2 T p wp sc m1 ∧
+    StartKept c.S c.σ0 c.tb c.cell gone a2 c.m0 σ1 T p wp sc m1
 
 /-- **2656**: the build's result, from a start with a pool. -/
 def Ended (cut stop : MachineData) : Prop :=
@@ -76,8 +82,8 @@ def coldWin (cut : MachineData) : Prop := ∃ σw, ColdWindow c.rt c.S c.σ0 σw
 
 /-- **1856**: the window with no pool, or from a start with a pool. -/
 def Window (cut : MachineData) : Prop :=
-  c.coldWin cut ∨ ∃ rt₀ σ1 T p wp sc a1 m1 σw, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ StateWindow c.rt c.S σ1 σw T p wp
-      c.cell c.tb sc a1 m1 cut
+  c.coldWin cut ∨ ∃ rt₀ σ1 T p wp sc a1 m1 σw, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ a1.LanesHeld ∧
+    StateWindow c.rt c.S σ1 σw T p wp c.cell c.tb sc a1 m1 cut
 
 def Last (cut : MachineData) (stop : MachineState) : Prop :=
   c.Stp stop ∨ (stop.pc = Host.addrOf (c.cd + 2656) ∧ c.Ended cut stop.data)
@@ -150,7 +156,8 @@ def OneArm : Prop := c.n < 2 → Eventually (step1 Host.exe) c.Nest ⟨c.m0, Hos
 
 /-- What `cold_1038` concludes. -/
 def First (e : MachineState) : Prop :=
-  (c.Cold1038 e ∨ 2 ≤ c.n ∧ MovedAt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a c.n c.line c.m0 fun σ1 p wp sc m1 ↦
+  (c.Cold1038 e ∨ 2 ≤ c.n ∧ MovedAt c.S c.σ0 [lineBlock c.line] c.tb c.off c.prog c.img c.steps c.a c.n c.line c.m0
+      fun σ1 p wp sc m1 ↦
     ∃ g, AtB c.cd σ1 c.n sc (onFoot c.a m1) c.it m1 c1038 (PE c.rt c.S σ1 c.n p wp c.cell sc
         (onFoot c.a m1) c.cd c.tb c.it m1) g e) ∨ c.Stp e
 
@@ -162,13 +169,25 @@ public section
 
 variable [Host] {c : Cx}
 
-theorem Cx.warm1038 (hL : c.a.LanesHeld) {s : MachineState} (h : MovedAt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a
-    c.n
+/-- The dispatcher's line of a start with a pool is live. -/
+theorem WarmStart.line_live {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {prog : LeanIsaProgram}
+    {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat} {p wp : BitVec 64} {sc : Scratches}
+    {m : MachineData} (W : WarmStart rt S σ tb off prog img steps a T p wp sc m) {line : BitVec 64 × Nat}
+    (h : sc.lines 0 = line) : ∀ b ∈ [lineBlock line], 0 < b.2 → b ∈ σ.live := fun b hb h0 ↦ by
+  obtain rfl := List.mem_singleton.mp hb
+  subst h
+  exact (W.ready.tls 0 W.ready.pos).2.1 (Nat.pos_of_ne_zero fun h ↦ by simp [lineBlock, h] at h0)
+
+theorem Cx.warm1038 (hL : c.a.LanesHeld) {s : MachineState} (h : MovedAt c.S c.σ0 [lineBlock c.line] c.tb c.off
+    c.prog c.img c.steps c.a c.n
     c.line c.m0 fun σ1 p wp sc m1 ↦
     ∃ g, AtB c.cd σ1 c.n sc (onFoot c.a m1) c.it m1 c1038 (PE c.rt c.S σ1 c.n p wp c.cell sc
         (onFoot c.a m1) c.cd c.tb c.it m1) g s) : c.Warm1038 s := by
-  obtain ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, -, W, g, hA⟩ := h
-  exact ⟨rt₀, σ1, c.n, p, wp, sc, onFoot c.a m1, m1, g, ⟨e2, e3, by rw [e1]; rfl, ⟨_, .inl rfl⟩, W.buildPre⟩, hL,
+  obtain ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, g, hA⟩ := h
+  exact ⟨rt₀, σ1, c.n, p, wp, sc, onFoot c.a m1, m1, g, ⟨e2, e3, by rw [e1]; rfl, ⟨_, .inl rfl⟩, W.buildPre,
+      by rw [← W.tbs, e1]; rfl, rfl,
+      ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
+        fun _ ↦ W.line_live (by rw [e1]; rfl), W, K⟩⟩, hL,
       W.tbs, W.placed, W.places, hA⟩
 
 /-- **118 to 2656 with no pool at 118**, from the run to 1038 (`cold_1038`) and the arms. -/

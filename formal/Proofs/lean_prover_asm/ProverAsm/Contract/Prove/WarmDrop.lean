@@ -391,7 +391,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.drop {prog : LeanIsaPro
       rw [e]
       exact drop_frame E t Z h1 (by omega)
     state := hL
-    threads := E.threads.trans Z.threads
+    main := (congrFun Z.threads.1 0).trans E.main
     places := fun hT ↦ PoolPlaces.of_dispatchRt (σ0 := lend σ' bs)
       ⟨(E.places hT).start, (E.places hT).lines, (E.places hT).cells⟩ hT (liveApart_lend hla t.lend.live)
       (poolReady_lend H.ready hla t.lend) hD fun q hq ↦ (hbs q hq).elim

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.ColdEnd
 public import ProverAsm.Layout.X64.Build.S2Cold
+import ProverAsm.Contract.Prove.ImageHere
 import ProverAsm.Heavy
 
 /-!
@@ -24,9 +25,11 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The contracts before 1038**: the allocator, `__tls_get_addr`, `reserve` and the sort. -/
+/-- **The dispatcher's block, and the contracts before 1038**: the allocator, `__tls_get_addr`, `reserve` and the sort.
+-/
 structure Cx.Head [Host] (c : Cx) (Sr Ss : Nat) : Prop where
   ss : Ss + 8 ≤ c.S
+  dispatcher : c.σ0.tls 0 = c.tb
   malloc : MallocSpec c.rt Sr
   tls : TlsGetAddrSpec c.rt Sr c.tb
   plt : PltJmp "__tls_get_addr"
@@ -66,6 +69,48 @@ theorem WarmStartAt.one {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64}
         R.noPanic⟩, R.cellsGot,
       fun h ↦ absurd h n2, fun h ↦ absurd h n2⟩ }
 
+/-- **The start with one thread keeps itself.** -/
+theorem StartKept.refl {rt : Runtime} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {prog : LeanIsaProgram}
+    {κ : Nat} {img : MemoryImage κ}
+    {steps : Array Step} {a : BuildArgs} {pool wp : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
+    (F : WarmStartAt (some 1) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m) :
+    StartKept S σ tb (tb + addrOf workerIdDtpoffLabel) [lineBlock line] a m σ 1 pool wp (coldScratch tb off line) m :=
+        by
+  have G := F.gone_line
+  have regs : ∀ {q}, InRegions ((coldScratch tb off line).regions 1) q →
+      InRange (Obj.at tb (.cell (scratchDtpoffLabel, scratchCellBytes))).1 scratchCellBytes q ∨
+          InRange (lineBlock line).1 (lineBlock line).2 q := by
+    rintro q ⟨r, hr, hq⟩
+    obtain ⟨i, -, hr⟩ := List.mem_flatMap.mp hr
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact .inl (by rw [← scratchCell_obj F.loader.scratch]; exact hq)
+    · obtain rfl := List.mem_singleton.mp hr
+      exact .inr hq
+  exact {
+    goneLive := G.live
+    goneCaller := G.caller
+    goneTables := G.tables
+    same := fun _ _ ↦ rfl
+    tables := fun _ _ ↦ rfl
+    live := fun _ hb _ ↦ hb
+    own := fun _ hq ↦ .inl hq
+    caller := rfl
+    trace := rfl
+    fresh := fun _ hb ↦ .inl hb
+    fixed := fun q ⟨r, hr, hq⟩ ↦ ⟨rfl, fun hx ↦ by
+      obtain ⟨o, ho, -, hin⟩ := shared_one hx
+      exact obj_fixed F.link (setupObj_in setup_sub_proveAll ho) hr hq hin, fun hx ↦ by
+      rcases regs hx with hx | hx
+      · exact obj_fixed F.link (setupObj_in setup_sub_proveAll scratch_obj) hr hq hx
+      · obtain ⟨-, h⟩ := F.image r (fixed_region hr)
+        exact (h q hq).2 _ (G.live _ (List.mem_singleton_self _) (Nat.lt_of_le_of_lt (Nat.zero_le _) hx)) hx⟩
+    off := fun q hq ↦ ⟨fun hx ↦ by
+      obtain ⟨o, ho, -, hin⟩ := shared_one hx
+      exact hq.image ⟨_, Obj.region (setupObj_in setup_sub_prove ho), hin⟩, fun hx ↦ by
+      rcases regs hx with hx | hx
+      · exact hq.image ⟨_, Obj.region (setupObj_in setup_sub_prove scratch_obj), hx⟩
+      · exact hq.gone ⟨_, List.mem_singleton_self _, hx⟩⟩ }
+
 variable (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (H : c.Head Sr Ss)
 include E H
 
@@ -95,7 +140,9 @@ theorem Cx.Env.oneArm : c.OneArm := fun hn ↦ by
       omega) E.drainS (by omega) H.alloc E.free
     H.reserve H.sort).bind fun s hs ↦ ?_
   rcases hs with ⟨g, hA⟩ | hs
-  · exact E.movedArm s ⟨_, _, _, _, _, _, _, c.m0, g, ⟨rfl, rfl, rfl, ⟨_, .inl rfl⟩, W.buildPre⟩, E.held, W.tbs,
+  · exact E.movedArm s ⟨_, _, _, _, _, _, _, c.m0, g, ⟨rfl, rfl, rfl, ⟨_, .inl rfl⟩, W.buildPre, H.dispatcher, h1.symm,
+      ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb),
+        fun _ ↦ F.gone_line.live, W, StartKept.refl F⟩⟩, E.held, W.tbs,
       W.placed, W.places, hA⟩
   · exact .done _ (.inl hs)
 

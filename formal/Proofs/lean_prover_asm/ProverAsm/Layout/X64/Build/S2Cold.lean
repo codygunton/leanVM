@@ -50,7 +50,7 @@ theorem cold_1038 {Gs : MachineState → Prop} [∀ m, StopOk Stp (onFoot a m)] 
         ((∃ g, AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 c1038
         (PEAt (some n) rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line) (onFoot a m0) k tb
           (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
-      2 ≤ n ∧ MovedAt S σ0 tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
+      2 ≤ n ∧ MovedAt S σ0 [lineBlock line] tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
           ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c1038
         (PE rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g
             e) ∨ Stp e)

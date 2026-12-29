@@ -44,7 +44,7 @@ theorem CommitSizes.window [Kraken.Labels] {msg : List K} {m : MachineData} (h :
   exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.mul_le_mul h3 h2)) (by decide)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {S T : Nat} {σe σ σ1 σ2 : RtState}
+variable [Kraken.Labels] {rt rt₀ : Runtime} {H : HoldSet} {S T : Nat} {σe σ σ1 σ2 : RtState}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {me mx d m1 m2 : MachineData} {o n unit : Nat}
   {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
   {q : BitVec 64}
@@ -63,7 +63,7 @@ theorem lines_off (hP : PoolReady σ1 T pool wp cell sc m1.dmem) (hq : ∀ b ∈
 /-- **A quiet byte over the build**: data memory at 118 in no heap block, off the stack, not held and not in the
 frame's regions. It is as it was, none of the runtime's and in no live block. -/
 theorem At118.quiet (h : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1)
-    (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) (hm : (m1.dmem.get? q).isSome)
     (ho : OffHeap σ1 q) (hs : ¬ scratch m1 S q) (hF : ¬ H.F q) (hfr : ¬ InRegions (proveBuildLoc.frame m1) q) :
     m2.dmem.get? q = m1.dmem.get? q ∧ OffHeap σ2 q := by
@@ -143,7 +143,7 @@ def ArgsKnown (H : HoldSet) (d : MachineData) (σ1 : RtState) (m1 : MachineData)
 
 /-- **The layout's placements at the build's end**: the build moves the layout's 208 bytes into the `Witness` and
 leaves the placements' block live. -/
-theorem placements_of_build (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+theorem placements_of_build (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) (hl : layoutVec m1 ∈ σ1.live)
     (hn : layoutVec m1 ∉ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)) :
     ∃ p len, PlacementsAt S σ2 (traceBlocks m2.dmem (frameAt m2 536)) p len m2 := by
@@ -228,7 +228,7 @@ theorem stack_split {m : MachineData} {q : BitVec 64}
 theorem at2656_of_build (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
     (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h1 : At118 rt H me S σ T pool wp cell tb sc mx d σ1 m1) (hk : ArgsKnown H d σ1 m1 a)
-    (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {x : PublicInput}

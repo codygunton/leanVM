@@ -63,7 +63,7 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   regs : RegsAt proveBuildLoc.regs m m'
   slots : SlotsAt (proveBuildLoc.slots m) m'.dmem
   state : LateState rt (imageM m) S σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList Q.1.toNat m'
-  threads : SameThreads σ σ'
+  main : σ'.tls 0 = σ.tls 0
   places : 2 ≤ T → PoolPlaces σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc m'.dmem
   placed : PoolPlaced σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc m'.dmem
   file : FileAt proveImageAll m'.dmem
@@ -158,10 +158,10 @@ theorem SeedIn.isSome [Kraken.Labels] {S T : Nat} {σ : RtState} {pool wp : BitV
     exact Option.isSome_iff_exists.mpr ⟨_, hs.pi i ((piBytes_len pi).symm ▸ hi)⟩
 
 namespace WarmStart
-variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {tlsOff : Nat} {prog : LeanIsaProgram}
+variable [Host] {rt rt₀ : Runtime} {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {tlsOff : Nat} {prog : LeanIsaProgram}
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {m m' : MachineData} {q : BitVec 64} {lines : Nat → BitVec 64 × Nat}
-variable (F : WarmStart rt S σ tb tlsOff prog img steps a T pool wp sc m)
+variable (F : WarmStart rt₀ S σ tb tlsOff prog img steps a T pool wp sc m)
 include F
 
 local notation "cell" => tb + addrOf workerIdDtpoffLabel
@@ -417,7 +417,7 @@ theorem endAt (hE : BuildEnd rt S σ σ' T pool wp cell tb sc lines (onFoot a m)
     regs := hregs
     slots := hslots
     state := hL
-    threads := hD.2.2.2.2.2.2.2
+    main := congrFun hD.2.2.2.2.2.2.2.1 0
     places := fun hT ↦ (F.places hT).of_dispatchRt hT F.runtime.2.2.1 F.ready hD fun q ⟨b, hb, hx⟩ ↦
       have h := F.offPool b (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_right _
         (List.mem_append_left _ hb)))) q hx

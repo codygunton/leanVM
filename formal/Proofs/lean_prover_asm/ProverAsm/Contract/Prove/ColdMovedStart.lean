@@ -79,6 +79,9 @@ structure StartKept (S : Nat) (σ0 : RtState) (tb cell : BitVec 64) (gone : List
   caller : callerRegions a m1 = callerRegions a m0
   trace : traceBlocks m1.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m1) 56) =
     traceBlocks m0.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m0) 56)
+  fresh : ∀ b ∈ σ1.live, b ∈ σ0.live ∨ ∀ q, InRange b.1 b.2 q → σ0.own q ∨ Unm m0 q ∨ InRegions gone q
+  fixed : ∀ q, InRegions proveImageAll.fixed q → m1.dmem.get? q = m0.dmem.get? q ∧
+    ¬ Shared σ1 T p wp cell sc m1.dmem q ∧ ¬ InRegions (sc.regions T) q
   off : ∀ q, Firm σ0 tb gone m0 q → ¬ Shared σ1 T p wp cell sc m1.dmem q ∧ ¬ InRegions (sc.regions T) q
 
 omit [Host] in
@@ -316,6 +319,23 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
       fun hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll worker_obj) hr hq hx,
       fun hx ↦ not_loose hm ho hg (B.line_start hx),
       fun l hl' hx ↦ obj_fixed F.link (setupObj_in setup_sub_proveAll (start_obj l hl')) hr hq hx⟩
+  have fixedNot : ∀ {q}, InRegions proveImageAll.fixed q → ¬ Shared (movedRt σ0 σ σ' gone (lineBlock line)) n p wp
+      (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) d' q := fun {q} hf hx ↦ by
+    have c := fixedClear hf
+    obtain ⟨r, hr, hq⟩ := hf
+    obtain ⟨c1, -, -⟩ := su.clear h2 c
+    rcases (M.shared B su hl h2 hsi hst).mp hx with (h | h | h | h | h) | h
+    · exact absurd (.inl h) c1
+    · exact obj_fixed F.link (o := .static (topologyLabel, 24)) (setupObj_in setup_sub_proveAll (by decide +kernel)) hr
+        hq
+        (Nat.lt_of_lt_of_le h (show topoBytes ≤ 24 by decide))
+    · exact obj_fixed F.link (o := .static (poolLabel, 16)) (setupObj_in setup_sub_proveAll (by decide +kernel)) hr hq
+        (Nat.lt_of_lt_of_le h (show poolStaticBytes ≤ 16 by decide))
+    · exact absurd h c.word
+    · exact obj_fixed F.link (o := .static (globalPanicCountLabel, 8)) (setupObj_in setup_sub_proveAll (by
+        decide +kernel))
+        hr hq h
+    · exact absurd (.inr (.inr h)) c1
   refine ⟨{
     rows := F.rows
     counters := F.counters
@@ -437,6 +457,8 @@ theorem WarmStartAt.moved (F : WarmStartAt (some n) rt S σ0 tb off prog img ste
     own := fun q hq ↦ movedRt_own B su hq
     caller := eCaller
     trace := by rw [eExec]; exact eTrace
+    fresh := fun b hb ↦ movedRt_live B su hb
+    fixed := fun q hq ↦ ⟨let ⟨r, hr, hx⟩ := hq; fixOld r hr q hx, fixedNot hq, (su.clear h2 (fixedClear hq)).2.1⟩
     off := fun q hq ↦ ⟨(clearNot (hq.clear B)).resolve_right hq.image, (su.clear h2 (hq.clear B)).2.1⟩ }⟩
   · by_cases h0 : b ∈ σ0.live
     · exact F.frame.live b h0

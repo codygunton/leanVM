@@ -22,7 +22,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σe σ1 σ2 : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt rt₀ : Runtime} {S T : Nat} {σe σ1 σ2 : RtState} {pool wp cell tb : BitVec 64}
+    {sc : Scratches}
   {me m1 m2 : MachineData} {o n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {a : BuildArgs}
   {lines' : Nat → BitVec 64 × Nat}
 
@@ -47,7 +48,7 @@ theorem BuildEnd.slot (h : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m
   exact (hsl _ hs).2
 
 /-- The callees' stack at 118 holds no byte that the build changes the owner of. -/
-theorem build_stack (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1) {q : BitVec 64}
+theorem build_stack (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1) {q : BitVec 64}
     (hq : scratchRet m1 S q) : Calm σ1 m1 T sc a.taken q := by
   obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, hrs, -⟩ := hB
   refine ⟨⟨?_, hRt.2.2.2.1 q hq⟩, hF.stackScratch hq, fun ⟨b, hb, hx⟩ ↦ ?_⟩
@@ -58,7 +59,7 @@ theorem build_stack (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a
 
 /-- **The frame at 2656.** -/
 theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
-    (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) :
     FragmentFrame σ2 pool wp cell T { sc with lines := lines' } S 2888 [] m2 := by
@@ -84,7 +85,7 @@ theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1
     hst fun q hq ↦ (hR.same q (threadRo_fixed hq)).trans (hb.image.same q (threadRo_fixed hq)).symm
 
 /-- **The runtime at 2656.** -/
-theorem build_rt (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+theorem build_rt (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) : RtPre rt S σ2 m2 := by
   obtain ⟨_, -, hr, -, -, -, hD, hk, -⟩ := hE
   have hs : ∀ q, scratchRet m2 S q → scratchRet m1 S q := fun q hq ↦ by
@@ -100,7 +101,7 @@ theorem build_rt (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1
 /-- **The `IN_TASK` byte at 2656.** -/
 theorem build_it (hb : WarmAt me S σ1 T pool wp cell tb sc m1)
     (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
-    (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2) :
     RegOk S σ2 T pool wp cell { sc with lines := lines' } m2 (itR sc) ∧ ∀ q, InRange (itR sc).1 1 q →
       ¬ Fragment.InFrag m2 2888 q ∧ ∀ b ∈ σ2.live, ¬ InRange b.1 b.2 q := by
@@ -173,7 +174,8 @@ def msgBlock (m1 m2 : MachineData) : BitVec 64 × Nat := vecBlock m2.dmem (frame
 /-- **`LateState` at the build's end**, for the `Witness` `w` that the memory holds. `hrate`: R13 is the rate at 118. -/
 theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me)
     (htb : sc.tbs 0 = tb)
-    (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a
+    m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
     {w : ProverAsm.Model.Witness.Columns.StackWitness}
@@ -258,7 +260,8 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb 
 /-- **`LateState` at the build's end**, with the `Witness` that the memory holds. `hrows` to `hmu`: the arguments are a
 run's, at the layout of its sizes, whose `mu` passed the check. `hrate`: R13 is the rate at 118. -/
 theorem lateState_of_build (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me) (htb : sc.tbs 0 = tb)
-    (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPre rt S σ1 T pool wp cell tb sc proveBuildLoc a m1)
+    (hb : WarmAt me S σ1 T pool wp cell tb sc m1) (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a
+    m1)
     (hE : BuildEnd rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) (hhole : HoleUnmapped m2.dmem)
     (hrows : RunRows prog img steps a)
