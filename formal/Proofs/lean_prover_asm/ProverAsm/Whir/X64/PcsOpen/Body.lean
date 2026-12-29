@@ -76,12 +76,12 @@ structure Entry (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 :
   lanes : a.nLanes ≤ 64
   rcx : reg m0 .rcx = a.claims
   r8 : (reg m0 .r8).toNat = a.rest.length
+  zlen : a.z.length = a.μ
 
 theorem entryOf (h : PcsOpenPre rt S σ0 T pool wp tb cell sc a m0) : Entry rt S σ0 a m0 := by
-  obtain ⟨h1, -, h2, h3, -, -, h10, h11, -, -, -, -, -, -, h4, h5, h12, -, h13, h6, h14, -, h15, h16, h17, h7, -, -, -,
-      -,
-    -, -, -, -, -, h8, -, -, h9, -⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
+  obtain ⟨h1, -, h2, h3, -, -, h10, h11, -, -, -, -, -, -, h4, h5, h12, h18, h13, h6, h14, -, h15, h16, h17, h7,
+    -, -, -, -, -, -, -, -, -, h8, -, -, h9, -⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩
 
 variable (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S)
 include hE

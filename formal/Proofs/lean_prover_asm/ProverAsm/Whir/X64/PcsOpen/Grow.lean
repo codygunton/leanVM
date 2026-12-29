@@ -191,7 +191,7 @@ abbrev GrowCk (D Bc Bn : Cut2) (i o c ky ny jc jp jv : Nat) : Prop :=
   D.rs = baseRs ++ [(ky, ny)] ∧ Bc.rs = baseRs ++ [(ky, ny)] ∧ Bn.rs = baseRs ++ [(ky, ny), (jp, 8 * max (2 * c) 4)] ∧
     D.born = [6] ∧ Bc.born = [6] ∧ Bn.born = [6, 7] ∧ D.aliases = [] ∧ Bc.aliases = [] ∧ Bn.aliases = [] ∧
     Bc.i = i ∧ Bn.i = i ∧ found 0 o (.lit c) D.S = true ∧ found 0 (o + 8) (.var jv) D.S = true ∧
-    D.S.reg .rdi = some (.ptr 0 (o : Int)) ∧ jc ≠ jp ∧ ky ≠ jc ∧ ky ≠ jp ∧ 8 ≤ o ∧ o + 16 ≤ 336 ∧ 0 < c ∧ c < 2 ^ 32 ∧
+    D.S.reg .rdi = some (.ptr 0 (o : Int)) ∧ jc ≠ jp ∧ ky ≠ jc ∧ ky ≠ jp ∧ 8 ≤ o ∧ o + 16 ≤ 336 ∧ 0 < c ∧ c ≤ 8 ∧
     cutOk Bc = true ∧ cutOk Bn = true
 
 /-- The facts after `grow_one`: the ghosts but the two new ones are `gD`'s, and the new block has the words `ws`. -/

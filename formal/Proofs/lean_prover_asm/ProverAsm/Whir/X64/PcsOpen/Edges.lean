@@ -143,6 +143,9 @@ theorem e169 : callOk2 σ169 [(.rax, 45)] [] c123 c169 6 w123.S2 [dF] [] [] = tr
 /-- RBX, the size that `raw_vec::handle_error` reports. -/
 abbrev rbxR (j : Nat) : List (Reg64 × Sym) := [(.rbx, .var j)]
 
+/-- The call of `raw_vec::handle_error` with a capacity overflow. -/
+theorem e156 : edgeOk2 [] c123 (stopC 156 160 []) 1 w123.S3 [dF] = true := by decide +kernel
+
 theorem e371 : edgeOk2 [] c169 (stopC 371 160 (rbxR 61)) 1 w169.S0 [] = true := by decide +kernel
 
 theorem e221a : edgeOk2 [] c169 c221 6 w169.S1 [dF] = true := by decide +kernel
@@ -231,12 +234,9 @@ theorem eExit : exitOk 336 (cEnd 311 0).toCut w311.S0 (.var 16) [] = true := by 
 sym_walk w335 := run code (jumpTable code) cuts (stopC 335 340 []).i (stopC 335 340 []).S
 sym_walk w341 := run code (jumpTable code) cuts (stopC 341 345 []).i (stopC 341 345 []).S
 sym_walk w371 := run code (jumpTable code) cuts (stopC 371 160 (rbxR 61)).i (stopC 371 160 (rbxR 61)).S
-sym_walk w376 := run code (jumpTable code) cuts (stopC 376 382 (rbxR 61)).i (stopC 376 382 (rbxR 61)).S
+sym_walk w376 := run code (jumpTable code) (cuts.filter (· != 378)) (stopC 376 382 (rbxR 61)).i (stopC 376 382 (rbxR 61)).S
 sym_walk w378 := run code (jumpTable code) cuts (stopC 378 382 (rbxR 56)).i (stopC 378 382 (rbxR 56)).S
-sym_walk w378b := run code (jumpTable code) cuts (stopC 378 382 (rbxR 61)).i (stopC 378 382 (rbxR 61)).S
-
-theorem e378b : edgeOk2 [] (stopC 376 382 (rbxR 61)) (stopC 378 382 (rbxR 61)) 1 w376.S0 [] = true := by
-  decide +kernel
+sym_walk w156 := run code (jumpTable code) cuts (stopC 156 160 []).i (stopC 156 160 []).S
 
 end
 

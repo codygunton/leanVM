@@ -435,9 +435,9 @@ theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec Sg) (hSg : Sg + 336 ≤ S) (hE
         · exact h.st_off (stOk hE ho) (hsub x hx).1 (hin.byte hj) (hscr _ hq)
         · exact h.off_block (h.mem_live (hsub x hx).1) (h.mem_live hdst) (hsub x hx).2 (hin.byte hj) hq
 
-/-- **`grow_one`'s contract with the stops `Stp`.** -/
+/-- **`grow_one`'s contract with the stops `Stp`**, for a capacity that is at most 8. -/
 def GrowOnce (Stp : MachineState → Prop) (rt : Runtime) (Sg : Nat) (l : Label) : Prop :=
-  ∀ σ h, RunsTo Stp (Kraken.Labels.label! l) (Statement.RawVec.GrowOnePreFor 8 rt Sg σ h)
+  ∀ σ h, h.cap.toNat ≤ 8 → RunsTo Stp (Kraken.Labels.label! l) (Statement.RawVec.GrowOnePreFor 8 rt Sg σ h)
     (Statement.RawVec.GrowOnePostFor 8 8 rt Sg σ h)
 
 /-- **`grow_one`** on a `Vec` header in the frame, at `o`, its block `(v, 8 * c)`: a new block with the old bytes. -/
@@ -450,7 +450,7 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
     (hH : HeapAt rt S σ0 m0 old new txt st1.data) {o c : Nat} {v : BitVec 64} (ho1 : 8 ≤ o) (ho2 : o + 16 ≤ 336)
     (hrdi : reg st1.data .rdi = rspOf m0 - BitVec.ofNat 64 336 + BitVec.ofNat 64 o)
     (hcl : ∀ q, InRange (reg st1.data .rdi) 16 q → InLim (A.envAt k g st.data) clim q) (hc : 0 < c)
-    (hc' : c < 2 ^ 64) (hraw : Statement.RawVec.RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨BitVec.ofNat 64 c, v⟩)
+    (hc' : c ≤ 8) (hraw : Statement.RawVec.RawVecAt st1.data.dmem (reg st1.data .rdi) ⟨BitVec.ofNat 64 c, v⟩)
     (hv : (v, 8 * c) ∈ new) (hnew : ∀ x, x ∈ new' ↔ x ∈ new ∧ x ≠ (v, 8 * c))
     (hsl : List.Sublist new' new) (hb : BornIn A g new')
     (ht : ∀ t ∈ txt, ∃ x ∈ new', TxtIn t x)
@@ -472,7 +472,7 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
   have hS : 336 ≤ S := by omega
   have hst := stk hE
   have hS0 := rsp_sub hE hS
-  have hcn : (BitVec.ofNat 64 c).toNat = c := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc']
+  have hcn : (BitVec.ofNat 64 c).toNat = c := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hblk : VecHdr.block ⟨BitVec.ofNat 64 c, v⟩ 8 = [(v, 8 * c)] := by
     unfold VecHdr.block
     rw [ite_eq_right (fun he => by
@@ -492,7 +492,7 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
   have hscr : ∀ q, scratch st1.data Sg q → scratchRet m0 S q := fun q hq => callee_st hE hSg hd (scratch_ret hq)
   have hblkB : ∀ j < 8 * c, HeapBase σ0 m0 old (v + BitVec.ofNat 64 j) := fun j hj => h.base _ hv _ (inRange_lt hj)
   have hstS := stOk hE ho
-  refine call_step hE hS hA hm hpc (hgrow τ ⟨BitVec.ofNat 64 c, v⟩)
+  refine call_step hE hS hA hm hpc (hgrow τ ⟨BitVec.ofNat 64 c, v⟩ (by rw [hcn]; exact hc'))
     ⟨hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact hv63, ?_, ⟨?_, ?_⟩, ?_, ?_⟩ hi hok hck
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ InRange v (8 * c) q ∨ (st1.data.dmem.get? q).isNone)
     fun d2 hq => ?_
