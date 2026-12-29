@@ -13,12 +13,14 @@ import ProverAsm.Heavy
 about linked addresses (`LayoutLinked`). Here they come from what a linked file gives. `layoutOf_linked` proves
 `LayoutOfFormatSpec`, the contract of `layout_of`, from these:
 
-- `ListPlaced`, `MorePlaced`: each function of the lists `proverFunctions` and `proverFunctionsMore` is in the program;
+- `ListPlaced`: each function of the list `proverFunctions` is in the program;
+- `LayoutMorePlaced`: so are three functions of the list `proverFunctionsMore`. `MorePlaced`, that all of that list are,
+  gives it (`MorePlaced.layout`), also if the list gets more functions;
 - `LayoutSecs`: three checked sections of the linked file, and that their labels are at their addresses;
 - `LayoutLib`: the contracts of seven library functions, with `Sr` bytes of stack;
 - the stack: `Sr + 23040` bytes for `1280 ≤ Sr ≤ 17424`.
 
-Each function is found by its two places in the list, so the kernel compares no names.
+Each function of the first list is found by its two places in the list, so the kernel compares no names.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -114,9 +116,15 @@ set_option Elab.async false
 /-- **Each function of `proverFunctions` is in the program.** -/
 def ListPlaced [Host] : Prop := ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k
 
-/-- **Each function of `proverFunctionsMore` is in the program**: the six functions that `layout_of` runs and
-`proverFunctions` does not have. -/
+/-- **Each function of `proverFunctionsMore` is in the program.** -/
 def MorePlaced [Host] : Prop := ∀ f ∈ proverFunctionsMore, ∃ k, Placed f.2 k
+
+/-- **The functions of the second list that `layout_of` needs placed**: the drop of a `BTreeMap<usize, u64>`,
+`driftsort_main` and `drift::sort`. -/
+structure LayoutMorePlaced [Host] : Prop where
+  dropMap : ∃ k, Placed ProverX64V3Clmul.Verifier.MapBTreeMap.code k
+  driftMain : ∃ k, Placed ProverX64V3Clmul.Verifier.PairDriftsortMain.code k
+  drift : ∃ k, Placed ProverX64V3Clmul.Verifier.SortByClosure03.code k
 
 end
 
@@ -124,9 +132,15 @@ public section
 
 variable [Host]
 
-/-- The function at place `b` of the second list. -/
-theorem MorePlaced.at (h : MorePlaced) (b : Nat) {l : String} {F : Program}
-    (hb : proverFunctionsMore[b]? = some (l, F)) : ∃ k, Placed F k := h (l, F) (List.mem_of_getElem? hb)
+/-- The second list has these functions. -/
+theorem MorePlaced.layout (h : MorePlaced) : LayoutMorePlaced where
+  dropMap := h (ProverX64V3Clmul.Verifier.MapBTreeMap.entryLabel, ProverX64V3Clmul.Verifier.MapBTreeMap.code) (by
+    simp only [proverFunctionsMore, List.mem_cons, true_or])
+  driftMain := h (ProverX64V3Clmul.Verifier.PairDriftsortMain.entryLabel,
+    ProverX64V3Clmul.Verifier.PairDriftsortMain.code) (by
+    simp only [proverFunctionsMore, List.mem_cons, true_or, or_true])
+  drift := h (ProverX64V3Clmul.Verifier.SortByClosure03.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure03.code) (by
+    simp only [proverFunctionsMore, List.mem_cons, true_or, or_true])
 
 /-- The function at place `b` of the directory at place `a`. -/
 private theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String}
@@ -164,8 +178,8 @@ theorem fmtPlaced (h : ListPlaced) : FmtPlaced where
   usize := runtimeAt h 23 rfl
   u32 := runtimeAt h 22 rfl
 
-/-- **`layout_of`'s own callees** from the list and `MorePlaced`. -/
-theorem placedL (h : ListPlaced) (e : MorePlaced) : PlacedL where
+/-- **`layout_of`'s own callees** from the list and `LayoutMorePlaced`. -/
+theorem placedL (h : ListPlaced) (e : LayoutMorePlaced) : PlacedL where
   grow := busAt h 44 rfl
   reserve := runtimeAt h 47 rfl
   finish := runtimeAt h 13 rfl
@@ -183,9 +197,9 @@ theorem placedL (h : ListPlaced) (e : MorePlaced) : PlacedL where
   dropPairs := busAt h 60 rfl
   dropTable := verifierAt h 48 rfl
   dropForms := verifierAt h 43 rfl
-  dropMap := e.at 0 rfl
-  driftMain := e.at 1 rfl
-  drift := e.at 4 rfl
+  dropMap := e.dropMap
+  driftMain := e.driftMain
+  drift := e.drift
   dropTables := verifierAt h 49 rfl
   dropFlushes := verifierAt h 27 rfl
   dropForm2 := verifierAt h 31 rfl
@@ -241,23 +255,24 @@ theorem placedT (h : ListPlaced) : PlacedT where
   formsGrow := verifierAt h 32 rfl
   format := fmtPlaced h
 
-/-- **The placed code of `layout_of`** (81 functions) from the list and `MorePlaced`. -/
-theorem layoutCode (h : ListPlaced) (e : MorePlaced) : LayoutCode where
+/-- **The placed code of `layout_of`** (81 functions) from the list and `LayoutMorePlaced`. -/
+theorem layoutCode (h : ListPlaced) (e : LayoutMorePlaced) : LayoutCode where
   code := witnessAt h 15 rfl
   callees := placedL h e
   tables := placedT h
 
-/-- **`layout_of` meets its contract on a linked file**: the functions of the two lists are placed (`h`, `e`), the
-three sections of the file are checked (`E`), the library functions meet their contracts with `Sr` bytes of stack
-(`L`), and there are `S` bytes of stack. For `1280 ≤ Sr ≤ 17424`, `S = Sr + 23040` is sufficient. -/
+/-- **`layout_of` meets its contract on a linked file**: the functions of the first list and three of the second are
+placed (`h`, `e`), the three sections of the file are checked (`E`), the library functions meet their contracts with
+`Sr` bytes of stack (`L`), and there are `S` bytes of stack. For `1280 ≤ Sr ≤ 17424`, `S = Sr + 23040` is sufficient. -/
 theorem layoutOf_linked {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
-    {p q v : FlatSec Instr ConstExpr} (h : ListPlaced) (e : MorePlaced) (E : LayoutSecs l secs p q v)
+    {p q v : FlatSec Instr ConstExpr} (h : ListPlaced) (e : LayoutMorePlaced) (E : LayoutSecs l secs p q v)
     (L : LayoutLib rt Sr) (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
     LayoutOfFormatSpec rt S :=
   layoutOf_placed ⟨layoutCode h e, L, E, hr, h1, h2, h3⟩
 
 end
 
+#guard_axioms MorePlaced.layout
 #guard_axioms layoutCode
 #guard_axioms layoutOf_linked
 
