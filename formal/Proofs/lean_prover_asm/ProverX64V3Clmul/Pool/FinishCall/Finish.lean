@@ -24,6 +24,31 @@ theorem FinG.CntOut.of_move [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 :
     (h : (F.move σ1 l1 m1).CntOut rt σ1 l1 m1 σ2 l2 m2 b) : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b :=
   ⟨h.reach, h.rt, h.tls, h.frame, h.same, h.counts, h.bufCap, h.buf, h.bufLive⟩
 
+/-- **`finish_to_append` with two more facts at the call**: the lines of the workers' scratches are those at `L567` (`SameLines`), and `steps`' buffer is
+the one of `L731` or a block aligned to 8 (`CalledAl`). The premises are `finish_to_append`'s; its docstring names who supplies each. -/
+theorem finish_to_append_lines [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}
+    (hp : NativeRustcX64.Placed Execute.SegmentsRun.code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
+    (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hdk : DfKept) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
+    (hbud : rt.budget ≤ F.Sd) (hres : ReserveSpecFor coreReserveSym 200 8 true rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hpcs : F.SrcPcs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625))
+    (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
+      ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
+        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ F.CalledAl k rt σ2 l2 m2 σ' pp st'.data ∧
+        AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
+  refine (FinG.first_pass hp hpT hd h208 hbud h hx hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, σ1, l1, hF, hL1⟩
+  · exact .done _ (.inl h1)
+  refine (FinG.count_pass (F := F.move σ1 l1 st1.data.dmem) hp hpC hdk halloc hd (Nat.le_trans (by decide) h208) hbud (hF.ctx h) (hc.at h hF hx.wIt)
+    hpc1 hrsp1 hdf1 rfl).bind fun st2 h2 ↦ ?_
+  rcases h2 with h2 | ⟨hpc2, hrsp2, hrax2, hdf2, σ2, l2, b, hC, hL2⟩
+  · exact .done _ (.inl h2)
+  have hC := hC.of_move
+  exact (append_call_of_passes hp hdk hres hcpy halloc h hpcs hF hC hpc2 hrsp2 hrax2 hdf2 rfl).mono fun st3 h3 ↦ h3.imp_right
+    fun ⟨g1, σ', pp, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, ⟨hC, fun i hi ↦ (hL2 i hi).trans (hL1 i hi)⟩, g2, g3, g4⟩
+
+#guard_axioms finish_to_append_lines
+
 /-- **`finish`, from its first block to `RowSet::append`'s call** (x86-64), CONDITIONAL on the input facts about `L567`'s memory (`FinPre`, `FixPre`,
 `CntPre`) and on `FinG.SrcPcs`. From `L567` (directive `3625`) in the pinned `segments::run`, with RSP the frame's address and the direction flag clear,
 the code reaches a stop entry (`AtStop`; nothing is said of why), or `RowSet::append`'s entry, where `AppendCallPre` holds for the caller's values
@@ -50,16 +75,8 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st := by
-  refine (FinG.first_pass hp hpT hd h208 hbud h hx hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, σ1, l1, hF⟩
-  · exact .done _ (.inl h1)
-  refine (FinG.count_pass (F := F.move σ1 l1 st1.data.dmem) hp hpC hdk halloc hd (Nat.le_trans (by decide) h208) hbud (hF.ctx h) (hc.at h hF hx.wIt)
-    hpc1 hrsp1 hdf1 rfl).bind fun st2 h2 ↦ ?_
-  rcases h2 with h2 | ⟨hpc2, hrsp2, hrax2, hdf2, σ2, l2, b, hC⟩
-  · exact .done _ (.inl h2)
-  have hC := hC.of_move
-  exact (append_call_of_passes hp hdk hres hcpy halloc h hpcs hF hC hpc2 hrsp2 hrax2 hdf2 rfl).mono fun st3 h3 ↦ h3.imp_right
-    fun ⟨g1, σ', pp, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, _, σ2, l2, _, b, σ', pp, hF, hC, g2, g3, g4⟩
+  exact (finish_to_append_lines hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).mono fun st3 h3 ↦ h3.imp_right
+    fun ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, g2, g3, g4⟩ ↦ ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC.1, g2.called, g3, g4⟩
 
 #guard_axioms finish_to_append
 

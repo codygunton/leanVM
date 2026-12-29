@@ -130,6 +130,10 @@ def Effect (f : Nat → DataMem → DataMem) (n : Nat) (m : MachineData) (d : Da
   ∀ q, ¬ scratchRet m (F.Sd + drainFrame) q → ¬ (InRange (F.p + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts F.p q) →
     ¬ LateFree F.σ F.wp F.T F.tbs q → ¬ RtMem F.σ F.T F.lines F.d q → d.get? q = (tasksRun f n m.dmem).get? q
 
+/-- **`Effect`, with the workers' lines the same**: no job of `finish` uses a worker's `SCRATCH`. -/
+def EffectLines (f : Nat → DataMem → DataMem) (n : Nat) (m : MachineData) (d : DataMem) (σ' : RtState) (l' : Nat → BitVec 64 × Nat) : Prop :=
+  F.SameLines l' ∧ F.Effect f n m d σ' l'
+
 /-- **What a dispatch leaves** in the state `st`, from the memory `e` where its lock started, for a job that ends as `End` says: RSP, the direction flag
 clear, RBX `b` if the site needs it (`kb`), the frame but for the word at `lo`, and each `Still` byte that the job does not write; the runtime and the pool since the site's start (`RtReach`); and, but for the `Pool`'s bytes, memory is the one at
 the end of the wait, `d`, where `End` holds of a view `m` of `drain`'s call. -/
@@ -334,12 +338,45 @@ theorem Pub.jobOk (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPreWide j) 
       rw [hd]
       exact P.near.kept _ (h.stk_off (h.drain_stk hrsp (inRange_add (by omega) hi))).1⟩
 
-/-- **A job of effects, from its `DrainEnd`**: `JobStep`, and the end `Effect`. `hoff`: the tasks write only `j.Wr`. -/
-theorem Pub.effect {m : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat} {f : Nat → DataMem → DataMem} (P : F.Pub j lo e m.dmem)
-    (hrdi : reg m .rdi = F.p) (hoff : ∀ d q, ¬ j.Wr q → (tasksRun f j.n d).get? q = d.get? q)
+omit [Kraken.Labels] in
+/-- The words of a `SCRATCH` cell fix its line. -/
+theorem line_of_cell {d d' : DataMem} {a : BitVec 64} {l l' : BitVec 64 × Nat} (h : ScratchAt d a l) (h' : ScratchAt d' a l')
+    (e : ∀ q, InRange a scratchCellBytes q → d'.get? q = d.get? q) : l' = l := by
+  obtain ⟨-, a2, a3, -⟩ := h
+  obtain ⟨-, b2, b3, -⟩ := h'
+  have hw : ∀ {k v : Nat}, k + 8 ≤ scratchCellBytes → WordAt d (a + BitVec.ofNat 64 k) 8 v → WordAt d' (a + BitVec.ofNat 64 k) 8 v :=
+    fun {k v} hk hw ↦ hw.of_agree fun i hi ↦ e _ (by
+      rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
+      exact inRange_ofLt (by omega))
+  exact Prod.ext (BitVec.eq_of_toNat_eq (b3.2.symm.trans (hw (k := 16) (by decide) a3).2))
+    (b2.2.symm.trans (hw (k := 8) (by decide) a2).2)
+
+/-- **A `SCRATCH` cell is none of the bytes that a dispatch writes**: not on the stack, none of the pool's and its threads', not the
+runtime's. -/
+theorem PassCtx.cell_off (h : F.PassCtx rt) (hT : 2 ≤ F.T) {i : Nat} (hi : i < F.T) {q : BitVec 64}
+    (hq : InRange (scratchCell (F.tbs i) F.off) scratchCellBytes q) :
+    ¬ stk F.R F.S q ∧ ¬ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q ∧ ¬ RtMem F.σ F.T F.lines F.d q := by
+  obtain ⟨_, E⟩ := h.ex hT
+  have hR := inScratch_regions (sc := F.sc) hi (.inl hq)
+  refine ⟨fun hs ↦ h.scr.2 q hR (h.stack.low q hs), fun hp ↦ ?_, ?_⟩
+  · obtain ⟨r, hr, hin⟩ := hR
+    exact (E.shared.2.2.2.1 q hp).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
+  · obtain ⟨h1, -, h3, h4, -⟩ := h.tls i hi
+    rintro (h' | h' | ⟨w, hw, h'⟩)
+    · exact (h4 q hq).1 h'
+    · have := BarFix.mapped h1.2.2.2.2.2.2.2.2.1 hq
+      rw [Option.isNone_iff_eq_none.mp h'] at this
+      exact absurd this (by simp)
+    · by_cases e : i = w
+      · subst e; exact (h4 q hq).2 h'
+      · exact h3 w hw e q (.inl hq) (.inr h')
+
+/-- **A job of effects, from its `DrainEnd`**: `JobStep`, and the end `EffectLines`. `hoff`: the tasks write only `j.Wr`. -/
+theorem Pub.effect {m : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × Nat} {f : Nat → DataMem → DataMem} (h0 : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T)
+    (P : F.Pub j lo e m.dmem) (hrspm : rspOf m = F.R - 8#64) (hrdi : reg m .rdi = F.p) (hoff : ∀ d q, ¬ j.Wr q → (tasksRun f j.n d).get? q = d.get? q)
     (hE : DrainEnd F.Sd F.T (F.jobOf j) 0 (regionsEff f j.n)
       (LateFree F.σ F.wp F.T F.tbs) rt F.σ F.tbs F.off F.lines m { m with dmem := d } σ' l') :
-    F.JobStep rt j m d σ' l' ∧ F.Effect f j.n m d σ' l' := by
+    F.JobStep rt j m d σ' l' ∧ F.EffectLines f j.n m d σ' l' := by
   have h : F.Effect f j.n m d σ' l' := fun q h1 h2 h3 h4 ↦ by
     obtain ⟨cs, ht, hs⟩ := hE.run
     have hr : runClaims (regionsEff f j.n) cs m.dmem = tasksRun f j.n m.dmem := runClaims_regions (n := j.n) ht m.dmem
@@ -351,7 +388,16 @@ theorem Pub.effect {m : MachineData} {σ' : RtState} {l' : Nat → BitVec 64 × 
     · exact h2 hq
     · exact h3 hq
     · exact h4 (P.near.rtMem hq.1)
-  exact ⟨⟨hE.step, hE.saved.2, fun q h1 h2 h3 h4 h5 ↦ (h q h1 h2 h3 h4).trans (hoff _ q h5)⟩, h⟩
+  refine ⟨⟨hE.step, hE.saved.2, fun q h1 h2 h3 h4 h5 ↦ (h q h1 h2 h3 h4).trans (hoff _ q h5)⟩, fun i hi ↦ ?_, h⟩
+  refine line_of_cell ((P.near.tls h0) i hi).1 (hE.step.2.1 i hi).1 fun q hq ↦ ?_
+  obtain ⟨o1, o2, o3⟩ := h0.cell_off hT hi hq
+  have hpool : InRange F.p poolBytes q → False := fun hin ↦ o2 (.inl (.inl ⟨hT, .inl hin⟩))
+  refine (h q (fun hs ↦ o1 (h0.drain_stk hrspm hs)) (fun hc ↦ hpool ?_) (fun hl ↦ o2 (lateFree_pool h0 hT hl).1) o3).trans
+    (hoff _ q fun hw ↦ (hx.wrJ q hw).2.1.off.2.2 i hi (.inl hq))
+  rcases hc with hc | hc | hc
+  · exact BarFix.sub hc (by decide) (by decide)
+  · exact BarFix.sub hc (by decide) (by decide)
+  · exact BarFix.sub hc (by decide) (by decide)
 
 end
 
@@ -681,11 +727,11 @@ theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.e
 
 /-- **After a job of effects**: but for what a dispatch leaves unstated (`FixG`), memory is the tasks run in order from a memory of the site. -/
 theorem PoolOut.effect {f : Nat → DataMem → DataMem} {n : Nat} {st : MachineData} (h : F.PassCtx rt) (hT : 2 ≤ F.T)
-    {kb : Bool} {b : BitVec 64} (ho : F.PoolOut rt j lo e kb b (F.Effect f n) st) :
-    ∃ σ' l' dm, RtReach F.T F.p F.wp F.σ F.lines F.d σ' l' st.dmem ∧ RtAt rt σ' st.dmem ∧ TlsScratch σ' F.T F.tbs F.off l' st.dmem ∧ F.Near dm ∧
+    {kb : Bool} {b : BitVec 64} (ho : F.PoolOut rt j lo e kb b (F.EffectLines f n) st) :
+    ∃ σ' l' dm, RtReach F.T F.p F.wp F.σ F.lines F.d σ' l' st.dmem ∧ RtAt rt σ' st.dmem ∧ TlsScratch σ' F.T F.tbs F.off l' st.dmem ∧ F.SameLines l' ∧ F.Near dm ∧
       ∀ q, ¬ F.FixG F.σ F.lines F.d q → st.dmem.get? q = (tasksRun f n dm).get? q := by
-  obtain ⟨-, -, -, -, -, σ', l', m, d, hr, hrt, htl, hN, hrspm, hE, -, hs⟩ := ho
-  refine ⟨σ', l', m.dmem, hr, hrt, htl, hN, fun q hq ↦ ?_⟩
+  obtain ⟨-, -, -, -, -, σ', l', m, d, hr, hrt, htl, hN, hrspm, ⟨hL, hE⟩, -, hs⟩ := ho
+  refine ⟨σ', l', m.dmem, hr, hrt, htl, hL, hN, fun q hq ↦ ?_⟩
   have hcnt : InRange (F.p + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts F.p q → InRange F.p poolBytes q := fun hq ↦ by
     rcases hq with hq | hq | hq
     · exact BarFix.sub hq (by decide) (by decide)

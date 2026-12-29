@@ -667,9 +667,9 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
     (halloc : RustAllocSpec rt Sa) (hL0 : 0 < C.L) {st : MachineState}
     (hd : StepsDone k rt C st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st')) st := by
-  obtain ⟨hpc, hrsp, hdf, σ, hh, hs⟩ := hd
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtStop st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st') ?_).mono
+      (st'.data.df = false ∧ ∃ σ hh pp, FillEnd k rt C σ hh pp st' ∧ StepsAl C hh)) st := by
+  obtain ⟨hpc, hrsp, hdf, σ, hh, hs, ha⟩ := hd
+  refine (Eventually.dfKept hdk (Q := fun st' ↦ AtStop st' ∨ ∃ σ hh pp, FillEnd k rt C σ hh pp st' ∧ StepsAl C hh) ?_).mono
     fun s ⟨hs', hsdf⟩ ↦ hs'.imp id fun hc ↦ ⟨hsdf.trans hdf, hc⟩
   have hF := h.frame
   have hfb := hF.fb
@@ -820,7 +820,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       ⟨hpc3, (hm3.regs .rsp _ hsa1).trans ((renv_rsp hrsp2').symm.trans hrsp2'),
         (hm3.regs .rax _ hax1).trans rfl, (hm3.regs .rbx _ hbx1).trans rfl, hcx, ?_, ?_,
         hpm'.write h (hm3.kept_ro hwf2) (fun q _ ↦ hm3.dmem_eq_ro hwf2 hma1 ▸ rfl) fun i hi ↦
-          absurd hi (Nat.not_lt_zero _)⟩ |>.mono fun s hs ↦ .inr ⟨σ', hh, pp, hs⟩
+          absurd hi (Nat.not_lt_zero _)⟩ |>.mono fun s hs ↦ .inr ⟨σ', hh, pp, hs, ha⟩
     · refine (hm3.regs .rdx _ hdx1).trans ?_
       show BinOp.apply .add .W64 (BitVec.ofNat 64 40) pp = _
       rw [ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm]
@@ -840,7 +840,7 @@ theorem parts_spec (hp : Placed code k) (hdk : DfKept) (h : SFix rt C) {Sa : Nat
       ((hm3.regs .rax _ hax2).trans rfl) ((hm3.regs .rbx _ hbx2).trans rfl)
       (hpm'.write h (hm3.kept_ro hwf2) (fun q _ ↦ hm3.dmem_eq_ro hwf2 hma2 ▸ rfl) fun i hi ↦
           absurd hi (Nat.not_lt_zero _))).mono
-      fun st4 ⟨g1, g2, g3, g4⟩ ↦ .inr ⟨σ', hh, pp, g1, g2, g3, by rw [hL1]; exact g4⟩
+      fun st4 ⟨g1, g2, g3, g4⟩ ↦ .inr ⟨σ', hh, pp, ⟨g1, g2, g3, by rw [hL1]; exact g4⟩, ha⟩
 
 end
 

@@ -82,7 +82,7 @@ end
 theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {kt : Nat} {e : DataMem}
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
     (hx : F.FixPre sb) (h : F.FinPre rt) (hT : 2 ≤ F.T) (henv : FinishFixupsEnvAt (F.fixF sb) e) :
-    F.JobRuns rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) := fun {o m slot priv out J₀ I} P _ hrdi hA hJ ↦ by
+    F.JobRuns rt (F.fixJob sb) 80 e (F.EffectLines (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) := fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have henv1 : FinishFixupsEnvAt (F.fixF sb) m.dmem := env_keep henv fun q hq ↦ by
     have ha := h.env_above hq
     have eq : q = F.R + BitVec.ofNat 64 (q.toNat - F.R.toNat) := by
@@ -94,7 +94,7 @@ theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {
   have hcell : ∀ i < 8, ¬ (F.fixF sb).Reads (F.cell + BitVec.ofNat 64 i) := fun i hi hr ↦
     (hx.job h).wide.job_free h.ctx hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
   refine Eventually.mono (Fixups.fixups_dispatch hpT hd h208 (stop := AtStop) (F := F.fixF sb) (fx := F.fx) (vt := addrOf Fix.fixVt) (fun _ h ↦ h) hA (hx.inv h P.near henv1) (hx.fixApart h.cell_fix) hcell hJ)
-    fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦ ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ fixRun_off d hq) hE⟩, hk⟩
+    fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦ ⟨hpc, hI, hw, ⟨σ', l', P.effect h.ctx (hx.job h).wide hT hrspm hrdi (fun d _ hq ↦ fixRun_off d hq) hE⟩, hk⟩
 
 end
 
