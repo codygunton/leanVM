@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.ClaimIn
 public import ProverX64V3Clmul.Pool.FinishCall.PassCtx
 public import ProverX64V3Clmul.Pool.FinishCall.Window
 public import ProverAsm.Runtime.PoolCarry
@@ -62,6 +63,19 @@ of the pool's bytes; what the job writes is none of the statics' or the threads'
 tasks. -/
 structure JobPre (j : PassJob) : Prop where
   at_ : ∀ q, j.J q → InRange (F.R + BitVec.ofNat 64 448) 2000 q ∨ F.Still q
+  free : 2 ≤ F.T → ∀ q, j.J q → F.Still q → ¬ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q
+  rd : ∀ q, j.Rd q → j.J q
+  wr : ∀ c q, j.W c q → j.Wr q
+  wrJ : ∀ q, j.Wr q → j.J q ∧ F.Still q ∧ ¬ (Statics q ∨ InRange F.cell 8 q) ∧ (2 ≤ F.T → ¬ ThreadRo q)
+  vt : WordAt F.d (addrOf j.vt + BitVec.ofNat 64 vtableCall) 8 (Kraken.label! j.entry).toBitVec.toNat
+  vtNw : NoWrap (addrOf j.vt) (vtableCall + 8)
+  vtOff : ∀ q, InRange (addrOf j.vt + BitVec.ofNat 64 vtableCall) 8 q → F.Still q ∧ ¬ j.Wr q ∧ ¬ scratchRet F.m0 F.S0 q
+  tasks : j.n < 2 ^ 55
+  ed : j.ed < 2448
+
+/-- **`JobPre` with the environment anywhere above the lock's word**: in `run`'s frame, from `24` on. Every other field is `JobPre`'s. -/
+structure JobPreWide (j : PassJob) : Prop where
+  at_ : ∀ q, j.J q → InRange (F.R + BitVec.ofNat 64 24) 2424 q ∨ F.Still q
   free : 2 ≤ F.T → ∀ q, j.J q → F.Still q → ¬ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q
   rd : ∀ q, j.Rd q → j.J q
   wr : ∀ c q, j.W c q → j.Wr q
@@ -165,8 +179,8 @@ theorem Pub.of_lock (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hlo8 : lo + 8 ≤ 448) 
   omega
 
 /-- A byte of the environment's window is above the calls' stack and the return slot. -/
-theorem PassCtx.win_above (h : F.PassCtx rt) {q : BitVec 64} (hq : InRange (F.R + BitVec.ofNat 64 448) 2000 q) :
-    F.R.toNat + 448 ≤ q.toNat ∧ q.toNat < F.R.toNat + 2448 := by
+theorem PassCtx.win_above (h : F.PassCtx rt) {q : BitVec 64} (hq : InRange (F.R + BitVec.ofNat 64 24) 2424 q) :
+    F.R.toNat + 24 ≤ q.toNat ∧ q.toNat < F.R.toNat + 2448 := by
   have hh := h.stack.frame.hi
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [h.stack.frame.off_toNat (by decide)]; omega), h.stack.frame.off_toNat (by decide)] at hq
   omega
@@ -217,8 +231,24 @@ theorem Pub.since (P : F.Pub j lo e d) (h : F.PassCtx rt) (hT : 2 ≤ F.T) : Cal
   generalize (q - (F.p + BitVec.ofNat 64 poolWorkers)).toNat = j at hlt ⊢
   exact P.pool _ (by unfold poolWorkers poolBytes; omega) (by unfold PubOff poolWorkers; omega)
 
+/-- A job whose environment lies from `448` on is one whose environment lies from `24` on. -/
+theorem JobPre.wide (hx : F.JobPre j) : F.JobPreWide j where
+  at_ q hq := (hx.at_ q hq).imp_left fun h ↦ by
+    unfold InRange at h ⊢
+    have := (q - F.R).isLt
+    bv_omega
+  free := hx.free
+  rd := hx.rd
+  wr := hx.wr
+  wrJ := hx.wrJ
+  vt := hx.vt
+  vtNw := hx.vtNw
+  vtOff := hx.vtOff
+  tasks := hx.tasks
+  ed := hx.ed
+
 /-- **`EntryOk` for the job's vtable**, with no region that the pass gives back. -/
-theorem JobPre.entry (hx : F.JobPre j) (h : F.PassCtx rt) (hT : 2 ≤ F.T) :
+theorem JobPreWide.entry (hx : F.JobPreWide j) (h : F.PassCtx rt) (hT : 2 ≤ F.T) :
     EntryOk rt F.S0 F.σ F.T F.p F.wp F.cell F.sc [] (addrOf j.vt) F.m0 := by
   obtain ⟨_, E⟩ := h.ex hT
   refine ⟨E.rt, E.ready, E.shared, E.scr, E.given, E.ro, fun q hq ↦ ?_⟩
@@ -233,7 +263,7 @@ theorem JobPre.entry (hx : F.JobPre j) (h : F.PassCtx rt) (hT : 2 ≤ F.T) :
   · exact hs.off.2.2 i (List.mem_range.1 hi) (.inr hin)
 
 /-- **`drain`'s precondition**, at its call. -/
-theorem Pub.drainPre (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPre j) (hT : 2 ≤ F.T) {m : MachineData} (hd : m.dmem = d)
+theorem Pub.drainPre (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {m : MachineData} (hd : m.dmem = d)
     (hrsp : rspOf m = F.R - 8#64) (hrdi : reg m .rdi = F.p) (hdf : m.df = false) : DrainPre F.Sd F.T (F.jobOf j) F.cell 0 0 m := by
   subst hd
   have hF := h.stack.frame
@@ -255,25 +285,25 @@ theorem Pub.drainPre (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPre j) (
     exact P.near.word (fun i hi ↦ h.stat (.inr (inRange_ofLt hi))) hc
 
 /-- The site's place on the stack of the call that the pool's precondition is stated for. -/
-theorem Pub.siteOn (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPre j) (hT : 2 ≤ F.T) {m : MachineData} (hd : m.dmem = d) (hrsp : rspOf m = F.R - 8#64)
+theorem Pub.siteOn (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {m : MachineData} (hd : m.dmem = d) (hrsp : rspOf m = F.R - 8#64)
     (hrdi : reg m .rdi = F.p) (hdf : m.df = false) {slot : BitVec 64 → Prop} (hs : ∀ q, ¬ slot q) :
     SiteOn F.m0 m F.S0 F.Sd F.p slot (fun _ ↦ False) :=
   ⟨hrdi, (P.drainPre h hx hT hd hrsp hrdi hdf).1, fun q hq ↦ h.stack.low q (h.drain_stk hrsp hq), fun q hq ↦ hq.elim (fun hq ↦ absurd hq (hs q)) False.elim⟩
 
 /-- A byte of the job is none that the pool's code uses. -/
-theorem JobPre.job_free (hx : F.JobPre j) (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : BitVec 64} (hq : j.J q) :
+theorem JobPreWide.job_free (hx : F.JobPreWide j) (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : BitVec 64} (hq : j.J q) :
     ¬ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q := by
   rcases hx.at_ q hq with hq' | hq'
   · exact fun hp ↦ ((h.ex hT).choose_spec.shared.2.2.2.1 q hp).1 (h.stack.low q (h.stack.frame.win_stk (by decide) (by decide) hq'))
   · exact hx.free hT q hq hq'
 
 /-- A byte of the job is data memory where the pass starts, and none of the runtime's or a scratch's. -/
-theorem JobPre.job_off (hx : F.JobPre j) (h : F.PassCtx rt) {q : BitVec 64} (hq : j.J q) :
+theorem JobPreWide.job_off (hx : F.JobPreWide j) (h : F.PassCtx rt) {q : BitVec 64} (hq : j.J q) :
     (F.d.get? q).isSome ∧ OffRt F.σ F.T F.tbs F.off F.lines q :=
   (hx.at_ q hq).elim (fun hq ↦ h.stk_off (h.stack.frame.win_stk (by decide) (by decide) hq)) fun hq ↦ ⟨hq.m, hq.off⟩
 
 /-- **The job's bytes at the dispatch.** -/
-theorem Pub.jobOk (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPre j) (hT : 2 ≤ F.T) {m : MachineData} (hd : m.dmem = d) (hrsp : rspOf m = F.R - 8#64)
+theorem Pub.jobOk (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {m : MachineData} (hd : m.dmem = d) (hrsp : rspOf m = F.R - 8#64)
     (hrdi : reg m .rdi = F.p) {slot : BitVec 64 → Prop} (hs : ∀ q, ¬ slot q) (stop : MachineState → Prop)
     (stk' : Nat → BitVec 64) (mem : DataMem) :
     JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot (fun _ ↦ False) stop stk' mem) j.J
@@ -334,7 +364,7 @@ variable [Host] {k : Nat} {F : SiteG} {rt : Runtime} {j : PassJob} {lo : Nat} {e
 /-- **A pass's dispatch**, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRuns`): a claim stopped, or the
 wait is over, RSP, RBP, R13 and, where the site needs it, RBX are as at the opening, and memory is as `JobStep`, `End` and `Woken` say of a sequential view `m` of `drain`'s call. -/
 theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
-    (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hx : F.JobPre j) (hT : 2 ≤ F.T)
+    (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T)
     (hlo8 : lo + 8 ≤ 448)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + W.opn)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (P0 : F.Pub j lo e st.data.dmem)
@@ -479,7 +509,7 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     hwait, hwoken, hend⟩
 
 /-- **From the end of the wait to the pass's end.** -/
-theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hx : F.JobPre j) (hT : 2 ≤ F.T) {st : MachineState} {m : MachineData}
+theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} {m : MachineData}
     {σ' : RtState} {l' : Nat → BitVec 64 × Nat} (hpc : st.pc = Host.addrOf (k + U.start)) (hrsp : reg st.data .rsp = F.R) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (hdf : st.data.df = false) (P : F.Pub j lo e m.dmem) (hrspm : rspOf m = F.R - 8#64)
     (hwait : ∃ j, Waited F.p j st.data.dmem) (hwoken : Woken F.T F.wp F.σ.thr m.dmem st.data.dmem)
@@ -616,7 +646,7 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
 /-- **A dispatched pass**: from `POOL`'s test, with two threads or more, the pass's memory `Near` and the `Pool` as at the pass's start, the pinned code
 reaches a stop entry (a claim's), or the pass's end with `PoolOut`. -/
 theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.ed) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
-    (hx : F.JobPre j) (hT : 2 ≤ F.T) {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R)
+    (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R)
     (hdf : st.data.df = false) (hcount : (C.lock.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 j.n) ∨
       ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)
     (hpool : ∀ i < poolBytes, st.data.dmem.get? (F.p + BitVec.ofNat 64 i) = F.d.get? (F.p + BitVec.ofNat 64 i))

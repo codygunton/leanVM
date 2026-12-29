@@ -409,7 +409,7 @@ theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σ
   have hF := h.stack.frame
   have hL8 : 8 * F.L < 2 ^ 64 := by have := hc.outNw; omega
   have hinv1 : CountsInv (F.cntL b) m.dmem := by
-    refine FinishCounts.countsInv_of_mapped hinv (fun q hq ↦ ?_) fun q hq ↦ P.near.kept q (hj.job_off hG hq).1
+    refine FinishCounts.countsInv_of_mapped hinv (fun q hq ↦ ?_) fun q hq ↦ P.near.kept q (hj.wide.job_off hG hq).1
     rcases Cnt.cntReads hL8 hq with ⟨o, h1, h2, hin⟩ | hq
     · have e : q = F.R + BitVec.ofNat 64 (o + (q - (F.R + BitVec.ofNat 64 o)).toNat) := by
         rw [← ProverAsm.Runtime.add_ofNat_add_ofNat, BarFix.at_off]
@@ -418,7 +418,7 @@ theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σ
       exact P.fr _ (by omega) (by omega)
     · exact P.near.still (M.buf_still h hq).1
   have hcell : ∀ i < 8, ¬ (F.cntL b).Reads (F.cell + BitVec.ofNat 64 i) := fun i hi hr ↦
-    hj.job_free hG hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
+    hj.wide.job_free hG hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
   refine Eventually.mono (FinishCounts.counts_dispatch hpC hd h56 (C := F.cntL b) (vt := addrOf Cnt.cntVt) hA hinv1 hc.apart hnw hcell hJ)
     fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦
       ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ Cnt.countsRun_off hc.apart d hq) hE⟩, hk⟩
@@ -480,7 +480,7 @@ theorem count_pass (hp : NativeRustcX64.Placed code k) (hpC : NativeRustcX64.Pla
   · -- The pool.
     have hG := M.ctx h
     obtain ⟨hfix, hyp⟩ := Cnt.cnt_scanOk hS hH hO
-    refine (SiteG.pool_pass (F := (F.move σa F.lines st3.data.dmem).toSiteG) (j := F.cntJob (reg st2.data .rax)) Cnt.cntCode rfl rfl hp hbud hG (M.job hc h) hT hpc3 hO.rsp
+    refine (SiteG.pool_pass (F := (F.move σa F.lines st3.data.dmem).toSiteG) (j := F.cntJob (reg st2.data .rax)) Cnt.cntCode rfl rfl hp hbud hG (M.job hc h).wide hT hpc3 hO.rsp
       hdf3 (.inr ⟨80, rfl, hO.nT⟩) ⟨fun _ hq ↦ hq, fun _ _ ↦ rfl⟩ (fun _ _ ↦ rfl)
       (M.runs hpC hd h56 hc h hT hyp.inv hfix.nw)).bind fun st4 h4 ↦ ?_
     rcases h4 with h4 | ⟨hpc4, ho⟩

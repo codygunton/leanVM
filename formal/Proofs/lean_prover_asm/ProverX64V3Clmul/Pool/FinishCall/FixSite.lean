@@ -92,7 +92,7 @@ theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {
     rw [eq]
     exact P.fr _ (by omega) (by omega)
   have hcell : ∀ i < 8, ¬ (F.fixF sb).Reads (F.cell + BitVec.ofNat 64 i) := fun i hi hr ↦
-    (hx.job h).job_free h.ctx hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
+    (hx.job h).wide.job_free h.ctx hT (.inl hr) (.inl (.inr (.inr (.inr (.inl (inRange_ofLt hi))))))
   refine Eventually.mono (Fixups.fixups_dispatch hpT hd h208 (stop := AtStop) (F := F.fixF sb) (fx := F.fx) (vt := addrOf Fix.fixVt) (fun _ h ↦ h) hA (hx.inv h P.near henv1) (hx.fixApart h.cell_fix) hcell hJ)
     fun _ h1 ↦ h1.imp_right fun ⟨hpc, hI, hw, ⟨σ', l', hE⟩, hk⟩ ↦ ⟨hpc, hI, hw, ⟨σ', l', P.effect hrdi (fun d _ hq ↦ fixRun_off d hq) hE⟩, hk⟩
 

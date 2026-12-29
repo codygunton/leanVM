@@ -154,7 +154,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
     rw [main]
     exact word (by decide) hwit
   refine (Pool.SegRun.seg_pass (F := site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem) Pool.SegRun.segCodeCold
-    ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ hp hbud S1.ctx h.two hwit1 (word (by decide) hn) hj hrun hpc1 hrsp1 hdf1 (fun _ hq ↦ hq) fun _ _ ↦ rfl).mono fun st2 h2 ↦ ?_
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ hp hbud S1.ctx h.two hwit1 (word (by decide) hn) hj.wide hrun hpc1 hrsp1 hdf1 (fun _ hq ↦ hq) fun _ _ ↦ rfl).mono fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, ho⟩
   · exact .inr (.inl h2)
   · rw [hbx1] at ho
