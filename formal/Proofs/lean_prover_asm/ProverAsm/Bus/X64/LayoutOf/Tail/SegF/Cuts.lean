@@ -122,20 +122,22 @@ def jF : List (Nat × Nat) := [(765, 1016), (769, 2017), (776, 1024), (787, 803)
 
 /-! ## The checks -/
 
+/-! The first argument `jt` of a check is the table of the jumps. -/
+
 /-- The bytes of a constant in the program's file. -/
 def tabOf (l : Label) : Option (Label × List UInt8) :=
   ProverAsm.Contract.Prove.EntryImage.layoutImage.tables.find? fun t ↦ decide (t.1 = l)
 
-def cstCk : Bool := cs.all fun q ↦ match tabOf q.1 with
+def cstCk (cs : List (Label × Nat)) : Bool := cs.all fun q ↦ match tabOf q.1 with
   | some t => decide (0 < q.2 ∧ t.2.length = q.2)
   | none => false
 
-def cstW (w : Write) : Bool := decide (8 ≤ w.r ∧ w.n = 8) && match cs[w.r - 8]?, w.v with
+def cstW (cs : List (Label × Nat)) (A : Cut2) (w : Write) : Bool :=
+  decide (8 ≤ w.r ∧ w.n = 8) && match cs[w.r - 8]?, w.v with
   | some q, .lit v => (match tabOf q.1 with
     | some t => (List.range 8).all fun i ↦ decide (t.2[w.off + i]? = some (Sym.byteOf (BitVec.ofNat 64 v) i))
-    | none => false) && decide (a0.S.labels.lookup q.1 = some w.r)
+    | none => false) && decide (A.S.labels.lookup q.1 = some w.r)
   | _, _ => false
-
 
 /-- `eCk` and `kCk` by one search for each word, with `nb` fixed regions. -/
 def eN (nb : Nat) (σs : List (Nat × Sym)) (A B : Cut2) (Sy : SState) (lim : List (Nat × Nat × Nat)) : Bool :=
@@ -146,8 +148,8 @@ noncomputable def kN (nb : Nat) (res : List (Reg64 × Nat)) (resM : List (Nat ×
   callOkX 18 [] res resM A B B.rs.length Sy lim clim && callCk 912 nb [1] A B [] res resM Sy lim clim
 
 /-- The walk to the `malloc` of `sz` bytes, whose result is ghost `j`. -/
-noncomputable def malCk (nb : Nat) (A B : Cut2) (j sz : Nat) : Bool :=
-  match run code jF [] A.i A.S with
+noncomputable def malCk (jt : List (Nat × Nat)) (nb : Nat) (A B : Cut2) (j sz : Nat) : Bool :=
+  match run code jt [] A.i A.S with
   | some [⟨_, Sy, .call l i⟩] => decide (l = "malloc" ∧ i = B.i ∧ A.ret = B.i ∧ Sy.reg .rdi = some (.lit sz)) &&
       kN nb [(.rax, j)] [] A B Sy A.dirty []
   | _ => false
@@ -159,16 +161,36 @@ def nulS (nb : Nat) (B C : Cut2) (j : Nat) (lf : Leaf) : Bool :=
   | .at i => decide (i = C.i) && lf.conds.any (fun c ↦ decide (c = liveC j)) && eN nb [] B C lf.S B.dirty
   | _ => false
 
-def nulCk (nb : Nat) (B C : Cut2) (j : Nat) : Bool :=
-  match run code jF [C.i] B.i B.S with
+def nulCk (jt : List (Nat × Nat)) (nb : Nat) (B C : Cut2) (j : Nat) : Bool :=
+  match run code jt [C.i] B.i B.S with
   | some lv => lv.all (nulS nb B C j)
   | none => false
 
-/-- A walk with one leaf, at the cut `B`, where the words `kp` are known. -/
-def oneCk (nb : Nat) (ns : List Nat) (σs : List (Nat × Sym)) (A B : Cut2) (kp : List Write) : Bool :=
-  match run code jF ns A.i A.S with
-  | some [⟨_, Sy, .at i⟩] => decide (i = B.i) && kp.all (wordOkF 18 [] A.toCut A.toCut Sy) && eN nb σs A B Sy A.dirty
-  | _ => false
+/-- A walk, all leaves at the cut `B` with a state that meets `f`. -/
+def toCk (jt : List (Nat × Nat)) (nb : Nat) (ns : List Nat) (σs : List (Nat × Sym)) (A B : Cut2) (f : SState → Bool) :
+    Bool :=
+  match run code jt ns A.i A.S with
+  | some lv => lv.all fun lf ↦ match lf.stop with
+    | .at i => decide (i = B.i) && f lf.S && eN nb σs A B lf.S A.dirty
+    | _ => false
+  | none => false
+
+/-- A walk, all leaves at the cut `B`, where the words `kp` are known. -/
+def oneCk (jt : List (Nat × Nat)) (nb : Nat) (ns : List Nat) (σs : List (Nat × Sym)) (A B : Cut2) (kp : List Write) :
+    Bool :=
+  toCk jt nb ns σs A B fun Sy ↦ kp.all (wordOkF 18 [] A.toCut A.toCut Sy)
+
+/-- The walk to a call of `l` with the arguments `args`. Its other leaves have a condition of `dead`. -/
+noncomputable def calCk (jt : List (Nat × Nat)) (nb : Nat) (ns : List Nat) (A B : Cut2) (l : Label)
+    (args : List (Reg64 × Sym)) (res : List (Reg64 × Nat)) (resM clim : List (Nat × Nat × Nat))
+    (dead : List (SBool × Bool)) : Bool :=
+  decide (A.ret = B.i) && match run code jt ns A.i A.S with
+  | some lv => lv.all fun lf ↦ match lf.stop with
+    | .call l' i => decide (l' = l ∧ i = B.i) && args.all (fun q ↦ decide (lf.S.reg q.1 = some q.2)) &&
+        kN nb res resM A B lf.S A.dirty clim
+    | .at _ => lf.conds.any fun c ↦ dead.contains c
+    | _ => false
+  | none => false
 
 /-- The buffer has a place for column `i + 1`. -/
 def roomC (i : Nat) (v : Bool) : SBool × Bool := (.not (.cmp .eq .W64 (.lit (i + 1)) (.var 98)), v)
@@ -192,8 +214,8 @@ noncomputable def findCk (i : Nat) : Bool :=
 
 /-- The checks of the push of column `i + 1`. -/
 def pushCk (i : Nat) : Bool :=
-  oneCk 22 [796] [] (gC i) (pC i) [] && stFree (some 99) (pC i).S && eN 22 [] (pC i) (q0 i) (pC i).S [] &&
-    oneCk 22 [803, 1024] [(97, bufS (i + 1))] (qC i) (nx i) [⟨22, 0, 8, .lit (ky (i + 1))⟩]
+  oneCk jF 22 [796] [] (gC i) (pC i) [] && stFree (some 99) (pC i).S && eN 22 [] (pC i) (q0 i) (pC i).S [] &&
+    oneCk jF 22 [803, 1024] [(97, bufS (i + 1))] (qC i) (nx i) [⟨22, 0, 8, .lit (ky (i + 1))⟩]
 
 end
 

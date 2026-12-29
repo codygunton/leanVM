@@ -71,28 +71,90 @@ variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sc k nb i j sz n
 
 /-! ## General steps -/
 
-/-- **A walk with one leaf.** -/
-theorem one_step (hp : Placed code k) (O : z.Ok) (hz : z.F = 912) (hck : oneCk nb ns σs A B kp = true)
-    (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st)
+/-- **A walk with all leaves at one cut**, where the state meets `f`. -/
+theorem walk_to {jt : List (Nat × Nat)} {f : SState → Bool} (hp : Placed code k) (O : z.Ok) (hz : z.F = 912)
+    (hck : toCk jt nb ns σs A B f = true) (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st)
     (h : ∀ (Sy : SState) (st1 : MachineState), Match (A.envAt k g st.data) Sy st1.data →
-      (∀ w ∈ kp, wordOk [] [] A.toCut A.toCut Sy w = true) → ∀ σ, HeldO z L (blks nb A g) Q σ st1.data →
+      f Sy = true → ∀ σ, HeldO z L (blks nb A g) Q σ st1.data →
         HeldO z L' (blks nb B (gOf σs (A.envAt k g st.data))) Q' σ st1.data) :
     Eventually (step1 Host.exe) (AtO z k nb [1] B (fun _ ↦ L') (fun _ ↦ Q') (gOf σs (A.envAt k g st.data))) st := by
-  unfold oneCk at hck
+  unfold toCk at hck
   split at hck
   swap
   · cases hck
-  rename_i cs Sy i hw
-  simp only [Bool.and_eq_true, decide_eq_true_eq, eN] at hck
-  obtain ⟨⟨rfl, hkp⟩, ok, ck⟩ := hck
-  refine At2.walk hp hA (cuts := ns) (jt := jF) hw ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  exact .done _ (AtO.edge (B := B) (σs := σs) (bl' := fun _ ↦ L') (P' := fun _ ↦ Q') O hA hm hpc (edgeOk2_of_edgeOkF ok)
-    (by rw [hz]; exact ck) (h Sy st1 hm fun w hw ↦ wordOk_of_wordOkF rfl (List.all_eq_true.mp hkp w hw)))
+  rename_i lv hw
+  have hck := List.all_eq_true.mp hck
+  refine At2.walk hp hA (cuts := ns) (jt := jt) hw (allOf_of_forall fun lf hl ↦ ?_)
+    (allOf_of_forall fun lf hl st1 ⟨hm, _, hpc⟩ ↦ ?_) <;> have h1 := hck lf hl <;> split at h1
+  · rename_i e
+    rw [e]
+    trivial
+  · cases h1
+  · rename_i e
+    rw [e] at hpc
+    simp only [Bool.and_eq_true, decide_eq_true_eq, eN] at h1
+    obtain ⟨⟨rfl, hf⟩, ok, ck⟩ := h1
+    exact .done _ (AtO.edge (B := B) (σs := σs) (bl' := fun _ ↦ L') (P' := fun _ ↦ Q') O hA hm hpc
+      (edgeOk2_of_edgeOkF ok) (by rw [hz]; exact ck) (h _ st1 hm hf))
+  · cases h1
+
+/-- **A walk with all leaves at one cut**, where the words `kp` are known. -/
+theorem one_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : z.F = 912)
+    (hck : oneCk jt nb ns σs A B kp = true) (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st)
+    (h : ∀ (Sy : SState) (st1 : MachineState), Match (A.envAt k g st.data) Sy st1.data →
+      (∀ w ∈ kp, wordOk [] [] A.toCut A.toCut Sy w = true) → ∀ σ, HeldO z L (blks nb A g) Q σ st1.data →
+        HeldO z L' (blks nb B (gOf σs (A.envAt k g st.data))) Q' σ st1.data) :
+    Eventually (step1 Host.exe) (AtO z k nb [1] B (fun _ ↦ L') (fun _ ↦ Q') (gOf σs (A.envAt k g st.data))) st :=
+  walk_to hp O hz hck hA fun Sy st1 hm hf ↦
+    h Sy st1 hm fun w hw ↦ wordOk_of_wordOkF rfl (List.all_eq_true.mp hf w hw)
+
+/-- **A walk to a call**: each leaf is at the call, or its conditions are not possible. -/
+theorem call_to {jt : List (Nat × Nat)} {l : Label} {args : List (Reg64 × Sym)} {res : List (Reg64 × Nat)}
+    {resM clim : List (Nat × Nat × Nat)} {dead : List (SBool × Bool)} {X : MachineState → Prop} (hp : Placed code k)
+    (hck : calCk jt nb ns A B l args res resM clim dead = true)
+    (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st)
+    (hd : ∀ c ∈ dead, c.1.eval (A.envAt k g st.data) ≠ c.2)
+    (h : ∀ (Sy : SState) (st1 : MachineState), Match (A.envAt k g st.data) Sy st1.data →
+      Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i) →
+      callOk2 [] res resM A B B.rs.length Sy A.dirty clim [] = true →
+      callCk 912 nb [1] A B [] res resM Sy A.dirty clim = true →
+      (∀ q ∈ args, reg st1.data q.1 = q.2.eval (A.envAt k g st.data)) → Eventually (step1 Host.exe) X st1) :
+    Eventually (step1 Host.exe) X st := by
+  unfold calCk at hck
+  rw [Bool.and_eq_true, decide_eq_true_eq] at hck
+  obtain ⟨hr, hck⟩ := hck
+  split at hck
+  swap
+  · cases hck
+  rename_i lv hw
+  have hck := List.all_eq_true.mp hck
+  refine At2.walk hp hA (cuts := ns) (jt := jt) hw (allOf_of_forall fun lf hl ↦ ?_)
+    (allOf_of_forall fun lf hl st1 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h1 := hck lf hl <;> split at h1
+  · rename_i l' i e
+    rw [Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h1
+    obtain ⟨⟨⟨-, rfl⟩, -⟩, -⟩ := h1
+    rw [e]
+    show (Host.addrOf (k + A.ret)).toBitVec = _
+    rw [hr]
+  · rename_i e
+    rw [e]
+    trivial
+  · cases h1
+  · rename_i l' i e
+    rw [e] at hpc
+    rw [Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h1
+    obtain ⟨⟨⟨rfl, rfl⟩, hrg⟩, hkf⟩ := h1
+    obtain ⟨ok, ck⟩ := bAnd hkf
+    exact h _ st1 hm hpc (callOk2_of_callOkX ok) ck fun q hq ↦
+      hm.regs _ _ (of_decide_eq_true (List.all_eq_true.mp hrg q hq))
+  · obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp h1
+    exact absurd (mem_of_allOf hcs hc1) (hd c (List.contains_iff_mem.mp hc2))
+  · cases h1
 
 /-- **A `malloc` and the test of its result**, ghost `j`: the block is new, or the code stops. -/
-theorem mal_step (hp : Placed code k) (O : z.Ok) (hz : z.F = 912) (hS : Sc + 912 ≤ z.S)
-    (hstop : ∀ st, AllocStop st → Stp st) (hmal : MallocSpec z.rt Sc) (h1 : malCk nb A B j sz = true)
-    (h2 : nulCk nb B C j = true) (hs : 8 ≤ sz) (hs' : sz < 2 ^ 64) (hC : ∀ g, blks nb C g = [])
+theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : z.F = 912) (hS : Sc + 912 ≤ z.S)
+    (hstop : ∀ st, AllocStop st → Stp st) (hmal : MallocSpec z.rt Sc) (h1 : malCk jt nb A B j sz = true)
+    (h2 : nulCk jt nb B C j = true) (hs : 8 ≤ sz) (hs' : sz < 2 ^ 64) (hC : ∀ g, blks nb C g = [])
     (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ g' j ≠ 0 ∧ Al8 (g' j) ∧
       AtO z k nb [1] C (fun _ ↦ (g' j, sz) :: L) (fun _ ↦ Q) g' st1) ∨ Stp st1) st := by
@@ -106,7 +168,7 @@ theorem mal_step (hp : Placed code k) (O : z.Ok) (hz : z.F = 912) (hS : Sc + 912
     rw [Bool.and_eq_true, decide_eq_true_eq] at h1
     obtain ⟨⟨rfl, rfl, hr, hrdi⟩, hkf⟩ := h1
     obtain ⟨ok, ck⟩ := bAnd hkf
-    refine At2.walk hp hA (cuts := []) (jt := jF) hw ⟨by
+    refine At2.walk hp hA (cuts := []) (jt := jt) hw ⟨by
       show (Host.addrOf (k + A.ret)).toBitVec = _
       rw [hr], trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     have hgi : ∀ d2 i, i ≠ j → Cfg.gC [] [(.rax, j)] [] (A.envAt k g st.data) d2 i = g i := fun d2 i hi ↦ by
@@ -128,7 +190,7 @@ theorem mal_step (hp : Placed code k) (O : z.Ok) (hz : z.F = 912) (hS : Sc + 912
   · cases h2
   rename_i lv hw
   have hck := List.all_eq_true.mp h2
-  refine At2.walk hp hB (cuts := [C.i]) (jt := jF) hw (allOf_of_forall fun lf hl ↦ ?_)
+  refine At2.walk hp hB (cuts := [C.i]) (jt := jt) hw (allOf_of_forall fun lf hl ↦ ?_)
     (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold nulS at h <;> split at h
   · rename_i e'
     obtain ⟨-, rfl, -⟩ := of_decide_eq_true h
@@ -491,16 +553,32 @@ theorem filter (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc
 
 /-! ## The segment -/
 
-/-- **The constants** of the filter, in every state of the function. -/
-theorem consts (e : TailEnv Stp rt S Sc σ0 m0 k)
-    (hA : AtO (lz rt S σ0 m0) k 22 [1] a0 (fun _ ↦ L) (fun _ ↦ Q) g st) :
-    AtO (lz rt S σ0 m0) k 22 [1] a1 (fun _ ↦ L) (fun _ ↦ Q) g st := by
+omit [Host] in
+/-- The constants `cs` are in the program's file. -/
+theorem consts_fixed [Kraken.Labels] {cs : List (Label × Nat)} (hck : cstCk cs = true) :
+    ∀ q ∈ cs, 0 < q.2 ∧ (addrOf q.1, q.2) ∈ layoutImage.fixed := fun q hq ↦ by
+  have h := List.all_eq_true.mp hck q hq
+  split at h
+  · rename_i t ht
+    unfold tabOf at ht
+    obtain ⟨h1, h2⟩ := of_decide_eq_true h
+    have hm : t ∈ layoutImage.tables := List.mem_of_find?_eq_some ht
+    have hn : t.1 = q.1 := by simpa using List.find?_some ht
+    have := mem_fixed_table hm
+    rw [hn, h2] at this
+    exact ⟨h1, this⟩
+  · cases h
+
+/-- **The constants** `cs` have their words `ws`, in every state of the function. -/
+theorem consts {cs : List (Label × Nat)} {ws : List Write} (e : TailEnv Stp rt S Sc σ0 m0 k)
+    (hck : ws.all (cstW cs A) = true) (hA : AtO (lz rt S σ0 m0) k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st) :
+    AtO (lz rt S σ0 m0) k nb [1] { A with words := A.words ++ ws } (fun _ ↦ L) (fun _ ↦ Q) g st := by
   obtain ⟨-, σ, H⟩ := hA.p
   have hf := H.file e.img (fun a ⟨b, hb, h⟩ ↦ ⟨b, by
     obtain rfl := List.mem_singleton.mp hb
     exact .head _, h⟩) fun _ h ↦ (inRegions_nil h).elim
-  refine AtO.learn hA csW fun w hw ↦ ?_
-  have h := List.all_eq_true.mp ckCw w hw
+  refine AtO.learn hA ws fun w hw ↦ ?_
+  have h := List.all_eq_true.mp hck w hw
   unfold cstW at h
   rw [Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨h1, h2⟩, h⟩ := h
@@ -520,7 +598,7 @@ theorem consts (e : TailEnv Stp rt S Sc σ0 m0 k)
       obtain ⟨hlt, hb⟩ := List.getElem?_eq_some_iff.mp hb
       have := (hf.table t hm).1 (w.off + i) hlt
       rw [hb, hn] at this
-      rw [show (a0.envAt k g st.data).base w.r = (Kraken.label! q.1).toBitVec from hA.m.labels _ _ hl, off,
+      rw [show (A.envAt k g st.data).base w.r = (Kraken.label! q.1).toBitVec from hA.m.labels _ _ hl, off,
         BitVec.add_assoc, ← BitVec.ofNat_add]
       exact this
     · cases h
@@ -531,20 +609,8 @@ theorem segF (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hres 
     SegF Stp rt S σ0 m0 k := by
   intro kap bl P hk hP g st hA
   -- the constants
-  have hcs : ∀ q ∈ cs, 0 < q.2 ∧ (addrOf q.1, q.2) ∈ layoutImage.fixed := fun q hq ↦ by
-    have h := List.all_eq_true.mp ckC q hq
-    split at h
-    · rename_i t ht
-      unfold tabOf at ht
-      obtain ⟨h1, h2⟩ := of_decide_eq_true h
-      have hm : t ∈ layoutImage.tables := List.mem_of_find?_eq_some ht
-      have hn : t.1 = q.1 := by simpa using List.find?_some ht
-      have := mem_fixed_table hm
-      rw [hn, h2] at this
-      exact ⟨h1, this⟩
-    · cases h
   obtain ⟨g0, hk0, hk1, hB⟩ := e.toCs (cs := cs) (ret := 768) (regs := rgS)
-    (ws := wsS ++ ProverAsm.Bus.X64.LayoutOf.Body.sgW) hA rfl hcs (by decide) rb0
+    (ws := wsS ++ ProverAsm.Bus.X64.LayoutOf.Body.sgW) hA rfl (consts_fixed ckC) (by decide) rb0
   have hQ : Stays (kapB g0 :: bl) fun d ↦ P g0 d ∧ KapP kap g0 d := fun d d' hd h ↦
     ⟨hP g0 g0 d d' (fun _ _ _ ↦ rfl) (hd.sub fun _ hb ↦ .tail _ hb) h.1, by
       refine ⟨fun i hi ↦ ?_, h.2.2⟩
@@ -558,7 +624,7 @@ theorem segF (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hres 
         exact h.2⟩
     rw [hb1] at this
     exact this
-  have h1 := consts e hB1
+  have h1 : AtO (lz rt S σ0 m0) k 22 [1] a1 _ _ g0 st := consts e ckCw hB1
   -- the buffer with column 0
   refine Eventually.bind (mal_step (B := a2) (C := a3) (j := 97) (sz := 32) e.hp e.ok rfl e.hS e.stop hmal ckM ckN
     (by decide) (by decide) (fun g ↦ blks_nil a3 rfl g) h1) fun st1 h ↦
