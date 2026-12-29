@@ -517,6 +517,9 @@ lean_prover_asm() {
     fail "lean_prover_asm: the assembly the proofs read is not the pinned one (rustc_prover/build.sh)"
   step "lean_prover_asm: the ingestion wrappers of the pinned assembly (rustc_prover/ingest/wrappers.sh --check)"
   Bridge/rustc_prover/ingest/wrappers.sh --check || fail "lean_prover_asm: a wrapper is stale (rustc_prover wrappers.sh)"
+  step "lean_prover_asm: the image's lists from the pinned assembly (image-gen.py)"
+  python3 -I Proofs/lean_prover_asm/scripts/image-gen.py || fail "lean_prover_asm: the pinned assembly (image-gen.py)"
+  rescan Proofs/lean_prover_asm
   cache_get Proofs/lean_prover_asm
   build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
   step "lean_prover_asm: the ingested prover functions, built (Bridge's ProverX64V3ClmulCode), which faithful.sh prints"
@@ -540,6 +543,9 @@ lean_prover_asm() {
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
+  step "lean_prover_asm: the image's lists that were built are the script's (image-gen.py --check)"
+  python3 -I Proofs/lean_prover_asm/scripts/image-gen.py --check ||
+    fail "lean_prover_asm: the module that was built is not the script's (image-gen.py --check)"
   step "lean_prover_asm: Keccak-f's tables are the crates' (gen-rust-tables.py --check)"
   python3 -I Proofs/lean_prover_asm/scripts/gen-rust-tables.py --check ||
     fail "lean_prover_asm: RustTables.lean is stale (gen-rust-tables.py)"

@@ -68,6 +68,8 @@ jobs:
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm'
       - name: Write the prover pin's assembly and alignment table (Bridge's default targets read them)
         run: formal/Bridge/rustc_prover/pin.sh
+      - name: Write the image's lists from the pinned assembly (the proofs' default targets read them)
+        run: python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py
       - name: Build in kernel mode
         id: build
         shell: bash
