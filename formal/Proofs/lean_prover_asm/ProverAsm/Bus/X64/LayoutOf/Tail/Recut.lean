@@ -36,8 +36,8 @@ def plusOk (A : Cut2) (nb : Nat) (ex : List (Nat × Nat)) (regs : List (Reg64 ×
   decide (A.rs.length = nb) && decide (A.rs.take 2 = [(17, 920), (5, 208)]) && decide (A.born = []) &&
     decide ((0, 0, 912) ∈ A.dirty) && decide ((1, 0, 208) ∈ A.dirty) && decide (2 ≤ nb) &&
     (List.range nb).all (fun r ↦ decide (r < 2) || decide (r ∈ A.ro)) && ex.all (fun q ↦ decide (0 < q.2)) &&
-    A.rs.all (fun q ↦ decide (0 < q.2)) && A.labels.all (fun q ↦ decide (q.2 < nb) &&
-        decide (A.labels.lookup q.1 = some q.2)) &&
+    A.rs.all (fun q ↦ decide (0 < q.2)) && A.labels.all (fun q ↦ decide (q.2 < nb) && decide
+        (A.labels.lookup q.1 = some q.2)) &&
     rsOk 912 (nb + ex.length) (plusC A ex 0 regs ws bd al)
 
 /-- A value that reads only the ghosts and the fixed regions. -/
