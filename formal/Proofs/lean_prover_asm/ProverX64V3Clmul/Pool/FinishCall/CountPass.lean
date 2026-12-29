@@ -406,7 +406,7 @@ variable [Host] {k kc : Nat} {F : FinG} {rt : Runtime} {rs : BitVec 64}
 theorem Mid.runs {b : BitVec 64} {σa : RtState} {da : DataMem} (M : F.Mid rt σa b da)
     (hpC : NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc) (hd : ClaimDrains rt F.Sd F.cell F.off) (h56 : 56 ≤ F.Sd)
     (hc : F.CntIn rs) (h : F.PassCtx rt) (hT : 2 ≤ F.T) (hinv : CountsInv (F.cntL b) da) (hnw : CountsNoWrap (F.cntL b)) :
-    (F.move σa F.lines da).JobRuns rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) (fun _ ↦ False) :=
+    (F.move σa F.lines da).JobRunsIn rt (F.cntJob b) 128 da ((F.move σa F.lines da).Effect (countsTask F.tot F.seg F.L F.P) ((F.P + 4096 - 1) / 4096)) (fun _ ↦ False) :=
     fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have hG := M.ctx h
   have hj := M.job hc h

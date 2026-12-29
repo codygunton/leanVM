@@ -128,13 +128,24 @@ end
 
 /-- **The job's dispatch theorem** at a memory with the job published: from the pool's one contract and the trampoline's confined walk, to an end as `End`
 says, or to a stop `stop` of a claim. -/
-def JobRuns [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : DataMem)
-    (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (stop : MachineState → Prop := AtStop) : Prop :=
+def JobRunsIn [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : DataMem)
+    (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (stop : MachineState → Prop) : Prop :=
   ∀ {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}, F.Pub j lo e m.dmem →
     rspOf m = F.R - 8#64 → reg m .rdi = F.p →
     DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I stop →
     (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv stop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
+      (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
+
+/-- **The job's dispatch theorem** at a memory with the job published: from the pool's one contract and the trampoline's confined walk, to an end as `End`
+says, or to a stop entry: `JobRunsIn` at `AtStop`. -/
+def JobRuns [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : DataMem)
+    (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) : Prop :=
+  ∀ {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}, F.Pub j lo e m.dmem →
+    rspOf m = F.R - 8#64 → reg m .rdi = F.p →
+    DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I AtStop →
+    (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv AtStop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
+    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
       (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
 
 end SiteG
@@ -374,14 +385,14 @@ section
 variable [Host] {k : Nat} {F : SiteG} {rt : Runtime} {j : PassJob} {lo : Nat} {e : DataMem}
   {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
 
-/-- **A pass's dispatch**, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRuns`): a claim stopped, or the
+/-- **A pass's dispatch**, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRunsIn`): a claim stopped, or the
 wait is over, RSP, RBP, R13 and, where the site needs it, RBX are as at the opening, and memory is as `JobStep`, `End` and `Woken` say of a sequential view `m` of `drain`'s call. -/
 theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hx : F.JobPre j) (hT : 2 ≤ F.T)
     (hlo8 : lo + 8 ≤ 448)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + W.opn)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (P0 : F.Pub j lo e st.data.dmem)
-    {stop : MachineState → Prop} (hrun : F.JobRuns rt j lo e End stop)
+    {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j lo e End stop)
     (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
       reg st'.data .r13 = 0#64 ∧ (W.kb = true → reg st'.data .rbx = reg st.data .rbx) ∧ st'.data.df = false ∧ ∃ m : MachineData, F.Pub j lo e m.dmem ∧ rspOf m = F.R - 8#64 ∧ reg m .rdi = F.p ∧
@@ -663,7 +674,7 @@ theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.e
     (hdf : st.data.df = false) (hcount : (C.lock.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 j.n) ∨
       ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)
     (hpool : ∀ i < poolBytes, st.data.dmem.get? (F.p + BitVec.ofNat 64 i) = F.d.get? (F.p + BitVec.ofNat 64 i))
-    {stop : MachineState → Prop} (hrun : F.JobRuns rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
       F.PoolOut rt j C.lock.lo st.data.dmem C.win.kb (reg st.data .rbx) End st'.data)) st := by
   have hlow := C.lock.low

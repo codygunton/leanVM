@@ -82,7 +82,7 @@ end
 theorem FixPre.runs [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {kt : Nat} {e : DataMem}
     (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt) (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd)
     (hx : F.FixPre sb) (h : F.FinPre rt) (hT : 2 ≤ F.T) (henv : FinishFixupsEnvAt (F.fixF sb) e) :
-    F.JobRuns rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) (fun _ ↦ False) := fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
+    F.JobRunsIn rt (F.fixJob sb) 80 e (F.Effect (fixupsTask F.fx (Fix.chunkW F.L F.T) F.L) F.nT) (fun _ ↦ False) := fun {o m slot priv out J₀ I} P hrspm hrdi hA hJ ↦ by
   have henv1 : FinishFixupsEnvAt (F.fixF sb) m.dmem := env_keep henv fun q hq ↦ by
     have ha := h.env_above hq
     have eq : q = F.R + BitVec.ofNat 64 (q.toNat - F.R.toNat) := by

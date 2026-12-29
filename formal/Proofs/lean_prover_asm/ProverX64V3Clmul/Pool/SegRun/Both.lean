@@ -50,7 +50,7 @@ theorem seg_both (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + 2131) ∧
       SegOut F rt (cellJob n J Rd Wr W O) (CellOut F n O Q) (reg st.data .rbx) st'.data)) st := by
-  refine (seg_dispatch hp hbud h hit hwit hn hj hst (fun hT e h1 h2 ↦ cell_runs hd h hj hn0 hT hhu hew hnw (hrun hT e h1 h2)) hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  refine (seg_dispatch_in hp hbud h hit hwit hn hj hst (fun hT e h1 h2 ↦ cell_runs hd h hj hn0 hT hhu hew hnw (hrun hT e h1 h2)) hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hT, hrsp1, hdf1, hbx1, hk1, hs1⟩ | ⟨h1, -, h2⟩
   · exact .done _ (.inl h1)
   swap

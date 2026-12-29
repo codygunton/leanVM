@@ -161,7 +161,7 @@ theorem stack_noWrap : NoWrap (rspOf m - BitVec.ofNat 64 n) (n + 8) := Calib.fra
 /-- **The links' static empty group**, where their table is empty. -/
 theorem emptyGroup (h0 : hm.t.mask = 0) :
     NoWrap hm.ctrl 16 ∧ BytesAt m.dmem hm.ctrl (List.replicate 16 0xFF) ∧
-      NotOwned σ [(hm.ctrl, 16)] ∧ (GotApart hm.ctrl 16 ∧ hm.ctrl = addrOf SegRun.Args.emptyGroupLabel) ∧
+      NotOwned σ [(hm.ctrl, 16)] ∧ GotApart hm.ctrl 16 ∧
       ∀ r ∈ memRegions ma hm x, Apart hm.ctrl 16 r.1 r.2 := by
   have hl := P.full.mem.links.hdr
   have hw2 := hl.mask
@@ -446,8 +446,7 @@ theorem held (hfull : MemFullAt m'.dmem ma hm' x') (hperm : (hm'.blocks x').Perm
       · exact h3 h
   have hempty : hm.t.mask = 0 → NoWrap hm'.ctrl 16 ∧
       BytesAt m'.dmem hm'.ctrl (List.replicate 16 0xFF) ∧ NotOwned σ' [(hm'.ctrl, 16)] ∧
-      (GotApart hm'.ctrl 16 ∧ hm'.ctrl = addrOf SegRun.Args.emptyGroupLabel) ∧
-      ∀ r ∈ memRegions ma hm' x', Apart hm'.ctrl 16 r.1 r.2 := fun h0 ↦ by
+      GotApart hm'.ctrl 16 ∧ ∀ r ∈ memRegions ma hm' x', Apart hm'.ctrl 16 r.1 r.2 := fun h0 ↦ by
     rw [hctrl]
     obtain ⟨hnw, hby, -, hgot, hap⟩ := P.emptyGroup h0
     have hok : ∀ p, InRange hm.ctrl 16 p →

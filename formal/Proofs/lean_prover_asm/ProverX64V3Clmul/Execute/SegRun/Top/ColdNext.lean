@@ -140,7 +140,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
             SameOutside e d2 (InRange P.p poolBytes)) ∧
           ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
             (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st := by
-  refine (cold_setup (Sd := Sd) hp hdk hpool h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
+  refine (cold_setup_src (Sd := Sd) hp hdk hpool h hF hal hSi (by omega) hit hwit hpc hrsp hdf hmem).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p, wp, home, main, fresh, src, -, H⟩
   · exact .done _ (.inl h1)
   have word : ∀ {o v : Nat}, o + 8 ≤ 2448 → WordAt d (c.R + BitVec.ofNat 64 o) 8 v → WordAt st1.data.dmem (c.R + BitVec.ofNat 64 o) 8 v :=
@@ -155,7 +155,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
     show WordAt _ _ 8 (σ1.tls 0 + addrOf inTaskDtpoffLabel).toNat
     rw [main]
     exact word (by decide) hwit
-  refine (Pool.SegRun.seg_pass (F := site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem) Pool.SegRun.segCodeCold
+  refine (Pool.SegRun.seg_pass (stop := AtStop) (F := site (c.rebase σ1 pn) (coldPlace σ1 tb p wp off Sd) σ1 (coldLines line) st1.data.dmem) Pool.SegRun.segCodeCold
     ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ hp hbud S1.ctx h.two hwit1 (word (by decide) hn) hj hrun hpc1 hrsp1 hdf1 (fun _ hq ↦ hq) fun _ _ ↦ rfl).mono fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, ho⟩
   · exact .inr (.inl h2)

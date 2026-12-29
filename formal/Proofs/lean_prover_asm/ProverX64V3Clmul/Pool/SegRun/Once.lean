@@ -59,7 +59,7 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
     {stop : MachineState → Prop} (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
       ClaimRunOnce O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N stop m.dmem ∧
         OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) :
-    F.JobRuns rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) stop := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
+    F.JobRunsIn rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) stop := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
   obtain ⟨hwalk, hU⟩ := hrun m P hrsp hrdi
   have hc0 : ClaimOf F.T n ⟨0, 1, 0⟩ := ⟨Nat.zero_lt_one, hn0, by show 0 < F.T; omega⟩
   have key := ClaimRunOnce.dispatch hd hA hwalk hU (fun stk mem ↦ ⟨(hJ stk mem).mapped, (hJ stk mem).off, (hJ stk mem).reads, fun c q hc hq ↦

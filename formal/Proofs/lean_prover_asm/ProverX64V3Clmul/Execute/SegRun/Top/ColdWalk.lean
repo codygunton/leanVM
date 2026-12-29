@@ -120,8 +120,8 @@ theorem headPlace (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + Walk
 end ColdSite
 
 /-- **The segments' dispatch sets the pool up**: from `2006` to a stop of the setup or to the lock (`2028`), with the pool at home. The machine keeps RSP,
-RBX and the frame; memory and the runtime made a `SetupStep`. -/
-theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tb off)
+RBX and the frame; memory and the runtime made a `SetupStep`. `ScrSrc`: where the scratches' bytes come from. -/
+theorem cold_setup_src {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
@@ -274,8 +274,26 @@ theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) 
         hole := fun q hq _ ↦ hpost.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq (c1.hole q hq)
         rt := ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2.1⟩ }
 
+/-- **The segments' dispatch sets the pool up**: `cold_setup_src` without the source of the scratches' bytes. -/
+theorem cold_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (hdk : DfKept) (hpool : PoolInitSpec c.rt Si tb off)
+    (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
+    (h16 : 8 ≤ c.S + WalkMem.walkFrame)
+    (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
+    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+      (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
+        (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
+        ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
+          (∀ q, PoolMem p wp c.threads st'.data.dmem q ∨ LateOwn σ' c.threads σ'.tls q → σ.own q ∨ (d.get? q).isNone) ∧
+          (∀ q, PoolBytes σ' c.threads p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls st'.data.dmem q ∨
+            ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ColdSrc σ d tb line q) ∧
+          SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
+  (cold_setup_src (Sd := Sd) hp hdk hpool h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
+    fun ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, _, b6⟩ ↦ ⟨a1, a2, a3, a4, a5, σ', p, wp, b1, b2, b3, b4, b6⟩
+
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.cold_setup
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_src

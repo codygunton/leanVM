@@ -89,9 +89,10 @@ theorem finish_to_append [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : 
     (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
-        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
+        (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.Called k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st :=
-  finish_to_append_in (Stp := AtStop) hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem
+  (finish_to_append_in (Stp := AtStop) hp hpT hpC hdk hd h208 hbud hres hcpy halloc h hx hc hpcs hpc hrsp hdf hmem).mono fun _ h' ↦ h'.imp_right
+    fun ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC, g⟩ ↦ ⟨g1, σ1, l1, m1, σ2, l2, m2, b, σ', pp, hF, hC.1, g⟩
 
 #guard_axioms finish_to_append
 #guard_axioms finish_to_append_in

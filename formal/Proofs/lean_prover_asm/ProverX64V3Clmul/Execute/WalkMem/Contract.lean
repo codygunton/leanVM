@@ -341,12 +341,12 @@ def WalkConsts [Kraken.Labels] (d : DataMem) : Prop :=
 
 /-- **The links' table's static empty group**, where the table is empty (`mask = 0`, its control
 pointer at `696`): hashbrown's 16 `EMPTY` bytes, read-only data the runtime does not own, apart from
-its GOT slots and from the regions `rs`; the pointer is the group's label. -/
+its GOT slots and from the regions `rs`. -/
 def EmptyGroupOk [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (rs : List Region) :
     Prop :=
   ∀ ctrl : BitVec 64, WordAt d (ma + 696#64) 8 ctrl.toNat → WordAt d (ma + 704#64) 8 0 →
     NoWrap ctrl 16 ∧ BytesAt d ctrl (List.replicate 16 0xFF) ∧ NotOwned σ [(ctrl, 16)] ∧
-    (GotApart ctrl 16 ∧ ctrl = addrOf SegRun.Args.emptyGroupLabel) ∧ ∀ r ∈ rs, Apart ctrl 16 r.1 r.2
+    GotApart ctrl 16 ∧ ∀ r ∈ rs, Apart ctrl 16 r.1 r.2
 
 /-- **The access counts in range**: no cell's count passes `counts`, which is at most `30` a step
 (a step counts at most 30 accesses), and no pc ran more often than the steps: with
