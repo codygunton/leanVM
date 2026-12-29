@@ -53,7 +53,7 @@ theorem SharedEntry.rebase (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S 
 /-- **The warm state at `prove_execution`'s entry**, for a pool that is set up there (`hp`): by an earlier call, or by a
 dispatch of `execute_with`. -/
 theorem warmBase_entry (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
-    (himg : CallImage proveImage σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q)
+    (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem)
     (hp : ¬ PoolUninit mx.dmem) :
     ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
@@ -246,7 +246,7 @@ theorem WarmBase.record_held (W : WarmBase σ₀ m₀ tb off n unit R buf cap T 
 
 /-- **No thread-local byte of a worker is one that the image fixes.** -/
 theorem WarmBase.tls_fixed (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) :
-    ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q := W.cells
+    ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q := W.cells
 
 /-- **The record of worker 0's thread, if it has one, is off what the build reads.** -/
 theorem At118.thread_off (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)

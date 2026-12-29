@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Witness.EntryProve
 public import ProverAsm.Contract.Prove.ReturnsWarm
 public import ProverAsm.Runtime.LibcWitness.TwoSite
@@ -10,8 +11,8 @@ import ProverAsm.Heavy
 # A second call, with a pool of two threads
 
 The state between two calls has a premise of its own (`WarmPre`), and a return gives it (`LeftCore`). Here one state
-`mW` meets both for the whole image `proveImage`, on each host with the facts of `HostFacts` and `ThreadFacts`: the pool
-is set up with two threads, and worker `1` has not started.
+`mW` meets both for the whole image `proveImageAll`, on each host with the facts of `HostFacts` and `ThreadFacts`: the
+pool is set up with two threads, and worker `1` has not started.
 
 - `left_core`, `frame_ok`: `mW` is what a first call from the entry `mP` can leave, with the frame of a return.
 - `left_ready`, `call_off`: so it meets the premise of `next_call`, but for `RuntimeContracts`.
@@ -119,15 +120,15 @@ theorem scratch_worker : ((workerIdDtpoffLabel, 8) : Label × Nat) ≠ (scratchD
 /-- `TOPOLOGY`, `POOL` and the count of panics. -/
 def dispatchStatics : List (Label × Nat) := [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8)]
 
-theorem start_statics : ∀ l ∈ startStatics, l ∈ proveImage.statics := by decide +kernel
+theorem start_statics : ∀ l ∈ startStatics, l ∈ proveImageAll.statics := by decide +kernel
 
-theorem dispatch_statics : ∀ l ∈ dispatchStatics, l ∈ proveImage.statics := by decide +kernel
+theorem dispatch_statics : ∀ l ∈ dispatchStatics, l ∈ proveImageAll.statics := by decide +kernel
 
 theorem start_dispatch : ∀ l ∈ startStatics, ∀ s ∈ dispatchStatics, l ≠ s := by decide +kernel
 
 theorem ready_dispatch : ∀ l ∈ [((globalPanicCountLabel, 8) : Label × Nat), (envLockLabel, 12), (hrkDevice, 8),
     (hrkAvail, 1), (hrkInsecure, 1), (gPowTablesLabel, 56)],
-    l ∈ proveImage.statics ∧ l ≠ (topologyLabel, 24) ∧ l ≠ (poolLabel, 16) := by
+    l ∈ proveImageAll.statics ∧ l ≠ (topologyLabel, 24) ∧ l ≠ (poolLabel, 16) := by
   decide +kernel
 
 theorem topo_ne_pool : ((topologyLabel, 24) : Label × Nat) ≠ (poolLabel, 16) := by decide +kernel
@@ -136,7 +137,7 @@ section
 variable [Kraken.Labels] {G C : Label → Nat}
 
 /-- A static is in its window. -/
-theorem static_at (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImage.statics) :
+theorem static_at (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) :
     addrOf s.1 = BitVec.ofNat 64 (idxAddr proveLabels s.1) ∧ 0x1000000 ≤ idxAddr proveLabels s.1 ∧
       idxAddr proveLabels s.1 + 0x4000 ≤ 0x5000000 ∧ s.2 ≤ 0x4000 := by
   have hl : s.1 ∈ proveLabels := static_labels hs
@@ -145,14 +146,15 @@ theorem static_at (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImage
   have h2 : s.2 ≤ 0x4000 := prove_fits.statics s hs
   refine ⟨hF.data _ hl, ?_, ?_, h2⟩ <;> unfold idxAddr <;> omega
 
-theorem static_rg (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImage.statics) {q : BitVec 64}
+theorem static_rg (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) {q : BitVec 64}
     (h : InRange (addrOf s.1) s.2 q) : idxAddr proveLabels s.1 ≤ q.toNat ∧ q.toNat < idxAddr proveLabels s.1 + s.2 := by
   obtain ⟨e, h1, h2, h3⟩ := static_at hF hs
   rw [e] at h
   exact rgN h (by omega)
 
 /-- One byte is in one static. -/
-theorem static_one (hF : HostFacts G C) {a b : Label × Nat} (ha : a ∈ proveImage.statics) (hb : b ∈ proveImage.statics)
+theorem static_one (hF : HostFacts G C) {a b : Label × Nat} (ha : a ∈ proveImageAll.statics)
+    (hb : b ∈ proveImageAll.statics)
     {q : BitVec 64} (h : InRange (addrOf a.1) a.2 q) (h' : InRange (addrOf b.1) b.2 q) : a = b :=
   Classical.byContradiction fun hab => by
     obtain ⟨e, h1, h2, h3⟩ := static_at hF ha
@@ -360,7 +362,7 @@ theorem window_in {A n : Nat} {q : BitVec 64} (h : A ≤ q.toNat ∧ q.toNat < A
     (hn : n ≤ 0x4000) : InRange (BitVec.ofNat 64 A) n q := rgN' h (by omega)
 
 /-- Another static of the image is as at the first entry. -/
-theorem dW_static (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImage.statics) (h1 : s ≠ (topologyLabel, 24))
+theorem dW_static (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) (h1 : s ≠ (topologyLabel, 24))
     (h2 : s ≠ (poolLabel, 16)) {q : BitVec 64} (hq : InRange (addrOf s.1) s.2 q) :
     (dW G C).get? q = (dP G C).get? q := by
   obtain ⟨⟨t1, t2⟩, ⟨p1, p2⟩, -⟩ := windows_at hF
@@ -379,7 +381,7 @@ theorem dW_static (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImage
     exact window_in (A := poolAt) (by omega) p2 (by decide)
 
 /-- What the program only reads is as at the first entry. -/
-theorem dW_fixed (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) {q : BitVec 64}
+theorem dW_fixed (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : (dW G C).get? q = (dP G C).get? q := by
   obtain ⟨⟨t1, t2⟩, ⟨p1, p2⟩, -⟩ := windows_at hF
   have m1 := dispatch_statics (topologyLabel, 24) List.mem_cons_self
@@ -415,7 +417,7 @@ theorem setup_word {b n v : Nat} {a : BitVec 64}
   exact heap_word (stw h) (by omega)
 
 /-- A word of the first entry, at a place that did not change. -/
-theorem low_word (hF : HostFacts G C) {l : Label} {k o n v : Nat} (hs : (l, k) ∈ proveImage.statics)
+theorem low_word (hF : HostFacts G C) {l : Label} {k o n v : Nat} (hs : (l, k) ∈ proveImageAll.statics)
     (h1 : (l, k) ≠ (topologyLabel, 24)) (h2 : (l, k) ≠ (poolLabel, 16)) (hn : o + n ≤ k)
     (h : ProverAsm.Runtime.WordAt (dP G C) (addrOf l + BitVec.ofNat 64 o) n v) :
     ProverAsm.Runtime.WordAt (dW G C) (addrOf l + BitVec.ofNat 64 o) n v := h.of_agree fun i hi => by
@@ -425,7 +427,7 @@ theorem low_word (hF : HostFacts G C) {l : Label} {k o n v : Nat} (hs : (l, k) �
   rw [ProverAsm.Runtime.add_ofNat_add]
   exact ProverAsm.Runtime.inRange_add (by omega)
 
-theorem low_word0 (hF : HostFacts G C) {l : Label} {k n v : Nat} (hs : (l, k) ∈ proveImage.statics)
+theorem low_word0 (hF : HostFacts G C) {l : Label} {k n v : Nat} (hs : (l, k) ∈ proveImageAll.statics)
     (h1 : (l, k) ≠ (topologyLabel, 24)) (h2 : (l, k) ≠ (poolLabel, 16)) (hn : n ≤ k)
     (h : ProverAsm.Runtime.WordAt (dP G C) (addrOf l) n v) : ProverAsm.Runtime.WordAt (dW G C) (addrOf l) n v :=
   h.of_agree fun i hi => dW_static hF hs h1 h2
@@ -736,19 +738,19 @@ theorem late_off (hF : HostFacts G C) (hT : ThreadFacts C) : LateOff σ2 pE wE 2
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) h'
 
 omit [Kraken.Labels] [End] in
-theorem got_syms : ∀ l ∈ threadSyms, l ∈ proveImage.got := by decide +kernel
+theorem got_syms : ∀ l ∈ threadSyms, l ∈ proveImageAll.got := by decide +kernel
 
 omit [Kraken.Labels] [End] in
-theorem thread_tls : ∀ l ∈ threadTlsIndexes, l ∈ proveImage.tls := by decide +kernel
+theorem thread_tls : ∀ l ∈ threadTlsIndexes, l ∈ proveImageAll.tls := by decide +kernel
 
 omit [Kraken.Labels] [End] in
-theorem vtables_read : ((startVtableLabel, 32) : Label × Nat) ∈ proveImage.reads ∧
-    ((handleVtableLabel, 40) : Label × Nat) ∈ proveImage.reads := by decide +kernel
+theorem vtables_read : ((startVtableLabel, 32) : Label × Nat) ∈ proveImageAll.reads ∧
+    ((handleVtableLabel, 40) : Label × Nat) ∈ proveImageAll.reads := by decide +kernel
 
 omit [End] in
 /-- What a worker's start only reads is a part of the image that the program only reads. -/
-theorem ro_fixed {q : BitVec 64} (h : ThreadRo q) : ∃ r ∈ proveImage.fixed, InRange r.1 r.2 q := by
-  have hread : ∀ {l : Label} {n : Nat}, (l, n) ∈ proveImage.reads → (addrOf l, n) ∈ proveImage.fixed := fun h =>
+theorem ro_fixed {q : BitVec 64} (h : ThreadRo q) : ∃ r ∈ proveImageAll.fixed, InRange r.1 r.2 q := by
+  have hread : ∀ {l : Label} {n : Nat}, (l, n) ∈ proveImageAll.reads → (addrOf l, n) ∈ proveImageAll.fixed := fun h =>
     List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
       (List.mem_map.mpr ⟨_, h, rfl⟩))))
   rcases h with (⟨l, hl, h⟩ | h | h) | ⟨l, hl, h⟩
@@ -761,8 +763,8 @@ theorem ro_fixed {q : BitVec 64} (h : ThreadRo q) : ∃ r ∈ proveImage.fixed, 
 
 omit [End] in
 /-- A byte that the program only reads is below the heap, and in no static. -/
-theorem fixed_off (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) {q : BitVec 64}
-    (hq : InRange r.1 r.2 q) : q.toNat < 0x5000000 ∧ ∀ s ∈ proveImage.statics, ¬ InRange (addrOf s.1) s.2 q := by
+theorem fixed_off (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64}
+    (hq : InRange r.1 r.2 q) : q.toNat < 0x5000000 ∧ ∀ s ∈ proveImageAll.statics, ¬ InRange (addrOf s.1) s.2 q := by
   obtain ⟨A, e, h⟩ := region_at hF (List.mem_append_left _ hr)
   have hq' := hq
   rw [e] at hq'
@@ -771,7 +773,7 @@ theorem fixed_off (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveI
 
 omit [End] in
 /-- What the threads write is not what the program only reads. -/
-theorem late_ro (hF : HostFacts G C) (hT : ThreadFacts C) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed)
+theorem late_ro (hF : HostFacts G C) (hT : ThreadFacts C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ LateMem σ2 2 tbE q := fun h => by
   obtain ⟨h1, h2⟩ := fixed_off hF hr hq
   rcases late_at hT h with h | ⟨l, hl, hi⟩
@@ -783,14 +785,14 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
     PoolReady σ2 2 pE wE cellW (scW C) (dW G C) := by
   have hw : ProverAsm.Runtime.WordAt (dW G C) cellW 8 0 := by
     have h := (first_state hF).worker
-    have h1 : C workerIdDtpoffLabel + 8 ≤ 160 := (hF.cell _ proveImage_statics.worker).2
+    have h1 : C workerIdDtpoffLabel + 8 ≤ 160 := (hF.cell _ proveImageAll_statics.worker).2
     have e : tbP + addrOf workerIdDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C workerIdDtpoffLabel) :=
-      cell_addr hF proveImage_statics.worker
+      cell_addr hF proveImageAll_statics.worker
     show ProverAsm.Runtime.WordAt (dW G C) (tbP + addrOf workerIdDtpoffLabel) 8 0
     rw [e] at h ⊢
     exact block_word hF (by omega) h
   have hnw : NoWrap cellW 8 := (held_apart hF).cellsNoWrap _
-    (List.mem_map.mpr ⟨_, proveImage_statics.worker, rfl⟩)
+    (List.mem_map.mpr ⟨_, proveImageAll_statics.worker, rfl⟩)
   refine ⟨⟨topology_at hF, fun _ => pool_pre hF hT, hw, tls_scratch hF hT,
       congrArg (· + addrOf workerIdDtpoffLabel) tb_eq, hnw, fun _ => ⟨?_, ?_, fun i hi h => absurd h (not_started hi),
         fun i h0 hi => ?_⟩, ?_, no_panic hF⟩, fun i hi => ⟨?_, fun p hp => ?_⟩, late_off hF hT,
@@ -907,8 +909,8 @@ theorem mem_at (hF : HostFacts G C) (hT : ThreadFacts C) {p : BitVec 64} (h : me
     omega
   · have := own_at hT h
     omega
-  · have key : ∃ c ∈ proveImage.cells tbP, InRange c.1 c.2 p :=
-      ownThread_cell proveImage_statics (hF.cell _ proveImage_statics.scratch).1.symm h
+  · have key : ∃ c ∈ proveImageAll.cells tbP, InRange c.1 c.2 p :=
+      ownThread_cell proveImageAll_statics (hF.cell _ proveImageAll_statics.scratch).1.symm h
     obtain ⟨c, hc, h⟩ := key
     obtain ⟨A, e, h1, h2⟩ := cell_at hF hc
     rw [e] at h
@@ -916,7 +918,7 @@ theorem mem_at (hF : HostFacts G C) (hT : ThreadFacts C) {p : BitVec 64} (h : me
     omega
 
 /-- **It is the program's own memory.** -/
-theorem mem_safe (hF : HostFacts G C) (hT : ThreadFacts C) : MemSafe proveImage σ2 (memW G C) := fun p hp => by
+theorem mem_safe (hF : HostFacts G C) (hT : ThreadFacts C) : MemSafe proveImageAll σ2 (memW G C) := fun p hp => by
   have h := mem_at hF hT hp
   refine ⟨fun ho => ?_, got_byte hF (by omega), ?_⟩
   · have h1 := own2 ho
@@ -939,7 +941,7 @@ theorem mem_still (hF : HostFacts G C) (hT : ThreadFacts C) {p : BitVec 64} (hb 
     · exact .inr (.inr (.inr (.inl h))))
   rintro (hx | ⟨l, hl, hx⟩ | hx)
   · exact hb hx
-  · have hs := proveImage_statics.statics l hl
+  · have hs := proveImageAll_statics.statics l hl
     have h1 := static_rg hF hs hx
     have h2 := static_at hF hs
     omega
@@ -976,7 +978,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
   obtain ⟨d1, d2, d3⟩ := r (hrkDevice, 8) (by simp)
   obtain ⟨a1, a2, a3⟩ := r (hrkAvail, 1) (by simp)
   obtain ⟨i1, i2, i3⟩ := r (hrkInsecure, 1) (by simp)
-  have hg := low_word hF g1 g2 g3 (o := 48) (n := 4) (by decide) (tables_word hL proveImage_statics)
+  have hg := low_word hF g1 g2 g3 (o := 48) (n := 4) (by decide) (tables_word hL proveImageAll_statics)
   have hblocks : ∀ p, ¬ InRegions (gPowBlocks (dW G C)) p := fun p => by
     have hne : ¬ wordOf (dW G C) (addrOf gPowTablesLabel + BitVec.ofNat 64 48) 4 = 0 := by
       rw [hg.2]
@@ -1016,7 +1018,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
         exact ⟨fun ho => by have := own2 ho; omega, fun b hb hq' => by have := live_heap hb hq'; omega⟩
     tables := gPowTables_new (fun i hi ho => by have := own2 ho; have := hst i hi; omega)
       (fun i hi => dW_some (by have := hst i hi; omega)) (ProverAsm.Contract.Prove.EntryImage.static_at hL g1).2.1
-      (align_at hL proveImage_statics.align) hg
+      (align_at hL proveImageAll_statics.align) hg
     tablesMem := fun p hp => absurd hp (hblocks p)
     panic := no_panic hF
     env := low_word0 hF e1 e2 e3 (by decide) hR.std.1
@@ -1026,9 +1028,9 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
         h3.imp (fun h => low_word0 hF d1 d2 d3 (by decide) h) fun h => low_word0 hF d1 d2 d3 (by decide) h⟩
     inTask := by
       have h := hR.inTask
-      have h1 : C inTaskDtpoffLabel + 1 ≤ 160 := (hF.cell _ proveImage_statics.inTask).2
+      have h1 : C inTaskDtpoffLabel + 1 ≤ 160 := (hF.cell _ proveImageAll_statics.inTask).2
       have e : tbP + addrOf inTaskDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C inTaskDtpoffLabel) :=
-        cell_addr hF proveImage_statics.inTask
+        cell_addr hF proveImageAll_statics.inTask
       rw [e] at h ⊢
       exact block_word hF (by omega) h
     thread := fun _ hp => .inr (.inr (.inr (.inr hp))) }
@@ -1036,7 +1038,8 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
 /-! ## What a first call leaves -/
 
 /-- The objects of the image are mapped, off the runtime's memory and the live blocks. -/
-theorem image_kept (hF : HostFacts G C) : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tbP,
+theorem image_kept (hF : HostFacts G C) : ∀ r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++
+    proveImageAll.cells tbP,
     Mapped (dW G C) r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ σ2.own q ∧ ∀ b ∈ σ2.live, ¬ InRange b.1 b.2 q := by
   intro r hr
   have key : ∃ A, r.1 = BitVec.ofNat 64 A ∧ (A + r.2 ≤ 0x5000000 ∨ 0x30000000 ≤ A ∧ A + r.2 ≤ 0x300000A0) := by
@@ -1066,7 +1069,7 @@ theorem heap_own {p : BitVec 64} (h : 0x10000000 ≤ p.toNat ∧ p.toNat < 0x200
 
 /-- **What a first call from the entry `mP` can leave**: the pool set up with two threads. -/
 theorem left_core (hF : HostFacts G C) (hT : ThreadFacts C) :
-    LeftCore proveImage (wrt 64) σ0 σ2 tbP cellW (C scratchDtpoffLabel)
+    LeftCore proveImageAll (wrt 64) σ0 σ2 tbP cellW (C scratchDtpoffLabel)
       (OwnThread tbP cellW (C scratchDtpoffLabel)) (memW G C) (mP G C) (mW G C) where
   run := rt_at hF
   ready := ready hF hT
@@ -1131,7 +1134,7 @@ variable [Host] [End] {G C : Label → Nat}
 
 /-- **What a return leaves** (`LeftReady`), the premise of `next_call` on the first call. -/
 theorem left_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
-    LeftReady proveImage (wrt 64) σ2 tbP cellW (C scratchDtpoffLabel) (memW G C) (mW G C) where
+    LeftReady proveImageAll (wrt 64) σ2 tbP cellW (C scratchDtpoffLabel) (memW G C) (mW G C) where
   run := rt_at hF
   ready := ready hF hT
   safe := mem_safe hF hT
@@ -1177,7 +1180,7 @@ theorem dW_far (hF : HostFacts G C) {p : BitVec 64} (h : 0x20000000 ≤ p.toNat)
   obtain ⟨⟨t1, t2⟩, ⟨p1, p2⟩, -⟩ := windows_at hF
   exact dW_off (by omega) (by omega) (by omega)
 
-theorem held_apart (hF : HostFacts G C) : HeldApart proveImage σ2 tbP stackE 1 argR 0#64 0 (mW G C) where
+theorem held_apart (hF : HostFacts G C) : HeldApart proveImageAll σ2 tbP stackE 1 argR 0#64 0 (mW G C) where
   held r hr := by
     obtain ⟨h1, h2⟩ := image_kept hF r (List.mem_append_left _ hr)
     refine ⟨h1, fun q hq => ⟨(h2 q hq).1, (h2 q hq).2, fun hc => ?_⟩⟩
@@ -1201,7 +1204,7 @@ theorem held_apart (hF : HostFacts G C) : HeldApart proveImage σ2 tbP stackE 1 
 
 /-- **No object of the next call is held**: the other premise of `next_call`. -/
 theorem call_off (hF : HostFacts G C) (hT : ThreadFacts C) :
-    ∀ p, CallByte stackE 1 argR 0#64 0 (mW G C) p → ¬ Held proveImage σ2 tbP (memW G C) p := fun p hp h => by
+    ∀ p, CallByte stackE 1 argR 0#64 0 (mW G C) p → ¬ Held proveImageAll σ2 tbP (memW G C) p := fun p hp h => by
   have h1 := call_at hp
   rcases h with h | h | ⟨r, hr, h⟩ | ⟨l, hl, h⟩ | h | ⟨b, hb, h⟩
   · have := own2 h
@@ -1229,7 +1232,7 @@ theorem call_off (hF : HostFacts G C) (hT : ThreadFacts C) :
 /-- **All clauses at the entry of a second call, together**, the pool set up with two threads. -/
 theorem warm_clauses (hF : HostFacts G C) (hT : ThreadFacts C) (hf : RuntimeFits (wrt 64) 64)
     (hc : CContracts (wrt 64) 64 tbP) :
-    WarmClauses proveImage (wrt 64) σ2 tbP cellW (C scratchDtpoffLabel) 64 stackE 1 wInput argR (memW G C)
+    WarmClauses proveImageAll (wrt 64) σ2 tbP cellW (C scratchDtpoffLabel) 64 stackE 1 wInput argR (memW G C)
       (.warm 2 pE wE (scW C)) 0#64 0 (mW G C) retE where
   input := by
     have h : InputAt argR (dP G C) (BitVec.ofNat 64 0x28000000) wInput := (entry_clauses hF hf hc).input

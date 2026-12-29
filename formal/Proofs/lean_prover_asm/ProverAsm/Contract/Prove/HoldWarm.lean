@@ -38,7 +38,7 @@ builds it. -/
 def warmStatics : List (Label × Nat) :=
   [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8), (gPowTablesLabel, 56)] ++ startStatics
 
-theorem warmStatics_prove : ∀ l ∈ warmStatics, l ∈ proveImage.statics := by decide +kernel
+theorem warmStatics_prove : ∀ l ∈ warmStatics, l ∈ proveImageAll.statics := by decide +kernel
 
 section
 variable [Kraken.Labels] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off n unit T : Nat} {R : BitVec 64 → Prop}
@@ -46,7 +46,7 @@ variable [Kraken.Labels] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off n
 
 /-- The held bytes that are in no heap block. -/
 def WarmFlat (tb : BitVec 64) (T : Nat) (sc : Scratches) (q : BitVec 64) : Prop :=
-  InRegions proveImage.fixed q ∨ InRegions (warmStatics.map fun l ↦ (addrOf l.1, l.2)) q ∨
+  InRegions proveImageAll.fixed q ∨ InRegions (warmStatics.map fun l ↦ (addrOf l.1, l.2)) q ∨
     InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∨ ∃ i < T, TlsByte sc i q
 
 /-- The heap block `b` is the pool's, a scratch's lines or a buffer of `TABLES`, with the runtime at `σ` in `d`. -/
@@ -73,7 +73,7 @@ theorem mem_warm {b : BitVec 64 × Nat} :
   simp [warmHold]
 
 /-- **A flat byte** is data memory, none of the runtime's and in no live heap block. -/
-theorem warmFlat_off (h : CallImage proveImage σ tb off n unit R buf cap m)
+theorem warmFlat_off (h : CallImage proveImageAll σ tb off n unit R buf cap m)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hq : WarmFlat tb T sc q) :
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := by
   rcases hq with ⟨r, hr, hq⟩ | ⟨r, hr, hq⟩ | hq | ⟨i, hi, hq⟩
@@ -106,7 +106,7 @@ omit [Kraken.Labels] in
 theorem hole_isSome (hh : HoleUnmapped d) (hm : (d.get? q).isSome) : ¬ InHole q := fun h ↦ isNone_not_some (hh q h) hm
 
 /-- **The set is held where it is made.** -/
-theorem warmHold_held (h : CallImage proveImage σ tb off n unit R buf cap m) (hla : LiveApart σ m.dmem)
+theorem warmHold_held (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hla : LiveApart σ m.dmem)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hh : HoleUnmapped m.dmem) :
     ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc m.dmem) σ m.dmem where
   same _ _ := rfl
@@ -222,7 +222,7 @@ theorem gPowTables_carry (h : GPowTablesAt σ d) (hown : ∀ i < 56, ¬ σ'.own 
   omega
 
 /-- **`TABLES` is ready where the set is held.** -/
-theorem gPowTables_held (hT : GPowTablesAt σ d) (h : CallImage proveImage σ tb off n unit R buf cap m)
+theorem gPowTables_held (hT : GPowTablesAt σ d) (h : CallImage proveImageAll σ tb off n unit R buf cap m)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hd : d = m.dmem) (hla : LiveApart σ d)
     (h' : ProverAsm.Runtime.Held (warmHold σ tb T pool wp sc d) σ' d') : GPowTablesAt σ' d' := by
   have hflat : ∀ i < 56, WarmFlat tb T sc (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦
@@ -240,7 +240,7 @@ theorem gPowTables_held (hT : GPowTablesAt σ d) (h : CallImage proveImage σ tb
     exact isNone_not_some (h'.hole _ (.inr (.inl (hflat i hi))) hh) hm) h56 hlive hbuf
 
 /-- **The warm set is off the GOT slots.** -/
-theorem warm_got (h : CallImage proveImage σ tb off n unit R buf cap m) (hP : PoolReady σ T pool wp cell sc m.dmem)
+theorem warm_got (h : CallImage proveImageAll σ tb off n unit R buf cap m) (hP : PoolReady σ T pool wp cell sc m.dmem)
     (hg : GotSlots σ m.dmem) (hh : HoleUnmapped m.dmem) : ∀ l ∈ runtimeSyms, ∀ i < 8,
       ¬ (warmHold σ tb T pool wp sc m.dmem).F (gotAddr l + BitVec.ofNat 64 i) := by
   intro l hl i hi hq
@@ -258,15 +258,15 @@ theorem warm_got (h : CallImage proveImage σ tb off n unit R buf cap m) (hP : P
 
 /-! ## `start`'s static data are the image's -/
 
-theorem fixed_mapped (h : CallImage proveImage σ tb off n unit R buf cap m) {r : BitVec 64 × Nat}
-    (hr : r ∈ proveImage.fixed) : Mapped m.dmem r.1 r.2 := (h.held.held r (List.mem_append_left _ hr)).1
+theorem fixed_mapped (h : CallImage proveImageAll σ tb off n unit R buf cap m) {r : BitVec 64 × Nat}
+    (hr : r ∈ proveImageAll.fixed) : Mapped m.dmem r.1 r.2 := (h.held.held r (List.mem_append_left _ hr)).1
 
 omit [Kraken.Labels] in
 /-- The jump tables of `startRo`, with their sizes. -/
 theorem startJumps : ∀ j ∈ [(ProverX64V3Clmul.Shim.hintsJtLabel, 64), (".LJTI18_0", 64), (".LJTI18_1", 64),
     (".LJTI12_0", 64), (ProverX64V3Clmul.Shim.DecodeOp.tableLabel, 24)] ++
       ProverX64V3Clmul.Shim.ProgramNew.jumpTables.map (fun t ↦ (t.1, 4 * t.2.length)),
-    ∃ k ∈ proveImage.jumps, k.1 = j.1 ∧ 4 * k.2.length = j.2 := by decide +kernel
+    ∃ k ∈ proveImageAll.jumps, k.1 = j.1 ∧ 4 * k.2.length = j.2 := by decide +kernel
 
 omit [Kraken.Labels] in
 theorem startTables : ∀ t ∈ [(ProverX64V3Clmul.Shim.utf8WidthLabel, 256),
@@ -274,10 +274,10 @@ theorem startTables : ∀ t ∈ [(ProverX64V3Clmul.Shim.utf8WidthLabel, 256),
       (ProverX64V3Clmul.Shim.rehashPools ++ ProverX64V3Clmul.Shim.insertPools ++
         ProverX64V3Clmul.Shim.decodeHintPools ++ ProverAsm.Statement.Bus.clmulRodata ++
         ProverAsm.Statement.Keccak.keccakFTables).map (fun t ↦ (t.1, t.2.length)),
-    ∃ k ∈ proveImage.tables, k.1 = t.1 ∧ k.2.length = t.2 := by decide +kernel
+    ∃ k ∈ proveImageAll.tables, k.1 = t.1 ∧ k.2.length = t.2 := by decide +kernel
 
 /-- **The static data that `start` reads are data memory.** -/
-theorem startStatics_mapped (h : CallImage proveImage σ tb off n unit R buf cap m) :
+theorem startStatics_mapped (h : CallImage proveImageAll σ tb off n unit R buf cap m) :
     ∀ r ∈ staticRegions, Mapped m.dmem r.1 r.2 := by
   have hj : ∀ {l : Label} {k : Nat}, (l, k) ∈ [(ProverX64V3Clmul.Shim.hintsJtLabel, 64), (".LJTI18_0", 64),
       (".LJTI18_1", 64), (".LJTI12_0", 64), (ProverX64V3Clmul.Shim.DecodeOp.tableLabel, 24)] ++
@@ -360,13 +360,13 @@ and (`threads`) the dispatcher's `IN_TASK` is in no other thread's `SCRATCH`. `W
 `prove_execution`'s entry. `n` to `cap` are the image's names for the call at `m₀`. -/
 structure WarmBase (σ₀ : RtState) (m₀ : MachineData) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
     (buf : BitVec 64) (cap T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) : Prop where
-  image : CallImage proveImage σ₀ tb off n unit R buf cap m₀
+  image : CallImage proveImageAll σ₀ tb off n unit R buf cap m₀
   poolReady : PoolReady σ₀ T pool wp cell sc m₀.dmem
   tbs : sc.tbs 0 = tb
   offEq : sc.off = off
   inTask : ProverAsm.Runtime.WordAt m₀.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   hole : HoleUnmapped m₀.dmem
-  cells : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q
+  cells : ∀ i < T, ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q
   threads : ∀ i, 0 < i → i < T →
     ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)
 

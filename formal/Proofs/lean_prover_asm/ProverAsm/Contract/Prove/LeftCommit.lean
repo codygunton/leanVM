@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Contract.Prove.ImageConst
 public import ProverAsm.Contract.Prove.LateStart
 public import ProverAsm.Contract.Prove.LeftHeld
@@ -82,7 +83,7 @@ theorem line_regions {i : Nat} (hi : i < T) {q : BitVec 64}
 dispatcher's. -/
 theorem warmMem_kind (hP : PoolReady σ T pool wp cell sc d) (hT : GPowTablesAt σ d) {q : BitVec 64}
     (h : WarmMem σ T pool wp sc cell d q) : (∃ b ∈ σ.live, InRange b.1 b.2 q) ∨ (∃ i < T, TlsByte sc i q) ∨
-      ∃ r ∈ proveImage.cells (sc.tbs 0), InRange r.1 r.2 q := by
+      ∃ r ∈ proveImageAll.cells (sc.tbs 0), InRange r.1 r.2 q := by
   have hT1 : 0 < T := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
     exact h1
@@ -100,8 +101,8 @@ theorem warmMem_kind (hP : PoolReady σ T pool wp cell sc d) (hT : GPowTablesAt 
   · exact .inr (.inl ⟨i, hi, .inr (.inl h)⟩)
   · exact .inr (.inl ⟨0, hT1, .inl h⟩)
   · exact .inr (.inl ⟨0, hT1, .inr (.inl (hP.1.2.2.2.2.1 ▸ h))⟩)
-  · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImage_statics.inTask, rfl⟩, h⟩)
-  · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImage_statics.hooks, rfl⟩, h⟩)
+  · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImageAll_statics.inTask, rfl⟩, h⟩)
+  · exact .inr (.inr ⟨_, List.mem_map.mpr ⟨_, proveImageAll_statics.hooks, rfl⟩, h⟩)
   · exact .inl ⟨b, gPow_live hT hb, h⟩
 
 /-- **The memory fixes a pool's names**: two ready pools of one runtime in one memory have the same number of threads,
@@ -178,10 +179,10 @@ theorem PoolWarm.still_off {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
 
 /-- What a dispatch and the pool's threads use is of `WarmMem` or in a static of the image. -/
 theorem shared_warm (hP : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (h : Shared σ T pool wp cell sc d q) :
-    WarmMem σ T pool wp sc cell d q ∨ ∃ l ∈ proveImage.statics, InRange (addrOf l.1) l.2 q := by
+    WarmMem σ T pool wp sc cell d q ∨ ∃ l ∈ proveImageAll.statics, InRange (addrOf l.1) l.2 q := by
   have hst : ∀ {l : Label × Nat}, l ∈ readyStatics → ∀ {k}, k ≤ l.2 → InRange (addrOf l.1) k q →
-      ∃ l ∈ proveImage.statics, InRange (addrOf l.1) l.2 q := fun hl _ hk hx =>
-    ⟨_, proveImage_statics.statics _ hl, Nat.lt_of_lt_of_le hx hk⟩
+      ∃ l ∈ proveImageAll.statics, InRange (addrOf l.1) l.2 q := fun hl _ hk hx =>
+    ⟨_, proveImageAll_statics.statics _ hl, Nat.lt_of_lt_of_le hx hk⟩
   rcases h with (hx | hx | hx | hx | hx) | ⟨i, hi, ⟨hT, h0, ho, hx⟩ | hx⟩ | ⟨hT, ⟨i, h0, hi, hx⟩ | ⟨l, hl, hx⟩⟩
   · exact .inl (.inl (.inl hx))
   · exact .inr (hst (l := (topologyLabel, 24)) (by decide +kernel) (show topoBytes ≤ 24 by decide) hx)
@@ -192,16 +193,16 @@ theorem shared_warm (hP : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (h :
     exact .inl (.inl (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl hx⟩⟩))))
   · exact .inl (.inl (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))
   · exact .inl (.inl (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, hx⟩⟩))))
-  · exact .inr ⟨l, proveImage_statics.starts l hl, hx⟩
+  · exact .inr ⟨l, proveImageAll_statics.starts l hl, hx⟩
 
 /-- No byte is in a static that a call reads and in one that the pool's threads write. -/
-theorem ready_start (hl : LinkOk proveImage) {q : BitVec 64} (h1 : ReadyByte q) (h2 : StartStatic q) : False := by
+theorem ready_start (hl : LinkOk proveImageAll) {q : BitVec 64} (h1 : ReadyByte q) (h2 : StartStatic q) : False := by
   obtain ⟨a, ha, h1⟩ := h1
   obtain ⟨b, hb, h2⟩ := h2
   have hdis : ∀ a ∈ readyStatics, a ∉ startStatics := by decide +kernel
-  have hA := proveImage_statics.statics a ha
-  have hB := proveImage_statics.starts b hb
-  have nw : ∀ {l : Label × Nat}, l ∈ proveImage.statics → NoWrap (addrOf l.1) l.2 := fun {l} h =>
+  have hA := proveImageAll_statics.statics a ha
+  have hB := proveImageAll_statics.starts b hb
+  have nw : ∀ {l : Label × Nat}, l ∈ proveImageAll.statics → NoWrap (addrOf l.1) l.2 := fun {l} h =>
     hl.noWrap (addrOf l.1, l.2) (List.mem_append_right _ (List.mem_map.mpr ⟨l, h, rfl⟩))
   exact Fragment.not_apart (nw hA) (nw hB) h1 h2 (hl.apart a hA b hB fun e => hdis a ha (e ▸ hb))
 
@@ -259,7 +260,7 @@ theorem heapSeg_of_dispatch (hP : PoolReady σ T pool wp cell sc m.dmem)
 are
 not the pool's and in no block of `freed`. The last two clauses give `hoff`'s first part for the next stage, and say
 where the runtime's memory and `WarmMem` at the end come from. -/
-theorem ReadyOff.dispatch (hl : LinkOk proveImage)
+theorem ReadyOff.dispatch (hl : LinkOk proveImageAll)
     (h : ReadyOff σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
     (hP : PoolReady σ T pool wp cell sc m.dmem) (hD : DispatchRt rt σ σ' pool wp cell T sc freed lines m m')
     (hk : KeptOff (fun q => RtMem σ T sc.lines m.dmem q ∨ InRegions freed q) m.dmem m'.dmem)
@@ -300,7 +301,7 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
     have hM : ¬ WarmMem σ T pool wp sc cell m.dmem q := fun hx => by
       obtain ⟨l, hl', hin⟩ := hq
       exact (h.safe q hx).2.2 ⟨(addrOf l.1, l.2), List.mem_append_right _ (List.mem_map.mpr
-        ⟨l, proveImage_statics.statics l hl', rfl⟩), hin⟩
+        ⟨l, proveImageAll_statics.statics l hl', rfl⟩), hin⟩
     refine hsame q (fun hx => hns (.inl hx)) ?_ (hcode q (.inr hq)) ⟨fun hx => hM (.inl (.inl hx)), fun ⟨h2, hx⟩ => ?_,
       fun hx => hM (.inl (.inr (.inl hx)))⟩ fun ⟨b, hb, hx⟩ => hns (.inr (.inr ⟨b, hfl b hb, hx⟩))
     · by_contra hx
@@ -316,7 +317,7 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
       m.dmem.get? (addrOf hrkDevice + BitVec.ofNat 64 i) := fun i hi =>
     hb (hrkDevice, 8) (by decide +kernel) i (show i < 8 by omega)
   have hgs : gPowBlocks m'.dmem = gPowBlocks m.dmem := gPowBlocks_same hgp
-  have hgi : (gPowTablesLabel, 56) ∈ proveImage.statics := proveImage_statics.statics _ (by decide +kernel)
+  have hgi : (gPowTablesLabel, 56) ∈ proveImageAll.statics := proveImageAll_statics.statics _ (by decide +kernel)
   have hT' : GPowTablesAt σ' m'.dmem := by
     refine gPowTables_carry h.ready.tables
       (fun i hi => ((himg _ (static_image hgi)).2 _ (Runtime.inRange_add hi)).1) hgp (fun b hb hbl => ?_)
@@ -361,7 +362,7 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
       refine ⟨fun hy => hns (.inl hy), ?_, fun ⟨b, hb, hy⟩ => hns (.inr (.inr ⟨b, hfl b hb, hy⟩))⟩
       by_contra hy
       exact hns (.inr (.inl (by simpa using hy)))
-    · obtain ⟨h1, h2⟩ := h.image _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, proveImage_statics.hooks, rfl⟩))
+    · obtain ⟨h1, h2⟩ := h.image _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, proveImageAll_statics.hooks, rfl⟩))
       exact ⟨(h2 p hx).1, BarFix.mapped h1 hx, fun ⟨b, hb, hy⟩ => (h2 p hx).2 b (hfl b hb) hy⟩
   have hst : ∀ p, PoolMem pool wp T m'.dmem p ∨ InRegions (({ sc with lines := lines } : Scratches).regions T) p ∨
       (∃ i < T, ThreadWord sc.tbs i p) ∨ 2 ≤ T ∧ LateOwn σ' T sc.tbs p → ¬ Still (sc.tbs 0) m'.dmem p := by
@@ -405,8 +406,8 @@ theorem ReadyOff.dispatch (hl : LinkOk proveImage)
         · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi =>
             htop i (by unfold topoBytes at hi; omega)⟩
       pool := .inr hw
-      starts := ⟨fun l hl => (himg _ (static_image (proveImage_statics.starts l hl))).1, hR.starts.noWrap,
-        fun p ⟨l, hl, hp⟩ => (himg _ (static_image (proveImage_statics.starts l hl))).2 p hp⟩
+      starts := ⟨fun l hl => (himg _ (static_image (proveImageAll_statics.starts l hl))).1, hR.starts.noWrap,
+        fun p ⟨l, hl, hp⟩ => (himg _ (static_image (proveImageAll_statics.starts l hl))).2 p hp⟩
       tables := hT'
       tablesMem := fun p hp => .inr (.inr hp)
       panic := ProverAsm.Runtime.WordAt.of_agree hR.panic (hb (globalPanicCountLabel, 8) (by decide +kernel))
@@ -478,7 +479,7 @@ premises are what `commit_chain` gives. `bs` are the blocks of the trace, which 
 
 It gives the ready state with the memory `WarmMem` of the end, the runtime there, the piece of the run
 (`RunSeg`), and where the runtime's memory and `WarmMem` at the end come from. -/
-theorem ready_commit (hl : LinkOk proveImage) (hS : 8 ≤ S)
+theorem ready_commit (hl : LinkOk proveImageAll) (hS : 8 ≤ S)
     (hR : ReadyAt σ (sc.tbs 0) cell sc.off (WarmMem σ T pool wp sc cell m.dmem) m)
     (hto : ∀ q, InRegions (gPowBlocks m.dmem) q → PoolOff σ T pool wp sc m.dmem q)
     (hco : ∀ q, WarmMem σ T pool wp sc cell m.dmem q ∨ ReadyByte q → ¬ CodeByte S m q)

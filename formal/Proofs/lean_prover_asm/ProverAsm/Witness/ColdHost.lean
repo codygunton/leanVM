@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Witness.EntryProve
 public import ProverAsm.Contract.Prove.ColdFirst
 import ProverAsm.Heavy
@@ -46,11 +47,11 @@ variable [Host] {G C : Label → Nat}
 /-- **The premises of a cold dispatch hold together**: the process with no pool, the addresses and the stack, for each
 size of at most `0x4000` bytes. -/
 theorem cold_premises (hF : HostFacts G C) {S : Nat} (hS : S ≤ 0x4000) :
-    ColdAt proveImage (wrt 64) σ0 tbP (C scratchDtpoffLabel) scratchEmpty (mP G C) ∧ ImageLink proveImage tbP ∧
-      SetupStack proveImage S σ0 tbP scratchEmpty (mP G C) := by
+    ColdAt proveImageAll (wrt 64) σ0 tbP (C scratchDtpoffLabel) scratchEmpty (mP G C) ∧ ImageLink proveImageAll tbP ∧
+      SetupStack proveImageAll S σ0 tbP scratchEmpty (mP G C) := by
   have hr := rtPre hF
   have hl := loaded hF
-  refine ⟨ColdAt.of_loaded hl proveImage_statics (process_start hF) ⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩ fun p hp => ?_,
+  refine ⟨ColdAt.of_loaded hl proveImageAll_statics (process_start hF) ⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩ fun p hp => ?_,
     ⟨hl.link, hl.held.cellsNoWrap, hl.held.cellsGot, hl.held.cellsOff, hl.held.cellsApart, path_ne hF⟩,
     ⟨stack_ok hS, fun q hq => ?_, fun l hlt i hi hs => ?_, rfl, show (0x40000008#64).toNat % 16 = 8 by decide⟩⟩
   · have hp : 2 ^ 62 ≤ p.toNat := hp.1

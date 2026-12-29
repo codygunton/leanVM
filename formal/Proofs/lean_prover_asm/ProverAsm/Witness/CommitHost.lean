@@ -110,7 +110,7 @@ theorem keep_tls_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536
 
 /-- **A region that the image fixes, in the run.** -/
 theorem run_off (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {r : BitVec 64 × Nat}
-    (hr : r ∈ proveImage.fixed) : RunOff S sT 2 (scW C) (mC G C) r where
+    (hr : r ∈ proveImageAll.fixed) : RunOff S sT 2 (scW C) (mC G C) r where
   stack q hq := by
     have h1 := (fixed_off hF hr hq).1
     have h2 : ¬ Area q := by unfold Area; omega
@@ -137,7 +137,7 @@ theorem run_off (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {r 
 theorem image_at_two (hF : HostFacts G C) : ImageAt 2 (mC G C).dmem := by
   have hl := link_ok hF
   have hf := file_at hF (data_commit)
-  have ht : ∀ {r : BitVec 64 × Nat}, r ∈ proveImage.fixed → NoWrap r.1 r.2 := fun h =>
+  have ht : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → NoWrap r.1 r.2 := fun h =>
     hl.noWrap _ (List.mem_append_left _ h)
   exact {
     tab := fun t h _ => ⟨hf.table t (absorb_mem h), ht (table_fixed (absorb_mem h)),
@@ -162,7 +162,7 @@ theorem image_at_two (hF : HostFacts G C) : ImageAt 2 (mC G C).dmem := by
 theorem image_source_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     ImageSource S sT 2 cellW (scW C) (mC G C) := by
   have hi := it_at hT
-  have off : ∀ {r : BitVec 64 × Nat}, r ∈ proveImage.fixed → ¬ InRange r.1 r.2 itT := fun hr h => by
+  have off : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → ¬ InRange r.1 r.2 itT := fun hr h => by
     have := (fixed_off hF hr h).1
     omega
   refine ⟨image_at_two hF, {

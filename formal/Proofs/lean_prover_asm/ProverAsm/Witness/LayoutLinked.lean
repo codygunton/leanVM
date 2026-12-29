@@ -138,8 +138,8 @@ theorem WarmBase.layoutLinked [Host] {σ₀ : RtState} {m₀ : MachineData} {R :
     (W : WarmBase σ₀ m₀ tb off n unit R buf cap T pool wp cell sc) (h0 : (m₀.dmem.get? 0#64).isNone)
     (h1 : (m₀.dmem.get? (BitVec.allOnes 64)).isNone) : LayoutLinked :=
   layoutLinked_of_mapped
-    (fun r hr _ hi ↦ fixedByte_isSome W.image ⟨r, layout_sub_prove.fixed hr, inRange_base hi⟩)
-    (fun r hr _ hi ↦ fixedByte_isSome W.image ⟨r, format_sub_prove.fixed hr, inRange_base hi⟩) h0 h1
+    (fun r hr _ hi ↦ fixedByte_isSome W.image ⟨r, layout_sub_proveAll.fixed hr, inRange_base hi⟩)
+    (fun r hr _ hi ↦ fixedByte_isSome W.image ⟨r, format_sub_proveAll.fixed hr, inRange_base hi⟩) h0 h1
 
 /-! ## On a host with windows -/
 

@@ -366,7 +366,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.drop {prog : LeanIsaPro
   obtain ⟨hlv, hby⟩ := drop_msg E t Z
   have hshared : ∀ q, PoolLate σd pool wp T sc.tbs m2.dmem q → Shared σ' T pool wp cell sc m1.dmem q := fun q hq ↦
     shared_back hD (late_shared hq)
-  have hfix : ∀ r ∈ proveImage.fixed, ∀ q, InRange r.1 r.2 q → m2.dmem.get? q = m1.dmem.get? q := fun r hr q hq ↦
+  have hfix : ∀ r ∈ proveImageAll.fixed, ∀ q, InRange r.1 r.2 q → m2.dmem.get? q = m1.dmem.get? q := fun r hr q hq ↦
     (hL.image.same q ⟨r, hr, hq⟩).trans (H.image.same q ⟨r, hr, hq⟩).symm
   refine {
     build := E.build

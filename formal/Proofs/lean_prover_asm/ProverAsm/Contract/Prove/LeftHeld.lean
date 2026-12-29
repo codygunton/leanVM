@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.ImageAll
 public import ProverAsm.Contract.Prove.Assembly
 public import ProverAsm.Contract.Prove.ImageStages
 public import ProverAsm.Contract.Prove.ReturnsWarm
@@ -56,9 +57,9 @@ Prove's image and the dispatcher's thread-locals mapped and off the runtime and 
 structure ReadyOff (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (m : MachineData) : Prop where
   ready : ReadyState σ tb cell off M m.dmem
   warm : PoolWarm σ tb cell off M m.dmem
-  safe : MemSafe proveImage σ M
+  safe : MemSafe proveImageAll σ M
   map : ∀ p, M p → (m.dmem.get? p).isSome
-  image : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb, Mapped m.dmem r.1 r.2 ∧
+  image : ∀ r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb, Mapped m.dmem r.1 r.2 ∧
     ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
   live : LiveApart σ m.dmem
 
@@ -69,7 +70,7 @@ structure ReadyAt (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 6
 
 /-- A byte of the image is none that the runtime or a heap block can come to hold. -/
 theorem ReadyOff.not_src (h : ReadyOff σ tb cell off M m) {r : BitVec 64 × Nat}
-    (hr : r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb) {q : BitVec 64}
+    (hr : r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ SrcByte σ m q := by
   obtain ⟨h1, h2⟩ := h.image r hr
   rintro (hs | hs | ⟨b, hb, hs⟩)
@@ -78,17 +79,17 @@ theorem ReadyOff.not_src (h : ReadyOff σ tb cell off M m) {r : BitVec 64 × Nat
   · exact (h2 q hq).2 b hb hs
 
 /-- A writable static is one of the image's regions. -/
-theorem static_image {l : Label × Nat} (hl : l ∈ proveImage.statics) :
-    (addrOf l.1, l.2) ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb :=
+theorem static_image {l : Label × Nat} (hl : l ∈ proveImageAll.statics) :
+    (addrOf l.1, l.2) ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb :=
   List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩))
 
 theorem ReadyOff.ready_src (h : ReadyOff σ tb cell off M m) {q : BitVec 64} (hq : ReadyByte q) : ¬ SrcByte σ m q := by
   obtain ⟨l, hl, hq⟩ := hq
-  exact h.not_src (static_image (proveImage_statics.statics l hl)) hq
+  exact h.not_src (static_image (proveImageAll_statics.statics l hl)) hq
 
 /-- The image and the cells stay mapped and off the runtime and the heap over a piece of the run. -/
 theorem ReadyOff.image_step (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z σ m σ' m') :
-    ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tb, Mapped m'.dmem r.1 r.2 ∧
+    ∀ r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb, Mapped m'.dmem r.1 r.2 ∧
       ∀ q, InRange r.1 r.2 q → ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q := fun _ hr =>
   ⟨fun _ hi => (hs.offHeap (h.not_src hr (Runtime.inRange_add hi))).1, fun _ hq =>
     (hs.offHeap (h.not_src hr hq)).2⟩
@@ -178,7 +179,7 @@ theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z �
         unfold LateOwn at hx ⊢
         rwa [hthr.2] at hx
   have hR := h.ready
-  have hgi : (gPowTablesLabel, 56) ∈ proveImage.statics := proveImage_statics.statics _ (by decide +kernel)
+  have hgi : (gPowTablesLabel, 56) ∈ proveImageAll.statics := proveImageAll_statics.statics _ (by decide +kernel)
   refine ⟨?_, hw, fun p hp => ⟨hown p hp, (h.safe p hp).2⟩, fun p hp => by rw [hM p hp]; exact h.map p hp, hoff, hla⟩
   exact {
     topology := by
@@ -189,8 +190,8 @@ theorem ReadyOff.step_random (h : ReadyOff σ tb cell off M m) (hs : HeapSeg Z �
       · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi =>
           htop i (by unfold topoBytes at hi; omega)⟩
     pool := .inr hw
-    starts := ⟨fun l hl => (hoff _ (static_image (proveImage_statics.starts l hl))).1, hR.starts.noWrap,
-      fun p ⟨l, hl, hp⟩ => (hoff _ (static_image (proveImage_statics.starts l hl))).2 p hp⟩
+    starts := ⟨fun l hl => (hoff _ (static_image (proveImageAll_statics.starts l hl))).1, hR.starts.noWrap,
+      fun p ⟨l, hl, hp⟩ => (hoff _ (static_image (proveImageAll_statics.starts l hl))).2 p hp⟩
     tables := gPowTables_carry hR.tables (fun i hi => ((hoff _ (static_image hgi)).2 _ (Runtime.inRange_add hi)).1) hgp
       (fun b hb hl => by
         have hx : InRange b.1 b.2 b.1 := ProverAsm.Runtime.inRange_self (h.live.2.2 b hl).2.2.2.2.1
@@ -245,21 +246,22 @@ theorem gPow_live {d : DataMem} (h : GPowTablesAt σ d) {b : BitVec 64 × Nat} (
 
 /-- **`ReadyAt` at Prove's entry**, for the bytes of `M` that are data memory: from the clauses of `WarmPre`, for a warm
 pool. -/
-theorem ReadyAt.of_entry (h : CallImage proveImage σ tb off n unit R buf cap m) (hr : ReadyState σ tb cell off M m.dmem)
-    (hw : PoolWarm σ tb cell off M m.dmem) (hs : MemSafe proveImage σ M) (hla : LiveApart σ m.dmem)
+theorem ReadyAt.of_entry (h : CallImage proveImageAll σ tb off n unit R buf cap m)
+    (hr : ReadyState σ tb cell off M m.dmem)
+    (hw : PoolWarm σ tb cell off M m.dmem) (hs : MemSafe proveImageAll σ M) (hla : LiveApart σ m.dmem)
     (hh : HoleUnmapped m.dmem) : ReadyAt σ tb cell off (fun p => M p ∧ (m.dmem.get? p).isSome) m := by
   obtain ⟨T, pool, wp, sc, htb, hof, hP, hpl, hin⟩ := hw
   have hT1 : 0 < T := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hP.1.1
     exact h1
-  have hcell : ∀ l ∈ proveImage.locals, ∀ q, InRange (tb + addrOf l.1) l.2 q → (m.dmem.get? q).isSome :=
+  have hcell : ∀ l ∈ proveImageAll.locals, ∀ q, InRange (tb + addrOf l.1) l.2 q → (m.dmem.get? q).isSome :=
     fun l hl q hq => BarFix.mapped (h.held.cells _ (List.mem_map.mpr ⟨l, hl, rfl⟩)).1 hq
   have hth : ∀ p, OwnThread tb cell off p → (m.dmem.get? p).isSome := by
     rintro p (hp | hp | hp | hp)
     · exact (PoolReady.tlsByte hP hT1 (.inl (by rw [htb, hof]; exact hp))).1
     · exact (PoolReady.tlsByte hP hT1 (.inr (.inl (hP.1.2.2.2.2.1 ▸ hp)))).1
-    · exact hcell _ proveImage_statics.inTask p hp
-    · exact hcell _ proveImage_statics.hooks p hp
+    · exact hcell _ proveImageAll_statics.inTask p hp
+    · exact hcell _ proveImageAll_statics.hooks p hp
   have hpool : ∀ p, PoolMem pool wp T m.dmem p ∨ InRegions (sc.regions T) p ∨ (∃ i < T, ThreadWord sc.tbs i p) ∨
       2 ≤ T ∧ LateOwn σ T sc.tbs p → (m.dmem.get? p).isSome := by
     rintro p (⟨hT, hq⟩ | ⟨r, hr, hq⟩ | ⟨i, hi, hq⟩ | ⟨hT, ⟨i, h0, hi, hq⟩ | ⟨i, h0, hi, hq⟩⟩)
@@ -309,7 +311,7 @@ theorem leftCore_of_exit {σ0 : RtState} {m0 mr : MachineData} {M0 Z' : BitVec 6
     (hnone : ∀ p, (m.dmem.get? p).isNone → σ0.own p ∨ M0 p ∨ (m0.dmem.get? p).isNone)
     (hF : ∀ b, Fd b → ∀ p, InRange b.1 b.2 p → σ0.own p ∨ M0 p ∨ (m0.dmem.get? p).isNone)
     (hmem : ∀ p, M p → σ0.own p ∨ M0 p ∨ (m0.dmem.get? p).isNone) :
-    LeftCore proveImage rt σ0 σ' tb cell off M0 M m0 mr where
+    LeftCore proveImageAll rt σ0 σ' tb cell off M0 M m0 mr where
   run := hrt
   ready := hR.ready
   safe := hR.safe

@@ -56,11 +56,11 @@ structure BuildLink : Prop where
       Apart r.1 r.2 v.1 v.2
 
 omit [Kraken.Labels] in
-theorem buildTs_mem {t : Label × List UInt8} (ht : t ∈ buildTs) : t ∈ proveImage.tables := by
+theorem buildTs_mem {t : Label × List UInt8} (ht : t ∈ buildTs) : t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
-  show t ∈ proveOnly.tables
+  show t ∈ proveOnlyAll.tables
   unfold buildTs at ht
-  unfold proveOnly
+  unfold proveOnlyAll
   simp only [List.mem_append] at ht ⊢
   rcases ht with ((((h | h) | h) | h) | h) | h <;> simp only [h, true_or, or_true]
 
@@ -68,7 +68,7 @@ omit [Kraken.Labels] in
 theorem buildTs_pos : ∀ t ∈ buildTs, 0 < t.2.length := by decide +kernel
 
 omit [Kraken.Labels] in
-theorem buildVtables_mem {v : Label × Nat} (hv : v ∈ buildVtables) : v ∈ proveImage.reads :=
+theorem buildVtables_mem {v : Label × Nat} (hv : v ∈ buildVtables) : v ∈ proveImageAll.reads :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hv))
 
 omit [Kraken.Labels] in
@@ -78,9 +78,9 @@ variable {r : BitVec 64 × Nat}
 
 /-- The build's read-only regions but for the `tls_index` are among those that the program only reads. -/
 theorem buildRo_readOnly (hr : r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot) :
-    r ∈ proveImage.readOnly ∧ 0 < r.2 := by
-  have ht : ∀ {t : Label × List UInt8}, t ∈ proveImage.tables →
-      ((Kraken.label! t.1).toBitVec, t.2.length) ∈ proveImage.readOnly := fun ht ↦
+    r ∈ proveImageAll.readOnly ∧ 0 < r.2 := by
+  have ht : ∀ {t : Label × List UInt8}, t ∈ proveImageAll.tables →
+      ((Kraken.label! t.1).toBitVec, t.2.length) ∈ proveImageAll.readOnly := fun ht ↦
     List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
@@ -98,10 +98,10 @@ theorem buildRo_readOnly (hr : r ∈ vtableRegions buildVtables ++ [(TranscriptT
       exact ⟨ht gPowers_mem, show 0 < 16 by decide⟩
 
 /-- The build's read-only regions are the image's. -/
-theorem buildRo_fixed (hr : r ∈ buildVt ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot) : r ∈ proveImage.fixed ∧
+theorem buildRo_fixed (hr : r ∈ buildVt ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot) : r ∈ proveImageAll.fixed ∧
     0 < r.2 := by
   have key : r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot →
-      r ∈ proveImage.fixed ∧ 0 < r.2 := fun h ↦
+      r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun h ↦
     ⟨List.mem_append_left _ (buildRo_readOnly h).1, (buildRo_readOnly h).2⟩
   simp only [buildVt, List.mem_append] at hr
   rcases hr with ((hr | hr) | hr) | hr
@@ -113,11 +113,11 @@ theorem buildRo_fixed (hr : r ∈ buildVt ++ [(TranscriptTier.rcAddr, rcSize)] +
   · exact key (List.mem_append_right _ hr)
 
 /-- **What the pool's threads only read is in none of the build's read-only regions but the `tls_index`.** -/
-theorem threadRo_build (hl : LinkOk proveImage) (hc : BuildLink) {q : BitVec 64} (hq : ThreadRo q)
+theorem threadRo_build (hl : LinkOk proveImageAll) (hc : BuildLink) {q : BitVec 64} (hq : ThreadRo q)
     (hr : r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot) : ¬ InRange r.1 r.2 q :=
         fun hx ↦ by
   have hro := (buildRo_readOnly hr).1
-  have hnwf : ∀ {s : BitVec 64 × Nat}, s ∈ proveImage.fixed → NoWrap s.1 s.2 := fun hs ↦
+  have hnwf : ∀ {s : BitVec 64 × Nat}, s ∈ proveImageAll.fixed → NoWrap s.1 s.2 := fun hs ↦
     hl.noWrap _ (List.mem_append_left _ hs)
   have hnw : NoWrap r.1 r.2 := hnwf (List.mem_append_left _ hro)
   rcases hq with (⟨l, hl', hq⟩ | hq | hq) | ⟨l, hl', hq⟩
@@ -130,20 +130,20 @@ theorem threadRo_build (hl : LinkOk proveImage) (hc : BuildLink) {q : BitVec 64}
       (hl.tlsOff l (threadIndex_mem l hl') r hro)
 
 omit [Kraken.Labels] in
-theorem buildJobSlots : (∀ v ∈ buildJobVtables, (v.1, vtableCall, v.2) ∈ proveOnly.slots) ∧
-    ∀ v ∈ tableFillVtables, (v.1, vtableCall, v.2) ∈ proveOnly.slots := by
+theorem buildJobSlots : (∀ v ∈ buildJobVtables, (v.1, vtableCall, v.2) ∈ proveOnlyAll.slots) ∧
+    ∀ v ∈ tableFillVtables, (v.1, vtableCall, v.2) ∈ proveOnlyAll.slots := by
   constructor <;> intro v hv <;> [have h : _ ∈ callSlots buildJobVtables := List.mem_map.mpr ⟨v, hv, rfl⟩;
     have h : _ ∈ callSlots tableFillVtables := List.mem_map.mpr ⟨v, hv, rfl⟩] <;>
-  · unfold proveOnly
+  · unfold proveOnlyAll
     simp only [List.mem_append, h, true_or, or_true]
 
 omit [Kraken.Labels] in
 theorem tableSlots {v : TableVtable} (hv : v ∈ tableVtables) {s : Label × Nat × Label}
     (hs : s ∈ [(v.vtable, tableNCommitted, v.nCommitted), (v.vtable, tablePadding, v.padding),
-      (v.vtable, tableFill, v.fill)]) : s ∈ proveOnly.slots := by
+      (v.vtable, tableFill, v.fill)]) : s ∈ proveOnlyAll.slots := by
   have h : s ∈ tableVtables.flatMap fun v ↦ [(v.vtable, tableNCommitted, v.nCommitted),
     (v.vtable, tablePadding, v.padding), (v.vtable, tableFill, v.fill)] := List.mem_flatMap.mpr ⟨v, hv, hs⟩
-  unfold proveOnly
+  unfold proveOnlyAll
   exact List.mem_append_right _ h
 
 omit [Kraken.Labels] in
@@ -155,15 +155,15 @@ theorem jobVt_mem : ∀ v ∈ buildJobVtables ++ tableFillVtables, (v.1, vtableC
 
 omit [Kraken.Labels] in
 theorem initVt_mem : (gPowInitVtableLabel, 40) ∈ buildVtables ∧
-    (gPowInitVtableLabel, 32, gPowInitLabel) ∈ proveImage.slots := by decide +kernel
+    (gPowInitVtableLabel, 32, gPowInitLabel) ∈ proveImageAll.slots := by decide +kernel
 
 omit [Kraken.Labels] in
-theorem only_slots {s : Label × Nat × Label} (hs : s ∈ proveOnly.slots) : s ∈ proveImage.slots :=
+theorem only_slots {s : Label × Nat × Label} (hs : s ∈ proveOnlyAll.slots) : s ∈ proveImageAll.slots :=
   List.mem_append_right _ hs
 
 /-- A slot of a vtable of the build, from the image's bytes. -/
-theorem vtableSlot_at (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) (l f : Label) (o k : Nat)
-    (hs : (l, o, f) ∈ proveImage.slots) (hk : (l, k) ∈ buildVtables) (hle : o + 8 ≤ k) :
+theorem vtableSlot_at (hl : LinkOk proveImageAll) {d : DataMem} (hd : FileAt proveImageAll d) (l f : Label) (o k : Nat)
+    (hs : (l, o, f) ∈ proveImageAll.slots) (hk : (l, k) ∈ buildVtables) (hle : o + 8 ≤ k) :
     VtableSlotAt d (addrOf l) o (Kraken.label! f) := by
   have hw : NoWrap (addrOf l) k := hl.noWrap (addrOf l, k) (List.mem_append_left _ (read_fixed (buildVtables_mem hk)))
   refine ⟨hd.slot (l, o, f) hs, ?_⟩
@@ -171,7 +171,7 @@ theorem vtableSlot_at (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveI
   omega
 
 /-- The jobs' and the initializer's vtables. -/
-theorem job_slots (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) :
+theorem job_slots (hl : LinkOk proveImageAll) {d : DataMem} (hd : FileAt proveImageAll d) :
     VtablesAt d buildJobVtables ∧ VtablesAt d tableFillVtables ∧ GPowInitVtableAt d :=
   ⟨fun v hv ↦ vtableSlot_at hl hd v.1 v.2 vtableCall (vtableCall + 8) (only_slots (buildJobSlots.1 v hv))
       (jobVt_mem v (List.mem_append_left _ hv)) (Nat.le_refl _),
@@ -180,7 +180,8 @@ theorem job_slots (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage
     vtableSlot_at hl hd gPowInitVtableLabel gPowInitLabel 32 40 initVt_mem.2 initVt_mem.1 (by decide)⟩
 
 /-- The tables' vtables. -/
-theorem table_slots (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveImage d) : TableVtablesAt d := fun v hv ↦
+theorem table_slots (hl : LinkOk proveImageAll) {d : DataMem}
+    (hd : FileAt proveImageAll d) : TableVtablesAt d := fun v hv ↦
   ⟨vtableSlot_at hl hd v.vtable v.nCommitted tableNCommitted 56 (only_slots (tableSlots hv List.mem_cons_self))
       (tableVt_mem v hv) (by decide),
     vtableSlot_at hl hd v.vtable v.padding tablePadding 56
@@ -190,8 +191,8 @@ theorem table_slots (hl : LinkOk proveImage) {d : DataMem} (hd : FileAt proveIma
       (tableVt_mem v hv) (by decide)⟩
 
 /-- The fills' read-only data are placed. -/
-theorem fillRodata_placed (hl : LinkOk proveImage) : FillRodataPlaced := fun r hr ↦ by
-  have hf : r ∈ proveImage.fixed := by
+theorem fillRodata_placed (hl : LinkOk proveImageAll) : FillRodataPlaced := fun r hr ↦ by
+  have hf : r ∈ proveImageAll.fixed := by
     rcases List.mem_append.mp hr with hr | hr
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       refine table_fixed ?_
@@ -269,7 +270,7 @@ theorem caller_in (h0 : 0 < r.2) (hn : NoWrap r.1 r.2) (h : ∀ q, InRange r.1 r
      shared := fun q hq ↦ (F.caller_off (h q hq)).1
      scratch := fun q hq ↦ (F.caller_off (h q hq)).2 }, fun q hq ↦ (F.off_stack (h q hq).stack).2⟩
 
-theorem fixed_in (hr : r ∈ proveImage.fixed) (h0 : 0 < r.2) : RegIn S σ1 T pool wp cell sc m1 r :=
+theorem fixed_in (hr : r ∈ proveImageAll.fixed) (h0 : 0 < r.2) : RegIn S σ1 T pool wp cell sc m1 r :=
   ⟨fixed_ok F.warm.image F.start.image F.start.ready F.args.rt.1 F.args.low F.args.top hr h0,
     fun q hq ↦ (F.start.image.stack q ⟨r, hr, hq⟩).2⟩
 
@@ -330,9 +331,9 @@ theorem it_flat : WarmFlat tb T sc (tb + addrOf inTaskDtpoffLabel) := .inr (.inr
 /-- `TABLES`' region. -/
 theorem tables_in : RegIn S σ1 T pool wp cell sc m1 (addrOf gPowTablesLabel, 56) := by
   have hmem : ∀ l ∈ [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8)] ++ startStatics,
-      l ∈ proveImage.statics ∧ l ≠ (gPowTablesLabel, 56) := by decide +kernel
-  have hg : (gPowTablesLabel, 56) ∈ proveImage.statics := by decide +kernel
-  have nw : ∀ {l : Label × Nat}, l ∈ proveImage.statics → NoWrap (addrOf l.1) l.2 := fun hl ↦
+      l ∈ proveImageAll.statics ∧ l ≠ (gPowTablesLabel, 56) := by decide +kernel
+  have hg : (gPowTablesLabel, 56) ∈ proveImageAll.statics := by decide +kernel
+  have nw : ∀ {l : Label × Nat}, l ∈ proveImageAll.statics → NoWrap (addrOf l.1) l.2 := fun hl ↦
     F.warm.image.link.noWrap _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, hl, rfl⟩))
   refine F.held_in (show 0 < 56 by decide) (nw hg) fun q hq ↦ ?_
   have hf : WarmFlat tb T sc q := tables_flat hq
@@ -344,10 +345,10 @@ theorem tables_in : RegIn S σ1 T pool wp cell sc m1 (addrOf gPowTablesLabel, 56
 
 /-- The `IN_TASK` byte's region. -/
 theorem it_in : RegIn S σ1 T pool wp cell sc m1 (tb + addrOf inTaskDtpoffLabel, 1) := by
-  have hc : (tb + addrOf inTaskDtpoffLabel, 1) ∈ proveImage.cells tb :=
+  have hc : (tb + addrOf inTaskDtpoffLabel, 1) ∈ proveImageAll.cells tb :=
     List.mem_map.mpr ⟨(inTaskDtpoffLabel, 1), (by decide +kernel), rfl⟩
   have hs : ∀ l ∈ [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8)] ++ startStatics,
-      l ∈ proveImage.statics := by decide +kernel
+      l ∈ proveImageAll.statics := by decide +kernel
   refine F.held_in (show 0 < 1 by decide) (F.warm.image.held.cellsNoWrap _ hc) fun q hq ↦ ?_
   have hq := BarFix.one hq
   subst hq

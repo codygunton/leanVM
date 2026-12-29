@@ -122,7 +122,7 @@ theorem RunSeg.holeUnmapped {Z : BitVec 64 → Prop} (h : RunSeg Z σ m σ0 m0) 
 statics; and the dispatcher's thread-locals. -/
 def CallZ (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData)
     (q : BitVec 64) : Prop :=
-  CallByte n unit R buf cap m q ∨ InRegions proveImage.writable q ∨ InRegions (proveImage.cells tb) q
+  CallByte n unit R buf cap m q ∨ InRegions proveImageAll.writable q ∨ InRegions (proveImageAll.cells tb) q
 
 /-- **What the code from the entry `m` to the commitment's start `m0` gives**, the runtime from `σ` to `σ0`, for the
 memory `Z` that the prover's own code writes:
@@ -134,15 +134,15 @@ memory `Z` that the prover's own code writes:
   that is made after the entry comes from the runtime's memory or from unmapped memory (`fixed_new`). -/
 structure RunTo (Z : BitVec 64 → Prop) (σ : RtState) (n : Nat) (m : MachineData) (S : Nat) (σ0 : RtState) (T : Nat)
     (sc : Scratches) (m0 : MachineData) : Prop where
-  off : ∀ q, Z q → ¬ InRegions proveImage.fixed q
+  off : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q
   seg : RunSeg Z σ m σ0 m0
   stack : ∀ q, scratch m0 S q ∨ Fragment.InFrag m0 2888 q → scratchRet m n q
-  workers : ∀ i, 0 < i → i < T → ∀ q, TlsByte sc i q → ¬ InRegions proveImage.fixed q
+  workers : ∀ i, 0 < i → i < T → ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.fixed q
 
 /-- **A `HeapByte` of the entry is no byte that the image fixes**, if `Z` has none. -/
-theorem fixed_new {Z : BitVec 64 → Prop} (h : HeldApart proveImage σ tb n unit R buf cap m)
-    (hZ : ∀ q, Z q → ¬ InRegions proveImage.fixed q) {q : BitVec 64} (hq : HeapByte Z σ m q) :
-    ¬ InRegions proveImage.fixed q := fun ⟨r, hr, hin⟩ => by
+theorem fixed_new {Z : BitVec 64 → Prop} (h : HeldApart proveImageAll σ tb n unit R buf cap m)
+    (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q) {q : BitVec 64} (hq : HeapByte Z σ m q) :
+    ¬ InRegions proveImageAll.fixed q := fun ⟨r, hr, hin⟩ => by
   obtain ⟨hmap, hoff⟩ := h.held r (List.mem_append_left _ hr)
   rcases hq with hq | hq | ⟨b, hb, hq⟩ | hq
   · exact (hoff q hin).1 hq
@@ -153,19 +153,19 @@ theorem fixed_new {Z : BitVec 64 → Prop} (h : HeldApart proveImage σ tb n uni
   · exact hZ q hq ⟨r, hr, hin⟩
 
 /-- **The memory that the prover's own code writes holds no byte that the image fixes.** -/
-theorem callZ_off (h : HeldApart proveImage σ tb n unit R buf cap m) (hl : LinkOk proveImage) {q : BitVec 64}
-    (hq : CallZ tb n unit R buf cap m q) : ¬ InRegions proveImage.fixed q := fun ⟨r, hr, hin⟩ => by
+theorem callZ_off (h : HeldApart proveImageAll σ tb n unit R buf cap m) (hl : LinkOk proveImageAll) {q : BitVec 64}
+    (hq : CallZ tb n unit R buf cap m q) : ¬ InRegions proveImageAll.fixed q := fun ⟨r, hr, hin⟩ => by
   rcases hq with hq | ⟨w, hw, hq⟩ | ⟨c, hc, hq⟩
   · exact ((h.held r (List.mem_append_left _ hr)).2 q hin).2.2 hq
   · exact hl.off r hr w hw q hin hq
   · exact h.cellsOff r (List.mem_append_left _ hr) c hc q hin hq
 
 /-- A region that the image fixes is off the dispatcher's `SCRATCH` and `WORKER_ID`. -/
-theorem fixed_cells (h : HeldApart proveImage σ tb n unit R buf cap m) (ho : ScratchDtpoff off)
-    {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
+theorem fixed_cells (h : HeldApart proveImageAll σ tb n unit R buf cap m) (ho : ScratchDtpoff off)
+    {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ InRange (scratchCell tb off) scratchCellBytes q ∧ ¬ InRange (tb + addrOf workerIdDtpoffLabel) 8 q := by
-  have hs : (scratchDtpoffLabel, scratchCellBytes) ∈ proveImage.locals := by decide +kernel
-  have hw : (workerIdDtpoffLabel, 8) ∈ proveImage.locals := by decide +kernel
+  have hs : (scratchDtpoffLabel, scratchCellBytes) ∈ proveImageAll.locals := by decide +kernel
+  have hw : (workerIdDtpoffLabel, 8) ∈ proveImageAll.locals := by decide +kernel
   refine ⟨fun hx => ?_, h.cellsOff r (List.mem_append_left _ hr) _ (List.mem_map.mpr ⟨_, hw, rfl⟩) q hq⟩
   unfold scratchCell at hx
   rw [show BitVec.ofNat 64 off = addrOf scratchDtpoffLabel from ho] at hx
@@ -173,8 +173,8 @@ theorem fixed_cells (h : HeldApart proveImage σ tb n unit R buf cap m) (ho : Sc
 
 /-- **A region that the image fixes, in the run** (`RunOff`). -/
 theorem RunTo.runOff {Z : BitVec 64 → Prop} (hR : RunTo Z σ n m S σ0 T sc m0)
-    (h : HeldApart proveImage σ tb n unit R buf cap m) (ho : ScratchDtpoff off) (ht : sc.tbs 0 = tb)
-    (hoff : sc.off = off) {r : BitVec 64 × Nat} (hr : r ∈ proveImage.fixed) : RunOff S σ0 T sc m0 r where
+    (h : HeldApart proveImageAll σ tb n unit R buf cap m) (ho : ScratchDtpoff off) (ht : sc.tbs 0 = tb)
+    (hoff : sc.off = off) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) : RunOff S σ0 T sc m0 r where
   stack q hq := by
     have hc := ((h.held r (List.mem_append_left _ hr)).2 q hq).2.2
     exact ⟨fun hx => hc (.inr (.inr (.inr (hR.stack q (.inl hx))))),
@@ -192,7 +192,7 @@ theorem RunTo.runOff {Z : BitVec 64 → Prop} (hR : RunTo Z σ n m S σ0 T sc m0
       · exact absurd hx.1 (Nat.lt_irrefl 0)
 
 /-- The bytes that `ImageAt` states are among those that the image fixes. -/
-theorem imageBytes_fixed {r : BitVec 64 × Nat} (hr : r ∈ imageBytes) : r ∈ proveImage.fixed := by
+theorem imageBytes_fixed {r : BitVec 64 × Nat} (hr : r ∈ imageBytes) : r ∈ proveImageAll.fixed := by
   rcases List.mem_append.mp hr with hr | hr
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
     exact table_fixed (absorb_mem ht)
@@ -205,10 +205,10 @@ theorem imageBytes_fixed {r : BitVec 64 × Nat} (hr : r ∈ imageBytes) : r ∈ 
 
 /-- **`ImageSource` at the commitment's start**, from Prove's image at the entry and `RunTo`. The commitment's scratches
 have the entry's thread block `tb` and offset `off`, and `cell` is the dispatcher's `WORKER_ID`, as `PoolReady` says. -/
-theorem CallImage.imageSource (h : CallImage proveImage σ tb off n unit R buf cap m)
+theorem CallImage.imageSource (h : CallImage proveImageAll σ tb off n unit R buf cap m)
     {Z : BitVec 64 → Prop} (hR : RunTo Z σ n m S σ0 T sc m0) (ht : sc.tbs 0 = tb) (hoff : sc.off = off)
     (hc : cell = tb + addrOf workerIdDtpoffLabel) : ImageSource S σ0 T cell sc m0 := by
-  have run : ∀ {r : BitVec 64 × Nat}, r ∈ proveImage.fixed → RunOff S σ0 T sc m0 r := fun hr =>
+  have run : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → RunOff S σ0 T sc m0 r := fun hr =>
     hR.runOff h.held h.loader.scratch ht hoff hr
   refine ⟨(imageAt_of h.link h.file h.loader h.held T).of_same fun r hr q hq =>
     hR.seg.same q fun hx => fixed_new h.held hR.off hx ⟨r, imageBytes_fixed hr, hq⟩, ?_⟩

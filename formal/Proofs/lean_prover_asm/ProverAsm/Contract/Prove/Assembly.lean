@@ -160,7 +160,7 @@ def AtOod (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
 /-- **`HeldTo` at the build's end.** -/
 theorem HeldTo.buildEnd {σ0 : RtState} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
     {m0 m1 : MachineData} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
-    (h : CallImage proveImage σ0 tb off n unit R buf cap m) (hR : HeldTo m S σ T sc m0)
+    (h : CallImage proveImageAll σ0 tb off n unit R buf cap m) (hR : HeldTo m S σ T sc m0)
     (hP : PoolReady σ T pool wp cell sc m0.dmem) (ht : ∀ b ∈ a.taken, b ∈ σ.live)
     (hB : BuildEnd rt S σ σ' T pool wp cell tb sc lines' a m0 m1) : HeldTo m S σ' T { sc with lines := lines' } m1 := by
   obtain ⟨chunk, -, hr, -, -, -, hrt, -, -, -, hs, -⟩ := hB

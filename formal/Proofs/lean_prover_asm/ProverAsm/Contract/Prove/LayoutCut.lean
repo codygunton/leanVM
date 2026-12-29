@@ -34,9 +34,9 @@ def cutObjs (mx : MachineData) : List (BitVec 64 × Nat) :=
   [(reg mx .rdi, 16), (ProverAsm.Statement.Commit.off (reg mx .rsi) 16, 8),
     (ProverAsm.Statement.Commit.off (reg mx .rdx) 24, 224)]
 
-/-- The image's fixed bytes, held as in the memory `d`, the runtime at `σ`. -/
-def imageHold [Kraken.Labels] (σ : RtState) (d : DataMem) : HoldSet :=
-  ⟨InRegions proveImage.fixed, [], d, σ.tls, σ.thr⟩
+/-- The fixed bytes of the image `J`, held as in the memory `d`, the runtime at `σ`. -/
+def imageHold [Kraken.Labels] (J : Image) (σ : RtState) (d : DataMem) : HoldSet :=
+  ⟨InRegions J.fixed, [], d, σ.tls, σ.thr⟩
 
 end
 
@@ -115,21 +115,21 @@ theorem layout_cut {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
     exact hobj (Statement.Commit.off (reg mx .rdx) 24, 224) (by simp [cutObjs]) _ (inRange_offset hi) hf
 
 /-- **The same stretch for a call that knows only the loaded image** (`ImageHere`): the image's fixed bytes are the held
-set, so no premise and no end speaks of one. -/
-theorem layout_cut_image {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {off : Nat}
+set, so no premise and no end speaks of one. `J` is any image that lists the objects `layout_of` reads. -/
+theorem layout_cut_image {J : Image} {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {off : Nat}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hSl : Sl ≤ S) (hlo : LayoutOfFormatSpec rt Sl)
     (hh : HeadPre rt S σ a B mx) (hA : At69 mx d) (hpre : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d)
-    (hI : ImageHere proveImage (S + hF.P + 8) σ tb off mx)
-    (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ InRegions (imageRegions proveImage tb) q) :
+    (hl : layoutImage.Sub J) (hf : formatImage.Sub J) (hI : ImageHere J (S + hF.P + 8) σ tb off mx)
+    (hobj : ∀ o ∈ cutObjs mx, ∀ q, InRange o.1 o.2 q → ¬ InRegions (imageRegions J tb) q) :
     Eventually (step1 Host.exe) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) ∨ AtStop st)
       ⟨d, Host.addrOf (k + 69)⟩ := by
-  have byte : ∀ {q}, InRegions proveImage.fixed q → InRegions (imageRegions proveImage tb) q ∧
+  have byte : ∀ {q}, InRegions J.fixed q → InRegions (imageRegions J tb) q ∧
       (mx.dmem.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet mx (S + hF.P + 8) q ∧
       ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q := fun {q} ⟨r, hr, hq⟩ ↦
     ⟨⟨r, fixed_region hr, hq⟩, hI.byte (fixed_region hr) hq⟩
-  have hH : HeldAt (imageHold σ mx.dmem) (S + hF.P + 8) σ mx := {
+  have hH : HeldAt (imageHold J σ mx.dmem) (S + hF.P + 8) σ mx := {
     same := fun _ _ ↦ rfl
     mapped := fun q hq _ ↦ (byte hq).2.1
     hole := fun q hq hx ↦ absurd (byte hq).2.1 fun hs ↦ isNone_not_some (hI.hole q hx) hs
@@ -140,13 +140,13 @@ theorem layout_cut_image {a : RunMem} {B : BitVec 64 → Nat} {tb : BitVec 64} {
     threads := ⟨rfl, rfl⟩
     stack := fun q hq ↦ (byte hq).2.2.2.2.1
     got := fun l hl i hi hq ↦ (byte hq).2.2.2.1 l hl i hi (inRange_self (by decide)) }
-  have holds : ∀ {I : Image}, I.Sub proveImage → HoldsImage I (imageHold σ mx.dmem) := fun {I} hs ↦ {
+  have holds : ∀ {I : Image}, I.Sub J → HoldsImage I (imageHold J σ mx.dmem) := fun {I} hs ↦ {
     link := hI.link.link.of_sub hs
     file := hI.file.of_sub hs
     held := fun r hr q hq ↦ by
-      have hx : InRegions proveImage.fixed q := ⟨r, hs.fixed hr, hq⟩
+      have hx : InRegions J.fixed q := ⟨r, hs.fixed hr, hq⟩
       exact ⟨hx, hole_isSome hI.hole (byte hx).2.1⟩ }
-  refine (layout_cut hp hSl hlo hh hA hpre hH (holds layout_sub_prove) (holds format_sub_prove)
+  refine (layout_cut hp hSl hlo hh hA hpre hH (holds hl) (holds hf)
     fun o ho q hq hf ↦ hobj o ho q hq (byte hf).1).mono fun st hs ↦ ?_
   rcases hs with ⟨hpc, σ1, hok, -⟩ | ⟨hpc, σ1, ⟨bs, he⟩, -⟩ | hs
   · exact .inl ⟨hpc, σ1, hok⟩
