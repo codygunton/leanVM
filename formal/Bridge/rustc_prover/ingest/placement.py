@@ -425,13 +425,14 @@ def relro_tables(cfg, lean, asm, dirs):
     return sorted([(lab, items[lab][0]) for lab in labels] + jts)
 
 
-def static_targets(asm, tables, relro, data):
-    """`proverStaticTargets`: the relocated tables that only a word of `proverData`, of `proverRelro` or of another of them
-    names, by an assembler local, and that are not in `tables`, sorted, each with its items from the assembly."""
+def static_targets(asm, tables, relro, data, bound):
+    """`proverStaticTargets`: the relocated tables that a word of `proverData`, of `proverRelro` or of another of them
+    names, by an assembler local, and those of `bound` (`bound_locals`), but none in `tables`, sorted, each with its items
+    from the assembly."""
     def named(rows):
         return {v for _, its in rows for k, v in its if k == "sym" and v.startswith(".L")
                 and v in asm.data and asm.data[v]["unknown"]}
-    out, todo = {}, named(relro + data) - tables
+    out, todo = {}, (named(relro + data) | {lab for lab in bound if asm.data[lab]["unknown"]}) - tables
     while todo:
         items = relro_items(ASM, todo)
         for lab in todo:
@@ -443,6 +444,20 @@ def static_targets(asm, tables, relro, data):
             out[lab] = its
         todo = named([(lab, out[lab]) for lab in todo]) - tables - out.keys()
     return sorted(out.items())
+
+
+def bound_locals(dirs, cfg, lean, asm, tables, relro, data):
+    """The assembler locals that the ingested code names and no contract states: `rodata-contracts.json`'s `unstated` and
+    those only a panic reads. `.symtab` has none of them, so the check of the linked file must place them itself, or it
+    compares no `lea` of one with anything. A label of no known class stays out: it is unlisted."""
+    ext, _, bad = extern_labels(dirs, cfg, lean, asm, tables, relro, data)
+    if bad:
+        sys.exit("placement.py: " + "\n  ".join(bad))
+    bound = {lab for lab in ext["unstated"] | ext["panic"] if lab.startswith(".L")}
+    for lab in sorted(bound):
+        if lab not in asm.data:
+            sys.exit(f"placement.py: {lab}: the ingested code names it, and the assembly has no data under it")
+    return bound
 
 
 # The entries of one definition of a generated table: the elaborator's default `maxRecDepth` reads a longer list
@@ -544,11 +559,12 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
             sys.exit(f"placement.py: {lab}: a relative word names it, and it holds no data, or relocated data")
         targets.append((lab, bytes(d["bytes"])))
     tables |= {lab for lab, _ in targets}
-    held = static_targets(asm, tables, relro, data)
+    bound = bound_locals(dirs, cfg, lean, asm, tables, relro, data)
+    held = static_targets(asm, tables, relro, data, bound)
     tables |= {lab for lab, _ in held}
-    # The plain data that only an 8-byte word of a relocated table names, by an assembler local.
+    # The plain data that an 8-byte word of a relocated table, or the code (`bound`), names by an assembler local.
     local = []
-    for lab in sorted({v for _, its in relro + held for k, v in its if k == "sym" and v.startswith(".L")} - tables):
+    for lab in sorted((bound | {v for _, its in relro + held for k, v in its if k == "sym" and v.startswith(".L")}) - tables):
         d = asm.data.get(lab)
         if d is None or d["unknown"]:
             sys.exit(f"placement.py: {lab}: a relocated table names it, and it holds no data, or relocated data")
@@ -560,8 +576,8 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
     UNLISTED.update(readers)
     notes = {"callee": "the callees of `callees.txt`",
              "function": "functions the ingested code calls or takes the address of and does not ingest",
-             "unstated": "`rodata-contracts.json`'s `unstated` labels",
-             "panic": "labels only a panic reads (`rodata-closure.py`'s `panic_operand`)",
+             "unstated": "`rodata-contracts.json`'s `unstated` labels, but the locals, which the check places (`bound_locals`)",
+             "panic": "labels only a panic reads (`rodata-closure.py`'s `panic_operand`), but the locals",
              "relro": "the other symbols a word of `proverRelro`, `proverData` or `proverStaticTargets` names: functions not "
                       "ingested, and data",
              "unlisted": "labels the ingested code reads that no contract states yet: not checked against the binary"}
@@ -590,13 +606,14 @@ def rodata_lean(cfg, lean, asm, dirs, all_dirs):
                        "the program starts (a `.bss` static's zeros) and the words the loader fills with a symbol's "
                        "address, the assembly's.", relro_rows(data))
     local_def = chunked("proverRelroLocals", "List (Label × List UInt8)",
-                        "The read-only data that only a word of a relocated table names, by an assembler local, which "
-                        "`.symtab` does not have, its bytes the assembly's: placed by the check of the linked file "
-                        "(`proverX64ElfSpec`) and stated by no contract.", [bytes_row(lab, bs) for lab, bs in local])
+                        "The read-only data that a word of a relocated table or an address in the ingested code names, by "
+                        "an assembler local, which `.symtab` does not have, its bytes the assembly's: placed by the check "
+                        "of the linked file (`proverX64ElfSpec`) and stated by no contract.", [bytes_row(lab, bs) for lab, bs in local])
     held_def = chunked("proverStaticTargets", "List (Label × List RelroItem)",
-                       "The relocated read-only tables that only a word of `proverData`, of `proverRelro` or of another "
-                       "of them names (an assembler local, which `.symtab` does not have): placed by the check of the linked file (`proverX64ElfSpec`), read by no "
-                       "ingested function and stated by no contract, the assembly's.", relro_rows(held))
+                       "The relocated read-only tables that a word of `proverData`, of `proverRelro` or of another of them "
+                       "or an address in the ingested code names, by an assembler local, which `.symtab` does not have: "
+                       "placed by the check of the linked file (`proverX64ElfSpec`) and stated by no contract, the "
+                       "assembly's.", relro_rows(held))
     total = sum(len(v) for v in ext.values())
     return f"""module
 
