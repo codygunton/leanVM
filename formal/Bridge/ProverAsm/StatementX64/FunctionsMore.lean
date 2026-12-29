@@ -7,15 +7,16 @@ public import Bridge.ProverX64V3Clmul.Code.Verifier.SortByClosure0
 public import Bridge.ProverX64V3Clmul.Code.Verifier.SortByClosure02
 public import Bridge.ProverX64V3Clmul.Code.Verifier.SortByClosure03
 public import Bridge.ProverX64V3Clmul.Code.Verifier.SortByClosure04
+public import Bridge.ProverX64V3Clmul.Code.Runtime.EnvVarInner
 
 /-!
 # More functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: 6 ingested functions of the pinned prover that
-`proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. `layout_of`
-reaches them: the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs with what it calls.
-They are the standard library's code, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in
-`rustc_prover/ingest/gaps.py`).
+Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: 7 ingested functions of the pinned prover that
+`proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. They are the standard
+library's code. `layout_of` reaches the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs with what
+it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover/ingest/gaps.py`). `execute_once` calls
+`std::env::var::inner` (`RUNTIME` in `rustc_prover/ingest/wrappers.py`).
 -/
 
 @[expose] public section
@@ -31,6 +32,7 @@ def proverFunctionsMore : List (String × Program) := [
     (ProverX64V3Clmul.Verifier.SortByClosure0.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure0.code),
     (ProverX64V3Clmul.Verifier.SortByClosure02.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure02.code),
     (ProverX64V3Clmul.Verifier.SortByClosure03.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure03.code),
-    (ProverX64V3Clmul.Verifier.SortByClosure04.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure04.code) ]
+    (ProverX64V3Clmul.Verifier.SortByClosure04.entryLabel, ProverX64V3Clmul.Verifier.SortByClosure04.code),
+    (ProverX64V3Clmul.Runtime.EnvVarInner.entryLabel, ProverX64V3Clmul.Runtime.EnvVarInner.code) ]
 
 end ProverAsm.Statement.X64

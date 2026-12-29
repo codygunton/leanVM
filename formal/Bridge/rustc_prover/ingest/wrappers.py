@@ -126,6 +126,8 @@ RUNTIME = [
     ("_RNvMsf_NtNtCskADBYZwJmSU_4core3str4iterINtB5_13SplitInternalcE9next_backCs8ZKwes1zzDd_3std", "SplitNextBack"),
     ("_RINvXs_NvMNtCsgFX3jaOk65H_5alloc5sliceSp9to_vec_inhNtB5_10ConvertVec6to_vecNtNtBa_5alloc6GlobalECs8ZKwes1zzDd_"
      "3std", "ToVecU8"),
+    # The lookup of `DBG_PROF` in `execute_once`: `std::env::var::inner`, which runs `getenv`'s closure (`Getenv0`).
+    ("_RNvNvNtCs8ZKwes1zzDd_3std3env3var5inner", "EnvVarInner"),
     # What a turn of the pool's spawn loop calls in the standard library, besides the above.
     ("_RNCNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix6getenv0B9_", "Getenv0"),
     ("_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new", "ThreadNew"),
