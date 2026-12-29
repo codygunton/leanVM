@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.FrameDef
 public import Elf.X64.Sym.Cfg.Call2
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverX64V3Clmul.Execute.SegRun.WriteSafe
@@ -97,11 +98,6 @@ end Fr
 end
 
 public section
-
-/-- A byte of a range is its base plus an offset below its length. -/
-theorem inRange_addr {b q : BitVec 64} {n : Nat} (h : InRange b n q) :
-    ∃ i < n, q = b + BitVec.ofNat 64 i :=
-  ⟨(q - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
 namespace Fr
 
@@ -432,7 +428,6 @@ theorem RtNow.same_of {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2
     (hh : HoleKept d1 d2) : f.RtNow σ'' bl d2 :=
   hrt.same_mem hk hpost hown' (fun _ => hlive.mem_iff) hh
 
-
 /-- **The runtime after no new block**: the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} {d1 d2 : MachineData}
     (hrt : f.RtNow σ' bl d1) (hk : f.Keeps d1) {S : Nat}
@@ -472,7 +467,6 @@ theorem RtNow.alloc_of (he : f.Ok) {σ' σ'' : RtState} {bl : List (BitVec 64 ×
       hlive.mem_iff.2 (List.mem_cons_of_mem _ ((hrt.live b).mpr (.inl hb)))
     refine ⟨(hpost.2.2.1.2.2 b hbl).1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
     exact hpost.2.2.1.1 b hbl i hi
-
 
 /-- **After an allocation**: `malloc` from `d1` handed out `p`, `n` bytes, and took the runtime
 from `σ'` to `σ''`; `RtNow` with the block live. -/
