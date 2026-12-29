@@ -482,6 +482,31 @@ theorem gPowBlocks_frame {d d' : DataMem}
         wordOf d (off (addrOf gPowTablesLabel) (24 * j)) 8 from he (24 * j) 8 (by omega)]
   · rfl
 
+/-- `TABLES` across two calls in turn. -/
+theorem _root_.ProverX64V3Clmul.Shim.ProgramNew.TabSince.trans {d0 d1 d2 : DataMem} (h : TabSince d0 d1) (h' : TabSince d1 d2) :
+    TabSince d0 d2 := by
+  have hw : ∀ {d d' : DataMem} {v : Nat}, (∀ i < 56, d'.get? (tablesRegion.1 + BitVec.ofNat 64 i) =
+      d.get? (tablesRegion.1 + BitVec.ofNat 64 i)) → WordAt d (tablesRegion.1 + 48#64) 4 v →
+      WordAt d' (tablesRegion.1 + 48#64) 4 v := fun {d d' v} hs hv => by
+    have he : ∀ i < 4, d'.get? (tablesRegion.1 + 48#64 + BitVec.ofNat 64 i) =
+        d.get? (tablesRegion.1 + 48#64 + BitVec.ofNat 64 i) := fun i hi => by
+      rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Model.End.Repr.addr_add]
+      exact hs _ (by omega)
+    exact ⟨fun i hi => by rw [he i hi]; exact hv.1 i hi, (wordOf_eq he).trans hv.2⟩
+  rcases h with h | ⟨h3, h0⟩ <;> rcases h' with h' | ⟨h3', h0'⟩
+  · exact .inl fun i hi => (h' i hi).trans (h i hi)
+  · exact .inr ⟨hw (fun i hi => (h i hi).symm) h3', h0'⟩
+  · exact .inr ⟨h3, hw h' h0⟩
+  · exact .inr ⟨h3, h0'⟩
+
+/-- `TabFrom` in memory that keeps `TABLES`' 56 bytes. -/
+theorem _root_.ProverX64V3Clmul.Shim.ProgramNew.TabFrom.same {Tb : Prop} {σ0 : RtState} {m0 : MachineData} {d d' : DataMem}
+    (h : TabFrom Tb σ0 m0 d)
+    (hs : ∀ i < 56, d'.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i)) :
+    TabFrom Tb σ0 m0 d' := by
+  have hgb := gPowBlocks_frame hs
+  exact ⟨fun ht => by rw [hgb]; exact h.1 ht, by rw [hgb]; exact h.2.1, h.2.2.trans (.inl hs)⟩
+
 end
 
 
@@ -579,8 +604,7 @@ theorem RtIn.frame (h : RtIn Tb rt σ0 m0 nb d) {R : BitVec 64 → Prop}
   · intro b hb
     rw [gPowBlocks_frame hsame]
     exact hnt b hb
-  · rw [TabFrom, gPowBlocks_frame hsame]
-    exact htf
+  · exact htf.same hsame
   · -- a byte of `R` was data memory at the entry, or is in a block of `nb`, live
     intro p hp hn
     have hnd := hhk p hp hn
@@ -603,8 +627,8 @@ buffers are its buffers before or blocks not live at the call (`GPowPost`'s), `T
 where `Tb` holds. -/
 theorem TabFrom.step {Tb Tb' : Prop} {σ : RtState} {d1 d2 : DataMem} (h : TabFrom Tb' σ0 m0 d1)
     (hk : KeepsLive σ0 σ) (hs : ∀ b ∈ gPowBlocks d2, b ∈ gPowBlocks d1 ∨ b ∉ σ.live)
-    (hb : Tb → gPowBlocks d2 ≠ []) : TabFrom Tb σ0 m0 d2 :=
-  ⟨hb, fun b hb => (hs b hb).elim (h.2 b) fun hn => .inr fun h0 => hn (hk b h0)⟩
+    (hb : Tb → gPowBlocks d2 ≠ []) (hw : TabSince d1 d2) : TabFrom Tb σ0 m0 d2 :=
+  ⟨hb, fun b hb => (hs b hb).elim (h.2.1 b) fun hn => .inr fun h0 => hn (hk b h0), h.2.2.trans hw⟩
 
 /-- `TabFrom` where `TABLES` need not be built. -/
 theorem TabFrom.weaken {Tb Tb' : Prop} {d : DataMem} (h : TabFrom Tb σ0 m0 d) (hT : Tb' → Tb) : TabFrom Tb' σ0 m0 d :=

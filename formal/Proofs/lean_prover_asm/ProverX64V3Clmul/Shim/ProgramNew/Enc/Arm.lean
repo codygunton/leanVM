@@ -238,7 +238,7 @@ theorem fresh_tab (hr : r.Ok rt S) (hS : fsz ≤ S) {j : Nat} {g' : Nat → BitV
   unfold NoWrap at hnwB
   -- the entry's buffers: live then; the others: not live then, handed out since
   have hcase : (g' 74, 8 * cap) ∈ gPowBlocks r.m0.dmem ∨ (g' 74, 8 * cap) ∉ r.σ0.live :=
-    htf.2 _ hblk
+    htf.2.1 _ hblk
   have hentry : (g' 74, 8 * cap) ∈ gPowBlocks r.m0.dmem → (g' 74, 8 * cap) ∈ r.σ0.live :=
     fun h => gPowBlocks_live (pre_tables hpre).1 h
   intro q hq bb n hb

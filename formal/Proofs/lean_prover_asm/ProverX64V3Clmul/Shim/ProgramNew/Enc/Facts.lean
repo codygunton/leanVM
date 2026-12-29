@@ -188,8 +188,7 @@ theorem RtIn.frame2 (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : 
     · exact .inr (by rw [gPowBlocks_frame ht]; exact h)
   · rw [gPowBlocks_frame ht]
     exact hnb
-  · rw [TabFrom, gPowBlocks_frame ht]
-    exact htf
+  · exact htf.same ht
 
 /-- A byte of one of `nb`'s blocks is no frame byte. -/
 theorem nb_not_frame (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fsz ≤ S)

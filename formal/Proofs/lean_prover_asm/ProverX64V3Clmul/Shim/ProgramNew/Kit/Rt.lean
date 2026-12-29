@@ -142,7 +142,8 @@ theorem rt_after (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     (hGb : ∀ b ∈ gPowBlocks d1.dmem, ∀ i < b.2, ¬G (b.1 + BitVec.ofNat 64 i))
     (hlb : ∀ b ∈ gPowBlocks d1.dmem, b ∈ σ2.live) :
     ProverAsm.Bus.X64.RtAt rt σ0 m0 σ2 d2 ∧ GPowTablesAt σ2 d2.dmem ∧
-      gPowBlocks d2.dmem = gPowBlocks d1.dmem := by
+      ∀ i < 56, d2.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
+        d1.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := by
   obtain ⟨-, hinv, hla, hso, -, hgot, hth⟩ := hpost
   have ht56 : ∀ i < 56, d2.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) =
       d1.dmem.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi => by
@@ -165,7 +166,7 @@ theorem rt_after (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
   have hgb := gPowBlocks_frame ht56
-  refine ⟨⟨hinv, ⟨hla, hgot, hth.1.trans hrt.threads.1, hth.2.trans hrt.threads.2⟩, hown⟩, ?_, hgb⟩
+  refine ⟨⟨hinv, ⟨hla, hgot, hth.1.trans hrt.threads.1, hth.2.trans hrt.threads.2⟩, hown⟩, ?_, ht56⟩
   refine GPowTablesAt.relive (gPowTablesAt_frame htab ht56 hbuf) (fun i hi h => ?_)
     (by rw [hgb]; exact hlb)
   have hm := (tables_safe hpre hi).1
@@ -184,12 +185,13 @@ theorem RtB.null (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     · exact hrt.2.2 a h
     · exact hk0.isNoneRt h
     · exact h.elim
-  obtain ⟨hrt2, htab2, hgb⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown
+  obtain ⟨hrt2, htab2, hgT⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown
     (fun _ _ h => h) (fun _ _ _ _ h => h) (fun b hb => hl ▸ gPowBlocks_live htab hb)
+  have hgb := gPowBlocks_frame hgT
   refine ⟨hrt2, htab2, fun b hb => hl ▸ hkl b hb, fun b hb hb0 => ?_,
     ⟨how.1, fun b hb => ⟨(how.2 b hb).1, hl ▸ (how.2 b hb).2.1, (how.2 b hb).2.2⟩⟩,
     fun b hb => hnf b (hl ▸ hb), fun b hb => by rw [hgb]; exact hnt b hb,
-    by unfold TabFrom; rw [hgb]; exact htf, hhk.trans hh⟩
+    htf.same hgT, hhk.trans hh⟩
   rw [hgb]
   exact hnl b (hl ▸ hb) hb0
 
@@ -209,8 +211,9 @@ theorem RtB.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc
     · exact hk0.isNoneRt h
     · exact h.elim
   have hsub : ∀ b ∈ σ1.live, b ∈ σ2.live := fun b hb => by rw [hl]; exact List.mem_cons_of_mem _ hb
-  obtain ⟨hrt2, htab2, hgb⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown
+  obtain ⟨hrt2, htab2, hgT⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown
     (fun _ _ h => h) (fun _ _ _ _ h => h) (fun b hb => hsub b (gPowBlocks_live htab hb))
+  have hgb := gPowBlocks_frame hgT
   have hfr : ∀ i < n, Fresh σ0 m0 (p + BitVec.ofNat 64 i) := fun i hi => by
     rcases (hH.2.2 i hi).1 with h | h | h
     · exact hrt.2.2 _ h
@@ -225,7 +228,7 @@ theorem RtB.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc
     simp only [Apart] at this
     omega
   refine ⟨⟨hrt2, htab2, fun b hb => hsub b (hkl b hb), fun b hb hb0 => ?_, ⟨?_, fun b hb => ?_⟩,
-    fun b hb hb0 i hi => ?_, fun b hb => ?_, by unfold TabFrom; rw [hgb]; exact htf, hhk.trans hh⟩,
+    fun b hb hb0 i hi => ?_, fun b hb => ?_, htf.same hgT, hhk.trans hh⟩,
     hgb⟩
   · rw [hl] at hb
     rcases List.mem_cons.mp hb with rfl | hb
@@ -293,13 +296,14 @@ theorem RtB.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
     rw [he] at this
     unfold Apart at this
     omega
-  obtain ⟨hrt2, htab2, hgb⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown
+  obtain ⟨hrt2, htab2, hgT⟩ := rt_after hpre hS hrt htab hnf hk0 hrsp hpost hown
     (fun i hi h => Fresh.not_mine (hGfr _ h) (tables_safe hpre hi).1)
     (fun t ht i hi h => by
       have htl := gPowBlocks_live htab ht
       obtain ⟨-, htnw, -⟩ := hrt.2.1.1.2.2 t htl
       exact not_inRange_of_apart htnw hbnw (hbt t ht) hi h)
     (fun t ht => hne t (gPowBlocks_live htab ht) (htne t ht))
+  have hgb := gPowBlocks_frame hgT
   -- the block is none of the entry's
   have h0 : blk ∉ σ0.live := fun h0 => by
     have hm := (pre_rt hpre).2.2.1.2.2 blk h0
@@ -315,7 +319,7 @@ theorem RtB.free (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : Sc 
   refine ⟨hrt2, htab2, fun b hb => hne b (hkl b hb) fun he => h0 (he ▸ hb), fun b hb hb0 => ?_,
     ⟨hnbd, fun b hb => ?_⟩, fun b hb hb0 => hnf b (hsub b hb).1 hb0,
     fun b hb => by rw [hgb]; exact hnt b (List.mem_append_left _ hb),
-    by unfold TabFrom; rw [hgb]; exact htf, hhk.trans hh⟩
+    htf.same hgT, hhk.trans hh⟩
   · obtain ⟨hb1, hbne⟩ := hsub b hb
     rcases hnl b hb1 hb0 with h | h
     · rcases List.mem_append.mp h with h | h
@@ -372,7 +376,7 @@ theorem RtB.write (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb ws :
   refine ⟨hrt.frame hs hk hno fun l hl i hi hr => hnm _ hr (got_mine hpre hl hi),
     gPowTablesAt_frame htab ht56 hbuf, hkl, fun b hb hb0 => ?_, how, hnf,
     fun b hb => by rw [gPowBlocks_frame ht56]; exact hnt b hb,
-    by unfold TabFrom; rw [gPowBlocks_frame ht56]; exact htf, hhk'⟩
+    htf.same ht56, hhk'⟩
   rw [gPowBlocks_frame ht56]
   exact hnl b hb hb0
 

@@ -125,9 +125,9 @@ def NewFrom (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
 
 /-- `TABLES`' buffers in `d` are its buffers at the entry or blocks not live then: a block live at
 the entry (the compiled program's, say) never becomes one. Where `Tb` holds, `TABLES` is built: it has buffers
-(`built_of_tabFrom`). -/
+(`built_of_tabFrom`). Its 56 bytes are the entry's, or it was not built then and is now (`TabSince`). -/
 def TabFrom [Kraken.Labels] (Tb : Prop) (σ0 : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
-  (Tb → gPowBlocks d ≠ []) ∧ ∀ b ∈ gPowBlocks d, b ∈ gPowBlocks m0.dmem ∨ b ∉ σ0.live
+  (Tb → gPowBlocks d ≠ []) ∧ (∀ b ∈ gPowBlocks d, b ∈ gPowBlocks m0.dmem ∨ b ∉ σ0.live) ∧ TabSince m0.dmem d
 
 /-- **The runtime along the function**, the function holding the blocks `nb`: the direction flag
 clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the blocks live now and
@@ -237,7 +237,7 @@ def Reach (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (R : Mac
 /-- **The end**: `ProgramNewSpec`'s return, or a stop entry. -/
 def Done (st : MachineState) : Prop :=
   (st.pc = retOf r.m0 ∧ rspOf st.data = rspOf r.m0 + 8#64 ∧
-    ProgramNewPost rt S r.σ0 r.cbs r.prog r.cbl r.m0 st.data) ∨ PnStop st
+    ProgramNewPostTab rt S r.σ0 r.cbs r.prog r.cbl r.m0 st.data) ∨ PnStop st
 
 end
 
