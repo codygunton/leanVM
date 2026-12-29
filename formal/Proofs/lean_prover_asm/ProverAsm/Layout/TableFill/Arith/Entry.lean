@@ -45,12 +45,11 @@ theorem entry_at {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → 
   have hR := entry_regions x c.m0
   let env := (entry x).envAt k (entryG c.m0 (O x).fsz labs) c.m0
   have hL : env.regions = (entry x).regions (entryG c.m0 (O x).fsz labs) := rfl
-  have hpanic := he.ready.1.2.2.2.2.2.2.2.2
+  have hpanic := he.ready.noPanic
   have hgot := he.rtPre.2.2.2.2.1.1
   have hsy : "syscall" ∈ runtimeSyms := by decide
   have hmc : "memcpy" ∈ runtimeSyms := by decide
-  have pool_mapped : Mapped c.m0.dmem (addrOf poolLabel) 12 := fun j hj =>
-    ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inr (.inr (.inl (inRange_add _ hj)))))
+  have pool_mapped : Mapped c.m0.dmem (addrOf poolLabel) 12 := he.ready.mapped
   have offR := static_off (O := O x) he hnO (by cases x <;> decide)
   have hself : BytesAt c.m0.dmem (reg c.m0 .rdi) [boolByte x] := by have h := he.self; rw [hk] at h; exact h
   have offA : ∀ r ∈ [(reg c.m0 .rsi, 96), (reg c.m0 .rdx, 16 * (O x).nCols), (reg c.m0 .rdi, 1),
@@ -77,7 +76,7 @@ theorem entry_at {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → 
           obtain rfl : i = 0 := by omega
           exact Option.isSome_iff_exists.mpr ⟨_, hself 0 (by simp)⟩,
           by unfold NoWrap; have := (reg c.m0 .rdi).isLt; omega⟩,
-        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
+        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.topo, he.shared.2.1⟩, ⟨pool_mapped, he.shared.2.2.1⟩,
         ⟨hpanic.1, he.panicNw⟩, ⟨(hgot _ hsy).1.1, (hgot _ hsy).2.1⟩,
         ⟨(hgot _ hmc).1.1, (hgot _ hmc).2.1⟩, trivial⟩
     · intro r r' b b' n n' hro hne hb hb'
@@ -102,7 +101,7 @@ theorem entry_at {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → 
     simp only [List.mem_append, labWordsA, selfWords, List.mem_cons, List.not_mem_nil, or_false,
       List.mem_map] at hw
     rcases hw with ((rfl | rfl | rfl | rfl) | ⟨o, ho, rfl⟩) | rfl
-    · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.1.1
+    · obtain ⟨perf, eff, -, -, h16, -⟩ := he.ready.topo
       rw [base 4 _ 20 (by rw [hR]; rfl), ← addr_add, WordAt.byte h16 hi]
       simp [Sym.byteOf, Sym.eval]
     · rw [base 6 _ 8 (by rw [hR]; rfl), Nat.zero_add, WordAt.byte hpanic hi]

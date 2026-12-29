@@ -45,7 +45,7 @@ abbrev callOf (rt : Runtime) (Sf : Nat) (σ : RtState) (T : Nat) (pool wp cell t
     [Kraken.Labels] (a : BuildArgs)
     (m0 : MachineData) (W : Array Win) (t : Nat) (l : Nat → BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) :
     TableFill.Call :=
-  ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kindOf t, fa4 a W t m0 g d.dmem, d⟩
+  ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kindOf t, fa4 a W t m0 g d.dmem, d, none⟩
 
 end
 

@@ -145,7 +145,7 @@ theorem gb_usable (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0
     (P : PastL rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr (fun _ ↦ False) σ d)
     (hrsp : rspOf d = Fragment.fragBase m0)
     {kind : ProverAsm.Model.Witness.Tables.TableKind} {fa : FillArgs} (hq : InRegions (gPowBlocks m0.dmem) q) :
-    TableFill.Call.Usable ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kind, fa, d⟩ q := by
+    TableFill.Call.Usable ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kind, fa, d, none⟩ q := by
   have hl : ¬ LooseF σ0 T sc fr m0 q := fun hx ↦ (gt_loose h (loose_mono P.sub hx)).2 hq
   obtain ⟨b, hb, hq⟩ := hq
   have hla := h.rtPre.2.2.1

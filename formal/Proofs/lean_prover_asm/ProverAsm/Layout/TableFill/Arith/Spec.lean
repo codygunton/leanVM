@@ -43,9 +43,31 @@ theorem fillHead {c : Call} (he : Entry c) {x : Bool} (hk : c.kind = .arith x) (
       cases x <;> exact Deref.memW (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hw))))
     rfl rfl rfl rfl rfl rfl hA hT hW h61 hta h62 hpad h64
 
+omit [Host] in
+/-- The function's numbers. -/
+theorem fits {x : Bool} {c : Call} (hk : c.kind = .arith x) {Sd : Nat} (hSd : 8176 + Sd + drainFrame ≤ c.S) :
+    Fits fn c Sd :=
+  ⟨by decide, hSd, List.mem_cons_self, by rw [hk]; rfl, by decide⟩
+
+/-- **From the entry to `__tls_get_addr`'s return**, `is_xor` `false`, a pool set up or not. -/
+theorem atHeadF {c : Call} (he : Entry c) (hk : c.kind = .arith false) (hS : (O false).fsz ≤ c.S) (hp : Placed code k)
+    {Sr : Nat}
+    (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
+    :
+    Eventually (step1 Host.exe)
+      (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
+  have hO : (O false).fsz = 8176 := rfl
+  refine (toHeadF he hk hS hp (self_off he hk)).bind fun st1 ⟨_, h1⟩ => ?_
+  refine (toJF he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
+  obtain ⟨_, h2⟩ := h2
+  refine (toTF he hk hS hp (by rw [hO]; exact hSr) hmc htls hplt h2).bind fun st3 h3 => ?_
+  obtain ⟨_, h3⟩ := h3
+  exact .done _ (fillHead he hk hS h3)
+
 /-- **The fill's run**, `is_xor` `false`: a stop or the return with `FillPost`. -/
 theorem runF {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
-    (he : Entry c) (hk : c.kind = .arith false) (hS : (O false).fsz ≤ c.S) (hp : Placed code k) {Sr Sd : Nat}
+    (he : Entry c) (hk : c.kind = .arith false) (hw : c.cold = none) (hS : (O false).fsz ≤ c.S) (hp : Placed code k)
+    {Sr Sd : Nat}
     (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
     (hD : FillClaimS c.rt Sd (.arith false))
@@ -53,19 +75,28 @@ theorem runF {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
       ⟨c.m0, Host.addrOf k⟩ := by
-  have hO : (O false).fsz = 8176 := rfl
-  refine (toHeadF he hk hS hp (self_off he hk)).bind fun st1 ⟨_, h1⟩ => ?_
-  refine (toJF he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
+  exact (atHeadF he hk hS hp hSr hmc htls hplt).bind fun st1 ⟨_, _, A⟩ =>
+    fn_run he (fits hk hSd) fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr hw A
+
+/-- **From the entry to `__tls_get_addr`'s return**, `is_xor` `true`, a pool set up or not. -/
+theorem atHeadT {c : Call} (he : Entry c) (hk : c.kind = .arith true) (hS : (O true).fsz ≤ c.S) (hp : Placed code k)
+    {Sr : Nat}
+    (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
+    :
+    Eventually (step1 Host.exe)
+      (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
+  have hO : (O true).fsz = 8176 := rfl
+  refine (toHeadT he hk hS hp (self_off he hk)).bind fun st1 ⟨_, h1⟩ => ?_
+  refine (toJT he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
   obtain ⟨_, h2⟩ := h2
-  refine (toTF he hk hS hp (by rw [hO]; exact hSr) hmc htls hplt h2).bind fun st3 h3 => ?_
+  refine (toTT he hk hS hp (by rw [hO]; exact hSr) hmc htls hplt h2).bind fun st3 h3 => ?_
   obtain ⟨_, h3⟩ := h3
-  obtain ⟨y, σc, A⟩ := fillHead he hk hS h3
-  have hN : Fits fn c Sd := ⟨by decide, hSd, List.mem_cons_self, by rw [hk]; rfl, by decide⟩
-  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr A
+  exact .done _ (fillHead he hk hS h3)
 
 /-- **The fill's run**, `is_xor` `true`: a stop or the return with `FillPost`. -/
 theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
-    (he : Entry c) (hk : c.kind = .arith true) (hS : (O true).fsz ≤ c.S) (hp : Placed code k) {Sr Sd : Nat}
+    (he : Entry c) (hk : c.kind = .arith true) (hw : c.cold = none) (hS : (O true).fsz ≤ c.S) (hp : Placed code k)
+    {Sr Sd : Nat}
     (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
     (hD : FillClaimS c.rt Sd (.arith true))
@@ -73,15 +104,8 @@ theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
       ⟨c.m0, Host.addrOf k⟩ := by
-  have hO : (O true).fsz = 8176 := rfl
-  refine (toHeadT he hk hS hp (self_off he hk)).bind fun st1 ⟨_, h1⟩ => ?_
-  refine (toJT he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
-  obtain ⟨_, h2⟩ := h2
-  refine (toTT he hk hS hp (by rw [hO]; exact hSr) hmc htls hplt h2).bind fun st3 h3 => ?_
-  obtain ⟨_, h3⟩ := h3
-  obtain ⟨y, σc, A⟩ := fillHead he hk hS h3
-  have hN : Fits fn c Sd := ⟨by decide, hSd, List.mem_cons_self, by rw [hk]; rfl, by decide⟩
-  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr A
+  exact (atHeadT he hk hS hp hSr hmc htls hplt).bind fun st1 ⟨_, _, A⟩ =>
+    fn_run he (fits hk hSd) fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr hw A
 
 /-- **`Arith::fill`'s contract** (`FillClauseS` for `XOR` and `MUL`): `Sr` bytes of stack for the C library's functions,
 `Sd` for a claim. -/
@@ -95,9 +119,11 @@ theorem arith_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : N
   rw [hl, Nat.add_zero]
   subst hoff
   cases x
-  · exact (runF (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith false, a, m⟩) hst' hso he rfl (show 8176 ≤ S by
+  · exact (runF (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith false, a, m, none⟩) hst' hso he rfl rfl
+      (show 8176 ≤ S by
       omega) hp hSr hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
-  · exact (runT (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith true, a, m⟩) hst' hso he rfl (show 8176 ≤ S by omega)
+  · exact (runT (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .arith true, a, m, none⟩) hst' hso he rfl rfl
+      (show 8176 ≤ S by omega)
       hp hSr hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
 
 /-- **`ArithTable::fill`'s contract with its trampoline's claims proved**: the trampoline and its callees placed. -/

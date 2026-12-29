@@ -48,6 +48,9 @@ abbrev thrU : Sym := .bin .add .W64 (.load 2 8 8) (.load 2 0 8)
 /-- Fewer than two threads. -/
 abbrev oneU : SBool := (SBool.cmp .ult .W64 thrU (.lit 1)).or (.cmp .eq .W64 thrU (.lit 1))
 
+/-- Fewer than two tasks. -/
+abbrev fewU : SBool := .cmp .ult .W64 (.reg C.nR) (.lit 2)
+
 /-- The other exits' tests: a dispatch in a task, `TOPOLOGY` not set up. -/
 abbrev headBad : List (SBool × Bool) :=
   [((SBool.cmp .eq .W8 (.load 1 0 1) (.lit 0)).not, true),
@@ -55,7 +58,8 @@ abbrev headBad : List (SBool × Bool) :=
 
 /-- **A leaf of the head's walk.** -/
 def headLeaf (lf : Leaf) : Bool :=
-  isAt lf.stop && (((decide (lf.stop = .at C.start) && lf.conds.contains (oneU, false) || decide (lf.stop = .at C.inl)) &&
+  isAt lf.stop && (((decide (lf.stop = .at C.start) && lf.conds.contains (oneU, false) ||
+    decide (lf.stop = .at C.inl) && (lf.conds.contains (oneU, true) || lf.conds.contains (C.fewU, true))) &&
     lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg .rbp == some itS &&
     (C.nR :: C.hR :: C.envR.toList).all (fun r ↦ lf.S.reg r == some (.reg r)) && lf.S.mem.all (fun w ↦ w.r == 1) && writesIn [1] lf.S &&
     wroteAt 1 0 1 (.lit 1) lf.S.mem) || headBad.any fun c ↦ lf.conds.contains c)
@@ -126,9 +130,11 @@ variable {C : FnC}
 section
 variable [Host] {k : Nat} {F it : BitVec 64} {st : MachineState} {T : Nat}
 
-/-- **The end of the head's walk**, from `s0`: `IN_TASK` set. -/
+/-- **The end of the head's walk**, from `s0`: `IN_TASK` set; the inline path only with one thread or with fewer than
+two tasks. -/
 structure HeadEnd (C : FnC) (k : Nat) (F it : BitVec 64) (T : Nat) (s0 : MachineData) (st : MachineState) : Prop where
-  pc : (st.pc = Host.addrOf (k + C.start) ∧ 2 ≤ T) ∨ st.pc = Host.addrOf (k + C.inl)
+  pc : (st.pc = Host.addrOf (k + C.start) ∧ 2 ≤ T) ∨
+    (st.pc = Host.addrOf (k + C.inl) ∧ (T % 2 ^ 64 < 2 ∨ (reg s0 C.nR).toNat < 2))
   rsp : rspOf st.data = F
   rbp : reg st.data .rbp = it
   regs : ∀ r ∈ C.nR :: C.hR :: C.envR.toList, reg st.data r = reg s0 r
@@ -186,12 +192,27 @@ theorem head_run (hC : C.Ok) (hp : Placed C.code k) (hpc : st.pc = Host.addrOf (
     rcases hc with rfl | rfl
     · simp only [SBool.eval, Sym.eval, hL1]; decide
     · simp only [SBool.eval, Sym.eval, hL2]; decide
+  have hx : FnC.thrU.eval env = BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) := by
+    show BinOp.apply .add .W64 (env.load 2 8 8) (env.load 2 0 8) = _
+    rw [hLe, hLp, ProverX64V3Clmul.Trace.add_ofNat_apply]
+    apply BitVec.eq_of_toNat_eq
+    simp
+  have few : (FnC.oneU.eval env = true → T % 2 ^ 64 < 2) ∧ (C.fewU.eval env = true → (reg st.data C.nR).toNat < 2) := by
+    refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+    · change (CmpOp.apply .ult .W64 (FnC.thrU.eval env) (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 (FnC.thrU.eval env)
+        (BitVec.ofNat 64 1)) = true at h
+      rw [hx, ProverX64V3Clmul.Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
+        ProverX64V3Clmul.Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)] at h
+      simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+      rw [hTT, Nat.add_comm perf eff]
+      omega
+    · change CmpOp.apply .ult .W64 (reg st.data C.nR) (BitVec.ofNat 64 2) = true at h
+      have h' := h
+      rw [show reg st.data C.nR = BitVec.ofNat 64 (reg st.data C.nR).toNat from by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq],
+        ProverX64V3Clmul.Trace.ult_apply (BitVec.isLt _) (by decide)] at h'
+      exact of_decide_eq_true h'
   have two : FnC.oneU.eval env = false → 2 ≤ T := fun h ↦ by
-    have hx : FnC.thrU.eval env = BitVec.ofNat 64 ((eff + perf) % 2 ^ 64) := by
-      show BinOp.apply .add .W64 (env.load 2 8 8) (env.load 2 0 8) = _
-      rw [hLe, hLp, ProverX64V3Clmul.Trace.add_ofNat_apply]
-      apply BitVec.eq_of_toNat_eq
-      simp
     change (CmpOp.apply .ult .W64 (FnC.thrU.eval env) (BitVec.ofNat 64 1) || CmpOp.apply .eq .W64 (FnC.thrU.eval env) (BitVec.ofNat 64 1)) = false at h
     rw [hx, ProverX64V3Clmul.Trace.ult_apply (Nat.mod_lt _ (by decide)) (by decide),
       ProverX64V3Clmul.Trace.eq_apply (Nat.mod_lt _ (by decide)) (by decide)] at h
@@ -217,11 +238,12 @@ theorem head_run (hC : C.Ok) (hp : Placed C.code k) (hpc : st.pc = Host.addrOf (
   have hb1 : env.regions[1]? = some (it, 1) := rfl
   refine .done _ ⟨?_, ?_, (hm6.regs _ _ hbp6).trans hits, fun r hr ↦ hm6.regs _ _ (beq_iff_eq.1 (List.all_eq_true.mp hkp6 r hr)), hm6.df.trans hdf,
     hm6.kept_ro hwf, fun q hq ↦ get?_of_unwritten hm6 hwf hwi6 fun r hr b sz hb hin ↦ ?_, ?_⟩
-  · rcases hst6 with ⟨h, hc⟩ | h
+  · rcases hst6 with ⟨h, hc⟩ | ⟨h, hc⟩
     · rw [h] at hpc6
       exact .inl ⟨hpc6, two (mem_of_allOf hcs6 (List.contains_iff_mem.1 hc))⟩
     · rw [h] at hpc6
-      exact .inr hpc6
+      exact .inr ⟨hpc6, hc.imp (fun hc ↦ few.1 (mem_of_allOf hcs6 (List.contains_iff_mem.1 hc)))
+        fun hc ↦ few.2 (mem_of_allOf hcs6 (List.contains_iff_mem.1 hc))⟩
   · refine (hm6.regs _ _ hsp6).trans ?_
     show F + BitVec.ofInt 64 0 = F
     rw [ProverX64V3Clmul.Trace.add_ofInt_zero]

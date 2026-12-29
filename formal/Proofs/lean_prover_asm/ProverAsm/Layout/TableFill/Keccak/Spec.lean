@@ -25,16 +25,10 @@ section
 variable {c : Call} (he : Entry c) (hk : c.kind = .keccak) (hS : O.fsz ≤ c.S) (hp : Placed code k)
 include he hk hS hp
 
-/-- **The fill's run**: a stop or the return with `FillPost`. -/
-theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) {Sr Sd : Nat}
-    (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr
-    c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
-    (hD : FillClaimS c.rt Sd .keccak)
-    (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
-        ∨ Stp st)
-      ⟨c.m0, Host.addrOf k⟩ := by
+/-- **From the entry to `__tls_get_addr`'s return**, a pool set up or not. -/
+theorem atHead {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
+    (hplt : PltJmp "__tls_get_addr") : Eventually (step1 Host.exe)
+      (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
   refine (toK he hk hS hp h1).bind fun st2 h2 => ?_
   obtain ⟨_, h2⟩ := h2
@@ -48,9 +42,27 @@ theorem run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp
   refine (toM2 he hk hS hp hSr hmc h6).bind fun st7 h7 => ?_
   obtain ⟨_, h7⟩ := h7
   refine (toT he hk hS hp hSr htls hplt h7).bind fun st8 ⟨_, h8⟩ => ?_
-  obtain ⟨y, σc, A⟩ := fillHead he hk hS h8
-  have hN : Fits fn c Sd := ⟨by decide, hSd, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))), by rw [hk]; rfl, by decide⟩
-  exact fn_run he hN fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr A
+  exact .done _ (fillHead he hk hS h8)
+
+omit [Host] he hS hp in
+/-- The function's numbers. -/
+theorem fits {Sd : Nat} (hSd : O.fsz + Sd + drainFrame ≤ c.S) : Fits fn c Sd :=
+  ⟨by decide, hSd, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      List.mem_cons_self))), by rw [hk]; rfl, by decide⟩
+
+/-- **The fill's run**: a stop or the return with `FillPost`. -/
+theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
+    {Sr Sd : Nat}
+    (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr
+    c.tb)
+    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hD : FillClaimS c.rt Sd .keccak)
+    (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+        ∨ Stp st)
+      ⟨c.m0, Host.addrOf k⟩ := by
+  exact (atHead he hk hS hp hSr hmc htls hplt).bind fun st1 ⟨_, _, A⟩ =>
+    fn_run he (fits hk hSd) fn_ok hp rfl hst hso hbud hmem (by rw [hk]; exact hD) hdr hw A
 
 end
 
@@ -66,7 +78,8 @@ theorem keccak_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : 
   have hl : Kraken.label! keccakVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   subst hoff
-  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .keccak, a, m⟩) he rfl (show O.fsz ≤ S by omega) hp hst' hso
+  exact (run (c := ⟨rt, S, σ, T, pool, wp, cell, tb, sc, .keccak, a, m, none⟩) he rfl (show O.fsz ≤ S by omega) hp rfl
+      hst' hso
       hSr hSd hmc htls hplt hbud hmem hD hdr).mono fun _ h => h.imp_right (hle _)
 
 #guard_axioms keccak_spec
