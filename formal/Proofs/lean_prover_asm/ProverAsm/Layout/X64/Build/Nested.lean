@@ -50,10 +50,11 @@ theorem cut_stack (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd t
     (wd (c := 456) (v := .var 95) (by decide) (by decide +kernel) rfl).symm
 
 /-- **The lanes at 2009** are in the window of 1856. -/
-theorem lanes_2009 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem lanes_2009 {Stp : MachineState → Prop} (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
     (hmem : 0 < a.mem.len) (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data)
-    (hx : At2009 AtStop (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st) :
-    AtStop st ∨ st.pc = Host.addrOf (cd + 2009) ∧
+    (hx : At2009 Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    Stp st ∨ st.pc = Host.addrOf (cd + 2009) ∧
       KsAt st.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList := by
   rcases S4.start_at h hS8 hmem hx with hx | ⟨g', hB⟩
   · exact .inl hx
@@ -69,8 +70,9 @@ theorem lanes_2009 (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m
   have hst : stepsOf a = 2 ^ rowsLog a := congrArg (2 ^ ·) W.height
   rwa [e, hst] at hk
 
-/-- **1856 to 2656 with the cut at 2009 kept.** -/
-theorem nested_run (hp : Placed code cd) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+/-- **1856 to 2656 with the cut at 2009 kept**, or to a stop in `Stp`. -/
+theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
@@ -80,16 +82,16 @@ theorem nested_run (hp : Placed code cd) (hpR : Placed ProverX64V3Clmul.KeccakGk
     (hSf : Sd + drainFrame + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
-    (hfills : FillsRun AtStop rt S cd T pool wp cell tb sc)
+    (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
     (hA : AtT cd m0 c1856 (S3.PD rt S σ0 T pool wp cell sc a cd tb m0) g s)
     (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data) :
-    Eventually (step1 Host.exe) (fun joined ↦ AtStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ Stp joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
       KsAt joined.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-      Eventually (step1 Host.exe) (fun stop ↦ AtStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ Stp stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
         BuildPostRt rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
         StackAt (stackQ s.data) stop.data)) joined)) s :=
-  (site_2009 hp hpR hpL hpLin h hd hbud hS2 hSd hlin Lo hA).mono fun st hx ↦ by
-    have h9 : At2009 AtStop (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st :=
+  (site_2009 (Stp := Stp) hp hpR hpL hpLin h hd hbud hS2 hSd hlin Lo hA).mono fun st hx ↦ by
+    have h9 : At2009 Stp (stackQ s.data) rt S σ0 T pool wp cell sc a cd tb m0 st :=
       hx.imp id fun hx ↦ ⟨g, s, cut_stack hA, hx⟩
     rcases lanes_2009 h (by omega) (by rw [hκ]; exact Nat.two_pow_pos κ) W h9 with h1 | ⟨h1, h2⟩
     · exact .inl h1

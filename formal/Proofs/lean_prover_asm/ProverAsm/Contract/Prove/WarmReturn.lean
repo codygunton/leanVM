@@ -11,11 +11,11 @@ import ProverAsm.Heavy
 
 `WarmStart.nested`: from a warm start the machine reaches 1856 with the window of the KECCAK states ready; from there
 2009 with the steps' lanes in that window; from there 2656 with the build's result, whose committed stack is the buffer
-of 1856 with its length (`StackAt`), and which leaves the hole alone (`HoleKept`, in `BuildPost`). Before 1856 the only
-stop is a failed allocation (`FailStop`), later it is any stop (`AtStop`).
+of 1856 with its length (`StackAt`), and which leaves the hole alone (`HoleKept`, in `BuildPost`). The only stop is a
+failed allocation (`FailStop`).
 
 **Open.** A `WarmStart` at 118, the contracts of the library and of the pool's drain, the table fills (`FillsRun`); a
-pool that is not set up yet; the kinds of the stops from 1856 on.
+pool that is not set up yet.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -55,12 +55,12 @@ theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb 
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
-    (hfills : FillsRun AtStop rt S cd T pool wp cell tb sc) :
+    (hfills : FillsRun FailStop rt S cd T pool wp cell tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp cell tb sc a m cut.data) ∧
-      Eventually (step1 Host.exe) (fun joined ↦ AtStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
+      Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
         KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-        Eventually (step1 Host.exe) (fun stop ↦ AtStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
+        Eventually (step1 Host.exe) (fun stop ↦ FailStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
           BuildPostRt rt S σ T pool wp cell tb sc proveBuildLoc a m stop.data ∧
           StackAt (stackQ cut.data) stop.data)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
@@ -69,6 +69,7 @@ theorem build_nested {cell : BitVec 64} (h : BuildPre rt S σ T pool wp cell tb 
   rcases hx with ⟨g, hA⟩ | hx
   · obtain ⟨σw, W⟩ := state_window h (by omega) hP hpl hA
     obtain ⟨k, hk⟩ := hf.memLen
+    have := StopOk.failStop hf
     exact .inr ⟨hA.pc, ⟨σw, W⟩, nested_run (S2 := S2) hp hpR hpL hc.linear hpC hpM h hd hbud hS2 hSj hSd (by omega) hSm
       hlin Lo hfree hcpy hcpyM hk hfills hA W⟩
   · exact .inl hx
@@ -110,12 +111,12 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
-    (hfills : ∀ d0, FillsRun AtStop (holeRt rt d0) S cd T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc) :
+    (hfills : ∀ d0, FillsRun FailStop (holeRt rt d0) S cd T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut.data) ∧
-      Eventually (step1 Host.exe) (fun joined ↦ AtStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
+      Eventually (step1 Host.exe) (fun joined ↦ FailStop joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
         KsAt joined.data.dmem (windowBase cut.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-        Eventually (step1 Host.exe) (fun stop ↦ AtStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
+        Eventually (step1 Host.exe) (fun stop ↦ FailStop stop ∨ (stop.pc = Host.addrOf (cd + 2656) ∧
           BuildPost rt S σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc proveBuildLoc (onFoot a m) m stop.data ∧
           StackAt (stackQ cut.data) stop.data)) joined)) cut))
       ⟨m, Host.addrOf (cd + 118)⟩ := by
